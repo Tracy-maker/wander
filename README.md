@@ -69,3 +69,6 @@ Real listing photographs always take priority. Missing or failed images use orig
 
 ### Navigation and scroll behavior
 Home features appear as one ordered row on desktop and as a horizontal swipe strip on mobile. Route transitions respect reduced motion, and new pages start at the top. Food and Things to do use a single document scroll, a sticky desktop map, and opt-in map dragging/touch zoom. Wheel scrolling is always reserved for the page. Map markers and zoom buttons remain usable in either mode.
+
+### Rich illustrated discovery cards
+When real photos are missing, richer original category illustrations show a generic food or travel scene, not an actual menu or depiction of the business. BBQ, Chinese feasts, hotpot, gardens, wildlife, galleries and viewpoints have distinct visuals, with stable variations. Both photographs and illustrations open an accessible place-details dialog with existing verified fields, save controls and route links. No new image provider or account is required.
