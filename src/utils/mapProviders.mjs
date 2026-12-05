@@ -2,11 +2,9 @@ import { areaFor, coordinate, normalizePlaces, normalizeOsm, osmQuery, providerE
 
 // Low-volume requests use Private.coffee's Overpass service, which permits app use.
 // Use a dedicated provider for production-scale traffic and review provider terms.
-const rapidKey = process.env.REACT_APP_MAP_RAPIDAPI_KEY;
-const rapidHost = process.env.REACT_APP_MAP_RAPIDAPI_HOST || 'travel-advisor.p.rapidapi.com';
 const osmEndpoint = process.env.REACT_APP_MAP_OVERPASS_URL === 'disabled' ? '' : (process.env.REACT_APP_MAP_OVERPASS_URL || 'https://overpass.private.coffee/api/interpreter');
 const geocoder = process.env.REACT_APP_MAP_GEOCODER_URL;
-export const placesConfigured = Boolean(rapidKey || osmEndpoint);
+export const placesConfigured = Boolean(osmEndpoint);
 const cache = new Map();
 const cityCache = new Map();
 const melbourneFallback = process.env.REACT_APP_MAP_MELBOURNE_FALLBACK !== 'disabled';
@@ -36,16 +34,6 @@ export async function searchPlaces(type, center, signal) {
   const existing = cache.get(key);
   if (existing && Date.now() - existing.time < 120000) return existing.result;
   let result;
-  if (rapidKey) {
-    const params = new URLSearchParams({bl_latitude:area.sw.lat,bl_longitude:area.sw.lng,tr_latitude:area.ne.lat,tr_longitude:area.ne.lng});
-    const base = process.env.REACT_APP_MAP_PLACES_BASE_URL || 'https://travel-advisor.p.rapidapi.com';
-    try {
-      const data = await json(`${base.replace(/\/$/,'')}/${type}/list-in-boundary?${params}`,{signal,headers:{'x-rapidapi-key':rapidKey,'x-rapidapi-host':rapidHost}});
-      result = normalizePlaces(data.data).map(p=>({...p,source:'Tripadvisor'}));
-    } catch (error) {
-      if (signal?.aborted || !osmEndpoint) throw error;
-    }
-  }
   let upstreamError;
   if (!result && osmEndpoint) {
     try {
