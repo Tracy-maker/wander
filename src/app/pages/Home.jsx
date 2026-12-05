@@ -1,40 +1,6 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
-import p3 from "../../assets/Home.jpg";
-
-const Home = () => {
-  const navigate = useNavigate();
-
-  return (
-    <div
-      className="h-screen w-screen flex justify-center items-center bg-cover bg-no-repeat bg-center"
-      style={{
-        backgroundImage: `url(${p3})`,
-        backgroundAttachment: "fixed",
-      }}
-    >
-      {/* Dark Gradient Overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/70 to-black/30 z-0"></div>
-
-      <div className="relative z-10 max-w-3xl text-center p-8 bg-white/10 rounded-lg backdrop-blur-md">
-        <h1 className="text-4xl font-bold text-white mb-6 tracking-tight">
-          Welcome to WanderWhiz
-        </h1>
-        <p className="text-lg text-gray-200 mb-8 leading-relaxed">
-          ☀️ WanderWhiz is your ultimate travel companion, offering real-time weather updates, international time zones, and seamless map navigation. Whether planning your next trip or exploring from home, WanderWhiz is here to guide you every step of the way.
-        </p>
-        <p className="text-lg text-gray-200 mb-8 leading-relaxed">
-          Our app blends sophisticated technology with an intuitive interface to provide the most accurate and up-to-date information, making your journey brighter and easier. Discover new horizons with WanderWhiz.
-        </p>
-        <button
-          onClick={() => navigate("/weather")}
-          className="px-8 py-4 bg-blue-600 text-white rounded-full font-semibold hover:bg-blue-700 transition duration-300"
-        >
-          Get Started
-        </button>
-      </div>
-    </div>
-  );
-};
-
-export default Home;
+import React from 'react';
+import {Link} from 'react-router-dom';
+import home from '../../assets/Home.jpg';
+import '../../wander.css';
+const features=[{to:'/weather',icon:'☀',label:'01 / WEATHER',title:'Find your sunshine',text:'Seven-day forecasts, packing tips and Pip, your travel buddy.',tone:'sun'},{to:'/maps',icon:'⌖',label:'02 / EXPLORE',title:'A taste of somewhere',text:'Discover nearby restaurants, hotels and attractions on an interactive map.',tone:'food'},{to:'/time',icon:'◷',label:'03 / WORLD CLOCK',title:'See the world in sync',text:'Live city clocks and a map that follows day and night around the globe.',tone:'time'}];
+export default function Home(){return <main className="ww-page ww-home"><div className="ww-shell"><section className="ww-home-hero" style={{backgroundImage:'linear-gradient(90deg,rgba(14,54,56,.91) 0%,rgba(14,54,56,.55) 55%,rgba(14,54,56,.1)),url('+home+')'}}><div><span className="ww-kicker">YOUR LITTLE TRAVEL COMPANION</span><h1>Go a little<br/>further.</h1><p>Somewhere new, something delicious, another sunrise. WanderWhiz helps you explore the world, one little adventure at a time.</p><Link className="ww-hero-button" to="/maps">Start exploring <span aria-hidden="true">→</span></Link></div><div className="ww-hero-tag"><span>✦</span> Made for curious minds.</div></section><div className="ww-section-head"><div><span className="ww-kicker">YOUR TRAVEL TOOLKIT</span><h2>Where to next?</h2></div><p>Three useful tools, one happy journey.</p></div><div className="ww-feature-grid">{features.map(f=><Link className={'ww-feature ww-feature-'+f.tone} to={f.to} key={f.to}><span className="ww-feature-icon" aria-hidden="true">{f.icon}</span><span className="ww-kicker">{f.label}</span><h3>{f.title}</h3><p>{f.text}</p><b>Explore <span aria-hidden="true">→</span></b></Link>)}</div><section className="ww-panel ww-home-note"><span aria-hidden="true">✦</span><div><h2>Meet Pip, your pocket-sized pal.</h2><p>Get weather-aware packing tips and, when configured, AI-assisted travel answers.</p></div><Link className="ww-hero-button" to="/weather">Say hello to Pip</Link></section></div></main>;}

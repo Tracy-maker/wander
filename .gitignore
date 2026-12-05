@@ -1,34 +1,22 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
 /node_modules
+**/node_modules/
 /.pnp
 .pnp.js
-
-# testing
 /coverage
-
-# production
 /build
-
-# misc
+/test-reports
 .DS_Store
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-
+.env
+.env.*
+!.env.example
+!.env.server.example
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-
-# Ignore local Firebase settings (if not needed in version control)
 .firebase/
 .firebaserc
-
-# If you're using Tailwind CSS and generated a config file, you might ignore it
 tailwind.config.js
-
-# Ignore IDE/editor config files
 .idea/
 .vscode/
+.history/
+/test-reports/

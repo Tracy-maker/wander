@@ -1,134 +1,94 @@
-import React, { useEffect, useState } from "react";
-import List from "../components/List/List";
-import Map from "../components/Map/Map";
-import getPlacesData from "../../utils/getPlacesData";
-import debounce from "lodash.debounce";
-import Header from "../components/Header/Header";
-import ErrorPopup from "../components/ErrorPopup/ErrorPopup";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Map from '../components/Map/Map';
+import '../../wander.css';
+import { DEFAULT_CENTER, coordinate, filterPlaces, safeLink } from '../../utils/mapData.mjs';
+import { placesConfigured, searchCities, searchPlaces } from '../../utils/mapProviders.mjs';
 
-const Maps = () => {
-  const [places, setPlaces] = useState([]);
-  const [filteredPlaces, setFilteredPlaces] = useState([]);
-  const [coords, setCoords] = useState({});
-  const [bounds, setBounds] = useState({});
-  const [childClicked, setChildClicked] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [type, setType] = useState("restaurants");
-  const [rating, setRating] = useState("");
-  const [autocomplete, setAutocomplete] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    console.log("Coordinates:", coords);
-    console.log("Bounds:", bounds);
-  }, [coords, bounds]);
-
-  // Set initial coordinates based on user's geolocation
-  useEffect(() => {
-    navigator.geolocation.getCurrentPosition(
-      ({ coords: { latitude, longitude } }) => {
-        setCoords({ lat: latitude, lng: longitude });
-      },
-      (error) => console.error("Error getting user location:", error),
-      { timeout: 10000 }
-    );
-  }, []);
-
-  // Debounced function to fetch places data
-  const debouncedGetPlacesData = debounce(() => {
-    if (bounds.sw && bounds.ne) {
-      setIsLoading(true);
-      getPlacesData(type, bounds.sw, bounds.ne)
-        .then((data) => {
-          const validPlaces = data.filter(
-            (place) => place.name && place.num_reviews > 0
-          );
-          setPlaces(validPlaces);
-          setFilteredPlaces([]);
-          setIsLoading(false);
-        })
-        .catch((error) => {
-          setIsLoading(false);
-
-          // Check for 429 Too Many Requests error
-          if (error.response && error.response.status === 429) {
-            setError(
-              "You have exceeded the API request limit. Please try again later."
-            );
-          } else {
-            console.error("Error fetching places data:", error);
-          }
-        });
-    }
-  }, 2000);
-
-  // Fetch data when type or bounds change
-  useEffect(() => {
-    if (bounds.sw && bounds.ne) {
-      debouncedGetPlacesData();
-    }
-    return () => {
-      debouncedGetPlacesData.cancel();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, bounds]);
-
-  // Filter places based on rating
-  useEffect(() => {
-    const filtered = places.filter((place) => place.rating >= rating);
-    setFilteredPlaces(filtered.length ? filtered : []);
-  }, [rating, places]);
-
-  // Handle place load for Autocomplete
-  const onLoad = (autoC) => setAutocomplete(autoC);
-
-  // Handle place change from Autocomplete
-  const onPlaceChanged = () => {
-    if (autocomplete) {
-      const place = autocomplete.getPlace();
-      if (place.geometry) {
-        const lat = place.geometry.location.lat();
-        const lng = place.geometry.location.lng();
-        setCoords({ lat, lng });
-      } else {
-        console.error("No geometry found for the selected place.");
-      }
-    }
-  };
-
-  return (
-    <div className="flex flex-col lg:flex-row h-full min-h-screen pt-[80px] pb-8">
-      {/* Header Section */}
-      <Header onPlaceChanged={onPlaceChanged} onLoad={onLoad} />
-
-      {/* List Section */}
-      <div className="lg:w-2/5 w-full lg:h-full h-1/2 overflow-y-auto bg-gray-200 custom-scrollbar">
-        <List
-          places={filteredPlaces.length ? filteredPlaces : places}
-          rating={rating}
-          childClicked={childClicked}
-          isLoading={isLoading}
-          type={type}
-          setType={setType}
-          setRating={setRating}
-        />
-      </div>
-
-      {/* Map Section */}
-      <div className="lg:w-4/5 w-full lg:h-full h-1/2">
-        <Map
-          places={filteredPlaces.length ? filteredPlaces : places}
-          setCoords={setCoords}
-          setBounds={setBounds}
-          coords={coords}
-          setChildClicked={setChildClicked}
-        />
-      </div>
-
-      {/* Error Popup Section */}
-      {error && <ErrorPopup message={error} onClose={() => setError(null)} />}
-    </div>
-  );
-};
-
-export default Maps;
+const types=[['restaurants','Restaurants'],['hotels','Hotels'],['attractions','Attractions']];
+const button='ww-map-btn disabled:opacity-50';
+const field='ww-map-input';
+export default function Maps() {
+  const [target,setTarget]=useState(DEFAULT_CENTER);
+  const [center,setCenter]=useState(DEFAULT_CENTER);
+  const [userLocation,setUserLocation]=useState(null);
+  const [locationLabel,setLocationLabel]=useState('Melbourne (default area)');
+  const [locationStatus,setLocationStatus]=useState('Use current location or search for a city.');
+  const [locating,setLocating]=useState(false);
+  const [query,setQuery]=useState('');
+  const [cities,setCities]=useState([]);
+  const [searching,setSearching]=useState(false);
+  const [cityError,setCityError]=useState('');
+  const [type,setType]=useState('restaurants');
+  const [rating,setRating]=useState('');
+  const [places,setPlaces]=useState([]);
+  const [selected,setSelected]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [hasSearched,setHasSearched]=useState(false);
+  const [searchedArea,setSearchedArea]=useState(null);
+  const placesRequest=useRef(null), cityRequest=useRef(null), geoRequest=useRef(0), cards=useRef({});
+  const mounted=useRef(false);
+  const initialised=useRef(false);
+  const visible=useMemo(()=>filterPlaces(places,rating),[places,rating]);
+  const load=useCallback(async (point,category)=>{
+    placesRequest.current?.abort();
+    const controller=new AbortController(); placesRequest.current=controller;
+    setBusy(true); setError(''); setPlaces([]); setSelected(null); setHasSearched(true); setSearchedArea(point);
+    const timer=setTimeout(()=>controller.abort('timeout'),20000);
+    try { const result=await searchPlaces(category,point,controller.signal); if(placesRequest.current===controller && !controller.signal.aborted) setPlaces(result); }
+    catch(err){if(placesRequest.current===controller && (!controller.signal.aborted || controller.signal.reason==='timeout')) setError(controller.signal.reason==='timeout'?'Places request timed out. Try again.':err.message || 'Unable to load places.');}
+    finally {clearTimeout(timer);if(placesRequest.current===controller) setBusy(false);}
+  },[]);
+  const clearResults=useCallback(()=>{
+    placesRequest.current?.abort(); placesRequest.current=null; setBusy(false);setPlaces([]);setSelected(null);setHasSearched(false);setSearchedArea(null);setError('');
+  },[]);
+  const locate=useCallback(()=>{
+    const request=++geoRequest.current;
+    if(!navigator.geolocation){setLocationStatus('Geolocation is unavailable. Search for a city instead.');return;}
+    setLocating(true); setLocationStatus('Finding your location…');
+    navigator.geolocation.getCurrentPosition(position=>{
+      if(!mounted.current || request!==geoRequest.current)return;
+      setLocating(false);
+      const p=coordinate(position.coords.latitude,position.coords.longitude);
+      if(!p){setLocationStatus('Invalid location. Search for a city instead.');return;}
+      clearResults();setUserLocation(p);setTarget(p);setCenter(p);setLocationLabel('Current location');setLocationStatus('Location found. Search this area to load nearby places.');
+    },err=>{
+      if(!mounted.current || request!==geoRequest.current)return;
+      setLocating(false);setLocationStatus(err.code===1?'Location permission denied. Search for a city or enter coordinates.':'Location unavailable or timed out. Search for a city instead.');
+    },{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
+  },[clearResults]);
+  useEffect(()=>{
+    mounted.current=true;
+    // StrictMode repeats effect setup in development; do not invalidate its first callback.
+    if(!initialised.current){initialised.current=true;locate();}
+    return ()=>{mounted.current=false;placesRequest.current?.abort();cityRequest.current?.abort();};
+  },[locate]);
+  const onMove=useCallback(p=>{const valid=coordinate(p.lat,p.lng);if(valid)setCenter(valid);},[]);
+  function chooseCity(city){
+    ++geoRequest.current;clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setLocationStatus('Area selected. Search this area to load nearby places.');setCities([]);
+  }
+  async function findCity(event){
+    event.preventDefault();cityRequest.current?.abort();const c=new AbortController();cityRequest.current=c;
+    setSearching(true);setCityError('');setCities([]);
+    const timer=setTimeout(()=>c.abort('timeout'),12000);
+    try{const result=await searchCities(query,c.signal);if(cityRequest.current!==c || c.signal.aborted)return;if(result.length===1)chooseCity(result[0]);else if(result.length)setCities(result);else setCityError('No city found. Try another name or enter latitude, longitude (for example -37.81, 144.96).');}
+    catch(e){if(cityRequest.current===c && (!c.signal.aborted || c.signal.reason==='timeout'))setCityError(c.signal.reason==='timeout'?'City search timed out.':e.message);}
+    finally{clearTimeout(timer);if(cityRequest.current===c)setSearching(false);}
+  }
+  function selectMarker(id){setSelected(id);cards.current[id]?.scrollIntoView({behavior:'smooth',block:'nearest'});}
+  const moved=searchedArea && (Math.abs(center.lat-searchedArea.lat)>0.002 || Math.abs(center.lng-searchedArea.lng)>0.002);
+  return <main className="ww-page ww-explore">
+    <header className="ww-heading max-w-7xl mx-auto"><div><span className="ww-kicker">EXPLORE NEARBY</span><h1>A taste of somewhere.</h1><p>Food &amp; dining around you · Restaurants, hotels and attractions.</p></div></header>
+    <section className="max-w-7xl mx-auto ww-map-toolbar p-4 mb-4 space-y-3">
+      <form onSubmit={findCity} className="flex flex-wrap gap-2"><label className="sr-only" htmlFor="map-city">City or coordinates</label><input id="map-city" className={field+' flex-1 min-w-0'} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search city or latitude, longitude" required/><button className={button} disabled={searching}>{searching?'Searching…':'Search'}</button><button type="button" className={button} disabled={locating} onClick={locate}>{locating?'Locating…':'Current Location'}</button></form>
+      {cityError&&<p role="alert" className="text-red-700 text-sm">{cityError}</p>}
+      {cities.length>0&&<ul className="border rounded-lg divide-y">{cities.map(c=><li key={c.label}><button className="w-full text-left p-3 hover:bg-blue-50" onClick={()=>chooseCity(c)}>{c.label}</button></li>)}</ul>}
+      <p role="status" className="text-sm text-gray-700">{locationStatus}</p>
+      <p className="text-xs text-gray-500">Map area: {locationLabel} · {center.lat.toFixed(4)}, {center.lng.toFixed(4)}. Map tiles and area searches share the viewed area with the respective map or places provider.</p>
+      <div className="flex flex-wrap items-end gap-3"><label className="text-sm">Type<select aria-label="Type" className={field+' block mt-1'} value={type} onChange={e=>{setType(e.target.value);clearResults();}}>{types.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label><label className="text-sm">Rating<select aria-label="Rating" className={field+' block mt-1'} value={rating} onChange={e=>{setRating(e.target.value);setSelected(null);}}><option value="">All (including unrated)</option><option value="3">3.0 and above</option><option value="4">4.0 and above</option><option value="4.5">4.5 and above</option></select></label><button className={button} disabled={busy} onClick={()=>load(center,type)}>{busy?'Loading…':'Search this area'}</button></div>
+      {!placesConfigured&&<p role="status" className="text-amber-800 text-sm">No places provider is configured. The map and city search work independently; add a provider in the environment settings to load listings.</p>}
+      {moved&&<p className="text-blue-800 text-sm">Map moved. Search this area to refresh the listings.</p>}
+    </section>
+    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-5 gap-4"><div className="lg:col-span-3 lg:order-2"><Map target={target} onMove={onMove} userLocation={userLocation} places={visible} selectedId={selected} onSelect={selectMarker}/></div><section aria-label="Nearby places" className="lg:col-span-2 lg:order-1 bg-white ww-place-list p-4 lg:h-[72vh] overflow-y-auto"><h2 className="text-xl font-semibold mb-3">Nearby places</h2>{busy&&<p role="status">Loading places…</p>}{error&&<p role="alert" className="text-red-700">{error}</p>}{!busy&&!error&&<p className="text-sm text-gray-600 mb-3">{hasSearched?`${visible.length} matching places`:'Choose a location and search this area.'}</p>}{!busy&&!error&&hasSearched&&!visible.length&&<p>No places match the selected area and rating.</p>}{visible.map(p=><article key={p.id} ref={el=>{cards.current[p.id]=el;}} className={'border rounded-lg mb-3 p-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><button className="text-left font-semibold text-lg text-blue-800" onClick={()=>{setSelected(p.id);setTarget({lat:p.latitude,lng:p.longitude});}}>{p.name}</button>{p.photo?.images?.large?.url&&safeLink(p.photo.images.large.url)&&<img src={safeLink(p.photo.images.large.url)} alt={p.name} loading="lazy" className="w-full h-32 object-cover rounded mt-2"/>}<p className="text-sm">{p.rating===null?'Rating unavailable':`${p.rating} / 5`}{p.num_reviews?` · ${p.num_reviews} reviews`:''}</p>{p.address&&<p className="text-sm text-gray-600">{p.address}</p>}{Array.isArray(p.cuisine)&&p.cuisine.length>0&&<p className="text-sm">{p.cuisine.map(c=>c.name).join(', ')}</p>}{p.phone&&<p className="text-sm">{p.phone}</p>}<div className="flex flex-wrap gap-3 text-blue-700 text-sm mt-2">{safeLink(p.web_url)&&<a href={safeLink(p.web_url)} target="_blank" rel="noreferrer">Tripadvisor</a>}{safeLink(p.website)&&<a href={safeLink(p.website)} target="_blank" rel="noreferrer">Website</a>}<a href={`https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}`} target="_blank" rel="noreferrer">Directions</a></div><p className="text-xs text-gray-500 mt-1">Source: {p.source || 'Places provider'}</p></article>)}</section></div><p className="max-w-7xl mx-auto text-xs text-gray-500 mt-3">Map and open listings: <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Default place queries: <a className="underline" href="https://overpass.kumi.systems/" target="_blank" rel="noreferrer">Private.coffee (terms and privacy)</a>. OpenStreetMap listings do not provide review scores; select All to include unrated places. Verify opening hours directly.</p>
+  </main>;
+}

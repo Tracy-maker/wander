@@ -1,0 +1,55 @@
+# WanderWhiz
+
+A responsive travel companion for weather, nearby places, world clocks and a small optional AI assistant. The redesign uses a coastal teal, warm cream and coral palette across the public pages and account flows.
+
+## Local setup
+
+Use Node.js 22 and the existing npm lockfile. The upgrade retains the original React 18, React Router, Leaflet, Firebase and Create React App dependencies.
+
+```sh
+npm ci
+npm run test:unit
+npm start
+```
+
+Open `http://localhost:3000`. Home, Weather, Explore and World Clock are available without an account. Profile and account updates remain protected by Firebase authentication. For optional Firebase sign-in, copy `.env.example` to `.env.local`, set the Firebase web app configuration and enable Email/Password in your Firebase project. Configure the authorized domains and test registration, reset email and account updates in a dedicated test project. No demo login bypass is included.
+
+## Explore nearby places
+
+The Explore page uses Leaflet with OpenStreetMap tiles, not Google Maps. It attempts browser geolocation and offers an explicit Current Location button, city search, or manual latitude/longitude. HTTPS or localhost is required for browser geolocation. Select **Search this area** to load named restaurants, hotels or attractions from the viewed area; panning does not generate automatic paid or high-volume requests.
+
+The default place-data service is [Private.coffee Overpass](https://overpass.kumi.systems/), querying [OpenStreetMap](https://www.openstreetmap.org/copyright). It permits app use but is an external community service, so availability and completeness are not guaranteed. Use a dedicated approved provider for production traffic. Its terms and privacy policy are linked in the app. Map and place requests reveal the viewed area to the providers. You can configure `REACT_APP_MAP_OVERPASS_URL` or set it to `disabled`. Legacy Travel Advisor configuration is supported, but do not embed unrestricted or secret provider credentials in a public client build. For production, put credentialed requests behind a controlled backend. OpenStreetMap does not provide review scores; ratings are not invented. A rating filter can therefore return no results.
+
+City search first uses a small built-in list, then Open-Meteo geocoding (or an explicitly configured legacy geocoder). The weather page uses the [Open-Meteo forecast API](https://open-meteo.com/en/docs) with destination-local dates, seven-day forecasts and labelled weather-aware packing tips. Review the provider's terms, including non-commercial free-use conditions, before commercial deployment. Location and weather requests are cancellable; network failures are displayed rather than replaced with fictional weather or listings.
+
+## World clock
+
+Sixteen fixed major cities use IANA time zones and the browser's internationalization APIs. Clocks update every second; an approximate solar illumination layer updates each minute, distinguishing daylight, twilight and night according to geographic coordinates, not fixed local clock hours. The offline land outline uses public-domain Natural Earth 1:110m geometry. The solar calculation is approximate and not for navigation. No location permission or mapping service is required for this page.
+
+## Pip, the travel buddy
+
+Pip offers deterministic packing suggestions without any model credentials. The optional model-backed agent can use three read-only tools: `get_forecast`, `get_packing_tips`, and `get_city_time`. Tool results are passed back to the model. The browser sends only the question and selected destination, not account details. The server obtains the forecast separately from the fixed weather API endpoint.
+
+To enable real AI locally, copy `.env.server.example` to `.env.server`, set `AGENT_ENABLED=true`, `OPENAI_API_KEY` and an `OPENAI_MODEL` available to your API account. Keep this file private. In a second terminal run:
+
+```sh
+npm run start:server
+```
+
+The development server proxies API requests to port 8787. Alternatively build the frontend and serve it together with the API:
+
+```sh
+npm run build
+npm run start:server
+```
+
+Open `http://127.0.0.1:8787`. The server is loopback-only and AI is disabled by default. It limits input size, request frequency and tool calls. The agent requires a separate API account and working model access; a ChatGPT subscription does not supply API credentials. Before enabling public AI, deploy a secured server with authentication or abuse protection, quotas, monitoring, and a same-origin reverse proxy. Do not expose the OpenAI key via a `REACT_APP_` variable. A static Firebase Hosting deployment alone does not run the Node server. Configure a server deployment and an API rewrite before enabling the AI feature online.
+
+## Verification
+
+- `npm run test:unit`: Node tests for map data, providers, weather, solar/time-zone calculations, agent tools and the HTTP server.
+- `npm run build`: production React build.
+- Browser tests use real Chromium with mocked external providers and synthetic data. See [tests/README.md](tests/README.md) for commands and [tests/TEST-PLAN.md](tests/TEST-PLAN.md) for full acceptance criteria.
+- GitHub Actions runs builds and mock-provider browser regression tests. Real provider connectivity and Firebase account acceptance remain separate checks.
+
+All new filenames, source comments, UI copy and documentation are in English. Do not commit real environment files, credentials or production data. The Firebase hosting configuration includes a SPA rewrite for direct links. Existing legacy source and tracked history are not removed by this upgrade.

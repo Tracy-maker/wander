@@ -1,11 +1,4 @@
-import React from "react";
-
-const Footer = () => {
-  return (
-    <footer className="fixed bottom-0 w-full bg-gray-800 text-white text-center py-2">
-      <p className="text-sm">&copy; 2024 WanderWhiz. All Rights Reserved.</p>
-    </footer>
-  );
-};
-
-export default Footer;
+import React from 'react';
+import {Link} from 'react-router-dom';
+import '../../../wander.css';
+export default function Footer(){return <footer className="ww-footer"><div className="ww-shell ww-footer-inner"><div><strong>✦ WanderWhiz</strong><p>Small adventures. A whole wide world.</p></div><nav aria-label="Footer navigation"><Link to="/weather">Weather</Link><Link to="/maps">Explore</Link><Link to="/time">World clock</Link></nav><small>Travel information is indicative. Verify local conditions and opening hours.</small></div></footer>;}
