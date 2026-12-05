@@ -15,7 +15,7 @@ export function validateRequest(body){
 export async function loadForecast(location,{fetchImpl=fetch,signal}={}){
  if(!location)throw Error('No destination selected.');
  const url=new URL('https://api.open-meteo.com/v1/forecast');
- const params={latitude:location.lat,longitude:location.lng,current:'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',timezone:'auto',forecast_days:5};
+ const params={latitude:location.lat,longitude:location.lng,current:'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset',timezone:'auto',forecast_days:5};
  for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
  const res=await fetchImpl(url,{signal});if(!res.ok)throw Error('Forecast provider unavailable.');return normalizeWeather(await res.json());
 }
@@ -53,7 +53,7 @@ export async function runTravelAgent(input,{complete,handlers,signal}={}){
 export async function openAICompletion(messages,toolDefinitions,signal){
  const key=process.env.OPENAI_API_KEY,model=process.env.OPENAI_MODEL;
  if(!key||!model)throw Object.assign(Error('Optional AI service is not configured. Use the offline travel tips.'),{status:503});
- const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,messages,store:false,max_completion_tokens:900,...(toolDefinitions.length?{tools:toolDefinitions,tool_choice:'auto'}:{})}),signal});
+ const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,messages,store:false,max_completion_tokens:900,...(model==='gpt-6-luna'?{reasoning_effort:'none'}:{}),...(toolDefinitions.length?{tools:toolDefinitions,tool_choice:'auto'}:{})}),signal});
  if(!response.ok)throw Object.assign(Error('AI provider unavailable. Check model access, quota and configuration.'),{status:502});
  return (await response.json()).choices?.[0]?.message;
 }

@@ -9,7 +9,7 @@ export default function TravelBuddy({city,weather,location}){
   const c=new AbortController();request.current=c;const timer=setTimeout(()=>c.abort('timeout'),60000);setBusy(true);setError('');setAnswer('');
   try{
    const res=await fetch(process.env.REACT_APP_AGENT_URL||'/api/travel-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,location:location?{lat:location.lat,lng:location.lng,label:city}:null}),signal:c.signal});
-   const data=await res.json().catch(()=>({}));if(!res.ok||typeof data.answer!=='string')throw Error(data.message||'Pip’s chat is unavailable right now. You can still use the travel tips.');
+   const data=await res.json().catch(()=>({}));if(!res.ok||typeof data.answer!=='string'){if(request.current===c&&res.status===503){setError('Pip’s chat is not available yet. You can still use the travel tips.');return;}if(request.current===c&&res.status===429){setError('Pip is busy. Try again in a minute.');return;}throw Error('Chat unavailable');}
    if(request.current===c){setAnswer(data.answer);}
   }catch(e){if(request.current===c)setError(c.signal.reason==='timeout'?'The assistant timed out. Try again.':'Pip’s chat is unavailable right now. Try the travel tips above.');}
   finally{clearTimeout(timer);if(request.current===c){setBusy(false);request.current=null;}}
