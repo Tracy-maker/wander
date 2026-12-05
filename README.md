@@ -63,3 +63,9 @@ Things to do now prioritizes mapped free admission, with strict free/paid/unknow
 
 ### My trip
 Save food, attractions and events in a local-only travel notebook. Plan dated stops, manually reorder or arrange by nearest straight-line distance, and open Google Maps routes where coordinates are available. Event dates are validated; exact schedule still requires organizer confirmation. Budget is manually entered in one currency, with integer minor units and no automatic FX conversion. Weather-aware attraction sorting uses the current destination forecast and known indoor/outdoor category, preserves free-first and explicit distance/rating order. No login or account is required. Browser storage is not synced or backed up.
+
+### Place card illustrations
+Real listing photographs always take priority. Missing or failed images use original local SVG cartoon illustrations selected by cuisine or attraction category. Every fallback is labeled Illustration and links to real place photos; no illustration represents the actual restaurant, menu or landmark. The artwork needs no external image service.
+
+### Navigation and scroll behavior
+Home features appear as one ordered row on desktop and as a horizontal swipe strip on mobile. Route transitions respect reduced motion, and new pages start at the top. Food and Things to do use a single document scroll, a sticky desktop map, and opt-in map dragging/touch zoom. Wheel scrolling is always reserved for the page. Map markers and zoom buttons remain usable in either mode.
