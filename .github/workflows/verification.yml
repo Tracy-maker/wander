@@ -1,0 +1,46 @@
+name: WanderWhiz verification
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install application dependencies
+        run: npm ci
+      - name: Run unit and server tests
+        run: |
+          mkdir -p test-reports
+          set -o pipefail
+          npm run test:unit | tee test-reports/unit.tap
+      - name: Build React application
+        run: npm run build
+      - name: Install browser tooling
+        run: |
+          npm install --prefix tests/browser --no-package-lock
+          cd tests/browser
+          npx playwright install --with-deps chromium
+      - name: Start built application and run browser regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          AGENT_ENABLED=false node server/index.mjs > test-reports/server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat test-reports/server.log' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/api/health
+          npm run test:browser | tee test-reports/browser.tap
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wanderwhiz-test-reports
+          path: test-reports/

@@ -1,102 +1,25 @@
-import React, { useState } from "react";
-import Current from "../components/Current/Current";
-import Forecast from "../components/Forecast/Forecast";
-import p1 from "../../assets/background1.jpg";
-import getDailyForecast from "../../utils/getDailyForecast/getDailyForecast";
-import getCurrentWeather from "../../utils/getWeather/getCurrentWeather";
-import LoadingPage from "./LoadingPage";
-import LocationSearch from "../components/LocationSearch/LocationSearch";
-import Loading from "../components/Loading";
-
-const Weather = () => {
-  const [currentWeather, setCurrentWeather] = useState(null);
-  const [forecast, setForecast] = useState(null);
-  // eslint-disable-next-line no-unused-vars
-  const [currentCity, setCurrentCity] = useState("Unknown Location");
-  const [loading, setLoading] = useState(false);
-
-  const handleOnSearchChange = (selectedOption) => {
-    if (selectedOption && selectedOption.value) {
-      const coordinates = selectedOption.value.split(" ");
-      if (coordinates.length === 2) {
-        const [lat, lon] = coordinates;
-        fetchWeatherForLocation(lat, lon);
-      } else {
-        console.error("Invalid coordinates format:", selectedOption.value);
-      }
-    }
-  };
-
-  const handleCurrentLocationClick = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const { latitude, longitude } = position.coords;
-          fetchWeatherForLocation(latitude, longitude, true);
-        },
-        (error) => {
-          console.error("Error fetching location:", error);
-          alert("Unable to retrieve your location.");
-        }
-      );
-    } else {
-      alert("Geolocation is not supported by your browser.");
-    }
-  };
-
-  const fetchWeatherForLocation = (lat, lon) => {
-    setLoading(true);
-    Promise.all([getCurrentWeather(lat, lon), getDailyForecast(lat, lon)])
-      .then(([currentWeatherResponse, forecastResponse]) => {
-        if (currentWeatherResponse && forecastResponse) {
-          const city = currentWeatherResponse.name || "Unknown Location";
-          setCurrentWeather({
-            city: city,
-            ...currentWeatherResponse,
-          });
-          setForecast({ city: city, ...forecastResponse });
-          setCurrentCity(city);
-        }
-      })
-      .catch((err) => {
-        console.log(err);
-        alert(
-          "There was an error fetching the weather data. Please try again."
-        );
-      })
-      .finally(() => setLoading(false));
-  };
-
-  if (loading) {
-    return <LoadingPage />;
-  }
-
-  return (
-    <div
-      className="min-h-screen w-screen flex flex-col justify-center items-center bg-cover bg-center relative overflow-y-auto"
-      style={{ backgroundImage: `url(${p1})` }}
-    >
-      <div className="flex flex-col md:flex-row w-full max-w-6xl items-center justify-between space-y-6 md:space-y-0 md:space-x-8 sm:mt-16">
-        {" "}
-        {/* Reduced margin-top */}
-        <div className="w-full md:w-1/3">
-          <LocationSearch
-            onSearchChange={handleOnSearchChange}
-            onCurrentLocationClick={handleCurrentLocationClick}
-          />
-        </div>
-        <div className="w-full md:w-2/3 bg-white bg-opacity-90 rounded-2xl shadow-xl p-1 text-gray-800">
-          {currentWeather ? <Current data={currentWeather} /> : <Loading />}
-        </div>
-      </div>
-
-      <div className="w-full max-w-4xl mt-4">
-        <div className="bg-white bg-opacity-90 rounded-2xl shadow-xl p-1">
-          {forecast ? <Forecast data={forecast} /> : <Loading />}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default Weather;
+import React,{useEffect,useRef,useState} from 'react';
+import {DEFAULT_CENTER,coordinate} from '../../utils/mapData.mjs';
+import {searchCities} from '../../utils/mapProviders.mjs';
+import {fetchWeather} from '../../utils/travelWeather.mjs';
+import {describeWeather,packingTips} from '../../utils/weatherData.mjs';
+import TravelBuddy from '../components/TravelBuddy/TravelBuddy';
+import '../../wander.css';
+const initial={...DEFAULT_CENTER,label:'Melbourne, Australia (default)'};
+const value=(n,suffix='')=>n===null||n===undefined?'—':`${Math.round(n)}${suffix}`;
+export default function Weather(){
+ const [location,setLocation]=useState(initial),[weather,setWeather]=useState(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(true),[query,setQuery]=useState(''),[results,setResults]=useState([]),[searching,setSearching]=useState(false);
+ const geo=useRef(0),search=useRef(null),live=useRef(true);
+ useEffect(()=>{live.current=true;return()=>{live.current=false;geo.current++;search.current?.abort();};},[]);
+ useEffect(()=>{const c=new AbortController();const timeout=setTimeout(()=>c.abort('timeout'),15000);setBusy(true);setError('');setWeather(null);fetchWeather(location,c.signal).then(w=>{if(!c.signal.aborted)setWeather(w);}).catch(e=>{if(!c.signal.aborted||c.signal.reason==='timeout')setError(c.signal.reason==='timeout'?'Weather request timed out.':e.message);}).finally(()=>{clearTimeout(timeout);if(!c.signal.aborted||c.signal.reason==='timeout')setBusy(false);});return()=>{clearTimeout(timeout);c.abort();};},[location]);
+ function locate(){const id=++geo.current;if(!navigator.geolocation){setStatus('Location is not available. Search for a city instead.');return;}setStatus('Finding your location…');navigator.geolocation.getCurrentPosition(p=>{if(!live.current||id!==geo.current)return;const point=coordinate(p.coords.latitude,p.coords.longitude);if(point){setLocation({...point,label:'Current location'});setStatus('Location selected.');}else setStatus('Invalid location. Search for a city.');},()=>{if(live.current&&id===geo.current)setStatus('Location unavailable. Search for a city instead.');},{timeout:10000,maximumAge:60000});}
+ function select(city){geo.current++;setLocation(city);setStatus('');setResults([]);}
+ async function find(e){e.preventDefault();search.current?.abort();const c=new AbortController();search.current=c;setSearching(true);setStatus('');setResults([]);const timer=setTimeout(()=>c.abort('timeout'),12000);try{const cities=await searchCities(query,c.signal);if(c.signal.aborted)return;if(cities.length===1)select(cities[0]);else if(cities.length)setResults(cities);else setStatus('No city found. Try another name or coordinates.');}catch(e){if(!c.signal.aborted||c.signal.reason==='timeout')setStatus(c.signal.reason==='timeout'?'Search timed out.':e.message);}finally{clearTimeout(timer);if(search.current===c&&live.current)setSearching(false);}}
+ const current=weather?.current,condition=describeWeather(current?.code);
+ return <main className="ww-page ww-weather"><div className="ww-shell"><header className="ww-heading"><div><span className="ww-kicker">TRAVEL FORECAST</span><h1>Chase the sunshine.</h1><p>Know what to pack, wherever the day takes you.</p></div></header>
+ <section className="ww-panel ww-search"><form onSubmit={find}><input aria-label="City or coordinates" placeholder="Search a city or coordinates" value={query} onChange={e=>setQuery(e.target.value)} required/><button disabled={searching}>{searching?'Searching…':'Search'}</button><button className="ww-secondary" type="button" onClick={locate}>◎ Current location</button></form>{status&&<p role="status">{status}</p>}{results.length>0&&<div className="ww-results">{results.map((c,i)=><button type="button" key={c.label+i} onClick={()=>select(c)}>{c.label}</button>)}</div>}</section>
+ <div className="ww-weather-grid"><section className="ww-weather-hero"><span className="ww-kicker">CURRENT WEATHER</span><h2>{location.label}</h2>{busy?<p role="status">Getting the latest forecast…</p>:error?<div role="alert"><p>{error}</p><button onClick={()=>setLocation({...location})}>Try again</button></div>:current&&<><div className="ww-weather-main"><span className="ww-weather-icon" aria-hidden="true">{current.isDay?condition.icon:current.code===0?'☾':condition.icon}</span><strong>{value(current.temperature,'°')}</strong><div>{condition.label}<small>Feels like {value(current.feelsLike,'°C')}</small></div></div><div className="ww-metrics"><span>Humidity <b>{value(current.humidity,'%')}</b></span><span>Wind <b>{value(current.wind,' km/h')}</b></span><span>Rain today <b>{value(weather.days[0]?.rain,'%')}</b></span></div><p className="ww-small">Local forecast · {weather.timezone} · {current.time?.replace('T',' ')}</p></>}</section>
+ <TravelBuddy city={location.label} weather={weather} location={location}/></div>
+ {weather&&<><section className="ww-panel ww-forecast"><h2>Your next 7 days</h2><div className="ww-forecast-grid">{weather.days.map((d,i)=><article key={d.date}><b>{i===0?'Today':new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'UTC'}).format(new Date(d.date+'T12:00:00Z'))}</b><span aria-label={describeWeather(d.code).label}>{describeWeather(d.code).icon}</span><strong>{value(d.high,'°')} <small>{value(d.low,'°')}</small></strong><small>Rain {value(d.rain,'%')}</small></article>)}</div></section><section className="ww-panel ww-packing"><h2>Pack a little smarter</h2>{packingTips(weather).map(t=><p key={t}>✓ {t}</p>)}<small>Forecast source: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>. Forecasts are not official emergency alerts.</small></section></>}
+ </div></main>;
+}

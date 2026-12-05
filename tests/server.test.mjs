@@ -1,0 +1,10 @@
+import {test,before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createServer} from 'node:net';
+let child,base;
+before(async()=>{const temp=createServer();await new Promise(r=>temp.listen(0,'127.0.0.1',r));const port=temp.address().port;await new Promise(r=>temp.close(r));base='http://127.0.0.1:'+port;const env={...process.env,PORT:String(port),HOST:'127.0.0.1',AGENT_ENABLED:'false',OPENAI_API_KEY:'',OPENAI_MODEL:''};child=spawn(process.execPath,['server/index.mjs'],{env,stdio:'pipe'});await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Server startup timed out')),5000);child.once('error',e=>{clearTimeout(timer);reject(e);});child.once('exit',code=>{clearTimeout(timer);reject(Error('Server exited: '+code));});child.stdout.on('data',s=>{if(String(s).includes('listening')){clearTimeout(timer);resolve();}});});});
+after(()=>{child?.kill();});
+test('real server starts and health responds',async()=>{const res=await fetch(base+'/api/health');assert.equal(res.status,200);assert.deepEqual(await res.json(),{ok:true,aiConfigured:false});});
+test('disabled AI returns a useful response and no external call',async()=>{const res=await fetch(base+'/api/travel-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"question":"test"}'});assert.equal(res.status,503);assert.match((await res.json()).message,/disabled/);});
+test('unknown API and unsupported methods return errors',async()=>{assert.equal((await fetch(base+'/api/unknown')).status,404);assert.equal((await fetch(base+'/api/travel-agent')).status,405);});

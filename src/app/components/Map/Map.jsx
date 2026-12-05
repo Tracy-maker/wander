@@ -1,71 +1,27 @@
-import React from "react";
-import GoogleMapReact from "google-map-react";
-import { FaMapMarkerAlt, FaStar } from "react-icons/fa";
-import { APP_GOOGLE_MAPS_API_KEY } from "../../../config";
+import React, { useEffect, useState } from 'react';
+import { MapContainer, TileLayer, CircleMarker, Tooltip, Popup, useMap, useMapEvents } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
 
-const Map = ({ setCoords, setChildClicked, setBounds, coords, places }) => {
-  const isDesktop = window.matchMedia("(min-width: 600px)").matches;
-
-  // Fallback center coordinates if `coords` is undefined
-  const defaultCoords = { lat: 0, lng: 0 };
-
-  return (
-    <div className="h-[87vh] w-full">
-      <GoogleMapReact
-        bootstrapURLKeys={{ key: APP_GOOGLE_MAPS_API_KEY }}
-        center={coords || defaultCoords} // Provide default if coords are not available
-        defaultZoom={14}
-        margin={[50, 50, 50, 50]}
-        options={{ disableDefaultUI: true, zoomControl: true }}
-        onChange={(e) => {
-          setCoords({ lat: e.center.lat, lng: e.center.lng });
-          setBounds({ ne: e.marginBounds.ne, sw: e.marginBounds.sw });
-        }}
-        onChildClick={(child) => {
-          setChildClicked(child);
-        }}
-      >
-        {places.length &&
-          places.map((place, i) => (
-            <div
-              key={i}
-              className="absolute transform -translate-x-1/2 -translate-y-1/2 z-10 hover:z-20"
-              lat={Number(place.latitude)}
-              lng={Number(place.longitude)}
-            >
-              {!isDesktop ? (
-                <FaMapMarkerAlt className="text-blue-500 text-2xl" />
-              ) : (
-                <div className="bg-white p-2 rounded-lg shadow-lg flex flex-col items-center">
-                  <h2 className="text-xs font-semibold text-gray-700">
-                    {place.name}
-                  </h2>
-                  <img
-                    className="w-20 h-20 object-cover mt-2"
-                    src={
-                      place?.photo?.images?.large?.url
-                        ? place.photo.images.large.url
-                        : "https://via.placeholder.com/150"
-                    }
-                    alt={place.name}
-                  />
-                  <div className="flex items-center justify-center mt-1">
-                    {Array.from({ length: Math.round(place.rating) }).map(
-                      (_, index) => (
-                        <FaStar
-                          key={index}
-                          className="text-yellow-500 text-sm"
-                        />
-                      )
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-      </GoogleMapReact>
-    </div>
-  );
-};
-
-export default Map;
+function MapEvents({ target, onMove }) {
+  const map = useMap();
+  useEffect(() => { map.setView([Math.max(-85,Math.min(85,target.lat)),target.lng],14); }, [map,target]);
+  useMapEvents({ moveend(event) { const p=event.target.getCenter(); onMove({lat:p.lat,lng:((p.lng+180)%360+360)%360-180}); } });
+  useEffect(() => {
+    const element=map.getContainer();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer=new ResizeObserver(()=>map.invalidateSize({pan:false}));
+    observer.observe(element); return ()=>observer.disconnect();
+  },[map]);
+  return null;
+}
+export default function Map({target, onMove, userLocation, places, selectedId, onSelect}) {
+  const [tileError,setTileError]=useState(false);
+  return <div className="relative w-full h-[480px] lg:h-[72vh] rounded-xl overflow-hidden border border-gray-200" aria-label="Interactive places map">
+    <MapContainer center={[target.lat,target.lng]} zoom={14} maxBounds={[[-85,-180],[85,180]]} scrollWheelZoom className="h-full w-full" style={{height:'100%',width:'100%',zIndex:0}}>
+      <TileLayer url={process.env.REACT_APP_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'} attribution={process.env.REACT_APP_MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'} maxZoom={19} eventHandlers={{tileerror:()=>setTileError(true),load:()=>setTileError(false)}}/>
+      <MapEvents target={target} onMove={onMove}/>
+      {userLocation && <CircleMarker center={[userLocation.lat,userLocation.lng]} radius={9} pathOptions={{color:'#fff',fillColor:'#276a65',fillOpacity:1,weight:3}}><Tooltip>Your location</Tooltip></CircleMarker>}
+      {places.map(p=><CircleMarker key={p.id} center={[p.latitude,p.longitude]} radius={p.id===selectedId?11:7} pathOptions={{color:p.id===selectedId?'#276a65':'#ffffff',fillColor:p.id===selectedId?'#276a65':'#e57d65',fillOpacity:0.95,weight:2}} eventHandlers={{click:()=>onSelect(p.id)}}><Tooltip>{p.name}</Tooltip><Popup><strong>{p.name}</strong><br/>{p.rating===null?'Rating unavailable':`${p.rating} / 5`}</Popup></CircleMarker>)}
+    </MapContainer>{tileError&&<p role="status" className="absolute bottom-8 left-3 right-3 z-10 bg-white p-2 rounded-lg text-sm text-gray-700">Some map tiles could not load. You can still search the area and use the place list.</p>}
+  </div>;
+}
