@@ -1,0 +1,6 @@
+import React,{createContext,useContext,useState,useEffect} from 'react';
+import {STORAGE,sanitizeTrip,emptyTrip,toggleSaved} from '../../utils/tripPlan.mjs';
+const TripContext=createContext(null);
+export function TripProvider({children}){const [trip,setTrip]=useState(()=>{try{return sanitizeTrip(JSON.parse(localStorage.getItem(STORAGE)));}catch{return emptyTrip();}}),[storageError,setStorageError]=useState(false);useEffect(()=>{try{localStorage.setItem(STORAGE,JSON.stringify(trip));setStorageError(false);}catch{setStorageError(true);}},[trip]);return <TripContext.Provider value={{trip,setTrip,storageError}}>{children}</TripContext.Provider>;}
+export const useTrip=()=>useContext(TripContext);
+export function SavePlace({item}){const {trip,setTrip}=useTrip();if(!item)return null;const saved=trip.saved.some(x=>x.id===item.id);return <button type="button" className="ww-save-button" aria-pressed={saved} aria-label={(saved?'Unsave ':'Save ')+item.name} disabled={!saved&&trip.saved.length>=200} onClick={()=>setTrip(t=>toggleSaved(t,item))}>{saved?'♥ Saved':'♡ Save'}</button>;}
