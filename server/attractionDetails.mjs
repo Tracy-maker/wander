@@ -11,9 +11,10 @@ export function mergeOsmTags(p,t){
  return {...p,admission:cost,admissionSource:cost==='unknown'?null:'OpenStreetMap fee tag',feeChecked:t['check_date:fee']||t.check_date||null,hours:plain(t.opening_hours)||p.hours,website:safeLink(t.website||t['contact:website'])||p.website,address:address||p.address,wikidata:/^Q\d+$/.test(t.wikidata||'')?t.wikidata:p.wikidata,landmark:Boolean(t.wikidata||t.wikipedia||p.landmark),kind:t.tourism||t.leisure||t.historic||p.kind};
 }
 export function wikidataFile(entity){const claims=entity?.claims?.P18||[];return commonsFile(claims.find(c=>c.rank==='preferred'&&typeof c.mainsnak?.datavalue?.value==='string')?.mainsnak.datavalue.value||claims.find(c=>c.rank!=='deprecated'&&typeof c.mainsnak?.datavalue?.value==='string')?.mainsnak.datavalue.value);}
-export function licensedPhoto(page){const info=page?.imageinfo?.[0],m=info?.extmetadata||{},license=plain(m.LicenseShortName?.value),author=plain(m.Artist?.value),url=safeLink(info?.thumburl||info?.url),source=safeLink(info?.descriptionurl),licenseUrl=safeLink(m.LicenseUrl?.value);if(!url||!source||!author||!/^https:\/\/upload\.wikimedia\.org\//.test(url)||!/^https:\/\/commons\.wikimedia\.org\//.test(source)||!(/^(CC BY(?:-SA)?\b|CC0\b|Public domain\b)/i.test(license)))return null;return {url,source,author,license,licenseUrl};}
+export function licensedPhoto(page){const info=page?.imageinfo?.[0],m=info?.extmetadata||{},license=plain(m.LicenseShortName?.value),author=plain(m.Artist?.value),url=safeLink(info?.thumburl||info?.url),source=safeLink(info?.descriptionurl),licenseUrl=safeLink(m.LicenseUrl?.value);if(!url||!source||!author||!/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(url)||!/^https:\/\/commons\.wikimedia\.org\//.test(source)||!(/^(CC BY(?:-SA)?\b|CC0\b|Public domain\b)/i.test(license)))return null;return {url,source,author,license,licenseUrl};}
 const detailCache=new Map();
 export async function enrichAttractions(rows){
+ for(const [k,v] of detailCache)if(v.until<Date.now())detailCache.delete(k);
  const input=rows.slice(0,30),lookup=new Map();
  for(const p of input){const id=identity(p);if(id)lookup.set(p.id,id);}
  const groups=['node','way','relation'];const fresh=new Map();
