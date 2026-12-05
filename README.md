@@ -16,7 +16,7 @@ Open `http://localhost:3000`. Home, Weather, Explore and World Clock are availab
 
 ## Explore nearby places
 
-The Explore page uses Leaflet with OpenStreetMap tiles, not Google Maps. It attempts browser geolocation and offers an explicit Current Location button, city search, or manual latitude/longitude. HTTPS or localhost is required for browser geolocation. Select **Search this area** to load named restaurants, hotels or attractions from the viewed area; panning does not generate automatic paid or high-volume requests.
+The Explore page uses Leaflet with OpenStreetMap tiles, not Google Maps. It attempts browser geolocation and offers an explicit Current Location button, city search, or manual latitude/longitude. HTTPS or localhost is required for browser geolocation. Named restaurants load automatically for the default area, granted location or selected city; category changes also refresh listings. Panning still requires **Search this area** to avoid high-volume requests. If the provider fails, retry or open the external Google Maps search. No listings are fabricated.
 
 The default place-data service is [Private.coffee Overpass](https://overpass.kumi.systems/), querying [OpenStreetMap](https://www.openstreetmap.org/copyright). It permits app use but is an external community service, so availability and completeness are not guaranteed. Use a dedicated approved provider for production traffic. Its terms and privacy policy are linked in the app. Map and place requests reveal the viewed area to the providers. You can configure `REACT_APP_MAP_OVERPASS_URL` or set it to `disabled`. Legacy Travel Advisor configuration is supported, but do not embed unrestricted or secret provider credentials in a public client build. For production, put credentialed requests behind a controlled backend. OpenStreetMap does not provide review scores; ratings are not invented. A rating filter can therefore return no results.
 
@@ -24,7 +24,7 @@ City search first uses a small built-in list, then Open-Meteo geocoding (or an e
 
 ## World clock
 
-Sixteen fixed major cities use IANA time zones and the browser's internationalization APIs. Clocks update every second; an approximate solar illumination layer updates each minute, distinguishing daylight, twilight and night according to geographic coordinates, not fixed local clock hours. The offline land outline uses public-domain Natural Earth 1:110m geometry. The solar calculation is approximate and not for navigation. No location permission or mapping service is required for this page.
+A personal clock board lets users set one home city and save up to six favorites on the current device (no account required). City search uses IANA zones from Open-Meteo geocoding for unfamiliar cities. Each saved city shows current forecast conditions, refreshed every 15 minutes while the page is open. Sixteen fixed major cities use IANA time zones and the browser's internationalization APIs. Clocks update every second; an approximate solar illumination layer updates each minute, distinguishing daylight, twilight and night according to geographic coordinates, not fixed local clock hours. The offline land outline uses public-domain Natural Earth 1:110m geometry. The solar calculation is approximate and not for navigation. No location permission or mapping service is required for this page.
 
 ## Pip, the travel buddy
 
