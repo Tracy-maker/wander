@@ -1,5 +1,5 @@
 import {WORLD_CITIES} from './worldTime.mjs';
-import {validCity,findClockCities} from './cityPreferences.mjs';
+import {validCity} from './cityPreferences.mjs';
 import {distanceKm} from './discovery.mjs';
 const extra=[
  ['Yokohama','Asia/Tokyo',35.4437,139.6380],['Kamakura','Asia/Tokyo',35.3192,139.5467],['Osaka','Asia/Tokyo',34.6937,135.5023],['Kyoto','Asia/Tokyo',35.0116,135.7681],['Nara','Asia/Tokyo',34.6851,135.8048],['Kobe','Asia/Tokyo',34.6901,135.1956],['Nagoya','Asia/Tokyo',35.1815,136.9066],['Fukuoka','Asia/Tokyo',33.5904,130.4017],['Sapporo','Asia/Tokyo',43.0618,141.3545],
@@ -13,7 +13,7 @@ export function cityNearPoint(point){const found=[...EVENT_CITIES].sort((a,b)=>d
 export function nearbyCity(city){const country=city.country||countryForZone(city.zone);return EVENT_CITIES.filter(c=>c.name!==city.name&&distanceKm(city,c)>8&&distanceKm(city,c)<=180&&(country?countryForZone(c.zone)===country:c.zone===city.zone)).sort((a,b)=>distanceKm(city,a)-distanceKm(city,b))[0]||null;}
 export function initialEventCity(zone){return EVENT_CITIES.find(c=>c.zone===zone)||null;}
 export function normalizeEventCity(city){const c=validCity(city);return c?{...c,country:typeof city.country==='string'&&/^[A-Z]{2}$/.test(city.country)?city.country:countryForZone(c.zone)}:null;}
-export async function searchEventCities(query,signal){const q=query.trim().toLowerCase();if(!q)return [];const local=EVENT_CITIES.filter(c=>c.name.toLowerCase().includes(q));if(local.length)return local.map(normalizeEventCity);return (await findClockCities(query,signal)).map(normalizeEventCity).filter(Boolean);}
+export async function searchEventCities(query,signal){const q=query.trim().toLowerCase();if(!q)return [];const local=EVENT_CITIES.filter(c=>c.name.toLowerCase().includes(q));if(local.length)return local.map(normalizeEventCity);const p=new URLSearchParams({name:query.trim(),count:'8',language:'en',format:'json'});const res=await fetch('https://geocoding-api.open-meteo.com/v1/search?'+p,{signal});if(!res.ok)throw Error('City lookup unavailable.');const d=await res.json();return (d.results||[]).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code})).filter(Boolean);}
 export function localDate(zone,now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function addDays(date,days){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
 export const eventSearchUrl=(city,from,to)=>'https://www.google.com/search?q='+encodeURIComponent(city.name+' events '+from+' to '+to);
