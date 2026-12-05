@@ -1,5 +1,5 @@
 import React, {useEffect,useMemo,useState} from 'react';
-import {WORLD_CITIES,solarPosition,solarAltitude,daylight,project,clock,shadePaths} from '../../utils/worldTime.mjs';
+import {solarPosition,solarAltitude,daylight,project,clock,shadePaths} from '../../utils/worldTime.mjs';
 import CityClockPreferences from '../components/CityClockPreferences/CityClockPreferences';
 import {CITY_STORAGE,cityKey,sanitizePreferences} from '../../utils/cityPreferences.mjs';
 import worldLand from '../../assets/world-land.svg';
@@ -15,7 +15,7 @@ export default function TimeDisplay(){
  const minute=Math.floor(now.getTime()/60000);
  const sun=useMemo(()=>solarPosition(new Date(minute*60000)),[minute]);
  const shade=useMemo(()=>shadePaths(sun),[sun]);
- const allCities=useMemo(()=>Array.from(new Map([...WORLD_CITIES,preferences.home,...preferences.favorites].map(c=>[cityKey(c),c])).values()),[preferences]);
+ const allCities=useMemo(()=>Array.from(new Map([preferences.home,...preferences.favorites].map(c=>[cityKey(c),c])).values()),[preferences]);
  const cities=allCities.map(c=>({...c,...clock(now,c.zone),light:daylight(solarAltitude(c.lat,c.lng,sun))}));
  const active=cities.find(c=>c.name===selected)||cities[0];
  const [sx,sy]=project(sun.declination*180/Math.PI,sun.longitude);
@@ -32,7 +32,6 @@ export default function TimeDisplay(){
  <circle cx={sx} cy={sy} r="12" fill="#ffe39b" opacity=".7"/><circle cx={sx} cy={sy} r="5" fill="#ffe39b"/>
  {cities.map(c=>{const [x,y]=project(c.lat,c.lng);return <g key={c.name} role="button" tabIndex={0} aria-label={c.name+' '+c.time+', '+c.light} aria-pressed={selected===c.name} onClick={()=>setSelected(c.name)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(c.name);}}} style={{cursor:'pointer'}}><circle cx={x} cy={y} r="12" fill="transparent"/><circle cx={x} cy={y} r={selected===c.name?7:4.5} fill={c.light==='Night'?'#e1e6ff':'#f5ae4d'} stroke={selected===c.name?'#e86d54':'white'} strokeWidth={selected===c.name?3:1.5}/>{selected===c.name&&<circle cx={x} cy={y} r="12" fill="none" stroke="#e86d54" strokeWidth="1.5"/>}{(labels[c.name]||selected===c.name)&&<text x={x+(labels[c.name]||[8,-10])[0]} y={y+(labels[c.name]||[8,-10])[1]} textAnchor={(labels[c.name]||[8,-10])[0]<0?'end':'start'} fontSize="12" fontWeight="700" fill={c.light==='Night'?'#ffffff':'#173f43'} stroke={c.light==='Night'?'#233c59':'#e9f4ef'} strokeWidth="2.3" paintOrder="stroke" pointerEvents="none">{c.name} {c.time.slice(0,5)}</text>}</g>})}</g></svg>
  <div className="ww-map-legend"><span><i style={{background:'#a6cfc1'}}/> Daylight</span><span><i style={{background:'#b7808e'}}/> Twilight</span><span><i style={{background:'#243658'}}/> Night</span><small>Approximate solar illumination · Natural Earth</small></div></section>
- <aside className={'ww-city-spotlight '+(active.light==='Night'?'ww-night':'')}><span className="ww-kicker">CITY SPOTLIGHT</span><div className="ww-orb">{symbols[active.light]}</div><h2>{active.name}</h2><strong>{active.time}</strong><p>{active.date} · {active.offset}</p><span className="ww-pill">{active.light}</span><p className="ww-small">Select a city on the map or below to explore its local time.</p></aside></div>
- <div className="ww-city-grid">{cities.map(c=><button type="button" key={c.name} aria-pressed={selected===c.name} onClick={()=>setSelected(c.name)} className={'ww-city '+(c.light==='Night'?'ww-night':'')+(selected===c.name?' ww-active':'')}><span className="ww-city-label"><b>{c.name}</b><span aria-label={c.light}>{symbols[c.light]}</span></span><strong>{c.time.slice(0,5)}</strong><small>{c.date} · {c.offset}</small></button>)}</div>
+ <aside className={'ww-city-spotlight '+(active.light==='Night'?'ww-night':'')}><span className="ww-kicker">CITY SPOTLIGHT</span><div className="ww-orb">{symbols[active.light]}</div><h2>{active.name}</h2><strong>{active.time}</strong><p>{active.date} · {active.offset}</p><span className="ww-pill">{active.light}</span><p className="ww-small">Select a saved city on the map or in your personal clock board.</p></aside></div>
  </div></main>;
 }
