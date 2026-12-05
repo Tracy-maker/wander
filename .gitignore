@@ -19,3 +19,4 @@ tailwind.config.js
 .idea/
 .vscode/
 .history/
+/test-reports/
