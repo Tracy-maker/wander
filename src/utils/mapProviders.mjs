@@ -60,22 +60,17 @@ export async function searchCities(query, signal) {
   if (local.length || !q) return local;
   if (cityCache.has(q.toLowerCase())) return cityCache.get(q.toLowerCase());
   let result = [];
-  if (geocoder) {
-    const url = new URL(geocoder);
-    url.searchParams.set('q',q); url.searchParams.set('format','jsonv2'); url.searchParams.set('limit','5');
-    const data = await json(url,{signal});
-    if (!Array.isArray(data)) throw Error('City search returned an invalid response.');
-    result = data.flatMap(row => {const p=coordinate(row.lat,row.lon);return p && row.display_name ? [{...p,label:row.display_name}] : [];});
-  } else if (process.env.REACT_APP_GEO_API_URL && process.env.REACT_APP_RAPIDAPI_KEY) {
-    const base=process.env.REACT_APP_GEO_API_URL.replace(/\/$/,'');
-    const data=await json(`${base}/cities?${new URLSearchParams({namePrefix:q,limit:'5'})}`,{signal,headers:{'x-rapidapi-key':process.env.REACT_APP_RAPIDAPI_KEY,'x-rapidapi-host':process.env.REACT_APP_RAPIDAPI_HOST}});
-    result=(data.data||[]).flatMap(row=>{const p=coordinate(row.latitude,row.longitude);return p?[{...p,label:`${row.name}, ${row.countryCode}`}]:[];});
-  }
-  else {
-    const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
-    url.searchParams.set('name', q); url.searchParams.set('count','5'); url.searchParams.set('language','en'); url.searchParams.set('format','json');
+  // Use the global key-free city service before legacy configured services.
+  try{
+    const url=new URL('https://geocoding-api.open-meteo.com/v1/search');
+    url.searchParams.set('name',q);url.searchParams.set('count','8');url.searchParams.set('language','en');url.searchParams.set('format','json');
     const data=await json(url,{signal});
-    result=(data.results||[]).flatMap(row=>{const p=coordinate(row.latitude,row.longitude);return p?[{...p,label:[row.name,row.admin1,row.country].filter(Boolean).join(', ')}]:[];});
+    result=(data.results||[]).flatMap(row=>{const point=coordinate(row.latitude,row.longitude);return point?[{...point,label:[row.name,row.admin1,row.country].filter(Boolean).join(', ')}]:[];});
+  }catch(error){if(signal?.aborted||!geocoder)throw error;}
+  if(!result.length&&geocoder){
+    const url=new URL(geocoder);url.searchParams.set('q',q);url.searchParams.set('format','jsonv2');url.searchParams.set('limit','5');
+    const data=await json(url,{signal});if(!Array.isArray(data))throw Error('City search returned invalid data.');
+    result=data.flatMap(row=>{const point=coordinate(row.lat,row.lon);return point&&row.display_name?[{...point,label:row.display_name}]:[];});
   }
   if (cityCache.size >= 50) cityCache.delete(cityCache.keys().next().value);
   cityCache.set(q.toLowerCase(),result);
