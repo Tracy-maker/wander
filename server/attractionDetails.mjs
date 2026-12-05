@@ -1,0 +1,37 @@
+import {safeLink} from '../src/utils/mapData.mjs';
+import {admissionFromFee} from '../src/utils/attractionGuide.mjs';
+const AGENT='WanderWhiz/1.0 (low-volume attraction guide; https://wander-liard.vercel.app)';
+const identity=p=>{const m=String(p.id).match(/^photon:([NWR]):(\d+)$/)||String(p.id).match(/^(node|way|relation)\/(\d+)$/);if(!m)return null;return {type:{N:'node',W:'way',R:'relation'}[m[1]]||m[1],id:m[2]};};
+const plain=s=>typeof s==='string'?s.replace(/<[^>]*>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&nbsp;/g,' ').trim().slice(0,250):'';
+const commonsFile=s=>typeof s==='string'&&s.trim()?'File:'+s.trim().replace(/^File:/i,'').replace(/_/g,' '):null;
+const fileKey=s=>commonsFile(s)?.toLowerCase();
+async function json(url){const r=await fetch(url,{headers:{'User-Agent':AGENT},signal:AbortSignal.timeout(4500)});if(!r.ok)throw Error('Attraction details unavailable');return r.json();}
+export function mergeOsmTags(p,t){
+ const cost=admissionFromFee(t.fee),address=[t['addr:housenumber'],t['addr:street'],t['addr:city'],t['addr:postcode']].filter(Boolean).join(' ');
+ return {...p,admission:cost,admissionSource:cost==='unknown'?null:'OpenStreetMap fee tag',feeChecked:t['check_date:fee']||t.check_date||null,hours:plain(t.opening_hours)||p.hours,website:safeLink(t.website||t['contact:website'])||p.website,address:address||p.address,wikidata:/^Q\d+$/.test(t.wikidata||'')?t.wikidata:p.wikidata,landmark:Boolean(t.wikidata||t.wikipedia||p.landmark),kind:t.tourism||t.leisure||t.historic||p.kind};
+}
+export function wikidataFile(entity){const claims=entity?.claims?.P18||[];return commonsFile(claims.find(c=>c.rank==='preferred'&&typeof c.mainsnak?.datavalue?.value==='string')?.mainsnak.datavalue.value||claims.find(c=>c.rank!=='deprecated'&&typeof c.mainsnak?.datavalue?.value==='string')?.mainsnak.datavalue.value);}
+export function licensedPhoto(page){const info=page?.imageinfo?.[0],m=info?.extmetadata||{},license=plain(m.LicenseShortName?.value),author=plain(m.Artist?.value),url=safeLink(info?.thumburl||info?.url),source=safeLink(info?.descriptionurl),licenseUrl=safeLink(m.LicenseUrl?.value);if(!url||!source||!author||!/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(url)||!/^https:\/\/commons\.wikimedia\.org\//.test(source)||!(/^(CC BY(?:-SA)?\b|CC0\b|Public domain\b)/i.test(license)))return null;return {url,source,author,license,licenseUrl};}
+const detailCache=new Map();
+export async function enrichAttractions(rows){
+ for(const [k,v] of detailCache)if(v.until<Date.now())detailCache.delete(k);
+ const input=rows.slice(0,30),lookup=new Map();
+ for(const p of input){const id=identity(p);if(id)lookup.set(p.id,id);}
+ const groups=['node','way','relation'];const fresh=new Map();
+ // Exact OSM object reads, not bulk area downloads. Cap and cache for this low-volume demo.
+ await Promise.all(groups.map(async type=>{const ids=[...new Set([...lookup.values()].filter(x=>x.type===type&&!detailCache.has(type+'/'+x.id)).map(x=>x.id))].slice(0,30);if(!ids.length)return;
+ try{const d=await json('https://api.openstreetmap.org/api/0.6/'+type+'s.json?'+type+'s='+ids.join(','));for(const e of d.elements||[]){if(e.type!==type||!ids.includes(String(e.id)))continue;const k=type+'/'+e.id;const tags=e.tags||{};fresh.set(k,tags);if(detailCache.size>=800)detailCache.delete(detailCache.keys().next().value);detailCache.set(k,{tags,until:Date.now()+86400000});}}catch{} }));
+ let places=input.map(p=>{const id=lookup.get(p.id);const k=id&&id.type+'/'+id.id;const t=k&&(fresh.get(k)||detailCache.get(k)?.tags);return t?mergeOsmTags(p,t):p;});
+ for(const [k,v] of detailCache)if(v.until<Date.now())detailCache.delete(k);
+ const ids=[...new Set(places.map(p=>p.wikidata).filter(id=>/^Q\d+$/.test(id||'')))].slice(0,25);
+ if(!ids.length)return places;
+ try{
+  const data=await json('https://www.wikidata.org/w/api.php?'+new URLSearchParams({action:'wbgetentities',ids:ids.join('|'),props:'claims|descriptions',languages:'en',format:'json'}));
+  const entities=data.entities||{},images=new Map();for(const id of ids){const f=wikidataFile(entities[id]);if(f)images.set(id,f);}
+  places=places.map(p=>({...p,summary:plain(entities[p.wikidata]?.descriptions?.en?.value)||p.summary}));
+  const titles=[...new Set(images.values())];if(!titles.length)return places;
+  const d=await json('https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({action:'query',titles:titles.join('|'),prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'Artist|LicenseShortName|LicenseUrl',format:'json'}));
+  const photos=new Map(Object.values(d.query?.pages||{}).flatMap(p=>{const photo=licensedPhoto(p);return photo?[[fileKey(p.title),photo]]:[];}));
+  return places.map(p=>({...p,guidePhoto:photos.get(fileKey(images.get(p.wikidata)))||p.guidePhoto}));
+ }catch{return places;}
+}
