@@ -10,7 +10,7 @@ const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Tests must run against a local server.');
 const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
 const forecast={timezone:'Australia/Melbourne',current:{time:'2026-12-06T09:00',temperature_2m:19,apparent_temperature:18,relative_humidity_2m:60,weather_code:61,wind_speed_10m:20,is_day:1},daily:{time:['2026-12-06','2026-12-07'],temperature_2m_max:[22,25],temperature_2m_min:[14,16],precipitation_probability_max:[80,10],weather_code:[61,0]}};
-async function withPage(fn,{denied=false,mobile=false}={}){
+async function withPage(fn,{denied=false,mobile=false,providerDown=false}={}){
  const browser=await chromium.launch({headless:true});
  try{
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},geolocation:{latitude:-37.81,longitude:144.96},permissions:denied?[]:['geolocation']});
@@ -22,6 +22,8 @@ async function withPage(fn,{denied=false,mobile=false}={}){
    if(u.origin===new URL(base).origin)return route.continue();
    if(u.hostname==='api.open-meteo.com')return route.fulfill({json:forecast});
    if(u.hostname==='geocoding-api.open-meteo.com')return route.fulfill({json:{results:[{name:'Rome',country:'Italy',latitude:41.9,longitude:12.5,timezone:'Europe/Rome'}]}});
+   if(u.hostname==='overpass.private.coffee'&&providerDown)return route.fulfill({status:503,body:'Unavailable'});
+   if(u.hostname==='data.melbourne.vic.gov.au')return route.fulfill({json:{results:[{trading_name:'Census QA Cafe',business_address:'QA Street',latitude:-37.812,longitude:144.963}]}});
    if(u.hostname==='overpass.private.coffee')return route.fulfill({json:{elements:[{type:'node',id:1,lat:-37.811,lon:144.961,tags:{name:'QA Cafe',amenity:'cafe'}},{type:'node',id:2,lat:-37.812,lon:144.962,tags:{name:'QA Restaurant',amenity:'restaurant'}}]}});
    if(u.hostname==='tile.openstreetmap.org')return route.fulfill({body:gif,contentType:'image/gif'});
    return route.abort();
@@ -38,3 +40,5 @@ test('BR-06 protected profile and unconfigured login do not fake authentication'
 test('BR-07 mobile home, clock, weather and map stay within viewport',async()=>withPage(async page=>{for(const path of ['/','/time','/weather','/maps']){await page.goto(base+path);await page.locator('main').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true,path);}}, {mobile:true}));
 
 test('BR-08 personal city clock can add, set home, reload and remove with weather',async()=>withPage(async page=>{await page.goto(base+'/time');const board=page.getByRole('region',{name:'My city clocks'});await board.getByText(/19°C · Rain or showers/).first().waitFor();await page.getByLabel('Find a clock city').fill('Rome');await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Add favorite'}).click();await board.getByRole('button',{name:'Remove Rome, Italy'}).waitFor();await page.reload();await board.getByRole('button',{name:'Remove Rome, Italy'}).waitFor();await page.getByLabel('Find a clock city').fill('Rome');await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Set as home'}).click();await board.locator('.ww-saved-home').getByRole('button',{name:'Rome, Italy'}).waitFor();assert.equal(await board.getByRole('button',{name:'Remove Rome, Italy'}).count(),0);await board.getByRole('button',{name:'Remove London'}).click();assert.equal(await board.getByRole('button',{name:'Remove London'}).count(),0);await capture(page,'05-personal-city-clocks');}));
+
+test('BR-09 automatic nearby search falls back to labelled census data on live service failure',async()=>withPage(async page=>{await page.goto(base+'/maps');await page.getByRole('button',{name:'Census QA Cafe',exact:true}).waitFor();await page.getByText(/Showing official City of Melbourne 2024 census records/).waitFor();await page.getByRole('link',{name:'See more on Google Maps'}).waitFor();},{providerDown:true}));
