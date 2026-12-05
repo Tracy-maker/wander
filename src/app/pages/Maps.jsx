@@ -10,6 +10,7 @@ const field='ww-map-input';
 export default function Maps() {
   const [target,setTarget]=useState(DEFAULT_CENTER);
   const [center,setCenter]=useState(DEFAULT_CENTER);
+  const [searchOrigin,setSearchOrigin]=useState(DEFAULT_CENTER);
   const [userLocation,setUserLocation]=useState(null);
   const [locationLabel,setLocationLabel]=useState('Melbourne (default area)');
   const [locationStatus,setLocationStatus]=useState('Use current location or search for a city.');
@@ -30,12 +31,13 @@ export default function Maps() {
   const mounted=useRef(false);
   const initialised=useRef(false);
   const visible=useMemo(()=>filterPlaces(places,rating),[places,rating]);
+  const historical=places.some(p=>p.historical);
   const load=useCallback(async (point,category)=>{
     placesRequest.current?.abort();
     const controller=new AbortController(); placesRequest.current=controller;
     setBusy(true); setError(''); setPlaces([]); setSelected(null); setHasSearched(true); setSearchedArea(point);
     const timer=setTimeout(()=>controller.abort('timeout'),20000);
-    try { const result=await searchPlaces(category,point,controller.signal); if(placesRequest.current===controller && !controller.signal.aborted) setPlaces(result); }
+    try { const result=await searchPlaces(category,point,controller.signal); if(placesRequest.current===controller && !controller.signal.aborted) setPlaces([...result].sort((a,b)=>Math.hypot(a.latitude-point.lat,(a.longitude-point.lng)*Math.cos(point.lat*Math.PI/180))-Math.hypot(b.latitude-point.lat,(b.longitude-point.lng)*Math.cos(point.lat*Math.PI/180)))); }
     catch(err){if(placesRequest.current===controller && (!controller.signal.aborted || controller.signal.reason==='timeout')) setError(controller.signal.reason==='timeout'?'Places request timed out. Try again.':err.message || 'Unable to load places.');}
     finally {clearTimeout(timer);if(placesRequest.current===controller) setBusy(false);}
   },[]);
@@ -44,17 +46,18 @@ export default function Maps() {
   },[]);
   const locate=useCallback(()=>{
     const request=++geoRequest.current;
-    if(!navigator.geolocation){setLocationStatus('Geolocation is unavailable. Search for a city instead.');return;}
+    cityRequest.current?.abort(); cityRequest.current=null; setSearching(false);setCities([]);
+    if(!navigator.geolocation){setLocationStatus('Geolocation is unavailable. Showing the default area; search for any city.');return;}
     setLocating(true); setLocationStatus('Finding your location…');
     navigator.geolocation.getCurrentPosition(position=>{
       if(!mounted.current || request!==geoRequest.current)return;
       setLocating(false);
       const p=coordinate(position.coords.latitude,position.coords.longitude);
       if(!p){setLocationStatus('Invalid location. Search for a city instead.');return;}
-      clearResults();setUserLocation(p);setTarget(p);setCenter(p);setLocationLabel('Current location');setLocationStatus('Location found. Search this area to load nearby places.');
+      clearResults();setUserLocation(p);setTarget(p);setCenter(p);setLocationLabel('Current location');setSearchOrigin(p);setLocationStatus('Location found. Loading nearby places automatically.');
     },err=>{
       if(!mounted.current || request!==geoRequest.current)return;
-      setLocating(false);setLocationStatus(err.code===1?'Location permission denied. Search for a city or enter coordinates.':'Location unavailable or timed out. Search for a city instead.');
+      setLocating(false);setLocationStatus(err.code===1?'Location permission denied. Showing the selected area; search for any city.':'Location unavailable or timed out. Showing the selected area.');
     },{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
   },[clearResults]);
   useEffect(()=>{
@@ -63,9 +66,10 @@ export default function Maps() {
     if(!initialised.current){initialised.current=true;locate();}
     return ()=>{mounted.current=false;placesRequest.current?.abort();cityRequest.current?.abort();};
   },[locate]);
+  useEffect(()=>{load(searchOrigin,type);return()=>{placesRequest.current?.abort();};},[searchOrigin,type,load]);
   const onMove=useCallback(p=>{const valid=coordinate(p.lat,p.lng);if(valid)setCenter(valid);},[]);
   function chooseCity(city){
-    ++geoRequest.current;clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setLocationStatus('Area selected. Search this area to load nearby places.');setCities([]);
+    ++geoRequest.current;clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('Area selected. Loading nearby places automatically.');setCities([]);
   }
   async function findCity(event){
     event.preventDefault();cityRequest.current?.abort();const c=new AbortController();cityRequest.current=c;
@@ -85,10 +89,10 @@ export default function Maps() {
       {cities.length>0&&<ul className="border rounded-lg divide-y">{cities.map(c=><li key={c.label}><button className="w-full text-left p-3 hover:bg-blue-50" onClick={()=>chooseCity(c)}>{c.label}</button></li>)}</ul>}
       <p role="status" className="text-sm text-gray-700">{locationStatus}</p>
       <p className="text-xs text-gray-500">Map area: {locationLabel} · {center.lat.toFixed(4)}, {center.lng.toFixed(4)}. Map tiles and area searches share the viewed area with the respective map or places provider.</p>
-      <div className="flex flex-wrap items-end gap-3"><label className="text-sm">Type<select aria-label="Type" className={field+' block mt-1'} value={type} onChange={e=>{setType(e.target.value);clearResults();}}>{types.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label><label className="text-sm">Rating<select aria-label="Rating" className={field+' block mt-1'} value={rating} onChange={e=>{setRating(e.target.value);setSelected(null);}}><option value="">All (including unrated)</option><option value="3">3.0 and above</option><option value="4">4.0 and above</option><option value="4.5">4.5 and above</option></select></label><button className={button} disabled={busy} onClick={()=>load(center,type)}>{busy?'Loading…':'Search this area'}</button></div>
+      <div className="flex flex-wrap items-end gap-3"><label className="text-sm">Type<select aria-label="Type" className={field+' block mt-1'} value={type} onChange={e=>{setType(e.target.value);setSearchOrigin(center);}}>{types.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label><label className="text-sm">Rating<select aria-label="Rating" className={field+' block mt-1'} value={rating} onChange={e=>{setRating(e.target.value);setSelected(null);}}><option value="">All (including unrated)</option><option value="3">3.0 and above</option><option value="4">4.0 and above</option><option value="4.5">4.5 and above</option></select></label><button className={button} disabled={busy} onClick={()=>load(center,type)}>{busy?'Loading…':'Search this area'}</button></div>
       {!placesConfigured&&<p role="status" className="text-amber-800 text-sm">No places provider is configured. The map and city search work independently; add a provider in the environment settings to load listings.</p>}
       {moved&&<p className="text-blue-800 text-sm">Map moved. Search this area to refresh the listings.</p>}
     </section>
-    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-5 gap-4"><div className="lg:col-span-3 lg:order-2"><Map target={target} onMove={onMove} userLocation={userLocation} places={visible} selectedId={selected} onSelect={selectMarker}/></div><section aria-label="Nearby places" className="lg:col-span-2 lg:order-1 bg-white ww-place-list p-4 lg:h-[72vh] overflow-y-auto"><h2 className="text-xl font-semibold mb-3">Nearby places</h2>{busy&&<p role="status">Loading places…</p>}{error&&<p role="alert" className="text-red-700">{error}</p>}{!busy&&!error&&<p className="text-sm text-gray-600 mb-3">{hasSearched?`${visible.length} matching places`:'Choose a location and search this area.'}</p>}{!busy&&!error&&hasSearched&&!visible.length&&<p>No places match the selected area and rating.</p>}{visible.map(p=><article key={p.id} ref={el=>{cards.current[p.id]=el;}} className={'border rounded-lg mb-3 p-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><button className="text-left font-semibold text-lg text-blue-800" onClick={()=>{setSelected(p.id);setTarget({lat:p.latitude,lng:p.longitude});}}>{p.name}</button>{p.photo?.images?.large?.url&&safeLink(p.photo.images.large.url)&&<img src={safeLink(p.photo.images.large.url)} alt={p.name} loading="lazy" className="w-full h-32 object-cover rounded mt-2"/>}<p className="text-sm">{p.rating===null?'Rating unavailable':`${p.rating} / 5`}{p.num_reviews?` · ${p.num_reviews} reviews`:''}</p>{p.address&&<p className="text-sm text-gray-600">{p.address}</p>}{Array.isArray(p.cuisine)&&p.cuisine.length>0&&<p className="text-sm">{p.cuisine.map(c=>c.name).join(', ')}</p>}{p.phone&&<p className="text-sm">{p.phone}</p>}<div className="flex flex-wrap gap-3 text-blue-700 text-sm mt-2">{safeLink(p.web_url)&&<a href={safeLink(p.web_url)} target="_blank" rel="noreferrer">Tripadvisor</a>}{safeLink(p.website)&&<a href={safeLink(p.website)} target="_blank" rel="noreferrer">Website</a>}<a href={`https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}`} target="_blank" rel="noreferrer">Directions</a></div><p className="text-xs text-gray-500 mt-1">Source: {p.source || 'Places provider'}</p></article>)}</section></div><p className="max-w-7xl mx-auto text-xs text-gray-500 mt-3">Map and open listings: <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Default place queries: <a className="underline" href="https://overpass.kumi.systems/" target="_blank" rel="noreferrer">Private.coffee (terms and privacy)</a>. OpenStreetMap listings do not provide review scores; select All to include unrated places. Verify opening hours directly.</p>
+    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-5 gap-4"><div className="lg:col-span-3 lg:order-2"><Map target={target} onMove={onMove} userLocation={userLocation} places={visible} selectedId={selected} onSelect={selectMarker}/></div><section aria-label="Nearby places" className="lg:col-span-2 lg:order-1 bg-white ww-place-list p-4 lg:h-[72vh] overflow-y-auto"><h2 className="text-xl font-semibold mb-3">Nearby places</h2><p className="text-sm text-gray-600 mb-3">Discover places automatically or search any city. <a className="underline text-blue-700" href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(type+' near '+center.lat+','+center.lng)} target="_blank" rel="noreferrer">See more on Google Maps</a></p>{busy&&<p role="status">Loading places…</p>}{error&&<div role="alert" className="text-red-700"><p>{error}</p><button className={button+' mt-2'} onClick={()=>load(center,type)}>Retry search</button></div>}{!busy&&!error&&<p className="text-sm text-gray-600 mb-3">{hasSearched?`${visible.length} matching places`:'Choose a location and search this area.'}</p>}{!busy&&!error&&hasSearched&&!visible.length&&<p>No places match the selected area and rating.</p>}{historical&&<p className="text-sm bg-amber-50 rounded-lg p-3 mb-3">Live restaurant data is unavailable or empty. Showing official City of Melbourne 2024 census records; these are historical, so verify the business is still open and check its hours. <a className="underline" href="https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/" target="_blank" rel="noreferrer">Dataset</a></p>}{visible.map(p=><article key={p.id} ref={el=>{cards.current[p.id]=el;}} className={'border rounded-lg mb-3 p-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><button className="text-left font-semibold text-lg text-blue-800" onClick={()=>{setSelected(p.id);setTarget({lat:p.latitude,lng:p.longitude});}}>{p.name}</button>{p.photo?.images?.large?.url&&safeLink(p.photo.images.large.url)&&<img src={safeLink(p.photo.images.large.url)} alt={p.name} loading="lazy" className="w-full h-32 object-cover rounded mt-2"/>}<p className="text-sm">{p.rating===null?'Rating unavailable':`${p.rating} / 5`}{p.num_reviews?` · ${p.num_reviews} reviews`:''}</p>{p.address&&<p className="text-sm text-gray-600">{p.address}</p>}{Array.isArray(p.cuisine)&&p.cuisine.length>0&&<p className="text-sm">{p.cuisine.map(c=>c.name).join(', ')}</p>}{p.phone&&<p className="text-sm">{p.phone}</p>}<div className="flex flex-wrap gap-3 text-blue-700 text-sm mt-2">{safeLink(p.web_url)&&<a href={safeLink(p.web_url)} target="_blank" rel="noreferrer">Tripadvisor</a>}{safeLink(p.website)&&<a href={safeLink(p.website)} target="_blank" rel="noreferrer">Website</a>}<a href={`https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}`} target="_blank" rel="noreferrer">Directions</a></div><p className="text-xs text-gray-500 mt-1">Source: {p.source || 'Places provider'}</p></article>)}</section></div><p className="max-w-7xl mx-auto text-xs text-gray-500 mt-3">Map and open listings: <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Default place queries: <a className="underline" href="https://overpass.kumi.systems/" target="_blank" rel="noreferrer">Private.coffee (terms and privacy)</a>. OpenStreetMap and historical census listings do not provide review scores; select All to include unrated places. Verify opening hours directly.</p>
   </main>;
 }
