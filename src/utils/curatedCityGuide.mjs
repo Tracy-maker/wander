@@ -18,8 +18,11 @@ export function curatedAttractions(point){
  const [city,c]=match;
  return c.rows.map(([name,kind,summary,url],i)=>({id:'guide:'+city+':'+i,name,kind,summary,address:city,guideUrl:url||c.url,admission:'unknown',rating:null,curated:true}));
 }
-export const attractionKey=name=>String(name||'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');
+const aliases={'easternbeachreserve':'easternbeach','easternbeachvictoria':'easternbeach','sensoji':'sensojitemple','meijishrine':'meijijingu','shibuyacrossing':'shibuyascramblecrossing','geelongcarousel':'carouselgeelong'};
+export const attractionKey=name=>{const k=String(name||'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');return aliases[k]||k;};
+export const formerAttraction=p=>/\b(?:defunct|demolished|permanently closed|former (?:amusement|theme) park|former (?:zoo|aquarium|museum))\b/i.test([p.name,p.summary,p.description,p.kind].join(' '))||/\(\d{4}\s*[–—-]\s*\d{4}\)/.test(p.summary||'');
 export function mergeRecommendations(curated,live){
+ live=live.filter(p=>!formerAttraction(p));
  const seen=new Set(),result=[];
  for(const row of curated){
   const match=live.find(p=>attractionKey(p.name)===attractionKey(row.name));const merged=match?{...row,...match,id:row.id,guideUrl:row.guideUrl,summary:match.summary||row.summary,curated:true}:row;
