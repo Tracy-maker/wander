@@ -11,3 +11,17 @@ test('Japan event adapter retains real date ranges and explicit admission state'
 test('event validation rejects bad range and wrong-city keyword hits are excluded',()=>{assert.throws(()=>validateEvents({...range,lat:35,lng:139,from:'2026-12-31',to:'2027-06-01'}));const e={url:'https://example.com/event',displayName:'New York theme',startDate:'2026-12-24T18:00:00+09:00',venue:{city:'Tokyo',country:'jp',latitude:35.68,longitude:139.65},startingPrice:{amount:'0',currency:'JPY'}};assert.equal(normalizeTicketFairy({data:{events:[e,{...e,venue:{city:'Rome',country:'it',latitude:41.9,longitude:12.5}}]}},range).length,1);assert.equal(normalizeTicketFairy({data:{events:[e]}},range)[0].cost,'free');});
 
 test('global Photon fallback uses only real matching place records and does not invent ratings',()=>{const f=(name,lat,lng,key='amenity',value='restaurant')=>({properties:{name,osm_type:'N',osm_id:Math.round(lat*10000),osm_key:key,osm_value:value,street:'Fixture Street'},geometry:{type:'Point',coordinates:[lng,lat]}});const a=normalizePhoton({features:[f('Pizza Place',41.901,12.49),f('Pizza Park',41.902,12.49,'leisure','park'),f('Korean Place',41.903,12.49),f('Pizza Far',42.9,12.49)]},{lat:41.9028,lng:12.4964},'restaurants','pizza');assert.equal(a.length,1);assert.equal(a[0].name,'Pizza Place');assert.equal(a[0].rating,null);assert.match(a[0].source,/Photon/);});
+
+test('each city draws at most ten unique real events then sorts by date without mutating the pool',async()=>{
+ const {recommendEvents}=await import('../src/utils/eventCities.mjs');
+ const pool=Array.from({length:24},(_,i)=>({id:String(i),title:'Fixture '+i,start:'2026-12-'+String(i+1).padStart(2,'0'),cost:i%2?'free':'paid'}));
+ const a=recommendEvents(pool,'all',()=>0),b=recommendEvents(pool,'all',()=>0.99999);
+ assert.equal(a.length,10);assert.equal(new Set(a.map(e=>e.id)).size,10);assert.notDeepEqual(a,b);assert.deepEqual(a.map(e=>e.start),a.map(e=>e.start).sort());assert.equal(pool[0].id,'0');assert.equal(recommendEvents(pool.slice(0,3)).length,3);assert.ok(recommendEvents(pool,'free').every(e=>e.cost==='free'));
+});
+test('global event adapter accepts Dalian records and excludes other cities and unverified dates',async()=>{
+ const {normalizeGoogleEvents}=await import('../server/discovery.mjs');
+ const r={city:'Dalian, Liaoning, China',country:'CN',from:'2026-12-06',to:'2027-01-05'};
+ const e={title:'Fixture concert',date:{start_date:'Dec 20',when:'Dec 20, 2026'},address:['Fixture Hall','Dalian, Liaoning, China'],link:'https://example.com/concert',description:'A chamber music concert. More details here.'};
+ const rows=normalizeGoogleEvents({events_results:[e,{...e,address:['Tokyo, Japan']},{...e,date:{start_date:'Dec 1'}}]},r);
+ assert.equal(rows.length,1);assert.equal(rows[0].start,'2026-12-20');assert.equal(rows[0].description,'A chamber music concert.');
+});
