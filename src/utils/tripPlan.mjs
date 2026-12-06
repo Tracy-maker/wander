@@ -34,3 +34,15 @@ export const amountText=(n,c)=>String(n/10**decimals(c));
 export function weatherPreference(w){if(!w?.current||!Number.isFinite(w.current.code))return 'neutral';const c=w.current,d=w.days?.[0]||{};if([51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(c.code)||d.rain>=60||c.wind>=35||d.high>=35)return 'indoor';if([0,1,2].includes(c.code)&&d.rain!=null&&d.rain<40)return 'outdoor';return 'neutral';}
 export function setting(p){const k=String(p.kind||'').toLowerCase();return ['museum','gallery','aquarium'].includes(k)?'indoor':['park','garden','viewpoint','zoo'].includes(k)?'outdoor':'unknown';}
 export function weatherOrder(items,preference,freeFirst=false){if(preference==='neutral')return items;const costs={free:0,unknown:1,paid:2};return [...items].sort((a,b)=>(freeFirst?(costs[cost(a.admission)]-costs[cost(b.admission)]):0)||Number(setting(b)===preference)-Number(setting(a)===preference));}
+
+export function monthCells(month){
+ if(typeof month!=='string'||!/^\d{4}-\d{2}$/.test(month)||!validDay(month+'-01'))return [];
+ const d=new Date(month+'-01T12:00:00Z'),offset=(d.getUTCDay()+6)%7;
+ const end=new Date(d);end.setUTCMonth(end.getUTCMonth()+1);end.setUTCDate(0);
+ const days=Array.from({length:end.getUTCDate()},(_,i)=>month+'-'+String(i+1).padStart(2,'0'));
+ return [...Array(offset).fill(null),...days,...Array((7-(offset+days.length)%7)%7).fill(null)];
+}
+export function shiftMonth(month,delta){const d=new Date(month+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+delta);return d.toISOString().slice(0,7);}
+export function shiftDay(day,delta){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10);}
+export function spendingByDay(t){const totals={};for(const e of t.expenses){const c=e.currency||t.currency;if(!validDay(e.day)||!CURRENCIES.includes(c))continue;const day=totals[e.day]||(totals[e.day]={});day[c]=(day[c]||0)+e.amount;}return totals;}
+export function spendingForMonth(t,month){const totals={};for(const [day,amounts] of Object.entries(spendingByDay(t)))if(day.startsWith(month+'-'))for(const [c,n] of Object.entries(amounts))totals[c]=(totals[c]||0)+n;return totals;}
