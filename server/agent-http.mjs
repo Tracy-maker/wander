@@ -1,7 +1,8 @@
 import {runTravelAgent,validateRequest} from './travel-agent.mjs';
 import {modelConfig,createModelCompletion} from './model-provider.mjs';
-// Public paid access is deliberately opt-in. In-memory throttling is not a global quota.
-export function createAgentHandler({env=process.env,run=runTravelAgent,complete=createModelCompletion({env}),now=Date.now}={}){
+import {createDailyQuota,guardedCompletion} from './daily-quota.mjs';
+// Public access is opt-in; shared daily quota is mandatory.
+export function createAgentHandler({env=process.env,run=runTravelAgent,complete=createModelCompletion({env}),now=Date.now,quota=createDailyQuota({env,now})}={}){
  const hits=new Map();let active=0;
  return async function handler(req,res){
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
@@ -18,8 +19,8 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
   const hit=hits.get(ip)||{count:0,until:time+60000};hits.set(ip,hit);
   if(++hit.count>3)return send(429,'Pip is busy. Try again in a minute.');
   active++;
-  try{const result=await run(body,{complete,signal:AbortSignal.timeout(24000)});return res.status(200).json({answer:result.answer});}
-  catch{return send(502,'Pip couldn’t answer just now. Please try again.');}
+  try{await quota.reserveQuestion(ip);const result=await run(body,{complete:guardedCompletion(complete,quota),signal:AbortSignal.timeout(24000)});return res.status(200).json({answer:result.answer});}
+  catch(e){if(e.code==='DAILY_LIMIT')return res.status(429).json({code:'DAILY_LIMIT',message:e.message});if(e.code==='QUOTA_UNAVAILABLE')return send(503,e.message);return send(502,'Pip couldn’t answer just now. Please try again.');}
   finally{active--;}
  };
 }
