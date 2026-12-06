@@ -14,7 +14,7 @@ export function rankPlaces(places,center,{cuisine='',rating='',sort='recommended
   return a.distance-b.distance||a.name.localeCompare(b.name);
  });
 }
-export async function fetchGlobalPlaces(type,center,cuisine,signal){const params=new URLSearchParams({type,lat:center.lat,lng:center.lng,cuisine:cuisine||''});const res=await fetch('/api/discover?'+params,{signal});if(!res.ok)throw Error('Global discovery service unavailable.');const data=await res.json();if(!Array.isArray(data.places))throw Error('Invalid global discovery response.');return normalizePlaces(data.places);}
+export async function fetchGlobalPlaces(type,center,cuisine,signal,radius=10){const params=new URLSearchParams({type,lat:center.lat,lng:center.lng,cuisine:cuisine||''});if(type==='attractions')params.set('radius',String(radius));const res=await fetch('/api/discover?'+params,{signal});if(!res.ok)throw Error('Global discovery service unavailable.');const data=await res.json();if(!Array.isArray(data.places))throw Error('Invalid global discovery response.');return normalizePlaces(data.places);}
 export const mapsSearchLink=(center,category,cuisine='')=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((cuisine?cuisine+' restaurants':category==='attractions'?'tourist attractions':'restaurants')+' near '+center.lat+','+center.lng);
 
 export function placePhotoCandidates(place){
@@ -30,3 +30,6 @@ export function prioritizePlacePhotos(rows,{sort='recommended',failed={}}={}){
 }
 
 export function photoReadyPlaces(rows,failed={}){return rows.filter(p=>placePhotoCandidates(p).some(c=>!(failed[p.id]||[]).includes(c.url)));}
+
+// A missing photograph never invalidates a real mapped location. Merge only close, same-name records or exact entity IDs.
+export function dedupeNearbyPlaces(rows){const result=[];for(const p of normalizePlaces(rows)){const name=p.name.normalize('NFKC').toLowerCase().trim();const i=result.findIndex(q=>(p.wikidata&&q.wikidata===p.wikidata)||(q.name.normalize('NFKC').toLowerCase().trim()===name&&distanceKm({lat:q.latitude,lng:q.longitude},p)<=.06));if(i<0){result.push(p);continue;}const previous=result[i],best=placePhotoCandidates(p).length>placePhotoCandidates(previous).length?p:previous,other=best===p?previous:p;result[i]={...other,...best,rating:best.rating??other.rating,guidePhoto:best.guidePhoto||other.guidePhoto,photo:best.photo||other.photo};}return result;}
