@@ -37,9 +37,9 @@ export function shadePaths(sun,step=2.5) {
 // Use the visitor's local clock, never a selected remote city's time.
 export function worldClockGreeting(date=new Date()){
  const h=date.getHours();
- if(h>=5&&h<11)return 'Good morning, explorer!';
- if(h>=11&&h<14)return 'Hello, midday sunshine!';
- if(h>=14&&h<17)return 'Good afternoon, explorer!';
- if(h>=17&&h<21)return 'Good evening, explorer!';
+ if(h>=5&&h<11)return 'Good morning, traveler!';
+ if(h>=11&&h<14)return 'Happy lunchtime, traveler!';
+ if(h>=14&&h<17)return 'Good afternoon, traveler!';
+ if(h>=17&&h<21)return 'Good evening, traveler!';
  return 'Hello, night owl!';
 }
