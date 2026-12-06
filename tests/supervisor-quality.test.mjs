@@ -10,3 +10,27 @@ test('worldwide city search merges geographic and targeted attraction results wi
 
 test('travel guide listings add only nearby sights with valid coordinates',()=>{const point={lat:39.9334,lng:32.8597};const rows=parseVoyageListings('{{see|name=City Castle|lat=39.94|long=32.86|wikidata=Q123|url=https://example.com/castle}}{{eat|name=Restaurant|lat=39.94|long=32.86}}{{see|name=Far place|lat=0|long=0}}{{see|name=Closed museum|lat=39.94|long=32.86|content=permanently closed}}',point,'Ankara');assert.deepEqual(rows.map(p=>p.name),['City Castle']);assert.equal(rows[0].guideUrl,'https://en.wikivoyage.org/wiki/Ankara');});
 test('article category association alone does not turn a naval vessel into an attraction',()=>{const point={lat:38.4,lng:27.1};const rows=normalizeWikiAttractions({query:{pages:{1:{ns:0,pageid:1,title:'USS Ainsworth',coordinates:[{lat:38.4,lon:27.1}],categories:[{title:'Category:Museums in Turkey'}]},2:{ns:0,pageid:2,title:'Clock Tower',coordinates:[{lat:38.4,lon:27.1}]}}}},point);assert.deepEqual(rows.map(p=>p.name),['Clock Tower']);});
+
+
+test('unknown city uses broad geographic fallback after duplicate entity records and filters closed/private places',async()=>{
+ const point={lat:47.8095,lng:13.055};
+ let fallbackCalls=0;
+ const make=(id,title)=>({ns:0,pageid:id,title,coordinates:[{lat:point.lat,lon:point.lng}],pageprops:{wikibase_item:'Q12345'}});
+ const names=['Fixture Castle','Fixture Museum','Fixture Monument','Fixture Aquarium','Fixture Viewpoint'];
+ const result=await cityGuide({mode:'attractions',...point,city:'Unlisted fixture city'},{fetchImpl:async(url,options)=>{
+  const u=new URL(url);
+  if(u.hostname==='en.wikipedia.org')return Response.json({query:{pages:Object.fromEntries(Array.from({length:6},(_,i)=>[i+1,make(i+1,'Fixture Temple '+i)]))}});
+  if(u.hostname==='en.wikivoyage.org')return Response.json({query:{pages:[]}});
+  if(u.hostname==='overpass-api.de'){
+   fallbackCalls++;assert.match(options.body.get('data'),/archaeological_site/);
+   const row=(id,name,tags={})=>({type:'node',id,lat:point.lat+.001*id,lon:point.lng,tags:{name,tourism:'attraction',...tags}});
+   return Response.json({elements:[...names.map((name,i)=>row(i+10,name)),row(20,'Private fixture',{access:'private'}),row(21,'Closed fixture',{disused:'yes'}),row(22,'Duplicate landmark',{wikidata:'Q12345'})]});
+  }
+  throw Error('Unexpected provider');
+ },enrich:async rows=>rows});
+ assert.equal(fallbackCalls,1);
+ assert.equal(result.places.length,6);
+ assert.ok(names.every(name=>result.places.some(p=>p.name===name)));
+ assert.ok(!result.places.some(p=>/Private|Closed/.test(p.name)));
+ assert.equal(result.places.filter(p=>p.wikidata==='Q12345').length,1);
+});
