@@ -1,9 +1,12 @@
 // Free-model-only adapter. Never switch to a paid model or external provider automatically.
 export function modelConfig(env=process.env){
  const provider=String(env.AGENT_PROVIDER||'glm').toLowerCase();
- if(provider!=='glm'||!env.ZHIPU_API_KEY)return null;
+ if(!['glm','glm-global'].includes(provider))return null;
  if(env.GLM_MODEL&&env.GLM_MODEL!=='glm-4.7-flash')return null;
- return {provider,key:env.ZHIPU_API_KEY,model:'glm-4.7-flash',url:'https://open.bigmodel.cn/api/paas/v4/chat/completions'};
+ const key=provider==='glm-global'?env.ZAI_API_KEY:env.ZHIPU_API_KEY;
+ if(!key)return null;
+ const url=provider==='glm-global'?'https://api.z.ai/api/paas/v4/chat/completions':'https://open.bigmodel.cn/api/paas/v4/chat/completions';
+ return {provider,key,model:'glm-4.7-flash',url};
 }
 export function createModelCompletion({env=process.env,fetchImpl=fetch}={}){
  return async function complete(messages,toolDefinitions,signal){
