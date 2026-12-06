@@ -4,6 +4,8 @@ import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runTravelAgent,validateRequest} from './travel-agent.mjs';
 import {modelConfig,createModelCompletion} from './model-provider.mjs';
+import {createDailyQuota,guardedCompletion} from './daily-quota.mjs';
+const dailyQuota=createDailyQuota();
 import {discoverPlaces,discoverEvents,limited} from './discovery.mjs';
 import {tripLocation} from './tripLocation.mjs';
 const root=resolve(fileURLToPath(new URL('../build/',import.meta.url)));
@@ -23,7 +25,7 @@ const server=createServer(async(req,res)=>{
   const now=Date.now();for(const [ip,hit] of hits)if(hit.until<=now)hits.delete(ip);
   const ip=req.socket.remoteAddress||'local';if(!hits.has(ip)&&hits.size>=1000)return respond(res,429,{message:'Service busy.'});
   const hit=hits.get(ip)||{count:0,until:now+60000};hits.set(ip,hit);if(++hit.count>5)return respond(res,429,{message:'Too many requests. Try again in a minute.'});
-  try{const body=await readBody(req);validateRequest(body);return respond(res,200,await runTravelAgent(body,{complete:createModelCompletion(),signal:AbortSignal.timeout(45000)}));}catch(e){return respond(res,e.status||502,{message:e.status?e.message:'Travel assistant could not complete the request. Try again.'});}
+  try{const body=await readBody(req);validateRequest(body);if(!modelConfig())return respond(res,503,{message:'Free AI is not configured.'});await dailyQuota.reserveQuestion(ip);return respond(res,200,await runTravelAgent(body,{complete:guardedCompletion(createModelCompletion(),dailyQuota),signal:AbortSignal.timeout(24000)}));}catch(e){return respond(res,e.status||502,{code:e.code==='DAILY_LIMIT'?'DAILY_LIMIT':undefined,message:e.status?e.message:'Travel assistant could not complete the request. Try again.'});}
  }
  if(path==='/api/trip-location'){
   if(req.method!=='GET')return respond(res,405,{message:'GET required.'});
