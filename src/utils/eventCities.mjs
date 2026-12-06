@@ -16,7 +16,7 @@ export function nearbyCity(city){return nearbyCities(city)[0]||null;}
 export function initialEventCity(zone){return EVENT_CITIES.find(c=>c.zone===zone)||null;}
 export function normalizeEventCity(city){const c=validCity(city);return c?{...c,country:typeof city.country==='string'&&/^[A-Z]{2}$/.test(city.country)?city.country:countryForZone(c.zone)}:null;}
 const regionNames=['en','zh'].map(language=>new Intl.DisplayNames([language],{type:'region'}));
-export function countryCodeForName(name){const q=String(name||'').trim().toLowerCase();if(q==='usa'||q==='united states of america')return 'US';if(q==='uk'||q==='great britain')return 'GB';return COUNTRY_CODES.find(c=>c.toLowerCase()===q||regionNames.some(n=>n.of(c).toLowerCase()===q))||null;}
+export function countryCodeForName(name){const q=String(name||'').trim().toLowerCase();if(['turkey','türkiye','土耳其'].includes(q))return 'TR';if(q==='usa'||q==='united states of america')return 'US';if(q==='uk'||q==='great britain')return 'GB';return COUNTRY_CODES.find(c=>c.toLowerCase()===q||regionNames.some(n=>n.of(c).toLowerCase()===q))||null;}
 export async function searchEventCities(query,signal,fetchImpl=fetch){
  const raw=query.trim(),q=raw.toLowerCase();if(!q)return [];
  const country=countryCodeForName(raw);
