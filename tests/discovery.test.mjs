@@ -37,3 +37,5 @@ test('free-text worldwide search accepts countries and event keywords without ge
  assert.throws(()=>normalizeWebEvents({output:[data.output[1]]},r),/search did not complete/);
  assert.throws(()=>validateGlobalEvents({query:'Iran',from:'2026-12-06',to:'2027-12-15'}));
 });
+
+test('nearby towns are resolved by real coordinates and distance rather than a city list',async()=>{const {normalizeNearbyCities}=await import('../server/discovery.mjs');const point={lat:38.91,lng:121.61};const rows=normalizeNearbyCities({elements:[{lat:38.81,lon:121.26,tags:{place:'town',name:'Lushun'}},{lat:39.63,lon:121.98,tags:{place:'city',name:'Wafangdian'}},{lat:38.91,lon:121.61,tags:{place:'city',name:'Dalian'}},{lat:30,lon:110,tags:{place:'city',name:'Far away'}}]},point,'Dalian');assert.deepEqual(rows.map(x=>x.name),['Lushun','Wafangdian']);assert.ok(rows[0].distance<rows[1].distance);});
