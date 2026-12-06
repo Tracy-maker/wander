@@ -49,3 +49,12 @@ export function spendingForMonth(t,month){const totals={};for(const [day,amounts
 
 export const CATEGORY_ICONS={Food:'🍴',Tickets:'🎟️',Transport:'🚆',Accommodation:'🏨',Other:'🧾'};
 export function dailyCategories(trip){const out={};for(const e of trip.expenses||[]){if(!validDay(e.day)||!CATEGORIES.includes(e.category)||!CURRENCIES.includes(e.currency||trip.currency)||!Number.isSafeInteger(e.amount)||e.amount<=0)continue;const currency=e.currency||trip.currency,day=out[e.day]||(out[e.day]={}),id=e.category+'|'+currency;const row=day[id]||(day[id]={category:e.category,currency,amount:0});row.amount+=e.amount;}return Object.fromEntries(Object.entries(out).map(([day,rows])=>[day,Object.values(rows)]));}
+
+export function amountError(value,currency,allowZero=false){
+ const raw=String(value??'').trim();
+ if(!raw)return 'Enter an amount in '+currency+'.';
+ const n=minorUnits(raw,currency);
+ if(n===null)return 'Enter a valid number in '+currency+' (up to '+currencyDecimals(currency)+' decimal places).';
+ if(n===0&&!allowZero)return 'Amount must be greater than zero.';
+ return '';
+}
