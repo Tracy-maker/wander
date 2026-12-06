@@ -30,3 +30,6 @@ export function prioritizePlacePhotos(rows,{sort='recommended',failed={}}={}){
 }
 
 export function photoReadyPlaces(rows,failed={}){return rows.filter(p=>placePhotoCandidates(p).some(c=>!(failed[p.id]||[]).includes(c.url)));}
+
+// A missing photograph never invalidates a real mapped location. Merge only close, same-name records or exact entity IDs.
+export function dedupeNearbyPlaces(rows){const result=[];for(const p of normalizePlaces(rows)){const name=p.name.normalize('NFKC').toLowerCase().trim();const i=result.findIndex(q=>(p.wikidata&&q.wikidata===p.wikidata)||(q.name.normalize('NFKC').toLowerCase().trim()===name&&distanceKm({lat:q.latitude,lng:q.longitude},p)<=.06));if(i<0){result.push(p);continue;}const previous=result[i],best=placePhotoCandidates(p).length>placePhotoCandidates(previous).length?p:previous,other=best===p?previous:p;result[i]={...other,...best,rating:best.rating??other.rating,guidePhoto:best.guidePhoto||other.guidePhoto,photo:best.photo||other.photo};}return result;}
