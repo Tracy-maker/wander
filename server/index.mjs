@@ -4,6 +4,7 @@ import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runTravelAgent,openAICompletion,validateRequest} from './travel-agent.mjs';
 import {discoverPlaces,discoverEvents,limited} from './discovery.mjs';
+import {discoverNearbyCities} from './nearbyCities.mjs';
 import {tripLocation} from './tripLocation.mjs';
 const root=resolve(fileURLToPath(new URL('../build/',import.meta.url)));
 const port=Number(process.env.PORT||8787),host=process.env.HOST||'127.0.0.1';
@@ -29,10 +30,10 @@ const server=createServer(async(req,res)=>{
   if(limited(req.socket.remoteAddress||'local',path))return respond(res,429,{message:'Too many requests.'});
   try{return respond(res,200,await tripLocation(Object.fromEntries(new URL(req.url,'http://localhost').searchParams),req.headers));}catch{return respond(res,503,{message:'Location lookup unavailable.'});}
  }
- if(path==='/api/discover'||path==='/api/events'){
+ if(path==='/api/discover'||path==='/api/events'||path==='/api/nearby-cities'){
   if(req.method!=='GET')return respond(res,405,{message:'GET required.'});
   if(limited(req.socket.remoteAddress||'local',path))return respond(res,429,{message:'Too many requests.'});
-  try{const q=Object.fromEntries(new URL(req.url,'http://localhost').searchParams);return respond(res,200,await (path==='/api/events'?discoverEvents(q):discoverPlaces(q)));}catch(e){return respond(res,e.status||503,{message:e.status?e.message:'Provider unavailable.'});}
+  try{const q=Object.fromEntries(new URL(req.url,'http://localhost').searchParams);return respond(res,200,await (path==='/api/events'?discoverEvents(q):path==='/api/nearby-cities'?discoverNearbyCities(q):discoverPlaces(q)));}catch(e){return respond(res,e.status||503,{message:e.status?e.message:'Provider unavailable.'});}
  }
  if(path.startsWith('/api/'))return respond(res,404,{message:'Unknown API route.'});
  if(!['GET','HEAD'].includes(req.method))return respond(res,405,{message:'Method not allowed.'});
