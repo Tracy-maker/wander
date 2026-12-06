@@ -1,7 +1,8 @@
 import {coordinate,safeLink} from './mapData.mjs';
 import {distanceKm} from './discovery.mjs';
+import {LOCAL_CURRENCIES,currencyDecimals} from './tripCurrency.mjs';
 export const STORAGE='wanderwhiz.trip.v1';
-export const CURRENCIES=['AUD','USD','EUR','GBP','JPY','CNY','NZD','CAD','SGD','KRW','HKD','CHF','THB','INR','VND'];
+export const CURRENCIES=LOCAL_CURRENCIES;
 export const CATEGORIES=['Food','Tickets','Transport','Accommodation','Other'];
 export const localDay=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 export const validDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
@@ -10,11 +11,11 @@ const cost=v=>['free','paid'].includes(v)?v:'unknown';
 export function savedItem(p){if(!['food','attraction','event'].includes(p?.kind)||!str(p.id,300)||!str(p.name))return null;const q=coordinate(p.latitude,p.longitude);return {id:str(p.id,300),kind:p.kind,name:str(p.name),address:str(p.address,350),url:safeLink(p.url),latitude:q?.lat??null,longitude:q?.lng??null,admission:cost(p.admission),start:validDay(p.start)?p.start:null,end:validDay(p.end)?p.end:null};}
 export const placeItem=(p,kind)=>savedItem({id:kind+':'+p.id,kind,name:p.name,address:p.address,latitude:p.latitude,longitude:p.longitude,url:p.web_url||p.website,admission:p.admission});
 export const eventItem=(e,city)=>savedItem({id:'event:'+e.id,kind:'event',name:e.title,address:[e.venue,city.name].filter(Boolean).join(' · '),url:e.url,admission:e.cost,start:e.start,end:e.end});
-const decimals=c=>['JPY','KRW','VND'].includes(c)?0:2;
-export function minorUnits(value,c='AUD'){const s=String(value??'').trim(),d=decimals(c);if(!(d?/^\d{1,7}(\.\d{1,2})?$/:/^\d{1,7}$/).test(s))return null;const [w,f='']=s.split('.');return Number(w)*10**d+Number(f.padEnd(d,'0')||0);}
-const validAmount=n=>Number.isSafeInteger(n)&&n>=0&&n<=999999999;
-export const emptyTrip=()=>({saved:[],days:{},currency:'AUD',budget:0,expenses:[]});
-export function sanitizeTrip(v){const out=emptyTrip();if(!v||typeof v!=='object')return out;const seen=new Set();for(const raw of Array.isArray(v.saved)?v.saved.slice(0,200):[]){const p=savedItem(raw);if(p&&!seen.has(p.id)){seen.add(p.id);out.saved.push(p);}}for(const [day,ids] of Object.entries(v.days||{}).slice(0,180)){if(validDay(day)&&Array.isArray(ids))out.days[day]=[...new Set(ids.filter(id=>seen.has(id)))].slice(0,20);}if(CURRENCIES.includes(v.currency))out.currency=v.currency;if(validAmount(v.budget))out.budget=v.budget;const used=new Set();for(const e of Array.isArray(v.expenses)?v.expenses.slice(0,500):[]){if(e&&str(e.id)&&!used.has(e.id)&&str(e.name)&&validAmount(e.amount)&&e.amount>0&&validDay(e.day)&&CATEGORIES.includes(e.category)){used.add(e.id);out.expenses.push({id:str(e.id),name:str(e.name),amount:e.amount,day:e.day,category:e.category});}}return out;}
+const decimals=currencyDecimals;
+export function minorUnits(value,c='AUD'){const s=String(value??'').trim(),d=decimals(c);if(!/^\d{1,10}(\.\d{1,4})?$/.test(s)||((s.split('.')[1]||'').length>d))return null;const [w,f='']=s.split('.');const n=Number(w)*10**d+Number(f.padEnd(d,'0')||0);return validAmount(n)?n:null;}
+const validAmount=n=>Number.isSafeInteger(n)&&n>=0&&n<=999999999999;
+export const emptyTrip=()=>({saved:[],days:{},currency:'AUD',budget:0,budgets:{},expenses:[]});
+export function sanitizeTrip(v){const out=emptyTrip();if(!v||typeof v!=='object')return out;const seen=new Set();for(const raw of Array.isArray(v.saved)?v.saved.slice(0,200):[]){const p=savedItem(raw);if(p&&!seen.has(p.id)){seen.add(p.id);out.saved.push(p);}}for(const [day,ids] of Object.entries(v.days||{}).slice(0,180)){if(validDay(day)&&Array.isArray(ids))out.days[day]=[...new Set(ids.filter(id=>seen.has(id)))].slice(0,20);}if(CURRENCIES.includes(v.currency))out.currency=v.currency;if(validAmount(v.budget))out.budget=v.budget;if(v.budgets&&typeof v.budgets==='object'){for(const [code,n] of Object.entries(v.budgets))if(CURRENCIES.includes(code)&&validAmount(n))out.budgets[code]=n;}else if(out.budget)out.budgets[out.currency]=out.budget;const used=new Set();for(const e of Array.isArray(v.expenses)?v.expenses.slice(0,500):[]){if(e&&str(e.id)&&!used.has(e.id)&&str(e.name)&&validAmount(e.amount)&&e.amount>0&&validDay(e.day)&&CATEGORIES.includes(e.category)){used.add(e.id);out.expenses.push({id:str(e.id),name:str(e.name),amount:e.amount,day:e.day,category:e.category,currency:CURRENCIES.includes(e.currency)?e.currency:out.currency});}}return out;}
 export function removeSaved(t,id){return {...t,saved:t.saved.filter(p=>p.id!==id),days:Object.fromEntries(Object.entries(t.days).map(([d,a])=>[d,a.filter(x=>x!==id)]))};}
 export function toggleSaved(t,item){const p=savedItem(item);if(!p)return t;if(t.saved.some(x=>x.id===p.id))return removeSaved(t,p.id);return t.saved.length>=200?t:{...t,saved:[...t.saved,p]};}
 export const canPlan=(item,day)=>validDay(day)&&!!item&&(item.kind!=='event'||((!item.start||day>=item.start)&&(!item.end||day<=item.end)));
@@ -24,9 +25,24 @@ export function moveStop(t,day,id,delta){const ids=[...(t.days[day]||[])],i=ids.
 const point=p=>coordinate(p?.latitude,p?.longitude);
 export function nearbyOrder(items){const located=items.filter(point),unknown=items.filter(p=>!point(p));if(!located.length)return items;const ordered=[located.shift()];while(located.length){const a=point(ordered.at(-1));located.sort((x,y)=>distanceKm(a,x)-distanceKm(a,y));ordered.push(located.shift());}return [...ordered,...unknown];}
 export function routeLink(items,mode='walking'){if(!['walking','transit','driving'].includes(mode)||items.length<2||items.length>5||items.some(p=>!point(p))||(mode==='transit'&&items.length>2))return null;const coords=items.map(p=>p.latitude+','+p.longitude),origin=coords.shift(),destination=coords.pop();const p=new URLSearchParams({api:'1',origin,destination,travelmode:mode});if(coords.length)p.set('waypoints',coords.join('|'));return 'https://www.google.com/maps/dir/?'+p;}
-export const totalSpent=t=>t.expenses.reduce((n,e)=>n+e.amount,0);
+export const totalSpent=(t,c=t.currency)=>t.expenses.reduce((n,e)=>n+(!c||(e.currency||t.currency)===c?e.amount:0),0);
+export function budgetFor(t,c){return t.budgets?.[c]??0;}
+export function changeTripCurrency(t,c){return CURRENCIES.includes(c)&&c!==t.currency?{...t,currency:c,budget:0,budgets:t.budgets||{},expenses:t.expenses.map(e=>({...e,currency:e.currency||t.currency}))}:t;}
+export function setCurrencyBudget(t,c,n){return CURRENCIES.includes(c)&&validAmount(n)?{...t,budget:0,budgets:{...t.budgets,[c]:n}}:t;}
 export const money=(n,c)=>new Intl.NumberFormat('en',{style:'currency',currency:c}).format(n/10**decimals(c));
 export const amountText=(n,c)=>String(n/10**decimals(c));
 export function weatherPreference(w){if(!w?.current||!Number.isFinite(w.current.code))return 'neutral';const c=w.current,d=w.days?.[0]||{};if([51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(c.code)||d.rain>=60||c.wind>=35||d.high>=35)return 'indoor';if([0,1,2].includes(c.code)&&d.rain!=null&&d.rain<40)return 'outdoor';return 'neutral';}
 export function setting(p){const k=String(p.kind||'').toLowerCase();return ['museum','gallery','aquarium'].includes(k)?'indoor':['park','garden','viewpoint','zoo'].includes(k)?'outdoor':'unknown';}
 export function weatherOrder(items,preference,freeFirst=false){if(preference==='neutral')return items;const costs={free:0,unknown:1,paid:2};return [...items].sort((a,b)=>(freeFirst?(costs[cost(a.admission)]-costs[cost(b.admission)]):0)||Number(setting(b)===preference)-Number(setting(a)===preference));}
+
+export function monthCells(month){
+ if(typeof month!=='string'||!/^\d{4}-\d{2}$/.test(month)||!validDay(month+'-01'))return [];
+ const d=new Date(month+'-01T12:00:00Z'),offset=(d.getUTCDay()+6)%7;
+ const end=new Date(d);end.setUTCMonth(end.getUTCMonth()+1);end.setUTCDate(0);
+ const days=Array.from({length:end.getUTCDate()},(_,i)=>month+'-'+String(i+1).padStart(2,'0'));
+ return [...Array(offset).fill(null),...days,...Array((7-(offset+days.length)%7)%7).fill(null)];
+}
+export function shiftMonth(month,delta){const d=new Date(month+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+delta);return d.toISOString().slice(0,7);}
+export function shiftDay(day,delta){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10);}
+export function spendingByDay(t){const totals={};for(const e of t.expenses){const c=e.currency||t.currency;if(!validDay(e.day)||!CURRENCIES.includes(c))continue;const day=totals[e.day]||(totals[e.day]={});day[c]=(day[c]||0)+e.amount;}return totals;}
+export function spendingForMonth(t,month){const totals={};for(const [day,amounts] of Object.entries(spendingByDay(t)))if(day.startsWith(month+'-'))for(const [c,n] of Object.entries(amounts))totals[c]=(totals[c]||0)+n;return totals;}
