@@ -15,7 +15,7 @@ export function validateRequest(body){
 export async function loadForecast(location,{fetchImpl=fetch,signal}={}){
  if(!location)throw Error('No destination selected.');
  const url=new URL('https://api.open-meteo.com/v1/forecast');
- const params={latitude:location.lat,longitude:location.lng,current:'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',timezone:'auto',forecast_days:5};
+ const params={latitude:location.lat,longitude:location.lng,current:'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset',timezone:'auto',forecast_days:5};
  for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
  const res=await fetchImpl(url,{signal});if(!res.ok)throw Error('Forecast provider unavailable.');return normalizeWeather(await res.json());
 }
