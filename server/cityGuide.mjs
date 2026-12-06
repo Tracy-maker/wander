@@ -17,7 +17,7 @@ const attractionCategories=/^(?:Category:)?(?:museums|mosques|churches|cathedral
 export function recentViews(page){const values=Object.values(page?.pageviews||{}).filter(n=>Number.isFinite(n)&&n>=0);return values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length*30):null;}
 export function rankCityAttractions(rows,point){return [...rows].sort((a,b)=>(b.recentViews??-1)-(a.recentViews??-1)||Number(Boolean(b.guideListing))-Number(Boolean(a.guideListing))||Number(Boolean(b.landmark))-Number(Boolean(a.landmark))||Number(Boolean(b.wikidata))-Number(Boolean(a.wikidata))||distanceKm(point,a)-distanceKm(point,b));}
 export function normalizeWikiAttractions(data,point){
- return normalizePlaces(Object.values(data?.query?.pages||{}).filter(p=>p.ns===0&&!p.pageprops?.disambiguation&&!nonPlace.test(p.title||'')&&!nonPlaceDescription.test(p.description||'')&&(tourist.test(p.title||'')||tourist.test(p.description||'')||(p.categories||[]).some(c=>attractionCategories.test(c.title||'')))).map(p=>({id:'wiki:'+p.pageid,name:clean(p.title),latitude:p.coordinates?.[0]?.lat,longitude:p.coordinates?.[0]?.lon,website:safeLink(p.fullurl),wikidata:/^Q\d+$/.test(p.pageprops?.wikibase_item||'')?p.pageprops.wikibase_item:undefined,summary:clean(p.description),recentViews:recentViews(p),kind:'attraction',landmark:true,admission:'unknown'}))).filter(p=>distanceKm(point,p)<=25);
+ return normalizePlaces(Object.values(data?.query?.pages||{}).filter(p=>p.ns===0&&!p.pageprops?.disambiguation&&!nonPlace.test(p.title||'')&&!nonPlaceDescription.test(p.description||'')&&!(p.categories||[]).some(c=>/\b(?:destroyed|demolished|defunct|former churches|former palaces)\b/i.test(c.title||''))&&(tourist.test(p.title||'')||tourist.test(p.description||'')||(p.categories||[]).some(c=>attractionCategories.test(c.title||'')))).map(p=>({id:'wiki:'+p.pageid,name:clean(p.title),latitude:p.coordinates?.[0]?.lat,longitude:p.coordinates?.[0]?.lon,website:safeLink(p.fullurl),wikidata:/^Q\d+$/.test(p.pageprops?.wikibase_item||'')?p.pageprops.wikibase_item:undefined,summary:clean(p.description),recentViews:recentViews(p),kind:'attraction',landmark:true,admission:'unknown'}))).filter(p=>distanceKm(point,p)<=25);
 }
 export function normalizeNearbyTowns(data,point,zone){
  const rows=(data?.elements||[]).flatMap(e=>{const p=coordinate(e.lat??e.center?.lat,e.lon??e.center?.lon);const name=clean(e.tags?.['name:en']||e.tags?.name);if(!p||!name||!['city','town'].includes(e.tags?.place))return [];return [{...p,name,zone}];});
@@ -41,7 +41,7 @@ export async function cityGuide(q,{fetchImpl=fetch,enrich=enrichAttractions}={})
   const found=await Promise.allSettled([geo,search].map(p=>json('https://en.wikipedia.org/w/api.php?'+p,fetchImpl)).concat(cityName?[voyageAttractions(cityName,point,fetchImpl)]:[]));
   for(const [index,item] of found.entries())if(item.status==='fulfilled')rows.push(...(index===2?item.value:normalizeWikiAttractions(item.value,point)));
   // Check distinct, usable recommendations, rather than raw provider row counts.
-  const count=()=>mergeRecommendations(curated,rankCityAttractions(rows.filter(p=>!nonPlace.test(p.name||'')&&!nonPlaceDescription.test(p.summary||'')),point)).length;
+  const count=()=>mergeRecommendations(curated,rankCityAttractions(rows.filter(p=>!p.dissolved&&!nonPlace.test(p.name||'')&&!nonPlaceDescription.test(p.summary||'')),point)).length;
   if(count()<6){
    try{
     const near='(around:18000,'+point.lat+','+point.lng+');';
