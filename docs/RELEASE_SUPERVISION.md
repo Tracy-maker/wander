@@ -16,3 +16,8 @@ Seven public routes, one cross-page assistant. Four work queues plus release sup
 - Distinguish mocked provider tests from live provider smoke tests. For important destinations verify useful actual results; if public providers fail, show curated verified options where available and explicit limitations elsewhere.
 - Verify production target and commit on Vercel, then check runtime errors. No credentials in code and no paid activation.
 - Keep pending API work separate until explicitly approved.
+
+## Global attraction acceptance (owner clarification)
+- Both Nearby City and Favorite City must query arbitrary geocoded cities, not only curated destinations. Target 6–10 distinct locally relevant sights, minimum 5 when verified sources provide them.
+- Test live results for randomly chosen non-curated cities across continents, including local-language place names. Count after deduplication and closure filtering; check locality, genuine tourist relevance, and photo identity. Never substitute unrelated cities or invent missing attractions.
+- Public source shortages must be visible as partial results, not represented as a successful minimum-coverage test. No new paid service. Travel City remains an events feed.
