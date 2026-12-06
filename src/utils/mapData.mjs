@@ -22,7 +22,7 @@ export function normalizePlaces(rows) {
     if (seen.has(id)) return [];
     seen.add(id);
     const score = row.rating == null || String(row.rating).trim() === '' ? null : Number(row.rating);
-    return [{...row,id,name:row.name.trim(),latitude:point.lat,longitude:point.lng,rating:Number.isFinite(score) && score >= 0 && score <= 5 ? score : null}];
+    return [{...row,id,name:row.name.trim(),latitude:point.lat,longitude:point.lng,rating:Number.isFinite(score) && score > 0 && score <= 5 ? score : null}];
   });
 }
 export function filterPlaces(places, rating) {
