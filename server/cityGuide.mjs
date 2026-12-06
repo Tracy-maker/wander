@@ -2,6 +2,7 @@ import {coordinate,normalizePlaces,normalizeOsm,safeLink} from '../src/utils/map
 import {distanceKm} from '../src/utils/discovery.mjs';
 import {normalizeEventCity} from '../src/utils/eventCities.mjs';
 import {enrichAttractions} from './attractionDetails.mjs';
+import {voyageAttractions} from './voyageAttractions.mjs';
 import {curatedAttractions,mergeRecommendations,attractionKey,formerAttraction} from '../src/utils/curatedCityGuide.mjs';
 const agent='WanderWhiz/1.0 (low-volume city travel guide; https://wander-liard.vercel.app)';
 const cache=new Map(),pending=new Map();
@@ -34,11 +35,13 @@ export async function cityGuide(q,{fetchImpl=fetch,enrich=enrichAttractions}={})
  }
  return cached('guide:'+point.lat.toFixed(3)+':'+point.lng.toFixed(3),async()=>{
   const curated=curatedAttractions(point);let rows=[];
+  const cityName=clean(q.city).split(',')[0].trim();
   const geo=new URLSearchParams({action:'query',format:'json',generator:'geosearch',ggscoord:point.lat+'|'+point.lng,ggsradius:'10000',ggslimit:'50',prop:'coordinates|categories|info|pageprops|pageviews',cllimit:'max',inprop:'url',ppprop:'wikibase_item|disambiguation',pvipdays:'30'});
   const search=new URLSearchParams({action:'query',format:'json',generator:'search',gsrsearch:'nearcoord:20km,'+point.lat+','+point.lng+' (museum OR mosque OR monument OR palace OR castle OR temple OR park OR shrine OR bazaar OR attraction OR landmark OR mausoleum OR archaeological)',gsrnamespace:'0',gsrlimit:'40',prop:'coordinates|categories|info|pageprops|pageviews',cllimit:'max',inprop:'url',ppprop:'wikibase_item|disambiguation',pvipdays:'30'});
   const found=await Promise.allSettled([geo,search].map(p=>json('https://en.wikipedia.org/w/api.php?'+p,fetchImpl)));
   for(const item of found)if(item.status==='fulfilled')rows.push(...normalizeWikiAttractions(item.value,point));
   if(new Set(rows.map(p=>attractionKey(p.name))).size<6&&curated.length<6){try{const q='[out:json][timeout:6];(nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|theme_park|aquarium)$"]["name"](around:12000,'+point.lat+','+point.lng+');nwr["leisure"~"^(park|garden)$"]["name"](around:12000,'+point.lat+','+point.lng+'););out center 50;';const osm=normalizeOsm(await overpass(q,fetchImpl));const seen=new Set(rows.map(p=>p.wikidata).filter(Boolean)),names=new Set(rows.map(p=>p.name.toLowerCase()));rows.push(...osm.filter(p=>!seen.has(p.wikidata)&&!names.has(p.name.toLowerCase())));}catch{}}
+  if(cityName){try{rows.push(...await voyageAttractions(cityName,point,fetchImpl));}catch{}}
   if(!rows.length&&!curated.length)throw fail('No verified attractions available right now.');
   // Exact article title queries cover popular landmarks missed by proximity search.
   // Only match coordinates within the selected city and known title aliases.
