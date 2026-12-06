@@ -1,5 +1,5 @@
 import React, {useEffect,useMemo,useState} from 'react';
-import {solarPosition,solarAltitude,daylight,project,clock,shadePaths} from '../../utils/worldTime.mjs';
+import {solarPosition,solarAltitude,daylight,project,clock,shadePaths,worldClockGreeting} from '../../utils/worldTime.mjs';
 import CityClockPreferences from '../components/CityClockPreferences/CityClockPreferences';
 import {CITY_STORAGE,cityKey,sanitizePreferences} from '../../utils/cityPreferences.mjs';
 import worldLand from '../../assets/world-land.svg';
@@ -21,7 +21,7 @@ export default function TimeDisplay(){
  const [sx,sy]=project(sun.declination*180/Math.PI,sun.longitude);
  const local=clock(now,Intl.DateTimeFormat().resolvedOptions().timeZone);
  return <main className="ww-page ww-world"><div className="ww-shell">
- <header className="ww-heading"><div><span className="ww-kicker">THE WORLD, TOGETHER</span><h1>While you were sleeping.</h1><p>Follow the sun across the world. Every clock updates live.</p></div><div className="ww-local"><span>Your local time</span><strong>{local.time}</strong><small>{local.date} · {local.offset}</small></div></header>
+ <header className="ww-heading"><div><span className="ww-kicker">THE WORLD, TOGETHER</span><h1>{worldClockGreeting(now)}</h1><p>{worldClockGreeting(now).startsWith('Good morning')?'Ready to begin a new journey today? ':''}Follow the sun across the world. Every clock updates live.</p></div><div className="ww-local"><span>Your local time</span><strong>{local.time}</strong><small>{local.date} · {local.offset}</small></div></header>
  <CityClockPreferences preferences={preferences} setPreferences={setPreferences} now={now} onSelect={setSelected}/>
  <div className="ww-world-layout"><section className="ww-map-card"><div className="ww-map-top"><div><span className="ww-kicker">LIVE WORLD CLOCK</span><h2>One planet. Many moments.</h2></div><span className="ww-live"><i/> LIVE · UTC {clock(now,'UTC').time}</span></div>
  <svg className="ww-world-svg" viewBox="0 0 1000 500" role="group" aria-label="World map with approximate daylight, twilight and night regions">
