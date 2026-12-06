@@ -4,6 +4,7 @@ import {placeItem,weatherPreference,weatherOrder} from '../../utils/tripPlan.mjs
 import {fetchWeather} from '../../utils/travelWeather.mjs';
 import {describeWeather} from '../../utils/weatherData.mjs';
 import Map from '../components/Map/Map';
+import EventArtwork from '../components/EventArtwork';
 import '../../wander.css';
 import { DEFAULT_CENTER, coordinate, safeLink } from '../../utils/mapData.mjs';
 import { CUISINES, rankPlaces, fetchGlobalPlaces, ratingOptions, matchesCuisine, placePhotoCandidates, prioritizePlacePhotos, dedupeNearbyPlaces } from '../../utils/discovery.mjs';
@@ -19,7 +20,7 @@ function PlacePhoto({place,failedUrls=[],onPhotoError}){
  const photo=candidate?.credit,url=candidate?.url;
  useEffect(()=>setLocalFailed([]),[place.id]);
  function failed(){if(!url)return;setLocalFailed(previous=>previous.includes(url)?previous:[...previous,url]);onPhotoError?.(place.id,url);}
- return url?<figure className="ww-guide-photo"><img key={url} src={url} alt={place.name} loading="lazy" onError={failed}/>{photo?<figcaption>Photo: <a href={photo.source} target="_blank" rel="noreferrer">{photo.author}</a> · {photo.licenseUrl?<a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a>:photo.license}</figcaption>:null}</figure>:null;
+ return url?<figure className="ww-guide-photo"><img key={url} src={url} alt={place.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={failed}/>{photo?<figcaption>Photo: <a href={photo.source} target="_blank" rel="noreferrer">{photo.author}</a> · {photo.licenseUrl?<a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a>:photo.license}</figcaption>:null}</figure>:<EventArtwork event={{title:place.name,category:place.kind==="restaurant"||place.kind==="cafe"||place.kind==="fast_food"||place.kind==="food_court"||place.cuisine?.length?"food":place.kind||"tourism"}}/>;
 }
 export default function Maps({mode='restaurants'}) {
   const type=mode;const attractions=mode==='attractions';
