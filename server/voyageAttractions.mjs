@@ -27,5 +27,14 @@ export async function voyageAttractions(city,point,fetchImpl=fetch){
  if(!page||page.missing||page.ns!==0)return [];
  const coord=coordinate(page.coordinates?.[0]?.lat,page.coordinates?.[0]?.lon);
  if(coord&&distanceKm(point,coord)>30)return [];
- return parseVoyageListings(page.revisions?.[0]?.slots?.main?.content,point,page.title).slice(0,30);
+ const rows=parseVoyageListings(page.revisions?.[0]?.slots?.main?.content,point,page.title);
+ // Large cities often keep their sights in district subpages.
+ if(rows.length<8){
+  try{
+   const q=new URLSearchParams({action:'query',generator:'allpages',gapprefix:page.title+'/',gapnamespace:'0',gaplimit:'12',prop:'revisions',rvprop:'content',rvslots:'main',format:'json',formatversion:'2'});
+   const r=await fetchImpl('https://en.wikivoyage.org/w/api.php?'+q,{headers:{'User-Agent':'WanderWhiz/1.0 (travel guide; https://wander-liard.vercel.app)'},signal:AbortSignal.timeout(4500),redirect:'error'});
+   if(r.ok){const d=await r.json();for(const child of d.query?.pages||[]){if(child.ns===0&&child.title.startsWith(page.title+'/'))rows.push(...parseVoyageListings(child.revisions?.[0]?.slots?.main?.content,point,child.title));}}
+  }catch{}
+ }
+ return rows.slice(0,40);
 }
