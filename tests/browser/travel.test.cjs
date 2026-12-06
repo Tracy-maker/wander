@@ -98,3 +98,14 @@ test('BR-COFFEE-01 simple AUD gifts, custom amount and no unconfigured checkout'
  await card.getByText('The little coffee shop is opening soon.').waitFor();assert.equal(await card.getByRole('link').count(),0);assert.equal(locationCalls,0);
  await capture(page,'13-coffee-aud');
 },{mobile:true}));
+
+test('BR-PIP-03 friendly local-time bubble can be dismissed and disabled persistently',async()=>withPage(async page=>{
+ await page.clock.install({time:new Date(2026,11,6,12,30)});
+ await page.goto(base);const hello=page.getByRole('complementary',{name:"Pip's little hello"});
+ await page.clock.runFor(2000);await hello.waitFor();assert.equal(await hello.getAttribute('data-period'),'lunch');
+ const b=await hello.boundingBox(),v=page.viewportSize();assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1);
+ await hello.getByRole('button',{name:'Dismiss Pip greeting'}).click();await hello.waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
+ const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.getByRole('button',{name:'Pip settings'}).click();await panel.getByLabel('Friendly greetings').uncheck();await panel.getByRole('button',{name:'Minimise Pip'}).click();
+ await page.reload();await page.clock.runFor(3000);assert.equal(await hello.count(),0);
+},{mobile:true}));
