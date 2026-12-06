@@ -4,7 +4,7 @@ import PipMascot from './PipMascot';
 import PipGreetings,{useGreetingPreference} from './PipGreetings';
 import {greetingFor} from '../../../utils/pipGreetings.mjs';
 import {DOCKS,clampPosition,readPipPreferences} from '../../../utils/pipPosition.mjs';
-const dailyMessage='Hello, traveler! I’ve used up my free allowance for today. Come back tomorrow (UTC)! ♡';
+const dailyMessage='Aww, my lovely traveler! I’m a little tired and my free allowance is all used up for today. Time for a tiny rest! If you have more questions, jot them down in your little notebook and bring them to me tomorrow (after midnight UTC). I’m so happy I could help you today. Keep smiling and enjoy your day! ♡';
 const busyMessage='Pip is a little busy. Try again in a moment.';
 const topics={'/':'Plan a trip','/maps':'Find local food','/attractions':'Discover things to do','/weather':'What should I pack?','/events':'Find events','/time':'Understand local time','/trip':'Plan my itinerary'};
 const labels={left:'Left',right:'Right',top:'Top',bottom:'Bottom',float:'Floating · drag anywhere'};
