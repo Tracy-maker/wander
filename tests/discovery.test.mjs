@@ -25,3 +25,15 @@ test('global event adapter accepts Dalian records and excludes other cities and 
  const rows=normalizeGoogleEvents({events_results:[e,{...e,address:['Tokyo, Japan']},{...e,date:{start_date:'Dec 1'}}]},r);
  assert.equal(rows.length,1);assert.equal(rows[0].start,'2026-12-20');assert.equal(rows[0].description,'A chamber music concert.');
 });
+
+test('free-text worldwide search accepts countries and event keywords without geocoding',async()=>{
+ const {validateGlobalEvents,normalizeWebEvents}=await import('../server/discovery.mjs');
+ const r=validateGlobalEvents({query:'Iran art exhibitions',from:'2026-12-06',to:'2026-12-15'});
+ assert.equal(r.query,'Iran art exhibitions');
+ const e={title:'Fixture exhibition',location:'Tehran, Iran',start:'2026-12-10',end:'2026-12-11',category:'Art',description:'A fixture exhibition.',cost:'unknown',url:'https://example.com/art'};
+ const data={output:[{type:'web_search_call',status:'completed',action:{sources:[{url:e.url}]}},{type:'message',content:[{type:'output_text',text:JSON.stringify({events:[e,{...e,title:'Unverified',url:'https://example.com/not-searched'},{...e,title:'Past',start:'2025-12-10',end:'2025-12-11'},e]})}]}]};
+ const results=normalizeWebEvents(data,r);
+ assert.equal(results.length,1);assert.equal(results[0].location,'Tehran, Iran');assert.equal(results[0].url,e.url);
+ assert.throws(()=>normalizeWebEvents({output:[data.output[1]]},r),/search did not complete/);
+ assert.throws(()=>validateGlobalEvents({query:'Iran',from:'2026-12-06',to:'2027-12-15'}));
+});
