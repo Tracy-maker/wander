@@ -1,3 +1,4 @@
+import {distanceKm} from './discovery.mjs';
 // Curated, tourism-guide-backed recommendations. No invented ratings, prices or photographs.
 const catalog={
  Tokyo:{center:[35.6762,139.6503],url:'https://www.gotokyo.org/en/see-and-do/attractions/index.html',rows:[
@@ -11,7 +12,6 @@ const catalog={
  Torquay:{center:[-38.333,144.322],url:'https://visitgreatoceanroad.org.au/torquaylife/local-attractions/',rows:[
  ['Australian National Surfing Museum','museum','Discover the history of surfing.'],['Bells Beach','beach','Famous surf beach and coastal scenery.','https://visitgreatoceanroad.org.au/torquaylife/'],['Torquay Front Beach','beach','A sheltered coastal beach.'],['Point Danger Marine Sanctuary','nature','Coastal marine environment.'],['Surf Coast Walk','trail','Scenic coastal walking route.'],['Point Danger Lookout','viewpoint','Views across the coastline.','https://visitgreatoceanroad.org.au/Itineraries/things-to-see-do-between-melbourne-and-the-12-apostles/']]}
 };
-import {distanceKm} from './discovery.mjs';
 export function curatedAttractions(point){
  const match=Object.entries(catalog).find(([,c])=>distanceKm(point,{lat:c.center[0],lng:c.center[1]})<=5);
  if(!match)return [];
