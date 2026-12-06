@@ -13,6 +13,7 @@ export function createModelCompletion({env=process.env,fetchImpl=fetch}={}){
   const cfg=modelConfig(env);
   if(!cfg)throw Object.assign(Error('Free AI service is not configured. Use the offline travel tips.'),{status:503});
   const response=await fetchImpl(cfg.url,{method:'POST',headers:{Authorization:'Bearer '+cfg.key,'Content-Type':'application/json'},body:JSON.stringify({model:cfg.model,messages,max_tokens:900,thinking:{type:'disabled'},...(toolDefinitions.length?{tools:toolDefinitions,tool_choice:'auto'}:{})}),signal,redirect:'error'});
+  if([402,429].includes(response.status))throw Object.assign(Error('Free model allowance unavailable.'),{status:429,code:'PROVIDER_LIMIT'});
   if(!response.ok)throw Object.assign(Error('Free AI provider unavailable or rate limited.'),{status:502});
   return (await response.json()).choices?.[0]?.message;
  };
