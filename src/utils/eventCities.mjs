@@ -16,7 +16,7 @@ export function nearbyCity(city){return nearbyCities(city)[0]||null;}
 export function initialEventCity(zone){return EVENT_CITIES.find(c=>c.zone===zone)||null;}
 export function normalizeEventCity(city){const c=validCity(city);return c?{...c,country:typeof city.country==='string'&&/^[A-Z]{2}$/.test(city.country)?city.country:countryForZone(c.zone)}:null;}
 const regionNames=['en','zh'].map(language=>new Intl.DisplayNames([language],{type:'region'}));
-export function countryCodeForName(name){const q=String(name||'').trim().toLowerCase();if(q==='usa'||q==='united states of america')return 'US';if(q==='uk'||q==='great britain')return 'GB';return COUNTRY_CODES.find(c=>c.toLowerCase()===q||regionNames.some(n=>n.of(c).toLowerCase()===q))||null;}
+export function countryCodeForName(name){const q=String(name||'').trim().toLowerCase();if(['turkey','türkiye','土耳其'].includes(q))return 'TR';if(q==='usa'||q==='united states of america')return 'US';if(q==='uk'||q==='great britain')return 'GB';return COUNTRY_CODES.find(c=>c.toLowerCase()===q||regionNames.some(n=>n.of(c).toLowerCase()===q))||null;}
 export async function searchEventCities(query,signal,fetchImpl=fetch){
  const raw=query.trim(),q=raw.toLowerCase();if(!q)return [];
  const country=countryCodeForName(raw);
@@ -36,4 +36,4 @@ export async function fetchEvents(city,from,to,signal){const params=new URLSearc
 // Regional names are suggestions, not the visitor's current position.
 export function mergeNearbyCities(city,remote=[]){if(!city)return [];const known=nearbyCities(city),seen=new Set(known.map(c=>c.name.split(',')[0].toLowerCase()));const other=remote.map(normalizeEventCity).filter(c=>{if(!c||distanceKm(city,c)<=8||distanceKm(city,c)>180||seen.has(c.name.split(',')[0].toLowerCase()))return false;seen.add(c.name.split(',')[0].toLowerCase());return true;}).sort((a,b)=>distanceKm(city,a)-distanceKm(city,b));return [...known,...other].slice(0,16);}
 export async function fetchNearbyCities(city,signal){const p=new URLSearchParams({mode:'nearby',lat:city.lat,lng:city.lng,zone:city.zone});const r=await fetch('/api/city-guide?'+p,{signal});if(!r.ok)throw Error('City suggestions unavailable');const data=await r.json();return Array.isArray(data.cities)?data.cities:[];}
-export async function fetchCityAttractions(city,signal){const p=new URLSearchParams({mode:'attractions',lat:city.lat,lng:city.lng});const r=await fetch('/api/city-guide?'+p,{signal});if(!r.ok)throw Error('Attractions unavailable');const data=await r.json();if(!Array.isArray(data.places))throw Error('Invalid attraction data');return data.places;}
+export async function fetchCityAttractions(city,signal){const p=new URLSearchParams({mode:'attractions',lat:city.lat,lng:city.lng,city:city.name});const r=await fetch('/api/city-guide?'+p,{signal});if(!r.ok)throw Error('Attractions unavailable');const data=await r.json();if(!Array.isArray(data.places))throw Error('Invalid attraction data');return data.places;}

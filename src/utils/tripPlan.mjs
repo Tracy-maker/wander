@@ -46,3 +46,6 @@ export function shiftMonth(month,delta){const d=new Date(month+'-01T12:00:00Z');
 export function shiftDay(day,delta){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10);}
 export function spendingByDay(t){const totals={};for(const e of t.expenses){const c=e.currency||t.currency;if(!validDay(e.day)||!CURRENCIES.includes(c))continue;const day=totals[e.day]||(totals[e.day]={});day[c]=(day[c]||0)+e.amount;}return totals;}
 export function spendingForMonth(t,month){const totals={};for(const [day,amounts] of Object.entries(spendingByDay(t)))if(day.startsWith(month+'-'))for(const [c,n] of Object.entries(amounts))totals[c]=(totals[c]||0)+n;return totals;}
+
+export const CATEGORY_ICONS={Food:'🍴',Tickets:'🎟️',Transport:'🚆',Accommodation:'🏨',Other:'🧾'};
+export function dailyCategories(trip){const out={};for(const e of trip.expenses||[]){if(!validDay(e.day)||!CATEGORIES.includes(e.category)||!CURRENCIES.includes(e.currency||trip.currency)||!Number.isSafeInteger(e.amount)||e.amount<=0)continue;const currency=e.currency||trip.currency,day=out[e.day]||(out[e.day]={}),id=e.category+'|'+currency;const row=day[id]||(day[id]={category:e.category,currency,amount:0});row.amount+=e.amount;}return Object.fromEntries(Object.entries(out).map(([day,rows])=>[day,Object.values(rows)]));}
