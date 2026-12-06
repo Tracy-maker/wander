@@ -18,3 +18,10 @@ export function localDate(zone,now=new Date()){return new Intl.DateTimeFormat('e
 export function addDays(date,days){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
 export const eventSearchUrl=(city,from,to)=>'https://www.google.com/search?q='+encodeURIComponent(city.name+' events '+from+' to '+to);
 export async function fetchEvents(city,from,to,signal){const params=new URLSearchParams({city:city.name,lat:city.lat,lng:city.lng,zone:city.zone,country:city.country||countryForZone(city.zone),from,to});const r=await fetch('/api/events?'+params,{signal});if(!r.ok)throw Error('Event listings could not be loaded. Try again.');const d=await r.json();if(!Array.isArray(d.events))throw Error('Invalid event data.');return d;}
+
+export const EVENT_RECOMMENDATION_LIMIT=10;
+export function recommendEvents(events,price='all',random=Math.random){
+ const pool=events.filter(e=>price==='all'||e.cost===price);
+ for(let i=pool.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+ return pool.slice(0,EVENT_RECOMMENDATION_LIMIT).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title));
+}
