@@ -124,4 +124,38 @@ export async function discoverGlobalEvents(q){
  });
 }
 
-export async function discoverEvents(q){if(typeof q.query==='string')return discoverGlobalEvents(q);const r=validateEvents(q);const key='e:'+r.city+':'+r.point.lat.toFixed(2)+':'+r.point.lng.toFixed(2)+':'+r.from+':'+r.to;return cached(key,300000,async()=>{const jobs=[['Ticket Fairy',ticketFairy(r)]];if(process.env.SERPAPI_API_KEY)jobs.push(['Google Events via SerpApi',googleEvents(r)]);if(r.country==='AU'&&distanceKm(r.point,{lat:-37.8136,lng:144.9631})<=30)jobs.push(['Headliner',headliner(r)]);if(r.country==='JP'||r.zone==='Asia/Tokyo')jobs.push(['joino',joino(r)]);if(process.env.TICKETMASTER_API_KEY)jobs.push(['Ticketmaster',ticketmaster(r)]);const settled=await Promise.allSettled(jobs.map(j=>j[1]));const sources=jobs.filter((_,i)=>settled[i].status==='fulfilled').map(j=>j[0]);if(!sources.length)throw fail('Connected event sources are temporarily unavailable.',503);const seen=new Set();const events=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).filter(e=>{const k=e.title.toLowerCase()+'|'+e.start,u=e.url+'|'+e.start;if(seen.has(k)||seen.has(u))return false;seen.add(k);seen.add(u);return true;}).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title));return {events,sources,partial:sources.length!==jobs.length||!process.env.SERPAPI_API_KEY};});}
+
+export function normalizeNearbyCities(data,point,current){
+ const rows=(Array.isArray(data?.elements)?data.elements:[]).flatMap(e=>{
+  const p=coordinate(e.lat??e.center?.lat,e.lon??e.center?.lon),name=e.tags?.['name:en']||e.tags?.name;
+  if(!p||!name||!['city','town'].includes(e.tags?.place))return [];
+  const distance=distanceKm(point,p);
+  if(distance<8||distance>100||name.toLowerCase()===current.toLowerCase())return [];
+  return [{...p,name:short(name),distance}];
+ });
+ return rows.sort((a,b)=>a.distance-b.distance).filter((e,i,a)=>a.findIndex(x=>x.name===e.name)===i).slice(0,8);
+}
+export async function discoverEventLocation(q){
+ const point=coordinate(q.lat,q.lng),zone=typeof q.zone==='string'?q.zone:'UTC';
+ if(!point)throw fail('Invalid location.');
+ try{new Intl.DateTimeFormat('en',{timeZone:zone}).format();}catch{throw fail('Invalid time zone.');}
+ const key='event-location:'+point.lat.toFixed(2)+':'+point.lng.toFixed(2)+':'+zone;
+ return cached(key,600000,async()=>{
+  const p=new URLSearchParams({lat:point.lat,lon:point.lng,limit:'1',lang:'en'});
+  const reverse=await json('https://photon.komoot.io/reverse?'+p,{headers:{'User-Agent':'WanderWhiz/1.0 (low-volume travel search)'}});
+  const props=reverse.features?.[0]?.properties||{};
+  const name=props.city||props.town||props.village||props.locality||(props.osm_key==='place'?props.name:'');
+  if(!name)throw fail('Could not identify your current city. Choose a destination manually.',503);
+  const country=String(props.countrycode||'').toUpperCase();
+  const city={...point,name:short(name),country:/^[A-Z]{2}$/.test(country)?country:'',zone};
+  let nearby=[];
+  try{
+   const query='[out:json][timeout:6];nwr["place"~"^(city|town)$"](around:100000,'+point.lat+','+point.lng+');out center;';
+   const data=await json('https://overpass.private.coffee/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','User-Agent':'WanderWhiz/1.0 (travel discovery)'},body:new URLSearchParams({data:query})});
+   nearby=normalizeNearbyCities(data,point,name).map(x=>({...x,zone,country:city.country}));
+  }catch{}
+  return {city,nearby};
+ });
+}
+
+export async function discoverEvents(q){if(q.mode==='location')return discoverEventLocation(q);if(typeof q.query==='string')return discoverGlobalEvents(q);const r=validateEvents(q);const key='e:'+r.city+':'+r.point.lat.toFixed(2)+':'+r.point.lng.toFixed(2)+':'+r.from+':'+r.to;return cached(key,300000,async()=>{const jobs=[['Ticket Fairy',ticketFairy(r)]];if(process.env.OPENAI_API_KEY)jobs.push(['Live web search',discoverGlobalEvents({query:r.city+(r.country?' '+new Intl.DisplayNames(['en'],{type:'region'}).of(r.country):''),from:r.from,to:r.to}).then(x=>x.events)]);if(process.env.SERPAPI_API_KEY)jobs.push(['Google Events via SerpApi',googleEvents(r)]);if(r.country==='AU'&&distanceKm(r.point,{lat:-37.8136,lng:144.9631})<=30)jobs.push(['Headliner',headliner(r)]);if(r.country==='JP'||r.zone==='Asia/Tokyo')jobs.push(['joino',joino(r)]);if(process.env.TICKETMASTER_API_KEY)jobs.push(['Ticketmaster',ticketmaster(r)]);const settled=await Promise.allSettled(jobs.map(j=>j[1]));const sources=jobs.filter((_,i)=>settled[i].status==='fulfilled').map(j=>j[0]);if(!sources.length)throw fail('Connected event sources are temporarily unavailable.',503);const seen=new Set();const events=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).filter(e=>{const k=e.title.toLowerCase()+'|'+e.start,u=e.url+'|'+e.start;if(seen.has(k)||seen.has(u))return false;seen.add(k);seen.add(u);return true;}).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title));return {events,sources,partial:sources.length!==jobs.length||(!process.env.SERPAPI_API_KEY&&!process.env.OPENAI_API_KEY)};});}
