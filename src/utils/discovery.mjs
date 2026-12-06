@@ -28,3 +28,5 @@ export function prioritizePlacePhotos(rows,{sort='recommended',failed={}}={}){
  const cost={free:0,unknown:1,paid:2};
  return [...rows].sort((a,b)=>(sort==='free'?(cost[a.admission]??1)-(cost[b.admission]??1):0)||Number(photo(b))-Number(photo(a)));
 }
+
+export function photoReadyPlaces(rows,failed={}){return rows.filter(p=>placePhotoCandidates(p).some(c=>!(failed[p.id]||[]).includes(c.url)));}
