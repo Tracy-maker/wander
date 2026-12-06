@@ -1,6 +1,7 @@
 import {WORLD_CITIES} from './worldTime.mjs';
 import {validCity} from './cityPreferences.mjs';
 import {distanceKm} from './discovery.mjs';
+import {COUNTRY_CODES} from './tripCurrency.mjs';
 const extra=[
  ['Yokohama','Asia/Tokyo',35.4437,139.6380],['Kamakura','Asia/Tokyo',35.3192,139.5467],['Osaka','Asia/Tokyo',34.6937,135.5023],['Kyoto','Asia/Tokyo',35.0116,135.7681],['Nara','Asia/Tokyo',34.6851,135.8048],['Kobe','Asia/Tokyo',34.6901,135.1956],['Nagoya','Asia/Tokyo',35.1815,136.9066],['Fukuoka','Asia/Tokyo',33.5904,130.4017],['Sapporo','Asia/Tokyo',43.0618,141.3545],
  ['Geelong','Australia/Melbourne',-38.1499,144.3617],['Bendigo','Australia/Melbourne',-36.757,144.279],['Torquay','Australia/Melbourne',-38.333,144.322],['Daylesford','Australia/Melbourne',-37.341,144.142],['Mornington','Australia/Melbourne',-38.217,145.038],['Healesville','Australia/Melbourne',-37.654,145.514],['Castlemaine','Australia/Melbourne',-37.065,144.218],['Ballarat','Australia/Melbourne',-37.5622,143.8503],['Wollongong','Australia/Sydney',-34.4278,150.8931],['Newcastle','Australia/Sydney',-32.9283,151.7817],['Brisbane','Australia/Brisbane',-27.4698,153.0251],['Gold Coast','Australia/Brisbane',-28.0167,153.4000],['Perth','Australia/Perth',-31.9523,115.8613],['Fremantle','Australia/Perth',-32.0569,115.7439],['Adelaide','Australia/Adelaide',-34.9285,138.6007],['Hobart','Australia/Hobart',-42.8821,147.3272],['Darwin','Australia/Darwin',-12.4634,130.8456],
@@ -14,7 +15,19 @@ export function nearbyCities(city){if(!city)return [];const country=city.country
 export function nearbyCity(city){return nearbyCities(city)[0]||null;}
 export function initialEventCity(zone){return EVENT_CITIES.find(c=>c.zone===zone)||null;}
 export function normalizeEventCity(city){const c=validCity(city);return c?{...c,country:typeof city.country==='string'&&/^[A-Z]{2}$/.test(city.country)?city.country:countryForZone(c.zone)}:null;}
-export async function searchEventCities(query,signal){const q=query.trim().toLowerCase();if(!q)return [];const local=EVENT_CITIES.filter(c=>c.name.toLowerCase().includes(q));if(local.length)return local.map(normalizeEventCity);const p=new URLSearchParams({name:query.trim(),count:'8',language:'en',format:'json'});const res=await fetch('https://geocoding-api.open-meteo.com/v1/search?'+p,{signal});if(!res.ok)throw Error('City lookup unavailable.');const d=await res.json();return (d.results||[]).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code})).filter(Boolean);}
+const regionNames=['en','zh'].map(language=>new Intl.DisplayNames([language],{type:'region'}));
+export function countryCodeForName(name){const q=String(name||'').trim().toLowerCase();if(q==='usa'||q==='united states of america')return 'US';if(q==='uk'||q==='great britain')return 'GB';return COUNTRY_CODES.find(c=>c.toLowerCase()===q||regionNames.some(n=>n.of(c).toLowerCase()===q))||null;}
+export async function searchEventCities(query,signal,fetchImpl=fetch){
+ const raw=query.trim(),q=raw.toLowerCase();if(!q)return [];
+ const country=countryCodeForName(raw);
+ const local=EVENT_CITIES.filter(c=>country?countryForZone(c.zone)===country:c.name.toLowerCase().includes(q));
+ if(local.length)return local.map(normalizeEventCity);
+ let name=raw,countryCode=country;
+ if(country){const r=await fetchImpl('https://restcountries.com/v3.1/alpha/'+country+'?fields=capital', {signal});if(!r.ok)throw Error('Country lookup unavailable');const d=await r.json();name=(Array.isArray(d)?d[0]:d)?.capital?.[0];if(!name)return [];}
+ else if(raw.includes(',')){const pieces=raw.split(',').map(s=>s.trim());countryCode=countryCodeForName(pieces.at(-1));if(countryCode)name=pieces.slice(0,-1).join(', ');}
+ const p=new URLSearchParams({name,count:'8',language:'en',format:'json'});if(countryCode)p.set('countryCode',countryCode);
+ const res=await fetchImpl('https://geocoding-api.open-meteo.com/v1/search?'+p,{signal});if(!res.ok)throw Error('City lookup unavailable.');const d=await res.json();return (d.results||[]).filter(r=>!countryCode||r.country_code===countryCode).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code})).filter(Boolean);
+}
 export function localDate(zone,now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function addDays(date,days){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
 export const eventSearchUrl=(city,from,to)=>'https://www.google.com/search?q='+encodeURIComponent(city.name+' events '+from+' to '+to);
