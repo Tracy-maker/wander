@@ -85,3 +85,19 @@ test('BR-PIP-01 global mascot drags, docks, persists and retains chat across nav
 test('BR-PIP-02 mobile floating assistant stays within viewport and opens on every travel page',async()=>withPage(async page=>{
  for(const path of ['/','/weather','/maps','/attractions','/events','/time','/trip']){await page.goto(base+path);const launch=page.getByRole('button',{name:'Ask Pip',exact:true});await launch.click();const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.getByRole('button',{name:'Pip settings'}).click();await panel.getByLabel('Pip position').selectOption('float');const b=await panel.boundingBox(),v=page.viewportSize();assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1,path);await panel.getByRole('button',{name:'Minimise Pip'}).click();}
 },{mobile:true}));
+
+test('BR-COFFEE-01 country-based currency, editable choice and honest unavailable checkout',async()=>withPage(async page=>{
+ await page.route('**/api/support-options',r=>r.fulfill({json:{currency:'JPY',checkouts:{}}}));
+ await page.goto(base);const card=page.getByRole('region',{name:'Support WanderWhiz'});
+ await card.getByText('The little coffee shop is opening soon.').waitFor();
+ assert.equal(await card.getByLabel('Gift currency').inputValue(),'JPY');await card.getByRole('button',{name:/JPY 500/}).waitFor();
+ await card.getByLabel('Gift currency').selectOption('AUD');await card.getByRole('button',{name:/AUD 5/}).waitFor();
+ await card.getByRole('button',{name:'♡ Your own amount'}).click();await card.getByLabel('Custom gift amount').fill('-1');await card.getByText('Enter a positive amount in AUD.').waitFor();
+ await page.reload();assert.equal(await card.getByLabel('Gift currency').inputValue(),'AUD');assert.equal(await card.getByRole('link',{name:/Continue to/}).count(),0);await capture(page,'13-coffee-local-currency');
+},{mobile:true}));
+test('BR-COFFEE-02 only configured currency checkout methods appear, no fabricated payment',async()=>withPage(async page=>{
+ await page.route('**/api/support-options',r=>r.fulfill({json:{currency:'JPY',checkouts:{JPY:[{method:'card',label:'Credit / debit card',url:'https://buy.stripe.com/example'},{method:'paypal',label:'PayPal',url:'https://www.paypal.com/donate/example'}]}}}));
+ await page.goto(base);const card=page.getByRole('region',{name:'Support WanderWhiz'});
+ await card.getByRole('button',{name:'PayPal',exact:true}).click();assert.equal(await card.getByRole('link',{name:'Continue to PayPal ↗'}).getAttribute('href'),'https://www.paypal.com/donate/example');
+ await card.getByLabel('Gift currency').selectOption('AUD');await card.getByText('The little coffee shop is opening soon.').waitFor();assert.equal(await card.getByRole('button',{name:'PayPal',exact:true}).count(),0);
+}));

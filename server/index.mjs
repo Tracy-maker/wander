@@ -1,4 +1,5 @@
 import {createServer} from 'node:http';
+import {supportOptions} from './supportOptions.mjs';
 import {createReadStream,existsSync,statSync} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -12,6 +13,7 @@ const respond=(res,status,obj)=>{res.writeHead(status,{'Content-Type':'applicati
 async function readBody(req){let size=0,parts=[];for await(const part of req){size+=part.length;if(size>8192)throw Object.assign(Error('Request too large.'),{status:413});parts.push(part);}try{return JSON.parse(Buffer.concat(parts).toString());}catch{throw Object.assign(Error('Invalid JSON.'),{status:400});}}
 const server=createServer(async(req,res)=>{
  let path;try{path=decodeURIComponent(new URL(req.url,'http://localhost').pathname);}catch{return respond(res,400,{message:'Invalid URL.'});}
+ if(path==='/api/support-options')return req.method==='GET'?respond(res,200,supportOptions(null,process.env.SUPPORT_CHECKOUTS)):respond(res,405,{message:'Method not allowed.'});
  if(path==='/api/health')return respond(res,200,{ok:true,aiConfigured:Boolean(process.env.OPENAI_API_KEY&&process.env.OPENAI_MODEL)});
  if(path==='/api/travel-agent'){
   if(req.method!=='POST')return respond(res,405,{message:'POST required.'});
