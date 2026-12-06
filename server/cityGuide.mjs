@@ -15,7 +15,7 @@ const nonPlace=/^(?:list of |history of |tourism in |culture of |USS |HMS |HMAS 
 const nonPlaceDescription=/\b(?:warship|destroyer escort|naval vessel|former capital|ancient city|historic city|city district|neighborhood|neighbourhood|district of|battle of|military unit|ship class|railway station)\b/i;
 const attractionCategories=/^(?:Category:)?(?:museums|mosques|churches|cathedrals|temples|castles|palaces|monuments and memorials|tourist attractions|botanical gardens|parks|archaeological sites|aquariums|zoos|beaches|historic sites|squares|landmarks|clock towers|bazaars|mausoleums|shrines)\b/i;
 export function recentViews(page){const values=Object.values(page?.pageviews||{}).filter(n=>Number.isFinite(n)&&n>=0);return values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length*30):null;}
-export function rankCityAttractions(rows,point){return [...rows].sort((a,b)=>(b.recentViews??-1)-(a.recentViews??-1)||Number(Boolean(b.wikidata))-Number(Boolean(a.wikidata))||distanceKm(point,a)-distanceKm(point,b));}
+export function rankCityAttractions(rows,point){return [...rows].sort((a,b)=>(b.recentViews??-1)-(a.recentViews??-1)||Number(Boolean(b.guideListing))-Number(Boolean(a.guideListing))||Number(Boolean(b.landmark))-Number(Boolean(a.landmark))||Number(Boolean(b.wikidata))-Number(Boolean(a.wikidata))||distanceKm(point,a)-distanceKm(point,b));}
 export function normalizeWikiAttractions(data,point){
  return normalizePlaces(Object.values(data?.query?.pages||{}).filter(p=>p.ns===0&&!p.pageprops?.disambiguation&&!nonPlace.test(p.title||'')&&!nonPlaceDescription.test(p.description||'')&&(tourist.test(p.title||'')||tourist.test(p.description||'')||(p.categories||[]).some(c=>attractionCategories.test(c.title||'')))).map(p=>({id:'wiki:'+p.pageid,name:clean(p.title),latitude:p.coordinates?.[0]?.lat,longitude:p.coordinates?.[0]?.lon,website:safeLink(p.fullurl),wikidata:/^Q\d+$/.test(p.pageprops?.wikibase_item||'')?p.pageprops.wikibase_item:undefined,summary:clean(p.description),recentViews:recentViews(p),kind:'attraction',landmark:true,admission:'unknown'}))).filter(p=>distanceKm(point,p)<=25);
 }
@@ -36,12 +36,29 @@ export async function cityGuide(q,{fetchImpl=fetch,enrich=enrichAttractions}={})
  return cached('guide:'+point.lat.toFixed(3)+':'+point.lng.toFixed(3),async()=>{
   const curated=curatedAttractions(point);let rows=[];
   const cityName=clean(q.city).split(',')[0].trim();
-  const geo=new URLSearchParams({action:'query',format:'json',generator:'geosearch',ggscoord:point.lat+'|'+point.lng,ggsradius:'10000',ggslimit:'50',prop:'coordinates|categories|info|pageprops|pageviews',cllimit:'max',inprop:'url',ppprop:'wikibase_item|disambiguation',pvipdays:'30'});
-  const search=new URLSearchParams({action:'query',format:'json',generator:'search',gsrsearch:'nearcoord:20km,'+point.lat+','+point.lng+' (museum OR mosque OR monument OR palace OR castle OR temple OR park OR shrine OR bazaar OR attraction OR landmark OR mausoleum OR archaeological)',gsrnamespace:'0',gsrlimit:'40',prop:'coordinates|categories|info|pageprops|pageviews',cllimit:'max',inprop:'url',ppprop:'wikibase_item|disambiguation',pvipdays:'30'});
-  const found=await Promise.allSettled([geo,search].map(p=>json('https://en.wikipedia.org/w/api.php?'+p,fetchImpl)));
-  for(const item of found)if(item.status==='fulfilled')rows.push(...normalizeWikiAttractions(item.value,point));
-  if(new Set(rows.map(p=>attractionKey(p.name))).size<6&&curated.length<6){try{const q='[out:json][timeout:6];(nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|theme_park|aquarium)$"]["name"](around:12000,'+point.lat+','+point.lng+');nwr["leisure"~"^(park|garden)$"]["name"](around:12000,'+point.lat+','+point.lng+'););out center 50;';const osm=normalizeOsm(await overpass(q,fetchImpl));const seen=new Set(rows.map(p=>p.wikidata).filter(Boolean)),names=new Set(rows.map(p=>p.name.toLowerCase()));rows.push(...osm.filter(p=>!seen.has(p.wikidata)&&!names.has(p.name.toLowerCase())));}catch{}}
-  if(cityName){try{rows.push(...await voyageAttractions(cityName,point,fetchImpl));}catch{}}
+  const geo=new URLSearchParams({action:'query',format:'json',generator:'geosearch',ggscoord:point.lat+'|'+point.lng,ggsradius:'10000',ggslimit:'50',prop:'coordinates|categories|description|info|pageprops|pageviews',cllimit:'max',inprop:'url',ppprop:'wikibase_item|disambiguation',pvipdays:'30'});
+  const search=new URLSearchParams({action:'query',format:'json',generator:'search',gsrsearch:'nearcoord:20km,'+point.lat+','+point.lng+' (museum OR mosque OR monument OR palace OR castle OR temple OR park OR shrine OR bazaar OR attraction OR landmark OR mausoleum OR archaeological)',gsrnamespace:'0',gsrlimit:'40',prop:'coordinates|categories|description|info|pageprops|pageviews',cllimit:'max',inprop:'url',ppprop:'wikibase_item|disambiguation',pvipdays:'30'});
+  const found=await Promise.allSettled([geo,search].map(p=>json('https://en.wikipedia.org/w/api.php?'+p,fetchImpl)).concat(cityName?[voyageAttractions(cityName,point,fetchImpl)]:[]));
+  for(const [index,item] of found.entries())if(item.status==='fulfilled')rows.push(...(index===2?item.value:normalizeWikiAttractions(item.value,point)));
+  // Check distinct, usable recommendations, rather than raw provider row counts.
+  const count=()=>mergeRecommendations(curated,rankCityAttractions(rows.filter(p=>!nonPlace.test(p.name||'')&&!nonPlaceDescription.test(p.summary||'')),point)).length;
+  if(count()<6){
+   try{
+    const near='(around:18000,'+point.lat+','+point.lng+');';
+    const named='["name"]["disused"!="yes"]["abandoned"!="yes"]["access"!="private"]';
+    const q='[out:json][timeout:6];('+
+      'nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|theme_park|aquarium)$"]'+named+near+
+      'nwr["historic"~"^(castle|fort|palace|monument|archaeological_site|city_gate|citywalls)$"]'+named+near+
+      'nwr["leisure"~"^(park|garden|nature_reserve)$"]["wikidata"]'+named+near+
+      'nwr["natural"~"^(beach|waterfall)$"]["wikidata"]'+named+near+
+      'nwr["amenity"="place_of_worship"]["wikidata"]'+named+near+
+      ');out center 150;';
+    const data=await overpass(q,fetchImpl);
+    const elements=data.elements.filter(e=>{const t=e.tags||{};return !['yes','true','1'].includes(t.disused)&&!['yes','true','1'].includes(t.abandoned)&&!['private','no'].includes(t.access)&&!['closed','permanently_closed'].includes(t.status)&&!Object.keys(t).some(k=>/^(?:demolished|removed):/.test(k));});
+    const osm=normalizeOsm({elements:elements.map(e=>({...e,tags:{...e.tags,name:e.tags['name:en']||e.tags.name}}))});
+    rows.push(...osm.filter(p=>distanceKm(point,p)<=18));
+   }catch{}
+  }
   if(!rows.length&&!curated.length)throw fail('No verified attractions available right now.');
   // Exact article title queries cover popular landmarks missed by proximity search.
   // Only match coordinates within the selected city and known title aliases.
@@ -62,7 +79,7 @@ export async function cityGuide(q,{fetchImpl=fetch,enrich=enrichAttractions}={})
    }catch{}
   }
   const known=new Set(curated.map(p=>attractionKey(p.name)));
-  const unique=new Map();for(const p of rows.filter(p=>!formerAttraction(p))){const k=attractionKey(p.name);if(!unique.has(k)||!unique.get(k).wikidata&&p.wikidata)unique.set(k,p);}
+  const unique=new Map(),entityKeys=new Map();for(const p of rankCityAttractions(rows.filter(p=>!formerAttraction(p)&&!nonPlace.test(p.name||'')&&!nonPlaceDescription.test(p.summary||'')),point)){const k=entityKeys.get(p.wikidata)||attractionKey(p.name);if(!k)continue;const previous=unique.get(k);unique.set(k,previous?{...p,...previous,wikidata:previous.wikidata||p.wikidata,guideListing:previous.guideListing||p.guideListing,guideUrl:previous.guideUrl||p.guideUrl}:p);if(p.wikidata)entityKeys.set(p.wikidata,k);}
   rows=[...unique.values()];
   const selected=rankCityAttractions(rows,point).sort((a,b)=>Number(known.has(attractionKey(b.name)))-Number(known.has(attractionKey(a.name)))).slice(0,15);
   let places=selected;try{if(selected.length)places=await enrich(selected);}catch{}
