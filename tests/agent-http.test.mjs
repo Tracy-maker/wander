@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createAgentHandler} from '../server/agent-http.mjs';
-const env={AGENT_ENABLED:'true',OPENAI_API_KEY:'test-not-real',OPENAI_MODEL:'gpt-6-luna',VERCEL_ENV:'preview'};
+const env={AGENT_ENABLED:'true',OPENAI_API_KEY:'test-not-real',OPENAI_MODEL:'mock-model',VERCEL_ENV:'preview'};
 const req={method:'POST',headers:{origin:'https://wander.example','host':'wander.example','content-type':'application/json','x-vercel-forwarded-for':'192.0.2.5'},body:{question:'What time is Tokyo?',location:null}};
 async function call(handler,r=req){const out={headers:{}};const res={setHeader:(k,v)=>out.headers[k]=v,status:s=>{out.status=s;return res;},json:b=>{out.body=b;return res;}};await handler(r,res);return out;}
 test('missing key and public production disabled fail closed without model requests',async()=>{let n=0;const run=async()=>{n++;return {answer:'test'};};for(const v of [{...env,OPENAI_API_KEY:''},{...env,VERCEL_ENV:'production'},{...env,VERCEL_ENV:undefined},{...env,AGENT_ENABLED:'false'}])assert.equal((await call(createAgentHandler({env:v,run}))).status,503);assert.equal(n,0);});

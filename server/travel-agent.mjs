@@ -53,7 +53,7 @@ export async function runTravelAgent(input,{complete,handlers,signal}={}){
 export async function openAICompletion(messages,toolDefinitions,signal){
  const key=process.env.OPENAI_API_KEY,model=process.env.OPENAI_MODEL;
  if(!key||!model)throw Object.assign(Error('Optional AI service is not configured. Use the offline travel tips.'),{status:503});
- const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,messages,store:false,max_completion_tokens:900,...(model==='gpt-6-luna'?{reasoning_effort:'none'}:{}),...(toolDefinitions.length?{tools:toolDefinitions,tool_choice:'auto'}:{})}),signal});
+ const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,messages,store:false,max_completion_tokens:900,...(toolDefinitions.length?{tools:toolDefinitions,tool_choice:'auto'}:{})}),signal});
  if(!response.ok)throw Object.assign(Error('AI provider unavailable. Check model access, quota and configuration.'),{status:502});
  return (await response.json()).choices?.[0]?.message;
 }

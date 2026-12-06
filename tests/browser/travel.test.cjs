@@ -20,7 +20,7 @@ async function withPage(fn,{denied=false,mobile=false,providerDown=false,globalP
    const u=new URL(route.request().url());
    if(u.pathname==='/api/travel-agent'){assert.equal(route.request().method(),'POST');return route.fulfill({json:{answer:'Pack a rain jacket for the test forecast.',trace:['get_packing_tips']}});}
    if(u.pathname==='/api/discover'){if(!globalPlaces)return route.fulfill({status:503,json:{message:'Fixture provider unavailable'}});const type=u.searchParams.get('type'),c=u.searchParams.get('cuisine'),lat=Number(u.searchParams.get('lat')),lng=Number(u.searchParams.get('lng'));return route.fulfill({json:{places:type==='attractions'?[{id:'museum',name:'QA Museum',latitude:lat,longitude:lng,rating:4.8,source:'QA provider',admission:'paid',address:'10 Museum Street'},{id:'park',name:'QA Free Park',latitude:lat+.001,longitude:lng,rating:null,source:'QA provider',admission:'free',address:'20 Park Street',kind:'park'},{id:'unknown',name:'QA Unknown Gallery',latitude:lat+.002,longitude:lng,rating:null,source:'QA provider',admission:'unknown'}]:[{id:'k1',name:'QA Korean 1',latitude:lat,longitude:lng,rating:4.9,num_reviews:80,photo:{images:{large:{url:'https://example.com/qa-real.gif'}}},cuisine:[{name:'Korean'}],source:'QA provider'},{id:'k2',name:'QA Korean 2',latitude:lat+.01,longitude:lng,rating:4.2,photo:{images:{large:{url:'https://example.com/qa-broken.gif'}}},cuisine:[{name:'Korean'}],source:'QA provider'},{id:'p1',name:'QA Pizza',latitude:lat+.001,longitude:lng,rating:4.8,cuisine:[{name:'Pizza'}],source:'QA provider'}].filter(p=>!c||p.cuisine.some(x=>x.name.toLowerCase()===c))}});}
-   if(u.pathname==='/api/events'){if(eventsDown)return route.fulfill({status:503,json:{message:'Provider error'}});if(emptyEvents)return route.fulfill({json:{events:[],sources:[],partial:false}});const day=u.searchParams.get('from'),city=u.searchParams.get('city');return route.fulfill({json:{events:[{id:city+'-free',title:city+' Free Festival',start:day,end:day,cost:'free',venue:'Town Square',source:'QA provider',url:'https://example.com/free'},{id:city+'-paid',title:city+' Paid Exhibition',start:day,end:day,cost:'paid',price:'20 AUD',venue:'Museum',source:'QA provider',url:'https://example.com/paid'},{id:city+'-unknown',title:city+' Unknown Event',start:day,end:day,cost:'unknown',source:'QA provider',url:'https://example.com/unknown'}],sources:['QA provider'],partial:false}});}
+   if(u.pathname==='/api/events'){if(eventsDown)return route.fulfill({status:503,json:{message:'Provider error'}});if(emptyEvents)return route.fulfill({json:{events:[],sources:[],partial:false}});const day=u.searchParams.get('from'),city=u.searchParams.get('city');return route.fulfill({json:{events:[{id:city+'-free',title:city+' Free Festival',start:day,end:day,cost:'free',venue:'Town Square',source:'QA provider',image:'https://example.com/qa-real.gif',imageCredit:'QA image',url:'https://example.com/free'},{id:city+'-paid',title:city+' Paid Exhibition',start:day,end:day,cost:'paid',price:'20 AUD',venue:'Museum',source:'QA provider',image:'https://example.com/qa-broken.gif',url:'https://example.com/paid'},{id:city+'-unknown',title:city+' Unknown Event',start:day,end:day,cost:'unknown',source:'QA provider',url:'https://example.com/unknown'}],sources:['QA provider'],partial:false}});}
    if(u.origin===new URL(base).origin)return route.continue();
    if(u.hostname==='api.open-meteo.com')return route.fulfill({json:forecast});
    if(u.hostname==='geocoding-api.open-meteo.com')return route.fulfill({json:{results:[{name:'Rome',country:'Italy',latitude:41.9,longitude:12.5,timezone:'Europe/Rome'}]}});
@@ -70,3 +70,49 @@ test('BR-18 home has six tools in order on one row and navigates to a fresh page
 test('BR-19 mobile horizontal toolkit and map pages allow normal vertical scrolling',async()=>withPage(async page=>{await page.goto(base);const strip=page.locator('.ww-feature-strip');assert.ok(await strip.evaluate(el=>el.scrollWidth>el.clientWidth));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);await strip.evaluate(el=>el.scrollLeft=el.scrollWidth);await page.locator('.ww-feature-strip a[href="/trip"]').click();await page.waitForURL('**/trip');for(const p of ['/maps','/attractions']){await page.goto(base+p);await page.locator('.ww-place-list article').first().waitFor();const list=page.locator('.ww-place-list'),map=page.locator('.ww-map-canvas');assert.equal(await list.evaluate(el=>getComputedStyle(el).overflowY),'visible');assert.equal(await map.locator('.leaflet-container').evaluate(el=>getComputedStyle(el).touchAction),'pan-y');await map.scrollIntoViewIfNeeded();const before=await page.evaluate(()=>scrollY);await map.hover();await page.mouse.wheel(0,400);await page.waitForFunction(y=>scrollY>y,before);await page.getByRole('button',{name:'Move map',exact:true}).click();await page.locator('.ww-map-unlocked').waitFor();await page.getByRole('button',{name:'Done exploring',exact:true}).click();await page.locator('.ww-map-locked').waitFor();assert.equal(await map.locator('.leaflet-container').evaluate(el=>getComputedStyle(el).touchAction),'pan-y');}},{mobile:true,globalPlaces:true}));
 
 test('BR-20 real and illustrated place cards open details, keep route links and allow saving',async()=>withPage(async page=>{for(const [path,name] of [['/maps','QA Pizza'],['/maps','QA Korean 1'],['/attractions','QA Free Park']]){await page.goto(base+path);await page.getByRole('button',{name:'Explore '+name,exact:true}).click();const detail=page.getByRole('dialog',{name});await detail.waitFor();await detail.getByRole('heading',{name,exact:true}).waitFor();assert.match(await detail.getByRole('link',{name:'Public transport ↗'}).getAttribute('href'),/travelmode=transit/);await detail.getByRole('button',{name:'Save '+name,exact:true}).click();await detail.getByRole('button',{name:'Unsave '+name,exact:true}).waitFor();await detail.getByRole('button',{name:'Close place details'}).click();await detail.waitFor({state:'hidden'});assert.ok(await page.locator('.ww-place-list').getByRole('button',{name:'Unsave '+name,exact:true}).count());}},{globalPlaces:true}));
+
+test('BR-PIP-01 global mascot drags, docks, persists and retains chat across navigation',async()=>withPage(async page=>{
+ await page.goto(base);const launcher=page.getByRole('button',{name:'Ask Pip',exact:true});await launcher.waitFor();const r=await launcher.boundingBox();
+ await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.mouse.move(140,180,{steps:8});await page.mouse.up();
+ assert.equal(await page.locator('.pip-launch-float').count(),1);await launcher.click();
+ const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.waitFor();await panel.getByRole('button',{name:'Pip settings'}).click();
+ for(const dock of ['left','right','top','bottom','float']){await panel.getByLabel('Pip position').selectOption(dock);assert.ok(await panel.evaluate((el,d)=>el.classList.contains('pip-'+d),dock));}
+ await panel.getByLabel('Ask Pip').fill('What should I pack?');await panel.getByRole('button',{name:'Send',exact:true}).click();await panel.getByText('Pack a rain jacket for the test forecast.').waitFor();
+ await panel.getByRole('link',{name:'Food',exact:true}).click();await page.waitForURL('**/maps');await panel.getByText('Pack a rain jacket for the test forecast.').waitFor();
+ await panel.getByRole('button',{name:'Minimise Pip'}).click();await page.reload();await page.locator('.pip-launch-float').waitFor();
+ await capture(page,'12-pip-global');
+}));
+test('BR-PIP-02 mobile floating assistant stays within viewport and opens on every travel page',async()=>withPage(async page=>{
+ for(const path of ['/','/weather','/maps','/attractions','/events','/time','/trip']){await page.goto(base+path);const launch=page.getByRole('button',{name:'Ask Pip',exact:true});await launch.click();const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.getByRole('button',{name:'Pip settings'}).click();await panel.getByLabel('Pip position').selectOption('float');const b=await panel.boundingBox(),v=page.viewportSize();assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1,path);await panel.getByRole('button',{name:'Minimise Pip'}).click();}
+},{mobile:true}));
+
+test('BR-COFFEE-01 simple AUD gifts, custom amount and no unconfigured checkout',async()=>withPage(async page=>{
+ let locationCalls=0;await page.route('**/api/support-options',r=>{locationCalls++;return r.abort();});
+ await page.goto(base);const card=page.getByRole('region',{name:'Support WanderWhiz'});
+ await card.getByText('All suggested gifts are in Australian dollars (AUD).').waitFor();
+ for(const n of [3,5,10])await card.getByRole('button',{name:new RegExp('AUD '+n+' ')}).waitFor();
+ assert.equal(await card.getByRole('combobox').count(),0);
+ await card.getByRole('button',{name:'♡ Your own amount'}).click();
+ await card.getByLabel('Custom gift amount').fill('-1');await card.getByText('Enter a positive amount in AUD.').waitFor();
+ await card.getByLabel('Custom gift amount').fill('7.50');assert.equal(await card.getByText('Enter a positive amount in AUD.').count(),0);
+ await card.getByText('The little coffee shop is opening soon.').waitFor();assert.equal(await card.getByRole('link').count(),0);assert.equal(locationCalls,0);
+ await capture(page,'13-coffee-aud');
+},{mobile:true}));
+
+test('BR-PIP-03 friendly local-time bubble can be dismissed and disabled persistently',async()=>withPage(async page=>{
+ await page.clock.install({time:new Date(2026,11,6,12,30)});
+ await page.goto(base);const hello=page.getByRole('complementary',{name:"Pip's little hello"});
+ await page.clock.runFor(2000);await hello.waitFor();assert.equal(await hello.getAttribute('data-period'),'lunch');
+ const b=await hello.boundingBox(),v=page.viewportSize();assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1);
+ await hello.getByRole('button',{name:'Dismiss Pip greeting'}).click();await hello.waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
+ const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.getByRole('button',{name:'Pip settings'}).click();await panel.getByLabel('Friendly greetings').uncheck();await panel.getByRole('button',{name:'Minimise Pip'}).click();
+ await page.reload();await page.clock.runFor(3000);assert.equal(await hello.count(),0);
+},{mobile:true}));
+
+test('BR-EVENT-ART real event photo, broken and missing artwork, and direct event links',async()=>withPage(async page=>{
+ await page.goto(base+'/events');const region=page.getByRole('region',{name:'TRAVEL CITY events'});const free=region.locator('article').filter({hasText:'Free Festival'}),paid=region.locator('article').filter({hasText:'Paid Exhibition'}),unknown=region.locator('article').filter({hasText:'Unknown Event'});
+ await free.getByRole('img',{name:/Free Festival/}).waitFor();await free.locator('img').evaluate(el=>el.scrollIntoView());await free.getByText('QA image',{exact:true}).waitFor();assert.equal(await free.getByText('Illustration',{exact:true}).count(),0);
+ await paid.scrollIntoViewIfNeeded();await paid.locator('svg[data-kind="art"]').waitFor();await paid.getByText('Illustration',{exact:true}).waitFor();await unknown.locator('svg[data-kind="festival"]').waitFor();
+ assert.equal(await free.getByRole('link',{name:'View event details ↗'}).getAttribute('href'),'https://example.com/free');await capture(page,'14-event-artwork');
+}));
