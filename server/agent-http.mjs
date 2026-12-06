@@ -1,12 +1,13 @@
-import {runTravelAgent,openAICompletion,validateRequest} from './travel-agent.mjs';
+import {runTravelAgent,validateRequest} from './travel-agent.mjs';
+import {modelConfig,createModelCompletion} from './model-provider.mjs';
 // Public paid access is deliberately opt-in. In-memory throttling is not a global quota.
-export function createAgentHandler({env=process.env,run=runTravelAgent,complete=openAICompletion,now=Date.now}={}){
+export function createAgentHandler({env=process.env,run=runTravelAgent,complete=createModelCompletion({env}),now=Date.now}={}){
  const hits=new Map();let active=0;
  return async function handler(req,res){
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
   const send=(status,message)=>res.status(status).json({message});
   if(req.method!=='POST'){res.setHeader('Allow','POST');return send(405,'POST required.');}
-  if(env.AGENT_ENABLED!=='true'||!env.OPENAI_API_KEY||!env.OPENAI_MODEL||(env.VERCEL_ENV!=='preview'&&env.AGENT_PUBLIC_ENABLED!=='true'))return send(503,'Pip’s chat is not available yet. You can still use the travel tips.');
+  if(env.AGENT_ENABLED!=='true'||!modelConfig(env)||(env.VERCEL_ENV!=='preview'&&env.AGENT_PUBLIC_ENABLED!=='true'))return send(503,'Pip’s chat is not available yet. You can still use the travel tips.');
   // Same-origin browser check mitigates cross-site misuse; it is not authentication.
   try{const u=new URL(req.headers.origin);if(u.protocol!=='https:'||u.host!==req.headers.host)return send(403,'Please open WanderWhiz to ask Pip.');}catch{return send(403,'Please open WanderWhiz to ask Pip.');}
   if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return send(415,'Send a JSON question.');
