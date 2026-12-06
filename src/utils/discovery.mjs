@@ -19,7 +19,7 @@ export const mapsSearchLink=(center,category,cuisine='')=>'https://www.google.co
 
 export function placePhotoCandidates(place){
  const images=place.photo?.images||{},seen=new Set();
- return [{url:place.guidePhoto?.url,credit:place.guidePhoto},...['large','original','medium','small','thumbnail'].map(size=>({url:images[size]?.url,credit:null}))].flatMap(candidate=>{const url=safeLink(candidate.url);if(!url||seen.has(url))return [];seen.add(url);return [{url,credit:candidate.credit}];});
+ return [...['large','original','medium','small','thumbnail'].map(size=>({url:images[size]?.url,credit:null})),{url:place.guidePhoto?.url,credit:place.guidePhoto}].flatMap(candidate=>{const url=safeLink(candidate.url);if(!url||seen.has(url))return [];seen.add(url);return [{url,credit:candidate.credit}];});
 }
 // Only prioritize photos within the recommended list; explicit rating/distance and admission ordering stay intact.
 export function prioritizePlacePhotos(rows,{sort='recommended',failed={}}={}){
