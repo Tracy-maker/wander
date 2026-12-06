@@ -28,7 +28,7 @@ export async function enrichAttractions(rows){
  try{
   const data=await json('https://www.wikidata.org/w/api.php?'+new URLSearchParams({action:'wbgetentities',ids:ids.join('|'),props:'claims|descriptions',languages:'en',format:'json'}));
   const entities=data.entities||{},images=new Map();for(const id of ids){const f=wikidataFile(entities[id]);if(f)images.set(id,f);}
-  places=places.map(p=>({...p,summary:plain(entities[p.wikidata]?.descriptions?.en?.value)||p.summary}));
+  places=places.map(p=>{const entity=entities[p.wikidata],official=(entity?.claims?.P856||[]).find(c=>c.rank!=='deprecated'&&safeLink(c.mainsnak?.datavalue?.value));return {...p,summary:plain(entity?.descriptions?.en?.value)||p.summary,officialWebsite:safeLink(official?.mainsnak?.datavalue?.value)||p.officialWebsite};});
   const titles=[...new Set(images.values())];if(!titles.length)return places;
   const d=await json('https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({action:'query',titles:titles.join('|'),prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'Artist|LicenseShortName|LicenseUrl',format:'json'}));
   const photos=new Map(Object.values(d.query?.pages||{}).flatMap(p=>{const photo=licensedPhoto(p);return photo?[[fileKey(p.title),photo]]:[];}));
