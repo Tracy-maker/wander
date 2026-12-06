@@ -1,7 +1,10 @@
 import {areaFor,coordinate,normalizePlaces,normalizeOsm,osmQuery,safeLink} from '../src/utils/mapData.mjs';
 import {CUISINES,matchesCuisine,distanceKm,dedupeNearbyPlaces} from '../src/utils/discovery.mjs';
 import {enrichAttractions} from './attractionDetails.mjs';
-import {normalizeWikiAttractions} from './cityGuide.mjs';
+import {normalizeWikiAttractions,cityGuide} from './cityGuide.mjs';
+import {attractionPriority,compareAttractionQuality} from '../src/utils/attractionGuide.mjs';
+import {officialNearbyAttractions} from '../src/utils/officialNearbyAttractions.mjs';
+import {attractionKey,formerAttraction} from '../src/utils/curatedCityGuide.mjs';
 import {addDays} from '../src/utils/eventCities.mjs';
 import {eventImageUrl} from '../src/utils/eventArt.mjs';
 const cache=new Map(),inflight=new Map(),hits=new Map();
@@ -24,16 +27,60 @@ async function photonPlaces(point,type,cuisine,category='museum'){if(process.env
 export function radiusSamplePoints(point,radius){const rad=Math.PI/180,lat=point.lat*rad,lng=point.lng*rad,arc=radius*.72/6371;return [point,...[0,90,180,270].map(deg=>{const bearing=deg*rad,phi=Math.asin(Math.sin(lat)*Math.cos(arc)+Math.cos(lat)*Math.sin(arc)*Math.cos(bearing));const lambda=lng+Math.atan2(Math.sin(bearing)*Math.sin(arc)*Math.cos(lat),Math.cos(arc)-Math.sin(lat)*Math.sin(phi));return {lat:phi/rad,lng:((lambda/rad+540)%360)-180};})];}
 async function wikiPlaces(point,queryRadius=5000){const p=new URLSearchParams({action:'query',format:'json',generator:'geosearch',ggscoord:point.lat+'|'+point.lng,ggsradius:String(queryRadius),ggslimit:'35',prop:'coordinates|categories|description|info|pageprops|pageviews',cllimit:'max',inprop:'url',ppprop:'wikibase_item|disambiguation',pvipdays:'30'});const d=await json('https://en.wikipedia.org/w/api.php?'+p,{headers:{'User-Agent':'WanderWhiz/1.0 (travel discovery; low-volume public articles)'}});return normalizeWikiAttractions(d,point).filter(row=>!/^(?:parks and gardens of|parks in|gardens in|list of|tourist attractions in|tourism in|museums in)\b/i.test(row.name)).map(row=>({...row,source:'Wikipedia · nearby landmark article'}));}
 async function wideAttractions(point,radius){const found=await Promise.allSettled([openPlaces(point,'attractions','',radius),...radiusSamplePoints(point,radius).map(p=>wikiPlaces(p,10000))]);return radiusCandidates(found.flatMap(r=>r.status==='fulfilled'?r.value:[]),point,radius);}
-export async function discoverPlaces(q){const {point,type,cuisine,radius}=validatePlaces(q);const key='p:'+type+':'+point.lat.toFixed(3)+':'+point.lng.toFixed(3)+':'+cuisine+':'+radius;return cached(key,120000,async()=>{if(type==='attractions'){let places=[];if(radius>10){const [local,wide]=await Promise.allSettled([discoverPlaces({...q,radius:10}),wideAttractions(point,radius)]);const near=local.status==='fulfilled'?local.value.places:[],extra=wide.status==='fulfilled'?wide.value:[];let remote=radiusCandidates(extra.filter(p=>distanceKm(point,p)>10),point,radius).slice(0,12);
- // If large-area sources are sparse, make at most two paced local searches at outer-ring points.
- if(remote.length<3&&process.env.PHOTON_DISABLED!=='true'){
-  const samples=radiusSamplePoints(point,radius);
-  for(const sample of [samples[2],samples[1]]){
-   await new Promise(r=>setTimeout(r,Math.max(0,1050-(Date.now()-photonAt))));
-   try{const found=await photonPlaces(sample,'attractions','','park');remote=radiusCandidates([...remote,...found.filter(p=>distanceKm(point,p)>10)],point,radius).slice(0,12);}catch{}
-   if(remote.length>=3)break;
+export function mergeTourismResults(rows,point,radius){
+ const entries=new Map();
+ for(const p of normalizePlaces(rows)){
+  if(distanceKm(point,p)>radius||attractionPriority(p)<0||formerAttraction(p))continue;
+  const key=attractionKey(p.name),prior=entries.get(key);
+  if(!prior){entries.set(key,p);continue;}
+  const base=p.officialRecommendation?p:prior,other=base===p?prior:p;
+  entries.set(key,{...other,...base,officialRecommendation:base.officialRecommendation||other.officialRecommendation,guidePhoto:base.guidePhoto||other.guidePhoto,photo:base.photo||other.photo,wikidata:base.wikidata||other.wikidata,admission:base.admission==='unknown'?other.admission||'unknown':base.admission,rating:base.rating??other.rating,summary:base.summary||other.summary,guideUrl:base.guideUrl||other.guideUrl,recentViews:base.recentViews??other.recentViews});
+ }
+ return [...entries.values()].map(p=>({...p,distance:distanceKm(point,p)})).sort(compareAttractionQuality);
+}
+async function officialDetails(rows){
+ if(!rows.length)return [];
+ const params=new URLSearchParams({action:'query',format:'json',titles:rows.map(p=>p.article).join('|'),redirects:'1',prop:'coordinates|pageprops|info|pageviews',ppprop:'wikibase_item|disambiguation',inprop:'url',pvipdays:'30'});
+ try{
+  const data=await json('https://en.wikipedia.org/w/api.php?'+params,{headers:{'User-Agent':'WanderWhiz/1.0 (low-volume travel discovery)'}});
+  const redirects=new Map((data.query?.redirects||[]).map(r=>[r.from,r.to])),normalized=new Map((data.query?.normalized||[]).map(r=>[r.from,r.to]));
+  return rows.map(p=>{const title=normalized.get(p.article)||p.article;const page=Object.values(data.query?.pages||{}).find(v=>v.ns===0&&!v.pageprops?.disambiguation&&v.title===(redirects.get(title)||title));const coords=page?.coordinates?.[0];if(!page||!coords||distanceKm({lat:p.latitude,lng:p.longitude},{lat:coords.lat,lng:coords.lon})>5)return p;return {...p,wikidata:page.pageprops?.wikibase_item,website:page.fullurl};});
+ }catch{return rows;}
+}
+async function localTourism(point,radius,city){
+ const official=officialNearbyAttractions(point,radius);
+ const found=await Promise.allSettled([officialDetails(official),cityGuide({mode:'attractions',...point,city}),rapidPlaces(point,'attractions','')]);
+ let rows=found.flatMap((r,i)=>r.status==='fulfilled'?(i===1?r.value.places:r.value||[]):[]);
+ rows=mergeTourismResults(rows,point,radius);
+ if(rows.filter(p=>attractionPriority(p)>=3).length<8){
+  try{rows.push(...await photonPlaces(point,'attractions','','museum'));}catch{}
+  await new Promise(r=>setTimeout(r,Math.max(0,1050-(Date.now()-photonAt))));
+  try{rows.push(...await photonPlaces(point,'attractions','','park'));}catch{}
+ }
+ return mergeTourismResults(rows,point,radius);
+}
+export async function discoverPlaces(q){const {point,type,cuisine,radius}=validatePlaces(q);const city=typeof q.city==='string'?q.city.trim().slice(0,100):'';const key='p:'+type+':'+point.lat.toFixed(3)+':'+point.lng.toFixed(3)+':'+cuisine+':'+radius+':'+(type==='attractions'?city:'');return cached(key,120000,async()=>{if(type==='attractions'){
+ let rows=await localTourism(point,Math.min(radius,10),city);
+ if(radius>10){
+  const official=await officialDetails(officialNearbyAttractions(point,radius).filter(p=>distanceKm(point,p)>10));
+  let wide=[];try{wide=await wideAttractions(point,radius);}catch{}
+  let remote=mergeTourismResults([...official,...wide],point,radius).filter(p=>distanceKm(point,p)>10);
+  if(remote.filter(p=>attractionPriority(p)>=3).length<3){
+   const samples=radiusSamplePoints(point,radius);
+   for(const sample of [samples[2],samples[1]]){
+    await new Promise(r=>setTimeout(r,Math.max(0,1050-(Date.now()-photonAt))));
+    try{remote=mergeTourismResults([...remote,...await photonPlaces(sample,'attractions','','park')],point,radius).filter(p=>distanceKm(point,p)>10);}catch{}
+    if(remote.filter(p=>attractionPriority(p)>=3).length>=3)break;
+   }
   }
- }let detailed=remote;try{if(remote.length)detailed=await enrichAttractions(remote);}catch{}places=combineRadiusResults(near,detailed,point,radius);if(places.length)return {places,source:places[0]?.source};}if(!places.length){try{places=await rapidPlaces(point,type,cuisine)||[];}catch{}}if(!places.length){try{places=await photonPlaces(point,type,cuisine,'park');}catch{}await new Promise(r=>setTimeout(r,1050));try{places=[...places,...await photonPlaces(point,type,cuisine,'museum')];}catch{}places=normalizePlaces(places);if(!places.length){try{places=await openPlaces(point,type,cuisine,radius);}catch{}}if(!places.length){try{places=await wikiPlaces(point);}catch{}}}if(places.length){const enriched=await enrichAttractions(radiusCandidates(places,point,radius));return {places:enriched,source:enriched[0]?.source};}}else{for(const provider of (cuisine?[rapidPlaces,openPlaces,photonPlaces]:[rapidPlaces,photonPlaces,openPlaces])){try{const places=await provider(point,type,cuisine);if(places?.length){const enriched=provider===photonPlaces||provider===openPlaces?await enrichAttractions(places):places;const matching=enriched.filter(p=>matchesCuisine(p,cuisine));if(matching.length)return {places:matching,source:matching[0]?.source};}}catch{}}}throw fail('No usable place results from the connected providers. Use the external map or try another area.',503);});}
+  rows=mergeTourismResults([...rows,...remote],point,radius);
+ }
+ if(!rows.length){try{rows=mergeTourismResults(await openPlaces(point,type,cuisine,radius),point,radius);}catch{}}
+ if(rows.length){
+  let enriched=rows.slice(0,30);try{enriched=await enrichAttractions(enriched);}catch{}
+  return {places:mergeTourismResults(enriched,point,radius),source:'Tourism guide and map discovery'};
+ }
+ }else{for(const provider of (cuisine?[rapidPlaces,openPlaces,photonPlaces]:[rapidPlaces,photonPlaces,openPlaces])){try{const places=await provider(point,type,cuisine);if(places?.length){const enriched=provider===photonPlaces||provider===openPlaces?await enrichAttractions(places):places;const matching=enriched.filter(p=>matchesCuisine(p,cuisine));if(matching.length)return {places:matching,source:matching[0]?.source};}}catch{}}}throw fail('No usable place results from the connected providers. Use the external map or try another area.',503);});}
 const dateOk=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
 export function validateEvents(q){const point=coordinate(q.lat,q.lng),city=typeof q.city==='string'?q.city.trim():'',country=q.country||'',zone=q.zone||'UTC';if(!point||!city||city.length>180||!dateOk(q.from)||!dateOk(q.to)||q.from>q.to||q.to>addDays(q.from,90)||!/^([A-Z]{2})?$/.test(country))throw fail('Invalid event search.');try{new Intl.DateTimeFormat('en',{timeZone:zone}).format();}catch{throw fail('Invalid city time zone.');}return {point,city,country,zone,from:q.from,to:q.to};}
 const short=s=>typeof s==='string'?s.slice(0,240):'';
