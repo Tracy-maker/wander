@@ -72,3 +72,6 @@ Home features appear as one ordered row on desktop and as a horizontal swipe str
 
 ### Rich illustrated discovery cards
 When real photos are missing, richer original category illustrations show a generic food or travel scene, not an actual menu or depiction of the business. BBQ, Chinese feasts, hotpot, gardens, wildlife, galleries and viewpoints have distinct visuals, with stable variations. Both photographs and illustrations open an accessible place-details dialog with existing verified fields, save controls and route links. No new image provider or account is required.
+
+### Optional coffee support
+The homepage coffee card uses AUD only, with suggested amounts and a custom amount. No location lookup, currency detection, conversion or payment backend is needed. Configure merchant-approved AUD variable-amount hosted payment links using REACT_APP_SUPPORT_CARD_URL, REACT_APP_SUPPORT_PAYPAL_URL or REACT_APP_SUPPORT_URL. The gift amount is a suggestion; visitors confirm the final AUD amount and currency on the provider page. Only trusted HTTPS provider URLs are accepted. International payment availability and conversion fees depend on the provider. No payment is collected without configured links.

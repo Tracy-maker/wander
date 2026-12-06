@@ -85,3 +85,16 @@ test('BR-PIP-01 global mascot drags, docks, persists and retains chat across nav
 test('BR-PIP-02 mobile floating assistant stays within viewport and opens on every travel page',async()=>withPage(async page=>{
  for(const path of ['/','/weather','/maps','/attractions','/events','/time','/trip']){await page.goto(base+path);const launch=page.getByRole('button',{name:'Ask Pip',exact:true});await launch.click();const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.getByRole('button',{name:'Pip settings'}).click();await panel.getByLabel('Pip position').selectOption('float');const b=await panel.boundingBox(),v=page.viewportSize();assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1,path);await panel.getByRole('button',{name:'Minimise Pip'}).click();}
 },{mobile:true}));
+
+test('BR-COFFEE-01 simple AUD gifts, custom amount and no unconfigured checkout',async()=>withPage(async page=>{
+ let locationCalls=0;await page.route('**/api/support-options',r=>{locationCalls++;return r.abort();});
+ await page.goto(base);const card=page.getByRole('region',{name:'Support WanderWhiz'});
+ await card.getByText('All suggested gifts are in Australian dollars (AUD).').waitFor();
+ for(const n of [3,5,10])await card.getByRole('button',{name:new RegExp('AUD '+n+' ')}).waitFor();
+ assert.equal(await card.getByRole('combobox').count(),0);
+ await card.getByRole('button',{name:'♡ Your own amount'}).click();
+ await card.getByLabel('Custom gift amount').fill('-1');await card.getByText('Enter a positive amount in AUD.').waitFor();
+ await card.getByLabel('Custom gift amount').fill('7.50');assert.equal(await card.getByText('Enter a positive amount in AUD.').count(),0);
+ await card.getByText('The little coffee shop is opening soon.').waitFor();assert.equal(await card.getByRole('link').count(),0);assert.equal(locationCalls,0);
+ await capture(page,'13-coffee-aud');
+},{mobile:true}));
