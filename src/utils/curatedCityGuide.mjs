@@ -18,11 +18,11 @@ export function curatedAttractions(point){
  const [city,c]=match;
  return c.rows.map(([name,kind,summary,url],i)=>({id:'guide:'+city+':'+i,name,kind,summary,address:city,guideUrl:url||c.url,admission:'unknown',rating:null,curated:true}));
 }
-export const attractionKey=name=>String(name||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
+export const attractionKey=name=>String(name||'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');
 export function mergeRecommendations(curated,live){
  const seen=new Set(),result=[];
  for(const row of curated){
-  const match=live.find(p=>attractionKey(p.name)===attractionKey(row.name));const merged=match?{...row,...match,guideUrl:row.guideUrl,summary:match.summary||row.summary,curated:true}:row;
+  const match=live.find(p=>attractionKey(p.name)===attractionKey(row.name));const merged=match?{...row,...match,id:row.id,guideUrl:row.guideUrl,summary:match.summary||row.summary,curated:true}:row;
   result.push(merged);seen.add(attractionKey(row.name));
  }
  for(const p of live){const k=attractionKey(p.name);if(!k||seen.has(k))continue;seen.add(k);result.push(p);}
