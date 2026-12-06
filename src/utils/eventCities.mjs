@@ -17,7 +17,7 @@ export async function searchEventCities(query,signal){const q=query.trim().toLow
 export function localDate(zone,now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function addDays(date,days){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
 export const eventSearchUrl=(city,from,to)=>'https://www.google.com/search?q='+encodeURIComponent(city.name+' events '+from+' to '+to);
-export async function fetchEvents(city,from,to,signal){const params=new URLSearchParams({city:city.name,lat:city.lat,lng:city.lng,zone:city.zone,country:city.country||countryForZone(city.zone),from,to});const r=await fetch('/api/events?'+params,{signal});if(!r.ok)throw Error('Event listings could not be loaded. Try again.');const d=await r.json();if(!Array.isArray(d.events))throw Error('Invalid event data.');return d;}
+export async function fetchEvents(city,from,to,signal){const params=new URLSearchParams(city.queryOnly?{query:city.name,from,to}:{city:city.name,lat:city.lat,lng:city.lng,zone:city.zone,country:city.country||countryForZone(city.zone),from,to});const r=await fetch('/api/events?'+params,{signal});const d=await r.json();if(!r.ok)throw Error(d.message||'Event listings could not be loaded. Try again.');if(!Array.isArray(d.events))throw Error('Invalid event data.');return d;}
 
 export const EVENT_RECOMMENDATION_LIMIT=10;
 export function recommendEvents(events,price='all',random=Math.random){
@@ -25,3 +25,5 @@ export function recommendEvents(events,price='all',random=Math.random){
  for(let i=pool.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
  return pool.slice(0,EVENT_RECOMMENDATION_LIMIT).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title));
 }
+
+export async function fetchEventLocation(point,zone,signal){const p=new URLSearchParams({mode:'location',lat:point.lat.toFixed(3),lng:point.lng.toFixed(3),zone});const r=await fetch('/api/events?'+p,{signal});if(!r.ok)throw Error('Location lookup failed.');return r.json();}
