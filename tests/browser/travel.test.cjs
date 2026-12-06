@@ -75,33 +75,23 @@ test('BR-19 mobile horizontal toolkit and map pages allow normal vertical scroll
 
 test('BR-20 real-photo place cards open details and allow saving without redundant map or route links',async()=>withPage(async page=>{for(const [path,name] of [['/maps','QA Pizza'],['/maps','QA Korean 1'],['/attractions','QA Free Park']]){await page.goto(base+path);await page.getByRole('button',{name:'Explore '+name,exact:true}).click();const detail=page.getByRole('dialog',{name});await detail.waitFor();await detail.getByRole('heading',{name,exact:true}).waitFor();assert.equal(await detail.locator('a[href*="travelmode="]').count(),0);assert.equal(await page.locator('a[href*="travelmode="]').count(),0);assert.equal(await page.getByRole('link',{name:/^View (on )?map/}).count(),0);await detail.getByRole('button',{name:'Save '+name,exact:true}).click();await detail.getByRole('button',{name:'Unsave '+name,exact:true}).waitFor();await detail.getByRole('button',{name:'Close place details'}).click();await detail.waitFor({state:'hidden'});assert.ok(await page.locator('.ww-place-list').getByRole('button',{name:'Unsave '+name,exact:true}).count());}},{globalPlaces:true}));
 
-test('BR-PIP-01 global mascot drags, docks, persists and retains chat across navigation',async()=>withPage(async page=>{
+test('BR-PIP-01 global mascot floats, drags, persists and retains chat across navigation',async()=>withPage(async page=>{
  await page.goto(base);const launcher=page.getByRole('button',{name:'Ask Pip',exact:true});await launcher.waitFor();const r=await launcher.boundingBox();
  await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.mouse.move(140,180,{steps:8});await page.mouse.up();
  assert.equal(await page.locator('.pip-launch-float').count(),1);await launcher.click();
  const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.waitFor();await panel.getByRole('button',{name:'Pip settings'}).click();
- for(const dock of ['left','right','top','bottom','float']){await panel.getByLabel('Pip position').selectOption(dock);assert.ok(await panel.evaluate((el,d)=>el.classList.contains('pip-'+d),dock));}
+ assert.ok(await panel.evaluate(el=>el.classList.contains('pip-float')));
+ await panel.getByRole('button',{name:'Hello, Pip!',exact:true}).click();await panel.getByText('Hello, traveler! Lovely to see you.',{exact:false}).waitFor();
  await panel.getByLabel('Ask Pip').fill('What should I pack?');await panel.getByRole('button',{name:'Send',exact:true}).click();await panel.getByText('Pack a rain jacket for the test forecast.').waitFor();
  await panel.getByRole('link',{name:'Food',exact:true}).click();await page.waitForURL('**/maps');await panel.getByText('Pack a rain jacket for the test forecast.').waitFor();
  await panel.getByRole('button',{name:'Minimise Pip'}).click();await page.reload();await page.locator('.pip-launch-float').waitFor();
  await capture(page,'12-pip-global');
 }));
 test('BR-PIP-02 mobile floating assistant stays within viewport and opens on every travel page',async()=>withPage(async page=>{
- for(const path of ['/','/weather','/maps','/attractions','/events','/time','/trip']){await page.goto(base+path);const launch=page.getByRole('button',{name:'Ask Pip',exact:true});await launch.click();const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.getByRole('button',{name:'Pip settings'}).click();await panel.getByLabel('Pip position').selectOption('float');const b=await panel.boundingBox(),v=page.viewportSize();assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1,path);await panel.getByRole('button',{name:'Minimise Pip'}).click();}
+ for(const path of ['/','/weather','/maps','/attractions','/events','/time','/trip']){await page.goto(base+path);const launch=page.getByRole('button',{name:'Ask Pip',exact:true});await launch.click();const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.getByRole('button',{name:'Pip settings'}).click();assert.ok(await panel.evaluate(el=>el.classList.contains('pip-float')));const b=await panel.boundingBox(),v=page.viewportSize();assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1,path);await panel.getByRole('button',{name:'Minimise Pip'}).click();}
 },{mobile:true}));
 
-test('BR-COFFEE-01 simple AUD gifts, custom amount and no unconfigured checkout',async()=>withPage(async page=>{
- let locationCalls=0;await page.route('**/api/support-options',r=>{locationCalls++;return r.abort();});
- await page.goto(base);const card=page.getByRole('region',{name:'Support WanderWhiz'});
- await card.getByText('All suggested gifts are in Australian dollars (AUD).').waitFor();
- for(const n of [3,5,10])await card.getByRole('button',{name:new RegExp('AUD '+n+' ')}).waitFor();
- assert.equal(await card.getByRole('combobox').count(),0);
- await card.getByRole('button',{name:'♡ Your own amount'}).click();
- await card.getByLabel('Custom gift amount').fill('-1');await card.getByText('Enter a positive amount in AUD.').waitFor();
- await card.getByLabel('Custom gift amount').fill('7.50');assert.equal(await card.getByText('Enter a positive amount in AUD.').count(),0);
- await card.getByText('The little coffee shop is opening soon.').waitFor();assert.equal(await card.getByRole('link').count(),0);assert.equal(locationCalls,0);
- await capture(page,'13-coffee-aud');
-},{mobile:true}));
+test('BR-COFFEE-01 donation card is removed',async()=>withPage(async page=>{await page.goto(base);await page.getByRole('button',{name:'Ask Pip',exact:true}).waitFor();assert.equal(await page.getByRole('region',{name:'Support WanderWhiz'}).count(),0);},{mobile:true}));
 
 test('BR-PIP-03 friendly local-time bubble can be dismissed and disabled persistently',async()=>withPage(async page=>{
  await page.clock.install({time:new Date(2026,11,6,12,30)});
