@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {smallTalk,quickReplies} from '../src/utils/pipSmallTalk.mjs';
+test('quick replies work offline and travel requests remain delegated',()=>{for(const q of quickReplies)assert.ok(smallTalk(q)?.text);assert.ok(smallTalk('你好'));assert.equal(smallTalk('Surprise me!').to,'/attractions');assert.equal(smallTalk('What is the weather in Melbourne?'),null);});
