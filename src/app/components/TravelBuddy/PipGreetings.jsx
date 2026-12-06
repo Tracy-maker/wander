@@ -25,7 +25,7 @@ export default function PipGreetings({enabled,open,launcher,positionKey,dragging
  },[enabled,open,dragging]);
  useLayoutEffect(()=>{
   if(!message||!bubble.current||!launcher.current)return;
-  const move=()=>{if(!bubble.current||!launcher.current)return;const rect=launcher.current.getBoundingClientRect(),b=bubble.current.getBoundingClientRect();setPoint(bubblePosition(rect,{width:innerWidth,height:innerHeight},b.width,b.height));};
+  const move=()=>{if(!bubble.current||!launcher.current)return;const rect=launcher.current.getBoundingClientRect(),b=bubble.current.getBoundingClientRect();setPoint(bubblePosition(rect,{width:window.innerWidth,height:window.innerHeight},b.width,b.height));};
   move();window.addEventListener('resize',move);return()=>window.removeEventListener('resize',move);
  },[message,launcher,positionKey]);
  if(!message||!enabled||open||dragging)return null;
