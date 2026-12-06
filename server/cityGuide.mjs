@@ -2,6 +2,7 @@ import {coordinate,normalizePlaces,normalizeOsm,safeLink} from '../src/utils/map
 import {distanceKm} from '../src/utils/discovery.mjs';
 import {normalizeEventCity} from '../src/utils/eventCities.mjs';
 import {enrichAttractions} from './attractionDetails.mjs';
+import {curatedAttractions,mergeRecommendations} from './curatedCityGuide.mjs';
 const agent='WanderWhiz/1.0 (low-volume city travel guide; https://wander-liard.vercel.app)';
 const cache=new Map(),pending=new Map();
 const fail=(message,status=503)=>Object.assign(Error(message),{status});
@@ -27,12 +28,12 @@ export async function cityGuide(q,{fetchImpl=fetch,enrich=enrichAttractions}={})
   });
  }
  return cached('guide:'+point.lat.toFixed(3)+':'+point.lng.toFixed(3),async()=>{
-  let rows=[];
+  const curated=curatedAttractions(point);let rows=[];
   try{const p=new URLSearchParams({action:'query',format:'json',generator:'geosearch',ggscoord:point.lat+'|'+point.lng,ggsradius:'10000',ggslimit:'50',prop:'coordinates|categories|info|pageprops',cllimit:'max',inprop:'url',ppprop:'wikibase_item|disambiguation'});rows=normalizeWikiAttractions(await json('https://en.wikipedia.org/w/api.php?'+p,fetchImpl),point);}catch{}
-  if(rows.length<5){try{const q='[out:json][timeout:6];(nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|theme_park|aquarium)$"]["name"](around:12000,'+point.lat+','+point.lng+');nwr["leisure"~"^(park|garden)$"]["name"]["wikidata"](around:12000,'+point.lat+','+point.lng+'););out center 50;';const osm=normalizeOsm(await overpass(q,fetchImpl));const seen=new Set(rows.map(p=>p.wikidata).filter(Boolean)),names=new Set(rows.map(p=>p.name.toLowerCase()));rows.push(...osm.filter(p=>!seen.has(p.wikidata)&&!names.has(p.name.toLowerCase())));}catch{}}
-  if(!rows.length)throw fail('No verified attractions available right now.');
+  if(rows.length<6&&curated.length<6){try{const q='[out:json][timeout:6];(nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|theme_park|aquarium)$"]["name"](around:12000,'+point.lat+','+point.lng+');nwr["leisure"~"^(park|garden)$"]["name"]["wikidata"](around:12000,'+point.lat+','+point.lng+'););out center 50;';const osm=normalizeOsm(await overpass(q,fetchImpl));const seen=new Set(rows.map(p=>p.wikidata).filter(Boolean)),names=new Set(rows.map(p=>p.name.toLowerCase()));rows.push(...osm.filter(p=>!seen.has(p.wikidata)&&!names.has(p.name.toLowerCase())));}catch{}}
+  if(!rows.length&&!curated.length)throw fail('No verified attractions available right now.');
   const selected=rows.sort((a,b)=>Number(Boolean(b.wikidata))-Number(Boolean(a.wikidata))||distanceKm(point,a)-distanceKm(point,b)).slice(0,10);
-  const places=await enrich(selected);
-  return {places};
+  let places=selected;try{if(selected.length)places=await enrich(selected);}catch{}
+  return {places:mergeRecommendations(curated,places)};
  });
 }
