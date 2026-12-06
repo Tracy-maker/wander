@@ -62,7 +62,8 @@ function searchEventDate(date,range){
  return dates.length===1?dates[0]:'';
 }
 export function normalizeGoogleEvents(data,r){
- if(!Array.isArray(data?.events_results))throw Error('Invalid Google Events response');
+ if(data?.error)throw Error('Google Events provider unavailable');
+ if(!Array.isArray(data?.events_results))return [];
  const city=r.city.split(',')[0].trim().toLowerCase();
  return data.events_results.flatMap(e=>{
   const addresses=Array.isArray(e.address)?e.address.filter(a=>typeof a==='string'):[];
@@ -76,8 +77,10 @@ export function normalizeGoogleEvents(data,r){
 async function googleEvents(r){
  const key=process.env.SERPAPI_API_KEY;
  const p=new URLSearchParams({engine:'google_events',q:'Events in '+r.city+(r.country?', '+new Intl.DisplayNames(['en'],{type:'region'}).of(r.country):'')+' from '+r.from+' to '+r.to,api_key:key});
- const d=await json('https://serpapi.com/search.json?'+p);
- return normalizeGoogleEvents(d,r);
+ p.set('hl','en');p.set('gl','us');
+ const pages=await Promise.allSettled([0,10,20].map(start=>{const params=new URLSearchParams(p);params.set('start',String(start));return json('https://serpapi.com/search.json?'+params).then(d=>normalizeGoogleEvents(d,r));}));
+ if(pages.every(x=>x.status==='rejected'))throw Error('Global event search unavailable');
+ return pages.flatMap(x=>x.status==='fulfilled'?x.value:[]);
 }
 
-export async function discoverEvents(q){const r=validateEvents(q);const key='e:'+r.city+':'+r.point.lat.toFixed(2)+':'+r.point.lng.toFixed(2)+':'+r.from+':'+r.to;return cached(key,300000,async()=>{const jobs=[['Ticket Fairy',ticketFairy(r)]];if(r.country==='AU'&&distanceKm(r.point,{lat:-37.8136,lng:144.9631})<=30)jobs.push(['Headliner',headliner(r)]);if(r.country==='JP'||r.zone==='Asia/Tokyo')jobs.push(['joino',joino(r)]);if(process.env.TICKETMASTER_API_KEY)jobs.push(['Ticketmaster',ticketmaster(r)]);const settled=await Promise.allSettled(jobs.map(j=>j[1]));if(process.env.SERPAPI_API_KEY&&settled.reduce((n,x)=>n+(x.status==='fulfilled'?x.value.length:0),0)<5){jobs.push(['Google Events via SerpApi',null]);settled.push(...await Promise.allSettled([googleEvents(r)]));}const sources=jobs.filter((_,i)=>settled[i].status==='fulfilled').map(j=>j[0]);if(!sources.length)throw fail('Connected event sources are temporarily unavailable.',503);const seen=new Set();const events=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).filter(e=>{const k=e.title.toLowerCase()+'|'+e.start,u=e.url+'|'+e.start;if(seen.has(k)||seen.has(u))return false;seen.add(k);seen.add(u);return true;}).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title)).slice(0,30);return {events,sources,partial:sources.length!==jobs.length};});}
+export async function discoverEvents(q){const r=validateEvents(q);const key='e:'+r.city+':'+r.point.lat.toFixed(2)+':'+r.point.lng.toFixed(2)+':'+r.from+':'+r.to;return cached(key,300000,async()=>{const jobs=[['Ticket Fairy',ticketFairy(r)]];if(process.env.SERPAPI_API_KEY)jobs.push(['Google Events via SerpApi',googleEvents(r)]);if(r.country==='AU'&&distanceKm(r.point,{lat:-37.8136,lng:144.9631})<=30)jobs.push(['Headliner',headliner(r)]);if(r.country==='JP'||r.zone==='Asia/Tokyo')jobs.push(['joino',joino(r)]);if(process.env.TICKETMASTER_API_KEY)jobs.push(['Ticketmaster',ticketmaster(r)]);const settled=await Promise.allSettled(jobs.map(j=>j[1]));const sources=jobs.filter((_,i)=>settled[i].status==='fulfilled').map(j=>j[0]);if(!sources.length)throw fail('Connected event sources are temporarily unavailable.',503);const seen=new Set();const events=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).filter(e=>{const k=e.title.toLowerCase()+'|'+e.start,u=e.url+'|'+e.start;if(seen.has(k)||seen.has(u))return false;seen.add(k);seen.add(u);return true;}).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title));return {events,sources,partial:sources.length!==jobs.length||!process.env.SERPAPI_API_KEY};});}
