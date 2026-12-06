@@ -75,3 +75,5 @@ When real photos are missing, richer original category illustrations show a gene
 
 ### Optional coffee support
 The homepage coffee card uses AUD only, with suggested amounts and a custom amount. No location lookup, currency detection, conversion or payment backend is needed. Configure merchant-approved AUD variable-amount hosted payment links using REACT_APP_SUPPORT_CARD_URL, REACT_APP_SUPPORT_PAYPAL_URL or REACT_APP_SUPPORT_URL. The gift amount is a suggestion; visitors confirm the final AUD amount and currency on the provider page. Only trusted HTTPS provider URLs are accepted. International payment availability and conversion fees depend on the provider. No payment is collected without configured links.
+
+Pip's optional friendly greetings use the visitor's device-local time, rotate original short messages across six day periods, show briefly at most once per five minutes per open app, and offer internal travel links. No AI calls, geolocation, notifications or background service are involved. Visitors can turn greetings off in Pip settings.
