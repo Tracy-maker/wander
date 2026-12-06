@@ -2,7 +2,7 @@ import {coordinate,normalizePlaces,normalizeOsm,safeLink} from '../src/utils/map
 import {distanceKm} from '../src/utils/discovery.mjs';
 import {normalizeEventCity} from '../src/utils/eventCities.mjs';
 import {enrichAttractions} from './attractionDetails.mjs';
-import {curatedAttractions,mergeRecommendations} from './curatedCityGuide.mjs';
+import {curatedAttractions,mergeRecommendations,attractionKey,formerAttraction} from '../src/utils/curatedCityGuide.mjs';
 const agent='WanderWhiz/1.0 (low-volume city travel guide; https://wander-liard.vercel.app)';
 const cache=new Map(),pending=new Map();
 const fail=(message,status=503)=>Object.assign(Error(message),{status});
@@ -32,7 +32,28 @@ export async function cityGuide(q,{fetchImpl=fetch,enrich=enrichAttractions}={})
   try{const p=new URLSearchParams({action:'query',format:'json',generator:'geosearch',ggscoord:point.lat+'|'+point.lng,ggsradius:'10000',ggslimit:'50',prop:'coordinates|categories|info|pageprops',cllimit:'max',inprop:'url',ppprop:'wikibase_item|disambiguation'});rows=normalizeWikiAttractions(await json('https://en.wikipedia.org/w/api.php?'+p,fetchImpl),point);}catch{}
   if(rows.length<6&&curated.length<6){try{const q='[out:json][timeout:6];(nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|theme_park|aquarium)$"]["name"](around:12000,'+point.lat+','+point.lng+');nwr["leisure"~"^(park|garden)$"]["name"]["wikidata"](around:12000,'+point.lat+','+point.lng+'););out center 50;';const osm=normalizeOsm(await overpass(q,fetchImpl));const seen=new Set(rows.map(p=>p.wikidata).filter(Boolean)),names=new Set(rows.map(p=>p.name.toLowerCase()));rows.push(...osm.filter(p=>!seen.has(p.wikidata)&&!names.has(p.name.toLowerCase())));}catch{}}
   if(!rows.length&&!curated.length)throw fail('No verified attractions available right now.');
-  const selected=rows.sort((a,b)=>Number(Boolean(b.wikidata))-Number(Boolean(a.wikidata))||distanceKm(point,a)-distanceKm(point,b)).slice(0,10);
+  // Exact article title queries cover popular landmarks missed by proximity search.
+  // Only match coordinates within the selected city and known title aliases.
+  if(curated.length){
+   try{
+    const titleFor={'Sensoji Temple':'Sensō-ji','Meiji Jingu':'Meiji Shrine','Shibuya Scramble Crossing':'Shibuya Crossing','Eastern Beach Reserve':'Eastern Beach (Victoria)','Carousel Geelong':'Geelong Carousel','National Wool Museum':'National Wool Museum (Geelong)','Geelong Gallery':'Geelong Art Gallery'};
+    const names=curated.map(p=>titleFor[p.name]||p.name);
+    const params=new URLSearchParams({action:'query',format:'json',titles:names.join('|'),redirects:'1',prop:'coordinates|info|pageprops',inprop:'url',ppprop:'wikibase_item|disambiguation'});
+    const data=await json('https://en.wikipedia.org/w/api.php?'+params,fetchImpl);
+    const redirects=new Map((data.query?.redirects||[]).map(r=>[r.from,r.to]));
+    const normalized=new Map((data.query?.normalized||[]).map(r=>[r.from,r.to]));
+    for(const p of Object.values(data.query?.pages||{})){
+     if(p.ns!==0||p.pageprops?.disambiguation||p.missing!==undefined)continue;
+     const idx=names.findIndex(n=>{const a=normalized.get(n)||n;return (redirects.get(a)||a)===p.title;});
+     if(idx<0||distanceKm(point,{lat:p.coordinates?.[0]?.lat,lng:p.coordinates?.[0]?.lon})>25)continue;
+     rows.push({id:'wiki:'+p.pageid,name:curated[idx].name,latitude:p.coordinates[0].lat,longitude:p.coordinates[0].lon,website:safeLink(p.fullurl),wikidata:p.pageprops?.wikibase_item,landmark:true,admission:'unknown',rating:null});
+    }
+   }catch{}
+  }
+  const known=new Set(curated.map(p=>attractionKey(p.name)));
+  const unique=new Map();for(const p of rows.filter(p=>!formerAttraction(p))){const k=attractionKey(p.name);if(!unique.has(k)||!unique.get(k).wikidata&&p.wikidata)unique.set(k,p);}
+  rows=[...unique.values()];
+  const selected=rows.sort((a,b)=>Number(known.has(attractionKey(b.name)))-Number(known.has(attractionKey(a.name)))||Number(Boolean(b.wikidata))-Number(Boolean(a.wikidata))||distanceKm(point,a)-distanceKm(point,b)).slice(0,10);
   let places=selected;try{if(selected.length)places=await enrich(selected);}catch{}
   return {places:mergeRecommendations(curated,places)};
  });
