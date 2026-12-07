@@ -33,6 +33,13 @@ export function travelAdvice(weather){
  [Infinity,['Dress in light, loose clothing and prioritise cool indoor spaces during the hottest hours.','Keep your outfit airy and your plans flexible; extreme heat deserves extra care.']]
  ];
  let clothing=pick(bands.find(([limit])=>t<limit)?.[1]||bands[9][1]);
+ const now=Number.isFinite(c.temperature)?Math.round(c.temperature):null,apparent=Number.isFinite(t)?Math.round(t):null;
+ if(now!==null&&apparent!==null&&Math.abs(now-apparent)>=3)clothing=(apparent<now?'It is '+now+'°C but feels closer to '+apparent+'°C, so dress for the cooler air. ':'It is '+now+'°C but feels closer to '+apparent+'°C, so dress for that extra warmth. ')+clothing;
+ if(thunder)clothing+=' For any essential outdoor travel, choose a waterproof layer, and seek shelter if thunder starts.';
+ else if(icy)clothing+=' Choose waterproof boots with good grip and warm socks.';
+ else if(wet&&wind>=25)clothing+=' A waterproof hood is more useful than an umbrella in this wind.';
+ else if(wet)clothing+=' Choose a rain-resistant outer layer and shoes that can handle puddles.';
+ if(Number.isFinite(lo)&&Number.isFinite(hi)&&hi-lo>=8&&lo<18&&hi>=23)clothing+=' Start with a warmer layer for the cool hours; a breathable top underneath will work when the day warms up.';
  if(h>=75&&t>=24)clothing+=' It may feel sticky, so quick-drying fabrics and a spare top could be useful.';
  if(wind>=25&&t<20)clothing+=' A windproof outer layer may be more comfortable than an extra bulky jumper.';
  if(hi-lo>=8)clothing+=' The forecast spans '+Math.round(lo)+'–'+Math.round(hi)+'°C; bring a layer you can take off and put back on.';
