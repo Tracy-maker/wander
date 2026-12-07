@@ -53,3 +53,13 @@ npm start
 Start the local API in a second terminal with `npm run start:server`. Configure optional providers using the example environment files. Run `npm run test:unit` and `npm run build` to verify changes.
 
 Data availability depends on external providers and location. Live AI features require provider configuration.
+
+## Optional free travel assistant
+
+Set server-side environment variables in Vercel Preview (or `.env.server` locally):
+
+- `OPENROUTER_API_KEY`: your private OpenRouter key.
+- `OPENROUTER_MODEL=openai/gpt-oss-20b:free`.
+- `AGENT_ENABLED=true`.
+
+Production remains disabled unless `AGENT_PUBLIC_ENABLED=true` is explicitly set. The adapter only accepts approved free routes, caps prompt, completion and request prices at zero, and falls back to OpenRouter's free router if the GPT-OSS endpoint is unavailable. The fallback can use a non-OpenAI model but never intentionally selects a paid route. If the free model is unavailable or quota is exhausted, use the offline travel tips. The in-memory rate limit is not a shared global quota. Never put the key in React environment variables or GitHub. User questions and selected destination labels are sent to the model provider; avoid personal information.

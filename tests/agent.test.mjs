@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validateRequest,makeTravelTools,runTravelAgent,openAICompletion} from '../server/travel-agent.mjs';
+import {validateRequest,makeTravelTools,runTravelAgent,openRouterCompletion} from '../server/travel-agent.mjs';
 const input={question:'What should I pack?',location:{lat:-37.8,lng:144.9,label:'Melbourne'}};
 const fixture={current:{temperature:8,code:61,wind:40},days:[{rain:90}]};
 const call=(name,args={})=>({tool_calls:[{id:'call1',type:'function',function:{name,arguments:JSON.stringify(args)}}]});
@@ -10,4 +10,4 @@ test('agent calls a real tool and includes result in model context',async()=>{le
 test('unknown tools are not executed',async()=>{await assert.rejects(runTravelAgent(input,{handlers:{},complete:async()=>call('delete_account')}),/Unsupported/);});
 test('model loops are bounded',async()=>{let n=0;await assert.rejects(runTravelAgent(input,{handlers:{get_forecast:async()=>({})},complete:async()=>{n++;return call('get_forecast');}}),/limit/);assert.equal(n,5);});
 test('tool outage is surfaced instead of inventing data',async()=>{let n=0;const result=await runTravelAgent(input,{handlers:{get_forecast:async()=>{throw Error('unavailable');}},complete:async messages=>{if(++n===1)return call('get_forecast');assert.match(messages.at(-1).content,/unavailable/);return {content:'Weather is unavailable.'};}});assert.match(result.answer,/unavailable/);});
-test('missing AI credentials do not make a network request',async()=>{const a=process.env.OPENAI_API_KEY,b=process.env.OPENAI_MODEL;delete process.env.OPENAI_API_KEY;delete process.env.OPENAI_MODEL;try{await assert.rejects(openAICompletion([],[]),e=>e.status===503);}finally{if(a!==undefined)process.env.OPENAI_API_KEY=a;if(b!==undefined)process.env.OPENAI_MODEL=b;}});
+test('missing AI credentials do not make a network request',async()=>{const a=process.env.OPENROUTER_API_KEY,b=process.env.OPENROUTER_MODEL;delete process.env.OPENROUTER_API_KEY;delete process.env.OPENROUTER_MODEL;try{await assert.rejects(openRouterCompletion([],[]),e=>e.status===503);}finally{if(a!==undefined)process.env.OPENROUTER_API_KEY=a;if(b!==undefined)process.env.OPENROUTER_MODEL=b;}});
