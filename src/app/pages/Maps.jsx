@@ -1,3 +1,4 @@
+import {locationInputError} from '../../utils/locationValidation.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {SavePlace} from '../components/TripContext';
 import {placeItem,weatherPreference,weatherOrder} from '../../utils/tripPlan.mjs';
@@ -103,7 +104,7 @@ export default function Maps({mode='restaurants'}) {
     ++geoRequest.current;clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('');setCities([]);
   }
   async function findCity(event){
-    event.preventDefault();cityRequest.current?.abort();const c=new AbortController();cityRequest.current=c;
+    event.preventDefault();cityRequest.current?.abort();cityRequest.current=null;setSearching(false);setCities([]);const invalid=locationInputError(query,{coordinates:true});if(invalid){setCityError(invalid);return;}const c=new AbortController();cityRequest.current=c;
     setSearching(true);setCityError('');setCities([]);
     const timer=setTimeout(()=>c.abort('timeout'),12000);
     try{const result=await searchCities(query,c.signal);if(cityRequest.current!==c || c.signal.aborted)return;if(result.length===1)chooseCity(result[0]);else if(result.length)setCities(result);else setCityError('No city found. Try another city name.');}
@@ -118,8 +119,8 @@ export default function Maps({mode='restaurants'}) {
   return <main className="ww-page ww-explore">
     <header className="ww-heading max-w-7xl mx-auto"><div><span className="ww-kicker">{attractions?'EXPLORE THE WORLD':'FOOD & DINING'}</span><h1>{attractions?'Find a little wonder.':'A taste of somewhere.'}</h1><p>{attractions?'Discover nearby landmarks, scenic spots and memorable places to visit.':'Find your favorite food nearby. Choose a cuisine and find your next bite.'}</p></div></header>
     <section className="max-w-7xl mx-auto ww-map-toolbar p-4 mb-4 space-y-3">
-      <form onSubmit={findCity} className="flex flex-wrap gap-2"><label className="sr-only" htmlFor="map-city">City or coordinates</label><input id="map-city" className={field+' flex-1 min-w-0'} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search a city" required/><button className={button} disabled={searching}>{searching?'Searching…':'Search'}</button><button type="button" className={button} disabled={locating} onClick={locate}>{locating?'Locating…':'Current Location'}</button></form>
-      {cityError&&<p role="alert" className="text-red-700 text-sm">{cityError}</p>}
+      <form noValidate onSubmit={findCity} className="flex flex-wrap gap-2"><label className="sr-only" htmlFor="map-city">City or coordinates</label><input id="map-city" className={field+' flex-1 min-w-0'} value={query} onChange={e=>{setQuery(e.target.value);setCityError('');}} aria-invalid={!!cityError} aria-describedby={cityError?"map-city-error":undefined} maxLength={100} placeholder="Search a city" required/><button className={button} disabled={searching}>{searching?'Searching…':'Search'}</button><button type="button" className={button} disabled={locating} onClick={locate}>{locating?'Locating…':'Current Location'}</button></form>
+      {cityError&&<p id="map-city-error" role="alert" className="text-red-700 text-sm">{cityError}</p>}
       {cities.length>0&&<ul className="border rounded-lg divide-y">{cities.map(c=><li key={c.label}><button className="w-full text-left p-3 hover:bg-blue-50" onClick={()=>chooseCity(c)}>{c.label}</button></li>)}</ul>}
       <p role="status" className="text-sm text-gray-700">{locationStatus}</p>
       <p className="text-xs text-gray-500">Map area: {locationLabel}.</p>
