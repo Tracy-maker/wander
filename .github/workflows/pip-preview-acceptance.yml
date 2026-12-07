@@ -4,6 +4,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  id-token: write
 jobs:
   browser:
     runs-on: ubuntu-latest
@@ -29,6 +30,16 @@ jobs:
             page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
             page.on('requestfailed',r=>{if(r.url().includes('vercel.app'))console.log('RESOURCE FAILED',new URL(r.url()).pathname,r.failure()?.errorText);});
             page.on('response',r=>{if(r.status()>=400&&r.url().includes('vercel.app'))console.log('RESOURCE HTTP',r.status(),new URL(r.url()).pathname);});
+            const tokenUrl=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+            tokenUrl.searchParams.set('audience','wander-preview-acceptance');
+            const auth=await fetch(tokenUrl,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
+            assert.equal(auth.status,200);
+            const token=(await auth.json()).value;
+            assert.ok(token);
+            console.log('::add-mask::'+token);
+            const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
+            console.log('OIDC scope',JSON.stringify({iss:claims.iss,aud:claims.aud,repository:claims.repository,ref:claims.ref,event_name:claims.event_name}));
+            await page.route('https://wander-ev1ie6pag-tracymakers-projects.vercel.app/**',route=>route.continue({headers:{...route.request().headers(),'x-vercel-trusted-oidc-idp-token':token}}));
             const landing=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
             console.log('PREVIEW HTTP',landing.status());assert.equal(landing.status(),200);
             console.log('PAGE TITLE',await page.title());
@@ -42,7 +53,7 @@ jobs:
             await panel.getByText(/From the world clock tool/).waitFor({timeout:8000});
             assert.equal(count,0);
             console.log('LOCAL CLOCK',await panel.locator('p').filter({hasText:/^Pip:/}).last().innerText());
-            for(const q of ['Give me a simple two-day itinerary for Tokyo, without inventing opening hours.','Suggest three practical tips for a first-time solo traveler to Japan.']){
+            for(const q of ['Give me a simple two-day itinerary for Tokyo, without inventing opening hours.','请用中文给第一次去日本的游客三个实用旅行建议。']){
              const response=page.waitForResponse(r=>r.url().includes('/api/travel-agent')&&r.request().method()==='POST',{timeout:35000});
              await send(q);
              const r=await response,body=await r.json();
