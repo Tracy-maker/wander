@@ -27,7 +27,9 @@ flowchart TD
 - **Weather and world clocks:** destination forecasts, packing suggestions and local times.
 - **Food and things to do:** nearby discovery, filters and place details. Real photos are preferred; illustrations are labelled as such.
 - **Events and My Trip:** discover activities, save ideas and organise travel expenses.
-- **Pip:** an optional AI assistant that can use weather and time tools when a model provider is configured.
+- **Pip:** an optional AI assistant that can use weather, time and nearby-place tools when a model provider is configured.
+
+The assistant uses the same discovery backend as the Food and Things to do pages, so its suggestions can be based on actual place records rather than invented listings.
 
 ## Project structure
 
