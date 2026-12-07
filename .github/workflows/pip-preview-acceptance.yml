@@ -26,9 +26,15 @@ jobs:
            try{
             const page=await browser.newPage();
             const url='https://wander-ev1ie6pag-tracymakers-projects.vercel.app/';
+            page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
+            page.on('requestfailed',r=>{if(r.url().includes('vercel.app'))console.log('RESOURCE FAILED',new URL(r.url()).pathname,r.failure()?.errorText);});
+            page.on('response',r=>{if(r.status()>=400&&r.url().includes('vercel.app'))console.log('RESOURCE HTTP',r.status(),new URL(r.url()).pathname);});
             const landing=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
             console.log('PREVIEW HTTP',landing.status());assert.equal(landing.status(),200);
-            await page.getByRole('button',{name:'Ask Pip',exact:true}).click({timeout:15000});
+            console.log('PAGE TITLE',await page.title());
+            console.log('PAGE ORIGIN',new URL(page.url()).origin);
+            try{await page.getByRole('button',{name:'Ask Pip',exact:true}).click({timeout:20000});}
+            catch(e){console.log('PAGE TITLE AFTER',await page.title());console.log('ROOT EXISTS',await page.locator('#root').count());console.log('PAGE TEXT',(await page.locator('body').innerText()).slice(0,500));throw e;}
             const panel=page.getByRole('complementary',{name:'Pip travel assistant'});
             const send=async q=>{await panel.getByRole('textbox',{name:'Ask Pip'}).fill(q);await panel.getByRole('button',{name:'Send',exact:true}).click();};
             let count=0;page.on('request',r=>{if(r.url().includes('/api/travel-agent'))count++;});
