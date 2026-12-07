@@ -18,7 +18,7 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
   if(++hit.count>3)return send(429,'Pip is busy. Try again in a minute.');
   active++;
   try{const result=await run(body,{complete,signal:AbortSignal.timeout(24000)});return res.status(200).json({answer:result.answer});}
-  catch(e){return send(e.status===429?429:502,'Pip’s AI is temporarily unavailable. Offline travel tips are available.');}
+  catch(e){const timeout=e.name==='TimeoutError'||e.name==='AbortError';console.warn('Pip chat failure',{timeout,status:e.status??null,upstreamStatus:e.upstreamStatus??null});return send(timeout?504:e.status===429?429:502,timeout?'The free AI took too long to respond. Please try again.':'Pip’s AI is temporarily unavailable. Offline travel tips are available.');}
   finally{active--;}
  };
 }
