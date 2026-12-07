@@ -17,3 +17,25 @@ export function directClock(question,date=new Date()){
  const t=clock(date,city.zone);
  return {text:chinese?`${name}当地时间：${t.time}（${t.offset}）。来自世界时钟工具，不消耗 AI 额度。`:`It's ${t.time} in ${city.name} (${t.date}, ${t.offset}). From the world clock tool — no AI quota used.`,mode:'tool',to:'/time',action:chinese?'世界时钟':'World clock'};
 }
+
+ // Resolve non-curated cities without using the language model.
+ export async function globalClock(question,{fetcher=globalThis.fetch,signal,date}={}){
+ const q=String(question).trim().replace(/[?？。！!]+$/,'').trim();
+ const known=directClock(q,date||new Date());if(known)return known;
+ const match=q.match(/^(?:what(?:'s| is) (?:the )?(?:local |current )?time in|what time is it in|current time in|local time in|time in)\s+(.+?)(?:\s+now)?$/i)||q.match(/^what(?:'s| is)\s+(.+?)\s+(?:local |current )?time$/i);
+ if(!match)return null;
+ const name=match[1].trim(),result=text=>({text,mode:'tool',to:'/time',action:'World clock'});
+ try{
+ const [city,region]=name.split(',').map(s=>s.trim());
+ const url=new URL('https://geocoding-api.open-meteo.com/v1/search');
+ url.search=new URLSearchParams({name:city,count:'10',language:'en',format:'json'}).toString();
+ const response=await fetcher(url.toString(),{signal});if(!response.ok)throw Error('Geocoding unavailable');
+ const data=await response.json();
+ const normalize=s=>String(s||'').normalize('NFKC').toLowerCase();
+ const candidates=(data.results||[]).filter(c=>normalize(c.name)===normalize(city)&&c.timezone&&(!region||[c.country,c.country_code,c.admin1,c.admin2].some(v=>normalize(v)===normalize(region))));
+ if(!candidates.length)return result("I couldn't verify the time zone for "+name+". Try the city and country.");
+ if(new Set(candidates.map(c=>c.timezone)).size>1)return result("There are several places named "+city+". Please include the country or region.");
+ const c=candidates[0],t=clock(date||new Date(),c.timezone);
+ return result("It's "+t.time+" in "+[c.name,c.admin1,c.country].filter(Boolean).join(', ')+" ("+t.date+", "+t.offset+"). From the world clock tool — no AI quota used.");
+ }catch{return result("I couldn't reach the city time service right now. Please try again.");}
+ }
