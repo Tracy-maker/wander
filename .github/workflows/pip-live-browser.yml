@@ -1,0 +1,42 @@
+name: Live Pip browser
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Test real chat in production
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+           const browser=await chromium.launch();
+           try{
+            const page=await browser.newPage();
+            page.on('requestfailed',r=>{if(r.url().includes('/api/travel-agent'))console.log('FAILED',r.failure()?.errorText);});
+            page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
+            await page.goto('https://wander-liard.vercel.app/',{waitUntil:'domcontentloaded'});
+            await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
+            const response=page.waitForResponse(r=>r.url().includes('/api/travel-agent'),{timeout:35000});
+            await page.getByRole('textbox',{name:'Ask Pip'}).fill('What time is it in Tokyo?');
+            await page.getByRole('button',{name:'Send',exact:true}).click();
+            const r=await response;
+            console.log('LIVE RESPONSE',r.status(),(await r.text()).slice(0,600));
+            await page.locator('.pip-messages p').filter({hasText:/^Pip:/}).last().waitFor();
+            const reply=await page.locator('.pip-messages p').filter({hasText:/^Pip:/}).last().innerText();
+            console.log('LIVE UI REPLY',reply);
+            if(r.status()!==200||/unavailable|too long|little busy/i.test(reply))process.exitCode=1;
+           }finally{await browser.close();}
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
+          JS
