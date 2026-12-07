@@ -254,3 +254,16 @@ Generated from the tracked active tree on `main`. Archived editor history, gener
 - [`vercel.json`](vercel.json)
 
 </details>
+
+## Pip discovery tool (proposed)
+
+`server/travel-agent.mjs` adds `find_nearby_places`: a read-only tool for restaurant or attraction searches within 10 km of the selected destination. It reuses the existing discovery provider, limits model output to eight matching records and leaves unknown ratings unset. No bookings, trip writes or event searches are added. See `tests/agent.test.mjs` for mocked provider checks. Real model access still requires configured credentials.
+
+```mermaid
+flowchart LR
+ A[Pip question] --> B[Model tool selection]
+ B --> C[Validated nearby search]
+ C --> D[Existing discovery providers]
+ D --> E[Bounded real place records]
+ E --> F[Grounded answer]
+```
