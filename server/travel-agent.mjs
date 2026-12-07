@@ -1,4 +1,5 @@
-import {coordinate,distanceKm} from '../src/utils/mapData.mjs';
+import {coordinate} from '../src/utils/mapData.mjs';
+import {distanceKm} from '../src/utils/discovery.mjs';
 import {WORLD_CITIES,clock,solarPosition,solarAltitude,daylight} from '../src/utils/worldTime.mjs';
 import {normalizeWeather,packingTips,describeWeather} from '../src/utils/weatherData.mjs';
 import {discoverPlaces} from './discovery.mjs';
