@@ -1,84 +1,256 @@
-# WanderWhiz
+# WanderWhiz — Travel companion
 
-A responsive travel companion for weather, nearby places, world clocks and a small optional AI assistant. The redesign uses a coastal teal, warm cream and coral palette across the public pages and account flows.
+A guest-first travel web application for destination discovery, weather, world clocks, events and personal trip planning. React 18, React Router, Leaflet, Open-Meteo, Node.js and Vercel functions.
 
-## Local setup
+## System architecture
 
-Use Node.js 22 and the existing npm lockfile. The upgrade retains the original React 18, React Router, Leaflet, Firebase and Create React App dependencies.
+```mermaid
+flowchart TD
+ U[Traveller] --> R[React router and shared layout]
+ R --> W[Weather and world clocks]
+ R --> D[Food and Things to do]
+ R --> E[Events]
+ R --> T[My Trip]
+ R --> P[Pip travel buddy]
+ W --> M[Open-Meteo forecast and geocoding]
+ D --> A[Same-origin discovery API]
+ E --> B[Same-origin events API]
+ A --> S[Provider adapters and cached results]
+ B --> S
+ T --> L[Local trip state]
+ P --> Q[Optional bounded agent API]
+ Q --> M
+ S --> X[External place and event sources]
+```
 
-```sh
+[Open the existing live demo](https://wander-liard.vercel.app/)
+
+![WanderWhiz application icon](public/logo192.png)
+
+## Application routes and responsibilities
+
+| Route | Purpose | Main source |
+|---|---|---|
+| `/` | Home and navigation | `Home.jsx` |
+| `/weather` | Forecast and packing advice | `Weather.jsx` |
+| `/maps` | Food discovery | `Maps.jsx`, restaurant mode |
+| `/attractions` | Things to do | `Maps.jsx`, attraction mode |
+| `/time` | Local and saved city clocks | `TimeDisplay.jsx` |
+| `/events` | Dated event discovery | `Events.jsx` |
+| `/trip` | Saved places, plans and expenses | `TripPlanner.jsx` |
+
+Page files live in `src/app/pages/`. Legacy account source is retained, but public account routes redirect to Events.
+
+## Discovery, weather and trip logic
+
+```mermaid
+flowchart LR
+ A[Select city and radius] --> B[Fetch matching places]
+ B --> C[Normalize and deduplicate]
+ C --> D[Apply category and rating filters]
+ D --> E[Rank matching results]
+ E --> F{Usable real photo?}
+ F -->|Yes| G[Show photo and credit]
+ F -->|No| H[Labelled illustration]
+ G --> I[Save to trip]
+ H --> I
+```
+
+Use actual provider coordinates and ratings; unknown scores must not be invented. Straight-line distance is not travel time. Place images must identify the actual place and preserve applicable attribution. The fallback illustration is not a real photograph. Weather advice derives from forecast values, not invented conditions. The expanded temperature/UV advice is pending [PR #32](https://github.com/Tracy-maker/wander/pull/32), not yet part of this documented main version. Saved cities use IANA time zones; daylight mapping is approximate. Expenses retain their currency data; do not assume a pending expense-policy change is released. Events are source-dependent and coverage is incomplete.
+
+## Source responsibilities
+
+| Layer | Paths and responsibility |
+|---|---|
+| Entry and shared state | `src/index.js`, `src/App.js`, `TripContext.jsx`: routes, layout and trip state |
+| Presentation | `src/app/components/`, `src/wander.css`, `src/pip.css`: reusable cards, maps, forecasts, calendars and mascot |
+| Place logic | `src/utils/discovery.mjs`, `mapData.mjs`, `mapProviders.mjs`, `attractionGuide.mjs`: filters, normalization, providers and attraction matching |
+| Forecast and time | `travelWeather.mjs`, `weatherData.mjs`, `worldTime.mjs`, `cityPreferences.mjs`: forecast, advice, clocks and preferences |
+| Trip logic | `tripPlan.mjs`, `tripCurrency.mjs`: favorites, day plans and currency-aware budget logic |
+| Artwork | `eventArt.mjs`, `placeIllustration.mjs`, `EventArtwork.jsx`: category-based illustrations |
+| Pip | `TravelBuddy/`, `pipGreetings.mjs`, `pipPosition.mjs`: greetings, position, optional agent interface |
+| HTTP boundary | `api/*.mjs`, `server/index.mjs`: Vercel entry points and local server |
+| Server services | `server/discovery.mjs`, `cityGuide.mjs`, `attractionDetails.mjs`, `tripLocation.mjs`: bounded external-data requests and normalization |
+| Optional AI | `server/agent-http.mjs`, `travel-agent.mjs`: validated read-only travel tool calls and error handling |
+| Verification | `tests/`, `.github/workflows/verification.yml`: unit, server and browser regression |
+
+## Local setup and release checks
+
+Use Node.js 22. From the root:
+
+```bash
 npm ci
 npm run test:unit
 npm start
-```
-
-Open `http://localhost:3000`. Home, Weather, Explore and World Clock are available without an account. Profile and account updates remain protected by Firebase authentication. For optional Firebase sign-in, copy `.env.example` to `.env.local`, set the Firebase web app configuration and enable Email/Password in your Firebase project. Configure the authorized domains and test registration, reset email and account updates in a dedicated test project. No demo login bypass is included.
-
-## Explore nearby places
-
-The Explore page uses Leaflet with OpenStreetMap tiles, not Google Maps. It attempts browser geolocation and offers an explicit Current Location button, city search, or manual latitude/longitude. HTTPS or localhost is required for browser geolocation. Named restaurants load automatically for the default area, granted location or selected city; category changes also refresh listings. Panning still requires **Search this area** to avoid high-volume requests. If the provider fails, retry or open the external Google Maps search. No listings are fabricated. For restaurant searches around Melbourne only, if the live Overpass request fails or is empty, a bounded query to City of Melbourne’s public 2024 café and restaurant census provides historical records, labelled with source and year. They are not current opening-hours or business-status information; verify directly. Other cities and categories retain retry and external search options. Disable the census fallback with REACT_APP_MAP_MELBOURNE_FALLBACK=disabled.
-
-The default place-data service is [Private.coffee Overpass](https://overpass.kumi.systems/), querying [OpenStreetMap](https://www.openstreetmap.org/copyright). It permits app use but is an external community service, so availability and completeness are not guaranteed. Use a dedicated approved provider for production traffic. Its terms and privacy policy are linked in the app. Map and place requests reveal the viewed area to the providers. You can configure `REACT_APP_MAP_OVERPASS_URL` or set it to `disabled`. Legacy Travel Advisor configuration is supported, but do not embed unrestricted or secret provider credentials in a public client build. For production, put credentialed requests behind a controlled backend. OpenStreetMap does not provide review scores; ratings are not invented. A rating filter can therefore return no results.
-
-City search first uses a small built-in list, then Open-Meteo geocoding (or an explicitly configured legacy geocoder). The weather page uses the [Open-Meteo forecast API](https://open-meteo.com/en/docs) with destination-local dates, seven-day forecasts and labelled weather-aware packing tips. Review the provider's terms, including non-commercial free-use conditions, before commercial deployment. Location and weather requests are cancellable; network failures are displayed rather than replaced with fictional weather or listings.
-
-## World clock
-
-A personal clock board lets users set one home city and save up to six favorites on the current device (no account required). City search uses IANA zones from Open-Meteo geocoding for unfamiliar cities. Each saved city shows current forecast conditions, refreshed every 15 minutes while the page is open. Sixteen fixed major cities use IANA time zones and the browser's internationalization APIs. Clocks update every second; an approximate solar illumination layer updates each minute, distinguishing daylight, twilight and night according to geographic coordinates, not fixed local clock hours. The offline land outline uses public-domain Natural Earth 1:110m geometry. The solar calculation is approximate and not for navigation. No location permission or mapping service is required for this page.
-
-## Pip, the travel buddy
-
-Pip offers deterministic packing suggestions without any model credentials. The optional model-backed agent can use three read-only tools: `get_forecast`, `get_packing_tips`, and `get_city_time`. Tool results are passed back to the model. The browser sends only the question and selected destination, not account details. The server obtains the forecast separately from the fixed weather API endpoint.
-
-To enable real AI locally, copy `.env.server.example` to `.env.server`, set `AGENT_ENABLED=true`, `OPENAI_API_KEY` and an `OPENAI_MODEL` available to your API account. Keep this file private. In a second terminal run:
-
-```sh
+# In a second terminal, for local API services:
 npm run start:server
-```
-
-The development server proxies API requests to port 8787. Alternatively build the frontend and serve it together with the API:
-
-```sh
+# Production frontend build:
 npm run build
-npm run start:server
 ```
 
-Open `http://127.0.0.1:8787`. The server is loopback-only and AI is disabled by default. It limits input size, request frequency and tool calls. The agent requires a separate API account and working model access; a ChatGPT subscription does not supply API credentials. Before enabling public AI, deploy a secured server with authentication or abuse protection, quotas, monitoring, and a same-origin reverse proxy. Do not expose the OpenAI key via a `REACT_APP_` variable. A static Firebase Hosting deployment alone does not run the Node server. Configure a server deployment and an API rewrite before enabling the AI feature online.
+See [browser test instructions](tests/README.md), [acceptance criteria](tests/TEST-PLAN.md) and [release supervision](docs/RELEASE_SUPERVISION.md). For Vercel, `vercel.json` routes non-API URLs to the SPA and configures serverless functions. For local optional services, review the example environment files; keep actual credentials server-side. AI is optional and provider availability and limits must be handled gracefully. Never expose keys in client variables. External-source terms and licenses apply. Verify real provider connectivity separately from mocked regression tests.
 
-## Verification
+## Release notes and known limits
 
-- `npm run test:unit`: Node tests for map data, providers, weather, solar/time-zone calculations, agent tools and the HTTP server.
-- `npm run build`: production React build.
-- Browser tests use real Chromium with mocked external providers and synthetic data. See [tests/README.md](tests/README.md) for commands and [tests/TEST-PLAN.md](tests/TEST-PLAN.md) for full acceptance criteria.
-- GitHub Actions runs builds and mock-provider browser regression tests. Real provider connectivity and Firebase account acceptance remain separate checks.
+Food photo fallback was merged in PR #31; the live deployment of that change has not been verified. Other open pull requests (including weather and provider changes) are not production features until merged and deployed. Vercel recently reported its free deployment quota limit. The repository includes legacy history and generated/cache files; these are excluded from the active index. Historical environment-file paths were detected; review them privately, remove any exposed secrets and rotate affected credentials. No secret contents were read for this documentation.
 
-All new filenames, source comments, UI copy and documentation are in English. Do not commit real environment files, credentials or production data. The Firebase hosting configuration includes a SPA rewrite for direct links. Existing legacy source and tracked history are not removed by this upgrade.
+## Repository file index
 
-### Global discovery and events (guest-only)
-The public application no longer includes authentication routes; old account URLs redirect to Events. The world-clock board displays only the saved home city and favorites. Food and Things to do are independent pages, with cuisine filtering and transparent ratings/review-count/distance ranking. Ratings are never invented. The same-origin server uses the already-configured Travel Advisor provider when available, OpenStreetMap Overpass and (for attractions) Wikipedia landmark articles. For low-volume global keyword searches the server also uses Photon, an OpenStreetMap geocoder, with bounded area, cache, and rate limits. Photon is not a comprehensive restaurant directory or ratings provider; name matches are incomplete. Disable this demo source via PHOTON_DISABLED=true for high-volume use or configure a dedicated licensed provider. No new paid account is created. Public providers can be unavailable; Melbourne historical census remains clearly labeled, and global external map search is offered. 
-Events uses the public Ticket Fairy API and, in Japan, joino's documented read-only nearby-event feed. Optional TICKETMASTER_API_KEY can broaden coverage. The calendar uses one travel city, a geographically nearby city from the supported catalog (if available), and a user-selected third city, saved locally. Default location is derived from browser time zone or permitted location; no account is needed. The default period is the next 30 days (up to 90 days may be selected). Confirmed paid entries have a ticket icon; free and unknown admission are separate. Multi-day/uncertain schedules must be verified with the source. Coverage is incomplete, and empty results do not mean no events exist.
+Generated from the tracked active tree on `main`. Archived editor history, generated output, caches and potential credential files are excluded. A listed file is not necessarily an active feature.
 
-### Attraction guide
-Things to do now prioritizes mapped free admission, with strict free/paid/unknown filters and straight-line distance filters. Nearby park and museum searches use Photon when available; exact OpenStreetMap object tags provide fee, address, opening hours and Wikidata links (low-volume cached lookup, not an editing API bulk search). Only explicit fee=no/yes are classified. Opening hours and admission may change. Photos use exact Wikidata P18 and Wikimedia Commons license/author metadata; missing photos display a clear link to the real place rather than a substitute image. Route links open Google Maps walking, transit or driving with the verified destination coordinates; current origin is selected by the external route planner. No route duration is invented.
+<details>
+<summary>Expand active file list (151 files)</summary>
 
-### My trip
-Save food, attractions and events in a local-only travel notebook. Plan dated stops, manually reorder or arrange by nearest straight-line distance, and open Google Maps routes where coordinates are available. Event dates are validated; exact schedule still requires organizer confirmation. Budget is manually entered in one currency, with integer minor units and no automatic FX conversion. Weather-aware attraction sorting uses the current destination forecast and known indoor/outdoor category, preserves free-first and explicit distance/rating order. No login or account is required. Browser storage is not synced or backed up.
+- [`.env.example`](.env.example)
+- [`.env.server.example`](.env.server.example)
+- [`.firebaserc`](.firebaserc)
+- [`.github/workflows/verification.yml`](.github/workflows/verification.yml)
+- [`.gitignore`](.gitignore)
+- [`README.md`](README.md)
+- [`api/city-guide.mjs`](api/city-guide.mjs)
+- [`api/discover.mjs`](api/discover.mjs)
+- [`api/events.mjs`](api/events.mjs)
+- [`api/travel-agent.mjs`](api/travel-agent.mjs)
+- [`api/trip-location.mjs`](api/trip-location.mjs)
+- [`docs/RELEASE_SUPERVISION.md`](docs/RELEASE_SUPERVISION.md)
+- [`firebase.json`](firebase.json)
+- [`package-lock.json`](package-lock.json)
+- [`package.json`](package.json)
+- [`public/favicon.ico`](public/favicon.ico)
+- [`public/index.html`](public/index.html)
+- [`public/logo192.png`](public/logo192.png)
+- [`public/logo512.png`](public/logo512.png)
+- [`public/manifest.json`](public/manifest.json)
+- [`public/robots.txt`](public/robots.txt)
+- [`server/agent-http.mjs`](server/agent-http.mjs)
+- [`server/attractionDetails.mjs`](server/attractionDetails.mjs)
+- [`server/cityGuide.mjs`](server/cityGuide.mjs)
+- [`server/curatedCityGuide.mjs`](server/curatedCityGuide.mjs)
+- [`server/discovery.mjs`](server/discovery.mjs)
+- [`server/index.mjs`](server/index.mjs)
+- [`server/travel-agent.mjs`](server/travel-agent.mjs)
+- [`server/tripLocation.mjs`](server/tripLocation.mjs)
+- [`server/voyageAttractions.mjs`](server/voyageAttractions.mjs)
+- [`src/App.js`](src/App.js)
+- [`src/app/components/CityAttractionGuide.jsx`](src/app/components/CityAttractionGuide.jsx)
+- [`src/app/components/CityClockPreferences/CityClockPreferences.jsx`](src/app/components/CityClockPreferences/CityClockPreferences.jsx)
+- [`src/app/components/CoffeeSupport.jsx`](src/app/components/CoffeeSupport.jsx)
+- [`src/app/components/Current/Current.jsx`](src/app/components/Current/Current.jsx)
+- [`src/app/components/Current/components/Metas/Metas.jsx`](src/app/components/Current/components/Metas/Metas.jsx)
+- [`src/app/components/Current/components/Metas/components/Meta/Meta.jsx`](src/app/components/Current/components/Metas/components/Meta/Meta.jsx)
+- [`src/app/components/Current/components/Metas/components/Meta/index.jsx`](src/app/components/Current/components/Metas/components/Meta/index.jsx)
+- [`src/app/components/Current/components/Metas/index.jsx`](src/app/components/Current/components/Metas/index.jsx)
+- [`src/app/components/Current/components/SubText/SubText.jsx`](src/app/components/Current/components/SubText/SubText.jsx)
+- [`src/app/components/Current/components/SubText/index.jsx`](src/app/components/Current/components/SubText/index.jsx)
+- [`src/app/components/Current/index.jsx`](src/app/components/Current/index.jsx)
+- [`src/app/components/ErrorPopup/ErrorPopup.jsx`](src/app/components/ErrorPopup/ErrorPopup.jsx)
+- [`src/app/components/EventArtwork.jsx`](src/app/components/EventArtwork.jsx)
+- [`src/app/components/Filters/Filters.jsx`](src/app/components/Filters/Filters.jsx)
+- [`src/app/components/Footer/Footer.jsx`](src/app/components/Footer/Footer.jsx)
+- [`src/app/components/Forecast/Forecast.jsx`](src/app/components/Forecast/Forecast.jsx)
+- [`src/app/components/Forecast/components/Day/Day.jsx`](src/app/components/Forecast/components/Day/Day.jsx)
+- [`src/app/components/Forecast/components/Day/index.jsx`](src/app/components/Forecast/components/Day/index.jsx)
+- [`src/app/components/Forecast/index.jsx`](src/app/components/Forecast/index.jsx)
+- [`src/app/components/Header/Header.jsx`](src/app/components/Header/Header.jsx)
+- [`src/app/components/List/List.jsx`](src/app/components/List/List.jsx)
+- [`src/app/components/Loading/Loading.jsx`](src/app/components/Loading/Loading.jsx)
+- [`src/app/components/Loading/index.jsx`](src/app/components/Loading/index.jsx)
+- [`src/app/components/LocalTimeRing/LocalTimeRing.jsx`](src/app/components/LocalTimeRing/LocalTimeRing.jsx)
+- [`src/app/components/LocationSearch/LocationSearch.jsx`](src/app/components/LocationSearch/LocationSearch.jsx)
+- [`src/app/components/LocationSearch/index.jsx`](src/app/components/LocationSearch/index.jsx)
+- [`src/app/components/Map/Map.jsx`](src/app/components/Map/Map.jsx)
+- [`src/app/components/Navbar/Navbar.jsx`](src/app/components/Navbar/Navbar.jsx)
+- [`src/app/components/Navbar/index.jsx`](src/app/components/Navbar/index.jsx)
+- [`src/app/components/PlaceDetails/PlaceDetails.jsx`](src/app/components/PlaceDetails/PlaceDetails.jsx)
+- [`src/app/components/PlaceIllustration.jsx`](src/app/components/PlaceIllustration.jsx)
+- [`src/app/components/SpendingCalendar.jsx`](src/app/components/SpendingCalendar.jsx)
+- [`src/app/components/Temperature/Temperature.jsx`](src/app/components/Temperature/Temperature.jsx)
+- [`src/app/components/Temperature/index.jsx`](src/app/components/Temperature/index.jsx)
+- [`src/app/components/TimeRing/TimeRing.jsx`](src/app/components/TimeRing/TimeRing.jsx)
+- [`src/app/components/TravelBuddy/Pip.jsx`](src/app/components/TravelBuddy/Pip.jsx)
+- [`src/app/components/TravelBuddy/PipGreetings.jsx`](src/app/components/TravelBuddy/PipGreetings.jsx)
+- [`src/app/components/TravelBuddy/PipMascot.jsx`](src/app/components/TravelBuddy/PipMascot.jsx)
+- [`src/app/components/TravelBuddy/TravelBuddy.jsx`](src/app/components/TravelBuddy/TravelBuddy.jsx)
+- [`src/app/components/TripContext.jsx`](src/app/components/TripContext.jsx)
+- [`src/app/components/UpdateProfile/UpdateProfile.jsx`](src/app/components/UpdateProfile/UpdateProfile.jsx)
+- [`src/app/components/UpdateProfile/index.jsx`](src/app/components/UpdateProfile/index.jsx)
+- [`src/app/components/WeatherImage/WeatherImage.jsx`](src/app/components/WeatherImage/WeatherImage.jsx)
+- [`src/app/components/WeatherImage/index.jsx`](src/app/components/WeatherImage/index.jsx)
+- [`src/app/pages/Auth/AccountForm.jsx`](src/app/pages/Auth/AccountForm.jsx)
+- [`src/app/pages/Auth/AuthLayout.jsx`](src/app/pages/Auth/AuthLayout.jsx)
+- [`src/app/pages/Auth/PrivateRoute.jsx`](src/app/pages/Auth/PrivateRoute.jsx)
+- [`src/app/pages/Auth/forms/ForgetPassword.jsx`](src/app/pages/Auth/forms/ForgetPassword.jsx)
+- [`src/app/pages/Auth/forms/Login.jsx`](src/app/pages/Auth/forms/Login.jsx)
+- [`src/app/pages/Auth/forms/SignUp.jsx`](src/app/pages/Auth/forms/SignUp.jsx)
+- [`src/app/pages/Events.jsx`](src/app/pages/Events.jsx)
+- [`src/app/pages/Home.jsx`](src/app/pages/Home.jsx)
+- [`src/app/pages/LoadingPage.jsx`](src/app/pages/LoadingPage.jsx)
+- [`src/app/pages/Maps.jsx`](src/app/pages/Maps.jsx)
+- [`src/app/pages/Profile.jsx`](src/app/pages/Profile.jsx)
+- [`src/app/pages/TimeDisplay.jsx`](src/app/pages/TimeDisplay.jsx)
+- [`src/app/pages/TripPlanner.jsx`](src/app/pages/TripPlanner.jsx)
+- [`src/app/pages/Weather.jsx`](src/app/pages/Weather.jsx)
+- [`src/assets/Home.jpg`](src/assets/Home.jpg)
+- [`src/assets/Resources.jpg`](src/assets/Resources.jpg)
+- [`src/assets/background1.jpg`](src/assets/background1.jpg)
+- [`src/assets/background2.jpg`](src/assets/background2.jpg)
+- [`src/assets/world-land.svg`](src/assets/world-land.svg)
+- [`src/config.jsx`](src/config.jsx)
+- [`src/contexts/AuthContext.jsx`](src/contexts/AuthContext.jsx)
+- [`src/firebase.js`](src/firebase.js)
+- [`src/index.css`](src/index.css)
+- [`src/index.js`](src/index.js)
+- [`src/pip.css`](src/pip.css)
+- [`src/utils/attractionGuide.mjs`](src/utils/attractionGuide.mjs)
+- [`src/utils/cityPreferences.mjs`](src/utils/cityPreferences.mjs)
+- [`src/utils/curatedCityGuide.mjs`](src/utils/curatedCityGuide.mjs)
+- [`src/utils/discovery.mjs`](src/utils/discovery.mjs)
+- [`src/utils/eventArt.mjs`](src/utils/eventArt.mjs)
+- [`src/utils/eventCities.mjs`](src/utils/eventCities.mjs)
+- [`src/utils/getDailyForecast/getDailyForecast.jsx`](src/utils/getDailyForecast/getDailyForecast.jsx)
+- [`src/utils/getDailyForecast/index.jsx`](src/utils/getDailyForecast/index.jsx)
+- [`src/utils/getLoadOptions/getLoadOptions.jsx`](src/utils/getLoadOptions/getLoadOptions.jsx)
+- [`src/utils/getLoadOptions/index.jsx`](src/utils/getLoadOptions/index.jsx)
+- [`src/utils/getPlacesData/getPlacesData.jsx`](src/utils/getPlacesData/getPlacesData.jsx)
+- [`src/utils/getPlacesData/index.jsx`](src/utils/getPlacesData/index.jsx)
+- [`src/utils/getWeather/getCurrentWeather.jsx`](src/utils/getWeather/getCurrentWeather.jsx)
+- [`src/utils/getWeather/index.jsx`](src/utils/getWeather/index.jsx)
+- [`src/utils/mapData.mjs`](src/utils/mapData.mjs)
+- [`src/utils/mapProviders.mjs`](src/utils/mapProviders.mjs)
+- [`src/utils/officialNearbyAttractions.mjs`](src/utils/officialNearbyAttractions.mjs)
+- [`src/utils/pipGreetings.mjs`](src/utils/pipGreetings.mjs)
+- [`src/utils/pipPosition.mjs`](src/utils/pipPosition.mjs)
+- [`src/utils/placeIllustration.mjs`](src/utils/placeIllustration.mjs)
+- [`src/utils/travelWeather.mjs`](src/utils/travelWeather.mjs)
+- [`src/utils/tripCurrency.mjs`](src/utils/tripCurrency.mjs)
+- [`src/utils/tripPlan.mjs`](src/utils/tripPlan.mjs)
+- [`src/utils/weatherData.mjs`](src/utils/weatherData.mjs)
+- [`src/utils/worldTime.mjs`](src/utils/worldTime.mjs)
+- [`src/wander.css`](src/wander.css)
+- [`tailwind.config.js`](tailwind.config.js)
+- [`tests/LOCAL-TEST-RESULTS.md`](tests/LOCAL-TEST-RESULTS.md)
+- [`tests/README.md`](tests/README.md)
+- [`tests/TEST-PLAN.md`](tests/TEST-PLAN.md)
+- [`tests/agent-http.test.mjs`](tests/agent-http.test.mjs)
+- [`tests/agent.test.mjs`](tests/agent.test.mjs)
+- [`tests/attraction-guide.test.mjs`](tests/attraction-guide.test.mjs)
+- [`tests/browser/package.json`](tests/browser/package.json)
+- [`tests/browser/travel.test.cjs`](tests/browser/travel.test.cjs)
+- [`tests/city-guide.test.mjs`](tests/city-guide.test.mjs)
+- [`tests/city-preferences.test.mjs`](tests/city-preferences.test.mjs)
+- [`tests/discovery.test.mjs`](tests/discovery.test.mjs)
+- [`tests/eventArt.test.mjs`](tests/eventArt.test.mjs)
+- [`tests/map-data.test.mjs`](tests/map-data.test.mjs)
+- [`tests/pipGreetings.test.mjs`](tests/pipGreetings.test.mjs)
+- [`tests/pipPosition.test.mjs`](tests/pipPosition.test.mjs)
+- [`tests/place-illustration.test.mjs`](tests/place-illustration.test.mjs)
+- [`tests/providers.test.mjs`](tests/providers.test.mjs)
+- [`tests/server.test.mjs`](tests/server.test.mjs)
+- [`tests/supervisor-quality.test.mjs`](tests/supervisor-quality.test.mjs)
+- [`tests/trip-plan.test.mjs`](tests/trip-plan.test.mjs)
+- [`tests/weather.test.mjs`](tests/weather.test.mjs)
+- [`tests/world-time.test.mjs`](tests/world-time.test.mjs)
+- [`tests/worldClockGreeting.test.mjs`](tests/worldClockGreeting.test.mjs)
+- [`vercel.json`](vercel.json)
 
-### Place card illustrations
-Real listing photographs always take priority. Missing or failed images use original local SVG cartoon illustrations selected by cuisine or attraction category. Every fallback is labeled Illustration and links to real place photos; no illustration represents the actual restaurant, menu or landmark. The artwork needs no external image service.
-
-### Navigation and scroll behavior
-Home features appear as one ordered row on desktop and as a horizontal swipe strip on mobile. Route transitions respect reduced motion, and new pages start at the top. Food and Things to do use a single document scroll, a sticky desktop map, and opt-in map dragging/touch zoom. Wheel scrolling is always reserved for the page. Map markers and zoom buttons remain usable in either mode.
-
-### Rich illustrated discovery cards
-When real photos are missing, richer original category illustrations show a generic food or travel scene, not an actual menu or depiction of the business. BBQ, Chinese feasts, hotpot, gardens, wildlife, galleries and viewpoints have distinct visuals, with stable variations. Both photographs and illustrations open an accessible place-details dialog with existing verified fields, save controls and route links. No new image provider or account is required.
-
-### Optional coffee support
-The homepage coffee card uses AUD only, with suggested amounts and a custom amount. No location lookup, currency detection, conversion or payment backend is needed. Configure merchant-approved AUD variable-amount hosted payment links using REACT_APP_SUPPORT_CARD_URL, REACT_APP_SUPPORT_PAYPAL_URL or REACT_APP_SUPPORT_URL. The gift amount is a suggestion; visitors confirm the final AUD amount and currency on the provider page. Only trusted HTTPS provider URLs are accepted. International payment availability and conversion fees depend on the provider. No payment is collected without configured links.
-
-Pip's optional friendly greetings use the visitor's device-local time, rotate original short messages across six day periods, show briefly at most once per five minutes per open app, and offer internal travel links. No AI calls, geolocation, notifications or background service are involved. Visitors can turn greetings off in Pip settings.
-
-Events now also uses Headliner's documented free public Melbourne JSON feed, with its credit/logo and event-specific links. It is limited to the Melbourne metro (within 30 km of the selected city); feeds are cached for five minutes and listings with missing coordinates or cancelled status are excluded. Provider-supplied HTTPS artwork is displayed with credit when present; original category-matched SVG illustrations replace missing or broken images. Google is clearly labeled as an external search, never treated as an events API. The Headliner provider states API keys are not yet required and invites app developers to request one for future access. Other cities still depend on existing sources and optional Ticketmaster credentials; coverage is not guaranteed.
-
-### Optional AI endpoint on Vercel
-The same-origin /api/travel-agent endpoint is disabled by default. A future protected preview can use a server-side OPENAI_API_KEY, an explicitly verified tool-capable OPENAI_MODEL, and AGENT_ENABLED=true. Do not commit credentials or expose them in REACT_APP variables. Public access additionally requires AGENT_PUBLIC_ENABLED=true and should remain off until durable rate limits and spending controls are in place. Local per-instance throttles are not a global quota. No model provider or paid API has been activated. The roaming Pip frontend and offline greetings work without an AI key.
+</details>
