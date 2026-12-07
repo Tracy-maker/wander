@@ -7,6 +7,6 @@ export function locationInputError(value,{coordinates=false}={}){
   const [lat,lng]=q.split(',').map(Number);
   return Math.abs(lat)<=90&&Math.abs(lng)<=180?'':'Enter valid coordinates: latitude -90 to 90, longitude -180 to 180.';
  }
- if(!/\p{L}/u.test(q)||/[<>@#{}\[\]\\|=]/u.test(q)||/\p{Cc}/u.test(q)||/https?:\/\//i.test(q))return 'Enter a valid city or address, not just numbers, symbols or a website.';
+ if(!/\p{L}/u.test(q)||/[<>@#{}[\]\\|=]/u.test(q)||/\p{Cc}/u.test(q)||/https?:\/\//i.test(q))return 'Enter a valid city or address, not just numbers, symbols or a website.';
  return '';
 }
