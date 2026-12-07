@@ -1,0 +1,57 @@
+name: Pip live production acceptance
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Verify actual production chat without network mocks
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+           const browser=await chromium.launch();
+           try{
+            const page=await browser.newPage();
+            const url='https://wander-liard.vercel.app/';
+            page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
+            page.on('requestfailed',r=>{if(r.url().includes('vercel.app'))console.log('RESOURCE FAILED',new URL(r.url()).pathname,r.failure()?.errorText);});
+            page.on('response',r=>{if(r.status()>=400&&r.url().includes('vercel.app'))console.log('RESOURCE HTTP',r.status(),new URL(r.url()).pathname);});
+            const landing=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+            console.log('PRODUCTION HTTP',landing.status());assert.equal(landing.status(),200);
+            console.log('PAGE TITLE',await page.title());
+            console.log('PAGE ORIGIN',new URL(page.url()).origin);
+            try{await page.getByRole('button',{name:'Ask Pip',exact:true}).click({timeout:20000});}
+            catch(e){console.log('PAGE TITLE AFTER',await page.title());console.log('ROOT EXISTS',await page.locator('#root').count());console.log('PAGE TEXT',(await page.locator('body').innerText()).slice(0,500));throw e;}
+            const panel=page.getByRole('complementary',{name:'Pip travel assistant'});
+            const send=async q=>{await panel.getByRole('textbox',{name:'Ask Pip'}).fill(q);await panel.getByRole('button',{name:'Send',exact:true}).click();};
+            let count=0;page.on('request',r=>{if(r.url().includes('/api/travel-agent'))count++;});
+            await send('What time is it in Tokyo?');
+            await panel.getByText(/From the world clock tool/).waitFor({timeout:8000});
+            assert.equal(count,0);
+            console.log('LOCAL CLOCK',await panel.locator('p').filter({hasText:/^Pip:/}).last().innerText());
+            for(const q of ['Give me a simple two-day itinerary for Tokyo, without inventing opening hours.','请用中文给第一次去日本的游客三个实用旅行建议。']){
+             const response=page.waitForResponse(r=>r.url().includes('/api/travel-agent')&&r.request().method()==='POST',{timeout:35000});
+             await send(q);
+             const r=await response,body=await r.json();
+             console.log('LIVE AI HTTP',r.status(),'QUESTION',q,'ANSWER',String(body.answer||body.message||'').slice(0,700));
+             assert.equal(r.status(),200);assert.ok(typeof body.answer==='string'&&body.answer.trim().length>20);
+             await panel.locator('p').filter({hasText:/^Pip:/}).filter({hasText:body.answer}).waitFor({timeout:10000});
+            }
+            assert.equal(count,2);
+            console.log('PASS: local clock and two genuine AI responses rendered in the chat window');
+           }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
