@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validateRequest,makeTravelTools,runTravelAgent,openRouterCompletion} from '../server/travel-agent.mjs';
+import {validateRequest,makeTravelTools,runTravelAgent,openRouterCompletion,selectTravelTools} from '../server/travel-agent.mjs';
 const input={question:'What should I pack?',location:{lat:-37.8,lng:144.9,label:'Melbourne'}};
 const fixture={current:{temperature:8,code:61,wind:40},days:[{rain:90}]};
 const call=(name,args={})=>({tool_calls:[{id:'call1',type:'function',function:{name,arguments:JSON.stringify(args)}}]});
@@ -11,3 +11,6 @@ test('unknown tools are not executed',async()=>{await assert.rejects(runTravelAg
 test('model loops are bounded',async()=>{let n=0;await assert.rejects(runTravelAgent(input,{handlers:{get_forecast:async()=>({})},complete:async()=>{n++;return call('get_forecast');}}),/limit/);assert.equal(n,5);});
 test('tool outage is surfaced instead of inventing data',async()=>{let n=0;const result=await runTravelAgent(input,{handlers:{get_forecast:async()=>{throw Error('unavailable');}},complete:async messages=>{if(++n===1)return call('get_forecast');assert.match(messages.at(-1).content,/unavailable/);return {content:'Weather is unavailable.'};}});assert.match(result.answer,/unavailable/);});
 test('missing AI credentials do not make a network request',async()=>{const a=process.env.OPENROUTER_API_KEY,b=process.env.OPENROUTER_MODEL;delete process.env.OPENROUTER_API_KEY;delete process.env.OPENROUTER_MODEL;try{await assert.rejects(openRouterCompletion([],[]),e=>e.status===503);}finally{if(a!==undefined)process.env.OPENROUTER_API_KEY=a;if(b!==undefined)process.env.OPENROUTER_MODEL=b;}});
+
+test('general itinerary and multilingual advice use a single genuine model call without tools',async()=>{for(const question of ['Give me a simple two-day itinerary for Tokyo','请用中文给第一次去日本的游客三个实用旅行建议。']){let calls=0;const r=await runTravelAgent({question,location:null},{complete:async(messages,selected)=>{calls++;assert.deepEqual(selected,[]);assert.match(messages[0].content,/user’s language/);return {content:'Model-generated travel advice.'};}});assert.equal(calls,1);assert.equal(r.answer,'Model-generated travel advice.');}});
+test('live-data requests retain the relevant tool definitions',()=>{assert.ok(selectTravelTools('What should I pack?').some(t=>t.function.name==='get_packing_tips'));assert.ok(selectTravelTools('东京天气怎么样？').some(t=>t.function.name==='get_forecast'));assert.deepEqual(selectTravelTools('What time is it in Tokyo?').map(t=>t.function.name),['get_city_time']);});
