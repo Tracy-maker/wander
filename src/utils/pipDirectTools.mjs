@@ -19,7 +19,7 @@ export function directClock(question,date=new Date()){
 }
 
  // Resolve non-curated cities without using the language model.
- export async function globalClock(question,{fetcher=globalThis.fetch,signal,date}={}){
+ export async function globalClock(question,{fetcher=fetch,signal,date}={}){
  const q=String(question).trim().replace(/[?？。！!]+$/,'').trim();
  const known=directClock(q,date||new Date());if(known)return known;
  const match=q.match(/^(?:what(?:'s| is) (?:the )?(?:local |current )?time in|what time is it in|current time in|local time in|time in)\s+(.+?)(?:\s+now)?$/i)||q.match(/^what(?:'s| is)\s+(.+?)\s+(?:local |current )?time$/i);
