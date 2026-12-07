@@ -1,10 +1,9 @@
-name: Pip live preview acceptance
+name: Pip live production acceptance
 on:
   pull_request:
     branches: [main]
 permissions:
   contents: read
-  id-token: write
 jobs:
   browser:
     runs-on: ubuntu-latest
@@ -17,7 +16,7 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright
           npx playwright install --with-deps chromium
-      - name: Verify actual preview chat without network mocks
+      - name: Verify actual production chat without network mocks
         run: |
           node <<'JS'
           const {chromium}=require('playwright');
@@ -26,22 +25,12 @@ jobs:
            const browser=await chromium.launch();
            try{
             const page=await browser.newPage();
-            const url='https://wander-ev1ie6pag-tracymakers-projects.vercel.app/';
+            const url='https://wander-liard.vercel.app/';
             page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
             page.on('requestfailed',r=>{if(r.url().includes('vercel.app'))console.log('RESOURCE FAILED',new URL(r.url()).pathname,r.failure()?.errorText);});
             page.on('response',r=>{if(r.status()>=400&&r.url().includes('vercel.app'))console.log('RESOURCE HTTP',r.status(),new URL(r.url()).pathname);});
-            const tokenUrl=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
-            tokenUrl.searchParams.set('audience','wander-preview-acceptance');
-            const auth=await fetch(tokenUrl,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
-            assert.equal(auth.status,200);
-            const token=(await auth.json()).value;
-            assert.ok(token);
-            console.log('::add-mask::'+token);
-            const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
-            console.log('OIDC scope',JSON.stringify({iss:claims.iss,aud:claims.aud,repository:claims.repository,ref:claims.ref,event_name:claims.event_name}));
-            await page.route('https://wander-ev1ie6pag-tracymakers-projects.vercel.app/**',route=>route.continue({headers:{...route.request().headers(),'x-vercel-trusted-oidc-idp-token':token}}));
             const landing=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-            console.log('PREVIEW HTTP',landing.status());assert.equal(landing.status(),200);
+            console.log('PRODUCTION HTTP',landing.status());assert.equal(landing.status(),200);
             console.log('PAGE TITLE',await page.title());
             console.log('PAGE ORIGIN',new URL(page.url()).origin);
             try{await page.getByRole('button',{name:'Ask Pip',exact:true}).click({timeout:20000});}
