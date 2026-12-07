@@ -21,7 +21,9 @@ test('request is pinned to the free model with zero price ceiling and tools',asy
  assert.equal(out.content,'Pack a coat.');
 });
 test('rate limit and outage do not retry against other models',async()=>{
- for(const status of [429,500]){let calls=0;await assert.rejects(openRouterCompletion([],[],undefined,{env,fetchImpl:async()=>{calls++;return {ok:false,status};}}),e=>e.status===(status===429?429:502));assert.equal(calls,1);}
+ for(const status of [429,401,403]){let calls=0;await assert.rejects(openRouterCompletion([],[],undefined,{env,fetchImpl:async()=>{calls++;return {ok:false,status};}}),e=>e.status===(status===429?429:502));assert.equal(calls,1);}
 });
 
 test('404 falls back only to the free router and remembers it for the request',async()=>{const signal=new AbortController().signal,models=[];const fetchImpl=async(url,options)=>{const model=JSON.parse(options.body).model;models.push(model);return model===FREE_MODEL?{ok:false,status:404}:{ok:true,json:async()=>({choices:[{message:{content:'Tokyo time available.'}}]})};};await openRouterCompletion([],[],signal,{env,fetchImpl});await openRouterCompletion([],[],signal,{env,fetchImpl});assert.deepEqual(models,[FREE_MODEL,FREE_ROUTER,FREE_ROUTER]);});
+
+test('transient provider failure gets one free-only fallback',async()=>{let calls=0;await assert.rejects(openRouterCompletion([],[],undefined,{env,fetchImpl:async()=>{calls++;return {ok:false,status:503};}}),e=>e.status===502);assert.equal(calls,2);});
