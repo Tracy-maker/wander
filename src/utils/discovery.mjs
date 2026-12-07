@@ -19,7 +19,11 @@ export const mapsSearchLink=(center,category,cuisine='')=>'https://www.google.co
 
 export function placePhotoCandidates(place){
  const images=place.photo?.images||{},seen=new Set();
- return [...['large','original','medium','small','thumbnail'].map(size=>({url:images[size]?.url,credit:null})),{url:place.guidePhoto?.url,credit:place.guidePhoto}].flatMap(candidate=>{const url=safeLink(candidate.url);if(!url||seen.has(url))return [];seen.add(url);return [{url,credit:candidate.credit}];});
+ const photoUrl=p=>typeof p==='string'?p:p?.url;
+ const nested=['large','original','medium','small','thumbnail'].map(size=>({url:photoUrl(images[size]),credit:null}));
+ const direct=[place.photo,place.image,place.image_url,place.photo_url,place.imageUrl,place.photoUrl].map(p=>({url:photoUrl(p),credit:null}));
+ const gallery=Array.isArray(place.photos)?place.photos.flatMap(p=>[...['large','original','medium','small','thumbnail'].map(size=>({url:photoUrl(p?.images?.[size]),credit:null})),{url:photoUrl(p),credit:null}]):[];
+ return [...nested,...direct,...gallery,{url:place.guidePhoto?.url,credit:place.guidePhoto}].flatMap(candidate=>{const url=safeLink(candidate.url);if(!url||!url.startsWith('https://')||seen.has(url))return [];seen.add(url);return [{url,credit:candidate.credit}];});
 }
 // Only prioritize photos within the recommended list; explicit rating/distance and admission ordering stay intact.
 export function prioritizePlacePhotos(rows,{sort='recommended',failed={}}={}){

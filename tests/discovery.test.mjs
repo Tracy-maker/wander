@@ -28,3 +28,10 @@ test('attraction search uses actual radius up to 50 km and excludes farther plac
 test('wide-radius fallback samples distant regions rather than only the selected city center',()=>{const center={lat:-37.8136,lng:144.9631},points=radiusSamplePoints(center,50);assert.equal(points.length,5);assert.deepEqual(points[0],center);for(const p of points.slice(1)){const distance=distanceKm(center,p);assert.ok(distance>35&&distance<37);assert.ok(Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180);}});
 
 test('expanding radius preserves nearby places even when wide provider returns sparse data',()=>{const center={lat:0,lng:0},near=Array.from({length:24},(_,i)=>({id:'near'+i,name:'Near '+i,latitude:i*.001,longitude:0,rating:null})),far=[{id:'distant',name:'Distant museum',latitude:.34,longitude:0},{id:'outside',name:'Outside',latitude:.55,longitude:0}];assert.equal(combineRadiusResults(near,[],center,20).length,24);const result=combineRadiusResults(near,far,center,50);assert.equal(result.length,25);assert.ok(result.some(p=>p.id==='distant'));assert.ok(!result.some(p=>p.id==='outside'));});
+
+test('restaurant photo mapping accepts actual provider URLs, not missing fields or insecure URLs',()=>{
+ const a={photo:{images:{large:{url:'https://example.com/large.jpg'},medium:'https://example.com/medium.jpg'}},photoUrl:'https://example.com/direct.jpg',photos:[{url:'https://example.com/gallery.jpg'},{url:'http://example.com/insecure.jpg'},'https://example.com/large.jpg']};
+ assert.deepEqual(placePhotoCandidates(a).map(x=>x.url),['https://example.com/large.jpg','https://example.com/medium.jpg','https://example.com/direct.jpg','https://example.com/gallery.jpg']);
+ assert.deepEqual(placePhotoCandidates({name:'Photo-free real restaurant'}),[]);
+ assert.deepEqual(placePhotoCandidates({photo:{url:'https://example.com/same-restaurant.jpg'}}).map(x=>x.url),['https://example.com/same-restaurant.jpg']);
+});
