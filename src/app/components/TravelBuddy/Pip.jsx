@@ -4,6 +4,7 @@ import PipMascot from './PipMascot';
 import PipGreetings,{useGreetingPreference} from './PipGreetings';
 import {greetingFor} from '../../../utils/pipGreetings.mjs';
 import {quickReplies,smallTalk} from '../../../utils/pipSmallTalk.mjs';
+import {directClock} from '../../../utils/pipDirectTools.mjs';
 import {clampPosition,readPipPreferences} from '../../../utils/pipPosition.mjs';
 const topics={'/':'Plan a trip','/maps':'Find local food','/attractions':'Discover things to do','/weather':'What should I pack?','/events':'Find events','/time':'Understand local time','/trip':'Plan my itinerary'};
 const viewport=()=>({width:window.innerWidth,height:window.innerHeight});
@@ -22,16 +23,16 @@ export default function Pip({children}){
  useEffect(()=>{if(messageList.current)messageList.current.scrollTop=messageList.current.scrollHeight;},[messages,busy,open]);
  const ask=useCallback(async(text,location=null)=>{
   const q=text.trim();if(!q||request.current)return;
-  const local=smallTalk(q);if(local){setQuestion('');setMessages(m=>[...m,{role:'You',text:q},{role:'Pip',...local}]);return;}
+  const local=smallTalk(q)||directClock(q);if(local){setQuestion('');setMessages(m=>[...m,{role:'You',text:q},{role:'Pip',...local}]);return;}
   const controller=new AbortController();request.current=controller;
   const timer=setTimeout(()=>controller.abort(),30000);
   setQuestion('');setBusy(true);setMessages(m=>[...m,{role:'You',text:q}]);
   try{
    const res=await fetch(process.env.REACT_APP_AGENT_URL||'/api/travel-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q.slice(0,500),location}),signal:controller.signal});
    const data=await res.json().catch(()=>({}));
-   if(!res.ok||typeof data.answer!=='string')throw Error(res.status===429?'Pip is a little busy. Try again in a moment.':'Live AI is unavailable right now. You can still explore the travel tools.');
+   if(!res.ok||typeof data.answer!=='string')throw Object.assign(Error('Chat unavailable'),{status:res.status});
    setMessages(m=>[...m,{role:'Pip',text:data.answer}]);
-  }catch(e){setMessages(m=>[...m,{role:'Pip',text:controller.signal.aborted?'Pip took a little too long. Please try again.':e.message==='Pip is a little busy. Try again in a moment.'?e.message:'Live AI is unavailable right now. You can still explore the travel tools.'}]);}
+  }catch(e){setMessages(m=>[...m,{role:'Pip',text:controller.signal.aborted?'Pip took a little too long. Please try again.':e.status===429?'The free AI quota or rate limit has been reached. Please try later; World clock and travel tools still work.':e.status===503?'The free AI service is temporarily unavailable. You can still use the travel tools.':e.status===403?'The chat request was blocked. Open WanderWhiz directly and refresh.':e.status===502?'The free AI provider could not answer. Please try again.':e.status?'Chat is temporarily unavailable (HTTP '+e.status+'). Please try again.':'Connection interrupted. Please try again.'}]);}
   finally{clearTimeout(timer);if(request.current===controller){request.current=null;setBusy(false);}}
  },[]);
  useEffect(()=>{const show=e=>{update({panel:null});setOpen(true);if(e.detail?.location)setDestination(e.detail.location);if(e.detail?.question)ask(e.detail.question,e.detail.location||null);};window.addEventListener('pip-open',show);return()=>window.removeEventListener('pip-open',show);},[ask,update]);
