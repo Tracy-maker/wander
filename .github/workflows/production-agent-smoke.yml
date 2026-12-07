@@ -1,0 +1,18 @@
+name: Production AI smoke
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Test public production AI endpoint
+        run: |
+          set -eu
+          status=$(curl --silent --show-error --max-time 35 --output "$RUNNER_TEMP/pip-response.json" --write-out '%{http_code}' 'https://wander-liard.vercel.app/api/travel-agent' -H 'Origin: https://wander-liard.vercel.app' -H 'Content-Type: application/json' --data '{"question":"What time is it in Tokyo? Use the city time tool.","location":null}')
+          echo "Production HTTP status: $status"
+          python -c 'import json,sys; d=json.load(open(sys.argv[1])); print("Answer present:", bool(d.get("answer"))); print("Public response:",str(d.get("answer") or d.get("message") or "")[:500]); sys.exit(0 if d.get("answer") else 1)' "$RUNNER_TEMP/pip-response.json"
+          test "$status" = 200
