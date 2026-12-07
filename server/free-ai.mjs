@@ -13,7 +13,7 @@ export async function openRouterCompletion(messages,tools=[],signal,{env=process
   body:JSON.stringify({model,messages,max_tokens:1200,provider:{allow_fallbacks:true,require_parameters:true,max_price:{prompt:0,completion:0,request:0}},...(tools.length?{tools,tool_choice:'auto'}:{})}),signal
  });
  let response=await request();
- if(response.status===404&&model===FREE_MODEL){
+ if([404,408,500,502,503,504].includes(response.status)&&model===FREE_MODEL){
   model=FREE_ROUTER;if(signal)preferredByRequest.set(signal,model);
   response=await request();
  }
@@ -22,7 +22,8 @@ export async function openRouterCompletion(messages,tools=[],signal,{env=process
   console.warn('Pip free provider status',response.status);
   throw Object.assign(Error('Free AI service unavailable.'),{status:response.status===429?429:502,upstreamStatus:response.status});
  }
- const message=(await response.json()).choices?.[0]?.message;
+ const payload=await response.json();
+ const message=payload.choices?.[0]?.message;
  if(!message)throw Object.assign(Error('Free AI returned no answer.'),{status:502});
  return message;
 }
