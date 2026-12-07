@@ -7,7 +7,7 @@ export function directClock(question,date=new Date()){
  const chinese=q.match(/^(.+?)(?:现在|当地)?(?:几点了?|时间是几点|现在时间)$/);
  if(!english&&!chinese)return null;
  const name=(english||chinese)[1].trim();
- const city=WORLD_CITIES.find(c=>c.name.toLowerCase()===(aliases[name]||name).toLowerCase());
+ const city=WORLD_CITIES.find(c=>c.name.toLowerCase()===(Object.hasOwn(aliases,name)?aliases[name]:name).toLowerCase());
  if(!city)return null;
  const t=clock(date,city.zone);
  return {text:chinese?`${name}当地时间：${t.time}（${t.offset}）。来自世界时钟工具，不消耗 AI 额度。`:`It's ${t.time} in ${city.name} (${t.date}, ${t.offset}). From the world clock tool — no AI quota used.`,mode:'tool',to:'/time',action:chinese?'世界时钟':'World clock'};
