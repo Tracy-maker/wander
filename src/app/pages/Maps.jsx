@@ -13,14 +13,6 @@ import { searchCities, searchPlaces } from '../../utils/mapProviders.mjs';
 
 const button='ww-map-btn disabled:opacity-50';
 const field='ww-map-input';
-function FoodIllustration({place}){
- const cuisine=(place.cuisine||[]).map(c=>typeof c==='string'?c:c.name||'').join(' ').toLowerCase();
- const key=(place.name+' '+cuisine).toLowerCase();
- const icon=/pizza|italian/.test(key)?'🍕':/korean|barbecue|bbq/.test(key)?'🍲':/japanese|sushi/.test(key)?'🍣':/cafe|coffee|bakery/.test(key)?'☕':/burger|american/.test(key)?'🍔':/indian|curry/.test(key)?'🍛':/chinese|noodle|thai|vietnam/.test(key)?'🍜':'🍽️';
- const colors=['#f6e2cc','#e0eddf','#f0e1e9','#f5ebc8','#e1e8ef'];
- const hue=[...place.name].reduce((n,ch)=>n+ch.charCodeAt(0),0)%colors.length;
- return <div className="ww-event-art" style={{background:colors[hue],display:'grid',placeItems:'center'}} role="img" aria-label="Food illustration, not a restaurant photo"><span aria-hidden="true" style={{fontSize:'clamp(48px,7vw,84px)'}}>{icon}</span><span className="ww-event-image-label">Illustration · photo unavailable</span></div>;
-}
 function PlacePhoto({place,food=false,failedUrls=[],onPhotoError}){
  const [localFailed,setLocalFailed]=useState([]);
  const candidates=placePhotoCandidates(place);
@@ -28,7 +20,7 @@ function PlacePhoto({place,food=false,failedUrls=[],onPhotoError}){
  const photo=candidate?.credit,url=candidate?.url;
  useEffect(()=>setLocalFailed([]),[place.id]);
  function failed(){if(!url)return;setLocalFailed(previous=>previous.includes(url)?previous:[...previous,url]);onPhotoError?.(place.id,url);}
- return url?<figure className="ww-guide-photo"><img key={url} src={url} alt={place.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={failed}/>{photo?<figcaption>Photo: <a href={photo.source} target="_blank" rel="noreferrer">{photo.author}</a> · {photo.licenseUrl?<a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a>:photo.license}</figcaption>:null}</figure>:food?<FoodIllustration place={place}/>:<EventArtwork event={{title:place.name,category:place.kind==="restaurant"||place.kind==="cafe"||place.kind==="fast_food"||place.kind==="food_court"||place.cuisine?.length?"food":place.kind||"tourism"}}/>;
+ return url?<figure className="ww-guide-photo"><img key={url} src={url} alt={place.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={failed}/>{photo?<figcaption>Photo: <a href={photo.source} target="_blank" rel="noreferrer">{photo.author}</a> · {photo.licenseUrl?<a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a>:photo.license}</figcaption>:null}</figure>:food?null:<EventArtwork event={{title:place.name,category:place.kind==="restaurant"||place.kind==="cafe"||place.kind==="fast_food"||place.kind==="food_court"||place.cuisine?.length?"food":place.kind||"tourism"}}/>;
 }
 export default function Maps({mode='restaurants'}) {
   const type=mode;const attractions=mode==='attractions';
