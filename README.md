@@ -1,47 +1,47 @@
 # WanderWhiz
 
-A travel companion that brings local weather, places to eat, things to do, events and trip planning together in one place.
+WanderWhiz is a travel companion for discovering a destination, checking local conditions and organising a trip without switching between several apps.
 
-[Explore the live app](https://wander-liard.vercel.app/)
+[Explore WanderWhiz](https://wander-liard.vercel.app/)
 
-## How it works
+## Architecture
 
-WanderWhiz is a React application with a shared navigation and trip-planning state. Weather and world clocks use Open-Meteo and local time-zone calculations. The discovery pages request nearby places and events through a small Node.js backend, which handles external providers and returns consistent data to the interface.
+The React interface brings together destination discovery, weather, world clocks and personal trip planning. A Node.js API layer coordinates external data providers, normalises their responses and supports the optional Pip travel assistant. Trip preferences and saved items remain in browser storage.
 
 ```mermaid
 flowchart TD
     U[Traveller] --> UI[React interface]
     UI --> W[Weather and world clocks]
     UI --> D[Food, attractions and events]
-    UI --> T[My Trip]
-    UI --> P[Pip travel assistant]
-    W --> O[Open-Meteo]
-    D --> API[Node.js / Vercel API]
-    P --> API
-    API --> S[External data providers]
-    T --> L[Local trip storage]
+    UI --> T[Trip planner]
+    UI --> P[Pip assistant]
+    W --> O[Open-Meteo and time-zone logic]
+    D --> A[Node.js API]
+    P --> A
+    A --> S[External data and optional AI providers]
+    T --> L[(Browser storage)]
 ```
 
 ## Main features
 
-- **Weather and world clocks:** destination forecasts, packing suggestions and local times.
-- **Food and things to do:** nearby discovery, filters and place details. Real photos are preferred; illustrations are labelled as such.
-- **Events and My Trip:** discover activities, save ideas and organise travel expenses.
-- **Pip:** an optional AI assistant that can use weather and time tools when a model provider is configured.
+- Explore nearby restaurants, attractions and events with destination filters.
+- View local forecasts, packing suggestions and world clocks.
+- Save places, organise itineraries and track travel expenses.
+- Ask Pip for travel assistance when a model provider is configured.
 
 ## Project structure
 
-| Folder | What it does |
+| Directory | Responsibility |
 | --- | --- |
-| `src/app/pages/` | Travel pages and their interactions |
-| `src/app/components/` | Shared UI, maps, calendars and Pip |
-| `src/utils/` | Weather, place, time and trip-planning logic |
-| `server/` and `api/` | Data providers, API handlers and assistant tools |
-| `tests/` | Automated tests and browser regression checks |
+| `src/app/pages/` | Destination discovery and travel planning pages |
+| `src/app/components/` | Reusable maps, calendars and assistant interface |
+| `src/utils/` | Data transformation, weather, time and trip logic |
+| `server/`, `api/` | Provider integrations and API endpoints |
+| `tests/` | Unit, API and browser regression tests |
 
-**Built with:** React, React Router, Leaflet, Node.js and Vercel.
+**Technology:** React, JavaScript, React Router, Leaflet, Node.js, REST APIs and Vercel.
 
-## Run locally
+## Getting started
 
 Use Node.js 22.
 
@@ -50,8 +50,6 @@ npm ci
 npm start
 ```
 
-Run `npm run start:server` in a second terminal for the local API. Use the example environment files for optional providers and keep credentials private.
+Start the local API in a second terminal with `npm run start:server`. Configure optional providers using the example environment files. Run `npm run test:unit` and `npm run build` to verify changes.
 
-Run `npm run test:unit` and `npm run build` to check the project. More test instructions are available in [tests/README.md](tests/README.md).
-
-External data coverage varies by location, and live AI requires a configured model. The deployed version may differ from the latest source.
+Data availability depends on external providers and location. Live AI features require provider configuration.
