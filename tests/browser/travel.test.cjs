@@ -87,6 +87,14 @@ test('BR-PIP-01 global mascot floats, drags, persists and retains chat across na
  await panel.getByRole('button',{name:'Minimise Pip'}).click();await page.reload();await page.locator('.pip-launch-float').waitFor();
  await capture(page,'12-pip-global');
 }));
+test('Pip opens beside the current mascot and has no position settings',async()=>withPage(async page=>{
+ await page.goto(base);const launch=page.getByRole('button',{name:'Ask Pip',exact:true});await launch.waitFor();
+ const before=await launch.boundingBox();await page.mouse.move(before.x+38,before.y+38);await page.mouse.down();await page.mouse.move(125,125,{steps:8});await page.mouse.up();
+ const anchor=await launch.boundingBox();await launch.click();const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.waitFor();const rect=await panel.boundingBox(),v=page.viewportSize();
+ assert.ok(Math.abs(rect.x-anchor.x)<2);assert.ok(rect.y>=0&&rect.y+rect.height<=v.height+1);
+ await panel.getByRole('button',{name:'Pip settings'}).click();assert.equal(await panel.getByLabel('Pip position').count(),0);assert.equal(await panel.getByRole('button',{name:'Reset position'}).count(),0);
+ await panel.getByRole('button',{name:'Minimise Pip'}).click();const after=await launch.boundingBox();assert.ok(Math.abs(after.x-anchor.x)<2&&Math.abs(after.y-anchor.y)<2);
+}));
 test('BR-PIP-02 mobile floating assistant stays within viewport and opens on every travel page',async()=>withPage(async page=>{
  for(const path of ['/','/weather','/maps','/attractions','/events','/time','/trip']){await page.goto(base+path);const launch=page.getByRole('button',{name:'Ask Pip',exact:true});await launch.click();const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.getByRole('button',{name:'Pip settings'}).click();assert.ok(await panel.evaluate(el=>el.classList.contains('pip-float')));const b=await panel.boundingBox(),v=page.viewportSize();assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1,path);await panel.getByRole('button',{name:'Minimise Pip'}).click();}
 },{mobile:true}));
