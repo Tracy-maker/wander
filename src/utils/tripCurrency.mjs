@@ -6,3 +6,15 @@ export const currencyForCountry=country=>Object.hasOwn(byCountry,String(country|
 export const currencyDecimals=c=>new Intl.NumberFormat('en',{style:'currency',currency:c}).resolvedOptions().maximumFractionDigits;
 export const EXPENSE_EXAMPLES={Food:['Lunch, ramen or coffee','Meal'],Tickets:['Museum admission','Entry ticket'],Transport:['Train or taxi','Transport'],Accommodation:['Hotel stay','Accommodation'],Other:['Gifts or shopping','Other expense']};
 export const expenseName=(name,category)=>String(name||'').trim().slice(0,100)||(EXPENSE_EXAMPLES[category]||EXPENSE_EXAMPLES.Other)[1];
+
+export const EXPENSE_TYPES={
+ Food:['Meal','Breakfast','Lunch','Dinner','Rice','Noodles','Snack','Coffee','Tea','Drink','Groceries'],
+ Tickets:['Entry ticket','Museum','Concert','Tour','Activity'],
+ Transport:['Transport','Train','Bus','Taxi','Flight','Fuel','Parking'],
+ Accommodation:['Accommodation','Hotel','Hostel','Apartment','Camping'],
+ Other:['Other expense','Shopping','Gift','Laundry','Travel insurance']
+};
+export function expenseTypeName(category,detail){
+ const choices=EXPENSE_TYPES[category]||EXPENSE_TYPES.Other;
+ return choices.includes(detail)?detail:choices[0];
+}
