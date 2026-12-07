@@ -4,7 +4,7 @@ import PipMascot from './PipMascot';
 import PipGreetings,{useGreetingPreference} from './PipGreetings';
 import {greetingFor} from '../../../utils/pipGreetings.mjs';
 import {quickReplies,smallTalk} from '../../../utils/pipSmallTalk.mjs';
-import {directClock} from '../../../utils/pipDirectTools.mjs';
+import {directClock,globalClock} from '../../../utils/pipDirectTools.mjs';
 import {clampPosition,readPipPreferences} from '../../../utils/pipPosition.mjs';
 const topics={'/':'Plan a trip','/maps':'Find local food','/attractions':'Discover things to do','/weather':'What should I pack?','/events':'Find events','/time':'Understand local time','/trip':'Plan my itinerary'};
 const viewport=()=>({width:window.innerWidth,height:window.innerHeight});
@@ -30,6 +30,8 @@ export default function Pip({children}){
   const timer=setTimeout(()=>controller.abort(),30000);
   setQuestion('');setBusy(true);setMessages(m=>[...m,{role:'You',text:q}]);
   try{
+   const cityClock=await globalClock(q,{signal:controller.signal});
+   if(cityClock){setMessages(m=>[...m,{role:'Pip',...cityClock}]);return;}
    const res=await fetch(process.env.REACT_APP_AGENT_URL||'/api/travel-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q.slice(0,500),location,history:conversation.current.slice(-6).map(m=>({role:m.role==='You'?'user':'assistant',content:m.text.slice(0,500)}))}),signal:controller.signal});
    const data=await res.json().catch(()=>({}));
    if(!res.ok||typeof data.answer!=='string')throw Object.assign(Error('Chat unavailable'),{status:res.status});
