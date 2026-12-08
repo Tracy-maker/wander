@@ -102,3 +102,43 @@
 .ww-events .ww-event-fallback{border-top:1px solid var(--ww-line);margin-top:14px;padding-top:12px}
 .ww-events .ww-event-fallback h3{font-size:16px;font-weight:600;margin:0 0 6px}
 @media(max-width:600px){.ww-events .ww-event-column{padding:12px}.ww-events .ww-event-card{padding:10px}.ww-events .ww-event-card button.ww-save-button{min-height:44px}}
+
+
+/* Compact, consistent card action strip. Labels may wrap within a cell, never stack the actions. */
+.ww-events .ww-event-actions{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:stretch;gap:0;min-width:0;border:1px solid #dde5df;border-radius:6px;background:#fafbf9;overflow:hidden;margin-top:4px}
+.ww-events .ww-event-actions>a{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 5px;min-height:44px;color:#276a65;font-family:inherit;font-size:12px;font-weight:500;line-height:1.35;letter-spacing:0;text-decoration:none;overflow-wrap:normal;word-break:normal}
+.ww-events .ww-event-actions>a+a{border-left:1px solid #dde5df}
+.ww-events .ww-event-actions>a:hover{background:#edf3ef;text-decoration:none}
+.ww-events .ww-event-actions>a:focus-visible{outline:2px solid #276a65;outline-offset:-3px}
+.ww-events .ww-event-card>.ww-save-button{justify-self:end;margin:0;min-width:0}
+@media(max-width:600px){.ww-events .ww-event-actions>a{padding:7px 4px;font-size:12px;min-height:44px}}
+
+
+/* Shared classic discovery and favorites card language. */
+.ww-discovery-card,.ww-event-card,.ww-favorite-card{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;min-width:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.ww-place-list article.ww-discovery-card,.ww-favorite-card{display:grid;gap:8px;padding:12px;border:1px solid #dde5df;border-radius:8px;background:#fff;box-shadow:none}
+.ww-place-list article.ww-discovery-card.border-blue-600{border-color:#276a65}
+.ww-place-list .ww-discovery-card h3,.ww-favorite-card h3{font-size:16px;font-weight:600;line-height:1.4;letter-spacing:0;margin:0;color:var(--ww-ink,#183f43)}
+.ww-discovery-card p,.ww-favorite-card p{font-size:14px;line-height:1.5;margin:0;color:#52645e}
+.ww-discovery-card .ww-rank{font-size:12px;width:23px;min-width:23px;height:23px;border-radius:4px}
+.ww-discovery-card .ww-guide-photo{margin:0}
+.ww-place-list article.ww-discovery-card .ww-guide-photo img{height:auto;aspect-ratio:16/9;border-radius:6px;object-fit:cover}
+.ww-discovery-card .ww-guide-photo figcaption,.ww-favorite-card small{font-size:12px;font-weight:400;color:#62746c}
+.ww-food-address,.ww-event-location,.ww-favorite-date{display:flex;align-items:flex-start;gap:6px;font-size:13px!important;line-height:1.45;color:#52645e}
+.ww-food-address svg,.ww-event-location svg,.ww-favorite-date svg{flex:0 0 14px;width:14px;height:14px;margin-top:2px}
+.ww-food-actions,.ww-favorite-actions{display:flex;flex-wrap:nowrap;align-items:stretch;border:1px solid #dde5df;border-radius:6px;overflow:hidden;background:#fafbf9;min-width:0}
+.ww-place-list article .ww-food-actions .ww-place-details-link,.ww-food-actions>a,.ww-trip-panel .ww-favorite-actions>a:not(.ww-trip-route){flex:1 1 0;min-width:0;display:flex;justify-content:center;align-items:center;gap:5px;background:transparent;border:0;border-radius:0;padding:8px 5px;min-height:44px;color:#276a65;font-family:inherit;font-size:12px;font-weight:500;line-height:1.4;text-align:center;text-decoration:none}
+.ww-food-actions>a,.ww-favorite-actions>a+a{border-left:1px solid #dde5df!important}
+.ww-events .ww-event-actions>a{gap:4px}
+.ww-food-actions svg,.ww-favorite-actions svg,.ww-event-actions svg,.ww-food-directions svg{width:14px;height:14px;flex:0 0 14px}
+.ww-place-list article .ww-food-actions .ww-place-details-link:hover,.ww-food-actions>a:hover,.ww-favorite-actions>a:hover{background:#edf3ef;color:#183f43}
+.ww-food-actions>a:focus-visible,.ww-favorite-actions>a:focus-visible,.ww-food-actions button:focus-visible{outline:2px solid #276a65;outline-offset:-3px}
+.ww-food-save{display:flex;justify-content:flex-end}
+.ww-food-save .ww-save-button{margin:0;border-radius:5px;font-size:13px;font-weight:500}
+.ww-favorite-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ww-trip-panel button.ww-favorite-remove{display:inline-flex;align-items:center;justify-content:center;flex:none;padding:6px;border:0;background:transparent;color:#a33a3a;min-width:32px;min-height:32px}
+.ww-favorite-remove svg{width:15px;height:15px}
+.ww-detail-actions .ww-food-directions{display:inline-flex;gap:6px;align-items:center;font-weight:500}
+.ww-place-detail .ww-detail-heading h2{font-size:20px;font-weight:600}
+.ww-place-detail p{font-size:14px;line-height:1.5}
+@media(max-width:480px){.ww-food-actions svg,.ww-event-actions svg,.ww-favorite-actions svg{width:12px;height:12px;flex-basis:12px}.ww-favorite-card{padding:10px}}

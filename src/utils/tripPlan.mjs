@@ -9,8 +9,8 @@ export const validDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Num
 const str=(v,n=200)=>typeof v==='string'?v.trim().slice(0,n):'';
 const cost=v=>['free','paid'].includes(v)?v:'unknown';
 export function savedItem(p){if(!['food','attraction','event'].includes(p?.kind)||!str(p.id,300)||!str(p.name))return null;const q=coordinate(p.latitude,p.longitude);return {id:str(p.id,300),kind:p.kind,name:str(p.name),address:str(p.address,350),url:safeLink(p.url),latitude:q?.lat??null,longitude:q?.lng??null,admission:cost(p.admission),start:validDay(p.start)?p.start:null,end:validDay(p.end)?p.end:null};}
-export const placeItem=(p,kind)=>savedItem({id:kind+':'+p.id,kind,name:p.name,address:p.address,latitude:p.latitude,longitude:p.longitude,url:p.web_url||p.website,admission:p.admission});
-export const eventItem=(e,city)=>savedItem({id:'event:'+e.id,kind:'event',name:e.title,address:[e.venue,city.name].filter(Boolean).join(' · '),url:e.url,admission:e.cost,start:e.start,end:e.end});
+export const placeItem=(p,kind)=>savedItem({id:kind+':'+p.id,kind,name:p.name,address:p.address,latitude:p.latitude,longitude:p.longitude,url:p.officialWebsite||p.web_url||p.website||p.guideUrl,admission:p.admission});
+export const eventItem=(e,city)=>savedItem({id:'event:'+e.id,kind:'event',name:e.title,address:[e.venue,e.address&&!String(e.venue||'').includes(e.address)?e.address:'',city.name].filter(Boolean).join(' · '),latitude:e.latitude,longitude:e.longitude,url:e.url,admission:e.cost,start:e.start,end:e.end});
 const decimals=currencyDecimals;
 export function minorUnits(value,c='AUD'){const s=String(value??'').trim(),d=decimals(c);if(!/^\d{1,10}(\.\d{1,4})?$/.test(s)||((s.split('.')[1]||'').length>d))return null;const [w,f='']=s.split('.');const n=Number(w)*10**d+Number(f.padEnd(d,'0')||0);return validAmount(n)?n:null;}
 const validAmount=n=>Number.isSafeInteger(n)&&n>=0&&n<=999999999999;
