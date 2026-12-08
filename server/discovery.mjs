@@ -99,6 +99,72 @@ export function normalizeHeadliner(data,range){
  });
 }
 async function headliner(r){const p=new URLSearchParams({from:r.from,to:r.to,limit:'200'});const data=await json('https://headliner.guide/api/feeds/v1/headliner-melbourne/events.json?'+p);return normalizeHeadliner(data,r);}
+
+// Curated Commons photographs, matched by venue name and geographic proximity.
+const melbourneVenuePhotos=[
+  {
+    "names": [
+      "tote hotel",
+      "the tote hotel",
+      "the tote"
+    ],
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/78/The_Tote%2C_Collingwood.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Tote,_Collingwood.jpg",
+    "author": "Cnwb",
+    "license": "Public domain",
+    "licenseUrl": "",
+    "point": {
+      "lat": -37.7994,
+      "lng": 144.987
+    }
+  },
+  {
+    "names": [
+      "corner hotel"
+    ],
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Corner_Hotel_Richmond_1a.jpg/960px-Corner_Hotel_Richmond_1a.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Corner_Hotel_Richmond_1a.jpg",
+    "author": "Commander Keane",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "point": {
+      "lat": -37.8249,
+      "lng": 144.9924
+    }
+  },
+  {
+    "names": [
+      "curtin house rooftop (rooftop bar)",
+      "the toff in town"
+    ],
+    "url": "https://upload.wikimedia.org/wikipedia/commons/2/23/Curtin_House.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Curtin_House.jpg",
+    "author": "Over-tired",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "point": {
+      "lat": -37.812,
+      "lng": 144.965
+    }
+  },
+  {
+    "names": [
+      "the forum",
+      "forum melbourne",
+      "forum theatre"
+    ],
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Forum_Theatre_Melbourne_Victoria_Australia.jpg/960px-Forum_Theatre_Melbourne_Victoria_Australia.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Forum_Theatre_Melbourne_Victoria_Australia.jpg",
+    "author": "WANG.PC",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "point": {
+      "lat": -37.8164,
+      "lng": 144.969
+    }
+  }
+];
+export function liveMusicVenuePhoto(name,point){if(!point)return null;const match=melbourneVenuePhotos.find(p=>p.names.includes(String(name||'').trim().toLowerCase())&&distanceKm(p.point,point)<0.5);if(!match)return null;const {url,source,author,license,licenseUrl}=match;return {url,source,author,license,licenseUrl};}
 export function normalizeLiveMusic(data,range){
  if(!Array.isArray(data))throw Error('Invalid Live Music Locator response');
  return data.flatMap(e=>{const v=e.venue||{},p=coordinate(v.latitude,v.longitude),start=e.date,url=safeLink(e.short_url)||safeLink(e.ticketing_url);
@@ -106,7 +172,7 @@ export function normalizeLiveMusic(data,range){
  const prices=(Array.isArray(e.prices)?e.prices:[]).map(p=>String(p.amount??'').trim()).filter(s=>/^\$?\d+(?:\.\d{1,2})?$/.test(s)).map(s=>Number(s.replace('$','')));
  const min=prices.length?Math.min(...prices):null,freeTag=(Array.isArray(e.information_tags)?e.information_tags:[]).some(t=>/^(free|free entry|free admission)$/i.test(String(t).trim()));
  const cost=min!==null?(min===0?'free':'paid'):(freeTag?'free':'unknown');
- return [{id:'lml:'+e.id,title:short(e.name),start,end:start,venue:short([v.name,v.address].filter(Boolean).join(' · ')),category:'Live music',cost,price:cost==='paid'?'AUD '+min.toFixed(2):'',url,source:'Live Music Locator',image:'',imageCredit:'',caution:'Confirm times, admission and availability with the organiser.'}];
+ return [{id:'lml:'+e.id,title:short(e.name),start,end:start,venue:short([v.name,v.address].filter(Boolean).join(' · ')),category:'Live music',cost,price:cost==='paid'?'AUD '+min.toFixed(2):'',url,source:'Live Music Locator',image:eventImageUrl(e.image_url)||'',imageCredit:'Live Music Locator',venuePhoto:liveMusicVenuePhoto(v.name,p),caution:'Confirm times, admission and availability with the organiser.'}];
  });
 }
 async function liveMusic(r){
