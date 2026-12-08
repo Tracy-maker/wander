@@ -99,4 +99,21 @@ export function normalizeHeadliner(data,range){
  });
 }
 async function headliner(r){const p=new URLSearchParams({from:r.from,to:r.to,limit:'200'});const data=await json('https://headliner.guide/api/feeds/v1/headliner-melbourne/events.json?'+p);return normalizeHeadliner(data,r);}
+export function normalizeLiveMusic(data,range){
+ if(!Array.isArray(data))throw Error('Invalid Live Music Locator response');
+ return data.flatMap(e=>{const v=e.venue||{},p=coordinate(v.latitude,v.longitude),start=e.date,url=safeLink(e.short_url)||safeLink(e.ticketing_url);
+ if(!e.id||!e.name||!url||e.status!=='confirmed'||!dateOk(start)||start<range.from||start>range.to||!p||distanceKm(range.point,p)>30)return [];
+ const prices=(Array.isArray(e.prices)?e.prices:[]).map(p=>String(p.amount||'').trim()).filter(s=>/^\$?\d+(?:\.\d{1,2})?$/.test(s)).map(s=>Number(s.replace('{const r=validateEvents(q);const key='e:'+r.city+':'+r.point.lat.toFixed(2)+':'+r.point.lng.toFixed(2)+':'+r.from+':'+r.to;return cached(key,300000,async()=>{const jobs=[['Ticket Fairy',ticketFairy(r)]];if(r.country==='AU'&&distanceKm(r.point,{lat:-37.8136,lng:144.9631})<=30){jobs.push(['Headliner',headliner(r)]);jobs.push(['Live Music Locator',liveMusic(r)]);}if(r.country==='JP'||r.zone==='Asia/Tokyo')jobs.push(['joino',joino(r)]);if(process.env.TICKETMASTER_API_KEY)jobs.push(['Ticketmaster',ticketmaster(r)]);const settled=await Promise.allSettled(jobs.map(j=>j[1]));const sources=jobs.filter((_,i)=>settled[i].status==='fulfilled').map(j=>j[0]);if(!sources.length)throw fail('Connected event sources are temporarily unavailable.',503);const seen=new Set();const events=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).filter(e=>{const k=e.title.toLowerCase()+'|'+e.start,u=e.url+'|'+e.start;if(seen.has(k)||seen.has(u))return false;seen.add(k);seen.add(u);return true;}).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title)).slice(0,30);return {events,sources,partial:sources.length!==jobs.length};});}
+,'')));
+ const min=prices.length?Math.min(...prices):null,freeTag=(Array.isArray(e.information_tags)?e.information_tags:[]).some(t=>/^(free|free entry|free admission)$/i.test(String(t).trim()));
+ const cost=min!==null?(min===0?'free':'paid'):(freeTag?'free':'unknown');
+ return [{id:'lml:'+e.id,title:short(e.name),start,end:start,venue:short([v.name,v.address].filter(Boolean).join(' · ')),category:'Live music',cost,price:cost==='paid'?'AUD '+min.toFixed(2):'',url,source:'Live Music Locator',image:'',imageCredit:'',caution:'Confirm times, admission and availability with the organiser.'}];
+ });
+}
+async function liveMusic(r){
+ // Public API allows at most seven days per unauthenticated request.
+ const requests=[];for(let from=r.from;from<=r.to;from=addDays(from,7)){const to=addDays(from,6)<r.to?addDays(from,6):r.to;const p=new URLSearchParams({location:'melbourne',date_from:from,date_to:to});requests.push(json('https://api.lml.live/gigs/query?'+p));}
+ const results=await Promise.allSettled(requests);const good=results.filter(x=>x.status==='fulfilled');if(!good.length)throw Error('Live Music Locator unavailable');
+ return good.flatMap(x=>normalizeLiveMusic(x.value,r));
+}
 export async function discoverEvents(q){const r=validateEvents(q);const key='e:'+r.city+':'+r.point.lat.toFixed(2)+':'+r.point.lng.toFixed(2)+':'+r.from+':'+r.to;return cached(key,300000,async()=>{const jobs=[['Ticket Fairy',ticketFairy(r)]];if(r.country==='AU'&&distanceKm(r.point,{lat:-37.8136,lng:144.9631})<=30)jobs.push(['Headliner',headliner(r)]);if(r.country==='JP'||r.zone==='Asia/Tokyo')jobs.push(['joino',joino(r)]);if(process.env.TICKETMASTER_API_KEY)jobs.push(['Ticketmaster',ticketmaster(r)]);const settled=await Promise.allSettled(jobs.map(j=>j[1]));const sources=jobs.filter((_,i)=>settled[i].status==='fulfilled').map(j=>j[0]);if(!sources.length)throw fail('Connected event sources are temporarily unavailable.',503);const seen=new Set();const events=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).filter(e=>{const k=e.title.toLowerCase()+'|'+e.start,u=e.url+'|'+e.start;if(seen.has(k)||seen.has(u))return false;seen.add(k);seen.add(u);return true;}).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title)).slice(0,30);return {events,sources,partial:sources.length!==jobs.length};});}
