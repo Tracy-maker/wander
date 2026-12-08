@@ -102,3 +102,13 @@
 .ww-events .ww-event-fallback{border-top:1px solid var(--ww-line);margin-top:14px;padding-top:12px}
 .ww-events .ww-event-fallback h3{font-size:16px;font-weight:600;margin:0 0 6px}
 @media(max-width:600px){.ww-events .ww-event-column{padding:12px}.ww-events .ww-event-card{padding:10px}.ww-events .ww-event-card button.ww-save-button{min-height:44px}}
+
+
+/* Compact, consistent card action strip. Labels may wrap within a cell, never stack the actions. */
+.ww-events .ww-event-actions{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:stretch;gap:0;min-width:0;border:1px solid #dde5df;border-radius:6px;background:#fafbf9;overflow:hidden;margin-top:4px}
+.ww-events .ww-event-actions>a{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 5px;min-height:44px;color:#276a65;font-family:inherit;font-size:12px;font-weight:500;line-height:1.35;letter-spacing:0;text-decoration:none;overflow-wrap:normal;word-break:normal}
+.ww-events .ww-event-actions>a+a{border-left:1px solid #dde5df}
+.ww-events .ww-event-actions>a:hover{background:#edf3ef;text-decoration:none}
+.ww-events .ww-event-actions>a:focus-visible{outline:2px solid #276a65;outline-offset:-3px}
+.ww-events .ww-event-card>.ww-save-button{justify-self:end;margin:0;min-width:0}
+@media(max-width:600px){.ww-events .ww-event-actions>a{padding:7px 4px;font-size:12px;min-height:44px}}
