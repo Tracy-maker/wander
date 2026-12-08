@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {rankPlaces,distanceKm,ratingOptions,matchesCuisine,placePhotoCandidates,prioritizePlacePhotos,photoReadyPlaces,dedupeNearbyPlaces} from '../src/utils/discovery.mjs';
 import {EVENT_CITIES,nearbyCity,cityNearPoint,addDays,localDate} from '../src/utils/eventCities.mjs';
-import {normalizeJoino,normalizeTicketFairy,validateEvents,validatePlaces,foodQuery,normalizePhoton,attractionRadiusQuery,radiusCandidates,radiusSamplePoints,combineRadiusResults} from '../server/discovery.mjs';
+import {normalizeLiveMusic,normalizeJoino,normalizeTicketFairy,validateEvents,validatePlaces,foodQuery,normalizePhoton,attractionRadiusQuery,radiusCandidates,radiusSamplePoints,combineRadiusResults} from '../server/discovery.mjs';
 import {areaFor,normalizePlaces} from '../src/utils/mapData.mjs';
 const tokyo=EVENT_CITIES.find(c=>c.name==='Tokyo'),range={city:'Tokyo',country:'JP',point:tokyo,zone:tokyo.zone,from:'2026-12-20',to:'2027-01-05'};
 test('default nearby city is geographically close, not a fixed Melbourne city',()=>{assert.equal(nearbyCity(tokyo).name,'Yokohama');assert.equal(cityNearPoint({lat:35.68,lng:139.65}).name,'Tokyo');assert.equal(nearbyCity(EVENT_CITIES.find(c=>c.name==='Berlin')).name,'Potsdam');assert.equal(nearbyCity(EVENT_CITIES.find(c=>c.name==='Rome')).name,'Tivoli');assert.equal(cityNearPoint({lat:0,lng:0}),null);assert.ok(distanceKm(tokyo,nearbyCity(tokyo))<30);assert.equal(addDays('2026-12-20',16),'2027-01-05');assert.equal(localDate('Asia/Tokyo',new Date('2026-12-05T16:00:00Z')),'2026-12-06');});
@@ -35,3 +35,5 @@ test('restaurant photo mapping accepts actual provider URLs, not missing fields 
  assert.deepEqual(placePhotoCandidates({name:'Photo-free real restaurant'}),[]);
  assert.deepEqual(placePhotoCandidates({photo:{url:'https://example.com/same-restaurant.jpg'}}).map(x=>x.url),['https://example.com/same-restaurant.jpg']);
 });
+
+test('Melbourne live music fallback preserves real listings and excludes cancelled, distant and out-of-range gigs',()=>{const range={city:'Melbourne',country:'AU',point:{lat:-37.8136,lng:144.9631},zone:'Australia/Melbourne',from:'2026-12-08',to:'2026-12-14'};const gig={id:'1',name:'Live jazz',date:'2026-12-10',status:'confirmed',short_url:'https://lml.live/g/test',venue:{name:'Local venue',latitude:-37.81,longitude:144.96},prices:[{amount:'$0.00'}]};const rows=normalizeLiveMusic([gig,{...gig,id:'2',prices:[{amount:'$15.00'}]},{...gig,id:'3',status:'cancelled'},{...gig,id:'4',date:'2026-12-20'},{...gig,id:'5',venue:{latitude:35.68,longitude:139.65}},{...gig,id:'6',prices:[]}],range);assert.deepEqual(rows.map(x=>x.cost),['free','paid','unknown']);assert.equal(rows[1].price,'AUD 15.00');assert.equal(rows[0].source,'Live Music Locator');});
