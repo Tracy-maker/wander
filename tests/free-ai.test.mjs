@@ -30,3 +30,33 @@ test('transient provider failure gets one free-only fallback',async()=>{let call
 
 test('ordinary travel chat selects the free router immediately',async()=>{const messages=[{role:'system',content:'Travel assistant'},{role:'user',content:'Plan a trip'}];let count=0;await openRouterCompletion(messages,[],undefined,{env,fetchImpl:async(url,options)=>{count++;const b=JSON.parse(options.body);assert.equal(b.model,FREE_ROUTER);assert.equal(b.provider.sort,'latency');assert.deepEqual(b.provider.max_price,{prompt:0,completion:0,request:0});return {ok:true,json:async()=>({choices:[{message:{content:'Model advice'}}]})};}});assert.equal(count,1);});
 test('primary model network error can fall back once to the free router',async()=>{const models=[];await openRouterCompletion([],[],new AbortController().signal,{env,fetchImpl:async(url,options)=>{const model=JSON.parse(options.body).model;models.push(model);if(model===FREE_MODEL)throw Error('Network error');return {ok:true,json:async()=>({choices:[{message:{content:'Model advice'}}]})};}});assert.deepEqual(models,[FREE_MODEL,FREE_ROUTER]);});
+
+test('ordinary chat falls back from the free router to the pinned free model',async()=>{
+ const messages=[{role:'system',content:'Travel assistant'},{role:'user',content:"what's your favourite food"}],models=[];
+ const result=await openRouterCompletion(messages,[],undefined,{env,fetchImpl:async(url,options)=>{
+  const b=JSON.parse(options.body);models.push(b.model);assert.deepEqual(b.provider.max_price,{prompt:0,completion:0,request:0});
+  if(b.model===FREE_ROUTER)return {ok:false,status:504};
+  return {ok:true,json:async()=>({choices:[{message:{content:'I would pick dumplings!'}}]})};
+ }});
+ assert.deepEqual(models,[FREE_ROUTER,FREE_MODEL]);assert.match(result.content,/dumplings/);
+});
+test('router timeout falls back within a per-attempt deadline',async()=>{
+ const keepAlive=setInterval(()=>{},1000);const models=[];
+ try{
+  const result=await openRouterCompletion([{role:'system',content:'Pip'},{role:'user',content:'Hello there'}],[],undefined,{env,attemptTimeoutMs:20,fetchImpl:async(url,options)=>{
+   const model=JSON.parse(options.body).model;models.push(model);
+   if(model===FREE_ROUTER)return new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));
+   return {ok:true,json:async()=>({choices:[{message:{content:'Hello!'}}]})};
+  }});
+  assert.equal(result.content,'Hello!');assert.deepEqual(models,[FREE_ROUTER,FREE_MODEL]);
+ }finally{clearInterval(keepAlive);}
+});
+test('parent cancellation never starts a second provider',async()=>{
+ const controller=new AbortController();let calls=0;
+ await assert.rejects(openRouterCompletion([],[],controller.signal,{env,fetchImpl:async()=>{calls++;controller.abort();throw controller.signal.reason;}}),e=>e.name==='AbortError');
+ assert.equal(calls,1);
+});
+test('empty provider answer gets one free-only fallback',async()=>{
+ let calls=0;const result=await openRouterCompletion([],[],undefined,{env,fetchImpl:async()=>({ok:true,json:async()=>({choices:[{message:{content:++calls===1?'':'Hello!'}}]})})});
+ assert.equal(calls,2);assert.equal(result.content,'Hello!');
+});
