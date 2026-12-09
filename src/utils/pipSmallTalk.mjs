@@ -12,3 +12,12 @@ export function smallTalk(question,date=new Date()){
  if(/^(bye|goodbye|see you|晚安)$/.test(q))return {text:'See you later! Take care.'};
  return null;
 }
+
+ // A narrow offline response only when a genuine model request fails.
+ // Do not intercept travel questions, figurative phrases with other meanings, or crisis disclosures.
+ export function offlineMoodReply(question){
+  const q=String(question).trim().toLowerCase().replace(/’/g,"'").replace(/[!?.。！？，,]+$/,'').trim();
+  if(/^(?:but\s+)?(?:i am|i'm|i feel|i'm feeling|i am feeling|feeling)\s+(?:a (?:bit|little) |really |quite |so )?(?:blue|sad|down|low|lonely)(?: today| right now)?$/.test(q))return "I'm having trouble connecting right now, but I'm sorry you're feeling down. Want to tell me what's been going on?";
+  if(/^(?:但是|不过)?我(?:今天|现在)?(?:有点|很|挺)?(?:难过|伤心|不开心|孤单|心情不好)$/.test(q))return '我的聊天服务暂时连不上，不过听起来你今天不太开心。愿意说说发生了什么吗？';
+  return null;
+ }

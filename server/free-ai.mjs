@@ -1,15 +1,19 @@
 // Free models only. Never fall back to a billable model.
-export const FREE_MODEL='openai/gpt-oss-20b:free';
+export const FREE_MODEL='nvidia/nemotron-3.5-lightning:free';
+// Older deployments may still set this value; accept the configuration but never request the retired endpoint.
+const LEGACY_FREE_MODEL='openai/gpt-oss-20b:free';
 export const FREE_ROUTER='openrouter/free';
 const preferredByRequest=new WeakMap();
 const retryable=new Set([404,408,500,502,503,504]);
 export function isAgentConfigured(env=process.env){
- return Boolean(env.OPENROUTER_API_KEY&&[FREE_MODEL,FREE_ROUTER].includes(env.OPENROUTER_MODEL));
+ return Boolean(env.OPENROUTER_API_KEY&&[FREE_MODEL,FREE_ROUTER,LEGACY_FREE_MODEL].includes(env.OPENROUTER_MODEL));
 }
-export async function openRouterCompletion(messages,tools=[],signal,{env=process.env,fetchImpl=fetch,attemptTimeoutMs=8000}={}){
+export async function openRouterCompletion(messages,tools=[],signal,{env=process.env,fetchImpl=fetch,attemptTimeoutMs=10000}={}){
  if(!isAgentConfigured(env))throw Object.assign(Error('Free AI service is not configured.'),{status:503});
  const simpleChat=tools.length===0&&!messages.some(m=>m.role==='tool');
- const primary=(signal&&preferredByRequest.get(signal))||(simpleChat&&messages.length>=2?FREE_ROUTER:env.OPENROUTER_MODEL);
+ // Prefer a concrete current free chat model, avoiding the router's extra selection latency.
+ const configured=env.OPENROUTER_MODEL===LEGACY_FREE_MODEL?FREE_MODEL:env.OPENROUTER_MODEL;
+ const primary=(signal&&preferredByRequest.get(signal))||(simpleChat&&messages.length>=2?FREE_MODEL:configured);
  const candidates=[primary,primary===FREE_MODEL?FREE_ROUTER:FREE_MODEL];
  for(let i=0;i<candidates.length;i++){
   signal?.throwIfAborted();
@@ -19,7 +23,7 @@ export async function openRouterCompletion(messages,tools=[],signal,{env=process
   try{
    response=await fetchImpl('https://openrouter.ai/api/v1/chat/completions',{
     method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','HTTP-Referer':'https://wander-liard.vercel.app','X-OpenRouter-Title':'WanderWhiz'},
-    body:JSON.stringify({model,messages,max_tokens:900,provider:{sort:'latency',allow_fallbacks:true,require_parameters:true,max_price:{prompt:0,completion:0,request:0}},...(tools.length?{tools,tool_choice:'auto'}:{})}),signal:attempt
+    body:JSON.stringify({model,messages,max_tokens:simpleChat?600:900,provider:{sort:'latency',allow_fallbacks:true,require_parameters:true,max_price:{prompt:0,completion:0,request:0}},...(tools.length?{tools,tool_choice:'auto'}:{})}),signal:attempt
    });
    if(response.ok){
     const payload=await response.json();
