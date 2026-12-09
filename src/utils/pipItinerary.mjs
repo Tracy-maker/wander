@@ -5,5 +5,5 @@ export function validateItinerary(p){
  return {destination:p.destination.slice(0,120),currency:p.currency,budget:p.budget,days};
 }
 export function readItineraries(storage){try{const a=JSON.parse(storage.getItem(itineraryKey)||'[]');return Array.isArray(a)?a:[];}catch{return [];}}
-export function saveItinerary(storage,draft){const plan={...validateItinerary(draft),id:globalThis.crypto?.randomUUID?.()||String(Date.now()),createdAt:new Date().toISOString()};storage.setItem(itineraryKey,JSON.stringify([plan,...readItineraries(storage)].slice(0,50)));return plan;}
+export function saveItinerary(storage,draft){const plan={...validateItinerary(draft),id:(typeof window!=='undefined'&&window.crypto?.randomUUID?.())||Date.now()+':'+Math.random().toString(36).slice(2),createdAt:new Date().toISOString()};storage.setItem(itineraryKey,JSON.stringify([plan,...readItineraries(storage)].slice(0,50)));return plan;}
 export function itineraryTotals(plan){const items=plan.days.flatMap(d=>d.items);const estimated=items.reduce((s,a)=>s+(a.estimate??0),0);return {estimated,unknown:items.filter(a=>a.estimate===null).length,remaining:plan.budget-estimated};}
