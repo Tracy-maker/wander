@@ -244,3 +244,6 @@
 
 /* Keep forecast and Pip cards aligned on desktop only. */
 @media(min-width:851px){.ww-weather .ww-weather-grid{align-items:stretch}.ww-weather .ww-weather-grid>.ww-weather-hero,.ww-weather .ww-weather-grid>.ww-buddy{align-self:stretch;min-width:0}}
+
+/* Balanced Weather cards; preserve complete advice in accessible disclosures. */
+.ww-weather .ww-tip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.ww-weather .ww-tip-grid details{background:#fffdf7;border:1px solid #dce5d7;border-radius:12px;padding:10px;min-width:0}.ww-weather .ww-tip-grid summary{cursor:pointer;font-size:13px;line-height:1.5;color:#24594d}.ww-weather .ww-tip-grid summary span{margin-right:5px}.ww-weather .ww-tip-grid details p{margin-top:8px;line-height:1.55;overflow-wrap:anywhere}.ww-weather .ww-weather-hero{display:flex;flex-direction:column;justify-content:center;min-height:0}.ww-weather .ww-weather-main{margin:22px 0}.ww-weather .ww-weather-hero .ww-small{margin-top:16px}.ww-weather .ww-offline-tips{background:#f0f4e7;margin:12px 0;padding:12px}.ww-weather .ww-chips{margin-bottom:0}@media(min-width:851px){.ww-weather .ww-weather-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:380px){.ww-weather .ww-tip-grid{grid-template-columns:1fr}}
