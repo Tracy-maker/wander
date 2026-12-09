@@ -142,3 +142,13 @@
 .ww-place-detail .ww-detail-heading h2{font-size:20px;font-weight:600}
 .ww-place-detail p{font-size:14px;line-height:1.5}
 @media(max-width:480px){.ww-food-actions svg,.ww-event-actions svg,.ww-favorite-actions svg{width:12px;height:12px;flex-basis:12px}.ww-favorite-card{padding:10px}}
+
+/* All discovery card actions share a single horizontal row, including Save.
+   Labels can wrap inside a cell on narrow screens; cells themselves never wrap. */
+.ww-food-actions,.ww-event-card .ww-event-actions{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:stretch;gap:0;min-width:0}
+.ww-food-actions>.ww-save-button,.ww-event-card .ww-event-actions>.ww-save-button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;align-self:stretch;margin:0;border:0;border-left:1px solid #dde5df;border-radius:0;min-width:0;min-height:44px;padding:8px 9px;background:#f4f8f4;color:#276a65;font-family:inherit;font-size:12px;font-weight:500;line-height:1.35;white-space:nowrap;box-shadow:none}
+.ww-food-actions>.ww-save-button[aria-pressed=true],.ww-event-card .ww-event-actions>.ww-save-button[aria-pressed=true]{background:#fbe4d8;color:#9b4936}
+.ww-food-actions>.ww-save-button:hover,.ww-event-card .ww-event-actions>.ww-save-button:hover{background:#e7efe8}
+.ww-food-actions>.ww-save-button:focus-visible,.ww-event-card .ww-event-actions>.ww-save-button:focus-visible{outline:2px solid #276a65;outline-offset:-3px}
+.ww-food-actions>a,.ww-food-actions>.ww-place-details-link,.ww-event-card .ww-event-actions>a{min-width:0;overflow-wrap:anywhere}
+@media(max-width:480px){.ww-food-actions>.ww-save-button,.ww-event-card .ww-event-actions>.ww-save-button{padding-inline:6px}}
