@@ -201,3 +201,5 @@
 @container (max-width:250px){
  .ww-events .ww-event-card .ww-card-action-row > :is(a,button){font-size:10px;padding-inline:1px;gap:3px}
 }
+
+.ww-events .ww-event-load-more{width:100%;min-height:44px;padding:10px 12px;border:1px solid #cbded0;border-radius:9px;background:#edf4eb;color:#276a65;font-size:13px;font-weight:650;margin-top:8px}.ww-events .ww-event-load-more:hover{background:#dcebe0}

@@ -154,3 +154,9 @@ test('compact discovery toolbar keeps search and filters usable on desktop and m
  if(path==='/attractions')assert.ok(await toolbar.getByLabel("Match today's weather").count());
  }
  },{width,denied:true,globalPlaces:true});});
+
+test('events show later dates and load more without discarding calendar data',async()=>withPage(async page=>{
+ await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:35},(_,i)=>({id:'first-'+i,title:'First day gig '+i,start:from,end:from,category:'Live music',cost:'free',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'later',title:'Later arts festival',start:to,end:to,category:'Arts',cost:'paid',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Fixture'],partial:false,total:rows.length,truncated:false}});});
+ await page.goto(base+'/events');const region=page.getByRole('region',{name:'TRAVEL CITY events'});await region.getByText(/36 matching listings/).waitFor();assert.equal(await region.locator('article').count(),15);await region.getByRole('button',{name:/Show more events/}).click();assert.equal(await region.locator('article').count(),30);
+ await region.getByLabel('TRAVEL CITY category').selectOption('Arts');await region.getByRole('heading',{name:'Later arts festival'}).waitFor();assert.equal(await region.locator('article').count(),1);
+}));
