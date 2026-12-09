@@ -183,7 +183,7 @@ test('travel city selected on Events carries across discovery, weather and trip 
  await page.getByRole('region',{name:'Travel city monthly events calendar'}).getByRole('heading',{name:/Tokyo events/}).waitFor();
  const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});const old=await cal.locator('h2').textContent();await cal.getByRole('button',{name:'Next event month'}).click();assert.notEqual(await cal.locator('h2').textContent(),old);await cal.getByRole('button',{name:'Today',exact:true}).click();assert.equal(await cal.locator('h2').textContent(),old);
  for(const path of ['/maps','/attractions']){await page.goto(base+path);await page.getByText(/Map area: Tokyo/).waitFor();}
- await page.goto(base+'/weather');await page.getByRole('heading',{name:'Tokyo',exact:true}).waitFor();await page.goto(base+'/trip');await page.getByText('Travel city: Tokyo',{exact:true}).waitFor();await page.getByText(/Travel currency: JPY/).waitFor();
+ await page.goto(base+'/weather');await page.getByRole('heading',{name:'Tokyo, Japan',exact:true}).waitFor();await page.goto(base+'/trip');await page.getByText('Travel city: Tokyo',{exact:true}).waitFor();await page.getByText(/Travel currency: JPY/).waitFor();
  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();await page.getByText('Destination: Tokyo',{exact:true}).waitFor();
  },{denied:true,globalPlaces:true}));
 
