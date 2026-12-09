@@ -1,0 +1,42 @@
+name: Portfolio screenshots
+on:
+  push:
+    branches: [tools/portfolio-screenshots]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          mkdir -p screenshots
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch();
+            try {
+              const context=await browser.newContext({viewport:{width:1920,height:1080},deviceScaleFactor:1,locale:'en-AU',timezoneId:'Australia/Melbourne',geolocation:{latitude:-37.8136,longitude:144.9631},permissions:['geolocation']});
+              const page=await context.newPage();
+              for(const [route,name] of [['/attractions','01-discover'],['/weather','02-weather-pip'],['/trip','03-trip-budget']]){
+                const response=await page.goto('https://wander-liard.vercel.app'+route,{waitUntil:'domcontentloaded'});
+                if(!response||!response.ok())throw Error('Navigation failed: '+route);
+                await page.locator('body').waitFor();
+                await page.waitForTimeout(12000);
+                await page.evaluate(()=>document.fonts.ready);
+                await page.screenshot({path:'screenshots/'+name+'.png',animations:'disabled'});
+              }
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wander-portfolio-png
+          path: screenshots/*.png
+          if-no-files-found: error
