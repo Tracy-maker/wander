@@ -142,7 +142,15 @@ test('event and city attraction links include Save in the same horizontal action
  const rects=await row.locator(':scope > *').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));assert.ok(rects.length>=3);assert.ok(rects.every(r=>Math.abs(r.y-rects[0].y)<2&&r.w>0&&r.h>=42));assert.ok(rects.every((r,i)=>!i||rects[i-1].x+rects[i-1].w<=r.x+1));
  await row.getByRole('button',{name:/^Save .* Free Festival$/}).click();await row.getByRole('button',{name:/^Unsave .* Free Festival$/}).waitFor();
  await page.getByLabel('Find event city').fill('Tokyo');await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Set travel city'}).click();
- const nearby=page.getByRole('region',{name:'NEARBY CITY attractions'});await nearby.getByRole('heading',{name:/QA Attraction/}).waitFor();const attraction=nearby.locator('article').filter({has:nearby.getByRole('heading',{name:/QA Attraction/})}).first();
+ const nearby=page.getByRole('region',{name:'NEARBY CITY attractions'});await nearby.getByRole('heading',{name:/QA Attraction/}).waitFor();const attraction=nearby.locator('article').filter({has:page.getByRole('heading',{name:/QA Attraction/})}).first();
  const links=attraction.locator('.ww-event-actions');await links.getByRole('button',{name:/^Save QA Attraction/}).waitFor();const boxes=await links.locator(':scope > *').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));assert.ok(boxes.length>=2);assert.ok(boxes.every(r=>Math.abs(r.y-boxes[0].y)<2&&r.w>0&&r.h>=42));assert.ok(boxes.every((r,i)=>!i||boxes[i-1].x+boxes[i-1].w<=r.x+1));
 
  },{width});});
+
+test('compact discovery toolbar keeps search and filters usable on desktop and mobile',async()=>{for(const width of [390,1280])await withPage(async page=>{
+ for(const [path,label,filter] of [['/maps','Food search and filters','Cuisine'],['/attractions','Attraction search and filters','Distance radius']]){
+ await page.goto(base+path);const toolbar=page.getByRole('region',{name:label});await toolbar.getByLabel('City or coordinates').waitFor();await toolbar.getByLabel(filter,{exact:true}).waitFor();await toolbar.getByLabel('Sort by',{exact:true}).waitFor();await toolbar.getByRole('button',{name:'Current Location',exact:true}).waitFor();
+ const result=await toolbar.evaluate(el=>{const r=el.getBoundingClientRect();return {height:r.height,width:r.width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth};});assert.ok(result.scrollWidth<=result.clientWidth+2,'Toolbar overflows '+path+' '+width);if(width===1280)assert.ok(result.height<240,'Desktop toolbar too tall '+path);
+ if(path==='/attractions')assert.ok(await toolbar.getByLabel("Match today's weather").count());
+ }
+ },{width,denied:true,globalPlaces:true});});

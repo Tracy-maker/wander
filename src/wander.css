@@ -152,3 +152,36 @@
 .ww-food-actions>.ww-save-button:focus-visible,.ww-event-card .ww-event-actions>.ww-save-button:focus-visible{outline:2px solid #276a65;outline-offset:-3px}
 .ww-food-actions>a,.ww-food-actions>.ww-place-details-link,.ww-event-card .ww-event-actions>a{min-width:0;overflow-wrap:anywhere}
 @media(max-width:480px){.ww-food-actions>.ww-save-button,.ww-event-card .ww-event-actions>.ww-save-button{padding-inline:6px}}
+
+/* Compact discovery search: shared by Food and Things to do. */
+.ww-explore .ww-discovery-toolbar{padding:18px 22px;border-radius:16px;display:grid;gap:14px;box-shadow:0 5px 22px #183f4308}
+.ww-discovery-search-row{display:flex;align-items:center;justify-content:space-between;gap:22px;min-width:0}
+.ww-discovery-area{display:flex;align-items:center;gap:11px;min-width:0;flex:1 1 200px}
+.ww-discovery-area>div{min-width:0}
+.ww-discovery-location-icon{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:12px;background:#e8f0e7;color:#276a65;font-size:20px}
+.ww-discovery-label{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:#687d71}
+.ww-discovery-area-name{font-size:19px;line-height:1.35;font-weight:750;color:#183f43;overflow-wrap:anywhere;margin:2px 0}
+.ww-discovery-location-status{font-size:11px;line-height:1.4;color:#697a72;margin:0}
+.ww-discovery-search{display:flex;flex:1 1 580px;max-width:680px;align-items:stretch;gap:8px;min-width:0}
+.ww-discovery-search-field{display:flex;position:relative;min-width:0;flex:1 1 180px}
+.ww-discovery-search-field>svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:#6e8478;pointer-events:none}
+.ww-explore .ww-discovery-search-field>input{width:100%;min-width:0;padding:10px 12px 10px 37px;border-radius:9px;font-size:14px;min-height:44px}
+.ww-explore .ww-discovery-toolbar .ww-map-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;font-size:13px;font-weight:650;min-height:44px;padding:9px 13px;white-space:nowrap;flex-shrink:0}
+.ww-explore .ww-discovery-toolbar .ww-discovery-locate,.ww-explore .ww-discovery-toolbar .ww-discovery-refresh{background:#f2f6f0;border:1px solid #d4e2d5;color:#276a65}
+.ww-discovery-toolbar .ww-map-btn svg{width:15px;height:15px;flex-shrink:0}
+.ww-discovery-filter-row{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;border-top:1px solid #e7ebe4;padding-top:12px;min-width:0}
+.ww-discovery-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;min-width:0}
+.ww-discovery-filter-icon{display:grid;place-items:center;width:32px;height:44px;color:#276a65;font-size:18px}
+.ww-discovery-filters>label{display:grid;gap:4px;font-size:11px;font-weight:650;color:#61766b;min-width:0;max-width:100%}
+.ww-explore .ww-discovery-filters select{min-height:44px;padding:8px 10px;border-radius:9px;background:white;font-size:13px;font-weight:500;color:#183f43;max-width:100%;margin:0}
+.ww-explore .ww-discovery-weather{display:flex;align-items:center;gap:10px;background:#f0f5eb;border-radius:10px;padding:9px 12px;color:#244e46;max-width:100%;min-width:0}
+.ww-discovery-weather>svg{flex:0 0 21px;height:21px;color:#9a773d}
+.ww-discovery-weather>div{min-width:0}
+.ww-discovery-weather label{font-size:12px;line-height:1.4;align-items:center;cursor:pointer}
+.ww-discovery-weather input{accent-color:#276a65}
+.ww-discovery-weather p{font-size:11px;margin:3px 0 0;overflow-wrap:anywhere}
+.ww-discovery-spinning{animation:ww-discovery-spin 1.3s linear infinite}
+@keyframes ww-discovery-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ww-discovery-spinning{animation:none}}
+@media(max-width:800px){.ww-discovery-search-row{flex-direction:column;align-items:stretch;gap:12px}.ww-discovery-area,.ww-discovery-search{flex:0 1 auto;max-width:none}.ww-discovery-filter-row{align-items:stretch}.ww-discovery-weather{flex:1 1 100%}}
+@media(max-width:520px){.ww-explore .ww-discovery-toolbar{padding:12px;gap:12px}.ww-discovery-search{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}.ww-discovery-search-field{grid-column:1/-1}.ww-discovery-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}.ww-discovery-filter-icon{display:none}.ww-discovery-filters select{width:100%}.ww-discovery-filters .ww-discovery-refresh{white-space:normal}.ww-discovery-area-name{font-size:18px}.ww-discovery-weather{padding:9px}}
