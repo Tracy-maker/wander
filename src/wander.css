@@ -203,3 +203,41 @@
 }
 
 .ww-events .ww-event-load-more{width:100%;min-height:44px;padding:10px 12px;border:1px solid #cbded0;border-radius:9px;background:#edf4eb;color:#276a65;font-size:13px;font-weight:650;margin-top:8px}.ww-events .ww-event-load-more:hover{background:#dcebe0}
+
+/* Compact, bounded calendar and day agenda. */
+.ww-events .ww-month-panel{margin-bottom:18px;padding:22px;border-radius:19px}
+.ww-month-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}
+.ww-month-heading h2{margin:5px 0 0;font-size:clamp(19px,2.1vw,26px)}
+.ww-events .ww-month-today,.ww-events .ww-month-pagination button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 12px;border:1px solid #d6e3d8;border-radius:9px;background:#f5f8f2;color:#276a65;font-size:12px;font-weight:650;white-space:nowrap}
+.ww-month-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.ww-month-left,.ww-month-agenda{min-width:0}
+.ww-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.ww-month-weekday{text-align:center;font-size:11px;color:#65796d;font-weight:650;padding:5px 0}
+.ww-events .ww-month-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:53px;min-width:0;border:1px solid #e0e7dd;border-radius:9px;background:#fafbf7;color:#183f43;font-size:14px;font-weight:600}
+.ww-month-day small{font-size:10px;font-weight:600;color:#276a65;background:#e2efe5;border-radius:999px;padding:1px 5px;line-height:1.35}
+.ww-events .ww-month-day[aria-current=date]{border-color:#276a65}
+.ww-events .ww-month-day[aria-pressed=true]{background:#276a65;border-color:#276a65;color:#fff}
+.ww-month-day[aria-pressed=true] small{background:#ffffff29;color:white}
+.ww-events .ww-month-day:hover:not([aria-pressed=true]){background:#eaf2e9}
+.ww-month-note,.ww-month-footnote{font-size:11px;color:#63786d;line-height:1.5;margin:10px 0}
+.ww-month-guide{color:#276a65;font-size:12px;font-weight:600;text-decoration:underline}
+.ww-month-agenda{border-left:1px solid #e1e8df;padding-left:24px}
+.ww-month-agenda-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.ww-month-agenda-heading h3{font-size:19px;font-weight:750;line-height:1.3;margin:3px 0}
+.ww-month-admission select{max-width:100%;min-height:38px;padding:7px;border:1px solid #dce5da;border-radius:8px;background:#fafbf7;color:#276a65;font-size:12px}
+.ww-month-agenda-list{display:grid;gap:7px;padding:0;margin:0;list-style:none}
+.ww-month-event{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0;padding:10px 11px;background:#fafbf7;border:1px solid #e3e9df;border-radius:10px}
+.ww-month-event-info{flex:1;min-width:0}
+.ww-month-category{font-size:10px;color:#63786d;font-weight:600}
+.ww-month-event h4{font-size:13px;line-height:1.35;font-weight:700;color:#183f43;margin:3px 0;overflow-wrap:anywhere}
+.ww-month-event p{display:flex;gap:4px;align-items:flex-start;color:#61746a;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+.ww-month-event p svg{flex:0 0 12px;height:12px;margin-top:2px}
+.ww-month-event-info>small{font-size:10px;color:#63786d}
+.ww-month-event-actions{display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
+.ww-month-event-actions>a,.ww-events .ww-month-event-actions .ww-save-button{display:flex;justify-content:center;align-items:center;gap:4px;font-size:11px;font-weight:600;min-height:32px;padding:5px 7px;border:1px solid #d7e4d9;border-radius:7px;color:#276a65;background:#fff;margin:0;text-decoration:none;white-space:nowrap}
+.ww-events .ww-month-event-actions .ww-save-button[aria-pressed=true]{background:#faede4;color:#98533e}
+.ww-month-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;color:#61746a;font-size:12px}
+.ww-month-empty{background:#f5f8f2;padding:16px;border-radius:10px;font-size:13px;color:#61746a}
+.ww-month-footnote{border-top:1px solid #e7ebe4;padding-top:10px;margin-bottom:0}
+@media(max-width:850px){.ww-month-layout{grid-template-columns:1fr;gap:14px}.ww-month-agenda{border-left:0;border-top:1px solid #e1e8df;padding:14px 0 0}.ww-events .ww-month-panel{padding:15px}}
+@media(max-width:420px){.ww-month-grid{gap:3px}.ww-events .ww-month-day{min-height:44px;font-size:12px}.ww-month-day small{font-size:9px;padding-inline:3px}.ww-month-weekday{font-size:10px}.ww-month-event{padding:8px;gap:6px}.ww-month-heading h2{font-size:18px}.ww-month-agenda-heading h3{font-size:16px}}
