@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {rankPlaces,distanceKm,ratingOptions,matchesCuisine,placePhotoCandidates,prioritizePlacePhotos,photoReadyPlaces,dedupeNearbyPlaces} from '../src/utils/discovery.mjs';
 import {EVENT_CITIES,nearbyCity,cityNearPoint,addDays,localDate} from '../src/utils/eventCities.mjs';
-import {collectEvents,liveMusicVenuePhoto,normalizeLiveMusic,normalizeJoino,normalizeTicketFairy,validateEvents,validatePlaces,foodQuery,normalizePhoton,attractionRadiusQuery,radiusCandidates,radiusSamplePoints,combineRadiusResults} from '../server/discovery.mjs';
+import {normalizeBrisbaneEvents,collectEvents,liveMusicVenuePhoto,normalizeLiveMusic,normalizeJoino,normalizeTicketFairy,validateEvents,validatePlaces,foodQuery,normalizePhoton,attractionRadiusQuery,radiusCandidates,radiusSamplePoints,combineRadiusResults} from '../server/discovery.mjs';
 import {areaFor,normalizePlaces} from '../src/utils/mapData.mjs';
 const tokyo=EVENT_CITIES.find(c=>c.name==='Tokyo'),range={city:'Tokyo',country:'JP',point:tokyo,zone:tokyo.zone,from:'2026-12-20',to:'2027-01-05'};
 test('default nearby city is geographically close, not a fixed Melbourne city',()=>{assert.equal(nearbyCity(tokyo).name,'Yokohama');assert.equal(cityNearPoint({lat:35.68,lng:139.65}).name,'Tokyo');assert.equal(nearbyCity(EVENT_CITIES.find(c=>c.name==='Berlin')).name,'Potsdam');assert.equal(nearbyCity(EVENT_CITIES.find(c=>c.name==='Rome')).name,'Tivoli');assert.equal(cityNearPoint({lat:0,lng:0}),null);assert.ok(distanceKm(tokyo,nearbyCity(tokyo))<30);assert.equal(addDays('2026-12-20',16),'2027-01-05');assert.equal(localDate('Asia/Tokyo',new Date('2026-12-05T16:00:00Z')),'2026-12-06');});
@@ -47,3 +47,5 @@ test('event aggregation retains later dates after a busy first day and removes d
  assert.equal(r.total,46);assert.equal(r.events.length,46);assert.equal(r.events.at(-1).id,'b');assert.equal(r.truncated,false);
  const bounded=collectEvents([...rows,later],30);assert.equal(bounded.events.length,30);assert.equal(bounded.total,46);assert.equal(bounded.truncated,true);assert.ok(bounded.events.some(e=>e.id==='b'));
 });
+
+test('Brisbane council maps event categories, prices and rejects cancelled or distant listings',()=>{const r={city:'Brisbane',zone:'Australia/Brisbane',country:'AU',point:{lat:-27.47,lng:153.025},from:'2026-12-09',to:'2026-12-31'},e={subject:'Family market',start_datetime:'2026-12-20T00:00:00Z',end_datetime:'2026-12-20T02:00:00Z',web_link:'https://example.com/market',geolocation:{lat:-27.47,lon:153.025},event_type:['Markets','Family events'],cost:'Free'};const rows=normalizeBrisbaneEvents({results:[e,{...e,status:'Cancelled'},{...e,geolocation:{lat:-37.81,lon:144.96}}]},r);assert.equal(rows.length,1);assert.equal(rows[0].category,'Markets');assert.equal(rows[0].cost,'free');});

@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Link,useLocation} from 'react-router-dom';
+import {useTravelCity} from '../TravelCityContext';
 import PipMascot from './PipMascot';
 import PipGreetings,{useGreetingPreference} from './PipGreetings';
 import {greetingFor} from '../../../utils/pipGreetings.mjs';
@@ -9,11 +10,12 @@ import {clampPosition,readPipPreferences} from '../../../utils/pipPosition.mjs';
 const topics={'/':'Plan a trip','/maps':'Find local food','/attractions':'Discover things to do','/weather':'What should I pack?','/events':'Find events','/time':'Understand local time','/trip':'Plan my itinerary'};
 const viewport=()=>({width:window.innerWidth,height:window.innerHeight});
 export default function Pip({children}){
+ const {city:travelCity}=useTravelCity();
  const {pathname}=useLocation(),topic=topics[pathname]||'Explore a destination';
  const [prefs,setPrefs]=useState(()=>readPipPreferences(window.localStorage));
  const [view,setView]=useState(viewport),[open,setOpen]=useState(false),[settings,setSettings]=useState(false);
  const [greetings,setGreetings]=useGreetingPreference(),[dragging,setDragging]=useState(false);
- const [question,setQuestion]=useState(''),[messages,setMessages]=useState([]),[busy,setBusy]=useState(false),[destination,setDestination]=useState(null);
+ const [question,setQuestion]=useState(''),[messages,setMessages]=useState([]),[busy,setBusy]=useState(false);
  const conversation=useRef([]);
  useEffect(()=>{conversation.current=messages;},[messages]);
  const request=useRef(null),gesture=useRef(null),suppressClick=useRef(false),panel=useRef(null),launcher=useRef(null),input=useRef(null),messageList=useRef(null),restoreFocus=useRef(false);
@@ -23,7 +25,7 @@ export default function Pip({children}){
  useEffect(()=>()=>request.current?.abort(),[]);
  useEffect(()=>{if(open)input.current?.focus({preventScroll:true});else if(restoreFocus.current){launcher.current?.focus({preventScroll:true});restoreFocus.current=false;}},[open]);
  useEffect(()=>{if(messageList.current)messageList.current.scrollTop=messageList.current.scrollHeight;},[messages,busy,open]);
- const ask=useCallback(async(text,location=null)=>{
+ const ask=useCallback(async(text,location=travelCity)=>{
   const q=text.trim();if(!q||request.current)return;
   const local=smallTalk(q)||directClock(q);if(local){setQuestion('');setMessages(m=>[...m,{role:'You',text:q},{role:'Pip',...local}]);return;}
   const prior=conversation.current.filter(m=>!m.error).slice(-6).map(m=>({role:m.role==='You'?'user':'assistant',content:m.text.slice(0,500)}));
@@ -33,14 +35,14 @@ export default function Pip({children}){
   try{
    const cityClock=await globalClock(q,{signal:controller.signal});
    if(cityClock){setMessages(m=>[...m,{role:'Pip',...cityClock}]);return;}
-   const res=await fetch(process.env.REACT_APP_AGENT_URL||'/api/travel-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q.slice(0,500),location,history:prior}),signal:controller.signal});
+   const res=await fetch(process.env.REACT_APP_AGENT_URL||'/api/travel-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q.slice(0,500),location:location||travelCity,history:prior}),signal:controller.signal});
    const data=await res.json().catch(()=>({}));
    if(!res.ok||typeof data.answer!=='string')throw Object.assign(Error('Chat unavailable'),{status:res.status});
    setMessages(m=>[...m,{role:'Pip',text:looksLikeToolCall(data.answer)?"I couldn't get a reliable answer just now. Could you try again?":data.answer}]);
   }catch(e){const support=offlineMoodReply(q);if(support){setMessages(m=>[...m,{role:'Pip',text:support}]);return;}setMessages(m=>[...m,{role:'Pip',error:true,text:controller.signal.aborted?'Pip took a little too long. Please try again.':e.status===429?'The free AI quota or rate limit has been reached. Please try later; World clock and travel tools still work.':e.status===503?'The free AI service is temporarily unavailable. You can still use the travel tools.':e.status===403?'The chat request was blocked. Open WanderWhiz directly and refresh.':e.status===504?'My little AI brain is taking a moment. Please try again shortly.':e.status===502?"I couldn't connect just now. Try me again in a little while.":e.status?'Chat is temporarily unavailable (HTTP '+e.status+'). Please try again.':'Connection interrupted. Please try again.'}]);}
   finally{clearTimeout(timer);if(request.current===controller){request.current=null;setBusy(false);}}
- },[]);
- useEffect(()=>{const show=e=>{update({panel:null});setOpen(true);if(e.detail?.location)setDestination(e.detail.location);if(e.detail?.question)ask(e.detail.question,e.detail.location||null);};window.addEventListener('pip-open',show);return()=>window.removeEventListener('pip-open',show);},[ask,update]);
+ },[travelCity]);
+ useEffect(()=>{const show=e=>{update({panel:null});setOpen(true);if(e.detail?.question)ask(e.detail.question,e.detail.location||null);};window.addEventListener('pip-open',show);return()=>window.removeEventListener('pip-open',show);},[ask,update]);
  const close=()=>{restoreFocus.current=true;setOpen(false);setSettings(false);};
  useEffect(()=>{if(!open)return;const escape=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){restoreFocus.current=true;setOpen(false);setSettings(false);}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[open]);
  const launchBox={width:76,height:76},panelBox={width:Math.max(1,Math.min(384,view.width-16)),height:Math.max(1,Math.min(520,view.height-16))};
@@ -66,6 +68,6 @@ export default function Pip({children}){
  return <div className="pip-layout"><div className="pip-content">{children}</div>{open?<aside ref={panel} className={'pip-panel pip-'+prefs.dock} style={{'--pip-size':prefs.size+'%',...(prefs.dock==='float'?{left:freePanel.x,top:freePanel.y,width:panelBox.width,height:panelBox.height}:{})}} aria-label="Pip travel assistant">
  <header><div className="pip-panel-name"><PipMascot/><strong>Pip · Your travel buddy</strong></div><button className="pip-move" aria-label="Move Pip panel" title="Drag anywhere or use arrow keys" {...handlers('panel')}>⠿</button><button aria-label="Pip settings" aria-expanded={settings} onClick={()=>setSettings(s=>!s)}>⚙</button><button aria-label="Minimise Pip" onClick={close}>−</button></header>
  {settings&&<div className="pip-settings"><label className="pip-greeting-toggle"><input type="checkbox" checked={greetings} onChange={e=>setGreetings(e.target.checked)}/> Friendly greetings</label><small>Drag Pip or its chat window anywhere. Use arrow keys to move it. Your position is saved on this device.</small></div>}
- <div className="pip-messages" ref={messageList} aria-live="polite"><p>{greetings?greetingFor(new Date()).text:"Hi! I'm Pip. Let's explore together."}</p><div className="pip-quick" aria-label="Chat with Pip">{quickReplies.map(q=><button key={q} disabled={busy} onClick={()=>ask(q)}>{q}</button>)}<button disabled={busy} onClick={()=>{setQuestion(topic);input.current?.focus();}}>{topic}</button></div>{destination&&<p className="pip-location">Destination: {destination.label}<button onClick={()=>setDestination(null)} aria-label="Clear destination">×</button></p>}{messages.map((m,i)=><p key={i} style={{whiteSpace:'pre-wrap'}}><b>{m.role}: </b>{m.role==='Pip'?String(m.text).split(/(\*\*[^*]+\*\*)/g).map((part,j)=>part.startsWith('**')&&part.endsWith('**')?<strong key={j}>{part.slice(2,-2)}</strong>:<React.Fragment key={j}>{part}</React.Fragment>):m.text}{m.to&&<><br/><Link to={m.to}>{m.action} →</Link></>}</p>)}{busy&&<p role="status">Thinking…</p>}<nav aria-label="Pip shortcuts"><Link to="/maps">Food</Link> · <Link to="/attractions">Places</Link> · <Link to="/trip">My trip</Link></nav></div>
- <form onSubmit={e=>{e.preventDefault();ask(question,destination);}}><input ref={input} aria-label="Ask Pip" maxLength={500} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Ask Pip…"/><button disabled={busy||!question.trim()}>Send</button></form><small className="pip-privacy">Friendly greetings and quick chats work locally. Recent chat messages, travel questions and selected destinations may be shared with the chat service.</small></aside>:<button ref={launcher} className={'pip-launch pip-launch-'+prefs.dock} style={prefs.dock==='float'?{left:freeLaunch.x,top:freeLaunch.y}:{}} aria-label="Ask Pip" title="Chat with Pip · drag anywhere" {...handlers('launcher')} onClick={e=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;return;}update({panel:null});setOpen(true);}}><span className="pip-bob"><PipMascot/></span><span>Ask Pip</span></button>}<PipGreetings enabled={greetings} open={open} dragging={dragging} launcher={launcher} positionKey={JSON.stringify([prefs.dock,prefs.launcher,view])}/></div>;
+ <div className="pip-messages" ref={messageList} aria-live="polite"><p>{greetings?greetingFor(new Date()).text:"Hi! I'm Pip. Let's explore together."}</p><div className="pip-quick" aria-label="Chat with Pip">{quickReplies.map(q=><button key={q} disabled={busy} onClick={()=>ask(q)}>{q}</button>)}<button disabled={busy} onClick={()=>{setQuestion(topic);input.current?.focus();}}>{topic}</button></div><p className="pip-location">Destination: {travelCity.label}</p>{messages.map((m,i)=><p key={i} style={{whiteSpace:'pre-wrap'}}><b>{m.role}: </b>{m.role==='Pip'?String(m.text).split(/(\*\*[^*]+\*\*)/g).map((part,j)=>part.startsWith('**')&&part.endsWith('**')?<strong key={j}>{part.slice(2,-2)}</strong>:<React.Fragment key={j}>{part}</React.Fragment>):m.text}{m.to&&<><br/><Link to={m.to}>{m.action} →</Link></>}</p>)}{busy&&<p role="status">Thinking…</p>}<nav aria-label="Pip shortcuts"><Link to="/maps">Food</Link> · <Link to="/attractions">Places</Link> · <Link to="/trip">My trip</Link></nav></div>
+ <form onSubmit={e=>{e.preventDefault();ask(question);}}><input ref={input} aria-label="Ask Pip" maxLength={500} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Ask Pip…"/><button disabled={busy||!question.trim()}>Send</button></form><small className="pip-privacy">Friendly greetings and quick chats work locally. Recent chat messages, travel questions and selected destinations may be shared with the chat service.</small></aside>:<button ref={launcher} className={'pip-launch pip-launch-'+prefs.dock} style={prefs.dock==='float'?{left:freeLaunch.x,top:freeLaunch.y}:{}} aria-label="Ask Pip" title="Chat with Pip · drag anywhere" {...handlers('launcher')} onClick={e=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;return;}update({panel:null});setOpen(true);}}><span className="pip-bob"><PipMascot/></span><span>Ask Pip</span></button>}<PipGreetings enabled={greetings} open={open} dragging={dragging} launcher={launcher} positionKey={JSON.stringify([prefs.dock,prefs.launcher,view])}/></div>;
 }

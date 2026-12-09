@@ -177,3 +177,12 @@ test('monthly calendar follows travel city, not favorite city, and persists afte
  await page.getByLabel('Find event city').fill('China');await page.getByRole('button',{name:'Find city'}).click();await page.locator('.ww-city-result').filter({hasText:'Dalian'}).getByRole('button',{name:'Add favorite city'}).click();await cal.getByText('Tokyo calendar event',{exact:true}).waitFor();
  await page.reload();await cal.getByRole('heading',{name:/^Tokyo events ·/}).waitFor();await cal.getByText('Tokyo calendar event',{exact:true}).waitFor();await cal.getByRole('button',{name:'Unsave Tokyo calendar event'}).waitFor();
  },{denied:true}));
+
+test('travel city selected on Events carries across discovery, weather and trip after reload',async()=>withPage(async page=>{
+ await page.goto(base+'/events');await page.getByLabel('Find event city').fill('Tokyo');await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Set travel city'}).click();
+ await page.getByRole('region',{name:'Travel city monthly events calendar'}).getByRole('heading',{name:/Tokyo events/}).waitFor();
+ const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});const old=await cal.locator('h2').textContent();await cal.getByRole('button',{name:'Next event month'}).click();assert.notEqual(await cal.locator('h2').textContent(),old);await cal.getByRole('button',{name:'Today',exact:true}).click();assert.equal(await cal.locator('h2').textContent(),old);
+ for(const path of ['/maps','/attractions']){await page.goto(base+path);await page.getByText(/Map area: Tokyo/).waitFor();}
+ await page.goto(base+'/weather');await page.getByRole('heading',{name:'Tokyo',exact:true}).waitFor();await page.goto(base+'/trip');await page.getByText('Travel city: Tokyo',{exact:true}).waitFor();await page.getByText(/Travel currency: JPY/).waitFor();
+ await page.getByRole('button',{name:'Ask Pip',exact:true}).click();await page.getByText('Destination: Tokyo',{exact:true}).waitFor();
+ },{denied:true,globalPlaces:true}));

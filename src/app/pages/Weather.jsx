@@ -1,20 +1,21 @@
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React,{useEffect,useRef,useState} from 'react';
-import {DEFAULT_CENTER,coordinate} from '../../utils/mapData.mjs';
+import {useTravelCity} from '../components/TravelCityContext';
+import {coordinate} from '../../utils/mapData.mjs';
 import {searchCities} from '../../utils/mapProviders.mjs';
 import {fetchWeather} from '../../utils/travelWeather.mjs';
 import {describeWeather,travelAdvice} from '../../utils/weatherData.mjs';
 import TravelBuddy from '../components/TravelBuddy/TravelBuddy';
 import '../../wander.css';
-const initial={...DEFAULT_CENTER,label:'Melbourne, Australia'};
 const value=(n,suffix='')=>n===null||n===undefined?'—':`${Math.round(n)}${suffix}`;
 export default function Weather(){
- const [location,setLocation]=useState(initial),[weather,setWeather]=useState(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(true),[query,setQuery]=useState(''),[results,setResults]=useState([]),[searching,setSearching]=useState(false);
+ const {city:travelCity,chooseCity:shareCity,chooseDevice}=useTravelCity();
+ const [location,setLocation]=useState(travelCity),[weather,setWeather]=useState(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(true),[query,setQuery]=useState(''),[results,setResults]=useState([]),[searching,setSearching]=useState(false);
  const lifecycle=useRef({geo:0,search:null,live:true}).current;
  useEffect(()=>{lifecycle.live=true;return()=>{lifecycle.live=false;lifecycle.geo++;lifecycle.search?.abort();};},[lifecycle]);
  useEffect(()=>{const c=new AbortController();const timeout=setTimeout(()=>c.abort('timeout'),15000);setBusy(true);setError('');setWeather(null);fetchWeather(location,c.signal).then(w=>{if(!c.signal.aborted)setWeather(w);}).catch(e=>{if(!c.signal.aborted||c.signal.reason==='timeout')setError(c.signal.reason==='timeout'?'The forecast is taking longer than usual. Please try again.':'We couldn’t load the latest forecast. Please try again.');}).finally(()=>{clearTimeout(timeout);if(!c.signal.aborted||c.signal.reason==='timeout')setBusy(false);});return()=>{clearTimeout(timeout);c.abort();};},[location]);
- function locate(){const id=++lifecycle.geo;if(!navigator.geolocation){setStatus('Location is not available. Search for a city instead.');return;}setStatus('Finding your location…');navigator.geolocation.getCurrentPosition(p=>{if(!lifecycle.live||id!==lifecycle.geo)return;const point=coordinate(p.coords.latitude,p.coords.longitude);if(point){setLocation({...point,label:'Current location'});setStatus('Location selected.');}else setStatus('Choose a city to see its forecast.');},()=>{if(lifecycle.live&&id===lifecycle.geo)setStatus('Location unavailable. Search for a city instead.');},{timeout:10000,maximumAge:60000});}
- function select(city){lifecycle.geo++;setLocation(city);setStatus('');setResults([]);}
+ function locate(){const id=++lifecycle.geo;if(!navigator.geolocation){setStatus('Location is not available. Search for a city instead.');return;}setStatus('Finding your location…');navigator.geolocation.getCurrentPosition(p=>{if(!lifecycle.live||id!==lifecycle.geo)return;const point=coordinate(p.coords.latitude,p.coords.longitude);if(point){setLocation({...point,label:'Current location'});chooseDevice(point);setStatus('Location selected.');}else setStatus('Choose a city to see its forecast.');},()=>{if(lifecycle.live&&id===lifecycle.geo)setStatus('Location unavailable. Search for a city instead.');},{timeout:10000,maximumAge:60000});}
+ function select(city){lifecycle.geo++;shareCity(city);setLocation(city);setStatus('');setResults([]);}
  async function find(e){e.preventDefault();lifecycle.search?.abort();lifecycle.search=null;setSearching(false);setResults([]);const invalid=locationInputError(query,{coordinates:true});if(invalid){setStatus(invalid);return;}const c=new AbortController();lifecycle.search=c;setSearching(true);setStatus('');setResults([]);const timer=setTimeout(()=>c.abort('timeout'),12000);try{const cities=await searchCities(query,c.signal);if(c.signal.aborted)return;if(cities.length===1)select(cities[0]);else if(cities.length)setResults(cities);else setStatus('No city found. Try another city name.');}catch(e){if(!c.signal.aborted||c.signal.reason==='timeout')setStatus(c.signal.reason==='timeout'?'City search is taking longer than usual. Try again.':e.message);}finally{clearTimeout(timer);if(lifecycle.search===c&&lifecycle.live)setSearching(false);}}
  const current=weather?.current,condition=describeWeather(current?.code);
  return <main className="ww-page ww-weather"><div className="ww-shell"><header className="ww-heading"><div><span className="ww-kicker">TRAVEL FORECAST</span><h1>Chase the sunshine.</h1><p>Know what to pack, wherever the day takes you.</p></div></header>
