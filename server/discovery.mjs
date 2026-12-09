@@ -179,6 +179,33 @@ async function liveMusic(r){
  // Public API allows at most seven days per unauthenticated request.
  const requests=[];for(let from=r.from;from<=r.to;from=addDays(from,7)){const to=addDays(from,6)<r.to?addDays(from,6):r.to;const p=new URLSearchParams({location:'melbourne',date_from:from,date_to:to});requests.push(json('https://api.lml.live/gigs/query?'+p));}
  const results=await Promise.allSettled(requests);const good=results.filter(x=>x.status==='fulfilled');if(!good.length)throw Error('Live Music Locator unavailable');
- return good.flatMap(x=>normalizeLiveMusic(x.value,r));
+ const normalized=good.map(x=>{try{return normalizeLiveMusic(x.value,r);}catch{return null;}}).filter(x=>x!==null);
+ if(!normalized.length)throw Error('Live Music Locator returned invalid listings');
+ return {events:normalized.flat(),partial:normalized.length!==requests.length};
 }
-export async function discoverEvents(q){const r=validateEvents(q);const key='e:'+r.city+':'+r.point.lat.toFixed(2)+':'+r.point.lng.toFixed(2)+':'+r.from+':'+r.to;return cached(key,300000,async()=>{const jobs=[['Ticket Fairy',ticketFairy(r)]];if(r.country==='AU'&&distanceKm(r.point,{lat:-37.8136,lng:144.9631})<=30){jobs.push(['Headliner',headliner(r)]);jobs.push(['Live Music Locator',liveMusic(r)]);}if(r.country==='JP'||r.zone==='Asia/Tokyo')jobs.push(['joino',joino(r)]);if(process.env.TICKETMASTER_API_KEY)jobs.push(['Ticketmaster',ticketmaster(r)]);const settled=await Promise.allSettled(jobs.map(j=>j[1]));const sources=jobs.filter((_,i)=>settled[i].status==='fulfilled').map(j=>j[0]);if(!sources.length)throw fail('Connected event sources are temporarily unavailable.',503);const seen=new Set();const events=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).filter(e=>{const k=e.title.toLowerCase()+'|'+e.start,u=e.url+'|'+e.start;if(seen.has(k)||seen.has(u))return false;seen.add(k);seen.add(u);return true;}).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title)).slice(0,30);return {events,sources,partial:sources.length!==jobs.length};});}
+// Retain listings throughout the requested date range, not only the earliest day.
+export function collectEvents(rows,limit=1200){
+ const seen=new Set();
+ const order=(a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title)||a.id.localeCompare(b.id);
+ const unique=rows.filter(e=>{const k=e.title.toLowerCase().trim()+'|'+e.start,u=e.url+'|'+e.start;if(seen.has(k)||seen.has(u))return false;seen.add(k);seen.add(u);return true;}).sort(order);
+ const total=unique.length;
+ if(total<=limit)return {events:unique,total,truncated:false};
+ // An unusually large response is bounded, with every available start date represented.
+ const dates=new Map();for(const e of unique){if(!dates.has(e.start))dates.set(e.start,[]);dates.get(e.start).push(e);}
+ const buckets=[...dates.values()],selected=[];
+ for(let i=0;selected.length<limit;i++){for(const bucket of buckets){if(bucket[i])selected.push(bucket[i]);if(selected.length===limit)break;}}
+ return {events:selected.sort(order),total,truncated:true};
+}
+export async function discoverEvents(q){const r=validateEvents(q);const key='e:v2:'+r.city+':'+r.country+':'+r.zone+':'+r.point.lat.toFixed(2)+':'+r.point.lng.toFixed(2)+':'+r.from+':'+r.to;return cached(key,300000,async()=>{
+ const jobs=[['Ticket Fairy',ticketFairy(r)]];
+ if(r.country==='AU'&&distanceKm(r.point,{lat:-37.8136,lng:144.9631})<=30){jobs.push(['Headliner',headliner(r)]);jobs.push(['Live Music Locator',liveMusic(r)]);}
+ if(r.country==='JP'||r.zone==='Asia/Tokyo')jobs.push(['joino',joino(r)]);
+ if(process.env.TICKETMASTER_API_KEY)jobs.push(['Ticketmaster',ticketmaster(r)]);
+ const settled=await Promise.allSettled(jobs.map(j=>j[1]));
+ const sources=jobs.filter((_,i)=>settled[i].status==='fulfilled').map(j=>j[0]);
+ if(!sources.length)throw fail('Connected event sources are temporarily unavailable.',503);
+ const rows=settled.flatMap(x=>x.status==='fulfilled'?(Array.isArray(x.value)?x.value:x.value.events):[]);
+ const result=collectEvents(rows);
+ const sourceCounts={};for(const e of result.events)sourceCounts[e.source]=(sourceCounts[e.source]||0)+1;
+ return {...result,sources,sourceCounts,partial:sources.length!==jobs.length||settled.some(x=>x.status==='fulfilled'&&x.value.partial===true)};
+ });}
