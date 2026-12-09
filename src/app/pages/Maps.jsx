@@ -107,8 +107,8 @@ export default function Maps({mode='restaurants'}) {
   useEffect(()=>{load(searchOrigin,type,cuisine,radius,locationLabel);return()=>{placesRequest.current?.abort();};},[searchOrigin,type,cuisine,radius,locationLabel,load]);
   const onMove=useCallback(p=>{const valid=coordinate(p.lat,p.lng);if(valid)setCenter(valid);},[]);
   function chooseCity(city){
-    shareCity(city);
-    ++geoRequest.current;clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('');setCities([]);
+    const shared=shareCity(city);
+    ++geoRequest.current;clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus(shared?'':'Map area only · choose a city to update all travel tools.');setCities([]);
   }
   async function findCity(event){
     event.preventDefault();cityRequest.current?.abort();cityRequest.current=null;setSearching(false);setCities([]);const invalid=locationInputError(query,{coordinates:true});if(invalid){setCityError(invalid);return;}const c=new AbortController();cityRequest.current=c;

@@ -9,7 +9,7 @@ import {EXPENSE_TYPES,expenseTypeName,currencyForCountry} from '../../utils/trip
 const favoriteDirections=p=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)?p.latitude+','+p.longitude:[p.name,p.address].filter(Boolean).join(' '));
 const labels={food:'Food',attraction:'Attraction',event:'Event'};
 export default function TripPlanner(){
- const {city:travelCity,manual:travelManual}=useTravelCity();
+ const {city:travelCity,manual:travelManual,chooseDevice}=useTravelCity();
  const {trip,setTrip,storageError}=useTrip(),[day,setDay]=useState(localDay),[filter,setFilter]=useState('all'),[drafts,setDrafts]=useState({}),[detail,setDetail]=useState(''),[amount,setAmount]=useState(''),[category,setCategory]=useState('Food'),[message,setMessage]=useState(''),[locationNote,setLocationNote]=useState('Finding your local currency…'),[refresh,setRefresh]=useState(0);
  const manual=useRef(false);const [budgetInputError,setBudgetInputError]=useState(""),[expenseInputError,setExpenseInputError]=useState("");const [attemptBudget,setAttemptBudget]=useState(false),[attemptExpense,setAttemptExpense]=useState(false);
  const currency=trip.currency,limit=budgetFor(trip,currency),budget=drafts[currency]??(limit?amountText(limit,currency):''),spent=totalSpent(trip,currency),remaining=limit-spent,saved=trip.saved.filter(p=>filter==='all'||p.kind===filter);
@@ -30,10 +30,10 @@ export default function TripPlanner(){
    }catch{if(active&&!signal.aborted&&!manual.current)setLocationNote('Could not detect your local currency. Please choose it below.');}
   }
   if(navigator.geolocation?.watchPosition){watch=navigator.geolocation.watchPosition(p=>{
-   const point=p.coords;if(last&&Math.abs(last.latitude-point.latitude)<.04&&Math.abs(last.longitude-point.longitude)<.04)return;last=point;lookup(point);
+   const point=p.coords;if(last&&Math.abs(last.latitude-point.latitude)<.04&&Math.abs(last.longitude-point.longitude)<.04)return;last=point;chooseDevice({lat:point.latitude,lng:point.longitude});lookup(point);
   },()=>lookup(null),{enableHighAccuracy:false,maximumAge:60000,timeout:10000});}else lookup(null);
   return()=>{active=false;controller?.abort();if(watch!==null)navigator.geolocation.clearWatch(watch);};
- },[refresh,setTrip,travelCity,travelManual]);
+ },[refresh,setTrip,travelCity,travelManual,chooseDevice]);
  function chooseCurrency(c){manual.current=true;setTrip(t=>changeTripCurrency(t,c));setLocationNote('Currency selected manually.');setMessage('');}
  function changeAmount(value,setValue,setError){setMessage("");if(!/^\d{0,10}(?:\.\d{0,4})?$/.test(value)){setError("Enter a valid number in "+currency+". Letters and symbols are not allowed.");return;}if(value.includes(".")&&currency==="JPY"){setError("JPY amounts must be whole numbers.");return;}setError("");setValue(value);}
  function saveBudget(e){e.preventDefault();setAttemptBudget(true);const n=minorUnits(budget,currency);if(budgetInputError||amountError(budget,currency,true)){setMessage('');return;}setTrip(t=>setCurrencyBudget(t,currency,n));setMessage('Budget saved in '+currency+'.');}

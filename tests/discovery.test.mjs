@@ -49,3 +49,5 @@ test('event aggregation retains later dates after a busy first day and removes d
 });
 
 test('Brisbane council maps event categories, prices and rejects cancelled or distant listings',()=>{const r={city:'Brisbane',zone:'Australia/Brisbane',country:'AU',point:{lat:-27.47,lng:153.025},from:'2026-12-09',to:'2026-12-31'},e={subject:'Family market',start_datetime:'2026-12-20T00:00:00Z',end_datetime:'2026-12-20T02:00:00Z',web_link:'https://example.com/market',geolocation:{lat:-27.47,lon:153.025},event_type:['Markets','Family events'],cost:'Free'};const rows=normalizeBrisbaneEvents({results:[e,{...e,status:'Cancelled'},{...e,geolocation:{lat:-37.81,lon:144.96}}]},r);assert.equal(rows.length,1);assert.equal(rows[0].category,'Markets');assert.equal(rows[0].cost,'free');});
+
+test('event deduplication does not merge identical titles at different venues',()=>{const e={id:'a',title:'[FREE ENTRY] Jazz night',start:'2026-12-10',venue:'Venue A',url:'https://example.com/a'};const rows=collectEvents([e,{...e,id:'b',title:'Jazz night',url:'https://example.com/b'},{...e,id:'c',title:'Jazz night',venue:'Venue B',url:'https://example.com/c'}]);assert.equal(rows.total,2);});

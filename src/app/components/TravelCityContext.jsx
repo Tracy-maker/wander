@@ -8,8 +8,9 @@ export function asTravelCity(raw){
  const p=coordinate(raw.lat,raw.lng);if(!p)return null;
  const label=String(raw.label||raw.name||'').trim();
  const known=EVENT_CITIES.find(c=>c.name.toLowerCase()===label.split(',')[0].toLowerCase()&&Math.abs(c.lat-p.lat)<.5&&Math.abs(c.lng-p.lng)<.5);
- const city=normalizeEventCity({...known,...raw,name:raw.name||known?.name||label,zone:raw.zone||known?.zone});
- return city?{...city,label:label||city.name}:null;
+ const nearby=!raw.zone&&!known?cityNearPoint(p):null;
+ const city=normalizeEventCity({...known,...raw,name:raw.name||known?.name||nearby?.name||label,zone:raw.zone||known?.zone||nearby?.zone});
+ return city?{...city,label:nearby?nearby.name:label||city.name}:null;
 }
 function load(){
  const fallback=asTravelCity(initialEventCity(Intl.DateTimeFormat().resolvedOptions().timeZone)||EVENT_CITIES.find(c=>c.name==='Melbourne'));

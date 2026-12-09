@@ -186,3 +186,10 @@ test('travel city selected on Events carries across discovery, weather and trip 
  await page.goto(base+'/weather');await page.getByRole('heading',{name:'Tokyo',exact:true}).waitFor();await page.goto(base+'/trip');await page.getByText('Travel city: Tokyo',{exact:true}).waitFor();await page.getByText(/Travel currency: JPY/).waitFor();
  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();await page.getByText('Destination: Tokyo',{exact:true}).waitFor();
  },{denied:true,globalPlaces:true}));
+
+test('manual Food and Weather city selections are shared with Events',async()=>withPage(async page=>{
+ await page.goto(base+'/maps');await page.getByLabel('City or coordinates').fill('Tokyo');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByText(/Map area: Tokyo/).waitFor();
+ await page.goto(base+'/events');await page.getByRole('region',{name:'Travel city monthly events calendar'}).getByRole('heading',{name:/Tokyo events/}).waitFor();
+ await page.goto(base+'/weather');await page.getByLabel('City or coordinates').fill('Melbourne');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByRole('heading',{name:'Melbourne, Australia',exact:true}).waitFor();
+ await page.goto(base+'/events');await page.getByRole('region',{name:'Travel city monthly events calendar'}).getByRole('heading',{name:/Melbourne events/}).waitFor();
+ },{denied:true,globalPlaces:true}));
