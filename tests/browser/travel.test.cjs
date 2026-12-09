@@ -193,3 +193,5 @@ test('manual Food and Weather city selections are shared with Events',async()=>w
  await page.goto(base+'/weather');await page.getByLabel('City or coordinates').fill('Melbourne');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByRole('heading',{name:'Melbourne, Australia',exact:true}).waitFor();
  await page.goto(base+'/events');await page.getByRole('region',{name:'Travel city monthly events calendar'}).getByRole('heading',{name:/Melbourne events/}).waitFor();
  },{denied:true,globalPlaces:true}));
+
+ test('Weather and Pip cards align on desktop and stack on mobile',async()=>withPage(async page=>{await page.goto(base+'/weather');await page.getByRole('heading',{name:'Your next 7 days'}).waitFor();const left=page.locator('.ww-weather-grid>.ww-weather-hero'),right=page.locator('.ww-weather-grid>.ww-buddy');const a=await left.boundingBox(),b=await right.boundingBox();assert.ok(Math.abs(a.y-b.y)<2);assert.ok(Math.abs(a.height-b.height)<2);await page.setViewportSize({width:390,height:844});const m=await left.boundingBox(),n=await right.boundingBox();assert.ok(n.y>=m.y+m.height); }));
