@@ -241,3 +241,6 @@
 .ww-month-footnote{border-top:1px solid #e7ebe4;padding-top:10px;margin-bottom:0}
 @media(max-width:850px){.ww-month-layout{grid-template-columns:1fr;gap:14px}.ww-month-agenda{border-left:0;border-top:1px solid #e1e8df;padding:14px 0 0}.ww-events .ww-month-panel{padding:15px}}
 @media(max-width:420px){.ww-month-grid{gap:3px}.ww-events .ww-month-day{min-height:44px;font-size:12px}.ww-month-day small{font-size:9px;padding-inline:3px}.ww-month-weekday{font-size:10px}.ww-month-event{padding:8px;gap:6px}.ww-month-heading h2{font-size:18px}.ww-month-agenda-heading h3{font-size:16px}}
+
+/* Keep forecast and Pip cards aligned on desktop only. */
+@media(min-width:851px){.ww-weather .ww-weather-grid{align-items:stretch}.ww-weather .ww-weather-grid>.ww-weather-hero,.ww-weather .ww-weather-grid>.ww-buddy{align-self:stretch;min-width:0}}
