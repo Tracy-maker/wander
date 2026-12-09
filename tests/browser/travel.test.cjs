@@ -177,3 +177,21 @@ test('monthly calendar follows travel city, not favorite city, and persists afte
  await page.getByLabel('Find event city').fill('China');await page.getByRole('button',{name:'Find city'}).click();await page.locator('.ww-city-result').filter({hasText:'Dalian'}).getByRole('button',{name:'Add favorite city'}).click();await cal.getByText('Tokyo calendar event',{exact:true}).waitFor();
  await page.reload();await cal.getByRole('heading',{name:/^Tokyo events ·/}).waitFor();await cal.getByText('Tokyo calendar event',{exact:true}).waitFor();await cal.getByRole('button',{name:'Unsave Tokyo calendar event'}).waitFor();
  },{denied:true}));
+
+test('travel city selected on Events carries across discovery, weather and trip after reload',async()=>withPage(async page=>{
+ await page.goto(base+'/events');await page.getByLabel('Find event city').fill('Tokyo');await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Set travel city'}).click();
+ await page.getByRole('region',{name:'Travel city monthly events calendar'}).getByRole('heading',{name:/Tokyo events/}).waitFor();
+ const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});const old=await cal.locator('h2').textContent();await cal.getByRole('button',{name:'Next event month'}).click();assert.notEqual(await cal.locator('h2').textContent(),old);await cal.getByRole('button',{name:'Today',exact:true}).click();assert.equal(await cal.locator('h2').textContent(),old);
+ for(const path of ['/maps','/attractions']){await page.goto(base+path);await page.getByText(/Map area: Tokyo/).waitFor();}
+ await page.goto(base+'/weather');await page.getByRole('heading',{name:'Tokyo, Japan',exact:true}).waitFor();await page.goto(base+'/trip');await page.getByText('Travel city: Tokyo',{exact:true}).waitFor();await page.getByText(/Travel currency: JPY/).waitFor();
+ await page.getByRole('button',{name:'Ask Pip',exact:true}).click();await page.getByText('Destination: Tokyo',{exact:true}).waitFor();
+ },{denied:true,globalPlaces:true}));
+
+test('manual Food and Weather city selections are shared with Events',async()=>withPage(async page=>{
+ await page.goto(base+'/maps');await page.getByLabel('City or coordinates').fill('Tokyo');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByText(/Map area: Tokyo/).waitFor();
+ await page.goto(base+'/events');await page.getByRole('region',{name:'Travel city monthly events calendar'}).getByRole('heading',{name:/Tokyo events/}).waitFor();
+ await page.goto(base+'/weather');await page.getByLabel('City or coordinates').fill('Melbourne');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByRole('heading',{name:'Melbourne, Australia',exact:true}).waitFor();
+ await page.goto(base+'/events');await page.getByRole('region',{name:'Travel city monthly events calendar'}).getByRole('heading',{name:/Melbourne events/}).waitFor();
+ },{denied:true,globalPlaces:true}));
+
+ test('Weather and Pip cards align on desktop and stack on mobile',async()=>withPage(async page=>{await page.goto(base+'/weather');await page.getByRole('heading',{name:'Your next 7 days'}).waitFor();const left=page.locator('.ww-weather-grid>.ww-weather-hero'),right=page.locator('.ww-weather-grid>.ww-buddy');const a=await left.boundingBox(),b=await right.boundingBox();assert.ok(Math.abs(a.y-b.y)<2);assert.ok(Math.abs(a.height-b.height)<2);await page.setViewportSize({width:390,height:844});const m=await left.boundingBox(),n=await right.boundingBox();assert.ok(n.y>=m.y+m.height); }));

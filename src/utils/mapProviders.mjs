@@ -1,3 +1,4 @@
+import {EVENT_CITIES,countryForZone} from './eventCities.mjs';
 import { areaFor, coordinate, normalizePlaces, normalizeOsm, osmQuery, providerError, localSearch, PLACE_TYPES } from './mapData.mjs';
 
 // Low-volume requests use Private.coffee's Overpass service, which permits app use.
@@ -57,7 +58,7 @@ export async function searchPlaces(type, center, signal) {
 export async function searchCities(query, signal) {
   const q = query.trim();
   const local = localSearch(q);
-  if (local.length || !q) return local;
+  if (local.length || !q) return local.map(p=>{const c=EVENT_CITIES.find(c=>c.name.toLowerCase()===p.label.split(',')[0].toLowerCase());return c?{...p,name:c.name,zone:c.zone,country:countryForZone(c.zone)}:p;});
   if (cityCache.has(q.toLowerCase())) return cityCache.get(q.toLowerCase());
   let result = [];
   // Use the global key-free city service before legacy configured services.
@@ -65,7 +66,7 @@ export async function searchCities(query, signal) {
     const url=new URL('https://geocoding-api.open-meteo.com/v1/search');
     url.searchParams.set('name',q);url.searchParams.set('count','8');url.searchParams.set('language','en');url.searchParams.set('format','json');
     const data=await json(url,{signal});
-    result=(data.results||[]).flatMap(row=>{const point=coordinate(row.latitude,row.longitude);return point?[{...point,label:[row.name,row.admin1,row.country].filter(Boolean).join(', ')}]:[];});
+    result=(data.results||[]).flatMap(row=>{const point=coordinate(row.latitude,row.longitude);return point?[{...point,label:[row.name,row.admin1,row.country].filter(Boolean).join(', '),name:row.name,zone:row.timezone,country:row.country_code}]:[];});
   }catch(error){if(signal?.aborted||!geocoder)throw error;}
   if(!result.length&&geocoder){
     const url=new URL(geocoder);url.searchParams.set('q',q);url.searchParams.set('format','jsonv2');url.searchParams.set('limit','5');

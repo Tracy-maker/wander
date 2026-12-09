@@ -85,7 +85,7 @@ const dateOk=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFin
 export function validateEvents(q){const point=coordinate(q.lat,q.lng),city=typeof q.city==='string'?q.city.trim():'',country=q.country||'',zone=q.zone||'UTC';if(!point||!city||city.length>180||!dateOk(q.from)||!dateOk(q.to)||q.from>q.to||q.to>addDays(q.from,90)||!/^([A-Z]{2})?$/.test(country))throw fail('Invalid event search.');try{new Intl.DateTimeFormat('en',{timeZone:zone}).format();}catch{throw fail('Invalid city time zone.');}return {point,city,country,zone,from:q.from,to:q.to};}
 const short=s=>typeof s==='string'?s.slice(0,240):'';
 const eventDay=(s,zone)=>{if(typeof s!=='string')return '';if(dateOk(s))return s;const d=new Date(s);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(d):'';};
-export function normalizeJoino(data,range){if(!Array.isArray(data?.events))throw Error('Invalid Joino response');return data.events.flatMap(e=>{const start=e.start_date,end=e.end_date||start,url=safeLink(e.joino_url_en)||safeLink(e.official_url)||safeLink(e.source_url),title=e.translations?.en?.title||e.title;if(!title||!url||!dateOk(start)||!dateOk(end)||end<range.from||start>range.to)return [];if(Array.isArray(e.event_dates)&&e.event_dates.length&&!e.event_dates.some(d=>dateOk(d)&&d>=range.from&&d<=range.to))return [];const caution=e.caution||!e.has_source_link||['long_period','recurring','ongoing','listed_dates'].includes(e.schedule_certainty)||end!==start?'Check exact opening days and times with the organiser.':'';return [{id:'joino:'+e.id,title:short(title),start,end,venue:short(e.translations?.en?.location_name||e.location_name||e.address),category:short(e.category),cost:e.is_free===true?'free':e.is_free===false?'paid':'unknown',price:short(e.price),url,source:'joino',image:eventImageUrl(e.image_url),imageCredit:short(e.image_source_type||e.source_platform||'joino'),caution}];});}
+export function normalizeJoino(data,range){if(!Array.isArray(data?.events))throw Error('Invalid Joino response');return data.events.flatMap(e=>{const start=e.start_date,end=e.end_date||start,url=safeLink(e.joino_url_en)||safeLink(e.official_url)||safeLink(e.source_url),title=e.translations?.en?.title||e.title;if(!title||!url||!dateOk(start)||!dateOk(end)||end<start||end<range.from||start>range.to)return [];if(Array.isArray(e.event_dates)&&e.event_dates.length&&!e.event_dates.some(d=>dateOk(d)&&d>=range.from&&d<=range.to))return [];const caution=e.caution||!e.has_source_link||['long_period','recurring','ongoing','listed_dates'].includes(e.schedule_certainty)||end!==start?'Check exact opening days and times with the organiser.':'';return [{id:'joino:'+e.id,title:short(title),start,end,venue:short(e.translations?.en?.location_name||e.location_name||e.address),category:short(e.category),eventDates:Array.isArray(e.event_dates)?e.event_dates.filter(dateOk):undefined,cost:e.is_free===true?'free':e.is_free===false?'paid':'unknown',price:short(e.price),url,source:'joino',image:eventImageUrl(e.image_url),imageCredit:short(e.image_source_type||e.source_platform||'joino'),caution}];});}
 export function normalizeTicketFairy(data,range){if(!Array.isArray(data?.data?.events))throw Error('Invalid Ticket Fairy response');const city=range.city.split(',')[0].toLowerCase().trim();return data.data.events.flatMap(e=>{const v=e.venue||{},p=coordinate(v.latitude,v.longitude),cityMatch=String(v.city||'').toLowerCase().trim()===city;if(range.country&&v.country&&v.country.toUpperCase()!==range.country)return [];if(p?distanceKm(range.point,p)>30:!cityMatch)return [];const start=eventDay(e.startDate,range.zone),end=eventDay(e.endDate,range.zone)||start,url=safeLink(e.url);if(!start||!end||end<range.from||start>range.to||!url||!e.displayName)return [];const raw=e.startingPrice?.amount,amount=raw!==undefined&&raw!==null&&String(raw).trim()!==''?Number(raw):NaN;return [{id:'tf:'+url,title:short(e.displayName),start,end,venue:short(v.name||v.city),category:'Event',cost:Number.isFinite(amount)?amount>0?'paid':amount===0?'free':'unknown':'unknown',price:amount>0?short(String(raw)+' '+(e.startingPrice.currency||'')):'',url,source:'Ticket Fairy',image:eventImageUrl(e.image?.url||e.imageUrl||e.image),imageCredit:'Ticket Fairy',caution:'Confirm admission and exact times with the organiser.'}];});}
 async function ticketFairy(r){const p=new URLSearchParams({search:r.city.split(',')[0],section_type:'upcoming',from:r.from,to:r.to,timezone:r.zone,sort:'start_date',order:'asc',size:'50'});if(r.country)p.set('country',r.country);return normalizeTicketFairy(await json('https://www.ticketfairy.com/api/v1/events/listing?'+p),r);}
 async function joino(r){const p=new URLSearchParams({lat:r.point.lat,lng:r.point.lng,radius_km:'15',date_from:r.from,date_to:r.to,limit:'30'});return normalizeJoino(await json('https://joino.me/api/events/nearby?'+p),r);}
@@ -171,7 +171,7 @@ export function normalizeLiveMusic(data,range){
  if(!e.id||!e.name||!url||e.status!=='confirmed'||!dateOk(start)||start<range.from||start>range.to||!p||distanceKm(range.point,p)>30)return [];
  const prices=(Array.isArray(e.prices)?e.prices:[]).map(p=>String(p.amount??'').trim()).filter(s=>/^\$?\d+(?:\.\d{1,2})?$/.test(s)).map(s=>Number(s.replace('$','')));
  const min=prices.length?Math.min(...prices):null,freeTag=(Array.isArray(e.information_tags)?e.information_tags:[]).some(t=>/^(free|free entry|free admission)$/i.test(String(t).trim()));
- const cost=min!==null?(min===0?'free':'paid'):(freeTag?'free':'unknown');
+ const cost=min!==null?(min===0?'free':'paid'):(freeTag||/^\s*\[free entry\]/i.test(e.name)?'free':'unknown');
  return [{id:'lml:'+e.id,title:short(e.name),start,end:start,venue:short([v.name,v.address].filter(Boolean).join(' · ')),address:short(v.address),latitude:p.lat,longitude:p.lng,venueWebsite:safeLink(v.website),category:'Live music',cost,price:cost==='paid'?'AUD '+min.toFixed(2):'',url,source:'Live Music Locator',image:eventImageUrl(e.image_url)||'',imageCredit:'Live Music Locator',venuePhoto:liveMusicVenuePhoto(v.name,p),caution:'Confirm times, admission and availability with the organiser.'}];
  });
 }
@@ -184,10 +184,27 @@ async function liveMusic(r){
  return {events:normalized.flat(),partial:normalized.length!==requests.length};
 }
 // Retain listings throughout the requested date range, not only the earliest day.
+export function normalizeBrisbaneEvents(data,r){
+ if(!Array.isArray(data?.results))throw Error('Invalid Brisbane council response');
+ return data.results.flatMap(e=>{const start=eventDay(e.start_datetime,r.zone),end=eventDay(e.end_datetime,r.zone)||start,url=safeLink(e.web_link),p=coordinate(e.geolocation?.lat,e.geolocation?.lon);
+ if(!e.subject||!url||!start||!end||end<r.from||start>r.to||/cancelled|canceled|booked out|sold out|postponed/i.test(String(e.status||'')+' '+e.subject)||!p||distanceKm(r.point,p)>30)return [];
+ const price=short(e.cost).trim(),cost=/^(free|free entry|free admission|no charge|\$0(?:\.00)?)$/i.test(price)?'free':/\$\s*[1-9]\d*(?:\.\d+)?/.test(price)?'paid':'unknown';
+ const types=Array.isArray(e.event_type)?e.event_type:[],category=types.find(t=>/market|festival|exhibition|sport/i.test(t))||types.find(t=>/family|arts|christmas/i.test(t))||e.primaryeventtype||types[0]||'Community';
+ return [{id:'brisbane:'+url+':'+start,title:short(e.subject),start,end,venue:short(e.venue||e.location),address:short(e.venueaddress),latitude:p.lat,longitude:p.lng,category:short(category),cost,price:cost==='paid'?price:'',url,source:'Brisbane City Council',image:eventImageUrl(e.eventimage),imageCredit:'Brisbane City Council',caution:'Confirm booking requirements and availability with the organiser.'}];
+ });
+}
+async function brisbaneEvents(r){
+ // Council publishes up to 2,000 upcoming records. A single filtered export avoids
+ // losing later dates to a first-page cap and avoids many concurrent requests.
+ const p=new URLSearchParams({select:'subject,web_link,start_datetime,end_datetime,venue,location,venueaddress,event_type,primaryeventtype,cost,status,geolocation',where:"start_datetime <= date'"+addDays(r.to,1)+"' AND end_datetime >= date'"+addDays(r.from,-1)+"'",limit:'2000'});
+ const rows=await json('https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/brisbane-city-council-events/exports/json?'+p);
+ if(!Array.isArray(rows))throw Error('Invalid Brisbane export');
+ return {events:normalizeBrisbaneEvents({results:rows},r),partial:rows.length>=2000};
+}
 export function collectEvents(rows,limit=1200){
  const seen=new Set();
  const order=(a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title)||a.id.localeCompare(b.id);
- const unique=rows.filter(e=>{const k=e.title.toLowerCase().trim()+'|'+e.start,u=e.url+'|'+e.start;if(seen.has(k)||seen.has(u))return false;seen.add(k);seen.add(u);return true;}).sort(order);
+ const unique=rows.filter(e=>{const k=e.title.normalize('NFKC').toLowerCase().replace(/\[free entry\]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()+'|'+e.start+'|'+String(e.venue||'').split(' · ')[0].toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim(),u=e.url+'|'+e.start;if(seen.has(k)||seen.has(u))return false;seen.add(k);seen.add(u);return true;}).sort(order);
  const total=unique.length;
  if(total<=limit)return {events:unique,total,truncated:false};
  // An unusually large response is bounded, with every available start date represented.
@@ -196,8 +213,9 @@ export function collectEvents(rows,limit=1200){
  for(let i=0;selected.length<limit;i++){for(const bucket of buckets){if(bucket[i])selected.push(bucket[i]);if(selected.length===limit)break;}}
  return {events:selected.sort(order),total,truncated:true};
 }
-export async function discoverEvents(q){const r=validateEvents(q);const key='e:v2:'+r.city+':'+r.country+':'+r.zone+':'+r.point.lat.toFixed(2)+':'+r.point.lng.toFixed(2)+':'+r.from+':'+r.to;return cached(key,300000,async()=>{
+export async function discoverEvents(q){const r=validateEvents(q);const key='e:v3:'+r.city+':'+r.country+':'+r.zone+':'+r.point.lat.toFixed(2)+':'+r.point.lng.toFixed(2)+':'+r.from+':'+r.to;return cached(key,300000,async()=>{
  const jobs=[['Ticket Fairy',ticketFairy(r)]];
+ if(r.country==='AU'&&distanceKm(r.point,{lat:-27.4698,lng:153.0251})<=30)jobs.push(['Brisbane City Council',brisbaneEvents(r)]);
  if(r.country==='AU'&&distanceKm(r.point,{lat:-37.8136,lng:144.9631})<=30){jobs.push(['Headliner',headliner(r)]);jobs.push(['Live Music Locator',liveMusic(r)]);}
  if(r.country==='JP'||r.zone==='Asia/Tokyo')jobs.push(['joino',joino(r)]);
  if(process.env.TICKETMASTER_API_KEY)jobs.push(['Ticketmaster',ticketmaster(r)]);
