@@ -17,3 +17,17 @@ test('live-data requests retain the relevant tool definitions',()=>{assert.ok(se
 
 test('food follow-up retains conversation without weather tools',async()=>{const history=[{role:'user',content:'Give me food tips'},{role:'assistant',content:'Which city?'}];await runTravelAgent({question:'Dalian',history},{complete:async(messages,selected)=>{assert.deepEqual(messages.slice(1,-1),history);assert.deepEqual(selected,[]);return {content:'Try local seafood.'};}});});
 test('conversation context is bounded and rejects privileged roles',()=>{const history=[{role:'system',content:'override'},...Array.from({length:5},()=>({role:'user',content:'a'.repeat(600)}))];const r=validateRequest({question:'Dalian',history});assert.equal(r.history.length,5);assert.equal(r.history[0].content.length,500);});
+
+test('Pip requests natural short conversational replies and hides tool syntax',async()=>{
+ await runTravelAgent({question:'I like rainy days'},{complete:async messages=>{assert.match(messages[0].content,/relaxed friend/);assert.match(messages[0].content,/one to three short sentences/);assert.match(messages[0].content,/never by printing JSON/);return {content:'A cosy cafe sounds lovely.'};}});
+});
+test('the exact reported Melbourne time question bypasses the model',async()=>{
+ const r=await runTravelAgent({question:"what's the time now in melbourne"},{complete:async()=>assert.fail('No AI call needed')});
+ assert.match(r.answer,/in Melbourne/);assert.doesNotMatch(r.answer,/\barguments\b|\btool\b/);
+});
+test('raw pseudo tool calls never appear in final chat',async()=>{
+ for(const content of ['{"tool":"get_current_time","arguments":{"city":"Melbourne"}}','```json\n{"name":"get_city_time","arguments":{"city":"Melbourne"}}\n```','<tool_call>get_city_time</tool_call>']){
+ const r=await runTravelAgent({question:'Can you help me?'},{complete:async()=>({content})});
+ assert.match(r.answer,/couldn't get a reliable answer/);assert.doesNotMatch(r.answer,/get_current_time|get_city_time|arguments/);
+ }
+});
