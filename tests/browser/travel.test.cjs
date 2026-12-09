@@ -138,7 +138,11 @@ test('Pip clock works without AI and general questions still use the agent',asyn
 
 test('event and city attraction links include Save in the same horizontal action row',async()=>{for(const width of [390,1280])await withPage(async page=>{
  await page.goto(base+'/events');const card=page.getByRole('region',{name:'TRAVEL CITY events'}).locator('article').filter({hasText:'Free Festival'});await card.getByRole('link',{name:'View event details'}).waitFor();
- const row=card.locator('.ww-event-actions');await row.getByRole('button',{name:'Save Free Festival',exact:true}).waitFor();
+ const row=card.locator('.ww-event-actions');await row.getByRole('button',{name:/^Save .* Free Festival$/}).waitFor();
  const rects=await row.locator(':scope > *').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));assert.ok(rects.length>=3);assert.ok(rects.every(r=>Math.abs(r.y-rects[0].y)<2&&r.w>0&&r.h>=42));assert.ok(rects.every((r,i)=>!i||rects[i-1].x+rects[i-1].w<=r.x+1));
- await row.getByRole('button',{name:'Save Free Festival',exact:true}).click();await row.getByRole('button',{name:'Unsave Free Festival',exact:true}).waitFor();
+ await row.getByRole('button',{name:/^Save .* Free Festival$/}).click();await row.getByRole('button',{name:/^Unsave .* Free Festival$/}).waitFor();
+ await page.getByLabel('Find event city').fill('Tokyo');await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Set travel city'}).click();
+ const nearby=page.getByRole('region',{name:'NEARBY CITY attractions'});await nearby.getByRole('heading',{name:/QA Attraction/}).waitFor();const attraction=nearby.locator('article').filter({has:nearby.getByRole('heading',{name:/QA Attraction/})}).first();
+ const links=attraction.locator('.ww-event-actions');await links.getByRole('button',{name:/^Save QA Attraction/}).waitFor();const boxes=await links.locator(':scope > *').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));assert.ok(boxes.length>=2);assert.ok(boxes.every(r=>Math.abs(r.y-boxes[0].y)<2&&r.w>0&&r.h>=42));assert.ok(boxes.every((r,i)=>!i||boxes[i-1].x+boxes[i-1].w<=r.x+1));
+
  },{width});});
