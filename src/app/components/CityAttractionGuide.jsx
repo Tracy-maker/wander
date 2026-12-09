@@ -12,7 +12,7 @@ function AttractionPhoto({place}){const [broken,setBroken]=useState(false),photo
 function AttractionActions({place,city}){
  const guide=safeLink(place.guideUrl),website=safeLink(place.officialWebsite||place.website);
  const map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place.name+' '+city.name);
- return <div className="ww-event-actions" aria-label="Attraction links">{guide&&<a href={guide} target="_blank" rel="noreferrer"><FiInfo aria-hidden="true"/>Visitor guide</a>}{website&&<a href={website} target="_blank" rel="noreferrer"><FiGlobe aria-hidden="true"/>Visit website</a>}<a href={map} target="_blank" rel="noreferrer"><FiMapPin aria-hidden="true"/>Find on map</a><SavePlace item={placeItem({...place,website:place.officialWebsite||place.website||place.guideUrl},'attraction')}/></div>;
+ return <div className="ww-event-actions ww-card-action-row" aria-label="Attraction links">{guide&&<a href={guide} target="_blank" rel="noreferrer" aria-label="Visitor guide"><FiInfo aria-hidden="true"/><span>Guide</span></a>}{website&&<a href={website} target="_blank" rel="noreferrer" aria-label="Visit website"><FiGlobe aria-hidden="true"/><span>Website</span></a>}<a href={map} target="_blank" rel="noreferrer" aria-label="Find on map"><FiMapPin aria-hidden="true"/><span>Map</span></a><SavePlace item={placeItem({...place,website:place.officialWebsite||place.website||place.guideUrl},'attraction')}/></div>;
 }
 function Guide({city,label,children,remove}){
  const [state,setState]=useState({cityKey:'',loading:true,places:[],error:false}),[retry,setRetry]=useState(0);

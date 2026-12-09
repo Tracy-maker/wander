@@ -185,3 +185,19 @@
 @media(prefers-reduced-motion:reduce){.ww-discovery-spinning{animation:none}}
 @media(max-width:800px){.ww-discovery-search-row{flex-direction:column;align-items:stretch;gap:12px}.ww-discovery-area,.ww-discovery-search{flex:0 1 auto;max-width:none}.ww-discovery-filter-row{align-items:stretch}.ww-discovery-weather{flex:1 1 100%}}
 @media(max-width:520px){.ww-explore .ww-discovery-toolbar{padding:12px;gap:12px}.ww-discovery-search{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}.ww-discovery-search-field{grid-column:1/-1}.ww-discovery-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}.ww-discovery-filter-icon{display:none}.ww-discovery-filters select{width:100%}.ww-discovery-filters .ww-discovery-refresh{white-space:normal}.ww-discovery-area-name{font-size:18px}.ww-discovery-weather{padding:9px}}
+
+/* Shared card action system: balanced, separate controls rather than segmented boxes. */
+.ww-explore .ww-place-list article .ww-card-action-row,.ww-events .ww-event-card .ww-card-action-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch;gap:6px;container-type:inline-size;min-width:0;padding:0;margin-top:4px;background:transparent;border:0;border-radius:0;overflow:visible}
+.ww-explore .ww-place-list article .ww-card-action-row > :is(a,button),.ww-events .ww-event-card .ww-card-action-row > :is(a,button){display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;height:auto;margin:0;padding:7px 4px;border:1px solid #dce7df;border-left:1px solid #dce7df!important;border-radius:9px;background:#f8faf7;color:#276a65;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;text-decoration:none;text-align:center;white-space:nowrap;box-shadow:none;transition:background .15s,border-color .15s}
+.ww-explore .ww-place-list article .ww-card-action-row > :is(a,button)>svg,.ww-events .ww-event-card .ww-card-action-row > :is(a,button)>svg{width:16px;height:16px;flex:0 0 16px;stroke-width:1.7}
+.ww-card-action-row > :is(a,button)>span{display:block;white-space:nowrap;line-height:1.3}
+.ww-explore .ww-place-list article .ww-card-action-row > :is(a,button):hover,.ww-events .ww-event-card .ww-card-action-row > :is(a,button):hover{background:#e9f2ec;border-color:#a9c9b7;color:#183f43;text-decoration:none}
+.ww-explore .ww-place-list article .ww-card-action-row > :is(a,button):focus-visible,.ww-events .ww-event-card .ww-card-action-row > :is(a,button):focus-visible{outline:2px solid #276a65;outline-offset:2px}
+.ww-explore .ww-place-list article .ww-card-action-row > .ww-save-button[aria-pressed=true],.ww-events .ww-event-card .ww-card-action-row > .ww-save-button[aria-pressed=true]{background:#faede4;color:#98533e;border-color:#e5c7b6;border-left-color:#e5c7b6!important}
+.ww-save-button{align-items:center;gap:5px}.ww-save-button>svg{width:14px;height:14px;flex:0 0 14px}
+@container (max-width:430px){
+ .ww-explore .ww-place-list article .ww-card-action-row > :is(a,button),.ww-events .ww-event-card .ww-card-action-row > :is(a,button){flex-direction:column;gap:4px;min-height:54px;padding:6px 2px;font-size:11px}
+}
+@container (max-width:250px){
+ .ww-events .ww-event-card .ww-card-action-row > :is(a,button){font-size:10px;padding-inline:1px;gap:3px}
+}
