@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Link,useLocation} from 'react-router-dom';
 import {useTravelCity} from '../TravelCityContext';
+import {searchEventCities} from '../../../utils/eventCities.mjs';
 import PipMascot from './PipMascot';
 import PipGreetings,{useGreetingPreference} from './PipGreetings';
 import {greetingFor} from '../../../utils/pipGreetings.mjs';
@@ -10,7 +11,7 @@ import {clampPosition,readPipPreferences} from '../../../utils/pipPosition.mjs';
 const topics={'/':'Plan a trip','/maps':'Find local food','/attractions':'Discover things to do','/weather':'What should I pack?','/events':'Find events','/time':'Understand local time','/trip':'Plan my itinerary'};
 const viewport=()=>({width:window.innerWidth,height:window.innerHeight});
 export default function Pip({children}){
- const {city:travelCity}=useTravelCity();
+ const {city:travelCity,chooseCity}=useTravelCity();
  const {pathname}=useLocation(),topic=topics[pathname]||'Explore a destination';
  const [prefs,setPrefs]=useState(()=>readPipPreferences(window.localStorage));
  const [view,setView]=useState(viewport),[open,setOpen]=useState(false),[settings,setSettings]=useState(false);
@@ -33,6 +34,15 @@ export default function Pip({children}){
   const timer=setTimeout(()=>controller.abort(),30000);
   setQuestion('');setBusy(true);setMessages(m=>[...m,{role:'You',text:q}]);
   try{
+   const destination=q.match(/^(?:pip[,! ]+)?(?:i (?:want|would like) to explore|let['’]s explore|set (?:my |the )?travel (?:city|destination) to|switch (?:my |the )?travel (?:city|destination) to)\s+(.+?)[.!?]*$/i)||q.match(/^(?:我想探索|我想去|把旅行目的地切换到)(.+?)[。！]*$/);
+   if(destination){
+    const cities=await searchEventCities(destination[1].trim(),controller.signal);
+    const exact=cities.filter(c=>c.name.toLowerCase()===destination[1].trim().toLowerCase());
+    const city=exact.length===1?exact[0]:cities.length===1?cities[0]:null;
+    if(city&&chooseCity(city)){setMessages(m=>[...m,{role:'Pip',text:'Let’s explore '+city.name+' together! I’ve updated your travel destination across Wander.'}]);}
+    else setMessages(m=>[...m,{role:'Pip',text:'Please specify a unique city and country, or choose your destination on the Events page. Your current destination has not changed.'}]);
+    return;
+   }
    const cityClock=await globalClock(q,{signal:controller.signal});
    if(cityClock){setMessages(m=>[...m,{role:'Pip',...cityClock}]);return;}
    const res=await fetch(process.env.REACT_APP_AGENT_URL||'/api/travel-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q.slice(0,500),location:location||travelCity,history:prior}),signal:controller.signal});
@@ -41,7 +51,7 @@ export default function Pip({children}){
    setMessages(m=>[...m,{role:'Pip',text:looksLikeToolCall(data.answer)?"I couldn't get a reliable answer just now. Could you try again?":data.answer}]);
   }catch(e){const support=offlineMoodReply(q);if(support){setMessages(m=>[...m,{role:'Pip',text:support}]);return;}setMessages(m=>[...m,{role:'Pip',error:true,text:controller.signal.aborted?'Pip took a little too long. Please try again.':e.status===429?'The free AI quota or rate limit has been reached. Please try later; World clock and travel tools still work.':e.status===503?'The free AI service is temporarily unavailable. You can still use the travel tools.':e.status===403?'The chat request was blocked. Open WanderWhiz directly and refresh.':e.status===504?'My little AI brain is taking a moment. Please try again shortly.':e.status===502?"I couldn't connect just now. Try me again in a little while.":e.status?'Chat is temporarily unavailable (HTTP '+e.status+'). Please try again.':'Connection interrupted. Please try again.'}]);}
   finally{clearTimeout(timer);if(request.current===controller){request.current=null;setBusy(false);}}
- },[travelCity]);
+ },[travelCity,chooseCity]);
  useEffect(()=>{const show=e=>{update({panel:null});setOpen(true);if(e.detail?.question)ask(e.detail.question,e.detail.location||null);};window.addEventListener('pip-open',show);return()=>window.removeEventListener('pip-open',show);},[ask,update]);
  const close=()=>{restoreFocus.current=true;setOpen(false);setSettings(false);};
  useEffect(()=>{if(!open)return;const escape=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){restoreFocus.current=true;setOpen(false);setSettings(false);}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[open]);
