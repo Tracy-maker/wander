@@ -15,3 +15,5 @@ test('monthly calendar preserves blank dates and groups daily totals by original
 import {amountError} from '../src/utils/tripPlan.mjs';
 import {expenseTypeName} from '../src/utils/tripCurrency.mjs';
 test('expense inputs reject text, negative and zero amounts and respect currency precision',()=>{for(const value of ['abc','-1','0','1.001',''])assert.ok(amountError(value,'AUD'));assert.ok(amountError('10.5','JPY'));assert.equal(amountError('12.50','AUD'),'');assert.equal(amountError('0','AUD',true),'');assert.equal(expenseTypeName('Food','Lunch'),'Lunch');assert.equal(expenseTypeName('Food',''),'Meal');assert.equal(expenseTypeName('Transport','Lunch'),'Transport');});
+
+test('a manual currency selection survives reload without losing budgets in other currencies',()=>{const trip=sanitizeTrip({currency:'RUB',currencyManual:true,budgets:{RUB:10000,AUD:2400}});assert.equal(trip.currency,'RUB');assert.equal(trip.currencyManual,true);assert.deepEqual(trip.budgets,{RUB:10000,AUD:2400});});
