@@ -25,11 +25,11 @@
  .ww-events .ww-agenda-card .ww-event-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* Match the bottom action rows without stretching the date cells. */
-.ww-events .ww-month-layout{align-items:stretch}
+/* Let the calendar sit at its own height next to any length of agenda. */
+.ww-events .ww-month-layout{align-items:start}
 .ww-events .ww-month-left,.ww-events .ww-month-agenda{display:flex;flex-direction:column}
 .ww-events .ww-month-agenda{padding-bottom:14px}
-.ww-events .ww-month-note{margin-top:auto;padding-top:12px}
+.ww-events .ww-month-note{margin-top:8px;padding-top:0}
 .ww-events .ww-month-guide{display:flex;align-items:center;gap:5px;min-height:38px}
 .ww-events .ww-month-pagination{margin-top:auto;padding-top:10px;min-height:48px}
 .ww-events .ww-calendar-controls label{min-width:0;flex:1}
@@ -39,18 +39,19 @@
  .ww-events .ww-month-note,.ww-events .ww-month-pagination{margin-top:8px}
 }
 
-/* Keep the footer in line with pagination without stretching the calendar surface. */
-@media(min-width:851px){.ww-events .ww-month-left{padding-bottom:15px}}
-
 /* Align both desktop headings and keep the city/month on one line. */
 @media(min-width:851px){
  .ww-events .ww-month-heading h2{font-size:clamp(16px,1.55vw,20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .ww-events .ww-month-agenda-heading{padding-top:15px}
 }
 
-/* Fill available height with the weeks, not an empty space below the calendar. */
+
+/* Regular week rows, regardless of the number or height of event cards. */
+.ww-events .ww-month-picker .ww-month-grid{grid-template-rows:auto;grid-auto-rows:minmax(44px,auto);align-content:start}
+.ww-events .ww-month-picker .ww-month-day{min-height:44px;padding:4px 2px;border-radius:8px}
+.ww-events .ww-month-picker .ww-month-day:not([aria-pressed=true]):not(:hover){background:#fff}
+.ww-events .ww-month-picker .ww-month-day[aria-current=date]:not([aria-pressed=true]){background:#edf6ee;border-color:#a4bfb0}
 @media(min-width:851px){
- .ww-events .ww-month-picker{display:flex;flex:1 0 auto;flex-direction:column}
- .ww-events .ww-month-picker .ww-month-grid{flex:1 0 auto;grid-template-rows:auto;grid-auto-rows:minmax(44px,1fr)}
- .ww-events .ww-month-note{margin-top:0}
+ .ww-events .ww-month-picker .ww-month-grid{grid-auto-rows:minmax(50px,auto)}
+ .ww-events .ww-month-picker .ww-month-day{min-height:50px}
 }
