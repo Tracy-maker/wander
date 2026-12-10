@@ -81,3 +81,33 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await page.getByText(/Sample data only/).waitFor();
  }finally{await browser.close();}
 });
+
+test('Desktop picture stays still and the story never overlaps during island travel',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1024,height:850}});
+  await page.goto(base+'/help');
+  const journey=page.getByRole('region',{name:'The island trail'});
+  const picture=journey.locator('.ww-trail-stage'),visual=journey.locator('.ww-journey-visual'),story=journey.locator('.ww-journey-story');
+  await journey.getByRole('button',{name:'Start the trail'}).waitFor();
+  await page.evaluate(()=>document.fonts.ready);
+  const dock=await picture.boundingBox();
+  const check=async()=>{
+   const [p,v,s]=await Promise.all([picture.boundingBox(),visual.boundingBox(),story.boundingBox()]);
+   for(const edge of ['x','y','width','height'])assert.ok(Math.abs(p[edge]-dock[edge])<1,'Picture did not shift: '+edge);
+   assert.ok(s.x>p.x+p.width&&Math.abs(s.y-v.y)<1&&Math.abs(s.height-v.height)<1,'Story stays next to the full visual at the same height');
+   assert.equal(await picture.evaluate(el=>{const a=el.getBoundingClientRect();return el.contains(document.elementFromPoint(a.left+a.width/2,a.top+80))}),true);
+  };
+  await check();
+  await journey.getByRole('button',{name:'Start the trail'}).click();
+  await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
+  await check();
+  await journey.locator('.ww-scene-revealing').waitFor();
+  await check();
+  await journey.getByRole('heading',{name:'Check the weather'}).waitFor();
+  await check();
+  await journey.getByRole('button',{name:'Next stop'}).click();
+  await journey.locator('.ww-scene-folding').waitFor();
+  await check();
+ }finally{await browser.close()}
+});
