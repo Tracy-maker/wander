@@ -159,7 +159,7 @@ test('Dock call to action is compact and the traveler is consistently larger on 
    await journey.getByRole('button',{name:isle,exact:true}).click();
    await journey.getByRole('heading',{name:title,exact:true}).waitFor();
    const [scene,person]=await Promise.all([journey.locator('.ww-scene-field').boundingBox(),journey.locator('.ww-scene-traveler').boundingBox()]);
-   assert.ok(person.width>=scene.width*.145&&person.width<=scene.width*.155,isle+' uses the same slightly larger traveler');
+   assert.ok(person.width>=scene.width*.175&&person.width<=scene.width*.185,isle+' uses the same slightly larger traveler');
    assert.ok(person.y+person.height<=scene.y+scene.height+1);
   }
  }finally{await browser.close()}
