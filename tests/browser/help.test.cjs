@@ -193,3 +193,25 @@ test('My Trip recovers valid records and reflects an explicitly saved Pip draft 
   assert.equal(await page.getByRole('heading',{name:'My Trips with Pip'}).count(),0,'unknown link never opens an unrelated plan');
  }finally{await browser.close()}
 });
+
+
+test('Pip shows a waiting hint only while generating a reply',async()=>{
+ const browser=await chromium.launch({headless:true});
+ let release;
+ const pending=new Promise(resolve=>{release=resolve;});
+ try{
+  const page=await browser.newPage();
+  await page.route('**/api/travel-agent',async route=>{await pending;await route.fulfill({json:{answer:'Try the Tokyo National Museum.'}});});
+  await page.goto(base+'/trip');
+  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
+  const panel=page.getByRole('complementary',{name:'Pip travel assistant'});
+  const hint=panel.getByRole('status').filter({hasText:'Generating… This may take a little longer.'});
+  assert.equal(await hint.count(),0);
+  await panel.getByRole('textbox',{name:'Ask Pip',exact:true}).fill('Recommend a museum in Tokyo.');
+  await panel.getByRole('button',{name:'Send',exact:true}).click();
+  await hint.waitFor();
+  release();
+  await panel.getByText('Try the Tokyo National Museum.',{exact:false}).waitFor();
+  assert.equal(await hint.count(),0);
+ }finally{release();await browser.close();}
+});
