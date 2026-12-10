@@ -1,10 +1,10 @@
 import { WORLD_CITIES } from './worldTime.mjs';
 import { coordinate } from './mapData.mjs';
 
-export const MAX_FAVORITES = 6;
+export const MAX_FAVORITES = 2;
 export const CITY_STORAGE = 'wanderwhiz.clock.preferences.v1';
 
-const DEFAULT_FAVORITES = ['London', 'Tokyo', 'New York'];
+const DEFAULT_FAVORITES = ['London', 'Tokyo'];
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 
 export const cityKey = c => c.zone + ':' + Number(c.lat).toFixed(2) + ':' + Number(c.lng).toFixed(2);
