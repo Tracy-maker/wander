@@ -121,7 +121,7 @@ export default function Help(){
      <TrailOverview stage={stage}/>
      {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide.label} name={station.short}/></div>}
     </div>
-    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||landed&&stop===i} onClick={()=>goTo(i)}><b>{i+1}</b> {visited.includes(i)?guides.find(g=>g.id===s.tool).label:'Island '+(i+1)}</button>)}</nav>
+    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}><b>{i+1}</b> {visited.includes(i)?guides.find(g=>g.id===s.tool).label:'Island '+(i+1)}</button>)}</nav>
    </div>
    <div className="ww-journey-story" aria-live="polite">
     {stage.phase==='dock'&&<><h2>Start at the dock</h2><p>Pick an island or start with the first. The picture and guide open when you arrive.</p><button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button></>}
