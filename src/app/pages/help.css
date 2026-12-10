@@ -171,7 +171,7 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 /* Keep everyday desktop copy within the picture-height panel, without clipping when zoomed. */
 @media(min-width:900px){
  .ww-quick-start .ww-journey-story{padding:clamp(12px,1.45vw,18px)}
- .ww-journey-story .ww-story-intro,.ww-journey-story .ww-landing-steps li{font-size:.875rem;line-height:1.38}
+ .ww-journey-story .ww-story-intro,.ww-journey-story .ww-landing-steps li{font-size:.9375rem;line-height:1.34}
  .ww-journey-story .ww-story-eyebrow{margin-bottom:6px}
  .ww-journey-story h2{margin-bottom:6px}
  .ww-journey-story .ww-landing-steps{gap:4px;margin:8px 0;padding-top:7px}
@@ -181,4 +181,8 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
  .ww-journey-story .ww-journey-pager button{min-height:35px}
  .ww-story-locate{margin-top:3px}
  .ww-story-locate button{min-height:26px}
+ .ww-journey-story .ww-story-content{display:flex;flex-direction:column}
+ .ww-story-content>*{flex:none}
+ .ww-story-content>:first-child{margin-top:auto}
+ .ww-story-content>:last-child{margin-bottom:auto}
 }
