@@ -38,20 +38,22 @@ const stations=[
  {tool:'weather',short:'Cloudwatch Isle',name:'Check the weather',story:'Check the forecast for your area before heading out.',quickSteps:['Search a city or use your location.','See today or the next seven days.','Open Dress and pack for suggestions.']},
  {tool:'food',short:'Willowmere',name:'Find lunch nearby',story:'Find something good to eat and save it for later.',quickSteps:['Find your city.','Filter by cuisine or distance.','Open a result and tap Save.']},
  {tool:'events',short:'Lantern Bay',name:'Find an event',story:'Pick a date to see what’s on.',quickSteps:['Set your travel city.','Choose a day on the calendar.','Open Details for times and tickets.']},
- {tool:'budget',short:'Wisteria Cove',name:'Plan in My Trip',story:'Plan it yourself, or ask Pip for an optional AI draft.',quickSteps:['Find the places and events you saved.','Choose a currency and set a budget.','Add expenses and view them by date.']}
+ {tool:'budget',short:'Wisteria Cove',name:'Plan in My Trip',story:'Plan it yourself, or ask Pip for an optional AI draft.',quickSteps:['Find the places and events you saved.','Choose a currency and set a budget.','Add expenses and view them by date.']},
+ {tool:'currency',short:'Coin Cove',name:'Check exchange rates',story:'Stop by the island exchange booth to see what your travel money is worth.',quickSteps:['Enter an amount.','Pick the currency you have and the one you need.','Check the estimate before exchanging money.']}
 ];
 
 const sceneArt=[
  {position:'left top',alt:'A windy island lookout, clouds, birds and a weather station'},
  {position:'right top',alt:'A food stall and picnic under a willow in a sunny garden'},
  {position:'left bottom',alt:'Lanterns and a music stage at an evening market'},
- {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'}
+ {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'},
+ {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
 ];
 function JourneyScene({stop,label,name}){
  const art=sceneArt[stop];
  return <figure className="ww-big-scene" aria-label={label+' island'}>
   <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1} style={{'--scene-position':art.position}}>
-   <img className="ww-scene-atlas" src="/guide/island-scenes.png" alt={art.alt} fetchPriority="high"/>
+   <img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} fetchPriority="high"/>
    <div className="ww-scene-caption"><b>{label}</b><small>{name}</small></div>
    <span className="ww-scene-traveler" aria-hidden="true"><img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/></span>
   </div>
@@ -60,18 +62,22 @@ function JourneyScene({stop,label,name}){
 
 
 const WALK_MS=3200, REVEAL_MS=780, FOLD_MS=660;
-const points=[{x:10,y:70},{x:24,y:52},{x:49,y:37},{x:64,y:57},{x:86,y:36}];
+const points=[{x:10,y:70},{x:24,y:52},{x:49,y:37},{x:64,y:57},{x:86,y:36},{x:86.5,y:80.4}];
 const legs=[
  [points[0],{x:17,y:67},{x:22,y:61},points[1]],
  [points[1],{x:32,y:51},{x:39,y:45},points[2]],
  [points[2],{x:49,y:45},{x:53,y:50},points[3]],
  [points[3],{x:70,y:52},{x:79,y:47},points[4]]
 ];
-const stopColors=['#256368','#48744d','#a85635','#725074'];
+const coinLeg=[points[3],{x:68.5,y:66.3},{x:73.7,y:75.5},{x:77.4,y:74.8},{x:81.5,y:77.5},points[5]];
+const stopColors=['#256368','#48744d','#a85635','#725074','#98622c'];
 const route=legs.flatMap((leg,i)=>i?leg.slice(1):leg);
-const svgRoute=route.map(p=>[p.x*6,p.y*4].join(',')).join(' ');
+const routePoints=points=>points.map(p=>[p.x*6,p.y*4].join(',')).join(' ');
+const svgRoute=routePoints(route), svgCoinRoute=routePoints(coinLeg);
 function walkingRoute(start,end){
  if(start===end)return [points[start]];
+ if(end===5)return [...walkingRoute(start,3),...coinLeg.slice(1)];
+ if(start===5)return walkingRoute(end,start).reverse();
  if(start>end)return walkingRoute(end,start).reverse();
  return legs.slice(start,end).flatMap((leg,i)=>i?leg.slice(1):leg);
 }
@@ -108,10 +114,12 @@ function TrailOverview({stage,visited,onCoinCove}){
  },[moving,stage.at,stage.to]);
  return <div className="ww-trail-overview" aria-label="Route map">
   <img className="ww-trail-landscape" src="/guide/archipelago.webp" alt="" fetchPriority="high" draggable={false}/>
-  <img className="ww-coin-cove-paint" src="/guide/coin-cove-painted.webp" alt="" draggable={false}/>
+  <img className="ww-coin-island-paint" src="/guide/coin-cove-island.webp" alt="" draggable={false}/>
   <svg viewBox="0 0 600 400" className="ww-trail-chart" aria-hidden="true" preserveAspectRatio="none">
    <polyline points={svgRoute} fill="none" stroke="#183939" strokeOpacity=".7" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/>
    <polyline points={svgRoute} fill="none" stroke="#fff6d6" strokeWidth="2.4" strokeDasharray="2 5" strokeLinejoin="round" strokeLinecap="round"/>
+   <polyline points={svgCoinRoute} fill="none" stroke="#183939" strokeOpacity=".7" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/>
+   <polyline points={svgCoinRoute} fill="none" stroke="#fff6d6" strokeWidth="2.4" strokeDasharray="2 5" strokeLinejoin="round" strokeLinecap="round"/>
    {points.slice(1).map((p,i)=><g key={i} transform={`translate(${p.x*6} ${p.y*4})`}>
     {(i===stage.at||i===stage.to)&&<circle r="17" fill="#fff9e4" opacity=".66"/>}
     <circle r="11" fill={visited.includes(i)||i===stage.to?stopColors[i]:'#fffae6'} stroke={stopColors[i]} strokeWidth="2"/>
@@ -120,6 +128,7 @@ function TrailOverview({stage,visited,onCoinCove}){
      {i===1&&<><path d="M-6 0H6L4 5h-8L-6 0Zm2 0 2-4m6 4-2-4M0 1v2"/></>}
      {i===2&&<><rect x="-4" y="-4" width="8" height="8" rx="2"/><path d="M0-7v3m0 8v2m-1-9v6m2-6v6"/></>}
      {i===3&&<><path d="M0 5c-2-2-4-2-6-2v-8c2 0 4 .2 6 2 2-1.8 4-2 6-2v8c-2 0-4 0-6 2Zm0 0v-8"/></>}
+     {i===4&&<><circle r="6"/><path d="M-3-2h5m-2-2 2 2-2 2m3 2h-5m2-2-2 2 2 2"/></>}
     </g>
    </g>)}
   </svg>
@@ -182,7 +191,7 @@ export default function Help(){
   <section className="ww-journey" aria-label="The island trail">
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={{'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'}}>
-     <TrailOverview stage={stage} visited={visited} onCoinCove={()=>openToolGuide('currency')}/>
+     <TrailOverview stage={stage} visited={visited} onCoinCove={()=>goTo(4)}/>
      {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide.label} name={station.short}/></div>}
     </div>
     <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}>{s.short}</button>)}</nav>
@@ -191,7 +200,7 @@ export default function Help(){
     {stage.phase==='dock'&&<div className="ww-dock-entry">
      <p className="ww-story-eyebrow">The island trail</p>
      <h2>Start at the dock</h2>
-     <p className="ww-story-intro">Before the ferry leaves, you can stop by the little exchange booth at the pier to check your travel money. Or head straight for the islands.</p>
+     <p className="ww-story-intro">Pick an island or follow the trail. Coin Cove is an optional stop for checking exchange rates.</p>
      <button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}
@@ -204,7 +213,7 @@ export default function Help(){
      <ol className="ww-landing-steps">{station.quickSteps.map(step=><li key={step}>{step}</li>)}</ol>
      <div className="ww-journey-links"><Link to={stationGuide.to}>{stationGuide.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      </div>
-     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>Next stop</button></div>
+     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>{stop===3?'Visit Coin Cove':'Next stop'}</button></div>
     </>}
    </div></div>
   </section>
