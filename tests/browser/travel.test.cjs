@@ -21,7 +21,7 @@ async function withPage(fn,{denied=false,mobile=false,providerDown=false,globalP
    if(u.pathname==='/api/travel-agent'){assert.equal(route.request().method(),'POST');return route.fulfill({json:{answer:'Pack a rain jacket for the test forecast.',trace:['get_packing_tips']}});}
    if(u.pathname==='/api/city-guide'){if(cityGuideDown)return route.fulfill({status:503,json:{message:'Fixture outage'}});const lat=Number(u.searchParams.get('lat')),lng=Number(u.searchParams.get('lng'));if(u.searchParams.get('mode')==='nearby')return route.fulfill({json:{cities:[]}});return route.fulfill({json:{places:[{id:'qa-guide-'+lat,name:'QA Attraction '+lat,latitude:lat,longitude:lng,kind:'museum',summary:'A verified fixture attraction',admission:'free',website:'https://example.com/attraction',guidePhoto:{url:'https://example.com/qa-real.gif',source:'https://example.com/photo',author:'QA photographer',license:'CC BY 4.0'}}]}});}
    if(u.pathname==='/api/discover'){if(!globalPlaces)return route.fulfill({status:503,json:{message:'Fixture provider unavailable'}});const type=u.searchParams.get('type'),c=u.searchParams.get('cuisine'),lat=Number(u.searchParams.get('lat')),lng=Number(u.searchParams.get('lng'));return route.fulfill({json:{places:noPhotoPlaces?(type==='attractions'?[{id:'realpark',name:'Mapped Park',latitude:lat,longitude:lng,rating:null,admission:'free',kind:'park'},{id:'realmuseum',name:'Mapped Museum',latitude:lat+.01,longitude:lng,rating:null,admission:'paid',kind:'museum'},...(Number(u.searchParams.get('radius'))===50?[{id:'distant',name:'Mapped Distant Museum',latitude:lat+.35,longitude:lng,rating:null,admission:'free',kind:'museum'},{id:'outside',name:'Outside Radius',latitude:lat+.55,longitude:lng,rating:null,admission:'free',kind:'museum'}]:[])]:[{id:'realfood',name:'Mapped Korean Restaurant',latitude:lat,longitude:lng,rating:null,cuisine:[{name:'Korean'}]},{id:'realpizza',name:'Mapped Pizza',latitude:lat+.01,longitude:lng,rating:null,cuisine:[{name:'Pizza'}]}].filter(p=>!c||p.cuisine.some(x=>x.name.toLowerCase()===c))):unratedPlaces?[{id:'cafe',name:'QA Cafe',latitude:lat,longitude:lng,rating:null,photo:{images:{large:{url:'https://example.com/qa-real.gif'}}},},{id:'restaurant',name:'QA Restaurant',latitude:lat+.001,longitude:lng,rating:null,photo:{images:{large:{url:'https://example.com/qa-real.gif'}}},}]:type==='attractions'?[{id:'museum',name:'QA Museum',latitude:lat,longitude:lng,rating:4.8,photo:{images:{large:{url:'https://example.com/qa-real.gif'}}},source:'QA provider',admission:'paid',address:'10 Museum Street'},{id:'park',name:'QA Free Park',latitude:lat+.001,longitude:lng,rating:null,photo:{images:{large:{url:'https://example.com/qa-real.gif'}}},source:'QA provider',admission:'free',address:'20 Park Street',kind:'park'},{id:'unknown',name:'QA Unknown Gallery',latitude:lat+.002,longitude:lng,rating:null,photo:{images:{large:{url:'https://example.com/qa-real.gif'}}},source:'QA provider',admission:'unknown'}]:[{id:'k1',name:'QA Korean 1',latitude:lat,longitude:lng,rating:4.9,num_reviews:80,photo:{images:{large:{url:'https://example.com/qa-real.gif'}}},cuisine:[{name:'Korean'}],source:'QA provider'},{id:'k2',name:'QA Korean 2',latitude:lat+.01,longitude:lng,rating:4.2,photo:{images:{large:{url:'https://example.com/qa-broken.gif'},medium:{url:'https://example.com/qa-real.gif'}}},cuisine:[{name:'Korean'}],source:'QA provider'},{id:'p1',name:'QA Pizza',latitude:lat+.001,longitude:lng,rating:4.8,photo:{images:{large:{url:'https://example.com/qa-real.gif'}}},cuisine:[{name:'Pizza'}],source:'QA provider'},{id:'nophoto',name:'QA No Photo',latitude:lat+.002,longitude:lng,rating:null,cuisine:[{name:'Korean'}],source:'QA provider'},{id:'broken',name:'QA Broken Photo',latitude:lat+.003,longitude:lng,rating:null,photo:{images:{large:{url:'https://example.com/qa-broken.gif'}}},cuisine:[{name:'Korean'}],source:'QA provider'}].filter(p=>!c||p.cuisine.some(x=>x.name.toLowerCase()===c))}});}
-   if(u.pathname==='/api/trip-location'){const lat=Number(u.searchParams.get('lat'));const jp=lat>0;return route.fulfill({json:{country:jp?'JP':'AU',currency:jp?'JPY':'AUD',source:'device location'}});}
+   if(u.pathname==='/api/trip-location'){const lat=Number(u.searchParams.get('lat')),lng=Number(u.searchParams.get('lng'));const [country,currency]=lat>50&&lng<60?['RU','RUB']:lat>35&&lng>100&&lng<122?['CN','CNY']:lat>0?['JP','JPY']:['AU','AUD'];return route.fulfill({json:{country,currency,source:'device location'}});}
    if(u.pathname==='/api/events'){if(eventsDown)return route.fulfill({status:503,json:{message:'Provider error'}});if(emptyEvents)return route.fulfill({json:{events:[],sources:[],partial:false}});const from=u.searchParams.get('from'),to=u.searchParams.get('to'),today=new Intl.DateTimeFormat('en-CA',{timeZone:u.searchParams.get('zone')||'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const day=today>=from&&today<=to?today:from,city=u.searchParams.get('city');return route.fulfill({json:{events:[{id:city+'-free',title:city+' Free Festival',start:day,end:day,cost:'free',venue:'Town Square',source:'QA provider',image:'https://example.com/qa-real.gif',imageCredit:'QA image',url:'https://example.com/free',venueWebsite:'https://example.com/venue'},{id:city+'-paid',title:city+' Paid Exhibition',start:day,end:day,cost:'paid',price:'20 AUD',venue:'Museum',source:'QA provider',image:'https://example.com/qa-broken.gif',url:'https://example.com/paid'},{id:city+'-unknown',title:city+' Unknown Event',start:day,end:day,cost:'unknown',source:'QA provider',url:'https://example.com/unknown'}],sources:['QA provider'],partial:false}});}
    if(u.origin===new URL(base).origin)return route.continue();
    if(u.hostname==='api.open-meteo.com')return route.fulfill({json:forecast});
@@ -261,3 +261,48 @@ test('Weather ignores an initial geolocation result that arrives after a city se
  await page.evaluate(()=>window.releaseTestLocation());
  assert.match(await page.locator('.ww-weather-hero h2').textContent(),/35\.68/);
 }));
+
+test('My Trip selects the detected currency in Japan, China and Russia and honors a manual choice after reload',async()=>withPage(async page=>{
+ const tracker=page.getByRole('region',{name:'Spending tracker'});
+ for(const [latitude,longitude,currency] of [[35.68,139.69,'JPY'],[39.90,116.40,'CNY'],[55.75,37.61,'RUB']]){
+  await page.context().setGeolocation({latitude,longitude});
+  await page.goto(base+'/trip');
+  await tracker.getByText('Local currency: '+currency,{exact:true}).waitFor();
+  assert.equal(await tracker.getByLabel('Budget currency').inputValue(),currency);
+ }
+ await tracker.getByLabel('Budget currency').selectOption('AUD');
+ await page.reload();
+ await tracker.getByText('Currency selected manually.',{exact:true}).waitFor();
+ assert.equal(await tracker.getByLabel('Budget currency').inputValue(),'AUD');
+ await tracker.getByRole('button',{name:/Use local currency/}).click();
+ await tracker.getByText('Local currency: RUB',{exact:true}).waitFor();
+ assert.equal(await tracker.getByLabel('Budget currency').inputValue(),'RUB');
+}));
+
+test('My Trip does not assume AUD when the location lookup is unavailable',async()=>withPage(async page=>{
+ await page.route('**/api/trip-location*',route=>route.fulfill({status:503,json:{message:'Location unavailable'}}));
+ await page.goto(base+'/trip');
+ const tracker=page.getByRole('region',{name:'Spending tracker'});
+ await tracker.getByText(/Could not detect your local currency/).waitFor();
+ assert.equal(await tracker.getByLabel('Budget currency').inputValue(),'');
+ assert.equal(await tracker.getByRole('button',{name:'Add expense'}).isDisabled(),true);
+ await tracker.getByLabel('Budget currency').selectOption('JPY');
+ assert.equal(await tracker.getByRole('button',{name:'Add expense'}).isEnabled(),true);
+},{denied:true}));
+
+test('navigation groups travel discovery before reference tools and My Trip',async()=>withPage(async page=>{
+ await page.goto(base);
+ await page.getByRole('button',{name:'Open navigation'}).click();
+ const links=await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link').allTextContents();
+ assert.deepEqual(links,['Home','Things to do','Events','Food','Weather','World clock','Currency','My trip']);
+},{width:390}));
+
+test('Currency opens from normal desktop navigation without overflowing',async()=>withPage(async page=>{
+ await page.goto(base);
+ const menu=page.getByRole('navigation',{name:'Main navigation'});
+ await menu.getByRole('link',{name:'Currency',exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ await menu.getByRole('link',{name:'Currency',exact:true}).click();
+ await page.waitForURL('**/currency');
+ assert.equal(await page.getByRole('link',{name:'Currency',exact:true}).getAttribute('aria-current'),'page');
+},{width:900}));
