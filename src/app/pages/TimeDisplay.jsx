@@ -1,7 +1,7 @@
 import React, {useEffect,useMemo,useState} from 'react';
 import {solarPosition,solarAltitude,daylight,project,clock,shadePaths,worldClockGreeting} from '../../utils/worldTime.mjs';
 import CityClockPreferences from '../components/CityClockPreferences/CityClockPreferences';
-import {CITY_STORAGE,cityKey,sanitizePreferences} from '../../utils/cityPreferences.mjs';
+import {CITY_STORAGE,cityKey,MAX_FAVORITES,sanitizePreferences} from '../../utils/cityPreferences.mjs';
 import worldLand from '../../assets/world-land.svg';
 import '../../wander.css';
 const symbols={Daylight:'☀',Twilight:'◒',Night:'☾'};
@@ -15,7 +15,7 @@ export default function TimeDisplay(){
  const minute=Math.floor(now.getTime()/60000);
  const sun=useMemo(()=>solarPosition(new Date(minute*60000)),[minute]);
  const shade=useMemo(()=>shadePaths(sun),[sun]);
- const allCities=useMemo(()=>Array.from(new Map([preferences.home,...preferences.favorites].map(c=>[cityKey(c),c])).values()),[preferences]);
+ const allCities=useMemo(()=>Array.from(new Map([preferences.home,...preferences.favorites.slice(0,MAX_FAVORITES)].map(c=>[cityKey(c),c])).values()),[preferences]);
  const cities=allCities.map(c=>({...c,...clock(now,c.zone),light:daylight(solarAltitude(c.lat,c.lng,sun))}));
  const active=cities.find(c=>c.name===selected)||cities[0];
  const [sx,sy]=project(sun.declination*180/Math.PI,sun.longitude);

@@ -45,7 +45,7 @@ test('BR-05 world clock updates every second and responds to selection',async()=
 test('BR-06 legacy login and account routes redirect to the guest events page',async()=>withPage(async page=>{await page.goto(base+'/profile');await page.waitForURL('**/events');await page.getByRole('heading',{name:'What’s happening nearby?'}).waitFor();assert.equal(await page.getByRole('navigation',{name:'Main navigation'}).getByText('Sign in',{exact:true}).count(),0);await page.goto(base+'/Login');await page.waitForURL('**/events');}));
 test('BR-07 mobile home, clock, weather and map stay within viewport',async()=>withPage(async page=>{for(const path of ['/','/time','/weather','/maps','/attractions','/events','/trip','/help','/trip/pip/preview']){await page.goto(base+path);await page.locator('main').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true,path);}}, {mobile:true}));
 
-test('BR-08 personal city clock can add, set home, reload and remove with weather',async()=>withPage(async page=>{await page.goto(base+'/time');const board=page.getByRole('region',{name:'My city clocks'});await board.getByText(/19°C · Rain or showers/).first().waitFor();await page.getByLabel('Find a clock city').fill('Rome');await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Add favorite'}).click();await board.getByRole('button',{name:'Remove Rome, Italy'}).waitFor();await page.reload();await board.getByRole('button',{name:'Remove Rome, Italy'}).waitFor();await page.getByLabel('Find a clock city').fill('Rome');await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Set as home'}).click();await board.locator('.ww-saved-home').getByRole('button',{name:'Rome, Italy'}).waitFor();assert.equal(await board.getByRole('button',{name:'Remove Rome, Italy'}).count(),0);await board.getByRole('button',{name:'Remove London'}).click();assert.equal(await board.getByRole('button',{name:'Remove London'}).count(),0);await capture(page,'05-personal-city-clocks');}));
+test('BR-08 personal city clock can add, set home, reload and remove with weather',async()=>withPage(async page=>{await page.goto(base+'/time');const board=page.getByRole('region',{name:'My city clocks'});await board.getByText(/19°C · Rain or showers/).first().waitFor();await page.getByLabel('Find a clock city').fill('Rome');await page.getByRole('button',{name:'Find city'}).click();assert.equal(await page.getByRole('button',{name:'Add favorite'}).isDisabled(),true);await board.getByRole('button',{name:'Remove New York'}).click();await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Add favorite'}).click();await board.getByRole('button',{name:'Remove Rome, Italy'}).waitFor();await page.reload();await board.getByRole('button',{name:'Remove Rome, Italy'}).waitFor();await page.getByLabel('Find a clock city').fill('Rome');await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Set as home'}).click();await board.locator('.ww-saved-home').getByRole('button',{name:'Rome, Italy'}).waitFor();assert.equal(await board.getByRole('button',{name:'Remove Rome, Italy'}).count(),0);await board.getByRole('button',{name:'Remove London'}).click();assert.equal(await board.getByRole('button',{name:'Remove London'}).count(),0);await capture(page,'05-personal-city-clocks');}));
 
 test('BR-09 photo-free census fallback remains accessible without illustrations',async()=>withPage(async page=>{await page.goto(base+'/maps');await page.getByRole('heading',{name:'Census QA Cafe',exact:true}).waitFor();await page.getByRole('button',{name:'Explore Census QA Cafe',exact:true}).click();await page.getByRole('dialog',{name:'Census QA Cafe'}).waitFor();await page.getByRole('button',{name:'Close place details'}).click();assert.equal(await page.getByRole('link',{name:'View on map ↗',exact:true}).count(),0);},{providerDown:true}));
 
@@ -236,3 +236,18 @@ test('monthly calendar follows travel city, not favorite city, and persists afte
  await page.waitForFunction(()=>{const prefs=JSON.parse(localStorage.getItem('wanderwhiz.event.destination.v1')||'null');return prefs?.primary?.name==='Tokyo'&&prefs?.favorite?.name==='Dalian';});
  await page.reload();await cal.getByRole('heading',{name:/^Tokyo events ·/}).waitFor();await cal.getByText('Tokyo calendar event',{exact:true}).waitFor();await cal.getByRole('button',{name:'Unsave Tokyo calendar event'}).waitFor();
  },{denied:true}));
+
+test('Weather defaults to allowed location and lets the traveller pick another destination',async()=>withPage(async page=>{
+ await page.goto(base+'/weather');
+ await page.getByRole('heading',{name:'Current location',exact:true}).waitFor();
+ await page.getByLabel('City or coordinates').fill('35.68,139.69');
+ await page.getByRole('button',{name:'Search',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('.ww-weather-hero h2')?.textContent.includes('35.68'));
+ assert.equal(await page.getByRole('heading',{name:'Current location',exact:true}).count(),0);
+}));
+
+test('Weather offers an explicit fallback when permission is denied',async()=>withPage(async page=>{
+ await page.goto(base+'/weather');
+ await page.getByText('Using Melbourne as a starting point. Search for any city.').waitFor();
+ await page.getByRole('heading',{name:'Melbourne, Australia',exact:true}).waitFor();
+},{denied:true}));
