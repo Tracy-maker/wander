@@ -33,10 +33,10 @@ function GuideIllustration({id,saved=false}){
 
 
 const stations=[
- {tool:'weather',short:'Cloudwatch Isle',name:'Check the weather',story:'Check the forecast for your area before heading out. It’ll help you decide what to wear and whether to pack a jacket.'},
- {tool:'food',short:'Willowmere',name:'Find lunch nearby',story:'Open Food, pick a cuisine, then save a place you’d like to try. You can find it again later without searching twice.'},
- {tool:'events',short:'Lantern Bay',name:'Find an event',story:'Tap a date in Events to see what’s on that day. Open Details to check the ticket price and timing.'},
- {tool:'budget',short:'Wisteria Cove',name:'Plan in My Trip',story:'Plan it yourself with saved places and a budget, or ask Pip to draft an itinerary you can review. AI is optional.'}
+ {tool:'weather',short:'Cloudwatch Isle',name:'Check the weather',story:'Check the forecast for your area before heading out.',quickSteps:['Search a city or use your location.','See today or the next seven days.','Open Dress and pack for suggestions.']},
+ {tool:'food',short:'Willowmere',name:'Find lunch nearby',story:'Find something good to eat and save it for later.',quickSteps:['Find your city.','Filter by cuisine or distance.','Open a result and tap Save.']},
+ {tool:'events',short:'Lantern Bay',name:'Find an event',story:'Pick a date to see what’s on.',quickSteps:['Set your travel city.','Choose a day on the calendar.','Open Details for times and tickets.']},
+ {tool:'budget',short:'Wisteria Cove',name:'Plan in My Trip',story:'Plan it yourself, or ask Pip for an optional AI draft.',quickSteps:['Find the places and events you saved.','Choose a currency and set a budget.','Add expenses and view them by date.']}
 ];
 
 const sceneArt=[
@@ -184,9 +184,9 @@ export default function Help(){
     {landed&&<>
      <div className="ww-story-content">
      <p className="ww-story-eyebrow">{station.short} <span>{stationGuide.label}</span></p>
-     <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out so you know what to wear and pack.`:station.story}</p>
+     <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
      {station.tool==='weather'&&!localCity&&<div className="ww-story-locate"><button type="button" onClick={lookUpLocalCity} disabled={locationStatus==='Finding your city…'}>Use my location</button>{locationStatus&&<p role="status">{locationStatus}</p>}</div>}
-     <ol className="ww-landing-steps">{stationGuide.steps.map(step=><li key={step}>{step}</li>)}</ol>
+     <ol className="ww-landing-steps">{station.quickSteps.map(step=><li key={step}>{step}</li>)}</ol>
      <div className="ww-journey-links"><Link to={stationGuide.to}>{stationGuide.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      </div>
      <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>Next stop</button></div>
