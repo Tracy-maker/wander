@@ -17,10 +17,12 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   const [first,second]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
   assert.ok(second.x>first.x+first.width&&Math.abs(first.y-second.y)<4);
   assert.ok(Math.abs(second.width-first.width)<.5&&Math.abs(second.height-first.height)<.5,'Homepage buttons match on desktop');
-  await page.setViewportSize({width:320,height:780});
-  const [mobilePrimary,mobileGuide]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
-  assert.ok(Math.abs(mobileGuide.width-mobilePrimary.width)<.5&&Math.abs(mobileGuide.height-mobilePrimary.height)<.5,'Homepage buttons match on narrow phones');
-  assert.ok(mobileGuide.y>=mobilePrimary.y+mobilePrimary.height&&mobileGuide.x+mobileGuide.width<=320,'Homepage buttons wrap without overflow');
+  for(const width of [320,390]){
+   await page.setViewportSize({width,height:780});
+   const [mobilePrimary,mobileGuide]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
+   assert.ok(Math.abs(mobileGuide.width-mobilePrimary.width)<.5&&Math.abs(mobileGuide.height-mobilePrimary.height)<.5,`Homepage buttons match at ${width}px: ${JSON.stringify([mobilePrimary,mobileGuide])}`);
+   assert.ok(mobileGuide.y>=mobilePrimary.y+mobilePrimary.height&&mobileGuide.x+mobileGuide.width<=width,'Homepage buttons stack without overflow');
+  }
   await page.setViewportSize({width:1120,height:940});
   await page.locator('.ww-home-hero').screenshot({path:'test-reports/screenshots/quick-start-home-desktop.png',animations:'disabled'});
   await guide.click();
