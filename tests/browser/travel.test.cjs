@@ -187,8 +187,9 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  assert.ok(Math.abs(month.top-today.y)<=2,'calendar and Today headings start on the same line');
  assert.ok(month.content<=month.width+1&&month.height<=month.line+1,'the full Melbourne calendar title fits on one line');
  }await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),4);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 4',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),4);
- const actions=await list.locator('.ww-card-action-row').first().locator('a,button').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().height));
- assert.ok(actions.length>=3&&actions.every(h=>width>850?h>=36&&h<44:h>=44),'compact on desktop without shrinking mobile tap targets');
+ const actions=await list.locator('.ww-card-action-row').first().locator('a,button').evaluateAll(nodes=>nodes.map(node=>{const {width,height}=node.getBoundingClientRect();return {width,height}}));
+ assert.ok(actions.length>=3&&actions.every(({height:h})=>width>850?h>=38&&h<44:h>=44),'compact on desktop without shrinking mobile tap targets');
+ if(width>850)assert.ok(Math.max(...actions.map(a=>a.width))-Math.min(...actions.map(a=>a.width))<=1,'desktop actions keep equal widths');
  if(width>850){
  const picker=await cal.locator('.ww-month-picker').boundingBox(),note=await cal.locator('.ww-month-note').boundingBox();
  const dayHeights=await cal.locator('.ww-month-day').evaluateAll(days=>days.map(day=>day.getBoundingClientRect().height));
