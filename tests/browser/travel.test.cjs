@@ -180,7 +180,7 @@ test('the single calendar switches days and months without a second date picker'
 }));
 
 test('calendar keeps a busy day compact, paginates and resets on date change',async()=>{for(const width of [390,1280])await withPage(async page=>{
- await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:30},(_,i)=>({id:'day-'+i,title:'Daily gig '+i,start:from,end:from,category:'Live music',cost:i%2?'free':'paid',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'last',title:'Last day festival',start:to,end:to,cost:'free',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Fixture'],partial:false}});});
+ await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:30},(_,i)=>({id:'day-'+i,title:'Daily gig '+i,start:from,end:from,category:'Live music',cost:i%2?'free':'paid',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'last',title:'Last day festival',start:to,end:to,cost:'free',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Live Music Locator','Headliner'],partial:false}});});
  await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});const before=await cal.locator('.ww-month-picker').boundingBox();if(width>850){
  const month=await cal.locator('.ww-month-heading h2').evaluate(el=>({top:el.getBoundingClientRect().top,width:el.clientWidth,content:el.scrollWidth,height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight)}));
  assert.ok(month.content<=month.width+1&&month.height<=month.line+1,'the full Melbourne calendar title fits on one line');
@@ -207,7 +207,13 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  assert.ok(Math.abs(before.height-picker.height)<=1&&picker.height<agenda.height,'a long agenda must not change the calendar height');
  const leftColumn=await cal.locator('.ww-month-left').boundingBox();
  assert.ok(Math.abs((leftColumn.y+leftColumn.height/2)-(agenda.y+agenda.height/2))<=1,'compact calendar and its note are vertically centered beside the busy agenda');
- assert.ok(note.y-(picker.y+picker.height)<=16,'the note stays directly beneath the calendar');
+ const credits=cal.locator('.ww-month-left .ww-calendar-credits');
+ const music=credits.getByRole('link',{name:'Live Music Locator'}),headliner=credits.getByRole('link',{name:'Events provided by Headliner.guide'});
+ const [creditBox,musicBox,headlinerBox]=await Promise.all([credits.boundingBox(),music.boundingBox(),headliner.boundingBox()]);
+ assert.ok(creditBox.y>=picker.y+picker.height&&creditBox.y-(picker.y+picker.height)<=12,'credits sit just below the calendar');
+ assert.ok(headlinerBox.x>musicBox.x&&Math.abs(headlinerBox.y-musicBox.y)<=2,'credits are side by side on desktop');
+ assert.equal(await cal.getByText(/Listings reflect available sources/).count(),0);
+ assert.ok(note.y>=creditBox.y+creditBox.height-1,'monthly count follows the credits');
  }await cal.getByLabel('Daily admission').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();if(width>850)assert.ok(right.x>left.x&&right.width>left.width);else assert.ok(right.y>left.y);await capture(page,'calendar-compact-'+width);
  },{width});});
 
