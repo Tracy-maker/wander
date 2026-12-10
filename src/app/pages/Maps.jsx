@@ -1,3 +1,5 @@
+import {useLocation} from 'react-router-dom';
+import {destinationForTool} from '../../utils/tripDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {FiInfo,FiMapPin,FiSearch,FiNavigation,FiSliders,FiRefreshCw,FiSun} from 'react-icons/fi';
@@ -28,13 +30,15 @@ function PlacePhoto({place,food=false,failedUrls=[],onPhotoError}){
  return url?<figure className="ww-guide-photo"><img key={url} src={url} alt={place.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={failed}/>{photo?<figcaption>Photo: <a href={photo.source} target="_blank" rel="noreferrer">{photo.author}</a> · {photo.licenseUrl?<a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a>:photo.license}</figcaption>:null}</figure>:food?null:<EventArtwork event={{title:place.name,category:place.kind==="restaurant"||place.kind==="cafe"||place.kind==="fast_food"||place.kind==="food_court"||place.cuisine?.length?"food":place.kind||"tourism"}}/>;
 }
 export default function Maps({mode='restaurants'}) {
+  const {pathname,state}=useLocation();
+  const [tripCity]=useState(()=>destinationForTool(pathname,state));
   const type=mode;const attractions=mode==='attractions';
   const [detailPlace,setDetailPlace]=useState(null);const detailDialog=useRef(null);
-  const [target,setTarget]=useState(DEFAULT_CENTER);
-  const [center,setCenter]=useState(DEFAULT_CENTER);
-  const [searchOrigin,setSearchOrigin]=useState(DEFAULT_CENTER);
+  const [target,setTarget]=useState(()=>tripCity||DEFAULT_CENTER);
+  const [center,setCenter]=useState(()=>tripCity||DEFAULT_CENTER);
+  const [searchOrigin,setSearchOrigin]=useState(()=>tripCity||DEFAULT_CENTER);
   const [userLocation,setUserLocation]=useState(null);
-  const [locationLabel,setLocationLabel]=useState('Melbourne');
+  const [locationLabel,setLocationLabel]=useState(()=>tripCity?.name||'Melbourne');
   const [locationStatus,setLocationStatus]=useState('');
   const [locating,setLocating]=useState(false);
   const [query,setQuery]=useState('');
@@ -99,9 +103,9 @@ export default function Maps({mode='restaurants'}) {
   useEffect(()=>{
     mounted.current=true;
     // StrictMode repeats effect setup in development; do not invalidate its first callback.
-    if(!initialised.current){initialised.current=true;locate();}
+    if(!initialised.current){initialised.current=true;if(!tripCity)locate();}
     return ()=>{mounted.current=false;placesRequest.current?.abort();cityRequest.current?.abort();};
-  },[locate]);
+  },[locate,tripCity]);
   useEffect(()=>{load(searchOrigin,type,cuisine,radius,locationLabel);return()=>{placesRequest.current?.abort();};},[searchOrigin,type,cuisine,radius,locationLabel,load]);
   const onMove=useCallback(p=>{const valid=coordinate(p.lat,p.lng);if(valid)setCenter(valid);},[]);
   function chooseCity(city){

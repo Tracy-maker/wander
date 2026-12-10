@@ -1,3 +1,5 @@
+import {useLocation} from 'react-router-dom';
+import {destinationForTool} from '../../utils/tripDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React,{useEffect,useState,useRef} from 'react';
 import {EVENT_STORAGE,initialEventCity,cityNearPoint,normalizeEventCity,searchEventCities,localDate,addDays,fetchEvents,eventSearchUrl} from '../../utils/eventCities.mjs';
@@ -49,10 +51,12 @@ function TravelCityCalendar({city}){
  </section>;
 }
 export default function Events(){
- const [prefs,setPrefs]=useState(loadPrefs),[query,setQuery]=useState(''),[choices,setChoices]=useState([]),[searching,setSearching]=useState(false),[status,setStatus]=useState(''),[from,setFrom]=useState(()=>localDate(prefs.primary?.zone||timezone())),[to,setTo]=useState(()=>addDays(localDate(prefs.primary?.zone||timezone()),6));
+ const {pathname,state}=useLocation();
+ const [tripCity]=useState(()=>destinationForTool(pathname,state));
+ const [prefs,setPrefs]=useState(()=>{const local=loadPrefs();return tripCity?{...local,primary:tripCity,manual:true,favorite:local.favorite?.name===tripCity.name?null:local.favorite}:local;}),[query,setQuery]=useState(''),[choices,setChoices]=useState([]),[searching,setSearching]=useState(false),[status,setStatus]=useState(''),[from,setFrom]=useState(()=>localDate(prefs.primary?.zone||timezone())),[to,setTo]=useState(()=>addDays(localDate(prefs.primary?.zone||timezone()),6));
  const lifecycle=useRef({geo:0,search:null,active:true}).current;
  useEffect(()=>{lifecycle.active=true;return()=>{lifecycle.active=false;lifecycle.geo++;lifecycle.search?.abort();};},[lifecycle]);
- useEffect(()=>{try{localStorage.setItem(EVENT_STORAGE,JSON.stringify(prefs));}catch{}},[prefs]);
+ useEffect(()=>{if(tripCity)return;try{localStorage.setItem(EVENT_STORAGE,JSON.stringify(prefs));}catch{}},[prefs,tripCity]);
  function setPrimary(c,manual=true){setPrefs(p=>({...p,primary:c,manual,favorite:p.favorite&&p.favorite.name===c.name?null:p.favorite}));setFrom(localDate(c.zone));setTo(addDays(localDate(c.zone),6));}
  function locate(){const id=++lifecycle.geo;if(!navigator.geolocation){setStatus('Location unavailable. Choose your travel city.');return;}setStatus('Finding your travel city…');navigator.geolocation.getCurrentPosition(p=>{if(!lifecycle.active||id!==lifecycle.geo)return;const city=normalizeEventCity(cityNearPoint({lat:p.coords.latitude,lng:p.coords.longitude}));if(city){setPrimary(city,false);setStatus('Nearby city selected: '+city.name+'. You can change it.');}else setStatus('Choose your travel city to see what’s on nearby.');},()=>{if(lifecycle.active&&id===lifecycle.geo)setStatus('Choose your travel city to get started.');},{timeout:10000,maximumAge:60000});}
  useEffect(()=>{if(prefs.manual||!navigator.permissions?.query||!navigator.geolocation)return;let active=true;navigator.permissions.query({name:'geolocation'}).then(p=>{if(!active||p.state!=='granted')return;const id=++lifecycle.geo;navigator.geolocation.getCurrentPosition(pos=>{if(!active||id!==lifecycle.geo)return;const city=normalizeEventCity(cityNearPoint({lat:pos.coords.latitude,lng:pos.coords.longitude}));if(city)setPrefs(prev=>prev.manual?prev:{...prev,primary:city,favorite:prev.favorite?.name===city.name?null:prev.favorite});},()=>{},{timeout:10000,maximumAge:60000});}).catch(()=>{});return()=>{active=false;};},[prefs.manual,lifecycle]);

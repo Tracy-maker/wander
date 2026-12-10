@@ -177,3 +177,23 @@ test('monthly calendar follows travel city, not favorite city, and persists afte
  await page.getByLabel('Find event city').fill('China');await page.getByRole('button',{name:'Find city'}).click();await page.locator('.ww-city-result').filter({hasText:'Dalian'}).getByRole('button',{name:'Add favorite city'}).click();await cal.getByText('Tokyo calendar event',{exact:true}).waitFor();
  await page.reload();await cal.getByRole('heading',{name:/^Tokyo events ·/}).waitFor();await cal.getByText('Tokyo calendar event',{exact:true}).waitFor();await cal.getByRole('button',{name:'Unsave Tokyo calendar event'}).waitFor();
  },{denied:true}));
+
+test('My Trip sends a city only to the explicitly opened tool',async()=>withPage(async page=>{
+ await page.goto(base+'/trip');
+ await page.getByLabel('Trip destination city').fill('Tokyo');
+ await page.getByRole('button',{name:'Find destination',exact:true}).click();
+ await page.getByRole('button',{name:'Tokyo',exact:true}).click();
+ await page.getByRole('link',{name:'Weather in Tokyo',exact:true}).click();
+ await page.getByRole('heading',{name:'Tokyo',exact:true}).waitFor();
+ const nav=page.getByRole('navigation',{name:'Main navigation'});
+ await nav.getByRole('link',{name:'Events',exact:true}).click();
+ await page.getByRole('heading',{name:/Melbourne events/}).waitFor();
+ await nav.getByRole('link',{name:'My trip',exact:true}).click();
+ await page.getByRole('link',{name:'Events in Tokyo',exact:true}).click();
+ await page.getByRole('heading',{name:/Tokyo events/}).waitFor();
+ await nav.getByRole('link',{name:'Events',exact:true}).click();
+ await page.getByRole('heading',{name:/Melbourne events/}).waitFor();
+ await nav.getByRole('link',{name:'My trip',exact:true}).click();
+ await page.getByRole('button',{name:'Clear destination',exact:true}).click();
+ assert.equal(await page.getByRole('link',{name:'Weather in Tokyo',exact:true}).count(),0);
+}));
