@@ -32,9 +32,27 @@ The [live site](https://wander-liard.vercel.app/) is the source of truth for wha
 - The currency page retrieves reference rates from [ExchangeRate-API](https://www.exchangerate-api.com/). It calculates the amount locally without sending the amount or selected pair to the rate provider. Banks and currency exchanges may offer a different rate or charge fees.
 - Pip sends chat content and relevant context to its model provider when used. Avoid entering personal, payment or reservation details. Free provider availability varies; manual planning still works if Pip cannot reply.
 
-## Development
+## Architecture
 
-**Stack:** React, JavaScript, React Router, Leaflet, Node.js, REST APIs and Vercel. The React app handles the UI and local trip data; the Node API coordinates destination data providers and optional Pip calls. Currency conversion uses reference rates fetched directly by the browser.
+**At a glance:** a React web app, a small set of Node.js API endpoints, and trip data saved in the browser. Vercel serves the app and runs the production API endpoints.
+
+```mermaid
+flowchart TD
+    U["Traveller"] --> UI["React UI · React Router · Leaflet maps"]
+    UI <-->|"Plans, favourites and expenses"| Local["Browser storage · localStorage"]
+    UI -->|"Forecast"| Weather["Open-Meteo"]
+    UI -->|"Reference rates only"| FX["ExchangeRate-API"]
+    UI -->|"Places, events and location lookup"| API["Node.js API · Vercel Functions in production"]
+    UI -->|"Optional Pip request"| API
+    API --> Data["Destination and location data providers"]
+    API -->|"Pip only"| AI["OpenRouter"]
+```
+
+- **Frontend:** React Router handles navigation and Leaflet renders maps. With the user's permission, the browser can look up what's nearby. Forecasts and reference exchange rates are fetched by the browser. Time-zone display and currency calculations also run there.
+- **Backend:** The Node.js API validates incoming requests and normalises data from external providers. For example, `/api/discover` and `/api/events` serve destination results, `/api/trip-location` helps determine the local currency, and `/api/travel-agent` contacts OpenRouter only when Pip is used. Local development uses `server/index.mjs`; Vercel serves the equivalent production handlers from `api/`.
+- **Storage:** My Trip saves favourites, itineraries and expenses in the current browser. There is no account or cloud sync for trip records. Manual planning doesn't depend on Pip.
+
+## Development
 
 | Directory | Responsibility |
 | --- | --- |
