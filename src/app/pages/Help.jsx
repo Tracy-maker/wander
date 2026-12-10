@@ -178,8 +178,13 @@ export default function Help(){
     </div>
     <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}>{s.short}</button>)}</nav>
    </div>
-   <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} aria-live="polite">
-    {stage.phase==='dock'&&<><p className="ww-story-eyebrow">The island trail</p><h2>Start at the dock</h2><p className="ww-story-intro">Pick any island, or start from the dock. The picture and guide open when you arrive.</p><button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button></>}
+   <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
+    {stage.phase==='dock'&&<div className="ww-dock-entry">
+     <p className="ww-story-eyebrow">The island trail</p>
+     <h2>Start at the dock</h2>
+     <p className="ww-story-intro">Pick an island or follow the trail. Each stop shows you one thing you can do with WanderWhiz.</p>
+     <button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button>
+    </div>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
     {landed&&<>
      <div className="ww-story-content">
