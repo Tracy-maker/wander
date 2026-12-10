@@ -31,66 +31,36 @@ function GuideIllustration({id,saved=false}){
 
 
 const stations=[
- {tool:'weather',short:'Cloudlook Isle',name:'Before you go',story:'You’re in Melbourne for the day. Check the forecast first so you know what to wear and whether to pack a jacket.',x:79,y:132},
- {tool:'food',short:'Picnic Grove',name:'Find lunch nearby',story:'Open Food, pick a cuisine, then save a place you’d like to try. You can find it again later without searching twice.',x:188,y:93},
- {tool:'events',short:'Lantern Bay',name:'Pick an afternoon event',story:'Tap a date in Events to see what’s on that day. Open Details to check the ticket price and timing.',x:298,y:158},
- {tool:'budget',short:'Journal Cove',name:'Keep the day in My Trip',story:'Open My Trip to see your saves. Add lunch to today’s spending and see how much of your budget is left.',x:414,y:108}
+ {tool:'weather',short:'Cloudlook Isle',name:'Before you go',story:'You’re in Melbourne for the day. Check the forecast first so you know what to wear and whether to pack a jacket.'},
+ {tool:'food',short:'Picnic Grove',name:'Find lunch nearby',story:'Open Food, pick a cuisine, then save a place you’d like to try. You can find it again later without searching twice.'},
+ {tool:'events',short:'Lantern Bay',name:'Pick an afternoon event',story:'Tap a date in Events to see what’s on that day. Open Details to check the ticket price and timing.'},
+ {tool:'budget',short:'Journal Cove',name:'Keep the day in My Trip',story:'Open My Trip to see your saves. Add lunch to today’s spending and see how much of your budget is left.'}
 ];
 
-function MapTree({x,y,kind='gum'}){
- return <g transform={'translate('+x+' '+y+')'}>
-  <path d="M0 2v-27m0 13 8-9m-8 14-6-8" fill="none" stroke="#806951" strokeWidth="3" strokeLinecap="round"/>
-  {kind==='willow'?<><path d="M-21-10q-3-16 8-23 14-9 27 1 9 6 8 23-4-4-6-12l-4 17-5-15-5 15-6-16-5 15-4-15Z" fill="#b9ce8f"/><path d="M-11-29q-6 6-6 16M-1-31q-4 9-4 17m12-16q4 8 4 17" stroke="#8dab75" strokeWidth="1.2" fill="none"/></>:kind==='pine'?<path d="M0-46l-13 18h5l-9 14h34L9-28h4Z" fill="#64917b"/>:<><ellipse cx="-9" cy="-26" rx="11" ry="7" fill="#9ab18b"/><ellipse cx="1" cy="-34" rx="11" ry="8" fill="#aac09a"/><ellipse cx="11" cy="-25" rx="11" ry="8" fill="#90aa89"/></>}
- </g>;
+const sceneArt=[
+ {position:'left top',alt:'A windy island lookout, clouds, birds and a weather station'},
+ {position:'right top',alt:'A food stall and picnic under a willow in a sunny garden'},
+ {position:'left bottom',alt:'Lanterns and a music stage at an evening market'},
+ {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'}
+];
+function JourneyScene({stop,label,name}){
+ const art=sceneArt[stop];
+ return <figure className="ww-big-scene" aria-label={label+' island'}>
+  <div className="ww-scene-field" key={stop} data-scene={stop+1} style={{'--scene-position':art.position}}>
+   <img className="ww-scene-atlas" src="/guide/island-scenes.png" alt={art.alt} fetchPriority="high"/>
+   <div className="ww-scene-caption"><b>{label}</b><small>{name}</small></div>
+   <svg className="ww-scene-traveler" viewBox="0 0 42 59" aria-hidden="true" focusable="false">
+    <ellipse cx="21" cy="54" rx="13" ry="3" fill="#314f42" opacity=".27"/>
+    <g className="ww-walk-steps" stroke="#3b524a" strokeWidth="3.5" strokeLinecap="round"><path d="m19 40-5 12m9-12 6 12" fill="none"/></g>
+    <path d="m14 27-7 10m19-10 10 7" stroke="#b47757" strokeWidth="3" strokeLinecap="round" fill="none"/>
+    <rect x="6" y="24" width="10" height="18" rx="4" fill="#ad5f49"/>
+    <path d="M14 26q7-7 14 0l3 17H11Z" fill="#526e53"/>
+    <circle cx="21" cy="17" r="8" fill="#f6c39b"/><path d="M12 15q9-12 18 0m-21 0h24" fill="#b38353" stroke="#b38353" strokeWidth="3" strokeLinecap="round"/>
+   </svg>
+  </div>
+ </figure>;
 }
-function MapFlowers({x,y}){
- return <g transform={'translate('+x+' '+y+')'}>{[0,11,21].map((n,i)=><g key={n} transform={'translate('+n+' '+(i%2?3:0)+')'}><path d="M0 6V0m0 5 3-2" stroke="#7c9b69" strokeWidth="1.2"/><circle r="2.7" fill={i===1?'#e6ac6e':'#d68f8c'}/><circle r=".75" fill="#fff3b6"/></g>)}</g>;
-}
-function JourneyMap({stop}){
- const place=stations[stop];
- const islands=[
-  {x:74,y:133,d:"M19 123C8 103 22 83 43 85c10-16 35-23 53-17 33-6 54 10 48 28 20 13 13 34-7 47-16 14-43 24-70 18-21 4-47-13-48-38Z",fill:"url(#ww-cloud-land)"},
-  {x:188,y:95,d:"M137 82c-6-21 10-34 29-31 9-18 38-23 58-10 26-6 46 10 45 31 11 18-5 42-30 45-16 17-40 18-61 8-21 4-41-11-41-43Z",fill:"url(#ww-picnic-land)"},
-  {x:299,y:159,d:"M241 148c-9-25 12-36 30-39 16-17 42-18 55-3 24-2 47 12 44 33 15 21-14 43-40 42-12 14-47 22-66 10-17-7-28-20-23-43Z",fill:"url(#ww-lantern-land)"},
-  {x:416,y:109,d:"M356 101c-10-21 12-37 27-38 16-16 41-20 58-8 25-5 54 12 49 38 11 16-5 41-30 42-24 16-51 18-69 6-22-2-38-18-35-40Z",fill:"url(#ww-cove-land)"}
- ];
- return <svg className="ww-journey-map" viewBox="0 0 508 226" aria-hidden="true" focusable="false">
-  <defs>
-   <linearGradient id="ww-sea" x2="1" y2="1"><stop stopColor="#e0eeeb"/><stop offset="1" stopColor="#c6e0dd"/></linearGradient>
-   <linearGradient id="ww-cloud-land" x2="0" y2="1"><stop stopColor="#d8e8ad"/><stop offset="1" stopColor="#b7d19c"/></linearGradient>
-   <linearGradient id="ww-picnic-land" x2="0" y2="1"><stop stopColor="#e5eab3"/><stop offset="1" stopColor="#b9d49c"/></linearGradient>
-   <linearGradient id="ww-lantern-land" x2="0" y2="1"><stop stopColor="#f8dfb3"/><stop offset="1" stopColor="#ddbb8e"/></linearGradient>
-   <linearGradient id="ww-cove-land" x2="0" y2="1"><stop stopColor="#dfedc4"/><stop offset="1" stopColor="#b0d0a9"/></linearGradient>
-   <pattern id="ww-map-grain" width="15" height="13" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".6" fill="#497b72" opacity=".17"/><circle cx="11" cy="9" r=".5" fill="#fff" opacity=".5"/></pattern>
-  </defs>
-  <rect width="508" height="226" rx="24" fill="url(#ww-sea)"/>
-  <path d="M1 42q23-11 52 0m393 128q27-12 58 0M21 194q19-7 40 0m111-45q20-7 41 0m94-107q17-6 33 0m19 158q22-8 44 0" fill="none" stroke="#f4fbef" strokeWidth="2" strokeLinecap="round"/>
-  <circle cx="417" cy="31" r="14" fill="#f7d899"/><path d="M54 39c6-9 18-9 25 0m-9-13c6-9 18-9 25 0m370 15c5-7 13-7 18 0" fill="none" stroke="#618c89" strokeWidth="1.5" strokeLinecap="round"/>
-  {islands.map((isle,i)=><g key={i} data-island={i+1}>
-   <path d={isle.d} transform="translate(0 4)" fill="#75aaa2" opacity=".16"/>
-   <path d={isle.d} fill={isle.fill}/>
-   <path d={isle.d} fill="url(#ww-map-grain)"/>
-  </g>)}
-  <path d="M77 132Q109 127 147 103T188 93Q211 89 245 127T298 158Q339 156 376 126T414 108" fill="none" stroke="#f5e8c2" strokeWidth="7" strokeLinecap="round"/>
-  <path d="M77 132Q109 127 147 103T188 93Q211 89 245 127T298 158Q339 156 376 126T414 108" fill="none" stroke="#ae9981" strokeWidth="2" strokeDasharray="1 6" strokeLinecap="round"/>
-  <g fill="#b09c74" opacity=".85"><ellipse cx="45" cy="140" rx="6" ry="3"/><ellipse cx="53" cy="144" rx="4" ry="2"/><ellipse cx="210" cy="117" rx="6" ry="3"/><ellipse cx="349" cy="157" rx="4" ry="2"/><ellipse cx="450" cy="129" rx="7" ry="3"/></g>
-  <MapTree x={40} y={121}/><MapTree x={110} y={104} kind="pine"/><MapTree x={160} y={87} kind="willow"/><MapTree x={236} y={80}/><MapTree x={270} y={151}/><MapTree x={337} y={151} kind="pine"/><MapTree x={387} y={109} kind="willow"/><MapTree x={471} y={104}/>
-  <MapFlowers x={55} y={151}/><MapFlowers x={176} y={111}/><MapFlowers x={282} y={180}/><MapFlowers x={423} y={133}/>
-  <path d="M35 89q0-7 9-8 3-8 12-5 8-2 14 5 8 0 8 7Z" fill="#fffdf2"/>
-  <g transform="translate(214 76)"><path d="m-19 6 9-12L5 1-4 13Z" fill="#f8ead4" stroke="#d49b80"/><path d="m-16 3 16 7m-12-12 15 6m-19 3 9-12m-1 16 9-13" stroke="#d18c7b" strokeWidth=".7"/><ellipse cx="14" cy="2" rx="7" ry="4.5" fill="#bba28b"/><circle cx="20" cy="-2" r="4" fill="#bba28b"/><ellipse cx="18" cy="-7" rx="1.7" ry="5" fill="#bba28b"/><ellipse cx="22" cy="-7" rx="1.7" ry="5" fill="#bba28b"/><circle cx="22" cy="-2" r=".7" fill="#554c42"/><circle cx="7" cy="3" r="2.5" fill="#fff4e4"/></g>
-  <g transform="translate(312 129)"><path d="M-18 4h35v16h-35Z" fill="#ffffeb" stroke="#98755f"/><path d="m-22 5 8-12h25l9 12Z" fill="#ce8070"/><path d="m-14-7-3 12m12-12-1 12M4-7l2 12m4-12 6 12" stroke="#f7dac0" strokeWidth="2.8"/><path d="M-26-15q23 12 49-1" fill="none" stroke="#a47d59"/><path d="m-20-13 3 8 5-6m8 1 5 7 4-7m7-1 6 5 2-8" fill="#d09a54"/></g>
-  <g transform="translate(447 102)"><path d="m-12-7 12 3 12-3v17L0 13l-12-3Z" fill="#fff8df" stroke="#8d9d72" strokeWidth="1.2"/><path d="M0-3v15m-8-12 5 1m6 0 5-1" stroke="#a39072" strokeWidth="1.1"/><path d="M-30 8q12 4 17-7-1 11-14 14Z" fill="#d7a37d"/><ellipse cx="-20" cy="5" rx="7" ry="6" fill="#c68e67"/><circle cx="-15" cy="-1" r="4" fill="#c68e67"/><path d="m-17-4 1-6 3 6m-1 0 3-5 1 6" fill="#c68e67"/><circle cx="-13.5" cy="-.8" r=".7" fill="#554c42"/></g>
-  {stations.map((s,i)=><g key={s.tool}><circle cx={s.x} cy={s.y} r={i===stop?10:8} fill={i===stop?'#28665c':'#faf4dc'}/><text x={s.x} y={s.y+3.6} textAnchor="middle" fontSize="10" fontWeight="700" fill={i===stop?'#fff':'#28665c'}>{i+1}</text></g>)}
-  <g className="ww-journey-walker" style={{transform:'translate('+place.x+'px,'+(place.y-11)+'px)'}}>
-   <ellipse cy="1" rx="12" ry="3" fill="#476f62" opacity=".35"/>
-   <g key={stop} className="ww-walk-steps" stroke="#39564a" strokeWidth="3" strokeLinecap="round"><path d="M-2-12-6-1m9-11L8-1" fill="none"/></g>
-   <path d="M-7-23-12-15m17-9 9 7" stroke="#cb997a" strokeWidth="3" strokeLinecap="round" fill="none"/>
-   <rect x="-13" y="-28" width="8" height="14" rx="3" fill="#cc846e"/>
-   <path d="M-6-27q6-4 12 0l3 15H-9Z" fill="#647c58"/>
-   <circle cy="-34" r="7" fill="#edbc91"/><path d="M-8-36q8-9 16 0m-19 0H11" fill="#bf8c48" stroke="#bf8c48" strokeWidth="2.5" strokeLinecap="round"/>
-  </g>
- </svg>;
-}
+
 export default function Help(){
  const [active,setActive]=useState('food'),[practiceSaved,setPracticeSaved]=useState(false),[stop,setStop]=useState(0),[expanded,setExpanded]=useState(false);
  const station=stations[stop],stationGuide=guides.find(g=>g.id===station.tool);
@@ -101,8 +71,8 @@ export default function Help(){
   </div></header>
   <section className="ww-journey" aria-label="The island trail">
    <div>
-    <JourneyMap stop={stop}/>
-    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={stop===i?'step':undefined} onClick={()=>setStop(i)}><b>{i+1}</b> {s.short}</button>)}</nav>
+    <JourneyScene stop={stop} label={stationGuide.label} name={station.short}/>
+    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={stop===i?'step':undefined} onClick={()=>setStop(i)}><b>{i+1}</b> {guides.find(g=>g.id===s.tool).label}</button>)}</nav>
    </div>
    <div className="ww-journey-story">
     <p className="ww-kicker">ISLAND TRAIL · STOP {stop+1} OF {stations.length}</p>
