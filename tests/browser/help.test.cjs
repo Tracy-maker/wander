@@ -7,13 +7,25 @@ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Test
 test('Quick Start reveals one island only after arrival and folds it before travel',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:390,height:840}});
+  const page=await browser.newPage({viewport:{width:1120,height:940}});
   await page.goto(base);
-  await page.getByRole('link',{name:'New here? Start here',exact:true}).click();
+  fs.mkdirSync('test-reports/screenshots',{recursive:true});
+  const actions=page.locator('.ww-home-actions');
+  const explore=actions.getByRole('link',{name:/Start exploring/}), guide=actions.getByRole('link',{name:'Quick start guide',exact:true});
+  assert.equal(await explore.getAttribute('href'),'/maps');
+  assert.equal(await guide.getAttribute('href'),'/help');
+  const [first,second]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
+  assert.ok(second.x>first.x+first.width&&Math.abs(first.y-second.y)<4);
+  await page.locator('.ww-home-hero').screenshot({path:'test-reports/screenshots/quick-start-home-desktop.png',animations:'disabled'});
+  await guide.click();
   const journey=page.getByRole('region',{name:'The island trail'}),stops=journey.getByRole('navigation',{name:'Journey stops'});
   await journey.getByRole('heading',{name:'Start at the dock',exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   assert.equal(await journey.getByText('Events',{exact:true}).count(),0);
+  await journey.locator('.ww-trail-stage').screenshot({path:'test-reports/screenshots/quick-start-map-desktop.png',animations:'disabled'});
+  await page.setViewportSize({width:390,height:840});
+  const mobileMap=await journey.locator('.ww-trail-stage').boundingBox(), mobileStory=await journey.locator('.ww-journey-story').boundingBox();
+  assert.ok(mobileStory.y>mobileMap.y+mobileMap.height);
   await journey.getByRole('button',{name:'Start the trail'}).click();
   await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
@@ -35,8 +47,9 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await journey.getByRole('heading',{name:'Pick an afternoon event',exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelector('.ww-scene-atlas')?.naturalWidth>0&&document.querySelector('.ww-scene-traveler-art')?.naturalWidth>0);
   assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
-  fs.mkdirSync('test-reports/screenshots',{recursive:true});
   await page.setViewportSize({width:1120,height:940});
+  const desktopScene=await journey.locator('.ww-trail-stage').boundingBox(), desktopStory=await journey.locator('.ww-journey-story').boundingBox();
+  assert.ok(desktopStory.x>desktopScene.x+desktopScene.width);
   await page.locator('.ww-quick-start').screenshot({path:'test-reports/screenshots/quick-start-events-desktop.png',animations:'disabled'});
   await stops.getByRole('button',{name:/Island 4/}).click();
   await journey.getByRole('heading',{name:'Keep the day in My Trip',exact:true}).waitFor();
