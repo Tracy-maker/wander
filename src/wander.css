@@ -253,8 +253,8 @@
 .ww-pip-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:16px 0;text-align:center}.ww-pip-calendar>small{color:var(--ww-muted);font-size:12px}.ww-pip-calendar button{min-height:48px;border:1px solid var(--ww-line);border-radius:10px;background:#e5efe8;color:var(--ww-teal);font-weight:650}.ww-pip-calendar button small{display:block;font-size:10px}.ww-pip-calendar button:disabled{background:#fafbf7;opacity:.65;color:var(--ww-muted)}.ww-pip-calendar button[aria-pressed=true],.ww-trip-panel .ww-chips button[aria-pressed=true]{background:var(--ww-teal);color:white}.ww-trip-panel:has(.ww-pip-calendar){margin:16px 0}.ww-search form input,.ww-search form button{font-size:14px}.ww-explore .ww-place-list h2{font-size:20px;letter-spacing:-.3px;color:var(--ww-dark)}.ww-explore .ww-place-list>p{font-size:13px;color:var(--ww-muted)}
 
 /* Homepage actions: keep exploration primary and the guide easy to find. */
-.ww-home-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
-.ww-home-actions .ww-hero-button,.ww-home-quick-start{min-height:44px}
-.ww-home-quick-start{display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.72);border-radius:999px;background:#173d40;color:#fff;padding:10px 17px;font-weight:700;text-decoration:none;line-height:1.25}
+.ww-home-actions{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px 12px}
+.ww-home-actions .ww-hero-button,.ww-home-actions .ww-home-quick-start{box-sizing:border-box;display:inline-flex;flex:0 0 11.5rem;max-width:100%;min-height:48px;align-items:center;justify-content:center;gap:8px;padding:12px 13px;border:1px solid transparent;border-radius:999px;font-size:1rem;font-weight:750;line-height:1.25;text-align:center;text-decoration:none;white-space:normal}
+.ww-home-actions .ww-home-quick-start{border-color:rgba(255,255,255,.72);background:#173d40;color:#fff}
 .ww-home-quick-start:hover{background:#285355;color:#fff}
 .ww-home-quick-start:focus-visible,.ww-home-actions .ww-hero-button:focus-visible{outline:2px solid #fff;outline-offset:3px}
