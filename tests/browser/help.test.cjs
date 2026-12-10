@@ -35,8 +35,14 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.ok(mobileStory.y>mobileMap.y+mobileMap.height);
   await journey.getByRole('button',{name:'Start the trail'}).click();
   await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
+  const boots=journey.locator('.ww-hiker-boot');
+  assert.equal(await boots.count(),2);
+  const beforeSteps=await boots.evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).transform));
+  await page.waitForFunction(previous=>Array.from(document.querySelectorAll('.ww-hiker-boot')).every((el,i)=>getComputedStyle(el).transform!==previous[i]),beforeSteps);
+  assert.notEqual(...await boots.evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).transform)));
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   await journey.getByRole('heading',{name:'Before you go',exact:true}).waitFor();
+  assert.equal(await boots.count(),0);
   await journey.getByRole('img',{name:/windy island/}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),1);
   await journey.getByRole('button',{name:'Next stop'}).click();
