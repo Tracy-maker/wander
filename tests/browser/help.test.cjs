@@ -126,3 +126,23 @@ test('My Trip offers self-planning or an optional Pip draft',async()=>{
   await page.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
  }finally{await browser.close()}
 });
+
+test('All four right-side guides fit without a scrollbar at normal desktop sizes',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:900,height:900}});
+  await page.goto(base+'/help');
+  const journey=page.getByRole('region',{name:'The island trail'});
+  const guide=journey.locator('.ww-story-content');
+  for (const [isle,title] of [['Cloudwatch Isle','Check the weather'],['Willowmere','Find lunch nearby'],['Lantern Bay','Find an event'],['Wisteria Cove','Plan in My Trip']]){
+   await journey.getByRole('button',{name:isle,exact:true}).click();
+   await journey.getByRole('heading',{name:title,exact:true}).waitFor();
+   for(const width of [900,1024,1120]){
+    await page.setViewportSize({width,height:900});
+    const [scroll,client]=await guide.evaluate(el=>[el.scrollHeight,el.clientHeight]);
+    assert.ok(scroll<=client+1,isle+' at '+width+'px: '+scroll+' > '+client);
+   }
+   await page.setViewportSize({width:900,height:900});
+  }
+ }finally{await browser.close();}
+});
