@@ -5,14 +5,14 @@ const demo={id:'preview',destination:'Sydney',currency:'AUD',budget:500,days:[{d
 
 export default function PipItinerary(){
  const {id}=useParams(),preview=id==='preview';
- const [plans,setPlans]=useState(()=>preview?[{...demo,name:'Sydney Seafood Adventure',startDate:localDate(),accommodation:'Sydney CBD (sample)',transport:'Walking and public transport (sample)',conversation:[{role:'You',text:'Plan a three-day seafood adventure in Sydney.'},{role:'Pip',text:'Here is a sample itinerary; travel times and availability need confirmation.'}]}]:readItineraries(window.localStorage));
+ const [plans,setPlans]=useState(()=>preview?[{...demo,name:'Sydney Seafood Adventure',startDate:localDate(),accommodation:'Sydney CBD (sample)',transport:'Walking and public transport (sample)',conversation:[{role:'You',text:'Plan a three-day seafood adventure in Sydney.'},{role:'Pip',text:'Here is a sample itinerary; travel times and availability need confirmation.'}]}]:readItineraries());
  const [selected,setSelected]=useState(id),[day,setDay]=useState(0),[error,setError]=useState('');
- const plan=plans.find(p=>p.id===selected)||plans[0];
+ const plan=plans.find(p=>p.id===selected);
  if(!plan)return <Navigate to="/trip" replace/>;
  const start=plan.startDate||localDate(),date=tripDate(start,day),t=itineraryTotals(plan),money=n=>plan.currency+' '+n.toLocaleString(undefined,{maximumFractionDigits:2});
  const active=plan.days[day]||plan.days[0],daily=active.items.reduce((s,a)=>s+(a.estimate??0),0);
  function edit(patch){try{const next=preview?{...plan,...patch}:updateItinerary(window.localStorage,plan.id,patch);setPlans(old=>old.map(p=>p.id===plan.id?next:p));setError('');}catch(e){setError(e.message);}}
- function remove(){if(!window.confirm('Delete this trip?'))return;try{if(!preview)deleteItinerary(window.localStorage,plan.id);setPlans(old=>old.filter(p=>p.id!==plan.id));setDay(0);}catch(e){setError(e.message);}}
+ function remove(){if(!window.confirm('Delete this trip?'))return;try{if(!preview)deleteItinerary(window.localStorage,plan.id);const remaining=plans.filter(p=>p.id!==plan.id);setPlans(remaining);setSelected(remaining[0]?.id);setDay(0);}catch(e){setError(e.message);}}
  const [year,month]=date.split('-').map(Number),first=new Date(Date.UTC(year,month-1,1)),offset=(first.getUTCDay()+6)%7,count=new Date(Date.UTC(year,month,0)).getUTCDate();
  const dates=plan.days.map((_,i)=>tripDate(start,i));
  return <main className="ww-page"><div className="ww-shell"><Link to="/trip">← My Trip</Link><header className="ww-heading"><div><span className="ww-kicker">YOUR ADVENTURE WITH PIP</span><h1>My Trips with Pip</h1><p>{plans.length}/3 saved plans · {preview?'Sample data only; no AI request or storage writes.':'Choose a plan and explore your days.'}</p></div></header>

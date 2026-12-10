@@ -47,3 +47,11 @@ test('event aggregation retains later dates after a busy first day and removes d
  assert.equal(r.total,46);assert.equal(r.events.length,46);assert.equal(r.events.at(-1).id,'b');assert.equal(r.truncated,false);
  const bounded=collectEvents([...rows,later],30);assert.equal(bounded.events.length,30);assert.equal(bounded.total,46);assert.equal(bounded.truncated,true);assert.ok(bounded.events.some(e=>e.id==='b'));
 });
+
+test('event dedup retains different listings that share a title or venue website',()=>{
+ const event={id:'a',title:'Open Mic',start:'2026-12-12',venue:'North Hall',url:'https://example.com/calendar'};
+ const differentVenue={...event,id:'b',venue:'South Hall'};
+ const differentShow={...event,id:'c',title:'Jazz Night'};
+ const duplicate={...event,id:'d',title:'  OPEN  MIC  ',venue:'north hall ',url:'https://example.org/show'};
+ assert.deepEqual(collectEvents([event,differentVenue,differentShow,duplicate]).events.map(e=>e.id).sort(),['a','b','c']);
+});
