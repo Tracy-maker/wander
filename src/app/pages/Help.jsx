@@ -72,6 +72,21 @@ function walkingRoute(start,end){
  return legs.slice(start,end).flatMap((leg,i)=>i?leg.slice(1):leg);
 }
 
+function WalkingTraveler({back}){
+ return <svg className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} viewBox="0 0 1024 1536" aria-hidden="true" focusable="false">
+  <defs>
+   <clipPath id="ww-hiker-torso"><path d="M0 0H1024V955H668L631 904 599 834 509 857 342 872 299 949H0Z"/></clipPath>
+   <clipPath id="ww-hiker-rear"><path d="M331 830L484 850 485 958 441 1060 403 1143 324 1224 275 1320 327 1420 325 1536H50V1271L139 1171 236 1031 293 921Z"/></clipPath>
+   <clipPath id="ww-hiker-front"><path d="M391 821L567 810 612 871 657 968 705 1111 775 1230 833 1314 975 1332 982 1536H624L590 1403 539 1305 473 1144 423 1014 373 895Z"/></clipPath>
+  </defs>
+  <g className="ww-hiker-bob">
+   <g className="ww-hiker-boot ww-hiker-boot-rear" clipPath="url(#ww-hiker-rear)"><image href="/guide/traveler.png" width="1024" height="1536"/></g>
+   <g className="ww-hiker-boot ww-hiker-boot-front" clipPath="url(#ww-hiker-front)"><image href="/guide/traveler.png" width="1024" height="1536"/></g>
+   <image href="/guide/traveler.png" width="1024" height="1536" clipPath="url(#ww-hiker-torso)"/>
+  </g>
+ </svg>;
+}
+
 function TrailOverview({stage,visited}){
  const from=points[stage.at+1];
  const moving=stage.phase==='walking';
@@ -98,7 +113,10 @@ function TrailOverview({stage,visited}){
     <text y="4" textAnchor="middle" fontSize="11" fontWeight="750" fill={visited.includes(i)||i===stage.to?'white':stopColors[i]}>{i+1}</text>
    </g>)}
   </svg>
-  <img ref={traveler} className="ww-map-hiker" src="/guide/traveler.png" alt="" draggable={false} style={{'--from-x':from.x+'%','--from-y':from.y+'%'}}/>
+  <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={{'--from-x':from.x+'%','--from-y':from.y+'%'}}>
+   <div className="ww-hiker-shadow"/>
+   {moving?<WalkingTraveler back={stage.to<stage.at}/>:<img src="/guide/traveler.png" alt="" draggable={false}/>}
+  </div>
  </div>;
 }
 
