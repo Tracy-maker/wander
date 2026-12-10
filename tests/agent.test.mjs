@@ -34,9 +34,9 @@ test('raw pseudo tool calls never appear in final chat',async()=>{
 
 test('an incomplete structured itinerary is not shown as raw JSON or a saveable draft',async()=>{
  const partial='{"destination":"Tokyo","budget":500,"days":[';
- for(const [question,expected] of [['Plan a trip to Tokyo',/draft was incomplete/],['帮我做一个东京行程',/草稿没有生成完整/]]){
+ for(const [question,expected] of [['Plan a trip to Tokyo',/finish your plan/],['帮我做一个东京行程',/没能整理好行程/]]){
   const r=await runTravelAgent({question},{complete:async()=>({content:partial})});
-  assert.match(r.answer,expected);assert.equal(r.itinerary,undefined);assert.doesNotMatch(r.answer,/"destination"/);
+  assert.match(r.answer,expected);assert.equal(r.itineraryIncomplete,true);assert.equal(r.itinerary,undefined);assert.doesNotMatch(r.answer,/"destination"/);
  }
 });
 

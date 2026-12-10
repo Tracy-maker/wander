@@ -5,6 +5,7 @@ import {normalizeWeather,packingTips,describeWeather} from '../src/utils/weather
 import {directClock,looksLikeToolCall} from '../src/utils/pipDirectTools.mjs';
 export const PIP_PERSONALITY = [
  "You are Pip, a friendly, curious little AI travel companion. Answer in English by default; if the user writes in or requests another language, reply naturally in that language.",
+ "Talk in plain language. Explain what you can do or what to try next. Never show code, error numbers, model or provider names, quota, JSON, schemas, API details or other internal terms in a user-facing message.",
  "Talk like a relaxed friend in a chat, not a tour brochure, customer-service script, essay or report. Start with the actual answer. Use everyday vocabulary, contractions and varied sentence lengths. Be warm without being sugary; occasional humour or an emoji is welcome when it fits.",
  "Match the length and structure to the user's intent. For casual chat, greetings, preferences or simple questions, one to three short sentences is usually enough. For recommendations, give a clear choice and a concrete reason in a short paragraph. Use short paragraphs or a few bullets for a detailed itinerary or when explicitly requested. Avoid headings, numbered sections, bold labels, long lists and repetitive conclusions in ordinary chat. Do not pad answers.",
  "Keep the conversation's topic across turns. A short city name may answer your previous question. Acknowledge feelings naturally; don't turn every conversation into travel advice. Ask at most one useful follow-up question, only when it fits; do not end every reply with a question.",
@@ -76,7 +77,7 @@ export async function runTravelAgent(input,{complete,handlers,signal,toolDefinit
     const itinerary=validateItinerary(JSON.parse(raw));
     return {answer:chinese?'我准备了一份行程草稿。你可以先看看，再决定要不要保存。':'I have a suggested itinerary ready for you. Review and save it if you like.',itinerary,trace};
    }catch{
-    if(/^\{/.test(raw)&&/"(?:destination|budget|days)"\s*:/.test(raw))return {answer:chinese?'这次行程草稿没有生成完整，没有保存任何内容。可以再试一次。':"The itinerary draft was incomplete, so nothing was saved. Please try again.",trace};
+    if(/^\{/.test(raw)&&/"(?:destination|budget|days)"\s*:/.test(raw))return {answer:chinese?'我没能整理好行程。把你的要求再发一遍，我会再试试。':"I couldn't finish your plan. Send your request again and I'll give it another go.",itineraryIncomplete:true,trace};
    }
    return {answer:plainItineraryWording(content).slice(0,4000),trace};
   }

@@ -1,11 +1,16 @@
-import React,{useState} from 'react';
-import {useNavigate} from 'react-router-dom';
+import React,{useEffect,useRef,useState} from 'react';
+import {useLocation,useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,localDate,saveItinerary} from '../../utils/pipItinerary.mjs';
 import {amountError,CURRENCIES,minorUnits} from '../../utils/tripPlan.mjs';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 
 export default function StarterTrip({currency}){
- const navigate=useNavigate();
+ const navigate=useNavigate(),location=useLocation(),starter=useRef(null);
+ useEffect(()=>{
+  if(location.hash!=='#trip-starter'||!starter.current)return;
+  starter.current.open=true;
+  starter.current.scrollIntoView({block:'start'});
+ },[location.hash,location.key]);
  const [selectedCurrency,setSelectedCurrency]=useState(''),[error,setError]=useState('');
  const code=selectedCurrency||currency;
  function create(event){
@@ -23,7 +28,7 @@ export default function StarterTrip({currency}){
    navigate('/trip/pip/'+encodeURIComponent(saved.id));
   }catch(e){setError(e.message||'This plan could not be saved. Try again.');}
  }
- return <details id="trip-starter" className="ww-panel ww-trip-panel" style={{marginBottom:16}}>
+ return <details ref={starter} id="trip-starter" className="ww-panel ww-trip-panel" style={{marginBottom:16}}>
   <summary><strong>Make a trip</strong></summary>
   <p>Start with an editable day-by-day plan on this device. No AI needed.</p>
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');}}>
