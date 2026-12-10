@@ -88,8 +88,8 @@
 @keyframes ww-map-travel{to{left:var(--to-x);top:var(--to-y)}}
 .ww-scene-revealing{animation:ww-island-open var(--reveal-ms) cubic-bezier(.32,.62,.3,1) both}
 .ww-scene-folding{animation:ww-island-close var(--fold-ms) ease both}
-@keyframes ww-island-open{from{clip-path:circle(0% at var(--focus-x) var(--focus-y))}to{clip-path:circle(150% at var(--focus-x) var(--focus-y))}}
-@keyframes ww-island-close{from{clip-path:circle(150% at var(--focus-x) var(--focus-y))}to{clip-path:circle(0% at var(--focus-x) var(--focus-y))}}
+@keyframes ww-island-open{from{opacity:0}to{opacity:1}}
+@keyframes ww-island-close{from{opacity:1}to{opacity:0}}
 .ww-landing-steps{margin:8px 0 10px;padding-inline-start:20px}
 .ww-landing-steps li{padding:2px 0}
 .ww-journey-stops button:disabled:not([aria-current="step"]){opacity:.62}
@@ -156,7 +156,7 @@
 /* Keep the layout still while the reveal animates inside the illustration. */
 html:has(.ww-quick-start){scrollbar-gutter:stable}
 .ww-journey{overflow-anchor:none}
-.ww-scene-landed{clip-path:circle(150% at var(--focus-x) var(--focus-y))}
+.ww-scene-layer{clip-path:none;transform:none}
 .ww-journey-copy,.ww-journey-visual{min-width:0}
 
 @media(min-width:900px){
