@@ -41,3 +41,10 @@
 
 /* Keep the footer in line with pagination without stretching the calendar surface. */
 @media(min-width:851px){.ww-events .ww-month-left{padding-bottom:15px}}
+
+/* Fill available height with the weeks, not an empty space below the calendar. */
+@media(min-width:851px){
+ .ww-events .ww-month-picker{display:flex;flex:1 0 auto;flex-direction:column}
+ .ww-events .ww-month-picker .ww-month-grid{flex:1 0 auto;grid-template-rows:auto;grid-auto-rows:minmax(44px,1fr)}
+ .ww-events .ww-month-note{margin-top:0}
+}

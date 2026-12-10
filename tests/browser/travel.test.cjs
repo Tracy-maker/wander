@@ -184,6 +184,8 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),4);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 4',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),4);if(width>850){
  const guide=await cal.locator('.ww-month-guide').boundingBox();
  const pager=await cal.getByRole('button',{name:'Previous daily events'}).boundingBox();
+ const picker=await cal.locator('.ww-month-picker').boundingBox(), note=await cal.locator('.ww-month-note').boundingBox();
+ assert.ok(note.y-(picker.y+picker.height)<=16,'the calendar fills the column without a large gap below it');
  assert.ok(Math.abs((guide.y+guide.height/2)-(pager.y+pager.height/2))<=3,'the guide and event pagination share a bottom row');
  }await cal.getByLabel('Daily admission').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();if(width>850)assert.ok(right.x>left.x&&right.width>left.width);else assert.ok(right.y>left.y);await capture(page,'calendar-compact-'+width);
  },{width});});
