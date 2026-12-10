@@ -1,3 +1,5 @@
+import {useLocation} from 'react-router-dom';
+import {destinationForTool} from '../../utils/tripDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React,{useEffect,useRef,useState} from 'react';
 import {DEFAULT_CENTER,coordinate} from '../../utils/mapData.mjs';
@@ -9,7 +11,8 @@ import '../../wander.css';
 const initial={...DEFAULT_CENTER,label:'Melbourne, Australia'};
 const value=(n,suffix='')=>n===null||n===undefined?'—':`${Math.round(n)}${suffix}`;
 export default function Weather(){
- const [location,setLocation]=useState(initial),[weather,setWeather]=useState(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(true),[query,setQuery]=useState(''),[results,setResults]=useState([]),[searching,setSearching]=useState(false);
+ const {pathname,state}=useLocation();
+ const [location,setLocation]=useState(()=>{const city=destinationForTool(pathname,state);return city?{...city,label:city.name}:initial;}),[weather,setWeather]=useState(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(true),[query,setQuery]=useState(''),[results,setResults]=useState([]),[searching,setSearching]=useState(false);
  const lifecycle=useRef({geo:0,search:null,live:true}).current;
  useEffect(()=>{lifecycle.live=true;return()=>{lifecycle.live=false;lifecycle.geo++;lifecycle.search?.abort();};},[lifecycle]);
  useEffect(()=>{const c=new AbortController();const timeout=setTimeout(()=>c.abort('timeout'),15000);setBusy(true);setError('');setWeather(null);fetchWeather(location,c.signal).then(w=>{if(!c.signal.aborted)setWeather(w);}).catch(e=>{if(!c.signal.aborted||c.signal.reason==='timeout')setError(c.signal.reason==='timeout'?'The forecast is taking longer than usual. Please try again.':'We couldn’t load the latest forecast. Please try again.');}).finally(()=>{clearTimeout(timeout);if(!c.signal.aborted||c.signal.reason==='timeout')setBusy(false);});return()=>{clearTimeout(timeout);c.abort();};},[location]);
