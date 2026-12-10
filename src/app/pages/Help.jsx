@@ -31,10 +31,10 @@ function GuideIllustration({id,saved=false}){
 
 
 const stations=[
- {tool:'weather',short:'Cloudlook Isle',name:'Before you go',story:'You’re in Melbourne for the day. Check the forecast first so you know what to wear and whether to pack a jacket.'},
- {tool:'food',short:'Picnic Grove',name:'Find lunch nearby',story:'Open Food, pick a cuisine, then save a place you’d like to try. You can find it again later without searching twice.'},
+ {tool:'weather',short:'Cloudwatch Isle',name:'Before you go',story:'You’re in Melbourne for the day. Check the forecast first so you know what to wear and whether to pack a jacket.'},
+ {tool:'food',short:'Willowmere',name:'Find lunch nearby',story:'Open Food, pick a cuisine, then save a place you’d like to try. You can find it again later without searching twice.'},
  {tool:'events',short:'Lantern Bay',name:'Pick an afternoon event',story:'Tap a date in Events to see what’s on that day. Open Details to check the ticket price and timing.'},
- {tool:'budget',short:'Journal Cove',name:'Keep the day in My Trip',story:'Open My Trip to see your saves. Add lunch to today’s spending and see how much of your budget is left.'}
+ {tool:'budget',short:'Wisteria Cove',name:'Keep the day in My Trip',story:'Open My Trip to see your saves. Add lunch to today’s spending and see how much of your budget is left.'}
 ];
 
 const sceneArt=[
@@ -110,7 +110,12 @@ function TrailOverview({stage,visited}){
    {points.slice(1).map((p,i)=><g key={i} transform={`translate(${p.x*6} ${p.y*4})`}>
     {(i===stage.at||i===stage.to)&&<circle r="17" fill="#fff9e4" opacity=".66"/>}
     <circle r="11" fill={visited.includes(i)||i===stage.to?stopColors[i]:'#fffae6'} stroke={stopColors[i]} strokeWidth="2"/>
-    <text y="4" textAnchor="middle" fontSize="11" fontWeight="750" fill={visited.includes(i)||i===stage.to?'white':stopColors[i]}>{i+1}</text>
+    <g stroke={visited.includes(i)||i===stage.to?'white':stopColors[i]} fill="none" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+     {i===0&&<><circle r="3"/><path d="M0-7v1m0 12v1M-7 0h1m12 0h1M-5-5l1 1m8 8 1 1m0-10-1 1m-8 8-1 1"/></>}
+     {i===1&&<><path d="M-6 0H6L4 5h-8L-6 0Zm2 0 2-4m6 4-2-4M0 1v2"/></>}
+     {i===2&&<><rect x="-4" y="-4" width="8" height="8" rx="2"/><path d="M0-7v3m0 8v2m-1-9v6m2-6v6"/></>}
+     {i===3&&<><path d="M0 5c-2-2-4-2-6-2v-8c2 0 4 .2 6 2 2-1.8 4-2 6-2v8c-2 0-4 0-6 2Zm0 0v-8"/></>}
+    </g>
    </g>)}
   </svg>
   <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={{'--from-x':from.x+'%','--from-y':from.y+'%'}}>
@@ -158,13 +163,13 @@ export default function Help(){
      <TrailOverview stage={stage} visited={visited}/>
      {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide.label} name={station.short}/></div>}
     </div>
-    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}><b>{i+1}</b> {visited.includes(i)?guides.find(g=>g.id===s.tool).label:'Island '+(i+1)}</button>)}</nav>
+    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}>{s.short}</button>)}</nav>
    </div>
    <div className="ww-journey-story" aria-live="polite">
     {stage.phase==='dock'&&<><h2>Start at the dock</h2><p>Pick an island or start with the first. The picture and guide open when you arrive.</p><button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button></>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
     {landed&&<>
-     <p className="ww-kicker">ISLAND TRAIL · STOP {stop+1} OF {stations.length} · {stationGuide.label}</p>
+     <p className="ww-kicker">{station.short} · {stationGuide.label}</p>
      <h2>{station.name}</h2><p>{station.story}</p>
      <ol className="ww-landing-steps">{stationGuide.steps.map(step=><li key={step}>{step}</li>)}</ol>
      <div className="ww-journey-links"><Link to={stationGuide.to}>{stationGuide.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
