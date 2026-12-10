@@ -1,0 +1,14 @@
+.ww-trip-section-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 23px}
+.ww-trip-section-nav a{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:50px;min-width:0;padding:8px 12px;border:1px solid var(--ww-line);border-radius:12px;background:#fff;color:var(--ww-ink);text-decoration:none;overflow-wrap:anywhere}
+.ww-trip-section-nav a:hover{border-color:var(--ww-teal);background:#f0f6ef}
+.ww-trip-section-nav a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
+.ww-trip-section-nav strong{font-size:.94rem;line-height:1.15}
+.ww-trip-section-nav small{color:var(--ww-muted);font-size:.8rem}
+.ww-trip-overview :is(#trip-plans,#trip-favorites,#trip-spending){scroll-margin-top:110px;min-width:0}
+.ww-trip-overview :is(#trip-plans-title,#trip-spending-title){margin:0 0 10px;font-size:clamp(1.15rem,2.1vw,1.42rem);line-height:1.2;color:var(--ww-ink)}
+.ww-trip-overview #trip-plans{margin:0 0 19px}
+.ww-trip-overview #trip-spending{grid-column:2/-1;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px 14px;align-items:start}
+.ww-trip-overview #trip-spending>*{min-width:0}
+.ww-trip-overview #trip-spending-title,.ww-trip-spending-note{grid-column:1/-1;margin:0}
+@media(max-width:1150px){.ww-trip-overview #trip-spending{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.ww-trip-overview #trip-spending{grid-column:1/-1}.ww-trip-section-nav{gap:6px}.ww-trip-section-nav a{padding-inline:7px}}

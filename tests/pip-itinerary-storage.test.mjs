@@ -33,3 +33,17 @@ test('a starter plan creates only editable slots and saves alongside an existing
  assert.deepEqual(readItineraries(storage).map(p=>p.source),['manual',undefined]);
  assert.equal(readItineraries(storage)[1].id,'valid');
 });
+
+test('only a confirmed map pin survives local editing; drafting does not trust model map coordinates',()=>{
+ const place={id:'park',name:'A saved park',latitude:35.7,longitude:139.7,privateNote:'discard'};
+ const draft={...plan,days:[{items:[{title:'A park',time:'09:00',estimate:null,place}]}]};
+ const storage=memory([]);
+ const saved=saveItinerary(storage,draft);
+ assert.equal(saved.days[0].items[0].place,undefined);
+ const updated=updateItinerary(storage,saved.id,{days:draft.days});
+ const verified={id:'park',name:'A saved park',latitude:35.7,longitude:139.7};
+ assert.deepEqual(updated.days[0].items[0].place,verified);
+ assert.deepEqual(readItineraries(storage)[0].days[0].items[0].place,verified);
+ updateItinerary(storage,saved.id,{days:[{items:[{...draft.days[0].items[0],place:{...place,latitude:999}}]}]});
+ assert.equal(readItineraries(storage)[0].days[0].items[0].place,undefined);
+});
