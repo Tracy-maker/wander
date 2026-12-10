@@ -223,16 +223,18 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
   await page.route('**/api/travel-agent',route=>{agentRequests++;return route.fulfill({status:503,json:{message:'Pip offline'}});});
   await page.goto(base+'/trip');
   await page.getByRole('button',{name:'Ask Pip',exact:true}).waitFor();
+  await page.getByText(/Actual spending is what you.ve already paid and recorded here/).waitFor();
   await page.getByText('Make a trip',{exact:true}).click();
   const form=page.getByRole('form',{name:'Create a starter itinerary'});
   await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
   await form.getByLabel('Start date',{exact:true}).fill('2027-04-10');
   await form.getByLabel('Days',{exact:true}).fill('2');
   await form.getByLabel('Plan currency').selectOption('JPY');
-  await form.getByLabel('Plan budget (JPY)',{exact:true}).fill('25000');
+  await form.getByLabel('Planned budget (JPY)',{exact:true}).fill('25000');
   await form.getByRole('button',{name:'Create and save plan'}).click();
   await page.waitForURL('**/trip/pip/*');
   await page.getByRole('heading',{name:'My trip plan',exact:true}).waitFor();
+  await page.getByText('Planned budget',{exact:true}).waitFor();
   await page.getByRole('heading',{name:'Day 1 · 2027-04-10'}).waitFor();
   await page.getByText('Change activity',{exact:true}).first().click();
   const change=page.getByLabel('Replacement activity').first();
@@ -244,5 +246,53 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
   await page.getByRole('button',{name:'Day 2 · 2027-04-11'}).click();
   await page.getByRole('heading',{name:'Day 2 · 2027-04-11'}).waitFor();
   assert.equal(agentRequests,0);
+ }finally{await browser.close();}
+});
+
+test('Pip keeps the question after a failed plan and lets the user resend or switch to manual',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:840}});
+  const reqs=[];
+  await page.route('**/api/travel-agent',route=>{
+   reqs.push(route.request().postDataJSON());
+   if(reqs.length===1)return route.fulfill({status:504,json:{message:'Server timeout.'}});
+   return route.fulfill({json:{answer:"I couldn't finish your plan. Send your request again and I'll give it another go.",itineraryIncomplete:true}});
+  });
+  await page.goto(base+'/trip');await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
+  const panel=page.getByRole('complementary',{name:'Pip travel assistant'}),input=panel.getByRole('textbox',{name:'Ask Pip'});
+  const ask='Plan a trip to Tokyo';
+  await input.fill(ask);await panel.getByRole('button',{name:'Send',exact:true}).click();
+  await panel.getByText(/Send your request again/).waitFor();
+  assert.equal(await input.evaluate(el=>el.value),ask);
+  assert.equal(reqs.length,1,'a retry is never sent without the user clicking');
+  assert.doesNotMatch(await panel.innerText(),/504|quota|model or provider/i);
+  await panel.getByRole('button',{name:'Send',exact:true}).click();
+  await panel.getByText(/Send your request again/).last().waitFor();
+  await page.waitForFunction(()=>!document.querySelector('.pip-panel p[role="status"]'));
+  assert.equal(reqs.length,2);assert.deepEqual(reqs[1].history,[]);
+  assert.equal(await input.evaluate(el=>el.value),ask);
+  assert.equal(await panel.getByRole('button',{name:'Save itinerary'}).count(),0);
+  await panel.getByRole('link',{name:/Make a plan without Pip/}).last().click();
+  await page.waitForURL('**/trip#trip-starter');
+  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
+  assert.equal(await panel.count(),0);
+ }finally{await browser.close();}
+});
+
+test('the grouped footer keeps every existing link and uses one font size on mobile and desktop',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage();
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:840});await page.goto(base);
+   const footer=page.getByRole('contentinfo'),nav=footer.getByRole('navigation',{name:'Footer navigation'});
+   assert.deepEqual(await nav.getByRole('link').allTextContents(),['Weather','Food','Things to do','Events','World clock','My trip','Quick start']);
+   await footer.getByRole('link',{name:/Open-Meteo/}).waitFor();
+   await footer.getByRole('link',{name:/OpenStreetMap/}).waitFor();
+   const sizes=await footer.locator('strong,p,a').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).fontSize));
+   assert.equal(new Set(sizes).size,1);
+   assert.ok(await footer.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  }
  }finally{await browser.close();}
 });
