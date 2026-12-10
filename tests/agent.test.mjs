@@ -39,3 +39,20 @@ test('an incomplete structured itinerary is not shown as raw JSON or a saveable 
   assert.match(r.answer,expected);assert.equal(r.itinerary,undefined);assert.doesNotMatch(r.answer,/"destination"/);
  }
 });
+
+
+test('itinerary clarification uses plain language while keeping the details Pip asks for',async()=>{
+ const result=await runTravelAgent({question:'Plan an itinerary for Melbourne'},{complete:async messages=>{
+  assert.match(messages[0].content,/Never mention JSON/);
+  return {content:'Great, Melbourne it is! How many days, what total budget and currency, and what do you like? I’ll put together a JSON itinerary for you.'};
+ }});
+ assert.equal(result.answer,'Great, Melbourne it is! How many days, what total budget and currency, and what do you like? I’ll put together an itinerary for you.');
+ assert.equal(result.itinerary,undefined);
+ const chinese=await runTravelAgent({question:'帮我做行程'},{complete:async()=>({content:'请告诉我预算，我会准备一份 JSON 格式的行程。'})});
+ assert.equal(chinese.answer,'请告诉我预算，我会准备一份行程。');
+});
+test('Pip still decodes the internal structured itinerary for the Save action',async()=>{
+ const result=await runTravelAgent({question:'Plan an itinerary for Melbourne'},{complete:async()=>({content:JSON.stringify({destination:'Melbourne',budget:120,currency:'AUD',days:[{items:[{title:'Visit a gallery',time:'10:00'}]}]})})});
+ assert.equal(result.itinerary?.destination,'Melbourne');
+ assert.match(result.answer,/Review and save/);
+});
