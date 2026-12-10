@@ -111,7 +111,7 @@ function TrailOverview({stage,visited,onCoinCove}){
   <svg viewBox="0 0 600 400" className="ww-trail-chart" aria-hidden="true" preserveAspectRatio="none">
    <polyline points={svgRoute} fill="none" stroke="#183939" strokeOpacity=".7" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/>
    <polyline points={svgRoute} fill="none" stroke="#fff6d6" strokeWidth="2.4" strokeDasharray="2 5" strokeLinejoin="round" strokeLinecap="round"/>
-   {stage.phase==='dock'&&<path d="M60 280Q82 304 116 319" fill="none" stroke="#fff6d6" strokeWidth="2.4" strokeDasharray="2 5" strokeLinecap="round"/>}
+   {stage.phase==='dock'&&<path d="M60 280Q75 298 103 304" fill="none" stroke="#fff6d6" strokeWidth="2.4" strokeDasharray="2 5" strokeLinecap="round"/>}
    {points.slice(1).map((p,i)=><g key={i} transform={`translate(${p.x*6} ${p.y*4})`}>
     {(i===stage.at||i===stage.to)&&<circle r="17" fill="#fff9e4" opacity=".66"/>}
     <circle r="11" fill={visited.includes(i)||i===stage.to?stopColors[i]:'#fffae6'} stroke={stopColors[i]} strokeWidth="2"/>
@@ -128,8 +128,8 @@ function TrailOverview({stage,visited,onCoinCove}){
    {moving?<WalkingTraveler back={stage.to<stage.at}/>:<img src="/guide/traveler.png" alt="" draggable={false}/>}
   </div>
   {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Coin Cove: currency guide" onClick={onCoinCove}>
-   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="11" cy="12" r="7"/><path d="M11 8v8m-3-4h6m1-8a8.2 8.2 0 0 1 5 9.8" strokeLinecap="round"/></svg>
-   <span>Coin Cove</span>
+   <img src="/guide/coin-cove-booth.svg" width="128" height="103" alt="" draggable={false}/>
+   <span aria-hidden="true">Coin Cove</span>
   </button>}
  </div>;
 }
@@ -192,7 +192,7 @@ export default function Help(){
     {stage.phase==='dock'&&<div className="ww-dock-entry">
      <p className="ww-story-eyebrow">The island trail</p>
      <h2>Start at the dock</h2>
-     <p className="ww-story-intro">Pick an island or follow the trail. Tap Coin Cove by the dock to learn about exchange rates.</p>
+     <p className="ww-story-intro">Before the ferry leaves, you can stop by the little exchange booth at the pier to check your travel money. Or head straight for the islands.</p>
      <button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}

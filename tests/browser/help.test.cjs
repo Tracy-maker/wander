@@ -324,3 +324,29 @@ test('My Trip exposes both planning choices without sending a Pip request',async
   assert.equal(requests,0);
  }finally{await browser.close();}
 });
+
+test('illustrated Coin Cove fits on the map without replacing a trail stop',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1120,height:900},reducedMotion:'reduce'});
+  await page.goto(base+'/help');
+  const trail=page.getByRole('region',{name:'The island trail'});
+  const cove=trail.getByRole('button',{name:'Coin Cove: currency guide'});
+  const stops=trail.getByRole('navigation',{name:'Journey stops'}).getByRole('button');
+  assert.deepEqual(await stops.allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove']);
+  await page.waitForFunction(()=>document.querySelector('.ww-coin-cove img')?.naturalWidth>0);
+  for(const width of [1120,390,320]){
+   await page.setViewportSize({width,height:900});
+   const map=await trail.locator('.ww-trail-stage').boundingBox();
+   const booth=await cove.boundingBox();
+   assert.ok(map&&booth&&booth.width>=44&&booth.height>=44);
+   assert.ok(booth.x>=map.x&&booth.y>=map.y&&booth.x+booth.width<=map.x+map.width&&booth.y+booth.height<=map.y+map.height);
+  }
+  await cove.click();
+  await page.getByRole('heading',{name:'Compare exchange rates'}).waitFor();
+  assert.equal(await stops.count(),4);
+  await trail.getByRole('heading',{name:'Start at the dock'}).waitFor();
+  await page.getByRole('link',{name:'Open Currency converter'}).click();
+  await page.waitForURL('**/currency');
+ }finally{await browser.close();}
+});
