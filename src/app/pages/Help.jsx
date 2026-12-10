@@ -207,6 +207,5 @@ export default function Help(){
     {guide.tip&&<p className="ww-small">{guide.tip}</p>}<Link to={guide.to}>{guide.action}</Link></div>
    </section>
   </details>}
-  <p className="ww-small ww-start-bottom">No account needed. The pictures are examples, not live listings.</p>
  </div></main>;
 }
