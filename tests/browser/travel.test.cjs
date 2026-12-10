@@ -112,11 +112,14 @@ test('BR-PIP-03 friendly local-time bubble can be dismissed and disabled persist
  await page.reload();await page.clock.runFor(3000);assert.equal(await hello.count(),0);
 },{mobile:true}));
 
-test('BR-EVENT-ART real event photo, broken and missing artwork, and direct event links',async()=>withPage(async page=>{
- await page.goto(base+'/events');const region=page.getByRole('region',{name:'Travel city monthly events calendar'});const free=region.locator('article').filter({hasText:'Free Festival'}),paid=region.locator('article').filter({hasText:'Paid Exhibition'}),unknown=region.locator('article').filter({hasText:'Unknown Event'});
- await free.getByRole('img',{name:/Free Festival/}).waitFor();await free.locator('img').evaluate(el=>el.scrollIntoView());await free.getByText('QA image',{exact:true}).waitFor();assert.equal(await free.getByText('Illustration',{exact:true}).count(),0);
- await paid.scrollIntoViewIfNeeded();await paid.locator('svg[data-kind="art"]').waitFor();await paid.getByText('Illustration',{exact:true}).waitFor();await unknown.locator('svg[data-kind="festival"]').waitFor();
- assert.equal(await free.getByRole('link',{name:'View event details'}).getAttribute('href'),'https://example.com/free');await capture(page,'14-event-artwork');
+test('BR-EVENT-TEXT Events agenda keeps photos off the list and preserves details',async()=>withPage(async page=>{
+ await page.goto(base+'/events');const region=page.getByRole('region',{name:'Travel city monthly events calendar'});const agenda=region.locator('.ww-month-agenda-list');const free=agenda.locator('article').filter({hasText:'Free Festival'}),paid=agenda.locator('article').filter({hasText:'Paid Exhibition'});
+ await free.getByRole('heading',{name:/Free Festival/}).waitFor();
+ await free.getByText('Town Square',{exact:true}).waitFor();await paid.getByText(/20 AUD/).waitFor();
+ assert.equal(await agenda.locator('img,.ww-event-art,.ww-event-cartoon').count(),0);
+ assert.equal(await free.getByRole('link',{name:'View event details'}).getAttribute('href'),'https://example.com/free');
+ assert.equal(await free.getByRole('link',{name:'Visit website'}).getAttribute('href'),'https://example.com/venue');
+ await capture(page,'14-compact-event-list');
 }));
 
 test('weather page omits default and inline source labels',async()=>withPage(async page=>{await page.goto(base+'/weather');await page.getByRole('heading',{name:'Melbourne, Australia',exact:true}).waitFor();await page.getByRole('heading',{name:'Dress and pack for your day'}).waitFor();assert.equal(await page.getByText(/Forecast source:/).count(),0);assert.equal(await page.getByText('Melbourne, Australia (default)',{exact:true}).count(),0);}));
@@ -178,9 +181,16 @@ test('the single calendar switches days and months without a second date picker'
 
 test('calendar keeps a busy day compact, paginates and resets on date change',async()=>{for(const width of [390,1280])await withPage(async page=>{
  await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:30},(_,i)=>({id:'day-'+i,title:'Daily gig '+i,start:from,end:from,category:'Live music',cost:i%2?'free':'paid',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'last',title:'Last day festival',start:to,end:to,cost:'free',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Fixture'],partial:false}});});
- await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),4);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 4',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),4);if(width>850){
+ await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});if(width>850){
+ const month=await cal.locator('.ww-month-heading h2').evaluate(el=>({top:el.getBoundingClientRect().top,width:el.clientWidth,content:el.scrollWidth,height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight)}));
+ const today=await cal.getByRole('heading',{name:'Today',exact:true}).boundingBox();
+ assert.ok(Math.abs(month.top-today.y)<=2,'calendar and Today headings start on the same line');
+ assert.ok(month.content<=month.width+1&&month.height<=month.line+1,'the full Melbourne calendar title fits on one line');
+ }await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),4);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 4',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),4);if(width>850){
  const guide=await cal.locator('.ww-month-guide').boundingBox();
  const pager=await cal.getByRole('button',{name:'Previous daily events'}).boundingBox();
+ const picker=await cal.locator('.ww-month-picker').boundingBox(), note=await cal.locator('.ww-month-note').boundingBox();
+ assert.ok(note.y-(picker.y+picker.height)<=16,'the calendar fills the column without a large gap below it');
  assert.ok(Math.abs((guide.y+guide.height/2)-(pager.y+pager.height/2))<=3,'the guide and event pagination share a bottom row');
  }await cal.getByLabel('Daily admission').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();if(width>850)assert.ok(right.x>left.x&&right.width>left.width);else assert.ok(right.y>left.y);await capture(page,'calendar-compact-'+width);
  },{width});});
