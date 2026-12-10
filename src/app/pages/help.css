@@ -95,3 +95,10 @@
 .ww-journey-stops button:disabled:not([aria-current="step"]){opacity:.62}
 .ww-journey-stops button[aria-current=step]{opacity:1}
 @media(prefers-reduced-motion:reduce){.ww-map-hiker-walk,.ww-scene-revealing,.ww-scene-folding{animation:none}.ww-map-hiker-walk{left:var(--to-x);top:var(--to-y)}}
+
+/* Let the map and revealed art lead on desktop, with the story alongside. */
+.ww-quick-start .ww-journey{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);max-width:none;align-items:start;gap:clamp(16px,3vw,36px)}
+.ww-quick-start .ww-journey-story{margin:0;max-width:none;align-self:center}
+@media(max-width:760px){
+ .ww-quick-start .ww-journey{grid-template-columns:minmax(0,1fr);gap:14px}
+}
