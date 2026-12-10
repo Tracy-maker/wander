@@ -12,8 +12,12 @@ test('Quick start is reachable from Home and Footer and fits a narrow phone',asy
   await page.waitForURL('**/help');
   await page.getByRole('heading',{name:'Plan your first trip.',exact:true}).waitFor();
   assert.equal(await page.locator('.ww-start-steps li').count(),3);
+  assert.equal(await page.locator('.ww-guide-section').count(),7);
+  assert.equal(await page.locator('.ww-guide-illustration').count(),7);
+  await page.getByRole('navigation',{name:'Guide topics'}).getByRole('link',{name:'Events',exact:true}).click();
+  await page.waitForURL('**/help#events');
   assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
-  await page.getByRole('link',{name:'Open My Trip',exact:true}).click();
+  await page.locator('.ww-start-steps').getByRole('link',{name:'Open My Trip',exact:true}).click();
   await page.waitForURL('**/trip');
   await page.getByRole('navigation',{name:'Footer navigation'}).getByRole('link',{name:'Quick start',exact:true}).click();
   await page.waitForURL('**/help');
