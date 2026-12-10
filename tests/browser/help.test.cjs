@@ -7,7 +7,7 @@ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Test
 test('Quick Start reveals one island only after arrival and folds it before travel',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:1120,height:940}});
+  const page=await browser.newPage({viewport:{width:1120,height:940},geolocation:{latitude:-31.9523,longitude:115.8613},permissions:['geolocation']});
   await page.goto(base);
   fs.mkdirSync('test-reports/screenshots',{recursive:true});
   const actions=page.locator('.ww-home-actions');
@@ -16,20 +16,38 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.equal(await guide.getAttribute('href'),'/help');
   const [first,second]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
   assert.ok(second.x>first.x+first.width&&Math.abs(first.y-second.y)<4);
+  assert.ok(Math.abs(second.width-first.width)<.5&&Math.abs(second.height-first.height)<.5,'Homepage buttons match on desktop');
+  await page.setViewportSize({width:320,height:780});
+  const [mobilePrimary,mobileGuide]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
+  assert.ok(Math.abs(mobileGuide.width-mobilePrimary.width)<.5&&Math.abs(mobileGuide.height-mobilePrimary.height)<.5,'Homepage buttons match on narrow phones');
+  assert.ok(mobileGuide.y>=mobilePrimary.y+mobilePrimary.height&&mobileGuide.x+mobileGuide.width<=320,'Homepage buttons wrap without overflow');
+  await page.setViewportSize({width:1120,height:940});
   await page.locator('.ww-home-hero').screenshot({path:'test-reports/screenshots/quick-start-home-desktop.png',animations:'disabled'});
   await guide.click();
   const journey=page.getByRole('region',{name:'The island trail'}),stops=journey.getByRole('navigation',{name:'Journey stops'});
   await journey.getByRole('heading',{name:'Start at the dock',exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   assert.equal(await journey.getByText('Events',{exact:true}).count(),0);
+  assert.deepEqual(await stops.getByRole('button').allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove']);
+  await page.waitForFunction(()=>document.querySelector('.ww-trail-landscape')?.naturalWidth>=1000);
   await journey.locator('.ww-trail-stage').screenshot({path:'test-reports/screenshots/quick-start-map-desktop.png',animations:'disabled'});
   await page.setViewportSize({width:390,height:840});
   const mobileMap=await journey.locator('.ww-trail-stage').boundingBox(), mobileStory=await journey.locator('.ww-journey-story').boundingBox();
   assert.ok(mobileStory.y>mobileMap.y+mobileMap.height);
   await journey.getByRole('button',{name:'Start the trail'}).click();
   await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
+  const boots=journey.locator('.ww-hiker-boot');
+  assert.equal(await boots.count(),2);
+  const beforeSteps=await boots.evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).transform));
+  await page.waitForFunction(previous=>Array.from(document.querySelectorAll('.ww-hiker-boot')).every((el,i)=>getComputedStyle(el).transform!==previous[i]),beforeSteps);
+  assert.notEqual(...await boots.evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).transform)));
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
-  await journey.getByRole('heading',{name:'Before you go',exact:true}).waitFor();
+  await journey.getByRole('heading',{name:'Check the weather',exact:true}).waitFor();
+  assert.equal(await boots.count(),0);
+  await journey.getByText(/forecast for your area/).waitFor();
+  assert.equal(await journey.getByText(/Melbourne/).count(),0);
+  await journey.getByRole('button',{name:'Use my location'}).click();
+  await journey.getByText(/Near Perth/).waitFor();
   await journey.getByRole('img',{name:/windy island/}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),1);
   await journey.getByRole('button',{name:'Next stop'}).click();
@@ -44,19 +62,87 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await page.getByRole('button',{name:'Try saving this example'}).click();
   await page.getByRole('status').filter({hasText:'Saved in this example'}).waitFor();
   await journey.getByRole('button',{name:'Next stop'}).click();
-  await journey.getByRole('heading',{name:'Pick an afternoon event',exact:true}).waitFor();
+  await journey.getByRole('heading',{name:'Find an event',exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelector('.ww-scene-atlas')?.naturalWidth>0&&document.querySelector('.ww-scene-traveler-art')?.naturalWidth>0);
   assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   await page.setViewportSize({width:1120,height:940});
-  const desktopScene=await journey.locator('.ww-trail-stage').boundingBox(), desktopStory=await journey.locator('.ww-journey-story').boundingBox();
+  const desktopScene=await journey.locator('.ww-journey-visual').boundingBox(), desktopStory=await journey.locator('.ww-journey-story').boundingBox();
+  const title=journey.getByRole('heading',{name:'Find an event',exact:true});
+  assert.equal(await title.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length;}),1);
   assert.ok(desktopStory.x>desktopScene.x+desktopScene.width);
+  assert.ok(Math.abs(desktopStory.y-desktopScene.y)<.5&&Math.abs(desktopStory.height-desktopScene.height)<.5,'Story and artwork line up top and bottom');
   await page.locator('.ww-quick-start').screenshot({path:'test-reports/screenshots/quick-start-events-desktop.png',animations:'disabled'});
-  await stops.getByRole('button',{name:/Island 4/}).click();
-  await journey.getByRole('heading',{name:'Keep the day in My Trip',exact:true}).waitFor();
+  await stops.getByRole('button',{name:'Wisteria Cove',exact:true}).click();
+  await journey.getByRole('heading',{name:'Plan in My Trip',exact:true}).waitFor();
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
   assert.equal(await topics.getByRole('button').count(),7);
   await topics.getByRole('button',{name:'Pip',exact:true}).click();
   await page.getByRole('link',{name:'See a sample plan',exact:true}).click();
   await page.getByText(/Sample data only/).waitFor();
+ }finally{await browser.close();}
+});
+
+test('Desktop picture stays still and the story never overlaps during island travel',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1024,height:850}});
+  await page.goto(base+'/help');
+  const journey=page.getByRole('region',{name:'The island trail'});
+  const picture=journey.locator('.ww-trail-stage'),visual=journey.locator('.ww-journey-visual'),story=journey.locator('.ww-journey-story');
+  await journey.getByRole('button',{name:'Start the trail'}).waitFor();
+  await page.evaluate(()=>document.fonts.ready);
+  await page.waitForTimeout(300); // Allow initial font/layout stabilization before measuring geometry.
+  const dock=await picture.boundingBox();
+  const check=async()=>{
+   const [p,v,s]=await Promise.all([picture.boundingBox(),visual.boundingBox(),story.boundingBox()]);
+   for(const edge of ['x','y','width','height'])assert.ok(Math.abs(p[edge]-dock[edge])<1,'Picture did not shift: '+edge);
+   assert.ok(s.x>p.x+p.width&&Math.abs(s.y-v.y)<1&&Math.abs(s.height-v.height)<1,'Story stays next to the full visual at the same height');
+   assert.equal(await picture.evaluate(el=>{const a=el.getBoundingClientRect();return el.contains(document.elementFromPoint(a.left+a.width/2,a.top+80))}),true);
+  };
+  await check();
+  await journey.getByRole('button',{name:'Start the trail'}).click();
+  await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
+  await check();
+  await journey.locator('.ww-scene-revealing').waitFor();
+  await check();
+  await journey.getByRole('heading',{name:'Check the weather'}).waitFor();
+  await check();
+  await journey.getByRole('button',{name:'Next stop'}).click();
+  await journey.locator('.ww-scene-folding').waitFor();
+  await check();
+ }finally{await browser.close()}
+});
+
+test('My Trip offers self-planning or an optional Pip draft',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage();
+  await page.goto(base+'/trip');
+  const choices=page.getByRole('region',{name:'Plan your way'});
+  await choices.getByRole('heading',{name:'Plan it yourself'}).waitFor();
+  await choices.getByRole('heading',{name:'Get a draft from Pip'}).waitFor();
+  assert.equal(await choices.getByRole('link',{name:'Go to my favorites'}).getAttribute('href'),'#trip-favorites');
+  await choices.getByRole('button',{name:'Open Pip',exact:true}).click();
+  await page.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
+ }finally{await browser.close()}
+});
+
+test('All four right-side guides fit without a scrollbar at normal desktop sizes',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:900,height:900}});
+  await page.goto(base+'/help');
+  const journey=page.getByRole('region',{name:'The island trail'});
+  const guide=journey.locator('.ww-story-content');
+  for (const [isle,title] of [['Cloudwatch Isle','Check the weather'],['Willowmere','Find lunch nearby'],['Lantern Bay','Find an event'],['Wisteria Cove','Plan in My Trip']]){
+   await journey.getByRole('button',{name:isle,exact:true}).click();
+   await journey.getByRole('heading',{name:title,exact:true}).waitFor();
+   for(const width of [900,1024,1120]){
+    await page.setViewportSize({width,height:900});
+    const [scroll,client]=await guide.evaluate(el=>[el.scrollHeight,el.clientHeight]);
+    assert.ok(scroll<=client+1,isle+' at '+width+'px: '+scroll+' > '+client);
+   }
+   await page.setViewportSize({width:900,height:900});
+  }
  }finally{await browser.close();}
 });

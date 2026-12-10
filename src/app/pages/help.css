@@ -88,17 +88,101 @@
 @keyframes ww-map-travel{to{left:var(--to-x);top:var(--to-y)}}
 .ww-scene-revealing{animation:ww-island-open var(--reveal-ms) cubic-bezier(.32,.62,.3,1) both}
 .ww-scene-folding{animation:ww-island-close var(--fold-ms) ease both}
-@keyframes ww-island-open{from{clip-path:circle(0% at var(--focus-x) var(--focus-y))}to{clip-path:circle(150% at var(--focus-x) var(--focus-y))}}
-@keyframes ww-island-close{from{clip-path:circle(150% at var(--focus-x) var(--focus-y))}to{clip-path:circle(0% at var(--focus-x) var(--focus-y))}}
+@keyframes ww-island-open{from{opacity:0}to{opacity:1}}
+@keyframes ww-island-close{from{opacity:1}to{opacity:0}}
 .ww-landing-steps{margin:8px 0 10px;padding-inline-start:20px}
 .ww-landing-steps li{padding:2px 0}
 .ww-journey-stops button:disabled:not([aria-current="step"]){opacity:.62}
 .ww-journey-stops button[aria-current=step]{opacity:1}
 @media(prefers-reduced-motion:reduce){.ww-map-hiker-walk,.ww-scene-revealing,.ww-scene-folding{animation:none}.ww-map-hiker-walk{left:var(--to-x);top:var(--to-y)}}
 
-/* Let the map and revealed art lead on desktop, with the story alongside. */
+/* Illustrated map and desktop split view. */
+.ww-trail-landscape{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
+.ww-map-hiker{filter:drop-shadow(0 1px 3px #162b2acc) drop-shadow(0 0 2px #fcf3d3)}
 .ww-quick-start .ww-journey{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);max-width:none;align-items:start;gap:clamp(16px,3vw,36px)}
 .ww-quick-start .ww-journey-story{margin:0;max-width:none;align-self:center}
-@media(max-width:760px){
+@media(max-width:760px){.ww-quick-start .ww-journey{grid-template-columns:minmax(0,1fr);gap:14px}}
+
+/* Keep the foot cycle separate from movement along the route. */
+.ww-map-hiker{aspect-ratio:2/3;pointer-events:none;isolation:isolate;filter:none}
+.ww-map-hiker>img,.ww-map-hiker>svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 2px #162b2aaa)}
+.ww-hiker-shadow{position:absolute;z-index:-1;left:20%;right:20%;height:6%;bottom:0;border-radius:50%;background:#253d3d60;filter:blur(1.3px)}
+.ww-hiker-back{transform:scaleX(-1)}
+.ww-hiker-bob{animation:ww-hiker-step-bob .43s ease-in-out infinite}
+.ww-hiker-boot{transform-box:view-box}
+.ww-hiker-boot-rear{transform-origin:407px 858px;animation:ww-hiker-stride-rear .86s ease-in-out infinite}
+.ww-hiker-boot-front{transform-origin:490px 851px;animation:ww-hiker-stride-front .86s ease-in-out infinite}
+@keyframes ww-hiker-step-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-18px)}}
+@keyframes ww-hiker-stride-rear{0%,100%{transform:rotate(1deg)}25%{transform:translateY(-50px) rotate(-22deg)}50%{transform:rotate(-43deg)}75%{transform:rotate(-20deg)}}
+@keyframes ww-hiker-stride-front{0%,100%{transform:rotate(0deg)}25%{transform:rotate(22deg)}50%{transform:rotate(43deg)}75%{transform:translateY(-49px) rotate(20deg)}}
+@media(prefers-reduced-motion:reduce){.ww-hiker-bob,.ww-hiker-boot{animation:none}}
+
+/* An editorial guide panel, with one quiet color accent per destination. */
+.ww-quick-start .ww-journey-story{--story-ink:#28616a;--story-paper:#f4f9f7;--story-stroke:#d8e8e3;position:relative;align-self:start;min-width:0;box-sizing:border-box;padding:clamp(18px,2.5vw,30px);border:1px solid var(--story-stroke);border-radius:18px;background:linear-gradient(145deg,var(--story-paper),#fff 88%);color:#263b36}
+.ww-journey-story .ww-story-eyebrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;color:var(--story-ink);font-size:.79rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase;margin:0 0 10px}
+.ww-story-eyebrow span{border:1px solid var(--story-stroke);border-radius:999px;background:#fff;padding:3px 8px;letter-spacing:normal;text-transform:none}
+.ww-journey-story h2{font-size:clamp(1.25rem,2.15vw,1.65rem);line-height:1.18;letter-spacing:-.024em;margin:0 0 10px}
+.ww-journey-story .ww-story-intro{margin:0;line-height:1.55;color:#41544c}
+.ww-journey-story .ww-landing-steps{display:grid;gap:9px;margin:18px 0;padding:14px 0 0;border-top:1px solid var(--story-stroke);list-style:none}
+.ww-journey-story .ww-landing-steps li{display:grid;grid-template-columns:.6rem 1fr;gap:9px;align-items:baseline;margin:0;line-height:1.48}
+.ww-journey-story .ww-landing-steps li::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--story-ink);align-self:start;margin-top:.58em}
+.ww-journey-story .ww-journey-links{display:flex;align-items:center;flex-wrap:wrap;gap:9px 14px;margin-top:17px}
+.ww-journey-story .ww-journey-links a:first-child,.ww-journey-story .ww-secondary{display:inline-flex;align-items:center;min-height:42px;box-sizing:border-box;padding:7px 14px;border:1px solid var(--story-ink);border-radius:9px;background:var(--story-ink);color:#fff;text-decoration:none;font-weight:700}
+.ww-journey-story .ww-secondary{margin-top:15px}
+.ww-journey-story .ww-journey-links a:last-child{border:0;background:none;color:var(--story-ink);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:7px 0}
+.ww-journey-story .ww-journey-pager{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:16px 0 0;padding-top:12px;border-top:1px solid var(--story-stroke)}
+.ww-journey-story .ww-journey-pager button{min-height:39px;border:0;background:none;padding:5px 0;color:var(--story-ink);font-weight:700}
+.ww-journey-story .ww-journey-pager button:disabled{color:#697872;opacity:.58}
+.ww-journey-story :is(a,button):focus-visible{outline:2px solid var(--story-ink);outline-offset:3px}
+
+.ww-story-locate{margin-top:9px}
+.ww-story-locate button{display:inline-flex;align-items:center;min-height:34px;padding:3px 0;border:0;background:none;color:var(--story-ink);font:inherit;font-size:.88rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.ww-story-locate p{font-size:.85rem;margin:4px 0 0}
+@media(min-width:900px){
+ .ww-quick-start .ww-journey{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:stretch}
+ .ww-journey-visual{min-width:0;display:block;isolation:isolate}
+ .ww-journey-stops{margin-top:7px}
+ .ww-journey-copy{position:relative;min-width:0;min-height:0;isolation:isolate;overflow:hidden;border-radius:18px}
+ .ww-quick-start .ww-journey-story{position:absolute;inset:0;width:100%;height:100%;margin:0;align-self:auto;box-sizing:border-box;min-height:0;max-height:100%;display:flex;flex-direction:column;overflow:hidden;overflow-wrap:anywhere;padding:clamp(14px,1.7vw,21px)}
+ .ww-journey-story .ww-landing-steps{gap:6px;margin:13px 0;padding-top:11px}
+ .ww-journey-story .ww-journey-links,.ww-journey-story .ww-journey-pager{margin-top:12px}
+}
+@media(max-width:899px){
  .ww-quick-start .ww-journey{grid-template-columns:minmax(0,1fr);gap:14px}
+}
+
+.ww-journey-story .ww-journey-pager button:not(:disabled):last-child{border-radius:9px;background:var(--story-ink);color:#fff;padding-inline:12px}
+
+/* Keep the layout still while the reveal animates inside the illustration. */
+html:has(.ww-quick-start){scrollbar-gutter:stable}
+.ww-journey{overflow-anchor:none}
+.ww-scene-layer{clip-path:none;transform:none}
+.ww-journey-copy,.ww-journey-visual{min-width:0}
+
+@media(min-width:900px){
+ .ww-journey-story .ww-story-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-inline-end:5px}
+ .ww-journey-story .ww-journey-pager{flex:0 0 auto}
+}
+
+/* The guided walk owns its screen; Pip stays available without a pop-over. */
+html:has(.ww-quick-start) .pip-greeting{display:none}
+.ww-route-enter:has(>.ww-quick-start){animation:none}
+
+/* Keep everyday desktop copy within the picture-height panel, without clipping when zoomed. */
+@media(min-width:900px){
+ .ww-quick-start .ww-journey-story{padding:clamp(12px,1.45vw,18px)}
+ .ww-journey-story .ww-story-intro,.ww-journey-story .ww-landing-steps li{font-size:.9375rem;line-height:1.34}
+ .ww-journey-story .ww-story-eyebrow{margin-bottom:6px}
+ .ww-journey-story h2{margin-bottom:6px}
+ .ww-journey-story .ww-landing-steps{gap:4px;margin:8px 0;padding-top:7px}
+ .ww-journey-story .ww-journey-links{margin-top:7px;font-size:.875rem;gap:5px 11px}
+ .ww-journey-story .ww-journey-links a:first-child{min-height:36px}
+ .ww-journey-story .ww-journey-pager{margin-top:7px;padding-top:5px;font-size:.875rem}
+ .ww-journey-story .ww-journey-pager button{min-height:35px}
+ .ww-story-locate{margin-top:3px}
+ .ww-story-locate button{min-height:26px}
+ .ww-journey-story .ww-story-content{display:flex;flex-direction:column}
+ .ww-story-content>*{flex:none}
+ .ww-story-content>:first-child{margin-top:auto}
+ .ww-story-content>:last-child{margin-bottom:auto}
 }

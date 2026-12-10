@@ -1,40 +1,42 @@
 import React,{useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
+import {cityNearPoint} from '../../utils/eventCities.mjs';
+import {coordinate} from '../../utils/mapData.mjs';
 import './help.css';
 
 
 
 const guides=[
- {id:'food',label:'Food',title:'Find somewhere to eat',to:'/maps',action:'Open Food',example:'Example: pizza near Melbourne',steps:['Search for a city, or choose Current location.','Use Cuisine and Distance to narrow the list.','Open a result for details, or tap Save to keep it.']},
+ {id:'food',label:'Food',title:'Find somewhere to eat',to:'/maps',action:'Open Food',example:'Example: pizza near where you’re staying',steps:['Search for a city, or choose Current location.','Use Cuisine and Distance to narrow the list.','Open a result for details, or tap Save to keep it.']},
  {id:'sights',label:'Things to do',title:'Pick a place to visit',to:'/attractions',action:'Open Things to do',example:'Example: save a garden for tomorrow',steps:['Search for a city to see nearby places.','Choose a distance and open a place you like.','Tap Save. Look for it later in My Trip.']},
- {id:'events',label:'Events',title:'See what’s on that day',to:'/events',action:'Open Events',example:'Example: see what’s on in Melbourne on the 14th',steps:['Find a city and choose Set travel city.','Pick a date in the calendar. The activity list follows that date.','Use Details to check the organiser’s date and price before you go.']},
+ {id:'events',label:'Events',title:'See what’s on that day',to:'/events',action:'Open Events',example:'Example: see what’s on near you on the 14th',steps:['Find a city and choose Set travel city.','Pick a date in the calendar. The activity list follows that date.','Use Details to check the organiser’s date and price before you go.']},
  {id:'weather',label:'Weather',title:'Check what to wear',to:'/weather',action:'Open Weather',example:'Example: check whether you’ll need a rain jacket',steps:['Search for your city, or choose Current location.','Look at today or the next seven days.','Scroll to Dress and pack for suggestions.']},
- {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Example: compare Melbourne and Tokyo',steps:['Add a city in My city clocks.','Pick a city to see its time and whether it’s day or night.','Keep your own clock favourites. They don’t change your trip city.']},
+ {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Example: compare your local time with another city',steps:['Add a city in My city clocks.','Pick a city to see its time and whether it’s day or night.','Keep your own clock favourites. They don’t change your trip city.']},
  {id:'budget',label:'My Trip',title:'Find your saves and track spending',to:'/trip',action:'Open My Trip',example:'Example: set a budget of AUD 250 and record lunch',steps:['Open My Trip to find places and events you saved.','Choose a currency and save your budget.','Add an expense with a date. Tap a date in the spending calendar to see its entries.'],tip:'Totals stay separate by currency. There is no automatic conversion. Your saves stay in this browser.'},
- {id:'pip',label:'Pip',title:'Ask for help with a plan',to:'/trip/pip/preview',action:'See a sample plan',example:'Example: ask for two days in Melbourne for AUD 250',steps:['Tap the floating Pip button and say where you want to go, for how long and what you can spend.','If a draft appears, check the dates, prices and travel times before you tap Save itinerary.','Open the saved plan from My Trip. If Pip is unavailable, you can still save places and track spending yourself.'],tip:'The sample plan shows the layout. It does not make an AI request.'}
+ {id:'pip',label:'Pip',title:'Ask for help with a plan',to:'/trip/pip/preview',action:'See a sample plan',example:'Example: ask for a two-day plan within your budget',steps:['Tap the floating Pip button and say where you want to go, for how long and what you can spend.','If a draft appears, check the dates, prices and travel times before you tap Save itinerary.','Open the saved plan from My Trip. If Pip is unavailable, you can still save places and track spending yourself.'],tip:'The sample plan shows the layout. It does not make an AI request.'}
 ];
 
 function GuideIllustration({id,saved=false}){
  const t=(x,y,label,props={})=><text x={x} y={y} fill="#234944" fontSize="13" fontWeight="650" {...props}>{label}</text>;
  const pill=(x,y,w,label)=><g><rect x={x} y={y} width={w} height="28" rx="8" fill="#e1eee3"/>{t(x+9,y+18,label,{fontSize:11})}</g>;
  const blocks={
-  food:<>{pill(26,39,258,'⌕  Melbourne')}{pill(26,77,91,'Cuisine')}{pill(123,77,88,'Distance')}<path fill="#e5aa6c" d="M40 124l65-8-36 54z"/><circle cx="66" cy="134" r="4" fill="#a24b37"/><circle cx="81" cy="129" r="4" fill="#a24b37"/>{t(119,142,'Pizza nearby')}{pill(218,126,65,saved?'♥ Saved':'♡ Save')}</>,
+  food:<>{pill(26,39,258,'⌕  Your city')}{pill(26,77,91,'Cuisine')}{pill(123,77,88,'Distance')}<path fill="#e5aa6c" d="M40 124l65-8-36 54z"/><circle cx="66" cy="134" r="4" fill="#a24b37"/><circle cx="81" cy="129" r="4" fill="#a24b37"/>{t(119,142,'Pizza nearby')}{pill(218,126,65,saved?'♥ Saved':'♡ Save')}</>,
   sights:<><path d="M24 152 64 90l23 34 27-47 38 75" fill="#c6dbc5"/><path d="M29 151 61 116l16 15 26-28 40 48" fill="#91b593"/><circle cx="107" cy="68" r="11" fill="#e7bb78"/>{t(160,109,'Botanic garden')}{pill(161,126,101,'♡ Save place')}</>,
   events:<><rect x="24" y="53" width="130" height="103" rx="10" fill="#e9f1e6"/>{t(37,74,'December')}{t(38,103,'12')}{t(75,103,'13')}<rect x="101" y="84" width="32" height="29" rx="7" fill="#28665c"/>{t(110,103,'14',{fill:'#fff'})}{t(38,132,'19')}{t(75,132,'20')}{t(109,132,'21')}{t(171,77,'14 December')}{pill(170,91,112,'Weekend market')}{pill(170,125,80,'Details')}</>,
   weather:<><circle cx="69" cy="82" r="27" fill="#f1c679"/><path d="M44 110c0-14 13-21 24-17 10-18 37-12 40 6 12 0 18 7 18 16 0 8-7 15-17 15H59c-9 0-15-8-15-20Z" fill="#adc9d3"/><path d="m65 137-6 11m24-11-6 11m24-11-6 11" stroke="#588ba0" strokeWidth="4" strokeLinecap="round"/>{t(155,88,'18°C · Showers')}{pill(155,106,118,'Pack a rain jacket')}</>,
-  clock:<>{[74,231].map((x,i)=><g key={x}><circle cx={x} cy="87" r="37" fill={i?'#dbe7ef':'#e4eee0'} stroke="#628b83" strokeWidth="2"/><path d={i?'M231 87v-22m0 22h16':'M74 87V61m0 26 20 8'} stroke="#28665c" strokeWidth="3" strokeLinecap="round"/></g>)}{t(37,146,'Melbourne')}{t(213,146,'Tokyo')}</>,
+  clock:<>{[74,231].map((x,i)=><g key={x}><circle cx={x} cy="87" r="37" fill={i?'#dbe7ef':'#e4eee0'} stroke="#628b83" strokeWidth="2"/><path d={i?'M231 87v-22m0 22h16':'M74 87V61m0 26 20 8'} stroke="#28665c" strokeWidth="3" strokeLinecap="round"/></g>)}{t(37,146,'Your city')}{t(190,146,'Another city')}</>,
   budget:<>{pill(26,46,145,'Trip budget · AUD 250')}<rect x="26" y="88" width="250" height="56" rx="10" fill="#f5ead7"/>{t(39,110,'Lunch')}{t(200,110,'AUD 18')}{t(39,131,'14 Dec',{fontSize:11})}{pill(26,150,131,'View in calendar')}</>,
-  pip:<>{pill(29,48,174,'Plan two days in Melbourne')}<path d="M29 96h204a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10H51l-14 9v-9h-8a10 10 0 0 1-10-10v-18a10 10 0 0 1 10-10" fill="#e0ece0"/>{t(36,119,'Pip · Review your draft')}{pill(151,145,124,'Save itinerary')}</>
+  pip:<>{pill(29,48,174,'Plan a two-day trip')}<path d="M29 96h204a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10H51l-14 9v-9h-8a10 10 0 0 1-10-10v-18a10 10 0 0 1 10-10" fill="#e0ece0"/>{t(36,119,'Pip · Review your draft')}{pill(151,145,124,'Save itinerary')}</>
  };
  return <svg className="ww-guide-illustration" viewBox="0 0 310 190" aria-hidden="true" focusable="false"><rect x="4" y="4" width="302" height="182" rx="17" fill="#fbfcf6" stroke="#cadaD0"/><path d="M5 25h300" stroke="#dae7d9"/><circle cx="19" cy="15" r="3" fill="#dbad91"/><circle cx="30" cy="15" r="3" fill="#e1c283"/><circle cx="41" cy="15" r="3" fill="#9abca2"/>{blocks[id]}</svg>;
 }
 
 
 const stations=[
- {tool:'weather',short:'Cloudlook Isle',name:'Before you go',story:'You’re in Melbourne for the day. Check the forecast first so you know what to wear and whether to pack a jacket.'},
- {tool:'food',short:'Picnic Grove',name:'Find lunch nearby',story:'Open Food, pick a cuisine, then save a place you’d like to try. You can find it again later without searching twice.'},
- {tool:'events',short:'Lantern Bay',name:'Pick an afternoon event',story:'Tap a date in Events to see what’s on that day. Open Details to check the ticket price and timing.'},
- {tool:'budget',short:'Journal Cove',name:'Keep the day in My Trip',story:'Open My Trip to see your saves. Add lunch to today’s spending and see how much of your budget is left.'}
+ {tool:'weather',short:'Cloudwatch Isle',name:'Check the weather',story:'Check the forecast for your area before heading out.',quickSteps:['Search a city or use your location.','See today or the next seven days.','Open Dress and pack for suggestions.']},
+ {tool:'food',short:'Willowmere',name:'Find lunch nearby',story:'Find something good to eat and save it for later.',quickSteps:['Find your city.','Filter by cuisine or distance.','Open a result and tap Save.']},
+ {tool:'events',short:'Lantern Bay',name:'Find an event',story:'Pick a date to see what’s on.',quickSteps:['Set your travel city.','Choose a day on the calendar.','Open Details for times and tickets.']},
+ {tool:'budget',short:'Wisteria Cove',name:'Plan in My Trip',story:'Plan it yourself, or ask Pip for an optional AI draft.',quickSteps:['Find the places and events you saved.','Choose a currency and set a budget.','Add expenses and view them by date.']}
 ];
 
 const sceneArt=[
@@ -56,74 +58,89 @@ function JourneyScene({stop,label,name}){
 
 
 const WALK_MS=3200, REVEAL_MS=780, FOLD_MS=660;
-const points=[{x:9,y:68},{x:26,y:50},{x:47,y:44},{x:67,y:53},{x:86,y:43}];
-function TrailOverview({stage}){
- const from=points[stage.at+1],to=stage.to===null?from:points[stage.to+1];
+const points=[{x:10,y:70},{x:24,y:52},{x:49,y:37},{x:64,y:57},{x:86,y:36}];
+const legs=[
+ [points[0],{x:17,y:67},{x:22,y:61},points[1]],
+ [points[1],{x:32,y:51},{x:39,y:45},points[2]],
+ [points[2],{x:49,y:45},{x:53,y:50},points[3]],
+ [points[3],{x:70,y:52},{x:79,y:47},points[4]]
+];
+const stopColors=['#256368','#48744d','#a85635','#725074'];
+const route=legs.flatMap((leg,i)=>i?leg.slice(1):leg);
+const svgRoute=route.map(p=>[p.x*6,p.y*4].join(',')).join(' ');
+function walkingRoute(start,end){
+ if(start===end)return [points[start]];
+ if(start>end)return walkingRoute(end,start).reverse();
+ return legs.slice(start,end).flatMap((leg,i)=>i?leg.slice(1):leg);
+}
+
+function WalkingTraveler({back}){
+ return <svg className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} viewBox="0 0 1024 1536" aria-hidden="true" focusable="false">
+  <defs>
+   <clipPath id="ww-hiker-torso"><path d="M0 0H1024V955H668L631 904 599 834 509 857 342 872 299 949H0Z"/></clipPath>
+   <clipPath id="ww-hiker-rear"><path d="M331 830L484 850 485 958 441 1060 403 1143 324 1224 275 1320 327 1420 325 1536H50V1271L139 1171 236 1031 293 921Z"/></clipPath>
+   <clipPath id="ww-hiker-front"><path d="M391 821L567 810 612 871 657 968 705 1111 775 1230 833 1314 975 1332 982 1536H624L590 1403 539 1305 473 1144 423 1014 373 895Z"/></clipPath>
+  </defs>
+  <g className="ww-hiker-bob">
+   <g className="ww-hiker-boot ww-hiker-boot-rear" clipPath="url(#ww-hiker-rear)"><image href="/guide/traveler.png" width="1024" height="1536"/></g>
+   <g className="ww-hiker-boot ww-hiker-boot-front" clipPath="url(#ww-hiker-front)"><image href="/guide/traveler.png" width="1024" height="1536"/></g>
+   <image href="/guide/traveler.png" width="1024" height="1536" clipPath="url(#ww-hiker-torso)"/>
+  </g>
+ </svg>;
+}
+
+function TrailOverview({stage,visited}){
+ const from=points[stage.at+1];
+ const moving=stage.phase==='walking';
+ const traveler=React.useRef(null);
+ useEffect(()=>{
+  const node=traveler.current;
+  if(!moving||!node||typeof node.animate!=='function'||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
+  const legsToTravel=walkingRoute(stage.at+1,stage.to+1);
+  const distances=legsToTravel.map((p,i)=>i?Math.hypot((p.x-legsToTravel[i-1].x)*1.5,p.y-legsToTravel[i-1].y):0);
+  const length=distances.reduce((a,b)=>a+b,0);
+  let progress=0;
+  const frames=legsToTravel.map((p,i)=>({left:p.x+'%',top:p.y+'%',offset:length?(progress+=distances[i])/length:0}));
+  const animation=node.animate(frames,{duration:WALK_MS,easing:'ease-in-out',fill:'both'});
+  return ()=>animation.cancel();
+ },[moving,stage.at,stage.to]);
  return <div className="ww-trail-overview" aria-label="Route map">
-  <svg viewBox="0 0 600 400" className="ww-trail-chart" aria-hidden="true">
-   <defs>
-    <linearGradient id="ww-trail-water" x2="0" y2="1"><stop stopColor="#e1eee0"/><stop offset=".54" stopColor="#8cc7c2"/><stop offset="1" stopColor="#4b989c"/></linearGradient>
-    <linearGradient id="ww-trail-green" x2=".25" y2="1"><stop stopColor="#e5eab8"/><stop offset="1" stopColor="#84b387"/></linearGradient>
-    <linearGradient id="ww-trail-gold" x2=".25" y2="1"><stop stopColor="#f9e7b1"/><stop offset="1" stopColor="#c9ae74"/></linearGradient>
-    <linearGradient id="ww-trail-purple" x2=".25" y2="1"><stop stopColor="#e6dfc6"/><stop offset="1" stopColor="#97a998"/></linearGradient>
-    <pattern id="ww-trail-texture" width="18" height="17" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".65" fill="#fff" opacity=".26"/><circle cx="12" cy="11" r=".8" fill="#274e54" opacity=".13"/></pattern>
-    <path id="ww-isle-weather" d="M59 164C56 138 83 125 106 117C129 108 147 81 175 91C199 99 207 121 220 144C236 171 215 189 224 216C238 244 219 267 191 275C163 291 143 286 127 302C110 316 88 300 79 284C64 275 50 257 51 235C41 219 40 194 56 183Z"/>
-    <path id="ww-isle-food" d="M193 146C181 120 201 103 223 98C244 90 251 72 279 78C300 66 327 69 340 89C363 99 376 115 374 141C388 162 382 180 366 197C359 224 329 237 306 230C283 247 261 235 244 225C224 228 207 218 205 198C190 182 187 164 193 146Z"/>
-    <path id="ww-isle-events" d="M321 249C309 227 320 211 337 197C341 169 365 155 390 160C414 149 437 156 456 175C472 177 491 191 490 214C511 235 496 257 482 270C486 291 465 312 443 313C429 336 394 336 374 320C349 323 333 305 334 285C320 279 312 263 321 249Z"/>
-    <path id="ww-isle-journal" d="M434 145C423 116 444 101 466 92C477 68 510 59 532 76C555 68 580 83 584 107C604 122 612 145 600 165C614 186 600 208 584 220C576 245 549 250 527 239C507 250 480 243 471 224C449 222 434 204 437 183C424 171 424 153 434 145Z"/>
-    <g id="ww-map-pine"><path d="M0 0v17" stroke="#765f47" strokeWidth="2.4"/><path d="M0-19-8-4h5l-9 12H12L3-4h5Z" fill="currentColor"/></g>
-    <g id="ww-map-round-tree"><path d="M0 0v17m0-9 6-6" stroke="#806349" strokeWidth="2"/><path d="M-12 5c-7-7-1-19 6-19 4-8 17-6 18 3 9 5 5 16-3 18Z" fill="currentColor"/></g>
-   </defs>
-   <rect width="600" height="400" fill="url(#ww-trail-water)"/>
-   <g fill="#f6f6e5" opacity=".76"><path d="M-20 54q45-24 96-4 48-14 86 3-36 13-89 9-42 11-93 1Z"/><path d="M341 38q32-18 63-5 38-11 63 7-59 14-126 3Z"/><path d="M500 48q37-25 81-8 23-9 42 1v15q-53 8-123-2Z"/></g>
-   <g fill="#5e9e9c" opacity=".28"><path d="M3 127q29-34 64-12l20 15q-56-1-87 11Z"/><path d="M523 284q19-19 40-9 16-12 32 3l15 13q-37-10-87 0Z"/></g>
-   <g fill="none" stroke="#e8f5e7" strokeWidth="2" strokeLinecap="round" opacity=".64"><path d="M7 103q29-11 68-2m147-39q41-15 105-5m59 69q18-9 39-5m33 235q45-20 119 0M75 344q37-16 97 1m57-47q30-13 66-5m-75 50q26-9 54-4M526 313q26-11 61-4M30 377q30-10 55-4m273 2q24-10 50-8"/><path d="M262 265l9-2m-25 8 8-2m262-51 9-2m2 8 8-2m-495-59 9-3m-18 10 6-2" opacity=".75"/></g>
-   <g fill="none" strokeLinejoin="round" strokeLinecap="round">
-    <use href="#ww-isle-weather" stroke="#d0e8cf" strokeWidth="16" opacity=".64"/><use href="#ww-isle-food" stroke="#d0e8cf" strokeWidth="16" opacity=".64"/><use href="#ww-isle-events" stroke="#d0e8cf" strokeWidth="16" opacity=".64"/><use href="#ww-isle-journal" stroke="#d0e8cf" strokeWidth="16" opacity=".64"/>
-   </g>
-   <g stroke="#f4e6b8" strokeWidth="4.5" strokeLinejoin="round">
-    <use href="#ww-isle-weather" fill="url(#ww-trail-green)"/><use href="#ww-isle-food" fill="url(#ww-trail-green)"/><use href="#ww-isle-events" fill="url(#ww-trail-gold)"/><use href="#ww-isle-journal" fill="url(#ww-trail-purple)"/>
-   </g>
-   <g fill="url(#ww-trail-texture)"><use href="#ww-isle-weather"/><use href="#ww-isle-food"/><use href="#ww-isle-events"/><use href="#ww-isle-journal"/></g>
-   <g fill="none" strokeLinecap="round">
-    <path d="M54 272 156 200 282 176 402 212 516 172" stroke="#fff1c7" strokeWidth="8" strokeLinejoin="round"/>
-    <path d="M54 272 156 200 282 176 402 212 516 172" stroke="#836f51" strokeWidth="2.5" strokeDasharray="1 7"/>
-   </g>
-   <g transform="translate(121 134)">
-    <path d="M-43 36-20 10-6 32 11 5l24 31" fill="#709682" opacity=".64"/>
-    <path d="M8 26V3h23v23m-27-23 16-12 15 12" fill="#f5ebd5" stroke="#375f61" strokeWidth="2"/>
-    <path d="M20-10v-16m-8 4h16m-11-4 6 4-6 4" fill="none" stroke="#375f61" strokeWidth="2" strokeLinecap="round"/>
-    <rect x="16" y="10" width="8" height="9" rx="1" fill="#82aaa3"/>
-    <use href="#ww-map-pine" x="-33" y="31" color="#437768"/><use href="#ww-map-pine" x="42" y="30" color="#437768"/><use href="#ww-map-pine" x="64" y="37" color="#6d966c"/>
-    <path d="M-38-10q4-5 9-1 4-5 9-3m20-17q4-6 8-3 4-6 10-5" fill="none" stroke="#426b70" strokeWidth="1.8" strokeLinecap="round"/>
-   </g>
-   <g transform="translate(281 119)">
-    <use href="#ww-map-round-tree" x="-47" y="11" color="#668f62"/><use href="#ww-map-round-tree" x="-32" y="1" color="#7da365"/><use href="#ww-map-round-tree" x="45" y="-9" color="#739860"/>
-    <path d="M-5 0h35v25H-5Z" fill="#f7e3ba" stroke="#826448" strokeWidth="1.5"/><path d="M-10 4-3-9h31L36 4Z" fill="#c87665"/><path d="M1-8 0 4m11-12 1 12m10-12 5 12" stroke="#f9e8bc" strokeWidth="4"/><path d="M-7 23h41" stroke="#936c52" strokeWidth="3"/>
-    <g fill="#fff0be"><circle cx="-40" cy="34" r="2.5"/><circle cx="-30" cy="39" r="2"/><circle cx="49" cy="28" r="2.5"/><circle cx="44" cy="33" r="2"/></g>
-    <path d="M23 74q7-6 16-2 4 6-5 9-9 3-15-2Z" fill="#edf0d3"/><path d="m24 75-2-7m4 6 1-8" stroke="#edf0d3" strokeWidth="2.8" strokeLinecap="round"/>
-   </g>
-   <g transform="translate(413 260)">
-    <use href="#ww-map-round-tree" x="-63" y="9" color="#9b9562"/><use href="#ww-map-round-tree" x="54" y="-5" color="#929565"/>
-    <path d="M-37 8h73v19h-73Z" fill="#ac775b"/><path d="M-43 8q43-44 85 0Z" fill="#a56060"/><path d="M-26 13h50v11h-50Z" fill="#f2d9a7"/><path d="M-43-13q43 19 86 0" fill="none" stroke="#724e46" strokeWidth="1.6"/>
-    <g fill="#fbe19a" stroke="#be7958" strokeWidth="1.6"><circle cx="-27" cy="-7" r="5"/><circle cx="-9" cy="-3" r="5"/><circle cx="10" cy="-3" r="5"/><circle cx="28" cy="-7" r="5"/></g>
-    <path d="M-15 38q15-6 31 0m-24 6q11-4 24 0" fill="none" stroke="#987959" strokeWidth="1.5" strokeLinecap="round"/>
-   </g>
-   <g transform="translate(528 116)">
-    <use href="#ww-map-round-tree" x="-36" y="-3" color="#7b8a8f"/><use href="#ww-map-round-tree" x="45" y="5" color="#998bab"/><use href="#ww-map-pine" x="32" y="-13" color="#668a7f"/>
-    <path d="M-19 4h36v27h-36Z" fill="#f4e5ca" stroke="#746475" strokeWidth="1.5"/><path d="M-25 6-1-13 23 6Z" fill="#86728a"/><path d="M-5 31V19h8v12" fill="#9b785e"/><path d="M-15 11h7v7h-7m28-7h-7v7h7" fill="#9ab6ad"/>
-    <path d="M22 76q14-7 26 1-7 7-16 7-5-1-10-8Z" fill="#f2d8aa" stroke="#8e7360" strokeWidth="1.5"/><path d="M33 76V62l10 13Z" fill="#faf0d2"/>
-   </g>
-   <g transform="translate(48 282) rotate(-23)"><rect x="-17" y="-7" width="43" height="18" rx="2" fill="#c7a377" stroke="#816744" strokeWidth="2"/><path d="M-10-6v16m8-16v16m8-16v16m8-16v16" stroke="#8d734e" opacity=".7"/></g>
-   {points.slice(1).map((p,i)=><g key={i}><circle cx={p.x*6} cy={p.y*4} r="12" fill={i===stage.at?'#28665c':'#fff7de'} stroke="#527e74" strokeWidth="1.5"/><text x={p.x*6} y={p.y*4+4} textAnchor="middle" fontSize="12" fontWeight="700" fill={i===stage.at?'white':'#28665c'}>{i+1}</text></g>)}
+  <img className="ww-trail-landscape" src="/guide/archipelago.webp" alt="" fetchPriority="high" draggable={false}/>
+  <svg viewBox="0 0 600 400" className="ww-trail-chart" aria-hidden="true" preserveAspectRatio="none">
+   <polyline points={svgRoute} fill="none" stroke="#183939" strokeOpacity=".7" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/>
+   <polyline points={svgRoute} fill="none" stroke="#fff6d6" strokeWidth="2.4" strokeDasharray="2 5" strokeLinejoin="round" strokeLinecap="round"/>
+   {points.slice(1).map((p,i)=><g key={i} transform={`translate(${p.x*6} ${p.y*4})`}>
+    {(i===stage.at||i===stage.to)&&<circle r="17" fill="#fff9e4" opacity=".66"/>}
+    <circle r="11" fill={visited.includes(i)||i===stage.to?stopColors[i]:'#fffae6'} stroke={stopColors[i]} strokeWidth="2"/>
+    <g stroke={visited.includes(i)||i===stage.to?'white':stopColors[i]} fill="none" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+     {i===0&&<><circle r="3"/><path d="M0-7v1m0 12v1M-7 0h1m12 0h1M-5-5l1 1m8 8 1 1m0-10-1 1m-8 8-1 1"/></>}
+     {i===1&&<><path d="M-6 0H6L4 5h-8L-6 0Zm2 0 2-4m6 4-2-4M0 1v2"/></>}
+     {i===2&&<><rect x="-4" y="-4" width="8" height="8" rx="2"/><path d="M0-7v3m0 8v2m-1-9v6m2-6v6"/></>}
+     {i===3&&<><path d="M0 5c-2-2-4-2-6-2v-8c2 0 4 .2 6 2 2-1.8 4-2 6-2v8c-2 0-4 0-6 2Zm0 0v-8"/></>}
+    </g>
+   </g>)}
   </svg>
-  <img key={stage.phase+':'+stage.to} className={'ww-map-hiker'+(stage.phase==='walking'?' ww-map-hiker-walk':'')} src="/guide/traveler.png" alt="" draggable={false} style={{'--from-x':from.x+'%','--from-y':from.y+'%','--to-x':to.x+'%','--to-y':to.y+'%'}}/>
+  <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={{'--from-x':from.x+'%','--from-y':from.y+'%'}}>
+   <div className="ww-hiker-shadow"/>
+   {moving?<WalkingTraveler back={stage.to<stage.at}/>:<img src="/guide/traveler.png" alt="" draggable={false}/>}
+  </div>
  </div>;
 }
 
 export default function Help(){
  const [active,setActive]=useState(null),[practiceSaved,setPracticeSaved]=useState(false),[expanded,setExpanded]=useState(false);
  const [visited,setVisited]=useState([]);
+ const [localCity,setLocalCity]=useState(null),[locationStatus,setLocationStatus]=useState('');
+ const lookUpLocalCity=()=>{
+  if(!navigator.geolocation){setLocationStatus('Location unavailable. You can search for your city in Weather.');return;}
+  setLocationStatus('Finding your city…');
+  navigator.geolocation.getCurrentPosition(({coords})=>{
+   const point=coordinate(coords.latitude,coords.longitude);
+   const city=point&&cityNearPoint(point);
+   if(city){setLocalCity(city.name);setLocationStatus('');}
+   else setLocationStatus('City not found. You can search for your city in Weather.');
+  },()=>setLocationStatus('Location unavailable. You can search for your city in Weather.'),{maximumAge:60000,timeout:8000});
+ };
  const [stage,setStage]=useState({at:-1,to:null,phase:'dock'});
  const stop=stage.at;
  const moving=stage.phase!=='landed'&&stage.phase!=='dock';
@@ -154,24 +171,27 @@ export default function Help(){
    <p>WanderWhiz puts places to eat, things to do, events and trip planning in one place. I built it so you can find something to do, save it and keep track of what you spend without switching between apps.</p>
   </div></header>
   <section className="ww-journey" aria-label="The island trail">
-   <div>
+   <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={{'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'}}>
-     <TrailOverview stage={stage}/>
+     <TrailOverview stage={stage} visited={visited}/>
      {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide.label} name={station.short}/></div>}
     </div>
-    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}><b>{i+1}</b> {visited.includes(i)?guides.find(g=>g.id===s.tool).label:'Island '+(i+1)}</button>)}</nav>
+    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}>{s.short}</button>)}</nav>
    </div>
-   <div className="ww-journey-story" aria-live="polite">
-    {stage.phase==='dock'&&<><h2>Start at the dock</h2><p>Pick an island or start with the first. The picture and guide open when you arrive.</p><button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button></>}
+   <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} aria-live="polite">
+    {stage.phase==='dock'&&<><p className="ww-story-eyebrow">The island trail</p><h2>Start at the dock</h2><p className="ww-story-intro">Pick any island, or start from the dock. The picture and guide open when you arrive.</p><button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button></>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
     {landed&&<>
-     <p className="ww-kicker">ISLAND TRAIL · STOP {stop+1} OF {stations.length} · {stationGuide.label}</p>
-     <h2>{station.name}</h2><p>{station.story}</p>
-     <ol className="ww-landing-steps">{stationGuide.steps.map(step=><li key={step}>{step}</li>)}</ol>
+     <div className="ww-story-content">
+     <p className="ww-story-eyebrow">{station.short} <span>{stationGuide.label}</span></p>
+     <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
+     {station.tool==='weather'&&!localCity&&<div className="ww-story-locate"><button type="button" onClick={lookUpLocalCity} disabled={locationStatus==='Finding your city…'}>Use my location</button>{locationStatus&&<p role="status">{locationStatus}</p>}</div>}
+     <ol className="ww-landing-steps">{station.quickSteps.map(step=><li key={step}>{step}</li>)}</ol>
      <div className="ww-journey-links"><Link to={stationGuide.to}>{stationGuide.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
+     </div>
      <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>Next stop</button></div>
     </>}
-   </div>
+   </div></div>
   </section>
   {landed&&<details className="ww-guide-details" id="guide-tools" open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}>
    <summary>How to use each tool</summary>
@@ -187,6 +207,5 @@ export default function Help(){
     {guide.tip&&<p className="ww-small">{guide.tip}</p>}<Link to={guide.to}>{guide.action}</Link></div>
    </section>
   </details>}
-  <p className="ww-small ww-start-bottom">No account needed. The pictures are examples, not live listings.</p>
  </div></main>;
 }
