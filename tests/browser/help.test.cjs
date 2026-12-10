@@ -111,3 +111,17 @@ test('Desktop picture stays still and the story never overlaps during island tra
   await check();
  }finally{await browser.close()}
 });
+
+test('My Trip offers self-planning or an optional Pip draft',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage();
+  await page.goto(base+'/trip');
+  const choices=page.getByRole('region',{name:'Plan your way'});
+  await choices.getByRole('heading',{name:'Plan it yourself'}).waitFor();
+  await choices.getByRole('heading',{name:'Get a draft from Pip'}).waitFor();
+  assert.equal(await choices.getByRole('link',{name:'Go to my favorites'}).getAttribute('href'),'#trip-favorites');
+  await choices.getByRole('button',{name:'Open Pip',exact:true}).click();
+  await page.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
+ }finally{await browser.close()}
+});
