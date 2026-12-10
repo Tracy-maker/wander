@@ -334,7 +334,7 @@ test('illustrated Coin Cove fits on the map without replacing a trail stop',asyn
   const cove=trail.getByRole('button',{name:'Coin Cove: currency guide'});
   const stops=trail.getByRole('navigation',{name:'Journey stops'}).getByRole('button');
   assert.deepEqual(await stops.allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove']);
-  await page.waitForFunction(()=>document.querySelector('.ww-coin-cove img')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('.ww-coin-cove-paint')?.naturalWidth>0);
   for(const width of [1120,390,320]){
    await page.setViewportSize({width,height:900});
    const map=await trail.locator('.ww-trail-stage').boundingBox();
@@ -342,6 +342,7 @@ test('illustrated Coin Cove fits on the map without replacing a trail stop',asyn
    assert.ok(map&&booth&&booth.width>=44&&booth.height>=44);
    assert.ok(booth.x>=map.x&&booth.y>=map.y&&booth.x+booth.width<=map.x+map.width&&booth.y+booth.height<=map.y+map.height);
   }
+  assert.equal(await cove.locator('span').evaluate(el=>getComputedStyle(el).opacity),'0');
   await cove.click();
   await page.getByRole('heading',{name:'Compare exchange rates'}).waitFor();
   assert.equal(await stops.count(),4);
