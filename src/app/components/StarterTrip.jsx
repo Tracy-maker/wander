@@ -1,0 +1,39 @@
+import React,{useState} from 'react';
+import {useNavigate} from 'react-router-dom';
+import {buildStarterItinerary,localDate,saveItinerary} from '../../utils/pipItinerary.mjs';
+import {amountError,CURRENCIES,minorUnits} from '../../utils/tripPlan.mjs';
+import {currencyDecimals} from '../../utils/tripCurrency.mjs';
+
+export default function StarterTrip({currency}){
+ const navigate=useNavigate();
+ const [selectedCurrency,setSelectedCurrency]=useState(''),[error,setError]=useState('');
+ const code=selectedCurrency||currency;
+ function create(event){
+  event.preventDefault();
+  const fields=new FormData(event.currentTarget);
+  const amount=fields.get('starter-budget');
+  const message=amountError(amount,code);
+  if(message){setError(message);return;}
+  try{
+   const draft=buildStarterItinerary({
+    destination:fields.get('destination'),startDate:fields.get('start-date'),
+    days:Number(fields.get('duration')),currency:code,budget:minorUnits(amount,code)/10**currencyDecimals(code)
+   });
+   const saved=saveItinerary(window.localStorage,draft);
+   navigate('/trip/pip/'+encodeURIComponent(saved.id));
+  }catch(e){setError(e.message||'This plan could not be saved. Try again.');}
+ }
+ return <details id="trip-starter" className="ww-panel ww-trip-panel" style={{marginBottom:16}}>
+  <summary><strong>Make a trip</strong></summary>
+  <p>Start with an editable day-by-day plan on this device. No AI needed.</p>
+  <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');}}>
+   <label>Destination <input name="destination" required maxLength={100} placeholder="e.g. Tokyo"/></label>
+   <label>Start date <input name="start-date" type="date" required defaultValue={localDate()}/></label>
+   <label>Days <input name="duration" type="number" min={1} max={14} step={1} defaultValue={2} required/></label>
+   <label>Plan currency <select name="currency" value={code} onChange={event=>setSelectedCurrency(event.target.value)}>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label>
+   <label>Plan budget ({code}) <input name="starter-budget" inputMode="decimal" maxLength={15} required aria-describedby={error?'starter-error':undefined}/></label>
+   {error&&<p id="starter-error" role="alert">{error}</p>}
+   <button type="submit">Create and save plan</button>
+  </form>
+ </details>;
+}

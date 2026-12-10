@@ -215,3 +215,34 @@ test('Pip shows a waiting hint only while generating a reply',async()=>{
   assert.equal(await hint.count(),0);
  }finally{release();await browser.close();}
 });
+
+test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage();let agentRequests=0;
+  await page.route('**/api/travel-agent',route=>{agentRequests++;return route.fulfill({status:503,json:{message:'Pip offline'}});});
+  await page.goto(base+'/trip');
+  await page.getByRole('button',{name:'Ask Pip',exact:true}).waitFor();
+  await page.getByText('Make a trip',{exact:true}).click();
+  const form=page.getByRole('form',{name:'Create a starter itinerary'});
+  await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
+  await form.getByLabel('Start date',{exact:true}).fill('2027-04-10');
+  await form.getByLabel('Days',{exact:true}).fill('2');
+  await form.getByLabel('Plan currency').selectOption('JPY');
+  await form.getByLabel('Plan budget (JPY)',{exact:true}).fill('25000');
+  await form.getByRole('button',{name:'Create and save plan'}).click();
+  await page.waitForURL('**/trip/pip/*');
+  await page.getByRole('heading',{name:'My trip plan',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Day 1 · 2027-04-10'}).waitFor();
+  await page.getByText('Change activity',{exact:true}).first().click();
+  const change=page.getByLabel('Replacement activity').first();
+  await change.fill('Visit a museum of your choice');
+  await page.getByRole('button',{name:'Replace',exact:true}).first().click();
+  await page.getByRole('heading',{name:'Visit a museum of your choice'}).waitFor();
+  await page.reload();
+  await page.getByRole('heading',{name:'Visit a museum of your choice'}).waitFor();
+  await page.getByRole('button',{name:'Day 2 · 2027-04-11'}).click();
+  await page.getByRole('heading',{name:'Day 2 · 2027-04-11'}).waitFor();
+  assert.equal(agentRequests,0);
+ }finally{await browser.close();}
+});
