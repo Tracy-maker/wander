@@ -7,7 +7,7 @@ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Test
 test('Quick Start reveals one island only after arrival and folds it before travel',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:1120,height:940}});
+  const page=await browser.newPage({viewport:{width:1120,height:940},geolocation:{latitude:-31.9523,longitude:115.8613},permissions:['geolocation']});
   await page.goto(base);
   fs.mkdirSync('test-reports/screenshots',{recursive:true});
   const actions=page.locator('.ww-home-actions');
@@ -44,6 +44,10 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   await journey.getByRole('heading',{name:'Before you go',exact:true}).waitFor();
   assert.equal(await boots.count(),0);
+  await journey.getByText(/forecast for your area/).waitFor();
+  assert.equal(await journey.getByText(/Melbourne/).count(),0);
+  await journey.getByRole('button',{name:'Use my location'}).click();
+  await journey.getByText(/Near Perth/).waitFor();
   await journey.getByRole('img',{name:/windy island/}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),1);
   await journey.getByRole('button',{name:'Next stop'}).click();
@@ -64,6 +68,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await page.setViewportSize({width:1120,height:940});
   const desktopScene=await journey.locator('.ww-trail-stage').boundingBox(), desktopStory=await journey.locator('.ww-journey-story').boundingBox();
   assert.ok(desktopStory.x>desktopScene.x+desktopScene.width);
+  assert.ok(Math.abs(desktopStory.y-desktopScene.y)<.5&&Math.abs(desktopStory.height-desktopScene.height)<.5,'Story and artwork line up top and bottom');
   await page.locator('.ww-quick-start').screenshot({path:'test-reports/screenshots/quick-start-events-desktop.png',animations:'disabled'});
   await stops.getByRole('button',{name:'Wisteria Cove',exact:true}).click();
   await journey.getByRole('heading',{name:'Keep the day in My Trip',exact:true}).waitFor();
