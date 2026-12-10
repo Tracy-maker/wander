@@ -25,11 +25,11 @@
  .ww-events .ww-agenda-card .ww-event-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* Match the bottom action rows without stretching the date cells. */
-.ww-events .ww-month-layout{align-items:stretch}
+/* Let the calendar sit at its own height next to any length of agenda. */
+.ww-events .ww-month-layout{align-items:start}
 .ww-events .ww-month-left,.ww-events .ww-month-agenda{display:flex;flex-direction:column}
 .ww-events .ww-month-agenda{padding-bottom:14px}
-.ww-events .ww-month-note{margin-top:auto;padding-top:12px}
+.ww-events .ww-month-note{margin-top:8px;padding-top:0}
 .ww-events .ww-month-guide{display:flex;align-items:center;gap:5px;min-height:38px}
 .ww-events .ww-month-pagination{margin-top:auto;padding-top:10px;min-height:48px}
 .ww-events .ww-calendar-controls label{min-width:0;flex:1}
@@ -39,18 +39,46 @@
  .ww-events .ww-month-note,.ww-events .ww-month-pagination{margin-top:8px}
 }
 
-/* Keep the footer in line with pagination without stretching the calendar surface. */
-@media(min-width:851px){.ww-events .ww-month-left{padding-bottom:15px}}
-
 /* Align both desktop headings and keep the city/month on one line. */
 @media(min-width:851px){
  .ww-events .ww-month-heading h2{font-size:clamp(16px,1.55vw,20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .ww-events .ww-month-agenda-heading{padding-top:15px}
 }
 
-/* Fill available height with the weeks, not an empty space below the calendar. */
+
+/* Regular week rows, regardless of the number or height of event cards. */
+.ww-events .ww-month-picker .ww-month-grid{grid-template-rows:auto;grid-auto-rows:minmax(44px,auto);align-content:start}
+.ww-events .ww-month-picker .ww-month-day{min-height:44px;padding:4px 2px;border-radius:8px}
+.ww-events .ww-month-picker .ww-month-day:not([aria-pressed=true]):not(:hover){background:#fff}
+.ww-events .ww-month-picker .ww-month-day[aria-current=date]:not([aria-pressed=true]){background:#edf6ee;border-color:#a4bfb0}
 @media(min-width:851px){
- .ww-events .ww-month-picker{display:flex;flex:1 0 auto;flex-direction:column}
- .ww-events .ww-month-picker .ww-month-grid{flex:1 0 auto;grid-template-rows:auto;grid-auto-rows:minmax(44px,1fr)}
- .ww-events .ww-month-note{margin-top:0}
+ .ww-events .ww-month-picker .ww-month-grid{grid-auto-rows:minmax(50px,auto)}
+ .ww-events .ww-month-picker .ww-month-day{min-height:50px}
+}
+
+/* Keep the daily agenda easy to scan; compact controls on desktop only. */
+
+.ww-events .ww-agenda-card{padding:10px 11px}
+.ww-events .ww-agenda-card h3{font-size:15px;line-height:1.3}
+.ww-events .ww-agenda-card .ww-event-location{font-size:12px!important;line-height:1.4}
+@media(min-width:851px) and (pointer:fine){
+ .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button){min-height:38px;padding:5px 5px;border-radius:7px}
+ .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button)>svg{width:14px;height:14px;flex-basis:14px}
+}
+
+/* Read the venue and its tags in one line, keeping each piece intact on narrow screens. */
+.ww-events .ww-agenda-card .ww-agenda-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;margin:0;min-width:0}
+.ww-events .ww-agenda-card .ww-agenda-meta .ww-event-location{flex:0 1 auto;margin:0;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ww-events .ww-agenda-card .ww-agenda-meta .ww-event-tags{flex:0 1 auto;display:flex;flex-wrap:wrap;gap:4px;margin:0;min-width:0}
+
+/* Match both calendar headings and remove the blank strip above the actions. */
+.ww-events .ww-month-layout{--ww-events-title-size:clamp(16px,1.55vw,20px)}
+.ww-events .ww-month-heading h2,.ww-events .ww-month-agenda-heading h3{font-size:var(--ww-events-title-size);line-height:1.25}
+.ww-events .ww-month-agenda-heading{align-items:flex-start;margin-bottom:10px}
+.ww-events .ww-agenda-card{row-gap:5px}
+.ww-events .ww-agenda-card .ww-card-action-row{margin-top:0}
+
+/* Center the natural-height calendar and its notes beside the agenda. */
+@media(min-width:851px){
+ .ww-events .ww-month-left{align-self:center}
 }

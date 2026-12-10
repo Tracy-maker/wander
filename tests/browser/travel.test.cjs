@@ -181,17 +181,33 @@ test('the single calendar switches days and months without a second date picker'
 
 test('calendar keeps a busy day compact, paginates and resets on date change',async()=>{for(const width of [390,1280])await withPage(async page=>{
  await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:30},(_,i)=>({id:'day-'+i,title:'Daily gig '+i,start:from,end:from,category:'Live music',cost:i%2?'free':'paid',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'last',title:'Last day festival',start:to,end:to,cost:'free',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Fixture'],partial:false}});});
- await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});if(width>850){
+ await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});const before=await cal.locator('.ww-month-picker').boundingBox();if(width>850){
  const month=await cal.locator('.ww-month-heading h2').evaluate(el=>({top:el.getBoundingClientRect().top,width:el.clientWidth,content:el.scrollWidth,height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight)}));
- const today=await cal.getByRole('heading',{name:'Today',exact:true}).boundingBox();
- assert.ok(Math.abs(month.top-today.y)<=2,'calendar and Today headings start on the same line');
  assert.ok(month.content<=month.width+1&&month.height<=month.line+1,'the full Melbourne calendar title fits on one line');
- }await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),4);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 4',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),4);if(width>850){
- const guide=await cal.locator('.ww-month-guide').boundingBox();
- const pager=await cal.getByRole('button',{name:'Previous daily events'}).boundingBox();
- const picker=await cal.locator('.ww-month-picker').boundingBox(), note=await cal.locator('.ww-month-note').boundingBox();
- assert.ok(note.y-(picker.y+picker.height)<=16,'the calendar fills the column without a large gap below it');
- assert.ok(Math.abs((guide.y+guide.height/2)-(pager.y+pager.height/2))<=3,'the guide and event pagination share a bottom row');
+ }await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),4);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 4',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),4);
+ const actions=await list.locator('.ww-card-action-row').first().locator('a,button').evaluateAll(nodes=>nodes.map(node=>{const {width,height}=node.getBoundingClientRect();return {width,height}}));
+ assert.ok(actions.length>=3&&actions.every(({height:h})=>width>850?h>=38&&h<44:h>=44),'compact on desktop without shrinking mobile tap targets');
+ if(width>850)assert.ok(Math.max(...actions.map(a=>a.width))-Math.min(...actions.map(a=>a.width))<=1,'desktop actions keep equal widths');
+ const meta=list.locator('.ww-agenda-meta').first();
+ const [address,tags]=await Promise.all([meta.locator('.ww-event-location').boundingBox(),meta.locator('.ww-event-tags').boundingBox()]);
+ assert.ok(address&&tags,'both address and tags belong to the same metadata block');
+ if(width>850){
+  const [headingSize,calendarSize]=await Promise.all([cal.locator('.ww-month-agenda-heading h3').evaluate(el=>getComputedStyle(el).fontSize),cal.locator('.ww-month-heading h2').evaluate(el=>getComputedStyle(el).fontSize)]);
+  assert.equal(headingSize,calendarSize,'both headings are the same size');
+  const buttons=await list.locator('.ww-card-action-row').first().boundingBox();
+  assert.ok(buttons.y-(tags.y+tags.height)<=7,'no large gap from the tags to the actions');
+ }
+ if(width>850)assert.ok(tags.x>=address.x+address.width&&Math.abs((tags.y+tags.height/2)-(address.y+address.height/2))<2,'short addresses and tags share a row');
+
+ if(width>850){
+ const picker=await cal.locator('.ww-month-picker').boundingBox(),note=await cal.locator('.ww-month-note').boundingBox();
+ const dayHeights=await cal.locator('.ww-month-day').evaluateAll(days=>days.map(day=>day.getBoundingClientRect().height));
+ const agenda=await cal.locator('.ww-month-agenda').boundingBox();
+ assert.ok(dayHeights.every(height=>height>=44&&height<=58),'calendar buttons are compact but not undersized');
+ assert.ok(Math.abs(before.height-picker.height)<=1&&picker.height<agenda.height,'a long agenda must not change the calendar height');
+ const leftColumn=await cal.locator('.ww-month-left').boundingBox();
+ assert.ok(Math.abs((leftColumn.y+leftColumn.height/2)-(agenda.y+agenda.height/2))<=1,'compact calendar and its note are vertically centered beside the busy agenda');
+ assert.ok(note.y-(picker.y+picker.height)<=16,'the note stays directly beneath the calendar');
  }await cal.getByLabel('Daily admission').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();if(width>850)assert.ok(right.x>left.x&&right.width>left.width);else assert.ok(right.y>left.y);await capture(page,'calendar-compact-'+width);
  },{width});});
 
