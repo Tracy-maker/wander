@@ -38,3 +38,6 @@
  .ww-events .ww-month-agenda{padding-bottom:0}
  .ww-events .ww-month-note,.ww-events .ww-month-pagination{margin-top:8px}
 }
+
+/* Keep the footer in line with pagination without stretching the calendar surface. */
+@media(min-width:851px){.ww-events .ww-month-left{padding-bottom:15px}}
