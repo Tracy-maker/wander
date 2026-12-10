@@ -1,12 +1,8 @@
-import React from 'react';
+import React,{useState} from 'react';
 import {Link} from 'react-router-dom';
 import './help.css';
 
-const steps=[
- {title:'Find a place',text:'Open Food or Things to do and search for a city.',href:'/attractions',label:'Find things to do'},
- {title:'Tap Save',text:'Like a place or event? Tap Save to keep it.',href:'/events',label:'Browse events'},
- {title:'Open My Trip',text:'Find your saved places, set a budget and add expenses.',href:'/trip',label:'Open My Trip'}
-];
+const steps=[{title:'Find a place'},{title:'Tap Save'},{title:'Open My Trip'}];
 
 
 const guides=[
@@ -19,11 +15,11 @@ const guides=[
  {id:'pip',label:'Pip',title:'Ask for help with a plan',to:'/trip/pip/preview',action:'See a sample plan',example:'Example: ask for two days in Melbourne for AUD 250',steps:['Tap the floating Pip button and say where you want to go, for how long and what you can spend.','If a draft appears, check the dates, prices and travel times before you tap Save itinerary.','Open the saved plan from My Trip. If Pip is unavailable, you can still save places and track spending yourself.'],tip:'The sample plan shows the layout. It does not make an AI request.'}
 ];
 
-function GuideIllustration({id}){
+function GuideIllustration({id,saved=false}){
  const t=(x,y,label,props={})=><text x={x} y={y} fill="#234944" fontSize="13" fontWeight="650" {...props}>{label}</text>;
  const pill=(x,y,w,label)=><g><rect x={x} y={y} width={w} height="28" rx="8" fill="#e1eee3"/>{t(x+9,y+18,label,{fontSize:11})}</g>;
  const blocks={
-  food:<>{pill(26,39,258,'⌕  Melbourne')}{pill(26,77,91,'Cuisine')}{pill(123,77,88,'Distance')}<path fill="#e5aa6c" d="M40 124l65-8-36 54z"/><circle cx="66" cy="134" r="4" fill="#a24b37"/><circle cx="81" cy="129" r="4" fill="#a24b37"/>{t(119,142,'Pizza nearby')}{pill(218,126,65,'♡ Save')}</>,
+  food:<>{pill(26,39,258,'⌕  Melbourne')}{pill(26,77,91,'Cuisine')}{pill(123,77,88,'Distance')}<path fill="#e5aa6c" d="M40 124l65-8-36 54z"/><circle cx="66" cy="134" r="4" fill="#a24b37"/><circle cx="81" cy="129" r="4" fill="#a24b37"/>{t(119,142,'Pizza nearby')}{pill(218,126,65,saved?'♥ Saved':'♡ Save')}</>,
   sights:<><path d="M24 152 64 90l23 34 27-47 38 75" fill="#c6dbc5"/><path d="M29 151 61 116l16 15 26-28 40 48" fill="#91b593"/><circle cx="107" cy="68" r="11" fill="#e7bb78"/>{t(160,109,'Botanic garden')}{pill(161,126,101,'♡ Save place')}</>,
   events:<><rect x="24" y="53" width="130" height="103" rx="10" fill="#e9f1e6"/>{t(37,74,'December')}{t(38,103,'12')}{t(75,103,'13')}<rect x="101" y="84" width="32" height="29" rx="7" fill="#28665c"/>{t(110,103,'14',{fill:'#fff'})}{t(38,132,'19')}{t(75,132,'20')}{t(109,132,'21')}{t(171,77,'14 December')}{pill(170,91,112,'Weekend market')}{pill(170,125,80,'Details')}</>,
   weather:<><circle cx="69" cy="82" r="27" fill="#f1c679"/><path d="M44 110c0-14 13-21 24-17 10-18 37-12 40 6 12 0 18 7 18 16 0 8-7 15-17 15H59c-9 0-15-8-15-20Z" fill="#adc9d3"/><path d="m65 137-6 11m24-11-6 11m24-11-6 11" stroke="#588ba0" strokeWidth="4" strokeLinecap="round"/>{t(155,88,'18°C · Showers')}{pill(155,106,118,'Pack a rain jacket')}</>,
@@ -35,18 +31,26 @@ function GuideIllustration({id}){
 }
 
 export default function Help(){
+ const [active,setActive]=useState('food'),[practiceSaved,setPracticeSaved]=useState(false);
+ const guide=guides.find(g=>g.id===active);
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
-  <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1><p>Start with three steps, or jump to the tool you’re using.</p></div></header>
-  <ol className="ww-start-steps">{steps.map((step,index)=><li className="ww-panel" key={step.title}>
-   <span className="ww-start-number" aria-hidden="true">{index+1}</span>
-   <h2>{step.title}</h2><p>{step.text}</p><Link to={step.href}>{step.label}</Link>
-  </li>)}</ol>
-  <nav className="ww-guide-nav" aria-label="Guide topics">{guides.map(g=><a key={g.id} href={'#'+g.id}>{g.label}</a>)}</nav>
-  <div className="ww-guide-sections">{guides.map(g=><section className="ww-panel ww-guide-section" id={g.id} key={g.id} aria-labelledby={'guide-'+g.id}>
-   <figure><GuideIllustration id={g.id}/><figcaption>{g.example}</figcaption></figure>
-   <div><span className="ww-kicker">{g.label}</span><h2 id={'guide-'+g.id}>{g.title}</h2><ol>{g.steps.map(s=><li key={s}>{s}</li>)}</ol>
-   {g.tip&&<p className="ww-small">{g.tip}</p>}<Link to={g.to}>{g.action}</Link></div>
-  </section>)}</div>
-  <p className="ww-small ww-start-bottom">No account needed. The pictures above are examples, not live listings.</p>
+  <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
+   <p>WanderWhiz puts places to eat, things to do, events and trip planning in one place. I built it so you can find something to do, save it and keep track of what you spend without switching between apps.</p>
+  </div></header>
+  <ol className="ww-start-steps" aria-label="Get started in three steps">{steps.map((step,index)=><li key={step.title}><span aria-hidden="true">{index+1}</span><b>{step.title}</b></li>)}</ol>
+  <section aria-labelledby="explore-guide">
+   <h2 id="explore-guide">What do you want to do?</h2>
+   <nav className="ww-guide-nav" aria-label="Guide topics">{guides.map(g=><button type="button" key={g.id} aria-pressed={active===g.id} aria-controls="guide-panel" onClick={()=>setActive(g.id)}>{g.label}</button>)}</nav>
+   <section className="ww-panel ww-guide-section" id="guide-panel" aria-labelledby="guide-current">
+    <figure><GuideIllustration id={guide.id} saved={practiceSaved}/><figcaption>{guide.example}</figcaption>
+    {active==='food'&&<div className="ww-guide-practice">
+     <button className="ww-secondary" type="button" aria-pressed={practiceSaved} onClick={()=>setPracticeSaved(old=>!old)}>{practiceSaved?'Undo example save':'Try saving this example'}</button>
+     <p className="ww-small" role="status">{practiceSaved?'Saved in this example. On the real site, you’ll find saved places in My Trip.':'Practice only. This won’t change your trip.'}</p>
+    </div>}</figure>
+    <div><h2 id="guide-current">{guide.title}</h2><ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol>
+    {guide.tip&&<p className="ww-small">{guide.tip}</p>}<Link to={guide.to}>{guide.action}</Link></div>
+   </section>
+  </section>
+  <p className="ww-small ww-start-bottom">No account needed. The pictures are examples, not live listings.</p>
  </div></main>;
 }
