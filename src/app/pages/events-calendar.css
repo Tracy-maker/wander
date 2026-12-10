@@ -65,3 +65,8 @@
  .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button){min-height:38px;padding:5px 5px;border-radius:7px}
  .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button)>svg{width:14px;height:14px;flex-basis:14px}
 }
+
+/* Read the venue and its tags in one line, keeping each piece intact on narrow screens. */
+.ww-events .ww-agenda-card .ww-agenda-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;margin:4px 0 7px;min-width:0}
+.ww-events .ww-agenda-card .ww-agenda-meta .ww-event-location{flex:0 1 auto;margin:0;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ww-events .ww-agenda-card .ww-agenda-meta .ww-event-tags{flex:0 1 auto;display:flex;flex-wrap:wrap;gap:4px;margin:0;min-width:0}
