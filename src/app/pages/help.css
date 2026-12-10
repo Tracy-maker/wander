@@ -186,3 +186,14 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
  .ww-story-content>:first-child{margin-top:auto}
  .ww-story-content>:last-child{margin-bottom:auto}
 }
+
+/* Give the first screen a small, balanced introduction rather than a full-width button. */
+.ww-dock-entry{max-width:31ch;min-width:0}
+.ww-journey-story[data-phase=dock]{background:radial-gradient(ellipse at 85% 80%,#e8f3ec 0%,transparent 66%),#fbfdf9}
+.ww-journey-story .ww-dock-entry h2{font-size:clamp(1.45rem,2.45vw,1.9rem);font-weight:720;margin:0 0 9px}
+.ww-journey-story .ww-dock-entry .ww-story-intro{font-size:.94rem;line-height:1.5}
+.ww-journey-story .ww-dock-entry .ww-secondary{width:auto;min-height:42px;margin-top:14px;padding-inline:15px;align-self:flex-start}
+.ww-scene-layer .ww-scene-traveler{width:clamp(46px,15%,104px);transform:scale(1.4);transform-origin:center bottom}
+@media(min-width:900px){
+ .ww-quick-start .ww-journey-story[data-phase=dock]{justify-content:center;padding-inline:clamp(22px,3.1vw,44px)}
+}

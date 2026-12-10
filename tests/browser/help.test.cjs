@@ -146,3 +146,21 @@ test('All four right-side guides fit without a scrollbar at normal desktop sizes
   }
  }finally{await browser.close();}
 });
+
+test('Dock call to action is compact and the traveler is consistently larger on all four islands',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1120,height:900}});
+  await page.goto(base+'/help');const journey=page.getByRole('region',{name:'The island trail'});
+  const start=journey.getByRole('button',{name:'Start the trail'});await start.waitFor();
+  const [cta,panel]=await Promise.all([start.boundingBox(),journey.locator('.ww-journey-story').boundingBox()]);
+  assert.ok(cta.width<panel.width*.65,'start does not span the panel');
+  for (const [isle,title] of [['Cloudwatch Isle','Check the weather'],['Willowmere','Find lunch nearby'],['Lantern Bay','Find an event'],['Wisteria Cove','Plan in My Trip']]){
+   await journey.getByRole('button',{name:isle,exact:true}).click();
+   await journey.getByRole('heading',{name:title,exact:true}).waitFor();
+   const [scene,person]=await Promise.all([journey.locator('.ww-scene-field').boundingBox(),journey.locator('.ww-scene-traveler').boundingBox()]);
+   assert.ok(person.width>=scene.width*.205&&person.width<=scene.width*.215,isle+' uses the same slightly larger traveler');
+   assert.ok(person.y+person.height<=scene.y+scene.height+1);
+  }
+ }finally{await browser.close()}
+});
