@@ -294,5 +294,15 @@ test('navigation groups travel discovery before reference tools and My Trip',asy
  await page.goto(base);
  await page.getByRole('button',{name:'Open navigation'}).click();
  const links=await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link').allTextContents();
- assert.deepEqual(links,['Home','Things to do','Events','Food','Weather','World clock','My trip']);
+ assert.deepEqual(links,['Home','Things to do','Events','Food','Weather','World clock','Currency','My trip']);
 },{width:390}));
+
+test('Currency opens from normal desktop navigation without overflowing',async()=>withPage(async page=>{
+ await page.goto(base);
+ const menu=page.getByRole('navigation',{name:'Main navigation'});
+ await menu.getByRole('link',{name:'Currency',exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ await menu.getByRole('link',{name:'Currency',exact:true}).click();
+ await page.waitForURL('**/currency');
+ assert.equal(await page.getByRole('link',{name:'Currency',exact:true}).getAttribute('aria-current'),'page');
+},{width:900}));
