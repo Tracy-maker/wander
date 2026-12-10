@@ -258,3 +258,13 @@
 .ww-home-actions .ww-home-quick-start{border-color:rgba(255,255,255,.72);background:#173d40;color:#fff}
 .ww-home-quick-start:hover{background:#285355;color:#fff}
 .ww-home-quick-start:focus-visible,.ww-home-actions .ww-hero-button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+.ww-trip-ways{margin-bottom:16px;padding:clamp(16px,2.25vw,26px)}
+.ww-trip-ways h2{margin:0 0 12px}
+.ww-trip-ways-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ww-trip-ways-grid>div{min-width:0;padding:13px 15px;border:1px solid var(--ww-line);border-radius:12px;background:#f8faf7}
+.ww-trip-ways-grid h3{margin:0 0 5px}
+.ww-trip-ways-grid p{margin:0 0 8px}
+.ww-trip-ways-grid a{color:var(--ww-teal);font-weight:700;text-underline-offset:3px}
+#trip-favorites{scroll-margin-top:100px}
+@media(max-width:600px){.ww-trip-ways-grid{grid-template-columns:1fr}}
