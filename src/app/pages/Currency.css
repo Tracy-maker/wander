@@ -1,0 +1,24 @@
+.ww-currency-shell{max-width:925px}
+.ww-currency-panel{padding:clamp(16px,4vw,32px)}
+.ww-currency-fields{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) 44px minmax(0,1.2fr);gap:12px;align-items:end}
+.ww-currency-fields label{display:grid;gap:6px;font-size:.91rem;font-weight:700;min-width:0}
+.ww-currency-fields input,.ww-currency-fields select{width:100%;box-sizing:border-box;min-width:0;height:46px;padding:8px 11px;border:1px solid var(--ww-line);border-radius:10px;background:#f7faf8;color:var(--ww-ink);font-weight:500}
+.ww-currency-fields input:focus-visible,.ww-currency-fields select:focus-visible,.ww-currency-panel button:focus-visible,.ww-currency-notes a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
+.ww-currency-fields .ww-currency-swap{width:44px;height:46px;display:grid;place-items:center;padding:0;font-size:20px}
+.ww-currency-result{display:grid;gap:6px;min-height:115px;margin-top:20px;padding:17px 19px;background:#edf6f0;border:1px solid #d7e6db;border-radius:15px;align-content:center;overflow-wrap:anywhere}
+.ww-currency-result strong{font-size:clamp(1.65rem,5vw,2.6rem);letter-spacing:-.035em;line-height:1.16}
+.ww-currency-result span,.ww-currency-meta,.ww-currency-notes{color:var(--ww-muted);font-size:.91rem}
+.ww-currency-meta{margin:10px 0 0}
+.ww-currency-error{color:#9a2525;margin:8px 0 0}
+.ww-currency-retry{margin-top:12px}
+.ww-currency-pairs{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:16px}
+.ww-currency-pairs span{font-size:.84rem;font-weight:700;color:var(--ww-muted)}
+.ww-currency-pairs button{min-height:44px}
+.ww-currency-notes{margin:16px 2px 0;line-height:1.55}
+.ww-currency-notes p{margin:0 0 7px}
+.ww-currency-notes a{text-decoration:underline;color:var(--ww-teal);font-weight:650}
+@media(max-width:650px){
+ .ww-currency-fields{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:9px}
+ .ww-currency-fields label:first-child{grid-column:1/-1}
+ .ww-currency-fields input,.ww-currency-fields select{font-size:16px}
+}
