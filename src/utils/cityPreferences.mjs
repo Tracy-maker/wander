@@ -1,7 +1,8 @@
 import { WORLD_CITIES } from './worldTime.mjs';
 import { coordinate } from './mapData.mjs';
 
-export const MAX_FAVORITES = 6;
+export const MAX_FAVORITES = 3;
+const MAX_SAVED_FAVORITES = 6; // Preserve older selections while limiting new additions.
 export const CITY_STORAGE = 'wanderwhiz.clock.preferences.v1';
 
 const DEFAULT_FAVORITES = ['London', 'Tokyo', 'New York'];
@@ -50,7 +51,7 @@ function sanitizeFavorites(rawFavorites, home) {
 
     seen.add(cityKey(city));
     favorites.push(city);
-    if (favorites.length === MAX_FAVORITES) break;
+    if (favorites.length === MAX_SAVED_FAVORITES) break;
   }
 
   return favorites;
