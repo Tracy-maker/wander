@@ -112,11 +112,14 @@ test('BR-PIP-03 friendly local-time bubble can be dismissed and disabled persist
  await page.reload();await page.clock.runFor(3000);assert.equal(await hello.count(),0);
 },{mobile:true}));
 
-test('BR-EVENT-ART real event photo, broken and missing artwork, and direct event links',async()=>withPage(async page=>{
- await page.goto(base+'/events');const region=page.getByRole('region',{name:'Travel city monthly events calendar'});const free=region.locator('article').filter({hasText:'Free Festival'}),paid=region.locator('article').filter({hasText:'Paid Exhibition'}),unknown=region.locator('article').filter({hasText:'Unknown Event'});
- await free.getByRole('img',{name:/Free Festival/}).waitFor();await free.locator('img').evaluate(el=>el.scrollIntoView());await free.getByText('QA image',{exact:true}).waitFor();assert.equal(await free.getByText('Illustration',{exact:true}).count(),0);
- await paid.scrollIntoViewIfNeeded();await paid.locator('svg[data-kind="art"]').waitFor();await paid.getByText('Illustration',{exact:true}).waitFor();await unknown.locator('svg[data-kind="festival"]').waitFor();
- assert.equal(await free.getByRole('link',{name:'View event details'}).getAttribute('href'),'https://example.com/free');await capture(page,'14-event-artwork');
+test('BR-EVENT-TEXT Events agenda keeps photos off the list and preserves details',async()=>withPage(async page=>{
+ await page.goto(base+'/events');const region=page.getByRole('region',{name:'Travel city monthly events calendar'});const agenda=region.locator('.ww-month-agenda-list');const free=agenda.locator('article').filter({hasText:'Free Festival'}),paid=agenda.locator('article').filter({hasText:'Paid Exhibition'});
+ await free.getByRole('heading',{name:/Free Festival/}).waitFor();
+ await free.getByText('Town Square',{exact:true}).waitFor();await paid.getByText(/20 AUD/).waitFor();
+ assert.equal(await agenda.locator('img,.ww-event-art,.ww-event-cartoon').count(),0);
+ assert.equal(await free.getByRole('link',{name:'View event details'}).getAttribute('href'),'https://example.com/free');
+ assert.equal(await free.getByRole('link',{name:'Visit website'}).getAttribute('href'),'https://example.com/venue');
+ await capture(page,'14-compact-event-list');
 }));
 
 test('weather page omits default and inline source labels',async()=>withPage(async page=>{await page.goto(base+'/weather');await page.getByRole('heading',{name:'Melbourne, Australia',exact:true}).waitFor();await page.getByRole('heading',{name:'Dress and pack for your day'}).waitFor();assert.equal(await page.getByText(/Forecast source:/).count(),0);assert.equal(await page.getByText('Melbourne, Australia (default)',{exact:true}).count(),0);}));
