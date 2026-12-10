@@ -56,68 +56,49 @@ function JourneyScene({stop,label,name}){
 
 
 const WALK_MS=3200, REVEAL_MS=780, FOLD_MS=660;
-const points=[{x:9,y:68},{x:26,y:50},{x:47,y:44},{x:67,y:53},{x:86,y:43}];
-function TrailOverview({stage}){
- const from=points[stage.at+1],to=stage.to===null?from:points[stage.to+1];
+const points=[{x:10,y:70},{x:24,y:52},{x:49,y:37},{x:64,y:57},{x:86,y:36}];
+const legs=[
+ [points[0],{x:17,y:67},{x:22,y:61},points[1]],
+ [points[1],{x:32,y:51},{x:39,y:45},points[2]],
+ [points[2],{x:49,y:45},{x:53,y:50},points[3]],
+ [points[3],{x:70,y:52},{x:79,y:47},points[4]]
+];
+const stopColors=['#256368','#48744d','#a85635','#725074'];
+const route=legs.flatMap((leg,i)=>i?leg.slice(1):leg);
+const svgRoute=route.map(p=>[p.x*6,p.y*4].join(',')).join(' ');
+function walkingRoute(start,end){
+ if(start===end)return [points[start]];
+ if(start>end)return walkingRoute(end,start).reverse();
+ return legs.slice(start,end).flatMap((leg,i)=>i?leg.slice(1):leg);
+}
+
+function TrailOverview({stage,visited}){
+ const from=points[stage.at+1];
+ const moving=stage.phase==='walking';
+ const traveler=React.useRef(null);
+ useEffect(()=>{
+  const node=traveler.current;
+  if(!moving||!node||typeof node.animate!=='function'||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
+  const legsToTravel=walkingRoute(stage.at+1,stage.to+1);
+  const distances=legsToTravel.map((p,i)=>i?Math.hypot((p.x-legsToTravel[i-1].x)*1.5,p.y-legsToTravel[i-1].y):0);
+  const length=distances.reduce((a,b)=>a+b,0);
+  let progress=0;
+  const frames=legsToTravel.map((p,i)=>({left:p.x+'%',top:p.y+'%',offset:length?(progress+=distances[i])/length:0}));
+  const animation=node.animate(frames,{duration:WALK_MS,easing:'ease-in-out',fill:'both'});
+  return ()=>animation.cancel();
+ },[moving,stage.at,stage.to]);
  return <div className="ww-trail-overview" aria-label="Route map">
+  <img className="ww-trail-landscape" src="/guide/archipelago.webp" alt="" fetchPriority="high" draggable={false}/>
   <svg viewBox="0 0 600 400" className="ww-trail-chart" aria-hidden="true">
-   <defs>
-    <linearGradient id="ww-trail-water" x2="0" y2="1"><stop stopColor="#e1eee0"/><stop offset=".54" stopColor="#8cc7c2"/><stop offset="1" stopColor="#4b989c"/></linearGradient>
-    <linearGradient id="ww-trail-green" x2=".25" y2="1"><stop stopColor="#e5eab8"/><stop offset="1" stopColor="#84b387"/></linearGradient>
-    <linearGradient id="ww-trail-gold" x2=".25" y2="1"><stop stopColor="#f9e7b1"/><stop offset="1" stopColor="#c9ae74"/></linearGradient>
-    <linearGradient id="ww-trail-purple" x2=".25" y2="1"><stop stopColor="#e6dfc6"/><stop offset="1" stopColor="#97a998"/></linearGradient>
-    <pattern id="ww-trail-texture" width="18" height="17" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".65" fill="#fff" opacity=".26"/><circle cx="12" cy="11" r=".8" fill="#274e54" opacity=".13"/></pattern>
-    <path id="ww-isle-weather" d="M59 164C56 138 83 125 106 117C129 108 147 81 175 91C199 99 207 121 220 144C236 171 215 189 224 216C238 244 219 267 191 275C163 291 143 286 127 302C110 316 88 300 79 284C64 275 50 257 51 235C41 219 40 194 56 183Z"/>
-    <path id="ww-isle-food" d="M193 146C181 120 201 103 223 98C244 90 251 72 279 78C300 66 327 69 340 89C363 99 376 115 374 141C388 162 382 180 366 197C359 224 329 237 306 230C283 247 261 235 244 225C224 228 207 218 205 198C190 182 187 164 193 146Z"/>
-    <path id="ww-isle-events" d="M321 249C309 227 320 211 337 197C341 169 365 155 390 160C414 149 437 156 456 175C472 177 491 191 490 214C511 235 496 257 482 270C486 291 465 312 443 313C429 336 394 336 374 320C349 323 333 305 334 285C320 279 312 263 321 249Z"/>
-    <path id="ww-isle-journal" d="M434 145C423 116 444 101 466 92C477 68 510 59 532 76C555 68 580 83 584 107C604 122 612 145 600 165C614 186 600 208 584 220C576 245 549 250 527 239C507 250 480 243 471 224C449 222 434 204 437 183C424 171 424 153 434 145Z"/>
-    <g id="ww-map-pine"><path d="M0 0v17" stroke="#765f47" strokeWidth="2.4"/><path d="M0-19-8-4h5l-9 12H12L3-4h5Z" fill="currentColor"/></g>
-    <g id="ww-map-round-tree"><path d="M0 0v17m0-9 6-6" stroke="#806349" strokeWidth="2"/><path d="M-12 5c-7-7-1-19 6-19 4-8 17-6 18 3 9 5 5 16-3 18Z" fill="currentColor"/></g>
-   </defs>
-   <rect width="600" height="400" fill="url(#ww-trail-water)"/>
-   <g fill="#f6f6e5" opacity=".76"><path d="M-20 54q45-24 96-4 48-14 86 3-36 13-89 9-42 11-93 1Z"/><path d="M341 38q32-18 63-5 38-11 63 7-59 14-126 3Z"/><path d="M500 48q37-25 81-8 23-9 42 1v15q-53 8-123-2Z"/></g>
-   <g fill="#5e9e9c" opacity=".28"><path d="M3 127q29-34 64-12l20 15q-56-1-87 11Z"/><path d="M523 284q19-19 40-9 16-12 32 3l15 13q-37-10-87 0Z"/></g>
-   <g fill="none" stroke="#e8f5e7" strokeWidth="2" strokeLinecap="round" opacity=".64"><path d="M7 103q29-11 68-2m147-39q41-15 105-5m59 69q18-9 39-5m33 235q45-20 119 0M75 344q37-16 97 1m57-47q30-13 66-5m-75 50q26-9 54-4M526 313q26-11 61-4M30 377q30-10 55-4m273 2q24-10 50-8"/><path d="M262 265l9-2m-25 8 8-2m262-51 9-2m2 8 8-2m-495-59 9-3m-18 10 6-2" opacity=".75"/></g>
-   <g fill="none" strokeLinejoin="round" strokeLinecap="round">
-    <use href="#ww-isle-weather" stroke="#d0e8cf" strokeWidth="16" opacity=".64"/><use href="#ww-isle-food" stroke="#d0e8cf" strokeWidth="16" opacity=".64"/><use href="#ww-isle-events" stroke="#d0e8cf" strokeWidth="16" opacity=".64"/><use href="#ww-isle-journal" stroke="#d0e8cf" strokeWidth="16" opacity=".64"/>
-   </g>
-   <g stroke="#f4e6b8" strokeWidth="4.5" strokeLinejoin="round">
-    <use href="#ww-isle-weather" fill="url(#ww-trail-green)"/><use href="#ww-isle-food" fill="url(#ww-trail-green)"/><use href="#ww-isle-events" fill="url(#ww-trail-gold)"/><use href="#ww-isle-journal" fill="url(#ww-trail-purple)"/>
-   </g>
-   <g fill="url(#ww-trail-texture)"><use href="#ww-isle-weather"/><use href="#ww-isle-food"/><use href="#ww-isle-events"/><use href="#ww-isle-journal"/></g>
-   <g fill="none" strokeLinecap="round">
-    <path d="M54 272 156 200 282 176 402 212 516 172" stroke="#fff1c7" strokeWidth="8" strokeLinejoin="round"/>
-    <path d="M54 272 156 200 282 176 402 212 516 172" stroke="#836f51" strokeWidth="2.5" strokeDasharray="1 7"/>
-   </g>
-   <g transform="translate(121 134)">
-    <path d="M-43 36-20 10-6 32 11 5l24 31" fill="#709682" opacity=".64"/>
-    <path d="M8 26V3h23v23m-27-23 16-12 15 12" fill="#f5ebd5" stroke="#375f61" strokeWidth="2"/>
-    <path d="M20-10v-16m-8 4h16m-11-4 6 4-6 4" fill="none" stroke="#375f61" strokeWidth="2" strokeLinecap="round"/>
-    <rect x="16" y="10" width="8" height="9" rx="1" fill="#82aaa3"/>
-    <use href="#ww-map-pine" x="-33" y="31" color="#437768"/><use href="#ww-map-pine" x="42" y="30" color="#437768"/><use href="#ww-map-pine" x="64" y="37" color="#6d966c"/>
-    <path d="M-38-10q4-5 9-1 4-5 9-3m20-17q4-6 8-3 4-6 10-5" fill="none" stroke="#426b70" strokeWidth="1.8" strokeLinecap="round"/>
-   </g>
-   <g transform="translate(281 119)">
-    <use href="#ww-map-round-tree" x="-47" y="11" color="#668f62"/><use href="#ww-map-round-tree" x="-32" y="1" color="#7da365"/><use href="#ww-map-round-tree" x="45" y="-9" color="#739860"/>
-    <path d="M-5 0h35v25H-5Z" fill="#f7e3ba" stroke="#826448" strokeWidth="1.5"/><path d="M-10 4-3-9h31L36 4Z" fill="#c87665"/><path d="M1-8 0 4m11-12 1 12m10-12 5 12" stroke="#f9e8bc" strokeWidth="4"/><path d="M-7 23h41" stroke="#936c52" strokeWidth="3"/>
-    <g fill="#fff0be"><circle cx="-40" cy="34" r="2.5"/><circle cx="-30" cy="39" r="2"/><circle cx="49" cy="28" r="2.5"/><circle cx="44" cy="33" r="2"/></g>
-    <path d="M23 74q7-6 16-2 4 6-5 9-9 3-15-2Z" fill="#edf0d3"/><path d="m24 75-2-7m4 6 1-8" stroke="#edf0d3" strokeWidth="2.8" strokeLinecap="round"/>
-   </g>
-   <g transform="translate(413 260)">
-    <use href="#ww-map-round-tree" x="-63" y="9" color="#9b9562"/><use href="#ww-map-round-tree" x="54" y="-5" color="#929565"/>
-    <path d="M-37 8h73v19h-73Z" fill="#ac775b"/><path d="M-43 8q43-44 85 0Z" fill="#a56060"/><path d="M-26 13h50v11h-50Z" fill="#f2d9a7"/><path d="M-43-13q43 19 86 0" fill="none" stroke="#724e46" strokeWidth="1.6"/>
-    <g fill="#fbe19a" stroke="#be7958" strokeWidth="1.6"><circle cx="-27" cy="-7" r="5"/><circle cx="-9" cy="-3" r="5"/><circle cx="10" cy="-3" r="5"/><circle cx="28" cy="-7" r="5"/></g>
-    <path d="M-15 38q15-6 31 0m-24 6q11-4 24 0" fill="none" stroke="#987959" strokeWidth="1.5" strokeLinecap="round"/>
-   </g>
-   <g transform="translate(528 116)">
-    <use href="#ww-map-round-tree" x="-36" y="-3" color="#7b8a8f"/><use href="#ww-map-round-tree" x="45" y="5" color="#998bab"/><use href="#ww-map-pine" x="32" y="-13" color="#668a7f"/>
-    <path d="M-19 4h36v27h-36Z" fill="#f4e5ca" stroke="#746475" strokeWidth="1.5"/><path d="M-25 6-1-13 23 6Z" fill="#86728a"/><path d="M-5 31V19h8v12" fill="#9b785e"/><path d="M-15 11h7v7h-7m28-7h-7v7h7" fill="#9ab6ad"/>
-    <path d="M22 76q14-7 26 1-7 7-16 7-5-1-10-8Z" fill="#f2d8aa" stroke="#8e7360" strokeWidth="1.5"/><path d="M33 76V62l10 13Z" fill="#faf0d2"/>
-   </g>
-   <g transform="translate(48 282) rotate(-23)"><rect x="-17" y="-7" width="43" height="18" rx="2" fill="#c7a377" stroke="#816744" strokeWidth="2"/><path d="M-10-6v16m8-16v16m8-16v16m8-16v16" stroke="#8d734e" opacity=".7"/></g>
-   {points.slice(1).map((p,i)=><g key={i}><circle cx={p.x*6} cy={p.y*4} r="12" fill={i===stage.at?'#28665c':'#fff7de'} stroke="#527e74" strokeWidth="1.5"/><text x={p.x*6} y={p.y*4+4} textAnchor="middle" fontSize="12" fontWeight="700" fill={i===stage.at?'white':'#28665c'}>{i+1}</text></g>)}
+   <polyline points={svgRoute} fill="none" stroke="#183939" strokeOpacity=".7" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/>
+   <polyline points={svgRoute} fill="none" stroke="#fff6d6" strokeWidth="2.4" strokeDasharray="2 5" strokeLinejoin="round" strokeLinecap="round"/>
+   {points.slice(1).map((p,i)=><g key={i} transform={`translate(${p.x*6} ${p.y*4})`}>
+    {(i===stage.at||i===stage.to)&&<circle r="17" fill="#fff9e4" opacity=".66"/>}
+    <circle r="11" fill={visited.includes(i)||i===stage.to?stopColors[i]:'#fffae6'} stroke={stopColors[i]} strokeWidth="2"/>
+    <text y="4" textAnchor="middle" fontSize="11" fontWeight="750" fill={visited.includes(i)||i===stage.to?'white':stopColors[i]}>{i+1}</text>
+   </g>)}
   </svg>
-  <img key={stage.phase+':'+stage.to} className={'ww-map-hiker'+(stage.phase==='walking'?' ww-map-hiker-walk':'')} src="/guide/traveler.png" alt="" draggable={false} style={{'--from-x':from.x+'%','--from-y':from.y+'%','--to-x':to.x+'%','--to-y':to.y+'%'}}/>
+  <img ref={traveler} className="ww-map-hiker" src="/guide/traveler.png" alt="" draggable={false} style={{'--from-x':from.x+'%','--from-y':from.y+'%'}}/>
  </div>;
 }
 
@@ -156,7 +137,7 @@ export default function Help(){
   <section className="ww-journey" aria-label="The island trail">
    <div>
     <div className="ww-trail-stage" style={{'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'}}>
-     <TrailOverview stage={stage}/>
+     <TrailOverview stage={stage} visited={visited}/>
      {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide.label} name={station.short}/></div>}
     </div>
     <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}><b>{i+1}</b> {visited.includes(i)?guides.find(g=>g.id===s.tool).label:'Island '+(i+1)}</button>)}</nav>
