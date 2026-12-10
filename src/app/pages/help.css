@@ -41,3 +41,14 @@
 @keyframes ww-walk{from{transform:rotate(-10deg)}to{transform:rotate(10deg)}}
 @media(max-width:680px){.ww-journey-map{max-height:195px}}
 @media(prefers-reduced-motion:reduce){.ww-journey-walker{transition:none}.ww-walk-steps{animation:none}}
+
+/* One shared landscape: the place names are trail markers, not tiles. */
+.ww-journey{gap:24px;padding:0;align-items:center}
+.ww-journey-map{background:transparent;border:0}
+.ww-journey-stops{display:flex;flex-wrap:wrap;justify-content:center;gap:3px 12px;margin-top:7px}
+.ww-journey-stops button,.ww-journey-stops button[aria-current=step]{border:0;border-radius:0;background:transparent;color:#2b625a;padding:3px 2px;min-height:34px}
+.ww-journey-stops button b{margin-right:3px;font-size:.85em;color:#527f73}
+.ww-journey-stops button[aria-current=step]{text-decoration:underline;text-underline-offset:4px}
+.ww-journey-stops button[aria-current=step] b{color:#1f5c50}
+.ww-journey-stops button:hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:680px){.ww-journey{gap:9px;padding:0}.ww-journey-stops{gap:0 10px}}

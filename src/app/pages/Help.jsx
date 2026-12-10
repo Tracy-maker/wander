@@ -56,23 +56,23 @@ function JourneyMap({stop}){
  ];
  return <svg className="ww-journey-map" viewBox="0 0 508 226" aria-hidden="true" focusable="false">
   <defs>
-   <linearGradient id="ww-sea" x2="1" y2="1"><stop stopColor="#d6ebed"/><stop offset="1" stopColor="#bad9dc"/></linearGradient>
+   <linearGradient id="ww-sea" x2="1" y2="1"><stop stopColor="#e0eeeb"/><stop offset="1" stopColor="#c6e0dd"/></linearGradient>
    <linearGradient id="ww-cloud-land" x2="0" y2="1"><stop stopColor="#d8e8ad"/><stop offset="1" stopColor="#b7d19c"/></linearGradient>
    <linearGradient id="ww-picnic-land" x2="0" y2="1"><stop stopColor="#e5eab3"/><stop offset="1" stopColor="#b9d49c"/></linearGradient>
    <linearGradient id="ww-lantern-land" x2="0" y2="1"><stop stopColor="#f8dfb3"/><stop offset="1" stopColor="#ddbb8e"/></linearGradient>
    <linearGradient id="ww-cove-land" x2="0" y2="1"><stop stopColor="#dfedc4"/><stop offset="1" stopColor="#b0d0a9"/></linearGradient>
    <pattern id="ww-map-grain" width="15" height="13" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".6" fill="#497b72" opacity=".17"/><circle cx="11" cy="9" r=".5" fill="#fff" opacity=".5"/></pattern>
   </defs>
-  <rect width="508" height="226" rx="18" fill="url(#ww-sea)"/>
+  <rect width="508" height="226" rx="24" fill="url(#ww-sea)"/>
   <path d="M1 42q23-11 52 0m393 128q27-12 58 0M21 194q19-7 40 0m111-45q20-7 41 0m94-107q17-6 33 0m19 158q22-8 44 0" fill="none" stroke="#f4fbef" strokeWidth="2" strokeLinecap="round"/>
   <circle cx="417" cy="31" r="14" fill="#f7d899"/><path d="M54 39c6-9 18-9 25 0m-9-13c6-9 18-9 25 0m370 15c5-7 13-7 18 0" fill="none" stroke="#618c89" strokeWidth="1.5" strokeLinecap="round"/>
   {islands.map((isle,i)=><g key={i} data-island={i+1}>
-   <path d={isle.d} transform="translate(0 7)" fill="#6ca89e" opacity=".47"/>
-   <path d={isle.d} fill={isle.fill} stroke={stop===i?'#fcfff0':'#dcecd0'} strokeWidth={stop===i?4:2}/>
+   <path d={isle.d} transform="translate(0 4)" fill="#75aaa2" opacity=".16"/>
+   <path d={isle.d} fill={isle.fill}/>
    <path d={isle.d} fill="url(#ww-map-grain)"/>
   </g>)}
-  <path d="M77 132 115 118 147 103 188 93 220 105 259 138 298 158 339 148 376 126 414 108" fill="none" stroke="#f7ebc3" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/>
-  <path d="M77 132 115 118 147 103 188 93 220 105 259 138 298 158 339 148 376 126 414 108" fill="none" stroke="#a38567" strokeWidth="1.6" strokeDasharray="2 5" strokeLinecap="round"/>
+  <path d="M77 132Q109 127 147 103T188 93Q211 89 245 127T298 158Q339 156 376 126T414 108" fill="none" stroke="#f5e8c2" strokeWidth="7" strokeLinecap="round"/>
+  <path d="M77 132Q109 127 147 103T188 93Q211 89 245 127T298 158Q339 156 376 126T414 108" fill="none" stroke="#ae9981" strokeWidth="2" strokeDasharray="1 6" strokeLinecap="round"/>
   <g fill="#b09c74" opacity=".85"><ellipse cx="45" cy="140" rx="6" ry="3"/><ellipse cx="53" cy="144" rx="4" ry="2"/><ellipse cx="210" cy="117" rx="6" ry="3"/><ellipse cx="349" cy="157" rx="4" ry="2"/><ellipse cx="450" cy="129" rx="7" ry="3"/></g>
   <MapTree x={40} y={121}/><MapTree x={110} y={104} kind="pine"/><MapTree x={160} y={87} kind="willow"/><MapTree x={236} y={80}/><MapTree x={270} y={151}/><MapTree x={337} y={151} kind="pine"/><MapTree x={387} y={109} kind="willow"/><MapTree x={471} y={104}/>
   <MapFlowers x={55} y={151}/><MapFlowers x={176} y={111}/><MapFlowers x={282} y={180}/><MapFlowers x={423} y={133}/>
@@ -80,7 +80,7 @@ function JourneyMap({stop}){
   <g transform="translate(214 76)"><path d="m-19 6 9-12L5 1-4 13Z" fill="#f8ead4" stroke="#d49b80"/><path d="m-16 3 16 7m-12-12 15 6m-19 3 9-12m-1 16 9-13" stroke="#d18c7b" strokeWidth=".7"/><ellipse cx="14" cy="2" rx="7" ry="4.5" fill="#bba28b"/><circle cx="20" cy="-2" r="4" fill="#bba28b"/><ellipse cx="18" cy="-7" rx="1.7" ry="5" fill="#bba28b"/><ellipse cx="22" cy="-7" rx="1.7" ry="5" fill="#bba28b"/><circle cx="22" cy="-2" r=".7" fill="#554c42"/><circle cx="7" cy="3" r="2.5" fill="#fff4e4"/></g>
   <g transform="translate(312 129)"><path d="M-18 4h35v16h-35Z" fill="#ffffeb" stroke="#98755f"/><path d="m-22 5 8-12h25l9 12Z" fill="#ce8070"/><path d="m-14-7-3 12m12-12-1 12M4-7l2 12m4-12 6 12" stroke="#f7dac0" strokeWidth="2.8"/><path d="M-26-15q23 12 49-1" fill="none" stroke="#a47d59"/><path d="m-20-13 3 8 5-6m8 1 5 7 4-7m7-1 6 5 2-8" fill="#d09a54"/></g>
   <g transform="translate(447 102)"><path d="m-12-7 12 3 12-3v17L0 13l-12-3Z" fill="#fff8df" stroke="#8d9d72" strokeWidth="1.2"/><path d="M0-3v15m-8-12 5 1m6 0 5-1" stroke="#a39072" strokeWidth="1.1"/><path d="M-30 8q12 4 17-7-1 11-14 14Z" fill="#d7a37d"/><ellipse cx="-20" cy="5" rx="7" ry="6" fill="#c68e67"/><circle cx="-15" cy="-1" r="4" fill="#c68e67"/><path d="m-17-4 1-6 3 6m-1 0 3-5 1 6" fill="#c68e67"/><circle cx="-13.5" cy="-.8" r=".7" fill="#554c42"/></g>
-  {stations.map((s,i)=><g key={s.tool}><circle cx={s.x} cy={s.y} r="10" stroke="#28665c" strokeWidth="1.6" fill={i===stop?'#28665c':'#fff9da'}/><text x={s.x} y={s.y+3.6} textAnchor="middle" fontSize="10" fontWeight="700" fill={i===stop?'#fff':'#28665c'}>{i+1}</text></g>)}
+  {stations.map((s,i)=><g key={s.tool}><circle cx={s.x} cy={s.y} r={i===stop?10:8} fill={i===stop?'#28665c':'#faf4dc'}/><text x={s.x} y={s.y+3.6} textAnchor="middle" fontSize="10" fontWeight="700" fill={i===stop?'#fff':'#28665c'}>{i+1}</text></g>)}
   <g className="ww-journey-walker" style={{transform:'translate('+place.x+'px,'+(place.y-11)+'px)'}}>
    <ellipse cy="1" rx="12" ry="3" fill="#476f62" opacity=".35"/>
    <g key={stop} className="ww-walk-steps" stroke="#39564a" strokeWidth="3" strokeLinecap="round"><path d="M-2-12-6-1m9-11L8-1" fill="none"/></g>
@@ -99,7 +99,7 @@ export default function Help(){
   <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
    <p>WanderWhiz puts places to eat, things to do, events and trip planning in one place. I built it so you can find something to do, save it and keep track of what you spend without switching between apps.</p>
   </div></header>
-  <section className="ww-panel ww-journey" aria-label="The island trail">
+  <section className="ww-journey" aria-label="The island trail">
    <div>
     <JourneyMap stop={stop}/>
     <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={stop===i?'step':undefined} onClick={()=>setStop(i)}><b>{i+1}</b> {s.short}</button>)}</nav>
