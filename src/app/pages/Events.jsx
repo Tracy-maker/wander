@@ -25,7 +25,7 @@ function TravelCityCalendar({city}){
   <div className="ww-month-layout">
    <div className="ww-month-left">
     <div className="ww-month-picker">
-    <header className="ww-month-heading"><h2>{city.name} events · {format(first,{month:'long',year:'numeric'})}</h2></header>
+    <header className="ww-month-heading"><h2 title={`${city.name} events · ${format(first,{month:'long',year:'numeric'})}`}>{city.name} events · {format(first,{month:'long',year:'numeric'})}</h2></header>
     <div className="ww-calendar-controls">
      <label><span className="sr-only">Event month</span><input type="month" aria-label="Event month" value={month} onChange={e=>selectMonth(e.target.value)}/></label>
      <button className="ww-month-today" type="button" onClick={()=>choose(today)}>Back to today</button>

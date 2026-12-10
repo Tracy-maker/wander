@@ -181,7 +181,12 @@ test('the single calendar switches days and months without a second date picker'
 
 test('calendar keeps a busy day compact, paginates and resets on date change',async()=>{for(const width of [390,1280])await withPage(async page=>{
  await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:30},(_,i)=>({id:'day-'+i,title:'Daily gig '+i,start:from,end:from,category:'Live music',cost:i%2?'free':'paid',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'last',title:'Last day festival',start:to,end:to,cost:'free',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Fixture'],partial:false}});});
- await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),4);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 4',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),4);if(width>850){
+ await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});if(width>850){
+ const month=await cal.locator('.ww-month-heading h2').evaluate(el=>({top:el.getBoundingClientRect().top,width:el.clientWidth,content:el.scrollWidth,height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight)}));
+ const today=await cal.getByRole('heading',{name:'Today',exact:true}).boundingBox();
+ assert.ok(Math.abs(month.top-today.y)<=2,'calendar and Today headings start on the same line');
+ assert.ok(month.content<=month.width+1&&month.height<=month.line+1,'the full Melbourne calendar title fits on one line');
+ }await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),4);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 4',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),4);if(width>850){
  const guide=await cal.locator('.ww-month-guide').boundingBox();
  const pager=await cal.getByRole('button',{name:'Previous daily events'}).boundingBox();
  const picker=await cal.locator('.ww-month-picker').boundingBox(), note=await cal.locator('.ww-month-note').boundingBox();

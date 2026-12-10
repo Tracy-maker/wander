@@ -1,6 +1,6 @@
 /* The calendar picks a day; the agenda is where the visitor spends time. */
 .ww-events .ww-search{margin-bottom:18px}
-.ww-events .ww-month-layout{grid-template-columns:minmax(240px,0.8fr) minmax(0,1.4fr);gap:24px}
+.ww-events .ww-month-layout{grid-template-columns:minmax(336px,0.95fr) minmax(0,1.25fr);gap:24px}
 .ww-events .ww-month-picker{padding:14px;border:1px solid #e4ebe2;border-radius:14px;background:#fbfcf8}
 .ww-events .ww-month-heading{margin:0 0 8px}
 .ww-events .ww-month-heading h2{margin:0;font-size:clamp(16px,1.7vw,22px);line-height:1.25}
@@ -41,6 +41,12 @@
 
 /* Keep the footer in line with pagination without stretching the calendar surface. */
 @media(min-width:851px){.ww-events .ww-month-left{padding-bottom:15px}}
+
+/* Align both desktop headings and keep the city/month on one line. */
+@media(min-width:851px){
+ .ww-events .ww-month-heading h2{font-size:clamp(16px,1.55vw,20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .ww-events .ww-month-agenda-heading{padding-top:15px}
+}
 
 /* Fill available height with the weeks, not an empty space below the calendar. */
 @media(min-width:851px){
