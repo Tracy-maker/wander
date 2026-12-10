@@ -163,3 +163,7 @@ html:has(.ww-quick-start){scrollbar-gutter:stable}
  .ww-journey-story .ww-story-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-inline-end:5px}
  .ww-journey-story .ww-journey-pager{flex:0 0 auto}
 }
+
+/* The guided walk owns its screen; Pip stays available without a pop-over. */
+html:has(.ww-quick-start) .pip-greeting{display:none}
+.ww-route-enter:has(>.ww-quick-start){animation:none}
