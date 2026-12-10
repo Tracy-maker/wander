@@ -167,3 +167,18 @@ html:has(.ww-quick-start){scrollbar-gutter:stable}
 /* The guided walk owns its screen; Pip stays available without a pop-over. */
 html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-route-enter:has(>.ww-quick-start){animation:none}
+
+/* Keep everyday desktop copy within the picture-height panel, without clipping when zoomed. */
+@media(min-width:900px){
+ .ww-quick-start .ww-journey-story{padding:clamp(12px,1.45vw,18px)}
+ .ww-journey-story .ww-story-intro,.ww-journey-story .ww-landing-steps li{font-size:.875rem;line-height:1.38}
+ .ww-journey-story .ww-story-eyebrow{margin-bottom:6px}
+ .ww-journey-story h2{margin-bottom:6px}
+ .ww-journey-story .ww-landing-steps{gap:4px;margin:8px 0;padding-top:7px}
+ .ww-journey-story .ww-journey-links{margin-top:7px;font-size:.875rem;gap:5px 11px}
+ .ww-journey-story .ww-journey-links a:first-child{min-height:36px}
+ .ww-journey-story .ww-journey-pager{margin-top:7px;padding-top:5px;font-size:.875rem}
+ .ww-journey-story .ww-journey-pager button{min-height:35px}
+ .ww-story-locate{margin-top:3px}
+ .ww-story-locate button{min-height:26px}
+}
