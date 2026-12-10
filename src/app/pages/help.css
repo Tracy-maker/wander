@@ -79,3 +79,19 @@
 .ww-scene-traveler-art{display:block;width:100%;height:auto;animation:ww-hike-step .46s ease-in-out 6}
 @keyframes ww-hike-step{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-2px) rotate(1deg)}}
 @media(prefers-reduced-motion:reduce){.ww-scene-traveler-art{animation:none}}
+
+.ww-trail-stage{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:3/2;border-radius:18px;background:#c8e0dd}
+.ww-trail-overview,.ww-trail-chart,.ww-scene-layer,.ww-scene-layer .ww-big-scene,.ww-scene-layer .ww-scene-field{position:absolute;inset:0;width:100%;height:100%;margin:0}
+.ww-scene-layer .ww-scene-field,.ww-scene-still .ww-scene-traveler,.ww-scene-still .ww-scene-traveler-art{animation:none}
+.ww-map-hiker{position:absolute;left:var(--from-x);top:var(--from-y);width:clamp(26px,6.5%,54px);transform:translate(-50%,-96%);filter:drop-shadow(0 1px 2px #395d4f44)}
+.ww-map-hiker-walk{animation:ww-map-travel var(--walk-ms) ease-in-out both}
+@keyframes ww-map-travel{to{left:var(--to-x);top:var(--to-y)}}
+.ww-scene-revealing{animation:ww-island-open var(--reveal-ms) cubic-bezier(.32,.62,.3,1) both}
+.ww-scene-folding{animation:ww-island-close var(--fold-ms) ease both}
+@keyframes ww-island-open{from{clip-path:circle(0% at var(--focus-x) var(--focus-y))}to{clip-path:circle(150% at var(--focus-x) var(--focus-y))}}
+@keyframes ww-island-close{from{clip-path:circle(150% at var(--focus-x) var(--focus-y))}to{clip-path:circle(0% at var(--focus-x) var(--focus-y))}}
+.ww-landing-steps{margin:8px 0 10px;padding-inline-start:20px}
+.ww-landing-steps li{padding:2px 0}
+.ww-journey-stops button:disabled:not([aria-current="step"]){opacity:.62}
+.ww-journey-stops button[aria-current=step]{opacity:1}
+@media(prefers-reduced-motion:reduce){.ww-map-hiker-walk,.ww-scene-revealing,.ww-scene-folding{animation:none}.ww-map-hiker-walk{left:var(--to-x);top:var(--to-y)}}
