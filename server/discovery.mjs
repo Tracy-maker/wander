@@ -187,7 +187,14 @@ async function liveMusic(r){
 export function collectEvents(rows,limit=1200){
  const seen=new Set();
  const order=(a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title)||a.id.localeCompare(b.id);
- const unique=rows.filter(e=>{const k=e.title.toLowerCase().trim()+'|'+e.start,u=e.url+'|'+e.start;if(seen.has(k)||seen.has(u))return false;seen.add(k);seen.add(u);return true;}).sort(order);
+ const keyText=value=>String(value||'').normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
+ const unique=rows.filter(e=>{
+  const keys=[JSON.stringify(['id',e.id,e.start])],title=keyText(e.title),venue=keyText(e.venue||e.address);
+  if(venue)keys.push(JSON.stringify(['venue',title,e.start,venue]));
+  else if(e.url)keys.push(JSON.stringify(['url',title,e.start,e.url]));
+  if(keys.some(key=>seen.has(key)))return false;
+  keys.forEach(key=>seen.add(key));return true;
+ }).sort(order);
  const total=unique.length;
  if(total<=limit)return {events:unique,total,truncated:false};
  // An unusually large response is bounded, with every available start date represented.

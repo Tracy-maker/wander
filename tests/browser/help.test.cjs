@@ -165,3 +165,31 @@ test('Dock call to action is compact and the traveler is consistently larger on 
   }
  }finally{await browser.close()}
 });
+
+test('My Trip recovers valid records and reflects an explicitly saved Pip draft immediately',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage();
+  const itineraryKey='wander.pip.itineraries.v1';
+  const draft={destination:'Tokyo',currency:'JPY',budget:50000,days:[{items:[{title:'Visit a museum',time:'10:00'}]}]};
+  await page.addInitScript(({key,draft})=>{if(!sessionStorage.getItem('seeded')){localStorage.setItem(key,JSON.stringify([null,{id:'bad',days:[null]},{...draft,id:'existing',name:'Existing itinerary'}]));sessionStorage.setItem('seeded','1');}},{key:itineraryKey,draft});
+  await page.route('**/api/travel-agent',route=>{const {question}=route.request().postDataJSON();return route.fulfill({json:question==='Plan a trip to Tokyo'?{answer:'Tokyo draft ready.',itinerary:draft}:{answer:'A later chat reply.'}});});
+  await page.goto(base+'/trip');
+  await page.getByRole('link',{name:'Tokyo · 1 days'}).waitFor();
+  assert.equal(await page.getByRole('link',{name:/Tokyo · 1 days/}).count(),1);
+  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
+  const panel=page.getByRole('complementary',{name:'Pip travel assistant'}),input=panel.getByRole('textbox',{name:'Ask Pip'});
+  await input.fill('Plan a trip to Tokyo');await panel.getByRole('button',{name:'Send',exact:true}).click();
+  await panel.getByRole('button',{name:'Save itinerary'}).waitFor();
+  assert.equal(await page.getByRole('link',{name:/Tokyo · 1 days/}).count(),1,'draft is not saved without confirmation');
+  await input.fill('Which museums would you suggest?');await panel.getByRole('button',{name:'Send',exact:true}).click();
+  await panel.getByText('A later chat reply.',{exact:false}).waitFor();
+  await panel.getByRole('button',{name:'Save itinerary'}).click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('main a')].filter(a=>a.textContent==='Tokyo · 1 days').length===2);
+  const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],itineraryKey);
+  assert.deepEqual(saved.conversation.map(m=>m.text),['Plan a trip to Tokyo','Tokyo draft ready.']);
+  await page.goto(base+'/trip/pip/does-not-exist');
+  await page.waitForURL('**/trip');
+  assert.equal(await page.getByRole('heading',{name:'My Trips with Pip'}).count(),0,'unknown link never opens an unrelated plan');
+ }finally{await browser.close()}
+});

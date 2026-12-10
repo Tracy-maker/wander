@@ -60,7 +60,19 @@ export async function runTravelAgent(input,{complete,handlers,signal,toolDefinit
  const trace=[];
  for(let round=0;round<5;round++){
   const response=await complete(history,round===4?[]:selected,signal);
-  if(!response?.tool_calls?.length){if(typeof response?.content!=='string'||!response.content.trim())throw Error('AI did not return a response.');try{const raw=response.content.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');const itinerary=validateItinerary(JSON.parse(raw));return {answer:'I have a suggested itinerary ready for you. Review and save it if you like.',itinerary,trace};}catch{}if(looksLikeToolCall(response.content))return {answer:/[\u4e00-\u9fff]/.test(question)?'我暂时没能查到可靠的结果，稍后再试试吧。':"I couldn't get a reliable answer just now. Could you try again?",trace};return {answer:response.content.trim().slice(0,4000),trace};}
+  if(!response?.tool_calls?.length){
+   if(typeof response?.content!=='string'||!response.content.trim())throw Error('AI did not return a response.');
+   const content=response.content.trim(),raw=content.replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');
+   const chinese=/[\u4e00-\u9fff]/.test(question);
+   if(looksLikeToolCall(content))return {answer:chinese?'我暂时没能查到可靠的结果，稍后再试试吧。':"I couldn't get a reliable answer just now. Could you try again?",trace};
+   try{
+    const itinerary=validateItinerary(JSON.parse(raw));
+    return {answer:chinese?'我准备了一份行程草稿。你可以先看看，再决定要不要保存。':'I have a suggested itinerary ready for you. Review and save it if you like.',itinerary,trace};
+   }catch{
+    if(/^\{/.test(raw)&&/"(?:destination|budget|days)"\s*:/.test(raw))return {answer:chinese?'这次行程草稿没有生成完整，没有保存任何内容。可以再试一次。':"The itinerary draft was incomplete, so nothing was saved. Please try again.",trace};
+   }
+   return {answer:content.slice(0,4000),trace};
+  }
   if(round===4||response.tool_calls.length>3)throw Error('Travel assistant tool limit reached.');
   history.push({role:'assistant',content:response.content||null,tool_calls:response.tool_calls,...(response.reasoning_details?{reasoning_details:response.reasoning_details}:{})});
   for(const call of response.tool_calls){
