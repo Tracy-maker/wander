@@ -49,14 +49,7 @@ function JourneyScene({stop,label,name}){
   <div className="ww-scene-field" key={stop} data-scene={stop+1} style={{'--scene-position':art.position}}>
    <img className="ww-scene-atlas" src="/guide/island-scenes.png" alt={art.alt} fetchPriority="high"/>
    <div className="ww-scene-caption"><b>{label}</b><small>{name}</small></div>
-   <svg className="ww-scene-traveler" viewBox="0 0 42 59" aria-hidden="true" focusable="false">
-    <ellipse cx="21" cy="54" rx="13" ry="3" fill="#314f42" opacity=".27"/>
-    <g className="ww-walk-steps" stroke="#3b524a" strokeWidth="3.5" strokeLinecap="round"><path d="m19 40-5 12m9-12 6 12" fill="none"/></g>
-    <path d="m14 27-7 10m19-10 10 7" stroke="#b47757" strokeWidth="3" strokeLinecap="round" fill="none"/>
-    <rect x="6" y="24" width="10" height="18" rx="4" fill="#ad5f49"/>
-    <path d="M14 26q7-7 14 0l3 17H11Z" fill="#526e53"/>
-    <circle cx="21" cy="17" r="8" fill="#f6c39b"/><path d="M12 15q9-12 18 0m-21 0h24" fill="#b38353" stroke="#b38353" strokeWidth="3" strokeLinecap="round"/>
-   </svg>
+   <span className="ww-scene-traveler" aria-hidden="true"><img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/></span>
   </div>
  </figure>;
 }

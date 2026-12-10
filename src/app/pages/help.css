@@ -74,3 +74,8 @@
 .ww-journey-story{max-width:64ch;margin-inline:auto;width:100%}
 .ww-scene-traveler{animation-duration:3.2s}
 @media(prefers-reduced-motion:reduce){.ww-scene-traveler{animation:none}}
+
+.ww-scene-traveler{display:block;width:clamp(38px,10.5%,76px);bottom:7%}
+.ww-scene-traveler-art{display:block;width:100%;height:auto;animation:ww-hike-step .46s ease-in-out 6}
+@keyframes ww-hike-step{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-2px) rotate(1deg)}}
+@media(prefers-reduced-motion:reduce){.ww-scene-traveler-art{animation:none}}

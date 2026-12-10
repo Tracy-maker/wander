@@ -23,6 +23,7 @@ test('The illustrated guide stays compact and changes with the selected tool',as
   await journey.getByRole('navigation',{name:'Journey stops'}).getByRole('button',{name:/Events/}).click();
   await journey.getByRole('heading',{name:'Pick an afternoon event',exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelector('.ww-scene-atlas')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('.ww-scene-traveler-art')?.naturalWidth>0);
   await page.locator('.ww-quick-start').screenshot({path:'test-reports/screenshots/quick-start-events-desktop.png',animations:'disabled'});
   await journey.getByRole('navigation',{name:'Journey stops'}).getByRole('button',{name:/Weather/}).click();
   await journey.getByRole('heading',{name:'Before you go',exact:true}).waitFor();
