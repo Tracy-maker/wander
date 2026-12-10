@@ -17,7 +17,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   const [first,second]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
   assert.ok(second.x>first.x+first.width&&Math.abs(first.y-second.y)<4);
   assert.ok(Math.abs(second.width-first.width)<.5&&Math.abs(second.height-first.height)<.5,'Homepage buttons match on desktop');
-  for(const width of [320,390]){
+  for(const width of [320,390,440]){
    await page.setViewportSize({width,height:780});
    const [mobilePrimary,mobileGuide]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
    assert.ok(Math.abs(mobileGuide.width-mobilePrimary.width)<.5&&Math.abs(mobileGuide.height-mobilePrimary.height)<.5,`Homepage buttons match at ${width}px: ${JSON.stringify([mobilePrimary,mobileGuide])}`);
