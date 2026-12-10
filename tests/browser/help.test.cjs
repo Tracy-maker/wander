@@ -28,6 +28,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await journey.getByRole('heading',{name:'Start at the dock',exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   assert.equal(await journey.getByText('Events',{exact:true}).count(),0);
+  assert.deepEqual(await stops.getByRole('button').allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove']);
   await page.waitForFunction(()=>document.querySelector('.ww-trail-landscape')?.naturalWidth>=1000);
   await journey.locator('.ww-trail-stage').screenshot({path:'test-reports/screenshots/quick-start-map-desktop.png',animations:'disabled'});
   await page.setViewportSize({width:390,height:840});
@@ -64,7 +65,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   const desktopScene=await journey.locator('.ww-trail-stage').boundingBox(), desktopStory=await journey.locator('.ww-journey-story').boundingBox();
   assert.ok(desktopStory.x>desktopScene.x+desktopScene.width);
   await page.locator('.ww-quick-start').screenshot({path:'test-reports/screenshots/quick-start-events-desktop.png',animations:'disabled'});
-  await stops.getByRole('button',{name:/Island 4/}).click();
+  await stops.getByRole('button',{name:'Wisteria Cove',exact:true}).click();
   await journey.getByRole('heading',{name:'Keep the day in My Trip',exact:true}).waitFor();
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
   assert.equal(await topics.getByRole('button').count(),7);
