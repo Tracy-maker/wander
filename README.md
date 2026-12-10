@@ -1,65 +1,64 @@
 # WanderWhiz
 
-WanderWhiz is a travel companion for discovering a destination, checking local conditions and organising a trip without switching between several apps.
+WanderWhiz is a travel-planning beta for independent travellers. Find something to do, save it, and keep a trip budget and spending record without rebuilding your plans across several apps.
 
-[Explore WanderWhiz](https://wander-liard.vercel.app/)
+[Open WanderWhiz](https://wander-liard.vercel.app/) · [Quick Start](https://wander-liard.vercel.app/help) · [My Trip](https://wander-liard.vercel.app/trip) · [Currency converter](https://wander-liard.vercel.app/currency)
 
-## Architecture
+## What you can do
 
-The React interface brings together destination discovery, weather, world clocks and personal trip planning. A Node.js API layer coordinates external data providers, normalises their responses and supports the optional Pip travel assistant. Trip preferences and saved items remain in browser storage.
+| Task | How WanderWhiz helps |
+| --- | --- |
+| Explore a destination | Browse food, attractions and events; check the weather and compare local times. Allow location for nearby suggestions, or choose a city yourself. |
+| Organise a trip | Save places and events, then create and edit a basic itinerary without AI. Planned budget and actual spending are tracked separately. |
+| Keep the right currency | Use a detected local currency or choose one. Existing expenses keep their original currencies, and totals are not silently converted. |
+| Compare travel money | Convert an amount between supported currencies. Search by country, currency name or code and check when the rate was updated. |
+| Get started or ask for help | Follow the illustrated island trail or read the quick tool guide. Pip, the optional AI assistant, can help draft an itinerary when available. |
 
-```mermaid
-flowchart TD
-    U[Traveller] --> UI[React interface]
-    UI --> W[Weather and world clocks]
-    UI --> D[Food, attractions and events]
-    UI --> T[Trip planner]
-    UI --> P[Pip assistant]
-    W --> O[Open-Meteo and time-zone logic]
-    D --> A[Node.js API]
-    P --> A
-    A --> S[External data and optional AI providers]
-    T --> L[(Browser storage)]
-```
+## Product decisions
 
-## Main features
+- **The traveller chooses.** Check the weather where you are or where you're going. Pick the two currencies to compare independently of your location and trip budget.
+- **AI is an option, not a requirement.** A traveller can create, edit and save a basic plan without Pip. Check an AI draft before choosing to save it.
+- **Show data limits plainly.** A currency conversion is an estimate, not a quote or a transaction. Activity coverage depends on the destination and providers. Check event details with the organiser.
 
-- Explore nearby restaurants, attractions and events with destination filters.
-- View local forecasts, packing suggestions and world clocks.
-- Save places, organise itineraries and track travel expenses.
-- Ask Pip for travel assistance when a model provider is configured.
+WanderWhiz grew out of the original travel project in this repository. It was designed and iterated through user flows, business rules and browser testing, with AI-assisted implementation. It is a portfolio project and public beta, not a booking or payment service.
 
-## Project structure
+## Release status
+
+The [live site](https://wander-liard.vercel.app/) is the source of truth for what is available to travellers. A GitHub merge or a preview does not mean the live site has switched versions. The searchable From/To menus and the dockside guide shortcut are tracked in [PR #83](https://github.com/Tracy-maker/wander/pull/83). The illustrated exchange pavilion is a separate [preview change](https://github.com/Tracy-maker/wander/pull/84), not a required island stop.
+
+## Data and privacy
+
+- Saved places, plans and expense records stay in this browser. They are not synced between devices; clearing site data can remove them.
+- The currency page retrieves reference rates from [ExchangeRate-API](https://www.exchangerate-api.com/). It calculates the amount locally without sending the amount or selected pair to the rate provider. Banks and currency exchanges may offer a different rate or charge fees.
+- Pip sends chat content and relevant context to its model provider when used. Avoid entering personal, payment or reservation details. Free provider availability varies; manual planning still works if Pip cannot reply.
+
+## Development
+
+**Stack:** React, JavaScript, React Router, Leaflet, Node.js, REST APIs and Vercel. The React app handles the UI and local trip data; the Node API coordinates destination data providers and optional Pip calls. Currency conversion uses reference rates fetched directly by the browser.
 
 | Directory | Responsibility |
 | --- | --- |
-| `src/app/pages/` | Destination discovery and travel planning pages |
-| `src/app/components/` | Reusable maps, calendars and assistant interface |
-| `src/utils/` | Data transformation, weather, time and trip logic |
-| `server/`, `api/` | Provider integrations and API endpoints |
-| `tests/` | Unit, API and browser regression tests |
+| `src/app/pages/` | Travel and trip-planning pages |
+| `src/app/components/` | Shared UI, maps and assistant interface |
+| `src/utils/` | Data, weather, time, currency and trip logic |
+| `server/`, `api/` | API endpoints and external provider integrations |
+| `tests/` | Unit, server and browser regression tests |
 
-**Technology:** React, JavaScript, React Router, Leaflet, Node.js, REST APIs and Vercel.
-
-## Getting started
-
-Use Node.js 22.
+Use Node.js 22. Run these from the repository root:
 
 ```bash
 npm ci
-npm start
+npm run start:server
 ```
 
-Start the local API in a second terminal with `npm run start:server`. Configure optional providers using the example environment files. Run `npm run test:unit` and `npm run build` to verify changes.
+Start React in a second terminal with `npm start`. To check a change, run `npm run test:unit` and `npm run build`. Browser regression runs in [GitHub Actions](https://github.com/Tracy-maker/wander/actions).
 
-Data availability depends on external providers and location. Live AI features require provider configuration.
+### Optional Pip configuration
 
-## Optional free travel assistant
+For local development, put the following in `.env.server`. On Vercel, use server-side environment variables. Manual trip planning does not need any of these settings.
 
-Set server-side environment variables in Vercel Preview (or `.env.server` locally):
-
+- `AGENT_ENABLED=true`
 - `OPENROUTER_API_KEY`: your private OpenRouter key.
-- `OPENROUTER_MODEL=openai/gpt-oss-20b:free`.
-- `AGENT_ENABLED=true`.
+- `OPENROUTER_MODEL=openai/gpt-oss-20b:free`
 
-Production remains disabled unless `AGENT_PUBLIC_ENABLED=true` is explicitly set. The adapter only accepts approved free routes, caps prompt, completion and request prices at zero, and falls back to OpenRouter's free router if the GPT-OSS endpoint is unavailable. The fallback can use a non-OpenAI model but never intentionally selects a paid route. If the free model is unavailable or quota is exhausted, use the offline travel tips. The in-memory rate limit is not a shared global quota. Never put the key in React environment variables or GitHub. User questions and selected destination labels are sent to the model provider; avoid personal information.
+Production also requires `AGENT_PUBLIC_ENABLED=true`. Pip is configured for approved free routes only; the in-memory rate limit is not a shared global quota. Never put credentials in React environment variables or commit them to GitHub. See [SECURITY.md](SECURITY.md) for private security reporting.
