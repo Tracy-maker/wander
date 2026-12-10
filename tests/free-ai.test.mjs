@@ -67,3 +67,16 @@ test('legacy deployment configuration does not call the retired model',async()=>
  await openRouterCompletion([{role:'system',content:'Pip'},{role:'user',content:'but i am blue'}],[],undefined,{env:legacy,fetchImpl:async(url,options)=>{const body=JSON.parse(options.body);models.push(body.model);assert.deepEqual(body.provider.max_price,{prompt:0,completion:0,request:0});return {ok:true,json:async()=>({choices:[{message:{content:"Sorry you're feeling down. Want to talk about it?"}}]})};}});
  assert.deepEqual(models,[FREE_MODEL]);
 });
+
+
+test('candidate is isolated to the protected preview branch and refuses paid routing',async()=>{
+ const preview={...env,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'test/pip-free-model'};
+ for(const [settings,expected] of [[preview,'meta/muse-ember-1.1:free'],[{...preview,VERCEL_ENV:'production'},FREE_MODEL],[{...preview,VERCEL_GIT_COMMIT_REF:'main'},FREE_MODEL]]){
+  await openRouterCompletion([],[],undefined,{env:settings,fetchImpl:async(_url,options)=>{
+   const body=JSON.parse(options.body);assert.equal(body.model,expected);
+   assert.deepEqual(body.provider.max_price,{prompt:0,completion:0,request:0});
+   if(expected!==FREE_MODEL)assert.equal(body.provider.data_collection,'deny');
+   return {ok:true,json:async()=>({choices:[{message:{content:'A mock travel reply.'}}]})};
+  }});
+ }
+});
