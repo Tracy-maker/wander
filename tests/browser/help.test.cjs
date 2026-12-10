@@ -122,7 +122,7 @@ test('My Trip keeps saved places, budget and Pip without the intro panel',async(
   await page.goto(base+'/trip');
   assert.equal(await page.getByRole('region',{name:'Plan your way'}).count(),0);
   await page.getByRole('region',{name:'Saved places'}).waitFor();
-  await page.getByRole('region',{name:'Travel budget'}).waitFor();
+  await page.getByRole('region',{name:'Spending tracker'}).waitFor();
   await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
   await page.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
  }finally{await browser.close()}
@@ -294,5 +294,33 @@ test('the grouped footer keeps every existing link and uses one font size on mob
    assert.equal(new Set(sizes).size,1);
    assert.ok(await footer.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   }
+ }finally{await browser.close();}
+});
+
+test('Quick Start offers a direct tool guide without starting the trail',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  await page.goto(base+'/help');
+  await page.getByRole('button',{name:'Skip to the tool guide'}).click();
+  await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Events',exact:true}).click();
+  assert.equal(await page.locator('.ww-scene-field').count(),0);
+  assert.equal(await page.locator('#guide-tools').evaluate(el=>el.open),true);
+  await page.getByRole('heading',{name:'Start at the dock'}).waitFor();
+ }finally{await browser.close();}
+});
+
+test('My Trip exposes both planning choices without sending a Pip request',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  let requests=0;page.on('request',request=>{if(request.url().includes('/api/travel-agent'))requests++;});
+  await page.goto(base+'/trip');
+  await page.getByRole('link',{name:'Plan it myself'}).click();
+  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
+  await page.getByRole('region',{name:'Spending tracker'}).getByText(/separate from your itinerary/).waitFor();
+  await page.getByRole('button',{name:'Ask Pip to plan'}).click();
+  await page.getByRole('complementary',{name:'Pip travel assistant'}).getByRole('textbox',{name:'Ask Pip'}).waitFor();
+  assert.equal(requests,0);
  }finally{await browser.close();}
 });

@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {cityNearPoint} from '../../utils/eventCities.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
@@ -129,7 +129,10 @@ function TrailOverview({stage,visited}){
 
 export default function Help(){
  const [active,setActive]=useState(null),[practiceSaved,setPracticeSaved]=useState(false),[expanded,setExpanded]=useState(false);
- const [visited,setVisited]=useState([]);
+ const [visited,setVisited]=useState([]),[directGuide,setDirectGuide]=useState(false);
+ const guideSummary=useRef(null);
+ useEffect(()=>{if(directGuide)guideSummary.current?.focus();},[directGuide]);
+ function openToolGuide(){setDirectGuide(true);setActive('weather');setExpanded(true);if(directGuide)guideSummary.current?.focus();}
  const [localCity,setLocalCity]=useState(null),[locationStatus,setLocationStatus]=useState('');
  const lookUpLocalCity=()=>{
   if(!navigator.geolocation){setLocationStatus('Location unavailable. You can search for your city in Weather.');return;}
@@ -147,8 +150,8 @@ export default function Help(){
  const station=stations[stop],stationGuide=station&&guides.find(g=>g.id===station.tool);
  const showScene=stop>=0&&['revealing','landed','folding'].includes(stage.phase);
  const landed=stage.phase==='landed';
- const visibleGuides=guides.filter(g=>visited.some(i=>stations[i].tool===g.id)||(visited.includes(3)&&['sights','clock','pip'].includes(g.id)));
- const guide=visibleGuides.find(g=>g.id===active)||stationGuide;
+ const visibleGuides=directGuide?guides:guides.filter(g=>visited.some(i=>stations[i].tool===g.id)||(visited.includes(3)&&['sights','clock','pip'].includes(g.id)));
+ const guide=visibleGuides.find(g=>g.id===active)||stationGuide||visibleGuides[0];
  function goTo(index){
   if(moving||index<0||index>=stations.length||index===stop)return;
   setExpanded(false);
@@ -184,6 +187,7 @@ export default function Help(){
      <h2>Start at the dock</h2>
      <p className="ww-story-intro">Pick an island or follow the trail. Each stop shows you one thing you can do with WanderWhiz.</p>
      <button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button>
+     <button className="ww-guide-skip" type="button" onClick={openToolGuide}>Skip to the tool guide</button>
     </div>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
     {landed&&<>
@@ -198,8 +202,8 @@ export default function Help(){
     </>}
    </div></div>
   </section>
-  {landed&&<details className="ww-guide-details" id="guide-tools" open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}>
-   <summary>How to use each tool</summary>
+  {(landed||directGuide)&&<details className="ww-guide-details" id="guide-tools" open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}>
+   <summary ref={guideSummary}>How to use each tool</summary>
    <h2 id="explore-guide">What do you want to do?</h2>
    <nav className="ww-guide-nav" aria-label="Guide topics">{visibleGuides.map(g=><button type="button" key={g.id} aria-pressed={active===g.id} aria-controls="guide-panel" onClick={()=>setActive(g.id)}>{g.label}</button>)}</nav>
    <section className="ww-panel ww-guide-section" id="guide-panel" aria-labelledby="guide-current">
