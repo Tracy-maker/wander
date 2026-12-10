@@ -91,6 +91,7 @@ test('Desktop picture stays still and the story never overlaps during island tra
   const picture=journey.locator('.ww-trail-stage'),visual=journey.locator('.ww-journey-visual'),story=journey.locator('.ww-journey-story');
   await journey.getByRole('button',{name:'Start the trail'}).waitFor();
   await page.evaluate(()=>document.fonts.ready);
+  await page.waitForTimeout(300); // Allow initial font/layout stabilization before measuring geometry.
   const dock=await picture.boundingBox();
   const check=async()=>{
    const [p,v,s]=await Promise.all([picture.boundingBox(),visual.boundingBox(),story.boundingBox()]);
