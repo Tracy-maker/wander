@@ -226,5 +226,6 @@ test('monthly calendar follows travel city, not favorite city, and persists afte
  await travel('Melbourne');assert.equal(await cal.locator('.ww-month-guide').count(),0);
  await travel('Tokyo');assert.equal(await cal.getByText('Melbourne calendar event',{exact:true}).count(),0);assert.ok(requested.some(r=>r.city==='Tokyo'&&r.zone==='Asia/Tokyo'&&r.from.endsWith('-01')));await cal.getByRole('link',{name:'Official Tokyo calendar'}).waitFor();await cal.getByRole('button',{name:'Save Tokyo calendar event'}).click();await cal.getByRole('button',{name:'Unsave Tokyo calendar event'}).waitFor();
  await page.getByLabel('Find event city').fill('China');await page.getByRole('button',{name:'Find city'}).click();await page.locator('.ww-city-result').filter({hasText:'Dalian'}).getByRole('button',{name:'Add favorite city'}).click();await cal.getByText('Tokyo calendar event',{exact:true}).waitFor();
+ await page.waitForFunction(()=>{const prefs=JSON.parse(localStorage.getItem('wanderwhiz.event.destination.v1')||'null');return prefs?.primary?.name==='Tokyo'&&prefs?.favorite?.name==='Dalian';});
  await page.reload();await cal.getByRole('heading',{name:/^Tokyo events ·/}).waitFor();await cal.getByText('Tokyo calendar event',{exact:true}).waitFor();await cal.getByRole('button',{name:'Unsave Tokyo calendar event'}).waitFor();
  },{denied:true}));
