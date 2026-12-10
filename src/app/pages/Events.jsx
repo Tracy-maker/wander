@@ -21,16 +21,15 @@ function TravelCityCalendar({city}){
  const daily=onDay(selected),categories=[...new Set(daily.map(e=>e.category||'Event'))].sort(),filtered=daily.filter(e=>(admission==='all'||e.cost===admission)&&(category==='all'||(e.category||'Event')===category)),pages=Math.max(1,Math.ceil(filtered.length/pageSize)),current=Math.min(page,pages-1);
  const format=(day,options)=>new Intl.DateTimeFormat('en-AU',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
  function choose(day){setSelected(day);setCategory('all');setPage(0);}
- function shiftMonth(by){const date=new Date(first+'T12:00:00Z');date.setUTCMonth(date.getUTCMonth()+by);const monthStart=date.toISOString().slice(0,10);choose(monthStart.slice(0,7)===today.slice(0,7)?today:monthStart);}
+ function selectMonth(value){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return;choose(value===today.slice(0,7)?today:value+'-01');}
  return <section className="ww-panel ww-month-panel" aria-label="Travel city monthly events calendar">
   <div className="ww-month-layout">
    <div className="ww-month-left">
     <header className="ww-month-heading"><h2>{city.name} events · {format(first,{month:'long',year:'numeric'})}</h2></header>
-    <nav className="ww-calendar-controls" aria-label="Change event month">
-     <button className="ww-month-today" type="button" aria-label="Previous month" onClick={()=>shiftMonth(-1)}>‹</button>
+    <div className="ww-calendar-controls">
+     <label><span className="sr-only">Event month</span><input type="month" aria-label="Event month" value={month} onChange={e=>selectMonth(e.target.value)}/></label>
      <button className="ww-month-today" type="button" onClick={()=>choose(today)}>Back to today</button>
-     <button className="ww-month-today" type="button" aria-label="Next month" onClick={()=>shiftMonth(1)}>›</button>
-    </nav>
+    </div>
     <div className="ww-month-grid" aria-label="Choose a date">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small className="ww-month-weekday" key={d}>{d}</small>)}{cells.map((d,i)=>d?<button className="ww-month-day" key={d} type="button" aria-label={d+' · '+onDay(d).length+' listed events'} aria-pressed={selected===d} aria-current={d===today?'date':undefined} onClick={()=>choose(d)}><span>{Number(d.slice(-2))}</span>{onDay(d).length>0&&<small>{onDay(d).length}<span className="sr-only"> events</span></small>}</button>:<span key={'blank'+i}/>)}</div>
     <p className="ww-month-note">{state.loading?'Finding '+city.name+' events…':state.error?'Listings unavailable.':state.events.length+' listings this month · Select a date to explore.'}{state.partial?' Some sources or dates unavailable.':''}{state.truncated?' Results limited.':''}</p>
     <a className="ww-month-guide" href={city.name==='Melbourne'&&city.zone==='Australia/Melbourne'?'https://whatson.melbourne.vic.gov.au/':city.name==='Tokyo'&&city.zone==='Asia/Tokyo'?'https://www.gotokyo.org/en/calendar/index.html':eventSearchUrl(city,first,last)} target="_blank" rel="noreferrer">{city.name==='Melbourne'&&city.zone==='Australia/Melbourne'?"More on Melbourne What's On":city.name==='Tokyo'&&city.zone==='Asia/Tokyo'?'Official Tokyo calendar':'Explore more '+city.name+' events'} <span aria-hidden="true">↗</span></a>

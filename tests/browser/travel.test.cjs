@@ -167,7 +167,9 @@ test('the single calendar switches days and months without a second date picker'
  await region.getByRole('button',{name:/ · 1 listed events/}).click();
  await region.getByRole('heading',{name:'Later arts festival'}).waitFor();
  const heading=region.getByRole('heading',{name:/^Melbourne events ·/});const original=await heading.textContent();
- await region.getByRole('button',{name:'Next month',exact:true}).click();
+ const monthControl=region.getByLabel('Event month');const oldMonth=await monthControl.inputValue();
+ const next=new Date(oldMonth+'-01T12:00:00Z');next.setUTCMonth(next.getUTCMonth()+1);
+ await monthControl.fill(next.toISOString().slice(0,7));
  assert.notEqual(await heading.textContent(),original);
  await region.getByRole('button',{name:'Back to today',exact:true}).click();
  await region.getByRole('heading',{name:'Today',exact:true}).waitFor();
@@ -176,7 +178,11 @@ test('the single calendar switches days and months without a second date picker'
 
 test('calendar keeps a busy day compact, paginates and resets on date change',async()=>{for(const width of [390,1280])await withPage(async page=>{
  await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:30},(_,i)=>({id:'day-'+i,title:'Daily gig '+i,start:from,end:from,category:'Live music',cost:i%2?'free':'paid',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'last',title:'Last day festival',start:to,end:to,cost:'free',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Fixture'],partial:false}});});
- await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),4);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 4',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),4);await cal.getByLabel('Daily admission').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();if(width>850)assert.ok(right.x>left.x&&right.width>left.width);else assert.ok(right.y>left.y);await capture(page,'calendar-compact-'+width);
+ await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),4);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 4',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),4);if(width>850){
+ const guide=await cal.locator('.ww-month-guide').boundingBox();
+ const pager=await cal.getByRole('button',{name:'Previous daily events'}).boundingBox();
+ assert.ok(Math.abs((guide.y+guide.height/2)-(pager.y+pager.height/2))<=3,'the guide and event pagination share a bottom row');
+ }await cal.getByLabel('Daily admission').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();if(width>850)assert.ok(right.x>left.x&&right.width>left.width);else assert.ok(right.y>left.y);await capture(page,'calendar-compact-'+width);
  },{width});});
 
 test('monthly calendar follows travel city, not favorite city, and persists after reload',async()=>withPage(async page=>{

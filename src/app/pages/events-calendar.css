@@ -26,3 +26,17 @@
 @media(max-width:420px){
  .ww-events .ww-agenda-card .ww-event-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Match the bottom action rows without stretching the date cells. */
+.ww-events .ww-month-layout{align-items:stretch}
+.ww-events .ww-month-left,.ww-events .ww-month-agenda{display:flex;flex-direction:column}
+.ww-events .ww-month-agenda{padding-bottom:14px}
+.ww-events .ww-month-note{margin-top:auto;padding-top:12px}
+.ww-events .ww-month-guide{display:flex;align-items:center;gap:5px;min-height:38px}
+.ww-events .ww-month-pagination{margin-top:auto;padding-top:10px;min-height:48px}
+.ww-events .ww-calendar-controls label{min-width:0;flex:1}
+.ww-events .ww-calendar-controls input{width:100%;min-width:0;min-height:38px;border:1px solid #d6e3d8;border-radius:9px;background:#fff;color:#276a65;padding:5px 7px;font-size:12px}
+@media(max-width:850px){
+ .ww-events .ww-month-agenda{padding-bottom:0}
+ .ww-events .ww-month-note,.ww-events .ww-month-pagination{margin-top:8px}
+}
