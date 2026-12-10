@@ -36,7 +36,7 @@ const stations=[
  {tool:'weather',short:'Cloudwatch Isle',name:'Check the weather',story:'Check the forecast for your area before heading out. It’ll help you decide what to wear and whether to pack a jacket.'},
  {tool:'food',short:'Willowmere',name:'Find lunch nearby',story:'Open Food, pick a cuisine, then save a place you’d like to try. You can find it again later without searching twice.'},
  {tool:'events',short:'Lantern Bay',name:'Find an event',story:'Tap a date in Events to see what’s on that day. Open Details to check the ticket price and timing.'},
- {tool:'budget',short:'Wisteria Cove',name:'Plan in My Trip',story:'Open My Trip to see your saves. Add lunch to today’s spending and see how much of your budget is left.'}
+ {tool:'budget',short:'Wisteria Cove',name:'Plan in My Trip',story:'Plan it yourself with saved places and a budget, or ask Pip to draft an itinerary you can review. AI is optional.'}
 ];
 
 const sceneArt=[
