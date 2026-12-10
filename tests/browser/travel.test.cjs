@@ -193,6 +193,12 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  const meta=list.locator('.ww-agenda-meta').first();
  const [address,tags]=await Promise.all([meta.locator('.ww-event-location').boundingBox(),meta.locator('.ww-event-tags').boundingBox()]);
  assert.ok(address&&tags,'both address and tags belong to the same metadata block');
+ if(width>850){
+  const [headingSize,calendarSize]=await Promise.all([cal.locator('.ww-month-agenda-heading h3').evaluate(el=>getComputedStyle(el).fontSize),cal.locator('.ww-month-heading h2').evaluate(el=>getComputedStyle(el).fontSize)]);
+  assert.equal(headingSize,calendarSize,'both headings are the same size');
+  const buttons=await list.locator('.ww-card-action-row').first().boundingBox();
+  assert.ok(buttons.y-(tags.y+tags.height)<=7,'no large gap from the tags to the actions');
+ }
  if(width>850)assert.ok(tags.x>=address.x+address.width&&Math.abs((tags.y+tags.height/2)-(address.y+address.height/2))<2,'short addresses and tags share a row');
 
  if(width>850){
