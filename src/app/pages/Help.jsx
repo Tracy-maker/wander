@@ -31,34 +31,66 @@ function GuideIllustration({id,saved=false}){
 
 
 const stations=[
- {tool:'weather',short:'Check the sky',name:'Before you go',story:'You’re in Melbourne for the day. Check the forecast first so you know what to wear and whether to pack a jacket.',x:62,y:155},
- {tool:'food',short:'Grab a bite',name:'Find lunch nearby',story:'Open Food, pick a cuisine, then save a place you’d like to try. You can find it again later without searching twice.',x:155,y:85},
- {tool:'events',short:'See what’s on',name:'Pick an afternoon event',story:'Tap a date in Events to see what’s on that day. Open Details to check the ticket price and timing.',x:263,y:145},
- {tool:'budget',short:'Back to My Trip',name:'Keep the day in My Trip',story:'Open My Trip to see your saves. Add lunch to today’s spending and see how much of your budget is left.',x:359,y:74}
+ {tool:'weather',short:'Cloudlook Isle',name:'Before you go',story:'You’re in Melbourne for the day. Check the forecast first so you know what to wear and whether to pack a jacket.',x:79,y:132},
+ {tool:'food',short:'Picnic Grove',name:'Find lunch nearby',story:'Open Food, pick a cuisine, then save a place you’d like to try. You can find it again later without searching twice.',x:188,y:93},
+ {tool:'events',short:'Lantern Bay',name:'Pick an afternoon event',story:'Tap a date in Events to see what’s on that day. Open Details to check the ticket price and timing.',x:298,y:158},
+ {tool:'budget',short:'Journal Cove',name:'Keep the day in My Trip',story:'Open My Trip to see your saves. Add lunch to today’s spending and see how much of your budget is left.',x:414,y:108}
 ];
 
+function MapTree({x,y,kind='gum'}){
+ return <g transform={'translate('+x+' '+y+')'}>
+  <path d="M0 2v-27m0 13 8-9m-8 14-6-8" fill="none" stroke="#806951" strokeWidth="3" strokeLinecap="round"/>
+  {kind==='willow'?<><path d="M-21-10q-3-16 8-23 14-9 27 1 9 6 8 23-4-4-6-12l-4 17-5-15-5 15-6-16-5 15-4-15Z" fill="#b9ce8f"/><path d="M-11-29q-6 6-6 16M-1-31q-4 9-4 17m12-16q4 8 4 17" stroke="#8dab75" strokeWidth="1.2" fill="none"/></>:kind==='pine'?<path d="M0-46l-13 18h5l-9 14h34L9-28h4Z" fill="#64917b"/>:<><ellipse cx="-9" cy="-26" rx="11" ry="7" fill="#9ab18b"/><ellipse cx="1" cy="-34" rx="11" ry="8" fill="#aac09a"/><ellipse cx="11" cy="-25" rx="11" ry="8" fill="#90aa89"/></>}
+ </g>;
+}
+function MapFlowers({x,y}){
+ return <g transform={'translate('+x+' '+y+')'}>{[0,11,21].map((n,i)=><g key={n} transform={'translate('+n+' '+(i%2?3:0)+')'}><path d="M0 6V0m0 5 3-2" stroke="#7c9b69" strokeWidth="1.2"/><circle r="2.7" fill={i===1?'#e6ac6e':'#d68f8c'}/><circle r=".75" fill="#fff3b6"/></g>)}</g>;
+}
 function JourneyMap({stop}){
  const place=stations[stop];
- return <svg className="ww-journey-map" viewBox="0 0 420 212" aria-hidden="true" focusable="false">
-  <rect width="420" height="212" rx="18" fill="#edf3df"/>
-  <path d="M-20 197Q96 152 190 191T444 181" fill="none" stroke="#b8d9df" strokeWidth="39"/>
-  <path d="M-20 203Q96 158 190 197T444 187" fill="none" stroke="#d2e8e9" strokeWidth="3" opacity=".75"/>
-  <circle cx="383" cy="35" r="16" fill="#efc37e"/>
-  <g fill="#a9c59f"><circle cx="23" cy="94" r="13"/><circle cx="39" cy="103" r="10"/><circle cx="217" cy="49" r="12"/><circle cx="231" cy="55" r="10"/><circle cx="390" cy="128" r="16"/><circle cx="410" cy="143" r="12"/></g>
-  <g stroke="#7a8e81" strokeWidth="2" fill="#fff4df"><path d="M112 80V52l17-15 16 15v28Z"/><path d="M264 119V79l29-12 26 12v40Z"/><path d="M329 56V29l20-12 20 12v27Z"/></g>
-  <g fill="#d8a77d"><rect x="123" y="62" width="9" height="18"/><rect x="273" y="85" width="11" height="11"/><rect x="296" y="85" width="11" height="11"/><rect x="344" y="37" width="11" height="19"/></g>
-  <path d="M62 155C103 151 99 92 155 85S219 150 263 145 309 77 359 74" fill="none" stroke="#628d78" strokeWidth="3" strokeDasharray="7 7"/>
-  {stations.map((s,i)=><g key={s.tool}><circle cx={s.x} cy={s.y} r="11" stroke="#28665c" strokeWidth="2" fill={i===stop?'#28665c':'#fffdf2'}/><text x={s.x} y={s.y+4} textAnchor="middle" fontSize="11" fontWeight="700" fill={i===stop?'#fff':'#28665c'}>{i+1}</text></g>)}
-  <g className="ww-journey-walker" style={{transform:'translate('+place.x+'px,'+(place.y-16)+'px)'}}>
-   <ellipse cy="2" rx="13" ry="3" fill="#70917b" opacity=".52"/>
-   <g stroke="#2d554c" strokeWidth="3" strokeLinecap="round"><path d="M-2-11-7-1m10-10L8-1" fill="none"/><path d="M-4-23-10-14m14-9 7 8" fill="none"/></g>
-   <rect x="-11" y="-26" width="7" height="11" rx="3" fill="#ce8d61"/>
-   <path d="M-6-25q6-4 12 0l3 16H-9Z" fill="#547f6e"/>
-   <circle cy="-32" r="7" fill="#f2bf96"/><path d="M-8-34q8-9 16 0m-19 0H11" fill="#b27a4f" stroke="#b27a4f" strokeWidth="2.5" strokeLinecap="round"/>
+ const islands=[
+  {x:74,y:133,d:"M19 123C8 103 22 83 43 85c10-16 35-23 53-17 33-6 54 10 48 28 20 13 13 34-7 47-16 14-43 24-70 18-21 4-47-13-48-38Z",fill:"url(#ww-cloud-land)"},
+  {x:188,y:95,d:"M137 82c-6-21 10-34 29-31 9-18 38-23 58-10 26-6 46 10 45 31 11 18-5 42-30 45-16 17-40 18-61 8-21 4-41-11-41-43Z",fill:"url(#ww-picnic-land)"},
+  {x:299,y:159,d:"M241 148c-9-25 12-36 30-39 16-17 42-18 55-3 24-2 47 12 44 33 15 21-14 43-40 42-12 14-47 22-66 10-17-7-28-20-23-43Z",fill:"url(#ww-lantern-land)"},
+  {x:416,y:109,d:"M356 101c-10-21 12-37 27-38 16-16 41-20 58-8 25-5 54 12 49 38 11 16-5 41-30 42-24 16-51 18-69 6-22-2-38-18-35-40Z",fill:"url(#ww-cove-land)"}
+ ];
+ return <svg className="ww-journey-map" viewBox="0 0 508 226" aria-hidden="true" focusable="false">
+  <defs>
+   <linearGradient id="ww-sea" x2="1" y2="1"><stop stopColor="#d6ebed"/><stop offset="1" stopColor="#bad9dc"/></linearGradient>
+   <linearGradient id="ww-cloud-land" x2="0" y2="1"><stop stopColor="#d8e8ad"/><stop offset="1" stopColor="#b7d19c"/></linearGradient>
+   <linearGradient id="ww-picnic-land" x2="0" y2="1"><stop stopColor="#e5eab3"/><stop offset="1" stopColor="#b9d49c"/></linearGradient>
+   <linearGradient id="ww-lantern-land" x2="0" y2="1"><stop stopColor="#f8dfb3"/><stop offset="1" stopColor="#ddbb8e"/></linearGradient>
+   <linearGradient id="ww-cove-land" x2="0" y2="1"><stop stopColor="#dfedc4"/><stop offset="1" stopColor="#b0d0a9"/></linearGradient>
+   <pattern id="ww-map-grain" width="15" height="13" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".6" fill="#497b72" opacity=".17"/><circle cx="11" cy="9" r=".5" fill="#fff" opacity=".5"/></pattern>
+  </defs>
+  <rect width="508" height="226" rx="18" fill="url(#ww-sea)"/>
+  <path d="M1 42q23-11 52 0m393 128q27-12 58 0M21 194q19-7 40 0m111-45q20-7 41 0m94-107q17-6 33 0m19 158q22-8 44 0" fill="none" stroke="#f4fbef" strokeWidth="2" strokeLinecap="round"/>
+  <circle cx="417" cy="31" r="14" fill="#f7d899"/><path d="M54 39c6-9 18-9 25 0m-9-13c6-9 18-9 25 0m370 15c5-7 13-7 18 0" fill="none" stroke="#618c89" strokeWidth="1.5" strokeLinecap="round"/>
+  {islands.map((isle,i)=><g key={i} data-island={i+1}>
+   <path d={isle.d} transform="translate(0 7)" fill="#6ca89e" opacity=".47"/>
+   <path d={isle.d} fill={isle.fill} stroke={stop===i?'#fcfff0':'#dcecd0'} strokeWidth={stop===i?4:2}/>
+   <path d={isle.d} fill="url(#ww-map-grain)"/>
+  </g>)}
+  <path d="M77 132 115 118 147 103 188 93 220 105 259 138 298 158 339 148 376 126 414 108" fill="none" stroke="#f7ebc3" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/>
+  <path d="M77 132 115 118 147 103 188 93 220 105 259 138 298 158 339 148 376 126 414 108" fill="none" stroke="#a38567" strokeWidth="1.6" strokeDasharray="2 5" strokeLinecap="round"/>
+  <g fill="#b09c74" opacity=".85"><ellipse cx="45" cy="140" rx="6" ry="3"/><ellipse cx="53" cy="144" rx="4" ry="2"/><ellipse cx="210" cy="117" rx="6" ry="3"/><ellipse cx="349" cy="157" rx="4" ry="2"/><ellipse cx="450" cy="129" rx="7" ry="3"/></g>
+  <MapTree x={40} y={121}/><MapTree x={110} y={104} kind="pine"/><MapTree x={160} y={87} kind="willow"/><MapTree x={236} y={80}/><MapTree x={270} y={151}/><MapTree x={337} y={151} kind="pine"/><MapTree x={387} y={109} kind="willow"/><MapTree x={471} y={104}/>
+  <MapFlowers x={55} y={151}/><MapFlowers x={176} y={111}/><MapFlowers x={282} y={180}/><MapFlowers x={423} y={133}/>
+  <path d="M35 89q0-7 9-8 3-8 12-5 8-2 14 5 8 0 8 7Z" fill="#fffdf2"/>
+  <g transform="translate(214 76)"><path d="m-19 6 9-12L5 1-4 13Z" fill="#f8ead4" stroke="#d49b80"/><path d="m-16 3 16 7m-12-12 15 6m-19 3 9-12m-1 16 9-13" stroke="#d18c7b" strokeWidth=".7"/><ellipse cx="14" cy="2" rx="7" ry="4.5" fill="#bba28b"/><circle cx="20" cy="-2" r="4" fill="#bba28b"/><ellipse cx="18" cy="-7" rx="1.7" ry="5" fill="#bba28b"/><ellipse cx="22" cy="-7" rx="1.7" ry="5" fill="#bba28b"/><circle cx="22" cy="-2" r=".7" fill="#554c42"/><circle cx="7" cy="3" r="2.5" fill="#fff4e4"/></g>
+  <g transform="translate(312 129)"><path d="M-18 4h35v16h-35Z" fill="#ffffeb" stroke="#98755f"/><path d="m-22 5 8-12h25l9 12Z" fill="#ce8070"/><path d="m-14-7-3 12m12-12-1 12M4-7l2 12m4-12 6 12" stroke="#f7dac0" strokeWidth="2.8"/><path d="M-26-15q23 12 49-1" fill="none" stroke="#a47d59"/><path d="m-20-13 3 8 5-6m8 1 5 7 4-7m7-1 6 5 2-8" fill="#d09a54"/></g>
+  <g transform="translate(447 102)"><path d="m-12-7 12 3 12-3v17L0 13l-12-3Z" fill="#fff8df" stroke="#8d9d72" strokeWidth="1.2"/><path d="M0-3v15m-8-12 5 1m6 0 5-1" stroke="#a39072" strokeWidth="1.1"/><path d="M-30 8q12 4 17-7-1 11-14 14Z" fill="#d7a37d"/><ellipse cx="-20" cy="5" rx="7" ry="6" fill="#c68e67"/><circle cx="-15" cy="-1" r="4" fill="#c68e67"/><path d="m-17-4 1-6 3 6m-1 0 3-5 1 6" fill="#c68e67"/><circle cx="-13.5" cy="-.8" r=".7" fill="#554c42"/></g>
+  {stations.map((s,i)=><g key={s.tool}><circle cx={s.x} cy={s.y} r="10" stroke="#28665c" strokeWidth="1.6" fill={i===stop?'#28665c':'#fff9da'}/><text x={s.x} y={s.y+3.6} textAnchor="middle" fontSize="10" fontWeight="700" fill={i===stop?'#fff':'#28665c'}>{i+1}</text></g>)}
+  <g className="ww-journey-walker" style={{transform:'translate('+place.x+'px,'+(place.y-11)+'px)'}}>
+   <ellipse cy="1" rx="12" ry="3" fill="#476f62" opacity=".35"/>
+   <g key={stop} className="ww-walk-steps" stroke="#39564a" strokeWidth="3" strokeLinecap="round"><path d="M-2-12-6-1m9-11L8-1" fill="none"/></g>
+   <path d="M-7-23-12-15m17-9 9 7" stroke="#cb997a" strokeWidth="3" strokeLinecap="round" fill="none"/>
+   <rect x="-13" y="-28" width="8" height="14" rx="3" fill="#cc846e"/>
+   <path d="M-6-27q6-4 12 0l3 15H-9Z" fill="#647c58"/>
+   <circle cy="-34" r="7" fill="#edbc91"/><path d="M-8-36q8-9 16 0m-19 0H11" fill="#bf8c48" stroke="#bf8c48" strokeWidth="2.5" strokeLinecap="round"/>
   </g>
  </svg>;
 }
-
 export default function Help(){
  const [active,setActive]=useState('food'),[practiceSaved,setPracticeSaved]=useState(false),[stop,setStop]=useState(0),[expanded,setExpanded]=useState(false);
  const station=stations[stop],stationGuide=guides.find(g=>g.id===station.tool);
@@ -67,13 +99,13 @@ export default function Help(){
   <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
    <p>WanderWhiz puts places to eat, things to do, events and trip planning in one place. I built it so you can find something to do, save it and keep track of what you spend without switching between apps.</p>
   </div></header>
-  <section className="ww-panel ww-journey" aria-label="A day in Melbourne">
+  <section className="ww-panel ww-journey" aria-label="The island trail">
    <div>
     <JourneyMap stop={stop}/>
     <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={stop===i?'step':undefined} onClick={()=>setStop(i)}><b>{i+1}</b> {s.short}</button>)}</nav>
    </div>
    <div className="ww-journey-story">
-    <p className="ww-kicker">A DAY IN MELBOURNE · STOP {stop+1} OF {stations.length}</p>
+    <p className="ww-kicker">ISLAND TRAIL · STOP {stop+1} OF {stations.length}</p>
     <div aria-live="polite"><h2>{station.name}</h2><p>{station.story}</p></div>
     <div className="ww-journey-links"><Link to={stationGuide.to}>{stationGuide.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>setStop(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>setStop(stop+1)}>Next stop</button></div>

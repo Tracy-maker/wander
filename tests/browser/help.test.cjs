@@ -11,8 +11,10 @@ test('The illustrated guide stays compact and changes with the selected tool',as
   await page.getByRole('link',{name:'New here? Start here',exact:true}).click();
   await page.waitForURL('**/help');
   await page.getByRole('heading',{name:'Plan your first trip.',exact:true}).waitFor();
-  const journey=page.getByRole('region',{name:'A day in Melbourne'});
+  const journey=page.getByRole('region',{name:'The island trail'});
   await journey.getByRole('heading',{name:'Before you go',exact:true}).waitFor();
+  assert.equal(await journey.locator('[data-island]').count(),4);
+  assert.equal(await journey.getByRole('navigation',{name:'Journey stops'}).getByRole('button').count(),4);
   const walker=journey.locator('.ww-journey-walker'),before=await walker.getAttribute('style');
   await journey.getByRole('button',{name:'Next stop',exact:true}).click();
   await journey.getByRole('heading',{name:'Find lunch nearby',exact:true}).waitFor();
