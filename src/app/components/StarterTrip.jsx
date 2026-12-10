@@ -36,7 +36,7 @@ export default function StarterTrip({currency}){
    <label>Start date <input name="start-date" type="date" required defaultValue={localDate()}/></label>
    <label>Days <input name="duration" type="number" min={1} max={14} step={1} defaultValue={2} required/></label>
    <label>Plan currency <select name="currency" value={code} onChange={event=>setSelectedCurrency(event.target.value)}>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label>
-   <label>Plan budget ({code}) <input name="starter-budget" inputMode="decimal" maxLength={15} required aria-describedby={error?'starter-error':undefined}/></label>
+   <label>Planned budget ({code}) <input name="starter-budget" inputMode="decimal" maxLength={15} required aria-describedby={error?'starter-error':undefined}/></label>
    {error&&<p id="starter-error" role="alert">{error}</p>}
    <button type="submit">Create and save plan</button>
   </form>
