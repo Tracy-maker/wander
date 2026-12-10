@@ -62,7 +62,6 @@
 .ww-events .ww-agenda-card h3{font-size:15px;line-height:1.3}
 .ww-events .ww-agenda-card .ww-event-location{font-size:12px!important;line-height:1.4}
 @media(min-width:851px) and (pointer:fine){
- .ww-events .ww-agenda-card .ww-card-action-row{display:flex;flex-wrap:wrap;gap:6px}
- .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button){flex:0 0 auto;min-height:36px;padding:5px 10px;border-radius:7px}
+ .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button){min-height:38px;padding:5px 5px;border-radius:7px}
  .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button)>svg{width:14px;height:14px;flex-basis:14px}
 }
