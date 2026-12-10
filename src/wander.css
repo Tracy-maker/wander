@@ -268,3 +268,9 @@
 .ww-trip-ways-grid a{color:var(--ww-teal);font-weight:700;text-underline-offset:3px}
 #trip-favorites{scroll-margin-top:100px}
 @media(max-width:600px){.ww-trip-ways-grid{grid-template-columns:1fr}}
+
+/* Keep the stacked home actions equal even if a label wraps on a narrow phone. */
+@media(max-width:460px){
+ .ww-home-actions{display:grid;grid-template-columns:minmax(0,11.5rem);grid-auto-rows:1fr}
+ .ww-home-actions .ww-hero-button,.ww-home-actions .ww-home-quick-start{width:100%;min-width:0}
+}

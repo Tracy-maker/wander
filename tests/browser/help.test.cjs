@@ -17,10 +17,12 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   const [first,second]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
   assert.ok(second.x>first.x+first.width&&Math.abs(first.y-second.y)<4);
   assert.ok(Math.abs(second.width-first.width)<.5&&Math.abs(second.height-first.height)<.5,'Homepage buttons match on desktop');
-  await page.setViewportSize({width:320,height:780});
-  const [mobilePrimary,mobileGuide]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
-  assert.ok(Math.abs(mobileGuide.width-mobilePrimary.width)<.5&&Math.abs(mobileGuide.height-mobilePrimary.height)<.5,'Homepage buttons match on narrow phones');
-  assert.ok(mobileGuide.y>=mobilePrimary.y+mobilePrimary.height&&mobileGuide.x+mobileGuide.width<=320,'Homepage buttons wrap without overflow');
+  for(const width of [320,390,440]){
+   await page.setViewportSize({width,height:780});
+   const [mobilePrimary,mobileGuide]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
+   assert.ok(Math.abs(mobileGuide.width-mobilePrimary.width)<.5&&Math.abs(mobileGuide.height-mobilePrimary.height)<.5,`Homepage buttons match at ${width}px: ${JSON.stringify([mobilePrimary,mobileGuide])}`);
+   assert.ok(mobileGuide.y>=mobilePrimary.y+mobilePrimary.height&&mobileGuide.x+mobileGuide.width<=width,'Homepage buttons stack without overflow');
+  }
   await page.setViewportSize({width:1120,height:940});
   await page.locator('.ww-home-hero').screenshot({path:'test-reports/screenshots/quick-start-home-desktop.png',animations:'disabled'});
   await guide.click();
@@ -113,16 +115,15 @@ test('Desktop picture stays still and the story never overlaps during island tra
  }finally{await browser.close()}
 });
 
-test('My Trip offers self-planning or an optional Pip draft',async()=>{
+test('My Trip keeps saved places, budget and Pip without the intro panel',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage();
   await page.goto(base+'/trip');
-  const choices=page.getByRole('region',{name:'Plan your way'});
-  await choices.getByRole('heading',{name:'Plan it yourself'}).waitFor();
-  await choices.getByRole('heading',{name:'Get a draft from Pip'}).waitFor();
-  assert.equal(await choices.getByRole('link',{name:'Go to my favorites'}).getAttribute('href'),'#trip-favorites');
-  await choices.getByRole('button',{name:'Open Pip',exact:true}).click();
+  assert.equal(await page.getByRole('region',{name:'Plan your way'}).count(),0);
+  await page.getByRole('region',{name:'Saved places'}).waitFor();
+  await page.getByRole('region',{name:'Travel budget'}).waitFor();
+  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
   await page.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
  }finally{await browser.close()}
 });
