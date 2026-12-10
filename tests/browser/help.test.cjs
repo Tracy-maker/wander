@@ -77,7 +77,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await stops.getByRole('button',{name:'Wisteria Cove',exact:true}).click();
   await journey.getByRole('heading',{name:'Plan in My Trip',exact:true}).waitFor();
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
-  assert.equal(await topics.getByRole('button').count(),7);
+  assert.deepEqual(await topics.getByRole('button').allTextContents(),['Food','Things to do','Events','Weather','World clock','Currency','My Trip','Pip']);
   await topics.getByRole('button',{name:'Pip',exact:true}).click();
   await page.getByRole('link',{name:'See a sample plan',exact:true}).click();
   await page.getByText(/Sample data only/).waitFor();

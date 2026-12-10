@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { FiRepeat } from 'react-icons/fi';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { FiCheck, FiChevronDown, FiRepeat } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
 import { convertAmount, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
@@ -19,10 +19,77 @@ for (const code of COUNTRY_CODES) {
   searchText.set(currency, (searchText.get(currency) ?? '') + ' ' + (regions?.of(code) ?? code));
 }
 
+const searchAliases = { KRW: ' Korea South Korea 한국 대한민국 韩元', INR: ' India Bharat भारत 印度卢比', RUB: ' Russia Россия 俄罗斯卢布', AUD: ' Australia 澳元 澳大利亚', JPY: ' Japan 日本 日元', CNY: ' China 中国 人民币' };
+const matchesCurrency = (code, needle) => (code + ' ' + currencyName(code) + (searchText.get(code) ?? '') + (searchAliases[code] ?? '')).toLocaleLowerCase('en').includes(needle);
+
+function CurrencyPicker({ label, value, currencies, onSelect }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const id = useId();
+  const root = useRef(null);
+  const trigger = useRef(null);
+  const search = useRef(null);
+  const firstOption = useRef(null);
+  const needle = query.trim().toLocaleLowerCase('en');
+  const matches = currencies.filter(code => matchesCurrency(code, needle));
+
+  useEffect(() => {
+    if (!open) return undefined;
+    search.current?.focus();
+    function closeOutside(event) {
+      if (!root.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [open]);
+
+  function closeAndFocus() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+  function pick(code) {
+    onSelect(code);
+    closeAndFocus();
+  }
+
+  return <div className="ww-currency-picker" ref={root} onBlur={event => {
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }} onKeyDown={event => {
+    if (open && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeAndFocus();
+    }
+  }}>
+    <span id={id + '-label'}>{label}</span>
+    <button type="button" className="ww-currency-trigger" ref={trigger}
+      aria-labelledby={id + '-label ' + id + '-value'} aria-expanded={open} aria-controls={id + '-popup'}
+      onClick={() => { setQuery(''); setOpen(!open); }}>
+      <span id={id + '-value'}><strong>{value}</strong><span className="ww-currency-trigger-name"> · {currencyName(value)}</span></span>
+      <FiChevronDown aria-hidden="true" />
+    </button>
+    <div className="ww-currency-popover" id={id + '-popup'} hidden={!open}>
+      {open && <>
+        <input ref={search} type="search" maxLength={50} value={query} placeholder="Country, currency or code"
+          aria-label={'Search ' + label.toLowerCase() + ' currencies'} onChange={event => setQuery(event.target.value)}
+          onKeyDown={event => {
+            if (event.nativeEvent.isComposing || matches.length === 0) return;
+            if (event.key === 'ArrowDown') { event.preventDefault(); firstOption.current?.focus(); }
+            if (event.key === 'Enter') { event.preventDefault(); pick(matches[0]); }
+          }} />
+        {matches.length ? <ul className="ww-currency-options">{matches.map((code, index) =>
+          <li key={code}><button type="button" ref={index === 0 ? firstOption : null} onClick={() => pick(code)}
+            aria-current={code === value ? 'true' : undefined}><strong>{code}</strong><span>{currencyName(code)}</span>
+            {code === value && <FiCheck aria-label="Selected" />}</button></li>
+        )}</ul> : <p className="ww-currency-no-results" role="status">No matching currencies.</p>}
+      </>}
+    </div>
+  </div>;
+}
+
 export default function Currency() {
   const [amount, setAmount] = useState('100');
   const [pair, setPair] = useState({ from: 'USD', to: 'AUD' });
-  const [filter, setFilter] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState({ snapshot: null, failed: false });
 
@@ -44,10 +111,7 @@ export default function Currency() {
   const { from, to } = pair;
   const { snapshot, failed } = state;
   const available = snapshot ? Object.keys(snapshot.rates) : LOCAL_CURRENCIES;
-  const needle = filter.trim().toLocaleLowerCase('en');
-  const matches = available.filter(code => (code + ' ' + currencyName(code) + (searchText.get(code) ?? '')).toLocaleLowerCase('en').includes(needle));
-  const currencies = Array.from(new Set([...matches, from, to])).sort();
-  const options = currencies.map(code => <option key={code} value={code}>{code}{currencyName(code) !== code ? ' · ' + currencyName(code) : ''}</option>);
+  const currencies = Array.from(new Set([...available, from, to])).sort();
   const supportedPairs = snapshot ? quickPairs.filter(([left, right]) => snapshot.rates[left] && snapshot.rates[right]) : [];
   const invalidAmount = amount.trim() !== '' && readAmount(amount) === null;
   const result = snapshot && convertAmount(snapshot.rates, amount, from, to);
@@ -61,18 +125,14 @@ export default function Currency() {
     </div></header>
 
     <section className="ww-panel ww-currency-panel" aria-label="Currency conversion">
-      <div className="ww-currency-filter">
-        <label>Filter by country or currency <input value={filter} type="search" maxLength={50} placeholder="Try South Korea, won or KRW" onChange={event => setFilter(event.target.value)} /></label>
-        {needle && <p role="status">{matches.length === 0 ? 'No matching currencies. Your current selections are still shown.' : matches.length + (matches.length === 1 ? ' matching currency' : ' matching currencies')}</p>}
-      </div>
       <div className="ww-currency-fields">
         <label>Amount <input id="ww-currency-amount" value={amount} onChange={event => setAmount(event.target.value)}
           inputMode="decimal" maxLength={20} aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? 'ww-currency-amount-error' : undefined} /></label>
-        <label>From <select value={from} onChange={event => setPair({ from: event.target.value, to })}>{options}</select></label>
+        <CurrencyPicker label="From" value={from} currencies={currencies} onSelect={code => setPair({ from: code, to })} />
         <button type="button" className="ww-secondary ww-currency-swap" aria-label="Swap currencies" onClick={() => setPair({ from: to, to: from })}>
           <FiRepeat aria-hidden="true" />
         </button>
-        <label>To <select value={to} onChange={event => setPair({ from, to: event.target.value })}>{options}</select></label>
+        <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => setPair({ from, to: code })} />
       </div>
       {invalidAmount && <p id="ww-currency-amount-error" className="ww-currency-error">Enter a positive amount or zero, without commas.</p>}
 
@@ -92,7 +152,7 @@ export default function Currency() {
       {snapshot && <p className="ww-currency-meta">{stale ? 'Older rate. Last updated' : 'Rates updated'}: {dateFormat.format(snapshot.updated)} UTC.</p>}
 
       {supportedPairs.length > 0 && <div className="ww-currency-pairs"><span>Quick picks</span>{supportedPairs.map(([left, right]) =>
-        <button className="ww-secondary" type="button" key={left + right} onClick={() => { setFilter(''); setPair({ from: left, to: right }); }}>{left} to {right}</button>
+        <button className="ww-secondary" type="button" key={left + right} onClick={() => setPair({ from: left, to: right })}>{left} to {right}</button>
       )}</div>}
     </section>
 

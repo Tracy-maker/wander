@@ -24,24 +24,31 @@ test('mobile converter handles the RUB to AUD example, swaps, and keeps amounts 
     await page.waitForFunction(() => /AUD\s*20\.00/.test(document.querySelector('[data-testid="currency-total"]')?.textContent ?? ''));
     await page.getByText(/Rates updated:/).waitFor();
     await page.getByRole('button', { name: 'Swap currencies' }).click();
-    assert.equal(await page.getByRole('combobox', { name: 'From' }).inputValue(), 'AUD');
-    assert.equal(await page.getByRole('combobox', { name: 'To' }).inputValue(), 'RUB');
-    const filter = page.getByRole('searchbox', { name: 'Filter by country or currency' });
-    const from = page.getByRole('combobox', { name: 'From' });
-    await filter.fill('South Korea');
-    assert.equal(await from.locator('option[value=KRW]').count(), 1);
-    assert.equal(await from.locator('option[value=CNY]').count(), 0);
-    assert.equal(await from.inputValue(), 'AUD');
-    await from.selectOption('KRW');
-    await filter.fill('India');
-    assert.equal(await from.locator('option[value=INR]').count(), 1);
-    await filter.fill('inr');
-    assert.equal(await from.locator('option[value=INR]').count(), 1);
-    assert.equal(await from.inputValue(), 'KRW');
-    await filter.fill('not a currency');
-    await page.getByText('No matching currencies. Your current selections are still shown.').waitFor();
+    const from = page.getByRole('button', { name: /^From AUD/ });
+    const to = page.getByRole('button', { name: /^To RUB/ });
+    const fromSearch = page.getByRole('searchbox', { name: 'Search from currencies' });
+    const toSearch = page.getByRole('searchbox', { name: 'Search to currencies' });
+    assert.equal(await page.getByRole('searchbox').count(), 0);
+    await from.click();
+    await fromSearch.fill('South Korea');
+    assert.equal(await page.getByRole('button', { name: /CNY/ }).count(), 0);
+    await page.getByRole('button', { name: /KRW.*Won/i }).click();
+    await page.getByRole('button', { name: /^From KRW/ }).waitFor();
+    await to.click();
+    await toSearch.fill('India');
+    await page.getByRole('button', { name: /INR.*Rupee/i }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await toSearch.fill('inr');
+    await toSearch.press('Enter');
+    const newTo = page.getByRole('button', { name: /^To INR/ });
+    await newTo.click();
+    await toSearch.fill('not a currency');
+    await page.getByText('No matching currencies.').waitFor();
+    await toSearch.press('Escape');
+    assert.equal(await newTo.getAttribute('aria-expanded'), 'false');
+    assert.equal(await newTo.evaluate(el => document.activeElement === el), true);
     await page.getByRole('button', { name: 'USD to EUR' }).click();
-    assert.equal(await from.inputValue(), 'USD');
+    await page.getByRole('button', { name: /^From USD/ }).waitFor();
     assert.ok(requests.length > 0 && requests.every(url => url === rateUrl));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   } finally { await browser.close(); }
@@ -59,5 +66,45 @@ test('converter says rates are unavailable and retries without displaying an inv
     healthy = true;
     await page.getByRole('button', { name: 'Try again' }).click();
     await page.getByTestId('currency-total').waitFor();
+  } finally { await browser.close(); }
+});
+
+test('desktop currency selectors stay independent and let you browse without typing', async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
+    await page.goto(base + '/currency');
+    await page.getByText(/Rates updated:/).waitFor();
+    await page.getByRole('button', { name: /^From USD/ }).click();
+    await page.getByRole('button', { name: /JPY.*Yen/i }).click();
+    const from = page.getByRole('button', { name: /^From JPY/ });
+    const to = page.getByRole('button', { name: /^To AUD/ });
+    await from.click();
+    await to.click();
+    assert.equal(await from.getAttribute('aria-expanded'), 'false');
+    const search = page.getByRole('searchbox', { name: 'Search to currencies' });
+    await search.fill('won');
+    await search.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: /^To KRW/ }).waitFor();
+    await from.waitFor();
+  } finally { await browser.close(); }
+});
+
+test('Coin Cove opens the currency guide without changing the four island trail stops', async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
+    await page.goto(base + '/help');
+    await page.getByRole('button', { name: 'Coin Cove: currency guide' }).click();
+    await page.getByRole('heading', { name: 'Compare exchange rates' }).waitFor();
+    assert.equal(await page.getByRole('navigation', { name: 'Guide topics' }).getByRole('button', { name: 'Currency', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByRole('navigation', { name: 'Journey stops' }).getByRole('button').count(), 4);
+    await page.getByRole('heading', { name: 'Start at the dock' }).waitFor();
+    await page.getByRole('link', { name: 'Open Currency converter' }).click();
+    await page.waitForURL('**/currency');
+    await page.getByRole('heading', { name: 'Currency converter' }).waitFor();
   } finally { await browser.close(); }
 });
