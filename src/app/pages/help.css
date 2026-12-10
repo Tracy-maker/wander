@@ -1,7 +1,7 @@
 .ww-quick-start .ww-heading p{max-width:62ch}
-.ww-start-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0;margin:0 0 20px;list-style:none}
-.ww-start-steps li{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#f9fcf7;border:1px solid #dce8dc;border-radius:10px;min-width:0}
-.ww-start-steps li span{display:inline-grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:50%;background:#e3efe5;color:#21615a;font-weight:700}
+
+
+
 .ww-quick-start #explore-guide{font-size:clamp(19px,2vw,24px);margin:0 0 9px}
 .ww-guide-nav{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
 .ww-guide-nav button{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid #cbddd1;border-radius:999px;background:#fafcf8;color:#21615a;font-weight:650}
@@ -17,4 +17,20 @@
 .ww-guide-section a{display:inline-block;margin-top:5px;color:#21615a;font-weight:700;text-decoration:underline}
 .ww-guide-practice{text-align:center;margin-top:8px}.ww-guide-practice p{margin:5px 0 0}
 .ww-start-bottom{margin:12px 0}
-@media(max-width:680px){.ww-start-steps{gap:5px}.ww-start-steps li{font-size:12px;gap:4px;padding:6px 4px}.ww-start-steps li span{width:18px;height:18px;flex-basis:18px}.ww-guide-section{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}.ww-guide-illustration{max-height:150px}}
+@media(max-width:680px){.ww-guide-section{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}.ww-guide-illustration{max-height:150px}}
+
+.ww-journey{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;padding:16px;align-items:center}
+.ww-journey-map{display:block;width:100%;max-height:250px}
+.ww-journey-walker{transition:transform .55s ease-in-out}
+.ww-journey-stops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:9px}
+.ww-journey-stops button,.ww-journey-pager button{min-height:38px;padding:6px 9px;border:1px solid #cddfd2;border-radius:8px;background:#fbfdf9;color:#21615a;font-weight:600;text-align:left}
+.ww-journey-stops button[aria-current=step],.ww-journey-pager button:not(:disabled):last-child{background:#276a65;border-color:#276a65;color:#fff}
+.ww-journey-pager button:disabled{opacity:.45}
+.ww-journey-story h2{font-size:clamp(21px,2.2vw,28px);margin:3px 0 7px}
+.ww-journey-story p{margin:0 0 9px}
+.ww-journey-links,.ww-journey-pager{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:10px}
+.ww-journey-links a{color:#21615a;text-decoration:underline;font-weight:650}
+.ww-guide-details{margin-top:13px;scroll-margin-top:75px}
+.ww-guide-details summary{cursor:pointer;font-weight:700;padding:12px 0}
+@media(max-width:680px){.ww-journey{grid-template-columns:minmax(0,1fr);gap:11px;padding:13px}.ww-journey-map{max-height:165px}}
+@media(prefers-reduced-motion:reduce){.ww-journey-walker{transition:none}}
