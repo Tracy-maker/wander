@@ -119,12 +119,9 @@
 
 /* An editorial guide panel, with one quiet color accent per destination. */
 .ww-quick-start .ww-journey-story{--story-ink:#28616a;--story-paper:#f4f9f7;--story-stroke:#d8e8e3;position:relative;align-self:start;min-width:0;box-sizing:border-box;padding:clamp(18px,2.5vw,30px);border:1px solid var(--story-stroke);border-radius:18px;background:linear-gradient(145deg,var(--story-paper),#fff 88%);color:#263b36}
-.ww-quick-start .ww-journey-story[data-tool=food]{--story-ink:#42634a;--story-paper:#f5f8ee;--story-stroke:#dfe8d6}
-.ww-quick-start .ww-journey-story[data-tool=events]{--story-ink:#8b4930;--story-paper:#fcf4ee;--story-stroke:#edddd2}
-.ww-quick-start .ww-journey-story[data-tool=budget]{--story-ink:#694575;--story-paper:#f9f4fa;--story-stroke:#eadfec}
 .ww-journey-story .ww-story-eyebrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;color:var(--story-ink);font-size:.79rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase;margin:0 0 10px}
 .ww-story-eyebrow span{border:1px solid var(--story-stroke);border-radius:999px;background:#fff;padding:3px 8px;letter-spacing:normal;text-transform:none}
-.ww-journey-story h2{font-size:clamp(1.65rem,2.8vw,2.24rem);line-height:1.1;letter-spacing:-.035em;margin:0 0 10px}
+.ww-journey-story h2{font-size:clamp(1.25rem,2.15vw,1.65rem);line-height:1.18;letter-spacing:-.024em;margin:0 0 10px}
 .ww-journey-story .ww-story-intro{margin:0;line-height:1.55;color:#41544c}
 .ww-journey-story .ww-landing-steps{display:grid;gap:9px;margin:18px 0;padding:14px 0 0;border-top:1px solid var(--story-stroke);list-style:none}
 .ww-journey-story .ww-landing-steps li{display:grid;grid-template-columns:.6rem 1fr;gap:9px;align-items:baseline;margin:0;line-height:1.48}
@@ -142,11 +139,11 @@
 .ww-story-locate button{display:inline-flex;align-items:center;min-height:34px;padding:3px 0;border:0;background:none;color:var(--story-ink);font:inherit;font-size:.88rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .ww-story-locate p{font-size:.85rem;margin:4px 0 0}
 @media(min-width:900px){
- .ww-quick-start .ww-journey{grid-template-areas:"visual story" "stops .";gap:8px clamp(16px,3vw,36px)}
- .ww-journey-visual{display:contents}
- .ww-trail-stage{grid-area:visual;align-self:stretch}
- .ww-journey-stops{grid-area:stops;margin-top:0}
- .ww-quick-start .ww-journey-story{grid-area:story;align-self:stretch;padding:clamp(16px,2vw,25px)}
+ .ww-quick-start .ww-journey{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:stretch}
+ .ww-journey-visual{min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:7px}
+ .ww-journey-visual .ww-trail-stage{align-self:stretch}
+ .ww-journey-stops{margin-top:0}
+ .ww-quick-start .ww-journey-story{align-self:stretch;padding:clamp(16px,2vw,24px)}
  .ww-journey-story .ww-landing-steps{gap:6px;margin:13px 0;padding-top:11px}
  .ww-journey-story .ww-journey-links,.ww-journey-story .ww-journey-pager{margin-top:12px}
  .ww-trail-landscape{object-fit:fill}
@@ -154,3 +151,5 @@
 @media(max-width:899px){
  .ww-quick-start .ww-journey{grid-template-columns:minmax(0,1fr);gap:14px}
 }
+
+.ww-journey-story .ww-journey-pager button:not(:disabled):last-child{border-radius:9px;background:var(--story-ink);color:#fff;padding-inline:12px}
