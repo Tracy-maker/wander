@@ -92,17 +92,15 @@ test('desktop currency selectors stay independent and let you browse without typ
   } finally { await browser.close(); }
 });
 
-test('Coin Cove opens the currency guide without changing the four island trail stops', async () => {
+test('Coin Cove opens the currency converter from the fifth island', async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
     await page.goto(base + '/help');
     await page.getByRole('button', { name: 'Coin Cove: currency guide' }).click();
-    await page.getByRole('heading', { name: 'Compare exchange rates' }).waitFor();
-    assert.equal(await page.getByRole('navigation', { name: 'Guide topics' }).getByRole('button', { name: 'Currency', exact: true }).getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.getByRole('navigation', { name: 'Journey stops' }).getByRole('button').count(), 4);
-    await page.getByRole('heading', { name: 'Start at the dock' }).waitFor();
+    await page.getByRole('heading', { name: 'Check exchange rates' }).waitFor();
+    assert.equal(await page.getByRole('navigation', { name: 'Journey stops' }).getByRole('button').count(), 5);
     await page.getByRole('link', { name: 'Open Currency converter' }).click();
     await page.waitForURL('**/currency');
     await page.getByRole('heading', { name: 'Currency converter' }).waitFor();
