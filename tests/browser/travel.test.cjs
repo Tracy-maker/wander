@@ -190,6 +190,11 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  const actions=await list.locator('.ww-card-action-row').first().locator('a,button').evaluateAll(nodes=>nodes.map(node=>{const {width,height}=node.getBoundingClientRect();return {width,height}}));
  assert.ok(actions.length>=3&&actions.every(({height:h})=>width>850?h>=38&&h<44:h>=44),'compact on desktop without shrinking mobile tap targets');
  if(width>850)assert.ok(Math.max(...actions.map(a=>a.width))-Math.min(...actions.map(a=>a.width))<=1,'desktop actions keep equal widths');
+ const meta=list.locator('.ww-agenda-meta').first();
+ const [address,tags]=await Promise.all([meta.locator('.ww-event-location').boundingBox(),meta.locator('.ww-event-tags').boundingBox()]);
+ assert.ok(address&&tags,'both address and tags belong to the same metadata block');
+ if(width>850)assert.ok(tags.x>=address.x+address.width&&Math.abs((tags.y+tags.height/2)-(address.y+address.height/2))<2,'short addresses and tags share a row');
+
  if(width>850){
  const picker=await cal.locator('.ww-month-picker').boundingBox(),note=await cal.locator('.ww-month-note').boundingBox();
  const dayHeights=await cal.locator('.ww-month-day').evaluateAll(days=>days.map(day=>day.getBoundingClientRect().height));
