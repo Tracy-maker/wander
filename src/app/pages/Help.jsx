@@ -165,12 +165,12 @@ export default function Help(){
     </div>
     <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}>{s.short}</button>)}</nav>
    </div>
-   <div className="ww-journey-story" aria-live="polite">
-    {stage.phase==='dock'&&<><h2>Start at the dock</h2><p>Pick an island or start with the first. The picture and guide open when you arrive.</p><button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button></>}
+   <div className="ww-journey-story" data-tool={landed?station.tool:"overview"} aria-live="polite">
+    {stage.phase==='dock'&&<><p className="ww-story-eyebrow">The island trail</p><h2>Start at the dock</h2><p className="ww-story-intro">Pick any island, or start from the dock. The picture and guide open when you arrive.</p><button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button></>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
     {landed&&<>
-     <p className="ww-kicker">{station.short} · {stationGuide.label}</p>
-     <h2>{station.name}</h2><p>{station.story}</p>
+     <p className="ww-story-eyebrow">{station.short} <span>{stationGuide.label}</span></p>
+     <h2>{station.name}</h2><p className="ww-story-intro">{station.story}</p>
      <ol className="ww-landing-steps">{stationGuide.steps.map(step=><li key={step}>{step}</li>)}</ol>
      <div className="ww-journey-links"><Link to={stationGuide.to}>{stationGuide.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>Next stop</button></div>
