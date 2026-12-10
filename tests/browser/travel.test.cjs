@@ -165,7 +165,7 @@ test('the single calendar switches days and months without a second date picker'
  assert.equal(await page.getByLabel('Events from').count(),0);
  await region.getByRole('button',{name:/ · 35 listed events/}).click();
  await region.getByRole('heading',{name:'First day gig 0',exact:true}).waitFor();
- await region.getByText('35 events',{exact:true}).waitFor();
+ await region.locator('.ww-month-agenda-heading').getByText('35 events',{exact:true}).waitFor();
  await region.getByLabel('Daily admission').selectOption('paid');
  await region.getByText('Showing 0 of 35 events',{exact:true}).waitFor();
  assert.equal(await region.locator('.ww-month-agenda-list li').count(),0);
