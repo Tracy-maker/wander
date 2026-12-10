@@ -122,7 +122,7 @@ test('BR-EVENT-TEXT Events agenda keeps photos off the list and preserves detail
  await capture(page,'14-compact-event-list');
 }));
 
-test('weather page omits default and inline source labels',async()=>withPage(async page=>{await page.goto(base+'/weather');await page.getByRole('heading',{name:'Melbourne, Australia',exact:true}).waitFor();await page.getByRole('heading',{name:'Dress and pack for your day'}).waitFor();assert.equal(await page.getByText(/Forecast source:/).count(),0);assert.equal(await page.getByText('Melbourne, Australia (default)',{exact:true}).count(),0);}));
+test('weather page omits default and inline source labels',async()=>withPage(async page=>{await page.goto(base+'/weather');await page.getByRole('heading',{name:'Melbourne, Australia',exact:true}).waitFor();await page.getByRole('heading',{name:'Dress and pack for your day'}).waitFor();assert.equal(await page.getByText(/Forecast source:/).count(),0);assert.equal(await page.getByText('Melbourne, Australia (default)',{exact:true}).count(),0);},{denied:true}));
 
 test('QA city recommendations stay useful during a complete live API outage',async()=>withPage(async page=>{await page.goto(base+'/events');await page.getByLabel('Find event city').fill('Melbourne');await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Set travel city'}).click();const nearby=page.getByRole('region',{name:'NEARBY CITY attractions'});await nearby.getByRole('heading',{name:'Geelong',exact:true}).waitFor();assert.ok(await nearby.locator('article').count()>=6);const dropdown=nearby.getByLabel('Nearby city');await dropdown.selectOption(await dropdown.locator('option').filter({hasText:'Ballarat'}).getAttribute('value'));await nearby.getByRole('heading',{name:'Sovereign Hill',exact:true}).waitFor();assert.ok(await nearby.locator('article').count()>=6);await page.getByLabel('Find event city').fill('Tokyo');await page.getByRole('button',{name:'Find city'}).click();await page.getByRole('button',{name:'Add favorite city'}).click();const favorite=page.getByRole('region',{name:'YOUR FAVORITE CITY attractions'});await favorite.getByRole('heading',{name:'Sensoji Temple',exact:true}).waitFor();assert.ok(await favorite.locator('article').count()>=6);assert.equal(await page.getByRole('button',{name:'Next 7 days'}).count(),0);const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});await calendar.getByText('Melbourne Free Festival',{exact:true}).waitFor({timeout:1000}).catch(async()=>{await calendar.getByRole('button',{name:/ · [1-9][0-9]* listed events/}).first().click();await calendar.getByText('Melbourne Free Festival',{exact:true}).waitFor();});},{denied:true,cityGuideDown:true}));
 test('QA all seven pages fit narrow phones and tablets',async()=>{for(const width of [320,768])await withPage(async page=>{for(const path of ['/','/weather','/maps','/attractions','/time','/events','/trip']){await page.goto(base+path);await page.locator('main').waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),path+' at '+width);}}, {width});});
@@ -251,3 +251,13 @@ test('Weather offers an explicit fallback when permission is denied',async()=>wi
  await page.getByText('Using Melbourne as a starting point. Search for any city.').waitFor();
  await page.getByRole('heading',{name:'Melbourne, Australia',exact:true}).waitFor();
 },{denied:true}));
+
+test('Weather ignores an initial geolocation result that arrives after a city search',async()=>withPage(async page=>{
+ await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:success=>{window.releaseTestLocation=()=>success({coords:{latitude:-37.81,longitude:144.96}});}}}));
+ await page.goto(base+'/weather');await page.waitForFunction(()=>typeof window.releaseTestLocation==='function');
+ await page.getByLabel('City or coordinates').fill('35.68,139.69');
+ await page.getByRole('button',{name:'Search',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('.ww-weather-hero h2')?.textContent.includes('35.68'));
+ await page.evaluate(()=>window.releaseTestLocation());
+ assert.match(await page.locator('.ww-weather-hero h2').textContent(),/35\.68/);
+}));
