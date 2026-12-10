@@ -77,3 +77,8 @@
 .ww-events .ww-month-agenda-heading{align-items:flex-start;margin-bottom:10px}
 .ww-events .ww-agenda-card{row-gap:5px}
 .ww-events .ww-agenda-card .ww-card-action-row{margin-top:0}
+
+/* Center the natural-height calendar and its notes beside the agenda. */
+@media(min-width:851px){
+ .ww-events .ww-month-left{align-self:center}
+}
