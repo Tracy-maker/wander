@@ -36,6 +36,10 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   assert.equal(await page.getByLabel('Distance radius').isVisible(),false);
   await filters.click();
   assert.equal(await filters.getAttribute('aria-expanded'),'true');
+  assert.equal(await type.locator('option:checked').textContent(),'Supermarkets');
+  assert.equal(await type.evaluate(e=>getComputedStyle(e).borderRadius),await filters.evaluate(e=>getComputedStyle(e).borderRadius));
+  if(width>760)assert.ok(Math.abs((await type.boundingBox()).height-(await filters.boundingBox()).height)<=1);
+
   await page.getByRole('button',{name:'Sightseeing',exact:true}).click();
   await type.selectOption('culture');
   await heading('Example gallery').waitFor();assert.equal(chosen.get('category'),'culture');
