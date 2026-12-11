@@ -309,7 +309,7 @@
 .ww-page .ww-explore-controls :is(button,select):focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
 .ww-explore-toolbar .ww-discovery-filter-row{padding-top:8px}
 .ww-explore-toolbar .ww-discovery-filters{min-width:0;flex-wrap:wrap}
-.ww-page button.ww-map-area-link{display:inline;text-decoration:underline;color:var(--ww-teal);font-weight:650}
+.ww-map-controls{flex-wrap:wrap}.ww-map-controls .ww-map-search-area{display:inline-flex;align-items:center;gap:6px;min-height:44px;background:var(--ww-teal);color:white;border:1px solid var(--ww-teal);border-radius:10px;font-weight:750}.ww-map-search-area+button{background:#edf5ef;color:var(--ww-teal);border:1px solid var(--ww-line);min-height:44px}
 @media(min-width:1050px){
   .ww-explore .ww-discovery-toolbar.ww-explore-toolbar{gap:9px;padding:12px 22px}
 }
