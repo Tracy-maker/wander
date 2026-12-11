@@ -1,3 +1,4 @@
+import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
 import {EXPLORE_GROUPS, EXPLORE_CATEGORIES, EXPLORE_LABELS} from '../../utils/exploreCategories.mjs';
 import {useSearchParams} from 'react-router-dom';
 import {publicExploreDestination} from '../../utils/pipDestination.mjs';
@@ -50,6 +51,7 @@ export default function Maps({mode='restaurants'}) {
   const [searchOrigin,setSearchOrigin]=useState(null);
   const [userLocation,setUserLocation]=useState(null);
   const [locationLabel,setLocationLabel]=useState('Choose a city');
+  const [localCityName,setLocalCityName]=useState('');
   const [locationStatus,setLocationStatus]=useState('');
   const [locating,setLocating]=useState(false);
   const [query,setQuery]=useState('');
@@ -74,7 +76,7 @@ export default function Maps({mode='restaurants'}) {
   const [error,setError]=useState('');
   const [hasSearched,setHasSearched]=useState(false);
   const [searchedArea,setSearchedArea]=useState(null);
-  const placesRequest=useRef(null), cityRequest=useRef(null), geoRequest=useRef(0), cards=useRef({});
+  const placesRequest=useRef(null), cityRequest=useRef(null), locationNameRequest=useRef(null), geoRequest=useRef(0), cards=useRef({});
   const mounted=useRef(false);
   const initialised=useRef(false);
   const preference=weatherAware?weatherPreference(weather):'neutral';
@@ -107,6 +109,7 @@ export default function Maps({mode='restaurants'}) {
   },[]);
   const locate=useCallback(()=>{
     const request=++geoRequest.current;
+    locationNameRequest.current?.abort();
     cityRequest.current?.abort(); cityRequest.current=null; setSearching(false);setCities([]);
     if(!navigator.geolocation){setLocationStatus('Location unavailable. Search for a city to explore.');return;}
     setLocating(true); setLocationStatus('Finding your location…');
@@ -115,7 +118,13 @@ export default function Maps({mode='restaurants'}) {
       setLocating(false);
       const p=coordinate(position.coords.latitude,position.coords.longitude);
       if(!p){setLocationStatus('Location unavailable. Search for a city to explore.');return;}
-      clearResults();setUserLocation(p);setTarget(p);setCenter(p);setLocationLabel('Current location');setSearchOrigin(p);setLocationStatus('Location found.');
+      clearResults();setUserLocation(p);setTarget(p);setCenter(p);setLocationLabel('Current location');setLocalCityName('');setSearchOrigin(p);setLocationStatus('Location found.');
+      const controller=new AbortController();
+      locationNameRequest.current=controller;
+      const timer=setTimeout(()=>controller.abort(),8000);
+      fetchLocalEventCity(position.coords,controller.signal).then(city=>{
+        if(mounted.current&&request===geoRequest.current&&!controller.signal.aborted&&city?.name)setLocalCityName(city.name);
+      }).catch(()=>{}).finally(()=>clearTimeout(timer));
     },err=>{
       if(!mounted.current || request!==geoRequest.current)return;
       setLocating(false);
@@ -123,7 +132,7 @@ export default function Maps({mode='restaurants'}) {
     },{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
   },[clearResults]);
   const chooseCity=useCallback(city=>{
-    ++geoRequest.current;clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('');setCities([]);
+    ++geoRequest.current;locationNameRequest.current?.abort();clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('');setCities([]);
   },[clearResults]);
   const destLabel=explore?params.get('destination'):null;
   const destLat=explore?params.get('lat'):null;
@@ -131,7 +140,7 @@ export default function Maps({mode='restaurants'}) {
   const linkedDestination=useMemo(()=>publicExploreDestination(new URLSearchParams({destination:destLabel||'',lat:destLat||'',lng:destLng||''})),[destLabel,destLat,destLng]);
   useEffect(()=>{
     mounted.current=true;
-    return ()=>{mounted.current=false;placesRequest.current?.abort();cityRequest.current?.abort();};
+    return ()=>{mounted.current=false;placesRequest.current?.abort();cityRequest.current?.abort();locationNameRequest.current?.abort();};
   },[]);
   useEffect(()=>{
     if(linkedDestination){initialised.current=true;chooseCity(linkedDestination);return;}
@@ -142,7 +151,7 @@ export default function Maps({mode='restaurants'}) {
   const onMove=useCallback(p=>{const valid=coordinate(p.lat,p.lng);if(valid)setCenter(valid);},[]);
   async function findCity(event){
     event.preventDefault();cityRequest.current?.abort();cityRequest.current=null;setSearching(false);setCities([]);const invalid=locationInputError(query,{coordinates:true});if(invalid){setCityError(invalid);return;}const c=new AbortController();cityRequest.current=c;
-    ++geoRequest.current;setLocating(false);setLocationStatus('');
+    ++geoRequest.current;locationNameRequest.current?.abort();setLocating(false);setLocationStatus('');
     setSearching(true);setCityError('');setCities([]);
     const timer=setTimeout(()=>c.abort('timeout'),12000);
     try{const result=await searchCities(query,c.signal);if(cityRequest.current!==c || c.signal.aborted)return;if(result.length===1)chooseCity(result[0]);else if(result.length)setCities(result);else setCityError('No city found. Try another city name.');}
@@ -182,8 +191,8 @@ export default function Maps({mode='restaurants'}) {
   return <main className="ww-page ww-explore">
     <header className="ww-heading max-w-7xl mx-auto"><div><span className="ww-kicker">{explore?'EXPLORE THE WORLD':'FOOD & DINING'}</span><h1>{explore?'Find a little wonder.':'A taste of somewhere.'}</h1><p>{explore?'Find sights, food, places to stay and transport near you.':'Find your favorite food nearby. Choose a cuisine and find your next bite.'}</p></div></header>
     <section className={"max-w-7xl mx-auto ww-map-toolbar ww-discovery-toolbar mb-4"+(explore?" ww-explore-toolbar":"")} aria-label={explore?"Explore search and filters":"Food search and filters"}>
-      <div className="ww-discovery-search-row"><div className="ww-discovery-area"><span className="ww-discovery-location-icon"><FiMapPin aria-hidden="true"/></span><div><span className="ww-discovery-label">Exploring</span><p className="ww-discovery-area-name"> <span className="sr-only">Map area: </span>{!searchOrigin&&locating?'Finding your location…':locationLabel}<span className="sr-only">.</span></p>{locationStatus&&(searchOrigin||!locating)&&<p role="status" className="ww-discovery-location-status">{locationStatus}</p>}</div></div>
-      <form noValidate onSubmit={findCity} className="ww-discovery-search"><label className="sr-only" htmlFor="map-city">City or coordinates</label><div className="ww-discovery-search-field"><FiSearch aria-hidden="true"/><input id="map-city" className={field} value={query} onChange={e=>{setQuery(e.target.value);setCityError('');}} aria-invalid={!!cityError} aria-describedby={cityError?"map-city-error":undefined} maxLength={100} placeholder={explore?"Search any city or coordinates":"Find a city or coordinates"} required/></div><button className={button+' ww-discovery-search-button'} disabled={searching}>{searching?'Searching…':'Search'}</button><button type="button" className={button+' ww-discovery-locate'} disabled={locating} onClick={locate}><FiNavigation aria-hidden="true"/>{locating?'Locating…':'Current Location'}</button></form></div>
+      <div className="ww-discovery-search-row"><div className="ww-discovery-area"><span className="ww-discovery-location-icon"><FiMapPin aria-hidden="true"/></span><div><span className="ww-discovery-label">Exploring</span><p className="ww-discovery-area-name"> <span className="sr-only">Map area: </span>{!searchOrigin&&locating?'Finding your location…':locationLabel==='Current location'?(localCityName||'Nearby places'):locationLabel}<span className="sr-only">.</span></p>{locationStatus&&(searchOrigin||!locating)&&<p role="status" className="ww-discovery-location-status">{locationStatus}</p>}</div></div>
+      <form noValidate onSubmit={findCity} className="ww-discovery-search"><label className="sr-only" htmlFor="map-city">City or coordinates</label><div className="ww-discovery-search-field"><FiSearch aria-hidden="true"/><input id="map-city" className={field} value={query} onChange={e=>{setQuery(e.target.value);setCityError('');}} aria-invalid={!!cityError} aria-describedby={cityError?"map-city-error":undefined} maxLength={100} placeholder={explore?"Search any city or coordinates":"Find a city or coordinates"} required/></div><button className={button+' ww-discovery-search-button'} disabled={searching}>{searching?'Searching…':'Search'}</button><button type="button" className={button+' ww-discovery-locate'} disabled={locating} onClick={locate}><FiNavigation aria-hidden="true"/>{locating?'Locating…':'Use my location'}</button></form></div>
       {cityError&&<p id="map-city-error" role="alert" className="text-red-700 text-sm">{cityError}</p>}
       {cities.length>0&&<ul className="border rounded-lg divide-y">{cities.map(c=><li key={c.label}><button className="w-full text-left p-3 hover:bg-blue-50" onClick={()=>chooseCity(c)}>{c.label}</button></li>)}</ul>}
       {explore&&<div className={'ww-explore-controls'+(filtersOpen?' is-open':'')}>

@@ -1,3 +1,4 @@
+import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
 import {useLocation} from 'react-router-dom';
 import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
@@ -12,10 +13,13 @@ const value=(n,suffix='')=>n===null||n===undefined?'—':`${Math.round(n)}${suff
 export default function Weather(){
  const linkedSearch=useLocation().search;
  const [location,setLocation]=useState(null),[weather,setWeather]=useState(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[query,setQuery]=useState(''),[results,setResults]=useState([]),[searching,setSearching]=useState(false),[locating,setLocating]=useState(false);
- const lifecycle=useRef({geo:0,search:null,live:true}).current;
+ const [localCityName,setLocalCityName]=useState('');
+ const lifecycle=useRef({geo:0,search:null,cityName:null,live:true}).current;
  const locate=useCallback(()=>{
   lifecycle.search?.abort();
   lifecycle.search=null;
+  lifecycle.cityName?.abort();
+  lifecycle.cityName=null;
   setSearching(false);
   setResults([]);
   const id=++lifecycle.geo;
@@ -33,16 +37,23 @@ export default function Weather(){
    const point=coordinate(p.coords.latitude,p.coords.longitude);
    if(!point){unavailable();return;}
    setLocating(false);
-   setLocation({lat:Number(point.lat.toFixed(2)),lng:Number(point.lng.toFixed(2)),label:'Current location'});
+   setLocalCityName('');
+   setLocation({lat:Number(point.lat.toFixed(2)),lng:Number(point.lng.toFixed(2)),label:'Nearby forecast',deviceLocation:true});
+   const controller=new AbortController();
+   lifecycle.cityName=controller;
+   const timer=setTimeout(()=>controller.abort(),8000);
+   fetchLocalEventCity(p.coords,controller.signal).then(city=>{
+    if(current()&&!controller.signal.aborted&&city?.name)setLocalCityName(city.name);
+   }).catch(()=>{}).finally(()=>clearTimeout(timer));
    setStatus('Showing the forecast near you.');
   },unavailable,{enableHighAccuracy:false,timeout:6500,maximumAge:60000});
  },[lifecycle]);
  useEffect(()=>{
   lifecycle.live=true;
   const linked=publicExploreDestination(new URLSearchParams(linkedSearch));
-  if(linked){lifecycle.geo++;lifecycle.search?.abort();setSearching(false);setLocating(false);setStatus('');setResults([]);setLocation(linked);}
+  if(linked){lifecycle.geo++;lifecycle.cityName?.abort();lifecycle.search?.abort();setSearching(false);setLocating(false);setStatus('');setResults([]);setLocation(linked);}
   else locate();
-  return()=>{lifecycle.live=false;lifecycle.geo++;lifecycle.search?.abort();};
+  return()=>{lifecycle.live=false;lifecycle.geo++;lifecycle.cityName?.abort();lifecycle.search?.abort();};
  },[lifecycle,linkedSearch,locate]);
  useEffect(()=>{
   if(!location)return;
@@ -53,13 +64,14 @@ export default function Weather(){
   }).finally(()=>{clearTimeout(timeout);if(!c.signal.aborted||c.signal.reason==='timeout')setBusy(false);});
   return()=>{clearTimeout(timeout);c.abort();};
  },[location]);
- function select(city){lifecycle.geo++;setLocating(false);setLocation(city);setStatus('');setResults([]);}
- async function find(e){e.preventDefault();lifecycle.search?.abort();lifecycle.search=null;setSearching(false);setResults([]);const invalid=locationInputError(query,{coordinates:true});if(invalid){setStatus(invalid);return;}lifecycle.geo++;setLocating(false);const c=new AbortController();lifecycle.search=c;setSearching(true);setStatus('');setResults([]);const timer=setTimeout(()=>c.abort('timeout'),12000);try{const cities=await searchCities(query,c.signal);if(c.signal.aborted)return;if(cities.length===1)select(cities[0]);else if(cities.length)setResults(cities);else setStatus('No city found. Try another city name.');}catch(e){if(lifecycle.live&&lifecycle.search===c&&(!c.signal.aborted||c.signal.reason==='timeout'))setStatus(c.signal.reason==='timeout'?'City search is taking longer than usual. Try again.':e.message);}finally{clearTimeout(timer);if(lifecycle.search===c&&lifecycle.live)setSearching(false);}}
+ function select(city){lifecycle.geo++;lifecycle.cityName?.abort();setLocating(false);setLocation(city);setStatus('');setResults([]);}
+ async function find(e){e.preventDefault();lifecycle.search?.abort();lifecycle.search=null;setSearching(false);setResults([]);const invalid=locationInputError(query,{coordinates:true});if(invalid){setStatus(invalid);return;}lifecycle.geo++;lifecycle.cityName?.abort();setLocating(false);const c=new AbortController();lifecycle.search=c;setSearching(true);setStatus('');setResults([]);const timer=setTimeout(()=>c.abort('timeout'),12000);try{const cities=await searchCities(query,c.signal);if(c.signal.aborted)return;if(cities.length===1)select(cities[0]);else if(cities.length)setResults(cities);else setStatus('No city found. Try another city name.');}catch(e){if(lifecycle.live&&lifecycle.search===c&&(!c.signal.aborted||c.signal.reason==='timeout'))setStatus(c.signal.reason==='timeout'?'City search is taking longer than usual. Try again.':e.message);}finally{clearTimeout(timer);if(lifecycle.search===c&&lifecycle.live)setSearching(false);}}
+ const locationTitle=location?.deviceLocation?(localCityName||location.label):location?.label;
  const current=weather?.current,condition=describeWeather(current?.code);
  return <main className="ww-page ww-weather"><div className="ww-shell"><header className="ww-heading"><div><span className="ww-kicker">TRAVEL FORECAST</span><h1>Chase the sunshine.</h1><p>We’ll show the city you choose, or the forecast near you if you allow location. If we can’t find your location, search for any city.</p></div></header>
- <section className="ww-panel ww-search"><form noValidate onSubmit={find}><input aria-label="City or coordinates" placeholder="Search a city" value={query} onChange={e=>{setQuery(e.target.value);setStatus('');}} aria-invalid={/^(Enter|No |We couldn|City search)/.test(status)} aria-describedby={status?'location-search-status':undefined} required/><button disabled={searching}>{searching?'Searching…':'Search'}</button><button className="ww-secondary" type="button" disabled={locating} onClick={locate}>◎ Current location</button></form>{status&&<p id="location-search-status" role={/^(Enter|No |We couldn|City search)/.test(status)?"alert":"status"}>{status}</p>}{results.length>0&&<div className="ww-results">{results.map((c,i)=><button type="button" key={c.label+i} onClick={()=>select(c)}>{c.label}</button>)}</div>}</section>
- <div className="ww-weather-grid"><section className="ww-weather-hero"><span className="ww-kicker">CURRENT WEATHER</span><h2>{location?.label||"Choose a city"}</h2>{!location?<p>{locating?"Looking for the forecast near you.":"Search for a city or use your current location to see the forecast."}</p>:busy?<p role="status">Getting the latest forecast…</p>:error?<div role="alert"><p>{error}</p><button onClick={()=>setLocation({...location})}>Try again</button></div>:current&&<><div className="ww-weather-main"><span className="ww-weather-icon" aria-hidden="true">{current.isDay?condition.icon:current.code===0?'☾':condition.icon}</span><strong>{value(current.temperature,'°')}</strong><div><span>{condition.label}</span><small>Feels like {value(current.feelsLike,'°C')}</small></div></div><div className="ww-metrics"><span>Humidity <b>{value(current.humidity,'%')}</b></span><span>Wind <b>{value(current.wind,' km/h')}</b></span><span>Rain today <b>{value(weather.days[0]?.rain,'%')}</b></span></div><p className="ww-small">Local forecast · {weather.timezone} · {current.time?.replace('T',' ')}</p></>}</section>
- <TravelBuddy city={location?.label} weather={weather} location={location}/></div>
+ <section className="ww-panel ww-search"><form noValidate onSubmit={find}><input aria-label="City or coordinates" placeholder="Search a city" value={query} onChange={e=>{setQuery(e.target.value);setStatus('');}} aria-invalid={/^(Enter|No |We couldn|City search)/.test(status)} aria-describedby={status?'location-search-status':undefined} required/><button disabled={searching}>{searching?'Searching…':'Search'}</button><button className="ww-secondary" type="button" disabled={locating} onClick={locate}>◎ Use my location</button></form>{status&&<p id="location-search-status" role={/^(Enter|No |We couldn|City search)/.test(status)?"alert":"status"}>{status}</p>}{results.length>0&&<div className="ww-results">{results.map((c,i)=><button type="button" key={c.label+i} onClick={()=>select(c)}>{c.label}</button>)}</div>}</section>
+ <div className="ww-weather-grid"><section className="ww-weather-hero"><span className="ww-kicker">CURRENT WEATHER</span><h2>{locationTitle||"Choose a city"}</h2>{!location?<p>{locating?"Looking for the forecast near you.":"Search for a city or use your current location to see the forecast."}</p>:busy?<p role="status">Getting the latest forecast…</p>:error?<div role="alert"><p>{error}</p><button onClick={()=>setLocation({...location})}>Try again</button></div>:current&&<><div className="ww-weather-main"><span className="ww-weather-icon" aria-hidden="true">{current.isDay?condition.icon:current.code===0?'☾':condition.icon}</span><strong>{value(current.temperature,'°')}</strong><div><span>{condition.label}</span><small>Feels like {value(current.feelsLike,'°C')}</small></div></div><div className="ww-metrics"><span>Humidity <b>{value(current.humidity,'%')}</b></span><span>Wind <b>{value(current.wind,' km/h')}</b></span><span>Rain today <b>{value(weather.days[0]?.rain,'%')}</b></span></div><p className="ww-small">Local forecast · {weather.timezone} · {current.time?.replace('T',' ')}</p></>}</section>
+ <TravelBuddy city={location?.deviceLocation?(localCityName||undefined):location?.label} weather={weather} location={location}/></div>
  {weather&&<><section className="ww-panel ww-forecast"><h2>Your next 7 days</h2><div className="ww-forecast-grid">{weather.days.map((d,i)=><article key={d.date}><b>{i===0?'Today':new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'UTC'}).format(new Date(d.date+'T12:00:00Z'))}</b><span aria-label={describeWeather(d.code).label}>{describeWeather(d.code).icon}</span><strong>{value(d.high,'°')} <small>{value(d.low,'°')}</small></strong><small>Rain {value(d.rain,'%')}</small></article>)}</div></section><section className="ww-panel ww-packing"><h2>Dress and pack for your day</h2><p className="ww-small">Personalized to today’s feels-like temperature, forecast range, rain, wind and UV when available.</p><div className="ww-advice-grid">{travelAdvice(weather).map((t,i)=><article key={t.title} id={'weather-advice-'+i} tabIndex={-1}><h3><span aria-hidden="true">{t.icon}</span> {t.title}</h3><p>{t.text}</p></article>)}</div></section></>}
  </div></main>;
 }

@@ -117,9 +117,13 @@ for(const manual of [false,true])test('Explore '+(manual?'keeps a manual city wh
  try{
   const page=await browser.newPage();
   await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:ok=>{window.resolveExploreLocation=()=>ok({coords:{latitude:35.6812,longitude:139.7671}});}}}));
-  const requests=[];
+  const requests=[],localLookups=[];
   await page.route('**/*',route=>{
    const u=new URL(route.request().url());
+   if(u.pathname==='/api/city-guide'&&u.searchParams.get('mode')==='local'){
+    localLookups.push([u.searchParams.get('lat'),u.searchParams.get('lng')]);
+    return route.fulfill({json:{city:{name:'Tokyo',lat:35.68,lng:139.77,country:'JP',zone:'Asia/Tokyo'}}});
+   }
    if(u.pathname==='/api/discover'){
     requests.push(u.searchParams.get('lat'));
     return route.fulfill({json:{places:[{id:'located-park',name:'Located test park',latitude:Number(u.searchParams.get('lat')),longitude:Number(u.searchParams.get('lng')),kind:'park',rating:null}]}});
@@ -138,7 +142,9 @@ for(const manual of [false,true])test('Explore '+(manual?'keeps a manual city wh
   await page.getByRole('heading',{name:'Located test park',exact:true}).waitFor();
   assert.deepEqual(requests,[manual?'48.8566':'35.6812']);
   if(manual)assert.match(await page.locator('.ww-discovery-area-name').textContent(),/48\.8566/);
-  else assert.match(await page.locator('.ww-discovery-area-name').textContent(),/Current location/);
+  else await page.waitForFunction(()=>document.querySelector('.ww-discovery-area-name')?.textContent.includes('Tokyo'));
+  assert.deepEqual(localLookups,manual?[]:[['35.68','139.77']]);
+  assert.deepEqual(requests,[manual?'48.8566':'35.6812']);
  }finally{await browser.close();}
 });
 
