@@ -1,9 +1,10 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FiCheck, FiChevronDown, FiRepeat } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
 import { convertAmount, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
 import { coordinate } from '../../utils/mapData.mjs';
+import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import './Currency.css';
 
 const names = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['en'], { type: 'currency' }) : null;
@@ -94,45 +95,56 @@ export default function Currency() {
   const [locating, setLocating] = useState(false);
   const [usingLocalCurrency, setUsingLocalCurrency] = useState(false);
   const manualTarget = useRef(false);
-
-  useEffect(() => {
-    if (!navigator.geolocation?.getCurrentPosition) return undefined;
-    const controller = new AbortController();
-    let active = true;
-    let timer;
-    const finish = () => { if (active) setLocating(false); };
+  const [locationUnavailable,setLocationUnavailable]=useState(false);
+  const locationRequest=useRef(null);
+  const locateCurrency=useCallback(()=>{
+    locationRequest.current?.abort();
+    const controller=new AbortController();
+    locationRequest.current=controller;
+    manualTarget.current=false;
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(async position => {
-      if (!active || manualTarget.current) return finish();
-      const point = coordinate(position.coords.latitude, position.coords.longitude);
-      if (!point) return finish();
-      const params = new URLSearchParams({ lat: point.lat.toFixed(3), lng: point.lng.toFixed(3) });
-      timer = window.setTimeout(() => controller.abort(), 8_000);
-      try {
-        const response = await fetch('/api/trip-location?' + params, { signal: controller.signal });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (active && !controller.signal.aborted && !manualTarget.current &&
-            data.source === 'device location' && LOCAL_CURRENCIES.includes(data.currency)) {
-          setPair(previous => ({ ...previous, to: data.currency }));
-          setUsingLocalCurrency(true);
-        }
-      } catch {
-        // The pickers still work if the local currency cannot be detected.
-      } finally {
-        window.clearTimeout(timer);
-        finish();
-      }
-    }, finish, { enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 });
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-      controller.abort();
+    setLocationUnavailable(false);
+    setUsingLocalCurrency(false);
+    const active=()=>!controller.signal.aborted&&!manualTarget.current&&locationRequest.current===controller;
+    const finish=success=>{
+      if(locationRequest.current!==controller||manualTarget.current)return;
+      setLocating(false);
+      setLocationUnavailable(!success);
     };
-  }, []);
+    requestDeviceLocation(navigator.geolocation,{enableHighAccuracy:false,maximumAge:60_000,timeout:6_500},async position=>{
+      const point=coordinate(position.coords.latitude,position.coords.longitude);
+      if(!point)return finish(false);
+      const params=new URLSearchParams({lat:point.lat.toFixed(3),lng:point.lng.toFixed(3)});
+      const timer=window.setTimeout(()=>controller.abort(),8_000);
+      let selected=false;
+      try{
+        const response=await fetch('/api/trip-location?'+params,{signal:controller.signal});
+        if(!response.ok)return;
+        const data=await response.json();
+        if(active()&&data.source==='device location'&&LOCAL_CURRENCIES.includes(data.currency)){
+          setPair(previous=>({...previous,to:data.currency}));
+          setUsingLocalCurrency(true);
+          selected=true;
+        }
+      }catch{}finally{
+        window.clearTimeout(timer);
+        finish(selected);
+      }
+    },()=>finish(false),active);
+  },[]);
+  useEffect(()=>{
+    locateCurrency();
+    return ()=>{
+      const controller=locationRequest.current;
+      locationRequest.current=null;
+      controller?.abort();
+    };
+  },[locateCurrency]);
 
   function choosePair(update) {
     manualTarget.current = true;
+    locationRequest.current?.abort();
+    setLocationUnavailable(false);
     setUsingLocalCurrency(false);
     setLocating(false);
     setPair(update);
@@ -182,6 +194,7 @@ export default function Currency() {
         <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => choosePair(previous => ({ ...previous, to: code }))} />
       </div>
       {locating && <p className="ww-currency-meta" role="status">Looking up your local currency…</p>}
+      {locationUnavailable&&<p className="ww-currency-meta" role="status">We couldn’t detect your local currency. Choose a currency in To, or <button type="button" className="ww-secondary ww-currency-retry" onClick={locateCurrency}>use my location</button>.</p>}
       {usingLocalCurrency && <p className="ww-currency-meta">To is set to your local currency. You can change it.</p>}
       {invalidAmount && <p id="ww-currency-amount-error" className="ww-currency-error">Enter a positive amount or zero, without commas.</p>}
 

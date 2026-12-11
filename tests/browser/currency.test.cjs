@@ -187,3 +187,32 @@ test('a manual target wins if the location currency comes back late', async () =
     assert.equal(await page.getByRole('button', { name: 'From Choose currency' }).count(), 1);
   } finally { await browser.close(); }
 });
+
+test('converter restores local currency after a timeout on reload, or allows a manual choice after permission denial',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const requests=[];
+ let visits=0;
+ await page.addInitScript(()=>{
+  let attempt=0;
+  Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(ok,fail){
+   if(localStorage.getItem('deny-geolocation'))return fail({code:1});
+   if(++attempt===1)return fail({code:3});
+   ok({coords:{latitude:43.65,longitude:-79.38}});
+  }}});
+ });
+ await page.route(rateUrl,route=>route.fulfill({json:{...fixture(),rates:{...fixture().rates,CAD:1.37}},headers}));
+ await page.route('**/api/trip-location?*',route=>{requests.push(route.request().url());return route.fulfill({json:{country:'CA',currency:'CAD',source:'device location'}});});
+ for(;visits<2;visits++){
+  if(visits===0)await page.goto(base+'/currency');else await page.reload();
+  await page.getByRole('button',{name:/^To CAD/}).waitFor();
+  assert.equal(requests.length,visits+1);
+ }
+ await page.evaluate(()=>localStorage.setItem('deny-geolocation','1'));
+ await page.reload();
+ await page.getByText(/couldn’t detect your local currency/).waitFor();
+ await page.getByRole('button',{name:'use my location',exact:true}).waitFor();
+ await page.getByRole('button',{name:'RUB to AUD',exact:true}).click();
+ await page.getByTestId('currency-total').waitFor();
+ assert.equal(requests.length,2);
+});

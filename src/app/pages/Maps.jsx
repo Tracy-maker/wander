@@ -1,3 +1,4 @@
+import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
 import {EXPLORE_GROUPS, EXPLORE_CATEGORIES, EXPLORE_LABELS} from '../../utils/exploreCategories.mjs';
 import {useSearchParams} from 'react-router-dom';
@@ -111,9 +112,9 @@ export default function Maps({mode='restaurants'}) {
     const request=++geoRequest.current;
     locationNameRequest.current?.abort();
     cityRequest.current?.abort(); cityRequest.current=null; setSearching(false);setCities([]);
-    if(!navigator.geolocation){setLocationStatus('Location unavailable. Search for a city to explore.');return;}
+    if(!navigator.geolocation?.getCurrentPosition){setLocationStatus('Location unavailable. Search for a city to explore.');return;}
     setLocating(true); setLocationStatus('Finding your location…');
-    navigator.geolocation.getCurrentPosition(position=>{
+    requestDeviceLocation(navigator.geolocation,{enableHighAccuracy:false,timeout:6500,maximumAge:60000},position=>{
       if(!mounted.current || request!==geoRequest.current)return;
       setLocating(false);
       const p=coordinate(position.coords.latitude,position.coords.longitude);
@@ -129,7 +130,7 @@ export default function Maps({mode='restaurants'}) {
       if(!mounted.current || request!==geoRequest.current)return;
       setLocating(false);
       setLocationStatus(err.code===1?'Location permission denied. Search for a city to explore.':'Location unavailable. Search for a city to explore.');
-    },{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
+    },()=>mounted.current&&request===geoRequest.current);
   },[clearResults]);
   const chooseCity=useCallback(city=>{
     ++geoRequest.current;locationNameRequest.current?.abort();clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('');setCities([]);
@@ -211,7 +212,7 @@ export default function Maps({mode='restaurants'}) {
       {attractions&&!essentials&&<div className="ww-weather-discovery ww-discovery-weather"><FiSun aria-hidden="true"/><div><label><input type="checkbox" checked={weatherAware} onChange={e=>{setWeatherAware(e.target.checked);changePage(0);}}/> Match today's weather</label><p>{weather?describeWeather(weather.current.code).label+' · '+Math.round(weather.current.temperature)+'°C. '+(preference==='indoor'?'Indoor places get priority.':preference==='outdoor'?'Outdoor places get priority.':'Explore at your own pace.'):'Weather is not available yet. You can still explore.'}</p></div></div>}</div></div>
       {moved&&<p className="text-blue-800 text-sm">Looking somewhere new? {explore&&!filtersOpen?<button type="button" className="ww-map-area-link" disabled={busy||!searchOrigin} onClick={searchMapArea}>Search this area</button>:"Tap Search this area."}</p>}
     </section>
-    {!searchOrigin?<section className="max-w-7xl mx-auto bg-white rounded-xl border p-5" aria-label="Choose an area"><p>{locating?"Looking for places near you. You can also search for any city.":"Search for a city or use your current location to see places on the map."}</p></section>:<div className={`ww-explore-layout max-w-7xl mx-auto${explore?" ww-explore-paged":""}`}><div className="ww-explore-map"><Map target={target} onMove={onMove} userLocation={userLocation} places={displayed} selectedId={selected} onSelect={selectMarker}/></div><section aria-label="Nearby places" className="bg-white ww-place-list p-4"><div className="ww-nearby-heading">
+    {!searchOrigin?<section className="max-w-7xl mx-auto bg-white rounded-xl border p-5" aria-label="Choose an area"><p>{locating?"Looking for places near you. You can also search for any city.":"Search for a city or use your current location to see places on the map."}</p>{locationStatus.startsWith("Location permission denied")&&<p className="text-sm mt-2">To enable location, open this site’s browser permissions, allow location, then select Use my location.</p>}</section>:<div className={`ww-explore-layout max-w-7xl mx-auto${explore?" ww-explore-paged":""}`}><div className="ww-explore-map"><Map target={target} onMove={onMove} userLocation={userLocation} places={displayed} selectedId={selected} onSelect={selectMarker}/></div><section aria-label="Nearby places" className="bg-white ww-place-list p-4"><div className="ww-nearby-heading">
       <h2 className="text-xl font-semibold">{category?EXPLORE_LABELS[category]:attractions?'Things to do nearby':'Nearby places'}</h2>
       {!busy&&!error&&visible.length>0&&<p className="ww-nearby-count">{visible.length} {visible.length===1?'matching place':'matching places'}</p>}
     </div>
