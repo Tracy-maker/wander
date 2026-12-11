@@ -3,8 +3,9 @@ export const FREE_MODEL='nvidia/nemotron-3.5-lightning:free';
 // Older deployments may still set this value; accept the configuration but never request the retired endpoint.
 const LEGACY_FREE_MODEL='openai/gpt-oss-20b:free';
 export const FREE_ROUTER='openrouter/free';
-type AgentMessage = {role: string; content?: string | null; [key: string]: unknown};
-type CompletionMessage = {content?: string | null; tool_calls?: unknown[]};
+export type AgentMessage = {role: string; content?: string | null; [key: string]: unknown};
+export type ToolCall = {id: string; function: {name: string; arguments?: string}};
+export type CompletionMessage = {content?: string | null; tool_calls?: ToolCall[]; reasoning_details?: unknown};
 type CompletionOptions = {env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; attemptTimeoutMs?: number};
 const preferredByRequest=new WeakMap<AbortSignal, string>();
 const retryable=new Set([404,408,500,502,503,504]);

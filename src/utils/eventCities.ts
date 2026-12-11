@@ -12,9 +12,9 @@ export interface EventListing {
 export interface EventFeed {events: EventListing[]; partial?: boolean; truncated?: boolean; sources?: string[]}
 export interface GuidePlace {
  id: string; name: string; address?: string; kind?: string; admission?: string; latitude?: number; longitude?: number;
- website?: string; officialWebsite?: string; guideUrl?: string; description?: string; summary?: string; recentViews?: number;
- wikidata?: string; rating?: number | null; curated?: boolean;
- guidePhoto?: {url?: string; source?: string; author?: string; license?: string; licenseUrl?: string};
+ website?: string | null; officialWebsite?: string; guideUrl?: string; description?: string; summary?: string; recentViews?: number | null;
+ hours?: string; cuisine?: string | (string | {name: string})[]; wikidata?: string; commonsFile?: string | null; landmark?: boolean; dissolved?: boolean; guideListing?: boolean; rating?: number | null; curated?: boolean;
+ guidePhoto?: {url?: string; source?: string; author?: string; license?: string; licenseUrl?: string | null};
 }
 type NearbyPoint = {lat: number; lng: number};
 type SearchResult = {name?: string; admin1?: string; country?: string; latitude?: number; longitude?: number; timezone?: string; country_code?: string};
