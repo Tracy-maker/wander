@@ -57,6 +57,8 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   await journey.getByRole('heading',{name:'Explore what’s nearby',exact:true}).waitFor();
+  await journey.getByRole('img',{name:/Willowmere village under a willow tree/}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('img[src="/guide/willowmere-explore.webp"]')?.naturalWidth>0);
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
   await page.getByRole('heading',{name:'Find places near you',exact:true}).waitFor();
   const topics=page.getByRole('navigation',{name:'Guide topics'});
