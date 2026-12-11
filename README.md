@@ -1,94 +1,86 @@
 # WanderWhiz
 
-WanderWhiz is a travel-planning beta for independent travellers. Find something to do, save it, and keep a trip budget and spending record without rebuilding your plans across several apps.
+WanderWhiz is a travel-planning beta for independent travellers. It brings nearby discovery, daily itineraries, travel information and spending together. You can make and save a trip without using AI or creating an account.
 
-[Open WanderWhiz](https://wander-liard.vercel.app/) · [Quick Start](https://wander-liard.vercel.app/help) · [My Trip](https://wander-liard.vercel.app/trip) · [Currency converter](https://wander-liard.vercel.app/currency)
+[Live site](https://wander-liard.vercel.app/) · [Explore](https://wander-liard.vercel.app/attractions) · [My Trip](https://wander-liard.vercel.app/trip) · [Quick Start](https://wander-liard.vercel.app/help)
 
-## What you can do
+## Product rules
 
-| Task | How WanderWhiz helps |
+- **The traveller chooses the destination.** If they choose a city, use that city. Otherwise, location-aware tools can use an authorised device location. If there is no location, offer manual search instead of assuming a city.
+- **Plan first, sign in only to sync.** My Trip keeps favourites, itineraries and expenses in the current browser by default. Optional email sign-in lets the traveller choose an itinerary to sync. Favourites, spending and Pip chat are not included in trip sync.
+- **Keep budgets distinct from spending.** Planned budget and actual expenses serve different purposes. Existing expenses retain their recorded currency; the converter provides reference estimates, not exchange quotes.
+- **Show only known locations.** An itinerary stop without verified coordinates stays in the list instead of receiving an invented map pin. A draft does not become a saved trip until the traveller confirms it.
+- **Keep manual planning independent.** A slow or unavailable model must not block creating, editing or saving a trip. Listings and place coverage vary by source; confirm live details with the organiser or venue.
+
+## System architecture
+
+These are the application's components. The [live site](https://wander-liard.vercel.app/) is the source of truth for which revision has rolled out; committing documentation does not deploy a release.
+
+```mermaid
+flowchart LR
+    User["Traveller"] --> Web["React · React Router · Leaflet"]
+    Web <--> Local["Browser storage: itineraries, favourites, spending"]
+    Web --> Device["Local time zone and currency calculations"]
+    Web --> Weather["Open-Meteo forecast"]
+    Web --> FX["ExchangeRate-API reference rates"]
+    Web --> API["Node.js API · Vercel Functions"]
+    API --> Places["Place, event and location providers"]
+    API --> Pip["Pip conversation and travel tools"]
+    Pip --> OR["OpenRouter · approved free models"]
+    Web -. "Optional verified email and selected trip" .-> Sync["Firebase Authentication · Cloud Firestore"]
+```
+
+| Boundary | Responsibility |
 | --- | --- |
-| Explore a destination | Browse food, attractions and events; check the weather and compare local times. Allow location for nearby suggestions, or choose a city yourself. |
-| Organise a trip | Save places and events, then create and edit a basic itinerary without AI. Planned budget and actual spending are tracked separately. |
-| Keep the right currency | Use a detected local currency or choose one. Existing expenses keep their original currencies, and totals are not silently converted. |
-| Compare travel money | Convert an amount between supported currencies. Search by country, currency name or code and check when the rate was updated. |
-| Get started or ask for help | Follow the illustrated island trail or read the quick tool guide. Pip, the optional AI assistant, can help draft an itinerary when available. |
+| Browser | Search and display travel information, render maps, keep guest plans, calculate time and currency, and let the traveller review a draft. |
+| Vercel API | Validate requests and normalise provider data. `/api/discover` handles places; `/api/events` serves event listings; `/api/trip-location` looks up currency; `/api/travel-agent` handles Pip. Provider credentials stay on the server. |
+| External data | Supply factual answers or results. Weather comes from Open-Meteo, not from a model's memory. Rates are reference data; the entered amount is calculated locally. |
+| User data | Store records locally unless the traveller explicitly asks to sync an itinerary. Pip should not receive a traveller's saved expenses, payment details or booking references. |
 
-## Product decisions
+## Which tools and models fit Pip?
 
-- **The traveller chooses.** Check the weather where you are or where you're going. Pick the two currencies to compare independently of your location and trip budget.
-- **AI is an option, not a requirement.** A traveller can create, edit and save a basic plan without Pip. Check an AI draft before choosing to save it.
-- **Show data limits plainly.** A currency conversion is an estimate, not a quote or a transaction. Activity coverage depends on the destination and providers. Check event details with the organiser.
+The point of multiple providers is to fit the task, not to rate one provider as universally better. A conversation needs clear, natural replies. Itinerary drafting needs an output the app can check and the traveller can choose to save. A fact already available through an API does not need to be generated by a model.
 
-WanderWhiz grew out of the original travel project in this repository. It was designed and iterated through user flows, business rules and browser testing, with AI-assisted implementation. It is a portfolio project and public beta, not a booking or payment service.
+| Need | Design choice |
+| --- | --- |
+| Current weather, local time or exchange rates | Use a data API or device rules first. A model may explain a verified result but must not invent it. |
+| General conversation and trip clarifications | Use OpenRouter, an inference gateway rather than a model itself. The current configuration routes through approved free models. |
+| A complete day-by-day itinerary | Use a model suited to producing an editable draft. Cloudflare Workers AI hosting `gpt-oss-20b` is the proposed specialist for this route; it is not a live provider. |
+| The drafting route cannot produce a valid result | Proposed: give OpenRouter one bounded fallback attempt, then offer manual planning. Keep the total wait short rather than cycling through providers. |
+| Alternative drafting model | Gemini 3.5 Flash-Lite is a separate design candidate, not a public route. [Google's Gemini terms](https://aistudio.google.com/docs/terms) distinguish private unpaid use from serving an application in certain regions. |
 
-
-### Where results come from
-
-| Feature | Default when no destination is chosen | When the traveller chooses another destination |
-| --- | --- | --- |
-| Explore, Weather, Events | Use the device’s location only with permission. If no location is available, ask for a city; never silently load a sample city. | Use that selection even if a location request finishes later. |
-| World Clock | Show the device’s local time zone without guessing a city. | Keep an explicitly chosen home city and saved favourites. |
-| Currency | A permitted location can suggest the **to** currency. Start with no assumed **from** currency. | Both currencies are editable. Do not infer nationality or overwrite a manual choice. |
-| My Trip and Pip | My Trip uses the destination supplied for the plan. For nearby requests, use an authorized location or ask for a city. | An explicitly requested destination takes priority. Visiting a destination in Explore does not change the user’s physical location, saved trips or unrelated pages. |
-
-Provider coverage varies. For example, a Melbourne-specific event feed contributes only to searches in its covered area; it does not make Melbourne anyone’s default.
-
-## Release status
-
-The [live site](https://wander-liard.vercel.app/) is the source of truth for what is available to travellers. A GitHub merge or a preview does not mean the live site has switched versions. The searchable From/To menus and the dockside guide shortcut are tracked in [PR #83](https://github.com/Tracy-maker/wander/pull/83). The illustrated exchange pavilion is a separate [preview change](https://github.com/Tracy-maker/wander/pull/84), not a required island stop.
-
-## Data and privacy
-
-- Saved places, plans and expense records stay in this browser. They are not synced between devices; clearing site data can remove them.
-- The currency page retrieves reference rates from [ExchangeRate-API](https://www.exchangerate-api.com/). It calculates the amount locally without sending the amount or selected pair to the rate provider. Banks and currency exchanges may offer a different rate or charge fees.
-- Pip sends chat content and relevant context to its model provider when used. Avoid entering personal, payment or reservation details. Free provider availability varies; manual planning still works if Pip cannot reply.
-
-## Architecture
-
-**At a glance:** a React web app, a small set of Node.js API endpoints, and trip data saved in the browser. Vercel serves the app and runs the production API endpoints.
+**Proposed drafting flow (separate from the current production diagram):**
 
 ```mermaid
 flowchart TD
-    U["Traveller"] --> UI["React UI · React Router · Leaflet maps"]
-    UI <-->|"Plans, favourites and expenses"| Local["Browser storage · localStorage"]
-    UI -->|"Forecast"| Weather["Open-Meteo"]
-    UI -->|"Reference rates only"| FX["ExchangeRate-API"]
-    UI -->|"Places, events and location lookup"| API["Node.js API · Vercel Functions in production"]
-    UI -->|"Optional Pip request"| API
-    API --> Data["Destination and location data providers"]
-    API -->|"Pip only"| AI["OpenRouter"]
+    Q["Traveller request"] --> K{"What does the traveller need?"}
+    K --> |"A fact"| D["Data API or device rules"]
+    K --> |"Chat or missing trip details"| O["OpenRouter conversation"]
+    K --> |"Complete trip request"| C["Cloudflare drafting candidate"]
+    C --> V{"Draft passes app rules?"}
+    V --> |"Yes"| R["Review and explicitly save"]
+    V --> |"No"| F["One bounded OpenRouter attempt"]
+    F --> |"Valid draft"| R
+    F --> |"Still no usable draft"| M["Continue with manual planning"]
 ```
 
-- **Frontend:** React Router handles navigation and Leaflet renders maps. With the user's permission, the browser can look up what's nearby. Forecasts and reference exchange rates are fetched by the browser. Time-zone display and currency calculations also run there.
-- **Backend:** The Node.js API validates incoming requests and normalises data from external providers. For example, `/api/discover` and `/api/events` serve destination results, `/api/trip-location` helps determine the local currency, and `/api/travel-agent` contacts OpenRouter only when Pip is used. Local development uses `server/index.mjs`; Vercel serves the equivalent production handlers from `api/`.
-- **Storage:** My Trip saves favourites, itineraries and expenses in the current browser. There is no account or cloud sync for trip records. Manual planning doesn't depend on Pip.
+Draft validation checks the destination, days, budget, currency and required activity fields. A model proposes activities; unverified ticket prices, opening hours or transit details remain unknown. The same My Trip workflow handles confirmation and saving.
 
 ## Development
 
-| Directory | Responsibility |
-| --- | --- |
-| `src/app/pages/` | Travel and trip-planning pages |
-| `src/app/components/` | Shared UI, maps and assistant interface |
-| `src/utils/` | Data, weather, time, currency and trip logic |
-| `server/`, `api/` | API endpoints and external provider integrations |
-| `tests/` | Unit, server and browser regression tests |
-
-Use Node.js 22. Run these from the repository root:
+Use Node.js 22:
 
 ```bash
 npm ci
 npm run start:server
 ```
 
-Start React in a second terminal with `npm start`. To check a change, run `npm run test:unit` and `npm run build`. Browser regression runs in [GitHub Actions](https://github.com/Tracy-maker/wander/actions).
+Start React in another terminal with `npm start`. Manual planning does not need model credentials. For the current Pip implementation, set `AGENT_ENABLED=true`, `OPENROUTER_API_KEY` and an approved `OPENROUTER_MODEL` in the server environment. Production access also requires `AGENT_PUBLIC_ENABLED=true`. Never commit credentials or expose them through browser environment variables. See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 
-### Optional Pip configuration
-
-For local development, put the following in `.env.server`. On Vercel, use server-side environment variables. Manual trip planning does not need any of these settings.
-
-- `AGENT_ENABLED=true`
-- `OPENROUTER_API_KEY`: your private OpenRouter key.
-- `OPENROUTER_MODEL=openai/gpt-oss-20b:free`
-
-Production also requires `AGENT_PUBLIC_ENABLED=true`. Pip is configured for approved free routes only; the in-memory rate limit is not a shared global quota. Never put credentials in React environment variables or commit them to GitHub. See [SECURITY.md](SECURITY.md) for private security reporting.
+| Directory | Purpose |
+| --- | --- |
+| `src/app/pages/` | Travel tools and trip views |
+| `src/app/components/` | Shared UI, map and Pip interactions |
+| `src/utils/` | Travel data, location, itinerary and currency rules |
+| `server/`, `api/` | Endpoint handlers and external service adapters |
+| `tests/` | Unit, service and browser checks |
