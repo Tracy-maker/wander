@@ -18,3 +18,19 @@ test('stale saved-address records and unconfirmed coordinates are not asserted',
  assert.ok(!html.includes('Old location'));
  assert.throws(()=>buildOfflineTrip({...plan,days:[]}),/Invalid itinerary/);
 });
+
+test('offline overview uses confirmed stop numbers and does not invent a segment through a missing stop',()=>{
+ const items=[
+  {title:'West end',time:'09:00',place:{id:'west',name:'West end',latitude:0,longitude:179.8},estimate:0},
+  {title:'East end',time:'10:00',place:{id:'east',name:'East end',latitude:.1,longitude:-179.8},estimate:0},
+  {title:'Decide later',time:'11:00',estimate:0},
+  {title:'Return',time:'12:00',place:{id:'west',name:'West end',latitude:0,longitude:179.8},estimate:0},
+ ];
+ const {html}=buildOfflineTrip({...plan,days:[{items}]});
+ assert.match(html,/<svg class="stop-diagram"/);
+ assert.match(html,/1\. West end · 4\. Return/);
+ assert.match(html,/2\. East end/);
+ assert.doesNotMatch(html,/<title>3\. Decide later/);
+ assert.equal((html.match(/<line class="stop-path"/g)||[]).length,1);
+ assert.doesNotMatch(html,/\b(?:src|href)=|https?:|<script/i);
+});

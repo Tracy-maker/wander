@@ -40,6 +40,8 @@ test('an offline itinerary download reopens in a fresh offline tab without requi
  await file.getByRole('heading',{name:'Day 2 2027-04-11',exact:true}).waitFor();
  assert.match(await file.locator('body').innerText(),/Coordinates: -37\.79010, 144\.95000/);
  await file.getByText('Not confirmed',{exact:false}).waitFor();
+ await file.getByText('Offline stop overview',{exact:true}).waitFor();
+ assert.equal(await file.getByRole('img',{name:/Positions of confirmed stops/}).count(),1);
  assert.deepEqual(attempted,[]);
  assert.deepEqual(noNetwork,[]);
 });
