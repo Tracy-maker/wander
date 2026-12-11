@@ -1,9 +1,9 @@
 import type {MappedPlace, MapPoint} from './discovery.mjs';
+import { areaFor, coordinate, normalizePlaces, normalizeOsm, osmQuery, providerError, localSearch, PLACE_TYPES } from './mapData.mjs';
 export interface SearchLocation extends MapPoint {label: string}
 type CensusRow = {trading_name: string; business_address: string; latitude: number; longitude: number};
 type CityRow = {latitude?: unknown; longitude?: unknown; name?: string; admin1?: string; country?: string};
 type LegacyCityRow = {lat?: unknown; lon?: unknown; display_name?: string};
-import { areaFor, coordinate, normalizePlaces, normalizeOsm, osmQuery, providerError, localSearch, PLACE_TYPES } from './mapData.mjs';
 
 // Low-volume requests use Private.coffee's Overpass service, which permits app use.
 // Use a dedicated provider for production-scale traffic and review provider terms.

@@ -1,3 +1,4 @@
+import {coordinate,normalizePlaces,filterPlaces,safeLink} from './mapData.mjs';
 export type MapPoint = {lat: number; lng: number};
 export type PlacePhotoCredit = {url?: string; source?: string; author?: string; license?: string; licenseUrl?: string};
 export interface MappedPlace {
@@ -30,7 +31,6 @@ export type RankedPlace = MappedPlace & {distance: number};
 export type FailedPhotos = Record<string,string[]>;
 type PhotoValue = string | {url?: string; images?: Record<string, {url?: string} | string>};
 type CoordinateCandidate = {lat?: unknown; lng?: unknown; latitude?: unknown; longitude?: unknown};
-import {coordinate,normalizePlaces,filterPlaces,safeLink} from './mapData.mjs';
 export const CUISINES: [string,string][]=[['','All cuisines'],['korean','Korean'],['pizza','Pizza'],['italian','Italian'],['japanese','Japanese'],['chinese','Chinese'],['thai','Thai'],['indian','Indian'],['vietnamese','Vietnamese'],['mexican','Mexican'],['french','French'],['mediterranean','Mediterranean'],['burger','Burgers'],['coffee','Cafés'],['vegetarian','Vegetarian']];
 export const aliases: Record<string,string[]>={korean:['korean','korea','kbbq','korean bbq','한식','韩餐','韓國料理','韓国料理'],pizza:['pizza','pizzeria'],italian:['italian','italia','pasta','trattoria'],japanese:['japanese','sushi','ramen','izakaya','udon','yakitori','日本料理','寿司','ラーメン','うどん'],chinese:['chinese','dim sum','sichuan','cantonese','hot pot','hotpot','中餐','川菜','火锅','中国料理','廣東菜'],thai:['thai'],indian:['indian','tandoori'],vietnamese:['vietnamese','pho','phở','bánh mì','banh mi'],mexican:['mexican','taco'],french:['french','bistro'],mediterranean:['mediterranean','greek','lebanese','turkish','middle eastern'],burger:['burger','hamburger'],coffee:['coffee','cafe','café','咖啡','喫茶'],vegetarian:['vegetarian','vegan']};
 export function distanceKm(a: MapPoint,b: CoordinateCandidate){const p=coordinate(a.lat,a.lng),q=coordinate(b.latitude??b.lat,b.longitude??b.lng);if(!p||!q)return Infinity;const rad=Math.PI/180;const h=Math.sin((q.lat-p.lat)*rad/2)**2+Math.cos(p.lat*rad)*Math.cos(q.lat*rad)*Math.sin((q.lng-p.lng)*rad/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,h)));}
