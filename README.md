@@ -36,11 +36,11 @@ Provider coverage varies. For example, a Melbourne-specific event feed contribut
 
 ## Release status
 
-The [live site](https://wander-liard.vercel.app/) is the source of truth for what is available to travellers. A GitHub merge or a preview does not mean the live site has switched versions. The searchable From/To menus and the dockside guide shortcut are tracked in [PR #83](https://github.com/Tracy-maker/wander/pull/83). The illustrated exchange pavilion is a separate [preview change](https://github.com/Tracy-maker/wander/pull/84), not a required island stop.
+The [live site](https://wander-liard.vercel.app/) is the source of truth for what is available to travellers. A GitHub merge or a preview does not mean the live site has switched versions. The location-first release is tracked in [PR #92](https://github.com/Tracy-maker/wander/pull/92). The Gemini evaluation described below is separate and does not change production.
 
 ## Data and privacy
 
-- Saved places, plans and expense records stay in this browser. They are not synced between devices; clearing site data can remove them.
+- Saved places, itineraries and expenses stay in this browser by default. With optional email sign-in, a traveller can explicitly sync a selected itinerary. Other saved items, expenses and Pip chat are not part of trip sync.
 - The currency page retrieves reference rates from [ExchangeRate-API](https://www.exchangerate-api.com/). It calculates the amount locally without sending the amount or selected pair to the rate provider. Banks and currency exchanges may offer a different rate or charge fees.
 - Pip sends chat content and relevant context to its model provider when used. Avoid entering personal, payment or reservation details. Free provider availability varies; manual planning still works if Pip cannot reply.
 
@@ -52,6 +52,7 @@ The [live site](https://wander-liard.vercel.app/) is the source of truth for wha
 flowchart TD
     U["Traveller"] --> UI["React UI · React Router · Leaflet maps"]
     UI <-->|"Plans, favourites and expenses"| Local["Browser storage · localStorage"]
+    UI -. "Optional selected-trip sync" .-> Sync["Firebase email sign-in and Firestore"]
     UI -->|"Forecast"| Weather["Open-Meteo"]
     UI -->|"Reference rates only"| FX["ExchangeRate-API"]
     UI -->|"Places, events and location lookup"| API["Node.js API · Vercel Functions in production"]
@@ -62,7 +63,22 @@ flowchart TD
 
 - **Frontend:** React Router handles navigation and Leaflet renders maps. With the user's permission, the browser can look up what's nearby. Forecasts and reference exchange rates are fetched by the browser. Time-zone display and currency calculations also run there.
 - **Backend:** The Node.js API validates incoming requests and normalises data from external providers. For example, `/api/discover` and `/api/events` serve destination results, `/api/trip-location` helps determine the local currency, and `/api/travel-agent` contacts OpenRouter only when Pip is used. Local development uses `server/index.mjs`; Vercel serves the equivalent production handlers from `api/`.
-- **Storage:** My Trip saves favourites, itineraries and expenses in the current browser. There is no account or cloud sync for trip records. Manual planning doesn't depend on Pip.
+- **Storage:** My Trip saves favourites, itineraries and expenses in the current browser by default. Firebase Authentication and Cloud Firestore support optional, selected-itinerary sync. Manual planning doesn't depend on Pip.
+
+## Pip: choosing the right tool for each task
+
+Pip occasionally timed out while drafting itineraries. Trying models in sequence can make a traveller wait longer without making the draft more useful. I tested a second provider for a specific job instead: drafting a short itinerary that WanderWhiz can validate and save.
+
+| Task | Approach | Release status |
+| --- | --- | --- |
+| Weather, world time and reference exchange rates | Use the forecast source, time-zone rules and rate feed directly for facts. A model may explain verified results, but it should not invent them. | Standalone tools are live; task-based routing inside Pip is a design direction. |
+| General travel conversation | Keep the existing OpenRouter integration on its approved free routes. | Live. |
+| Itinerary drafting | Evaluate Gemini 3.5 Flash-Lite for this task. The traveller still reviews the draft before explicitly saving it. No unverified transit instructions, opening hours or ticket prices. | Protected pilot only; no traffic switching or public fallback. |
+| AI unavailable | Keep manual itinerary creation, editing and saving available. | Live. |
+
+In the protected pilot, Gemini generated two fictional Tokyo itineraries, one in English and one in Chinese. Both passed the itinerary validator and were exercised through Pip's Save itinerary button, then reopened after refreshing. A separate fixture confirmed a real weather tool call. These are functional checks, not a reliability benchmark or evidence of improved completion rates.
+
+The pilot uses no real traveller prompts. [Google's use restrictions](https://aistudio.google.com/docs/terms#use-restrictions) require paid services for API clients made available in the EEA, Switzerland or the UK. [Google's unpaid data terms](https://aistudio.google.com/docs/terms#data-use-unpaid) also restrict submitting personal or confidential information. The unpaid Gemini pilot is not a public worldwide fallback.
 
 ## Development
 
@@ -89,6 +105,6 @@ For local development, put the following in `.env.server`. On Vercel, use server
 
 - `AGENT_ENABLED=true`
 - `OPENROUTER_API_KEY`: your private OpenRouter key.
-- `OPENROUTER_MODEL=openai/gpt-oss-20b:free`
+- `OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free`
 
 Production also requires `AGENT_PUBLIC_ENABLED=true`. Pip is configured for approved free routes only; the in-memory rate limit is not a shared global quota. Never put credentials in React environment variables or commit them to GitHub. See [SECURITY.md](SECURITY.md) for private security reporting.
