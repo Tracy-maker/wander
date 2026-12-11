@@ -15,13 +15,14 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
   return r.continue();
  });
  await page.goto(base+'/trip');
- const button=page.getByRole('link',{name:'Email sign-in & sync',exact:true});
+ const sync=page.getByRole('region',{name:'Trip sync',exact:true});
+ const button=sync.getByRole('button',{name:'Sign in to sync',exact:true});
  await button.waitFor();
- assert.ok((await button.boundingBox()).y<550);
+ assert.equal(await sync.count(),1);
+ assert.equal(await page.getByRole('heading',{name:'Sync trips across devices',exact:true}).count(),1);
+ assert.ok((await button.boundingBox()).y<600);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await button.click();
- await page.waitForURL('**/trip#trip-sync');
- const sync=page.getByRole('region',{name:'Trip sync'});
  await sync.getByLabel('Email',{exact:true}).waitFor();
  await sync.getByLabel('Password',{exact:true}).waitFor();
  assert.equal(await sync.getByRole('button',{name:'Create an account'}).count(),1);
