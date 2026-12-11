@@ -1,3 +1,4 @@
+import CurrencyTrend from '../components/CurrencyTrend';
 import LocationRecovery from '../components/LocationRecovery';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FiCheck, FiChevronDown, FiRepeat } from 'react-icons/fi';
@@ -221,6 +222,8 @@ export default function Currency() {
         <button className="ww-secondary" type="button" key={left + right} onClick={() => choosePair({ from: left, to: right })}>{left} to {right}</button>
       )}</div>}
     </section>
+
+    <CurrencyTrend from={from} to={to}/>
 
     <section className="ww-currency-notes" aria-label="About these rates">
       <p>These are estimates, not an offer to exchange money. Your bank, card or cash exchange may use a different rate, charge fees, or not accept a particular currency.</p>
