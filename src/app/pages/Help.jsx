@@ -210,7 +210,7 @@ export default function Help(){
      <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
      {station.tool==='weather'&&!localCity&&<div className="ww-story-locate"><button type="button" onClick={lookUpLocalCity} disabled={locationStatus==='Finding your city…'}>Use my location</button>{locationStatus&&<p role="status">{locationStatus}</p>}</div>}
      <ol className="ww-landing-steps">{(tripSyncEnabled&&station.tool==='budget'?station.quickSteps.slice(0,2):station.quickSteps).map(step=><li key={step}>{step}</li>)}
-      {tripSyncEnabled&&station.tool==='budget'&&<li><Link to="/trip#trip-sync">Sync a trip by email</Link> on another device (optional).</li>}
+      {tripSyncEnabled&&station.tool==='budget'&&<li><span><Link to="/trip#trip-sync">Sync a trip by email</Link> (optional).</span></li>}
      </ol>
      <div className="ww-journey-links"><Link to={stationGuide.to}>{stationGuide.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      </div>
