@@ -28,7 +28,7 @@ jobs:
         run: |
           npm install --prefix tests/browser --no-package-lock
           cd tests/browser
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium firefox webkit
       - name: Start built application and run browser regression
         shell: bash
         run: |
@@ -38,6 +38,7 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true; cat test-reports/server.log' EXIT
           curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/api/health
           npm run test:browser | tee test-reports/browser.tap
+          LOCATION_TEST_BROWSERS=firefox,webkit node --test tests/browser/location-permission-card.test.cjs | tee test-reports/location-cross-browser.tap
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4

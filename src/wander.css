@@ -355,7 +355,3 @@
  .ww-explore-paged .ww-map-frame{display:flex;flex:1;min-width:0;flex-direction:column}
  .ww-explore-paged .ww-map-canvas{height:auto;min-height:clamp(380px,calc(100vh - 315px),620px);flex:1}
 }
-
-/* Keep the manual recovery actions close to the empty state. */
-.ww-city-recovery{margin-top:12px}
-.ww-weather-hero .ww-city-recovery{background:#fff;color:var(--ww-dark)}

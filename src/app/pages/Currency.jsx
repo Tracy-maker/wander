@@ -1,3 +1,4 @@
+import LocationRecovery from '../components/LocationRecovery';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FiCheck, FiChevronDown, FiRepeat } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
@@ -24,12 +25,13 @@ for (const code of COUNTRY_CODES) {
 const searchAliases = { KRW: ' Korea South Korea 한국 대한민국 韩元', INR: ' India Bharat भारत 印度卢比', RUB: ' Russia Россия 俄罗斯卢布', AUD: ' Australia 澳元 澳大利亚', JPY: ' Japan 日本 日元', CNY: ' China 中国 人民币' };
 const matchesCurrency = (code, needle) => (code + ' ' + currencyName(code) + (searchText.get(code) ?? '') + (searchAliases[code] ?? '')).toLocaleLowerCase('en').includes(needle);
 
-function CurrencyPicker({ label, value, currencies, onSelect }) {
+function CurrencyPicker({ label, value, currencies, onSelect, triggerRef }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const id = useId();
   const root = useRef(null);
-  const trigger = useRef(null);
+  const innerTrigger = useRef(null);
+  const trigger = triggerRef ?? innerTrigger;
   const search = useRef(null);
   const firstOption = useRef(null);
   const needle = query.trim().toLocaleLowerCase('en');
@@ -95,7 +97,8 @@ export default function Currency() {
   const [locating, setLocating] = useState(false);
   const [usingLocalCurrency, setUsingLocalCurrency] = useState(false);
   const manualSource = useRef(false);
-  const [locationUnavailable,setLocationUnavailable]=useState(false);
+  const fromPicker = useRef(null);
+  const [locationUnavailable,setLocationUnavailable]=useState(null);
   const locationRequest=useRef(null);
   const locateCurrency=useCallback(()=>{
     locationRequest.current?.abort();
@@ -103,13 +106,13 @@ export default function Currency() {
     locationRequest.current=controller;
     manualSource.current=false;
     setLocating(true);
-    setLocationUnavailable(false);
+    setLocationUnavailable(null);
     setUsingLocalCurrency(false);
     const active=()=>!controller.signal.aborted&&!manualSource.current&&locationRequest.current===controller;
-    const finish=success=>{
+    const finish=(success,error)=>{
       if(locationRequest.current!==controller||manualSource.current)return;
       setLocating(false);
-      setLocationUnavailable(!success);
+      setLocationUnavailable(success?null:error?.code===1?'blocked':'unavailable');
     };
     requestDeviceLocation(navigator.geolocation,{enableHighAccuracy:false,maximumAge:60_000,timeout:6_500},async position=>{
       const point=coordinate(position.coords.latitude,position.coords.longitude);
@@ -130,7 +133,7 @@ export default function Currency() {
         window.clearTimeout(timer);
         finish(selected);
       }
-    },()=>finish(false),active);
+    },error=>finish(false,error),active);
   },[]);
   useEffect(()=>{
     locateCurrency();
@@ -144,7 +147,7 @@ export default function Currency() {
   function choosePair(update) {
     manualSource.current = true;
     locationRequest.current?.abort();
-    setLocationUnavailable(false);
+    setLocationUnavailable(null);
     setUsingLocalCurrency(false);
     setLocating(false);
     setPair(update);
@@ -187,14 +190,14 @@ export default function Currency() {
       <div className="ww-currency-fields">
         <label>Amount <input id="ww-currency-amount" value={amount} onChange={event => setAmount(event.target.value)}
           inputMode="decimal" maxLength={20} aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? 'ww-currency-amount-error' : undefined} /></label>
-        <CurrencyPicker label="From" value={from} currencies={currencies} onSelect={code => choosePair(previous => ({ ...previous, from: code }))} />
+        <CurrencyPicker triggerRef={fromPicker} label="From" value={from} currencies={currencies} onSelect={code => choosePair(previous => ({ ...previous, from: code }))} />
         <button type="button" className="ww-secondary ww-currency-swap" aria-label="Swap currencies" disabled={!from || !to} onClick={() => choosePair(previous => ({ from: previous.to, to: previous.from }))}>
           <FiRepeat aria-hidden="true" />
         </button>
         <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => setPair(previous => ({ ...previous, to: code }))} />
       </div>
       {locating && <p className="ww-currency-meta" role="status">Looking up your local currency…</p>}
-      {locationUnavailable&&<p className="ww-currency-meta" role="status">We couldn’t detect your local currency. Choose a From currency or a quick pick, or <button type="button" className="ww-secondary ww-currency-retry" onClick={locateCurrency}>use my location</button>.</p>}
+      {locationUnavailable&&<LocationRecovery blocked={locationUnavailable==='blocked'} purpose="Use your location to set your local currency, or choose one yourself." onLocate={locateCurrency} onManual={()=>{const picker=fromPicker.current;if(picker?.getAttribute('aria-expanded')==='false')picker.click();}} manualLabel="Choose a currency"/>}
       {usingLocalCurrency && <p className="ww-currency-meta">From is set to your local currency. You can change either currency.</p>}
       {invalidAmount && <p id="ww-currency-amount-error" className="ww-currency-error">Enter a positive amount or zero, without commas.</p>}
 
