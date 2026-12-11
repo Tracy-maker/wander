@@ -40,7 +40,7 @@ type Location = {latitude?: unknown; longitude?: unknown};
 type DiscoveryPlace = Location & {id: string | number; name: string; address?: string; officialWebsite?: string; web_url?: string; website?: string; guideUrl?: string; admission?: string};
 type DiscoveryEvent = Location & {id: string | number; title: string; venue?: string; address?: string; url?: string; cost?: string; start?: string; end?: string};
 type WeatherPreference = 'indoor' | 'outdoor' | 'neutral';
-type WeatherInput = {current?: {code: number; wind?: number}; days?: {rain?: number; high?: number}[]};
+type WeatherInput = {current?: {code?: number | null; wind?: number | null}; days?: {rain?: number | null; high?: number | null}[]};
 type CategorySpend = {category: ExpenseCategory; currency: string; amount: number};
 export const STORAGE='wanderwhiz.trip.v1';
 export const CURRENCIES=LOCAL_CURRENCIES;
@@ -64,7 +64,7 @@ export function addStop(t: TripState,day: string,id: string){const p=t.saved.fin
 export function removeStop(t: TripState,day: string,id: string){return {...t,days:{...t.days,[day]:(t.days[day]||[]).filter(x=>x!==id)}};}
 export function moveStop(t: TripState,day: string,id: string,delta: number){const ids=[...(t.days[day]||[])],i=ids.indexOf(id),j=i+delta;if(i<0||j<0||j>=ids.length||![-1,1].includes(delta))return t;[ids[i],ids[j]]=[ids[j],ids[i]];return {...t,days:{...t.days,[day]:ids}};}
 const point=(p: Location | undefined)=>coordinate(p?.latitude,p?.longitude);
-export function nearbyOrder<T extends Location>(items: T[]): T[]{const located=items.filter(point),unknown=items.filter(p=>!point(p));if(!located.length)return items;const ordered=[located.shift()!];while(located.length){const a=point(ordered.at(-1));located.sort((x,y)=>distanceKm(a,x)-distanceKm(a,y));ordered.push(located.shift()!);}return [...ordered,...unknown];}
+export function nearbyOrder<T extends Location>(items: T[]): T[]{const located=items.filter(point),unknown=items.filter(p=>!point(p));if(!located.length)return items;const ordered=[located.shift()!];while(located.length){const a=point(ordered.at(-1));located.sort((x,y)=>distanceKm(a!,x)-distanceKm(a!,y));ordered.push(located.shift()!);}return [...ordered,...unknown];}
 export function routeLink(items: SavedPlace[],mode='walking'){if(!['walking','transit','driving'].includes(mode)||items.length<2||items.length>5||items.some(p=>!point(p))||(mode==='transit'&&items.length>2))return null;const coords=items.map(p=>p.latitude+','+p.longitude),origin=coords.shift()!,destination=coords.pop()!;const p=new URLSearchParams({api:'1',origin,destination,travelmode:mode});if(coords.length)p.set('waypoints',coords.join('|'));return 'https://www.google.com/maps/dir/?'+p;}
 export const totalSpent=(t: TripState,c=t.currency)=>t.expenses.reduce((n,e)=>n+(!c||(e.currency||t.currency)===c?e.amount:0),0);
 export function budgetFor(t: TripState,c: string){return t.budgets?.[c]??0;}
@@ -72,7 +72,7 @@ export function changeTripCurrency(t: TripState,c: string){return CURRENCIES.inc
 export function setCurrencyBudget(t: TripState,c: string,n: unknown){return CURRENCIES.includes(c)&&validAmount(n)?{...t,budget:0,budgets:{...t.budgets,[c]:n}}:t;}
 export const money=(n: number,c: string)=>new Intl.NumberFormat('en',{style:'currency',currency:c}).format(n/10**decimals(c));
 export const amountText=(n: number,c: string)=>String(n/10**decimals(c));
-export function weatherPreference(w: WeatherInput | null | undefined): WeatherPreference{if(!w?.current||!Number.isFinite(w.current.code))return 'neutral';const c=w.current,d=w.days?.[0]||{};if([51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(c.code)||d.rain!>=60||c.wind!>=35||d.high!>=35)return 'indoor';if([0,1,2].includes(c.code)&&d.rain!=null&&d.rain<40)return 'outdoor';return 'neutral';}
+export function weatherPreference(w: WeatherInput | null | undefined): WeatherPreference{if(!w?.current||!Number.isFinite(w.current.code))return 'neutral';const c=w.current,d=w.days?.[0]||{};if([51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99] .includes(c.code!)||d.rain!>=60||c.wind!>=35||d.high!>=35)return 'indoor';if([0,1,2] .includes(c.code!)&&d.rain!=null&&d.rain<40)return 'outdoor';return 'neutral';}
 export function setting(p: {kind?: unknown}){const k=String(p.kind||'').toLowerCase();return ['museum','gallery','aquarium'].includes(k)?'indoor':['park','garden','viewpoint','zoo'].includes(k)?'outdoor':'unknown';}
 export function weatherOrder<T extends {kind?: unknown; admission?: unknown}>(items: T[],preference: WeatherPreference,freeFirst=false){if(preference==='neutral')return items;const costs={free:0,unknown:1,paid:2};return [...items].sort((a,b)=>(freeFirst?(costs[cost(a.admission)]-costs[cost(b.admission)]):0)||Number(setting(b)===preference)-Number(setting(a)===preference));}
 
