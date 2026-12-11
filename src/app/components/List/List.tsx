@@ -1,4 +1,5 @@
 import React, { createRef, useEffect, useState } from "react";
+import type {LegacyPlace} from '../PlaceDetails/PlaceDetails';
 import PlaceDetails from "../PlaceDetails/PlaceDetails";
 import Header from "../Header/Header";
 import Filters from "../Filters/Filters";
@@ -14,14 +15,14 @@ const List = ({
   setType,
   onPlaceChanged,
   onLoad,
-}) => {
-  const [placeRefs, setPlaceRefs] = useState([]);
+}: Pick<React.ComponentProps<typeof Header>, 'onPlaceChanged' | 'onLoad'> & {places?: LegacyPlace[]; childClicked?: string | number; isLoading: boolean; type: string; rating: string; setRating: (rating: string) => void; setType: (type: string) => void}) => {
+  const [placeRefs, setPlaceRefs] = useState<React.RefObject<HTMLElement>[]>([]);
 
   useEffect(() => {
     const newRefs = Array(places?.length)
-      .fill()
+      .fill(undefined)
       .map((_, index) => {
-        return placeRefs[index] || createRef();
+        return placeRefs[index] || createRef<HTMLElement>();
       });
 
     setPlaceRefs(newRefs);

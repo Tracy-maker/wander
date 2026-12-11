@@ -1,7 +1,21 @@
 import React from "react";
 import { FaMapMarkerAlt, FaPhone, FaStar } from "react-icons/fa";
 
-const PlaceDetails = ({ place, selected, refProp }) => {
+export interface LegacyPlace {
+  name: string;
+  photo?: {images: {large: {url: string}}};
+  rating?: number | string;
+  num_reviews: number;
+  price?: string;
+  ranking?: string;
+  awards?: {display_name: string; images: {small: string}}[];
+  cuisine?: {name: string}[];
+  address?: string;
+  phone?: string;
+  web_url?: string;
+  website?: string;
+}
+const PlaceDetails = ({ place, selected, refProp }: {place: LegacyPlace; selected?: boolean; refProp?: React.RefObject<HTMLElement>}) => {
   if (selected)
     refProp?.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -22,7 +36,7 @@ const PlaceDetails = ({ place, selected, refProp }) => {
           <div className="flex">
             {/* Show star icons based on the rating */}
             {Array(Math.round(Number(place.rating) || 0))
-              .fill()
+              .fill(undefined)
               .map((_, i) => (
                 <FaStar key={i} className="text-yellow-500" />
               ))}

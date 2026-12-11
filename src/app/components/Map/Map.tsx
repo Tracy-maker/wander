@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Tooltip, Popup, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
-function MapEvents({ target, onMove, interactive }) {
+type Point = {lat: number; lng: number};
+type MarkerPlace = {id: string; name: string; latitude: number; longitude: number; rating: number | null};
+function MapEvents({ target, onMove, interactive }: {target: Point; onMove: (point: Point) => void; interactive: boolean}) {
   const map = useMap();
   useEffect(() => { map.setView([Math.max(-85,Math.min(85,target.lat)),target.lng],14); }, [map,target]);
   useEffect(()=>{if(interactive){map.dragging.enable();map.touchZoom.enable();}else{map.dragging.disable();map.touchZoom.disable();}map.scrollWheelZoom.disable();},[map,interactive]);
@@ -15,7 +17,7 @@ function MapEvents({ target, onMove, interactive }) {
   },[map]);
   return null;
 }
-export default function Map({target, onMove, userLocation, places, selectedId, onSelect}) {
+export default function Map({target, onMove, userLocation, places, selectedId, onSelect}: {target: Point; onMove: (point: Point) => void; userLocation?: Point | null; places: MarkerPlace[]; selectedId?: string | null; onSelect: (id: string) => void}) {
   const [tileError,setTileError]=useState(false),[interactive,setInteractive]=useState(false);
   return <div className="ww-map-frame" aria-label="Interactive places map"><div className="ww-map-controls"><span>{interactive?"Move the map to explore":"Scroll freely, or explore the map"}</span><button type="button" className="ww-map-btn" aria-pressed={interactive} onClick={()=>setInteractive(v=>!v)}>{interactive?"Done exploring":"Move map"}</button></div><div className={"ww-map-canvas "+(interactive?"ww-map-unlocked":"ww-map-locked")}>
     <MapContainer center={[target.lat,target.lng]} zoom={14} maxBounds={[[-85,-180],[85,180]]} scrollWheelZoom={false} dragging={false} touchZoom={false} className="h-full w-full" style={{height:'100%',width:'100%',zIndex:0}}>
