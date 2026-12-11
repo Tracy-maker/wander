@@ -3,41 +3,42 @@ import { FiCheck, FiChevronDown, FiRepeat } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
 import { convertAmount, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
+import type { RateSnapshot } from '../../utils/exchangeRates.mjs';
 import './Currency.css';
 
 const names = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['en'], { type: 'currency' }) : null;
 const amountFormat = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 6 });
 const rateFormat = new Intl.NumberFormat('en-AU', { maximumSignificantDigits: 6 });
 const dateFormat = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
-const formatMoney = (amount, currency) => new Intl.NumberFormat('en-AU', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
+const formatMoney = (amount: number, currency: string) => new Intl.NumberFormat('en-AU', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
 const quickPairs = [['RUB', 'AUD'], ['KRW', 'AUD'], ['INR', 'AUD'], ['AUD', 'JPY'], ['USD', 'EUR']];
-const currencyName = code => names?.of(code) ?? code;
+const currencyName = (code: string) => names?.of(code) ?? code;
 const regions = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
-const searchText = new Map();
+const searchText = new Map<string | null, string>();
 for (const code of COUNTRY_CODES) {
   const currency = currencyForCountry(code);
   searchText.set(currency, (searchText.get(currency) ?? '') + ' ' + (regions?.of(code) ?? code));
 }
 
-const searchAliases = { KRW: ' Korea South Korea 한국 대한민국 韩元', INR: ' India Bharat भारत 印度卢比', RUB: ' Russia Россия 俄罗斯卢布', AUD: ' Australia 澳元 澳大利亚', JPY: ' Japan 日本 日元', CNY: ' China 中国 人民币' };
-const matchesCurrency = (code, needle) => (code + ' ' + currencyName(code) + (searchText.get(code) ?? '') + (searchAliases[code] ?? '')).toLocaleLowerCase('en').includes(needle);
+const searchAliases: Record<string,string> = { KRW: ' Korea South Korea 한국 대한민국 韩元', INR: ' India Bharat भारत 印度卢比', RUB: ' Russia Россия 俄罗斯卢布', AUD: ' Australia 澳元 澳大利亚', JPY: ' Japan 日本 日元', CNY: ' China 中国 人民币' };
+const matchesCurrency = (code: string, needle: string) => (code + ' ' + currencyName(code) + (searchText.get(code) ?? '') + (searchAliases[code] ?? '')).toLocaleLowerCase('en').includes(needle);
 
-function CurrencyPicker({ label, value, currencies, onSelect }) {
+function CurrencyPicker({ label, value, currencies, onSelect }: {label: string; value: string; currencies: string[]; onSelect: (currency: string) => void}) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const id = useId();
-  const root = useRef(null);
-  const trigger = useRef(null);
-  const search = useRef(null);
-  const firstOption = useRef(null);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const firstOption = useRef<HTMLButtonElement>(null);
   const needle = query.trim().toLocaleLowerCase('en');
   const matches = currencies.filter(code => matchesCurrency(code, needle));
 
   useEffect(() => {
     if (!open) return undefined;
     search.current?.focus();
-    function closeOutside(event) {
-      if (!root.current?.contains(event.target)) setOpen(false);
+    function closeOutside(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node | null)) setOpen(false);
     }
     document.addEventListener('pointerdown', closeOutside);
     return () => document.removeEventListener('pointerdown', closeOutside);
@@ -47,7 +48,7 @@ function CurrencyPicker({ label, value, currencies, onSelect }) {
     setOpen(false);
     trigger.current?.focus();
   }
-  function pick(code) {
+  function pick(code: string) {
     onSelect(code);
     closeAndFocus();
   }
@@ -91,7 +92,7 @@ export default function Currency() {
   const [amount, setAmount] = useState('100');
   const [pair, setPair] = useState({ from: 'USD', to: 'AUD' });
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState({ snapshot: null, failed: false });
+  const [state, setState] = useState<{snapshot: RateSnapshot | null; failed: boolean}>({ snapshot: null, failed: false });
 
   useEffect(() => {
     const controller = new AbortController();

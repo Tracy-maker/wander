@@ -1,6 +1,6 @@
 import React from "react";
 
-const WeatherImage = ({ weather }) => {
+const WeatherImage = ({ weather }: { weather?: { icon: string } | null }) => {
   if (!weather) {
     return <div>No weather data available</div>;
   }
