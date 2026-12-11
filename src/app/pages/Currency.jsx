@@ -3,6 +3,7 @@ import { FiCheck, FiChevronDown, FiRepeat } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
 import { convertAmount, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
+import { coordinate } from '../../utils/mapData.mjs';
 import './Currency.css';
 
 const names = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['en'], { type: 'currency' }) : null;
@@ -65,7 +66,7 @@ function CurrencyPicker({ label, value, currencies, onSelect }) {
     <button type="button" className="ww-currency-trigger" ref={trigger}
       aria-labelledby={id + '-label ' + id + '-value'} aria-expanded={open} aria-controls={id + '-popup'}
       onClick={() => { setQuery(''); setOpen(!open); }}>
-      <span id={id + '-value'}><strong>{value}</strong><span className="ww-currency-trigger-name"> · {currencyName(value)}</span></span>
+      <span id={id + '-value'}>{value ? <><strong>{value}</strong><span className="ww-currency-trigger-name"> · {currencyName(value)}</span></> : 'Choose currency'}</span>
       <FiChevronDown aria-hidden="true" />
     </button>
     <div className="ww-currency-popover" id={id + '-popup'} hidden={!open}>
@@ -89,7 +90,53 @@ function CurrencyPicker({ label, value, currencies, onSelect }) {
 
 export default function Currency() {
   const [amount, setAmount] = useState('100');
-  const [pair, setPair] = useState({ from: 'USD', to: 'AUD' });
+  const [pair, setPair] = useState({ from: '', to: '' });
+  const [locating, setLocating] = useState(false);
+  const [usingLocalCurrency, setUsingLocalCurrency] = useState(false);
+  const manualTarget = useRef(false);
+
+  useEffect(() => {
+    if (!navigator.geolocation?.getCurrentPosition) return undefined;
+    const controller = new AbortController();
+    let active = true;
+    let timer;
+    const finish = () => { if (active) setLocating(false); };
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(async position => {
+      if (!active || manualTarget.current) return finish();
+      const point = coordinate(position.coords.latitude, position.coords.longitude);
+      if (!point) return finish();
+      const params = new URLSearchParams({ lat: point.lat.toFixed(3), lng: point.lng.toFixed(3) });
+      timer = window.setTimeout(() => controller.abort(), 8_000);
+      try {
+        const response = await fetch('/api/trip-location?' + params, { signal: controller.signal });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (active && !controller.signal.aborted && !manualTarget.current &&
+            data.source === 'device location' && LOCAL_CURRENCIES.includes(data.currency)) {
+          setPair(previous => ({ ...previous, to: data.currency }));
+          setUsingLocalCurrency(true);
+        }
+      } catch {
+        // The pickers still work if the local currency cannot be detected.
+      } finally {
+        window.clearTimeout(timer);
+        finish();
+      }
+    }, finish, { enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 });
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, []);
+
+  function choosePair(update) {
+    manualTarget.current = true;
+    setUsingLocalCurrency(false);
+    setLocating(false);
+    setPair(update);
+  }
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState({ snapshot: null, failed: false });
 
@@ -111,7 +158,7 @@ export default function Currency() {
   const { from, to } = pair;
   const { snapshot, failed } = state;
   const available = snapshot ? Object.keys(snapshot.rates) : LOCAL_CURRENCIES;
-  const currencies = Array.from(new Set([...available, from, to])).sort();
+  const currencies = Array.from(new Set([...available, from, to].filter(Boolean))).sort();
   const supportedPairs = snapshot ? quickPairs.filter(([left, right]) => snapshot.rates[left] && snapshot.rates[right]) : [];
   const invalidAmount = amount.trim() !== '' && readAmount(amount) === null;
   const result = snapshot && convertAmount(snapshot.rates, amount, from, to);
@@ -121,19 +168,21 @@ export default function Currency() {
     <header className="ww-heading"><div>
       <span className="ww-kicker">TRAVEL MONEY</span>
       <h1>Currency converter</h1>
-      <p>See what your money is worth in another currency before you travel.</p>
+      <p>Choose the money you have and the currency you want to get.</p>
     </div></header>
 
     <section className="ww-panel ww-currency-panel" aria-label="Currency conversion">
       <div className="ww-currency-fields">
         <label>Amount <input id="ww-currency-amount" value={amount} onChange={event => setAmount(event.target.value)}
           inputMode="decimal" maxLength={20} aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? 'ww-currency-amount-error' : undefined} /></label>
-        <CurrencyPicker label="From" value={from} currencies={currencies} onSelect={code => setPair({ from: code, to })} />
-        <button type="button" className="ww-secondary ww-currency-swap" aria-label="Swap currencies" onClick={() => setPair({ from: to, to: from })}>
+        <CurrencyPicker label="From" value={from} currencies={currencies} onSelect={code => setPair(previous => ({ ...previous, from: code }))} />
+        <button type="button" className="ww-secondary ww-currency-swap" aria-label="Swap currencies" disabled={!from || !to} onClick={() => choosePair(previous => ({ from: previous.to, to: previous.from }))}>
           <FiRepeat aria-hidden="true" />
         </button>
-        <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => setPair({ from, to: code })} />
+        <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => choosePair(previous => ({ ...previous, to: code }))} />
       </div>
+      {locating && <p className="ww-currency-meta" role="status">Looking up your local currency…</p>}
+      {usingLocalCurrency && <p className="ww-currency-meta">To is set to your local currency. You can change it.</p>}
       {invalidAmount && <p id="ww-currency-amount-error" className="ww-currency-error">Enter a positive amount or zero, without commas.</p>}
 
       <div className="ww-currency-result" role="status" aria-live="polite" aria-atomic="true">
@@ -143,6 +192,7 @@ export default function Currency() {
           <span>1 {from} ≈ {rateFormat.format(result.rate)} {to}</span>
         </> : failed ? <p>Exchange rates are temporarily unavailable.</p>
           : !snapshot ? <p>Checking the latest available rates…</p>
+          : !from || !to ? <p>{!from && !to ? 'Choose two currencies to see an estimate.' : !from ? 'Choose the currency you have.' : 'Choose the currency you want to get.'}</p>
           : amount.trim() === '' || invalidAmount ? <p>Enter an amount to see the estimate.</p>
           : <p>No rate is available for {from} to {to}. Please choose another currency.</p>}
       </div>
@@ -152,7 +202,7 @@ export default function Currency() {
       {snapshot && <p className="ww-currency-meta">{stale ? 'Older rate. Last updated' : 'Rates updated'}: {dateFormat.format(snapshot.updated)} UTC.</p>}
 
       {supportedPairs.length > 0 && <div className="ww-currency-pairs"><span>Quick picks</span>{supportedPairs.map(([left, right]) =>
-        <button className="ww-secondary" type="button" key={left + right} onClick={() => setPair({ from: left, to: right })}>{left} to {right}</button>
+        <button className="ww-secondary" type="button" key={left + right} onClick={() => choosePair({ from: left, to: right })}>{left} to {right}</button>
       )}</div>}
     </section>
 

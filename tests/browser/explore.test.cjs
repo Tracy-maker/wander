@@ -26,8 +26,15 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   await page.goto(base+'/attractions');
   const list=page.getByRole('region',{name:'Nearby places'});
   const heading=name=>list.getByRole('heading',{name,exact:true});
-  await heading('Example park').waitFor();assert.equal(chosen.has('category'),false);
-  assert.ok(await page.getByText('Melbourne (example)',{exact:false}).isVisible());
+  await page.getByText('Location permission denied. Search for a city to explore.',{exact:true}).waitFor();
+  assert.equal(chosen,undefined);
+  assert.equal(await page.getByText('Melbourne (example)',{exact:false}).count(),0);
+  assert.equal(await list.count(),0);
+  await page.getByLabel('City or coordinates').fill('48.8566, 2.3522');
+  await page.getByRole('button',{name:'Search',exact:true}).click();
+  await heading('Example park').waitFor();
+  assert.equal(chosen.get('lat'),'48.8566');
+  assert.equal(chosen.has('category'),false);
   const type=page.getByLabel('Place type',{exact:true});
   const filters=page.getByRole('button',{name:'Filters',exact:true});
   const supermarket=page.getByRole('button',{name:'Supermarkets',exact:true});
@@ -93,8 +100,44 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   assert.equal(await page.getByLabel('Distance radius').isVisible(),false);
   if(width<651)assert.equal(await type.isVisible(),false);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  chosen=undefined;
   await page.goto(base+'/attractions?view=food');
+  await page.getByText('Location permission denied. Search for a city to explore.',{exact:true}).waitFor();
+  assert.equal(chosen,undefined);
+  await page.getByLabel('City or coordinates').fill('1.3521, 103.8198');
+  await page.getByRole('button',{name:'Search',exact:true}).click();
   await heading('Example restaurant').waitFor();
+  assert.equal(chosen.get('lat'),'1.3521');
   assert.equal(chosen.get('type'),'restaurants');
+ }finally{await browser.close();}
+});
+
+for(const manual of [false,true])test('Explore '+(manual?'keeps a manual city when location responds late':'starts results at the granted location'),async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage();
+  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:ok=>{window.resolveExploreLocation=()=>ok({coords:{latitude:35.6812,longitude:139.7671}});}}}));
+  const requests=[];
+  await page.route('**/*',route=>{
+   const u=new URL(route.request().url());
+   if(u.pathname==='/api/discover'){
+    requests.push(u.searchParams.get('lat'));
+    return route.fulfill({json:{places:[{id:'located-park',name:'Located test park',latitude:Number(u.searchParams.get('lat')),longitude:Number(u.searchParams.get('lng')),kind:'park',rating:null}]}});
+   }
+   return u.origin===new URL(base).origin?route.continue():route.abort();
+  });
+  await page.goto(base+'/attractions');
+  await page.waitForFunction(()=>document.querySelector('.ww-discovery-area-name')?.textContent.includes('Finding your location…'));
+  assert.deepEqual(requests,[]);
+  if(manual){
+   await page.getByLabel('City or coordinates').fill('48.8566, 2.3522');
+   await page.getByRole('button',{name:'Search',exact:true}).click();
+   await page.waitForFunction(()=>document.querySelector('.ww-discovery-area-name')?.textContent.includes('48.8566'));
+  }
+  await page.evaluate(()=>window.resolveExploreLocation());
+  await page.getByRole('heading',{name:'Located test park',exact:true}).waitFor();
+  assert.deepEqual(requests,[manual?'48.8566':'35.6812']);
+  if(manual)assert.match(await page.locator('.ww-discovery-area-name').textContent(),/48\.8566/);
+  else assert.match(await page.locator('.ww-discovery-area-name').textContent(),/Current location/);
  }finally{await browser.close();}
 });

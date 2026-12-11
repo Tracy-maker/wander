@@ -2,6 +2,7 @@ import {WORLD_CITIES} from './worldTime.mjs';
 import {validCity} from './cityPreferences.mjs';
 import {distanceKm} from './discovery.mjs';
 import {COUNTRY_CODES} from './tripCurrency.mjs';
+import {coordinate} from './mapData.mjs';
 const extra=[
  ['Yokohama','Asia/Tokyo',35.4437,139.6380],['Kamakura','Asia/Tokyo',35.3192,139.5467],['Osaka','Asia/Tokyo',34.6937,135.5023],['Kyoto','Asia/Tokyo',35.0116,135.7681],['Nara','Asia/Tokyo',34.6851,135.8048],['Kobe','Asia/Tokyo',34.6901,135.1956],['Nagoya','Asia/Tokyo',35.1815,136.9066],['Fukuoka','Asia/Tokyo',33.5904,130.4017],['Sapporo','Asia/Tokyo',43.0618,141.3545],
  ['Geelong','Australia/Melbourne',-38.1499,144.3617],['Bendigo','Australia/Melbourne',-36.757,144.279],['Torquay','Australia/Melbourne',-38.333,144.322],['Daylesford','Australia/Melbourne',-37.341,144.142],['Mornington','Australia/Melbourne',-38.217,145.038],['Healesville','Australia/Melbourne',-37.654,145.514],['Castlemaine','Australia/Melbourne',-37.065,144.218],['Ballarat','Australia/Melbourne',-37.5622,143.8503],['Wollongong','Australia/Sydney',-34.4278,150.8931],['Newcastle','Australia/Sydney',-32.9283,151.7817],['Brisbane','Australia/Brisbane',-27.4698,153.0251],['Gold Coast','Australia/Brisbane',-28.0167,153.4000],['Perth','Australia/Perth',-31.9523,115.8613],['Fremantle','Australia/Perth',-32.0569,115.7439],['Adelaide','Australia/Adelaide',-34.9285,138.6007],['Hobart','Australia/Hobart',-42.8821,147.3272],['Darwin','Australia/Darwin',-12.4634,130.8456],
@@ -37,3 +38,10 @@ export async function fetchEvents(city,from,to,signal){const params=new URLSearc
 export function mergeNearbyCities(city,remote=[]){if(!city)return [];const known=nearbyCities(city),seen=new Set(known.map(c=>c.name.split(',')[0].toLowerCase()));const other=remote.map(normalizeEventCity).filter(c=>{if(!c||distanceKm(city,c)<=8||distanceKm(city,c)>180||seen.has(c.name.split(',')[0].toLowerCase()))return false;seen.add(c.name.split(',')[0].toLowerCase());return true;}).sort((a,b)=>distanceKm(city,a)-distanceKm(city,b));return [...known,...other].slice(0,16);}
 export async function fetchNearbyCities(city,signal){const p=new URLSearchParams({mode:'nearby',lat:city.lat,lng:city.lng,zone:city.zone});const r=await fetch('/api/city-guide?'+p,{signal});if(!r.ok)throw Error('City suggestions unavailable');const data=await r.json();return Array.isArray(data.cities)?data.cities:[];}
 export async function fetchCityAttractions(city,signal){const p=new URLSearchParams({mode:'attractions',lat:city.lat,lng:city.lng,city:city.name});const r=await fetch('/api/city-guide?'+p,{signal});if(!r.ok)throw Error('Attractions unavailable');const data=await r.json();if(!Array.isArray(data.places))throw Error('Invalid attraction data');return data.places;}
+
+export async function fetchLocalEventCity(position,signal,fetchImpl=fetch){
+ const point=coordinate(position?.latitude,position?.longitude);if(!point)return null;
+ const params=new URLSearchParams({mode:'local',lat:point.lat.toFixed(2),lng:point.lng.toFixed(2)});
+ const res=await fetchImpl('/api/city-guide?'+params,{signal});if(!res.ok)throw Error('City lookup unavailable.');
+ return normalizeEventCity((await res.json()).city);
+}

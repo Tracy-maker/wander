@@ -8,7 +8,7 @@ export const CITY_STORAGE = 'wanderwhiz.clock.preferences.v1';
 const DEFAULT_FAVORITES = ['London', 'Tokyo', 'New York'];
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 
-export const cityKey = c => c.zone + ':' + Number(c.lat).toFixed(2) + ':' + Number(c.lng).toFixed(2);
+export const cityKey = c => c ? c.zone + ':' + Number(c.lat).toFixed(2) + ':' + Number(c.lng).toFixed(2) : null;
 
 export function validCity(city) {
   if (!city || typeof city.name !== 'string' || !city.name.trim() ||
@@ -33,12 +33,10 @@ function excludeCity(cities, city) {
   return cities.filter(candidate => cityKey(candidate) !== key);
 }
 
-export function defaultPreferences(zone) {
-  const home = WORLD_CITIES.find(city => city.zone === zone) ||
-    WORLD_CITIES.find(city => city.name === 'Melbourne');
+export function defaultPreferences() {
   const favorites = DEFAULT_FAVORITES.map(name => WORLD_CITIES.find(city => city.name === name));
-
-  return { home, favorites: excludeCity(favorites, home) };
+  // A time zone tells us the device's local time, not its coordinates or city.
+  return { home: null, favorites };
 }
 
 function sanitizeFavorites(rawFavorites, home) {
@@ -57,9 +55,9 @@ function sanitizeFavorites(rawFavorites, home) {
   return favorites;
 }
 
-export function sanitizePreferences(value, zone) {
-  const fallback = defaultPreferences(zone);
-  const home = validCity(value?.home) || fallback.home;
+export function sanitizePreferences(value) {
+  const fallback = defaultPreferences();
+  const home = validCity(value?.home);
   const favorites = Array.isArray(value?.favorites)
     ? sanitizeFavorites(value.favorites, home)
     : excludeCity(fallback.favorites, home);
@@ -68,6 +66,7 @@ export function sanitizePreferences(value, zone) {
 }
 
 export function updatePreferences(preferences, rawCity, action) {
+  if (action === 'local') return { ...preferences, home: null };
   const city = validCity(rawCity);
   if (!city) return preferences;
 

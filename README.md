@@ -22,6 +22,18 @@ WanderWhiz is a travel-planning beta for independent travellers. Find something 
 
 WanderWhiz grew out of the original travel project in this repository. It was designed and iterated through user flows, business rules and browser testing, with AI-assisted implementation. It is a portfolio project and public beta, not a booking or payment service.
 
+
+### Where results come from
+
+| Feature | Default when no destination is chosen | When the traveller chooses another destination |
+| --- | --- | --- |
+| Explore, Weather, Events | Use the device’s location only with permission. If no location is available, ask for a city; never silently load a sample city. | Use that selection even if a location request finishes later. |
+| World Clock | Show the device’s local time zone without guessing a city. | Keep an explicitly chosen home city and saved favourites. |
+| Currency | A permitted location can suggest the **to** currency. Start with no assumed **from** currency. | Both currencies are editable. Do not infer nationality or overwrite a manual choice. |
+| My Trip and Pip | My Trip uses the destination supplied for the plan. For nearby requests, use an authorized location or ask for a city. | An explicitly requested destination takes priority. Visiting a destination in Explore does not change the user’s physical location, saved trips or unrelated pages. |
+
+Provider coverage varies. For example, a Melbourne-specific event feed contributes only to searches in its covered area; it does not make Melbourne anyone’s default.
+
 ## Release status
 
 The [live site](https://wander-liard.vercel.app/) is the source of truth for what is available to travellers. A GitHub merge or a preview does not mean the live site has switched versions. The searchable From/To menus and the dockside guide shortcut are tracked in [PR #83](https://github.com/Tracy-maker/wander/pull/83). The illustrated exchange pavilion is a separate [preview change](https://github.com/Tracy-maker/wander/pull/84), not a required island stop.
