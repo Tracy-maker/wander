@@ -24,7 +24,20 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   const list=page.getByRole('region',{name:'Nearby places'});
   const heading=name=>list.getByRole('heading',{name,exact:true});
   await heading('Example park').waitFor();assert.equal(chosen.has('category'),false);
-  await page.getByRole('button',{name:'Museums & galleries'}).click();
+  assert.ok(await page.getByText('Melbourne (example)',{exact:false}).isVisible());
+  const type=page.getByLabel('Place type',{exact:true});
+  const filters=page.getByRole('button',{name:'Filters',exact:true});
+  const supermarket=page.getByRole('button',{name:'Supermarkets',exact:true});
+  await supermarket.click();await heading('Example supermarket').waitFor();
+  assert.equal(chosen.get('category'),'groceries');
+  if(width<651){
+   assert.equal(await type.isVisible(),false);
+  }
+  assert.equal(await page.getByLabel('Distance radius').isVisible(),false);
+  await filters.click();
+  assert.equal(await filters.getAttribute('aria-expanded'),'true');
+  await page.getByRole('button',{name:'Sightseeing',exact:true}).click();
+  await type.selectOption('culture');
   await heading('Example gallery').waitFor();assert.equal(chosen.get('category'),'culture');
   await page.getByRole('button',{name:'Travel essentials'}).click();
   await heading('Example supermarket').waitFor();assert.equal(chosen.get('category'),'groceries');
@@ -35,26 +48,29 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   await page.getByLabel('City or coordinates').fill('35.6762, 139.6503');
   await page.getByRole('button',{name:'Search',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.ww-discovery-area-name')?.textContent.includes('139.6503'));
-  await page.getByRole('button',{name:'Petrol stations'}).click();
+  await type.selectOption('fuel');
   await heading('Example fuel').waitFor();assert.equal(chosen.get('lat'),'35.6762');
-  await page.getByRole('button',{name:'Shopping centres'}).click();
+  await type.selectOption('malls');
   await heading('Example shopping centre').waitFor();assert.equal(chosen.get('category'),'malls');
   assert.equal(await heading('Example supermarket').count(),0);
   await page.getByRole('button',{name:'Transport',exact:true}).click();
   await heading('Example train station').waitFor();assert.equal(chosen.get('category'),'transit');
   assert.equal(chosen.get('lat'),'35.6762');
-  await page.getByRole('button',{name:'Bus stations & stops'}).click();
+  await type.selectOption('bus');
   await heading('Example bus stop').waitFor();assert.equal(chosen.get('category'),'bus');
   assert.equal(await heading('Example train station').count(),0);
   await page.getByRole('button',{name:'Travel essentials'}).click();
-  await page.getByRole('button',{name:'Police stations'}).click();
+  await type.selectOption('police');
   await heading('Example police station').waitFor();assert.equal(chosen.get('category'),'police');
-  await page.getByRole('button',{name:'Public toilets'}).click();
+  await type.selectOption('toilets');
   await list.getByText('None found in this area.',{exact:false}).waitFor();
-  await page.getByRole('button',{name:'Pharmacies'}).click();
+  await type.selectOption('pharmacies');
   await list.getByRole('alert').getByRole('button',{name:'Retry search'}).waitFor();
   await page.getByRole('button',{name:'Sightseeing'}).click();
   await heading('Example park').waitFor();assert.equal(chosen.has('category'),false);
+  await filters.click();
+  assert.equal(await page.getByLabel('Distance radius').isVisible(),false);
+  if(width<651)assert.equal(await type.isVisible(),false);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }finally{await browser.close();}
 });
