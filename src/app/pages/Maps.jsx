@@ -155,7 +155,7 @@ export default function Maps({mode='restaurants'}) {
     ++geoRequest.current;locationNameRequest.current?.abort();setLocating(false);setLocationStatus('');
     setSearching(true);setCityError('');setCities([]);
     const timer=setTimeout(()=>c.abort('timeout'),12000);
-    try{const result=await searchCities(query,c.signal);if(cityRequest.current!==c || c.signal.aborted)return;if(result.length===1)chooseCity(result[0]);else if(result.length)setCities(result);else setCityError('No city found. Try another city name.');}
+    try{const result=await searchCities(query,c.signal);if(cityRequest.current!==c || c.signal.aborted)return;if(result.length===1&&!result[0].suggestion)chooseCity(result[0]);else if(result.length)setCities(result);else setCityError('No city found. Try another city name.');}
     catch(e){if(cityRequest.current===c && (!c.signal.aborted || c.signal.reason==='timeout'))setCityError(c.signal.reason==='timeout'?'City search is taking longer than usual. Try again.':'We couldn’t find that city right now. Please try again.');}
     finally{clearTimeout(timer);if(cityRequest.current===c)setSearching(false);}
   }

@@ -197,3 +197,18 @@ for(const width of [390,1280])test('Explore pages are compact and update only fo
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }finally{await browser.close();}
 });
+
+test('Explore suggests Melbourne, Australia for melborne even when location is denied',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage();
+ await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_ok,fail)=>fail({code:1})},configurable:true}));
+ await page.route('https://geocoding-api.open-meteo.com/**',r=>r.fulfill({json:{results:[{name:'Melborne',admin1:'Alabama',country:'United States',latitude:33.3,longitude:-86.7}]}}));
+ await page.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
+ await page.goto(base+'/attractions');
+ await page.getByLabel('City or coordinates').fill('melborne');
+ await page.getByRole('button',{name:'Search',exact:true}).click();
+ const australia=page.getByRole('button',{name:'Melbourne, Australia',exact:true});
+ await australia.waitFor();
+ await australia.click();
+ await page.getByText(/Map area: Melbourne, Australia/).waitFor();
+});

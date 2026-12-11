@@ -172,16 +172,16 @@ test('a manual target wins if the location currency comes back late', async () =
     await page.route('**/api/trip-location*', async route => {
       releaseLocation();
       await blocked;
-      return route.fulfill({ json: { country: 'JP', currency: 'JPY', source: 'device location' } });
+      return route.fulfill({ json: { country: 'JP', currency: 'JPY', source: 'device location' } }).catch(()=>{});
     });
     await page.goto(base + '/currency');
     await requested;
     await page.getByRole('button', { name: 'To Choose currency' }).click();
     await page.getByRole('searchbox', { name: 'Search to currencies' }).fill('EUR');
+    const cancelled = page.waitForEvent('requestfailed',{predicate:req=>req.url().includes('/api/trip-location')});
     await page.getByRole('button', { name: /^EUR/ }).click();
-    const received = page.waitForResponse(response => response.url().includes('/api/trip-location'));
+    await cancelled;
     resumeResponse();
-    await (await received).finished();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await page.getByRole('button', { name: /^To EUR/ }).count(), 1);
     assert.equal(await page.getByRole('button', { name: 'From Choose currency' }).count(), 1);
