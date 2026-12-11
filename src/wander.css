@@ -324,3 +324,24 @@
   .ww-page .ww-explore-place-type select,.ww-page :is(button.ww-explore-shortcut,button.ww-explore-filter-toggle){min-height:44px}
   .ww-explore-toolbar .ww-discovery-filters{width:100%}
 }
+
+/* Explore keeps the active results and map together rather than a scrolling map rail. */
+.ww-nearby-heading{display:grid;gap:2px;margin-bottom:8px}
+.ww-nearby-count{margin:0;color:var(--ww-muted);font-size:13px}
+.ww-explore-paged .ww-explore-map{position:static}
+.ww-explore-paged .ww-place-list{padding:12px}
+.ww-explore-paged .ww-place-list article.ww-discovery-card{gap:5px;padding:9px;margin:0 0 6px}
+.ww-explore-paged .ww-place-list article.ww-discovery-card:last-child{margin-bottom:0}
+.ww-explore-paged .ww-nearby-pagination{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;margin-bottom:8px;font-size:13px;text-align:center}
+.ww-nearby-pagination button{min-height:42px;padding:5px 10px;border:1px solid var(--ww-line);border-radius:8px;background:#f8faf7;color:var(--ww-teal)}
+.ww-nearby-pagination button[aria-disabled=true]{opacity:.5;cursor:not-allowed}
+.ww-nearby-pagination button:not([aria-disabled=true]):hover{background:#e9f2ec}
+.ww-explore-paged .ww-nearby-summary{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;min-width:0}
+.ww-explore-paged .ww-nearby-text{display:grid;min-width:0;gap:2px}
+.ww-explore-paged .ww-nearby-kind{color:var(--ww-muted);font-size:12px;text-transform:capitalize}
+.ww-explore-paged .ww-nearby-summary .ww-guide-photo{width:70px;max-width:24%;min-width:0;flex:none;margin:0}
+.ww-explore-paged .ww-place-list article.ww-discovery-card .ww-guide-photo img{aspect-ratio:1.35}
+.ww-explore-paged .ww-nearby-summary figcaption{font-size:9px;overflow-wrap:anywhere;line-height:1.2}
+.ww-explore-paged .ww-nearby-text .ww-food-address{margin:0}
+.ww-explore-paged .ww-place-list article .ww-card-action-row{margin-top:0}
+.ww-explore-paged .ww-nearby-hours{text-transform:none}

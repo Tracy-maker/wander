@@ -141,3 +141,53 @@ for(const manual of [false,true])test('Explore '+(manual?'keeps a manual city wh
   else assert.match(await page.locator('.ww-discovery-area-name').textContent(),/Current location/);
  }finally{await browser.close();}
 });
+
+for(const width of [390,1280])test('Explore pages are compact and update only four pins without repeating the search at '+width,async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width,height:950}});
+  let searches=0;
+  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:(_ok,err)=>err({code:1})}}));
+  await page.route('**/*',async route=>{
+   const u=new URL(route.request().url());
+   if(u.pathname==='/api/discover'){
+    searches+=1;
+    const groceries=u.searchParams.get('category')==='groceries';
+    const places=Array.from({length:groceries?25:5},(_,i)=>({id:'place-'+i,name:(groceries?'Market ':'Sight ')+String(i+1).padStart(2,'0'),latitude:48.8566+i*.00015,longitude:2.3522+i*.00025,kind:groceries?'supermarket':'park',rating:null}));
+    return route.fulfill({json:{places}});
+   }
+   return u.origin===new URL(base).origin?route.continue():route.abort();
+  });
+  await page.goto(base+'/attractions');
+  await page.getByLabel('City or coordinates').fill('48.8566, 2.3522');
+  await page.getByRole('button',{name:'Search',exact:true}).click();
+  await page.getByText('5 matching places',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Supermarkets',exact:true}).click();
+  const results=page.getByRole('region',{name:'Nearby places'});
+  const nav=results.getByRole('navigation',{name:'Place results pages'});
+  const next=nav.getByRole('button',{name:'Next',exact:true}),previous=nav.getByRole('button',{name:'Previous',exact:true});
+  await results.getByText('25 matching places',{exact:true}).waitFor();
+  assert.equal(await results.locator('article').count(),4);
+  assert.equal(await previous.getAttribute('aria-disabled'),'true');
+  const map=page.locator('.ww-explore-map');
+  assert.equal(await map.evaluate(el=>getComputedStyle(el).position),'static');
+  if(width>1023)assert.ok(Math.abs((await map.boundingBox()).y-(await results.boundingBox()).y)<2);
+  await next.click();
+  await results.getByRole('heading',{name:'Market 05',exact:true}).waitFor();
+  assert.equal(await map.locator('.leaflet-interactive.leaflet-zoom-animated, path.leaflet-interactive').count(),4);
+  assert.equal(await results.getByRole('heading',{name:'Market 01',exact:true}).count(),0);
+  await nav.getByText('Page 2 of 7',{exact:true}).waitFor();
+  for(let i=0;i<5;i++)await next.click();
+  await results.getByRole('heading',{name:'Market 25',exact:true}).waitFor();
+  assert.equal(await results.locator('article').count(),1);
+  assert.equal(await next.getAttribute('aria-disabled'),'true');
+  assert.equal(searches,2);
+  await previous.click();
+  await nav.getByText('Page 6 of 7',{exact:true}).waitFor();
+  if(width<651)await page.getByRole('button',{name:'Filters',exact:true}).click();
+  await page.getByRole('button',{name:'Sightseeing',exact:true}).click();
+  await results.getByRole('heading',{name:'Sight 01',exact:true}).waitFor();
+  await nav.getByText('Page 1 of 2',{exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ }finally{await browser.close();}
+});

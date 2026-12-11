@@ -20,12 +20,14 @@ const TAGS={
  laundry:[['shop','laundry']],cash:[['amenity','atm']]
 };
 const fallback={toilets:'Public toilet',parking:'Public parking',cash:'ATM',fuel:'Petrol station',pharmacies:'Pharmacy',laundry:'Laundromat',water:'Drinking water',charging:'EV charging station'};
+const CATEGORY_RESULTS_LIMIT=120;
+const PHOTON_RESULTS_LIMIT=50;
 const restricted=['private','no','customers','permit','residents'];
 export function exploreQuery(point,radius,category){
  if(!coordinate(point?.lat,point?.lng)||!Number.isInteger(radius)||radius<1||radius>50||!isExploreCategory(category))throw Error('Invalid category search.');
  const around='(around:'+radius*1000+','+point.lat+','+point.lng+');';
  const access='["access"!~"^('+restricted.join('|')+')$"]["disused"!="yes"]["abandoned"!="yes"]';
- const named=Object.hasOwn(fallback,category)?'':'["name"]';
+ const named=Object.hasOwn(fallback,category)||category==='groceries'?'':'["name"]';
  return '[out:json][timeout:6][maxsize:67108864];('+TAGS[category].map(([key,values])=>'nwr["'+key+'"~"^('+values+')$"]'+access+named+around).join('')+');out center;';
 }
 export function normalizeExplore(data,point,radius,category){
@@ -34,11 +36,26 @@ export function normalizeExplore(data,point,radius,category){
   const tags=row?.tags;
   if(!tags||restricted.includes(tags.access)||tags.disused==='yes'||tags.abandoned==='yes')return [];
   const match=TAGS[category].find(([key,values])=>values.split('|').includes(tags[key]));
-  const name=tags.name||tags.brand||tags.operator||fallback[category];
+  const name=[tags.name,tags.brand,tags.operator,fallback[category]].find(v=>typeof v==='string'&&v.trim())?.trim();
   return match&&name?[{...row,tags:{...tags,name,amenity:tags[match[0]]}}]:[];
  });
- return normalizeOsm({elements:result}).map(p=>({...p,distance:distanceKm(point,p)}))
-  .filter(p=>p.distance<=radius).sort((a,b)=>a.distance-b.distance||a.name.localeCompare(b.name)).slice(0,60);
+ const distanceOrder=(a,b)=>a.distance-b.distance||a.name.localeCompare(b.name);
+ const ranked=normalizeOsm({elements:result}).map(p=>({...p,distance:distanceKm(point,p)}))
+  .filter(p=>p.distance<=radius).sort(distanceOrder);
+ // Convenience-store density should not crowd real supermarkets out of a bounded response.
+ if(category==='groceries'){
+  const picked=[];
+  const fill=kind=>{
+   for(const place of ranked){
+    if(picked.length===CATEGORY_RESULTS_LIMIT)break;
+    if(place.kind!==kind||picked.some(other=>other.id===place.id||(other.kind===kind&&other.name.toLowerCase()===place.name.toLowerCase()&&other.id.split('/')[0]!==place.id.split('/')[0]&&distanceKm({lat:place.latitude,lng:place.longitude},other)<=.035)))continue;
+    picked.push(place);
+   }
+  };
+  fill('supermarket');fill('convenience');
+  return picked.sort(distanceOrder);
+ }
+ return ranked.slice(0,CATEGORY_RESULTS_LIMIT);
 }
 // Reuse the existing low-volume Photon provider when OpenStreetMap's query
 // service is unavailable. Only exact OSM tag matches may become map pins.
@@ -47,7 +64,7 @@ async function photonExplore(point,radius,category,fetcher,headers){
  if(process.env.PHOTON_DISABLED==='true')return [];
  const now=Date.now();if(now-lastPhotonRequest<1000)return [];
  lastPhotonRequest=now;
- const params=new URLSearchParams({lat:point.lat,lon:point.lng,radius,limit:30});
+ const params=new URLSearchParams({lat:point.lat,lon:point.lng,radius,limit:PHOTON_RESULTS_LIMIT,dedupe:0});
  for(const [key,values] of TAGS[category])for(const value of values.split('|'))params.append('osm_tag',key+':'+value);
  const response=await fetcher('https://photon.komoot.io/reverse?'+params,{headers,signal:AbortSignal.timeout(4500)});
  if(!response.ok)return [];
