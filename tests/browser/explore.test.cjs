@@ -14,8 +14,11 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
    if(u.pathname==='/api/discover'){
     chosen=u.searchParams;
     const category=chosen.get('category')||'';
+    if(chosen.get('type')==='restaurants'){
+     return route.fulfill({json:{places:[{id:'food-fixture',name:'Example restaurant',latitude:Number(chosen.get('lat')),longitude:Number(chosen.get('lng')),kind:'restaurant',cuisine:['Italian'],rating:4.5}]}});
+    }
     if(category==='pharmacies')return route.fulfill({status:503,json:{message:'Unavailable'}});
-    const name={'':'Example park',culture:'Example gallery',groceries:'Example supermarket',malls:'Example shopping centre',transit:'Example train station',bus:'Example bus stop',police:'Example police station',fuel:'Example fuel'}[category];
+    const name={'':'Example park',culture:'Example gallery',groceries:'Example supermarket',malls:'Example shopping centre',lodging:'Example guesthouse',transit:'Example train station',bus:'Example bus stop',police:'Example police station',fuel:'Example fuel'}[category];
     return route.fulfill({json:{places:name?[{id:category||'park',name,latitude:Number(chosen.get('lat')),longitude:Number(chosen.get('lng')),kind:category||'park',rating:null}]:[]}});
    }
    return u.origin===new URL(base).origin?route.continue():route.abort();
@@ -64,6 +67,20 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   await heading('Example bus stop').waitFor();assert.equal(chosen.get('category'),'bus');
   assert.equal(await heading('Example train station').count(),0);
   await page.getByRole('button',{name:'Travel essentials'}).click();
+  await type.selectOption('lodging');
+  await heading('Example guesthouse').waitFor();
+  assert.equal(chosen.get('type'),'attractions');assert.equal(chosen.get('category'),'lodging');
+  await page.getByRole('button',{name:'Food & drink',exact:true}).click();
+  await heading('Example restaurant').waitFor();
+  assert.equal(chosen.get('type'),'restaurants');assert.equal(chosen.has('category'),false);
+  assert.equal(chosen.get('lat'),'35.6762');assert.equal(await heading('Example guesthouse').count(),0);
+  await page.getByLabel('Cuisine',{exact:true}).selectOption('italian');
+  await page.waitForFunction(()=>new URLSearchParams(location.search).get('view')==='food');
+  await heading('Example restaurant').waitFor();assert.equal(chosen.get('cuisine'),'italian');
+  await page.getByLabel('Sort by').selectOption('distance');
+  await page.getByRole('button',{name:'Travel essentials'}).click();
+  await heading('Example supermarket').waitFor();
+  assert.equal(chosen.get('cuisine'),'');
   await type.selectOption('police');
   await heading('Example police station').waitFor();assert.equal(chosen.get('category'),'police');
   await type.selectOption('toilets');
@@ -76,5 +93,8 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   assert.equal(await page.getByLabel('Distance radius').isVisible(),false);
   if(width<651)assert.equal(await type.isVisible(),false);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.goto(base+'/attractions?view=food');
+  await heading('Example restaurant').waitFor();
+  assert.equal(chosen.get('type'),'restaurants');
  }finally{await browser.close();}
 });

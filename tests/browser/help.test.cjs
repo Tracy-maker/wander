@@ -12,7 +12,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   fs.mkdirSync('test-reports/screenshots',{recursive:true});
   const actions=page.locator('.ww-home-actions');
   const explore=actions.getByRole('link',{name:/Start exploring/}), guide=actions.getByRole('link',{name:'Quick start guide',exact:true});
-  assert.equal(await explore.getAttribute('href'),'/maps');
+  assert.equal(await explore.getAttribute('href'),'/attractions');
   assert.equal(await guide.getAttribute('href'),'/help');
   const [first,second]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
   assert.ok(second.x>first.x+first.width&&Math.abs(first.y-second.y)<4);
@@ -287,7 +287,7 @@ test('the grouped footer keeps every existing link and uses one font size on mob
   for(const width of [390,1280]){
    await page.setViewportSize({width,height:840});await page.goto(base);
    const footer=page.getByRole('contentinfo'),nav=footer.getByRole('navigation',{name:'Footer navigation'});
-   assert.deepEqual(await nav.getByRole('link').allTextContents(),['Weather','Food','Explore','Events','World clock','My trip','Quick start']);
+   assert.deepEqual(await nav.getByRole('link').allTextContents(),['Weather','Explore','Events','World clock','My trip','Quick start']);
    await footer.getByRole('link',{name:/Open-Meteo/}).waitFor();
    await footer.getByRole('link',{name:/OpenStreetMap/}).waitFor();
    const sizes=await footer.locator('strong,p,a').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).fontSize));
@@ -304,8 +304,10 @@ test('Quick Start offers a direct tool guide without starting the trail',async()
   await page.goto(base+'/help');
   await page.getByRole('button',{name:'Skip to the tool guide'}).click();
   await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Explore',exact:true}).click();
-  await page.getByText(/Choose Sightseeing, Travel essentials or Transport/).waitFor();
+  await page.getByText(/Choose Sightseeing, Travel essentials, Transport or Food/).waitFor();
   assert.equal(await page.getByRole('link',{name:'Open Explore',exact:true}).getAttribute('href'),'/attractions');
+  await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Food',exact:true}).click();
+  assert.equal(await page.getByRole('link',{name:'Find food in Explore',exact:true}).getAttribute('href'),'/attractions?view=food');
   assert.equal(await page.locator('.ww-scene-field').count(),0);
   assert.equal(await page.locator('#guide-tools').evaluate(el=>el.open),true);
   await page.getByRole('heading',{name:'Start at the dock'}).waitFor();

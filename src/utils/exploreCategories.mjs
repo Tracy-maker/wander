@@ -1,4 +1,4 @@
-export const EXPLORE_GROUPS=[['sights','Sightseeing'],['essentials','Travel essentials'],['transport','Transport']];
+export const EXPLORE_GROUPS=[['sights','Sightseeing'],['essentials','Travel essentials'],['transport','Transport'],['food','Food & drink']];
 export const EXPLORE_CATEGORIES={
  sights:[['','All sights'],['nature','Parks & nature'],['culture','Museums & galleries'],['landmarks','Landmarks & viewpoints'],['beaches','Beaches'],['family','Family outings']],
  essentials:[['groceries','Supermarkets'],['malls','Shopping centres'],['lodging','Accommodation'],['markets','Markets'],['toilets','Public toilets'],['pharmacies','Pharmacies'],['medical','Hospitals & clinics'],['police','Police stations'],['water','Drinking water'],['fuel','Petrol stations'],['parking','Public parking'],['laundry','Laundromats'],['cash','ATMs']],

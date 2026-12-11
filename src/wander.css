@@ -313,7 +313,7 @@
 @media(min-width:1050px){
   .ww-explore .ww-discovery-toolbar.ww-explore-toolbar{gap:9px;padding:12px 22px}
 }
-@media(max-width:760px){
+@media(max-width:900px){
   .ww-explore-controls{flex-wrap:wrap;gap:7px}
   .ww-explore-controls:not(.is-open) .ww-explore-browse{display:none}
   .ww-explore-current{display:block;flex:1 1 80px;min-width:0;font-size:.82rem;line-height:1.25;color:var(--ww-muted)}
