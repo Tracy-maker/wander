@@ -31,14 +31,39 @@ export function normalizeExplore(data,point,radius,category){
  return normalizeOsm({elements:result}).map(p=>({...p,distance:distanceKm(point,p)}))
   .filter(p=>p.distance<=radius).sort((a,b)=>a.distance-b.distance||a.name.localeCompare(b.name)).slice(0,60);
 }
+// Reuse the existing low-volume Photon provider when OpenStreetMap's query
+// service is unavailable. Only exact OSM tag matches may become map pins.
+let lastPhotonRequest=0;
+async function photonExplore(point,radius,category,fetcher,headers){
+ if(process.env.PHOTON_DISABLED==='true')return [];
+ const now=Date.now();if(now-lastPhotonRequest<1000)return [];
+ lastPhotonRequest=now;
+ const params=new URLSearchParams({lat:point.lat,lon:point.lng,radius,limit:30});
+ for(const [key,values] of TAGS[category])for(const value of values.split('|'))params.append('osm_tag',key+':'+value);
+ const response=await fetcher('https://photon.komoot.io/reverse?'+params,{headers,signal:AbortSignal.timeout(4500)});
+ if(!response.ok)return [];
+ const data=await response.json();
+ if(!Array.isArray(data?.features))return [];
+ const elements=data.features.flatMap(f=>{
+  const p=f.properties||{},g=f.geometry;
+  const type=({N:'node',W:'way',R:'relation'})[p.osm_type];
+  if(g?.type!=='Point'||!Array.isArray(g.coordinates)||!type||!Number.isFinite(Number(p.osm_id)))return [];
+  const [lon,lat]=g.coordinates;
+  return [{type,id:p.osm_id,lat,lon,tags:{[p.osm_key]:p.osm_value,name:p.name,'addr:housenumber':p.housenumber,'addr:street':p.street,'addr:city':p.city}}];
+ });
+ return normalizeExplore({elements},point,radius,category).map(p=>({...p,source:'OpenStreetMap · Photon search'}));
+}
+
 export async function searchExploreCategory(point,radius,category,fetcher=fetch){
  const query=exploreQuery(point,radius,category);
- for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter']){
-  try{
-   const params=new URLSearchParams({data:query});
-   const r=await fetcher(endpoint+'?'+params,{headers:{'User-Agent':'WanderWhiz/1.0 (https://wander-liard.vercel.app)'},signal:AbortSignal.timeout(7500)});
-   if(r.ok)return normalizeExplore(await r.json(),point,radius,category);
-  }catch{}
- }
+ const headers={'User-Agent':'WanderWhiz/1.0 (low-volume travel search; https://wander-liard.vercel.app)'};
+ try{
+  const r=await fetcher('https://overpass.private.coffee/api/interpreter?'+new URLSearchParams({data:query}),{headers,signal:AbortSignal.timeout(6500)});
+  if(r.ok)return normalizeExplore(await r.json(),point,radius,category);
+ }catch{}
+ try{
+  const places=await photonExplore(point,radius,category,fetcher,headers);
+  if(places.length)return places;
+ }catch{}
  throw Object.assign(Error('This map category is temporarily unavailable. Try again shortly.'),{status:503});
 }

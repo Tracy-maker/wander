@@ -77,7 +77,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await stops.getByRole('button',{name:'Wisteria Cove',exact:true}).click();
   await journey.getByRole('heading',{name:'Plan in My Trip',exact:true}).waitFor();
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
-  assert.deepEqual(await topics.getByRole('button').allTextContents(),['Food','Things to do','Events','Weather','World clock','Currency','My Trip','Pip']);
+  assert.deepEqual(await topics.getByRole('button').allTextContents(),['Food','Explore','Events','Weather','World clock','Currency','My Trip','Pip']);
   await topics.getByRole('button',{name:'Pip',exact:true}).click();
   await page.getByRole('link',{name:'See a sample plan',exact:true}).click();
   await page.getByText(/Sample data only/).waitFor();
@@ -287,7 +287,7 @@ test('the grouped footer keeps every existing link and uses one font size on mob
   for(const width of [390,1280]){
    await page.setViewportSize({width,height:840});await page.goto(base);
    const footer=page.getByRole('contentinfo'),nav=footer.getByRole('navigation',{name:'Footer navigation'});
-   assert.deepEqual(await nav.getByRole('link').allTextContents(),['Weather','Food','Things to do','Events','World clock','My trip','Quick start']);
+   assert.deepEqual(await nav.getByRole('link').allTextContents(),['Weather','Food','Explore','Events','World clock','My trip','Quick start']);
    await footer.getByRole('link',{name:/Open-Meteo/}).waitFor();
    await footer.getByRole('link',{name:/OpenStreetMap/}).waitFor();
    const sizes=await footer.locator('strong,p,a').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).fontSize));

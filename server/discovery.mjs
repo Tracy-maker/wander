@@ -65,9 +65,10 @@ export async function discoverPlaces(q){const {point,type,cuisine,radius}=valida
  if(q.category!=null&&q.category!==''){
   if(type!=='attractions'||!isExploreCategory(q.category))throw fail('Invalid place category.');
   const category=q.category;
-  return cached('explore:'+category+':'+point.lat.toFixed(3)+':'+point.lng.toFixed(3)+':'+radius,120000,async()=>({
-   places:await searchExploreCategory(point,radius,category),source:'OpenStreetMap'
-  }));
+  return cached('explore:'+category+':'+point.lat.toFixed(3)+':'+point.lng.toFixed(3)+':'+radius,120000,async()=>{
+   const places=await searchExploreCategory(point,radius,category);
+   return {places,source:places[0]?.source||'OpenStreetMap'};
+  });
  }
  const city=typeof q.city==='string'?q.city.trim().slice(0,100):'';const key='p:'+type+':'+point.lat.toFixed(3)+':'+point.lng.toFixed(3)+':'+cuisine+':'+radius+':'+(type==='attractions'?city:'');return cached(key,120000,async()=>{if(type==='attractions'){
  let rows=await localTourism(point,Math.min(radius,10),city);

@@ -31,11 +31,23 @@ test('Explore sorts nearest, retains unnamed public facilities and rejects out-o
  assert.throws(()=>normalizeExplore({...rows,remark:'partial'},point,3,'toilets'));
 });
 test('Explore distinguishes a successful empty response from provider failure',async()=>{
- const calls=[];
  assert.deepEqual(await searchExploreCategory(point,3,'fuel',async url=>{
-  calls.push(url);assert.match(new URL(url).searchParams.get('data'),/fuel/);
-  return calls.length===1?{ok:false}:{ok:true,json:async()=>({elements:[]})};
+  assert.match(new URL(url).searchParams.get('data'),/fuel/);
+  return {ok:true,json:async()=>({elements:[]})};
  }),[]);
- assert.equal(calls.length,2);
- await assert.rejects(searchExploreCategory(point,3,'fuel',async()=>({ok:false})),{status:503});
+});
+test('Explore fallback asks Photon for only the selected OSM type',async()=>{
+ const calls=[];
+ const places=await searchExploreCategory(point,3,'fuel',async url=>{
+  const request=new URL(url);calls.push(request.hostname);
+  if(request.hostname==='overpass.private.coffee')return {ok:false};
+  assert.equal(request.searchParams.get('osm_tag'),'amenity:fuel');
+  return {ok:true,json:async()=>({features:[
+   {geometry:{type:'Point',coordinates:[point.lng,point.lat]},properties:{osm_id:123,osm_type:'N',osm_key:'amenity',osm_value:'fuel',name:'Example fuel'}},
+   {geometry:{type:'Point',coordinates:[point.lng,point.lat]},properties:{osm_id:999,osm_type:'N',osm_key:'amenity',osm_value:'restaurant',name:'Wrong type'}}
+  ]})};
+ });
+ assert.deepEqual(calls,['overpass.private.coffee','photon.komoot.io']);
+ assert.deepEqual(places.map(place=>[place.name,place.source]),[['Example fuel','OpenStreetMap · Photon search']]);
+ await assert.rejects(searchExploreCategory(point,3,'toilets',async()=>({ok:false})),{status:503});
 });
