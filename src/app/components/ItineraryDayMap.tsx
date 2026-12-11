@@ -1,12 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import L from 'leaflet';
+import type {LatLngTuple} from 'leaflet';
+import type {ReactNode} from 'react';
+import type {ItineraryActivity} from '../../utils/pipItinerary.mjs';
+import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import { FiMapPin } from 'react-icons/fi';
 import { coordinate } from '../../utils/mapData.mjs';
 import 'leaflet/dist/leaflet.css';
 import './itineraryDayMap.css';
 
-function DayViewport({ stops, selectedPoint, view }) {
+type Stop = {index: number; point: LatLngTuple; title: string};
+type View = 'list' | 'map';
+
+function DayViewport({ stops, selectedPoint, view }: {stops: Stop[]; selectedPoint?: LatLngTuple; view: View}) {
   const map = useMap();
   useEffect(() => {
     const container = map.getContainer();
@@ -28,7 +35,7 @@ function DayViewport({ stops, selectedPoint, view }) {
   return null;
 }
 
-function MapPanel({ stops, selected, onSelect, view }) {
+function MapPanel({ stops, selected, onSelect, view }: {stops: Stop[]; selected: number | null; onSelect: (index: number) => void; view: View}) {
   const [tileError, setTileError] = useState(false);
   const segments = stops.slice(1).flatMap((stop, n) => stops[n].index + 1 === stop.index
     ? [[stops[n].point, stop.point]] : []);
@@ -54,12 +61,12 @@ function MapPanel({ stops, selected, onSelect, view }) {
   </>;
 }
 
-export default function ItineraryDayMap({ items, places, onPlace, children }) {
-  const [selected, setSelected] = useState(null);
-  const [view, setView] = useState('list');
-  const stops = useMemo(() => items.flatMap((item, index) => {
+export default function ItineraryDayMap({ items, places, onPlace, children }: {items: ItineraryActivity[]; places: SavedPlace[]; onPlace?: (index: number, place: SavedPlace | null) => void; children: (item: ItineraryActivity, index: number) => ReactNode}) {
+  const [selected, setSelected] = useState<number | null>(null);
+  const [view, setView] = useState<View>('list');
+  const stops = useMemo(() => items.flatMap<Stop>((item, index) => {
     const point = coordinate(item.place?.latitude, item.place?.longitude);
-    return point ? [{ index, point: [point.lat, point.lng], title: item.place.name }] : [];
+    return point ? [{ index, point: [point.lat, point.lng], title: item.place!.name }] : [];
   }), [items]);
 
   return <>
@@ -76,11 +83,11 @@ export default function ItineraryDayMap({ items, places, onPlace, children }) {
           </div>
           <div className="ww-itinerary-stop-place">
             {item.place && <button aria-pressed={selected === index} type="button" className="ww-secondary" onClick={() => { setSelected(index); setView('map'); }}><FiMapPin aria-hidden="true" /> {item.place.name} on map</button>}
-            {places.length > 0 && <label>{item.place ? 'Change map location' : 'Add a map location'} <select aria-label={'Map location for stop ' + (index + 1)} value={places.some(p => p.id === item.place?.id) ? item.place.id : item.place ? '__pinned' : ''} onChange={e => {
-              onPlace(index, places.find(p => p.id === e.target.value) ?? null);
+            {places.length > 0 && <label>{item.place ? 'Change map location' : 'Add a map location'} <select aria-label={'Map location for stop ' + (index + 1)} value={places.some(p => p.id === item.place?.id) ? item.place!.id : item.place ? '__pinned' : ''} onChange={e => {
+              onPlace!(index, places.find(p => p.id === e.target.value) ?? null);
               setSelected(e.target.value ? index : null);
             }}>
-              {item.place && !places.some(p => p.id === item.place.id) && <option value="__pinned" disabled>{item.place.name} (pinned)</option>}
+              {item.place && !places.some(p => p.id === item.place!.id) && <option value="__pinned" disabled>{item.place.name} (pinned)</option>}
               <option value="">{item.place ? 'Remove map location' : 'Choose a saved place'}</option>
               {places.map(p => <option value={p.id} key={p.id}>{p.name}{p.address ? ' · ' + p.address : ''}</option>)}
             </select></label>}
@@ -92,7 +99,7 @@ export default function ItineraryDayMap({ items, places, onPlace, children }) {
       <div className="ww-itinerary-map-pane" aria-label="Map of this day's confirmed stops">
         {stops.length ? <MapPanel stops={stops} selected={selected} onSelect={setSelected} view={view} /> :
           <div className="ww-itinerary-map-empty"><FiMapPin aria-hidden="true" /><h3>No stops pinned yet</h3><p>Choose a saved place for a stop to put it on this map. Activities without a confirmed location stay in your list.</p></div>}
-        {stops.length > 0 && selected !== null && stops.some(stop => stop.index === selected) && <p className="ww-small" role="status">Stop {selected + 1}: {items[selected].place.name}</p>}
+        {stops.length > 0 && selected !== null && stops.some(stop => stop.index === selected) && <p className="ww-small" role="status">Stop {selected + 1}: {items[selected].place!.name}</p>}
       </div>
     </div>
   </>;
