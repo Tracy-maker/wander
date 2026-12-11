@@ -56,13 +56,14 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await journey.locator('.ww-scene-folding').waitFor();
   await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
-  await journey.getByRole('heading',{name:'Find lunch nearby',exact:true}).waitFor();
+  await journey.getByRole('heading',{name:'Explore what’s nearby',exact:true}).waitFor();
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
-  await page.getByRole('heading',{name:'Find somewhere to eat',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Find places near you',exact:true}).waitFor();
   const topics=page.getByRole('navigation',{name:'Guide topics'});
   assert.equal(await topics.getByRole('button',{name:'Events',exact:true}).count(),0);
-  await page.getByRole('button',{name:'Try saving this example'}).click();
-  await page.getByRole('status').filter({hasText:'Saved in this example'}).waitFor();
+  await journey.getByText(/restaurants|places to eat and stay/).waitFor();
+  assert.equal(await journey.getByRole('link',{name:'Open Explore',exact:true}).getAttribute('href'),'/attractions');
+  assert.equal(await topics.getByRole('button',{name:'Food',exact:true}).count(),0);
   await journey.getByRole('button',{name:'Next stop'}).click();
   await journey.getByRole('heading',{name:'Find an event',exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelector('.ww-scene-atlas')?.naturalWidth>0&&document.querySelector('.ww-scene-traveler-art')?.naturalWidth>0);
@@ -77,7 +78,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await stops.getByRole('button',{name:'Wisteria Cove',exact:true}).click();
   await journey.getByRole('heading',{name:'Plan in My Trip',exact:true}).waitFor();
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
-  assert.deepEqual(await topics.getByRole('button').allTextContents(),['Food','Explore','Events','Weather','World clock','Currency','My Trip','Pip']);
+  assert.deepEqual(await topics.getByRole('button').allTextContents(),['Explore','Events','Weather','World clock','Currency','My Trip','Pip']);
   await topics.getByRole('button',{name:'Pip',exact:true}).click();
   await page.getByRole('link',{name:'See a sample plan',exact:true}).click();
   await page.getByText(/Sample data only/).waitFor();
@@ -135,7 +136,7 @@ test('All four right-side guides fit without a scrollbar at normal desktop sizes
   await page.goto(base+'/help');
   const journey=page.getByRole('region',{name:'The island trail'});
   const guide=journey.locator('.ww-story-content');
-  for (const [isle,title] of [['Cloudwatch Isle','Check the weather'],['Willowmere','Find lunch nearby'],['Lantern Bay','Find an event'],['Wisteria Cove','Plan in My Trip']]){
+  for (const [isle,title] of [['Cloudwatch Isle','Check the weather'],['Willowmere','Explore what’s nearby'],['Lantern Bay','Find an event'],['Wisteria Cove','Plan in My Trip']]){
    await journey.getByRole('button',{name:isle,exact:true}).click();
    await journey.getByRole('heading',{name:title,exact:true}).waitFor();
    for(const width of [900,1024,1120]){
@@ -156,7 +157,7 @@ test('Dock call to action is compact and the traveler is consistently larger on 
   const start=journey.getByRole('button',{name:'Start the trail'});await start.waitFor();
   const [cta,panel]=await Promise.all([start.boundingBox(),journey.locator('.ww-journey-story').boundingBox()]);
   assert.ok(cta.width<panel.width*.65,'start does not span the panel');
-  for (const [isle,title] of [['Cloudwatch Isle','Check the weather'],['Willowmere','Find lunch nearby'],['Lantern Bay','Find an event'],['Wisteria Cove','Plan in My Trip']]){
+  for (const [isle,title] of [['Cloudwatch Isle','Check the weather'],['Willowmere','Explore what’s nearby'],['Lantern Bay','Find an event'],['Wisteria Cove','Plan in My Trip']]){
    await journey.getByRole('button',{name:isle,exact:true}).click();
    await journey.getByRole('heading',{name:title,exact:true}).waitFor();
    const [scene,person]=await Promise.all([journey.locator('.ww-scene-field').boundingBox(),journey.locator('.ww-scene-traveler').boundingBox()]);
@@ -306,8 +307,7 @@ test('Quick Start offers a direct tool guide without starting the trail',async()
   await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Explore',exact:true}).click();
   await page.getByText(/Choose Sightseeing, Travel essentials, Transport or Food/).waitFor();
   assert.equal(await page.getByRole('link',{name:'Open Explore',exact:true}).getAttribute('href'),'/attractions');
-  await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Food',exact:true}).click();
-  assert.equal(await page.getByRole('link',{name:'Find food in Explore',exact:true}).getAttribute('href'),'/attractions?view=food');
+  assert.equal(await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Food',exact:true}).count(),0);
   assert.equal(await page.locator('.ww-scene-field').count(),0);
   assert.equal(await page.locator('#guide-tools').evaluate(el=>el.open),true);
   await page.getByRole('heading',{name:'Start at the dock'}).waitFor();

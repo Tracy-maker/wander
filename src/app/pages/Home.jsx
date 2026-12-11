@@ -4,11 +4,10 @@ import home from '../../assets/Home.jpg';
 import '../../wander.css';
 const features=[
  {to:'/weather',icon:'☀',label:'01',title:'Weather',text:'Forecasts & packing',tone:'sun'},
- {to:'/attractions?view=food',icon:'♨',label:'02',title:'Food',text:'Find your next bite',tone:'food'},
- {to:'/attractions',icon:'⌖',label:'03',title:'Explore',text:'Food, sights & places to stay',tone:'food'},
- {to:'/time',icon:'◷',label:'04',title:'World clock',text:'Your favorite cities',tone:'time'},
- {to:'/events',icon:'✦',label:'05',title:'Events',text:'See what’s on',tone:'sun'},
- {to:'/trip',icon:'♡',label:'06',title:'My trip',text:'Save, plan & budget',tone:'time'}
+ {to:'/attractions',icon:'⌖',label:'02',title:'Explore',text:'Food, sights & places to stay',tone:'food'},
+ {to:'/time',icon:'◷',label:'03',title:'World clock',text:'Your favorite cities',tone:'time'},
+ {to:'/events',icon:'✦',label:'04',title:'Events',text:'See what’s on',tone:'sun'},
+ {to:'/trip',icon:'♡',label:'05',title:'My trip',text:'Save, plan & budget',tone:'time'}
 ];
 export default function Home(){return <main className="ww-page ww-home"><div className="ww-shell"><section className="ww-home-hero" style={{backgroundImage:'linear-gradient(90deg,rgba(14,54,56,.91) 0%,rgba(14,54,56,.55) 55%,rgba(14,54,56,.1)),url('+home+')'}}><div><span className="ww-kicker">YOUR LITTLE TRAVEL COMPANION</span><h1>Go a little<br/>further.</h1><p>Somewhere new, something delicious, another sunrise. WanderWhiz helps you explore the world, one little adventure at a time.</p><div className="ww-home-actions">
  <Link className="ww-hero-button" to="/attractions">Start exploring <span aria-hidden="true">→</span></Link>
