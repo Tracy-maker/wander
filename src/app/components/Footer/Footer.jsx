@@ -12,7 +12,7 @@ export default function Footer(){
     <p>Found an issue or want to talk about the project? <span className="ww-footer-sources"><a href="https://github.com/Tracy-maker/wander/issues">Get in touch on GitHub (public)</a><a href="https://github.com/Tracy-maker/wander/blob/main/SECURITY.md">Report a security issue privately</a></span></p>
    </div>
    <nav aria-label="Footer navigation" className="ww-footer-links">
-    <div><strong>Explore</strong><ul><li><Link to="/weather">Weather</Link></li><li><Link to="/attractions">Explore</Link></li><li><Link to="/events">Events</Link></li></ul></div>
+    <div><strong>Explore</strong><ul><li><Link to="/attractions">Explore</Link></li><li><Link to="/weather">Weather</Link></li><li><Link to="/events">Events</Link></li></ul></div>
     <div><strong>Plan</strong><ul><li><Link to="/time">World clock</Link></li><li><Link to="/trip">My trip</Link></li><li><Link to="/help">Quick start</Link></li></ul></div>
    </nav>
   </div>
