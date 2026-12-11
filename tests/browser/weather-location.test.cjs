@@ -59,6 +59,8 @@ test('Weather does not guess a city from a denied location and supports manual s
  assert.deepEqual(coordinates,[]);
  assert.deepEqual(lookup,[]);
  assert.deepEqual(cityRequests,[]);
+ await page.getByRole('button',{name:'Search for a city',exact:true}).click();
+ assert.equal(await page.getByLabel('City or coordinates').evaluate(input=>input===document.activeElement),true);
  await page.getByLabel('City or coordinates').fill('Paris');
  await page.getByRole('button',{name:'Search',exact:true}).click();
  await page.getByRole('heading',{name:'Paris, France',exact:true}).waitFor();

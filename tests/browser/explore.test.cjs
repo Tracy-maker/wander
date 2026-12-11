@@ -30,6 +30,14 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   assert.equal(chosen,undefined);
   assert.equal(await page.getByText('Melbourne (example)',{exact:false}).count(),0);
   assert.equal(await list.count(),0);
+  const search=page.getByRole('button',{name:'Search',exact:true});
+  const locate=page.getByRole('button',{name:'Use my location',exact:true});
+  for(const action of [search,locate]) {
+   const bounds=await action.boundingBox();
+   assert.ok(bounds && bounds.x>=0 && bounds.x+bounds.width<=width);
+  }
+  await page.getByRole('button',{name:'Search for a city',exact:true}).click();
+  assert.equal(await page.getByLabel('City or coordinates').evaluate(input=>input===document.activeElement),true);
   await page.getByLabel('City or coordinates').fill('48.8566, 2.3522');
   await page.getByRole('button',{name:'Search',exact:true}).click();
   await heading('Example park').waitFor();

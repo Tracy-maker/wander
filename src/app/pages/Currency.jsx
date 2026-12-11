@@ -12,7 +12,7 @@ const amountFormat = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 6 }
 const rateFormat = new Intl.NumberFormat('en-AU', { maximumSignificantDigits: 6 });
 const dateFormat = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
 const formatMoney = (amount, currency) => new Intl.NumberFormat('en-AU', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
-const quickPairs = [['RUB', 'AUD'], ['KRW', 'AUD'], ['INR', 'AUD'], ['AUD', 'JPY'], ['USD', 'EUR']];
+const quickPairs = [['AUD', 'USD'], ['CNY', 'USD'], ['CAD', 'USD'], ['RUB', 'AUD'], ['KRW', 'AUD'], ['INR', 'AUD'], ['AUD', 'JPY'], ['USD', 'EUR']];
 const currencyName = code => names?.of(code) ?? code;
 const regions = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
 const searchText = new Map();
@@ -194,7 +194,7 @@ export default function Currency() {
         <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => setPair(previous => ({ ...previous, to: code }))} />
       </div>
       {locating && <p className="ww-currency-meta" role="status">Looking up your local currency…</p>}
-      {locationUnavailable&&<p className="ww-currency-meta" role="status">We couldn’t detect your local currency. Choose a currency in From, or <button type="button" className="ww-secondary ww-currency-retry" onClick={locateCurrency}>use my location</button>.</p>}
+      {locationUnavailable&&<p className="ww-currency-meta" role="status">We couldn’t detect your local currency. Choose a From currency or a quick pick, or <button type="button" className="ww-secondary ww-currency-retry" onClick={locateCurrency}>use my location</button>.</p>}
       {usingLocalCurrency && <p className="ww-currency-meta">From is set to your local currency. You can change either currency.</p>}
       {invalidAmount && <p id="ww-currency-amount-error" className="ww-currency-error">Enter a positive amount or zero, without commas.</p>}
 
