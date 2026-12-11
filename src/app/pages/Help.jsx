@@ -7,8 +7,7 @@ import './help.css';
 
 
 const guides=[
- {id:'food',label:'Food',title:'Find somewhere to eat',to:'/maps',action:'Open Food',example:'Example: pizza near where you’re staying',steps:['Search for a city, or choose Current location.','Use Cuisine and Distance to narrow the list.','Open a result for details, or tap Save to keep it.']},
- {id:'sights',label:'Things to do',title:'Pick a place to visit',to:'/attractions',action:'Open Things to do',example:'Example: save a garden for tomorrow',steps:['Search for a city to see nearby places.','Choose a distance and open a place you like.','Tap Save. Look for it later in My Trip.']},
+ {id:'sights',label:'Explore',title:'Find places near you',to:'/attractions',action:'Open Explore',example:'Example: find a place to stay, eat or shop',steps:['Search any city, or choose Current Location. On your phone, tap Filters to see the categories.','Choose Sightseeing, Travel essentials, Transport or Food & drink. Find Accommodation or Supermarkets under Travel essentials.','In Food & drink, pick a cuisine. Under Filters, sort by Recommended or Nearest first.','Open a result for directions, or tap Save to find it later in My Trip.']},
  {id:'events',label:'Events',title:'See what’s on that day',to:'/events',action:'Open Events',example:'Example: see what’s on near you on the 14th',steps:['Find a city and choose Set travel city.','Pick a date in the calendar. The activity list follows that date.','Use Details to check the organiser’s date and price before you go.']},
  {id:'weather',label:'Weather',title:'Check what to wear',to:'/weather',action:'Open Weather',example:'Example: check whether you’ll need a rain jacket',steps:['Search for your city, or choose Current location.','Look at today or the next seven days.','Scroll to Dress and pack for suggestions.']},
  {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Example: compare your local time with another city',steps:['Add a city in My city clocks.','Pick a city to see its time and whether it’s day or night.','Keep your own clock favourites. They don’t change your trip city.']},
@@ -17,12 +16,11 @@ const guides=[
  {id:'pip',label:'Pip',title:'Ask for help with a plan',to:'/trip/pip/preview',action:'See a sample plan',example:'Example: ask for a two-day plan within your budget',steps:['Tap the floating Pip button and say where you want to go, for how long and what you can spend.','If a draft appears, check the dates, prices and travel times before you tap Save itinerary.','Open the saved plan from My Trip. If Pip is unavailable, you can still save places and track spending yourself.'],tip:'The sample plan shows the layout. It does not make an AI request.'}
 ];
 
-function GuideIllustration({id,saved=false}){
+function GuideIllustration({id}){
  const t=(x,y,label,props={})=><text x={x} y={y} fill="#234944" fontSize="13" fontWeight="650" {...props}>{label}</text>;
  const pill=(x,y,w,label)=><g><rect x={x} y={y} width={w} height="28" rx="8" fill="#e1eee3"/>{t(x+9,y+18,label,{fontSize:11})}</g>;
  const blocks={
-  food:<>{pill(26,39,258,'⌕  Your city')}{pill(26,77,91,'Cuisine')}{pill(123,77,88,'Distance')}<path fill="#e5aa6c" d="M40 124l65-8-36 54z"/><circle cx="66" cy="134" r="4" fill="#a24b37"/><circle cx="81" cy="129" r="4" fill="#a24b37"/>{t(119,142,'Pizza nearby')}{pill(218,126,65,saved?'♥ Saved':'♡ Save')}</>,
-  sights:<><path d="M24 152 64 90l23 34 27-47 38 75" fill="#c6dbc5"/><path d="M29 151 61 116l16 15 26-28 40 48" fill="#91b593"/><circle cx="107" cy="68" r="11" fill="#e7bb78"/>{t(160,109,'Botanic garden')}{pill(161,126,101,'♡ Save place')}</>,
+  sights:<><rect x="24" y="44" width="262" height="122" rx="12" fill="#e9efdf"/><path d="M43 128C76 111 103 129 135 104s64-33 125-34M120 49l18 50 64 60" fill="none" stroke="#fff9e9" strokeWidth="9"/><path d="M24 151c37-24 61-21 107 15H24z" fill="#baccaa"/>{[[69,108],[142,89],[232,73],[216,135]].map(([x,y],i)=><g key={x}><circle cx={x} cy={y} r="10" fill="#28665c"/><text x={x} y={y+3.5} textAnchor="middle" fontSize="9" fill="#fff">{i+1}</text></g>)}{t(43,94,'Park',{fontSize:10})}{t(107,73,'Market',{fontSize:10})}{t(239,59,'Inn',{fontSize:10})}{t(230,140,'Station',{fontSize:10})}</>,
   events:<><rect x="24" y="53" width="130" height="103" rx="10" fill="#e9f1e6"/>{t(37,74,'December')}{t(38,103,'12')}{t(75,103,'13')}<rect x="101" y="84" width="32" height="29" rx="7" fill="#28665c"/>{t(110,103,'14',{fill:'#fff'})}{t(38,132,'19')}{t(75,132,'20')}{t(109,132,'21')}{t(171,77,'14 December')}{pill(170,91,112,'Weekend market')}{pill(170,125,80,'Details')}</>,
   weather:<><circle cx="69" cy="82" r="27" fill="#f1c679"/><path d="M44 110c0-14 13-21 24-17 10-18 37-12 40 6 12 0 18 7 18 16 0 8-7 15-17 15H59c-9 0-15-8-15-20Z" fill="#adc9d3"/><path d="m65 137-6 11m24-11-6 11m24-11-6 11" stroke="#588ba0" strokeWidth="4" strokeLinecap="round"/>{t(155,88,'18°C · Showers')}{pill(155,106,118,'Pack a rain jacket')}</>,
   clock:<>{[74,231].map((x,i)=><g key={x}><circle cx={x} cy="87" r="37" fill={i?'#dbe7ef':'#e4eee0'} stroke="#628b83" strokeWidth="2"/><path d={i?'M231 87v-22m0 22h16':'M74 87V61m0 26 20 8'} stroke="#28665c" strokeWidth="3" strokeLinecap="round"/></g>)}{t(37,146,'Your city')}{t(190,146,'Another city')}</>,
@@ -36,7 +34,7 @@ function GuideIllustration({id,saved=false}){
 
 const stations=[
  {tool:'weather',short:'Cloudwatch Isle',name:'Check the weather',story:'Check the forecast for your area before heading out.',quickSteps:['Search a city or use your location.','See today or the next seven days.','Open Dress and pack for suggestions.']},
- {tool:'food',short:'Willowmere',name:'Find lunch nearby',story:'Find something good to eat and save it for later.',quickSteps:['Find your city.','Filter by cuisine or distance.','Open a result and tap Save.']},
+ {tool:'sights',short:'Willowmere',name:'Explore what’s nearby',story:'Find places to eat and stay, sights to visit, supermarkets and transport on one map.',quickSteps:['Search a city or use your location.','Pick a category. For food, choose a cuisine.','Get directions or save a place to My Trip.']},
  {tool:'events',short:'Lantern Bay',name:'Find an event',story:'Pick a date to see what’s on.',quickSteps:['Set your travel city.','Choose a day on the calendar.','Open Details for times and tickets.']},
  {tool:'budget',short:'Wisteria Cove',name:'Plan in My Trip',story:'Plan it yourself, or ask Pip for an optional AI draft.',quickSteps:['Find the places and events you saved.','Choose a currency and set a budget.','Add expenses and view them by date.']},
  {tool:'currency',short:'Coin Cove',name:'Check exchange rates',story:'Stop by the island exchange booth to see what your travel money is worth.',quickSteps:['Enter an amount.','Pick the currency you have and the one you need.','Check the estimate before exchanging money.']}
@@ -44,7 +42,7 @@ const stations=[
 
 const sceneArt=[
  {position:'left top',alt:'A windy island lookout, clouds, birds and a weather station'},
- {position:'right top',alt:'A food stall and picnic under a willow in a sunny garden'},
+ {position:'center',src:'/guide/willowmere-explore.webp',alt:'Willowmere village under a willow tree with a map stand, market, inn and railway stop'},
  {position:'left bottom',alt:'Lanterns and a music stage at an evening market'},
  {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'},
  {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
@@ -125,7 +123,7 @@ function TrailOverview({stage,visited,onCoinCove}){
     <circle r="11" fill={visited.includes(i)||i===stage.to?stopColors[i]:'#fffae6'} stroke={stopColors[i]} strokeWidth="2"/>
     <g stroke={visited.includes(i)||i===stage.to?'white':stopColors[i]} fill="none" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
      {i===0&&<><circle r="3"/><path d="M0-7v1m0 12v1M-7 0h1m12 0h1M-5-5l1 1m8 8 1 1m0-10-1 1m-8 8-1 1"/></>}
-     {i===1&&<><path d="M-6 0H6L4 5h-8L-6 0Zm2 0 2-4m6 4-2-4M0 1v2"/></>}
+     {i===1&&<><circle r="6"/><path d="m-2 3 1-5 5-2-2 5z"/></>}
      {i===2&&<><rect x="-4" y="-4" width="8" height="8" rx="2"/><path d="M0-7v3m0 8v2m-1-9v6m2-6v6"/></>}
      {i===3&&<><path d="M0 5c-2-2-4-2-6-2v-8c2 0 4 .2 6 2 2-1.8 4-2 6-2v8c-2 0-4 0-6 2Zm0 0v-8"/></>}
      {i===4&&<><circle r="6"/><path d="M-3-2h5m-2-2 2 2-2 2m3 2h-5m2-2-2 2 2 2"/></>}
@@ -143,7 +141,7 @@ function TrailOverview({stage,visited,onCoinCove}){
 }
 
 export default function Help(){
- const [active,setActive]=useState(null),[practiceSaved,setPracticeSaved]=useState(false),[expanded,setExpanded]=useState(false);
+ const [active,setActive]=useState(null),[expanded,setExpanded]=useState(false);
  const [visited,setVisited]=useState([]),[directGuide,setDirectGuide]=useState(false);
  const guideSummary=useRef(null);
  useEffect(()=>{if(directGuide)guideSummary.current?.focus();},[directGuide]);
@@ -186,7 +184,7 @@ export default function Help(){
  },[stage]);
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
   <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
-   <p>WanderWhiz puts places to eat, things to do, events and trip planning in one place. I built it so you can find something to do, save it and keep track of what you spend without switching between apps.</p>
+   <p>Find restaurants, places to stay and sights on the Explore map. Save places you like, see what’s on and bring it all together in My Trip.</p>
   </div></header>
   <section className="ww-journey" aria-label="The island trail">
    <div className="ww-journey-visual">
@@ -207,7 +205,7 @@ export default function Help(){
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
     {landed&&<>
      <div className="ww-story-content">
-     <p className="ww-story-eyebrow">{station.short} <span>{stationGuide.label}</span></p>
+     <p className="ww-story-eyebrow">{station.short}{station.tool!=='sights'&&<> <span>{stationGuide.label}</span></>}</p>
      <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
      {station.tool==='weather'&&!localCity&&<div className="ww-story-locate"><button type="button" onClick={lookUpLocalCity} disabled={locationStatus==='Finding your city…'}>Use my location</button>{locationStatus&&<p role="status">{locationStatus}</p>}</div>}
      <ol className="ww-landing-steps">{station.quickSteps.map(step=><li key={step}>{step}</li>)}</ol>
@@ -222,11 +220,7 @@ export default function Help(){
    <h2 id="explore-guide">What do you want to do?</h2>
    <nav className="ww-guide-nav" aria-label="Guide topics">{visibleGuides.map(g=><button type="button" key={g.id} aria-pressed={active===g.id} aria-controls="guide-panel" onClick={()=>setActive(g.id)}>{g.label}</button>)}</nav>
    <section className="ww-panel ww-guide-section" id="guide-panel" aria-labelledby="guide-current">
-    <figure><GuideIllustration id={guide.id} saved={practiceSaved}/><figcaption>{guide.example}</figcaption>
-    {active==='food'&&<div className="ww-guide-practice">
-     <button className="ww-secondary" type="button" aria-pressed={practiceSaved} onClick={()=>setPracticeSaved(old=>!old)}>{practiceSaved?'Undo example save':'Try saving this example'}</button>
-     <p className="ww-small" role="status">{practiceSaved?'Saved in this example. On the real site, you’ll find saved places in My Trip.':'Practice only. This won’t change your trip.'}</p>
-    </div>}</figure>
+    <figure><GuideIllustration id={guide.id}/><figcaption>{guide.example}</figcaption></figure>
     <div><h2 id="guide-current">{guide.title}</h2><ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol>
     {guide.tip&&<p className="ww-small">{guide.tip}</p>}<Link to={guide.to}>{guide.action}</Link></div>
    </section>

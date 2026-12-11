@@ -14,7 +14,7 @@ export function rankPlaces(places,center,{cuisine='',rating='',sort='recommended
   return a.distance-b.distance||a.name.localeCompare(b.name);
  });
 }
-export async function fetchGlobalPlaces(type,center,cuisine,signal,radius=10,city=''){const params=new URLSearchParams({type,lat:center.lat,lng:center.lng,cuisine:cuisine||''});if(type==='attractions'){params.set('radius',String(radius));if(city&&city!=='Current location')params.set('city',city.split(',')[0]);}const res=await fetch('/api/discover?'+params,{signal});if(!res.ok)throw Error('Global discovery service unavailable.');const data=await res.json();if(!Array.isArray(data.places))throw Error('Invalid global discovery response.');return normalizePlaces(data.places);}
+export async function fetchGlobalPlaces(type,center,cuisine,signal,radius=10,city='',category=''){const params=new URLSearchParams({type,lat:center.lat,lng:center.lng,cuisine:cuisine||''});if(type==='attractions'){params.set('radius',String(radius));if(category)params.set('category',category);if(city&&city!=='Current location')params.set('city',city.split(',')[0]);}const res=await fetch('/api/discover?'+params,{signal});if(!res.ok)throw Error('Global discovery service unavailable.');const data=await res.json();if(!Array.isArray(data.places))throw Error('Invalid global discovery response.');return normalizePlaces(data.places);}
 export const mapsSearchLink=(center,category,cuisine='')=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((cuisine?cuisine+' restaurants':category==='attractions'?'tourist attractions':'restaurants')+' near '+center.lat+','+center.lng);
 
 export function placePhotoCandidates(place){

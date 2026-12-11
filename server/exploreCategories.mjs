@@ -1,0 +1,78 @@
+import {coordinate,normalizeOsm} from '../src/utils/mapData.mjs';
+import {distanceKm} from '../src/utils/discovery.mjs';
+import {isExploreCategory} from '../src/utils/exploreCategories.mjs';
+
+const RAIL=[['railway','station|halt']];
+const BUS=[['amenity','bus_station'],['highway','bus_stop']];
+const TRAM=[['railway','tram_stop']];
+const FERRY=[['amenity','ferry_terminal']];
+const TAGS={
+ nature:[['leisure','park|garden|nature_reserve'],['boundary','national_park']],
+ culture:[['tourism','museum|gallery']],
+ landmarks:[['tourism','attraction|viewpoint'],['historic','castle|fort|palace|monument|memorial|archaeological_site'],['man_made','lighthouse']],
+ beaches:[['natural','beach']],family:[['tourism','zoo|aquarium|theme_park']],
+ groceries:[['shop','supermarket|convenience']],malls:[['shop','mall']],lodging:[['tourism','hotel|motel|hostel|guest_house|apartment|chalet']],
+ markets:[['amenity','marketplace']],medical:[['amenity','hospital|clinic'],['healthcare','hospital|clinic']],police:[['amenity','police']],water:[['amenity','drinking_water']],
+ transit:[...RAIL,...BUS,...TRAM,...FERRY,['public_transport','station']],rail:RAIL,bus:BUS,tram:TRAM,ferry:FERRY,
+ carHire:[['amenity','car_rental']],charging:[['amenity','charging_station']],
+ toilets:[['amenity','toilets']],
+ pharmacies:[['amenity','pharmacy']],fuel:[['amenity','fuel']],parking:[['amenity','parking']],
+ laundry:[['shop','laundry']],cash:[['amenity','atm']]
+};
+const fallback={toilets:'Public toilet',parking:'Public parking',cash:'ATM',fuel:'Petrol station',pharmacies:'Pharmacy',laundry:'Laundromat',water:'Drinking water',charging:'EV charging station'};
+const restricted=['private','no','customers','permit','residents'];
+export function exploreQuery(point,radius,category){
+ if(!coordinate(point?.lat,point?.lng)||!Number.isInteger(radius)||radius<1||radius>50||!isExploreCategory(category))throw Error('Invalid category search.');
+ const around='(around:'+radius*1000+','+point.lat+','+point.lng+');';
+ const access='["access"!~"^('+restricted.join('|')+')$"]["disused"!="yes"]["abandoned"!="yes"]';
+ const named=Object.hasOwn(fallback,category)?'':'["name"]';
+ return '[out:json][timeout:6][maxsize:67108864];('+TAGS[category].map(([key,values])=>'nwr["'+key+'"~"^('+values+')$"]'+access+named+around).join('')+');out center;';
+}
+export function normalizeExplore(data,point,radius,category){
+ if(!isExploreCategory(category)||!Array.isArray(data?.elements)||data.remark)throw Error('Invalid category results.');
+ const result=data.elements.flatMap(row=>{
+  const tags=row?.tags;
+  if(!tags||restricted.includes(tags.access)||tags.disused==='yes'||tags.abandoned==='yes')return [];
+  const match=TAGS[category].find(([key,values])=>values.split('|').includes(tags[key]));
+  const name=tags.name||tags.brand||tags.operator||fallback[category];
+  return match&&name?[{...row,tags:{...tags,name,amenity:tags[match[0]]}}]:[];
+ });
+ return normalizeOsm({elements:result}).map(p=>({...p,distance:distanceKm(point,p)}))
+  .filter(p=>p.distance<=radius).sort((a,b)=>a.distance-b.distance||a.name.localeCompare(b.name)).slice(0,60);
+}
+// Reuse the existing low-volume Photon provider when OpenStreetMap's query
+// service is unavailable. Only exact OSM tag matches may become map pins.
+let lastPhotonRequest=0;
+async function photonExplore(point,radius,category,fetcher,headers){
+ if(process.env.PHOTON_DISABLED==='true')return [];
+ const now=Date.now();if(now-lastPhotonRequest<1000)return [];
+ lastPhotonRequest=now;
+ const params=new URLSearchParams({lat:point.lat,lon:point.lng,radius,limit:30});
+ for(const [key,values] of TAGS[category])for(const value of values.split('|'))params.append('osm_tag',key+':'+value);
+ const response=await fetcher('https://photon.komoot.io/reverse?'+params,{headers,signal:AbortSignal.timeout(4500)});
+ if(!response.ok)return [];
+ const data=await response.json();
+ if(!Array.isArray(data?.features))return [];
+ const elements=data.features.flatMap(f=>{
+  const p=f.properties||{},g=f.geometry;
+  const type=({N:'node',W:'way',R:'relation'})[p.osm_type];
+  if(g?.type!=='Point'||!Array.isArray(g.coordinates)||!type||!Number.isFinite(Number(p.osm_id)))return [];
+  const [lon,lat]=g.coordinates;
+  return [{type,id:p.osm_id,lat,lon,tags:{[p.osm_key]:p.osm_value,name:p.name,'addr:housenumber':p.housenumber,'addr:street':p.street,'addr:city':p.city}}];
+ });
+ return normalizeExplore({elements},point,radius,category).map(p=>({...p,source:'OpenStreetMap · Photon search'}));
+}
+
+export async function searchExploreCategory(point,radius,category,fetcher=fetch){
+ const query=exploreQuery(point,radius,category);
+ const headers={'User-Agent':'WanderWhiz/1.0 (low-volume travel search; https://wander-liard.vercel.app)'};
+ try{
+  const r=await fetcher('https://overpass.private.coffee/api/interpreter?'+new URLSearchParams({data:query}),{headers,signal:AbortSignal.timeout(6500)});
+  if(r.ok)return normalizeExplore(await r.json(),point,radius,category);
+ }catch{}
+ try{
+  const places=await photonExplore(point,radius,category,fetcher,headers);
+  if(places.length)return places;
+ }catch{}
+ throw Object.assign(Error('This map category is temporarily unavailable. Try again shortly.'),{status:503});
+}
