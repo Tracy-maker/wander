@@ -215,8 +215,8 @@ test('converter restores local currency after a timeout on reload, or allows a m
  }
  await page.evaluate(()=>localStorage.setItem('deny-geolocation','1'));
  await page.reload();
- await page.getByText(/couldn’t detect your local currency/).waitFor();
- await page.getByRole('button',{name:'use my location',exact:true}).waitFor();
+ const recovery=page.getByRole('region',{name:'Location is blocked'});
+ await recovery.getByRole('button',{name:'Retry location',exact:true}).waitFor();
  await page.getByRole('button',{name:'RUB to AUD',exact:true}).click();
  await page.getByTestId('currency-total').waitFor();
  assert.equal(requests.length,2);
