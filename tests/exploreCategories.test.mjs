@@ -78,3 +78,14 @@ test('Shopping centres and public transport do not return supermarkets or statio
  assert.deepEqual(normalizeExplore(rows,point,3,'bus').map(p=>p.name),['Example Bus Stop']);
  assert.deepEqual(normalizeExplore(rows,point,3,'tram').map(p=>p.name),['Example Tram Stop']);
 });
+
+test('Explore returns more than 60 category results and retains distinct brand-only supermarkets',()=>{
+ const shops=Array.from({length:125},(_,i)=>osm(i+1,{shop:'convenience',name:'Corner Shop '+i},point.lat+(i+1)*.00002));
+ const data={elements:[...shops,osm(126,{shop:'supermarket',brand:'Woolworths',opening_hours:'Mo-Su 07:00-22:00'},point.lat+.008),osm(127,{shop:'supermarket',brand:'Woolworths'},point.lat+.013),osm(128,{shop:'supermarket',brand:'Closed',disused:'yes'},point.lat+.016)]};
+ assert.doesNotMatch(exploreQuery(point,3,'groceries'),/\["name"\]/);
+ const results=normalizeExplore(data,point,3,'groceries');
+ assert.equal(results.length,120);
+ assert.deepEqual(results.filter(p=>p.name==='Woolworths').map(p=>p.id),['node/126','node/127']);
+ assert.ok(results.every((p,i)=>!i||p.distance>=results[i-1].distance));
+ assert.ok(!results.some(p=>p.name==='Closed'));
+});
