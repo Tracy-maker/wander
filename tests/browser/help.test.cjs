@@ -327,7 +327,7 @@ test('My Trip exposes both planning choices without sending a Pip request',async
   const page=await browser.newPage({viewport:{width:390,height:844}});
   let requests=0;page.on('request',request=>{if(request.url().includes('/api/travel-agent'))requests++;});
   await page.goto(base+'/trip');
-  await page.getByRole('link',{name:'Plan it myself'}).click();
+  await page.getByRole('link',{name:'Create a trip'}).click();
   await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
   await page.getByRole('region',{name:'Spending tracker'}).getByText(/separate from your itinerary/).waitFor();
   await page.getByRole('button',{name:'Ask Pip to plan'}).click();
