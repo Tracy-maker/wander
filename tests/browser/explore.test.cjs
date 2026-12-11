@@ -177,7 +177,16 @@ for(const width of [390,1280])test('Explore pages are compact and update only fo
   assert.equal(await previous.getAttribute('aria-disabled'),'true');
   const map=page.locator('.ww-explore-map');
   assert.equal(await map.evaluate(el=>getComputedStyle(el).position),'static');
-  if(width>1023)assert.ok(Math.abs((await map.boundingBox()).y-(await results.boundingBox()).y)<2);
+  if(width>1023){
+   const frame=await map.locator('.ww-map-frame').boundingBox(),list=await results.boundingBox();
+   assert.ok(Math.abs(frame.y-list.y)<2);
+   assert.ok(Math.abs(frame.y+frame.height-list.y-list.height)<2);
+   assert.ok(frame.width>1.55*list.width);
+  }
+  assert.ok((await nav.boundingBox()).y>(await results.locator('article').last().boundingBox()).y);
+  const meta=results.locator('article').first().locator('.ww-nearby-meta');
+  const kind=await meta.locator('.ww-nearby-kind').boundingBox(),distance=await meta.locator('.ww-nearby-distance').boundingBox();
+  assert.ok(Math.abs(kind.y-distance.y)<2&&distance.x>kind.x);
   await next.click();
   await results.getByRole('heading',{name:'Market 05',exact:true}).waitFor();
   assert.equal(await map.locator('.leaflet-interactive.leaflet-zoom-animated, path.leaflet-interactive').count(),4);
