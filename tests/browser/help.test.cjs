@@ -30,7 +30,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await journey.getByRole('heading',{name:'Start at the dock',exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   assert.equal(await journey.getByText('Events',{exact:true}).count(),0);
-  assert.deepEqual(await stops.getByRole('button').allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove']);
+  assert.deepEqual(await stops.getByRole('button').allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove','Coin Cove']);
   await page.waitForFunction(()=>document.querySelector('.ww-trail-landscape')?.naturalWidth>=1000);
   await journey.locator('.ww-trail-stage').screenshot({path:'test-reports/screenshots/quick-start-map-desktop.png',animations:'disabled'});
   await page.setViewportSize({width:390,height:840});
@@ -322,5 +322,32 @@ test('My Trip exposes both planning choices without sending a Pip request',async
   await page.getByRole('button',{name:'Ask Pip to plan'}).click();
   await page.getByRole('complementary',{name:'Pip travel assistant'}).getByRole('textbox',{name:'Ask Pip'}).waitFor();
   assert.equal(requests,0);
+ }finally{await browser.close();}
+});
+
+test('Coin Cove is a fifth optional island, with its own scene and currency link',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1120,height:900},reducedMotion:'reduce'});
+  await page.goto(base+'/help');
+  const trail=page.getByRole('region',{name:'The island trail'});
+  const cove=trail.getByRole('button',{name:'Coin Cove: currency guide'});
+  const stops=trail.getByRole('navigation',{name:'Journey stops'}).getByRole('button');
+  assert.deepEqual(await stops.allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove','Coin Cove']);
+  await page.waitForFunction(()=>document.querySelector('.ww-coin-island-paint')?.naturalWidth>0);
+  for(const width of [1120,390,320]){
+   await page.setViewportSize({width,height:900});
+   const map=await trail.locator('.ww-trail-stage').boundingBox();
+   const booth=await cove.boundingBox();
+   assert.ok(map&&booth&&booth.width>=44&&booth.height>=44);
+   assert.ok(booth.x>=map.x&&booth.y>=map.y&&booth.x+booth.width<=map.x+map.width&&booth.y+booth.height<=map.y+map.height);
+  }
+  assert.equal(await cove.locator('span').evaluate(el=>getComputedStyle(el).opacity),'0');
+  await cove.click();
+  await trail.getByRole('heading',{name:'Check exchange rates'}).waitFor();
+  await trail.getByRole('img',{name:/island exchange house/}).waitFor();
+  assert.equal(await stops.count(),5);
+  await page.getByRole('link',{name:'Open Currency converter'}).click();
+  await page.waitForURL('**/currency');
  }finally{await browser.close();}
 });
