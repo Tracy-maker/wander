@@ -6,11 +6,12 @@ import {readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync
 
 const accountDoc = uid => doc(getFirestore(app),'wanderTripSync',uid);
 
-export default function TripSync({itineraries}) {
+export default function TripSync({itineraries,signInRequest}) {
  const [user,setUser]=useState(null),[ready,setReady]=useState(false),[cloud,setCloud]=useState(null);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[action,setAction]=useState(null);
- const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[mode,setMode]=useState(null);
+ const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[mode,setMode]=useState(()=>signInRequest?'sign-in':null);
  const [verified,setVerified]=useState(false);
+ useEffect(()=>{if(signInRequest)setMode(current=>current||'sign-in');},[signInRequest]);
  useEffect(()=>{
   if(!auth)return;
   return onIdTokenChanged(auth,value=>{
@@ -104,7 +105,7 @@ export default function TripSync({itineraries}) {
    setNotice(selected.kind==='download'&&e.message?.startsWith('This device already has')?e.message:'Could not finish syncing. Your local trips are still on this device.');
   }finally{setAction(null);setBusy(false);}
  }
- if(!auth||(!ready&&!user))return null;
+ if(!auth||(!ready&&!user))return <section className="ww-panel ww-trip-panel" aria-label="Trip sync"><h2>Sync trips across devices</h2><p className="ww-small" role="status">{auth?'Opening email sign-in…':'Email sign-in is unavailable. You can still plan and save trips on this device.'}</p></section>;
  const mine=cloud?.uid===user?.uid?cloud:null;
  const discuss=(kind,id)=>setAction({kind,id,revision:mine.revision});
  return <section className="ww-panel ww-trip-panel" aria-label="Trip sync">
