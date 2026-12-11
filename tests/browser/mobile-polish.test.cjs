@@ -1,0 +1,48 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test server required');
+
+test('compact Pip keeps separate finger drag and tap interactions',async()=>{
+ const browser=await chromium.launch();try{
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  await page.goto(base);
+  const launcher=page.getByRole('button',{name:'Ask Pip',exact:true});
+  const before=await launcher.boundingBox();
+  assert.ok(before&&before.width>=44&&before.width<=58);
+  const cdp=await page.context().newCDPSession(page);
+  const mid={x:before.x+before.width/2,y:before.y+before.height/2};
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[mid]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:mid.x-75,y:mid.y-130}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.waitForFunction(()=>document.querySelector('.pip-launch-float'));
+  const after=await launcher.boundingBox();
+  assert.ok(after.x<before.x-45&&after.y<before.y-90);
+  assert.equal(await page.getByRole('complementary',{name:'Pip travel assistant'}).count(),0);
+  await launcher.tap();
+  await page.getByRole('complementary',{name:'Pip travel assistant'}).waitFor();
+ }finally{await browser.close();}
+});
+
+test('mobile currency shows full codes and My Trip leads with creation',async()=>{
+ const browser=await chromium.launch();try{
+  const page=await browser.newPage({viewport:{width:360,height:820},hasTouch:true});
+  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_,fail)=>fail({code:1})}}));
+  await page.goto(base+'/currency');
+  const usd=page.getByRole('button',{name:/^To USD/});
+  assert.equal(await usd.locator('strong').innerText(),'USD');
+  assert.equal(await usd.locator('.ww-currency-trigger-name').isVisible(),false);
+  assert.ok(await usd.locator('strong').evaluate(el=>el.parentElement.scrollWidth<=el.parentElement.clientWidth));
+  await usd.click();
+  await page.getByRole('searchbox',{name:'Search to currencies'}).fill('USD');
+  await page.getByRole('button',{name:/^USD.*US Dollar/}).waitFor();
+  await page.goto(base+'/trip');
+  const create=page.getByRole('link',{name:'Create a trip',exact:true});
+  const nav=page.getByRole('navigation',{name:'My Trip sections'});
+  assert.ok((await create.boundingBox()).y < (await nav.boundingBox()).y);
+  await create.click();
+  await page.waitForURL('**/trip#trip-starter');
+  await page.getByRole('textbox',{name:/destination/i}).waitFor();
+ }finally{await browser.close();}
+});

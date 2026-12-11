@@ -18,3 +18,5 @@
 .ww-landing-steps a[href="/trip#trip-sync"]{color:var(--ww-teal);font-weight:700;text-decoration:underline;text-underline-offset:2px}
 
 .ww-trip-sync-anchor .ww-trip-panel{padding:14px 16px}
+
+.ww-trip-overview .ww-trip-start{display:flex;align-items:center;justify-content:space-between;gap:12px 22px;flex-wrap:wrap;padding:clamp(14px,3vw,22px);border:1px solid #cee1d6;border-radius:16px;background:#eef5ee;margin-bottom:16px}.ww-trip-start-copy h2{color:var(--ww-dark);font-size:clamp(17px,2vw,21px);font-weight:750;margin:0 0 4px}.ww-trip-overview .ww-trip-start .ww-trip-start-copy{display:block;min-width:0}.ww-trip-start-copy p{margin:0}.ww-trip-start .ww-link-button{white-space:nowrap}
