@@ -67,16 +67,16 @@ flowchart TD
 
 ## Pip: choosing the right tool for each task
 
-Pip occasionally timed out while drafting itineraries. Trying models in sequence can make a traveller wait longer without making the draft more useful. I tested a second provider for a specific job instead: drafting a short itinerary that WanderWhiz can validate and save.
+I evaluate models against the job the traveller needs done. General conversation and drafting a saveable itinerary have different success criteria. Facts that an existing travel API can verify do not need a model to supply them. This separates product requirements from a preference for any one provider.
 
 | Task | Approach | Release status |
 | --- | --- | --- |
 | Weather, world time and reference exchange rates | Use the forecast source, time-zone rules and rate feed directly for facts. A model may explain verified results, but it should not invent them. | Standalone tools are live; task-based routing inside Pip is a design direction. |
 | General travel conversation | Keep the existing OpenRouter integration on its approved free routes. | Live. |
-| Itinerary drafting | Evaluate Gemini 3.5 Flash-Lite for this task. The traveller still reviews the draft before explicitly saving it. No unverified transit instructions, opening hours or ticket prices. | Protected pilot only; no traffic switching or public fallback. |
+| Itinerary drafting | Compare candidates on whether they produce a draft that validates and can be saved, without inventing transit, opening hours or prices. The traveller reviews the draft before saving. | Gemini 3.5 Flash-Lite passed protected fixtures. Cloudflare Workers AI is under evaluation. Neither is the public itinerary provider. |
 | AI unavailable | Keep manual itinerary creation, editing and saving available. | Live. |
 
-In the protected pilot, Gemini generated two fictional Tokyo itineraries, one in English and one in Chinese. Both passed the itinerary validator and were exercised through Pip's Save itinerary button, then reopened after refreshing. A separate fixture confirmed a real weather tool call. These are functional checks, not a reliability benchmark or evidence of improved completion rates.
+In the protected pilot, Gemini generated two fictional Tokyo itineraries, one in English and one in Chinese. Both passed the itinerary validator and were exercised through Pip's Save itinerary button, then reopened after refreshing. A separate fixture confirmed a real weather tool call. These are functional checks, not a reliability benchmark or evidence of improved completion rates. The proposed Cloudflare route would handle complete drafting requests and try OpenRouter once if it cannot return a valid draft; the manual option remains available. That route is not deployed.
 
 The pilot uses no real traveller prompts. [Google's use restrictions](https://aistudio.google.com/docs/terms#use-restrictions) require paid services for API clients made available in the EEA, Switzerland or the UK. [Google's unpaid data terms](https://aistudio.google.com/docs/terms#data-use-unpaid) also restrict submitting personal or confidential information. The unpaid Gemini pilot is not a public worldwide fallback.
 
