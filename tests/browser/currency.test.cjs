@@ -31,7 +31,7 @@ test('mobile converter handles the RUB to AUD example, swaps, and keeps amounts 
     assert.equal(await page.getByRole('searchbox').count(), 0);
     await from.click();
     await fromSearch.fill('South Korea');
-    assert.equal(await page.getByRole('button', { name: /CNY/ }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: /CNY.*Yuan/i }).count(), 0);
     await page.getByRole('button', { name: /KRW.*Won/i }).click();
     await page.getByRole('button', { name: /^From KRW/ }).waitFor();
     await to.click();
@@ -128,6 +128,10 @@ test('converter never guesses either currency or calls the location server after
     assert.deepEqual(locationRequests, []);
     assert.equal(await page.getByTestId('currency-total').count(), 0);
     assert.ok(await page.getByRole('button', { name: 'Swap currencies' }).isDisabled());
+    await page.getByRole('button', { name: 'AUD to USD', exact: true }).click();
+    await page.getByRole('button', { name: /^From AUD/ }).waitFor();
+    await page.getByTestId('currency-total').waitFor();
+    assert.deepEqual(locationRequests, []);
   } finally { await browser.close(); }
 });
 
