@@ -1,4 +1,4 @@
-import { areaFor, coordinate, normalizePlaces, normalizeOsm, osmQuery, providerError, localSearch, PLACE_TYPES } from './mapData.mjs';
+import { areaFor, coordinate, normalizePlaces, normalizeOsm, osmQuery, providerError, localSearch, localCitySuggestions, PLACE_TYPES } from './mapData.mjs';
 
 // Low-volume requests use Private.coffee's Overpass service, which permits app use.
 // Use a dedicated provider for production-scale traffic and review provider terms.
@@ -58,6 +58,7 @@ export async function searchCities(query, signal) {
   const q = query.trim();
   const local = localSearch(q);
   if (local.length || !q) return local;
+  const suggestions=localCitySuggestions(q);
   if (cityCache.has(q.toLowerCase())) return cityCache.get(q.toLowerCase());
   let result = [];
   // Use the global key-free city service before legacy configured services.
@@ -66,12 +67,13 @@ export async function searchCities(query, signal) {
     url.searchParams.set('name',q);url.searchParams.set('count','8');url.searchParams.set('language','en');url.searchParams.set('format','json');
     const data=await json(url,{signal});
     result=(data.results||[]).flatMap(row=>{const point=coordinate(row.latitude,row.longitude);return point?[{...point,label:[row.name,row.admin1,row.country].filter(Boolean).join(', ')}]:[];});
-  }catch(error){if(signal?.aborted||!geocoder)throw error;}
+  }catch(error){if(signal?.aborted)throw error;if(!geocoder){if(suggestions.length)return suggestions;throw error;}}
   if(!result.length&&geocoder){
     const url=new URL(geocoder);url.searchParams.set('q',q);url.searchParams.set('format','jsonv2');url.searchParams.set('limit','5');
     const data=await json(url,{signal});if(!Array.isArray(data))throw Error('City search returned invalid data.');
     result=data.flatMap(row=>{const point=coordinate(row.lat,row.lon);return point&&row.display_name?[{...point,label:row.display_name}]:[];});
   }
+  if(suggestions.length)result=[...suggestions,...result.filter(city=>!suggestions.some(s=>Math.abs(s.lat-city.lat)<.04&&Math.abs(s.lng-city.lng)<.04))].slice(0,8);
   if (cityCache.size >= 50) cityCache.delete(cityCache.keys().next().value);
   cityCache.set(q.toLowerCase(),result);
   return result;

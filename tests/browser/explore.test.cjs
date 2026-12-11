@@ -117,9 +117,13 @@ for(const manual of [false,true])test('Explore '+(manual?'keeps a manual city wh
  try{
   const page=await browser.newPage();
   await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:ok=>{window.resolveExploreLocation=()=>ok({coords:{latitude:35.6812,longitude:139.7671}});}}}));
-  const requests=[];
+  const requests=[],localLookups=[];
   await page.route('**/*',route=>{
    const u=new URL(route.request().url());
+   if(u.pathname==='/api/city-guide'&&u.searchParams.get('mode')==='local'){
+    localLookups.push([u.searchParams.get('lat'),u.searchParams.get('lng')]);
+    return route.fulfill({json:{city:{name:'Tokyo',lat:35.68,lng:139.77,country:'JP',zone:'Asia/Tokyo'}}});
+   }
    if(u.pathname==='/api/discover'){
     requests.push(u.searchParams.get('lat'));
     return route.fulfill({json:{places:[{id:'located-park',name:'Located test park',latitude:Number(u.searchParams.get('lat')),longitude:Number(u.searchParams.get('lng')),kind:'park',rating:null}]}});
@@ -138,7 +142,9 @@ for(const manual of [false,true])test('Explore '+(manual?'keeps a manual city wh
   await page.getByRole('heading',{name:'Located test park',exact:true}).waitFor();
   assert.deepEqual(requests,[manual?'48.8566':'35.6812']);
   if(manual)assert.match(await page.locator('.ww-discovery-area-name').textContent(),/48\.8566/);
-  else assert.match(await page.locator('.ww-discovery-area-name').textContent(),/Current location/);
+  else await page.waitForFunction(()=>document.querySelector('.ww-discovery-area-name')?.textContent.includes('Tokyo'));
+  assert.deepEqual(localLookups,manual?[]:[['35.68','139.77']]);
+  assert.deepEqual(requests,[manual?'48.8566':'35.6812']);
  }finally{await browser.close();}
 });
 
@@ -171,7 +177,16 @@ for(const width of [390,1280])test('Explore pages are compact and update only fo
   assert.equal(await previous.getAttribute('aria-disabled'),'true');
   const map=page.locator('.ww-explore-map');
   assert.equal(await map.evaluate(el=>getComputedStyle(el).position),'static');
-  if(width>1023)assert.ok(Math.abs((await map.boundingBox()).y-(await results.boundingBox()).y)<2);
+  if(width>1023){
+   const frame=await map.locator('.ww-map-frame').boundingBox(),list=await results.boundingBox();
+   assert.ok(Math.abs(frame.y-list.y)<2);
+   assert.ok(Math.abs(frame.y+frame.height-list.y-list.height)<2);
+   assert.ok(frame.width>1.55*list.width);
+  }
+  assert.ok((await nav.boundingBox()).y>(await results.locator('article').last().boundingBox()).y);
+  const meta=results.locator('article').first().locator('.ww-nearby-meta');
+  const kind=await meta.locator('.ww-nearby-kind').boundingBox(),distance=await meta.locator('.ww-nearby-distance').boundingBox();
+  assert.ok(Math.abs(kind.y-distance.y)<2&&distance.x>kind.x);
   await next.click();
   await results.getByRole('heading',{name:'Market 05',exact:true}).waitFor();
   assert.equal(await map.locator('.leaflet-interactive.leaflet-zoom-animated, path.leaflet-interactive').count(),4);
@@ -190,4 +205,19 @@ for(const width of [390,1280])test('Explore pages are compact and update only fo
   await nav.getByText('Page 1 of 2',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }finally{await browser.close();}
+});
+
+test('Explore suggests Melbourne, Australia for melborne even when location is denied',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage();
+ await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_ok,fail)=>fail({code:1})},configurable:true}));
+ await page.route('https://geocoding-api.open-meteo.com/**',r=>r.fulfill({json:{results:[{name:'Melborne',admin1:'Alabama',country:'United States',latitude:33.3,longitude:-86.7}]}}));
+ await page.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
+ await page.goto(base+'/attractions');
+ await page.getByLabel('City or coordinates').fill('melborne');
+ await page.getByRole('button',{name:'Search',exact:true}).click();
+ const australia=page.getByRole('button',{name:'Melbourne, Australia',exact:true});
+ await australia.waitFor();
+ await australia.click();
+ await page.getByText(/Map area: Melbourne, Australia/).waitFor();
 });
