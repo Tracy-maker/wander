@@ -1,5 +1,6 @@
 import {EXPLORE_GROUPS, EXPLORE_CATEGORIES, EXPLORE_LABELS} from '../../utils/exploreCategories.mjs';
 import {useSearchParams} from 'react-router-dom';
+import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {FiInfo,FiMapPin,FiSearch,FiNavigation,FiSliders,FiRefreshCw,FiSun} from 'react-icons/fi';
@@ -10,7 +11,7 @@ import {describeWeather} from '../../utils/weatherData.mjs';
 import Map from '../components/Map/Map';
 import EventArtwork from '../components/EventArtwork';
 import '../../wander.css';
-import { DEFAULT_CENTER, coordinate, safeLink } from '../../utils/mapData.mjs';
+import { coordinate, safeLink } from '../../utils/mapData.mjs';
 import { CUISINES, rankPlaces, fetchGlobalPlaces, ratingOptions, matchesCuisine, placePhotoCandidates, prioritizePlacePhotos, dedupeNearbyPlaces } from '../../utils/discovery.mjs';
 import {guidePlaces,photoSearchLink} from '../../utils/attractionGuide.mjs';
 import { searchCities, searchPlaces } from '../../utils/mapProviders.mjs';
@@ -43,11 +44,11 @@ export default function Maps({mode='restaurants'}) {
   const essentials=attractions&&group!=='sights';
   const broadSights=attractions&&!category;
   const [detailPlace,setDetailPlace]=useState(null);const detailDialog=useRef(null);
-  const [target,setTarget]=useState(DEFAULT_CENTER);
-  const [center,setCenter]=useState(DEFAULT_CENTER);
-  const [searchOrigin,setSearchOrigin]=useState(explore?null:DEFAULT_CENTER);
+  const [target,setTarget]=useState(null);
+  const [center,setCenter]=useState(null);
+  const [searchOrigin,setSearchOrigin]=useState(null);
   const [userLocation,setUserLocation]=useState(null);
-  const [locationLabel,setLocationLabel]=useState(explore?'Choose a city':'Melbourne');
+  const [locationLabel,setLocationLabel]=useState('Choose a city');
   const [locationStatus,setLocationStatus]=useState('');
   const [locating,setLocating]=useState(false);
   const [query,setQuery]=useState('');
@@ -100,34 +101,41 @@ export default function Maps({mode='restaurants'}) {
   const locate=useCallback(()=>{
     const request=++geoRequest.current;
     cityRequest.current?.abort(); cityRequest.current=null; setSearching(false);setCities([]);
-    if(!navigator.geolocation){setLocationStatus(explore?'Location unavailable. Search for a city to explore.':'Location unavailable.');return;}
+    if(!navigator.geolocation){setLocationStatus('Location unavailable. Search for a city to explore.');return;}
     setLocating(true); setLocationStatus('Finding your location…');
     navigator.geolocation.getCurrentPosition(position=>{
       if(!mounted.current || request!==geoRequest.current)return;
       setLocating(false);
       const p=coordinate(position.coords.latitude,position.coords.longitude);
-      if(!p){setLocationStatus(explore?'Location unavailable. Search for a city to explore.':'Location unavailable.');return;}
+      if(!p){setLocationStatus('Location unavailable. Search for a city to explore.');return;}
       clearResults();setUserLocation(p);setTarget(p);setCenter(p);setLocationLabel('Current location');setSearchOrigin(p);setLocationStatus('Location found.');
     },err=>{
       if(!mounted.current || request!==geoRequest.current)return;
       setLocating(false);
-      setLocationStatus(explore?(err.code===1?'Location permission denied. Search for a city to explore.':'Location unavailable. Search for a city to explore.'):(err.code===1?'Location permission denied.':'Location unavailable.'));
+      setLocationStatus(err.code===1?'Location permission denied. Search for a city to explore.':'Location unavailable. Search for a city to explore.');
     },{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
-  },[clearResults,explore]);
+  },[clearResults]);
+  const chooseCity=useCallback(city=>{
+    ++geoRequest.current;clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('');setCities([]);
+  },[clearResults]);
+  const destLabel=explore?params.get('destination'):null;
+  const destLat=explore?params.get('lat'):null;
+  const destLng=explore?params.get('lng'):null;
+  const linkedDestination=useMemo(()=>publicExploreDestination(new URLSearchParams({destination:destLabel||'',lat:destLat||'',lng:destLng||''})),[destLabel,destLat,destLng]);
   useEffect(()=>{
     mounted.current=true;
-    // StrictMode repeats effect setup in development; do not invalidate its first callback.
-    if(!initialised.current){initialised.current=true;locate();}
     return ()=>{mounted.current=false;placesRequest.current?.abort();cityRequest.current?.abort();};
-  },[locate]);
+  },[]);
+  useEffect(()=>{
+    if(linkedDestination){initialised.current=true;chooseCity(linkedDestination);return;}
+    // StrictMode repeats effect setup in development; don't invalidate its first callback.
+    if(!initialised.current){initialised.current=true;locate();}
+  },[linkedDestination,chooseCity,locate]);
   useEffect(()=>{if(!searchOrigin)return;load(searchOrigin,type,cuisine,radius,locationLabel,category);return()=>{placesRequest.current?.abort();};},[searchOrigin,type,cuisine,radius,locationLabel,category,load]);
   const onMove=useCallback(p=>{const valid=coordinate(p.lat,p.lng);if(valid)setCenter(valid);},[]);
-  function chooseCity(city){
-    ++geoRequest.current;clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('');setCities([]);
-  }
   async function findCity(event){
     event.preventDefault();cityRequest.current?.abort();cityRequest.current=null;setSearching(false);setCities([]);const invalid=locationInputError(query,{coordinates:true});if(invalid){setCityError(invalid);return;}const c=new AbortController();cityRequest.current=c;
-    if(explore){++geoRequest.current;setLocating(false);setLocationStatus('');}
+    ++geoRequest.current;setLocating(false);setLocationStatus('');
     setSearching(true);setCityError('');setCities([]);
     const timer=setTimeout(()=>c.abort('timeout'),12000);
     try{const result=await searchCities(query,c.signal);if(cityRequest.current!==c || c.signal.aborted)return;if(result.length===1)chooseCity(result[0]);else if(result.length)setCities(result);else setCityError('No city found. Try another city name.');}
@@ -163,7 +171,7 @@ export default function Maps({mode='restaurants'}) {
   }
   const cuisineInput=<select aria-label="Cuisine" className={field} value={cuisine} onChange={e=>changeCuisine(e.target.value)}>{CUISINES.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>;
   function searchMapArea(){if(!searchOrigin)return;setRating('');setSearchOrigin({...center});}
-  const moved=searchedArea && (Math.abs(center.lat-searchedArea.lat)>0.002 || Math.abs(center.lng-searchedArea.lng)>0.002);
+  const moved=center && searchedArea && (Math.abs(center.lat-searchedArea.lat)>0.002 || Math.abs(center.lng-searchedArea.lng)>0.002);
   return <main className="ww-page ww-explore">
     <header className="ww-heading max-w-7xl mx-auto"><div><span className="ww-kicker">{explore?'EXPLORE THE WORLD':'FOOD & DINING'}</span><h1>{explore?'Find a little wonder.':'A taste of somewhere.'}</h1><p>{explore?'Find sights, food, places to stay and transport near you.':'Find your favorite food nearby. Choose a cuisine and find your next bite.'}</p></div></header>
     <section className={"max-w-7xl mx-auto ww-map-toolbar ww-discovery-toolbar mb-4"+(explore?" ww-explore-toolbar":"")} aria-label={explore?"Explore search and filters":"Food search and filters"}>

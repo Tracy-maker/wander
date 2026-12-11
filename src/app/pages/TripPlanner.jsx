@@ -28,22 +28,27 @@ export default function TripPlanner(){
   void refresh;
   if(manual.current)return;
   let active=true,controller=null,last=null,watch=null;
+  const noLocation=()=>{
+   if(!active||manual.current)return;
+   controller?.abort();setCurrencyReady(false);setLocationNote('Could not detect your local currency. Please choose it below.');
+  };
   async function lookup(point){
    if(manual.current)return;
+   if(!Number.isFinite(point?.latitude)||!Number.isFinite(point?.longitude)){noLocation();return;}
    controller?.abort();controller=new AbortController();const signal=controller.signal;
    const timer=setTimeout(()=>controller?.signal===signal&&controller.abort('timeout'),8500);
-   const params=new URLSearchParams(point?{lat:point.latitude.toFixed(3),lng:point.longitude.toFixed(3)}:{});
+   const params=new URLSearchParams({lat:point.latitude.toFixed(3),lng:point.longitude.toFixed(3)});
    try{
     const r=await fetch('/api/trip-location?'+params,{signal});if(!r.ok)throw Error('Unavailable');
     const d=await r.json();if(!active||signal.aborted)return;
     if(!CURRENCIES.includes(d.currency))throw Error('Unknown currency');
-    if(!manual.current){setTrip(t=>changeTripCurrency(t,d.currency));setCurrencyReady(true);setLocationNote('Local currency: '+d.currency+(d.source==='approximate network location'?' · estimated from your network':''));}
+    if(!manual.current){setTrip(t=>changeTripCurrency(t,d.currency));setCurrencyReady(true);setLocationNote('Local currency: '+d.currency);}
    }catch{if(active&&(!signal.aborted||signal.reason==='timeout')&&!manual.current){setCurrencyReady(false);setLocationNote('Could not detect your local currency. Please choose it below.');}}
    finally{clearTimeout(timer);}
   }
   if(navigator.geolocation?.watchPosition){watch=navigator.geolocation.watchPosition(p=>{
    const point=p.coords;if(last&&Math.abs(last.latitude-point.latitude)<.04&&Math.abs(last.longitude-point.longitude)<.04)return;last=point;lookup(point);
-  },()=>lookup(null),{enableHighAccuracy:false,maximumAge:60000,timeout:10000});}else lookup(null);
+  },noLocation,{enableHighAccuracy:false,maximumAge:60000,timeout:10000});}else noLocation();
   return()=>{active=false;controller?.abort();if(watch!==null)navigator.geolocation.clearWatch(watch);};
  },[refresh,setTrip]);
  function chooseCurrency(c){if(!CURRENCIES.includes(c))return;manual.current=true;setCurrencyReady(true);setTrip(t=>({...changeTripCurrency(t,c),currencyManual:true}));setLocationNote('Currency selected manually.');setMessage('');}

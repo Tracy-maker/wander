@@ -24,8 +24,36 @@ export function normalizeNearbyTowns(data,point,zone){
  return rows.filter(c=>distanceKm(point,c)>8&&distanceKm(point,c)<=180).sort((a,b)=>distanceKm(point,a)-distanceKm(point,b)).slice(0,40);
 }
 async function overpass(query,fetchImpl){const data=await json('https://overpass-api.de/api/interpreter',fetchImpl,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({data:query})});if(data.remark||!Array.isArray(data.elements))throw fail('City data unavailable');return data;}
+const localities=new Set(['city','town','village','hamlet','municipality']);
+function localCity(data,point,zone){
+ for(const feature of Array.isArray(data?.features)?data.features:[]){
+  const props=feature?.properties||{},coords=feature?.geometry?.coordinates;
+  const location=Array.isArray(coords)&&coordinate(coords[1],coords[0]);
+  if(!location||distanceKm(location,point)>25)continue;
+  const name=clean(props.city)||(localities.has(props.osm_value)?clean(props.name):'');
+  const country=clean(props.countrycode).toUpperCase();
+  if(!name||!/^[A-Z]{2}$/.test(country))continue;
+  const city=normalizeEventCity({...point,name,zone,country});
+  if(city)return city;
+ }
+ return null;
+}
+async function localGuide(point,fetchImpl){
+ const coords={lat:point.lat.toFixed(2),lng:point.lng.toFixed(2)};
+ return cached('local:'+coords.lat+':'+coords.lng,async()=>{
+  const approx=coordinate(coords.lat,coords.lng);
+  const reverse=new URLSearchParams({lat:coords.lat,lon:coords.lng,radius:'25',limit:'5',lang:'en'});
+  const timezone=new URLSearchParams({latitude:coords.lat,longitude:coords.lng,timezone:'auto',current:'temperature_2m',forecast_days:'1'});
+  const [map,clock]=await Promise.all([
+   json('https://photon.komoot.io/reverse?'+reverse,fetchImpl),
+   json('https://api.open-meteo.com/v1/forecast?'+timezone,fetchImpl),
+  ]);
+  return {city:localCity(map,approx,clock?.timezone)};
+ });
+}
 export async function cityGuide(q,{fetchImpl=fetch,enrich=enrichAttractions}={}){
- const point=coordinate(q.lat,q.lng);if(!point||!['nearby','attractions'].includes(q.mode))throw fail('Invalid city guide query',400);
+ const point=coordinate(q.lat,q.lng);if(!point||!['nearby','attractions','local'].includes(q.mode))throw fail('Invalid city guide query',400);
+ if(q.mode==='local')return localGuide(point,fetchImpl);
  if(q.mode==='nearby'){
   const primary=normalizeEventCity({...point,name:'Selected city',zone:q.zone});if(!primary)throw fail('Invalid city time zone',400);
   return cached('near:'+point.lat.toFixed(2)+':'+point.lng.toFixed(2)+':'+primary.zone,async()=>{

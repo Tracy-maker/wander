@@ -122,12 +122,12 @@ for(const manual of [false,true])test('Explore '+(manual?'keeps a manual city wh
    const u=new URL(route.request().url());
    if(u.pathname==='/api/discover'){
     requests.push(u.searchParams.get('lat'));
-    return route.fulfill({json:{places:[]}});
+    return route.fulfill({json:{places:[{id:'located-park',name:'Located test park',latitude:Number(u.searchParams.get('lat')),longitude:Number(u.searchParams.get('lng')),kind:'park',rating:null}]}});
    }
    return u.origin===new URL(base).origin?route.continue():route.abort();
   });
   await page.goto(base+'/attractions');
-  await page.locator('.ww-discovery-area-name').getByText('Finding your location…').waitFor();
+  await page.waitForFunction(()=>document.querySelector('.ww-discovery-area-name')?.textContent.includes('Finding your location…'));
   assert.deepEqual(requests,[]);
   if(manual){
    await page.getByLabel('City or coordinates').fill('48.8566, 2.3522');
@@ -135,7 +135,7 @@ for(const manual of [false,true])test('Explore '+(manual?'keeps a manual city wh
    await page.waitForFunction(()=>document.querySelector('.ww-discovery-area-name')?.textContent.includes('48.8566'));
   }
   await page.evaluate(()=>window.resolveExploreLocation());
-  await page.getByText('None found in this area.',{exact:false}).waitFor();
+  await page.getByRole('heading',{name:'Located test park',exact:true}).waitFor();
   assert.deepEqual(requests,[manual?'48.8566':'35.6812']);
   if(manual)assert.match(await page.locator('.ww-discovery-area-name').textContent(),/48\.8566/);
   else assert.match(await page.locator('.ww-discovery-area-name').textContent(),/Current location/);
