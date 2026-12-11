@@ -2,9 +2,9 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname)) throw Error('Local test server required');
-test('currency trend shows date gaps, follows the pair, and does not block conversion',async()=>{
+for(const width of [390,1280])test('centered currency trend shows date gaps and follows the pair at '+width,async()=>{
  const browser=await chromium.launch();try{
-  const page=await browser.newPage({viewport:{width:390,height:820}});
+  const page=await browser.newPage({viewport:{width,height:820}});
   await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_,fail)=>fail({code:1})}}));
   const urls=[];
   await page.route('https://open.er-api.com/**',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},json:{result:'success',base_code:'USD',time_last_update_unix:1797010800,rates:{AUD:1.5,USD:1,CNY:7.1}}}));
@@ -19,6 +19,9 @@ test('currency trend shows date gaps, follows the pair, and does not block conve
   const trend=page.getByRole('region',{name:'7-day exchange rate trend'});
   await trend.locator('dd').filter({hasText:'No quote'}).waitFor();
   await trend.getByText('1 AUD = 0.647 USD').waitFor();
+  const graph=await trend.getByRole('img').boundingBox(),card=await trend.boundingBox();
+  assert.ok(Math.abs((graph.x+graph.width/2)-(card.x+card.width/2))<=2);
+  assert.ok(graph.width<=card.width && (width<600 || graph.width>=600));
   await trend.getByText('View daily rates').click();
   assert.equal(await trend.getByRole('row').count(),8);
   await page.getByTestId('currency-total').waitFor();
