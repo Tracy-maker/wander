@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  match /wanderTripSync/{uid} {
+   function owner() {
+    return request.auth != null
+      && request.auth.uid == uid
+      && request.auth.token.firebase.sign_in_provider == 'google.com';
+   }
+   function validTripDocument() {
+    return request.resource.data.keys().hasAll(['schema', 'revision', 'trips'])
+      && request.resource.data.keys().hasOnly(['schema', 'revision', 'trips'])
+      && request.resource.data.schema == 1
+      && request.resource.data.revision is int
+      && request.resource.data.trips is list
+      && request.resource.data.trips.size() <= 3;
+   }
+   allow get: if owner();
+   allow create: if owner() && validTripDocument() && request.resource.data.revision == 1;
+   allow update: if owner() && validTripDocument()
+     && request.resource.data.revision == resource.data.revision + 1;
+   allow delete: if owner();
+  }
+ }
+}
