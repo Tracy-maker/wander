@@ -1,3 +1,5 @@
+import {isExploreCategory} from '../src/utils/exploreCategories.mjs';
+import {searchExploreCategory} from './exploreCategories.mjs';
 import {areaFor,coordinate,normalizePlaces,normalizeOsm,osmQuery,safeLink} from '../src/utils/mapData.mjs';
 import {CUISINES,matchesCuisine,distanceKm,dedupeNearbyPlaces} from '../src/utils/discovery.mjs';
 import {enrichAttractions} from './attractionDetails.mjs';
@@ -59,7 +61,15 @@ async function localTourism(point,radius,city){
  }
  return mergeTourismResults(rows,point,radius);
 }
-export async function discoverPlaces(q){const {point,type,cuisine,radius}=validatePlaces(q);const city=typeof q.city==='string'?q.city.trim().slice(0,100):'';const key='p:'+type+':'+point.lat.toFixed(3)+':'+point.lng.toFixed(3)+':'+cuisine+':'+radius+':'+(type==='attractions'?city:'');return cached(key,120000,async()=>{if(type==='attractions'){
+export async function discoverPlaces(q){const {point,type,cuisine,radius}=validatePlaces(q);
+ if(q.category!=null&&q.category!==''){
+  if(type!=='attractions'||!isExploreCategory(q.category))throw fail('Invalid place category.');
+  const category=q.category;
+  return cached('explore:'+category+':'+point.lat.toFixed(3)+':'+point.lng.toFixed(3)+':'+radius,120000,async()=>({
+   places:await searchExploreCategory(point,radius,category),source:'OpenStreetMap'
+  }));
+ }
+ const city=typeof q.city==='string'?q.city.trim().slice(0,100):'';const key='p:'+type+':'+point.lat.toFixed(3)+':'+point.lng.toFixed(3)+':'+cuisine+':'+radius+':'+(type==='attractions'?city:'');return cached(key,120000,async()=>{if(type==='attractions'){
  let rows=await localTourism(point,Math.min(radius,10),city);
  if(radius>10){
   const official=await officialDetails(officialNearbyAttractions(point,radius).filter(p=>distanceKm(point,p)>10));

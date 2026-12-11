@@ -1,0 +1,48 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Tests must run against a local server.');
+for(const width of [390,1280])test('Explore filters by category and retains a selected city at '+width,async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width,height:880}});
+  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:(_ok,err)=>err({code:1})}}));
+  let chosen;
+  await page.route('**/*',async route=>{
+   const u=new URL(route.request().url());
+   if(u.pathname==='/api/discover'){
+    chosen=u.searchParams;
+    const category=chosen.get('category')||'';
+    if(category==='pharmacies')return route.fulfill({status:503,json:{message:'Unavailable'}});
+    const name={'':'Example park',culture:'Example gallery',groceries:'Example supermarket',fuel:'Example fuel'}[category];
+    return route.fulfill({json:{places:name?[{id:category||'park',name,latitude:Number(chosen.get('lat')),longitude:Number(chosen.get('lng')),kind:category||'park',rating:null}]:[]}});
+   }
+   return u.origin===new URL(base).origin?route.continue():route.abort();
+  });
+  await page.goto(base+'/attractions');
+  const list=page.getByRole('region',{name:'Nearby places'});
+  const heading=name=>list.getByRole('heading',{name,exact:true});
+  await heading('Example park').waitFor();assert.equal(chosen.has('category'),false);
+  await page.getByRole('button',{name:'Museums & galleries'}).click();
+  await heading('Example gallery').waitFor();assert.equal(chosen.get('category'),'culture');
+  await page.getByRole('button',{name:'Travel essentials'}).click();
+  await heading('Example supermarket').waitFor();assert.equal(chosen.get('category'),'groceries');
+  assert.equal(chosen.get('radius'),'3');assert.equal(await heading('Example gallery').count(),0);
+  assert.equal(await list.getByText('Opening hours not confirmed.').count(),1);
+  assert.equal(await page.getByLabel('Sort by').inputValue(),'distance');
+  assert.equal(await page.getByLabel('Sort by').locator('option[value=rating]').count(),0);
+  await page.getByLabel('City or coordinates').fill('35.6762, 139.6503');
+  await page.getByRole('button',{name:'Search',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.ww-discovery-area-name')?.textContent.includes('139.6503'));
+  await page.getByRole('button',{name:'Petrol stations'}).click();
+  await heading('Example fuel').waitFor();assert.equal(chosen.get('lat'),'35.6762');
+  await page.getByRole('button',{name:'Public toilets'}).click();
+  await list.getByText('None found in this area.',{exact:false}).waitFor();
+  await page.getByRole('button',{name:'Pharmacies'}).click();
+  await list.getByRole('alert').getByRole('button',{name:'Retry search'}).waitFor();
+  await page.getByRole('button',{name:'Sightseeing'}).click();
+  await heading('Example park').waitFor();assert.equal(chosen.has('category'),false);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ }finally{await browser.close();}
+});

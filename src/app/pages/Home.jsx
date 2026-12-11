@@ -5,7 +5,7 @@ import '../../wander.css';
 const features=[
  {to:'/weather',icon:'☀',label:'01',title:'Weather',text:'Forecasts & packing',tone:'sun'},
  {to:'/maps',icon:'♨',label:'02',title:'Food',text:'Find your next bite',tone:'food'},
- {to:'/attractions',icon:'⌖',label:'03',title:'Things to do',text:'Explore nearby',tone:'food'},
+ {to:'/attractions',icon:'⌖',label:'03',title:'Explore',text:'Sights & travel essentials',tone:'food'},
  {to:'/time',icon:'◷',label:'04',title:'World clock',text:'Your favorite cities',tone:'time'},
  {to:'/events',icon:'✦',label:'05',title:'Events',text:'See what’s on',tone:'sun'},
  {to:'/trip',icon:'♡',label:'06',title:'My trip',text:'Save, plan & budget',tone:'time'}

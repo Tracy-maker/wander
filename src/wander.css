@@ -292,3 +292,10 @@
 
 .ww-dock-entry .ww-guide-skip{display:block;width:max-content;max-width:100%;padding:8px 0;background:none;border:0;color:var(--ww-dark);text-align:left;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:14px;min-height:44px}.ww-quick-start .ww-guide-details summary{scroll-margin-top:116px}
 .ww-trip-choices .ww-link-button{display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;border:1px solid var(--ww-teal);border-radius:9px;background:var(--ww-teal);color:white;font-weight:700;text-decoration:none}.ww-trip-choices .ww-link-button:hover{background:var(--ww-dark);border-color:var(--ww-dark)}
+
+.ww-explore-categories{display:grid;gap:8px;padding:12px 0}
+.ww-explore-options{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.ww-explore-options button{font:inherit;font-size:.86rem;font-weight:650;min-height:44px;padding:.45rem .8rem;border:1px solid #ceded5;border-radius:10px;background:#f5f7f3;color:#163c40}
+.ww-explore-options button[aria-pressed="true"]{background:#24655f;color:white;border-color:#24655f}
+.ww-explore-options-secondary button{border-radius:999px;font-size:.8rem}
+.ww-explore-options button:focus-visible{outline:2px solid #b16c1b;outline-offset:2px}
