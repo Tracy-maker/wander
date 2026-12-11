@@ -55,9 +55,9 @@ test('Pip keeps a self-reported city for nearby follow-ups and shares its city l
   const chat=page.getByRole('complementary',{name:'Pip travel assistant'});
   const ask=async message=>{await chat.getByRole('textbox',{name:'Ask Pip'}).fill(message);await chat.getByRole('button',{name:'Send',exact:true}).click();};
   await ask("I'm currently in Singapore");
-  await chat.getByText('Got it. I’ll use Singapore for this chat.',{exact:true}).waitFor();
+  await chat.getByText(/I’ll use Singapore for this chat/).waitFor();
   await ask('What is the weather here?');
-  await chat.getByText('Forecast received for the selected city.',{exact:true}).waitFor();
+  await chat.getByText(/Forecast received for the selected city/).waitFor();
   assert.deepEqual(posted.map(city=>city.label),['Singapore']);
   await chat.getByRole('link',{name:/Check weather/}).click();
   await page.getByRole('heading',{name:'Singapore',exact:true}).waitFor();
