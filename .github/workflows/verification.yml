@@ -17,6 +17,8 @@ jobs:
           node-version: '22'
       - name: Install application dependencies
         run: npm ci
+      - name: Check TypeScript
+        run: npm run typecheck
       - name: Run unit and server tests
         run: |
           mkdir -p test-reports
