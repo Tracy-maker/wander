@@ -303,7 +303,9 @@ test('Quick Start offers a direct tool guide without starting the trail',async()
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.goto(base+'/help');
   await page.getByRole('button',{name:'Skip to the tool guide'}).click();
-  await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Events',exact:true}).click();
+  await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Explore',exact:true}).click();
+  await page.getByText(/Choose Sightseeing, Travel essentials or Transport/).waitFor();
+  assert.equal(await page.getByRole('link',{name:'Open Explore',exact:true}).getAttribute('href'),'/attractions');
   assert.equal(await page.locator('.ww-scene-field').count(),0);
   assert.equal(await page.locator('#guide-tools').evaluate(el=>el.open),true);
   await page.getByRole('heading',{name:'Start at the dock'}).waitFor();
