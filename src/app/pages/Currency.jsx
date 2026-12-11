@@ -91,23 +91,23 @@ function CurrencyPicker({ label, value, currencies, onSelect }) {
 
 export default function Currency() {
   const [amount, setAmount] = useState('100');
-  const [pair, setPair] = useState({ from: '', to: '' });
+  const [pair, setPair] = useState({ from: '', to: 'USD' });
   const [locating, setLocating] = useState(false);
   const [usingLocalCurrency, setUsingLocalCurrency] = useState(false);
-  const manualTarget = useRef(false);
+  const manualSource = useRef(false);
   const [locationUnavailable,setLocationUnavailable]=useState(false);
   const locationRequest=useRef(null);
   const locateCurrency=useCallback(()=>{
     locationRequest.current?.abort();
     const controller=new AbortController();
     locationRequest.current=controller;
-    manualTarget.current=false;
+    manualSource.current=false;
     setLocating(true);
     setLocationUnavailable(false);
     setUsingLocalCurrency(false);
-    const active=()=>!controller.signal.aborted&&!manualTarget.current&&locationRequest.current===controller;
+    const active=()=>!controller.signal.aborted&&!manualSource.current&&locationRequest.current===controller;
     const finish=success=>{
-      if(locationRequest.current!==controller||manualTarget.current)return;
+      if(locationRequest.current!==controller||manualSource.current)return;
       setLocating(false);
       setLocationUnavailable(!success);
     };
@@ -122,7 +122,7 @@ export default function Currency() {
         if(!response.ok)return;
         const data=await response.json();
         if(active()&&data.source==='device location'&&LOCAL_CURRENCIES.includes(data.currency)){
-          setPair(previous=>({...previous,to:data.currency}));
+          setPair(previous=>({...previous,from:data.currency}));
           setUsingLocalCurrency(true);
           selected=true;
         }
@@ -142,7 +142,7 @@ export default function Currency() {
   },[locateCurrency]);
 
   function choosePair(update) {
-    manualTarget.current = true;
+    manualSource.current = true;
     locationRequest.current?.abort();
     setLocationUnavailable(false);
     setUsingLocalCurrency(false);
@@ -187,15 +187,15 @@ export default function Currency() {
       <div className="ww-currency-fields">
         <label>Amount <input id="ww-currency-amount" value={amount} onChange={event => setAmount(event.target.value)}
           inputMode="decimal" maxLength={20} aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? 'ww-currency-amount-error' : undefined} /></label>
-        <CurrencyPicker label="From" value={from} currencies={currencies} onSelect={code => setPair(previous => ({ ...previous, from: code }))} />
+        <CurrencyPicker label="From" value={from} currencies={currencies} onSelect={code => choosePair(previous => ({ ...previous, from: code }))} />
         <button type="button" className="ww-secondary ww-currency-swap" aria-label="Swap currencies" disabled={!from || !to} onClick={() => choosePair(previous => ({ from: previous.to, to: previous.from }))}>
           <FiRepeat aria-hidden="true" />
         </button>
-        <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => choosePair(previous => ({ ...previous, to: code }))} />
+        <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => setPair(previous => ({ ...previous, to: code }))} />
       </div>
       {locating && <p className="ww-currency-meta" role="status">Looking up your local currency…</p>}
-      {locationUnavailable&&<p className="ww-currency-meta" role="status">We couldn’t detect your local currency. Choose a currency in To, or <button type="button" className="ww-secondary ww-currency-retry" onClick={locateCurrency}>use my location</button>.</p>}
-      {usingLocalCurrency && <p className="ww-currency-meta">To is set to your local currency. You can change it.</p>}
+      {locationUnavailable&&<p className="ww-currency-meta" role="status">We couldn’t detect your local currency. Choose a currency in From, or <button type="button" className="ww-secondary ww-currency-retry" onClick={locateCurrency}>use my location</button>.</p>}
+      {usingLocalCurrency && <p className="ww-currency-meta">From is set to your local currency. You can change either currency.</p>}
       {invalidAmount && <p id="ww-currency-amount-error" className="ww-currency-error">Enter a positive amount or zero, without commas.</p>}
 
       <div className="ww-currency-result" role="status" aria-live="polite" aria-atomic="true">
