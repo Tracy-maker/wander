@@ -1,15 +1,22 @@
 import React,{useEffect,useState} from 'react';
+import type { FormEvent } from 'react';
+import type { User } from 'firebase/auth';
+import type { SavedItinerary } from '../../utils/pipItinerary.mjs';
+import type { CloudTrips } from '../../utils/tripSync.mjs';
 import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut} from 'firebase/auth';
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
 import {readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
 
-const accountDoc = uid => doc(getFirestore(app),'wanderTripSync',uid);
+type SyncKind = 'upload' | 'download' | 'remove';
+type SyncMode = 'sign-in' | 'create' | 'reset';
+type SyncAction = { kind: SyncKind; id: string; revision: number };
+const accountDoc = (uid: string) => doc(getFirestore(app!),'wanderTripSync',uid);
 
-export default function TripSync({itineraries}) {
- const [user,setUser]=useState(null),[ready,setReady]=useState(false),[cloud,setCloud]=useState(null);
- const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[action,setAction]=useState(null);
- const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[mode,setMode]=useState(null);
+export default function TripSync({itineraries}: {itineraries: SavedItinerary[]}) {
+ const [user,setUser]=useState<User | null>(null),[ready,setReady]=useState(false),[cloud,setCloud]=useState<(CloudTrips & { uid: string }) | null>(null);
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[action,setAction]=useState<SyncAction | null>(null);
+ const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[mode,setMode]=useState<SyncMode | null>(null);
  const [verified,setVerified]=useState(false);
  useEffect(()=>{
   if(!auth)return;
@@ -28,7 +35,7 @@ export default function TripSync({itineraries}) {
    catch{setCloud(null);setNotice('Could not read your cloud trips. Your local trips haven’t changed.');}
   },()=>{setCloud(null);setNotice('Could not connect to trip sync. Your local trips haven’t changed.');});
  },[user,verified]);
- async function login(e){
+ async function login(e: FormEvent<HTMLFormElement>){
   e.preventDefault();
   const address=email.trim();
   if(!address)return;
@@ -36,23 +43,23 @@ export default function TripSync({itineraries}) {
   try{
    if(mode==='reset'){
     // Do not disclose whether this address has an account.
-    try{await sendPasswordResetEmail(auth,address);}
-    catch(err){if(err.code!=='auth/user-not-found'&&err.code!=='auth/invalid-credential')throw err;}
+    try{await sendPasswordResetEmail(auth!,address);}
+    catch(err){const {code}=err as {code?: string};if(code!=='auth/user-not-found'&&code!=='auth/invalid-credential')throw err;}
     setMode('sign-in');setNotice('If this address has an account, look for a password reset email.');
    }else if(mode==='create'){
-    const {user: created}=await createUserWithEmailAndPassword(auth,address,password);
+    const {user: created}=await createUserWithEmailAndPassword(auth!,address,password);
     setMode(null);
     try{await sendEmailVerification(created);setNotice('Check your inbox and verify your email before you sync.');}
     catch{setNotice('Your account was created. Use “Resend verification email” to verify it.');}
    }else{
-    await signInWithEmailAndPassword(auth,address,password);
+    await signInWithEmailAndPassword(auth!,address,password);
     setMode(null);
    }
   }catch{setNotice(mode==='reset'?'Could not request a reset right now. Try again later.':'Could not sign in or create an account. Check your details or reset your password.');}
   finally{setPassword('');setBusy(false);}
  }
- async function verifyEmail(resend){
-  const account=auth.currentUser;
+ async function verifyEmail(resend: boolean){
+  const account=auth!.currentUser;
   if(!account||account.uid!==user?.uid)return;
   setBusy(true);setNotice('');
   try{
@@ -68,7 +75,7 @@ export default function TripSync({itineraries}) {
  }
  async function logout(){
   setBusy(true);
-  try{await signOut(auth);setMode(null);setEmail('');setPassword('');setNotice('');}
+  try{await signOut(auth!);setMode(null);setEmail('');setPassword('');setNotice('');}
   catch{setNotice('Could not sign out. Please try again.');}
   finally{setBusy(false);}
  }
@@ -86,14 +93,14 @@ export default function TripSync({itineraries}) {
     const local=itineraries.find(t=>t.id===selected.id);
     if(selected.kind==='upload'&&!local){setNotice('This trip is no longer on this device.');return;}
     const ref=accountDoc(user.uid);
-    const outcome=await runTransaction(getFirestore(app),async tx=>{
+    const outcome=await runTransaction(getFirestore(app!),async tx=>{
      const snap=await tx.get(ref);
      const current=readCloudTrips(snap.data());
      if(current.revision!==selected.revision)return 'changed';
-     if(selected.kind==='upload'&&!current.trips.some(t=>t.id===local.id)&&current.trips.length>=3)return 'full';
+     if(selected.kind==='upload'&&!current.trips.some(t=>t.id===local!.id)&&current.trips.length>=3)return 'full';
      const trips=selected.kind==='remove'
       ? current.trips.filter(t=>t.id!==selected.id)
-      : setCloudTrip(current,local);
+      : setCloudTrip(current,local!);
      if(new TextEncoder().encode(JSON.stringify(trips)).length>500000)return 'large';
      tx.set(ref,{schema:1,revision:current.revision+1,trips});
      return 'saved';
@@ -101,12 +108,13 @@ export default function TripSync({itineraries}) {
     setNotice(outcome==='changed'?'Your cloud trips changed. Review them and try again.':outcome==='full'?'You already have three cloud trips. Remove one before adding another.':outcome==='large'?'That set of trips is too large to sync. Your local trips haven’t changed.':selected.kind==='remove'?'Cloud copy removed. Local copies are unchanged.':'Trip synced. Sign in with the same account on another device to open it.');
    }
   }catch(e){
-   setNotice(selected.kind==='download'&&e.message?.startsWith('This device already has')?e.message:'Could not finish syncing. Your local trips are still on this device.');
+   const {message}=e as {message?: string};
+   setNotice(selected.kind==='download'&&message?.startsWith('This device already has')?message:'Could not finish syncing. Your local trips are still on this device.');
   }finally{setAction(null);setBusy(false);}
  }
  if(!auth||(!ready&&!user))return null;
  const mine=cloud?.uid===user?.uid?cloud:null;
- const discuss=(kind,id)=>setAction({kind,id,revision:mine.revision});
+ const discuss=(kind: SyncKind,id: string)=>setAction({kind,id,revision:mine!.revision});
  return <section className="ww-panel ww-trip-panel" aria-label="Trip sync">
   <h2>Sync trips across devices</h2>
   <p className="ww-small">Optional. Choose which trips to copy to your sync account. Your Pip chats, favorites and spending records stay on this device.</p>

@@ -1,11 +1,12 @@
 import React,{useEffect,useRef,useState} from 'react';
+import type {FormEvent} from 'react';
 import {useLocation,useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,localDate,saveItinerary} from '../../utils/pipItinerary.mjs';
 import {amountError,CURRENCIES,minorUnits} from '../../utils/tripPlan.mjs';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 
-export default function StarterTrip({currency}){
- const navigate=useNavigate(),location=useLocation(),starter=useRef(null);
+export default function StarterTrip({currency}: {currency: string}){
+ const navigate=useNavigate(),location=useLocation(),starter=useRef<HTMLDetailsElement>(null);
  useEffect(()=>{
   if(location.hash!=='#trip-starter'||!starter.current)return;
   starter.current.open=true;
@@ -13,7 +14,7 @@ export default function StarterTrip({currency}){
  },[location.hash,location.key]);
  const [selectedCurrency,setSelectedCurrency]=useState(''),[error,setError]=useState('');
  const code=selectedCurrency||currency;
- function create(event){
+ function create(event: FormEvent<HTMLFormElement>){
   event.preventDefault();
   const fields=new FormData(event.currentTarget);
   if(!CURRENCIES.includes(code)){setError('Choose the currency you want to plan in.');return;}
@@ -23,11 +24,11 @@ export default function StarterTrip({currency}){
   try{
    const draft=buildStarterItinerary({
     destination:fields.get('destination'),startDate:fields.get('start-date'),
-    days:Number(fields.get('duration')),currency:code,budget:minorUnits(amount,code)/10**currencyDecimals(code)
+    days:Number(fields.get('duration')),currency:code,budget:minorUnits(amount,code)!/10**currencyDecimals(code)
    });
    const saved=saveItinerary(window.localStorage,draft);
    navigate('/trip/pip/'+encodeURIComponent(saved.id));
-  }catch(e){setError(e.message||'This plan could not be saved. Try again.');}
+  }catch(e){setError((e as {message?: string}).message||'This plan could not be saved. Try again.');}
  }
  return <details ref={starter} id="trip-starter" className="ww-panel ww-trip-panel" style={{marginBottom:16}}>
   <summary><strong>Make a trip</strong></summary>
