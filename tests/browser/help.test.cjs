@@ -292,6 +292,10 @@ test('the grouped footer keeps every existing link and uses one font size on mob
    await page.setViewportSize({width,height:840});await page.goto(base);
    const footer=page.getByRole('contentinfo'),nav=footer.getByRole('navigation',{name:'Footer navigation'});
    assert.deepEqual(await nav.getByRole('link').allTextContents(),['Explore','Weather','Events','World clock','My trip','Quick start']);
+   await footer.getByText('A travel planner in beta.',{exact:true}).waitFor();
+   assert.equal(await footer.getByText(/my own travel experiences/).count(),0);
+   assert.match(await footer.getByRole('link',{name:'Feedback on GitHub (public)',exact:true}).getAttribute('href'),/\/issues$/);
+   assert.match(await footer.getByRole('link',{name:'Security reporting',exact:true}).getAttribute('href'),/\/SECURITY\.md$/);
    await footer.getByRole('link',{name:/Open-Meteo/}).waitFor();
    await footer.getByRole('link',{name:/OpenStreetMap/}).waitFor();
    const sizes=await footer.locator('strong,p,a').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).fontSize));
