@@ -154,7 +154,7 @@ export default function Maps({mode='restaurants'}) {
           <div className="ww-explore-options" role="group" aria-label="What are you looking for?">
             {EXPLORE_GROUPS.map(([id,label])=><button type="button" key={id} aria-pressed={group===id} onClick={()=>chooseGroup(id)}>{label}</button>)}
           </div>
-          <label className="ww-explore-place-type"><span className="sr-only">Place type</span><select className={field} value={category} onChange={e=>chooseCategory(e.target.value)}>{EXPLORE_CATEGORIES[group].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+          <label className="ww-explore-place-type"><select aria-label="Place type" className={field} value={category} onChange={e=>chooseCategory(e.target.value)}>{EXPLORE_CATEGORIES[group].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
         </div>
         <span className="ww-explore-current">{EXPLORE_LABELS[category]}</span>
         <button type="button" className="ww-explore-shortcut" aria-pressed={category==='groceries'} onClick={showSupermarkets}>Supermarkets</button>
