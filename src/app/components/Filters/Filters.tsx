@@ -1,6 +1,6 @@
 import React from "react";
 
-const Filters = ({ type, setType, rating, setRating }) => {
+const Filters = ({ type, setType, rating, setRating }: {type: string; rating: string; setType: (v: string) => void; setRating: (v: string) => void}) => {
   return (
     <div>
       {/* Heading */}

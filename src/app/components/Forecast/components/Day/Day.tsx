@@ -5,12 +5,14 @@ import Temperature from "../../../../components/Temperature/Temperature";
 
 const WEEK_DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
-const Day = ({ data }) => {
-  const [nextFiveDaysData, setNextFiveDaysData] = useState([]);
+type ForecastRow = {dt_txt: string; weather: {icon: string}[]; main: {temp_min: string; temp_max: string}};
+export type LegacyForecast = {list: ForecastRow[]};
+const Day = ({ data }: {data: LegacyForecast}) => {
+  const [nextFiveDaysData, setNextFiveDaysData] = useState<ForecastRow[]>([]);
 
   const dayInAWeek = new Date().getDay();
   const startIndex = (dayInAWeek + 1) % 7;
-  const forecastDays = [];
+  const forecastDays: string[] = [];
   for (let i = startIndex; forecastDays.length < 5; i = (i + 1) % 7) {
     forecastDays.push(WEEK_DAYS[i]);
   }
@@ -24,10 +26,10 @@ const Day = ({ data }) => {
     }
   }, [data]);
 
-  const filterNextFiveDaysData = (weatherData) => {
+  const filterNextFiveDaysData = (weatherData: ForecastRow[]) => {
     const today = moment();
     const fiveDaysLater = moment().add(5, "days");
-    const groupedData = {};
+    const groupedData: Record<string, ForecastRow[]> = {};
 
     weatherData.forEach((dataPoint) => {
       const date = moment(dataPoint.dt_txt, "YYYY-MM-DD HH:mm:ss").format(

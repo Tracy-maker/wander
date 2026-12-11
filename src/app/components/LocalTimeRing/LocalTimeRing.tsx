@@ -1,6 +1,6 @@
 import React from "react";
 
-const LocalTimeRing = ({ time }) => {
+const LocalTimeRing = ({ time }: { time: string }) => {
   return (
     <div className="flex flex-col items-center">
       <div className="w-48 h-48 rounded-full border-8 border-gray-700 flex justify-center items-center">

@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import type {CSSProperties} from 'react';
 import {Link} from 'react-router-dom';
 import {cityNearPoint} from '../../utils/eventCities.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
@@ -6,6 +7,8 @@ import './help.css';
 
 
 
+type TrailPoint = {x: number; y: number};
+type TrailStage = {at: number; to: number; phase: 'walking' | 'folding'} | {at: number; to: null; phase: 'dock' | 'revealing' | 'landed'};
 const guides=[
  {id:'food',label:'Food',title:'Find somewhere to eat',to:'/maps',action:'Open Food',example:'Example: pizza near where you’re staying',steps:['Search for a city, or choose Current location.','Use Cuisine and Distance to narrow the list.','Open a result for details, or tap Save to keep it.']},
  {id:'sights',label:'Things to do',title:'Pick a place to visit',to:'/attractions',action:'Open Things to do',example:'Example: save a garden for tomorrow',steps:['Search for a city to see nearby places.','Choose a distance and open a place you like.','Tap Save. Look for it later in My Trip.']},
@@ -17,10 +20,10 @@ const guides=[
  {id:'pip',label:'Pip',title:'Ask for help with a plan',to:'/trip/pip/preview',action:'See a sample plan',example:'Example: ask for a two-day plan within your budget',steps:['Tap the floating Pip button and say where you want to go, for how long and what you can spend.','If a draft appears, check the dates, prices and travel times before you tap Save itinerary.','Open the saved plan from My Trip. If Pip is unavailable, you can still save places and track spending yourself.'],tip:'The sample plan shows the layout. It does not make an AI request.'}
 ];
 
-function GuideIllustration({id,saved=false}){
- const t=(x,y,label,props={})=><text x={x} y={y} fill="#234944" fontSize="13" fontWeight="650" {...props}>{label}</text>;
- const pill=(x,y,w,label)=><g><rect x={x} y={y} width={w} height="28" rx="8" fill="#e1eee3"/>{t(x+9,y+18,label,{fontSize:11})}</g>;
- const blocks={
+function GuideIllustration({id,saved=false}: {id: string; saved?: boolean}){
+ const t=(x: number,y: number,label: string,props: React.SVGProps<SVGTextElement>={})=><text x={x} y={y} fill="#234944" fontSize="13" fontWeight="650" {...props}>{label}</text>;
+ const pill=(x: number,y: number,w: number,label: string)=><g><rect x={x} y={y} width={w} height="28" rx="8" fill="#e1eee3"/>{t(x+9,y+18,label,{fontSize:11})}</g>;
+ const blocks: Record<string, React.ReactNode>={
   food:<>{pill(26,39,258,'⌕  Your city')}{pill(26,77,91,'Cuisine')}{pill(123,77,88,'Distance')}<path fill="#e5aa6c" d="M40 124l65-8-36 54z"/><circle cx="66" cy="134" r="4" fill="#a24b37"/><circle cx="81" cy="129" r="4" fill="#a24b37"/>{t(119,142,'Pizza nearby')}{pill(218,126,65,saved?'♥ Saved':'♡ Save')}</>,
   sights:<><path d="M24 152 64 90l23 34 27-47 38 75" fill="#c6dbc5"/><path d="M29 151 61 116l16 15 26-28 40 48" fill="#91b593"/><circle cx="107" cy="68" r="11" fill="#e7bb78"/>{t(160,109,'Botanic garden')}{pill(161,126,101,'♡ Save place')}</>,
   events:<><rect x="24" y="53" width="130" height="103" rx="10" fill="#e9f1e6"/>{t(37,74,'December')}{t(38,103,'12')}{t(75,103,'13')}<rect x="101" y="84" width="32" height="29" rx="7" fill="#28665c"/>{t(110,103,'14',{fill:'#fff'})}{t(38,132,'19')}{t(75,132,'20')}{t(109,132,'21')}{t(171,77,'14 December')}{pill(170,91,112,'Weekend market')}{pill(170,125,80,'Details')}</>,
@@ -42,18 +45,18 @@ const stations=[
  {tool:'currency',short:'Coin Cove',name:'Check exchange rates',story:'Stop by the island exchange booth to see what your travel money is worth.',quickSteps:['Enter an amount.','Pick the currency you have and the one you need.','Check the estimate before exchanging money.']}
 ];
 
-const sceneArt=[
+const sceneArt: {position: string; alt: string; src?: string}[]=[
  {position:'left top',alt:'A windy island lookout, clouds, birds and a weather station'},
  {position:'right top',alt:'A food stall and picnic under a willow in a sunny garden'},
  {position:'left bottom',alt:'Lanterns and a music stage at an evening market'},
  {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'},
  {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
 ];
-function JourneyScene({stop,label,name}){
+function JourneyScene({stop,label,name}: {stop: number; label: string; name: string}){
  const art=sceneArt[stop];
  return <figure className="ww-big-scene" aria-label={label+' island'}>
-  <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1} style={{'--scene-position':art.position}}>
-   <img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} fetchPriority="high"/>
+  <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1} style={{'--scene-position':art.position} as CSSProperties}>
+   <img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>
    <div className="ww-scene-caption"><b>{label}</b><small>{name}</small></div>
    <span className="ww-scene-traveler" aria-hidden="true"><img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/></span>
   </div>
@@ -72,9 +75,9 @@ const legs=[
 const coinLeg=[points[3],{x:68.5,y:66.3},{x:73.7,y:75.5},{x:77.4,y:74.8},{x:81.5,y:77.5},points[5]];
 const stopColors=['#256368','#48744d','#a85635','#725074','#98622c'];
 const route=legs.flatMap((leg,i)=>i?leg.slice(1):leg);
-const routePoints=points=>points.map(p=>[p.x*6,p.y*4].join(',')).join(' ');
+const routePoints=(points: TrailPoint[])=>points.map(p=>[p.x*6,p.y*4].join(',')).join(' ');
 const svgRoute=routePoints(route), svgCoinRoute=routePoints(coinLeg);
-function walkingRoute(start,end){
+function walkingRoute(start: number,end: number): TrailPoint[]{
  if(start===end)return [points[start]];
  if(end===5)return [...walkingRoute(start,3),...coinLeg.slice(1)];
  if(start===5)return walkingRoute(end,start).reverse();
@@ -82,7 +85,7 @@ function walkingRoute(start,end){
  return legs.slice(start,end).flatMap((leg,i)=>i?leg.slice(1):leg);
 }
 
-function WalkingTraveler({back}){
+function WalkingTraveler({back}: {back: boolean}){
  return <svg className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} viewBox="0 0 1024 1536" aria-hidden="true" focusable="false">
   <defs>
    <clipPath id="ww-hiker-torso"><path d="M0 0H1024V955H668L631 904 599 834 509 857 342 872 299 949H0Z"/></clipPath>
@@ -97,10 +100,10 @@ function WalkingTraveler({back}){
  </svg>;
 }
 
-function TrailOverview({stage,visited,onCoinCove}){
+function TrailOverview({stage,visited,onCoinCove}: {stage: TrailStage; visited: number[]; onCoinCove: () => void}){
  const from=points[stage.at+1];
  const moving=stage.phase==='walking';
- const traveler=React.useRef(null);
+ const traveler=React.useRef<HTMLDivElement>(null);
  useEffect(()=>{
   const node=traveler.current;
   if(!moving||!node||typeof node.animate!=='function'||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
@@ -113,7 +116,7 @@ function TrailOverview({stage,visited,onCoinCove}){
   return ()=>animation.cancel();
  },[moving,stage.at,stage.to]);
  return <div className="ww-trail-overview" aria-label="Route map">
-  <img className="ww-trail-landscape" src="/guide/archipelago.webp" alt="" fetchPriority="high" draggable={false}/>
+  <img className="ww-trail-landscape" src="/guide/archipelago.webp" alt="" {...{fetchPriority:"high"}} draggable={false}/>
   <img className="ww-coin-island-paint" src="/guide/coin-cove-island.webp" alt="" draggable={false}/>
   <svg viewBox="0 0 600 400" className="ww-trail-chart" aria-hidden="true" preserveAspectRatio="none">
    <polyline points={svgRoute} fill="none" stroke="#183939" strokeOpacity=".7" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/>
@@ -132,7 +135,7 @@ function TrailOverview({stage,visited,onCoinCove}){
     </g>
    </g>)}
   </svg>
-  <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={{'--from-x':from.x+'%','--from-y':from.y+'%'}}>
+  <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={{'--from-x':from.x+'%','--from-y':from.y+'%'} as CSSProperties}>
    <div className="ww-hiker-shadow"/>
    {moving?<WalkingTraveler back={stage.to<stage.at}/>:<img src="/guide/traveler.png" alt="" draggable={false}/>}
   </div>
@@ -143,23 +146,23 @@ function TrailOverview({stage,visited,onCoinCove}){
 }
 
 export default function Help(){
- const [active,setActive]=useState(null),[practiceSaved,setPracticeSaved]=useState(false),[expanded,setExpanded]=useState(false);
- const [visited,setVisited]=useState([]),[directGuide,setDirectGuide]=useState(false);
- const guideSummary=useRef(null);
+ const [active,setActive]=useState<string | null>(null),[practiceSaved,setPracticeSaved]=useState(false),[expanded,setExpanded]=useState(false);
+ const [visited,setVisited]=useState<number[]>([]),[directGuide,setDirectGuide]=useState(false);
+ const guideSummary=useRef<HTMLElement>(null);
  useEffect(()=>{if(directGuide)guideSummary.current?.focus();},[directGuide]);
  function openToolGuide(tool='weather'){setDirectGuide(true);setActive(tool);setExpanded(true);if(directGuide)guideSummary.current?.focus();}
- const [localCity,setLocalCity]=useState(null),[locationStatus,setLocationStatus]=useState('');
+ const [localCity,setLocalCity]=useState<string | null>(null),[locationStatus,setLocationStatus]=useState('');
  const lookUpLocalCity=()=>{
   if(!navigator.geolocation){setLocationStatus('Location unavailable. You can search for your city in Weather.');return;}
   setLocationStatus('Finding your city…');
   navigator.geolocation.getCurrentPosition(({coords})=>{
    const point=coordinate(coords.latitude,coords.longitude);
    const city=point&&cityNearPoint(point);
-   if(city){setLocalCity(city.name);setLocationStatus('');}
+   if(city){setLocalCity(city.name as string);setLocationStatus('');}
    else setLocationStatus('City not found. You can search for your city in Weather.');
   },()=>setLocationStatus('Location unavailable. You can search for your city in Weather.'),{maximumAge:60000,timeout:8000});
  };
- const [stage,setStage]=useState({at:-1,to:null,phase:'dock'});
+ const [stage,setStage]=useState<TrailStage>({at:-1,to:null,phase:'dock'});
  const stop=stage.at;
  const moving=stage.phase!=='landed'&&stage.phase!=='dock';
  const station=stations[stop],stationGuide=station&&guides.find(g=>g.id===station.tool);
@@ -167,7 +170,7 @@ export default function Help(){
  const landed=stage.phase==='landed';
  const visibleGuides=directGuide?guides:guides.filter(g=>g.id==='currency'||visited.some(i=>stations[i].tool===g.id)||(visited.includes(3)&&['sights','clock','pip'].includes(g.id)));
  const guide=visibleGuides.find(g=>g.id===active)||stationGuide||visibleGuides[0];
- function goTo(index){
+ function goTo(index: number){
   if(moving||index<0||index>=stations.length||index===stop)return;
   setExpanded(false);
   setStage({at:stop,to:index,phase:landed?'folding':'walking'});
@@ -190,9 +193,9 @@ export default function Help(){
   </div></header>
   <section className="ww-journey" aria-label="The island trail">
    <div className="ww-journey-visual">
-    <div className="ww-trail-stage" style={{'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'}}>
+    <div className="ww-trail-stage" style={{'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties}>
      <TrailOverview stage={stage} visited={visited} onCoinCove={()=>goTo(4)}/>
-     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide.label} name={station.short}/></div>}
+     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide!.label} name={station.short}/></div>}
     </div>
     <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}>{s.short}</button>)}</nav>
    </div>
@@ -207,11 +210,11 @@ export default function Help(){
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
     {landed&&<>
      <div className="ww-story-content">
-     <p className="ww-story-eyebrow">{station.short} <span>{stationGuide.label}</span></p>
+     <p className="ww-story-eyebrow">{station.short} <span>{stationGuide!.label}</span></p>
      <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
      {station.tool==='weather'&&!localCity&&<div className="ww-story-locate"><button type="button" onClick={lookUpLocalCity} disabled={locationStatus==='Finding your city…'}>Use my location</button>{locationStatus&&<p role="status">{locationStatus}</p>}</div>}
      <ol className="ww-landing-steps">{station.quickSteps.map(step=><li key={step}>{step}</li>)}</ol>
-     <div className="ww-journey-links"><Link to={stationGuide.to}>{stationGuide.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
+     <div className="ww-journey-links"><Link to={stationGuide!.to}>{stationGuide!.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      </div>
      <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>{stop===3?'Visit Coin Cove':'Next stop'}</button></div>
     </>}

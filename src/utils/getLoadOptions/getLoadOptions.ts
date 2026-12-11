@@ -1,9 +1,11 @@
 import axios from "axios";
 import { GEO_API_URL, geoApiOptions } from "../../config";
 
-const getLoadOptions = async (inputValue) => {
+type ProviderCity = {latitude: number; longitude: number; name: string; countryCode: string};
+export type CityOption = {value: string; label: string};
+const getLoadOptions = async (inputValue: string): Promise<{options: CityOption[]}> => {
   try {
-    const response = await axios.get(`${GEO_API_URL}/cities`, {
+    const response = await axios.get<{data: ProviderCity[]}>(`${GEO_API_URL}/cities`, {
       ...geoApiOptions,
       params: {
         minPopulation: 1000000,

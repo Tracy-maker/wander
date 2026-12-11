@@ -1,10 +1,11 @@
 import React from "react";
 import { FaMapMarkerAlt } from "react-icons/fa";
 import { AsyncPaginate } from "react-select-async-paginate";
+import type {CityOption} from '../../../utils/getLoadOptions/getLoadOptions';
 import getLoadOptions from "../../../utils/getLoadOptions/getLoadOptions";
 
-const LocationSearch = ({ onSearchChange, onCurrentLocationClick }) => {
-  const handleChange = (searchData) => {
+const LocationSearch = ({ onSearchChange, onCurrentLocationClick }: {onSearchChange: (option: CityOption) => void; onCurrentLocationClick: () => void}) => {
+  const handleChange = (searchData: CityOption | null) => {
     if (searchData && searchData.value) {
       onSearchChange(searchData);
     } else {

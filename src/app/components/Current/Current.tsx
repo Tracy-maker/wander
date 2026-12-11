@@ -3,7 +3,8 @@ import Temperature from "../Temperature/Temperature";
 import SubText from "./components/SubText/SubText";
 import Metas from "./components/Metas/Metas";
 
-const Current = ({ data }) => {
+export type CurrentWeather = {main: {temp: number; humidity: number}; weather: {icon: string; main: string}[]; wind: {speed: number}; city: string};
+const Current = ({ data }: {data: CurrentWeather}) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

@@ -1,7 +1,7 @@
 import React from "react";
 import { FaSun, FaMoon } from "react-icons/fa";
 
-const TimeRing = ({ city, time, ringColor, isDayTime }) => {
+const TimeRing = ({ city, time, ringColor, isDayTime }: { city: string; time: string; ringColor: string; isDayTime: boolean }) => {
   return (
     <div className="flex flex-col items-center">
       <div

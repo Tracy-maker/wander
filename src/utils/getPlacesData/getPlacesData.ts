@@ -4,10 +4,10 @@ import {
   MAP_RAPIDAPI_HOST,
 } from "../../config";
 
-const getPlacesData = async (type, sw, ne) => {
+const getPlacesData = async (type: string, sw: {lat: number; lng: number}, ne: {lat: number; lng: number}) => {
   try {
     // Correct the URL and make the Axios request
-    const response = await axios.get(`https://travel-advisor.p.rapidapi.com/${type}/list-in-boundary`, {
+    const response = await axios.get<{data: unknown[]}>(`https://travel-advisor.p.rapidapi.com/${type}/list-in-boundary`, {
       params: {
         bl_latitude: sw.lat,
         bl_longitude: sw.lng,
@@ -25,7 +25,8 @@ const getPlacesData = async (type, sw, ne) => {
 
     // Return the data
     return response.data.data;
-  } catch (error) {
+  } catch (caught) {
+    const error=caught as {response?: {data: unknown; status: number}; request?: unknown; message?: string};
     if (error.response) {
       // Server responded with an error status code
       console.error("Error response:", error.response.data);

@@ -1,9 +1,9 @@
 import axios from "axios";
 import { OPEN_WEATHER_MAP_BASE_URL, APP_ID } from "../../config";
 
-const getDailyForecast = async (lat, lon) => {
+const getCurrentWeather = async (lat: number | string, lon: number | string) => {
   try {
-    const response = await axios.get(`${OPEN_WEATHER_MAP_BASE_URL}/forecast`, {
+    const response = await axios.get(`${OPEN_WEATHER_MAP_BASE_URL}/weather`, {
       params: {
         lat: lat,
         lon: lon,
@@ -21,4 +21,4 @@ const getDailyForecast = async (lat, lon) => {
   }
 };
 
-export default getDailyForecast;
+export default getCurrentWeather;

@@ -2,12 +2,12 @@ import React from "react";
 import { LoadScript, Autocomplete } from "@react-google-maps/api";
 
 // Define libraries outside of the component to avoid performance warnings
-const libraries = ["places"];
+const libraries: NonNullable<React.ComponentProps<typeof LoadScript>['libraries']> = ["places"];
 
-const Header = ({ onPlaceChanged, onLoad }) => {
+const Header = ({ onPlaceChanged, onLoad }: Pick<React.ComponentProps<typeof Autocomplete>, 'onPlaceChanged' | 'onLoad'>) => {
   return (
     <LoadScript
-      googleMapsApiKey={process.env.REACT_APP_GOOGLE_MAPS_API_KEY}
+      googleMapsApiKey={process.env.REACT_APP_GOOGLE_MAPS_API_KEY!}
       libraries={libraries} // Use the static `libraries` array
     >
       <div className="bg-blue-600 text-white p-4 mt-16 flex justify-center items-center fixed top-0 left-0 w-full lg:w-1/3 mx-auto shadow-md z-10">

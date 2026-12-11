@@ -5,10 +5,10 @@ import {CITY_STORAGE,cityKey,MAX_FAVORITES,sanitizePreferences} from '../../util
 import worldLand from '../../assets/world-land.svg';
 import '../../wander.css';
 const symbols={Daylight:'☀',Twilight:'◒',Night:'☾'};
-const labels={'Honolulu':[-8,18],'Los Angeles':[-8,-9],'New York':[8,-10],'São Paulo':[8,17],'London':[-8,-10],'Cairo':[9,15],'Delhi':[10,-8],'Tokyo':[-8,-10],'Melbourne':[-9,19],'Auckland':[-8,-9]};
+const labels: Record<string,[number,number]>={'Honolulu':[-8,18],'Los Angeles':[-8,-9],'New York':[8,-10],'São Paulo':[8,17],'London':[-8,-10],'Cairo':[9,15],'Delhi':[10,-8],'Tokyo':[-8,-10],'Melbourne':[-9,19],'Auckland':[-8,-9]};
 export default function TimeDisplay(){
  const [now,setNow]=useState(()=>new Date());
- const [preferences,setPreferences]=useState(()=>{const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;try{return sanitizePreferences(JSON.parse(localStorage.getItem(CITY_STORAGE)),zone);}catch{return sanitizePreferences(null,zone);}});
+ const [preferences,setPreferences]=useState(()=>{const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;try{return sanitizePreferences(JSON.parse(localStorage.getItem(CITY_STORAGE)!),zone);}catch{return sanitizePreferences(null,zone);}});
  const [selected,setSelected]=useState(()=>preferences.home.name);
  useEffect(()=>{try{localStorage.setItem(CITY_STORAGE,JSON.stringify(preferences));}catch{}},[preferences]);
  useEffect(()=>{const id=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(id);},[]);

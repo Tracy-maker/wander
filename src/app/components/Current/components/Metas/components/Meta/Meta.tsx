@@ -1,6 +1,6 @@
 import SubText from "../../../SubText/SubText";
 
-const Meta = ({ title, children, loading }) => {
+const Meta = ({ title, children, loading }: {title: string; children: React.ReactNode; loading?: boolean}) => {
   return (
     <div className="mb-1">
       <div className="mb-1">

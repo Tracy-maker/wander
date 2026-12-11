@@ -1,6 +1,6 @@
 import React from "react";
 
-const AuthLayout = ({ children }) => {
+const AuthLayout = ({ children }: {children: React.ReactNode}) => {
   return (
     <div
       className="w-full h-screen flex flex-col md:flex-row"

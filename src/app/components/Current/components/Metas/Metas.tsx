@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import Meta from "./components/Meta/Meta";
 
-const Metas = ({ data }) => {
+import type {CurrentWeather} from '../../Current';
+
+const Metas = ({ data }: {data: CurrentWeather}) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

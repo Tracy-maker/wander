@@ -1,15 +1,16 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import type {RefObject} from 'react';
 import {Link} from 'react-router-dom';
 import {greetingFor,bubblePosition,GREETING_GAP,GREETING_DURATION} from '../../../utils/pipGreetings.mjs';
 const key='wanderwhiz.pip.greetings';
 export function useGreetingPreference(){
  const [enabled,setEnabled]=useState(()=>{try{return localStorage.getItem(key)!=='off';}catch{return true;}});
  useEffect(()=>{try{localStorage.setItem(key,enabled?'on':'off');}catch{}},[enabled]);
- return [enabled,setEnabled];
+ return [enabled,setEnabled] as const;
 }
-export default function PipGreetings({enabled,open,launcher,positionKey,dragging}){
- const [message,setMessage]=useState(null),[point,setPoint]=useState(null);
- const bubble=useRef(null),index=useRef(Math.floor(Math.random()*100)),last=useRef(0),hide=useRef(null);
+export default function PipGreetings({enabled,open,launcher,positionKey,dragging}: {enabled: boolean; open: boolean; launcher: RefObject<HTMLElement>; positionKey: unknown; dragging: boolean}){
+ const [message,setMessage]=useState<ReturnType<typeof greetingFor> | null>(null),[point,setPoint]=useState<{x: number; y: number} | null>(null);
+ const bubble=useRef<HTMLElement>(null),index=useRef(Math.floor(Math.random()*100)),last=useRef(0),hide=useRef<ReturnType<typeof setTimeout>>();
  const paused=useRef(open||dragging);paused.current=open||dragging;
  useEffect(()=>{
   if(!enabled||open||dragging){setMessage(null);return;}
