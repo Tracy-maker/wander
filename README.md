@@ -62,7 +62,7 @@ flowchart TD
 | `server/`, `api/` | API endpoints and external provider integrations |
 | `tests/` | Unit, server and browser regression tests |
 
-Use Node.js 22.18 or later in the 22.x line (or Node.js 24). The existing `api/*.mjs` names and `server/index.mjs` are compatibility entry points; the implementations live in TypeScript. Shared `.mjs` re-exports keep original import paths for Node and existing tests.
+Use Node.js 22.18 or later in the 22.x line (or Node.js 24). The existing `api/*.mjs` names and `server/index.mjs` are compatibility entry points; the implementations live in TypeScript. Shared `.mjs` re-exports keep original import paths for Node and existing tests. Vercel includes the TypeScript sources used by these entry points so deployed Node.js 22 can load the same modules.
 
 Run these from the repository root:
 
