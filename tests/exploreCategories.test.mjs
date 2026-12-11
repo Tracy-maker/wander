@@ -31,6 +31,10 @@ test('Explore sorts nearest, retains unnamed public facilities and rejects out-o
  assert.deepEqual(normalizeExplore(rows,point,3,'culture'),[]);
  assert.throws(()=>normalizeExplore({...rows,remark:'partial'},point,3,'toilets'));
 });
+test('Accommodation returns lodging, not dining',()=>{
+ const data={elements:[osm(1,{tourism:'hotel',name:'Example Hotel'}),osm(2,{tourism:'guest_house',name:'Example Guesthouse'}),osm(3,{amenity:'restaurant',name:'Example Restaurant'})]};
+ assert.deepEqual(normalizeExplore(data,point,3,'lodging').map(p=>p.name),['Example Guesthouse','Example Hotel']);
+});
 test('Explore distinguishes a successful empty response from provider failure',async()=>{
  assert.deepEqual(await searchExploreCategory(point,3,'fuel',async url=>{
   assert.match(new URL(url).searchParams.get('data'),/fuel/);
