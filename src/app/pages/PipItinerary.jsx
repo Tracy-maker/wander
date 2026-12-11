@@ -22,7 +22,7 @@ export default function PipItinerary(){
  function editItem(index, patch){edit({days:plan.days.map((d,j)=>j===day?{...d,items:d.items.map((a,i)=>i===index?{...a,...patch}:a)}:d)});}
  const places=preview?[]:trip.saved.filter(p=>coordinate(p.latitude,p.longitude));
  function saveOffline(){
-  try{downloadOfflineTrip(plan,trip.saved);setDownloadNote('Open the downloaded file from Files or Downloads, even without internet.');}
+  try{downloadOfflineTrip(plan,trip.saved);setDownloadNote('Open the file from Files or Downloads. Confirmed stops are shown in an offline overview, not a street map.');}
   catch{setDownloadNote('Could not download this trip. Try again before you go offline.');}
  }
  function remove(){if(!window.confirm('Delete this trip?'))return;try{if(!preview)deleteItinerary(window.localStorage,plan.id);const remaining=plans.filter(p=>p.id!==plan.id);setPlans(remaining);setSelected(remaining[0]?.id);setDay(0);}catch(e){setError(e.message);}}
