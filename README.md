@@ -34,7 +34,7 @@ The [live site](https://wander-liard.vercel.app/) is the source of truth for wha
 
 ## Architecture
 
-**At a glance:** a React web app, a small set of Node.js API endpoints, and trip data saved in the browser. Vercel serves the app and runs the production API endpoints.
+**At a glance:** a React web app and Node.js API implemented in TypeScript, with trip data saved in the browser by default. Vercel serves the app and runs the production API endpoints.
 
 ```mermaid
 flowchart TD
@@ -62,14 +62,16 @@ flowchart TD
 | `server/`, `api/` | API endpoints and external provider integrations |
 | `tests/` | Unit, server and browser regression tests |
 
-Use Node.js 22. Run these from the repository root:
+Use Node.js 22.18 or later in the 22.x line (or Node.js 24). The existing `api/*.mjs` names and `server/index.mjs` are compatibility entry points; the implementations live in TypeScript. Shared `.mjs` re-exports keep original import paths for Node and existing tests.
+
+Run these from the repository root:
 
 ```bash
 npm ci
 npm run start:server
 ```
 
-Start React in a second terminal with `npm start`. To check a change, run `npm run test:unit` and `npm run build`. Browser regression runs in [GitHub Actions](https://github.com/Tracy-maker/wander/actions).
+Start React in a second terminal with `npm start`. To check a change, run `npm run typecheck`, `npm run test:unit`, and `npm run build`. Browser regression runs in [GitHub Actions](https://github.com/Tracy-maker/wander/actions).
 
 ### Optional Pip configuration
 
