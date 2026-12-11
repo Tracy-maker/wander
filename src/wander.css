@@ -299,3 +299,6 @@
 .ww-explore-options button[aria-pressed="true"]{background:#24655f;color:white;border-color:#24655f}
 .ww-explore-options-secondary button{border-radius:999px;font-size:.8rem}
 .ww-explore-options button:focus-visible{outline:2px solid #b16c1b;outline-offset:2px}
+@media(min-width:1050px){
+  .ww-explore-categories{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 0}
+}
