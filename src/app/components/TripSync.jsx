@@ -1,0 +1,142 @@
+import React,{useEffect,useState} from 'react';
+import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut} from 'firebase/auth';
+import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
+import app,{auth} from '../../firebase';
+import {readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
+
+const accountDoc = uid => doc(getFirestore(app),'wanderTripSync',uid);
+
+export default function TripSync({itineraries}) {
+ const [user,setUser]=useState(null),[ready,setReady]=useState(false),[cloud,setCloud]=useState(null);
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[action,setAction]=useState(null);
+ const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[mode,setMode]=useState(null);
+ const [verified,setVerified]=useState(false);
+ useEffect(()=>{
+  if(!auth)return;
+  return onIdTokenChanged(auth,value=>{
+   const current=value?.providerData?.some(p=>p.providerId==='password')?value:null;
+   setUser(current);setVerified(Boolean(current?.emailVerified));
+   setCloud(old=>old?.uid===current?.uid?old:null);setAction(null);setReady(true);
+  },()=>{setReady(true);setNotice('Sign-in is unavailable. Your trips are still on this device.');});
+ },[]);
+ useEffect(()=>{
+  if(!user||!verified)return;
+  const uid=user.uid;
+  return onSnapshot(accountDoc(uid),{includeMetadataChanges:true},snapshot=>{
+   if(snapshot.metadata.fromCache)return;
+   try{setCloud({...readCloudTrips(snapshot.data()),uid});}
+   catch{setCloud(null);setNotice('Could not read your cloud trips. Your local trips haven’t changed.');}
+  },()=>{setCloud(null);setNotice('Could not connect to trip sync. Your local trips haven’t changed.');});
+ },[user,verified]);
+ async function login(e){
+  e.preventDefault();
+  const address=email.trim();
+  if(!address)return;
+  setBusy(true);setNotice('');
+  try{
+   if(mode==='reset'){
+    // Do not disclose whether this address has an account.
+    try{await sendPasswordResetEmail(auth,address);}
+    catch(err){if(err.code!=='auth/user-not-found'&&err.code!=='auth/invalid-credential')throw err;}
+    setMode('sign-in');setNotice('If this address has an account, look for a password reset email.');
+   }else if(mode==='create'){
+    const {user: created}=await createUserWithEmailAndPassword(auth,address,password);
+    setMode(null);
+    try{await sendEmailVerification(created);setNotice('Check your inbox and verify your email before you sync.');}
+    catch{setNotice('Your account was created. Use “Resend verification email” to verify it.');}
+   }else{
+    await signInWithEmailAndPassword(auth,address,password);
+    setMode(null);
+   }
+  }catch{setNotice(mode==='reset'?'Could not request a reset right now. Try again later.':'Could not sign in or create an account. Check your details or reset your password.');}
+  finally{setPassword('');setBusy(false);}
+ }
+ async function verifyEmail(resend){
+  const account=auth.currentUser;
+  if(!account||account.uid!==user?.uid)return;
+  setBusy(true);setNotice('');
+  try{
+   if(resend){await sendEmailVerification(account);setNotice('Verification email sent. Check your inbox.');}
+   else{
+    await reload(account);
+    await account.getIdToken(true);
+    setVerified(account.emailVerified);
+    if(!account.emailVerified)setNotice('Your email is not verified yet. Open the link in your inbox first.');
+   }
+  }catch{setNotice('Could not check your email right now. Try again shortly.');}
+  finally{setBusy(false);}
+ }
+ async function logout(){
+  setBusy(true);
+  try{await signOut(auth);setMode(null);setEmail('');setPassword('');setNotice('');}
+  catch{setNotice('Could not sign out. Please try again.');}
+  finally{setBusy(false);}
+ }
+ async function confirm(){
+  if(!user||!verified||!action||busy||cloud?.uid!==user.uid)return;
+  const selected=action;
+  setBusy(true);setNotice('');
+  try{
+   if(selected.kind==='download'){
+    const trip=cloud.trips.find(t=>t.id===selected.id);
+    if(!trip||cloud.revision!==selected.revision){setNotice('The cloud copy changed. Check it and try again.');return;}
+    saveTripToDevice(window.localStorage,trip);
+    setNotice('Trip copied to this device. It will still be here after signing out.');
+   }else{
+    const local=itineraries.find(t=>t.id===selected.id);
+    if(selected.kind==='upload'&&!local){setNotice('This trip is no longer on this device.');return;}
+    const ref=accountDoc(user.uid);
+    const outcome=await runTransaction(getFirestore(app),async tx=>{
+     const snap=await tx.get(ref);
+     const current=readCloudTrips(snap.data());
+     if(current.revision!==selected.revision)return 'changed';
+     if(selected.kind==='upload'&&!current.trips.some(t=>t.id===local.id)&&current.trips.length>=3)return 'full';
+     const trips=selected.kind==='remove'
+      ? current.trips.filter(t=>t.id!==selected.id)
+      : setCloudTrip(current,local);
+     if(new TextEncoder().encode(JSON.stringify(trips)).length>500000)return 'large';
+     tx.set(ref,{schema:1,revision:current.revision+1,trips});
+     return 'saved';
+    });
+    setNotice(outcome==='changed'?'Your cloud trips changed. Review them and try again.':outcome==='full'?'You already have three cloud trips. Remove one before adding another.':outcome==='large'?'That set of trips is too large to sync. Your local trips haven’t changed.':selected.kind==='remove'?'Cloud copy removed. Local copies are unchanged.':'Trip synced. Sign in with the same account on another device to open it.');
+   }
+  }catch(e){
+   setNotice(selected.kind==='download'&&e.message?.startsWith('This device already has')?e.message:'Could not finish syncing. Your local trips are still on this device.');
+  }finally{setAction(null);setBusy(false);}
+ }
+ if(!auth||(!ready&&!user))return null;
+ const mine=cloud?.uid===user?.uid?cloud:null;
+ const discuss=(kind,id)=>setAction({kind,id,revision:mine.revision});
+ return <section className="ww-panel ww-trip-panel" aria-label="Trip sync">
+  <h2>Sync trips across devices</h2>
+  <p className="ww-small">Optional. Choose which trips to copy to your sync account. Your Pip chats, favorites and spending records stay on this device.</p>
+  {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} onClick={()=>setMode('sign-in')}>Sign in to sync</button>:
+   <form className="ww-trip-form" onSubmit={login}>
+    <label>Email <input type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
+    {mode!=='reset'&&<label>Password <input type="password" minLength={mode==='create'?8:undefined} maxLength={128} autoComplete={mode==='create'?'new-password':'current-password'} required value={password} onChange={e=>setPassword(e.target.value)}/></label>}
+    <button type="submit" disabled={busy}>{mode==='create'?'Create sync account':mode==='reset'?'Send reset email':'Sign in'}</button>
+    {mode==='sign-in'&&<><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode('create');}}>Create an account</button><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode('reset');}}>Forgot password?</button></>}
+    <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode(mode==='sign-in'?null:'sign-in');}}>Back</button>
+   </form>):<>
+   <button className="ww-secondary" type="button" disabled={busy} onClick={logout}>Sign out of trip sync</button>
+   {!verified&&<div><p>Verify your email before syncing trips.</p>
+    <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}
+    <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
+   </div>}
+   {verified&&(!mine?<p className="ww-small">Waiting for your cloud trips.</p>:<>
+    <h3>On this device</h3>
+    {itineraries.length===0&&<p className="ww-small">No trips saved on this device yet.</p>}
+    {itineraries.map(t=><p key={t.id}>{t.name}{' '}<button type="button" className="ww-secondary" disabled={busy||!!action} onClick={()=>discuss('upload',t.id)}>{mine.trips.some(p=>p.id===t.id)?'Update cloud copy':'Sync this trip'}</button></p>)}
+    <h3>In your account</h3>
+    {mine.trips.length===0&&<p className="ww-small">No synced trips yet.</p>}
+    {mine.trips.map(t=><p key={t.id}>{t.name}{' '}<button type="button" className="ww-secondary" disabled={busy||!!action} onClick={()=>discuss('download',t.id)}>Copy to this device</button>{' '}<button type="button" className="ww-secondary" disabled={busy||!!action} onClick={()=>discuss('remove',t.id)}>Remove cloud copy</button></p>)}
+   </>)}
+  </>}
+  {action&&<div role="group" aria-label="Confirm trip sync">
+   <p>{action.kind==='upload'?'Copy this version of the trip to your account? This replaces any earlier cloud copy.':action.kind==='download'?'Save the cloud version on this device? It replaces any local copy of the same trip.':'Remove this trip from your account? Copies on your devices will stay.'}</p>
+   <button type="button" disabled={busy} className="ww-link-button" onClick={confirm}>Confirm</button>{' '}
+   <button type="button" disabled={busy} className="ww-secondary" onClick={()=>setAction(null)}>Cancel</button>
+  </div>}
+  {notice&&<p role="status">{notice}</p>}
+ </section>;
+}
