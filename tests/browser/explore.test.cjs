@@ -15,7 +15,7 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
     chosen=u.searchParams;
     const category=chosen.get('category')||'';
     if(category==='pharmacies')return route.fulfill({status:503,json:{message:'Unavailable'}});
-    const name={'':'Example park',culture:'Example gallery',groceries:'Example supermarket',fuel:'Example fuel'}[category];
+    const name={'':'Example park',culture:'Example gallery',groceries:'Example supermarket',malls:'Example shopping centre',transit:'Example train station',bus:'Example bus stop',police:'Example police station',fuel:'Example fuel'}[category];
     return route.fulfill({json:{places:name?[{id:category||'park',name,latitude:Number(chosen.get('lat')),longitude:Number(chosen.get('lng')),kind:category||'park',rating:null}]:[]}});
    }
    return u.origin===new URL(base).origin?route.continue():route.abort();
@@ -37,6 +37,18 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   await page.waitForFunction(()=>document.querySelector('.ww-discovery-area-name')?.textContent.includes('139.6503'));
   await page.getByRole('button',{name:'Petrol stations'}).click();
   await heading('Example fuel').waitFor();assert.equal(chosen.get('lat'),'35.6762');
+  await page.getByRole('button',{name:'Shopping centres'}).click();
+  await heading('Example shopping centre').waitFor();assert.equal(chosen.get('category'),'malls');
+  assert.equal(await heading('Example supermarket').count(),0);
+  await page.getByRole('button',{name:'Transport',exact:true}).click();
+  await heading('Example train station').waitFor();assert.equal(chosen.get('category'),'transit');
+  assert.equal(chosen.get('lat'),'35.6762');
+  await page.getByRole('button',{name:'Bus stations & stops'}).click();
+  await heading('Example bus stop').waitFor();assert.equal(chosen.get('category'),'bus');
+  assert.equal(await heading('Example train station').count(),0);
+  await page.getByRole('button',{name:'Travel essentials'}).click();
+  await page.getByRole('button',{name:'Police stations'}).click();
+  await heading('Example police station').waitFor();assert.equal(chosen.get('category'),'police');
   await page.getByRole('button',{name:'Public toilets'}).click();
   await list.getByText('None found in this area.',{exact:false}).waitFor();
   await page.getByRole('button',{name:'Pharmacies'}).click();

@@ -2,15 +2,24 @@ import {coordinate,normalizeOsm} from '../src/utils/mapData.mjs';
 import {distanceKm} from '../src/utils/discovery.mjs';
 import {isExploreCategory} from '../src/utils/exploreCategories.mjs';
 
+const RAIL=[['railway','station|halt']];
+const BUS=[['amenity','bus_station'],['highway','bus_stop']];
+const TRAM=[['railway','tram_stop']];
+const FERRY=[['amenity','ferry_terminal']];
 const TAGS={
  nature:[['leisure','park|garden|nature_reserve'],['boundary','national_park']],
  culture:[['tourism','museum|gallery']],
  landmarks:[['tourism','attraction|viewpoint'],['historic','castle|fort|palace|monument|memorial|archaeological_site'],['man_made','lighthouse']],
- groceries:[['shop','supermarket|convenience']],toilets:[['amenity','toilets']],
+ beaches:[['natural','beach']],family:[['tourism','zoo|aquarium|theme_park']],
+ groceries:[['shop','supermarket|convenience']],malls:[['shop','mall']],
+ markets:[['amenity','marketplace']],medical:[['amenity','hospital|clinic'],['healthcare','hospital|clinic']],police:[['amenity','police']],water:[['amenity','drinking_water']],
+ transit:[...RAIL,...BUS,...TRAM,...FERRY,['public_transport','station']],rail:RAIL,bus:BUS,tram:TRAM,ferry:FERRY,
+ carHire:[['amenity','car_rental']],charging:[['amenity','charging_station']],
+ toilets:[['amenity','toilets']],
  pharmacies:[['amenity','pharmacy']],fuel:[['amenity','fuel']],parking:[['amenity','parking']],
  laundry:[['shop','laundry']],cash:[['amenity','atm']]
 };
-const fallback={toilets:'Public toilet',parking:'Public parking',cash:'ATM',fuel:'Petrol station',pharmacies:'Pharmacy',laundry:'Laundromat'};
+const fallback={toilets:'Public toilet',parking:'Public parking',cash:'ATM',fuel:'Petrol station',pharmacies:'Pharmacy',laundry:'Laundromat',water:'Drinking water',charging:'EV charging station'};
 const restricted=['private','no','customers','permit','residents'];
 export function exploreQuery(point,radius,category){
  if(!coordinate(point?.lat,point?.lng)||!Number.isInteger(radius)||radius<1||radius>50||!isExploreCategory(category))throw Error('Invalid category search.');
