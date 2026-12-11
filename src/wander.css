@@ -300,5 +300,7 @@
 .ww-explore-options-secondary button{border-radius:999px;font-size:.8rem}
 .ww-explore-options button:focus-visible{outline:2px solid #b16c1b;outline-offset:2px}
 @media(min-width:1050px){
-  .ww-explore-categories{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 0}
+  .ww-explore .ww-discovery-toolbar.ww-explore-toolbar{gap:7px;padding:12px 22px}
+  .ww-explore-categories{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:2px 0}
+  .ww-explore-toolbar .ww-discovery-filter-row{padding-top:7px}
 }
