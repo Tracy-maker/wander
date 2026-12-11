@@ -7,7 +7,7 @@ export function toPortableTrip(input) {
      typeof input.createdAt !== 'string' || !Number.isFinite(Date.parse(input.createdAt)) || !validDate(input.startDate)) {
   throw new Error('This trip could not be transferred.');
  }
- const {conversation: omit, ...data} = validateItinerary({
+ const data = validateItinerary({
   destination: input.destination,
   name: input.name,
   source: input.source,
@@ -18,5 +18,6 @@ export function toPortableTrip(input) {
   budget: input.budget,
   days: input.days,
  }, {allowConfirmedPlaces: true});
+ delete data.conversation;
  return {id: input.id, createdAt: new Date(input.createdAt).toISOString(), ...data};
 }
