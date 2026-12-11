@@ -7,7 +7,7 @@
 .ww-trend-metrics dt{font-size:.77rem;color:var(--ww-muted)}
 .ww-trend-metrics dd{margin:4px 0 0;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ww-trend-summary,.ww-trend-source,.ww-trend-dates{font-size:.82rem;color:var(--ww-muted);line-height:1.55;margin-top:9px}
-.ww-trend-chart{display:block;width:100%;max-width:496px;margin:14px 0 3px;font-size:9px;fill:#3a5953}
+.ww-trend-chart{display:block;width:100%;max-width:632px;margin:14px auto 7px;font-size:9px;fill:#3a5953}
 .ww-trend-grid{stroke:#d9e5dc}.ww-trend-line{stroke:#276a65;stroke-width:2;stroke-linecap:round}.ww-trend-point{fill:#276a65;stroke:white;stroke-width:1.2}
 .ww-trend-dates summary{width:fit-content;cursor:pointer;text-decoration:underline;font-weight:650}
 .ww-trend-dates table{margin-top:7px;width:100%;text-align:left;font-variant-numeric:tabular-nums}
