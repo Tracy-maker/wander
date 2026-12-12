@@ -203,8 +203,8 @@ export function TravelNotesForm({accommodation,transport,onSave,preview=false}: 
  }}>
   <div className="ww-trip-settings-fields"><label>Staying near (optional) <input autoComplete="off" name="accommodation" maxLength={200} defaultValue={accommodation} placeholder="e.g. Near Tokyo Station"/></label>
   <label>Transport (optional) <input autoComplete="off" name="transport" maxLength={100} defaultValue={transport} placeholder="e.g. Flight to Tokyo, then metro"/></label></div>
-  <p className="ww-small">These notes appear under Stay &amp; transport on this trip. Nothing is booked.</p>
-  <div className="ww-trip-actions"><button type="submit">Save travel notes</button>
+  <p className="ww-small">These details appear in your trip calendar for the whole trip. Nothing is booked.</p>
+  <div className="ww-trip-actions"><button type="submit">Save stay &amp; transport</button>
    {error&&<span role="alert" className="ww-small ww-save-form-error">{error}</span>}
    <span role="status" className="ww-small ww-save-form-status">{saved}</span>
   </div>

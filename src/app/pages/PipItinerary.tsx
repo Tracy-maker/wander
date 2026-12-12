@@ -30,7 +30,7 @@ function closeMenu(event: MouseEvent<HTMLButtonElement>){
  const menu=event.currentTarget.closest('details');
  if(menu){menu.open=false;menu.querySelector('summary')?.focus();}
 }
-function Calendar({dates,active,onSelect}: {dates: string[]; active: number; onSelect: (index: number)=>void}){
+function Calendar({dates,active,onSelect,accommodation,transport}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string}){
  const date=dates[active],[year,month]=date.split('-').map(Number);
  const first=new Date(date.slice(0,7)+'-01T12:00:00Z');
  const last=new Date(first);last.setUTCFullYear(year,month,0);
@@ -45,6 +45,11 @@ function Calendar({dates,active,onSelect}: {dates: string[]; active: number; onS
     return <button type="button" key={d} disabled={index<0} aria-pressed={d===date} onClick={()=>onSelect(index)}>{i+1}{index>=0&&<small>Day {index+1}</small>}</button>;
    })}</div>
   </details>
+  {(accommodation||transport)&&<section className="ww-trip-note-summary" aria-labelledby="trip-travel-notes">
+   <div><h3 id="trip-travel-notes">Stay &amp; transport</h3><p className="ww-small">For the whole trip</p></div>
+   <dl>{accommodation&&<div><dt>Staying near</dt><dd>{accommodation}</dd></div>}
+    {transport&&<div><dt>Getting around</dt><dd>{transport}</dd></div>}</dl>
+  </section>}
  </section>;
 }
 
@@ -210,7 +215,7 @@ function ItineraryWorkspace({id}: {id: string}){
     return saved;
    }}
    onReopen={()=>lifecycle.change(startOrReopenTrip,'Trip reopened. Visits and notes kept.')}/>}
-  <Calendar dates={dates} active={dayIndex} onSelect={selectDay}/>
+  <Calendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport}/>
   <section className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">ITINERARY · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
@@ -311,11 +316,6 @@ function ItineraryWorkspace({id}: {id: string}){
    </ItineraryDayMap>
    {lifecycle.life?.stage==='traveling'&&<TripDayReview key={active.id+':'+date} active={active} date={date} allowReview={date<=today}
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
-  </section>
-  <section className="ww-panel ww-trip-panel ww-trip-note-summary" aria-labelledby="trip-travel-notes">
-   <div><span className="ww-kicker">TRIP DETAILS</span><h2 id="trip-travel-notes">Stay &amp; transport</h2></div>
-   <dl><div><dt>Staying near</dt><dd>{plan.accommodation||'Not added'}</dd></div>
-    <div><dt>Getting around</dt><dd>{plan.transport||'Not added'}</dd></div></dl>
   </section>
   <details className="ww-panel ww-trip-panel ww-itinerary-plan-detail">
 

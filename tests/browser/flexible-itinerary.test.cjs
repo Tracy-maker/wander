@@ -305,12 +305,12 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  assert.equal(await p.getByText('Not estimated yet',{exact:true}).count(),0);
  await p.getByText('Plan settings',{exact:true}).click();
  await p.getByLabel('Transport (optional)',{exact:true}).fill('Flight to Tokyo, then metro');
- await p.getByRole('button',{name:'Save travel notes',exact:true}).click();
+ await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
  await p.reload();
  await p.getByText('Plan settings',{exact:true}).click();
  assert.equal(await p.getByLabel('Transport (optional)',{exact:true}).inputValue(),'Flight to Tokyo, then metro');
  await p.getByLabel('Transport (optional)',{exact:true}).fill('');
- await p.getByRole('button',{name:'Save travel notes',exact:true}).click();
+ await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].transport,itineraryKey),'');
  await p.getByText('Plan settings',{exact:true}).click();
  await heading(p,'Day 2 · 2027-06-21').waitFor();

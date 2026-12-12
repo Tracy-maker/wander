@@ -68,7 +68,9 @@
 .ww-save-form-status{color:#226152;font-weight:700}.ww-save-form-error{color:#8e3429;font-weight:650}.ww-save-form-status:empty{display:none}
 
 .ww-trip-note-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start;gap:16px}
-.ww-trip-note-summary h2,.ww-trip-delete-zone h3{margin:4px 0}
+.ww-trip-note-summary{border-top:1px solid var(--ww-line);padding-top:12px;margin-top:12px}
+.ww-trip-note-summary h3,.ww-trip-delete-zone h3{margin:4px 0;font-size:1rem;font-weight:700}
+.ww-trip-note-summary p{margin:2px 0 0}
 .ww-trip-note-summary dl,.ww-trip-settings-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0}
 .ww-trip-note-summary dl>div{padding:12px;background:var(--ww-surface,#f3f6f0);border-radius:10px;min-width:0}
 .ww-trip-note-summary dt{font-weight:650;font-size:.85rem}
