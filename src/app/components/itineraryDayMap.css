@@ -34,3 +34,18 @@
 .ww-itinerary-unpinned-note{padding:8px 10px;display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;border-top:1px solid var(--ww-line);background:#f4f7f2}
 .ww-itinerary-unpinned-note h4,.ww-itinerary-unpinned-note p{margin:0;font-size:12px}
 .ww-itinerary-unpinned-note p{color:var(--ww-muted);flex:1 1 155px}
+
+.ww-itinerary-index-area{display:grid;justify-items:center;gap:3px}
+.ww-itinerary-pane-title h3{flex:1}
+.ww-trip-detail-page button.ww-order-toggle{min-height:42px;white-space:nowrap}
+.ww-trip-detail-page button.ww-order-toggle[aria-pressed=true]{background:#e4f1eb;color:#174f4d;border-color:#92b9ad}
+.ww-itinerary-order-controls{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:5px}
+.ww-trip-detail-page .ww-itinerary-order-controls button{display:inline-flex;align-items:center;gap:4px;min-height:44px}
+.ww-trip-detail-page .ww-itinerary-order-controls button[aria-disabled=true]{opacity:.52;cursor:default}
+.ww-trip-detail-page .ww-itinerary-stops button.ww-itinerary-grip{display:none;width:28px;min-height:25px;padding:0;place-items:center;line-height:1;font-size:16px;cursor:grab;user-select:none}
+.ww-trip-detail-page .ww-itinerary-stops button.ww-itinerary-grip:active{cursor:grabbing}
+.ww-itinerary-stops>li.ww-itinerary-drop-before{box-shadow:inset 0 3px #226865}
+.ww-itinerary-stops>li.ww-itinerary-drop-after{box-shadow:inset 0 -3px #226865}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+ .ww-trip-detail-page .ww-itinerary-stops button.ww-itinerary-grip{display:grid}
+}

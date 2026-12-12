@@ -125,7 +125,10 @@ test('My Trip keeps saved places, budget and Pip without the intro panel',async(
   const page=await browser.newPage();
   await page.goto(base+'/trip');
   assert.equal(await page.getByRole('region',{name:'Plan your way'}).count(),0);
+  const sections=page.getByRole('navigation',{name:'My Trip sections'});
+  await page.getByRole('navigation',{name:'Plan tools'}).getByRole('link',{name:'My favorites',exact:true}).click();
   await page.getByRole('region',{name:'Saved places'}).waitFor();
+  await sections.getByRole('link',{name:'Spending',exact:true}).click();
   await page.getByRole('region',{name:'Spending tracker'}).waitFor();
   await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
   await page.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
@@ -232,7 +235,6 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
   await page.route('**/api/travel-agent',route=>{agentRequests++;return route.fulfill({status:503,json:{message:'Pip offline'}});});
   await page.goto(base+'/trip');
   await page.getByRole('button',{name:'Ask Pip',exact:true}).waitFor();
-  await page.getByText(/Actual spending is what you.ve already paid and recorded here/).waitFor();
   await page.getByText('Make a trip',{exact:true}).click();
   const form=page.getByRole('form',{name:'Create a starter itinerary'});
   await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
@@ -243,7 +245,9 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
   await form.getByRole('button',{name:'Create and save plan'}).click();
   await page.waitForURL('**/trip/pip/*');
   await page.getByRole('heading',{name:'Trip plan',exact:true}).waitFor();
-  await page.getByText('Planned budget',{exact:true}).waitFor();
+  await page.getByText('Plan settings',{exact:true}).click();
+ assert.equal(await page.getByLabel('Planned budget (JPY)',{exact:true}).inputValue(),'25000');
+ await page.getByText('Plan settings',{exact:true}).click();
   assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).locator('option').count(),11);
   await page.getByRole('heading',{name:'Day 1 · 2027-04-10'}).waitFor();
   await page.getByRole('button',{name:'Add stop',exact:true}).click();
@@ -335,9 +339,13 @@ test('My Trip exposes both planning choices without sending a Pip request',async
   await page.goto(base+'/trip');
   await page.getByRole('link',{name:'Create a trip'}).click();
   await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
-  await page.getByRole('region',{name:'Spending tracker'}).getByText(/separate from your itinerary/).waitFor();
   await page.getByRole('button',{name:'Ask Pip to plan'}).click();
-  await page.getByRole('complementary',{name:'Pip travel assistant'}).getByRole('textbox',{name:'Ask Pip'}).waitFor();
+  const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
+  await pip.getByRole('textbox',{name:'Ask Pip'}).waitFor();
+  await pip.getByRole('button',{name:'Minimise Pip'}).click();
+  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
+  await page.getByRole('region',{name:'Spending tracker'}).getByText(/all recorded expenses/).waitFor();
+  await page.getByText('Record what you paid, even without an itinerary.',{exact:true}).waitFor();
   assert.equal(requests,0);
  }finally{await browser.close();}
 });

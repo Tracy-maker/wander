@@ -1,16 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import type {LatLngTuple} from 'leaflet';
-import type {ReactNode} from 'react';
+import type {DragEvent,ReactNode} from 'react';
 import type {EditableActivity} from '../../utils/pipItinerary.mjs';
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
-import { FiMapPin } from 'react-icons/fi';
+import {FiArrowDown,FiArrowUp,FiMapPin} from 'react-icons/fi';
 import { coordinate } from '../../utils/mapData.mjs';
 import 'leaflet/dist/leaflet.css';
 import './itineraryDayMap.css';
 
 type Stop = {id: string; index: number; point: LatLngTuple; title: string};
 type View = 'list' | 'map';
+type Side = 'before'|'after';
+const dropSide=(event: DragEvent<HTMLElement>): Side=>{const box=event.currentTarget.getBoundingClientRect();return event.clientY<box.y+box.height/2?'before':'after';};
 
 function DayViewport({ stops, selectedPoint, view, center }: {stops: Stop[]; selectedPoint?: LatLngTuple; view: View; center: LatLngTuple}) {
   const map = useMap();
@@ -49,7 +51,7 @@ function MapPanel({ stops, selected, onSelect, view, center }: {stops: Stop[]; s
       {segments.map(([from, to], index) => <Polyline key={index} positions={[from, to]} pathOptions={{ color: '#226865', weight: 3, dashArray: '4 8', interactive: false }} />)}
       {stops.map(({ id, index, point, title }) => {
         const active = id === selected;
-        return <Marker key={id} position={point} title={(index + 1) + ' · ' + title} alt={'Stop ' + (index + 1) + ': ' + title}
+        return <Marker key={id+':'+index} position={point} title={(index + 1) + ' · ' + title} alt={'Stop ' + (index + 1) + ': ' + title}
           zIndexOffset={active ? 1000 : 0}
           icon={L.divIcon({ className: 'ww-itinerary-pin' + (active ? ' ww-itinerary-pin-active' : ''), html: String(index + 1), iconSize: [32, 32], iconAnchor: [16, 16] })}
           eventHandlers={{ click: () => onSelect(id) }}>
@@ -61,13 +63,43 @@ function MapPanel({ stops, selected, onSelect, view, center }: {stops: Stop[]; s
   </>;
 }
 
-export default function ItineraryDayMap({items,children,city}: {
+export default function ItineraryDayMap({items,children,city,onReorder}: {
  items: EditableActivity[];
  city?: {name:string;lat:number;lng:number}|null;
  children: (item: EditableActivity, showOnMap: () => void) => ReactNode;
+ onReorder?: (stopId: string,anchorId: string,side: Side)=>void;
 }){
  const [selected,setSelected]=useState<string|null>(null);
  const [view,setView]=useState<View>('list');
+ const [showOrder,setShowOrder]=useState(false);
+ const dragging=useRef<string|null>(null);
+ const [drop,setDrop]=useState<{id:string;side:Side}|null>(null);
+ const canReorder=Boolean(onReorder&&items.length>1);
+ function step(index:number,delta:-1|1,button:HTMLButtonElement){
+  const item=items[index],anchor=items[index+delta];
+  if(!item||!anchor)return;
+  onReorder?.(item.id,anchor.id,delta<0?'before':'after');
+  // Sorting may move the actual focused DOM node. Keep it available for the next step.
+  window.requestAnimationFrame(()=>{if(button.isConnected){button.focus({preventScroll:true});button.scrollIntoView({block:'nearest'});}});
+ }
+ function clearDrag(){dragging.current=null;setDrop(null);}
+ function dragOver(event:DragEvent<HTMLLIElement>,id:string){
+  if(!dragging.current)return;
+  if(dragging.current===id){setDrop(null);return;}
+  event.preventDefault();
+  event.dataTransfer.dropEffect='move';
+  const side=dropSide(event);
+  setDrop(current=>current?.id===id&&current.side===side?current:{id,side});
+ }
+ function dropOn(event:DragEvent<HTMLLIElement>,id:string){
+  const from=dragging.current;
+  if(!from)return;
+  event.preventDefault();
+  const side=dropSide(event);
+  clearDrag();
+  if(from!==id)onReorder?.(from,id,side);
+ }
+
  const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width: 700px)').matches);
  useEffect(()=>{
   const query=window.matchMedia('(max-width: 700px)');
@@ -104,12 +136,29 @@ export default function ItineraryDayMap({items,children,city}: {
   </div>
   <div className={'ww-itinerary-workspace ww-itinerary-show-'+view}>
    <section className="ww-itinerary-list-pane" aria-label="Schedule">
-    <div className="ww-itinerary-pane-title"><h3>Schedule</h3><span>{items.length} {items.length===1?'stop':'stops'}</span></div>
+    <div className="ww-itinerary-pane-title"><h3>Schedule</h3><span>{items.length} {items.length===1?'stop':'stops'}</span>
+     {canReorder&&<button type="button" className="ww-secondary ww-order-toggle" aria-pressed={showOrder} aria-controls="ww-trip-stop-list" onClick={()=>setShowOrder(current=>!current)}>{showOrder?'Done reordering':'Reorder stops'}</button>}
+    </div>
     {!items.length&&<p className="ww-itinerary-empty">No stops planned. Leave this day open or use <strong>Add stop</strong> to make a plan.</p>}
     <ol id="ww-trip-stop-list" className="ww-itinerary-stops" aria-label="Stops for this day" tabIndex={items.length?0:undefined}>
-     {items.map((item,index)=><li id={'ww-trip-stop-'+item.id} key={item.id} className={selected===item.id?'ww-active-itinerary-stop':undefined}>
-      <span className="ww-itinerary-index" aria-hidden="true">{index+1}</span>
+     {items.map((item,index)=><li id={'ww-trip-stop-'+item.id} key={item.id}
+      className={[selected===item.id?'ww-active-itinerary-stop':'',drop?.id===item.id?'ww-itinerary-drop-'+drop.side:''].filter(Boolean).join(' ')}
+      onDragOver={event=>dragOver(event,item.id)} onDrop={event=>dropOn(event,item.id)}>
+      <div className="ww-itinerary-index-area">
+       <span className="ww-itinerary-index" aria-hidden="true">{index+1}</span>
+       {canReorder&&<button type="button" className="ww-secondary ww-itinerary-grip" draggable aria-label={'Drag '+item.title+' to reorder'}
+        title="Drag to reorder, or press the Up or Down arrow key"
+        onDragStart={event=>{dragging.current=item.id;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain','itinerary-stop');}}
+        onDragEnd={clearDrag}
+        onKeyDown={event=>{if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();step(index,event.key==='ArrowUp'?-1:1,event.currentTarget);}}}>
+        <span aria-hidden="true">⠿</span>
+       </button>}
+      </div>
       {children(item,()=>{selectStop(item.id);setView('map');})}
+      {showOrder&&canReorder&&<div className="ww-itinerary-order-controls" role="group" aria-label={'Reorder '+item.title}>
+       <button type="button" className="ww-secondary" aria-label={'Move '+item.title+' up'} aria-disabled={index===0} onClick={event=>step(index,-1,event.currentTarget)}><FiArrowUp aria-hidden="true"/> Move up</button>
+       <button type="button" className="ww-secondary" aria-label={'Move '+item.title+' down'} aria-disabled={index===items.length-1} onClick={event=>step(index,1,event.currentTarget)}><FiArrowDown aria-hidden="true"/> Move down</button>
+      </div>}
      </li>)}
     </ol>
    </section>
