@@ -20,3 +20,7 @@ On another device, sign in with the same verified email and choose **Copy to thi
 ## When you use connected tools
 
 Explore, maps, weather, events, exchange rates and Pip need network services. For example, destination or place searches may be sent to providers to look them up, and what you send to Pip may be processed by the assistant's configured provider. Do not enter passwords, payment details or private booking references. Sharing browser location is optional; use the manual city search when you prefer.
+
+### Optional Pip backup provider
+
+OpenRouter remains the primary free route. The server-only Cloudflare Workers AI backup is disabled by default. Enable it only after verifying the account is on Workers Free, the selected model is eligible, the environment has approved scoped credentials, and the live protected preview passes a synthetic check. Do not add paid AI Gateway credits or upgrade the Workers plan. Backup is eligible for text/chat and itinerary requests on transient failure only; it does not receive device coordinates, tool results or messages matching the sensitive-detail filter. This filter is an extra precaution, not a reason to enter private information in chat. The backup cannot save, modify or delete any user record.

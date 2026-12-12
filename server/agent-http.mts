@@ -1,4 +1,5 @@
-import {runTravelAgent,openRouterCompletion,isAgentConfigured,validateRequest} from './travel-agent.mjs';
+import {runTravelAgent,isAgentConfigured,validateRequest} from './travel-agent.mjs';
+import {pipFreeCompletion} from './pip-free-failover.mjs';
 import type {AgentResult} from './travel-agent.mjs';
 export interface ApiRequest {
  method?: string;
@@ -12,9 +13,9 @@ export interface ApiResponse {
  status(code: number): {json(value: unknown): unknown};
 }
 type HttpError = {name?: string; status?: number; upstreamStatus?: number; message?: string};
-type HandlerOptions = {env?: NodeJS.ProcessEnv; run?: typeof runTravelAgent; complete?: typeof openRouterCompletion; now?: () => number; requestTimeoutMs?: number};
+type HandlerOptions = {env?: NodeJS.ProcessEnv; run?: typeof runTravelAgent; complete?: typeof pipFreeCompletion; now?: () => number; requestTimeoutMs?: number};
 // Public model access is deliberately opt-in. In-memory throttling is not a global quota.
-export function createAgentHandler({env=process.env,run=runTravelAgent,complete=openRouterCompletion,now=Date.now,requestTimeoutMs=24000}: HandlerOptions={}){
+export function createAgentHandler({env=process.env,run=runTravelAgent,complete=(messages,tools,signal)=>pipFreeCompletion(messages,tools,signal,{env}),now=Date.now,requestTimeoutMs=24000}: HandlerOptions={}){
  const hits=new Map<string,{count:number;until:number}>();let active=0;
  return async function handler(req: ApiRequest,res: ApiResponse){
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');

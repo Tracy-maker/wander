@@ -6,20 +6,20 @@ export const FREE_ROUTER='openrouter/free';
 export type AgentMessage = {role: string; content?: string | null; [key: string]: unknown};
 export type ToolCall = {id: string; function: {name: string; arguments?: string}};
 export type CompletionMessage = {content?: string | null; tool_calls?: ToolCall[]; reasoning_details?: unknown};
-type CompletionOptions = {env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; attemptTimeoutMs?: number};
+type CompletionOptions = {env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; attemptTimeoutMs?: number; maxAttempts?: number};
 const preferredByRequest=new WeakMap<AbortSignal, string>();
 const retryable=new Set([404,408,500,502,503,504]);
 export function isAgentConfigured(env=process.env){
  return Boolean(env.OPENROUTER_API_KEY&&[FREE_MODEL,FREE_ROUTER,LEGACY_FREE_MODEL].includes(env.OPENROUTER_MODEL!));
 }
-export async function openRouterCompletion(messages: AgentMessage[],tools: unknown[]=[],signal?: AbortSignal,{env=process.env,fetchImpl=fetch,attemptTimeoutMs=10000}: CompletionOptions={}){
+export async function openRouterCompletion(messages: AgentMessage[],tools: unknown[]=[],signal?: AbortSignal,{env=process.env,fetchImpl=fetch,attemptTimeoutMs=10000,maxAttempts=2}: CompletionOptions={}){
  if(!isAgentConfigured(env))throw Object.assign(Error('Free AI service is not configured.'),{status:503});
  const simpleChat=tools.length===0&&!messages.some(m=>m.role==='tool');
  // Prefer a concrete current free chat model, avoiding the router's extra selection latency.
  const configured=env.OPENROUTER_MODEL===LEGACY_FREE_MODEL?FREE_MODEL:env.OPENROUTER_MODEL!;
  const primary=(signal&&preferredByRequest.get(signal))||(simpleChat&&messages.length>=2?FREE_MODEL:configured);
  const candidates=[primary,primary===FREE_MODEL?FREE_ROUTER:FREE_MODEL];
- for(let i=0;i<candidates.length;i++){
+ for(let i=0;i<Math.min(maxAttempts,candidates.length);i++){
   signal?.throwIfAborted();
   const model=candidates[i],deadline=AbortSignal.timeout(attemptTimeoutMs);
   const attempt=signal?(AbortSignal as typeof AbortSignal & {any(signals: AbortSignal[]): AbortSignal}).any([signal,deadline]):deadline;
@@ -38,13 +38,13 @@ export async function openRouterCompletion(messages: AgentMessage[],tools: unkno
   }catch(e){
    signal?.throwIfAborted();
    console.warn('Pip free provider attempt failed',{model,timeout:deadline.aborted||(e as Error).name==='TimeoutError'||(e as Error).name==='AbortError'});
-   if(i===0)continue;
+   if(i+1<Math.min(maxAttempts,candidates.length))continue;
    if(deadline.aborted)throw deadline.reason;
    throw Object.assign(Error('Free AI service unavailable.'),{status:502});
   }
   if(!response.ok){
    console.warn('Pip free provider status',{model,status:response.status});
-   if(i===0&&retryable.has(response.status))continue;
+   if(i+1<Math.min(maxAttempts,candidates.length)&&retryable.has(response.status))continue;
    throw Object.assign(Error('Free AI service unavailable.'),{status:response.status===429?429:502,upstreamStatus:response.status});
   }
   if(signal)preferredByRequest.set(signal,model);
