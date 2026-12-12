@@ -151,6 +151,12 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL('**/trip/pip/*');
  const firstUrl=p.url();
+ const savedNotice=p.getByRole('status').filter({hasText:'Trip saved'});
+ await savedNotice.getByText('Find it any time in My Trip → Trips.',{exact:true}).waitFor();
+ const backToTrips=p.getByRole('link',{name:'Go to My Trip',exact:true});
+ assert.equal(await backToTrips.getAttribute('href'),'/trip#trip-plans');
+ await p.emulateMedia({reducedMotion:'reduce'});
+ assert.equal(await p.locator('.ww-trip-saved-icon').evaluate(el=>getComputedStyle(el).animationName),'none');
  await p.getByRole('button',{name:'Next day',exact:true}).click();
  await p.getByRole('heading',{name:/Day 2 ·/}).waitFor();
  await p.reload();

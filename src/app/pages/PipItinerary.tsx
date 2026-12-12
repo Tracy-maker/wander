@@ -215,6 +215,11 @@ function ItineraryWorkspace({id}: {id: string}){
  const selectOptions=plan.days.flatMap((d,index)=>d.id===active.id?[]:[{id:d.id,label:'Day '+(index+1)+' · '+dates[index]}]);
  return <main className="ww-page ww-trip-detail-page"><div className="ww-shell">
   <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link>{!preview&&<Link to="/trip#trip-starter" state={{fromPlan:id}} className="ww-link-button">Make a trip</Link>}</nav>
+  {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
+   <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
+   <div role="status"><strong>Trip saved</strong><p>Find it any time in My Trip → Trips.</p></div>
+   <Link to="/trip#trip-plans">Go to My Trip</Link>
+  </div>}
   <header className="ww-heading ww-trip-detail-head"><div>
    <span className="ww-kicker">PLANNED ITINERARY</span>
    <h1>Trip plan</h1>

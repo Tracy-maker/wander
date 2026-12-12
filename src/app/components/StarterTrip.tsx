@@ -77,7 +77,7 @@ export default function StarterTrip({currency}: {currency: string}){
    const saved=saveItinerary(window.localStorage,plan,{allowConfirmedPlaces:true});
    countUsage('manual_plan_created');
    setReview(null);setDestination('');setChosenDays({});setChosenCode('');setBudgetChoice('later');setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
-   navigate('/trip/pip/'+encodeURIComponent(saved.id));
+   navigate('/trip/pip/'+encodeURIComponent(saved.id),{state:{justSavedTrip:saved.id}});
   }catch(e){setError((e as {message?: string}).message||'This plan could not be saved. Try again.');}
  }
  return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" hidden={!isOpen} className="ww-panel ww-trip-panel">

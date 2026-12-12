@@ -144,3 +144,12 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-trip-detail-page .ww-trip-budget-glance:focus-visible{outline-color:var(--ww-teal);outline-offset:2px}
 .ww-trip-detail-page .ww-trip-settings-actions .ww-trip-delete-link{margin-inline-start:auto}
 @media(max-width:600px){.ww-trip-detail-page .ww-trip-budget-glance{width:100%}}
+
+/* One short confirmation for a newly saved trip, never a blocking overlay. */
+.ww-trip-saved {display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin:.8rem 0 1rem;padding:.75rem 1rem;color:#153e3d;background:#ecf5ec;border:1px solid #c5ded0;border-radius:14px;}
+.ww-trip-saved [role="status"] {flex:1 1 12rem;}
+.ww-trip-saved p {margin:.1rem 0 0;font-size:.875rem;}
+.ww-trip-saved a {color:#195b58;font-weight:650;text-underline-offset:.18em;}
+.ww-trip-saved-icon {display:grid;place-items:center;flex:0 0 2rem;width:2rem;height:2rem;border-radius:50%;color:#fff;background:#236760;animation:ww-trip-save-check .36s ease-out both;}
+@keyframes ww-trip-save-check {from {opacity:0;transform:scale(.7);}60% {opacity:1;transform:scale(1.08);}to {opacity:1;transform:scale(1);}}
+@media (prefers-reduced-motion: reduce) {.ww-trip-saved-icon {animation:none;}}
