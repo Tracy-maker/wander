@@ -57,6 +57,12 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   await summary.getByText('Near Namba Station',{exact:true}).waitFor();
   await summary.getByRole('button',{name:'Close',exact:true}).click();
   await settings.click();
+  const settingsBounds=await p.evaluate(()=>{
+   const field=document.querySelector('.ww-itinerary-plan-detail input[type="date"]').getBoundingClientRect();
+   const card=document.querySelector('.ww-trip-plan-sidebar').getBoundingClientRect();
+   return {inside:field.left>=card.left&&field.right<=card.right,viewport:document.documentElement.scrollWidth<=innerWidth};
+  });
+  assert.equal(settingsBounds.inside,true);assert.equal(settingsBounds.viewport,true);
   p.once('dialog',async dialog=>{assert.match(dialog.message(),/Permanently delete.* cannot be undone/i);await dialog.dismiss();});
   await p.getByRole('button',{name:'Delete plan',exact:true}).click();
   await moneyLink.click();

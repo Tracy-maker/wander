@@ -239,20 +239,20 @@ function ItineraryWorkspace({id}: {id: string}){
   <details className="ww-itinerary-plan-detail">
 
    <summary>Plan settings</summary>
-   <div className="ww-trip-settings-fields"><label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>A nickname only. It does not change the trip destination.</small></label>
+   <div className="ww-trip-settings-fields"><label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>Display name only.</small></label>
    <label>Start date <input type="date" value={plan.startDate} readOnly={archived} onChange={event=>{if(event.target.value)update({startDate:event.target.value},'Start date updated.');}}/></label></div>
-   {!preview&&<p className="ww-small"><Link to={'/trip?plan='+encodeURIComponent(id)+'&spendingDate='+encodeURIComponent(date)+'#trip-budget'}>View trip budget</Link></p>}
    {archived&&<p>Reopen this trip to change its plan or notes.</p>}
-   {!preview&&<div className="ww-trip-delete-zone">
-    <div><h3>Delete this plan</h3><p id="delete-trip-warning" className="ww-small">This permanently removes the plan from this device. You can’t undo it. Separate backups are not deleted.</p></div>
-    <button type="button" className="ww-secondary" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
+   {!preview&&<div className="ww-trip-settings-actions">
+    <Link className="ww-trip-budget-link" to={'/trip?plan='+encodeURIComponent(id)+'&spendingDate='+encodeURIComponent(date)+'#trip-budget'}>View trip budget</Link>
+    <button type="button" className="ww-secondary ww-trip-delete-link" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
+    <span id="delete-trip-warning" className="ww-trip-settings-warning">Deletes this device’s copy. Can’t be undone.</span>
    </div>}
   </details>
   </section>
   </div>
   <section className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
    <header className="ww-trip-section-heading">
-    <div><span className="ww-kicker">ITINERARY · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
+    <div><span className="ww-kicker">DAY PLAN · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
      <h2 tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
      {mapCity&&!preview&&<div className="ww-trip-associated-guides ww-small"><Link to={tripDiscoveryLink('/weather',mapCity,date,id)}>Weather for this day</Link> · <Link to={tripDiscoveryLink('/events',mapCity,date,id)}>Events for this day</Link></div>}
      <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'}</p>

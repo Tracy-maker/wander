@@ -69,7 +69,7 @@
 
 .ww-trip-note-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start;gap:16px}
 .ww-trip-note-summary{border-top:1px solid var(--ww-line);padding-top:12px;margin-top:12px}
-.ww-trip-note-summary h3,.ww-trip-delete-zone h3{margin:4px 0;font-size:1rem;font-weight:700}
+.ww-trip-note-summary h3{margin:4px 0;font-size:1rem;font-weight:700}
 .ww-trip-note-summary p{margin:2px 0 0}
 .ww-trip-note-summary dl,.ww-trip-settings-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0}
 .ww-trip-note-summary dl>div{padding:12px;background:var(--ww-surface,#f3f6f0);border-radius:10px;min-width:0}
@@ -79,9 +79,6 @@
 .ww-itinerary-plan-detail .ww-trip-settings-fields input{min-width:0;width:100%;box-sizing:border-box}
 .ww-itinerary-plan-detail>h2{margin-top:14px}
 .ww-itinerary-plan-detail>.ww-chips{margin-bottom:14px}
-.ww-trip-delete-zone{border-top:1px solid #dfd1ca;margin-top:18px;padding-top:12px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.ww-trip-delete-zone p{margin:4px 0}
-.ww-trip-delete-zone button.ww-secondary{color:#8c2b33;border-color:#c37d81;background:#fff}
 @media(max-width:600px){
  .ww-trip-note-summary,.ww-trip-note-summary dl,.ww-trip-settings-fields{grid-template-columns:minmax(0,1fr)}
 }
@@ -106,8 +103,30 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-trip-detail-page .ww-trip-plan-sidebar .ww-itinerary-plan-detail{border-top:1px solid var(--ww-line);padding-top:7px}
 .ww-trip-detail-page .ww-trip-plan-sidebar .ww-itinerary-plan-detail>summary{cursor:pointer;font-size:.9rem;font-weight:650;padding:8px 0;min-height:44px;box-sizing:border-box}
 .ww-trip-plan-sidebar .ww-trip-settings-fields{grid-template-columns:minmax(0,1fr);gap:10px}
-.ww-trip-plan-sidebar .ww-trip-delete-zone{align-items:flex-start;gap:8px}
 @media(max-width:760px){
  .ww-trip-detail-page .ww-trip-calendar-layout{grid-template-columns:minmax(0,1fr)}
  .ww-trip-detail-page .ww-trip-calendar-panel .ww-pip-calendar{min-width:0}
+}
+
+.ww-trip-detail-page .ww-trip-plan-sidebar{padding:16px;gap:10px}
+.ww-trip-detail-page .ww-itinerary-plan-detail .ww-trip-settings-fields label{font-size:.8125rem;line-height:1.35}
+.ww-trip-detail-page .ww-itinerary-plan-detail .ww-trip-settings-fields label small{font-size:.75rem;color:var(--ww-muted)}
+.ww-trip-detail-page .ww-itinerary-plan-detail .ww-trip-settings-fields input{
+ font-family:inherit;font-size:1rem;line-height:1.25;min-height:44px;max-width:100%;display:block;margin:0;
+}
+.ww-trip-detail-page .ww-itinerary-plan-detail input[type="date"]{-webkit-appearance:none;appearance:none;padding-inline:10px}
+.ww-trip-detail-page .ww-itinerary-plan-detail input[type="date"]::-webkit-date-and-time-value{text-align:left}
+.ww-trip-settings-actions{
+ display:flex;align-items:center;justify-content:space-between;gap:0 8px;flex-wrap:wrap;
+ margin-top:9px;padding-top:3px;border-top:1px solid var(--ww-line);
+}
+.ww-trip-detail-page .ww-trip-settings-actions :is(.ww-trip-budget-link,.ww-trip-delete-link){
+ display:inline-flex;align-items:center;min-height:44px;margin:0;padding:0;font-size:.8125rem;line-height:1.25;font-weight:650;
+}
+.ww-trip-detail-page .ww-trip-settings-actions .ww-trip-delete-link{color:#923139;border:0;background:none;text-decoration:underline;text-underline-offset:2px}
+.ww-trip-settings-warning{width:100%;font-size:.75rem;line-height:1.35;color:var(--ww-muted)}
+.ww-trip-detail-page .ww-trip-settings-actions :is(a,button):focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px;border-radius:4px}
+@media(max-width:760px){
+ .ww-trip-detail-page .ww-trip-plan-sidebar{padding:14px}
+ .ww-trip-detail-page .ww-trip-day-panel .ww-trip-section-heading h2{font-size:1.25rem}
 }
