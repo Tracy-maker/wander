@@ -24,3 +24,8 @@
 .ww-insight-track span{display:block;height:100%;background:#397d70}
 .ww-insight-comparisons{border-top:1px solid var(--ww-line);padding-top:.65rem}
 .ww-insight-comparisons ul{margin-top:.65rem}
+
+.ww-spending-insight-summary{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:2px 0 10px}
+.ww-spending-insight-summary h3{font-size:1.12rem;color:var(--ww-dark);margin:0 0 2px}
+.ww-spending-insight-summary strong{color:var(--ww-dark);font-size:clamp(1.2rem,3vw,1.7rem);font-variant-numeric:tabular-nums}
+.ww-spending-insights details{border-top:1px solid var(--ww-line)}

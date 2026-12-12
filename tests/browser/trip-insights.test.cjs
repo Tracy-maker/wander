@@ -40,7 +40,12 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
 
  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
  const spending=page.getByRole('region',{name:'Spending insights',exact:true});
- await spending.locator('summary').click();
+ await spending.getByRole('heading',{name:'Spent this month'}).waitFor();
+ assert.equal(await spending.locator('details[open]').count(),0);
+ assert.equal(await spending.getByRole('combobox',{name:'Insight currency'}).isVisible(),false);
+ const position=await page.evaluate(()=>Array.from(document.querySelector('#trip-spending').children).map(el=>el.getAttribute('aria-label')||el.className));
+ assert.ok(position.indexOf('Spending insights')>=0&&position.indexOf('Spending insights')<position.indexOf('Spending tracker'));
+ await spending.getByText('View spending breakdown',{exact:true}).click();
  await spending.locator('details[open]').waitFor();
  await spending.getByLabel('Insight currency',{exact:true}).selectOption('JPY');
  const comparison=spending.getByRole('region',{name:'Cross-trip budget comparison'});

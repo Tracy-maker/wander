@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {lifecycleEvent,lifecycleKeyPrefix,readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
-import {CATEGORIES,money} from '../../utils/tripPlan.mjs';
+import {CATEGORIES,localDay,money} from '../../utils/tripPlan.mjs';
 import type {Expense,ExpenseCategory} from '../../utils/tripPlan.mjs';
 import {availableMonths,insightCurrencies,spendingInsights,tripHistory} from '../../utils/tripInsights';
 import './tripInsights.css';
@@ -54,11 +54,11 @@ function InsightBars({label,rows,currency}:{label:string;rows:BarRow[];currency:
  const max=rows.reduce((top,row)=>Math.max(top,row.amount),1);
  return <section aria-label={label} className="ww-insight-bars">
   <h4>{label}</h4>
-  <ul>{rows.map(row=><li key={row.id}>
+  {rows.length===0?<p className="ww-small">No spending for this selection.</p>:<ul>{rows.map(row=><li key={row.id}>
    <span>{row.label}</span>
    <span className="ww-insight-track" aria-hidden="true"><span style={{width:100*row.amount/max+'%'}}/></span>
    <strong>{row.amount ? money(row.amount,currency) : 'None logged'}</strong>
-  </li>)}</ul>
+  </li>)}</ul>}
  </section>;
 }
 export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:SavedItinerary[];expenses:Expense[];preferredCurrency:string}){
@@ -68,10 +68,19 @@ export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:Saved
  const months=useMemo(()=>availableMonths(expenses,currency),[expenses,currency]);
  const end=months.includes(chosenMonth)?chosenMonth:months[0]||'';
  const insights=useMemo(()=>spendingInsights(plans,expenses,currency,end,category),[plans,expenses,currency,end,category]);
+ const summaryMonth=localDay().slice(0,7);
+ const summaryCurrency=preferredCurrency||currency;
+ const monthSummary=useMemo(()=>spendingInsights([],expenses,summaryCurrency,summaryMonth).months.at(-1)?.amount??0,[expenses,summaryCurrency,summaryMonth]);
+ const start=insights.months.findIndex(row=>row.amount>0);
+ const trend=start<0?[]:insights.months.slice(start);
  return <section className="ww-panel ww-trip-insights ww-spending-insights" aria-label="Spending insights">
+  <div className="ww-spending-insight-summary">
+   <div><h3>Spent this month</h3><p className="ww-small">{monthLabel(summaryMonth)}{summaryCurrency?' · '+summaryCurrency:''}</p></div>
+   <strong>{summaryCurrency?money(monthSummary,summaryCurrency):'—'}</strong>
+  </div>
   <details>
-   <summary>Spending insights</summary>
-   <p className="ww-small">Calculated on this device from your saved plans and recorded expenses. Each currency is shown separately; no exchange rates are estimated here.</p>
+   <summary>View spending breakdown</summary>
+   <p className="ww-small">Spending is shown one currency at a time. No amounts are converted.</p>
    {!currency?<p>Set a trip budget or log an expense to see a breakdown.</p>:<>
     <div className="ww-insight-filters">
      <label>Insight currency<select aria-label="Insight currency" value={currency} onChange={event=>{setChoice(event.target.value);setChosenMonth('');}}>
@@ -88,7 +97,7 @@ export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:Saved
      </>}
     </div>
     {months.length>0?<div className="ww-insight-charts">
-     <InsightBars label="Monthly recorded spending" currency={currency} rows={insights.months.map(row=>({id:row.month,label:monthLabel(row.month),amount:row.amount}))}/>
+     <InsightBars label="Monthly recorded spending" currency={currency} rows={trend.map(row=>({id:row.month,label:monthLabel(row.month),amount:row.amount}))}/>
      <InsightBars label={`Categories in ${monthLabel(end)}`} currency={currency} rows={insights.categories.map(([name,amount])=>({id:name,label:name,amount}))}/>
     </div>:<p>No actual expenses recorded in {currency} yet.</p>}
     <section aria-label="Cross-trip budget comparison" className="ww-insight-comparisons">
