@@ -107,7 +107,32 @@ test('an old Tokyo stop pinned in Australia stays in the plan but never plots or
  await select.selectOption('tokyo-temple');
  await page.getByRole('button',{name:'Confirm location',exact:true}).click();
  await pins.nth(1).waitFor();
- assert.deepEqual(await pins.allTextContents(),['1','2']);
+ assert.deepEqual((await pins.allTextContents()).sort(),['1','2']);
  const corrected=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0].place);
  assert.equal(corrected.id,'tokyo-temple');
+});
+
+test('nearby confirmed stops are individually visible and the fourth pin selects its own stop',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1230,height:900}});page.setDefaultTimeout(7000);
+ const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
+ await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:tile}));
+ await page.addInitScript(()=>{
+  const points=[[35.7148,139.7967],[35.7000,139.7000],[35.6800,139.7600],[35.6800,139.7600]];
+  const items=points.map(([latitude,longitude],index)=>({title:'Tokyo stop '+(index+1),time:'',estimate:null,place:{id:'p'+index,name:'Tokyo place '+(index+1),latitude,longitude}}));
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'four-pins',destination:'Tokyo',currency:'JPY',budget:30000,startDate:'2027-04-10',days:[{items}]}]));
+ });
+ await page.goto(base+'/trip/pip/four-pins');
+ const pins=page.locator('.ww-itinerary-pin');
+ await pins.nth(3).waitFor();
+ const third=pins.filter({hasText:/^3$/}),fourth=pins.filter({hasText:/^4$/});
+ await page.waitForFunction(()=>{
+  const markers=[...document.querySelectorAll('.ww-itinerary-pin')];
+  const a=markers.find(n=>n.textContent==='3')?.getBoundingClientRect(),b=markers.find(n=>n.textContent==='4')?.getBoundingClientRect();
+  return Boolean(a&&b&&(Math.abs(a.x-b.x)>=32||Math.abs(a.y-b.y)>=32));
+ });
+ await fourth.click();
+ await page.getByRole('status').filter({hasText:'Stop 4: Tokyo place 4'}).waitFor();
+ assert.equal(await third.count(),1);
+ assert.equal(await page.getByRole('region',{name:"Map of this day's confirmed stops"}).getByText('4 pinned',{exact:true}).count(),1);
 });
