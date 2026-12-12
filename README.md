@@ -68,10 +68,11 @@ Draft validation checks the destination, days, budget, currency and required act
 
 ## Development
 
-Use Node.js 22:
+Use Node.js 22.18 or newer within Node.js 22 (or Node.js 24). The application and service code are written in TypeScript. The existing `api/*.mjs`, `server/index.mjs` and shared `.mjs` import paths are compatibility entry points. Vercel packages the TypeScript modules these entry points use.
 
 ```bash
 npm ci
+npm run typecheck
 npm run start:server
 ```
 

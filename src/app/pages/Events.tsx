@@ -1,0 +1,113 @@
+import {useLocation} from 'react-router-dom';
+import {publicExploreDestination} from '../../utils/pipDestination.mjs';
+import {locationInputError} from '../../utils/locationValidation.mjs';
+import React,{useCallback,useEffect,useState,useRef} from 'react';
+import {EVENT_STORAGE,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl} from '../../utils/eventCities.mjs';
+import {FiInfo,FiMapPin,FiGlobe} from 'react-icons/fi';
+import {SavePlace} from '../components/TripContext';
+import {NearbyCityGuide,FavoriteCityGuide,TravelCityFallback} from '../components/CityAttractionGuide';
+import {eventItem,monthCells,validDay} from '../../utils/tripPlan.mjs';
+import {safeLink} from '../../utils/mapData.mjs';
+import '../../wander.css';
+import './events-calendar.css';
+import type { FormEvent } from 'react';
+import type { EventCity, EventFeed } from '../../utils/eventCities.mjs';
+const chooseLocation='Search for a city or use your current location.';
+function loadPrefs(){
+ try{
+  const p=JSON.parse(localStorage.getItem(EVENT_STORAGE)!);
+  const primary=p?.manual?normalizeEventCity(p.primary):null;
+  return {primary,favorite:normalizeEventCity(p?.favorite),manual:Boolean(primary)};
+ }catch{return {primary:null,favorite:null,manual:false};}
+}
+function TravelCityCalendar({city}: {city: EventCity}){
+ const today=localDate(city.zone);
+ const [selected,setSelected]=useState(today),[state,setState]=useState<EventFeed & {loading: boolean; error: boolean}>({loading:true,events:[],error:false}),[retry,setRetry]=useState(0),[page,setPage]=useState(0),[admission,setAdmission]=useState('all'),[category,setCategory]=useState('all');
+ const month=selected.slice(0,7),cells=monthCells(month),days=cells.filter((day): day is string => day !== null);
+ const first=days[0],last=days.at(-1)!,pageSize=4;
+ useEffect(()=>{const controller=new AbortController();const timer=setTimeout(()=>controller.abort('timeout'),25000);setState({loading:true,events:[],error:false});fetchEvents(city,first,last,controller.signal).then(data=>{if(!controller.signal.aborted)setState({loading:false,events:data.events.filter(e=>validDay(e.start)&&e.title),partial:data.partial,truncated:data.truncated,sources:data.sources||[],error:false});}).catch(()=>{if(!controller.signal.aborted||controller.signal.reason==='timeout')setState({loading:false,events:[],error:true});}).finally(()=>clearTimeout(timer));return()=>{clearTimeout(timer);controller.abort();};},[city,first,last,retry]);
+ const onDay=(day: string)=>state.events.filter(e=>e.start<=day&&(validDay(e.end)&&e.end>=e.start?e.end:e.start)>=day);
+ const daily=onDay(selected),categories=[...new Set(daily.map(e=>e.category||'Event'))].sort(),filtered=daily.filter(e=>(admission==='all'||e.cost===admission)&&(category==='all'||(e.category||'Event')===category)),pages=Math.max(1,Math.ceil(filtered.length/pageSize)),current=Math.min(page,pages-1);
+ const format=(day: string,options: Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat('en-AU',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
+ function choose(day: string){setSelected(day);setCategory('all');setPage(0);}
+ function selectMonth(value: string){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return;choose(value===today.slice(0,7)?today:value+'-01');}
+ return <section className="ww-panel ww-month-panel" aria-label="Travel city monthly events calendar">
+  <div className="ww-month-layout">
+   <div className="ww-month-left">
+    <div className="ww-month-picker">
+    <header className="ww-month-heading"><h2 title={`${city.name} events · ${format(first,{month:'long',year:'numeric'})}`}>{city.name} events · {format(first,{month:'long',year:'numeric'})}</h2></header>
+    <div className="ww-calendar-controls">
+     <label><span className="sr-only">Event month</span><input type="month" aria-label="Event month" value={month} onChange={e=>selectMonth(e.target.value)}/></label>
+     <button className="ww-month-today" type="button" onClick={()=>choose(today)}>Back to today</button>
+    </div>
+    <div className="ww-month-grid" aria-label="Choose a date">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small className="ww-month-weekday" key={d}>{d}</small>)}{cells.map((d,i)=>d?<button className="ww-month-day" key={d} type="button" aria-label={d+' · '+onDay(d).length+' listed events'} aria-pressed={selected===d} aria-current={d===today?'date':undefined} onClick={()=>choose(d)}><span>{Number(d.slice(-2))}</span>{onDay(d).length>0&&<small>{onDay(d).length}<span className="sr-only"> events</span></small>}</button>:<span key={'blank'+i}/>)}</div>
+    </div>
+    {(state.sources?.includes('Live Music Locator')||state.sources?.includes('Headliner'))&&<p className="ww-small ww-calendar-credits" aria-label="Event data sources">{state.sources?.includes('Live Music Locator')&&<span>Data courtesy of <a href="https://lml.live/" target="_blank" rel="noreferrer">Live Music Locator</a></span>}{state.sources?.includes('Live Music Locator')&&state.sources?.includes('Headliner')&&<span aria-hidden="true">·</span>}{state.sources?.includes('Headliner')&&<a href="https://headliner.guide/melbourne" target="_blank" rel="noreferrer">Events provided by Headliner.guide</a>}</p>}
+    <p className="ww-month-note">{state.loading?'Finding '+city.name+' events…':state.error?'Listings unavailable.':state.events.length+' listings this month · Select a date to explore.'}{state.partial?' Some sources or dates unavailable.':''}{state.truncated?' Results limited.':''}</p>
+    {!(city.name==='Melbourne'&&city.zone==='Australia/Melbourne')&&<a className="ww-month-guide" href={city.name==='Tokyo'&&city.zone==='Asia/Tokyo'?'https://www.gotokyo.org/en/calendar/index.html':eventSearchUrl(city,first,last)} target="_blank" rel="noreferrer">{city.name==='Tokyo'&&city.zone==='Asia/Tokyo'?'Official Tokyo calendar':'Explore more '+city.name+' events'} <span aria-hidden="true">↗</span></a>}
+   </div>
+   <div className="ww-month-agenda" aria-label="Selected day events">
+    <div className="ww-month-agenda-heading"><div><h3>{selected===today?'Today':format(selected,{weekday:'long',day:'numeric',month:'long'})}</h3>{selected===today&&<p className="ww-agenda-date">{format(selected,{weekday:'long',day:'numeric',month:'long'})}</p>}<p className="ww-small" aria-live="polite">{state.loading||state.error?null:admission==='all'&&category==='all'?`${daily.length} ${daily.length===1?'event':'events'}`:`Showing ${filtered.length} of ${daily.length} ${daily.length===1?'event':'events'}`}</p></div><label className="ww-month-admission"><span className="sr-only">Daily admission</span><select aria-label="Daily admission" value={admission} onChange={e=>{setAdmission(e.target.value);setPage(0);}}><option value="all">All events</option><option value="free">Free</option><option value="paid">Paid</option><option value="unknown">Check admission</option></select></label></div>
+    {categories.length>1&&<label className="ww-event-filter">Category<select aria-label="Daily event category" value={category} onChange={e=>{setCategory(e.target.value);setPage(0);}}><option value="all">All categories</option>{categories.map(name=><option key={name}>{name}</option>)}</select></label>}
+    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<p role="alert">{city.name} event listings are unavailable. <button type="button" onClick={()=>setRetry(v=>v+1)}>Retry</button></p>:filtered.length?<><ul className="ww-month-agenda-list">{filtered.slice(current*pageSize,(current+1)*pageSize).map(e=><li key={e.id}><article className="ww-event-card ww-agenda-card"><div className="ww-event-date"><b>{e.start}</b>{e.end&&e.end!==e.start&&<span> – {e.end}</span>}</div><h3>{e.title}</h3><div className="ww-agenda-meta"><p className="ww-event-location"><FiMapPin aria-hidden="true"/><span>{e.venue||city.name}{e.address&&e.address!==e.venue&&!String(e.venue||"").includes(e.address)?" · "+e.address:""}</span></p><div className="ww-event-tags"><span>{e.category||'Event'}</span>{e.cost==='paid'?<span className="ww-paid" aria-label="Paid admission">🎟 Paid{e.price?' · '+e.price:''}</span>:e.cost==='free'?<span>Free</span>:<span>Check admission</span>}</div></div>{e.caution&&<small className="ww-event-caution">{e.caution}</small>}<div className="ww-event-actions ww-card-action-row" aria-label="Event links"><a href={safeLink(e.url)||eventSearchUrl(city,selected,selected)} target="_blank" rel="noreferrer" aria-label={safeLink(e.url)?'View event details':'Search for event'}><FiInfo aria-hidden="true"/><span>{safeLink(e.url)?'Details':'Search'}</span></a>{safeLink(e.venueWebsite)!&&<a href={safeLink(e.venueWebsite)!} target="_blank" rel="noreferrer" aria-label="Visit website"><FiGlobe aria-hidden="true"/><span>Website</span></a>}<a href={'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(Number.isFinite(e.latitude)&&Number.isFinite(e.longitude)?e.latitude+','+e.longitude:[e.venue||e.title,e.address,city.name].filter(Boolean).join(' '))} target="_blank" rel="noreferrer"><FiMapPin aria-hidden="true"/><span>Directions</span></a><SavePlace item={eventItem(e,city)}/></div></article></li>)}</ul>{pages>1&&<nav className="ww-month-pagination" aria-label="Daily event pages"><button type="button" disabled={current===0} onClick={()=>setPage(current-1)} aria-label="Previous daily events">‹ Prev</button><span aria-live="polite">{current*pageSize+1}–{Math.min((current+1)*pageSize,filtered.length)} of {filtered.length}</span><button type="button" disabled={current+1>=pages} onClick={()=>setPage(current+1)} aria-label="Next daily events">Next ›</button></nav>}</>:<p className="ww-month-empty">No {admission==='all'?'listings':'matching listings'} returned for this date. Try another day or explore more local events.</p>}
+   </div>
+  </div>{!state.loading&&(state.error||!state.events.length)&&<TravelCityFallback city={city}/>}
+ </section>;
+}
+export default function Events(){
+ const linkedSearch=useLocation().search;
+ const [prefs,setPrefs]=useState(loadPrefs),[query,setQuery]=useState(''),[choices,setChoices]=useState<EventCity[]>([]),[searching,setSearching]=useState(false),[status,setStatus]=useState(''),[locating,setLocating]=useState(false);
+ const lifecycle=useRef<{geo: number; search: AbortController | null; location: AbortController | null; active: boolean}>({geo:0,search:null,location:null,active:true}).current;
+ const autoLocate=useRef(!prefs.manual).current;
+ const cancelLocation=useCallback(()=>{
+  lifecycle.geo++;lifecycle.location?.abort();lifecycle.location=null;
+ },[lifecycle]);
+ const setPrimary=useCallback((c: EventCity,manual=true)=>{setPrefs(p=>({...p,primary:c,manual,favorite:p.favorite&&p.favorite.name===c.name?null:p.favorite}));},[]);
+ const locate=useCallback(()=>{
+  cancelLocation();
+  const id=lifecycle.geo,isCurrent=()=>lifecycle.active&&id===lifecycle.geo;
+  lifecycle.search?.abort();lifecycle.search=null;setSearching(false);setChoices([]);
+  const unavailable=()=>{if(isCurrent()){setLocating(false);setStatus('Couldn’t find your location. Search for a city instead.');}};
+  if(!navigator.geolocation?.getCurrentPosition){unavailable();return;}
+  setLocating(true);setStatus('Finding events near you…');
+  navigator.geolocation.getCurrentPosition(async p=>{
+   if(!isCurrent())return;
+   const request=new AbortController();lifecycle.location=request;
+   const timer=setTimeout(()=>request.abort(),8500);
+   try{
+    const city=await fetchLocalEventCity(p.coords,request.signal);
+    if(!isCurrent())return;
+    if(city&&!request.signal.aborted){setPrimary(city,false);setStatus('Showing events near '+city.name+'.');}
+    else unavailable();
+   }catch{unavailable();}
+   finally{
+    clearTimeout(timer);
+    if(lifecycle.location===request)lifecycle.location=null;
+    if(isCurrent())setLocating(false);
+   }
+  },unavailable,{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
+ },[cancelLocation,lifecycle,setPrimary]);
+ useEffect(()=>{
+  lifecycle.active=true;
+  const linked=publicExploreDestination(new URLSearchParams(linkedSearch));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  if(linked){
+   cancelLocation();
+   const request=new AbortController();lifecycle.location=request;
+   timer=setTimeout(()=>request.abort(),8500);
+   setLocating(true);setStatus('Finding events for '+linked.label+'…');
+   fetchLocalEventCity({latitude:linked.lat,longitude:linked.lng},request.signal).then(city=>{
+    if(!lifecycle.active||lifecycle.location!==request||request.signal.aborted)return;
+    if(city){setPrimary({...city,name:linked.label.split(',')[0]},true);setStatus('');}
+    else setStatus('Couldn’t look up that location. Search for the city here.');
+   }).catch(()=>{
+    if(lifecycle.active&&lifecycle.location===request)setStatus('Couldn’t look up that location. Search for the city here.');
+   }).finally(()=>{clearTimeout(timer);if(lifecycle.location===request){lifecycle.location=null;setLocating(false);}});
+  }else if(autoLocate)locate();
+  return()=>{clearTimeout(timer);lifecycle.active=false;cancelLocation();lifecycle.search?.abort();};
+ },[autoLocate,cancelLocation,lifecycle,linkedSearch,locate,setPrimary]);
+ useEffect(()=>{try{localStorage.setItem(EVENT_STORAGE,JSON.stringify({...prefs,primary:prefs.manual?prefs.primary:null}));}catch{}},[prefs]);
+ async function search(e: FormEvent<HTMLFormElement>){e.preventDefault();lifecycle.search?.abort();lifecycle.search=null;setSearching(false);setChoices([]);const invalid=locationInputError(query);if(invalid){setStatus(invalid);return;}cancelLocation();setLocating(false);const c=new AbortController();lifecycle.search=c;setSearching(true);setStatus('');const timer=setTimeout(()=>c.abort('timeout'),12000);try{const found=await searchEventCities(query,c.signal);if(!c.signal.aborted){setChoices(found);if(!found.length)setStatus('No matching city found. Try a different name.');}}catch(err){if(!c.signal.aborted||c.signal.reason==='timeout')setStatus('We couldn’t find that city right now. Try again.');}finally{clearTimeout(timer);if(lifecycle.active&&lifecycle.search===c)setSearching(false);}}
+ function choose(city: EventCity,kind: 'primary'|'favorite'){if(kind==='primary'){cancelLocation();setLocating(false);setPrimary(city);}else setPrefs(p=>({...p,favorite:city}));setChoices([]);setQuery('');setStatus('City updated.');}
+ return <main className="ww-page ww-events"><div className="ww-shell"><header className="ww-heading"><div><span className="ww-kicker">YOUR TRAVEL CALENDAR</span><h1>What’s happening nearby?</h1><p>See events near you when you allow location, or choose any travel city.</p></div></header><section className="ww-panel ww-search"><form noValidate onSubmit={search}><input aria-label="Find event city" value={query} onChange={e=>{setQuery(e.target.value);setStatus('');}} aria-invalid={/^(Enter|No |We couldn|City search)/.test(status)} aria-describedby={status?'location-search-status':undefined} placeholder="Search city or country" required maxLength={100}/><button disabled={searching}>{searching?'Searching…':'Find city'}</button><button type="button" className="ww-secondary" onClick={locate} disabled={locating}>◎ {locating?'Finding location…':'Current location'}</button></form>{status&&<p id="location-search-status" role={/^(Enter|No |We couldn|City search)/.test(status)?"alert":"status"}>{status}</p>}{choices.map(city=><div className="ww-city-result" key={city.name+city.zone}><div><b>{city.name}</b><small>{city.zone}</small></div><button type="button" onClick={()=>choose(city,'primary')}>Set travel city</button><button type="button" className="ww-secondary" disabled={city.name===prefs.primary?.name} onClick={()=>choose(city,'favorite')}>Add favorite city</button></div>)}{!prefs.primary&&!status&&!choices.length&&!searching&&<p>{chooseLocation}</p>}</section>{prefs.primary&&<TravelCityCalendar key={JSON.stringify([prefs.primary.name,prefs.primary.zone,prefs.primary.country,prefs.primary.lat,prefs.primary.lng])} city={prefs.primary}/>}{(prefs.primary||prefs.favorite)&&<div className="ww-events-grid ww-events-guides">{prefs.primary&&<NearbyCityGuide primary={prefs.primary}/>}<FavoriteCityGuide city={prefs.favorite} remove={()=>setPrefs(p=>({...p,favorite:null}))}/></div>}<p className="ww-small mt-4">Event dates and prices can change. Check the organizer’s website before heading out.</p></div></main>;
+}

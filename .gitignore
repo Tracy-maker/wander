@@ -20,3 +20,6 @@ tailwind.config.js
 .vscode/
 .history/
 /test-reports/
+
+# Vercel API JavaScript bundles, generated before Vercel function tracing.
+/server/runtime/
