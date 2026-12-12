@@ -21,7 +21,7 @@ test('confirmed Pip places save to favorites and removal can leave them there',a
  await p.route('**/api/travel-agent',r=>r.fulfill({json:{answer:'Tokyo ideas ready.',itinerary:draft}}));
  await p.goto(base+'/trip');await b(p,'Ask Pip').click();
  const pip=p.getByRole('complementary',{name:'Pip travel assistant'});
- await pip.getByRole('textbox',{name:'Ask Pip'}).fill('Plan a trip to Tokyo');
+ await pip.getByRole('textbox',{name:'Ask Pip'}).fill('Draft a 3-day trip to Tokyo with a JPY 10000 budget and temples.');
  await b(pip,'Send').click();
  await b(pip,'Confirm map location for Sensō-ji').click();
  const confirm=pip.getByRole('form',{name:'Confirm map location',exact:true});
@@ -71,7 +71,7 @@ test('one save pins an exact local favorite but keeps unmatched and ambiguous st
  await p.goto(base+'/trip');
  await b(p,'Ask Pip to plan').click();
  const pip=p.getByRole('complementary',{name:'Pip travel assistant'});
- await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).fill('Plan a trip to Tokyo');
+ await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).fill('Draft a 3-day trip to Tokyo with a JPY 10000 budget and temples.');
  await b(pip,'Send').click();
  await b(pip,'Save plan').click();
  const result=await p.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items);

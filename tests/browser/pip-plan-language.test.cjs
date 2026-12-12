@@ -28,3 +28,66 @@ test('Pip normally says trip plan, but may mirror a word the traveler typed',asy
  await pip.getByText('itinerary',{exact:true}).waitFor();
  assert.match(await pip.innerText(),/compare two itineraries/);
 });
+
+
+test('Pip collects one answer at a time and only saves after review',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:840}});
+ let providerCalls=0;
+ await page.route('**/api/travel-agent',r=>{providerCalls++;return r.abort();});
+ await page.goto(base);
+ await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
+ const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
+ const wizard=pip.getByRole('region',{name:'Plan a trip with Pip'});
+ const input=pip.getByRole('textbox',{name:'Ask Pip'});
+ await input.fill('Plan a trip');await pip.getByRole('button',{name:'Send',exact:true}).click();
+ await wizard.getByRole('heading',{name:'Where would you like to go?'}).waitFor();
+ assert.equal(await wizard.getByRole('heading').count(),1);
+ assert.equal(await wizard.getByLabel('Start date',{exact:true}).count(),0);
+ await wizard.getByLabel('Destination',{exact:true}).fill('Melbourne');
+ await wizard.getByRole('button',{name:'Next',exact:true}).click();
+ await wizard.getByLabel('Start date',{exact:true}).fill('2027-01-01');
+ await wizard.getByRole('button',{name:'Next',exact:true}).click();
+ await wizard.getByRole('button',{name:'Custom dates',exact:true}).click();
+ await wizard.getByLabel('End date',{exact:true}).fill('2027-05-31');
+ await wizard.getByRole('button',{name:'Next',exact:true}).click();
+ await wizard.getByRole('button',{name:'Free / no spending planned',exact:true}).click();
+ await wizard.getByRole('heading',{name:'Review your trip',exact:true}).waitFor();
+ await wizard.getByText('Melbourne · 151 days',{exact:true}).waitFor();
+ assert.equal(await wizard.getByLabel('Budget currency').count(),0);
+ const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')||'[]'));
+ assert.equal((await read()).length,0);
+ await wizard.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await page.waitForURL('**/trip/pip/*');
+ const plans=await read();
+ assert.equal(plans.length,1);
+ assert.equal(plans[0].budget,0);
+ assert.equal(plans[0].days.length,151);
+ assert.equal(providerCalls,0);
+});
+
+test('Pip offers budget choices without making other preferences mandatory',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1280,height:880}});
+ await page.goto(base);
+ await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
+ const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
+ const wizard=pip.getByRole('region',{name:'Plan a trip with Pip'});
+ await pip.getByRole('button',{name:'Plan a trip',exact:true}).click();
+ await wizard.getByRole('heading',{name:'Where would you like to go?'}).waitFor();
+ await wizard.getByRole('button',{name:'Cancel trip planning'}).click();
+ const input=pip.getByRole('textbox',{name:'Ask Pip'});
+ await input.fill('Plan a 3-day trip to Tokyo');await pip.getByRole('button',{name:'Send',exact:true}).click();
+ await wizard.getByRole('heading',{name:'When do you want to start?'}).waitFor();
+ await wizard.getByRole('button',{name:'Next',exact:true}).click();
+ await wizard.getByRole('button',{name:'Set an amount',exact:true}).click();
+ await wizard.getByLabel('Budget currency',{exact:true}).selectOption('JPY');
+ assert.equal(await wizard.getByLabel('Planned amount (JPY)',{exact:true}).count(),0);
+ await wizard.getByRole('button',{name:'Next',exact:true}).click();
+ await wizard.getByLabel('Planned amount (JPY)',{exact:true}).fill('3000');
+ await wizard.getByRole('button',{name:'Next',exact:true}).click();
+ await wizard.getByText('Budget: JPY 3000',{exact:true}).waitFor();
+ await wizard.getByText('Tokyo · 3 days',{exact:true}).waitFor();
+ await wizard.getByRole('button',{name:'Cancel trip planning'}).click();
+ assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
+});
