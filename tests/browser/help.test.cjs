@@ -352,7 +352,7 @@ test('My Trip opens Pip directly into planning without an extra send',async()=>{
   const [request]=await Promise.all([page.waitForRequest(r=>r.url().includes('/api/travel-agent')),pip.getByRole('button',{name:'Send',exact:true}).click()]);
   assert.equal(request.postDataJSON().question,'Brisbane for four days');
   assert.ok(request.postDataJSON().history.some(turn=>turn.content==='Help me plan a trip.'));
-  await pip.getByText('I can help with that Brisbane itinerary.').waitFor();
+  await pip.getByText('I can help with that Brisbane trip plan.').waitFor();
   await pip.getByRole('button',{name:'Minimise Pip'}).click();
   await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
   await page.getByRole('region',{name:'Spending tracker'}).getByText(/all recorded expenses/).waitFor();
