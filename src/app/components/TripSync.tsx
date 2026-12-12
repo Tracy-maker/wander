@@ -3,6 +3,7 @@ import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerifica
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
 import DeviceBackup from './DeviceBackup';
+import TravelWorkspacePanel from './TravelWorkspacePanel';
 import {readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
 
 import type { FormEvent } from 'react';
@@ -134,6 +135,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
    </div>}
    {verified&&<DeviceBackup key={user.uid} uid={user.uid} disabled={busy||!!action}/> }
+   {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<TravelWorkspacePanel key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
    {verified&&(!mine?<p className="ww-small">Checking for trips saved to your account.</p>:<>
     <h3>On this device</h3>
     {itineraries.length===0&&<p className="ww-small">No trips saved on this device yet.</p>}

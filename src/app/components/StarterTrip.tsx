@@ -1,3 +1,4 @@
+import {countUsage} from '../../utils/localUsage';
 import React,{useEffect,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
@@ -24,6 +25,7 @@ export default function StarterTrip({currency}: {currency: string}){
     days:Number(fields.get('duration')),currency:code,budget:0
    });
    const saved=saveItinerary(window.localStorage,draft);
+   countUsage('manual_plan_created');
    event.currentTarget.reset();setDestination('');
    navigate('/trip/pip/'+encodeURIComponent(saved.id));
   }catch(e){setError((e as {message?: string}).message||'This plan could not be saved. Try again.');}

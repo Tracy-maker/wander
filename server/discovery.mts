@@ -1,3 +1,4 @@
+import {providerJson} from './provider-reliability.mjs';
 import {isExploreCategory} from '../src/utils/exploreCategories.mjs';
 import {searchExploreCategory} from './exploreCategories.mjs';
 import {areaFor,coordinate,normalizePlaces,normalizeOsm,osmQuery,safeLink} from '../src/utils/mapData.mjs';
@@ -31,10 +32,9 @@ type HeadlinerRow = {id?: unknown; title?: string; starts_on?: unknown; ends_on?
 type MusicRow = {id?: unknown; name?: string; status?: string; date?: unknown; venue?: EventVenue; short_url?: unknown; ticketing_url?: unknown; prices?: {amount?: unknown}[]; information_tags?: unknown[]; image_url?: unknown};
 type PhotonFeature = {geometry?: {type?: string; coordinates?: unknown[]}; properties?: {name?: string; osm_key?: string; osm_value?: string; osm_type?: string; osm_id?: string | number; housenumber?: string; street?: string; city?: string; country?: string; cuisine?: string}};
 type ArticleResponse = {query?: {redirects?: {from: string; to: string}[]; normalized?: {from: string; to: string}[]; pages?: Record<string,{ns: number; title?: string; pageprops?: {disambiguation?: unknown; wikibase_item?: string}; coordinates?: {lat: number; lon: number}[]; fullurl?: string}>}};
-const cache=new Map<string, {time: number; value: DiscoveryResult | EventsResult}>(),inflight=new Map<string, Promise<DiscoveryResult | EventsResult>>(),hits=new Map<string, {count:number;until:number}>();
+const cache=new Map<string, {time: number; value: DiscoveryResult | EventsResult}>(),inflight=new Map<string, Promise<DiscoveryResult | EventsResult>>();
 const allowed=new Set(CUISINES.map(c=>c[0]));
 const fail=(message: string,status=400)=>Object.assign(Error(message),{status});
-export function limited(ip: string,scope: string){const now=Date.now();for(const [k,v] of hits)if(v.until<now)hits.delete(k);const key=scope+':'+ip;if(hits.size>=1000&&!hits.has(key))return true;const v=hits.get(key)||{count:0,until:now+60000};hits.set(key,v);return ++v.count>20;}
 // Each caller owns a distinct cache-key namespace and supplies its result shape.
 async function cached<T extends DiscoveryResult | EventsResult>(key: string,ttl: number,fn: () => Promise<T>): Promise<T> {
  const hit=cache.get(key);
@@ -44,19 +44,8 @@ async function cached<T extends DiscoveryResult | EventsResult>(key: string,ttl:
  const job=fn().then(value=>{const oldest=cache.keys().next();if(cache.size>=150&&!oldest.done)cache.delete(oldest.value);cache.set(key,{time:Date.now(),value});return value;}).finally(()=>inflight.delete(key));
  inflight.set(key,job);return job;
 }
-const retryableStatuses=new Set([500,502,503,504]);
-export async function discoveryProviderJson<T>(url:string,options:RequestInit={},fetchImpl:typeof fetch=fetch):Promise<T>{
- const start=Date.now(),get=(options.method||'GET').toUpperCase()==='GET';
- const attempt=(ms:number)=>fetchImpl(url,{...options,signal:AbortSignal.timeout(ms)});
- let response=await attempt(get?4500:7000);
- // Retry only an idempotent transient HTTP response, at most once and within
- // the original deadline. A provider asking us to slow down is not retried.
- if(get&&retryableStatuses.has(response.status)&&!response.headers.has('Retry-After')&&Date.now()-start<6500){
-  await response.body?.cancel().catch(()=>{});
-  response=await attempt(Math.max(1,7000-(Date.now()-start)));
- }
- if(!response.ok)throw Error('Provider unavailable');
- return response.json();
+export function discoveryProviderJson<T>(url: string, options: RequestInit = {}, fetchImpl: typeof fetch = fetch): Promise<T> {
+ return providerJson<T>(url, options, {fetchImpl, timeoutMs: 7000, retryGet: true});
 }
 const json=discoveryProviderJson;
 export function validatePlaces(q: Query){const point=coordinate(q.lat,q.lng),type=q.type,cuisine=q.cuisine||'';if(!point||(type!=='restaurants'&&type!=='attractions')||typeof cuisine!=='string'||!allowed.has(cuisine)||(type==='attractions'&&cuisine))throw fail('Invalid place search.');const radius=q.radius==null||q.radius===''?10:Number(q.radius);if(type==='attractions'&&(!Number.isInteger(radius)||radius<1||radius>50))throw fail('Invalid search distance.');return {point,type,cuisine,radius:type==='attractions'?radius:10};}

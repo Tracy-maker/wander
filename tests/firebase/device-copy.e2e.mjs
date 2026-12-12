@@ -18,6 +18,7 @@ Object.assign(process.env,{
  REACT_APP_FIREBASE_API_KEY:'emulator-fixture-not-a-real-key',
  REACT_APP_FIREBASE_AUTH_DOMAIN:project+'.invalid',REACT_APP_FIREBASE_PROJECT_ID:project,
  REACT_APP_FIREBASE_APP_ID:'emulated-client-app',REACT_APP_TRIP_SYNC_ENABLED:'true',
+ REACT_APP_TRIP_WORKSPACE_ENABLED:'true',
 });
 const email='transfer-'+randomUUID()+'@example.invalid',password=randomUUID()+'!local-fixture';
 const key='wander.pip.itineraries.v1';
@@ -100,6 +101,37 @@ try{
  assert.equal(await read(phone),once);
  assert.equal(await read(desktop),original);
  console.log('Verified old-trip copy across two separate browsers: no duplicate, no overwrite, IDs preserved.');
+ const openWorkspace=async page=>{
+  const view=page.getByRole('region',{name:'Travel workspace',exact:true});
+  await view.getByRole('button',{name:'Open workspace',exact:true}).click();
+  await view.getByRole('button',{name:'Review device and cloud',exact:true}).click();
+  await view.getByRole('group',{name:'Review workspace changes',exact:true}).waitFor();
+  return view;
+ };
+ const deskWorkspace=await openWorkspace(desktop);
+ await deskWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
+ await deskWorkspace.getByText(/Workspace saved\. Other connected devices/).waitFor();
+ await deskWorkspace.getByRole('checkbox',{name:/Keep compatible changes/}).check();
+ const phoneWorkspace=await openWorkspace(phone);
+ const conflict=phoneWorkspace.getByLabel(/Choose a version for trip plan/);
+ await conflict.selectOption('cloud');
+ await phoneWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
+ await phoneWorkspace.getByText(/Download a fresh device copy first/).waitFor();
+ assert.equal(await read(phone),once);
+ await conflict.selectOption('local');
+ await phoneWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
+ await phoneWorkspace.getByText(/Workspace saved\. Other connected devices/).waitFor();
+ await desktop.getByRole('heading',{name:'Phone original',exact:true}).waitFor();
+ await desktop.getByRole('heading',{name:'Phone edit',exact:true}).waitFor();
+ await deskWorkspace.getByRole('checkbox',{name:/Keep compatible changes/}).uncheck();
+ await phoneWorkspace.getByText('Manage account data',{exact:true}).click();
+ await phoneWorkspace.getByRole('button',{name:'Delete account and cloud copies',exact:true}).click();
+ await phoneWorkspace.getByLabel('Type DELETE ACCOUNT',{exact:true}).fill('DELETE ACCOUNT');
+ await phoneWorkspace.getByLabel('Account password',{exact:true}).fill(password);
+ await phoneWorkspace.getByRole('button',{name:'Confirm deletion',exact:true}).click();
+ await phone.getByRole('button',{name:'Sign in to sync',exact:true}).waitFor();
+ assert.equal((JSON.parse(await read(phone))).some(row=>row.id==='desktop'),true);
+ console.log('Verified workspace: manual migration, conflict recovery, opt-in live updates, account erasure and retained local records.');
 }finally{
  await browser?.close();
  server?.close();

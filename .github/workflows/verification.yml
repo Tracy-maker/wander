@@ -40,6 +40,8 @@ jobs:
           REACT_APP_FIREBASE_APP_ID: demo-synthetic-browser-app
       - name: Verify private provider keys cannot enter browser artifacts
         run: node scripts/verify-client-build.mjs
+      - name: Check client build size budgets
+        run: node scripts/client-performance-budget.mjs
       - name: Install browser tooling
         run: |
           npm install --prefix tests/browser --no-package-lock

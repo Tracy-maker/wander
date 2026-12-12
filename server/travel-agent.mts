@@ -20,7 +20,7 @@ const agentQuestion=z.object({
 });
 const agentLocation=z.object({lat:z.unknown(),lng:z.unknown(),label:z.unknown().optional()});
 const agentHistoryTurn=z.object({role:z.enum(['user','assistant']),content:z.string()});
-export type AgentResult = {answer: string; trace: string[]; itinerary?: ItineraryDraft; itineraryIncomplete?: boolean};
+export type AgentResult = {answer: string; trace: string[]; itinerary?: ItineraryDraft; itineraryIncomplete?: boolean; unverified?:boolean};
 type ToolDefinition = {function: {name: string}; [key: string]: unknown};
 type AgentOptions = {
  complete?: (messages: AgentMessage[], tools: ToolDefinition[], signal?: AbortSignal) => Promise<CompletionMessage | undefined>;
@@ -81,9 +81,28 @@ export function makeTravelTools(location: Destination | null,{now=()=>new Date()
 // Ordinary travel advice does not need a live-data tool round trip.
 export function selectTravelTools(question: unknown){
  const q=String(question);
- const weather=/\b(weather|forecast|temperature|rain|snow|wind|pack|packing|wear)\b|天气|气温|下雨|下雪|预报|穿衣|行李|带什么/i.test(q);
+ const weather=isDirectWeather(q)||/\b(?:should i pack|recommend (?:clothes|packing)|what to wear|chance of (?:rain|snow)|wind speed)\b|穿衣建议|带什么衣服/i.test(q);
  const time=/\b(what time|local time|current time|time zone|sunrise|sunset|daylight)\b|几点|当地时间|时区|日出|日落/i.test(q);
  return tools.filter(t=>t.function.name==='get_city_time'?time:weather);
+}
+const explicitPlan=(q:string)=>/^(?:(?:please|can you|could you|would you)\s+)*(?:plan|make|draft|create|build|suggest|give me|put together|generate|help me (?:plan|make|create)).{0,75}\b(?:trip|itinerary|travel plan)\b|^(?:请|帮我|麻烦|能不能|可以帮我)?\s*(?:规划|安排|做|制定|设计|生成|列).{0,30}(?:行程|旅行|旅游)/iu.test(q);
+const cityOrPreferences=(q:string)=>q.length<=160&&!/\?|？|^(?:what|which|when|where|who|why|how|can|could|is|are|do|does|will|tell me|explain|describe)\b/iu.test(q);
+const isPlanClarification=(q:string)=>/[?？]/u.test(q)&&/\b(?:destination|city|days|duration|budget|currency|interests|preferences|dates)\b|目的地|城市|几天|预算|币种|兴趣|哪天/u.test(q.toLowerCase());
+const wantsLiveListing=(q:string)=>/\b(?:open (?:right )?(?:now|today|tonight)|(?:current|live|today'?s?) (?:ticket|admission) prices?|(?:current|live) availability|(?:events|concerts) (?:today|tonight|this evening)|sold out (?:now|today))\b|现在营业|今天开门|现在还有票|今晚(?:的)?(?:活动|演出)|实时票价/iu.test(q);
+const claimsCompletedWrite=(q:string)=>/\b(?:I|we)(?:['’]ve| have)?\s+(?:already\s+|successfully\s+)?(?:booked your|cancelled your|canceled your|deleted your|saved your (?:trip|plan)|updated your (?:trip|plan)|sent your payment|charged your)\b|(?:我|已经)(?:已|已经|为你)?(?:成功)?(?:替你|帮你|为你)?(?:订好了|预订了你的|删除了你的|改好了你的|已扣款)/iu.test(q);
+const chosenLocale=(q:string)=>/[\u4e00-\u9fff]/u.test(q);
+function unavailableAnswer(zh:boolean){return zh?'我暂时没能核实这个结果。你可以稍后再试。':"I couldn't verify that result just now. Please try again in a little while.";}
+function incompletePlan(zh:boolean,trace:string[]):AgentResult{
+ return {answer:zh?'我没能整理好行程。把你的要求再发一遍，我会再试试。':"I couldn't finish your plan. Send your request again and I'll give it another go.",itineraryIncomplete:true,trace};
+}
+function requestedDays(q:string){
+ const match=q.match(/\b(\d{1,2})(?:[ -](?:day|days))\b|(?<!\d)(\d{1,2})\s*天/u);
+ return match?Number(match[1]||match[2]):null;
+}
+function validArguments(name:string,args:ToolArguments){
+ return name==='get_city_time'
+  ?Object.keys(args).length===1&&typeof args.city==='string'&&WORLD_CITIES.some(city=>city.name===args.city)
+  :Object.keys(args).length===0;
 }
 function plainItineraryWording(text: string){
  return text
@@ -94,11 +113,17 @@ function plainItineraryWording(text: string){
 }
 export async function runTravelAgent(input: unknown,{complete,handlers,signal,weather=loadForecast,toolDefinitions}: AgentOptions={}): Promise<AgentResult> {
  const {question,location,history:prior=[]}=validateRequest(input);
- const verifiedClock=!handlers&&!toolDefinitions?directClock(question,new Date(),{allowDevice:false}):null;
+ const production=!handlers&&!toolDefinitions;
+ const chinese=chosenLocale(question);
+ const requestedPlan=explicitPlan(question);
+ const last=prior.at(-1);
+ const earlierRequest=prior.slice(0,-1).reverse().find(turn=>turn.role==='user'&&explicitPlan(turn.content));
+ const planClarification=Boolean(earlierRequest&&last?.role==='assistant'&&isPlanClarification(last.content)&&cityOrPreferences(question));
+ const planAllowed=requestedPlan||planClarification;
+ const verifiedClock=production?directClock(question,new Date(),{allowDevice:false}):null;
  if(verifiedClock)return {answer:verifiedClock.text,trace:[]};
  // The current forecast must come from a real reading, not from model prose.
- if(!handlers&&!toolDefinitions&&isDirectWeather(question)){
-  const chinese=/[\u4e00-\u9fff]/.test(question);
+ if(production&&!planAllowed&&isDirectWeather(question)){
   if(!location)return {answer:chinese?'你想查哪个城市的天气？':'Which city would you like the forecast for?',trace:[]};
   const deadline=AbortSignal.timeout(7500);
   try{
@@ -107,26 +132,36 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
    return {answer:reportWeather(question,location.label,reading),trace:['get_forecast']};
   }catch{
    signal?.throwIfAborted();
-   return {answer:chinese?'我现在查不到可核实的天气，稍后再试试吧。':"I couldn't verify the weather right now. Please try again in a little while.",trace:[]};
+   return {answer:chinese?'我现在查不到可核实的天气，稍后再试试吧。':"I couldn't verify the weather right now. Please try again in a little while.",trace:[],unverified:true};
   }
+ }
+ if(production&&!planAllowed&&wantsLiveListing(question)){
+  return {answer:chinese?'我不能核实当前票价、营业时间或余票。请在 Explore 或 Events 找到官方页面再确认。':"I can't verify live prices, opening hours or availability here. Check the official listing from Explore or Events.",trace:[],unverified:true};
  }
  if(typeof complete!=='function')throw Error('AI completion service unavailable.');
  const h: Record<string,ToolHandler>=handlers||makeTravelTools(location,{signal});
- const selected=toolDefinitions??(handlers?tools:selectTravelTools(question));
+ const selected=toolDefinitions??(handlers?tools:planAllowed?[]:selectTravelTools(question));
  const history: AgentMessage[]=[{role:'system',content:PIP_PERSONALITY},...prior,{role:'user',content:JSON.stringify({question,destination:location?.label||null})}];
- const trace: string[]=[];
+ const trace: string[]=[],successful=new Set<string>();
+ const groundedRequired=production&&selected.length>0;
  for(let round=0;round<5;round++){
   const response=await complete(history,round===4?[]:selected,signal);
   if(!response?.tool_calls?.length){
    if(typeof response?.content!=='string'||!response.content.trim())throw Error('AI did not return a response.');
    const content=response.content.trim(),raw=content.replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');
-   const chinese=/[\u4e00-\u9fff]/.test(question);
-   if(looksLikeToolCall(content))return {answer:chinese?'我暂时没能查到可靠的结果，稍后再试试吧。':"I couldn't get a reliable answer just now. Could you try again?",trace};
-   try{
-    const itinerary=validateItinerary({...JSON.parse(raw),conversation:[]});
-    return {answer:chinese?'我准备了一份行程草稿。你可以先看看，再决定要不要保存。':'I have a suggested itinerary ready for you. Review and save it if you like.',itinerary,trace};
-   }catch{
-    if(/^\{/.test(raw)&&/"(?:destination|budget|days)"\s*:/.test(raw))return {answer:chinese?'我没能整理好行程。把你的要求再发一遍，我会再试试。':"I couldn't finish your plan. Send your request again and I'll give it another go.",itineraryIncomplete:true,trace};
+   if(looksLikeToolCall(content))return {answer:chinese?'我暂时没能查到可靠的结果，稍后再试试吧。':"I couldn't get a reliable answer just now. Could you try again?",trace,unverified:true};
+   if(groundedRequired&&!successful.size)return {answer:unavailableAnswer(chinese),trace,unverified:true};
+   if(claimsCompletedWrite(content)){
+    return {answer:chinese?'我没有预订、付款或改动你的旅行。已保存的行程可以在 My Trip 自己核对修改。':"I haven't made a booking, payment, or change to your trip. You can review saved plans in My Trip.",trace,unverified:true};
+   }
+   if(/^\{/.test(raw)&&/"(?:destination|budget|days)"\s*:/.test(raw)){
+    if(!planAllowed)return {answer:unavailableAnswer(chinese),trace,unverified:true};
+    try{
+     const itinerary=validateItinerary({...JSON.parse(raw),source:undefined,conversation:[]});
+     const days=requestedDays(question)??(planClarification?requestedDays(earlierRequest!.content):null);
+     if(days!==null&&days!==itinerary.days.length)return incompletePlan(chinese,trace);
+     return {answer:chinese?'我准备了一份行程草稿。你可以先看看，再决定要不要保存。':'I have a suggested itinerary ready for you. Review and save it if you like.',itinerary,trace};
+    }catch{return incompletePlan(chinese,trace);}
    }
    return {answer:plainItineraryWording(content).slice(0,4000),trace};
   }
@@ -136,8 +171,8 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
    const name=call.function?.name!;
    if(!Object.hasOwn(h,name)||!selected.some(t=>t.function.name===name))throw Error('Unsupported travel tool.');
    let args: ToolArguments;try{args=JSON.parse(call.function.arguments||'{}');}catch{throw Error('Invalid tool arguments.');}
-   if(!args||typeof args!=='object'||Array.isArray(args))throw Error('Invalid tool arguments.');
-   let result;try{result=await h[name](args);}catch{result={error:'Requested data unavailable. Do not invent a result.'};}
+   if(!args||typeof args!=='object'||Array.isArray(args)||!validArguments(name,args))throw Error('Invalid tool arguments.');
+   let result;try{result=await h[name](args);successful.add(name);}catch{result={error:'Requested data unavailable. Do not invent a result.'};}
    trace.push(name);history.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(result)});
   }
  }

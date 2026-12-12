@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 
 // Use only disposable fixture identities and a local Firebase demo project.
 // Never load live credentials or point this suite at a real database.
@@ -92,4 +92,34 @@ test('device backup is optional, bounded and restricted to the verified account'
   }
   await assertFails(getDocs(collection(owner, collectionName)));
   await assertSucceeds(deleteDoc(ref));
+});
+
+test('structured account workspace requires the owner and a versioned atomic update', async () => {
+  const uid = 'fixture-workspace-owner';
+  const signed = passwordUser(uid);
+  const root = doc(signed, 'wanderTravelWorkspace', uid);
+  const item = doc(collection(root, 'records'), 'budget_JPY');
+  const record = {schema: 1, id: 'budget_JPY', kind: 'budget', key: 'JPY', value: {currency:'JPY',amount:5000},revision:1};
+  await assertFails(setDoc(item, record));
+  const init = writeBatch(signed);
+  init.set(root,{schema:1,revision:1,recordCount:1,updatedAt:serverTimestamp()});
+  init.set(item,record);
+  await assertSucceeds(init.commit());
+  await assertSucceeds(getDoc(item));
+  await assertSucceeds(getDocs(query(collection(root,'records'),limit(351))));
+  await assertFails(getDocs(collection(root,'records')));
+  await assertFails(setDoc(item,{...record,value:{currency:'JPY',amount:6000}}));
+  const nonOwner = passwordUser('fixture-workspace-stranger');
+  const unverified = passwordUser(uid,false);
+  for(const db of [nonOwner,unverified,emulator.unauthenticatedContext().firestore()]){
+    const p=doc(db,'wanderTravelWorkspace',uid);
+    await assertFails(getDoc(p));
+    await assertFails(getDocs(query(collection(p,'records'),limit(351))));
+    await assertFails(deleteDoc(p));
+  }
+  const remove = writeBatch(signed);
+  remove.delete(item);
+  remove.delete(root);
+  await assertSucceeds(remove.commit());
+  assert.equal((await assertSucceeds(getDoc(root))).exists(),false);
 });

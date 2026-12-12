@@ -32,3 +32,13 @@ npx firebase-tools@14.27.0 emulators:exec --project demo-wander-cross-device \
   "node tests/firebase/device-copy.e2e.mjs"
 ```
 The test builds an isolated loopback app, connects only to emulator hosts, and uses a fictional account. It does not add a production emulator setting.
+
+## Structured cloud workspace
+- The new workspace is opt-in and separately disabled until verified rules are installed. Do not enable `REACT_APP_TRIP_WORKSPACE_ENABLED` until the exact rules and a synthetic hosted account test pass.
+- The legacy local format and manual backups remain. First connect builds a reviewed migration from the allowlisted local records; it does not automatically upload guest data. The v1 Firestore workspace stores trips, expenses, favorites, budgets, day links and progress separately under the verified owner.
+- Account workspace writes use a transaction revision. Two-device non-overlapping changes merge; conflicting edits and remote deletions pause live sync for review. Live sync is opt-in while the workspace is in view. It is not an always-on offline queue and deliberately stops after authentication/network/lifecycle conflicts. A device currency preference does not replace another device's.
+- Account data management can export the workspace. Removing cloud copies or sign-in requires an explicit phrase and password reauthentication. Existing local browser files are left in place. Keep the feature disabled in any target whose security rules or erasure path have not been verified. The workspace has a 350-record safety cap per account in this release; use the existing snapshot backup for larger local archives.
+
+## Operator measurements
+- `node scripts/client-performance-budget.mjs` verifies unserved asset budgets. This is an artifact budget, not a benchmark of real user phones or a load test.
+- `node scripts/operations-report.mjs normalized-samples.jsonl` reads operator-supplied, sanitized JSON lines (for example, service `Pip`, outcome `ok`, elapsedMs `450`). It emits aggregate samples, outcomes, p50 and p95. Fields such as message text, email, coordinates and URLs are never included in the report. Missing provider token counts are unknown, not zero; coverage is reported. No external dashboard, replay, session tracking or automatic data export is installed.

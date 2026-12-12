@@ -1,8 +1,8 @@
-import {openRouterCompletion} from './free-ai.mjs';
-import type {AgentMessage,CompletionMessage} from './free-ai.mjs';
+import {openRouterCompletion,reportedUsage,recordProviderAttempt} from './free-ai.mjs';
+import type {AgentMessage,CompletionMessage,ProviderAttempt,TokenUsage} from './free-ai.mjs';
 
 const MODEL='@cf/openai/gpt-oss-20b';
-type Options={env?:NodeJS.ProcessEnv; fetchImpl?:typeof fetch; primaryMs?:number; backupMs?:number};
+type Options={env?:NodeJS.ProcessEnv; fetchImpl?:typeof fetch; primaryMs?:number; backupMs?:number; onAttempt?:(attempt:ProviderAttempt)=>void};
 const transient=new Set([404,408,429,500,502,503,504]);
 const unavailable=()=>Object.assign(Error('Free backup unavailable.'),{status:502});
 const backupConfigured=(env:NodeJS.ProcessEnv)=>env.PIP_CLOUDFLARE_FREE_BACKUP==='true'
@@ -25,17 +25,18 @@ function backupInput(messages:AgentMessage[]){
  return normalized;
 }
 export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=[],signal?:AbortSignal,
- {env=process.env,fetchImpl=fetch,primaryMs=6500,backupMs=11000}:Options={}):Promise<CompletionMessage|undefined>{
+ {env=process.env,fetchImpl=fetch,primaryMs=6500,backupMs=11000,onAttempt}:Options={}):Promise<CompletionMessage|undefined>{
  const eligible=backupConfigured(env)&&!tools.length&&messages.every(m=>['system','user','assistant'].includes(m.role)&&!m.tool_calls);
  const input=eligible?backupInput(messages):null;
- if(!input)return openRouterCompletion(messages,tools,signal,{env,fetchImpl});
- try{return await openRouterCompletion(messages,tools,signal,{env,fetchImpl,maxAttempts:1,attemptTimeoutMs:primaryMs});}
+ if(!input)return openRouterCompletion(messages,tools,signal,{env,fetchImpl,onAttempt});
+ try{return await openRouterCompletion(messages,tools,signal,{env,fetchImpl,maxAttempts:1,attemptTimeoutMs:primaryMs,onAttempt});}
  catch(error){
   signal?.throwIfAborted();
   const e=error as {name?:string;status?:number;upstreamStatus?:number};
   if(e.upstreamStatus!==undefined?!transient.has(e.upstreamStatus):e.name!=='TimeoutError'&&e.status!==502)throw error;
   const timeout=AbortSignal.timeout(backupMs);
   const deadline=signal?(AbortSignal as typeof AbortSignal & {any(signals:AbortSignal[]):AbortSignal}).any([signal,timeout]):timeout;
+  let usage:TokenUsage={};
   try{
    const response=await fetchImpl('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/'+MODEL,{
     method:'POST',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},
@@ -47,6 +48,7 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
    deadline.throwIfAborted();
    if(data?.success===false)throw unavailable();
    const result=data?.result??data;
+   usage={...reportedUsage(data?.usage),...reportedUsage(result?.usage)};
    const content=result?.choices?.[0]?.message?.content??result?.response??result?.output_text
     ??(Array.isArray(result?.output)?result.output.flatMap((o:{type?:string;content?:{type?:string;text?:string}[]})=>o.type==='message'&&Array.isArray(o.content)?o.content:[]).filter((c:{type?:string})=>c.type==='output_text').map((c:{text?:string})=>c.text||'').join(''):'');
    if(typeof content!=='string'||!content.trim())throw unavailable();
@@ -56,6 +58,6 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
    if(timeout.aborted)throw timeout.reason;
    if((backupError as {status?:number})?.status===429)throw Object.assign(unavailable(),{status:429});
    throw unavailable();
-  }
+  }finally{recordProviderAttempt(onAttempt,{provider:'cloudflare',usage});}
  }
 }

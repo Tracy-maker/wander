@@ -1,3 +1,4 @@
+import {providerJson} from './provider-reliability.mjs';
 import {coordinate,normalizeOsm} from '../src/utils/mapData.mjs';
 import {distanceKm} from '../src/utils/discovery.mjs';
 import {isExploreCategory} from '../src/utils/exploreCategories.mjs';
@@ -84,9 +85,8 @@ async function photonExplore(point: MapPoint,radius: number,category: unknown,fe
  lastPhotonRequest=now;
  const params=new URLSearchParams({lat:String(point.lat),lon:String(point.lng),radius:String(radius),limit:String(PHOTON_RESULTS_LIMIT),dedupe:'0'});
  for(const [key,values] of TAGS[category])for(const value of values.split('|'))params.append('osm_tag',key+':'+value);
- const response=await fetcher('https://photon.komoot.io/reverse?'+params,{headers,signal:AbortSignal.timeout(4500)});
- if(!response.ok)return [];
- const data: {features?: PhotonFeature[]} | null=await response.json();
+ const data=await providerJson<{features?: PhotonFeature[]} | null>('https://photon.komoot.io/reverse?'+params,
+  {headers}, {fetchImpl:fetcher, timeoutMs:4500});
  const features=data?.features;
  if(!Array.isArray(features))return [];
  const elements=features.flatMap(f=>{
@@ -103,8 +103,9 @@ export async function searchExploreCategory(point: MapPoint,radius: number,categ
  const query=exploreQuery(point,radius,category);
  const headers={'User-Agent':'WanderWhiz/1.0 (low-volume travel search; https://wander-liard.vercel.app)'};
  try{
-  const r=await fetcher('https://overpass.private.coffee/api/interpreter?'+new URLSearchParams({data:query}),{headers,signal:AbortSignal.timeout(6500)});
-  if(r.ok)return normalizeExplore(await r.json(),point,radius,category);
+  const data=await providerJson<OsmResponse>('https://overpass.private.coffee/api/interpreter?'+new URLSearchParams({data:query}),
+   {headers}, {fetchImpl:fetcher});
+  return normalizeExplore(data,point,radius,category);
  }catch{}
  try{
   const places=await photonExplore(point,radius,category,fetcher,headers);

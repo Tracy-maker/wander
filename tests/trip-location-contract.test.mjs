@@ -16,6 +16,7 @@ function response() {
 test('deployed trip-location entry preserves HTTP method, cache policy, and success response', async () => {
   const invalid = await handler({method: 'POST'}, response());
   assert.equal(invalid.code, 405);
+  assert.equal(invalid.headers['X-Wander-API-Version'], '1');
   assert.equal(invalid.headers['Cache-Control'], 'private, no-store');
   assert.deepEqual(invalid.payload, {message: 'GET required.'});
 

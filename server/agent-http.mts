@@ -1,5 +1,6 @@
 import {runTravelAgent,isAgentConfigured,validateRequest} from './travel-agent.mjs';
 import {pipFreeCompletion} from './pip-free-failover.mjs';
+import type {ProviderAttempt,TokenUsage} from './free-ai.mjs';
 import type {AgentResult} from './travel-agent.mjs';
 export interface ApiRequest {
  method?: string;
@@ -15,7 +16,7 @@ export interface ApiResponse {
 type HttpError = {name?: string; status?: number; upstreamStatus?: number; message?: string};
 type HandlerOptions = {env?: NodeJS.ProcessEnv; run?: typeof runTravelAgent; complete?: typeof pipFreeCompletion; now?: () => number; requestTimeoutMs?: number};
 // Public model access is deliberately opt-in. In-memory throttling is not a global quota.
-export function createAgentHandler({env=process.env,run=runTravelAgent,complete=(messages,tools,signal)=>pipFreeCompletion(messages,tools,signal,{env}),now=Date.now,requestTimeoutMs=24000}: HandlerOptions={}){
+export function createAgentHandler({env=process.env,run=runTravelAgent,complete=pipFreeCompletion,now=Date.now,requestTimeoutMs=24000}: HandlerOptions={}){
  const hits=new Map<string,{count:number;until:number}>();let active=0;
  return async function handler(req: ApiRequest,res: ApiResponse){
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
@@ -29,14 +30,35 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
   try{const u=new URL(req.headers.origin as string);if(u.protocol!=='https:'||u.host!==req.headers.host)return send(403,'Please open WanderWhiz to ask Pip.');}catch{return send(403,'Please open WanderWhiz to ask Pip.');}
   if(!/^application\/json(?:\s*;|$)/i.test((req.headers['content-type']||'') as string))return send(415,'Send a JSON question.');
   let body;try{const raw=typeof req.body==='string'?req.body:Buffer.isBuffer(req.body)?req.body.toString('utf8'):JSON.stringify(req.body);if(!raw||Buffer.byteLength(raw)>8192)return send(413,'Your question is too long.');body=validateRequest(JSON.parse(raw));}catch(e){return send((e as HttpError).status||400,'Enter a travel question of up to 500 characters.');}
-  const time=now();for(const [key,h] of hits)if(h.until<=time)hits.delete(key);
+  const time=now(),metricsEnabled=env.AGENT_METRICS_ENABLED==='true';
+  const record=(detail:Record<string,unknown>)=>{
+   if(metricsEnabled)console.info('Pip request',{...detail,elapsedMs:Math.max(0,now()-time)});
+  };
+  for(const [key,h] of hits)if(h.until<=time)hits.delete(key);
   const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0].trim().slice(0,100);
-  if(active>=3||(!hits.has(ip)&&hits.size>=1000))return send(429,'Pip is busy. Try again in a minute.');
+  if(active>=3||(!hits.has(ip)&&hits.size>=1000)){
+   record({outcome:'local_rate_limited',completedProviderAttempts:0});
+   return send(429,'Pip is busy. Try again in a minute.');
+  }
   const hit=hits.get(ip)||{count:0,until:time+60000};hits.set(ip,hit);
-  if(++hit.count>3)return send(429,'Pip is busy. Try again in a minute.',Math.ceil((hit.until-time)/1000));
+  if(++hit.count>3){
+   record({outcome:'local_rate_limited',completedProviderAttempts:0});
+   return send(429,'Pip is busy. Try again in a minute.',Math.ceil((hit.until-time)/1000));
+  }
   active++;
-  const controller=new AbortController();
-  let timer: ReturnType<typeof setTimeout>|undefined, outcome:'ok'|'draft_incomplete'|'timeout'|'rate_limited'|'unavailable'='unavailable';
+  const controller=new AbortController(),providerAttempts={openrouter:0,cloudflare:0};
+  const observedTokens:Partial<Record<keyof TokenUsage,{count:number;attemptsReporting:number}>>={};
+  let done=false;
+  const onAttempt=({provider,usage}:ProviderAttempt)=>{
+   if(done||!(provider==='openrouter'||provider==='cloudflare'))return;
+   providerAttempts[provider]++;
+   for(const key of ['input','output','total'] as const){
+    const count=usage[key];if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0||count>10_000_000)continue;
+    const previous=observedTokens[key]??{count:0,attemptsReporting:0};
+    observedTokens[key]={count:previous.count+count,attemptsReporting:previous.attemptsReporting+1};
+   }
+  };
+  let timer: ReturnType<typeof setTimeout>|undefined, outcome:'ok'|'draft_incomplete'|'timeout'|'rate_limited'|'unavailable'|'unverified'='unavailable';
   const deadline=new Promise<never>((_resolve,reject)=>{
    timer=setTimeout(()=>{
     const error=new DOMException('Pip request deadline','TimeoutError');
@@ -45,8 +67,8 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
   });
   try{
    // The adapter still finishes on time if a provider never settles or ignores its signal.
-   const result: AgentResult=await Promise.race([deadline,run(body,{complete,signal:controller.signal})]);
-   outcome=result.itineraryIncomplete?'draft_incomplete':'ok';
+   const result: AgentResult=await Promise.race([deadline,run(body,{complete:(messages,tools,signal)=>complete(messages,tools,signal,{env,...(metricsEnabled?{onAttempt}:{})}),signal:controller.signal})]);
+   outcome=result.itineraryIncomplete?'draft_incomplete':result.unverified?'unverified':'ok';
    return res.status(200).json({answer:result.answer,...(result.itinerary?{itinerary:result.itinerary}:{}),...(result.itineraryIncomplete?{itineraryIncomplete:true}:{})});
   }
   catch(error){
@@ -56,8 +78,9 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
    return send(timeout?504:e.status===429?429:502,timeout?'Pip took too long to respond. Please try again.':'Pip is temporarily unavailable. Please try again.');
   }
   finally{
-   clearTimeout(timer);active--;
-   if(env.AGENT_METRICS_ENABLED==='true')console.info('Pip request',{outcome,elapsedMs:Math.max(0,now()-time)});
+   done=true;clearTimeout(timer);active--;
+   record({outcome,completedProviderAttempts:providerAttempts.openrouter+providerAttempts.cloudflare,providerAttempts,
+    ...(Object.keys(observedTokens).length?{observedTokens}:{})});
   }
  };
 }
