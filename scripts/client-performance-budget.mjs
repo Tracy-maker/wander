@@ -1,5 +1,5 @@
 import {readdir,readFile,stat} from 'node:fs/promises';
-import {basename,join} from 'node:path';
+import {join} from 'node:path';
 import {gzipSync} from 'node:zlib';
 
 const build=process.argv[2]??'build';
@@ -16,4 +16,4 @@ async function check(names,dir,limit,label,compressed=true){
 await check(list(/^main\.[0-9a-f]+\.js$/),js,280,'Main entry');
 await check(styles.filter(name=>name.endsWith('.css')),css,60,'Styles');
 const image=join(build,'static','jpg');
-await check((await readdir(image)).filter(name=>/^Home\./.test(name)).map(basename),image,4600,'Existing home illustration',false);
+await check((await readdir(image)).filter(name=>/^Home\./.test(name)),image,4600,'Existing home illustration',false);
