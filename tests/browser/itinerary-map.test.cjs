@@ -138,3 +138,32 @@ test('nearby confirmed stops are individually visible and the fourth pin selects
  assert.equal(await third.count(),1);
  assert.equal(await page.getByRole('region',{name:"Map of this day's confirmed stops"}).getByText('4 pinned',{exact:true}).count(),1);
 });
+
+test('a traveler can find Ueno Park by activity name when Photon is unavailable',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(7000);
+ await page.route('https://photon.komoot.io/**',route=>route.fulfill({status:503,json:{message:'Unavailable'}}));
+ await page.route('**/api/city-guide?*',route=>{
+  const params=new URL(route.request().url()).searchParams;
+  if(params.get('mode')!=='attractions')return route.fulfill({json:{}});
+  assert.equal(params.get('city'),'Tokyo');
+  return route.fulfill({json:{places:[
+   {id:'wrong',name:'Ueno Park',latitude:-37.81,longitude:144.96},
+   {id:'name-only',name:'Ueno Park'},
+   {id:'correct',name:'Ueno Park',latitude:35.7143,longitude:139.7740},
+  ]}});
+ });
+ await page.addInitScript(()=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([
+  {id:'ueno',destination:'Tokyo',currency:'JPY',budget:10000,startDate:'2027-04-10',days:[{items:[{title:'Ueno Park walk',time:'10:00',estimate:null}]}]}
+ ])));
+ await page.goto(base+'/trip/pip/ueno');
+ await page.getByRole('button',{name:'Confirm map location for Ueno Park walk',exact:true}).click();
+ const result=page.getByRole('button',{name:'Use Ueno Park',exact:true});
+ await result.waitFor();assert.equal(await result.count(),1);
+ await result.click();
+ await page.getByRole('button',{name:'Confirm location',exact:true}).click();
+ await page.getByRole('button',{name:'Show on map',exact:true}).waitFor();
+ const stop=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0]);
+ assert.equal(stop.title,'Ueno Park walk');
+ assert.equal(stop.place.id,'correct');
+});
