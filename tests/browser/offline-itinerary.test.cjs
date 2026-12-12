@@ -18,11 +18,15 @@ test('an offline itinerary download reopens in a fresh offline tab without requi
   localStorage.setItem('offline-fixture-seeded','yes');
   const mark={id:'park',name:'Royal Park',latitude:-37.7901,longitude:144.95};
   const days=[{items:[{title:'Walk at the park',time:'09:15',place:mark,estimate:0}]},{items:[{title:'Lunch to choose',time:'12:00',estimate:null}]}];
-  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'offline',source:'manual',name:'Weekend itinerary',destination:'Melbourne',currency:'AUD',budget:200,startDate:'2027-04-10',accommodation:'Meet at the inn',days}]));
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'offline',conversation:[{role:'You',text:'Private test conversation'}],name:'Weekend itinerary',destination:'Melbourne',currency:'AUD',budget:200,startDate:'2027-04-10',accommodation:'Meet at the inn',days}]));
  });
  await p.goto(base+'/trip/pip/preview');
  assert.equal(await p.getByRole('button',{name:'Download offline itinerary'}).count(),0);
  await p.goto(base+'/trip/pip/offline');
+ await p.getByText('Plan settings',{exact:true}).click();
+ assert.equal(await p.getByText('View conversation with Pip',{exact:true}).count(),0);
+ assert.equal(await p.getByText('Private test conversation',{exact:true}).count(),0);
+ assert.equal(await p.getByText('Transport:',{exact:true}).count(),0);
  const noNetwork=[];
  p.on('request',r=>{if(r.url().includes('trip-sync')||r.url().includes('travel-agent'))noNetwork.push(r.url());});
  const download=p.waitForEvent('download');
