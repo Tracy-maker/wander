@@ -1,4 +1,4 @@
-.ww-privacy .ww-privacy-shell{max-width:680px;margin-inline:auto}
+.ww-privacy .ww-privacy-shell{max-width:880px;margin-inline:auto}
 .ww-privacy-intro{margin:0 0 24px}
 .ww-privacy-intro h1{margin:6px 0 10px;font-size:clamp(1.9rem,5vw,2.8rem);line-height:1.12;color:var(--ww-dark);letter-spacing:-.035em}
 .ww-privacy-intro p,.ww-privacy-card p,.ww-privacy-preferences p{margin:0;color:var(--ww-muted);line-height:1.6;font-size:1rem}
@@ -8,7 +8,26 @@
 .ww-privacy-card h2,.ww-privacy-preferences h2{margin:0 0 8px;color:var(--ww-dark);font-size:1.13rem;line-height:1.35}
 .ww-privacy-card p+p{margin-top:10px}
 .ww-privacy-card .ww-link-button{margin-top:14px;min-height:44px}
+.ww-privacy-details{margin:8px 0 12px;color:var(--ww-dark)}
+.ww-privacy-details summary{width:fit-content;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.ww-privacy-details[open] p{margin-top:6px}
+.ww-privacy-actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 16px}
+.ww-privacy-actions .ww-device-clear{min-width:0}
+.ww-privacy-ack{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:16px 0;padding:16px clamp(16px,4vw,28px);border:1px solid var(--ww-line);border-radius:16px;background:#f4f8f4}
+.ww-privacy-ack-button{min-height:44px;padding:8px 18px;border:1px solid transparent;border-radius:9px;background:var(--ww-dark);color:white;font:inherit;font-weight:700;cursor:pointer}
+.ww-privacy-ack-button[aria-disabled="true"]{border-color:var(--ww-line);background:white;color:var(--ww-dark);cursor:default}
+.ww-privacy-ack p{margin:0;color:var(--ww-muted);font-size:.95rem;line-height:1.5}
+.ww-privacy-ack p:last-child{flex-basis:100%}
+.ww-privacy-ack [role="status"]:empty{margin:0}
+.ww-privacy-thanks{display:inline-flex;align-items:center;gap:8px;color:var(--ww-dark);animation:ww-policy-thanks .22s ease-out both}
+.ww-privacy-thanks span{font-weight:800}
+@keyframes ww-policy-thanks{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.ww-privacy-thanks{animation:none}}
 .ww-privacy-preferences{margin-top:16px}
+.ww-privacy-preferences dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:8px;margin:14px 0}
+.ww-privacy-preferences dl div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 10px;background:#f4f8f4;border-radius:8px}
+.ww-privacy-preferences dd{margin:0;font-variant-numeric:tabular-nums;font-weight:700}
+.ww-privacy-preferences .ww-secondary{min-height:44px;margin-bottom:8px}
 .ww-privacy-preferences label{display:flex;align-items:flex-start;gap:10px;margin-top:12px;line-height:1.45}
 .ww-privacy-preferences input{flex:none;margin-top:3px}
 
