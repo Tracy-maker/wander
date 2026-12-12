@@ -59,7 +59,7 @@ export function TripLifecyclePanel({plan,life,onStart,onFinish,onReopen,feedback
   }catch{setDownloadError('Could not download the trip summary. Please try again.');}
  }
  return <section className="ww-panel ww-trip-panel ww-trip-lifecycle" aria-label="Trip status">
-  <div className="ww-trip-lifecycle-header"><div><h2>Trip status</h2><p>{tripStageName[life.stage]}</p></div>
+  <div className="ww-trip-lifecycle-header"><div className="ww-trip-status-label"><h2>Trip status</h2><span className="ww-trip-status-badge">{tripStageName[life.stage]}</span></div>
    {life.stage==='planning'&&<button type="button" className="ww-secondary" onClick={onStart}>Start trip</button>}
    {life.stage==='traveling'&&!confirm&&<button type="button" className="ww-secondary" onClick={()=>setConfirm('finish')}>End trip</button>}
    {archived&&!confirm&&<button type="button" className="ww-secondary" onClick={()=>setConfirm('reopen')}>Reopen trip</button>}

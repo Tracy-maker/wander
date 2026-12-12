@@ -18,3 +18,9 @@
 .ww-trip-archive{margin-bottom:1rem}
 .ww-trip-archive summary{font-weight:700;cursor:pointer}
 .ww-trip-archive .ww-saved-trips{margin:10px 0 0}
+
+.ww-trip-detail-page .ww-trip-lifecycle{padding:12px 16px;gap:6px}
+.ww-trip-status-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ww-trip-detail-page .ww-trip-status-label h2{font-size:.9rem;line-height:1.35;font-weight:650}
+.ww-trip-status-badge{display:inline-block;background:#edf4ee;color:var(--ww-dark);border-radius:999px;padding:3px 9px;font-size:.81rem;font-weight:700}
+.ww-trip-detail-page .ww-trip-lifecycle-header button{min-height:44px}

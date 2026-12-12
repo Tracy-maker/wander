@@ -96,3 +96,18 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-day-note-mark{height:12px;width:12px;display:block;margin:2px auto 0;color:var(--ww-teal)}
 .ww-trip-notes-dialog .ww-trip-settings-fields{grid-template-columns:minmax(0,1fr)}
 .ww-trip-notes-dialog .ww-trip-form input{min-width:0;width:100%;box-sizing:border-box}
+
+.ww-trip-detail-page .ww-trip-calendar-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(230px,1fr);align-items:start;gap:14px;margin:0 0 16px}
+.ww-trip-detail-page .ww-trip-calendar-layout>.ww-trip-calendar-panel,
+.ww-trip-detail-page .ww-trip-calendar-layout>.ww-trip-plan-sidebar{min-width:0;margin:0}
+.ww-trip-detail-page .ww-trip-plan-sidebar h2{font-size:1.125rem;line-height:1.35;margin:0}
+.ww-trip-detail-page .ww-trip-plan-sidebar .ww-chips{margin:0}
+.ww-trip-detail-page .ww-trip-plan-sidebar .ww-chips button{max-width:100%;overflow-wrap:anywhere;min-height:44px}
+.ww-trip-detail-page .ww-trip-plan-sidebar .ww-itinerary-plan-detail{border-top:1px solid var(--ww-line);padding-top:7px}
+.ww-trip-detail-page .ww-trip-plan-sidebar .ww-itinerary-plan-detail>summary{cursor:pointer;font-size:.9rem;font-weight:650;padding:8px 0;min-height:44px;box-sizing:border-box}
+.ww-trip-plan-sidebar .ww-trip-settings-fields{grid-template-columns:minmax(0,1fr);gap:10px}
+.ww-trip-plan-sidebar .ww-trip-delete-zone{align-items:flex-start;gap:8px}
+@media(max-width:760px){
+ .ww-trip-detail-page .ww-trip-calendar-layout{grid-template-columns:minmax(0,1fr)}
+ .ww-trip-detail-page .ww-trip-calendar-panel .ww-pip-calendar{min-width:0}
+}

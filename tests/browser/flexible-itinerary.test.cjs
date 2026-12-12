@@ -52,10 +52,15 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await p.goto(base+'/trip');
  await p.getByRole('link',{name:'Melbourne · 2 days'}).click();
  await heading(p,'Day 1 · 2027-04-26').waitFor();
- await p.getByText('Show month calendar',{exact:true}).click();
+ const calendar=p.getByLabel('Trip calendar',{exact:true}),plans=p.getByRole('region',{name:'Your plans',exact:true});
+ await calendar.getByRole('button',{name:'27 Day 2'}).waitFor();
+ const sideBoxes=await Promise.all([calendar.boundingBox(),plans.boundingBox()]);
+ assert.ok(sideBoxes.every(Boolean));
+ const width=await p.evaluate(()=>innerWidth);
+ if(width>760){assert.ok(sideBoxes[1].x>sideBoxes[0].x);assert.ok(Math.abs(sideBoxes[1].y-sideBoxes[0].y)<2);}
+ else assert.ok(sideBoxes[1].y>sideBoxes[0].y);
  await p.getByRole('button',{name:'27 Day 2'}).click();
  await heading(p,'Day 2 · 2027-04-27').waitFor();
- await p.getByText('Show month calendar',{exact:true}).click();
 
  await button(p,'Add day').click();
  await heading(p,'Day 3 · 2027-04-28').waitFor();

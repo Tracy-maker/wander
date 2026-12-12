@@ -42,12 +42,10 @@ function Calendar({dates,active,onSelect,accommodation,transport,noteDates,onSav
   <div className="ww-trip-section-heading"><div><span className="ww-kicker">TRIP CALENDAR</span><h2>{first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</h2></div>
    <span className="ww-trip-calendar-dates"><FiCalendar aria-hidden="true"/> {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</span>
   </div>
-  <details className="ww-itinerary-calendar-detail"><summary>Show month calendar</summary>
    <div className="ww-pip-calendar">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small key={d}>{d}</small>)}{Array.from({length:offset},(_,i)=><span key={'blank'+i}/>)}{Array.from({length:count},(_,i)=>{
     const d=date.slice(0,7)+'-'+String(i+1).padStart(2,'0'),index=dates.indexOf(d);
     return <button type="button" key={d} disabled={index<0} aria-pressed={d===date} aria-description={index>=0&&noteDates.has(d)?'Has a day note':undefined} onClick={()=>onSelect(index)}>{i+1}{index>=0&&<small>Day {index+1}</small>}{index>=0&&noteDates.has(d)&&<FiFileText className="ww-day-note-mark" title="Day note" aria-hidden="true"/>}</button>;
    })}</div>
-  </details>
   {(hasNotes||onSaveNotes)&&<div className="ww-trip-notes-indicator">
    <button type="button" className="ww-secondary" onClick={()=>{setEditingNotes(!hasNotes&&Boolean(onSaveNotes));notesDialog.current?.showModal();}} aria-haspopup="dialog">
     {hasNotes?<><FiFileText aria-hidden="true"/> Trip notes</>:'Add stay & transport'}
@@ -228,8 +226,26 @@ function ItineraryWorkspace({id}: {id: string}){
     return saved;
    }}
    onReopen={()=>lifecycle.change(startOrReopenTrip,'Trip reopened. Visits and notes kept.')}/>}
+  <div className="ww-trip-calendar-layout">
   <Calendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} noteDates={new Set(lifecycle.life?.notes.map(note=>note.date))} preview={preview}
    onSaveNotes={archived?undefined:notes=>{update(notes,undefined,true);}}/>
+  <section className="ww-panel ww-trip-panel ww-trip-plan-sidebar" aria-labelledby="trip-your-plans">
+   <h2 id="trip-your-plans">Your plans</h2>
+   <div className="ww-chips">{plans.map(p=><button type="button" key={p.id} aria-pressed={p.id===id} onClick={()=>navigate('/trip/pip/'+encodeURIComponent(p.id))}>{p.name||p.destination}</button>)}</div>
+  <details className="ww-itinerary-plan-detail">
+
+   <summary>Plan settings</summary>
+   <div className="ww-trip-settings-fields"><label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>A nickname only. It does not change the trip destination.</small></label>
+   <label>Start date <input type="date" value={plan.startDate} readOnly={archived} onChange={event=>{if(event.target.value)update({startDate:event.target.value},'Start date updated.');}}/></label></div>
+   {!preview&&<p className="ww-small"><Link to={'/trip?plan='+encodeURIComponent(id)+'&spendingDate='+encodeURIComponent(date)+'#trip-budget'}>View trip budget</Link></p>}
+   {archived&&<p>Reopen this trip to change its plan or notes.</p>}
+   {!preview&&<div className="ww-trip-delete-zone">
+    <div><h3>Delete this plan</h3><p id="delete-trip-warning" className="ww-small">This permanently removes the plan from this device. You can’t undo it. Separate backups are not deleted.</p></div>
+    <button type="button" className="ww-secondary" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
+   </div>}
+  </details>
+  </section>
+  </div>
   <section className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">ITINERARY · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
@@ -331,19 +347,6 @@ function ItineraryWorkspace({id}: {id: string}){
    {lifecycle.life?.stage==='traveling'&&<TripDayReview key={active.id+':'+date} active={active} date={date} allowReview={date<=today}
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
   </section>
-  <details className="ww-panel ww-trip-panel ww-itinerary-plan-detail">
 
-   <summary>Plan settings</summary>
-   <h2>Trip details</h2>
-   <div className="ww-chips">{plans.map(p=><button type="button" key={p.id} aria-pressed={p.id===id} onClick={()=>navigate('/trip/pip/'+encodeURIComponent(p.id))}>{p.name||p.destination}</button>)}</div>
-   <div className="ww-trip-settings-fields"><label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>A nickname only. It does not change the trip destination.</small></label>
-   <label>Start date <input type="date" value={plan.startDate} readOnly={archived} onChange={event=>{if(event.target.value)update({startDate:event.target.value},'Start date updated.');}}/></label></div>
-   {!preview&&<p className="ww-small"><Link to={'/trip?plan='+encodeURIComponent(id)+'&spendingDate='+encodeURIComponent(date)+'#trip-budget'}>View trip budget</Link></p>}
-   {archived&&<p>Reopen this trip to change its plan or notes.</p>}
-   {!preview&&<div className="ww-trip-delete-zone">
-    <div><h3>Delete this plan</h3><p id="delete-trip-warning" className="ww-small">This permanently removes the plan from this device. You can’t undo it. Separate backups are not deleted.</p></div>
-    <button type="button" className="ww-secondary" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
-   </div>}
-  </details>
  </div></main>;
 }
