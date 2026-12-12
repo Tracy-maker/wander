@@ -8,7 +8,7 @@ import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTri
 import {useTrip} from '../components/TripContext';
 import ItineraryDayMap from '../components/ItineraryDayMap';
 import {BudgetForm,MoveStopsForm,StopForm} from '../components/ItineraryControls';
-import {destinationCountry,destinationSavedPlaces,exactDestinationCity} from '../../utils/itineraryDestination';
+import {destinationCountry,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import {normalizeEventCity} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
@@ -161,7 +161,9 @@ function ItineraryWorkspace({id}: {id: string}){
  function saveOffline(){
   try{
    // Use the current saved view, not a previous export.
-   if(!plan)return;downloadOfflineTrip(plan,trip.saved);
+   if(!plan)return;
+   const safeDays=plan.days.map(day=>({...day,items:day.items.map(stop=>isPinOutsideTripCity(mapCity,stop.place)?{...stop,place:undefined}:stop)}));
+   downloadOfflineTrip({...plan,days:safeDays},trip.saved);
    setDownloadNote('Open the file from Files or Downloads. Confirmed stops are shown in an offline overview, not a street map.');
   }catch{setDownloadNote('Could not download this trip. Try again before you go offline.');}
  }
@@ -273,8 +275,8 @@ function ItineraryWorkspace({id}: {id: string}){
      <div className="ww-trip-stop-copy">
       <h3>{stop.title}</h3>
       <p>{[stop.time,stop.category,stop.estimate===null?'':money(stop.estimate)+' estimated'].filter(Boolean).join(' · ')}</p>
-      {stop.place?<button type="button" className="ww-trip-pin-link" onClick={showOnMap}>Show on map</button>:!preview&&
-       <button type="button" className="ww-trip-pin-link" aria-label={'Confirm map location for '+stop.title} onClick={()=>showEditor({kind:'confirmLocation',stop})}>Confirm map location</button>}
+      {stop.place&&!isPinOutsideTripCity(mapCity,stop.place)?<button type="button" className="ww-trip-pin-link" onClick={showOnMap}>Show on map</button>:!preview&&
+       <button type="button" className="ww-trip-pin-link" aria-label={'Confirm map location for '+stop.title} onClick={()=>showEditor({kind:'confirmLocation',stop})}>{stop.place?'Recheck map location':'Confirm map location'}</button>}
      </div>
      <details className="ww-trip-overflow">
       <summary aria-label={'Options for '+stop.title}><FiMoreHorizontal aria-hidden="true"/></summary>

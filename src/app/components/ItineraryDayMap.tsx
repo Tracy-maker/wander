@@ -1,3 +1,4 @@
+import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import type {LatLngTuple} from 'leaflet';
@@ -108,9 +109,10 @@ export default function ItineraryDayMap({items,children,city,onReorder}: {
   return ()=>query.removeEventListener('change',change);
  },[]);
  const stops=useMemo(()=>items.flatMap<Stop>((item,index)=>{
+  if(isPinOutsideTripCity(city,item.place))return [];
   const point=coordinate(item.place?.latitude,item.place?.longitude);
   return point?[{id:item.id,index,point:[point.lat,point.lng],title:item.place?.name??item.title}]:[];
- }),[items]);
+ }),[items,city]);
  const lat=city?.lat,lng=city?.lng;
  const fallbackCenter=useMemo<LatLngTuple|null>(()=>{
   const point=coordinate(lat,lng);return point?[point.lat,point.lng]:null;

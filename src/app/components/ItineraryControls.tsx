@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState} from 'react';
+import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {Link} from 'react-router-dom';
 import type {EditableActivity,ItineraryActivity} from '../../utils/pipItinerary.mjs';
@@ -8,7 +8,7 @@ import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
 import {searchEventCities} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
-import {destinationCountry,exactDestinationCity,searchDestinationPlaces} from '../../utils/itineraryDestination';
+import {destinationCountry,exactDestinationCity,isPinOutsideTripCity,searchDestinationPlaces} from '../../utils/itineraryDestination';
 import {publicExploreLink} from '../../utils/pipDestination.mjs';
 
 export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,onExplore,onCity,onSave,onCancel}: {
@@ -29,15 +29,16 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
  const timeChoices=useId();
  const cityInput=useRef<HTMLInputElement>(null);
  const [title,setTitle]=useState(stop?.title??'');
- const [placeId,setPlaceId]=useState(stop?.place?.id??'');
+ const invalidOriginalPin=isPinOutsideTripCity(city,stop?.place);
+ const [placeId,setPlaceId]=useState(()=>invalidOriginalPin?'':stop?.place?.id??'');
  const [error,setError]=useState('');
  const [lookup,setLookup]=useState(()=>locationOnly&&city?stop?.title??'':city||destinationCountry(destination)?'':destination),[lookupNote,setLookupNote]=useState('');
  const [cities,setCities]=useState<EventCity[]>([]),[results,setResults]=useState<SavedPlace[]>([]);
  const [found,setFound]=useState<SavedPlace|null>(null),[loading,setLoading]=useState(false);
- const request=useRef<AbortController|null>(null);
+ const request=useRef<AbortController|null>(null),autoSearched=useRef(false);
  useEffect(()=>()=>request.current?.abort(),[]);
  const country=destinationCountry(destination);
- async function search(){
+ const search=useCallback(async()=>{
   const q=lookup.trim();if(q.length<2){setLookupNote('Enter at least two characters.');return;}
   request.current?.abort();const controller=new AbortController();request.current=controller;
   const timer=setTimeout(()=>controller.abort('timeout'),8000);
@@ -56,10 +57,15 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
    }
   }catch{if(!controller.signal.aborted||controller.signal.reason==='timeout')setLookupNote('Search is temporarily unavailable. You can still save without a map pin.');}
   finally{clearTimeout(timer);if(request.current===controller&&(!controller.signal.aborted||controller.signal.reason==='timeout'))setLoading(false);}
- }
+ },[city,country,lookup]);
+ useEffect(()=>{
+  if(!locationOnly||!city||lookup.trim().length<2||autoSearched.current)return;
+  autoSearched.current=true;
+  void search();
+ },[locationOnly,city,lookup,search]);
  useEffect(()=>{(exploreFirst||locationOnly?cityInput:nameInput).current?.focus();},[exploreFirst,locationOnly]);
  const choices=found&&!places.some(p=>p.id===found.id)?[...places,found]:places;
- const pinned=stop?.place;
+ const pinned=invalidOriginalPin?undefined:stop?.place;
  const pinnedOutsideSaved=pinned&&!places.some(p=>p.id===pinned.id);
  const label=locationOnly?'Confirm map location':stop?'Edit stop':'Add a stop';
  function submit(event: FormEvent<HTMLFormElement>){
@@ -81,12 +87,12 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
    time:String(fields.get('time')??'').trim(),
    category:String(fields.get('category')??'').trim()||'Activity',
    estimate:unchanged?originalEstimate:amount?minorUnits(amount,currency)!/10**currencyDecimals(currency):null,
-   place:verified,
+   place:verified||(!placeId&&invalidOriginalPin?stop?.place:undefined),
   },place);
  }
  return <form className="ww-trip-inline ww-trip-form" aria-label={label} onSubmit={submit}>
   <h3>{label}</h3>
-  {locationOnly&&<p className="ww-small">{title}</p>}
+  {locationOnly&&<p className="ww-small">Choose a saved place or a search result for {title}. This changes the map pin, not your itinerary.</p>}
   {(choices.length>0||pinned)&&<label>Map location <select aria-label="Map location" value={placeId} onChange={event=>{
    const id=event.target.value;
    setPlaceId(id);
@@ -127,7 +133,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
    <label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>
   </div></>}
   {error&&<p role="alert">{error}</p>}
-  <div className="ww-trip-actions"><button type="submit">{locationOnly?'Confirm location':'Save stop'}</button><button type="button" className="ww-secondary" onClick={onCancel}>Cancel</button></div>
+  <div className="ww-trip-actions"><button type="submit" disabled={locationOnly&&!choices.some(item=>item.id===placeId)}>{locationOnly?'Confirm location':'Save stop'}</button><button type="button" className="ww-secondary" onClick={onCancel}>Cancel</button></div>
  </form>;
 }
 
