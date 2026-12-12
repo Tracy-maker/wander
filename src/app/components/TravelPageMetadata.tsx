@@ -1,0 +1,22 @@
+import {useEffect} from 'react';
+import {useLocation} from 'react-router-dom';
+
+const publicPages:Record<string,[string,string]>={
+ '/':['Explore your way','Find places worth visiting, plan your days on a map, and keep track of what your trip costs.'],
+ '/attractions':['Explore nearby places','Find things to see, places to eat, and travel essentials by city.'],
+ '/maps':['Food and places','Find places to eat and things to do by city.'],
+ '/events':['Events','Find events for the city and dates you choose.'],
+ '/weather':['Weather','See local weather and forecasts for your selected city.'],
+ '/time':['World Clock','Compare local times in different cities.'],
+ '/currency':['Currency','Check exchange rates and compare currencies.'],
+ '/help':['Quick Start','Learn how to explore places, build an itinerary and log expenses.'],
+};
+export default function TravelPageMetadata(){
+ const {pathname}=useLocation();
+ useEffect(()=>{
+  const page=publicPages[pathname]??(pathname.startsWith('/trip')?['My Trip','Plan your days, manage saved places, and track travel spending on this device.']:publicPages['/']);
+  document.title=pathname==='/'?'WanderWhiz — '+page[0]:page[0]+' | WanderWhiz';
+  document.querySelector('meta[name="description"]')?.setAttribute('content',page[1]);
+ },[pathname]);
+ return null;
+}

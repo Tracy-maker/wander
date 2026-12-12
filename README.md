@@ -4,6 +4,8 @@ WanderWhiz is a travel-planning beta for independent travellers. It brings nearb
 
 [Live site](https://wander-liard.vercel.app/) · [Explore](https://wander-liard.vercel.app/attractions) · [My Trip](https://wander-liard.vercel.app/trip) · [Quick Start](https://wander-liard.vercel.app/help)
 
+[Where your trip data is kept and how to remove copies](docs/DATA_PRIVACY.md)
+
 ## Product rules
 
 - **The traveller chooses the destination.** If they choose a city, use that city. Otherwise, location-aware tools can use an authorised device location. If there is no location, offer manual search instead of assuming a city.

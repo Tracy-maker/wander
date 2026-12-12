@@ -1,4 +1,5 @@
 import {WORLD_CITIES} from './worldTime.mjs';
+import {convertAmount,loadExchangeRates} from './exchangeRates.mjs';
 // A narrow, deterministic tool route. Never substitute a canned reply for general AI questions.
 const aliases: Record<string,string>={东京:'Tokyo',墨尔本:'Melbourne',悉尼:'Sydney',上海:'Shanghai',伦敦:'London',巴黎:'Paris',纽约:'New York',新加坡:'Singapore',迪拜:'Dubai',奥克兰:'Auckland'};
 const cleanQuestion=(q: unknown)=>String(q).trim().replace(/’/g,"'").replace(/[?？。！!]+$/,'').trim();
@@ -44,3 +45,32 @@ export function directClock(question: unknown,date=new Date(),{allowDevice=true}
  return result("It's "+formatTime(date||new Date(),c.timezone)+" in "+c.name+" right now.");
  }catch{return result("I couldn't reach the city time service right now. Please try again.");}
  }
+
+
+// Use the app's same published reference rates. Amount and pair stay in the browser.
+export async function directExchangeRate(question: unknown,{signal,rates=loadExchangeRates}: {signal?: AbortSignal; rates?: typeof loadExchangeRates}={}){
+ const q=cleanQuestion(question);
+ const english=q.match(/^(?:(?:please )?convert\s+|how much is\s+|what(?:'s| is)\s+)?(\d+(?:\.\d{1,6})?)\s*([A-Z]{3})\s*(?:in|to|into|=)\s*([A-Z]{3})(?:\s+(?:now|today))?$/i)
+  ||q.match(/^(?:(?:what(?:'s| is) the )?exchange rate\s+(?:from|for)?\s*)([A-Z]{3})\s*(?:to|and|\/)\s*([A-Z]{3})(?:\s+today)?$/i);
+ const chinese=q.match(/^(\d+(?:\.\d{1,6})?)\s*(澳元|澳币|印尼盾|日元|日币|韩元|人民币|美元|欧元|英镑|港币|新加坡元|[A-Z]{3})\s*(?:换|兑|等于|换成|能换)(?:多少)?\s*(澳元|澳币|印尼盾|日元|日币|韩元|人民币|美元|欧元|英镑|港币|新加坡元|[A-Z]{3})$/iu);
+ if(!english&&!chinese)return null;
+ const names: Record<string,string>={澳元:'AUD',澳币:'AUD',印尼盾:'IDR',日元:'JPY',日币:'JPY',韩元:'KRW',人民币:'CNY',美元:'USD',欧元:'EUR',英镑:'GBP',港币:'HKD',新加坡元:'SGD'};
+ const code=(name: string)=>Object.hasOwn(names,name)?names[name]:name.toUpperCase();
+ const match=english||chinese!;
+ const [amount,fromName,toName]=match.length===4?match.slice(1):['1',...match.slice(1)];
+ const from=code(fromName),to=code(toName);
+ const reply=(text: string)=>({text,mode:'tool',to:'/currency',action:chinese?'打开汇率换算':'Open Currency'});
+ try{
+  const snap=await rates(signal);
+  if(signal?.aborted)throw signal.reason;
+  const converted=convertAmount(snap.rates,amount,from,to);
+  if(!converted)return reply(chinese?'查不到这组币种的参考汇率。':"I couldn’t verify a rate for that currency pair.");
+  const fmt=new Intl.NumberFormat(chinese?'zh-CN':'en-AU',{maximumSignificantDigits:6});
+  const value=`${fmt.format(converted.amount)} ${from} ≈ ${fmt.format(converted.total)} ${to}`;
+  const date=new Date(snap.updated).toISOString().slice(0,10);
+  return reply(chinese?`${value}。参考汇率更新于 ${date}，实际到账可能不同。`:`${value}. Reference rate as of ${date}; what you pay may differ.`);
+ }catch{
+  if(signal?.aborted)throw signal.reason;
+  return reply(chinese?'现在查不到参考汇率，稍后再试试。':"I couldn’t verify the exchange rate just now. Try again in a little while.");
+ }
+}

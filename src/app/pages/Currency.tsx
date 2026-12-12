@@ -2,7 +2,7 @@ import CurrencyTrend from '../components/CurrencyTrend';
 import LocationRecovery from '../components/LocationRecovery';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FiCheck, FiChevronDown, FiRepeat } from 'react-icons/fi';
-import { Link } from 'react-router-dom';
+import { Link,useLocation } from 'react-router-dom';
 import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
 import { convertAmount, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
 import { coordinate } from '../../utils/mapData.mjs';
@@ -102,11 +102,16 @@ function CurrencyPicker({ label, value, currencies, onSelect, triggerRef }: Pick
 }
 
 export default function Currency() {
-  const [amount, setAmount] = useState('100');
-  const [pair, setPair] = useState<{from: string; to: string}>({ from: '', to: 'USD' });
+  const route=useLocation();
+  const reference=route.state?.budgetReference as {from?:unknown;to?:unknown;amount?:unknown}|undefined;
+  const requestedFrom=typeof reference?.from==='string'&&LOCAL_CURRENCIES.includes(reference.from)?reference.from:'';
+  const requestedTo=typeof reference?.to==='string'&&LOCAL_CURRENCIES.includes(reference.to)?reference.to:'USD';
+  const requestedAmount=readAmount(reference?.amount);
+  const [amount, setAmount] = useState(requestedFrom&&requestedAmount!==null?String(requestedAmount):'100');
+  const [pair, setPair] = useState<{from: string; to: string}>({ from: requestedFrom, to: requestedFrom?requestedTo:'USD' });
   const [locating, setLocating] = useState(false);
   const [usingLocalCurrency, setUsingLocalCurrency] = useState(false);
-  const manualSource = useRef(false);
+  const manualSource = useRef(Boolean(requestedFrom));
   const fromPicker = useRef<HTMLButtonElement>(null);
   const [locationUnavailable,setLocationUnavailable]=useState<'blocked'|'unavailable'|null>(null);
   const locationRequest=useRef<AbortController|null>(null);
@@ -147,13 +152,14 @@ export default function Currency() {
     },error=>finish(false,error),active);
   },[]);
   useEffect(()=>{
-    locateCurrency();
+    if(!requestedFrom)locateCurrency();
+    else{setPair({from:requestedFrom,to:requestedTo});if(requestedAmount!==null)setAmount(String(requestedAmount));}
     return ()=>{
       const controller=locationRequest.current;
       locationRequest.current=null;
       controller?.abort();
     };
-  },[locateCurrency]);
+  },[locateCurrency,requestedAmount,requestedFrom,requestedTo]);
 
   function choosePair(update: React.SetStateAction<{from: string; to: string}>) {
     manualSource.current = true;

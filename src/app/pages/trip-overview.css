@@ -50,3 +50,5 @@
 
 .ww-spending-currency-reminder{margin-top:12px;border-color:#9fbbb0;background:#f0f6ef}.ww-spending-currency-reminder h3{font-size:1rem;font-weight:750}.ww-spending-currency-reminder p{margin:.45rem 0}
 dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-height:calc(100% - 36px);margin:auto;overflow:auto;padding:18px 20px;color:var(--ww-ink)}.ww-spending-currency-reminder::backdrop{background:#142d2b80}.ww-spending-currency-reminder button{min-height:44px;margin-top:5px}
+
+.ww-trip-spend-comparison{border-top:1px solid var(--ww-line);padding-top:12px}.ww-trip-spend-comparison h3{font-weight:750}.ww-money-breakdown ul{list-style:none;padding:0;margin:6px 0 12px}.ww-money-breakdown li{display:grid;grid-template-columns:minmax(65px,1fr) minmax(24px,2fr) auto;align-items:center;gap:8px;font-size:.86rem;padding:4px 0}.ww-spend-bar{display:block;height:9px;border-radius:20px;background:#e4ede7;overflow:hidden}.ww-spend-bar i{display:block;height:100%;border-radius:20px;background:#397d70}

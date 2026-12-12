@@ -7,26 +7,40 @@ const skip=process.env.TEST_TRIP_SYNC!=='true';
 for(const width of [360,1280])test('Trip sync is discoverable and opens the email form without creating an account at '+width,{skip},async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
- let remoteAuthWrites=0;
+ let remoteAuthWrites=0, remoteSyncCalls=0;
+ await page.addInitScript(()=>{
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'privacy-fixture-trip',name:'Offline fixture trip',
+   destination:'Tokyo',currency:'JPY',budget:1000,startDate:'2026-12-12',createdAt:'2026-12-11T00:00:00Z',
+   days:[{items:[{title:'Fixture museum',time:'10:00'}]}]}]));
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,
+   saved:[{id:'fixture-favorite',kind:'attraction',name:'A local favorite'}],
+   expenses:[{id:'fixture-expense',name:'A local expense',amount:200,category:'Food',day:'2026-12-12',currency:'AUD'}]}));
+ });
  await page.route('**/*',r=>{
   const u=new URL(r.request().url());
   if(/googleapis\.com$/.test(u.hostname)&&/signUp|signInWithPassword|sendOobCode/.test(u.pathname))remoteAuthWrites++;
+  if(u.hostname==='firestore.googleapis.com')remoteSyncCalls++;
   if(u.origin!==new URL(base).origin)return r.abort();
   return r.continue();
  });
  await page.goto(base+'/trip');
  const sync=page.getByRole('region',{name:'Trip sync',exact:true});
- const button=sync.getByRole('button',{name:'Sign in to sync',exact:true});
- await button.waitFor();
+ const entry=page.getByRole('link',{name:'Email sign-in & sync',exact:true});
+ await entry.waitFor();
+ assert.equal(await entry.getAttribute('href'),'/trip#trip-sync');
+ assert.ok((await entry.boundingBox()).y<600);
+ await page.getByRole('heading',{name:'Offline fixture trip'}).waitFor();
+ await entry.click();
+ await page.waitForURL('**/trip#trip-sync');
+ await sync.getByLabel('Email',{exact:true}).waitFor();
  assert.equal(await sync.count(),1);
  assert.equal(await page.getByRole('heading',{name:'Sync trips across devices',exact:true}).count(),1);
- assert.ok((await button.boundingBox()).y<600);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await button.click();
- await sync.getByLabel('Email',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-sync');
  await sync.getByLabel('Password',{exact:true}).waitFor();
  assert.equal(await sync.getByRole('button',{name:'Create an account'}).count(),1);
  assert.equal(remoteAuthWrites,0);
+ assert.equal(remoteSyncCalls,0);
  await page.goto(base+'/help');
  const trail=page.getByRole('navigation',{name:'Journey stops'});
  assert.equal(await trail.getByRole('button').count(),5);
@@ -37,5 +51,7 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  await guideLink.click();
  await page.waitForURL('**/trip#trip-sync');
  await sync.getByLabel('Email',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-sync');
  assert.equal(remoteAuthWrites,0);
+ assert.equal(remoteSyncCalls,0);
 });

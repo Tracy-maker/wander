@@ -1,0 +1,34 @@
+.ww-discovery-trip-dialog {
+ width: min(100% - 2rem, 28rem);
+ max-height: calc(100dvh - 2rem);
+ padding: 1.25rem;
+ border: 1px solid #c8d8ce;
+ border-radius: 1rem;
+ color: #15383d;
+ background: #fff;
+}
+.ww-discovery-trip-dialog::backdrop {background: rgb(12 32 36 / 50%);}
+.ww-discovery-trip-dialog form {display: grid; gap: .75rem;}
+.ww-discovery-trip-dialog h2 {font-size: 1.25rem; font-weight: 750;}
+.ww-discovery-trip-dialog :is(select,button) {min-height: 44px; max-width: 100%;}
+.ww-discovery-trip-dialog select {padding: .5rem; border: 1px solid #b9cec2; border-radius: .5rem;}
+.ww-discovery-trip-actions {display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem;}
+.ww-discovery-trip-actions button {padding: .5rem .75rem; border-radius: .5rem;}
+.ww-discovery-trip-actions button[type=submit] {background: #226864; color: white;}
+.ww-discovery-trip-actions button:disabled {opacity: .55;}
+.ww-discovery-trip-dialog a {text-decoration: underline;}
+
+.ww-discovery-trip-open {
+ display: inline-flex;
+ align-items: center;
+ gap: .4rem;
+ min-height: 44px;
+ padding: .5rem .7rem;
+ border: 1px solid #c8d8ce;
+ border-radius: .5rem;
+ color: #226864;
+ background: #f4f8f4;
+ font-size: .875rem;
+ font-weight: 650;
+}
+.ww-agenda-plan {margin-top: .35rem;}

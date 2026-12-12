@@ -1,0 +1,111 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {readFile}=require('node:fs/promises');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Tests must run against a local server.');
+
+for(const mobile of [false,true])test('My Trip records visits, archives, downloads, and reopens on '+(mobile?'mobile':'desktop'),async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile});
+ page.setDefaultTimeout(8000);
+ await page.route(/^https:\/\/(tile\.openstreetmap\.org|fonts\.googleapis\.com|fonts\.gstatic\.com)\//,r=>r.abort());
+ await page.addInitScript(()=>{
+  if(localStorage.getItem('wander.pip.itineraries.v1'))return;
+  const stop=(id,title,place)=>({id,title,time:'',category:'Sightseeing',estimate:null,...(place?{place}:{})});
+  const place={id:'museum',name:'Osaka Science Museum',latitude:34.6925,longitude:135.492};
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([
+   {id:'life-osaka',destination:'Osaka',name:'Osaka break',source:'manual',currency:'JPY',budget:0,startDate:'2025-11-15',days:[
+    {id:'day-one',day:1,items:[stop('science-one','Osaka Science Museum',place),stop('night-market','Night market')]},
+    {id:'day-two',day:2,items:[stop('science-two','Osaka Science Museum again',place)]},
+   ]},
+   {id:'life-melbourne',destination:'Melbourne',name:'Melbourne break',source:'manual',currency:'AUD',budget:0,startDate:'2025-12-20',days:[{id:'day-three',day:1,items:[]}]},
+  ]));
+ });
+ await page.goto(base+'/trip');
+ const original=await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
+ await page.getByRole('link',{name:/Osaka.*Osaka break/}).click();
+ const lifecycle=page.getByRole('region',{name:'Trip status',exact:true});
+ await lifecycle.getByText('Planning',{exact:true}).waitFor();
+ assert.equal(await page.getByText('Review this day',{exact:true}).count(),0);
+ await lifecycle.getByRole('button',{name:'Start trip'}).click();
+ await page.getByText('Review this day',{exact:true}).click();
+ const museum=page.getByRole('checkbox',{name:'Osaka Science Museum',exact:true});
+ assert.equal(await museum.isChecked(),false);
+ await museum.check();
+ await page.getByRole('textbox',{name:'Day note (optional)'}).fill('Really enjoyed the planetarium.');
+ await page.getByRole('button',{name:'Save day note'}).click();
+ await page.getByRole('button',{name:'Mark day reviewed'}).click();
+ assert.match(await page.getByText('Reviewed · 1 visit recorded').innerText(),/Reviewed/);
+ assert.equal(await page.getByRole('checkbox',{name:'Night market'}).isChecked(),false);
+ await page.getByRole('button',{name:'Next day'}).click();
+ await page.getByText('Previously visited · revisit allowed',{exact:true}).waitFor();
+ await page.getByText('Review this day',{exact:true}).click();
+ assert.equal(await page.getByRole('checkbox',{name:'Osaka Science Museum again',exact:true}).isChecked(),false);
+ await page.getByRole('checkbox',{name:'Osaka Science Museum again',exact:true}).check();
+ await page.reload();
+ await page.getByText('Review this day',{exact:true}).click();
+ assert.equal(await page.getByRole('checkbox',{name:'Osaka Science Museum again',exact:true}).isChecked(),true);
+ await lifecycle.getByRole('button',{name:'End trip'}).click();
+ await lifecycle.getByRole('button',{name:'Cancel'}).click();
+ await lifecycle.getByText('Traveling',{exact:true}).waitFor();
+ await lifecycle.getByRole('button',{name:'End trip'}).click();
+ await lifecycle.getByRole('button',{name:'Finish & archive'}).click();
+ const report=page.getByRole('region',{name:'Trip summary'});
+ await report.getByText('2 visits recorded · 1 planned stop not marked visited',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Add stop',exact:true}).count(),0);
+ await report.getByText('See visits and notes',{exact:true}).click();
+ await report.getByText('Really enjoyed the planetarium.',{exact:false}).waitFor();
+ const pendingDownload=page.waitForEvent('download');
+ await report.getByRole('button',{name:'Download trip summary'}).click();
+ const download=await pendingDownload;
+ assert.equal(download.suggestedFilename(),'Osaka-break-summary.txt');
+ const contents=await readFile(await download.path(),'utf8');
+ assert.match(contents,/Visits recorded: 2/);
+ assert.match(contents,/Dates reviewed: 1/);
+ assert.match(contents,/Really enjoyed the planetarium/);
+ assert.doesNotMatch(contents,/Night market/);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),original);
+ await page.getByRole('link',{name:'All itineraries'}).click();
+ const saved=page.getByRole('region',{name:'Saved itineraries',exact:true});
+ await saved.getByRole('heading',{name:'Melbourne break'}).waitFor();
+ assert.equal(await saved.getByRole('heading',{name:'Osaka break'}).count(),0);
+ await page.getByText('Archived trips (1)',{exact:true}).click();
+ const archive=page.getByRole('region',{name:'Archived itineraries',exact:true});
+ await archive.getByRole('link',{name:/Osaka.*Osaka break/}).click();
+ await lifecycle.getByRole('button',{name:'Reopen trip'}).click();
+ await lifecycle.getByRole('button',{name:'Confirm reopen'}).click();
+ await lifecycle.getByText('Traveling',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Add stop',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Previous day'}).click();
+ await page.getByText('Review this day',{exact:true}).click();
+ assert.equal(await page.getByRole('checkbox',{name:'Osaka Science Museum',exact:true}).isChecked(),true);
+ assert.equal(await page.getByRole('textbox',{name:'Day note (optional)'}).inputValue(),'Really enjoyed the planetarium.');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});
+
+test('destination evening invites optional review and never confirms a future stop',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({timezoneId:'America/Los_Angeles'});
+ page.setDefaultTimeout(8000);
+ // 19:00 in Osaka even though it is still early morning on the device.
+ await page.clock.setFixedTime(new Date('2025-11-15T10:00:00.000Z'));
+ await page.addInitScript(()=>{
+  const items=[{id:'s1',title:'Osaka Castle',time:'',category:'Sightseeing',estimate:null}];
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([
+   {id:'eve-osaka',destination:'Osaka',name:'Osaka break',source:'manual',currency:'JPY',budget:0,startDate:'2025-11-15',days:[
+    {id:'day-one',day:1,items},{id:'day-two',day:2,items:[{...items[0],id:'s2'}]},
+   ]},
+  ]));
+ });
+ await page.goto(base+'/trip/pip/eve-osaka');
+ await page.getByRole('button',{name:'Start trip'}).click();
+ await page.getByText('Where did you go today?',{exact:true}).click();
+ assert.equal(await page.getByRole('checkbox',{name:'Osaka Castle',exact:true}).isChecked(),false);
+ await page.getByRole('button',{name:'Mark day reviewed'}).click();
+ assert.equal(await page.getByRole('checkbox',{name:'Osaka Castle',exact:true}).isChecked(),false);
+ await page.getByRole('button',{name:'Next day'}).click();
+ await page.getByText('Review this day',{exact:true}).click();
+ await page.getByText('When it’s 2025-11-16 or later, you can record the stops you actually visited.',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('checkbox').count(),0);
+});

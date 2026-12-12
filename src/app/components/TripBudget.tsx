@@ -4,8 +4,11 @@ import {BudgetForm} from './ItineraryControls';
 import {itineraryTotals,tripDate,updateItinerary} from '../../utils/pipItinerary.mjs';
 import type {SavedItinerary,EditableActivity} from '../../utils/pipItinerary.mjs';
 import {amountError,CURRENCIES,minorUnits} from '../../utils/tripPlan.mjs';
+import type {Expense} from '../../utils/tripPlan.mjs';
+import TripSpendComparison from './TripSpendComparison';
 import {destinationCountry,exactDestinationCity} from '../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
+import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 import {editTripStop} from '../../utils/itineraryEditor.mjs';
 
 function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:EditableActivity}){
@@ -33,10 +36,11 @@ function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:
  </form>;
 }
 
-export default function TripBudget({plans,requestedPlan}: {plans:SavedItinerary[];requestedPlan:string}){
+export default function TripBudget({plans,requestedPlan,expenses,comparisonCurrency}: {plans:SavedItinerary[];requestedPlan:string;expenses:Expense[];comparisonCurrency:string}){
  const [id,setId]=useState(requestedPlan),[currencyStatus,setCurrencyStatus]=useState('');
  useEffect(()=>{setId(requestedPlan);setCurrencyStatus('');},[requestedPlan]);
  const selected=plans.find(plan=>plan.id===id),totals=selected?itineraryTotals(selected):null;
+ const archived=selected?readTripLifecycle(selected.id).stage==='finished':false;
  const hasEstimates=Boolean(selected?.days.some(day=>day.items.some(stop=>stop.estimate!==null)));
  const display=(n:number)=>selected?.currency+' '+n.toLocaleString(undefined,{maximumFractionDigits:4});
  if(!plans.length)return null;
@@ -48,7 +52,7 @@ export default function TripBudget({plans,requestedPlan}: {plans:SavedItinerary[
   </div>
   {selected&&totals&&<div className="ww-trip-budget-body" key={selected.id}>
    <p><strong>{selected.name}</strong> · {selected.destination} · {selected.currency} <Link to={'/trip/pip/'+encodeURIComponent(selected.id)}>Open itinerary</Link></p>
-   {!hasEstimates&&selected.budget===0&&<label>Plan currency <select aria-label="Plan currency" value={selected.currency} onChange={event=>{
+   {!archived&&!hasEstimates&&selected.budget===0&&<label>Plan currency <select aria-label="Plan currency" value={selected.currency} onChange={event=>{
     const currency=event.target.value;
     if(!CURRENCIES.includes(currency))return;
     try{updateItinerary(localStorage,selected.id,latest=>{
@@ -57,11 +61,13 @@ export default function TripBudget({plans,requestedPlan}: {plans:SavedItinerary[
     });setCurrencyStatus('Plan currency saved.');}catch{setCurrencyStatus('Could not change the plan currency. Saved values are unchanged.');}
    }}>{Array.from(new Set([selected.currency,...CURRENCIES])).map(code=><option key={code}>{code}</option>)}</select><small>Available before you add a budget or estimates.</small></label>}
    {currencyStatus&&<p role="status" className="ww-small">{currencyStatus}</p>}
-   <BudgetForm key={selected.id+':'+selected.currency} budget={selected.budget} currency={selected.currency}
-    onSave={budget=>{updateItinerary(localStorage,selected.id,latest=>{if(latest.currency!==selected.currency)throw Error('Trip currency changed.');return {budget};});}}/>
+   {archived?<p className="ww-small">Archived planned budget: {selected.budget?display(selected.budget):'not set'}. Reopen this itinerary to edit planning estimates.</p>:<BudgetForm key={selected.id+':'+selected.currency} budget={selected.budget} currency={selected.currency}
+    onSave={budget=>{updateItinerary(localStorage,selected.id,latest=>{if(latest.currency!==selected.currency)throw Error('Trip currency changed.');return {budget};});}}/>}
    {hasEstimates?<p>Estimated costs: <strong>{display(totals.estimated)}</strong>. {selected.budget>0&&<>{totals.remaining<0?'Over plan budget by':totals.unknown?'Budget after known estimates':'Estimated budget remaining'}: <strong>{display(Math.abs(totals.remaining))}</strong>. </>}
     {totals.unknown>0&&<small>{totals.unknown} {totals.unknown===1?'stop has':'stops have'} no estimate yet.</small>}</p>:<p className="ww-small">No stop costs estimated yet.</p>}
-   {selected.days.some(day=>day.items.length>0)&&<details>
+   <Link to="/currency" state={{budgetReference:{from:selected.currency,to:comparisonCurrency&&comparisonCurrency!==selected.currency?comparisonCurrency:selected.currency==='USD'?'AUD':'USD',amount:selected.budget||100}}}>Check a reference exchange rate</Link>
+   <TripSpendComparison plan={selected} expenses={expenses}/>
+   {!archived&&selected.days.some(day=>day.items.length>0)&&<details>
     <summary>Stop cost estimates (optional)</summary>
     {selected.days.filter(day=>day.items.length>0).map(day=><section key={day.id}><h3>Day {day.day}</h3>
      {day.items.map(stop=><StopEstimate key={stop.id+':'+selected.currency} plan={selected} dayId={day.id} stop={stop}/>)}

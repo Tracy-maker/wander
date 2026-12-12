@@ -1,0 +1,22 @@
+# Your WanderWhiz data
+
+## Plan without an account
+
+Your trips, favorites and expense records stay in this browser by default. Clearing this site's browser data also clears its local copies; only do this after saving any itinerary you want to keep. That does not remove synced copies or downloaded files. Signing out of sync does not clear local trip copies from a shared device.
+
+## Choose which trips to copy
+
+My Trip offers optional email sign-in. After verifying your email, select a trip and confirm **Sync this trip**. Signing in by itself does not upload your plans. The selected itinerary snapshot can include its trip name, destination, dates, stops, notes and planned budget. It does not include your favorites collection, spending ledger or Pip messages.
+
+On another device, sign in with the same verified email and choose **Copy to this device**. This is a manual copy, not automatic two-way syncing. It can replace the local copy of that trip after confirmation. An earlier copy stays on any other device until you remove it there.
+
+## Keep or remove a copy
+
+- **Read offline:** Download an itinerary from the trip page. The file can contain your dates, stops and notes; share it only with people you intend to have those details. It is a read-only copy, not an importable backup for expenses or favorites.
+- **Remove a synced copy:** In My Trip, sign in to trip sync if you are signed out, find the trip in **In your account**, and choose **Remove cloud copy**. This does not delete local or downloaded copies.
+- **Remove a device copy:** Open that trip under My Trip and choose **Delete plan** in its settings, or remove the relevant expense or favorite in its own view. Downloaded files can be deleted where you saved them.
+- **Current limits:** There is no self-service account deletion screen or complete export/restore for favorites or spending. Removing a trip copy does not close your sign-in account. Favorites and spending are not offered as cross-device sync options.
+
+## When you use connected tools
+
+Explore, maps, weather, events, exchange rates and Pip need network services. For example, destination or place searches may be sent to providers to look them up, and what you send to Pip may be processed by the assistant's configured provider. Do not enter passwords, payment details or private booking references. Sharing browser location is optional; use the manual city search when you prefer.

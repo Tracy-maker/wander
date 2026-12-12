@@ -118,7 +118,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
  const discuss=(kind: SyncKind,id: string)=>setAction({kind,id,revision:mine!.revision});
  return <section className="ww-panel ww-trip-panel" aria-label="Trip sync">
   <h2>Sync trips across devices</h2>
-  <p className="ww-small">Optional. Only the trips you choose are synced. Chats, favorites and spending stay on this device.</p>
+  <p className="ww-small">Optional. Only the trips you choose are synced. Trip sync does not copy chats, favorites or expenses.</p>
   {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} onClick={()=>setMode('sign-in')}>Sign in to sync</button>:
    <form className="ww-trip-form" onSubmit={login}>
     <label>Email <input type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
