@@ -62,3 +62,5 @@
 .ww-trip-day-favorites details{margin-top:6px}
 
 .ww-trip-day-ledger{margin:2px 0 0;font-size:13px}.ww-trip-day-ledger a{text-underline-offset:2px}
+
+.ww-itinerary-backbar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:12px}.ww-itinerary-backbar a{min-height:44px;display:inline-flex;align-items:center}.ww-itinerary-backbar .ww-link-button{font-size:.9rem}

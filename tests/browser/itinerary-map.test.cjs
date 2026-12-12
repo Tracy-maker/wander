@@ -49,6 +49,8 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
   }
   await page.setViewportSize({width:390,height:844});
   await page.goto(base+'/trip/pip/manual');
+  await page.getByRole('heading',{name:'Day 2 · 2027-04-11',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Previous day',exact:true}).click();
   await page.getByRole('button',{name:'Map',exact:true}).click();
   const pin=page.locator('.ww-itinerary-pin').first();
   await pin.waitFor();

@@ -58,3 +58,23 @@ test('confirmed Pip places save to favorites and removal can leave them there',a
  assert.equal(records.saved.length,0);
  assert.equal(records.trips.find(x=>x.id==='old').days[0].items[0].place.id,'tokyo-temple');
 });
+
+test('one save pins an exact local favorite but keeps unmatched and ambiguous stops in the itinerary',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:390,height:844}});p.setDefaultTimeout(8000);
+ const draft={destination:'Tokyo',currency:'JPY',budget:10000,days:[{items:['Sensō-ji Temple','Riverside café','Sumida River stroll'].map(title=>({title,time:'',estimate:null}))}]};
+ await p.addInitScript(()=>{
+  const raw=[['temple','Sensō-ji Temple',35.7148,139.7967],['foreign','Sensō-ji Temple',-37.81,144.96],['cafe-a','Riverside café',35.70,139.74],['cafe-b','Riverside café',35.73,139.77]];
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,saved:raw.map(([id,name,latitude,longitude])=>({id,name,latitude,longitude,kind:'attraction'}))}));
+ });
+ await p.route('**/api/travel-agent',r=>r.fulfill({json:{answer:'Your Tokyo draft.',itinerary:draft}}));
+ await p.goto(base+'/trip');
+ await b(p,'Ask Pip to plan').click();
+ const pip=p.getByRole('complementary',{name:'Pip travel assistant'});
+ await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).fill('Plan a trip to Tokyo');
+ await b(pip,'Send').click();
+ await b(pip,'Save itinerary').click();
+ const result=await p.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items);
+ assert.equal(result.length,3);
+ assert.deepEqual(result.map(stop=>stop.place?.id??null),['temple',null,null]);
+});

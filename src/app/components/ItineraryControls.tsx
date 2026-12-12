@@ -163,12 +163,12 @@ export function BudgetForm({budget,currency,onSave}: {budget: number; currency: 
  const [error,setError]=useState('');
  return <form className="ww-trip-inline ww-trip-form" aria-label="Edit planned budget" onSubmit={event=>{
   event.preventDefault();
-  const value=String(new FormData(event.currentTarget).get('budget')??'').trim(),issue=amountError(value,currency);
+  const value=String(new FormData(event.currentTarget).get('budget')??'').trim(),issue=value?amountError(value,currency,true):'';
   if(issue){setError(issue);return;}
   setError('');
-  onSave(minorUnits(value,currency)!/10**currencyDecimals(currency));
+  onSave(value?minorUnits(value,currency)!/10**currencyDecimals(currency):0);
  }}>
-  <label>Planned budget ({currency}) <input name="budget" inputMode="decimal" maxLength={15} required defaultValue={budget} onChange={()=>setError('')}/></label>
+  <label>Planned budget ({currency}) <input name="budget" inputMode="decimal" maxLength={15} placeholder="Not set" defaultValue={budget||''} onChange={()=>setError('')}/></label>
   <p className="ww-small">Changing the plan budget does not change actual spending recorded in My Trip.</p>
   {error&&<p role="alert">{error}</p>}
   <div className="ww-trip-actions"><button type="submit">Save planned budget</button></div>

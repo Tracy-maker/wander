@@ -42,3 +42,6 @@
 .ww-trip-plan-nav a[aria-current=page]{font-weight:750;color:var(--ww-dark);text-decoration:underline}
 .ww-trip-overview .ww-calendar-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ww-trip-detail-page .ww-chips button[aria-pressed=false]{background:#fff;color:var(--ww-teal);border:1px solid var(--ww-line)}
+
+.ww-saved-trips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin-bottom:15px}.ww-saved-trip{display:grid;align-content:space-between;justify-items:start;gap:13px}.ww-saved-trip h3{font-size:1.1rem;margin:4px 0 0;overflow-wrap:anywhere}.ww-saved-trip p{margin:0}.ww-saved-trip .ww-secondary{min-height:44px;display:inline-flex;align-items:center}
+.ww-spending-currency{margin-bottom:12px}.ww-spending-limit-title{margin-top:20px}

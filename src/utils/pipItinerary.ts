@@ -44,6 +44,7 @@ type RawTrip = Partial<Record<keyof ItineraryDraft | 'id' | 'createdAt', unknown
 export const itineraryKey='wander.pip.itineraries.v1';
 export const itinerariesChanged='wander:itineraries-changed';
 export const MAX_TRIP_DAYS=90;
+export const DEVICE_TRIP_LIMIT=12;
 export const MAX_DAY_STOPS=60;
 export const MAX_TRIP_STOPS=400;
 
@@ -67,7 +68,7 @@ export function newItineraryItemId(){
 function normalize(value: unknown,{editable=false,allowConfirmedPlaces=false}={}){
  const p=value as RawTrip | null | undefined;
  const maxDays=editable?MAX_TRIP_DAYS:14,maxStops=editable?MAX_DAY_STOPS:12;
- if(!p||typeof p.destination!=='string'||!p.destination.trim()||typeof p.budget!=='number'||!Number.isFinite(p.budget)||p.budget<=0||
+ if(!p||typeof p.destination!=='string'||!p.destination.trim()||typeof p.budget!=='number'||!Number.isFinite(p.budget)||(editable?p.budget<0:p.budget<=0)||
     typeof p.currency!=='string'||!/^[A-Z]{3}$/.test(p.currency)||!Array.isArray(p.days)||p.days.length<1||p.days.length>maxDays)throw Error('Invalid itinerary');
  const startDate=validDate(p.startDate)?p.startDate:localDate();
  if(editable&&!validDate(tripDate(startDate,p.days.length-1)))throw Error('Choose an earlier start date so every day has a date.');
@@ -134,7 +135,7 @@ function writeItineraries(storage: WriteStorage,rows: unknown[]){
 }
 export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | EditableItinerary,{allowConfirmedPlaces=false}={}): SavedItinerary {
  const rows=storedRows(storage);
- if(readableRows(rows).length>=3)throw Error('You have three saved trips. Delete one before creating another.');
+ if(readableRows(rows).length>=DEVICE_TRIP_LIMIT)throw Error('This device has reached its '+DEVICE_TRIP_LIMIT+' saved-trip limit. Your existing trips are unchanged.');
  const strictDraft=draft.source==='manual'?draft:validateItinerary(draft,{allowConfirmedPlaces});
  const {conversation: _privateConversation,...clean}=validateEditableItinerary(strictDraft,{allowConfirmedPlaces});
  const plan={...clean,id:newItineraryItemId(),createdAt:new Date().toISOString()};
@@ -164,10 +165,10 @@ export function updateItinerary(storage: WriteStorage,id: string,patch: Itinerar
  writeItineraries(storage,rows);
  return {...next,conversation:old.conversation};
 }
-export function copyItineraryToDevice(storage: WriteStorage,trip: PortableItinerary,limit=3){
+export function copyItineraryToDevice(storage: WriteStorage,trip: PortableItinerary,limit=DEVICE_TRIP_LIMIT){
  const rows=storedRows(storage),readable=readableRows(rows);
  const old=readable.find(({plan})=>plan.id===trip.id);
- if(!old&&readable.length>=limit)throw Error('This device already has three saved trips. Remove one before copying a trip here.');
+ if(!old&&readable.length>=limit)throw Error('This device has reached its '+limit+' saved-trip limit. Your existing trips are unchanged.');
  if(old){
   rows[old.index]={...trip,...(Object.prototype.hasOwnProperty.call(old.raw,'conversation')?{conversation:old.raw.conversation}:{})};
  }else rows.unshift(trip);

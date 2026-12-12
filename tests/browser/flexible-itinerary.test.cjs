@@ -122,9 +122,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  assert.equal(raw.ledger.expenses[0].amount,2250);
 
  await p.reload();
- await heading(p,'Day 1 · 2027-04-26').waitFor();
- await p.getByText(/No stops planned/).waitFor();
- await button(p,'Next day').click();
+ await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.equal(await stops(p).count(),11);
  await p.getByText('Plan settings',{exact:true}).click();
  assert.equal(await p.getByLabel('Planned budget (AUD)',{exact:true}).inputValue(),'720');
@@ -310,7 +308,6 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await p.getByRole('button',{name:'Save travel notes',exact:true}).click();
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].transport,itineraryKey),'');
  await p.getByText('Plan settings',{exact:true}).click();
- await button(p,'Next day').click();
  await heading(p,'Day 2 · 2027-06-21').waitFor();
  assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
  await button(p,'Choose city to explore').click();
