@@ -33,6 +33,11 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  const museum=page.getByRole('checkbox',{name:'Osaka Science Museum',exact:true});
  assert.equal(await museum.isChecked(),false);
  await museum.check();
+ const dayTitle=page.getByRole('textbox',{name:'Note title (optional)'});
+ assert.equal(await dayTitle.getAttribute('maxlength'),'40');
+ await page.getByText('0 / 40 characters',{exact:true}).waitFor();
+ await dayTitle.fill('Museum day');
+ await page.getByText('10 / 40 characters',{exact:true}).waitFor();
  const dayNote=page.getByRole('textbox',{name:'Day note (optional)'});
  assert.equal(await dayNote.getAttribute('maxlength'),'300');
  await page.getByText('0 / 300 characters',{exact:true}).waitFor();
@@ -61,6 +66,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  assert.equal(await page.getByRole('button',{name:'Add stop',exact:true}).count(),0);
  await report.getByText('See visits and notes',{exact:true}).click();
  await report.getByText('Really enjoyed the planetarium.',{exact:false}).waitFor();
+ await report.getByText('Museum day',{exact:true}).waitFor();
  const pendingDownload=page.waitForEvent('download');
  await report.getByRole('button',{name:'Download trip summary'}).click();
  const download=await pendingDownload;
@@ -68,7 +74,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  const contents=await readFile(await download.path(),'utf8');
  assert.match(contents,/Visits recorded: 2/);
  assert.match(contents,/Dates reviewed: 1/);
- assert.match(contents,/Really enjoyed the planetarium/);
+ assert.match(contents,/Museum day.*Really enjoyed the planetarium/);
  assert.doesNotMatch(contents,/Night market/);
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),original);
  await page.getByRole('link',{name:'All itineraries'}).click();
@@ -85,6 +91,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await page.getByRole('button',{name:'Previous day'}).click();
  await page.getByText('Review this day',{exact:true}).click();
  assert.equal(await page.getByRole('checkbox',{name:'Osaka Science Museum',exact:true}).isChecked(),true);
+ assert.equal(await dayTitle.inputValue(),'Museum day');
  assert.equal(await page.getByRole('textbox',{name:'Day note (optional)'}).inputValue(),'Really enjoyed the planetarium.');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });

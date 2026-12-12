@@ -2,7 +2,7 @@ import {localDate,MAX_TRIP_DAYS,MAX_TRIP_STOPS,validDate} from './pipItinerary.m
 
 export type TripStage='planning'|'traveling'|'finished';
 export type Visit={id:string;title:string;date:string;placeId?:string};
-export type DayNote={date:string;text:string};
+export type DayNote={date:string;text:string;title?:string};
 export type TripReport={from:string;to:string;days:number;planned:number;unconfirmed:number};
 export type TripLifecycle={
  stage:TripStage;
@@ -18,6 +18,7 @@ export const lifecycleEvent='wander-trip-lifecycle-changed';
 export const lifecycleKey=(id:string)=>lifecycleKeyPrefix+encodeURIComponent(id);
 export const tripStageName:Record<TripStage,string>={planning:'Planning',traveling:'Traveling',finished:'Finished · Archived'};
 export const dailyNoteLimit=300;
+export const dailyNoteTitleLimit=40;
 const emptyLifecycle=():TripLifecycle=>({stage:'planning',visits:[],notes:[],reviewedDates:[],finishedOn:'',report:null});
 const object=(value:unknown):Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const text=(value:unknown,length:number)=>typeof value==='string'?value.trim().slice(0,length):'';
@@ -40,8 +41,8 @@ export function normalizeTripLifecycle(value:unknown):TripLifecycle{
   if(id&&title&&visitDate)visits.set(id,{id,title,date:visitDate,...(placeId?{placeId}:{})});
  }
  if(Array.isArray(row.notes))for(const item of row.notes.slice(0,300)){
-  const n=object(item),noteDate=date(n.date),body=text(n.text,dailyNoteLimit);
-  if(noteDate&&body)notes.set(noteDate,{date:noteDate,text:body});
+  const n=object(item),noteDate=date(n.date),body=text(n.text,dailyNoteLimit),title=text(n.title,dailyNoteTitleLimit);
+  if(noteDate&&(body||title))notes.set(noteDate,{date:noteDate,text:body,...(title?{title}:{})});
  }
  const reviewedDates=Array.isArray(row.reviewedDates)?[...new Set(row.reviewedDates.slice(0,300).map(date).filter(Boolean))].sort():[];
  return {stage,visits:[...visits.values()],notes:[...notes.values()],reviewedDates,finishedOn:stage==='finished'?finishedOn:'',report:stage==='finished'?report:null};
@@ -102,6 +103,6 @@ export function buildTripReport(name:string,destination:string,life:TripLifecycl
   name,'Trip summary · '+destination,from+' to '+to,'Finished on: '+life.finishedOn,'',
   'Planned days: '+days,'Dates reviewed: '+life.reviewedDates.length,'Planned stops: '+planned,'Visits recorded: '+visits.length,'Planned stops not marked visited: '+unconfirmed,'',
   'Recorded visits:',...(visits.length?visits.map(item=>item.date+' · '+item.title):['No visits recorded.']),'',
-  'Daily notes:',...(notes.length?notes.map(item=>item.date+' · '+item.text):['No notes recorded.']),
+  'Daily notes:',...(notes.length?notes.map(item=>[item.date,item.title,item.text].filter(Boolean).join(' · ')):['No notes recorded.']),
  ].join('\n');
 }

@@ -2,7 +2,7 @@ import {useEffect,useId,useState} from 'react';
 import {Link} from 'react-router-dom';
 import type {EditableDay,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {
- buildTripReport,dailyNoteLimit,lifecycleEvent,lifecycleKey,lifecycleKeyPrefix,readTripLifecycle,setStopVisited,
+ buildTripReport,dailyNoteLimit,dailyNoteTitleLimit,lifecycleEvent,lifecycleKey,lifecycleKeyPrefix,readTripLifecycle,setStopVisited,
  setTripDayNote,setTripDayReviewed,tripStageName,writeTripLifecycle,
 } from '../../utils/tripLifecycle.mjs';
 import type {TripLifecycle as Lifecycle} from '../../utils/tripLifecycle.mjs';
@@ -82,7 +82,7 @@ export function TripLifecyclePanel({plan,life,onStart,onFinish,onReopen,feedback
     <h4>Recorded visits</h4>
     {life.visits.length>0?<ul>{[...life.visits].sort((a,b)=>a.date.localeCompare(b.date)).map(visit=><li key={visit.id}><time>{visit.date}</time> · {visit.title}</li>)}</ul>:<p>No visits recorded.</p>}
     <h4>Daily notes</h4>
-    {life.notes.length>0?<ul>{[...life.notes].sort((a,b)=>a.date.localeCompare(b.date)).map(note=><li key={note.date}><time>{note.date}</time> · {note.text}</li>)}</ul>:<p>No notes recorded.</p>}
+    {life.notes.length>0?<ul>{[...life.notes].sort((a,b)=>a.date.localeCompare(b.date)).map(note=><li key={note.date}><time>{note.date}</time>{note.title&&<> · <strong>{note.title}</strong></>}{note.text&&<> · {note.text}</>}</li>)}</ul>:<p>No notes recorded.</p>}
    </details>
    <div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={download}>Download trip summary</button>
     <Link to={'/trip?plan='+encodeURIComponent(plan.id)+'#trip-budget'}>See linked trip spending</Link></div>
@@ -94,10 +94,12 @@ export function TripLifecyclePanel({plan,life,onStart,onFinish,onReopen,feedback
 export function TripDayReview({active,date,allowReview,showEveningPrompt,life,change}:{
  active:EditableDay;date:string;allowReview:boolean;showEveningPrompt:boolean;life:Lifecycle;change:Change;
 }){
- const currentNote=life.notes.find(note=>note.date===date)?.text||'';
+ const savedNote=life.notes.find(note=>note.date===date);
+ const currentNote=savedNote?.text||'',currentTitle=savedNote?.title||'';
  const [draft,setDraft]=useState(currentNote),[status,setStatus]=useState('');
- const noteHelp=useId(),noteCount=useId();
- useEffect(()=>{setDraft(currentNote);},[currentNote]);
+ const [title,setTitle]=useState(currentTitle);
+ const noteHelp=useId(),noteCount=useId(),titleCount=useId();
+ useEffect(()=>{setDraft(currentNote);setTitle(currentTitle);},[currentNote,currentTitle]);
  const visits=life.visits.filter(visit=>visit.date===date);
  const missingVisits=visits.filter(visit=>!active.items.some(stop=>stop.id===visit.id));
  const reviewed=life.reviewedDates.includes(date);
@@ -125,15 +127,17 @@ export function TripDayReview({active,date,allowReview,showEveningPrompt,life,ch
    <p className="ww-small">Only checked stops count as visited. You can still plan to visit the same place again.</p>
    <form onSubmit={event=>{
     event.preventDefault();
-    if(change(old=>setTripDayNote(old,{date,text:draft}),''))setStatus('Day note saved.');
+    if(change(old=>setTripDayNote(old,{date,text:draft,title}),''))setStatus('Day note saved.');
     else setStatus('Could not save this change.');
    }}>
+    <label>Note title (optional)<input type="text" aria-describedby={titleCount} maxLength={dailyNoteTitleLimit} value={title} onChange={event=>{setTitle(event.target.value);setStatus('');}} placeholder="e.g. A rainy afternoon"/></label>
+    <div className="ww-day-note-hint ww-small"><span id={titleCount}>{title.length} / {dailyNoteTitleLimit} characters</span></div>
     <label>Day note (optional)<textarea aria-describedby={noteHelp+' '+noteCount} maxLength={dailyNoteLimit} value={draft} onChange={event=>{setDraft(event.target.value);setStatus('');}} rows={2}/></label>
     <div className="ww-day-note-hint ww-small">
      <span id={noteHelp}>A line or two about today is enough.</span>
      <span id={noteCount}>{draft.length} / {dailyNoteLimit} characters</span>
     </div>
-    <button type="submit" className="ww-secondary" disabled={draft.trim()===currentNote}>Save day note</button>
+    <button type="submit" className="ww-secondary" disabled={draft.trim()===currentNote&&title.trim()===currentTitle}>Save day note</button>
    </form>
    <button type="button" className="ww-secondary" onClick={()=>{
     if(change(old=>setTripDayReviewed(old,date,!reviewed),''))setStatus(reviewed?'Day review reopened.':'Day marked reviewed.');

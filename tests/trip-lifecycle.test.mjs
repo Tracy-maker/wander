@@ -74,3 +74,13 @@ test('evening review is based on the destination date, with a device fallback',(
  assert.deepEqual(tripReviewClock('Pacific/Honolulu',now),{today:'2026-12-11',evening:true});
  assert.deepEqual(tripReviewClock('Bad/Zone',now),tripReviewClock(undefined,now));
 });
+
+
+test('optional short day-note titles are backward compatible and bounded',()=>{
+ const date='2026-12-13';
+ const active=normalizeTripLifecycle({stage:'traveling',notes:[{date,text:'A note from an older version.'}]});
+ assert.deepEqual(active.notes,[{date,text:'A note from an older version.'}]);
+ const titled=setTripDayNote(active,{date,title:'A'.repeat(80),text:'B'.repeat(380)});
+ assert.deepEqual(titled.notes,[{date,title:'A'.repeat(40),text:'B'.repeat(300)}]);
+ assert.deepEqual(setTripDayNote(titled,{date,title:' ',text:' '}).notes,[]);
+});
