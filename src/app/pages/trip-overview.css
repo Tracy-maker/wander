@@ -47,3 +47,6 @@
 .ww-trip-calendar-column>.ww-trip-day-matches{margin-top:0;border:1px solid var(--ww-line);border-radius:12px;background:#fff;padding:12px}
 
 @media(max-width:520px){.ww-trip-section-nav a{flex-direction:column;text-align:center;font-size:.78rem;padding:8px 3px;gap:4px;line-height:1.15;min-height:56px}.ww-trip-section-nav svg{width:15px;height:15px}}
+
+.ww-spending-currency-reminder{margin-top:12px;border-color:#9fbbb0;background:#f0f6ef}.ww-spending-currency-reminder h3{font-size:1rem;font-weight:750}.ww-spending-currency-reminder p{margin:.45rem 0}
+dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-height:calc(100% - 36px);margin:auto;overflow:auto;padding:18px 20px;color:var(--ww-ink)}.ww-spending-currency-reminder::backdrop{background:#142d2b80}.ww-spending-currency-reminder button{min-height:44px;margin-top:5px}

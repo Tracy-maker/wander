@@ -4,7 +4,8 @@ import {BudgetForm} from './ItineraryControls';
 import {itineraryTotals,tripDate,updateItinerary} from '../../utils/pipItinerary.mjs';
 import type {SavedItinerary,EditableActivity} from '../../utils/pipItinerary.mjs';
 import {amountError,CURRENCIES,minorUnits} from '../../utils/tripPlan.mjs';
-import {currencyDecimals} from '../../utils/tripCurrency.mjs';
+import {destinationCountry,exactDestinationCity} from '../../utils/itineraryDestination';
+import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
 import {editTripStop} from '../../utils/itineraryEditor.mjs';
 
 function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:EditableActivity}){
@@ -70,8 +71,23 @@ export default function TripBudget({plans,requestedPlan}: {plans:SavedItinerary[
  </section>;
 }
 
+const tripsOnDay=(plans:SavedItinerary[],date:string)=>plans.filter(plan=>date>=plan.startDate&&date<=tripDate(plan.startDate,plan.days.length-1));
+const regionCountries:Record<string,string>={bali:'ID',denpasar:'ID','seminyak':'ID',ubud:'ID','巴厘岛':'ID','峇里島':'ID'};
+export function expenseDayCurrencies(plans:SavedItinerary[],date:string){
+ const byCurrency=new Map<string,string[]>();
+ for(const plan of tripsOnDay(plans,date)){
+  const country=exactDestinationCity(plan.destination)?.country||destinationCountry(plan.destination)||regionCountries[plan.destination.split(',')[0].trim().toLowerCase()];
+  const code=currencyForCountry(country);
+  if(!code||!CURRENCIES.includes(code))continue;
+  const names=byCurrency.get(code)||[];
+  if(!names.includes(plan.destination))names.push(plan.destination);
+  byCurrency.set(code,names);
+ }
+ return [...byCurrency].map(([code,names])=>({code,names}));
+}
+
 export function TripDayLinks({plans,selectedDate}:{plans:SavedItinerary[];selectedDate:string}){
- const covering=plans.filter(plan=>selectedDate>=plan.startDate&&selectedDate<=tripDate(plan.startDate,plan.days.length-1));
+ const covering=tripsOnDay(plans,selectedDate);
  if(!covering.length)return null;
  return <aside className="ww-trip-day-matches" aria-label="Itineraries on the selected date">
   <h3>Itineraries on {selectedDate}</h3><ul>{covering.map(plan=><li key={plan.id}><Link to={'/trip/pip/'+encodeURIComponent(plan.id)+'?date='+encodeURIComponent(selectedDate)}>{plan.name} · {plan.destination}</Link></li>)}</ul>
