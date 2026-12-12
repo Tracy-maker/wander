@@ -57,7 +57,7 @@ function ItineraryWorkspace({id}: {id: string}){
   ...validateEditableItinerary({...demo,name:'Sydney Seafood Adventure',startDate:localDate(),accommodation:'Sydney CBD (sample)',transport:'Walking and public transport (sample)'}),id:'preview',
  }]:readItineraries());
  const exploreDayKey='wander.trip.explore-day.v1.'+id;
- const [selectedDay,setSelectedDay]=useState(()=>{try{return preview?'':sessionStorage.getItem(exploreDayKey)||'';}catch{return '';}});
+ const [selectedDay,setSelectedDay]=useState(()=>{try{return preview?'':localStorage.getItem(exploreDayKey)||sessionStorage.getItem(exploreDayKey)||'';}catch{return '';}});
  const cityKey='wander.trip.map-city.v1.'+id;
  const [choice,setChoice]=useState<{destination:string;city:EventCity|null}|null>(()=>{
   if(preview)return null;
@@ -95,7 +95,8 @@ function ItineraryWorkspace({id}: {id: string}){
  const removalPlace=editor?.kind==='removeStop'?editor.stop.place:undefined;
  const removalFavorite=removalPlace?trip.saved.find(row=>favoriteMatchesPlace(row,removalPlace)):undefined;
 
- function rememberExploreDay(){try{if(!preview)sessionStorage.setItem(exploreDayKey,active.id);}catch{/* Stay usable without storage. */}}
+ function rememberDay(dayId:string){try{if(!preview)localStorage.setItem(exploreDayKey,dayId);}catch{/* Stay usable without storage. */}}
+ function rememberExploreDay(){rememberDay(active.id);}
  const exploreLink=mapCity?publicExploreLink({...mapCity,label:mapCity.name}):null;
  const exploreAction=(label:string)=>preview?null:exploreLink?
   <Link to={exploreLink} onClick={rememberExploreDay} className="ww-trip-explore-link">{label}</Link>:
@@ -106,7 +107,7 @@ function ItineraryWorkspace({id}: {id: string}){
  }};
 
  function openDay(nextId: string){
-  setSelectedDay(nextId);setEditor(null);setError('');setMessage('');
+  rememberDay(nextId);setSelectedDay(nextId);setEditor(null);setError('');setMessage('');
  }
  function selectDay(index: number){
   const next=plan?.days[index];
@@ -126,7 +127,7 @@ function ItineraryWorkspace({id}: {id: string}){
  function changeDays(transform: (days: EditableDay[])=>EditableDay[],feedback: string,nextFocus?: (next: SavedItinerary)=>string){
   const next=update(old=>({days:transform(old.days)}),feedback);
   if(!next)return false;
-  if(nextFocus)setSelectedDay(nextFocus(next));
+  if(nextFocus){const nextId=nextFocus(next);rememberDay(nextId);setSelectedDay(nextId);}
   setEditor(null);
   window.requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}));
   return true;
@@ -172,6 +173,7 @@ function ItineraryWorkspace({id}: {id: string}){
   try{
    if(preview){navigate('/trip');return;}
    deleteItinerary(window.localStorage,id);
+   try{localStorage.removeItem(exploreDayKey);}catch{/* Do not block removal over navigation metadata. */}
    const other=readItineraries()[0];
    navigate(other?'/trip/pip/'+encodeURIComponent(other.id):'/trip',{replace:true});
   }catch(e){setError(e instanceof Error?e.message:'Could not delete this trip.');}
@@ -182,12 +184,12 @@ function ItineraryWorkspace({id}: {id: string}){
  function cancelEditor(){setEditor(null);setError('');}
  const selectOptions=plan.days.flatMap((d,index)=>d.id===active.id?[]:[{id:d.id,label:'Day '+(index+1)+' · '+dates[index]}]);
  return <main className="ww-page ww-trip-detail-page"><div className="ww-shell">
-  <Link to="/trip">← My Trip</Link>
+  <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All itineraries</Link>{!preview&&<Link to="/trip#trip-starter" state={{fromPlan:id}} className="ww-link-button">Create a trip</Link>}</nav>
   <header className="ww-heading"><div>
    <span className="ww-kicker">PLANNED ITINERARY</span>
    <h1>Trip plan</h1>
    <p><strong>Destination:</strong> {mapCity?.name||plan.destination}</p>
-   <p>{preview?'Sample data only. Edits are not saved.':plan.name+' · '+plans.length+'/3 saved plans'}</p>
+   <p>{preview?'Sample data only. Edits are not saved.':plan.name+' · '+plan.days.length+(plan.days.length===1?' day':' days')}</p>
    {!preview&&<div className="mt-3">
     <button type="button" className="ww-link-button" onClick={saveOffline}>Download offline itinerary</button>
     {downloadNote&&<p role="status" className="ww-small mt-2">{downloadNote}</p>}
@@ -229,7 +231,7 @@ function ItineraryWorkspace({id}: {id: string}){
      <ul>{places.slice(0,4).map(renderSavedPlace)}</ul>
      {places.length>4&&<details><summary>Show all {places.length} saved places</summary><ul>{places.slice(4).map(renderSavedPlace)}</ul></details>}
     </>:<><p>{mapCity?'No saved places near '+mapCity.name+'. Browse Explore and save a place to see it here.':'Choose the city you want to visit. Your current location won’t change this itinerary.'}</p>
-     {editor?.kind!=='explore'&&exploreAction(mapCity?'Find places to save in '+mapCity.name:'Choose city to explore')}
+     {editor?.kind!=='explore'&&exploreAction(mapCity?'Explore '+mapCity.name:'Choose city to explore')}
     </>}
    </section>}
    {error&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
@@ -296,7 +298,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <label>Plan name <input value={plan.name} maxLength={100} onChange={event=>update({name:event.target.value})}/><small>A nickname only. It does not change the trip destination.</small></label>
    <label>Start date <input type="date" value={plan.startDate} onChange={event=>{if(event.target.value)update({startDate:event.target.value},'Start date updated.');}}/></label>
    <BudgetForm budget={plan.budget} currency={plan.currency} onSave={budget=>update({budget},'Planned budget updated.')}/>
-   {hasPlanEstimates&&<p className="ww-small">Estimated costs: {money(totals.estimated)}. {totals.unknown?'Budget after known estimates':'Budget after estimates'}: {money(totals.remaining)}.</p>}
+   {hasPlanEstimates&&<p className="ww-small">Estimated costs: {money(totals.estimated)}. {plan.budget>0&&<>{totals.unknown?'Budget after known estimates':'Budget after estimates'}: {money(totals.remaining)}.</>}</p>}
    <form key={id} className="ww-trip-inline ww-trip-form" aria-label="Travel notes" onSubmit={event=>{
     event.preventDefault();const fields=new FormData(event.currentTarget);
     update({accommodation:String(fields.get('accommodation')||'').trim(),transport:String(fields.get('transport')||'').trim()},'Travel notes saved.');
@@ -306,7 +308,6 @@ function ItineraryWorkspace({id}: {id: string}){
     <div className="ww-trip-actions"><button type="submit">Save travel notes</button></div>
    </form>
    <div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={removePlan}>Delete plan</button></div>
-   {plans.length>=3&&<p>Delete a plan before creating another.</p>}
   </details>
  </div></main>;
 }

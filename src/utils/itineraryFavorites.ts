@@ -1,7 +1,7 @@
 import {coordinate} from './mapData.mjs';
 import {savedItem} from './tripPlan.mjs';
 import type {SavedPlace,TripState} from './tripPlan.mjs';
-import type {ConfirmedPlace,ItineraryActivity} from './pipItinerary.mjs';
+import type {ConfirmedPlace,ItineraryActivity,ItineraryDraft} from './pipItinerary.mjs';
 import {favoriteCityFromLabel} from './favoriteCities.mjs';
 
 const normalized=(value:string)=>value.normalize('NFKC').trim().toLowerCase();
@@ -21,4 +21,17 @@ export function saveConfirmedStopFavorites(state:TripState,stops:ItineraryActivi
   if(item)next.push(item);
  }
  return next.length===state.saved.length?state:{...state,saved:next};
+}
+
+
+// An existing pin or one unique, same-name saved place in the trip city is safe to reuse.
+// No provider coordinates and no approximate name matching are trusted here.
+export function matchDraftStopFavorites(draft:ItineraryDraft,nearby:SavedPlace[]):ItineraryDraft {
+ return {...draft,days:draft.days.map(day=>({...day,items:day.items.map(stop=>{
+  if(stop.place)return stop;
+  const matches=nearby.filter(place=>normalized(place.name)===normalized(stop.title));
+  if(matches.length!==1)return stop;
+  const p=matches[0],point=coordinate(p.latitude,p.longitude);
+  return point?{...stop,place:{id:p.id,name:p.name,latitude:point.lat,longitude:point.lng}}:stop;
+ })}))};
 }

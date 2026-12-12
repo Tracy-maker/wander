@@ -50,8 +50,8 @@
  .ww-trip-detail-page .ww-itinerary-stops>li{scroll-margin-block:88px calc(88px + env(safe-area-inset-bottom,0px))}
 }
 
-.ww-trip-detail-page .ww-trip-explore-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 13px;border-radius:9px;background:var(--ww-teal);color:#fff;font-size:13px;font-weight:700;text-decoration:none}
-.ww-trip-detail-page .ww-trip-explore-link:is(:hover,:focus-visible){background:#164742;color:#fff}
+.ww-trip-detail-page a.ww-trip-explore-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 13px;border-radius:9px;background:var(--ww-teal);color:#fff!important;-webkit-text-fill-color:currentColor;font-size:13px;font-weight:700;text-decoration:none}
+.ww-trip-detail-page a.ww-trip-explore-link:is(:hover,:focus-visible){background:#164742;color:#fff!important}
 .ww-trip-detail-page .ww-trip-explore-link:focus-visible{outline:2px solid #24665b;outline-offset:2px}
 
 .ww-trip-day-favorites ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
@@ -62,3 +62,5 @@
 .ww-trip-day-favorites details{margin-top:6px}
 
 .ww-trip-day-ledger{margin:2px 0 0;font-size:13px}.ww-trip-day-ledger a{text-underline-offset:2px}
+
+.ww-itinerary-backbar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:12px}.ww-itinerary-backbar a{min-height:44px;display:inline-flex;align-items:center}.ww-itinerary-backbar .ww-link-button{font-size:.9rem}

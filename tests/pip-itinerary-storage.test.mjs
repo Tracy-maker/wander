@@ -27,7 +27,8 @@ test('a starter plan creates real open days and saves alongside an existing Pip 
  assert.equal(draft.days.length,11);assert.deepEqual(draft.conversation,[]);
  assert.ok(draft.days.every(day=>day.items.length===0));
  assert.notEqual(draft.days[0].items,draft.days[1].items);
- for(const patch of [{days:0},{days:91},{startDate:'2027-02-30'},{startDate:'9999-12-31'},{budget:0},{destination:' '}])assert.throws(()=>buildStarterItinerary({...data,...patch}));
+ for(const patch of [{days:0},{days:91},{startDate:'2027-02-30'},{startDate:'9999-12-31'},{budget:-1},{destination:' '}])assert.throws(()=>buildStarterItinerary({...data,...patch}));
+ assert.equal(buildStarterItinerary({...data,budget:0}).budget,0);
  const storage=memory([plan]);
  saveItinerary(storage,draft);
  assert.deepEqual(readItineraries(storage).map(p=>p.source),['manual',undefined]);

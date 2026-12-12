@@ -28,7 +28,10 @@ test('rejects broken cloud snapshots and does not replace unrelated local trips'
  assert.throws(()=>readCloudTrips({schema:1,revision:0,trips:[]}));
  const storage=memory();
  for(const id of ['a','b','c'])saveTripToDevice(storage,trip(id));
- assert.throws(()=>saveTripToDevice(storage,trip('d')),/three saved trips/);
- assert.equal(readItineraries(storage).length,3);
+ saveTripToDevice(storage,trip('d'));
+ assert.equal(readItineraries(storage).length,4);
+ for(let i=0;i<8;i++)saveTripToDevice(storage,trip('extra-'+i));
+ assert.throws(()=>saveTripToDevice(storage,trip('overflow')),/12 saved-trip limit/);
+ assert.equal(readItineraries(storage).length,12);
  assert.throws(()=>setCloudTrip({revision:1,trips:[trip('a'),trip('b'),trip('c')]},trip('d')),/three synced trips/);
 });

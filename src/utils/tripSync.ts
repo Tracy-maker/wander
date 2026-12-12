@@ -19,7 +19,7 @@ export function readCloudTrips(data: unknown): CloudTrips {
 }
 
 export function saveTripToDevice(storage: Pick<Storage, 'getItem' | 'setItem'>, cloudTrip: PortableItinerary): void {
- copyItineraryToDevice(storage, toPortableTrip(cloudTrip), SYNC_LIMIT);
+ copyItineraryToDevice(storage, toPortableTrip(cloudTrip));
 }
 
 export function setCloudTrip(current: CloudTrips, trip: SavedItinerary): PortableItinerary[] {

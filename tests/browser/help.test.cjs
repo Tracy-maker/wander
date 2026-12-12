@@ -192,7 +192,7 @@ test('My Trip recovers valid records and reflects an explicitly saved Pip draft 
   await input.fill('Which museums would you suggest?');await panel.getByRole('button',{name:'Send',exact:true}).click();
   await panel.getByText('A later chat reply.',{exact:false}).waitFor();
   await panel.getByRole('button',{name:'Save itinerary'}).click();
-  await page.waitForFunction(()=>[...document.querySelectorAll('main a')].filter(a=>a.textContent==='Tokyo · 1 days').length===2);
+  await page.waitForFunction(()=>[...document.querySelectorAll('main a')].filter(a=>a.getAttribute('aria-label')?.startsWith('Tokyo · 1 days')).length===2);
   const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],itineraryKey);
   assert.equal(Object.hasOwn(saved,'conversation'),false,'freshly saved itineraries must not contain chat');
   await panel.getByRole('link',{name:/View my itinerary/}).click();

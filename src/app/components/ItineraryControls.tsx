@@ -8,7 +8,7 @@ import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
 import {searchEventCities} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
-import {destinationCountry,exactDestinationCity,isPinOutsideTripCity,searchDestinationPlaces} from '../../utils/itineraryDestination';
+import {destinationCountry,exactDestinationCity,isPinOutsideTripCity,searchDestinationGuidePlaces,searchDestinationPlaces} from '../../utils/itineraryDestination';
 import {publicExploreLink} from '../../utils/pipDestination.mjs';
 
 export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,onExplore,onCity,onSave,onCancel}: {
@@ -45,7 +45,11 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
   setLoading(true);setLookupNote('');setCities([]);setResults([]);
   try{
    if(city){
-    const matches=await searchDestinationPlaces(q,city,controller.signal);
+    let matches:SavedPlace[]=[];
+    if(locationOnly){
+     const nonEmpty=async (search:Promise<SavedPlace[]>)=>{const rows=await search;if(!rows.length)throw Error('No match');return rows;};
+     matches=await Promise.any([nonEmpty(searchDestinationPlaces(q,city,controller.signal)),nonEmpty(searchDestinationGuidePlaces(q,city,controller.signal))]);
+    }else matches=await searchDestinationPlaces(q,city,controller.signal);
     if(controller.signal.aborted)return;
     setResults(matches);setLookupNote(matches.length?'':'No nearby matches. Try another spelling, or save without a map pin.');
    }else{
@@ -57,7 +61,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
    }
   }catch{if(!controller.signal.aborted||controller.signal.reason==='timeout')setLookupNote('Search is temporarily unavailable. You can still save without a map pin.');}
   finally{clearTimeout(timer);if(request.current===controller&&(!controller.signal.aborted||controller.signal.reason==='timeout'))setLoading(false);}
- },[city,country,lookup]);
+ },[city,country,locationOnly,lookup]);
  useEffect(()=>{
   if(!locationOnly||!city||lookup.trim().length<2||autoSearched.current)return;
   autoSearched.current=true;
@@ -114,7 +118,8 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
      }} placeholder={city?'e.g. Sensō-ji Temple':'e.g. Tokyo'} />
     </label>
     <button type="button" className="ww-secondary" onClick={()=>void search()} disabled={loading}>{loading?'Searching…':'Search'}</button>
-    {lookupNote&&<p role="status" className="ww-small">{lookupNote}</p>}
+    {lookupNote&&<p role="status" className="ww-small">{locationOnly&&!results.length?'No confirmed match right now. Your stop is already saved in the itinerary.':lookupNote}</p>}
+    {locationOnly&&city&&lookupNote&&!results.length&&<Link to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name} instead</Link>}
     {cities.map((item,index)=><button type="button" className="ww-secondary" key={item.name+index} onClick={()=>{
      onCity(item);setCities([]);setLookup(locationOnly?title:'');setLookupNote('');
     }}>{item.name}{item.country?' · '+item.country:''}</button>)}
@@ -133,7 +138,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
    <label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>
   </div></>}
   {error&&<p role="alert">{error}</p>}
-  <div className="ww-trip-actions"><button type="submit" disabled={locationOnly&&!choices.some(item=>item.id===placeId)}>{locationOnly?'Confirm location':'Save stop'}</button><button type="button" className="ww-secondary" onClick={onCancel}>Cancel</button></div>
+  <div className="ww-trip-actions"><button type="submit" disabled={locationOnly&&!choices.some(item=>item.id===placeId)}>{locationOnly?'Confirm location':'Save stop'}</button><button type="button" className="ww-secondary" onClick={onCancel}>{locationOnly?'Keep stop as-is':'Cancel'}</button></div>
  </form>;
 }
 
@@ -163,12 +168,12 @@ export function BudgetForm({budget,currency,onSave}: {budget: number; currency: 
  const [error,setError]=useState('');
  return <form className="ww-trip-inline ww-trip-form" aria-label="Edit planned budget" onSubmit={event=>{
   event.preventDefault();
-  const value=String(new FormData(event.currentTarget).get('budget')??'').trim(),issue=amountError(value,currency);
+  const value=String(new FormData(event.currentTarget).get('budget')??'').trim(),issue=value?amountError(value,currency,true):'';
   if(issue){setError(issue);return;}
   setError('');
-  onSave(minorUnits(value,currency)!/10**currencyDecimals(currency));
+  onSave(value?minorUnits(value,currency)!/10**currencyDecimals(currency):0);
  }}>
-  <label>Planned budget ({currency}) <input name="budget" inputMode="decimal" maxLength={15} required defaultValue={budget} onChange={()=>setError('')}/></label>
+  <label>Planned budget ({currency}) <input name="budget" inputMode="decimal" maxLength={15} placeholder="Not set" defaultValue={budget||''} onChange={()=>setError('')}/></label>
   <p className="ww-small">Changing the plan budget does not change actual spending recorded in My Trip.</p>
   {error&&<p role="alert">{error}</p>}
   <div className="ww-trip-actions"><button type="submit">Save planned budget</button></div>

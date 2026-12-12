@@ -67,3 +67,24 @@ export async function searchDestinationPlaces(query:string,city:EventCity,signal
  if(!response.ok)throw Error('Place lookup unavailable');
  return destinationPlaceResults(await response.json(),city);
 }
+
+function placeSearchKey(title:string){
+ return title.trim().replace(/\s+(?:walk|stroll|visit|tour)$/i,'').replace(/^(?:visit|explore|walk around)\s+/i,'')
+  .normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');
+}
+export async function searchDestinationGuidePlaces(query:string,city:EventCity,signal:AbortSignal,fetchImpl:typeof fetch=fetch):Promise<SavedPlace[]>{
+ const key=placeSearchKey(query);
+ if(key.length<2)return [];
+ const p=new URLSearchParams({mode:'attractions',city:city.name,lat:String(city.lat),lng:String(city.lng)});
+ const response=await fetchImpl('/api/city-guide?'+p,{signal});
+ if(!response.ok)throw Error('City guide unavailable');
+ const data=await response.json() as {places?:Array<{id?:string;name?:string;latitude?:number;longitude?:number;address?:string}>};
+ const list=Array.isArray(data?.places)?data.places:[];
+ return list.flatMap(row=>{
+  if(!row?.id||!row.name||placeSearchKey(row.name)!==key)return [];
+  const point=coordinate(row.latitude,row.longitude);
+  if(!point||distanceKm(city,point)>cityRadiusKm)return [];
+  return [{id:row.id,name:row.name,latitude:point.lat,longitude:point.lng,kind:'attraction' as const,
+   address:row.address||city.name,url:null,admission:'unknown' as const,start:null,end:null}];
+ }).slice(0,5);
+}

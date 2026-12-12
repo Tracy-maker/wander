@@ -49,6 +49,8 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
   }
   await page.setViewportSize({width:390,height:844});
   await page.goto(base+'/trip/pip/manual');
+  await page.getByRole('heading',{name:'Day 2 · 2027-04-11',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Previous day',exact:true}).click();
   await page.getByRole('button',{name:'Map',exact:true}).click();
   const pin=page.locator('.ww-itinerary-pin').first();
   await pin.waitFor();
@@ -135,4 +137,65 @@ test('nearby confirmed stops are individually visible and the fourth pin selects
  await page.getByRole('status').filter({hasText:'Stop 4: Tokyo place 4'}).waitFor();
  assert.equal(await third.count(),1);
  assert.equal(await page.getByRole('region',{name:"Map of this day's confirmed stops"}).getByText('4 pinned',{exact:true}).count(),1);
+});
+
+test('a traveler can find Ueno Park by activity name when Photon is unavailable',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(7000);
+ await page.route('https://photon.komoot.io/**',route=>route.fulfill({status:503,json:{message:'Unavailable'}}));
+ await page.route('**/api/city-guide?*',route=>{
+  const params=new URL(route.request().url()).searchParams;
+  if(params.get('mode')!=='attractions')return route.fulfill({json:{}});
+  assert.equal(params.get('city'),'Tokyo');
+  return route.fulfill({json:{places:[
+   {id:'wrong',name:'Ueno Park',latitude:-37.81,longitude:144.96},
+   {id:'name-only',name:'Ueno Park'},
+   {id:'correct',name:'Ueno Park',latitude:35.7143,longitude:139.7740},
+  ]}});
+ });
+ await page.addInitScript(()=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([
+  {id:'ueno',destination:'Tokyo',currency:'JPY',budget:10000,startDate:'2027-04-10',days:[{items:[{title:'Ueno Park walk',time:'10:00',estimate:null}]}]}
+ ])));
+ await page.goto(base+'/trip/pip/ueno');
+ await page.getByRole('button',{name:'Confirm map location for Ueno Park walk',exact:true}).click();
+ const result=page.getByRole('button',{name:'Use Ueno Park',exact:true});
+ await result.waitFor();assert.equal(await result.count(),1);
+ await result.click();
+ await page.getByRole('button',{name:'Confirm location',exact:true}).click();
+ await page.getByRole('button',{name:'Show on map',exact:true}).waitFor();
+ const stop=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0]);
+ assert.equal(stop.title,'Ueno Park walk');
+ assert.equal(stop.place.id,'correct');
+});
+
+test('Osaka empty favorites link has readable text and both failed lookups leave the stop intact',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ for(const width of [390,1280]){
+  const p=await browser.newPage({viewport:{width,height:900}});p.setDefaultTimeout(7000);
+  await p.addInitScript(()=>{
+   if(sessionStorage.getItem('osaka-empty-test'))return;sessionStorage.setItem('osaka-empty-test','1');
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'osaka',destination:'Osaka',currency:'JPY',budget:0,startDate:'2028-03-16',days:[{items:[{title:'A riverside walk',time:'10:00',estimate:null}]}]}]));
+  });
+  await p.route('https://photon.komoot.io/**',r=>r.fulfill({status:503,json:{}}));
+  await p.route('**/api/city-guide?*',r=>r.fulfill({status:503,json:{}}));
+  await p.goto(base+'/trip/pip/osaka');
+  const link=p.getByRole('region',{name:'Saved places for this city'}).getByRole('link',{name:'Explore Osaka',exact:true});
+  await link.waitFor();
+  const contrast=await link.evaluate(node=>{
+   const style=getComputedStyle(node);
+   const luminance=value=>(value.match(/[0-9.]+/g)||[]).slice(0,3).map(x=>Number(x)/255).map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[0.2126,0.7152,0.0722][i],0);
+   const a=luminance(style.webkitTextFillColor||style.color),b=luminance(style.backgroundColor);
+   return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+  });
+  assert.ok(contrast>=4.5,'link must be readable at '+width+'px, actual ratio '+contrast);
+  await p.getByRole('button',{name:'Confirm map location for A riverside walk',exact:true}).click();
+  await p.getByRole('status').filter({hasText:'Your stop is already saved'}).waitFor();
+  await p.getByRole('link',{name:'Explore Osaka instead',exact:true}).waitFor();
+  assert.equal(await p.getByRole('button',{name:'Confirm location',exact:true}).isDisabled(),true);
+  await p.getByRole('button',{name:'Keep stop as-is',exact:true}).click();
+  await p.getByRole('heading',{name:'A riverside walk',exact:true}).waitFor();
+  await link.click();
+  await p.waitForURL(/attractions.*destination=Osaka/);
+  await p.close();
+ }
 });
