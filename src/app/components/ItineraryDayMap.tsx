@@ -61,9 +61,8 @@ function MapPanel({ stops, selected, onSelect, view, center }: {stops: Stop[]; s
   </>;
 }
 
-export default function ItineraryDayMap({items,children,emptyAction,city}: {
+export default function ItineraryDayMap({items,children,city}: {
  items: EditableActivity[];
- emptyAction?: ReactNode;
  city?: {name:string;lat:number;lng:number}|null;
  children: (item: EditableActivity, showOnMap: () => void) => ReactNode;
 }){
@@ -117,9 +116,9 @@ export default function ItineraryDayMap({items,children,emptyAction,city}: {
    <section className="ww-itinerary-map-pane" aria-label="Map of this day's confirmed stops">
     <div className="ww-itinerary-pane-title"><h3>Map</h3><span>{stops.length} pinned</span></div>
     {(!mobile||view==='map')&&(center?<><MapPanel center={center} stops={stops} selected={selected} onSelect={selectStop} view={view}/>
-     {!stops.length&&<div className="ww-itinerary-unpinned-note"><h4>No stops pinned yet</h4><p>Showing the {city?.name} city map. Your unpinned stops stay in the schedule.</p>{emptyAction}</div>}
+     {!stops.length&&<div className="ww-itinerary-unpinned-note"><h4>No stops pinned yet</h4><p>Showing the {city?.name} city map. Your unpinned stops stay in the schedule.</p></div>}
     </>:<div className="ww-itinerary-map-empty"><FiMapPin aria-hidden="true"/><h3>No stops pinned yet</h3>
-     <p>{emptyAction?'Choose a destination city to see its map. Stops without a confirmed location stay in your schedule.':'Choose one of your saved places when adding or editing a stop. Other stops stay in the schedule.'}</p>{emptyAction}</div>)}
+     <p>Choose a destination city to see its map. Unpinned stops stay in your schedule.</p></div>)}
     {selectedStop&&<p className="ww-small ww-itinerary-selected-stop" role="status">Stop {selectedStop.index+1}: {selectedStop.title}</p>}
    </section>
   </div>

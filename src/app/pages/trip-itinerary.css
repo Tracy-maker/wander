@@ -60,3 +60,5 @@
 .ww-trip-day-favorites li small{display:block;color:var(--ww-muted)}
 .ww-trip-day-favorites li button{flex:none}
 .ww-trip-day-favorites details{margin-top:6px}
+
+.ww-trip-day-ledger{margin:2px 0 0;font-size:13px}.ww-trip-day-ledger a{text-underline-offset:2px}

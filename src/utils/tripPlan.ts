@@ -1,6 +1,8 @@
 import {coordinate,safeLink} from './mapData.mjs';
 import {distanceKm} from './discovery.mjs';
 import {LOCAL_CURRENCIES,currencyDecimals} from './tripCurrency.mjs';
+import {favoriteCityFromLabel,normalizeFavoriteCity} from './favoriteCities.mjs';
+import type {FavoriteCity} from './favoriteCities.mjs';
 export type PlaceKind = 'food' | 'attraction' | 'event';
 export type Admission = 'free' | 'paid' | 'unknown';
 export type ExpenseCategory = 'Food' | 'Tickets' | 'Transport' | 'Accommodation' | 'Other';
@@ -15,6 +17,7 @@ export interface SavedPlace {
   admission: Admission;
   start: string | null;
   end: string | null;
+  city?: FavoriteCity;
 }
 export interface Expense {
   id: string;
@@ -49,9 +52,9 @@ export const localDay=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).pa
 export const validDay=(s: unknown): s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
 const str=(v: unknown,n=200)=>typeof v==='string'?v.trim().slice(0,n):'';
 const cost=(v: unknown): Admission=>v==='free'||v==='paid'?v:'unknown';
-export function savedItem(input: unknown): SavedPlace | null {const p=input as RawSavedPlace | null | undefined;if(!p||!['food','attraction','event'].includes(p.kind as string)||!str(p.id,300)||!str(p.name))return null;const q=coordinate(p.latitude,p.longitude);return {id:str(p.id,300),kind:p.kind as PlaceKind,name:str(p.name),address:str(p.address,350),url:safeLink(p.url),latitude:q?.lat??null,longitude:q?.lng??null,admission:cost(p.admission),start:validDay(p.start)?p.start:null,end:validDay(p.end)?p.end:null};}
-export const placeItem=(p: DiscoveryPlace,kind: 'food' | 'attraction')=>savedItem({id:kind+':'+p.id,kind,name:p.name,address:p.address,latitude:p.latitude,longitude:p.longitude,url:p.officialWebsite||p.web_url||p.website||p.guideUrl,admission:p.admission});
-export const eventItem=(e: DiscoveryEvent,city: {name: string})=>savedItem({id:'event:'+e.id,kind:'event',name:e.title,address:[e.venue,e.address&&!String(e.venue||'').includes(e.address)?e.address:'',city.name].filter(Boolean).join(' · '),latitude:e.latitude,longitude:e.longitude,url:e.url,admission:e.cost,start:e.start,end:e.end});
+export function savedItem(input: unknown): SavedPlace | null {const p=input as RawSavedPlace | null | undefined;if(!p||!['food','attraction','event'].includes(p.kind as string)||!str(p.id,300)||!str(p.name))return null;const q=coordinate(p.latitude,p.longitude),city=normalizeFavoriteCity(p.city);return {...(city?{city}:{}),id:str(p.id,300),kind:p.kind as PlaceKind,name:str(p.name),address:str(p.address,350),url:safeLink(p.url),latitude:q?.lat??null,longitude:q?.lng??null,admission:cost(p.admission),start:validDay(p.start)?p.start:null,end:validDay(p.end)?p.end:null};}
+export const placeItem=(p: DiscoveryPlace,kind: 'food' | 'attraction',city?: FavoriteCity)=>savedItem({city,id:kind+':'+p.id,kind,name:p.name,address:p.address,latitude:p.latitude,longitude:p.longitude,url:p.officialWebsite||p.web_url||p.website||p.guideUrl,admission:p.admission});
+export const eventItem=(e: DiscoveryEvent,city: {name: string; country?: string})=>savedItem({city:favoriteCityFromLabel(city.name,city.country),id:'event:'+e.id,kind:'event',name:e.title,address:[e.venue,e.address&&!String(e.venue||'').includes(e.address)?e.address:'',city.name].filter(Boolean).join(' · '),latitude:e.latitude,longitude:e.longitude,url:e.url,admission:e.cost,start:e.start,end:e.end});
 const decimals=currencyDecimals;
 export function minorUnits(value: unknown,c='AUD'){const s=String(value??'').trim(),d=decimals(c);if(!/^\d{1,10}(\.\d{1,4})?$/.test(s)||((s.split('.')[1]||'').length>d))return null;const [w,f='']=s.split('.');const n=Number(w)*10**d+Number(f.padEnd(d,'0')||0);return validAmount(n)?n:null;}
 const validAmount=(n: unknown): n is number=>Number.isSafeInteger(n)&&(n as number)>=0&&(n as number)<=999999999999;

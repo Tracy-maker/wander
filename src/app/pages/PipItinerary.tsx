@@ -82,7 +82,9 @@ function ItineraryWorkspace({id}: {id: string}){
  if(!plan)return <Navigate to="/trip" replace/>;
  const dayIndex=Math.max(0,plan.days.findIndex(d=>d.id===selectedDay));
  const active=plan.days[dayIndex],dates=plan.days.map((_,index)=>tripDate(plan.startDate,index)),date=dates[dayIndex];
- const manual=plan.source==='manual',totals=itineraryTotals(plan);
+ const totals=itineraryTotals(plan);
+ const hasPlanEstimates=plan.days.some(d=>d.items.some(stop=>stop.estimate!==null));
+ const hasDayEstimates=active.items.some(stop=>stop.estimate!==null);
  const money=(amount: number)=>plan.currency+' '+amount.toLocaleString(undefined,{maximumFractionDigits:4});
  const daily=active.items.reduce((sum,stop)=>sum+(stop.estimate??0),0);
  const scopedCountry=destinationCountry(plan.destination);
@@ -175,8 +177,8 @@ function ItineraryWorkspace({id}: {id: string}){
  return <main className="ww-page ww-trip-detail-page"><div className="ww-shell">
   <Link to="/trip">← My Trip</Link>
   <header className="ww-heading"><div>
-   <span className="ww-kicker">{manual?'YOUR OWN TRAVEL PLAN':'YOUR ADVENTURE WITH PIP'}</span>
-   <h1>{manual?'My trip plan':'My Trips with Pip'}</h1>
+   <span className="ww-kicker">PLANNED ITINERARY</span>
+   <h1>Trip plan</h1>
    <p>{preview?'Sample data only. Edits are not saved.':plan.name+' · '+plans.length+'/3 saved plans'}</p>
    {!preview&&<div className="mt-3">
     <button type="button" className="ww-link-button" onClick={saveOffline}>Download offline itinerary</button>
@@ -185,8 +187,8 @@ function ItineraryWorkspace({id}: {id: string}){
   </div></header>
   <div className="ww-trip-summary">
    <div><span>Planned budget</span><strong>{money(plan.budget)}</strong></div>
-   <div><span>Known estimates</span><strong>{money(totals.estimated)}</strong></div>
-   <div><span>Remaining before unknown costs</span><strong>{money(totals.remaining)}</strong></div>
+   <div><span>Estimated costs</span><strong>{hasPlanEstimates?money(totals.estimated):'Not estimated yet'}</strong></div>
+   <div><span>{totals.unknown?'Budget after known estimates':'Budget after estimates'}</span><strong>{hasPlanEstimates?money(totals.remaining):'–'}</strong></div>
   </div>
   <Calendar dates={dates} active={dayIndex} onSelect={selectDay}/>
   <details className="ww-panel ww-trip-panel ww-itinerary-plan-detail">
@@ -205,10 +207,9 @@ function ItineraryWorkspace({id}: {id: string}){
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">ITINERARY · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
      <h2 tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
-     <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'} · Known estimates: {money(daily)}</p>
+     <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'} · {hasDayEstimates?'Known estimates: '+money(daily):active.items.length?'Costs to confirm':'No costs planned'}</p>
     </div>
     <div className="ww-trip-actions">
-     {exploreAction(mapCity?'Explore '+mapCity.name:'Choose city to explore')}
      <button type="button" className="ww-secondary" onClick={()=>showEditor({kind:'add'})}><FiPlus aria-hidden="true"/> Add stop</button>
      <button type="button" className="ww-secondary" onClick={addDay} disabled={plan.days.length>=MAX_TRIP_DAYS}><FiPlus aria-hidden="true"/> Add day</button>
      <details className="ww-trip-overflow ww-trip-day-actions">
@@ -237,7 +238,7 @@ function ItineraryWorkspace({id}: {id: string}){
      <ul>{places.slice(0,4).map(renderSavedPlace)}</ul>
      {places.length>4&&<details><summary>Show all {places.length} saved places</summary><ul>{places.slice(4).map(renderSavedPlace)}</ul></details>}
     </>:<><p>{mapCity?'No saved places near '+mapCity.name+'. Browse Explore and save a place to see it here.':'Choose the city you want to visit. Your current location won’t change this itinerary.'}</p>
-     {exploreAction(mapCity?'Find places to save in '+mapCity.name:'Find a destination city')}
+     {editor?.kind!=='explore'&&exploreAction(mapCity?'Find places to save in '+mapCity.name:'Choose city to explore')}
     </>}
    </section>}
    {error&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
@@ -265,7 +266,7 @@ function ItineraryWorkspace({id}: {id: string}){
      <button type="button" className="ww-secondary" onClick={cancelEditor}>Cancel</button>
     </div>
    </div>}
-   <ItineraryDayMap key={active.id} items={active.items} city={mapCity} emptyAction={exploreAction(mapCity?'Find places in '+mapCity.name:'Choose a city to find places')}>
+   <ItineraryDayMap key={active.id} items={active.items} city={mapCity}>
     {(stop,showOnMap)=> <>
      <div className="ww-trip-stop-copy">
       <h3>{stop.title}</h3>
@@ -282,6 +283,7 @@ function ItineraryWorkspace({id}: {id: string}){
      </details>
     </>}
    </ItineraryDayMap>
+   {!preview&&<p className="ww-small ww-trip-day-ledger">Already paid for something? <Link to={'/trip?spendingDate='+date+'#trip-spending'} onClick={rememberExploreDay}>Log spending for this day</Link></p>}
   </section>
  </div></main>;
 }

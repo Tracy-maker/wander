@@ -140,7 +140,7 @@ test('compact 390px mobile uses List and Map and edits old manual plans',async t
  const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});p.setDefaultTimeout(7000);
  await seed(p);
  await p.goto(base+'/trip/pip/manual');
- await heading(p,'My trip plan').waitFor();
+ await heading(p,'Trip plan').waitFor();
  assert.equal(await button(p,'Next day').isDisabled(),true);
  await dayOptions(p).click();
  assert.equal(await button(p,'Remove day').isDisabled(),true);
@@ -297,6 +297,8 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await p.goto(base+'/trip/pip/explore-return');
  await button(p,'Next day').click();
  await heading(p,'Day 2 · 2027-06-21').waitFor();
+ assert.equal(await p.getByRole('link',{name:'Log spending for this day',exact:true}).getAttribute('href'),'/trip?spendingDate=2027-06-21#trip-spending');
+ await p.getByText('Not estimated yet',{exact:true}).waitFor();
  assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
  await button(p,'Choose city to explore').click();
  await p.getByRole('textbox',{name:'City name',exact:true}).fill('Tokyo');
