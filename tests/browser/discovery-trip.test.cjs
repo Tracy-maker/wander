@@ -117,7 +117,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  const unlisted=favorites.getByRole('button',{name:'Tokyo Trip Exhibition is not listed for this day'});
  await unlisted.waitFor();
  assert.equal(await unlisted.isDisabled(),true,'the gap between listed dates cannot be scheduled');
- await page.getByLabel('Itinerary day').selectOption('tokyo-1');
+ await page.getByRole('combobox',{name:'Itinerary day',exact:true}).selectOption('tokyo-1');
  const addOnDay=favorites.getByRole('button',{name:'Add Tokyo Trip Exhibition to this day',exact:true});
  await addOnDay.click();
  await page.getByText('Tokyo Trip Exhibition added to this day.',{exact:true}).waitFor();
@@ -130,7 +130,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  const added=favorites.getByRole('button',{name:'Tokyo Trip Exhibition already on this day'});
  await added.waitFor();
  assert.equal(await added.isDisabled(),true,'an event cannot be added twice to the same day');
- await page.getByLabel('Itinerary day').selectOption('tokyo-3');
+ await page.getByRole('combobox',{name:'Itinerary day',exact:true}).selectOption('tokyo-3');
  await addOnDay.waitFor();
  assert.equal(await addOnDay.isEnabled(),true,'another listed date is eligible');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.event.destination.v1')).primary.name),'Melbourne');
