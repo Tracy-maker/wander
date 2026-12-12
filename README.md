@@ -70,7 +70,7 @@ Draft validation checks the destination, days, budget, currency and required act
 
 ## Development
 
-Use Node.js 22.18 or newer within Node.js 22 (or Node.js 24). The application and service code are written in TypeScript. The existing `api/*.mjs`, `server/index.mjs` and shared `.mjs` import paths are compatibility entry points. Vercel packages the TypeScript modules these entry points use.
+Use Node.js 22.18 or newer within Node.js 22 (or Node.js 24). The React application is built with Vite and the application and service code are written in TypeScript. The existing `api/*.mjs`, `server/index.mjs` and shared `.mjs` import paths are compatibility entry points. Vercel packages the TypeScript modules these entry points use.
 
 ```bash
 npm ci
@@ -78,7 +78,9 @@ npm run typecheck
 npm run start:server
 ```
 
-Start React in another terminal with `npm start`. Manual planning does not need model credentials. For the current Pip implementation, set `AGENT_ENABLED=true`, `OPENROUTER_API_KEY` and an approved `OPENROUTER_MODEL` in the server environment. Production access also requires `AGENT_PUBLIC_ENABLED=true`. Never commit credentials or expose them through browser environment variables. See [SECURITY.md](SECURITY.md) for vulnerability reporting.
+Start React in another terminal with `npm start` (http://127.0.0.1:3000). Vite proxies local `/api` calls to the Node server on port 8787. `npm run build` creates the client in `build/`; `npm run build:api` bundles the Vercel API handlers separately.
+
+Manual planning does not need model credentials. For the current Pip implementation, set `AGENT_ENABLED=true`, `OPENROUTER_API_KEY` and an approved `OPENROUTER_MODEL` in the server environment. Production access also requires `AGENT_PUBLIC_ENABLED=true`. Existing approved `REACT_APP_*` setting names still work. Only exact names on the browser allowlist are exposed; arbitrary `VITE_*` settings are not public. Never commit credentials or expose them through browser environment variables. See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 
 | Directory | Purpose |
 | --- | --- |

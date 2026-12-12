@@ -1,3 +1,4 @@
+import {z} from 'zod';
 import {validateItinerary} from '../src/utils/pipItinerary.mjs';
 import {coordinate} from '../src/utils/mapData.mjs';
 import {WORLD_CITIES,clock,solarPosition,solarAltitude,daylight} from '../src/utils/worldTime.mjs';
@@ -12,7 +13,13 @@ type ToolArguments = Record<string, unknown>;
 type ToolHandler = (args: ToolArguments) => unknown | Promise<unknown>;
 type ForecastOptions = {fetchImpl?: typeof fetch; signal?: AbortSignal};
 type AgentInput = {question: string; location: Destination | null; history?: {role: 'user' | 'assistant'; content: string}[]};
-type RawRequest = {question?: unknown; location?: {lat?: unknown; lng?: unknown; label?: unknown}; history?: unknown};
+// Input validation is a runtime boundary; TypeScript alone doesn't validate HTTP JSON.
+const agentQuestion=z.object({
+ question:z.string().min(1).max(500).refine(value=>value.trim().length>0),
+ location:z.unknown().optional(),history:z.unknown().optional(),
+});
+const agentLocation=z.object({lat:z.unknown(),lng:z.unknown(),label:z.unknown().optional()});
+const agentHistoryTurn=z.object({role:z.enum(['user','assistant']),content:z.string()});
 export type AgentResult = {answer: string; trace: string[]; itinerary?: ItineraryDraft; itineraryIncomplete?: boolean};
 type ToolDefinition = {function: {name: string}; [key: string]: unknown};
 type AgentOptions = {
@@ -41,14 +48,19 @@ export const tools=[
  {type:'function',function:{name:'get_city_time',description:'Get current local time and approximate daylight for a supported city.',parameters:{type:'object',properties:{city:{type:'string',enum:WORLD_CITIES.map(c=>c.name)}},required:['city'],additionalProperties:false}}}
 ];
 export function validateRequest(input: unknown): AgentInput {
- const body=input as RawRequest | null | undefined;
- if(typeof body?.question!=='string'||!body.question.trim()||body.question.length>500)throw Object.assign(Error('Enter a question of 1–500 characters.'),{status:400});
- const point=coordinate(body.location?.lat,body.location?.lng);
- if(body.location!&&!point)throw Object.assign(Error('Choose a valid destination.'),{status:400});
- const history=Array.isArray(body.history)?(body.history as ({role?: unknown;content?: unknown} | undefined | null)[]).slice(-6)
-  .filter((m): m is {role: 'user' | 'assistant'; content: string}=>(m?.role==='user'||m?.role==='assistant')&&typeof m.content==='string')
-  .map(m=>({role:m.role,content:m.content.slice(0,500)})):[];
- return {...(history.length?{history}:{}),question:body.question.trim(),location:point?{...point,label:typeof body.location!.label==='string'?body.location!.label.slice(0,100):'Selected location'}:null};
+ const raw=agentQuestion.safeParse(input);
+ if(!raw.success)throw Object.assign(Error('Enter a question of 1–500 characters.'),{status:400});
+ const body=raw.data;
+ const location=body.location==null?null:agentLocation.safeParse(body.location);
+ const point=location?.success?coordinate(location.data.lat,location.data.lng):null;
+ if(location&&!point)throw Object.assign(Error('Choose a valid destination.'),{status:400});
+ const label=location?.success&&typeof location.data.label==='string'?location.data.label.slice(0,100):'Selected location';
+ // Older clients still send arbitrary turns; drop bad entries without advancing their privileges.
+ const history=Array.isArray(body.history)?body.history.slice(-6).flatMap(turn=>{
+  const parsed=agentHistoryTurn.safeParse(turn);
+  return parsed.success?[{role:parsed.data.role,content:parsed.data.content.slice(0,500)}]:[];
+ }):[];
+ return {...(history.length?{history}:{}),question:body.question.trim(),location:point?{...point,label}:null};
 }
 export async function loadForecast(location: Destination | null,{fetchImpl=fetch,signal}: ForecastOptions={}){
  if(!location)throw Error('No destination selected.');

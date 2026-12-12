@@ -1,3 +1,4 @@
+import * as z from 'zod/mini';
 import {DEVICE_TRIP_LIMIT,itinerariesChanged,itineraryKey,validateEditableItinerary} from './pipItinerary.mjs';
 import {STORAGE,sanitizeTrip} from './tripPlan.mjs';
 import {lifecycleKeyPrefix,normalizeTripLifecycle} from './tripLifecycle.mjs';
@@ -7,6 +8,7 @@ export type DeviceBackup={schema:1;entries:Record<string,string>};
 function owned(key:string){
  return key===STORAGE||key===itineraryKey||(key.startsWith(lifecycleKeyPrefix)&&/^[A-Za-z0-9_:%-]{1,150}$/.test(key.slice(lifecycleKeyPrefix.length)));
 }
+const backupEnvelope=z.strictObject({schema:z.literal(1),entries:z.record(z.string().check(z.refine(owned)),z.string())});
 const bad=()=>Error('A saved record could not be read. Nothing was changed.');
 function clean(key:string,raw:string):string{
  let v;try{v=JSON.parse(raw);}catch{throw bad();}
@@ -32,11 +34,14 @@ export function encodeDeviceBackup(backup:DeviceBackup){
 }
 export function parseDeviceBackup(payload:string):DeviceBackup{
  if(typeof payload!=='string'||new TextEncoder().encode(payload).length>MAX_BYTES)throw bad();
- let data;try{data=JSON.parse(payload);}catch{throw bad();}
- if(data?.schema!==1||!data.entries||typeof data.entries!=='object'||Array.isArray(data.entries))throw bad();
+ let data:unknown;try{data=JSON.parse(payload);}catch{throw bad();}
+ // Validate original keys too; the parser may discard prototype-related keys.
+ const keys=data&&typeof data==='object'&&'entries' in data?data.entries:null;
+ if(keys&&typeof keys==='object'&&Object.keys(keys).some(key=>!owned(key)))throw bad();
+ const envelope=backupEnvelope.safeParse(data);
+ if(!envelope.success)throw bad();
  const entries:Record<string,string>=Object.create(null);
- for(const [key,raw] of Object.entries(data.entries)){
-  if(!owned(key)||typeof raw!=='string')throw bad();
+ for(const [key,raw] of Object.entries(envelope.data.entries)){
   entries[key]=clean(key,raw);
  }
  return {schema:1,entries};

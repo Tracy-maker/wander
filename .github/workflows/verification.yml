@@ -24,13 +24,15 @@ jobs:
           mkdir -p test-reports
           set -o pipefail
           npm run test:unit | tee test-reports/unit.tap
-      - name: Build React application
+      - name: Build React application with Vite
         run: npm run build
         env:
           REACT_APP_RAPIDAPI_KEY: wanderwhiz_ci_provider_credential_canary
           REACT_APP_MAP_RAPIDAPI_KEY: wanderwhiz_ci_provider_credential_canary
           REACT_APP_APP_ID: wanderwhiz_ci_provider_credential_canary
           REACT_APP_FUTURE_PROVIDER_SECRET: wanderwhiz_ci_provider_credential_canary
+          REACT_APP_AGENT_URL_PRIVATE: wanderwhiz_ci_provider_credential_canary
+          VITE_FUTURE_PROVIDER_SECRET: wanderwhiz_ci_provider_credential_canary
           REACT_APP_TRIP_SYNC_ENABLED: 'true'
           REACT_APP_FIREBASE_API_KEY: demo-public-config-not-api-credential
           REACT_APP_FIREBASE_AUTH_DOMAIN: demo-wanderwhiz-privacy.invalid

@@ -1,6 +1,6 @@
-// CRA treats every REACT_APP_ value as public. Allow only reviewed settings
-// even if a workspace or deployment adds a stale or misnamed provider key.
-const allowed = new Set([
+// Explicit browser configuration. Keep the legacy variable names so that
+// existing Vercel and local project settings work with either bundler.
+const publicClientKeys = Object.freeze([
   'REACT_APP_AGENT_URL',
   'REACT_APP_FIREBASE_API_KEY',
   'REACT_APP_FIREBASE_APP_ID',
@@ -21,19 +21,13 @@ const allowed = new Set([
   'REACT_APP_WEATHER_URL',
 ]);
 
-function scrubClientEnv(env) {
-  for (const key of Object.keys(env)) {
-    if (/^REACT_APP_/i.test(key) && !allowed.has(key)) delete env[key];
-  }
+// A prefix alone is not enough; e.g. REACT_APP_AGENT_URL_PRIVATE is not approved.
+// Do not mutate the Node process or serialize process.env as a whole.
+function clientEnvDefines(env) {
+  return Object.fromEntries(publicClientKeys.map(key => [
+    'process.env.' + key,
+    typeof env[key] === 'string' ? JSON.stringify(env[key]) : 'undefined',
+  ]));
 }
 
-if (require.main === module) {
-  const [command] = process.argv.splice(2, 1);
-  if (command !== 'start' && command !== 'build') throw new Error('Choose start or build.');
-  process.env.NODE_ENV = process.env.BABEL_ENV = command === 'build' ? 'production' : 'development';
-  require('react-scripts/config/env'); // Load CRA's .env files once, then filter.
-  scrubClientEnv(process.env);
-  require(`react-scripts/scripts/${command}`);
-}
-
-module.exports = { scrubClientEnv };
+module.exports = { publicClientKeys, clientEnvDefines };
