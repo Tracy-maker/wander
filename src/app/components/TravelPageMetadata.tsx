@@ -9,6 +9,7 @@ const publicPages:Record<string,[string,string]>={
  '/weather':['Weather','See local weather and forecasts for your selected city.'],
  '/time':['World Clock','Compare local times in different cities.'],
  '/currency':['Currency','Check exchange rates and compare currencies.'],
+ '/privacy':['Privacy & your data','See what stays on your device, what you can back up, and how to remove your copy.'],
  '/help':['Quick Start','Learn how to explore places, build an itinerary and log expenses.'],
 };
 export default function TravelPageMetadata(){

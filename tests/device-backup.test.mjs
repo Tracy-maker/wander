@@ -27,21 +27,21 @@ test('backup round trips durable app data and never copies browser auth or Pip c
  assert.equal(JSON.parse(dest.getItem(lifecycle)).visits[0].date,'2026-10-15');
  assert.equal(JSON.parse(dest.getItem(expenseKey)).expenses[0].currency,'JPY');
  assert.equal(JSON.parse(dest.getItem(expenseKey)).expenses[0].itineraryId,'fixture');
- assert.equal(dest.getItem(greetings),'off');
+ assert.equal(dest.getItem(greetings),null);
  assert.equal(dest.getItem('unrelated'),'keep');
  assert.equal(dest.getItem(clockKey),'{}');
  assert.match(src.getItem(tripKey),/PRIVATE CHAT CANARY/);
 });
 test('corrupt, oversized and foreign entries fail without touching local keys',()=>{
  const dest=storage({[greetings]:'off'});
- assert.throws(()=>restoreDeviceBackup(dest,{schema:1,entries:{[greetings]:'on','firebase:authUser:skip':'oops'}}));
+ assert.throws(()=>restoreDeviceBackup(dest,{schema:1,entries:{[expenseKey]:'{}','firebase:authUser:skip':'oops'}}));
  assert.throws(()=>parseDeviceBackup(JSON.stringify({schema:2,entries:{}})));
  assert.throws(()=>encodeDeviceBackup({schema:1,entries:{[clockKey]:'🌏'.repeat(200000)}}),/too large/);
  assert.equal(dest.getItem(greetings),'off');
 });
 test('device quota failure rolls earlier writes back',()=>{
- const dest=storage({[greetings]:'off'},clockKey);
- assert.throws(()=>restoreDeviceBackup(dest,{schema:1,entries:{[greetings]:'on',[clockKey]:'{}'}}),/rolled back/);
- assert.equal(dest.getItem(greetings),'off');
- assert.equal(dest.getItem(clockKey),null);
+ const dest=storage({[expenseKey]:'{}'},lifecycle);
+ assert.throws(()=>restoreDeviceBackup(dest,{schema:1,entries:{[expenseKey]:'{"currency":"JPY"}',[lifecycle]:'{}'}}),/rolled back/);
+ assert.equal(dest.getItem(expenseKey),'{}');
+ assert.equal(dest.getItem(lifecycle),null);
 });

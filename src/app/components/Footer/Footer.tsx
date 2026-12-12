@@ -18,7 +18,7 @@ export default function Footer(){
   </div>
   <div className="ww-footer-bottom">
    <p>Check local conditions and opening hours before you go.</p>
-   <div className="ww-footer-sources"><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data: Open-Meteo</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
+   <div className="ww-footer-sources"><Link to="/privacy">Privacy &amp; your data</Link><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data: Open-Meteo</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
   </div>
  </div></footer>;
 }

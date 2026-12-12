@@ -19,7 +19,7 @@ On another device, sign in with the same verified email and choose **Copy to thi
 
 ## Back up this device
 
-A verified email account can optionally back up WanderWhiz trips, favorites, expenses, budgets, itinerary activity and app preferences. Choose **Back up this device** and confirm. This is a manual snapshot, not continuous sync. Pip chats, sign-in data, session-only location data and unrelated browser storage are excluded. A backup is private to its verified account. It uses the existing Firestore database and replaces the previous device snapshot for that account; it does not delete existing local data or individually synced trips. Limits or failures leave the device data in place.
+A verified email account can optionally back up WanderWhiz trips, favorites, expenses, budgets and itinerary activity. Choose **Back up this device** and confirm. This is a manual snapshot, not continuous sync. Pip chats, sign-in data, device-only preferences, current location and unrelated browser storage are excluded. A backup is private to its verified account. It uses the existing Firestore database and replaces the previous device snapshot for that account; it does not delete existing local data or individually synced trips. Limits or failures leave the device data in place.
 
 Restoring may replace matching data on your current device, and keeps keys missing from the backup. Download an importable copy of this device before replacing differing local data, and store this file privately. You can also delete the cloud copy without deleting device data. Neither method enables Firebase's paid database backup, point-in-time recovery, or managed restore.
 

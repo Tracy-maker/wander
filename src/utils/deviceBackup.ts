@@ -1,21 +1,14 @@
 import {itineraryKey,validateEditableItinerary} from './pipItinerary.mjs';
 import {STORAGE,sanitizeTrip} from './tripPlan.mjs';
 import {lifecycleKeyPrefix,normalizeTripLifecycle} from './tripLifecycle.mjs';
-import {CITY_STORAGE} from './cityPreferences.mjs';
-import {EVENT_STORAGE} from './eventCities.mjs';
-
-const SETTINGS=['wander.tracker-currency-by-day.v1','wanderwhiz.pip.v2','wanderwhiz.pip.greetings',CITY_STORAGE,EVENT_STORAGE];
-const KEY_PREFIXES=[lifecycleKeyPrefix,'wander.trip.explore-day.v1.'];
 const MAX_BYTES=700_000;
 type DeviceStorage=Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>;
 export type DeviceBackup={schema:1;entries:Record<string,string>};
 function owned(key:string){
- return key===STORAGE||key===itineraryKey||SETTINGS.includes(key)||KEY_PREFIXES.some(prefix=>key.startsWith(prefix)&&/^[A-Za-z0-9_:%-]{1,150}$/.test(key.slice(prefix.length)));
+ return key===STORAGE||key===itineraryKey||(key.startsWith(lifecycleKeyPrefix)&&/^[A-Za-z0-9_:%-]{1,150}$/.test(key.slice(lifecycleKeyPrefix.length)));
 }
 const bad=()=>Error('A saved record could not be read. Nothing was changed.');
 function clean(key:string,raw:string):string{
- if(key==='wanderwhiz.pip.greetings')return raw==='off'?'off':'on';
- if(key.startsWith('wander.trip.explore-day.v1.')){if(!/^[A-Za-z0-9_:-]{1,100}$/.test(raw))throw bad();return raw;}
  let v;try{v=JSON.parse(raw);}catch{throw bad();}
  if(key===itineraryKey){
   if(!Array.isArray(v))throw bad();
