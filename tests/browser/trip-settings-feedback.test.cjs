@@ -30,11 +30,16 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   await transport.fill('Flight and train');
   await notes.getByRole('button',{name:'Save stay & transport',exact:true}).click();
   await notes.getByRole('status').filter({hasText:'Travel notes saved.'}).waitFor();
-  const summary=p.getByLabel('Trip calendar',{exact:true}).getByRole('region',{name:'Stay & transport',exact:true});
+  const trigger=p.getByLabel('Trip calendar',{exact:true}).getByRole('button',{name:'Trip notes',exact:true});
+  const summary=p.getByRole('dialog',{name:'Stay & transport',exact:true});
+  assert.equal(await summary.count(),0);
+  await trigger.click();
   await summary.getByText('For the whole trip',{exact:true}).waitFor();
   await summary.getByText('Near Namba Station',{exact:true}).waitFor();
   await summary.getByText('Flight and train',{exact:true}).waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await summary.getByRole('button',{name:'Edit notes',exact:true}).click();
+  assert.equal(await near.evaluate(el=>el===document.activeElement),true);
   await p.reload();await settings.click();
   assert.equal(await near.inputValue(),'Near Namba Station');
   assert.equal(await transport.inputValue(),'Flight and train');
@@ -45,7 +50,9 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   await near.fill('Different area');
   p.once('dialog',async dialog=>{assert.match(dialog.message(),/Permanently delete.* cannot be undone/i);await dialog.dismiss();});
   await p.getByRole('button',{name:'Delete plan',exact:true}).click();
+  await trigger.click();
   await summary.getByText('Near Namba Station',{exact:true}).waitFor();
+  await summary.getByRole('button',{name:'Close',exact:true}).click();
   await notes.getByRole('button',{name:'Save stay & transport',exact:true}).click();
   await notes.getByRole('alert').filter({hasText:'Could not save the travel notes'}).waitFor();
   await moneyLink.click();

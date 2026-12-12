@@ -85,3 +85,10 @@
 @media(max-width:600px){
  .ww-trip-note-summary,.ww-trip-note-summary dl,.ww-trip-settings-fields{grid-template-columns:minmax(0,1fr)}
 }
+
+.ww-trip-notes-indicator{margin-top:8px}
+.ww-trip-notes-indicator>button{display:inline-flex;align-items:center;gap:7px;font-size:.85rem;min-height:44px}
+dialog.ww-trip-notes-dialog{display:none}
+dialog.ww-trip-notes-dialog[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:min(420px,calc(100% - 32px));max-height:calc(100% - 32px);margin:auto;padding:16px;box-sizing:border-box;overflow:auto}
+dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
+.ww-trip-notes-dialog .ww-trip-actions{justify-content:flex-end}
