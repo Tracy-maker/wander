@@ -1,5 +1,6 @@
 import React from 'react';
 import {Link} from 'react-router-dom';
+import ClearDeviceTravel from '../components/ClearDeviceTravel';
 import LocalUsagePreferences from '../components/LocalUsagePreferences';
 import './privacy.css';
 
@@ -26,6 +27,7 @@ export default function Privacy(){
     <p>In My Trip, choose <strong>Delete cloud backup</strong> to remove that online copy. It leaves your device copy and separately backed-up trips in place. Clearing this site’s browser data removes the copies on that device, not copies in your account.</p>
     {process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<p>In Manage account data, you can delete WanderWhiz cloud copies or remove your account after confirming with your password. This does not erase travel files on devices you used.</p>}
     <Link className="ww-link-button" to="/trip#trip-sync">Open My Trip</Link>
+    <ClearDeviceTravel/>
    </section>
   </div>
   <div className="ww-privacy-preferences"><LocalUsagePreferences/></div>

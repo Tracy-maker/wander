@@ -24,3 +24,39 @@ test('footer privacy notice explains backup and removal without sign-in',async t
  await page.getByRole('heading',{name:'What goes online?'}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
+
+test('device travel clear needs confirmation and preserves unrelated browser data',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:360,height:850}});
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.addInitScript(()=>{
+  if(sessionStorage.getItem('clear-travel-fixture'))return;
+  sessionStorage.setItem('clear-travel-fixture','seeded');
+  localStorage.setItem('wander.pip.itineraries.v1','[{"id":"demo"}]');
+  localStorage.setItem('wander.trip.lifecycle.v1.demo','{"note":"fake note"}');
+  localStorage.setItem('wander.trip.explore-day.v1.demo','day-2');
+  sessionStorage.setItem('wander.trip.map-city.v1.demo','Tokyo');
+  localStorage.setItem('wanderwhiz.pip.v2','{"dock":"right"}');
+  localStorage.setItem('unrelated','leave-me');
+ });
+ await page.goto(base+'/privacy');
+ const open=page.getByRole('button',{name:'Clear travel data on this device',exact:true});
+ const panel=page.getByRole('group',{name:'Clear saved travel data from this browser?',exact:true});
+ const exists=()=>page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
+ await open.click();
+ await panel.getByText(/Cloud copies, other devices and downloaded files are not deleted/).waitFor();
+ await panel.getByRole('button',{name:'Cancel',exact:true}).click();
+ assert.equal(await exists(),'[{"id":"demo"}]');
+ await open.click();
+ await panel.getByRole('button',{name:'Clear this browser',exact:true}).click();
+ await page.getByRole('status').filter({hasText:'Travel data cleared from this browser.'}).waitFor();
+ const data=await page.evaluate(()=>({
+  trips:localStorage.getItem('wander.pip.itineraries.v1'),note:localStorage.getItem('wander.trip.lifecycle.v1.demo'),
+  day:localStorage.getItem('wander.trip.explore-day.v1.demo'),map:sessionStorage.getItem('wander.trip.map-city.v1.demo'),
+  unrelated:localStorage.getItem('unrelated'),pip:localStorage.getItem('wanderwhiz.pip.v2')
+ }));
+ assert.deepEqual([data.trips,data.note,data.day,data.map],[null,null,null,null]);
+ assert.equal(data.unrelated,'leave-me');
+ assert.ok(data.pip);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
