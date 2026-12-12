@@ -191,3 +191,26 @@ test('Guided trip review works without a model, permits a free trip and saves on
  assert.equal(plans.length,1);assert.equal(plans[0].budget,0);assert.equal(plans[0].days.length,3);
  assert.equal(requests,0);
 });
+
+
+test('Trips use consistent headings, insets and a normal-sized Open plan action on phone and desktop',async t=>{
+ const b=await chromium.launch();t.after(()=>b.close());
+ for(const width of [390,1280]){
+  const p=await b.newPage({viewport:{width,height:820}});
+  await p.addInitScript(()=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'layout-osaka',destination:'Osaka',name:'Osaka adventure',currency:'JPY',budget:0,startDate:'2028-04-12',days:[{items:[]}]}])));
+  await p.goto(base+'/trip');
+  const title=p.getByRole('heading',{name:'Osaka adventure',exact:true});
+  await title.waitFor();
+  const values=await p.evaluate(()=>{
+   const css=(s)=>getComputedStyle(document.querySelector(s));
+   return {title:css('.ww-saved-trip h3').fontSize,history:css('.ww-trip-history-insights summary').fontSize,
+    plan:css('#trip-starter summary').fontSize,action:parseFloat(css('.ww-saved-trip-open').fontSize),
+    actionHeight:document.querySelector('.ww-saved-trip-open').getBoundingClientRect().height,
+    cardInset:css('.ww-saved-trip').paddingInlineStart,historyInset:css('.ww-trip-history-insights').paddingInlineStart,
+    overflow:document.documentElement.scrollWidth>innerWidth};
+  });
+  assert.equal(values.title,values.history);assert.equal(values.plan,values.title);assert.equal(values.cardInset,values.historyInset);
+  assert.ok(values.action<parseFloat(values.title));assert.ok(values.actionHeight>=44);assert.equal(values.overflow,false);
+  await p.close();
+ }
+});

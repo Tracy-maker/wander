@@ -157,8 +157,9 @@ export function TripPlanList({plans,dateAt}:{
  const card=(plan:SavedItinerary)=>{
   const life=lifeById.get(plan.id),stage=life?.stage||'planning';
   return <article key={plan.id} className="ww-panel ww-saved-trip">
-   <div><p className="ww-small">{plan.destination} · {plan.startDate} to {dateAt(plan.startDate,plan.days.length-1)}</p><h3>{plan.name}</h3><p className="ww-small">{tripStageName[stage]}</p></div>
-   <Link className="ww-secondary" aria-label={plan.destination+' · '+plan.days.length+' days · '+plan.name} to={'/trip/pip/'+encodeURIComponent(plan.id)}>Open plan</Link>
+   <div className="ww-saved-trip-copy"><div className="ww-saved-trip-head"><h3>{plan.name}</h3><span className="ww-saved-trip-stage">{tripStageName[stage]}</span></div>
+    <p className="ww-small ww-saved-trip-meta">{plan.destination} · {plan.startDate} to {dateAt(plan.startDate,plan.days.length-1)}</p></div>
+   <Link className="ww-secondary ww-saved-trip-open" aria-label={plan.destination+' · '+plan.days.length+' days · '+plan.name} to={'/trip/pip/'+encodeURIComponent(plan.id)}>Open plan</Link>
   </article>;
  };
  return <>
