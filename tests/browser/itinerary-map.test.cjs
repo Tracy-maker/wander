@@ -64,3 +64,75 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
   assert.equal(await page.locator('.ww-itinerary-pin').count(),0);
  }finally{await browser.close();}
 });
+
+test('an old Tokyo stop pinned in Australia stays in the plan but never plots or exports the wrong point',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1230,height:900}});page.setDefaultTimeout(7000);
+ const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
+ await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:tile}));
+ await page.route('https://photon.komoot.io/**',route=>{
+  const query=new URL(route.request().url()).searchParams.get('q');
+  assert.match(query,/Sensō-ji Temple Tokyo/);
+  return route.fulfill({json:{features:[{geometry:{type:'Point',coordinates:[139.7967,35.7148]},properties:{name:'Sensō-ji Temple',osm_type:'W',osm_id:12345,countrycode:'JP'}}]}});
+ });
+ await page.addInitScript(()=>{
+  if(localStorage.getItem('distant-pin-seed'))return;
+  localStorage.setItem('distant-pin-seed','1');
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'JPY',currencyManual:true,saved:[
+   {kind:'attraction',id:'tokyo-temple',name:'Sensō-ji Temple',latitude:35.7148,longitude:139.7967},
+  ]}));
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'legacy-tokyo',source:'manual',destination:'Tokyo',currency:'JPY',budget:30000,startDate:'2027-04-10',days:[{items:[
+   {title:'Sensō-ji Temple',time:'09:00',estimate:null,place:{id:'wrong-melbourne',name:'Melbourne',latitude:-37.8136,longitude:144.9631}},
+   {title:'Museum',time:'14:00',estimate:null,place:{id:'museum',name:'Tokyo museum',latitude:35.7000,longitude:139.7000}},
+  ]}]}]));
+ });
+ await page.goto(base+'/trip/pip/legacy-tokyo');
+ const pins=page.locator('.ww-itinerary-pin');
+ await pins.first().waitFor();
+ assert.deepEqual(await pins.allTextContents(),['2']);
+ assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
+ const original=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0].place);
+ assert.equal(original.id,'wrong-melbourne');
+ const saved=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download offline itinerary',exact:true}).click();
+ const file=await saved;
+ const html=await require('node:fs/promises').readFile(await file.path(),'utf8');
+ assert.match(html,/Sensō-ji Temple/);assert.doesNotMatch(html,/-37\.81360|144\.96310/);
+ await page.getByRole('button',{name:'Confirm map location for Sensō-ji Temple',exact:true}).click();
+ const select=page.getByRole('combobox',{name:'Map location'});
+ assert.equal(await select.inputValue(),'');
+ assert.equal(await page.getByRole('button',{name:'Confirm location',exact:true}).isDisabled(),true);
+ await page.getByRole('button',{name:'Use Sensō-ji Temple',exact:true}).waitFor();
+ assert.equal(await select.locator('option[value=wrong-melbourne]').count(),0);
+ await select.selectOption('tokyo-temple');
+ await page.getByRole('button',{name:'Confirm location',exact:true}).click();
+ await pins.nth(1).waitFor();
+ assert.deepEqual((await pins.allTextContents()).sort(),['1','2']);
+ const corrected=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0].place);
+ assert.equal(corrected.id,'tokyo-temple');
+});
+
+test('nearby confirmed stops are individually visible and the fourth pin selects its own stop',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1230,height:900}});page.setDefaultTimeout(7000);
+ const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
+ await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:tile}));
+ await page.addInitScript(()=>{
+  const points=[[35.7148,139.7967],[35.7000,139.7000],[35.6800,139.7600],[35.6800,139.7600]];
+  const items=points.map(([latitude,longitude],index)=>({title:'Tokyo stop '+(index+1),time:'',estimate:null,place:{id:'p'+index,name:'Tokyo place '+(index+1),latitude,longitude}}));
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'four-pins',destination:'Tokyo',currency:'JPY',budget:30000,startDate:'2027-04-10',days:[{items}]}]));
+ });
+ await page.goto(base+'/trip/pip/four-pins');
+ const pins=page.locator('.ww-itinerary-pin');
+ await pins.nth(3).waitFor();
+ const third=pins.filter({hasText:/^3$/}),fourth=pins.filter({hasText:/^4$/});
+ await page.waitForFunction(()=>{
+  const markers=[...document.querySelectorAll('.ww-itinerary-pin')];
+  const a=markers.find(n=>n.textContent==='3')?.getBoundingClientRect(),b=markers.find(n=>n.textContent==='4')?.getBoundingClientRect();
+  return Boolean(a&&b&&(Math.abs(a.x-b.x)>=32||Math.abs(a.y-b.y)>=32));
+ });
+ await fourth.click();
+ await page.getByRole('status').filter({hasText:'Stop 4: Tokyo place 4'}).waitFor();
+ assert.equal(await third.count(),1);
+ assert.equal(await page.getByRole('region',{name:"Map of this day's confirmed stops"}).getByText('4 pinned',{exact:true}).count(),1);
+});

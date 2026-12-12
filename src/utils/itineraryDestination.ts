@@ -5,6 +5,11 @@ import {coordinate} from './mapData.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
 
 const cityRadiusKm=40;
+// Existing pins allow regional day trips, but a distant legacy pin must be rechecked.
+const retainedPinRadiusKm=150;
+export function isPinOutsideTripCity(city:{lat:number;lng:number}|null|undefined,place:{latitude:number;longitude:number}|undefined){
+ return Boolean(city&&place&&distanceKm(city,place)>retainedPinRadiusKm);
+}
 const normalized=(value:unknown)=>String(value??'').normalize('NFKC').trim().toLowerCase();
 const first=(value:string)=>value.split(',')[0].trim();
 const extraCountries:Record<string,string>={'Asia/Kolkata':'IN','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Asia/Dubai':'AE','America/Sao_Paulo':'BR'};

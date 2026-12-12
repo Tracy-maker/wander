@@ -1,3 +1,4 @@
+import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import type {LatLngTuple} from 'leaflet';
@@ -27,7 +28,7 @@ function DayViewport({ stops, selectedPoint, view, center }: {stops: Stop[]; sel
     map.invalidateSize({ pan: false });
     if (!stops.length) map.setView(center, 12, { animate: false });
     else if (stops.length === 1) map.setView(stops[0].point, 15, { animate: false });
-    else map.fitBounds(stops.map(stop => stop.point), { padding: [35, 35], maxZoom: 16, animate: false });
+    else map.fitBounds(stops.map(stop => stop.point), { padding: [58, 58], maxZoom: 16, animate: false });
   }, [map, stops, view, center]);
   useEffect(() => {
     if (selectedPoint && map.getSize().x && !map.getBounds().pad(-.12).contains(selectedPoint)) {
@@ -35,6 +36,43 @@ function DayViewport({ stops, selectedPoint, view, center }: {stops: Stop[]; sel
     }
   }, [map, selectedPoint]);
   return null;
+}
+
+function StopMarkers({stops,selected,onSelect}: {stops:Stop[];selected:string|null;onSelect:(id:string)=>void}){
+ const map=useMap(),[zoom,setZoom]=useState(()=>map.getZoom());
+ useEffect(()=>{
+  const refresh=()=>setZoom(map.getZoom());
+  map.on('zoomend',refresh);refresh();
+  return ()=>{map.off('zoomend',refresh);};
+ },[map]);
+ const offsets=useMemo(()=>{
+  const used:L.Point[]=[];
+  return stops.map(stop=>{
+   const point=map.project(stop.point,zoom);
+   let offset=L.point(0,0);
+   const fits=(candidate:L.Point)=>used.every(other=>candidate.distanceTo(other)>=35);
+   if(!fits(point)){
+    outer:for(let r=1;r<=stops.length;r++){
+     for(let angle=0;angle<8;angle++){
+      const theta=(-Math.PI/2)+(angle*Math.PI/4);
+      const next=L.point(Math.round(Math.cos(theta)*r*36),Math.round(Math.sin(theta)*r*36));
+      if(fits(point.add(next))){offset=next;break outer;}
+     }
+    }
+   }
+   used.push(point.add(offset));
+   return offset;
+  });
+ },[map,stops,zoom]);
+ return <>{stops.map(({id,index,point,title},i)=>{
+  const active=id===selected,offset=offsets[i];
+  return <Marker key={id+':'+index} position={point} title={(index+1)+' · '+title} alt={'Stop '+(index+1)+': '+title}
+   zIndexOffset={active?1000:0}
+   icon={L.divIcon({className:'ww-itinerary-pin'+(active?' ww-itinerary-pin-active':''),html:String(index+1),iconSize:[32,32],iconAnchor:[16-offset.x,16-offset.y]})}
+   eventHandlers={{click:()=>onSelect(id)}}>
+   <Tooltip direction="top" offset={[offset.x,offset.y-14]}>{title}</Tooltip>
+  </Marker>;
+ })}</>;
 }
 
 function MapPanel({ stops, selected, onSelect, view, center }: {stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
@@ -49,15 +87,7 @@ function MapPanel({ stops, selected, onSelect, view, center }: {stops: Stop[]; s
         attribution={process.env.REACT_APP_MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}
         eventHandlers={{ tileerror: () => setTileError(true), tileload: () => setTileError(false) }} maxZoom={19} />
       {segments.map(([from, to], index) => <Polyline key={index} positions={[from, to]} pathOptions={{ color: '#226865', weight: 3, dashArray: '4 8', interactive: false }} />)}
-      {stops.map(({ id, index, point, title }) => {
-        const active = id === selected;
-        return <Marker key={id+':'+index} position={point} title={(index + 1) + ' · ' + title} alt={'Stop ' + (index + 1) + ': ' + title}
-          zIndexOffset={active ? 1000 : 0}
-          icon={L.divIcon({ className: 'ww-itinerary-pin' + (active ? ' ww-itinerary-pin-active' : ''), html: String(index + 1), iconSize: [32, 32], iconAnchor: [16, 16] })}
-          eventHandlers={{ click: () => onSelect(id) }}>
-          <Tooltip direction="top" offset={[0, -14]}>{title}</Tooltip>
-        </Marker>;
-      })}
+      <StopMarkers stops={stops} selected={selected} onSelect={onSelect}/>
     </MapContainer>
     {segments.length > 0 && <p className="ww-small">Dotted lines show stop order, not walking routes.</p>}
   </>;
@@ -108,9 +138,10 @@ export default function ItineraryDayMap({items,children,city,onReorder}: {
   return ()=>query.removeEventListener('change',change);
  },[]);
  const stops=useMemo(()=>items.flatMap<Stop>((item,index)=>{
+  if(isPinOutsideTripCity(city,item.place))return [];
   const point=coordinate(item.place?.latitude,item.place?.longitude);
   return point?[{id:item.id,index,point:[point.lat,point.lng],title:item.place?.name??item.title}]:[];
- }),[items]);
+ }),[items,city]);
  const lat=city?.lat,lng=city?.lng;
  const fallbackCenter=useMemo<LatLngTuple|null>(()=>{
   const point=coordinate(lat,lng);return point?[point.lat,point.lng]:null;
