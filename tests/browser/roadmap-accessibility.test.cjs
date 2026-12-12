@@ -99,15 +99,15 @@ for (const [name, width, height] of [['phone', 360, 800], ['tablet', 768, 1024],
   test(`My Trip's three independent routes have visible section labels and no page overflow on ${name} (${width} × ${height})`, async t => {
     const page = await openPage(t, {width, height});
     for (const [hash, label, heading] of [
-      ['', 'Plans', 'My Trip'],
-      ['#trip-favorites', 'My favorites', 'My favorites'],
-      ['#trip-spending', 'Budget & spending', 'My spending calendar'],
+      ['', 'Trips', 'My Trip'],
+      ['#trip-favorites', 'Favorites', 'Places you’ve saved'],
+      ['#trip-spending', 'Spending', 'My spending calendar'],
     ]) {
       await page.goto(base + '/trip' + hash);
       const main = page.getByRole('main');
       const sections = main.getByRole('navigation', {name: 'My Trip sections'});
       await main.getByRole('heading', {name: heading, exact: true}).waitFor();
-      for (const section of ['Plans', 'My favorites', 'Budget & spending']) {
+      for (const section of ['Trips', 'Favorites', 'Spending']) {
         const link = sections.getByRole('link', {name: section, exact: true});
         await link.waitFor();
         assert.equal(await link.textContent().then(text => text.trim()), section);

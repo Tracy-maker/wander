@@ -128,7 +128,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
 
  await p.reload();
  assert.equal(await p.getByLabel('Planned budget (AUD)',{exact:true}).inputValue(),'720');
- await p.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open itinerary',exact:true}).click();
+ await p.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open plan',exact:true}).click();
  await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.equal(await stops(p).count(),11);
  const download=p.waitForEvent('download');

@@ -1,3 +1,4 @@
+import ServiceNotice from '../components/ServiceNotice';
 import CurrencyTrend from '../components/CurrencyTrend';
 import LocationRecovery from '../components/LocationRecovery';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -218,20 +219,19 @@ export default function Currency() {
       {usingLocalCurrency && <p className="ww-currency-meta">From is set to your local currency. You can change either currency.</p>}
       {invalidAmount && <p id="ww-currency-amount-error" className="ww-currency-error">Enter a positive amount or zero, without commas.</p>}
 
-      <div className="ww-currency-result" role="status" aria-live="polite" aria-atomic="true">
+      {failed?<ServiceNotice kind="unavailable" title="Exchange rates are temporarily unavailable."
+        message="Your amount and currencies are still selected." onRetry={()=>{
+          setState({snapshot:null,failed:false});setAttempt(value=>value+1);
+        }}/>:<div className="ww-currency-result" role="status" aria-live="polite" aria-atomic="true">
         {result ? <>
           <span>Estimated value of {amountFormat.format(result.amount)} {from}</span>
           <strong data-testid="currency-total">{formatMoney(result.total, to)}</strong>
           <span>1 {from} ≈ {rateFormat.format(result.rate)} {to}</span>
-        </> : failed ? <p>Exchange rates are temporarily unavailable.</p>
-          : !snapshot ? <p>Checking the latest available rates…</p>
+        </> : !snapshot ? <p>Checking the latest available rates…</p>
           : !from || !to ? <p>{!from && !to ? 'Choose two currencies to see an estimate.' : !from ? 'Choose the currency you have.' : 'Choose the currency you want to get.'}</p>
           : amount.trim() === '' || invalidAmount ? <p>Enter an amount to see the estimate.</p>
           : <p>No rate is available for {from} to {to}. Please choose another currency.</p>}
-      </div>
-      {failed && <button className="ww-secondary ww-currency-retry" type="button" onClick={() => {
-        setState({ snapshot: null, failed: false }); setAttempt(value => value + 1);
-      }}>Try again</button>}
+      </div>}
       {snapshot && <p className="ww-currency-meta">{stale ? 'Older rate. Last updated' : 'Rates updated'}: {dateFormat.format(snapshot.updated)} UTC.</p>}
 
       {supportedPairs.length > 0 && <div className="ww-currency-pairs"><span>Quick picks</span>{supportedPairs.map(([left, right]) =>

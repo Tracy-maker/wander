@@ -19,7 +19,7 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   const settings=p.getByText('Plan settings',{exact:true});
   await settings.click();
   const moneyLink=p.getByRole('link',{name:'View trip budget',exact:true});
-  const returnPlan=p.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open itinerary',exact:true});
+  const returnPlan=p.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open plan',exact:true});
   await moneyLink.click();
   const budget=p.getByRole('form',{name:'Edit planned budget',exact:true}),notes=p.getByRole('form',{name:'Travel notes',exact:true});
   const budgetInput=budget.getByLabel('Planned budget (JPY)',{exact:true}),near=notes.getByLabel('Staying near (optional)',{exact:true}),transport=notes.getByLabel('Transport (optional)',{exact:true});

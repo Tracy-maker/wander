@@ -1,3 +1,4 @@
+import ServiceNotice from './ServiceNotice';
 import React,{useEffect,useState} from 'react';
 import {doc,getDocFromServer,getFirestore,runTransaction,serverTimestamp} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
@@ -16,15 +17,16 @@ function version(d:BackupRecord|null){return d?JSON.stringify([d.revision,d.upda
 export default function DeviceBackup({uid,disabled}:Props){
  const [cloud,setCloud]=useState<BackupRecord|null|undefined>(undefined),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState<Mode|null>(null);
  const [exported,setExported]=useState(''),[file,setFile]=useState<File|null>(null);
+ const [loadFailed,setLoadFailed]=useState(false),[attempt,setAttempt]=useState(0);
  const current=()=>auth?.currentUser?.uid===uid&&auth.currentUser.emailVerified;
  const load=async()=>readRecord((await getDocFromServer(refFor(uid))).data());
  useEffect(()=>{
   let active=true;
-  load().then(record=>{if(active)setCloud(record);}).catch(()=>{if(active)setNotice('Cloud backup is not available. Your data is still on this device.');});
+  load().then(record=>{if(active){setCloud(record);setLoadFailed(false);}}).catch(()=>{if(active)setLoadFailed(true);});
   return()=>{active=false;};
  // Remounted when the verified account changes.
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[uid]);
+ },[uid,attempt]);
  function exportLocal(){
   try{
    const raw=encodeDeviceBackup(readDeviceBackup(localStorage));
@@ -87,6 +89,7 @@ export default function DeviceBackup({uid,disabled}:Props){
   <h3>Back up or bring over trips</h3>
   <p className="ww-small">On the device with your old trips, choose Back up this device. On your other device, sign into the same account and choose Copy missing trips. Signing in alone does not move or update any trip.</p>
   <p className="ww-small">Save this device’s trips, favorites, expenses, budgets and trip progress to your private account. Pip chats, live location and sign-in details are not part of the backup. Nothing is uploaded until you confirm. This saves a copy, not automatic sync.</p>
+  {loadFailed&&<ServiceNotice kind="unavailable" compact title="Cloud backup is not available." message="Your data is still on this device." onRetry={()=>{setLoadFailed(false);setAttempt(n=>n+1);}}/>}
   {cloud&&<p className="ww-small">Last cloud backup: {cloud.updatedAt.toDate().toLocaleString()}</p>}
   <button type="button" className="ww-secondary" disabled={off||!!mode||cloud===undefined} onClick={()=>setMode('upload')}>{cloud?'Update cloud backup':'Back up this device'}</button>{' '}
   {cloud&&<><button type="button" className="ww-link-button" disabled={off||!!mode} onClick={()=>setMode('copy-trips')}>Copy missing trips</button>{' '}<button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>setMode('restore')}>Restore cloud backup</button>{' '}

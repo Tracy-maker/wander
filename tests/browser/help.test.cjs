@@ -126,9 +126,9 @@ test('My Trip keeps saved places, budget and Pip without the intro panel',async(
   await page.goto(base+'/trip');
   assert.equal(await page.getByRole('region',{name:'Plan your way'}).count(),0);
   const sections=page.getByRole('navigation',{name:'My Trip sections'});
-  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'My favorites',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Favorites',exact:true}).click();
   await page.getByRole('region',{name:'Saved places'}).waitFor();
-  await sections.getByRole('link',{name:'Budget & spending',exact:true}).click();
+  await sections.getByRole('link',{name:'Spending',exact:true}).click();
   await page.getByRole('region',{name:'Spending tracker'}).waitFor();
   await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
   await page.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
@@ -249,7 +249,7 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
  await page.getByLabel('Planned budget (JPY)',{exact:true}).fill('25000');
  await page.getByRole('button',{name:'Save planned budget',exact:true}).click();
  await page.getByText('Budget saved: JPY 25,000.',{exact:true}).waitFor();
- await page.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open itinerary',exact:true}).click();
+ await page.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open plan',exact:true}).click();
   assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).locator('option').count(),11);
   await page.getByRole('heading',{name:'Day 1 · 2027-04-10'}).waitFor();
   await page.getByRole('button',{name:'Add stop',exact:true}).click();
@@ -354,7 +354,7 @@ test('My Trip opens Pip directly into planning without an extra send',async()=>{
   assert.ok(request.postDataJSON().history.some(turn=>turn.content==='Help me plan a trip.'));
   await pip.getByText('I can help with that Brisbane itinerary.').waitFor();
   await pip.getByRole('button',{name:'Minimise Pip'}).click();
-  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Budget & spending',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
   await page.getByRole('region',{name:'Spending tracker'}).getByText(/all recorded expenses/).waitFor();
   await page.getByText('Record what you paid, even without an itinerary.',{exact:true}).waitFor();
   assert.equal(requests,1);

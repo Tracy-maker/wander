@@ -51,7 +51,7 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
    </select></label>
   </div>
   {selected&&totals&&<div className="ww-trip-budget-body" key={selected.id}>
-   <p><strong>{selected.name}</strong> · {selected.destination} · {selected.currency} <Link to={'/trip/pip/'+encodeURIComponent(selected.id)}>Open itinerary</Link></p>
+   <p><strong>{selected.name}</strong> · {selected.destination} · {selected.currency} <Link to={'/trip/pip/'+encodeURIComponent(selected.id)}>Open plan</Link></p>
    {!archived&&!hasEstimates&&selected.budget===0&&<label>Plan currency <select aria-label="Plan currency" value={selected.currency} onChange={event=>{
     const currency=event.target.value;
     if(!CURRENCIES.includes(currency))return;

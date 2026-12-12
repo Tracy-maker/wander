@@ -58,7 +58,7 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await log.getByLabel('Expense amount',{exact:true}).fill('150');
  await log.getByRole('button',{name:'Add expense',exact:true}).click();
  await budgets.getByText(/Remaining against linked spending/).waitFor();
- await budgets.getByRole('link',{name:'Open itinerary',exact:true}).click();
+ await budgets.getByRole('link',{name:'Open plan',exact:true}).click();
  await page.waitForURL(tripUrl);
 
  await lifecycle.getByRole('button',{name:'End trip',exact:true}).click();
