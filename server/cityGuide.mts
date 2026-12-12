@@ -1,3 +1,4 @@
+import {providerJson} from './provider-reliability.mjs';
 import {coordinate,normalizePlaces,normalizeOsm,safeLink} from '../src/utils/mapData.mjs';
 import {distanceKm} from '../src/utils/discovery.mjs';
 import {normalizeEventCity} from '../src/utils/eventCities.mjs';
@@ -12,7 +13,7 @@ type OsmElement = {lat?: number; lon?: number; center?: {lat: number; lon: numbe
 type OsmResponse = {remark?: unknown; elements: OsmElement[]};
 type NearResult = {cities: (MapPoint & {name: string; zone: string})[]};
 type GuideResult = {places: GuidePlace[]; ranking: string};
-type LocalResult = {city: EventCity | null};
+type LocalResult = {city: EventCity | null; degraded?: true};
 type GuideResponse = NearResult | GuideResult | LocalResult;
 type CityGuideOptions = {fetchImpl?: typeof fetch; enrich?: typeof enrichAttractions};
 type LocalCityFeature = {
@@ -26,7 +27,9 @@ const fail=(message: string,status=503)=>Object.assign(Error(message),{status});
 const clean=(s: unknown)=>typeof s==='string'?s.trim().slice(0,180):'';
 // Callers use disjoint 'local', 'near' and 'guide' cache-key namespaces.
 async function cached<T extends GuideResponse>(key: string,load: () => Promise<T>): Promise<T> {const item=cache.get(key);if(item&&Date.now()-item.at<600000)return item.value as T;const running=pending.get(key);if(running)return running as Promise<T>;const p=load().then(value=>{if(cache.size>=120)cache.delete(cache.keys().next().value!);cache.set(key,{at:Date.now(),value});return value;}).finally(()=>pending.delete(key));pending.set(key,p);return p;}
-async function json<T>(url: string,fetchImpl: typeof fetch,opts: RequestInit={}): Promise<T> {const r=await fetchImpl(url,{...opts,headers:{'User-Agent':agent,...opts.headers},signal:AbortSignal.timeout(6500),redirect:'error'});if(!r.ok)throw fail('City guide unavailable');return r.json();}
+function json<T>(url: string, fetchImpl: typeof fetch, opts: RequestInit = {}): Promise<T> {
+ return providerJson<T>(url, {...opts, headers:{'User-Agent':agent, ...opts.headers}, redirect:'error'}, {fetchImpl});
+}
 const tourist=/museum|botanical garden|aquarium|art gallery|zoo|theme park|national park|tourist attraction|landmark|historic site|monument|memorial|castle|palace|temple|cathedral|mosque|shrine|mausoleum|archaeological site|historic square|clock tower|bazaar|historic market|lighthouse|beach|waterfront|observation tower|parks in|gardens in|tourist attractions in/i;
 const nonPlace=/^(?:list of |history of |tourism in |culture of |USS |HMS |HMAS |RMS )/i;
 const nonPlaceDescription=/\b(?:warship|destroyer escort|naval vessel|former capital|ancient city|historic city|city district|neighborhood|neighbourhood|district of|battle of|military unit|ship class|railway station)\b/i;
@@ -67,7 +70,7 @@ async function localGuide(point: MapPoint,fetchImpl: typeof fetch){
    json<{timezone?: unknown}>('https://api.open-meteo.com/v1/forecast?'+timezone,fetchImpl),
   ]);
   return {city:localCity(map,approx,clock?.timezone)};
- });
+ }).catch(() => ({city:null, degraded:true as const})); // Leave the manual path available; don't cache an outage.
 }
 export function cityGuide(q: Record<string,unknown> & {mode:'attractions'},options?: CityGuideOptions): Promise<GuideResult>;
 export function cityGuide(q: Record<string,unknown> & {mode:'nearby'},options?: CityGuideOptions): Promise<NearResult>;

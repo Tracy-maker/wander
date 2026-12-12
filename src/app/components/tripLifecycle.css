@@ -1,0 +1,29 @@
+.ww-trip-lifecycle{margin-bottom:1rem;display:grid;gap:.65rem}
+.ww-trip-lifecycle-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
+.ww-trip-lifecycle h2,.ww-trip-lifecycle h3,.ww-trip-lifecycle p{margin:0}
+.ww-trip-lifecycle .ww-trip-inline,.ww-trip-lifecycle-report{display:grid;gap:.65rem}
+.ww-trip-lifecycle-report{border-top:1px solid #d4e0d4;padding-top:.65rem}
+.ww-trip-lifecycle-report button,.ww-trip-day-review button{justify-self:start}
+.ww-trip-lifecycle-report ul{padding-left:1.4rem;overflow-wrap:anywhere}
+.ww-trip-lifecycle-report li{white-space:pre-line}
+.ww-trip-day-review{margin-top:.75rem}
+.ww-trip-day-review summary{cursor:pointer}
+.ww-trip-day-review summary span{margin-left:.6rem;font-size:.9em}
+.ww-trip-day-review fieldset{margin:.65rem 0;min-inline-size:0}
+.ww-trip-day-review legend{font-weight:600}
+.ww-trip-detail-page .ww-trip-day-review fieldset label{display:flex;align-items:center;gap:.55rem;cursor:pointer;min-height:44px}
+.ww-trip-day-review fieldset input[type="checkbox"]{flex:none;width:1.15rem;height:1.15rem}
+.ww-trip-day-review fieldset small,.ww-trip-day-review textarea{display:block}
+.ww-trip-day-review textarea{width:100%;margin:.25rem 0 .55rem}
+.ww-trip-archive{margin-bottom:1rem}
+.ww-trip-archive summary{font-weight:700;cursor:pointer}
+.ww-trip-archive .ww-saved-trips{margin:10px 0 0}
+
+.ww-trip-detail-page .ww-trip-lifecycle{padding:12px 16px;gap:6px}
+.ww-trip-status-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ww-trip-detail-page .ww-trip-status-label h2{font-size:.9rem;line-height:1.35;font-weight:650}
+.ww-trip-status-badge{display:inline-block;background:#edf4ee;color:var(--ww-dark);border-radius:999px;padding:3px 9px;font-size:.81rem;font-weight:700}
+.ww-trip-detail-page .ww-trip-lifecycle-header button{min-height:44px}
+
+.ww-day-note-hint{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;margin:0 0 .55rem}
+.ww-day-note-hint span:last-child{font-variant-numeric:tabular-nums}

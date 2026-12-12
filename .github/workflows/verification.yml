@@ -24,8 +24,24 @@ jobs:
           mkdir -p test-reports
           set -o pipefail
           npm run test:unit | tee test-reports/unit.tap
-      - name: Build React application
+      - name: Build React application with Vite
         run: npm run build
+        env:
+          REACT_APP_RAPIDAPI_KEY: wanderwhiz_ci_provider_credential_canary
+          REACT_APP_MAP_RAPIDAPI_KEY: wanderwhiz_ci_provider_credential_canary
+          REACT_APP_APP_ID: wanderwhiz_ci_provider_credential_canary
+          REACT_APP_FUTURE_PROVIDER_SECRET: wanderwhiz_ci_provider_credential_canary
+          REACT_APP_AGENT_URL_PRIVATE: wanderwhiz_ci_provider_credential_canary
+          VITE_FUTURE_PROVIDER_SECRET: wanderwhiz_ci_provider_credential_canary
+          REACT_APP_TRIP_SYNC_ENABLED: 'true'
+          REACT_APP_FIREBASE_API_KEY: demo-public-config-not-api-credential
+          REACT_APP_FIREBASE_AUTH_DOMAIN: demo-wanderwhiz-privacy.invalid
+          REACT_APP_FIREBASE_PROJECT_ID: demo-wanderwhiz-privacy
+          REACT_APP_FIREBASE_APP_ID: demo-synthetic-browser-app
+      - name: Verify private provider keys cannot enter browser artifacts
+        run: node scripts/verify-client-build.mjs
+      - name: Check client build size budgets
+        run: node scripts/client-performance-budget.mjs
       - name: Install browser tooling
         run: |
           npm install --prefix tests/browser --no-package-lock
@@ -33,6 +49,8 @@ jobs:
           npx playwright install --with-deps chromium firefox webkit
       - name: Start built application and run browser regression
         shell: bash
+        env:
+          TEST_TRIP_SYNC: 'true'
         run: |
           set -euo pipefail
           AGENT_ENABLED=false node server/index.mjs > test-reports/server.log 2>&1 &
@@ -47,3 +65,21 @@ jobs:
         with:
           name: wanderwhiz-test-reports
           path: test-reports/
+  firestore-rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Firebase test dependencies
+        run: npm ci --prefix tests/firebase
+      - name: Verify Firebase rules using synthetic accounts only
+        run: |
+          npx --yes firebase-tools@14.27.0 emulators:exec --config firebase.emulator.json \
+            --project demo-wanderwhiz-privacy --only firestore 'node --test tests/firebase/trip-sync-rules.test.mjs'

@@ -27,7 +27,7 @@ export default function TripFavorites({places,onRemove}: {places:SavedPlace[]; o
   .map(group=>({...group,places:group.places.filter(place=>kind==='all'||place.kind===kind)}))
   .filter(group=>group.places.length);
  return <section className="ww-panel ww-trip-panel" id="trip-favorites" aria-label="Saved places" tabIndex={-1}>
-  <h2>My favorites</h2>
+  <h2>Places you’ve saved</h2>
   {places.length?<div className="ww-favorite-filters">
    <label>City <select aria-label="Favorite city" value={cityFilter} onChange={e=>setCity(e.target.value)}>
     <option value="all">All cities</option>{groups.map(group=><option key={group.key} value={group.key}>{group.label}</option>)}

@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const routes = ['city-guide', 'discover', 'events', 'travel-agent', 'trip-location'];
+const routes = ['city-guide', 'discover', 'events', 'health', 'travel-agent', 'trip-location'];
 
 // Vercel packages only these ESM outputs. Bundling the TypeScript import graph
 // ourselves prevents the platform's TS emitter from overwriting same-basename

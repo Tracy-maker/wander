@@ -1,0 +1,204 @@
+import {useEffect,useId,useState} from 'react';
+import {Link} from 'react-router-dom';
+import type {EditableDay,SavedItinerary} from '../../utils/pipItinerary.mjs';
+import {
+ buildTripReport,dailyNoteLimit,dailyNoteTitleLimit,lifecycleEvent,lifecycleKey,lifecycleKeyPrefix,readTripLifecycle,setStopVisited,
+ setTripDayNote,setTripDayReviewed,tripStageName,writeTripLifecycle,
+} from '../../utils/tripLifecycle.mjs';
+import type {TripLifecycle as Lifecycle} from '../../utils/tripLifecycle.mjs';
+import './tripLifecycle.css';
+
+type Change=(next:(current:Lifecycle)=>Lifecycle,note:string)=>boolean;
+export function useTripLifecycle(id:string,enabled:boolean){
+ const [life,setLife]=useState(()=>enabled?readTripLifecycle(id):null);
+ const [feedback,setFeedback]=useState('');
+ const [error,setError]=useState('');
+ useEffect(()=>{
+  if(!enabled)return;
+  const refresh=(event:Event)=>{
+   if(event instanceof StorageEvent&&event.key!==null&&event.key!==lifecycleKey(id))return;
+   setLife(readTripLifecycle(id));
+  };
+  window.addEventListener('storage',refresh);
+  window.addEventListener(lifecycleEvent,refresh);
+  return()=>{
+   window.removeEventListener('storage',refresh);
+   window.removeEventListener(lifecycleEvent,refresh);
+  };
+ },[id,enabled]);
+ const change:Change=(next,note)=>{
+  if(!enabled)return false;
+  try{
+   const saved=writeTripLifecycle(id,next(readTripLifecycle(id)));
+   setLife(saved);setError('');setFeedback(note);
+   window.dispatchEvent(new Event(lifecycleEvent));
+   return true;
+  }catch{
+   setError('This browser could not save this change. The earlier record was not replaced.');setFeedback('');
+   return false;
+  }
+ };
+ return {life,change,feedback,error};
+}
+
+export function TripLifecyclePanel({plan,life,onStart,onFinish,onReopen,feedback,error}:{
+ plan:SavedItinerary;life:Lifecycle;onStart:()=>boolean;onFinish:()=>boolean;onReopen:()=>boolean;feedback:string;error:string;
+}){
+ const [confirm,setConfirm]=useState<'finish'|'reopen'|null>(null),[downloadError,setDownloadError]=useState('');
+ const archived=life.stage==='finished';
+ function apply(action:()=>boolean){if(action())setConfirm(null);}
+ function download(){
+  try{
+   const data=new Blob([buildTripReport(plan.name,plan.destination,life)],{type:'text/plain;charset=utf-8'});
+   const url=URL.createObjectURL(data),link=document.createElement('a');
+   const slug=plan.name.replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,55);
+   link.href=url;link.download=(slug||'trip')+'-summary.txt';
+   document.body.appendChild(link);link.click();link.remove();
+   window.setTimeout(()=>URL.revokeObjectURL(url),1_000);
+   setDownloadError('');
+  }catch{setDownloadError('Could not download the trip summary. Please try again.');}
+ }
+ return <section className="ww-panel ww-trip-panel ww-trip-lifecycle" aria-label="Trip status">
+  <div className="ww-trip-lifecycle-header"><div className="ww-trip-status-label"><h2>Trip status</h2><span className="ww-trip-status-badge">{tripStageName[life.stage]}</span></div>
+   {life.stage==='planning'&&<button type="button" className="ww-secondary" onClick={onStart}>Start trip</button>}
+   {life.stage==='traveling'&&!confirm&&<button type="button" className="ww-secondary" onClick={()=>setConfirm('finish')}>End trip</button>}
+   {archived&&!confirm&&<button type="button" className="ww-secondary" onClick={()=>setConfirm('reopen')}>Reopen trip</button>}
+  </div>
+  {confirm&&<div className="ww-trip-inline" role="group" aria-label={confirm==='finish'?'Confirm end of trip':'Confirm reopening trip'}>
+   {confirm==='finish'?<p>Finish and move this trip to Archived trips? Stops you haven’t checked won’t count as visited. You can still open the trip or reopen it later.</p>
+    :<p>Move this trip back to your active list? Saved visits and notes stay, and you can edit the plan again.</p>}
+   <div className="ww-trip-actions">
+    <button type="button" onClick={()=>apply(confirm==='finish'?onFinish:onReopen)}>{confirm==='finish'?'Finish & archive':'Confirm reopen'}</button>
+    <button type="button" className="ww-secondary" onClick={()=>setConfirm(null)}>Cancel</button>
+   </div>
+  </div>}
+  {feedback&&<p className="ww-small" role="status">{feedback}</p>}
+  {error&&<p className="ww-small ww-trip-error" role="alert">{error}</p>}
+  <p className="ww-small">Trip status, visits and daily notes stay in this browser. They aren’t synced with your itinerary.</p>
+  {archived&&life.report&&<section className="ww-trip-lifecycle-report" aria-label="Trip summary">
+   <h3>Trip summary</h3><p>{life.report.from} to {life.report.to} · {life.report.days} planned {life.report.days===1?'day':'days'} · {life.reviewedDates.length} {life.reviewedDates.length===1?'date':'dates'} reviewed</p>
+   <p>{life.visits.length} {life.visits.length===1?'visit':'visits'} recorded · {life.report.unconfirmed} planned {life.report.unconfirmed===1?'stop':'stops'} not marked visited</p>
+   <details><summary>See visits and notes</summary>
+    <h4>Recorded visits</h4>
+    {life.visits.length>0?<ul>{[...life.visits].sort((a,b)=>a.date.localeCompare(b.date)).map(visit=><li key={visit.id}><time>{visit.date}</time> · {visit.title}</li>)}</ul>:<p>No visits recorded.</p>}
+    <h4>Daily notes</h4>
+    {life.notes.length>0?<ul>{[...life.notes].sort((a,b)=>a.date.localeCompare(b.date)).map(note=><li key={note.date}><time>{note.date}</time>{note.title&&<> · <strong>{note.title}</strong></>}{note.text&&<> · {note.text}</>}</li>)}</ul>:<p>No notes recorded.</p>}
+   </details>
+   <div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={download}>Download trip summary</button>
+    <Link to={'/trip?plan='+encodeURIComponent(plan.id)+'#trip-budget'}>See linked trip spending</Link></div>
+   {downloadError&&<p role="alert">{downloadError}</p>}
+  </section>}
+ </section>;
+}
+
+export function TripDayNoteForm({date,life,change,onStatus:setStatus}:{
+ date:string;life:Lifecycle;change:Change;onStatus:(status:string)=>void;
+}){
+ const savedNote=life.notes.find(note=>note.date===date);
+ const currentNote=savedNote?.text||'',currentTitle=savedNote?.title||'';
+ const [draft,setDraft]=useState(currentNote);
+ const [title,setTitle]=useState(currentTitle);
+ const noteHelp=useId(),noteCount=useId(),titleCount=useId();
+ useEffect(()=>{setDraft(currentNote);setTitle(currentTitle);},[currentNote,currentTitle]);
+ return <form aria-label="Daily note" onSubmit={event=>{
+    event.preventDefault();
+    if(change(old=>setTripDayNote(old,{date,text:draft,title}),''))setStatus('Day note saved.');
+    else setStatus('Could not save this change.');
+   }}>
+    <label>Note title (optional)<input type="text" aria-describedby={titleCount} maxLength={dailyNoteTitleLimit} value={title} onChange={event=>{setTitle(event.target.value);setStatus('');}} placeholder="e.g. A rainy afternoon"/></label>
+    <div className="ww-day-note-hint ww-small"><span id={titleCount}>{title.length} / {dailyNoteTitleLimit} characters</span></div>
+    <label>Day note (optional)<textarea aria-describedby={noteHelp+' '+noteCount} maxLength={dailyNoteLimit} value={draft} onChange={event=>{setDraft(event.target.value);setStatus('');}} rows={2}/></label>
+    <div className="ww-day-note-hint ww-small">
+     <span id={noteHelp}>A line or two about today is enough.</span>
+     <span id={noteCount}>{draft.length} / {dailyNoteLimit} characters</span>
+    </div>
+    <button type="submit" className="ww-secondary" disabled={draft.trim()===currentNote&&title.trim()===currentTitle}>Save day note</button>
+   </form>;
+}
+
+export function SpendingTripNote({planId,date,editable}:{planId:string;date:string;editable:boolean}){
+ const {life,change}=useTripLifecycle(planId,true);
+ const [status,setStatus]=useState('');
+ if(!life)return null;
+ const note=life.notes.find(entry=>entry.date===date);
+ const canEdit=editable&&life.stage!=='finished';
+ if(!canEdit&&!note)return null;
+ return <details className="ww-panel ww-trip-day-review">
+  <summary><strong>{note?.title||'Day note'}</strong></summary>
+  <p className="ww-small">One note for this trip on {date}. It is not part of your spending.</p>
+  {canEdit?<TripDayNoteForm date={date} life={life} change={change} onStatus={setStatus}/>:<p>{note?.text}</p>}
+  {status&&<p role="status" className="ww-small">{status}</p>}
+ </details>;
+}
+
+export function TripDayReview({active,date,allowReview,showEveningPrompt,life,change}:{
+ active:EditableDay;date:string;allowReview:boolean;showEveningPrompt:boolean;life:Lifecycle;change:Change;
+}){
+ const [status,setStatus]=useState('');
+ const visits=life.visits.filter(visit=>visit.date===date);
+ const missingVisits=visits.filter(visit=>!active.items.some(stop=>stop.id===visit.id));
+ const reviewed=life.reviewedDates.includes(date);
+ return <details className="ww-trip-inline ww-trip-day-review">
+  <summary><strong>{showEveningPrompt&&!reviewed?'Where did you go today?':'Review this day'}</strong><span>{reviewed?'Reviewed · ':''}{visits.length} {visits.length===1?'visit':'visits'} recorded</span></summary>
+  {!allowReview?<p>When it’s {date} or later, you can record the stops you actually visited.</p>:<>
+   <fieldset>
+    <legend>Which stops did you actually visit?</legend>
+    {active.items.length?active.items.map(stop=>{
+     const visited=life.visits.find(visit=>visit.id===stop.id);
+     return <label key={stop.id}>
+      <input type="checkbox" checked={Boolean(visited)} onChange={event=>{
+       const checked=event.target.checked;
+       if(change(old=>setStopVisited(old,{id:stop.id,date,title:stop.title,placeId:stop.place?.id},checked),'')){
+        setStatus(checked?'Visit recorded.':'Visit mark removed.');
+       }else setStatus('Could not save this change.');
+      }}/>
+      <span>{stop.title}{visited&&visited.date!==date&&<small>Marked visited on {visited.date}</small>}</span>
+     </label>;
+    }):<p>No stops on this day. You can still leave a note.</p>}
+   </fieldset>
+   {missingVisits.length>0&&<div><p>Recorded visits no longer on this day’s plan:</p><ul>{missingVisits.map(visit=><li key={visit.id}>{visit.title} <button type="button" className="ww-secondary" onClick={()=>{
+    if(change(old=>setStopVisited(old,visit,false),''))setStatus('Visit mark removed.');else setStatus('Could not save this change.');
+   }}>Remove visit mark</button></li>)}</ul></div>}
+   <p className="ww-small">Only checked stops count as visited. You can still plan to visit the same place again.</p>
+   <TripDayNoteForm key={date} date={date} life={life} change={change} onStatus={setStatus}/>
+   <button type="button" className="ww-secondary" onClick={()=>{
+    if(change(old=>setTripDayReviewed(old,date,!reviewed),''))setStatus(reviewed?'Day review reopened.':'Day marked reviewed.');
+    else setStatus('Could not save this change.');
+   }}>{reviewed?'Undo day review':'Mark day reviewed'}</button>
+   {status&&<p role="status" className="ww-small">{status}</p>}
+  </>}
+ </details>;
+}
+
+export function TripPlanList({plans,dateAt}:{
+ plans:SavedItinerary[];dateAt:(start:string,index:number)=>string;
+}){
+ const [selections,setSelections]=useState(()=>plans.map(plan=>[plan.id,readTripLifecycle(plan.id)] as const));
+ useEffect(()=>{
+  const refresh=(event?:Event)=>{
+   if(event instanceof StorageEvent&&event.key!==null&&!event.key.startsWith(lifecycleKeyPrefix))return;
+   setSelections(plans.map(plan=>[plan.id,readTripLifecycle(plan.id)] as const));
+  };
+  refresh();
+  window.addEventListener('storage',refresh);window.addEventListener(lifecycleEvent,refresh);
+  return()=>{window.removeEventListener('storage',refresh);window.removeEventListener(lifecycleEvent,refresh);};
+ },[plans]);
+ const lifeById=new Map(selections),archived=plans.filter(plan=>lifeById.get(plan.id)?.stage==='finished');
+ const active=plans.filter(plan=>lifeById.get(plan.id)?.stage!=='finished');
+ const card=(plan:SavedItinerary)=>{
+  const life=lifeById.get(plan.id),stage=life?.stage||'planning';
+  return <article key={plan.id} className="ww-panel ww-saved-trip">
+   <div className="ww-saved-trip-copy"><div className="ww-saved-trip-head"><h3>{plan.name}</h3><span className="ww-saved-trip-stage">{tripStageName[stage]}</span></div>
+    <p className="ww-small ww-saved-trip-meta">{plan.destination} · {plan.startDate} to {dateAt(plan.startDate,plan.days.length-1)}</p></div>
+   <Link className="ww-secondary ww-saved-trip-open" aria-label={plan.destination+' · '+plan.days.length+' days · '+plan.name} to={'/trip/pip/'+encodeURIComponent(plan.id)}>Open plan</Link>
+  </article>;
+ };
+ return <>
+  {active.length>0&&<section className="ww-saved-trips" aria-label="Saved itineraries">{active.map(card)}</section>}
+  {archived.length>0&&<details className="ww-panel ww-trip-archive">
+   <summary>Archived trips ({archived.length})</summary>
+   <p className="ww-small">{archived.reduce((total,plan)=>total+(lifeById.get(plan.id)?.visits.length||0),0)} confirmed visits across these trips</p>
+   <section className="ww-saved-trips" aria-label="Archived itineraries">{archived.map(card)}</section>
+  </details>}
+ </>;
+}

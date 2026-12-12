@@ -1,0 +1,116 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Tests must run against a local server.');
+
+const tokyo=[35.68,139.77],melbourne=[-37.81,144.96];
+const plans=[
+ {id:'fixture-tokyo',destination:'Tokyo, Japan',currency:'JPY',source:'manual',budget:0,name:'Pacific holiday',startDate:'2026-12-17',
+  days:[{id:'tokyo-1',items:[]},{id:'tokyo-2',items:[]},{id:'tokyo-3',items:[]}]},
+ {id:'fixture-melbourne',destination:'Melbourne',currency:'AUD',source:'manual',budget:0,name:'Weekend out',startDate:'2026-12-17',
+  days:[{id:'melbourne-1',items:[]},{id:'melbourne-2',items:[]}]}
+];
+const clockPreferences={
+ home:{name:'Osaka',zone:'Asia/Tokyo',lat:34.69,lng:135.5},
+ favorites:[{name:'London',zone:'Europe/London',lat:51.51,lng:-0.13},{name:'Paris',zone:'Europe/Paris',lat:48.86,lng:2.35},{name:'New York',zone:'America/New_York',lat:40.71,lng:-74.01}]
+};
+const weather={timezone:'Asia/Tokyo',current:{time:'2026-12-12T09:00',temperature_2m:19,apparent_temperature:18,weather_code:0,is_day:1},
+ daily:{time:['2026-12-12','2026-12-17'],temperature_2m_max:[21,8],temperature_2m_min:[14,2],precipitation_probability_max:[0,80],weather_code:[0,61],uv_index_max:[0,0]}};
+async function setup(t,mobile=false){
+ const browser=await chromium.launch();
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:900},timezoneId:'Australia/Melbourne'});
+ await page.clock.setFixedTime(new Date('2026-12-12T08:00:00Z'));
+ page.setDefaultTimeout(12000);
+ await page.addInitScript(({plans,melbourne,clockPreferences})=>{
+  if(!localStorage.getItem('wander.pip.itineraries.v1'))localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify(plans));
+  localStorage.setItem('wanderwhiz.event.destination.v1',JSON.stringify({manual:true,primary:{name:'Melbourne',zone:'Australia/Melbourne',lat:melbourne[0],lng:melbourne[1],country:'AU'}}));
+  localStorage.setItem('wanderwhiz.clock.preferences.v1',JSON.stringify(clockPreferences));
+  Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(){window.unexpectedDeviceLookup=true;}}});
+ },{plans,melbourne,clockPreferences});
+ const probes={events:[],weather:[]};
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==='api.open-meteo.com'){probes.weather.push(url.searchParams.get('latitude'));return route.fulfill({json:weather});}
+  if(url.origin!==new URL(base).origin)return route.abort();
+  if(url.pathname==='/api/discover')return route.fulfill({json:{places:[{id:'tested-park',name:'Tokyo Trip Garden',latitude:35.69,longitude:139.76,kind:'park',source:'OpenStreetMap'}]}});
+  if(url.pathname==='/api/city-guide'){const mode=url.searchParams.get('mode');return route.fulfill({json:mode==='nearby'?{cities:[]}:{places:[]}});}
+  if(url.pathname==='/api/events'){
+   probes.events.push(url.searchParams.get('city'));
+   return route.fulfill({json:{retrievedAt:'2026-12-12T08:00:00Z',sources:['joino'],events:[{id:'tested-event',title:'Tokyo Trip Exhibition',start:'2026-12-17',end:'2026-12-19',listedDates:['2026-12-17','2026-12-19'],cost:'unknown',venue:'Exhibition venue'}]}});
+  }
+  return route.continue();
+ });
+ return {page,probes};
+}
+const runWithTrip=(path,date)=>path+'?'+new URLSearchParams({destination:'Tokyo',lat:String(tokyo[0]),lng:String(tokyo[1]),trip:plans[0].id,date});
+
+test('mobile Explore dialog does not touch a plan until an explicit schedule selection',async t=>{
+ const {page}=await setup(t,true);
+ await page.goto(base+runWithTrip('/attractions','2026-12-18'));
+ await page.getByText('Distances are straight-line. Use Directions for travel routes.').waitFor();
+ await page.getByRole('button',{name:'Explore Tokyo Trip Garden',exact:true}).click();
+ const details=page.getByRole('dialog',{name:'Tokyo Trip Garden'});
+ await details.getByRole('button',{name:'Add Tokyo Trip Garden to a trip'}).click();
+ const dialog=page.getByRole('dialog',{name:'Add to a trip'});
+ await dialog.getByLabel('Trip and day').selectOption({label:'Pacific holiday · 2026-12-18'});
+ assert.equal(await dialog.getByRole('option',{name:/Weekend out/}).count(),0);
+ const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')));
+ assert.deepEqual(await stored(),plans);
+ await dialog.getByRole('button',{name:'Add to day',exact:true}).click();
+ await dialog.getByRole('status').getByText('Added to Pacific holiday · 2026-12-18.').waitFor();
+ const after=await stored();
+ assert.deepEqual(after[1],plans[1]);
+ assert.equal(after[0].days[0].items.length,0);
+ assert.equal(after[0].days[1].items[0].title,'Tokyo Trip Garden');
+ await dialog.getByRole('link',{name:'Open this day'}).click();
+ await page.waitForURL('**/trip/pip/fixture-tokyo?date=2026-12-18');
+ await page.getByText('Tokyo Trip Garden',{exact:true}).waitFor();
+});
+
+test('the trip-context Events date does not fill gaps or change the standalone city',async t=>{
+ const {page,probes}=await setup(t);
+ await page.goto(base+runWithTrip('/events','2026-12-18'));
+ const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
+ await calendar.getByText(/No listings returned for this date/).waitFor();
+ assert.deepEqual(probes.events,['Tokyo']);
+ assert.equal(await calendar.getByText(/Listings checked/).count(),1);
+ await calendar.getByRole('button',{name:'2026-12-17 · 1 listed events'}).click();
+ await calendar.getByRole('button',{name:'Add Tokyo Trip Exhibition to a trip'}).click();
+ const dialog=page.getByRole('dialog',{name:'Add to a trip'});
+ assert.equal(await dialog.getByRole('option').count(),2);
+ assert.equal(await dialog.getByLabel('Trip and day').inputValue(),'0');
+ await dialog.getByRole('button',{name:'Add to day',exact:true}).click();
+ await dialog.getByRole('status').getByText('Added to Pacific holiday · 2026-12-17.').waitFor();
+ const trip=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0]);
+ assert.equal(trip.days[0].items[0].title,'Tokyo Trip Exhibition');
+ assert.equal(trip.days[0].items[0].place,undefined);
+ assert.equal(trip.days[0].items[0].estimate,null);
+ await page.getByRole('button',{name:'Close',exact:true}).click();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.event.destination.v1')).primary.name),'Melbourne');
+ await page.goto(base+'/events');
+ await calendar.getByRole('heading',{name:/Melbourne events/}).waitFor();
+});
+test('Weather leads with the trip city and date, or says forecast unavailable outside seven days',async t=>{
+ const {page,probes}=await setup(t,true);
+ await page.goto(base+runWithTrip('/weather','2026-12-17'));
+ const trip=page.getByRole('region',{name:'Trip-day forecast'});
+ await trip.getByText('Rain or showers · High 8°C · Low 2°C · Rain 80%').waitFor();
+ await trip.getByText('Pack a rain layer or keep an indoor option.').waitFor();
+ assert.equal(await trip.getByRole('link',{name:'Back to this trip day'}).getAttribute('href'),'/trip/pip/fixture-tokyo?date=2026-12-17');
+ assert.deepEqual(probes.weather,['35.68']);
+ assert.equal(await page.evaluate(()=>window.unexpectedDeviceLookup||false),false);
+ await page.goto(base+runWithTrip('/weather','2026-12-28'));
+ await trip.getByText(/No forecast for this date/).waitFor();
+ assert.equal(await trip.getByText(/High/).count(),0);
+});
+test('World Clock compares three named cities without deleting older favorites',async t=>{
+ const {page}=await setup(t);
+ await page.goto(base+'/time');
+ const clocks=page.getByRole('region',{name:'My city clocks'});
+ await clocks.getByText('3/3 cities').waitFor();
+ assert.equal(await clocks.locator('.ww-saved-city').count(),3);
+ await clocks.getByText('Previously saved favorites').click();
+ await clocks.getByRole('button',{name:'Remove New York'}).waitFor();
+});

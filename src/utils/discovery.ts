@@ -18,6 +18,7 @@ export interface MappedPlace {
   officialWebsite?: string;
   guideUrl?: string;
   admission?: string;
+  feeChecked?: string | null;
   num_reviews?: string | number;
   cuisine?: (string | {name: string})[] | string;
   historical?: boolean;

@@ -1,3 +1,4 @@
+import ServiceNotice from './ServiceNotice';
 import React, {useEffect, useId, useState} from 'react';
 import {loadWeeklyQuotes, trendSummary, weekDates} from '../../utils/exchangeTrend.mjs';
 import type {DailyQuote} from '../../utils/exchangeTrend.mjs';
@@ -49,8 +50,8 @@ export default function CurrencyTrend({from, to}: {from: string; to: string}) {
     <div className="ww-trend-head"><div><span className="ww-kicker">REFERENCE RATES</span><h2 id={title}>7-day exchange rate trend</h2></div>{key&&<span className="ww-trend-pair">{from} → {to}</span>}</div>
     {!key ? <p>Choose two different currencies to see their recent rates.</p>
      : !current ? <p role="status">Loading recent rates…</p>
-     : current.failed ? <p role="status">Rate history couldn’t load. <button type="button" className="ww-secondary" onClick={()=>setAttempt(x=>x+1)}>Retry rate history</button></p>
-     : !rows || !summary?.latest || summary.low===null || summary.high===null ? <p role="status">No recent reference quotes for this pair. The converter still works separately.</p>
+     : current.failed ? <ServiceNotice kind="unavailable" compact title="Rate history couldn’t load." message="You can still use the converter if its rates are available." retryLabel="Retry rate history" onRetry={()=>setAttempt(x=>x+1)}/>
+     : !rows || !summary?.latest || summary.low===null || summary.high===null ? <ServiceNotice kind="empty" compact title="No recent reference quotes for this pair." message="The converter still works separately."/>
      : <>
       <dl className="ww-trend-metrics">
        <div><dt>Today · {label(rows[rows.length - 1].date)}</dt><dd>{format(rows[rows.length - 1].rate)}</dd></div>

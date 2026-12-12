@@ -5,7 +5,7 @@ import {favoriteCityFromLabel,normalizeFavoriteCity} from './favoriteCities.mjs'
 import type {FavoriteCity} from './favoriteCities.mjs';
 export type PlaceKind = 'food' | 'attraction' | 'event';
 export type Admission = 'free' | 'paid' | 'unknown';
-export type ExpenseCategory = 'Food' | 'Tickets' | 'Transport' | 'Accommodation' | 'Other';
+export type ExpenseCategory = 'Food' | 'Groceries' | 'Tickets' | 'Transport' | 'Fuel' | 'Accommodation' | 'Shopping' | 'Travel fees' | 'Other';
 export interface SavedPlace {
   id: string;
   kind: PlaceKind;
@@ -26,6 +26,7 @@ export interface Expense {
   day: string;
   category: ExpenseCategory;
   currency: string;
+  itineraryId?: string;
 }
 export interface TripState {
   saved: SavedPlace[];
@@ -47,7 +48,7 @@ type WeatherInput = {current?: {code?: number | null; wind?: number | null}; day
 type CategorySpend = {category: ExpenseCategory; currency: string; amount: number};
 export const STORAGE='wanderwhiz.trip.v1';
 export const CURRENCIES=LOCAL_CURRENCIES;
-export const CATEGORIES: ExpenseCategory[]=['Food','Tickets','Transport','Accommodation','Other'];
+export const CATEGORIES: ExpenseCategory[]=['Food','Groceries','Tickets','Transport','Fuel','Accommodation','Shopping','Travel fees','Other'];
 export const localDay=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 export const validDay=(s: unknown): s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
 const str=(v: unknown,n=200)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -59,7 +60,7 @@ const decimals=currencyDecimals;
 export function minorUnits(value: unknown,c='AUD'){const s=String(value??'').trim(),d=decimals(c);if(!/^\d{1,10}(\.\d{1,4})?$/.test(s)||((s.split('.')[1]||'').length>d))return null;const [w,f='']=s.split('.');const n=Number(w)*10**d+Number(f.padEnd(d,'0')||0);return validAmount(n)?n:null;}
 const validAmount=(n: unknown): n is number=>Number.isSafeInteger(n)&&(n as number)>=0&&(n as number)<=999999999999;
 export const emptyTrip=(): TripState=>({saved:[],days:{},currency:'AUD',budget:0,budgets:{},expenses:[]});
-export function sanitizeTrip(value: unknown): TripState {const out=emptyTrip();if(!value||typeof value!=='object')return out;const v=value as RawTripState;const seen=new Set<string>();for(const raw of Array.isArray(v.saved)?v.saved.slice(0,200):[]){const p=savedItem(raw);if(p&&!seen.has(p.id)){seen.add(p.id);out.saved.push(p);}}for(const [day,ids] of Object.entries(v.days||{}).slice(0,180)){if(validDay(day)&&Array.isArray(ids))out.days[day]=[...new Set(ids.filter((id): id is string=>seen.has(id)))].slice(0,20);}if(CURRENCIES.includes(v.currency as string)){out.currency=v.currency as string;if(v.currencyManual===true)out.currencyManual=true;}if(validAmount(v.budget))out.budget=v.budget;if(v.budgets&&typeof v.budgets==='object'){for(const [code,n] of Object.entries(v.budgets))if(CURRENCIES.includes(code)&&validAmount(n))out.budgets[code]=n;}else if(out.budget)out.budgets[out.currency]=out.budget;const used=new Set<unknown>();for(const e of (Array.isArray(v.expenses)?v.expenses.slice(0,500):[]) as (RawExpense | null | undefined)[]){if(e&&str(e.id)&&!used.has(e.id)&&str(e.name)&&validAmount(e.amount)&&e.amount>0&&validDay(e.day)&&CATEGORIES.includes(e.category as ExpenseCategory)){used.add(e.id);out.expenses.push({id:str(e.id),name:str(e.name),amount:e.amount,day:e.day,category:e.category as ExpenseCategory,currency:CURRENCIES.includes(e.currency as string)?e.currency as string:out.currency});}}return out;}
+export function sanitizeTrip(value: unknown): TripState {const out=emptyTrip();if(!value||typeof value!=='object')return out;const v=value as RawTripState;const seen=new Set<string>();for(const raw of Array.isArray(v.saved)?v.saved.slice(0,200):[]){const p=savedItem(raw);if(p&&!seen.has(p.id)){seen.add(p.id);out.saved.push(p);}}for(const [day,ids] of Object.entries(v.days||{}).slice(0,180)){if(validDay(day)&&Array.isArray(ids))out.days[day]=[...new Set(ids.filter((id): id is string=>seen.has(id)))].slice(0,20);}if(CURRENCIES.includes(v.currency as string)){out.currency=v.currency as string;if(v.currencyManual===true)out.currencyManual=true;}if(validAmount(v.budget))out.budget=v.budget;if(v.budgets&&typeof v.budgets==='object'){for(const [code,n] of Object.entries(v.budgets))if(CURRENCIES.includes(code)&&validAmount(n))out.budgets[code]=n;}else if(out.budget)out.budgets[out.currency]=out.budget;const used=new Set<unknown>();for(const e of (Array.isArray(v.expenses)?v.expenses.slice(0,500):[]) as (RawExpense | null | undefined)[]){if(e&&str(e.id)&&!used.has(e.id)&&str(e.name)&&validAmount(e.amount)&&e.amount>0&&validDay(e.day)&&CATEGORIES.includes(e.category as ExpenseCategory)){used.add(e.id);out.expenses.push({id:str(e.id),name:str(e.name),amount:e.amount,day:e.day,category:e.category as ExpenseCategory,currency:CURRENCIES.includes(e.currency as string)?e.currency as string:out.currency,...(typeof e.itineraryId==='string'&&/^[A-Za-z0-9:_-]{1,160}$/.test(e.itineraryId)?{itineraryId:e.itineraryId}:{})});}}return out;}
 export function removeSaved(t: TripState,id: string){return {...t,saved:t.saved.filter(p=>p.id!==id),days:Object.fromEntries(Object.entries(t.days).map(([d,a])=>[d,a.filter(x=>x!==id)]))};}
 export function toggleSaved(t: TripState,item: unknown){const p=savedItem(item);if(!p)return t;if(t.saved.some(x=>x.id===p.id))return removeSaved(t,p.id);return t.saved.length>=200?t:{...t,saved:[...t.saved,p]};}
 export const canPlan=(item: SavedPlace | undefined,day: string)=>validDay(day)&&!!item&&(item.kind!=='event'||((!item.start||day>=item.start)&&(!item.end||day<=item.end)));
@@ -91,7 +92,7 @@ export function shiftDay(day: string,delta: number){const d=new Date(day+'T12:00
 export function spendingByDay(t: TripState){const totals: Record<string, Record<string, number>>={};for(const e of t.expenses){const c=e.currency||t.currency;if(!validDay(e.day)||!CURRENCIES.includes(c))continue;const day=totals[e.day]||(totals[e.day]={});day[c]=(day[c]||0)+e.amount;}return totals;}
 export function spendingForMonth(t: TripState,month: string){const totals: Record<string, number>={};for(const [day,amounts] of Object.entries(spendingByDay(t)))if(day.startsWith(month+'-'))for(const [c,n] of Object.entries(amounts))totals[c]=(totals[c]||0)+n;return totals;}
 
-export const CATEGORY_ICONS={Food:'🍴',Tickets:'🎟️',Transport:'🚆',Accommodation:'🏨',Other:'🧾'};
+export const CATEGORY_ICONS={Food:'🍴',Groceries:'🛒',Tickets:'🎟️',Transport:'🚆',Fuel:'⛽',Accommodation:'🏨',Shopping:'🛍️','Travel fees':'🏷️',Other:'🧾'};
 export function dailyCategories(trip: TripState){const out: Record<string,Record<string,CategorySpend>>={};for(const e of trip.expenses||[]){if(!validDay(e.day)||!CATEGORIES.includes(e.category)||!CURRENCIES.includes(e.currency||trip.currency)||!Number.isSafeInteger(e.amount)||e.amount<=0)continue;const currency=e.currency||trip.currency,day=out[e.day]||(out[e.day]={}),id=e.category+'|'+currency;const row=day[id]||(day[id]={category:e.category,currency,amount:0});row.amount+=e.amount;}return Object.fromEntries(Object.entries(out).map(([day,rows])=>[day,Object.values(rows)]));}
 
 export function amountError(value: unknown,currency: string,allowZero=false){

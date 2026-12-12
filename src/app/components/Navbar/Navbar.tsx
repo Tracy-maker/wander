@@ -1,8 +1,77 @@
-import React,{useState} from 'react';
-import {NavLink,Link} from 'react-router-dom';
+import React, {useLayoutEffect, useRef, useState} from 'react';
+import {Link, NavLink, useLocation} from 'react-router-dom';
 import '../../../wander.css';
-const items=[['/','Home'],['/attractions','Explore'],['/events','Events'],['/weather','Weather'],['/time','World clock'],['/currency','Currency'],['/trip','My trip']];
-export default function Navbar(){
- const [open,setOpen]=useState(false);
- return <header className="ww-nav"><div className="ww-nav-inner"><Link className="ww-brand" to="/" onClick={()=>setOpen(false)}><span aria-hidden="true" className="ww-brand-mark"><svg width="25" height="25" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="12" stroke="currentColor" strokeWidth="1.7"/><path d="m21 10-3 8-8 4 3-8 8-4Z" fill="currentColor" stroke="currentColor" strokeLinejoin="round"/><path d="M16 3v3m0 20v3M3 16h3m20 0h3" stroke="currentColor" strokeWidth="1.5"/></svg></span><span>Wander<span>Whiz</span><small>EXPLORE YOUR WAY</small></span></Link><button className="ww-menu" aria-label={open?'Close navigation':'Open navigation'} aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'×':'☰'}</button><nav aria-label="Main navigation" className={'ww-nav-links '+(open?'ww-nav-open':'')}>{items.map(([to,label])=><NavLink key={to} end={to==='/'} to={to} onClick={()=>setOpen(false)}>{label}</NavLink>)}</nav></div></header>;
+import './navigation.css';
+
+const items = [['/','Home'], ['/attractions','Explore'], ['/events','Events'], ['/weather','Weather'], ['/time','World clock'], ['/currency','Currency'], ['/trip','My trip']];
+const mainId = 'ww-main-content';
+const navigationId = 'ww-primary-navigation';
+
+function focusMain(scrollToTop = false) {
+  const main = document.getElementById(mainId);
+  if (!main) return;
+  main.focus({preventScroll: true});
+  if (scrollToTop) main.scrollIntoView({block: 'start'});
+}
+
+export default function Navbar() {
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const focusNewPage = useRef(false);
+  const {pathname} = useLocation();
+
+  useLayoutEffect(() => {
+    // Each route already owns its own <main>. Set the skip target on the
+    // actual landmark, without adding another landmark around the outlet.
+    const main = document.querySelector('main');
+    if (main) {
+      main.id = mainId;
+      main.tabIndex = -1;
+    }
+    if (focusNewPage.current) {
+      focusNewPage.current = false;
+      focusMain();
+    }
+  }, [pathname]);
+
+  function activateLink(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    // Otherwise, hiding the mobile links would drop focus back to the body.
+    if (event.detail === 0) {
+      if (event.currentTarget.pathname === pathname) focusMain(true);
+      else focusNewPage.current = true;
+    }
+    setOpen(false);
+  }
+
+  return <header className="ww-nav"
+    onKeyDown={(event) => {
+      if (open && event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+        toggle.current?.focus();
+      }
+    }}
+    onBlur={(event) => {
+      if (open && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
+    <div className="ww-nav-inner">
+      <a className="ww-skip-link" href={`#${mainId}`} onClick={(event) => {
+        event.preventDefault();
+        focusMain(true);
+      }}>Skip to main content</a>
+      <Link className="ww-brand" to="/" onClick={activateLink}>
+        <span aria-hidden="true" className="ww-brand-mark">
+          <svg width="25" height="25" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="12" stroke="currentColor" strokeWidth="1.7"/><path d="m21 10-3 8-8 4 3-8 8-4Z" fill="currentColor" stroke="currentColor" strokeLinejoin="round"/><path d="M16 3v3m0 20v3M3 16h3m20 0h3" stroke="currentColor" strokeWidth="1.5"/></svg>
+        </span>
+        <span>Wander<span>Whiz</span><small>EXPLORE YOUR WAY</small></span>
+      </Link>
+      <button type="button" ref={toggle} className="ww-menu" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} aria-controls={navigationId} onClick={() => setOpen(!open)}>
+        <span aria-hidden="true">{open ? '×' : '☰'}</span>
+      </button>
+      <nav id={navigationId} aria-label="Main navigation" className={`ww-nav-links${open ? ' ww-nav-open' : ''}`}>
+        {items.map(([to, label]) => <NavLink key={to} end={to === '/'} to={to} onClick={activateLink}>{label}</NavLink>)}
+      </nav>
+    </div>
+  </header>;
 }

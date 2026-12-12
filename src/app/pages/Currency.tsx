@@ -1,8 +1,9 @@
+import ServiceNotice from '../components/ServiceNotice';
 import CurrencyTrend from '../components/CurrencyTrend';
 import LocationRecovery from '../components/LocationRecovery';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FiCheck, FiChevronDown, FiRepeat } from 'react-icons/fi';
-import { Link } from 'react-router-dom';
+import { Link,useLocation } from 'react-router-dom';
 import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
 import { convertAmount, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
 import { coordinate } from '../../utils/mapData.mjs';
@@ -102,11 +103,16 @@ function CurrencyPicker({ label, value, currencies, onSelect, triggerRef }: Pick
 }
 
 export default function Currency() {
-  const [amount, setAmount] = useState('100');
-  const [pair, setPair] = useState<{from: string; to: string}>({ from: '', to: 'USD' });
+  const route=useLocation();
+  const reference=route.state?.budgetReference as {from?:unknown;to?:unknown;amount?:unknown}|undefined;
+  const requestedFrom=typeof reference?.from==='string'&&LOCAL_CURRENCIES.includes(reference.from)?reference.from:'';
+  const requestedTo=typeof reference?.to==='string'&&LOCAL_CURRENCIES.includes(reference.to)?reference.to:'USD';
+  const requestedAmount=readAmount(reference?.amount);
+  const [amount, setAmount] = useState(requestedFrom&&requestedAmount!==null?String(requestedAmount):'100');
+  const [pair, setPair] = useState<{from: string; to: string}>({ from: requestedFrom, to: requestedFrom?requestedTo:'USD' });
   const [locating, setLocating] = useState(false);
   const [usingLocalCurrency, setUsingLocalCurrency] = useState(false);
-  const manualSource = useRef(false);
+  const manualSource = useRef(Boolean(requestedFrom));
   const fromPicker = useRef<HTMLButtonElement>(null);
   const [locationUnavailable,setLocationUnavailable]=useState<'blocked'|'unavailable'|null>(null);
   const locationRequest=useRef<AbortController|null>(null);
@@ -147,13 +153,14 @@ export default function Currency() {
     },error=>finish(false,error),active);
   },[]);
   useEffect(()=>{
-    locateCurrency();
+    if(!requestedFrom)locateCurrency();
+    else{setPair({from:requestedFrom,to:requestedTo});if(requestedAmount!==null)setAmount(String(requestedAmount));}
     return ()=>{
       const controller=locationRequest.current;
       locationRequest.current=null;
       controller?.abort();
     };
-  },[locateCurrency]);
+  },[locateCurrency,requestedAmount,requestedFrom,requestedTo]);
 
   function choosePair(update: React.SetStateAction<{from: string; to: string}>) {
     manualSource.current = true;
@@ -212,20 +219,19 @@ export default function Currency() {
       {usingLocalCurrency && <p className="ww-currency-meta">From is set to your local currency. You can change either currency.</p>}
       {invalidAmount && <p id="ww-currency-amount-error" className="ww-currency-error">Enter a positive amount or zero, without commas.</p>}
 
-      <div className="ww-currency-result" role="status" aria-live="polite" aria-atomic="true">
+      {failed?<ServiceNotice kind="unavailable" title="Exchange rates are temporarily unavailable."
+        message="Your amount and currencies are still selected." onRetry={()=>{
+          setState({snapshot:null,failed:false});setAttempt(value=>value+1);
+        }}/>:<div className="ww-currency-result" role="status" aria-live="polite" aria-atomic="true">
         {result ? <>
           <span>Estimated value of {amountFormat.format(result.amount)} {from}</span>
           <strong data-testid="currency-total">{formatMoney(result.total, to)}</strong>
           <span>1 {from} ≈ {rateFormat.format(result.rate)} {to}</span>
-        </> : failed ? <p>Exchange rates are temporarily unavailable.</p>
-          : !snapshot ? <p>Checking the latest available rates…</p>
+        </> : !snapshot ? <p>Checking the latest available rates…</p>
           : !from || !to ? <p>{!from && !to ? 'Choose two currencies to see an estimate.' : !from ? 'Choose the currency you have.' : 'Choose the currency you want to get.'}</p>
           : amount.trim() === '' || invalidAmount ? <p>Enter an amount to see the estimate.</p>
           : <p>No rate is available for {from} to {to}. Please choose another currency.</p>}
-      </div>
-      {failed && <button className="ww-secondary ww-currency-retry" type="button" onClick={() => {
-        setState({ snapshot: null, failed: false }); setAttempt(value => value + 1);
-      }}>Try again</button>}
+      </div>}
       {snapshot && <p className="ww-currency-meta">{stale ? 'Older rate. Last updated' : 'Rates updated'}: {dateFormat.format(snapshot.updated)} UTC.</p>}
 
       {supportedPairs.length > 0 && <div className="ww-currency-pairs"><span>Quick picks</span>{supportedPairs.map(([left, right]) =>

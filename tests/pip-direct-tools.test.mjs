@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {directClock,globalClock,looksLikeToolCall} from '../src/utils/pipDirectTools.mjs';
+import {directClock,directExchangeRate,globalClock,looksLikeToolCall} from '../src/utils/pipDirectTools.mjs';
 const date=new Date('2026-12-07T12:00:00Z');
 test('explicit time questions work without a model',()=>{assert.match(directClock('What time is it in Tokyo?',date).text,/9:00\s*pm/i);assert.match(directClock('东京现在几点了？',date).text,/21:00/);assert.match(directClock('What is the local time in New York?',date).text,/7:00\s*am/i);});
 test('does not intercept general or ambiguous requests',()=>{for(const q of ['Plan a trip to Tokyo','What time is it in Atlantis?','Tokyo weather','What time is it in Tokyo and London?'])assert.equal(directClock(q,date),null);});
@@ -18,4 +18,16 @@ test('non-curated cities reuse the natural time matcher',async()=>{
 test('detect pseudo calls but leave ordinary conversational text alone',()=>{
  assert.equal(looksLikeToolCall('{"tool":"get_current_time","arguments":{"city":"Melbourne"}}'),true);
  assert.equal(looksLikeToolCall("It's 9:00 pm in Melbourne."),false);
+});
+
+test('Pip converts an explicit pair using the same dated reference rates as Currency',async()=>{
+ const rates=async()=>({rates:{USD:1,AUD:1.5,IDR:15000},updated:Date.parse('2026-12-12'),expires:Date.parse('2026-12-13')});
+ const en=await directExchangeRate('Convert 100 AUD to IDR',{rates});
+ assert.match(en.text,/100 AUD ≈ 1,000,000 IDR.*2026-12-12/);
+ assert.equal(en.to,'/currency');
+ assert.match((await directExchangeRate('100澳元换多少印尼盾',{rates})).text,/1,000,000 IDR.*实际到账/);
+ assert.match((await directExchangeRate('Exchange rate AUD to IDR',{rates})).text,/1 AUD ≈ 10,000 IDR/);
+ assert.match((await directExchangeRate('Convert 100 ZZZ to IDR',{rates})).text,/couldn’t verify/);
+ assert.match((await directExchangeRate('Convert 100 AUD to IDR',{rates:async()=>{throw Error('Rate unavailable');}})).text,/couldn’t verify/);
+ assert.equal(await directExchangeRate('Which country uses AUD?',{rates:()=>assert.fail('Not a conversion')}),null);
 });

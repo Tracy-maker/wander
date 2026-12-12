@@ -1,0 +1,26 @@
+.ww-trip-insights{min-width:0;overflow-wrap:anywhere}
+.ww-trip-insights summary{cursor:pointer;min-height:44px;align-content:center;font-size:1.05rem;font-weight:750;color:var(--ww-dark)}
+.ww-trip-insights summary:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
+.ww-trip-insights p,.ww-trip-insights ul,.ww-trip-insights dl{margin:0}
+.ww-trip-insights details[open]>:not(summary){margin-top:.65rem}
+.ww-trip-history-insights{margin:0 0 15px}
+.ww-spending-insights{grid-column:1/-1}
+.ww-insight-facts,.ww-insight-trips,.ww-insight-bars ul{list-style:none;padding:0}
+.ww-insight-facts{display:flex;flex-wrap:wrap;gap:6px 14px}
+.ww-insight-facts li{padding:5px 9px;background:#eef5ee;border-radius:7px}
+.ww-insight-trips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.65rem}
+.ww-insight-trips li{min-width:0;padding:.75rem;border:1px solid var(--ww-line);border-radius:10px}
+.ww-insight-trips :is(h4,h5),.ww-insight-bars h4,.ww-insight-comparisons h4{font-weight:750;margin:0 0 .35rem}
+.ww-insight-trips a{display:inline-flex;align-items:center;min-height:44px;color:var(--ww-dark);text-decoration:underline;text-underline-offset:2px}
+.ww-insight-trips :is(p,dl){margin-top:.25rem}
+.ww-insight-trips dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem}
+.ww-insight-trips dd{font-weight:700;margin:0;text-align:right}
+.ww-insight-filters,.ww-insight-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px 16px}
+.ww-insight-filters label{display:grid;gap:4px;font-weight:650;min-width:0}
+.ww-insight-filters select{min-width:0;width:100%;min-height:44px}
+.ww-insight-bars li{display:grid;grid-template-columns:minmax(58px,1fr) minmax(16px,1fr) auto;gap:.45rem;align-items:center;padding:4px 0;font-size:.88rem}
+.ww-insight-bars strong{font-variant-numeric:tabular-nums}
+.ww-insight-track{display:block;background:#ebf2ed;border-radius:8px;height:8px;overflow:hidden}
+.ww-insight-track span{display:block;height:100%;background:#397d70}
+.ww-insight-comparisons{border-top:1px solid var(--ww-line);padding-top:.65rem}
+.ww-insight-comparisons ul{margin-top:.65rem}

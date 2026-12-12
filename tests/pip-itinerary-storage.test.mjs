@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {itineraryKey,readItineraries,saveItinerary,updateItinerary,deleteItinerary,buildStarterItinerary} from '../src/utils/pipItinerary.mjs';
+import {itineraryKey,readItineraries,saveItinerary,updateItinerary,deleteItinerary,buildStarterItinerary,MAX_TRIP_DAYS} from '../src/utils/pipItinerary.mjs';
 const plan={id:'valid',destination:'Tokyo',currency:'JPY',budget:65000,startDate:'2026-12-15',days:[{items:[{title:'Lunch',time:'12:00',estimate:1000}]}],conversation:[null,{role:'You',text:'Tokyo'}]};
 function memory(rows){let value=JSON.stringify(rows);return {getItem(k){assert.equal(k,itineraryKey);return value;},setItem(k,v){assert.equal(k,itineraryKey);value=v;}};}
 test('invalid saved entries cannot hide healthy plans or occupy save slots',()=>{
@@ -27,8 +27,9 @@ test('a starter plan creates real open days and saves alongside an existing Pip 
  assert.equal(draft.days.length,11);assert.deepEqual(draft.conversation,[]);
  assert.ok(draft.days.every(day=>day.items.length===0));
  assert.notEqual(draft.days[0].items,draft.days[1].items);
- for(const patch of [{days:0},{days:91},{startDate:'2027-02-30'},{startDate:'9999-12-31'},{budget:-1},{destination:' '}])assert.throws(()=>buildStarterItinerary({...data,...patch}));
+ for(const patch of [{days:0},{days:MAX_TRIP_DAYS+1},{startDate:'2027-02-30'},{startDate:'9999-12-31'},{budget:-1},{destination:' '}])assert.throws(()=>buildStarterItinerary({...data,...patch}));
  assert.equal(buildStarterItinerary({...data,budget:0}).budget,0);
+ assert.equal(buildStarterItinerary({...data,days:152}).days.length,152);
  const storage=memory([plan]);
  saveItinerary(storage,draft);
  assert.deepEqual(readItineraries(storage).map(p=>p.source),['manual',undefined]);

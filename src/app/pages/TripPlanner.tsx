@@ -1,3 +1,4 @@
+import {countUsage} from '../../utils/localUsage';
 import React,{lazy,Suspense,useEffect,useRef,useState} from 'react';
 import './trip-overview.css';
 import {FiBookmark,FiCompass,FiCreditCard} from 'react-icons/fi';
@@ -7,21 +8,25 @@ import {itineraryKey,itinerariesChanged,readItineraries,tripDate} from '../../ut
 import StarterTrip from '../components/StarterTrip';
 import SpendingCalendar from '../components/SpendingCalendar';
 import TripFavorites from '../components/TripFavorites';
-import {CURRENCIES,CATEGORIES,localDay,validDay,removeSaved,minorUnits,money,totalSpent,amountText,budgetFor,changeTripCurrency,setCurrencyBudget,amountError} from '../../utils/tripPlan.mjs';
-import {EXPENSE_TYPES,expenseTypeName} from '../../utils/tripCurrency.mjs';
+import {TripPlanList} from '../components/TripLifecycle';
+import {SpendingInsights,TripHistoryInsights} from '../components/TripInsights';
+import TripBudget,{expenseDayCurrencies,TripDayLinks,SpendingDayNote} from '../components/TripBudget';
+import {CURRENCIES,CATEGORIES,localDay,shiftDay,validDay,removeSaved,minorUnits,money,totalSpent,amountText,budgetFor,changeTripCurrency,setCurrencyBudget,amountError} from '../../utils/tripPlan.mjs';
+import {currencyDecimals,EXPENSE_TYPES,expenseTypeName} from '../../utils/tripCurrency.mjs';
 import type {FormEvent} from 'react';
 import type {ExpenseCategory} from '../../utils/tripPlan.mjs';
 const TripSync=lazy(()=>import('../components/TripSync'));
 const tripSyncEnabled=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true';
 const sections=[
- {id:'plans',label:'Plans',to:'/trip',Icon:FiCompass},
+ {id:'plans',label:'Trips',to:'/trip',Icon:FiCompass},
+ {id:'favorites',label:'Favorites',to:'/trip#trip-favorites',Icon:FiBookmark},
  {id:'spending',label:'Spending',to:'/trip#trip-spending',Icon:FiCreditCard},
 ] as const;
 export default function TripPlanner(){
- const route=useLocation(),requested=new URLSearchParams(route.search).get('spendingDate');
+ const route=useLocation(),params=new URLSearchParams(route.search),requested=params.get('spendingDate'),requestedPlan=params.get('plan')||'';
  const linkedDay=validDay(requested)?requested:null;
  const active=route.hash==='#trip-favorites'?'favorites':
-  route.hash==='#trip-spending'||route.hash==='#trip-log'||(!route.hash&&linkedDay)?'spending':'plans';
+  route.hash==='#trip-spending'||route.hash==='#trip-budget'||route.hash==='#trip-log'||(!route.hash&&linkedDay)?'spending':'plans';
  const {trip,setTrip,storageError}=useTrip(),[day,setDay]=useState(()=>linkedDay||localDay()),[purchaseName,setPurchaseName]=useState(''),[drafts,setDrafts]=useState<Record<string,string>>({}),[detail,setDetail]=useState(''),[amount,setAmount]=useState(''),[category,setCategory]=useState<ExpenseCategory>('Food'),[message,setMessage]=useState(''),[currencyReady,setCurrencyReady]=useState(Boolean(trip.currencyManual)),[locationNote,setLocationNote]=useState(trip.currencyManual?'Currency selected manually.':'Finding your local currency…'),[refresh,setRefresh]=useState(0);
  const syncSection=useRef<HTMLDivElement>(null),logHeading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{
@@ -37,16 +42,56 @@ export default function TripPlanner(){
   section.scrollIntoView({block:'start'});
   section.focus({preventScroll:true});
  },[signInRequest]);
- const [itineraries,setItineraries]=useState(()=>readItineraries());
+ const [itineraries,setItineraries]=useState(()=>readItineraries()),[expensePlanId,setExpensePlanId]=useState('');
  useEffect(()=>{
   const refreshPlans=(e: Event)=>{if((e as StorageEvent).type!=='storage'||(e as StorageEvent).key===null||(e as StorageEvent).key===itineraryKey)setItineraries(readItineraries());};
   window.addEventListener(itinerariesChanged,refreshPlans);window.addEventListener('storage',refreshPlans);
   return()=>{window.removeEventListener(itinerariesChanged,refreshPlans);window.removeEventListener('storage',refreshPlans);};
  },[]);
+ const [currencyChoice,setCurrencyChoice]=useState<{date:string;code:string}|null>(null),[dismissedDays,setDismissedDays]=useState<string[]>(()=>{
+  try{const days=JSON.parse(sessionStorage.getItem('wander.fx-reminder.days')||'[]');return Array.isArray(days)?days.filter(x=>typeof x==='string'):[];}catch{return [];}
+ });
+ const currencyDialog=useRef<HTMLDialogElement>(null);
+ const suggestions=expenseDayCurrencies(itineraries,day),multipleCurrencies=suggestions.length>1;
  const manual=useRef(Boolean(trip.currencyManual));const [budgetInputError,setBudgetInputError]=useState(""),[expenseInputError,setExpenseInputError]=useState("");const [attemptBudget,setAttemptBudget]=useState(false),[attemptExpense,setAttemptExpense]=useState(false);
- const currency=trip.currency,limit=budgetFor(trip,currency),budget=drafts[currency]??(limit?amountText(limit,currency):''),spent=totalSpent(trip,currency),remaining=limit-spent;
- const budgetError=budgetInputError||((attemptBudget||budget!=='')?amountError(budget,currency,true):''),expenseError=expenseInputError||((attemptExpense||amount!=='')?amountError(amount,currency):''),dateError=!validDay(day)?'Choose a valid date.':'';
- useEffect(()=>{setAmount('');setAttemptExpense(false);setAttemptBudget(false);setBudgetInputError('');setExpenseInputError('');},[currency]);
+ const [trackerChoices,setTrackerChoices]=useState<Record<string,string>>(()=>{
+  try{const raw=JSON.parse(localStorage.getItem('wander.tracker-currency-by-day.v1')||'{}');
+   return Object.fromEntries(Object.entries(raw||{}).filter(([date,code])=>validDay(date)&&typeof code==='string'&&CURRENCIES.includes(code))) as Record<string,string>;
+  }catch{return {};}
+ });
+ const currency=trip.currency,priorDate=validDay(day)?shiftDay(day,-1):'',priorChoice=trackerChoices[priorDate],priorSuggestions=expenseDayCurrencies(itineraries,priorDate);
+ const priorLocalCode=priorSuggestions.length===1?priorSuggestions[0].code:'';
+ const sameTripCurrency=suggestions.length===1&&[priorLocalCode,priorChoice].includes(suggestions[0].code);
+ const noPlannedCurrency=suggestions.length===0&&priorSuggestions.length===0;
+ const carryCurrency=priorChoice&&(sameTripCurrency||noPlannedCurrency)?priorChoice:'';
+ const trackerCurrency=trackerChoices[day]||carryCurrency||(currencyReady?currency:'');
+ const trackerReady=Boolean(trackerCurrency),limit=trackerReady?budgetFor(trip,trackerCurrency):0;
+ const budget=trackerReady?(drafts[trackerCurrency]??(limit?amountText(limit,trackerCurrency):'')):'';
+ const spent=trackerReady?totalSpent(trip,trackerCurrency):0,remaining=limit-spent;
+ const paidCurrency=(currencyChoice?.date===day?currencyChoice.code:'')||(suggestions.length===1?(trackerChoices[day]||carryCurrency||suggestions[0].code):multipleCurrencies?'':trackerCurrency);
+ function rememberTracker(code:string){
+  const next={...trackerChoices};
+  if(code)next[day]=code;else delete next[day];
+  const limited=Object.fromEntries(Object.entries(next).sort((a,b)=>a[0].localeCompare(b[0])).slice(-180));
+  try{localStorage.setItem('wander.tracker-currency-by-day.v1',JSON.stringify(limited));}catch{/* current view remains usable */}
+  setTrackerChoices(limited);
+ }
+ function selectTracker(code:string){
+  if(!CURRENCIES.includes(code))return;
+  if(!suggestions.length)chooseCurrency(code);
+  rememberTracker(code);setCurrencyChoice({date:day,code});setMessage('');
+ }
+ const paidReady=Boolean(paidCurrency),showCurrencyReminder=active==='spending'&&multipleCurrencies&&!dismissedDays.includes(day);
+ useEffect(()=>{if(showCurrencyReminder&&currencyDialog.current&&!currencyDialog.current.open)currencyDialog.current.showModal();},[showCurrencyReminder,day]);
+ function dismissCurrencyReminder(){
+  const next=[...new Set([...dismissedDays,day])].slice(-60);
+  try{sessionStorage.setItem('wander.fx-reminder.days',JSON.stringify(next));}catch{/* reminder still closes */}
+  setDismissedDays(next);
+ }
+ const budgetError=budgetInputError||((attemptBudget||budget!=='')?amountError(budget,trackerCurrency,true):''),expenseError=expenseInputError||(paidReady&&(attemptExpense||amount!=='')?amountError(amount,paidCurrency):''),dateError=!validDay(day)?'Choose a valid date.':'';
+ useEffect(()=>{setAmount('');setAttemptExpense(false);setAttemptBudget(false);setBudgetInputError('');setExpenseInputError('');},[trackerCurrency]);
+ useEffect(()=>{setAmount('');setAttemptExpense(false);setExpenseInputError('');},[day,paidCurrency]);
+ useEffect(()=>{setExpensePlanId('');},[day]);
  useEffect(()=>{
   void refresh;
   if(manual.current)return;
@@ -76,35 +121,50 @@ export default function TripPlanner(){
   return()=>{active=false;controller?.abort();if(watch!==null)navigator.geolocation.clearWatch(watch);};
  },[refresh,setTrip]);
  function chooseCurrency(c: string){if(!CURRENCIES.includes(c))return;manual.current=true;setCurrencyReady(true);setTrip(t=>({...changeTripCurrency(t,c),currencyManual:true}));setLocationNote('Currency selected manually.');setMessage('');}
- function changeAmount(value: string,setValue: (v: string) => void,setError: (v: string) => void){setMessage("");if(!/^\d{0,10}(?:\.\d{0,4})?$/.test(value)){setError("Enter a valid number in "+currency+". Letters and symbols are not allowed.");return;}if(value.includes(".")&&currency==="JPY"){setError("JPY amounts must be whole numbers.");return;}setError("");setValue(value);}
- function saveBudget(e: FormEvent<HTMLFormElement>){e.preventDefault();if(!currencyReady)return;setAttemptBudget(true);const n=minorUnits(budget,currency);if(budgetInputError||amountError(budget,currency,true)){setMessage('');return;}setTrip(t=>setCurrencyBudget(t,currency,n));setMessage('Budget saved in '+currency+'.');}
- function addExpense(e: FormEvent<HTMLFormElement>){e.preventDefault();if(!currencyReady)return;setAttemptExpense(true);const n=minorUnits(amount,currency);if(expenseInputError||amountError(amount,currency)||!validDay(day)){setMessage('');return;}if(trip.expenses.length>=500){setMessage('Your expense list is full.');return;}const id=window.crypto?.randomUUID?.()||Date.now()+':'+Math.random(),name=purchaseName.trim()||expenseTypeName(category,detail);setTrip(t=>({...t,expenses:[...t.expenses,{id,name,amount:n!,category,day,currency}]}));setPurchaseName('');setDetail('');setAmount('');setAttemptExpense(false);setMessage(purchaseName.trim()||detail?'Expense added.':'Expense added as “'+name+'” (default name).');}
+ function changeAmount(value: string,setValue: (v: string) => void,setError: (v: string) => void,code=currency){setMessage("");if(!/^\d{0,10}(?:\.\d{0,4})?$/.test(value)){setError("Enter a valid number in "+code+". Letters and symbols are not allowed.");return;}if(value.includes(".")&&currencyDecimals(code)===0){setError(code+" amounts must be whole numbers.");return;}setError("");setValue(value);}
+ function saveBudget(e: FormEvent<HTMLFormElement>){e.preventDefault();if(!trackerReady)return;setAttemptBudget(true);const n=minorUnits(budget,trackerCurrency);if(budgetInputError||amountError(budget,trackerCurrency,true)){setMessage('');return;}setTrip(t=>setCurrencyBudget(t,trackerCurrency,n));setMessage('Budget saved in '+trackerCurrency+'.');}
+ function addExpense(e: FormEvent<HTMLFormElement>){e.preventDefault();if(!paidReady)return;setAttemptExpense(true);const n=minorUnits(amount,paidCurrency);if(expenseInputError||amountError(amount,paidCurrency)||!validDay(day)){setMessage('');return;}if(trip.expenses.length>=500){setMessage('Your expense list is full.');return;}const id=window.crypto?.randomUUID?.()||Date.now()+':'+Math.random(),name=purchaseName.trim()||expenseTypeName(category,detail);setTrip(t=>({...t,expenses:[...t.expenses,{id,name,amount:n!,category,day,currency:paidCurrency,...(itineraries.some(p=>p.id===expensePlanId)?{itineraryId:expensePlanId}:{})}]}));setPurchaseName('');setDetail('');setAmount('');setAttemptExpense(false);if(multipleCurrencies)setCurrencyChoice(null);countUsage('expense_logged');setMessage(purchaseName.trim()||detail?'Expense added.':'Expense added as “'+name+'” (default name).');}
 
- return <main className="ww-page ww-trip-overview"><div className="ww-shell"><header className="ww-heading"><div><span className="ww-kicker">YOUR LITTLE TRAVEL NOTEBOOK</span><h1>My Trip</h1><p>{tripSyncEnabled?'Plan without an account, or sign in only to sync your trips.':'Save your favorite places and track spending in the local currency. No account needed.'}</p></div></header>
+ return <main className="ww-page ww-trip-overview"><div className="ww-shell"><header className="ww-heading"><div><span className="ww-kicker">YOUR LITTLE TRAVEL NOTEBOOK</span><h1>My Trip</h1><p>{tripSyncEnabled?'Plan without an account. To move saved trips to another device, sign in and choose what to copy.':'Save your favorite places and track spending in the local currency. No account needed.'}</p></div></header>
  <nav className="ww-trip-section-nav" aria-label="My Trip sections">
-  {sections.map(({id,label,to,Icon})=><Link key={id} to={to} aria-current={(active==='favorites'?'plans':active)===id?'page':undefined}><Icon aria-hidden="true"/><strong>{label}</strong></Link>)}
+  {sections.map(({id,label,to,Icon})=><Link key={id} to={to} aria-current={active===id?'page':undefined}><Icon aria-hidden="true"/><strong>{label}</strong></Link>)}
  </nav>
- <nav className="ww-trip-plan-nav" aria-label="Plan tools" hidden={active==='spending'}><Link to="/trip#trip-plans" aria-current={active==='plans'?'page':undefined}>Itineraries</Link><Link to="/trip#trip-favorites" aria-current={active==='favorites'?'page':undefined}><FiBookmark aria-hidden="true"/> My favorites</Link></nav>
+
  <section id="trip-plans" aria-labelledby="trip-plans-title" tabIndex={-1} hidden={active!=='plans'}>
   <section className="ww-trip-choices ww-trip-start" aria-label="Ways to plan your trip">
-   <div className="ww-trip-start-copy"><h2 id="trip-plans-title">{itineraries.length?'Your itineraries':'Plan your first trip'}</h2><p>{itineraries.length?'Open an existing itinerary or start a new one without changing the old ones.':'Start with a blank itinerary, or ask Pip for ideas.'}</p></div>
-   <div><Link to="/trip#trip-starter" className="ww-link-button">Create a trip</Link><button type="button" className="ww-secondary" onClick={()=>window.dispatchEvent(new CustomEvent('pip-open'))}>Ask Pip to plan</button></div>
+   <div className="ww-trip-start-copy"><h2 id="trip-plans-title">{itineraries.length?'Where are you headed?':'Plan your first trip'}</h2><p>{itineraries.length?'Pick a saved plan below, or start something new.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
+   <div><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={()=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip'}}))}>Ask Pip to plan</button>{tripSyncEnabled&&<Link to="/trip#trip-sync" className="ww-trip-sync-link">Email sign-in &amp; sync</Link>}</div>
   </section>
-  {itineraries.length>0&&<section className="ww-saved-trips" aria-label="Saved itineraries">
-   {itineraries.map(p=><article key={p.id} className="ww-panel ww-saved-trip">
-    <div><p className="ww-small">{p.destination} · {p.startDate} to {tripDate(p.startDate,p.days.length-1)}</p><h3>{p.name}</h3></div>
-    <Link className="ww-secondary" aria-label={p.destination+' · '+p.days.length+' days · '+p.name} to={'/trip/pip/'+encodeURIComponent(p.id)}>Open itinerary</Link>
-   </article>)}
-  </section>}
   <StarterTrip currency={currencyReady?currency:''}/>
+  {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate}/>}
+  <TripHistoryInsights plans={itineraries}/>
  {tripSyncEnabled&&<div ref={syncSection} id="trip-sync" className="ww-trip-sync-anchor" tabIndex={-1} aria-label="Email sign-in and trip sync"><Suspense fallback={<p className="ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense></div>}
  </section>
  <div className="ww-trip-favorites-view" hidden={active!=='favorites'}>
   <TripFavorites places={trip.saved} onRemove={id=>setTrip(t=>removeSaved(t,id))}/>
  </div>
  <section id="trip-spending" aria-labelledby="trip-spending-title" tabIndex={-1} hidden={active!=='spending'}>
-  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title">Actual spending</h2><p className="ww-small">Record what you paid, even without an itinerary.</p></div><Link to={{hash:'#trip-log',search:route.search}} className="ww-link-button">Log spending</Link></div>
- <SpendingCalendar trip={trip} selectedDay={day} onSelectDay={setDay} onUpdateExpense={next=>setTrip(t=>({...t,expenses:t.expenses.map(e=>e.id===next.id?next:e)}))} onDeleteExpense={id=>setTrip(t=>({...t,expenses:t.expenses.filter(e=>e.id!==id)}))}/>
- <section className="ww-panel ww-trip-panel" aria-label="Spending tracker"><h2>Spending tracker</h2><p className="ww-small" role="status">{locationNote}</p><button type="button" className="ww-secondary" onClick={()=>{manual.current=false;setCurrencyReady(false);setTrip(t=>({...t,currencyManual:false}));setLocationNote('Finding your local currency…');setRefresh(v=>v+1);}}>◎ Use local currency</button><div className="ww-trip-form ww-spending-currency"><label>Currency <select aria-label="Budget currency" value={currencyReady?currency:''} onChange={e=>chooseCurrency((e.target.value as ExpenseCategory))}><option value="" disabled>Choose currency</option>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div><h3 id="trip-log" tabIndex={-1} ref={logHeading}>Log spending</h3><form noValidate onSubmit={addExpense} className="ww-trip-form" aria-label="Log an expense"><label>What did you buy? (optional) <input aria-label="Purchase name" value={purchaseName} maxLength={100} placeholder="e.g. Walking shoes" onChange={e=>setPurchaseName(e.target.value)}/></label><label>Category <select aria-label="Expense category" value={category} onChange={e=>{setCategory((e.target.value as ExpenseCategory));setDetail('');}}>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></label><label>Expense type (optional) <select aria-label="Expense type" value={detail} onChange={e=>setDetail((e.target.value as ExpenseCategory))}><option value="">Default · {expenseTypeName(category,'')}</option>{EXPENSE_TYPES[category].map(t=><option key={t}>{t}</option>)}</select><small>If you don’t name the purchase, this type is used as its name.</small></label><label>Amount{currencyReady?` (${currency})`:null} <input aria-label="Expense amount" disabled={!currencyReady} aria-invalid={!!expenseError} aria-describedby={expenseError?"expense-error":undefined} inputMode="decimal" value={amount} onChange={e=>changeAmount((e.target.value as ExpenseCategory),setAmount,setExpenseInputError)} placeholder={currency==='JPY'?'e.g. 1500':'e.g. 15'} required/>{expenseError&&<small id="expense-error" role="alert" style={{color:"#a32b24"}}>{expenseError}</small>}</label><label>Expense date <input aria-label="Expense date" aria-invalid={!!dateError} type="date" value={day} onChange={e=>setDay((e.target.value as ExpenseCategory))} required/>{dateError&&<small role="alert" style={{color:"#a32b24"}}>{dateError}</small>}</label><button disabled={!currencyReady}>Add expense</button></form><h3 className="ww-spending-limit-title">Spending limit</h3><p className="ww-small">This limit compares against all recorded expenses in the selected currency.</p><form noValidate onSubmit={saveBudget} className="ww-trip-form"><label>Spending limit{currencyReady?` (${currency})`:null} <input aria-label="Spending limit" disabled={!currencyReady} aria-invalid={!!budgetError} aria-describedby={budgetError?"budget-error":undefined} inputMode="decimal" value={budget} onChange={e=>changeAmount((e.target.value as ExpenseCategory),v=>setDrafts(d=>({...d,[currency]:v})),setBudgetInputError)} placeholder={currency==='JPY'?'e.g. 50000':'e.g. 500'} required/>{budgetError&&<small id="budget-error" role="alert" style={{color:"#a32b24"}}>{budgetError}</small>}</label><button disabled={!currencyReady}>Save spending limit</button></form><div className="ww-budget-total"><p>Recorded against this limit <b>{currencyReady?money(spent,currency):'—'}</b></p><p>{currencyReady&&limit?(remaining<0?'Over spending limit':'Spending limit remaining'):'No spending limit set'} <b>{currencyReady&&limit?money(Math.abs(remaining),currency):'—'}</b></p>{currencyReady&&limit>0&&<progress value={Math.min(spent,limit)} max={limit} aria-label="Spending limit used"/>}</div>{message&&<p role="status">{message}</p>}<p className="ww-small">Each expense keeps its original currency. Budgets and totals are separate by currency; no automatic conversion. <Link to="/currency">Check exchange rates</Link></p></section></section>
+  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title">Budget &amp; spending</h2><p className="ww-small">Keep trip estimates separate from actual spending.</p></div><Link to={{hash:'#trip-log',search:route.search}} className="ww-link-button">Log spending</Link></div>
+ <TripBudget plans={itineraries} requestedPlan={requestedPlan} expenses={trip.expenses} comparisonCurrency={trackerCurrency}/>
+ <div className="ww-trip-calendar-column"><SpendingCalendar trip={trip} itineraries={itineraries} selectedDay={day} onSelectDay={setDay} onUpdateExpense={next=>setTrip(t=>({...t,expenses:t.expenses.map(e=>e.id===next.id?next:e)}))} onDeleteExpense={id=>setTrip(t=>({...t,expenses:t.expenses.filter(e=>e.id!==id)}))}/><TripDayLinks plans={itineraries} selectedDate={day}/><SpendingDayNote plans={itineraries} selectedDate={day} requestedPlan={requestedPlan}/>
+ {showCurrencyReminder&&<dialog className="ww-panel ww-spending-currency-reminder" ref={currencyDialog} aria-label="Travel-day currency reminder" onClose={dismissCurrencyReminder}>
+  <h3>More than one currency on {day}</h3>
+  <p>Your plans include {suggestions.map(item=>item.names.join(', ')+' ('+item.code+')').join(' and ')}. If you’ll need cash, check what to exchange before you travel.</p>
+  <p>Which currency did you pay in for this expense?</p>
+  <div className="ww-trip-actions">{suggestions.map(row=><button key={row.code} type="button" onClick={()=>{
+   selectTracker(row.code);currencyDialog.current?.close();
+  }}>{row.code} · {row.names.join(', ')}</button>)}
+  <button type="button" className="ww-secondary" onClick={()=>currencyDialog.current?.close()}>Choose later</button></div>
+ </dialog>}</div>
+ <section className="ww-panel ww-trip-panel" aria-label="Spending tracker"><h2>Spending tracker</h2><p className="ww-small">Record what you paid, even without an itinerary.</p><p className="ww-small" role="status">{locationNote}</p><button type="button" className="ww-secondary" onClick={()=>{rememberTracker('');setCurrencyChoice(null);manual.current=false;setCurrencyReady(false);setTrip(t=>({...t,currencyManual:false}));setLocationNote('Finding your local currency…');setRefresh(v=>v+1);}}>◎ Use local currency</button><div className="ww-trip-form ww-spending-currency"><label>Show tracker in <select aria-label="Budget currency" value={trackerCurrency} onChange={e=>selectTracker(e.target.value)}><option value="" disabled>Choose currency</option>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div><h3 id="trip-log" tabIndex={-1} ref={logHeading}>Log spending</h3><form noValidate onSubmit={addExpense} className="ww-trip-form" aria-label="Log an expense"><label>Paid in <select aria-label="Expense currency" value={paidCurrency} onChange={event=>{
+  setCurrencyChoice({date:day,code:event.target.value});rememberTracker(event.target.value);setMessage('');
+ }}><option value="" disabled>Choose the currency you paid in</option>
+ {suggestions.length>0&&<optgroup label="Suggested for this date">{suggestions.map(row=><option key={row.code} value={row.code}>{row.code} · {row.names.join(', ')}</option>)}</optgroup>}
+ <optgroup label={suggestions.length?'Other currencies':'Currencies'}>{CURRENCIES.filter(code=>!suggestions.some(row=>row.code===code)).map(code=><option key={code}>{code}</option>)}</optgroup>
+ </select><small>Use the currency on your receipt. This changes the currency shown in the tracker, not the earlier entries or limits.</small></label>{itineraries.length>0&&<label>Link to an itinerary (optional) <select aria-label="Expense itinerary" value={expensePlanId} onChange={event=>setExpensePlanId(event.target.value)}>
+  <option value="">Not linked to a trip</option>{itineraries.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.destination}</option>)}
+ </select><small>We only compare expenses you link yourself. Matching dates do not automatically link anything.</small></label>}<label>What did you buy? (optional) <input aria-label="Purchase name" value={purchaseName} maxLength={100} placeholder="e.g. Walking shoes" onChange={e=>setPurchaseName(e.target.value)}/></label><label>Category <select aria-label="Expense category" value={category} onChange={e=>{setCategory((e.target.value as ExpenseCategory));setDetail('');}}>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></label><label>Expense type (optional) <select aria-label="Expense type" value={detail} onChange={e=>setDetail((e.target.value as ExpenseCategory))}><option value="">Default · {expenseTypeName(category,'')}</option>{EXPENSE_TYPES[category].map(t=><option key={t}>{t}</option>)}</select><small>If you don’t name the purchase, this type is used as its name.</small></label><label>Amount{paidReady?` (${paidCurrency})`:null} <input aria-label="Expense amount" disabled={!paidReady} aria-invalid={!!expenseError} aria-describedby={expenseError?"expense-error":undefined} inputMode="decimal" value={amount} onChange={e=>changeAmount((e.target.value as ExpenseCategory),setAmount,setExpenseInputError,paidCurrency)} placeholder={paidCurrency==='JPY'?'e.g. 1500':'e.g. 15'} required/>{expenseError&&<small id="expense-error" role="alert" style={{color:"#a32b24"}}>{expenseError}</small>}</label><label>Expense date <input aria-label="Expense date" aria-invalid={!!dateError} type="date" value={day} onChange={e=>setDay((e.target.value as ExpenseCategory))} required/>{dateError&&<small role="alert" style={{color:"#a32b24"}}>{dateError}</small>}</label><button disabled={!paidReady}>Add expense</button></form><h3 className="ww-spending-limit-title">Spending limit</h3><p className="ww-small">This limit compares against all recorded expenses in the selected currency.</p><form noValidate onSubmit={saveBudget} className="ww-trip-form"><label>Spending limit{trackerReady?` (${trackerCurrency})`:null} <input aria-label="Spending limit" disabled={!trackerReady} aria-invalid={!!budgetError} aria-describedby={budgetError?"budget-error":undefined} inputMode="decimal" value={budget} onChange={e=>changeAmount((e.target.value as ExpenseCategory),v=>setDrafts(d=>({...d,[trackerCurrency]:v})),setBudgetInputError,trackerCurrency)} placeholder={trackerCurrency==='JPY'?'e.g. 50000':'e.g. 500'} required/>{budgetError&&<small id="budget-error" role="alert" style={{color:"#a32b24"}}>{budgetError}</small>}</label><button disabled={!trackerReady}>Save spending limit</button></form><div className="ww-budget-total"><p>Recorded against this limit <b>{trackerReady?money(spent,trackerCurrency):'—'}</b></p><p>{trackerReady&&limit?(remaining<0?'Over spending limit':'Spending limit remaining'):'No spending limit set'} <b>{trackerReady&&limit?money(Math.abs(remaining),trackerCurrency):'—'}</b></p>{trackerReady&&limit>0&&<progress value={Math.min(spent,limit)} max={limit} aria-label="Spending limit used"/>}</div>{message&&<p role="status">{message}</p>}<p className="ww-small">Each expense keeps its original currency. Budgets and totals are separate by currency; no automatic conversion. <Link to="/currency">Check exchange rates</Link></p></section>
+ <SpendingInsights plans={itineraries} expenses={trip.expenses} preferredCurrency={trackerCurrency}/>
+ </section>
  {storageError&&<p role="alert">Your browser could not save changes. Keep this page open or allow browser storage.</p>}</div></main>;
 }

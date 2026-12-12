@@ -11,7 +11,7 @@ import type {EventCity} from '../../utils/eventCities.mjs';
 import {destinationCountry,exactDestinationCity,isPinOutsideTripCity,searchDestinationGuidePlaces,searchDestinationPlaces} from '../../utils/itineraryDestination';
 import {publicExploreLink} from '../../utils/pipDestination.mjs';
 
-export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,onExplore,onCity,onSave,onCancel}: {
+export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,showEstimate=true,onExplore,onCity,onSave,onCancel}: {
  stop?: EditableActivity;
  places: SavedPlace[];
  destination: string;
@@ -19,6 +19,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
  showLookup: boolean;
  exploreFirst?: boolean;
  locationOnly?: boolean;
+ showEstimate?: boolean;
  onExplore: ()=>void;
  onCity: (city: EventCity)=>void;
  currency: string;
@@ -83,7 +84,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
    if(!stop||!verified){setError('Choose a place to confirm its map location.');return;}
    onSave({...stop,place:verified},place);return;
   }
-  const originalEstimate=stop?.estimate??null, unchanged=amount===String(originalEstimate??'');
+  const originalEstimate=stop?.estimate??null, unchanged=!showEstimate||amount===String(originalEstimate??'');
   const issue=amount&&!unchanged?amountError(amount,currency,true):'';
   if(issue){setError(issue);return;}
   onSave({
@@ -135,7 +136,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
   <div className="ww-trip-edit-grid">
    <label>Time (optional) <input name="time" aria-label="Time (optional)" list={timeChoices} defaultValue={stop?.time??''} maxLength={30} placeholder="e.g. 19:30 or 19:30–21:00"/><datalist id={timeChoices}>{Array.from({length:24},(_,hour)=><option key={hour} value={String(hour).padStart(2,'0')+':00'}/>)}</datalist><small>Destination local time, or leave blank.</small></label>
    <label>Category (optional) <input name="category" defaultValue={stop?.category??''} maxLength={40} placeholder="e.g. Food"/></label>
-   <label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>
+   {showEstimate&&<label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>}
   </div></>}
   {error&&<p role="alert">{error}</p>}
   <div className="ww-trip-actions"><button type="submit" disabled={locationOnly&&!choices.some(item=>item.id===placeId)}>{locationOnly?'Confirm location':'Save stop'}</button><button type="button" className="ww-secondary" onClick={onCancel}>{locationOnly?'Keep stop as-is':'Cancel'}</button></div>
@@ -164,18 +165,48 @@ export function MoveStopsForm({options,wholeDay,onMove,onCancel}: {
  </form>;
 }
 
-export function BudgetForm({budget,currency,onSave}: {budget: number; currency: string; onSave: (amount: number)=>void}){
- const [error,setError]=useState('');
+export function BudgetForm({budget,currency,onSave,preview=false}: {budget:number;currency:string;onSave:(amount:number)=>void;preview?:boolean}){
+ const [error,setError]=useState(''),[saved,setSaved]=useState('');
+ const name=useId();
  return <form className="ww-trip-inline ww-trip-form" aria-label="Edit planned budget" onSubmit={event=>{
   event.preventDefault();
   const value=String(new FormData(event.currentTarget).get('budget')??'').trim(),issue=value?amountError(value,currency,true):'';
+  setSaved('');
   if(issue){setError(issue);return;}
   setError('');
-  onSave(value?minorUnits(value,currency)!/10**currencyDecimals(currency):0);
+  const amount=value?minorUnits(value,currency)!/10**currencyDecimals(currency):0;
+  try{
+   onSave(amount);
+   setSaved(preview?'Sample budget updated (not saved).':amount?'Budget saved: '+currency+' '+amount.toLocaleString(undefined,{maximumFractionDigits:4})+'.':'Planned budget cleared.');
+  }catch{setError('Could not save the planned budget. Your previous budget is unchanged.');}
  }}>
-  <label>Planned budget ({currency}) <input name="budget" inputMode="decimal" maxLength={15} placeholder="Not set" defaultValue={budget||''} onChange={()=>setError('')}/></label>
-  <p className="ww-small">Changing the plan budget does not change actual spending recorded in My Trip.</p>
-  {error&&<p role="alert">{error}</p>}
-  <div className="ww-trip-actions"><button type="submit">Save planned budget</button></div>
+  <label>Planned budget ({currency}) <input name="budget" inputMode="decimal" maxLength={15} placeholder="Not set" defaultValue={budget||''} aria-invalid={Boolean(error)} aria-describedby={error?name:undefined} onChange={()=>{setError('');setSaved('');}}/></label>
+  <p className="ww-small">This is a planning estimate. It does not change actual spending.</p>
+  <div className="ww-trip-actions"><button type="submit">Save planned budget</button>
+   {error&&<span id={name} role="alert" className="ww-small ww-save-form-error">{error}</span>}
+   <span role="status" className="ww-small ww-save-form-status">{saved}</span>
+  </div>
+ </form>;
+}
+
+export function TravelNotesForm({accommodation,transport,onSave,preview=false}: {accommodation:string;transport:string;onSave:(notes:{accommodation:string;transport:string})=>void;preview?:boolean}){
+ const [error,setError]=useState(''),[saved,setSaved]=useState('');
+ return <form className="ww-trip-inline ww-trip-form" aria-label="Travel notes" onChange={()=>{setError('');setSaved('');}} onSubmit={event=>{
+  event.preventDefault();
+  const fields=new FormData(event.currentTarget);
+  const notes={accommodation:String(fields.get('accommodation')||'').trim(),transport:String(fields.get('transport')||'').trim()};
+  setError('');setSaved('');
+  try{
+   onSave(notes);
+   setSaved(preview?'Sample travel notes updated (not saved).':notes.accommodation||notes.transport?'Travel notes saved.':'Travel notes cleared.');
+  }catch{setError('Could not save the travel notes. Your previous notes are unchanged.');}
+ }}>
+  <div className="ww-trip-settings-fields"><label>Staying near (optional) <input autoComplete="off" name="accommodation" maxLength={200} defaultValue={accommodation} placeholder="e.g. Near Tokyo Station"/></label>
+  <label>Transport (optional) <input autoComplete="off" name="transport" maxLength={100} defaultValue={transport} placeholder="e.g. Flight to Tokyo, then metro"/></label></div>
+  <p className="ww-small">Optional details for the whole trip. Nothing is booked.</p>
+  <div className="ww-trip-actions"><button type="submit">Save stay &amp; transport</button>
+   {error&&<span role="alert" className="ww-small ww-save-form-error">{error}</span>}
+   <span role="status" className="ww-small ww-save-form-status">{saved}</span>
+  </div>
  </form>;
 }
