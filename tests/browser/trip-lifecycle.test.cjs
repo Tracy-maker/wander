@@ -33,7 +33,12 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  const museum=page.getByRole('checkbox',{name:'Osaka Science Museum',exact:true});
  assert.equal(await museum.isChecked(),false);
  await museum.check();
- await page.getByRole('textbox',{name:'Day note (optional)'}).fill('Really enjoyed the planetarium.');
+ const dayNote=page.getByRole('textbox',{name:'Day note (optional)'});
+ assert.equal(await dayNote.getAttribute('maxlength'),'300');
+ await page.getByText('0 / 300 characters',{exact:true}).waitFor();
+ const noteText='Really enjoyed the planetarium.';
+ await dayNote.fill(noteText);
+ await page.getByText(noteText.length+' / 300 characters',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Save day note'}).click();
  await page.getByRole('button',{name:'Mark day reviewed'}).click();
  assert.match(await page.getByText('Reviewed · 1 visit recorded').innerText(),/Reviewed/);

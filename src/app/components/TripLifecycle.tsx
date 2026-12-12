@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useId,useState} from 'react';
 import {Link} from 'react-router-dom';
 import type {EditableDay,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {
@@ -96,6 +96,7 @@ export function TripDayReview({active,date,allowReview,showEveningPrompt,life,ch
 }){
  const currentNote=life.notes.find(note=>note.date===date)?.text||'';
  const [draft,setDraft]=useState(currentNote),[status,setStatus]=useState('');
+ const noteHelp=useId(),noteCount=useId();
  useEffect(()=>{setDraft(currentNote);},[currentNote]);
  const visits=life.visits.filter(visit=>visit.date===date);
  const missingVisits=visits.filter(visit=>!active.items.some(stop=>stop.id===visit.id));
@@ -127,7 +128,11 @@ export function TripDayReview({active,date,allowReview,showEveningPrompt,life,ch
     if(change(old=>setTripDayNote(old,{date,text:draft}),''))setStatus('Day note saved.');
     else setStatus('Could not save this change.');
    }}>
-    <label>Day note (optional)<textarea maxLength={dailyNoteLimit} value={draft} onChange={event=>{setDraft(event.target.value);setStatus('');}} rows={2}/></label>
+    <label>Day note (optional)<textarea aria-describedby={noteHelp+' '+noteCount} maxLength={dailyNoteLimit} value={draft} onChange={event=>{setDraft(event.target.value);setStatus('');}} rows={2}/></label>
+    <div className="ww-day-note-hint ww-small">
+     <span id={noteHelp}>A line or two about today is enough.</span>
+     <span id={noteCount}>{draft.length} / {dailyNoteLimit} characters</span>
+    </div>
     <button type="submit" className="ww-secondary" disabled={draft.trim()===currentNote}>Save day note</button>
    </form>
    <button type="button" className="ww-secondary" onClick={()=>{
