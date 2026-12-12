@@ -35,6 +35,11 @@ for(const width of [390,1280])test('area search is in the map toolbar and runs o
   await area.waitFor();
   assert.equal(calls.length,initial);
   assert.equal(await p.locator('.ww-map-controls').getByRole('button',{name:'Search this area',exact:true}).count(),1);
+  const toggle=p.getByRole('button',{name:'Done exploring',exact:true});
+  await toggle.hover();
+  await toggle.focus();
+  const colors=await toggle.evaluate(el=>{const s=getComputedStyle(el);return [s.color,s.backgroundColor];});
+  assert.deepEqual(colors,['rgb(22, 71, 66)','rgb(220, 238, 228)']);
   assert.equal(await p.getByText(/Looking somewhere new/).count(),0);
   const bounds=await area.boundingBox();
   assert.ok(bounds && bounds.x>=0 && bounds.x+bounds.width<=width && bounds.height>=43);
