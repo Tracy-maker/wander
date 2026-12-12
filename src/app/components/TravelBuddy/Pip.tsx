@@ -76,7 +76,7 @@ export default function Pip({children}: {children: ReactNode}){
   const timer=setTimeout(()=>controller.abort(new DOMException('Pip request deadline','TimeoutError')),30000);
   const checkRequest=()=>{if(request.current?.controller!==controller)throw new DOMException('Inactive request','AbortError');if(controller.signal.aborted)throw controller.signal.reason;};
   setQuestion('');setBusy(true);setMessages(m=>[...m,turn]);
-  const wantsPlan=planRequest(q)||historyAtRequest.filter(m=>m.role==='You').slice(-3).some(m=>planRequest(m.text));
+  const wantsPlan=planRequest(q)||/\b(?:draft|my trip)\b|草稿|我的行程/iu.test(q)||historyAtRequest.filter(m=>m.role==='You').slice(-3).some(m=>planRequest(m.text));
   const tryAgain=(text: string,showManual=wantsPlan)=>{
    setQuestion(current=>current||q);
    setMessages(m=>[...m,{role:'Pip',error:true,text,...(showManual?{to:'/trip#trip-starter',action:'Make a plan without Pip'}:{})}]);
@@ -156,7 +156,7 @@ export default function Pip({children}: {children: ReactNode}){
    const support=offlineMoodReply(q);if(support){setMessages(m=>[...m,{role:'Pip',text:support}]);return;}
    const status=typeof e==='object'&&e!==null&&'status' in e?e.status:undefined;
    const timedOut=status===504||controller.signal.aborted;
-   tryAgain(timedOut?(chinese?'这次等得太久，没收到回复。你的问题还在输入框里，可以再发一次。':'This took too long and no reply came back. Send your request again when you’re ready.'):
+   tryAgain(timedOut?(wantsPlan?(chinese?'这次没等到行程草稿，没保存任何东西。你可以直接打开表单继续。':'No trip draft came back, and nothing was saved. You can continue with the trip form.'):(chinese?'这次等得太久，没收到回复。你的问题还在输入框里。':'This took too long and no reply came back. Your message is still in the box.')):
     status===429?(chinese?'现在有点忙，请稍等一分钟再试。':'Pip is busy right now. Wait a minute before trying again.'):
     status===403?(chinese?'请在单独的标签页打开 WanderWhiz，再发一次。':'Open WanderWhiz in its own tab and send your message again.'):
     wantsPlan?(chinese?'这次没能完成行程草稿。你可以再试一次，或手动安排。':'I couldn’t finish your plan. Send your request again and I’ll give it another go.'):

@@ -165,3 +165,29 @@ test('first-time and returning planners can move between journeys without replac
  await p.waitForURL(firstUrl);
  await p.getByRole('heading',{name:/Day 2 ·/}).waitFor();
 });
+
+
+test('Guided trip review works without a model, permits a free trip and saves only on confirmation',async t=>{
+ const b=await chromium.launch();t.after(()=>b.close());
+ const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ p.setDefaultTimeout(8000);await seed(p);
+ let requests=0;
+ await p.route('**/api/travel-agent',route=>{requests++;return route.abort();});
+ await p.goto(base+'/trip#trip-starter');
+ const form=p.getByRole('form',{name:'Create a starter itinerary'});
+ await form.getByLabel('Destination',{exact:true}).fill('Melbourne, Australia');
+ await form.getByRole('button',{name:'3 days',exact:true}).click();
+ await form.getByRole('combobox',{name:'Budget choice'}).selectOption('free');
+ assert.equal(await form.getByLabel('Budget currency').count(),0);
+ await form.getByRole('button',{name:'Review trip',exact:true}).click();
+ const review=p.getByRole('region',{name:'Review your trip'});
+ await review.getByText('Budget: Free / no spending planned',{exact:true}).waitFor();
+ assert.equal(await review.getByRole('listitem').count(),3);
+ const tripKey='wander.pip.itineraries.v1';
+ assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)||'[]').length,tripKey),0);
+ await review.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await p.waitForURL('**/trip/pip/*');
+ const plans=await p.evaluate(key=>JSON.parse(localStorage.getItem(key)||'[]'),tripKey);
+ assert.equal(plans.length,1);assert.equal(plans[0].budget,0);assert.equal(plans[0].days.length,3);
+ assert.equal(requests,0);
+});
