@@ -36,3 +36,18 @@ test('private fixture route rejects arbitrary text and fails closed on productio
  assert.equal(calls,0);
  assert.equal((await req(h,{fixture:'plan-zh'})).data.canSaveAndReopen,true);
 });
+
+test('a blank response field does not hide valid Mandarin JSON in output parts',async()=>{
+ const chinese={...draft,destination:'东京',days:[1,2].map(()=>({items:[{title:'博物馆',time:'09:00',category:'参观',estimate:null}]}))};
+ const plan=await createCloudflarePlan('Only a synthetic Mandarin test',{env,fetchImpl:async(_url,req)=>{
+  const body=JSON.parse(req.body);
+  assert.ok(body.messages[0].content.includes('uppercase three-letter ISO code'));
+  return response({response:'',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(chinese)}]}]});
+ }});
+ assert.equal(plan.currency,'JPY');
+ assert.equal(plan.days[0].items[0].title,'博物馆');
+});
+test('empty output, malformed JSON and invalid shape are distinguished without returning generated text',async()=>{
+ const examples=[['','empty_model_output'],['{','invalid_json'],['{"currency":"日元"}','invalid_plan_shape']];
+ for(const [raw,code] of examples)await assert.rejects(createCloudflarePlan('synthetic',{env,fetchImpl:async()=>response({response:raw})}),e=>e.status===422&&e.code===code);
+});

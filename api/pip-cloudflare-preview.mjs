@@ -3,7 +3,7 @@ import {readItineraries,saveItinerary} from '../src/utils/pipItinerary.mjs';
 export const BRANCH='test/pip-cloudflare-preview';
 const fixtures={
  'plan-en':'Synthetic example. Draft an itinerary for Tokyo: two days, JPY 30000 including transit and food, excluding lodging, three activities per day at most. Museums and city walks. No operational detail or prices.',
- 'plan-zh':'虚构行程测试：请规划东京两天，预算 30000 日元，不含住宿，每天最多三个活动，喜欢博物馆与城市漫步。不要写车次、营业时间或票价。'
+ 'plan-zh':'虚构行程测试：请规划东京两天，预算 30000 日元，不含住宿，每天安排一到三个活动，喜欢博物馆与城市漫步。不要写车次、营业时间或票价。活动标题和类型用简体中文；JSON 键名保持英文，currency 必须是 JPY 字符串，budget 必须是数字 30000（不加逗号），time 必须是字符串，每项 estimate 必须是 null。只返回 JSON。'
 };
 export function createCloudflarePreviewHandler({env=process.env,run=createCloudflarePlan,now=Date.now}={}){
  let active=false,count=0,period=0;
