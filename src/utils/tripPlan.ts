@@ -5,7 +5,7 @@ import {favoriteCityFromLabel,normalizeFavoriteCity} from './favoriteCities.mjs'
 import type {FavoriteCity} from './favoriteCities.mjs';
 export type PlaceKind = 'food' | 'attraction' | 'event';
 export type Admission = 'free' | 'paid' | 'unknown';
-export type ExpenseCategory = 'Food' | 'Tickets' | 'Transport' | 'Accommodation' | 'Other';
+export type ExpenseCategory = 'Food' | 'Groceries' | 'Tickets' | 'Transport' | 'Fuel' | 'Accommodation' | 'Shopping' | 'Travel fees' | 'Other';
 export interface SavedPlace {
   id: string;
   kind: PlaceKind;
@@ -47,7 +47,7 @@ type WeatherInput = {current?: {code?: number | null; wind?: number | null}; day
 type CategorySpend = {category: ExpenseCategory; currency: string; amount: number};
 export const STORAGE='wanderwhiz.trip.v1';
 export const CURRENCIES=LOCAL_CURRENCIES;
-export const CATEGORIES: ExpenseCategory[]=['Food','Tickets','Transport','Accommodation','Other'];
+export const CATEGORIES: ExpenseCategory[]=['Food','Groceries','Tickets','Transport','Fuel','Accommodation','Shopping','Travel fees','Other'];
 export const localDay=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 export const validDay=(s: unknown): s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
 const str=(v: unknown,n=200)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -91,7 +91,7 @@ export function shiftDay(day: string,delta: number){const d=new Date(day+'T12:00
 export function spendingByDay(t: TripState){const totals: Record<string, Record<string, number>>={};for(const e of t.expenses){const c=e.currency||t.currency;if(!validDay(e.day)||!CURRENCIES.includes(c))continue;const day=totals[e.day]||(totals[e.day]={});day[c]=(day[c]||0)+e.amount;}return totals;}
 export function spendingForMonth(t: TripState,month: string){const totals: Record<string, number>={};for(const [day,amounts] of Object.entries(spendingByDay(t)))if(day.startsWith(month+'-'))for(const [c,n] of Object.entries(amounts))totals[c]=(totals[c]||0)+n;return totals;}
 
-export const CATEGORY_ICONS={Food:'🍴',Tickets:'🎟️',Transport:'🚆',Accommodation:'🏨',Other:'🧾'};
+export const CATEGORY_ICONS={Food:'🍴',Groceries:'🛒',Tickets:'🎟️',Transport:'🚆',Fuel:'⛽',Accommodation:'🏨',Shopping:'🛍️','Travel fees':'🏷️',Other:'🧾'};
 export function dailyCategories(trip: TripState){const out: Record<string,Record<string,CategorySpend>>={};for(const e of trip.expenses||[]){if(!validDay(e.day)||!CATEGORIES.includes(e.category)||!CURRENCIES.includes(e.currency||trip.currency)||!Number.isSafeInteger(e.amount)||e.amount<=0)continue;const currency=e.currency||trip.currency,day=out[e.day]||(out[e.day]={}),id=e.category+'|'+currency;const row=day[id]||(day[id]={category:e.category,currency,amount:0});row.amount+=e.amount;}return Object.fromEntries(Object.entries(out).map(([day,rows])=>[day,Object.values(rows)]));}
 
 export function amountError(value: unknown,currency: string,allowZero=false){
