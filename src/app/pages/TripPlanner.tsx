@@ -57,8 +57,10 @@ export default function TripPlanner(){
   }catch{return {};}
  });
  const currency=trip.currency,priorDate=validDay(day)?shiftDay(day,-1):'',priorChoice=trackerChoices[priorDate],priorSuggestions=expenseDayCurrencies(itineraries,priorDate);
- const sameTripCurrency=suggestions.length===1&&(priorSuggestions.length===1&&priorSuggestions[0].code===suggestions[0].code||priorChoice===suggestions[0].code);
- const carryCurrency=priorChoice&&(sameTripCurrency||suggestions.length===0&&priorSuggestions.length===0)?priorChoice:'';
+ const priorLocalCode=priorSuggestions.length===1?priorSuggestions[0].code:'';
+ const sameTripCurrency=suggestions.length===1&&[priorLocalCode,priorChoice].includes(suggestions[0].code);
+ const noPlannedCurrency=suggestions.length===0&&priorSuggestions.length===0;
+ const carryCurrency=priorChoice&&(sameTripCurrency||noPlannedCurrency)?priorChoice:'';
  const trackerCurrency=trackerChoices[day]||carryCurrency||(currencyReady?currency:'');
  const trackerReady=Boolean(trackerCurrency),limit=trackerReady?budgetFor(trip,trackerCurrency):0;
  const budget=trackerReady?(drafts[trackerCurrency]??(limit?amountText(limit,trackerCurrency):'')):'';
