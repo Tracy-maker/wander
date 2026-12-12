@@ -21,7 +21,11 @@ test('compact Pip keeps separate finger drag and tap interactions',async()=>{
   assert.ok(after.x<before.x-45&&after.y<before.y-90);
   assert.equal(await page.getByRole('complementary',{name:'Pip travel assistant'}).count(),0);
   await launcher.tap();
-  await page.getByRole('complementary',{name:'Pip travel assistant'}).waitFor();
+  const panel=page.getByRole('complementary',{name:'Pip travel assistant'});
+  await panel.waitFor();
+  await panel.getByRole('button',{name:'Minimise Pip'}).click();
+  await launcher.press('Enter');
+  await panel.waitFor();
  }finally{await browser.close();}
 });
 
