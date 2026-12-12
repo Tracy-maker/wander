@@ -132,11 +132,11 @@ function writeItineraries(storage: WriteStorage,rows: unknown[]){
  storage.setItem(itineraryKey,JSON.stringify(rows));
  if(typeof window!=='undefined')window.dispatchEvent(new Event(itinerariesChanged));
 }
-export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | EditableItinerary): SavedItinerary {
+export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | EditableItinerary,{allowConfirmedPlaces=false}={}): SavedItinerary {
  const rows=storedRows(storage);
  if(readableRows(rows).length>=3)throw Error('You have three saved trips. Delete one before creating another.');
- const strictDraft=draft.source==='manual'?draft:validateItinerary(draft);
- const {conversation: _privateConversation,...clean}=validateEditableItinerary(strictDraft,{allowConfirmedPlaces:false});
+ const strictDraft=draft.source==='manual'?draft:validateItinerary(draft,{allowConfirmedPlaces});
+ const {conversation: _privateConversation,...clean}=validateEditableItinerary(strictDraft,{allowConfirmedPlaces});
  const plan={...clean,id:newItineraryItemId(),createdAt:new Date().toISOString()};
  writeItineraries(storage,[plan,...rows]);
  return plan;

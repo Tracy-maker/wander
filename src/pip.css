@@ -19,3 +19,12 @@
 .pip-launch-float .pip-bob{animation:pip-float-idle 4s ease-in-out infinite}.pip-launch:active .pip-bob{animation-play-state:paused}@keyframes pip-float-idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}.pip-quick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pip-quick button{background:#e8efe8;color:#244d48;border:1px solid #cddbd2;padding:7px 9px;font-size:12px;border-radius:16px}.pip-quick button:focus-visible,.pip-launch:focus-visible,.pip-move:focus-visible{outline:3px solid #276a65;outline-offset:2px}@media(prefers-reduced-motion:reduce){.pip-launch-float .pip-bob{animation:none}}
 
 @media(max-width:760px){.pip-launch{border-radius:17px;font-size:10px}.pip-launch svg{width:35px;height:35px}.pip-content .ww-footer{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
+.pip-draft-locations{margin:8px 0;border:1px solid var(--ww-line,#dce4d9);border-radius:10px;padding:9px;background:#f7f9f5}
+.pip-draft-locations h4{margin:0 0 4px;font-size:14px;color:#173d3d}
+.pip-draft-locations details{margin:6px 0}
+.pip-draft-locations summary{cursor:pointer;font-weight:650}
+.pip-draft-locations ul{list-style:none;padding:0;margin:3px 0}
+.pip-draft-locations li{padding:6px 0;border-top:1px solid #e2e8de;overflow-wrap:anywhere}
+.pip-draft-locations li>button{margin-left:6px;min-height:32px}
+.pip-messages .pip-draft-locations .ww-trip-inline{margin-top:5px;display:block}
+.pip-draft-locations input,.pip-draft-locations select{max-width:100%;width:100%;min-width:0}

@@ -55,3 +55,16 @@ export function moveTripStops(days: EditableDay[],fromId: string,toId: string,st
   return day;
  });
 }
+
+// Change only the sequence in the chosen day; keep stable item IDs, pins,
+// costs, and editable time labels. Anchors are resolved against current data.
+export function reorderTripStop(days: EditableDay[],dayId: string,stopId: string,anchorId: string,side: 'before'|'after'){
+ const dayIndex=findDay(days,dayId),items=days[dayIndex].items;
+ const from=findStop(items,stopId),anchor=findStop(items,anchorId);
+ if(from===anchor)return days;
+ const remaining=items.filter((_,index)=>index!==from);
+ const destination=remaining.findIndex(stop=>stop.id===anchorId)+(side==='after'?1:0);
+ if(destination===from)return days;
+ remaining.splice(destination,0,items[from]);
+ return days.map((day,index)=>index===dayIndex?{...day,items:remaining}:day);
+}
