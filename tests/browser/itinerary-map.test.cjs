@@ -167,3 +167,35 @@ test('a traveler can find Ueno Park by activity name when Photon is unavailable'
  assert.equal(stop.title,'Ueno Park walk');
  assert.equal(stop.place.id,'correct');
 });
+
+test('Osaka empty favorites link has readable text and both failed lookups leave the stop intact',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ for(const width of [390,1280]){
+  const p=await browser.newPage({viewport:{width,height:900}});p.setDefaultTimeout(7000);
+  await p.addInitScript(()=>{
+   if(sessionStorage.getItem('osaka-empty-test'))return;sessionStorage.setItem('osaka-empty-test','1');
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'osaka',destination:'Osaka',currency:'JPY',budget:0,startDate:'2028-03-16',days:[{items:[{title:'A riverside walk',time:'10:00',estimate:null}]}]}]));
+  });
+  await p.route('https://photon.komoot.io/**',r=>r.fulfill({status:503,json:{}}));
+  await p.route('**/api/city-guide?*',r=>r.fulfill({status:503,json:{}}));
+  await p.goto(base+'/trip/pip/osaka');
+  const link=p.getByRole('region',{name:'Saved places for this city'}).getByRole('link',{name:'Explore Osaka',exact:true});
+  await link.waitFor();
+  const contrast=await link.evaluate(node=>{
+   const style=getComputedStyle(node);
+   const luminance=value=>(value.match(/[0-9.]+/g)||[]).slice(0,3).map(x=>Number(x)/255).map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[0.2126,0.7152,0.0722][i],0);
+   const a=luminance(style.webkitTextFillColor||style.color),b=luminance(style.backgroundColor);
+   return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+  });
+  assert.ok(contrast>=4.5,'link must be readable at '+width+'px, actual ratio '+contrast);
+  await p.getByRole('button',{name:'Confirm map location for A riverside walk',exact:true}).click();
+  await p.getByRole('status').filter({hasText:'Your stop is already saved'}).waitFor();
+  await p.getByRole('link',{name:'Explore Osaka instead',exact:true}).waitFor();
+  assert.equal(await p.getByRole('button',{name:'Confirm location',exact:true}).isDisabled(),true);
+  await p.getByRole('button',{name:'Keep stop as-is',exact:true}).click();
+  await p.getByRole('heading',{name:'A riverside walk',exact:true}).waitFor();
+  await link.click();
+  await p.waitForURL(/attractions.*destination=Osaka/);
+  await p.close();
+ }
+});

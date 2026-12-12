@@ -231,7 +231,7 @@ function ItineraryWorkspace({id}: {id: string}){
      <ul>{places.slice(0,4).map(renderSavedPlace)}</ul>
      {places.length>4&&<details><summary>Show all {places.length} saved places</summary><ul>{places.slice(4).map(renderSavedPlace)}</ul></details>}
     </>:<><p>{mapCity?'No saved places near '+mapCity.name+'. Browse Explore and save a place to see it here.':'Choose the city you want to visit. Your current location won’t change this itinerary.'}</p>
-     {editor?.kind!=='explore'&&exploreAction(mapCity?'Find places to save in '+mapCity.name:'Choose city to explore')}
+     {editor?.kind!=='explore'&&exploreAction(mapCity?'Explore '+mapCity.name:'Choose city to explore')}
     </>}
    </section>}
    {error&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
