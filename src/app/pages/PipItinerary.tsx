@@ -11,12 +11,15 @@ import {BudgetForm,MoveStopsForm,StopForm} from '../components/ItineraryControls
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity} from '../../utils/itineraryDestination';
 import {normalizeEventCity} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
+import type {SavedPlace} from '../../utils/tripPlan.mjs';
+import {coordinate} from '../../utils/mapData.mjs';
+import {publicExploreLink} from '../../utils/pipDestination.mjs';
 import {downloadOfflineTrip} from '../../utils/offlineItinerary.mjs';
 import './trip-itinerary.css';
 
 const demo={id:'preview',destination:'Sydney',currency:'AUD',budget:500,days:[{day:1,items:[{time:'09:00',category:'Explore',title:'Circular Quay & Royal Botanic Garden',estimate:0,place:{id:'sample-quay',name:'Circular Quay',latitude:-33.861,longitude:151.2127}},{time:'12:30',category:'Food',title:'Seafood lunch',estimate:35,place:{id:'sample-rocks',name:'The Rocks (sample lunch area)',latitude:-33.8597,longitude:151.2088}},{time:'15:00',category:'Culture',title:'Museum visit',estimate:null}]},{day:2,items:[{time:'09:00',category:'Nature',title:'Bondi coastal walk',estimate:0,place:{id:'sample-bondi',name:'Bondi Beach',latitude:-33.8915,longitude:151.2767}},{time:'12:30',category:'Food',title:'Beachside lunch',estimate:30},{time:'16:00',category:'Events',title:'Explore local events — availability to confirm',estimate:null}]},{day:3,items:[{time:'10:00',category:'Explore',title:'Darling Harbour',estimate:0},{time:'13:00',category:'Food',title:'Lunch at the fish market',estimate:40},{time:'15:00',category:'Culture',title:'Gallery visit',estimate:null}]}]};
 
-type Editor = {kind:'add'} | {kind:'moveDay'} | {kind:'edit'; stop: EditableActivity} | {kind:'moveStop'; stop: EditableActivity} | {kind:'removeStop'; stop: EditableActivity} | {kind:'removeDay'; day: EditableDay};
+type Editor = {kind:'add'|'explore'} | {kind:'moveDay'} | {kind:'edit'; stop: EditableActivity} | {kind:'moveStop'; stop: EditableActivity} | {kind:'removeStop'; stop: EditableActivity} | {kind:'removeDay'; day: EditableDay};
 
 function closeMenu(event: MouseEvent<HTMLButtonElement>){
  const menu=event.currentTarget.closest('details');
@@ -51,7 +54,8 @@ function ItineraryWorkspace({id}: {id: string}){
  const [plans,setPlans]=useState<SavedItinerary[]>(()=>preview?[{
   ...validateEditableItinerary({...demo,name:'Sydney Seafood Adventure',startDate:localDate(),accommodation:'Sydney CBD (sample)',transport:'Walking and public transport (sample)'}),id:'preview',
  }]:readItineraries());
- const [selectedDay,setSelectedDay]=useState('');
+ const exploreDayKey='wander.trip.explore-day.v1.'+id;
+ const [selectedDay,setSelectedDay]=useState(()=>{try{return preview?'':sessionStorage.getItem(exploreDayKey)||'';}catch{return '';}});
  const cityKey='wander.trip.map-city.v1.'+id;
  const [choice,setChoice]=useState<{destination:string;city:EventCity|null}|null>(()=>{
   if(preview)return null;
@@ -85,7 +89,12 @@ function ItineraryWorkspace({id}: {id: string}){
  const chosenCity=choice?.destination===plan.destination&&(!scopedCountry||choice.city?.country===scopedCountry)?choice.city:null;
  const mapCity=exactDestinationCity(plan.destination)||chosenCity;
  const places=preview?[]:destinationSavedPlaces(mapCity,trip.saved);
- const placePicker={places,city:mapCity,destination:plan.destination,showLookup:!preview,onCity:(city:EventCity)=>{
+ function rememberExploreDay(){try{if(!preview)sessionStorage.setItem(exploreDayKey,active.id);}catch{/* Stay usable without storage. */}}
+ const exploreLink=mapCity?publicExploreLink({...mapCity,label:mapCity.name}):null;
+ const exploreAction=(label:string)=>preview?null:exploreLink?
+  <Link to={exploreLink} onClick={rememberExploreDay} className="ww-trip-explore-link">{label}</Link>:
+  <button type="button" onClick={()=>showEditor({kind:'explore'})}>{label}</button>;
+ const placePicker={places,city:mapCity,destination:plan.destination,showLookup:!preview,onExplore:rememberExploreDay,onCity:(city:EventCity)=>{
   const selected={destination:plan.destination,city};setChoice(selected);
   try{sessionStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* In-memory selection remains usable. */}
  }};
@@ -114,6 +123,19 @@ function ItineraryWorkspace({id}: {id: string}){
   if(nextFocus)setSelectedDay(nextFocus(next));
   setEditor(null);
   window.requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}));
+ }
+ function renderSavedPlace(place:SavedPlace){
+  const alreadyAdded=active.items.some(stop=>stop.place?.id===place.id);
+  const point=coordinate(place.latitude,place.longitude);
+  return <li key={place.id}><div><strong>{place.name}</strong>{place.address&&<small>{place.address}</small>}</div>
+   <button type="button" className="ww-secondary" disabled={alreadyAdded||!point}
+     aria-label={alreadyAdded?place.name+' already on this day':'Add '+place.name+' to this day'}
+     onClick={()=>{if(!point)return;changeDays(days=>{
+      if(days.find(d=>d.id===active.id)?.items.some(stop=>stop.place?.id===place.id))throw Error('This place is already on this day.');
+      return addTripStop(days,active.id,{title:place.name,time:'',category:place.kind==='food'?'Food':place.kind==='event'?'Event':'Sightseeing',estimate:null,
+       place:{id:place.id,name:place.name,latitude:point.lat,longitude:point.lng}});
+     },place.name+' added to this day.');}}>{alreadyAdded?'Added':'Add to day'}</button>
+  </li>;
  }
  function addDay(){
   const dayId=newItineraryItemId();
@@ -186,7 +208,8 @@ function ItineraryWorkspace({id}: {id: string}){
      <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'} · Known estimates: {money(daily)}</p>
     </div>
     <div className="ww-trip-actions">
-     <button type="button" onClick={()=>showEditor({kind:'add'})}><FiPlus aria-hidden="true"/> Add stop</button>
+     {exploreAction(mapCity?'Explore '+mapCity.name:'Choose city to explore')}
+     <button type="button" className="ww-secondary" onClick={()=>showEditor({kind:'add'})}><FiPlus aria-hidden="true"/> Add stop</button>
      <button type="button" className="ww-secondary" onClick={addDay} disabled={plan.days.length>=MAX_TRIP_DAYS}><FiPlus aria-hidden="true"/> Add day</button>
      <details className="ww-trip-overflow ww-trip-day-actions">
       <summary aria-label="Day options"><FiMoreHorizontal aria-hidden="true"/></summary>
@@ -208,9 +231,18 @@ function ItineraryWorkspace({id}: {id: string}){
     </select>
     <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
    </div>
+   {!preview&&<section className="ww-trip-inline ww-trip-day-favorites" aria-label="Saved places for this city">
+    <h3>{mapCity?'Saved places near '+mapCity.name:'Find places for this itinerary'}</h3>
+    {places.length?<><p className="ww-small">Add a saved place to this day. You can change the time later.</p>
+     <ul>{places.slice(0,4).map(renderSavedPlace)}</ul>
+     {places.length>4&&<details><summary>Show all {places.length} saved places</summary><ul>{places.slice(4).map(renderSavedPlace)}</ul></details>}
+    </>:<><p>{mapCity?'No saved places near '+mapCity.name+'. Browse Explore and save a place to see it here.':'Choose the city you want to visit. Your current location won’t change this itinerary.'}</p>
+     {exploreAction(mapCity?'Find places to save in '+mapCity.name:'Find a destination city')}
+    </>}
+   </section>}
    {error&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
    {message&&<p role="status" className="ww-trip-feedback">{message}</p>}
-   {editor?.kind==='add'&&<StopForm key="add" {...placePicker} currency={plan.currency} onCancel={cancelEditor}
+   {(editor?.kind==='add'||editor?.kind==='explore')&&<StopForm key={editor.kind} exploreFirst={editor.kind==='explore'} {...placePicker} currency={plan.currency} onCancel={cancelEditor}
     onSave={stop=>changeDays(days=>addTripStop(days,active.id,stop),'Stop added.')}/>}
    {editor?.kind==='edit'&&<StopForm key={editor.stop.id} stop={editor.stop} {...placePicker} currency={plan.currency} onCancel={cancelEditor}
     onSave={stop=>changeDays(days=>editTripStop(days,active.id,editor.stop.id,stop,editor.stop),'Stop updated.')}/>}
@@ -233,7 +265,7 @@ function ItineraryWorkspace({id}: {id: string}){
      <button type="button" className="ww-secondary" onClick={cancelEditor}>Cancel</button>
     </div>
    </div>}
-   <ItineraryDayMap key={active.id} items={active.items}>
+   <ItineraryDayMap key={active.id} items={active.items} emptyAction={exploreAction(mapCity?'Find places in '+mapCity.name:'Choose a city to find places')}>
     {(stop,showOnMap)=> <>
      <div className="ww-trip-stop-copy">
       <h3>{stop.title}</h3>

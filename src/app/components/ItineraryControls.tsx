@@ -11,18 +11,21 @@ import type {EventCity} from '../../utils/eventCities.mjs';
 import {destinationCountry,exactDestinationCity,searchDestinationPlaces} from '../../utils/itineraryDestination';
 import {publicExploreLink} from '../../utils/pipDestination.mjs';
 
-export function StopForm({stop,places,currency,destination,city,showLookup,onCity,onSave,onCancel}: {
+export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,onExplore,onCity,onSave,onCancel}: {
  stop?: EditableActivity;
  places: SavedPlace[];
  destination: string;
  city: EventCity|null;
  showLookup: boolean;
+ exploreFirst?: boolean;
+ onExplore: ()=>void;
  onCity: (city: EventCity)=>void;
  currency: string;
  onSave: (stop: ItineraryActivity)=>void;
  onCancel: ()=>void;
 }){
  const nameInput=useRef<HTMLInputElement>(null);
+ const cityInput=useRef<HTMLInputElement>(null);
  const [title,setTitle]=useState(stop?.title??'');
  const [placeId,setPlaceId]=useState(stop?.place?.id??'');
  const [error,setError]=useState('');
@@ -52,7 +55,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,onCit
   }catch{if(!controller.signal.aborted||controller.signal.reason==='timeout')setLookupNote('Search is temporarily unavailable. You can still save without a map pin.');}
   finally{clearTimeout(timer);if(request.current===controller&&(!controller.signal.aborted||controller.signal.reason==='timeout'))setLoading(false);}
  }
- useEffect(()=>{nameInput.current?.focus();},[]);
+ useEffect(()=>{(exploreFirst?cityInput:nameInput).current?.focus();},[exploreFirst]);
  const choices=found&&!places.some(p=>p.id===found.id)?[...places,found]:places;
  const pinned=stop?.place;
  const pinnedOutsideSaved=pinned&&!places.some(p=>p.id===pinned.id);
@@ -76,12 +79,6 @@ export function StopForm({stop,places,currency,destination,city,showLookup,onCit
  }
  return <form className="ww-trip-inline ww-trip-form" aria-label={label} onSubmit={submit}>
   <h3>{label}</h3>
-  <label>Stop name <input ref={nameInput} value={title} onChange={event=>setTitle(event.target.value)} required maxLength={180} placeholder="e.g. Visit the botanic garden"/></label>
-  <div className="ww-trip-edit-grid">
-   <label>Time (optional) <input name="time" defaultValue={stop?.time??''} maxLength={30} placeholder="e.g. 09:00 or Afternoon"/></label>
-   <label>Category (optional) <input name="category" defaultValue={stop?.category??''} maxLength={40} placeholder="e.g. Food"/></label>
-   <label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>
-  </div>
   {(choices.length>0||pinned)&&<label>Map location <select aria-label="Map location" value={placeId} onChange={event=>{
    const id=event.target.value;
    setPlaceId(id);
@@ -93,12 +90,12 @@ export function StopForm({stop,places,currency,destination,city,showLookup,onCit
   </select></label>}
   {showLookup&&<div className="ww-trip-lookup">
    {city?<><p className="ww-small">{places.length?'Saved places near ':'No saved places near '}{city.name}{places.length?'.':'. You can search below or save a place in Explore.'}</p>
-    <p className="ww-small"><Link to={publicExploreLink({...city,label:city.name})}>Explore {city.name}</Link> · Save a place there, then return here. Save this stop first to keep any edits.</p></>:
+    <p className="ww-small"><Link className="ww-trip-explore-link" to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name}</Link> · Save a place there, then return here. Save this stop first to keep any edits.</p></>:
     <p className="ww-small">Choose a city in {destination} before adding a map location. Your current location is not used.</p>}
-   <details>
+   <details open={exploreFirst&&!city?true:undefined}>
     <summary>{city?'Search places near '+city.name:'Choose destination city'}</summary>
     <label>{city?'Place name':'City name'}
-     <input value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={120} onKeyDown={e=>{
+     <input ref={cityInput} value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={120} onKeyDown={e=>{
       if(e.key==='Enter'){e.preventDefault();if(!loading)void search();}
      }} placeholder={city?'e.g. Sensō-ji Temple':'e.g. Tokyo'} />
     </label>
@@ -115,6 +112,12 @@ export function StopForm({stop,places,currency,destination,city,showLookup,onCit
     {city&&<p className="ww-small">Place search: <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> · © OpenStreetMap contributors</p>}
    </details>
   </div>}
+  <label>Stop name <input ref={nameInput} value={title} onChange={event=>setTitle(event.target.value)} required maxLength={180} placeholder="e.g. Visit the botanic garden"/></label>
+  <div className="ww-trip-edit-grid">
+   <label>Time (optional) <input name="time" defaultValue={stop?.time??''} maxLength={30} placeholder="e.g. 09:00 or Afternoon"/></label>
+   <label>Category (optional) <input name="category" defaultValue={stop?.category??''} maxLength={40} placeholder="e.g. Food"/></label>
+   <label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>
+  </div>
   {error&&<p role="alert">{error}</p>}
   <div className="ww-trip-actions"><button type="submit">Save stop</button><button type="button" className="ww-secondary" onClick={onCancel}>Cancel</button></div>
  </form>;

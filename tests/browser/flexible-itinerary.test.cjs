@@ -252,8 +252,8 @@ test('local favorites and confirmed map pins follow the trip destination, not th
  await p.getByLabel('City name',{exact:true}).fill('Tokyo');
  await button(p,'Search').click();
  await button(p,'Tokyo · JP').click();
- await p.getByText(/No saved places near Tokyo/).waitFor();
- assert.match(await p.getByRole('link',{name:'Explore Tokyo',exact:true}).getAttribute('href'),/destination=Tokyo/);
+ await p.getByRole('form',{name:'Edit stop',exact:true}).getByText(/No saved places near Tokyo/).waitFor();
+ assert.match(await p.getByRole('form',{name:'Edit stop',exact:true}).getByRole('link',{name:'Explore Tokyo',exact:true}).getAttribute('href'),/destination=Tokyo/);
  await p.getByLabel('Place name',{exact:true}).fill('Sensō-ji');
  await button(p,'Search').click();
  await button(p,'Use Sensō-ji Temple').click();
@@ -271,4 +271,49 @@ test('local favorites and confirmed map pins follow the trip destination, not th
   const select=p.getByLabel('Map location',{exact:true});
   assert.deepEqual(await select.locator('option').allTextContents(),['No map location',place]);
  }
+});
+
+test('Explore is visible before the stop form and returns Tokyo favorites to the same day',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:1200,height:950},geolocation:{latitude:-37.81,longitude:144.96},permissions:['geolocation']});
+ p.setDefaultTimeout(9000);
+ await p.route('**/*',async route=>{
+  const u=new URL(route.request().url());
+  if(u.pathname==='/api/discover'){
+   assert.ok(Math.abs(Number(u.searchParams.get('lat'))-35.67)<0.1,'Explore uses Tokyo, not Melbourne');
+   return route.fulfill({json:{places:[{id:'tokyo-park',name:'Tokyo Test Park',latitude:35.6901,longitude:139.6667,kind:'park',rating:null}]}});
+  }
+  if(u.origin===new URL(base).origin)return route.continue();
+  if(u.hostname==='tile.openstreetmap.org')return route.fulfill({status:200,contentType:'image/png',body:tile});
+  return route.fulfill({status:200,json:{}});
+ });
+ await p.addInitScript(({itineraryKey,actualKey})=>{
+  if(localStorage.getItem('explore-return-seeded'))return;
+  localStorage.setItem('explore-return-seeded','yes');
+  localStorage.setItem(actualKey,JSON.stringify({saved:[{id:'au',name:'Melbourne Market',latitude:-37.81,longitude:144.96,kind:'food'}],currency:'AUD',currencyManual:true}));
+  localStorage.setItem(itineraryKey,JSON.stringify([{id:'explore-return',name:'Japan in two days',destination:'Japan',
+   source:'manual',currency:'JPY',budget:10000,startDate:'2027-06-20',days:[{items:[]},{items:[]}]}]));
+ },{itineraryKey,actualKey});
+ await p.goto(base+'/trip/pip/explore-return');
+ await button(p,'Next day').click();
+ await heading(p,'Day 2 · 2027-06-21').waitFor();
+ assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
+ await button(p,'Choose city to explore').click();
+ await p.getByRole('textbox',{name:'City name',exact:true}).fill('Tokyo');
+ await button(p,'Search').click();
+ await button(p,'Tokyo · JP').click();
+ await p.getByRole('form',{name:'Add a stop',exact:true}).getByRole('link',{name:'Explore Tokyo',exact:true}).click();
+ await p.waitForURL(/attractions.*destination=Tokyo/);
+ await button(p,'Save Tokyo Test Park').click();
+ await button(p,'Unsave Tokyo Test Park').waitFor();
+ await p.goBack();
+ await heading(p,'Day 2 · 2027-06-21').waitFor();
+ const favorites=p.getByRole('region',{name:'Saved places for this city',exact:true});
+ await favorites.getByText('Tokyo Test Park',{exact:true}).waitFor();
+ assert.equal(await favorites.getByText('Melbourne Market',{exact:true}).count(),0);
+ await button(p,'Add Tokyo Test Park to this day').click();
+ await heading(p,'Tokyo Test Park').waitFor();
+ await button(p,'Tokyo Test Park already on this day').waitFor();
+ assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
+ await button(p,'Show on map').waitFor();
 });
