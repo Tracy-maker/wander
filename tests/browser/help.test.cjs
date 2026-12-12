@@ -187,15 +187,15 @@ test('My Trip recovers valid records and reflects an explicitly saved Pip draft 
   await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
   const panel=page.getByRole('complementary',{name:'Pip travel assistant'}),input=panel.getByRole('textbox',{name:'Ask Pip'});
   await input.fill('Plan a trip to Tokyo');await panel.getByRole('button',{name:'Send',exact:true}).click();
-  await panel.getByRole('button',{name:'Save itinerary'}).waitFor();
+  await panel.getByRole('button',{name:'Save plan'}).waitFor();
   assert.equal(await page.getByRole('link',{name:/Tokyo · 1 days/}).count(),1,'draft is not saved without confirmation');
   await input.fill('Which museums would you suggest?');await panel.getByRole('button',{name:'Send',exact:true}).click();
   await panel.getByText('A later chat reply.',{exact:false}).waitFor();
-  await panel.getByRole('button',{name:'Save itinerary'}).click();
+  await panel.getByRole('button',{name:'Save plan'}).click();
   await page.waitForFunction(()=>[...document.querySelectorAll('main a')].filter(a=>a.getAttribute('aria-label')?.startsWith('Tokyo · 1 days')).length===2);
   const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],itineraryKey);
   assert.equal(Object.hasOwn(saved,'conversation'),false,'freshly saved itineraries must not contain chat');
-  await panel.getByRole('link',{name:/View my itinerary/}).click();
+  await panel.getByRole('link',{name:/View my plan/}).click();
   await page.getByRole('heading',{name:'Trip plan',exact:true}).waitFor();
   assert.equal(await page.getByText('View conversation with Pip',{exact:true}).count(),0);
   const previous=await page.getByRole('combobox',{name:'Itinerary day'}).locator('option').count();
@@ -288,7 +288,7 @@ test('Pip keeps the question after a failed plan and lets the user resend or swi
   await page.waitForFunction(()=>!document.querySelector('.pip-panel p[role="status"]'));
   assert.equal(reqs.length,2);assert.deepEqual(reqs[1].history,[]);
   assert.equal(await input.evaluate(el=>el.value),ask);
-  assert.equal(await panel.getByRole('button',{name:'Save itinerary'}).count(),0);
+  assert.equal(await panel.getByRole('button',{name:'Save plan'}).count(),0);
   await panel.getByRole('link',{name:/Make a plan without Pip/}).last().click();
   await page.waitForURL('**/trip#trip-starter');
   await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
