@@ -97,3 +97,20 @@ test('Pip grounds an exchange-rate question without sending it to the AI or chan
  await chat.getByRole('link',{name:/Open Currency/}).waitFor();
  assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),planKey),[oldTrip]);
 });
+
+
+test('Pip varies repeated greetings across typed messages and quick replies',async t=>{
+ const calls=[];
+ const {chat,send}=await setup(t,route=>{
+  calls.push(route.request().url());
+  return route.fulfill({json:{answer:'Unexpected provider call'}});
+ });
+ await chat.getByRole('button',{name:'Hello, Pip!',exact:true}).click();
+ await send('How are you?');
+ await send('Hello, Pip!');
+ await chat.getByRole('button',{name:'Hello, Pip!',exact:true}).click();
+ const greetings=['Hey! Good to see you.','Hi! What are you curious about today?','Hello! Staying close to home or dreaming up a getaway?'];
+ for(const greeting of greetings)await chat.getByText(greeting,{exact:false}).waitFor();
+ assert.equal(await chat.getByText(greetings[0],{exact:false}).count(),1);
+ assert.deepEqual(calls,[]);
+});
