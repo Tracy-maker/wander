@@ -214,3 +214,30 @@ test('Trips use consistent headings, insets and a normal-sized Open plan action 
   await p.close();
  }
 });
+
+
+test('Custom dates save a five-month trip and open later calendar months on a phone',async t=>{
+ const b=await chromium.launch();t.after(()=>b.close());
+ const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ p.setDefaultTimeout(8000);await seed(p);
+ await p.goto(base+'/trip#trip-starter');
+ const form=p.getByRole('form',{name:'Create a starter itinerary'});
+ await form.getByLabel('Destination',{exact:true}).fill('Dalian');
+ await form.getByLabel('Start date',{exact:true}).fill('2027-01-10');
+ await form.getByRole('button',{name:'Custom dates',exact:true}).click();
+ await form.getByLabel('End date',{exact:true}).fill('2027-06-10');
+ await form.getByText(/152 days/).waitFor();
+ await form.getByRole('button',{name:'Review trip',exact:true}).click();
+ const review=p.getByRole('region',{name:'Review your trip'});
+ await review.getByText('2027-01-10 to 2027-06-10',{exact:true}).waitFor();
+ assert.equal(await review.getByRole('listitem').count(),7);
+ await review.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await p.waitForURL('**/trip/pip/*');
+ await p.reload();
+ const months=p.getByRole('combobox',{name:'Calendar month',exact:true});
+ await months.selectOption('2027-06');
+ await p.getByRole('heading',{name:'June 2027',exact:true}).waitFor();
+ await p.getByRole('button',{name:'10 Day 152',exact:true}).click();
+ await p.getByRole('heading',{name:'Day 152 · 2027-06-10',exact:true}).waitFor();
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});

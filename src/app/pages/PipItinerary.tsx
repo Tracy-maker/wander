@@ -38,10 +38,14 @@ function Calendar({dates,active,onSelect,accommodation,transport,noteDates,onSav
  const first=new Date(date.slice(0,7)+'-01T12:00:00Z');
  const last=new Date(first);last.setUTCFullYear(year,month,0);
  const offset=(first.getUTCDay()+6)%7,count=last.getUTCDate();
+ const months=Array.from(new Set(dates.map(day=>day.slice(0,7))));
  return <section className="ww-panel ww-trip-panel ww-trip-calendar-panel" aria-label="Trip calendar">
   <div className="ww-trip-section-heading"><div><span className="ww-kicker">TRIP CALENDAR</span><h2>{first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</h2></div>
    <span className="ww-trip-calendar-dates"><FiCalendar aria-hidden="true"/> {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</span>
   </div>
+  {months.length>1&&<label className="ww-small">Calendar month <select aria-label="Calendar month" value={date.slice(0,7)} onChange={event=>{
+   const index=dates.findIndex(day=>day.startsWith(event.target.value+'-'));if(index>=0)onSelect(index);
+  }}>{months.map(key=><option key={key} value={key}>{new Date(key+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</option>)}</select></label>}
    <div className="ww-pip-calendar">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small key={d}>{d}</small>)}{Array.from({length:offset},(_,i)=><span key={'blank'+i}/>)}{Array.from({length:count},(_,i)=>{
     const d=date.slice(0,7)+'-'+String(i+1).padStart(2,'0'),index=dates.indexOf(d);
     return <button type="button" key={d} disabled={index<0} aria-pressed={d===date} aria-description={index>=0&&noteDates.has(d)?'Has a day note':undefined} onClick={()=>onSelect(index)}>{i+1}{index>=0&&<small>Day {index+1}</small>}{index>=0&&noteDates.has(d)&&<FiFileText className="ww-day-note-mark" title="Day note" aria-hidden="true"/>}</button>;

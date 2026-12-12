@@ -2,7 +2,7 @@ import {countUsage} from '../../utils/localUsage';
 import React,{useEffect,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
-import {buildStarterItinerary,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';
+import {buildStarterItinerary,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity} from '../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
 
@@ -24,6 +24,7 @@ export default function StarterTrip({currency}: {currency: string}){
  const origin=typeof location.state?.fromPlan==='string'&&/^[a-zA-Z0-9:_-]{1,160}$/.test(location.state.fromPlan)?'/trip/pip/'+encodeURIComponent(location.state.fromPlan):'/trip#trip-plans';
  const {trip}=useTrip();
  const [destination,setDestination]=useState(''),[error,setError]=useState(''),[days,setDays]=useState('2');
+ const [startDate,setStartDate]=useState(localDate),[endDate,setEndDate]=useState(''),[custom,setCustom]=useState(false);
  const [budgetChoice,setBudgetChoice]=useState<BudgetChoice>('later'),[chosenCode,setChosenCode]=useState('');
  const [chosenDays,setChosenDays]=useState<Record<string,string>>({});
  const [review,setReview]=useState<Review|null>(null);
@@ -35,7 +36,17 @@ export default function StarterTrip({currency}: {currency: string}){
   const point=coordinate(place.latitude,place.longitude);
   return point?[{...place,...point}]:[];
  }).slice(0,48);
- const dayOptions=Array.from({length:Math.max(1,Math.min(MAX_TRIP_DAYS,Math.floor(Number(days))||1))},(_,i)=>i+1);
+ const pickedDays=custom?(validDate(startDate)&&validDate(endDate)&&endDate>=startDate?(Date.parse(endDate)-Date.parse(startDate))/86400000+1:0):Number(days);
+ const dayOptions=Array.from({length:Math.max(0,Math.min(MAX_TRIP_DAYS,Math.floor(pickedDays)||0))},(_,i)=>i+1);
+ function chooseDays(n:number){
+  setCustom(false);setDays(String(n));setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>Number(d)<=n)));setReview(null);setError('');
+ }
+ function chooseCustom(){
+  if(!custom){
+   setEndDate(validDate(startDate)?tripDate(startDate,Math.max(0,Math.min(MAX_TRIP_DAYS,Math.floor(Number(days))||1)-1)):'');
+   setCustom(true);setReview(null);setError('');
+  }
+ }
  function create(event: FormEvent<HTMLFormElement>){
   event.preventDefault();
   const fields=new FormData(event.currentTarget);
@@ -47,9 +58,10 @@ export default function StarterTrip({currency}: {currency: string}){
     if(amountError(amount,code)||!Number.isFinite(Number(amount))||Number(amount)<=0)throw Error('Enter a positive budget, or choose Free or Decide later.');
     budget=Number(amount);
    }
+   if(custom&&!pickedDays)throw Error('Choose an end date on or after the start date.');
    const blank=buildStarterItinerary({
     destination:fields.get('destination'),startDate:fields.get('start-date'),
-    days:Number(fields.get('duration')),currency:code,budget
+    days:pickedDays,currency:code,budget
    });
    const plan=validateEditableItinerary({...blank,days:blank.days.map(day=>({...day,items:places
     .filter(place=>Number(chosenDays[place.id])===day.day).slice(0,MAX_DAY_STOPS).map(place=>({
@@ -66,7 +78,7 @@ export default function StarterTrip({currency}: {currency: string}){
   try{
    const saved=saveItinerary(window.localStorage,plan,{allowConfirmedPlaces:true});
    countUsage('manual_plan_created');
-   setReview(null);setDestination('');setChosenDays({});setChosenCode('');setBudgetChoice('later');setDays('2');
+   setReview(null);setDestination('');setChosenDays({});setChosenCode('');setBudgetChoice('later');setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
    navigate('/trip/pip/'+encodeURIComponent(saved.id));
   }catch(e){setError((e as {message?: string}).message||'This plan could not be saved. Try again.');}
  }
@@ -75,9 +87,16 @@ export default function StarterTrip({currency}: {currency: string}){
   <p>Pick a destination and dates, then review a plan in My Trip. No chat needed.</p>
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
    <label>Destination <input name="destination" value={destination} onChange={event=>{setDestination(event.target.value);setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo"/></label>
-   <label>Start date <input name="start-date" type="date" required defaultValue={localDate()}/></label>
-   <label>Days <input name="duration" type="number" min={1} max={MAX_TRIP_DAYS} step={1} value={days} onChange={event=>{const value=event.target.value;setDays(value);setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>Number(d)<=Number(value))));}} required/></label>
-   <div className="ww-trip-actions" aria-label="Quick duration choices">{[1,2,3,5,7].map(n=><button key={n} type="button" className="ww-secondary" aria-pressed={days===String(n)} onClick={()=>{setDays(String(n));setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>Number(d)<=n)));setReview(null);setError('');}}>{n===1?'1 day':n+' days'}</button>)}</div>
+   <label>Start date <input name="start-date" type="date" required value={startDate} onChange={event=>{const value=event.target.value;setStartDate(value);if(custom&&endDate<value)setEndDate('');}}/></label>
+   <div className="ww-trip-actions" aria-label="Quick duration choices">
+    {[1,2,3,4,5,6,7].map(n=><button key={n} type="button" className="ww-secondary" aria-pressed={!custom&&days===String(n)} onClick={()=>chooseDays(n)}>{n===1?'1 day':n+' days'}</button>)}
+    <button type="button" className="ww-secondary" aria-pressed={custom} onClick={chooseCustom}>Custom dates</button>
+   </div>
+   {custom?<><label>End date <input name="end-date" type="date" required value={endDate} min={validDate(startDate)?startDate:undefined}
+    max={validDate(startDate)&&validDate(tripDate(startDate,MAX_TRIP_DAYS-1))?tripDate(startDate,MAX_TRIP_DAYS-1):undefined}
+    onChange={event=>setEndDate(event.target.value)}/></label>
+    <p className="ww-small">{pickedDays>0&&pickedDays<=MAX_TRIP_DAYS?pickedDays+(pickedDays===1?' day':' days')+' · ':''}Up to {MAX_TRIP_DAYS} days, including the start and end dates.</p></>:
+   <label>Days <input name="duration" type="number" min={1} max={MAX_TRIP_DAYS} step={1} value={days} onChange={event=>{const value=event.target.value;setDays(value);setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>Number(d)<=Number(value))));}} required/></label>}
    <label>Budget <select aria-label="Budget choice" value={budgetChoice} onChange={event=>setBudgetChoice(event.target.value as BudgetChoice)}>
     <option value="later">Decide later</option><option value="free">Free / no spending planned</option><option value="amount">Set an amount</option>
    </select></label>
@@ -98,7 +117,9 @@ export default function StarterTrip({currency}: {currency: string}){
    <h3 id="starter-review" tabIndex={-1} ref={reviewTitle}>Review your trip</h3>
    <p>{review.plan.destination} · {review.plan.days.length} {review.plan.days.length===1?'day':'days'}</p>
    <p>Budget: {review.budgetChoice==='free'?'Free / no spending planned':review.budgetChoice==='later'?'Decide later':review.plan.currency+' '+review.plan.budget}</p>
-   <ol>{review.plan.days.map((day,i)=><li key={day.id}>Day {day.day} · {tripDate(review.plan.startDate,i)}: {day.items.length?day.items.map(stop=>stop.title).join(', '):'Open day'}</li>)}</ol>
+   <p>{review.plan.startDate}{review.plan.days.length>1?' to '+tripDate(review.plan.startDate,review.plan.days.length-1):''}</p>
+   <ol>{review.plan.days.filter((day,i)=>i<7||day.items.length>0).map(day=><li key={day.id}>Day {day.day} · {tripDate(review.plan.startDate,day.day-1)}: {day.items.length?day.items.map(stop=>stop.title).join(', '):'Open day'}</li>)}</ol>
+   {review.plan.days.slice(7).some(day=>!day.items.length)&&<p className="ww-small">Other dates are kept as open days. See all dates in the trip calendar after saving.</p>}
    <button type="button" onClick={()=>savePlan(review.plan)}>Save to My Trip</button>
   </section>}
  </details>;
