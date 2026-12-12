@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut} from 'firebase/auth';
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
+import DeviceBackup from './DeviceBackup';
 import {readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
 
 import type { FormEvent } from 'react';
@@ -118,7 +119,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
  const discuss=(kind: SyncKind,id: string)=>setAction({kind,id,revision:mine!.revision});
  return <section className="ww-panel ww-trip-panel" aria-label="Trip sync">
   <h2>Sync trips across devices</h2>
-  <p className="ww-small">Optional. Only the trips you choose are synced. Trip sync does not copy chats, favorites or expenses.</p>
+  <p className="ww-small">Optional. Sync individual trips or choose to back up this device’s WanderWhiz data.</p>
   {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} onClick={()=>setMode('sign-in')}>Sign in to sync</button>:
    <form className="ww-trip-form" onSubmit={login}>
     <label>Email <input type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
@@ -132,6 +133,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
    </div>}
+   {verified&&<DeviceBackup key={user.uid} uid={user.uid} disabled={busy||!!action}/> }
    {verified&&(!mine?<p className="ww-small">Waiting for your cloud trips.</p>:<>
     <h3>On this device</h3>
     {itineraries.length===0&&<p className="ww-small">No trips saved on this device yet.</p>}

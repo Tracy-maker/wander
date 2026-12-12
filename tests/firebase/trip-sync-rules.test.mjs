@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
 
 // Use only disposable fixture identities and a local Firebase demo project.
 // Never load live credentials or point this suite at a real database.
@@ -67,4 +67,29 @@ test('owner writes must have the supported shape, maximum synced trip count, and
   await assertFails(setDoc(ref, { ...document(2), unsupportedField: true }));
   await assertFails(setDoc(ref, document(2, ['1', '2', '3', '4'])));
   assert.deepEqual((await assertSucceeds(getDoc(ref))).data(), document(1));
+});
+
+
+test('device backup is optional, bounded and restricted to the verified account', async () => {
+  const uid = 'fixture-device-owner';
+  const collectionName = 'wanderDeviceBackup';
+  const owner = passwordUser(uid);
+  const ref = doc(owner, collectionName, uid);
+  const backup = (revision, payload = '{"schema":1,"entries":{}}') =>
+    ({ schema: 1, revision, payload, updatedAt: serverTimestamp() });
+  await assertFails(setDoc(ref, backup(2)));
+  await assertSucceeds(setDoc(ref, backup(1)));
+  assert.equal((await assertSucceeds(getDoc(ref))).data().payload, backup(1).payload);
+  await assertFails(setDoc(ref, backup(1)));
+  await assertFails(setDoc(ref, { ...backup(2), extra: 'no' }));
+  await assertFails(setDoc(ref, backup(2, 'x'.repeat(700001))));
+  await assertSucceeds(setDoc(ref, backup(2)));
+  for (const outsider of [emulator.unauthenticatedContext().firestore(), passwordUser(uid,false), passwordUser('fixture-other-device')]) {
+    const other = doc(outsider, collectionName, uid);
+    await assertFails(getDoc(other));
+    await assertFails(setDoc(other, backup(3)));
+    await assertFails(deleteDoc(other));
+  }
+  await assertFails(getDocs(collection(owner, collectionName)));
+  await assertSucceeds(deleteDoc(ref));
 });

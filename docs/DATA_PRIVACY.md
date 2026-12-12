@@ -15,7 +15,13 @@ On another device, sign in with the same verified email and choose **Copy to thi
 - **Read offline:** Download an itinerary from the trip page. The file can contain your dates, stops and notes; share it only with people you intend to have those details. It is a read-only copy, not an importable backup for expenses or favorites.
 - **Remove a synced copy:** In My Trip, sign in to trip sync if you are signed out, find the trip in **In your account**, and choose **Remove cloud copy**. This does not delete local or downloaded copies.
 - **Remove a device copy:** Open that trip under My Trip and choose **Delete plan** in its settings, or remove the relevant expense or favorite in its own view. Downloaded files can be deleted where you saved them.
-- **Current limits:** There is no self-service account deletion screen or complete export/restore for favorites or spending. Removing a trip copy does not close your sign-in account. Favorites and spending are not offered as cross-device sync options.
+- **Current limits:** There is no self-service account deletion screen. Removing a trip copy or a device backup does not close your sign-in account.
+
+## Back up this device
+
+A verified email account can optionally back up WanderWhiz trips, favorites, expenses, budgets, itinerary activity and app preferences. Choose **Back up this device** and confirm. This is a manual snapshot, not continuous sync. Pip chats, sign-in data, session-only location data and unrelated browser storage are excluded. A backup is private to its verified account. It uses the existing Firestore database and replaces the previous device snapshot for that account; it does not delete existing local data or individually synced trips. Limits or failures leave the device data in place.
+
+Restoring may replace matching data on your current device, and keeps keys missing from the backup. Download an importable copy of this device before replacing differing local data, and store this file privately. You can also delete the cloud copy without deleting device data. Neither method enables Firebase's paid database backup, point-in-time recovery, or managed restore.
 
 ## When you use connected tools
 
