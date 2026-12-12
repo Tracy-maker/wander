@@ -68,4 +68,26 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  assert.deepEqual(await snapshot(),original);
  assert.deepEqual(calledAnalytics,[]);
  assert.deepEqual(errors,[]);
+
+ // Losing the network after loading the planner must not block a local
+ // expense or change older rows. Check it in the UI and after reload.
+ await page.context().setOffline(true);
+ await page.getByRole('link',{name:'Log spending',exact:true}).click();
+ const form=page.getByRole('form',{name:'Log an expense'});
+ await form.getByLabel('Expense currency').selectOption('AUD');
+ await form.getByLabel('Purchase name').fill('Offline fixture snack');
+ await form.getByLabel('Expense amount').fill('12.34');
+ await form.getByRole('button',{name:'Add expense'}).click();
+ await page.getByText('Expense added.',{exact:true}).waitFor();
+ const readExpenses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses);
+ const afterOffline=await readExpenses();
+ const receipt=afterOffline.find(row=>row.name==='Offline fixture snack');
+ assert.equal(receipt?.amount,1234);
+ assert.equal(receipt?.currency,'AUD');
+ assert.equal(JSON.parse(original[1]).expenses.length+1,afterOffline.length);
+ assert.deepEqual(afterOffline.filter(row=>row.id!==receipt.id),JSON.parse(original[1]).expenses);
+ await page.context().setOffline(false);
+ await page.goto(base+'/trip#trip-spending');
+ assert.deepEqual(await readExpenses(),afterOffline);
+ assert.deepEqual(errors,[]);
 });
