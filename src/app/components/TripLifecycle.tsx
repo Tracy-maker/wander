@@ -91,15 +91,50 @@ export function TripLifecyclePanel({plan,life,onStart,onFinish,onReopen,feedback
  </section>;
 }
 
-export function TripDayReview({active,date,allowReview,showEveningPrompt,life,change}:{
- active:EditableDay;date:string;allowReview:boolean;showEveningPrompt:boolean;life:Lifecycle;change:Change;
+export function TripDayNoteForm({date,life,change,onStatus:setStatus}:{
+ date:string;life:Lifecycle;change:Change;onStatus:(status:string)=>void;
 }){
  const savedNote=life.notes.find(note=>note.date===date);
  const currentNote=savedNote?.text||'',currentTitle=savedNote?.title||'';
- const [draft,setDraft]=useState(currentNote),[status,setStatus]=useState('');
+ const [draft,setDraft]=useState(currentNote);
  const [title,setTitle]=useState(currentTitle);
  const noteHelp=useId(),noteCount=useId(),titleCount=useId();
  useEffect(()=>{setDraft(currentNote);setTitle(currentTitle);},[currentNote,currentTitle]);
+ return <form aria-label="Daily note" onSubmit={event=>{
+    event.preventDefault();
+    if(change(old=>setTripDayNote(old,{date,text:draft,title}),''))setStatus('Day note saved.');
+    else setStatus('Could not save this change.');
+   }}>
+    <label>Note title (optional)<input type="text" aria-describedby={titleCount} maxLength={dailyNoteTitleLimit} value={title} onChange={event=>{setTitle(event.target.value);setStatus('');}} placeholder="e.g. A rainy afternoon"/></label>
+    <div className="ww-day-note-hint ww-small"><span id={titleCount}>{title.length} / {dailyNoteTitleLimit} characters</span></div>
+    <label>Day note (optional)<textarea aria-describedby={noteHelp+' '+noteCount} maxLength={dailyNoteLimit} value={draft} onChange={event=>{setDraft(event.target.value);setStatus('');}} rows={2}/></label>
+    <div className="ww-day-note-hint ww-small">
+     <span id={noteHelp}>A line or two about today is enough.</span>
+     <span id={noteCount}>{draft.length} / {dailyNoteLimit} characters</span>
+    </div>
+    <button type="submit" className="ww-secondary" disabled={draft.trim()===currentNote&&title.trim()===currentTitle}>Save day note</button>
+   </form>;
+}
+
+export function SpendingTripNote({planId,date,editable}:{planId:string;date:string;editable:boolean}){
+ const {life,change}=useTripLifecycle(planId,true);
+ const [status,setStatus]=useState('');
+ if(!life)return null;
+ const note=life.notes.find(entry=>entry.date===date);
+ const canEdit=editable&&life.stage!=='finished';
+ if(!canEdit&&!note)return null;
+ return <details className="ww-panel ww-trip-day-review">
+  <summary><strong>{note?.title||'Day note'}</strong></summary>
+  <p className="ww-small">One note for this trip on {date}. It is not part of your spending.</p>
+  {canEdit?<TripDayNoteForm date={date} life={life} change={change} onStatus={setStatus}/>:<p>{note?.text}</p>}
+  {status&&<p role="status" className="ww-small">{status}</p>}
+ </details>;
+}
+
+export function TripDayReview({active,date,allowReview,showEveningPrompt,life,change}:{
+ active:EditableDay;date:string;allowReview:boolean;showEveningPrompt:boolean;life:Lifecycle;change:Change;
+}){
+ const [status,setStatus]=useState('');
  const visits=life.visits.filter(visit=>visit.date===date);
  const missingVisits=visits.filter(visit=>!active.items.some(stop=>stop.id===visit.id));
  const reviewed=life.reviewedDates.includes(date);
@@ -125,20 +160,7 @@ export function TripDayReview({active,date,allowReview,showEveningPrompt,life,ch
     if(change(old=>setStopVisited(old,visit,false),''))setStatus('Visit mark removed.');else setStatus('Could not save this change.');
    }}>Remove visit mark</button></li>)}</ul></div>}
    <p className="ww-small">Only checked stops count as visited. You can still plan to visit the same place again.</p>
-   <form onSubmit={event=>{
-    event.preventDefault();
-    if(change(old=>setTripDayNote(old,{date,text:draft,title}),''))setStatus('Day note saved.');
-    else setStatus('Could not save this change.');
-   }}>
-    <label>Note title (optional)<input type="text" aria-describedby={titleCount} maxLength={dailyNoteTitleLimit} value={title} onChange={event=>{setTitle(event.target.value);setStatus('');}} placeholder="e.g. A rainy afternoon"/></label>
-    <div className="ww-day-note-hint ww-small"><span id={titleCount}>{title.length} / {dailyNoteTitleLimit} characters</span></div>
-    <label>Day note (optional)<textarea aria-describedby={noteHelp+' '+noteCount} maxLength={dailyNoteLimit} value={draft} onChange={event=>{setDraft(event.target.value);setStatus('');}} rows={2}/></label>
-    <div className="ww-day-note-hint ww-small">
-     <span id={noteHelp}>A line or two about today is enough.</span>
-     <span id={noteCount}>{draft.length} / {dailyNoteLimit} characters</span>
-    </div>
-    <button type="submit" className="ww-secondary" disabled={draft.trim()===currentNote&&title.trim()===currentTitle}>Save day note</button>
-   </form>
+   <TripDayNoteForm key={date} date={date} life={life} change={change} onStatus={setStatus}/>
    <button type="button" className="ww-secondary" onClick={()=>{
     if(change(old=>setTripDayReviewed(old,date,!reviewed),''))setStatus(reviewed?'Day review reopened.':'Day marked reviewed.');
     else setStatus('Could not save this change.');

@@ -121,3 +121,36 @@ test('destination evening invites optional review and never confirms a future st
  await page.getByText('When it’s 2025-11-16 or later, you can record the stops you actually visited.',{exact:true}).waitFor();
  assert.equal(await page.getByRole('checkbox').count(),0);
 });
+
+
+test('Spending edits the same short daily note as the trip, without adding an expense',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ await page.addInitScript(()=>{
+  const key='wander.pip.itineraries.v1';
+  if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify([{id:'note-trip',destination:'Osaka',name:'Garden day',source:'manual',currency:'JPY',budget:0,startDate:'2025-11-15',days:[{id:'note-day',day:1,items:[]}]}]));
+ });
+ await page.goto(base+'/trip?plan=note-trip&spendingDate=2025-11-15#trip-spending');
+ const entry=page.locator('.ww-spending-day-note');
+ await entry.getByText('Day note',{exact:true}).click();
+ const form=entry.getByRole('form',{name:'Daily note'});
+ assert.equal(await form.getByLabel('Note title (optional)').getAttribute('maxlength'),'40');
+ assert.equal(await form.getByLabel('Day note (optional)').getAttribute('maxlength'),'300');
+ await form.getByLabel('Note title (optional)').fill('A happy day');
+ await form.getByLabel('Day note (optional)').fill('I saw a beautiful flower.');
+ await form.getByRole('button',{name:'Save day note'}).click();
+ await entry.getByText('Day note saved.',{exact:true}).waitFor();
+ const spendingBefore=await page.locator('.ww-calendar-detail').innerText();
+ await page.getByRole('link',{name:'Garden day · Osaka',exact:true}).click();
+ await page.getByRole('button',{name:'Start trip'}).click();
+ await page.getByText('Review this day',{exact:true}).click();
+ const same=page.getByRole('form',{name:'Daily note'});
+ assert.equal(await same.getByLabel('Note title (optional)').inputValue(),'A happy day');
+ await same.getByLabel('Day note (optional)').fill('It was a pink flower.');
+ await same.getByRole('button',{name:'Save day note'}).click();
+ await page.getByText('Day note saved.',{exact:true}).waitFor();
+ await page.goBack();
+ await entry.getByText('A happy day',{exact:true}).click();
+ assert.equal(await form.getByLabel('Day note (optional)').inputValue(),'It was a pink flower.');
+ assert.equal(await page.locator('.ww-calendar-detail').innerText(),spendingBefore);
+});

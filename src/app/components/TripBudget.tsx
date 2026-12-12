@@ -3,9 +3,10 @@ import {Link} from 'react-router-dom';
 import {BudgetForm} from './ItineraryControls';
 import {itineraryTotals,tripDate,updateItinerary} from '../../utils/pipItinerary.mjs';
 import type {SavedItinerary,EditableActivity} from '../../utils/pipItinerary.mjs';
-import {amountError,CURRENCIES,minorUnits} from '../../utils/tripPlan.mjs';
+import {amountError,CURRENCIES,minorUnits,localDay} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import TripSpendComparison from './TripSpendComparison';
+import {SpendingTripNote} from './TripLifecycle';
 import {destinationCountry,exactDestinationCity} from '../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
@@ -98,4 +99,18 @@ export function TripDayLinks({plans,selectedDate}:{plans:SavedItinerary[];select
  return <aside className="ww-trip-day-matches" aria-label="Trips on the selected date">
   <h3>Trips on {selectedDate}</h3><ul>{covering.map(plan=><li key={plan.id}><Link to={'/trip/pip/'+encodeURIComponent(plan.id)+'?date='+encodeURIComponent(selectedDate)}>{plan.name} · {plan.destination}</Link></li>)}</ul>
  </aside>;
+}
+
+
+export function SpendingDayNote({plans,selectedDate,requestedPlan}:{plans:SavedItinerary[];selectedDate:string;requestedPlan:string}){
+ const [chosen,setChosen]=useState('');
+ const covering=tripsOnDay(plans,selectedDate);
+ if(!covering.length)return null;
+ const plan=covering.find(p=>p.id===chosen)||covering.find(p=>p.id===requestedPlan)||(covering.length===1?covering[0]:null);
+ return <div className="ww-spending-day-note">
+  {covering.length>1&&<label>Trip for this day note <select value={plan?.id||''} onChange={event=>setChosen(event.target.value)}>
+   <option value="">Choose a trip</option>{covering.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}
+  </select></label>}
+  {plan&&<SpendingTripNote key={plan.id+':'+selectedDate} planId={plan.id} date={selectedDate} editable={selectedDate<=localDay()}/>}
+ </div>;
 }
