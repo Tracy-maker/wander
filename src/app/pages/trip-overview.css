@@ -129,3 +129,7 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
  line-height:1.4;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;
 }
 @media(max-width:650px){.ww-trip-overview .ww-trip-budget-top{grid-template-columns:minmax(0,1fr)}}
+
+.ww-spending-calendar .ww-calendar-summary{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
+.ww-spending-calendar .ww-calendar-icons{max-width:100%;overflow-wrap:normal}
+@media(max-width:450px){.ww-spending-calendar .ww-calendar-summary>div{padding:8px}}

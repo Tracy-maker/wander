@@ -103,6 +103,14 @@ test('a dated spending link preselects calendar and log form without creating a 
  assert.match(await budget.locator('.ww-budget-total').innerText(),/140\.00/);
  const edit=calendar.getByRole('button',{name:'Edit expense Trail shoes',exact:true});
  await edit.waitFor();
+ assert.equal(await selected.locator('.ww-calendar-number').textContent(),'14');
+ assert.equal(await selected.locator('.ww-calendar-icons [title="Other"]').count(),1);
+ assert.equal(await selected.locator('.ww-calendar-amount').count(),0);
+ assert.doesNotMatch(await selected.innerText(),/AUD|60\.00/);
+ await calendar.locator('.ww-calendar-detail .ww-calendar-amount').filter({hasText:/60\.00.*AUD/}).waitFor();
+ await p.setViewportSize({width:390,height:844});
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert.equal(await selected.locator('.ww-calendar-amount').count(),0);
  const old=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).expenses[0],key);
  await edit.click();
  const editor=calendar.getByRole('form',{name:'Edit expense'});
