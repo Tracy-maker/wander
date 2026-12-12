@@ -21,7 +21,7 @@ export function solarAltitude(lat: number,lng: number,sun: SolarPosition) {
 }
 export const daylight = (altitude: number): 'Daylight' | 'Twilight' | 'Night' => altitude >= -.833 ? 'Daylight' : altitude >= -6 ? 'Twilight' : 'Night';
 export function project(lat: number,lng: number): [number,number] { return [(lng+180)/360*1000,(90-lat)/180*500]; }
-export function clock(date: Date,zone: string) {
+export function clock(date: Date,zone?: string) {
  return {time:new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(date),date:new Intl.DateTimeFormat('en-GB',{timeZone:zone,weekday:'short',day:'numeric',month:'short'}).format(date),offset:new Intl.DateTimeFormat('en-GB',{timeZone:zone,timeZoneName:'shortOffset'}).formatToParts(date).find(p=>p.type==='timeZoneName')?.value||''};
 }
 // Build one path per light level instead of thousands of DOM elements.

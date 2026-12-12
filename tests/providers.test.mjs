@@ -14,3 +14,11 @@ test('remote city lookup uses real result coordinates and local city lookup avoi
 test('forecast requests match selected coordinates and request local time zone',async t=>{t.mock.method(globalThis,'fetch',async url=>{const p=new URL(url).searchParams;assert.equal(p.get('latitude'),'41.9');assert.equal(p.get('longitude'),'12.5');assert.equal(p.get('timezone'),'auto');assert.equal(p.get('forecast_days'),'7');return Response.json({timezone:'Europe/Rome',current:{temperature_2m:12},daily:{time:['2026-12-06']}});});const w=await fetchWeather({lat:41.9,lng:12.5});assert.equal(w.timezone,'Europe/Rome');assert.equal(w.current.temperature,12);await assert.rejects(fetchWeather({lat:200,lng:0}),/valid location/);});
 
 test('Melbourne census fallback supplies clearly marked historical places when live provider fails',async t=>{let count=0;t.mock.method(globalThis,'fetch',async url=>{count++;const u=new URL(url);if(u.hostname==='overpass.private.coffee')return new Response('unavailable',{status:503});assert.equal(u.hostname,'data.melbourne.vic.gov.au');assert.match(u.searchParams.get('where'),/year\(census_year\)=2024/);return Response.json({results:[{trading_name:'Census fixture cafe',business_address:'QA Street',latitude:-37.814,longitude:144.964}]});});const a=await searchPlaces('restaurants',{lat:-37.814,lng:144.964});assert.equal(count,2);assert.equal(a[0].historical,true);assert.match(a[0].source,/2024 census/);assert.equal(a[0].rating,null);});
+
+test('a small Melbourne typo suggests the Australian city before unrelated matches',async t=>{
+ t.mock.method(globalThis,'fetch',async()=>Response.json({results:[{name:'Melborne',admin1:'Alabama',country:'United States',latitude:33.3,longitude:-86.7}]}));
+ const result=await searchCities('melborne');
+ assert.equal(result[0].label,'Melbourne, Australia');
+ assert.equal(result[0].suggestion,true);
+ assert.match(result[1].label,/United States/);
+});

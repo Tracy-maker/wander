@@ -1,7 +1,7 @@
 import React from 'react';
 import type {WeatherForecast} from '../../../utils/weatherData.mjs';
 import {travelAdvice} from '../../../utils/weatherData.mjs';
-export default function TravelBuddy({city,weather,location}: {city: string; weather?: WeatherForecast | null; location?: {lat: number; lng: number} | null}){
+export default function TravelBuddy({city,weather,location}: {city?: string; weather?: WeatherForecast | null; location?: {lat: number; lng: number} | null}){
  const tips=travelAdvice(weather);
  const jump=(i: number)=>{const target=document.getElementById('weather-advice-'+i);if(!target)return;target.focus({preventScroll:true});target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});target.classList.remove('ww-advice-highlight');void target.offsetWidth;target.classList.add('ww-advice-highlight');};
  const show=(question?: string)=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{question,location:location?{lat:location.lat,lng:location.lng,label:city}:null}}));

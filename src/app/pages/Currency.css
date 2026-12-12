@@ -35,3 +35,5 @@
  .ww-currency-fields label:first-child{grid-column:1/-1}
  .ww-currency-fields input{font-size:16px}
 }
+
+@media(max-width:560px){.ww-currency-trigger-name{display:none}.ww-currency-trigger>span{text-overflow:clip}.ww-currency-trigger-empty{font-size:.81rem}}

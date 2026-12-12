@@ -1,23 +1,25 @@
 import React,{useEffect,useState} from 'react';
-import type { FormEvent } from 'react';
-import type { User } from 'firebase/auth';
-import type { SavedItinerary } from '../../utils/pipItinerary.mjs';
-import type { CloudTrips } from '../../utils/tripSync.mjs';
 import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut} from 'firebase/auth';
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
 import {readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
 
+import type { FormEvent } from 'react';
+import type { User } from 'firebase/auth';
+import type { SavedItinerary } from '../../utils/pipItinerary.mjs';
+import type { CloudTrips } from '../../utils/tripSync.mjs';
 type SyncKind = 'upload' | 'download' | 'remove';
 type SyncMode = 'sign-in' | 'create' | 'reset';
 type SyncAction = { kind: SyncKind; id: string; revision: number };
+type TripSyncProps = {itineraries: SavedItinerary[]; signInRequest: string};
 const accountDoc = (uid: string) => doc(getFirestore(app!),'wanderTripSync',uid);
 
-export default function TripSync({itineraries}: {itineraries: SavedItinerary[]}) {
+export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
  const [user,setUser]=useState<User | null>(null),[ready,setReady]=useState(false),[cloud,setCloud]=useState<(CloudTrips & { uid: string }) | null>(null);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[action,setAction]=useState<SyncAction | null>(null);
- const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[mode,setMode]=useState<SyncMode | null>(null);
+ const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[mode,setMode]=useState<SyncMode | null>(()=>signInRequest?'sign-in':null);
  const [verified,setVerified]=useState(false);
+ useEffect(()=>{if(signInRequest)setMode(current=>current||'sign-in');},[signInRequest]);
  useEffect(()=>{
   if(!auth)return;
   return onIdTokenChanged(auth,value=>{
@@ -44,7 +46,7 @@ export default function TripSync({itineraries}: {itineraries: SavedItinerary[]})
    if(mode==='reset'){
     // Do not disclose whether this address has an account.
     try{await sendPasswordResetEmail(auth!,address);}
-    catch(err){const {code}=err as {code?: string};if(code!=='auth/user-not-found'&&code!=='auth/invalid-credential')throw err;}
+    catch(err){const code=typeof err==='object'&&err!==null&&'code' in err?err.code:undefined;if(code!=='auth/user-not-found'&&code!=='auth/invalid-credential')throw err;}
     setMode('sign-in');setNotice('If this address has an account, look for a password reset email.');
    }else if(mode==='create'){
     const {user: created}=await createUserWithEmailAndPassword(auth!,address,password);
@@ -108,16 +110,15 @@ export default function TripSync({itineraries}: {itineraries: SavedItinerary[]})
     setNotice(outcome==='changed'?'Your cloud trips changed. Review them and try again.':outcome==='full'?'You already have three cloud trips. Remove one before adding another.':outcome==='large'?'That set of trips is too large to sync. Your local trips haven’t changed.':selected.kind==='remove'?'Cloud copy removed. Local copies are unchanged.':'Trip synced. Sign in with the same account on another device to open it.');
    }
   }catch(e){
-   const {message}=e as {message?: string};
-   setNotice(selected.kind==='download'&&message?.startsWith('This device already has')?message:'Could not finish syncing. Your local trips are still on this device.');
+   setNotice(selected.kind==='download'&&e instanceof Error&&e.message.startsWith('This device already has')?e.message:'Could not finish syncing. Your local trips are still on this device.');
   }finally{setAction(null);setBusy(false);}
  }
- if(!auth||(!ready&&!user))return null;
+ if(!auth||(!ready&&!user))return <section className="ww-panel ww-trip-panel" aria-label="Trip sync"><h2>Sync trips across devices</h2><p className="ww-small" role="status">{auth?'Opening email sign-in…':'Email sign-in is unavailable. You can still plan and save trips on this device.'}</p></section>;
  const mine=cloud?.uid===user?.uid?cloud:null;
  const discuss=(kind: SyncKind,id: string)=>setAction({kind,id,revision:mine!.revision});
  return <section className="ww-panel ww-trip-panel" aria-label="Trip sync">
   <h2>Sync trips across devices</h2>
-  <p className="ww-small">Optional. Choose which trips to copy to your sync account. Your Pip chats, favorites and spending records stay on this device.</p>
+  <p className="ww-small">Optional. Only the trips you choose are synced. Chats, favorites and spending stay on this device.</p>
   {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} onClick={()=>setMode('sign-in')}>Sign in to sync</button>:
    <form className="ww-trip-form" onSubmit={login}>
     <label>Email <input type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>

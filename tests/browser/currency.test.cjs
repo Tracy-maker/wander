@@ -31,7 +31,7 @@ test('mobile converter handles the RUB to AUD example, swaps, and keeps amounts 
     assert.equal(await page.getByRole('searchbox').count(), 0);
     await from.click();
     await fromSearch.fill('South Korea');
-    assert.equal(await page.getByRole('button', { name: /CNY/ }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: /CNY.*Yuan/i }).count(), 0);
     await page.getByRole('button', { name: /KRW.*Won/i }).click();
     await page.getByRole('button', { name: /^From KRW/ }).waitFor();
     await to.click();
@@ -65,6 +65,7 @@ test('converter says rates are unavailable and retries without displaying an inv
     assert.equal(await page.getByTestId('currency-total').count(), 0);
     healthy = true;
     await page.getByRole('button', { name: 'Try again' }).click();
+    await page.getByRole('button', { name: 'USD to EUR' }).click();
     await page.getByTestId('currency-total').waitFor();
   } finally { await browser.close(); }
 });
@@ -76,10 +77,10 @@ test('desktop currency selectors stay independent and let you browse without typ
     await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
     await page.goto(base + '/currency');
     await page.getByText(/Rates updated:/).waitFor();
-    await page.getByRole('button', { name: /^From USD/ }).click();
+    await page.getByRole('button', { name: /^From Choose currency/ }).click();
     await page.getByRole('button', { name: /JPY.*Yen/i }).click();
     const from = page.getByRole('button', { name: /^From JPY/ });
-    const to = page.getByRole('button', { name: /^To AUD/ });
+    const to = page.getByRole('button', { name: /^To USD/ });
     await from.click();
     await to.click();
     assert.equal(await from.getAttribute('aria-expanded'), 'false');
@@ -105,4 +106,118 @@ test('Coin Cove opens the currency converter from the fifth island', async () =>
     await page.waitForURL('**/currency');
     await page.getByRole('heading', { name: 'Currency converter' }).waitFor();
   } finally { await browser.close(); }
+});
+
+test('converter never guesses either currency or calls the location server after denial', async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    const locationRequests = [];
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (_ok, fail) => fail({ code: 1 });
+    });
+    await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
+    await page.route('**/api/trip-location*', route => {
+      locationRequests.push(route.request().url());
+      return route.fulfill({ json: { country: 'AU', currency: 'AUD', source: 'approximate network location' } });
+    });
+    await page.goto(base + '/currency');
+    await page.getByRole('button', { name: 'From Choose currency' }).waitFor();
+    await page.getByRole('button', { name: /^To USD/ }).waitFor();
+    await page.getByText('Choose the currency you have.').waitFor();
+    assert.deepEqual(locationRequests, []);
+    assert.equal(await page.getByTestId('currency-total').count(), 0);
+    assert.ok(await page.getByRole('button', { name: 'Swap currencies' }).isDisabled());
+    await page.getByRole('button', { name: 'AUD to USD', exact: true }).click();
+    await page.getByRole('button', { name: /^From AUD/ }).waitFor();
+    await page.getByTestId('currency-total').waitFor();
+    assert.deepEqual(locationRequests, []);
+  } finally { await browser.close(); }
+});
+
+for (const [country, currency, lat, lng] of [
+  ['JP', 'JPY', 35.681236, 139.767125],
+  ['RU', 'RUB', 55.755826, 37.617299],
+  ['AU', 'AUD', -33.867487, 151.20699]
+]) {
+  test('converter selects ' + currency + ' as the local source with USD as the default target', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ geolocation: { latitude: lat, longitude: lng }, permissions: ['geolocation'] });
+      const locationRequests = [];
+      await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
+      await page.route('**/api/trip-location*', route => {
+        const params = new URL(route.request().url()).searchParams;
+        locationRequests.push([params.get('lat'), params.get('lng')]);
+        return route.fulfill({ json: { country, currency, source: 'device location' } });
+      });
+      await page.goto(base + '/currency');
+      await page.getByRole('button', { name: new RegExp('^From ' + currency) }).waitFor();
+      await page.getByRole('button', { name: /^To USD/ }).waitFor();
+      await page.getByTestId('currency-total').waitFor();
+      assert.deepEqual(locationRequests, [[lat.toFixed(3), lng.toFixed(3)]]);
+      assert.match(await page.getByTestId('currency-total').textContent(), /USD/);
+      await page.getByRole('button', { name: /^To USD/ }).click();
+      await page.getByRole('searchbox', { name: 'Search to currencies' }).fill('CNY');
+      await page.getByRole('button', { name: /CNY.*Yuan/i }).click();
+      await page.waitForFunction(()=>/CNY/.test(document.querySelector('[data-testid=currency-total]')?.textContent||''));
+    } finally { await browser.close(); }
+  });
+}
+
+test('a manually chosen source wins if the location currency comes back late', async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ geolocation: { latitude: 35.68, longitude: 139.76 }, permissions: ['geolocation'] });
+    let releaseLocation;
+    const requested = new Promise(resolve => { releaseLocation = resolve; });
+    let resumeResponse;
+    const blocked = new Promise(resolve => { resumeResponse = resolve; });
+    await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
+    await page.route('**/api/trip-location*', async route => {
+      releaseLocation();
+      await blocked;
+      return route.fulfill({ json: { country: 'JP', currency: 'JPY', source: 'device location' } }).catch(()=>{});
+    });
+    await page.goto(base + '/currency');
+    await requested;
+    await page.getByRole('button', {name:'From Choose currency'}).click();
+    await page.getByRole('searchbox', { name: 'Search from currencies' }).fill('EUR');
+    const cancelled = page.waitForEvent('requestfailed',{predicate:req=>req.url().includes('/api/trip-location')});
+    await page.getByRole('button', { name: /^EUR/ }).click();
+    await cancelled;
+    resumeResponse();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await page.getByRole('button', { name: /^From EUR/ }).count(), 1);
+    assert.equal(await page.getByRole('button', { name: /^To USD/ }).count(), 1);
+  } finally { await browser.close(); }
+});
+
+test('converter restores local currency after a timeout on reload, or allows a manual choice after permission denial',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const requests=[];
+ let visits=0;
+ await page.addInitScript(()=>{
+  let attempt=0;
+  Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(ok,fail){
+   if(localStorage.getItem('deny-geolocation'))return fail({code:1});
+   if(++attempt===1)return fail({code:3});
+   ok({coords:{latitude:43.65,longitude:-79.38}});
+  }}});
+ });
+ await page.route(rateUrl,route=>route.fulfill({json:{...fixture(),rates:{...fixture().rates,CAD:1.37}},headers}));
+ await page.route('**/api/trip-location?*',route=>{requests.push(route.request().url());return route.fulfill({json:{country:'CA',currency:'CAD',source:'device location'}});});
+ for(;visits<2;visits++){
+  if(visits===0)await page.goto(base+'/currency');else await page.reload();
+  await page.getByRole('button',{name:/^From CAD/}).waitFor();
+  assert.equal(requests.length,visits+1);
+ }
+ await page.evaluate(()=>localStorage.setItem('deny-geolocation','1'));
+ await page.reload();
+ const recovery=page.getByRole('region',{name:'Location is blocked'});
+ await recovery.getByRole('button',{name:'Retry location',exact:true}).waitFor();
+ await page.getByRole('button',{name:'RUB to AUD',exact:true}).click();
+ await page.getByTestId('currency-total').waitFor();
+ assert.equal(requests.length,2);
 });

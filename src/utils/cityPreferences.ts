@@ -2,11 +2,10 @@ import { WORLD_CITIES } from './worldTime.mjs';
 import { coordinate } from './mapData.mjs';
 
 export interface ClockCity {name: string; zone: string; lat: number; lng: number}
-export interface ClockPreferences {home: ClockCity; favorites: ClockCity[]}
-export type ClockAction = 'add' | 'remove' | 'home';
+export interface ClockPreferences {home: ClockCity | null; favorites: ClockCity[]}
+export type ClockAction = 'add' | 'remove' | 'home' | 'local';
 type RawCity = Partial<Record<keyof ClockCity, unknown>>;
 type GeocodingResult = {name?: unknown; admin1?: unknown; country?: unknown; timezone?: unknown; latitude?: unknown; longitude?: unknown};
-
 export const MAX_FAVORITES = 3;
 const MAX_SAVED_FAVORITES = 6; // Preserve older selections while limiting new additions.
 export const CITY_STORAGE = 'wanderwhiz.clock.preferences.v1';
@@ -14,10 +13,15 @@ export const CITY_STORAGE = 'wanderwhiz.clock.preferences.v1';
 const DEFAULT_FAVORITES = ['London', 'Tokyo', 'New York'];
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 
-export const cityKey = (c: ClockCity) => c.zone + ':' + Number(c.lat).toFixed(2) + ':' + Number(c.lng).toFixed(2);
+export function cityKey(c: ClockCity): string;
+export function cityKey(c: ClockCity | null | undefined): string | null;
+export function cityKey(c: ClockCity | null | undefined) {
+  return c ? c.zone + ':' + Number(c.lat).toFixed(2) + ':' + Number(c.lng).toFixed(2) : null;
+}
 
-export function validCity(input: unknown): ClockCity | null {
-  const city=input as RawCity | null | undefined;
+export function validCity(input: unknown) : ClockCity | null {
+  if (!input || typeof input !== 'object') return null;
+  const city: RawCity = input;
   if (!city || typeof city.name !== 'string' || !city.name.trim() ||
       city.name.length > 180 || typeof city.zone !== 'string') {
     return null;
@@ -35,20 +39,18 @@ export function validCity(input: unknown): ClockCity | null {
   return { ...position, name: city.name.trim(), zone: city.zone };
 }
 
-function excludeCity(cities: ClockCity[], city: ClockCity) {
+function excludeCity(cities: ClockCity[], city: ClockCity | null) {
   const key = cityKey(city);
   return cities.filter(candidate => cityKey(candidate) !== key);
 }
 
-export function defaultPreferences(zone: string): ClockPreferences {
-  const home = WORLD_CITIES.find(city => city.zone === zone) ||
-    WORLD_CITIES.find(city => city.name === 'Melbourne')!;
+export function defaultPreferences() : ClockPreferences {
   const favorites = DEFAULT_FAVORITES.map(name => WORLD_CITIES.find(city => city.name === name)!);
-
-  return { home, favorites: excludeCity(favorites, home) };
+  // A time zone tells us the device's local time, not its coordinates or city.
+  return { home: null, favorites };
 }
 
-function sanitizeFavorites(rawFavorites: unknown[], home: ClockCity) {
+function sanitizeFavorites(rawFavorites: unknown[], home: ClockCity | null) {
   const seen = new Set([cityKey(home)]);
   const favorites: ClockCity[] = [];
 
@@ -64,18 +66,20 @@ function sanitizeFavorites(rawFavorites: unknown[], home: ClockCity) {
   return favorites;
 }
 
-export function sanitizePreferences(input: unknown, zone: string): ClockPreferences {
-  const value=input as {home?: unknown; favorites?: unknown} | null | undefined;
-  const fallback = defaultPreferences(zone);
-  const home = validCity(value?.home) || fallback.home;
-  const favorites = Array.isArray(value?.favorites)
-    ? sanitizeFavorites(value!.favorites, home)
+export function sanitizePreferences(input?: unknown) : ClockPreferences {
+  const value: {home?: unknown; favorites?: unknown} | undefined = input && typeof input === 'object' ? input : undefined;
+  const fallback = defaultPreferences();
+  const home = validCity(value?.home);
+  const rawFavorites = value?.favorites;
+  const favorites = Array.isArray(rawFavorites)
+    ? sanitizeFavorites(rawFavorites, home)
     : excludeCity(fallback.favorites, home);
 
   return { home, favorites };
 }
 
 export function updatePreferences(preferences: ClockPreferences, rawCity: unknown, action: ClockAction) {
+  if (action === 'local') return { ...preferences, home: null };
   const city = validCity(rawCity);
   if (!city) return preferences;
 
@@ -106,7 +110,7 @@ function geocodingCity(result: GeocodingResult) {
   });
 }
 
-export async function findClockCities(query: string, signal?: AbortSignal): Promise<ClockCity[]> {
+export async function findClockCities(query: string, signal?: AbortSignal) : Promise<ClockCity[]> {
   const search = query.trim();
   if (!search) return [];
 
@@ -122,6 +126,6 @@ export async function findClockCities(query: string, signal?: AbortSignal): Prom
   const response = await fetch(url, { signal });
   if (!response.ok) throw Error('City search is temporarily unavailable.');
 
-  const data = await response.json() as {results?: GeocodingResult[]};
-  return (data.results || []).map(geocodingCity).filter((city): city is ClockCity => Boolean(city));
+  const data: {results?: GeocodingResult[]} = await response.json();
+  return (data.results || []).map(geocodingCity).filter((city): city is ClockCity => city !== null);
 }
