@@ -133,11 +133,11 @@ export default function TripPlanner(){
  <section id="trip-plans" aria-labelledby="trip-plans-title" tabIndex={-1} hidden={active!=='plans'}>
   <section className="ww-trip-choices ww-trip-start" aria-label="Ways to plan your trip">
    <div className="ww-trip-start-copy"><h2 id="trip-plans-title">{itineraries.length?'Where are you headed?':'Plan your first trip'}</h2><p>{itineraries.length?'Pick a saved plan below, or start something new.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
-   <div><Link to="/trip#trip-starter" className="ww-link-button">Create a trip</Link><button type="button" className="ww-secondary" onClick={()=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip'}}))}>Ask Pip to plan</button>{tripSyncEnabled&&<Link to="/trip#trip-sync" className="ww-trip-sync-link">Email sign-in &amp; sync</Link>}</div>
+   <div><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={()=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip'}}))}>Ask Pip to plan</button>{tripSyncEnabled&&<Link to="/trip#trip-sync" className="ww-trip-sync-link">Email sign-in &amp; sync</Link>}</div>
   </section>
+  <StarterTrip currency={currencyReady?currency:''}/>
   {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate}/>}
   <TripHistoryInsights plans={itineraries}/>
-  <StarterTrip currency={currencyReady?currency:''}/>
  {tripSyncEnabled&&<div ref={syncSection} id="trip-sync" className="ww-trip-sync-anchor" tabIndex={-1} aria-label="Email sign-in and trip sync"><Suspense fallback={<p className="ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense></div>}
  </section>
  <div className="ww-trip-favorites-view" hidden={active!=='favorites'}>

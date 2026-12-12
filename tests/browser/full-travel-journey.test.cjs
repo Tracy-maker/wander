@@ -24,7 +24,8 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await create.getByLabel('Destination',{exact:true}).fill('Tokyo');
  await create.getByLabel('Start date',{exact:true}).fill('2027-04-12');
  await create.getByLabel('Days',{exact:true}).fill('1');
- await create.getByRole('button',{name:'Create and save plan',exact:true}).click();
+ await create.getByRole('button',{name:'Review trip',exact:true}).click();
+ await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await page.waitForURL('**/trip/pip/*');
  const tripUrl=page.url();
  await page.getByRole('heading',{name:'Day 1 · 2027-04-12',exact:true}).waitFor();

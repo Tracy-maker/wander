@@ -5,7 +5,7 @@
 .ww-trip-section-nav a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
 .ww-trip-section-nav svg{flex:none}
 .ww-trip-overview :is(#trip-plans,#trip-favorites,#trip-spending){scroll-margin-top:110px;min-width:0}
-.ww-trip-overview :is(#trip-plans,#trip-spending,.ww-trip-favorites-view)[hidden]{display:none}
+.ww-trip-overview :is(#trip-plans,#trip-spending,#trip-starter,.ww-trip-favorites-view)[hidden]{display:none}
 .ww-trip-overview #trip-spending{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px 14px;align-items:start}
 .ww-trip-overview #trip-spending>*{min-width:0}
 .ww-trip-spending-heading,.ww-trip-spending-note{grid-column:1/-1;margin:0}
@@ -71,15 +71,15 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-trip-overview #trip-plans .ww-saved-trip-head h3,
 .ww-trip-overview #trip-plans .ww-trip-history-insights summary,
 .ww-trip-overview #trip-plans>.ww-trip-archive>summary,
-.ww-trip-overview #trip-plans>#trip-starter>summary{
+.ww-trip-overview #trip-plans>#trip-starter>h3{
  font-family:inherit;font-size:var(--ww-plans-heading);font-weight:var(--ww-plans-title-weight);
  line-height:1.35;color:var(--ww-dark);letter-spacing:normal;
 }
-.ww-trip-overview #trip-plans>#trip-starter>summary strong{font-weight:inherit}
-.ww-trip-overview #trip-plans :is(.ww-trip-history-insights,.ww-trip-archive,#trip-starter) summary{
+.ww-trip-overview #trip-plans>#trip-starter>h3{margin:0 0 6px}
+.ww-trip-overview #trip-plans :is(.ww-trip-history-insights,.ww-trip-archive) summary{
  box-sizing:border-box;min-height:44px;align-content:center;margin:calc(-1 * var(--ww-plans-inset)) calc(-1 * var(--ww-plans-inset)) 0;padding:10px var(--ww-plans-inset);cursor:pointer
 }
-.ww-trip-overview #trip-plans :is(.ww-trip-history-insights,.ww-trip-archive,#trip-starter) summary:focus-visible{
+.ww-trip-overview #trip-plans :is(.ww-trip-history-insights,.ww-trip-archive) summary:focus-visible{
  outline:2px solid var(--ww-teal);outline-offset:-4px;border-radius:14px
 }
 .ww-trip-overview .ww-saved-trips{

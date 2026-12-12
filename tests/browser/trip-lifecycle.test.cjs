@@ -77,7 +77,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  assert.match(contents,/Museum day.*Really enjoyed the planetarium/);
  assert.doesNotMatch(contents,/Night market/);
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),original);
- await page.getByRole('link',{name:'All itineraries'}).click();
+ await page.getByRole('link',{name:'All trips'}).click();
  const saved=page.getByRole('region',{name:'Saved itineraries',exact:true});
  await saved.getByRole('heading',{name:'Melbourne break'}).waitFor();
  assert.equal(await saved.getByRole('heading',{name:'Osaka break'}).count(),0);

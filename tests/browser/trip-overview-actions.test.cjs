@@ -27,6 +27,8 @@ test('My Trip opens Plans by default and keeps plans, favorites and money indepe
  assert.equal(await plans.getAttribute('aria-current'),'page');
  const starters=p.getByRole('region',{name:'Ways to plan your trip'});
  await starters.waitFor();
+ assert.equal(await p.getByRole('link',{name:'Make a trip',exact:true}).count(),1);
+ assert.equal(await p.getByRole('form',{name:'Create a starter itinerary'}).count(),0);
  assert.equal(await p.getByRole('region',{name:'Saved places'}).count(),0);
  assert.equal(await p.getByRole('region',{name:'Spending tracker'}).count(),0);
  await favoriteTab.focus();await p.keyboard.press('Enter');
@@ -46,7 +48,7 @@ test('My Trip opens Plans by default and keeps plans, favorites and money indepe
  await favorites.getByRole('combobox',{name:'Favorite city'}).selectOption('all');
  await favorites.getByRole('heading',{name:'Old favorite, no city'}).waitFor();
  await plans.click();
- await starters.getByRole('link',{name:'Create a trip',exact:true}).click();
+ await starters.getByRole('link',{name:'Make a trip',exact:true}).click();
  const form=p.getByRole('form',{name:'Create a starter itinerary'});
  await form.getByLabel('Destination',{exact:true}).fill('Draft-only destination');
  await starters.getByRole('button',{name:'Ask Pip to plan',exact:true}).click();
@@ -133,11 +135,12 @@ test('first-time and returning planners can move between journeys without replac
  const tripKey='wander.pip.itineraries.v1';
  assert.equal(await p.evaluate(k=>localStorage.getItem(k),tripKey),null);
  await p.getByRole('link',{name:'Trips',exact:true}).click();
- await p.getByRole('link',{name:'Create a trip',exact:true}).click();
+ await p.getByRole('link',{name:'Make a trip',exact:true}).click();
  const form=p.getByRole('form',{name:'Create a starter itinerary',exact:true});
  await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
  assert.equal(await form.getByLabel('Plan currency',{exact:true}).count(),0);
- await form.getByRole('button',{name:'Create and save plan',exact:true}).click();
+ await form.getByRole('button',{name:'Review trip',exact:true}).click();
+ await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL('**/trip/pip/*');
  const firstUrl=p.url();
  await p.getByRole('button',{name:'Next day',exact:true}).click();
@@ -148,19 +151,20 @@ test('first-time and returning planners can move between journeys without replac
   const current=JSON.parse(localStorage.getItem(k));
   localStorage.setItem(k,JSON.stringify([...current,...['Melbourne','Paris'].map(city=>({id:'legacy-'+city,destination:city,budget:400,currency:'AUD',startDate:'2024-01-01',days:[{items:[]}]}))]));
  },tripKey);
- const newTrip=p.getByRole('navigation',{name:'Plan navigation',exact:true}).getByRole('link',{name:'Create a trip',exact:true});
+ const newTrip=p.getByRole('navigation',{name:'Plan navigation',exact:true}).getByRole('link',{name:'Make a trip',exact:true});
  await newTrip.click();
  await form.getByRole('link',{name:'Cancel',exact:true}).click();
  await p.waitForURL(firstUrl);
  await p.getByRole('heading',{name:/Day 2 ·/}).waitFor();
  await newTrip.click();
  await form.getByLabel('Destination',{exact:true}).fill('Seoul');
- await form.getByRole('button',{name:'Create and save plan',exact:true}).click();
+ await form.getByRole('button',{name:'Review trip',exact:true}).click();
+ await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL(url=>url.pathname.startsWith('/trip/pip/')&&url.href!==firstUrl);
  const records=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),tripKey);
  assert.deepEqual(records.map(r=>r.destination),['Seoul','Tokyo','Melbourne','Paris']);
  assert.equal(records[0].budget,0);assert.equal(records[1].budget,0);assert.equal(records[0].currency,'KRW');assert.equal(records[1].currency,'JPY');
- await p.getByRole('link',{name:/All itineraries/}).click();
+ await p.getByRole('link',{name:/All trips/}).click();
  await p.getByRole('region',{name:'Saved itineraries'}).getByRole('link',{name:/^Tokyo ·/}).click();
  await p.waitForURL(firstUrl);
  await p.getByRole('heading',{name:/Day 2 ·/}).waitFor();
@@ -204,12 +208,12 @@ test('Trips use consistent headings, insets and a normal-sized Open plan action 
   const values=await p.evaluate(()=>{
    const css=(s)=>getComputedStyle(document.querySelector(s));
    return {title:css('.ww-saved-trip h3').fontSize,history:css('.ww-trip-history-insights summary').fontSize,
-    plan:css('#trip-starter summary').fontSize,action:parseFloat(css('.ww-saved-trip-open').fontSize),
+    action:parseFloat(css('.ww-saved-trip-open').fontSize),
     actionHeight:document.querySelector('.ww-saved-trip-open').getBoundingClientRect().height,
     cardInset:css('.ww-saved-trip').paddingInlineStart,historyInset:css('.ww-trip-history-insights').paddingInlineStart,
     overflow:document.documentElement.scrollWidth>innerWidth};
   });
-  assert.equal(values.title,values.history);assert.equal(values.plan,values.title);assert.equal(values.cardInset,values.historyInset);
+  assert.equal(values.title,values.history);assert.equal(values.cardInset,values.historyInset);
   assert.ok(values.action<parseFloat(values.title));assert.ok(values.actionHeight>=44);assert.equal(values.overflow,false);
   await p.close();
  }

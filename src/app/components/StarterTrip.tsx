@@ -15,10 +15,11 @@ type BudgetChoice='later'|'free'|'amount';
 type Review={plan:EditableItinerary;budgetChoice:BudgetChoice};
 
 export default function StarterTrip({currency}: {currency: string}){
- const navigate=useNavigate(),location=useLocation(),starter=useRef<HTMLDetailsElement>(null);
+ const navigate=useNavigate(),location=useLocation(),starter=useRef<HTMLElement>(null),title=useRef<HTMLHeadingElement>(null);
+ const isOpen=location.hash==='#trip-starter';
  useEffect(()=>{
   if(location.hash!=='#trip-starter'||!starter.current)return;
-  starter.current.open=true;
+  title.current?.focus({preventScroll:true});
   starter.current.scrollIntoView({block:'start'});
  },[location.hash,location.key]);
  const origin=typeof location.state?.fromPlan==='string'&&/^[a-zA-Z0-9:_-]{1,160}$/.test(location.state.fromPlan)?'/trip/pip/'+encodeURIComponent(location.state.fromPlan):'/trip#trip-plans';
@@ -50,7 +51,6 @@ export default function StarterTrip({currency}: {currency: string}){
  function create(event: FormEvent<HTMLFormElement>){
   event.preventDefault();
   const fields=new FormData(event.currentTarget);
-  const submitter=(event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null;
   try{
    let budget=0;
    if(budgetChoice==='amount'){
@@ -69,9 +69,7 @@ export default function StarterTrip({currency}: {currency: string}){
      place:{id:place.id,name:place.name,latitude:place.lat,longitude:place.lng}
     }))}))});
    setError('');
-   // Existing manual shortcut is explicitly labeled as a save; preview mode never writes storage.
-   if(submitter?.value==='save')savePlan(plan);
-   else setReview({plan,budgetChoice});
+   setReview({plan,budgetChoice});
   }catch(e){setError((e as {message?: string}).message||'This plan could not be prepared. Try again.');}
  }
  function savePlan(plan:EditableItinerary){
@@ -82,8 +80,8 @@ export default function StarterTrip({currency}: {currency: string}){
    navigate('/trip/pip/'+encodeURIComponent(saved.id));
   }catch(e){setError((e as {message?: string}).message||'This plan could not be saved. Try again.');}
  }
- return <details ref={starter} id="trip-starter" className="ww-panel ww-trip-panel" style={{marginBottom:16}}>
-  <summary><strong>Make a trip</strong></summary>
+ return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" hidden={!isOpen} className="ww-panel ww-trip-panel">
+  <h3 id="trip-starter-title" ref={title} tabIndex={-1}>Trip details</h3>
   <p>Pick a destination and dates, then review a plan in My Trip. No chat needed.</p>
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
    <label>Destination <input name="destination" value={destination} onChange={event=>{setDestination(event.target.value);setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo"/></label>
@@ -111,7 +109,7 @@ export default function StarterTrip({currency}: {currency: string}){
     {budgetChoice==='free'&&<p className="ww-small">Places you choose may charge admission. Check before you go.</p>}
    </fieldset>:<small className="ww-small">No nearby Favorites with a map pin yet. You can start with open days and add stops later.</small>}
    {error&&<p id="starter-error" role="alert">{error}</p>}
-   <div className="ww-trip-actions"><button type="submit" value="preview">Review trip</button><button type="submit" value="save" className="ww-secondary">Create and save plan</button><Link className="ww-secondary" to={origin} onClick={()=>{if(starter.current)starter.current.open=false;}}>Cancel</Link></div>
+   <div className="ww-trip-actions"><button type="submit">Review trip</button><Link className="ww-secondary" to={origin}>Cancel</Link></div>
   </form>
   {review&&<section className="ww-panel ww-trip-panel" aria-labelledby="starter-review">
    <h3 id="starter-review" tabIndex={-1} ref={reviewTitle}>Review your trip</h3>
@@ -122,5 +120,5 @@ export default function StarterTrip({currency}: {currency: string}){
    {review.plan.days.slice(7).some(day=>!day.items.length)&&<p className="ww-small">Other dates are kept as open days. See all dates in the trip calendar after saving.</p>}
    <button type="button" onClick={()=>savePlan(review.plan)}>Save to My Trip</button>
   </section>}
- </details>;
+ </section>;
 }

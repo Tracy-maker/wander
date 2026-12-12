@@ -240,7 +240,8 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
   await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
   await form.getByLabel('Start date',{exact:true}).fill('2027-04-10');
   await form.getByLabel('Days',{exact:true}).fill('11');
-  await form.getByRole('button',{name:'Create and save plan'}).click();
+  await form.getByRole('button',{name:'Review trip',exact:true}).click();
+ await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
   await page.waitForURL('**/trip/pip/*');
   await page.getByRole('heading',{name:'Trip plan',exact:true}).waitFor();
   await page.getByText('Plan settings',{exact:true}).click();
@@ -339,7 +340,7 @@ test('My Trip opens Pip directly into planning without an extra send',async()=>{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   let requests=0;page.on('request',request=>{if(request.url().includes('/api/travel-agent'))requests++;});
   await page.goto(base+'/trip');
-  await page.getByRole('link',{name:'Create a trip'}).click();
+  await page.getByRole('link',{name:'Make a trip'}).click();
   await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
   await page.getByRole('button',{name:'Ask Pip to plan'}).click();
   const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
