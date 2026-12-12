@@ -24,8 +24,7 @@ export function travelJokeLanguage(question:unknown):'en'|'zh'|null{
  return null;
 }
 const conversationReplies={
- helloEn:['Hey! Good to see you.','Hi! What are you curious about today?','Hello! Staying close to home or dreaming up a getaway?'],
- helloZh:['你好呀！今天想去哪儿逛逛？','嗨！想找个新地方，还是随便聊聊？','哈喽！今天想在附近走走，还是计划一次远一点的旅行？'],
+ hello:['Hey! Good to see you.','Hi there! What’s on your mind?','Hello! Happy to chat. Where shall we start?'],
  checkInEn:["I'm doing well! How's your day going?","I'm here and ready to explore. How are things with you?","Doing well, thanks for asking. Anything nice planned today?"],
  checkInZh:['挺好的，谢谢你问！你今天怎么样？','我在这儿呢，随时可以陪你聊。你今天还好吗？','挺好呀！你今天有什么想做的事吗？'],
 } as const;
@@ -36,8 +35,8 @@ export function smallTalkRotationKey(question:unknown){
  const q=normalizedQuestion(question);
  const language=travelJokeLanguage(q);
  if(language)return language==='en'?'jokeEn':'jokeZh';
- if(/^(hi|hello|hey)(,? pip)?$/.test(q))return 'helloEn';
- if(/^(你好|嗨|哈喽|你好呀)(?:[，, ]*pip)?$/i.test(q))return 'helloZh';
+ if(/^(hi|hello|hey)(,? pip)?$/.test(q))return 'hello';
+ if(/^(你好|嗨|哈喽|你好呀)(?:[，, ]*pip)?$/i.test(q))return 'hello';
  if(/^(how are you( doing)?|how are you,? pip)$/.test(q))return 'checkInEn';
  if(/^(你好吗|你还好吗|你今天怎么样|你怎么样)$/.test(q))return 'checkInZh';
  return null;

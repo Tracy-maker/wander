@@ -107,9 +107,9 @@ test('Pip varies repeated greetings across typed messages and quick replies',asy
  });
  await chat.getByRole('button',{name:'Hello, Pip!',exact:true}).click();
  await send('How are you?');
- await send('Hello, Pip!');
+ await send('你好！');
  await chat.getByRole('button',{name:'Hello, Pip!',exact:true}).click();
- const greetings=['Hey! Good to see you.','Hi! What are you curious about today?','Hello! Staying close to home or dreaming up a getaway?'];
+ const greetings=['Hey! Good to see you.','Hi there! What’s on your mind?','Hello! Happy to chat. Where shall we start?'];
  for(const greeting of greetings)await chat.getByText(greeting,{exact:false}).waitFor();
  assert.equal(await chat.getByText(greetings[0],{exact:false}).count(),1);
  assert.deepEqual(calls,[]);

@@ -23,6 +23,8 @@ test('Pip varies greetings and check-ins without swallowing trip questions',()=>
   assert.equal(smallTalk(q,undefined,3)?.text,replies[0]);
  }
  assert.equal(smallTalkRotationKey('Hi'),smallTalkRotationKey('Hello, Pip!'));
+ assert.equal(smallTalkRotationKey('Hi'),smallTalkRotationKey('你好，Pip！'));
+ assert.equal(smallTalk('你好！',undefined,1)?.text,'Hi there! What’s on your mind?');
  assert.notEqual(smallTalkRotationKey('Hi'),smallTalkRotationKey('How are you?'));
  assert.equal(smallTalk('Hello, Pip! Plan a trip to Tokyo.'),null);
 });
