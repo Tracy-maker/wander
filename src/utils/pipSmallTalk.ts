@@ -1,5 +1,29 @@
 export const quickReplies=['Hello, Pip!','How are you?','Surprise me!','Tell me a travel joke'];
-export function smallTalk(question: unknown,date=new Date()){
+const travelJokes={
+ en:[
+  'I packed for a weekend. My suitcase thought we were moving.',
+  'A map and a compass went on holiday. The map kept making plans; the compass just pointed out the flaws.',
+  'I asked the train for travel advice. It told me to stay on track.',
+  'My carry-on and I agreed to pack light. It took the agreement much more seriously than I did.',
+  'Why did the passport look so proud? It was collecting stamps without ever posting a letter.',
+  'I took the scenic route. My map called it a mistake, but my camera disagreed.',
+ ],
+ zh:[
+  '我说周末出去玩两天，行李箱说：你这是准备搬家吧？',
+  '地图问指南针：今天去哪儿？指南针说：我只负责指方向，不负责替你做决定。',
+  '我问火车旅行有什么秘诀。它说：别跑偏，顺着轨道来。',
+  '我说要轻装出门。行李箱很配合，是我没配合。',
+  '护照最喜欢什么？盖章。它一封信没寄，倒是攒了不少邮戳。',
+  '导航说我走错路了，相机说我走对了。',
+ ],
+} as const;
+export function travelJokeLanguage(question:unknown):'en'|'zh'|null{
+ const q=String(question).trim().toLowerCase().replace(/[!?.。！？，,]+$/,'').trim();
+ if(/^(?:please )?(?:tell me (?:a |another )?(?:travel )?joke|another (?:travel )?joke|one more (?:travel )?joke)(?:,? please)?$/.test(q))return 'en';
+ if(/^(?:请|再|请再)?(?:给我)?(?:讲|说)(?:一个|个|一则)?(?:旅行|旅游|出游)?笑话(?:吧|好吗)?$|^(?:再来|换)(?:一个|个)(?:旅行|旅游)?笑话(?:吧)?$/u.test(q))return 'zh';
+ return null;
+}
+export function smallTalk(question: unknown,date=new Date(),jokeIndex=0){
  const q=String(question).trim().toLowerCase().replace(/[!?.。！？，,]+$/,'').trim();
  if(/^(hi|hello|hey)(,? pip)?$/.test(q)||/^(你好|嗨|哈喽|你好呀)$/.test(q))return {text:/[\u4e00-\u9fff]/.test(q)?'你好呀，旅行者！今天想去哪里玩？':'Hey! Good to see you.'};
  if(/^(how are you( doing)?|how are you,? pip)$/.test(q))return {text:"I'm doing well! How's your day going?"};
@@ -8,7 +32,12 @@ export function smallTalk(question: unknown,date=new Date()){
  if(/^(what(?:['’]s| is) your favou?rite food|what food do you like|what do you like to eat)(,? pip)?$/.test(q))return {text:"Dumplings, if I could eat! Especially the crispy ones. How about you?"};
  if(/^(你最喜欢吃什么|你最喜欢的食物是什么|你喜欢吃什么)$/.test(q))return {text:'如果我能吃东西，我最想尝尝饺子！你呢？'};
  if(q==='surprise me')return {text:'A tiny adventure: pick a direction, find a new café, or explore a nearby park. Want to see ideas?',to:'/attractions',action:'Find something to do'};
- if(q==='tell me a travel joke')return {text:'Why did the suitcase feel so confident? It had everything packed!'};
+ const language=travelJokeLanguage(q);
+ if(language){
+  const bank=travelJokes[language];
+  const cursor=Number.isSafeInteger(jokeIndex)&&jokeIndex>=0?jokeIndex:0;
+  return {text:bank[cursor%bank.length]};
+ }
  if(/^(bye|goodbye|see you|晚安)$/.test(q))return {text:'See you later! Take care.'};
  return null;
 }

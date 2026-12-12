@@ -9,7 +9,7 @@ import {destinationSavedPlaces,exactDestinationCity} from '../../../utils/itiner
 import {matchDraftStopFavorites,saveConfirmedStopFavorites} from '../../../utils/itineraryFavorites';
 import PipGreetings,{useGreetingPreference} from './PipGreetings';
 import {greetingFor} from '../../../utils/pipGreetings.mjs';
-import {quickReplies,smallTalk,offlineMoodReply} from '../../../utils/pipSmallTalk.mjs';
+import {quickReplies,smallTalk,offlineMoodReply,travelJokeLanguage} from '../../../utils/pipSmallTalk.mjs';
 import {directClock,directExchangeRate,globalClock,looksLikeToolCall} from '../../../utils/pipDirectTools.mjs';
 import {clampPosition,readPipPreferences} from '../../../utils/pipPosition.mjs';
 import {searchCities} from '../../../utils/mapProviders.mjs';
@@ -47,6 +47,7 @@ export default function Pip({children}: {children: ReactNode}){
  const [draft,setDraft]=useState<ItineraryDraft | null>(null),[saveError,setSaveError]=useState('');
  const [question,setQuestion]=useState(''),[messages,setMessages]=useState<Message[]>([]),[busy,setBusy]=useState(false),[destination,setDestination]=useState<Destination | null>(null);
  const conversation=useRef<Message[]>([]);
+ const jokeCursor=useRef({en:0,zh:0});
  const travellerUsedPlanTerm=useRef(false);
  useEffect(()=>{conversation.current=messages;},[messages]);
  const request=useRef<{controller: AbortController; turn: Message} | null>(null),gesture=useRef<DragGesture | null>(null),suppressClick=useRef(false),panel=useRef<HTMLElement>(null),launcher=useRef<HTMLButtonElement>(null),input=useRef<HTMLInputElement>(null),messageList=useRef<HTMLDivElement>(null),restoreFocus=useRef(false);
@@ -65,7 +66,8 @@ export default function Pip({children}: {children: ReactNode}){
   if(savedTripWrite(q)){
    setQuestion('');setMessages(m=>[...m,{role:'You',text:q},{role:'Pip',text:chinese?'我没有改动已保存的行程。你可以到 My Trip 看清楚再修改。':'I haven’t changed your saved trip. You can review and edit it in My Trip.',to:'/trip',action:chinese?'打开行程':'Open My Trip'}]);return;
   }
-  const local=smallTalk(q)||directClock(q);if(local){setQuestion('');setMessages(m=>[...m,{role:'You',text:q},{role:'Pip',...local}]);return;}
+  const jokeLanguage=travelJokeLanguage(q);
+  const local=smallTalk(q,undefined,jokeLanguage?jokeCursor.current[jokeLanguage]++:0)||directClock(q);if(local){setQuestion('');setMessages(m=>[...m,{role:'You',text:q},{role:'Pip',...local}]);return;}
   const startIndex=conversation.current.map(message=>message.planningStart).lastIndexOf(true);
   const historyAtRequest=startIndex<0?conversation.current:conversation.current.slice(startIndex);
   const askedForForecastCity=historyAtRequest.at(-1)?.weatherFollowUp;
