@@ -30,8 +30,10 @@ function closeMenu(event: MouseEvent<HTMLButtonElement>){
  const menu=event.currentTarget.closest('details');
  if(menu){menu.open=false;menu.querySelector('summary')?.focus();}
 }
-function Calendar({dates,active,onSelect,accommodation,transport,onEditNotes}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onEditNotes?:()=>void}){
+function Calendar({dates,active,onSelect,accommodation,transport,noteDates,onSaveNotes,preview}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; noteDates:ReadonlySet<string>; onSaveNotes?:(notes:{accommodation:string;transport:string})=>void; preview:boolean}){
  const notesDialog=useRef<HTMLDialogElement>(null);
+ const [editingNotes,setEditingNotes]=useState(false);
+ const hasNotes=Boolean(accommodation||transport);
  const date=dates[active],[year,month]=date.split('-').map(Number);
  const first=new Date(date.slice(0,7)+'-01T12:00:00Z');
  const last=new Date(first);last.setUTCFullYear(year,month,0);
@@ -43,19 +45,20 @@ function Calendar({dates,active,onSelect,accommodation,transport,onEditNotes}: {
   <details className="ww-itinerary-calendar-detail"><summary>Show month calendar</summary>
    <div className="ww-pip-calendar">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small key={d}>{d}</small>)}{Array.from({length:offset},(_,i)=><span key={'blank'+i}/>)}{Array.from({length:count},(_,i)=>{
     const d=date.slice(0,7)+'-'+String(i+1).padStart(2,'0'),index=dates.indexOf(d);
-    return <button type="button" key={d} disabled={index<0} aria-pressed={d===date} onClick={()=>onSelect(index)}>{i+1}{index>=0&&<small>Day {index+1}</small>}</button>;
+    return <button type="button" key={d} disabled={index<0} aria-pressed={d===date} aria-description={index>=0&&noteDates.has(d)?'Has a day note':undefined} onClick={()=>onSelect(index)}>{i+1}{index>=0&&<small>Day {index+1}</small>}{index>=0&&noteDates.has(d)&&<FiFileText className="ww-day-note-mark" title="Day note" aria-hidden="true"/>}</button>;
    })}</div>
   </details>
-  {(accommodation||transport)&&<div className="ww-trip-notes-indicator">
-   <button type="button" className="ww-secondary" onClick={()=>notesDialog.current?.showModal()} aria-haspopup="dialog">
-    <FiFileText aria-hidden="true"/> Trip notes
+  {(hasNotes||onSaveNotes)&&<div className="ww-trip-notes-indicator">
+   <button type="button" className="ww-secondary" onClick={()=>{setEditingNotes(!hasNotes&&Boolean(onSaveNotes));notesDialog.current?.showModal();}} aria-haspopup="dialog">
+    {hasNotes?<><FiFileText aria-hidden="true"/> Trip notes</>:'Add stay & transport'}
    </button>
-   <dialog className="ww-panel ww-trip-note-summary ww-trip-notes-dialog" ref={notesDialog} aria-labelledby="trip-travel-notes">
+   <dialog className="ww-panel ww-trip-note-summary ww-trip-notes-dialog" ref={notesDialog} aria-labelledby="trip-travel-notes" onClose={()=>setEditingNotes(false)}>
     <div><h3 id="trip-travel-notes">Stay &amp; transport</h3><p className="ww-small">For the whole trip</p></div>
-    <dl>{accommodation&&<div><dt>Staying near</dt><dd>{accommodation}</dd></div>}
-     {transport&&<div><dt>Getting around</dt><dd>{transport}</dd></div>}</dl>
+    {!editingNotes&&<dl>{accommodation&&<div><dt>Staying near</dt><dd>{accommodation}</dd></div>}
+     {transport&&<div><dt>Getting around</dt><dd>{transport}</dd></div>}</dl>}
+    {editingNotes&&onSaveNotes&&<TravelNotesForm accommodation={accommodation} transport={transport} preview={preview} onSave={onSaveNotes}/>}
     <div className="ww-trip-actions">
-     {onEditNotes&&<button type="button" className="ww-secondary" onClick={()=>{notesDialog.current?.close();onEditNotes();}}>Edit notes</button>}
+     {!editingNotes&&onSaveNotes&&<button type="button" className="ww-secondary" onClick={()=>setEditingNotes(true)}>Edit notes</button>}
      <button type="button" className="ww-secondary" onClick={()=>notesDialog.current?.close()}>Close</button>
     </div>
    </dialog>
@@ -94,7 +97,6 @@ function ItineraryWorkspace({id}: {id: string}){
  const [editor,setEditor]=useState<Editor|null>(null);
  const [unfavorite,setUnfavorite]=useState(false);
  const actionHead=useRef<HTMLHeadingElement>(null);
- const settingsRef=useRef<HTMLDetailsElement>(null);
  useEffect(()=>{
   if(preview)return;
   const refresh=(event: Event)=>{
@@ -226,9 +228,8 @@ function ItineraryWorkspace({id}: {id: string}){
     return saved;
    }}
    onReopen={()=>lifecycle.change(startOrReopenTrip,'Trip reopened. Visits and notes kept.')}/>}
-  <Calendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} onEditNotes={archived?undefined:()=>{
-   if(settingsRef.current){settingsRef.current.open=true;settingsRef.current.querySelector<HTMLInputElement>('input[name="accommodation"]')?.focus();}
-  }}/>
+  <Calendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} noteDates={new Set(lifecycle.life?.notes.map(note=>note.date))} preview={preview}
+   onSaveNotes={archived?undefined:notes=>{update(notes,undefined,true);}}/>
   <section className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">ITINERARY · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
@@ -330,7 +331,7 @@ function ItineraryWorkspace({id}: {id: string}){
    {lifecycle.life?.stage==='traveling'&&<TripDayReview key={active.id+':'+date} active={active} date={date} allowReview={date<=today}
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
   </section>
-  <details ref={settingsRef} className="ww-panel ww-trip-panel ww-itinerary-plan-detail">
+  <details className="ww-panel ww-trip-panel ww-itinerary-plan-detail">
 
    <summary>Plan settings</summary>
    <h2>Trip details</h2>
@@ -338,9 +339,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <div className="ww-trip-settings-fields"><label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>A nickname only. It does not change the trip destination.</small></label>
    <label>Start date <input type="date" value={plan.startDate} readOnly={archived} onChange={event=>{if(event.target.value)update({startDate:event.target.value},'Start date updated.');}}/></label></div>
    {!preview&&<p className="ww-small"><Link to={'/trip?plan='+encodeURIComponent(id)+'&spendingDate='+encodeURIComponent(date)+'#trip-budget'}>View trip budget</Link></p>}
-   {archived?<p>Reopen this trip to edit its itinerary, lodging or transport notes.</p>:
-   <TravelNotesForm key={id+'-notes'} accommodation={plan.accommodation} transport={plan.transport} preview={preview}
-    onSave={notes=>{update(notes,undefined,true);}}/>}
+   {archived&&<p>Reopen this trip to change its plan or notes.</p>}
    {!preview&&<div className="ww-trip-delete-zone">
     <div><h3>Delete this plan</h3><p id="delete-trip-warning" className="ww-small">This permanently removes the plan from this device. You can’t undo it. Separate backups are not deleted.</p></div>
     <button type="button" className="ww-secondary" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
