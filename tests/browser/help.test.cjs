@@ -279,7 +279,7 @@ test('Pip keeps the question after a failed plan and lets the user resend or swi
   const panel=page.getByRole('complementary',{name:'Pip travel assistant'}),input=panel.getByRole('textbox',{name:'Ask Pip'});
   const ask='Plan a trip to Tokyo';
   await input.fill(ask);await panel.getByRole('button',{name:'Send',exact:true}).click();
-  await panel.getByText(/Send your request again/).waitFor();
+  await panel.getByText(/No trip draft came back, and nothing was saved/).waitFor();
   assert.equal(await input.evaluate(el=>el.value),ask);
   assert.equal(reqs.length,1,'a retry is never sent without the user clicking');
   assert.doesNotMatch(await panel.innerText(),/504|quota|model or provider/i);

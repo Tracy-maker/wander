@@ -30,6 +30,10 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   await transport.fill('Flight and train');
   await notes.getByRole('button',{name:'Save travel notes',exact:true}).click();
   await notes.getByRole('status').filter({hasText:'Travel notes saved.'}).waitFor();
+  const summary=p.getByRole('region',{name:'Stay & transport',exact:true});
+  await summary.getByText('Near Namba Station',{exact:true}).waitFor();
+  await summary.getByText('Flight and train',{exact:true}).waitFor();
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.reload();await settings.click();
   assert.equal(await near.inputValue(),'Near Namba Station');
   assert.equal(await transport.inputValue(),'Flight and train');
@@ -38,6 +42,9 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
    Storage.prototype.setItem=function(k,value){if(k===key)throw new DOMException('Storage is full','QuotaExceededError');return write.call(this,k,value);};
   },tripKey);
   await near.fill('Different area');
+  p.once('dialog',async dialog=>{assert.match(dialog.message(),/Permanently delete.* cannot be undone/i);await dialog.dismiss();});
+  await p.getByRole('button',{name:'Delete plan',exact:true}).click();
+  await summary.getByText('Near Namba Station',{exact:true}).waitFor();
   await notes.getByRole('button',{name:'Save travel notes',exact:true}).click();
   await notes.getByRole('alert').filter({hasText:'Could not save the travel notes'}).waitFor();
   await moneyLink.click();

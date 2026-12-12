@@ -175,7 +175,7 @@ function ItineraryWorkspace({id}: {id: string}){
   }catch{setDownloadNote('Could not download this trip. Try again before you go offline.');}
  }
  function removePlan(){
-  if(!window.confirm('Delete this trip?'))return;
+  if(!window.confirm('Permanently delete '+(plan?.name||'this trip')+' from this device? This cannot be undone. Separate backups are not deleted.'))return;
   try{
    if(preview){navigate('/trip');return;}
    deleteItinerary(window.localStorage,id);
@@ -312,17 +312,26 @@ function ItineraryWorkspace({id}: {id: string}){
    {lifecycle.life?.stage==='traveling'&&<TripDayReview key={active.id+':'+date} active={active} date={date} allowReview={date<=today}
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
   </section>
+  <section className="ww-panel ww-trip-panel ww-trip-note-summary" aria-labelledby="trip-travel-notes">
+   <div><span className="ww-kicker">TRIP DETAILS</span><h2 id="trip-travel-notes">Stay &amp; transport</h2></div>
+   <dl><div><dt>Staying near</dt><dd>{plan.accommodation||'Not added'}</dd></div>
+    <div><dt>Getting around</dt><dd>{plan.transport||'Not added'}</dd></div></dl>
+  </section>
   <details className="ww-panel ww-trip-panel ww-itinerary-plan-detail">
+
    <summary>Plan settings</summary>
-   <h2>Your plans</h2>
+   <h2>Trip details</h2>
    <div className="ww-chips">{plans.map(p=><button type="button" key={p.id} aria-pressed={p.id===id} onClick={()=>navigate('/trip/pip/'+encodeURIComponent(p.id))}>{p.name||p.destination}</button>)}</div>
-   <label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>A nickname only. It does not change the trip destination.</small></label>
-   <label>Start date <input type="date" value={plan.startDate} readOnly={archived} onChange={event=>{if(event.target.value)update({startDate:event.target.value},'Start date updated.');}}/></label>
+   <div className="ww-trip-settings-fields"><label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>A nickname only. It does not change the trip destination.</small></label>
+   <label>Start date <input type="date" value={plan.startDate} readOnly={archived} onChange={event=>{if(event.target.value)update({startDate:event.target.value},'Start date updated.');}}/></label></div>
    {!preview&&<p className="ww-small"><Link to={'/trip?plan='+encodeURIComponent(id)+'&spendingDate='+encodeURIComponent(date)+'#trip-budget'}>View trip budget</Link></p>}
    {archived?<p>Reopen this trip to edit its itinerary, lodging or transport notes.</p>:
    <TravelNotesForm key={id+'-notes'} accommodation={plan.accommodation} transport={plan.transport} preview={preview}
     onSave={notes=>{update(notes,undefined,true);}}/>}
-   <div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={removePlan}>Delete plan</button></div>
+   {!preview&&<div className="ww-trip-delete-zone">
+    <div><h3>Delete this plan</h3><p id="delete-trip-warning" className="ww-small">This permanently removes the plan from this device. You can’t undo it. Separate backups are not deleted.</p></div>
+    <button type="button" className="ww-secondary" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
+   </div>}
   </details>
  </div></main>;
 }
