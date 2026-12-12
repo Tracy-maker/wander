@@ -84,3 +84,16 @@ test('optional short day-note titles are backward compatible and bounded',()=>{
  assert.deepEqual(titled.notes,[{date,title:'A'.repeat(40),text:'B'.repeat(300)}]);
  assert.deepEqual(setTripDayNote(titled,{date,title:' ',text:' '}).notes,[]);
 });
+
+test('notes saved from Spending survive while planning without starting the trip',()=>{
+ const store=storage(),date=dates[0],id='planning-note';
+ const note={date,title:'A happy day',text:'Saw a flower.'};
+ const before=readTripLifecycle(id,store);
+ const saved=writeTripLifecycle(id,setTripDayNote(before,note),store);
+ assert.equal(saved.stage,'planning');
+ assert.deepEqual(saved.visits,[]);
+ assert.deepEqual(readTripLifecycle(id,store).notes,[note]);
+ const active=startOrReopenTrip(saved);
+ const revised={...note,text:'Saw a pink flower.'};
+ assert.deepEqual(setTripDayNote(active,revised).notes,[revised]);
+});

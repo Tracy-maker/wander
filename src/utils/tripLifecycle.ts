@@ -34,7 +34,6 @@ export function normalizeTripLifecycle(value:unknown):TripLifecycle{
  const row=object(value);
  const report=normalizeReport(row.report),finishedOn=date(row.finishedOn);
  const stage=row.stage==='finished'&&report&&finishedOn?'finished':row.stage==='traveling'?'traveling':'planning';
- if(stage==='planning')return emptyLifecycle();
  const visits=new Map<string,Visit>(),notes=new Map<string,DayNote>();
  if(Array.isArray(row.visits))for(const item of row.visits.slice(0,2_000)){
   const v=object(item),id=text(v.id,64),title=text(v.title,180),visitDate=date(v.date),placeId=text(v.placeId,300);
@@ -44,6 +43,7 @@ export function normalizeTripLifecycle(value:unknown):TripLifecycle{
   const n=object(item),noteDate=date(n.date),body=text(n.text,dailyNoteLimit),title=text(n.title,dailyNoteTitleLimit);
   if(noteDate&&(body||title))notes.set(noteDate,{date:noteDate,text:body,...(title?{title}:{})});
  }
+ if(stage==='planning')return {...emptyLifecycle(),notes:[...notes.values()]};
  const reviewedDates=Array.isArray(row.reviewedDates)?[...new Set(row.reviewedDates.slice(0,300).map(date).filter(Boolean))].sort():[];
  return {stage,visits:[...visits.values()],notes:[...notes.values()],reviewedDates,finishedOn:stage==='finished'?finishedOn:'',report:stage==='finished'?report:null};
 }
@@ -87,7 +87,7 @@ export function setStopVisited(current:TripLifecycle,stop:Visit,checked:boolean)
  return normalizeTripLifecycle({...current,visits:checked?[...previous,stop]:previous});
 }
 export function setTripDayNote(current:TripLifecycle,note:DayNote):TripLifecycle{
- if(current.stage!=='traveling')return current;
+ if(current.stage==='finished')return current;
  return normalizeTripLifecycle({...current,notes:[...current.notes.filter(item=>item.date!==note.date),note]});
 }
 export function setTripDayReviewed(current:TripLifecycle,day:string,reviewed:boolean):TripLifecycle{

@@ -56,7 +56,9 @@ test('a Melbourne to Bali travel day asks again for each payment and keeps both 
   assert.equal(data.budgets.AUD,40000);
   assert.equal(data.currency,'AUD');
   const selected=calendar.getByRole('button',{name:'Spending on 2028-04-12',exact:true});
-  assert.match(await selected.innerText(),/AUD/);assert.match(await selected.innerText(),/IDR/);
+  assert.doesNotMatch(await selected.innerText(),/AUD|IDR/);
+  const dayDetails=calendar.locator('.ww-calendar-detail');
+  assert.match(await dayDetails.innerText(),/AUD/);assert.match(await dayDetails.innerText(),/IDR/);
   await calendar.getByRole('button',{name:'Spending on 2028-04-13',exact:true}).click();
   assert.equal(await paid.inputValue(),'IDR','Bali expenses default to IDR even though its planning budget is in AUD');
   assert.equal(await tracker.inputValue(),'IDR','tracker respects the prior selected currency if the Bali trip is continuing');
