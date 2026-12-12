@@ -7,6 +7,7 @@ import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary} from '.
 import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTripStops,reorderTripStop} from '../../utils/itineraryEditor.mjs';
 import {useTrip} from '../components/TripContext';
 import {tripDiscoveryLink} from '../../utils/discoveryTrip';
+import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import ItineraryDayMap from '../components/ItineraryDayMap';
 import {MoveStopsForm,StopForm,TravelNotesForm} from '../components/ItineraryControls';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity} from '../../utils/itineraryDestination';
@@ -113,6 +114,8 @@ function ItineraryWorkspace({id}: {id: string}){
  if(!plan)return <Navigate to="/trip" replace/>;
  const dayIndex=Math.max(0,plan.days.findIndex(d=>d.id===selectedDay));
  const active=plan.days[dayIndex],dates=plan.days.map((_,index)=>tripDate(plan.startDate,index)),date=dates[dayIndex];
+ const budgetLink='/trip?plan='+encodeURIComponent(id)+'&spendingDate='+encodeURIComponent(date)+'#trip-budget';
+ const showBudget=!preview&&plan.budget>0;
  const scopedCountry=destinationCountry(plan.destination);
  const chosenCity=choice?.destination===plan.destination&&(!scopedCountry||choice.city?.country===scopedCountry)?choice.city:null;
  const mapCity=exactDestinationCity(plan.destination)||chosenCity;
@@ -212,7 +215,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const selectOptions=plan.days.flatMap((d,index)=>d.id===active.id?[]:[{id:d.id,label:'Day '+(index+1)+' · '+dates[index]}]);
  return <main className="ww-page ww-trip-detail-page"><div className="ww-shell">
   <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All itineraries</Link>{!preview&&<Link to="/trip#trip-starter" state={{fromPlan:id}} className="ww-link-button">Create a trip</Link>}</nav>
-  <header className="ww-heading"><div>
+  <header className="ww-heading ww-trip-detail-head"><div>
    <span className="ww-kicker">PLANNED ITINERARY</span>
    <h1>Trip plan</h1>
    <p><strong>Destination:</strong> {mapCity?.name||plan.destination}</p>
@@ -221,7 +224,13 @@ function ItineraryWorkspace({id}: {id: string}){
     <button type="button" className="ww-link-button" onClick={saveOffline}>Download offline itinerary</button>
     {downloadNote&&<p role="status" className="ww-small mt-2">{downloadNote}</p>}
    </div>}
-  </div></header>
+  </div>
+  {showBudget&&<Link to={budgetLink} className="ww-trip-budget-glance" aria-label="View trip budget" aria-describedby="trip-budget-glance-amount">
+   <span className="ww-trip-budget-glance-label">Planned budget</span>
+   <strong id="trip-budget-glance-amount">{plan.currency} {plan.budget.toLocaleString(undefined,{maximumFractionDigits:currencyDecimals(plan.currency)})}</strong>
+   <span className="ww-trip-budget-glance-action" aria-hidden="true">View budget →</span>
+  </Link>}
+  </header>
   {lifecycle.life&&<TripLifecyclePanel plan={plan} life={lifecycle.life} feedback={lifecycle.feedback} error={lifecycle.error}
    onStart={()=>lifecycle.change(startOrReopenTrip,'Trip started.')}
    onFinish={()=>{
@@ -243,7 +252,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <label>Start date <input type="date" value={plan.startDate} readOnly={archived} onChange={event=>{if(event.target.value)update({startDate:event.target.value},'Start date updated.');}}/></label></div>
    {archived&&<p>Reopen this trip to change its plan or notes.</p>}
    {!preview&&<div className="ww-trip-settings-actions">
-    <Link className="ww-trip-budget-link" to={'/trip?plan='+encodeURIComponent(id)+'&spendingDate='+encodeURIComponent(date)+'#trip-budget'}>View trip budget</Link>
+    {!showBudget&&<Link className="ww-trip-budget-link" to={budgetLink}>View trip budget</Link>}
     <button type="button" className="ww-secondary ww-trip-delete-link" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
     <span id="delete-trip-warning" className="ww-trip-settings-warning">Deletes this device’s copy. Can’t be undone.</span>
    </div>}

@@ -17,8 +17,9 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   },{tripKey,ledgerKey});
   await p.goto(base+'/trip/pip/osaka');
   const settings=p.getByText('Plan settings',{exact:true});
-  await settings.click();
   const moneyLink=p.getByRole('link',{name:'View trip budget',exact:true});
+  await moneyLink.getByText('Planned budget',{exact:true}).waitFor();
+  await moneyLink.getByText('JPY 50,000',{exact:true}).waitFor();
   const returnPlan=p.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open plan',exact:true});
   await moneyLink.click();
   const budget=p.getByRole('form',{name:'Edit planned budget',exact:true}),notes=p.getByRole('form',{name:'Travel notes',exact:true});
@@ -26,6 +27,7 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   await budgetInput.fill('200000');await budget.getByRole('button',{name:'Save planned budget',exact:true}).click();
   await budget.getByRole('status').filter({hasText:'Budget saved: JPY 200,000.'}).waitFor();
   await returnPlan.click();
+  await moneyLink.getByText('JPY 200,000',{exact:true}).waitFor();
   const summary=p.getByRole('dialog',{name:'Stay & transport',exact:true});
   const trigger=p.getByRole('button',{name:'Trip notes',exact:true});
   await p.getByRole('button',{name:'Add stay & transport',exact:true}).click();
