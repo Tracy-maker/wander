@@ -119,6 +119,7 @@ test('BR-EVENT-TEXT Events agenda keeps photos off the list and preserves detail
  await free.getByRole('heading',{name:/Free Festival/}).waitFor();
  await free.getByText('Town Square',{exact:true}).waitFor();await paid.getByText(/20 AUD/).waitFor();
  assert.equal(await agenda.locator('img,.ww-event-art,.ww-event-cartoon').count(),0);
+ await free.getByRole('button',{name:/^Details for .* Free Festival$/}).click();
  assert.equal(await free.getByRole('link',{name:'View event details'}).getAttribute('href'),'https://example.com/free');
  assert.equal(await free.getByRole('link',{name:'Visit website'}).getAttribute('href'),'https://example.com/venue');
  await capture(page,'14-compact-event-list');
@@ -141,8 +142,8 @@ test('QA consistent details, directions and save row on photo and text cards acr
 
 test('Pip clock works without AI and general questions still use the agent',async()=>withPage(async page=>{await page.goto(base);await page.getByRole('button',{name:'Ask Pip',exact:true}).click();const panel=page.getByRole('complementary',{name:'Pip travel assistant'});let requests=0;page.on('request',r=>{if(r.url().includes('/api/travel-agent'))requests++;});await panel.getByRole('textbox',{name:'Ask Pip'}).fill("what's the time now in melbourne");await panel.getByRole('button',{name:'Send',exact:true}).click();await panel.getByText(/It's \d{1,2}:\d{2}\s*[ap]m in Melbourne right now\./i).waitFor();assert.equal(requests,0);await panel.getByRole('textbox',{name:'Ask Pip'}).fill('What should I pack in Tokyo?');await panel.getByRole('button',{name:'Send',exact:true}).click();await panel.getByText('Pack a rain jacket for the test forecast.').waitFor();assert.equal(requests,1);}));
 
-test('event and city attraction links include Save in the same horizontal action row',async()=>{for(const width of [390,1280])await withPage(async page=>{
- await page.goto(base+'/events');const card=page.getByRole('region',{name:'Travel city monthly events calendar'}).locator('article').filter({hasText:'Free Festival'});await card.getByRole('link',{name:'View event details'}).waitFor();
+test('event and city attraction actions keep Save alongside other controls',async()=>{for(const width of [390,1280])await withPage(async page=>{
+ await page.goto(base+'/events');const card=page.getByRole('region',{name:'Travel city monthly events calendar'}).locator('article').filter({hasText:'Free Festival'});await card.getByRole('button',{name:/^Details for .* Free Festival$/}).waitFor();
  const row=card.locator('.ww-event-actions');await row.getByRole('button',{name:/^Save .* Free Festival$/}).waitFor();
  const rects=await row.locator(':scope > *').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));assert.equal(rects.length,4);assert.ok(rects.every(r=>r.w>0&&r.h>=38));assert.ok(await row.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
  await row.getByRole('button',{name:/^Save .* Free Festival$/}).click();await row.getByRole('button',{name:/^Unsave .* Free Festival$/}).waitFor();
@@ -215,7 +216,7 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  assert.ok(dayHeights.every(height=>height>=44&&height<=58),'calendar buttons are compact but not undersized');
  assert.ok(Math.abs(before.height-picker.height)<=1&&picker.height<agenda.height,'a long agenda must not change the calendar height');
  const leftColumn=await cal.locator('.ww-month-left').boundingBox();
- assert.ok(Math.abs((leftColumn.y+leftColumn.height/2)-(agenda.y+agenda.height/2))<=1,'compact calendar and its note are vertically centered beside the busy agenda');
+ assert.ok(Math.abs(leftColumn.y-agenda.y)<=1&&Math.abs(leftColumn.width-agenda.width)<=1,'calendar and agenda start together at equal widths');
  const credits=cal.locator('.ww-month-left .ww-calendar-credits');
  const music=credits.getByRole('link',{name:'Live Music Locator'}),headliner=credits.getByRole('link',{name:'Events provided by Headliner.guide'});
  const [creditBox,musicBox,headlinerBox]=await Promise.all([credits.boundingBox(),music.boundingBox(),headliner.boundingBox()]);
@@ -223,7 +224,7 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  assert.ok(headlinerBox.x>musicBox.x&&Math.abs(headlinerBox.y-musicBox.y)<=2,'credits are side by side on desktop');
  assert.equal(await cal.getByText(/Listings reflect available sources/).count(),0);
  assert.ok(note.y>=creditBox.y+creditBox.height-1,'monthly count follows the credits');
- }await cal.getByLabel('Daily admission').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();if(width>850)assert.ok(right.x>left.x&&right.width>left.width);else assert.ok(right.y>left.y);await capture(page,'calendar-compact-'+width);
+ }await cal.getByLabel('Daily admission').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();if(width>850)assert.ok(right.x>left.x&&Math.abs(right.width-left.width)<=1&&Math.abs(right.y-left.y)<=1);else assert.ok(right.y>left.y);await capture(page,'calendar-compact-'+width);
  },{width});});
 
 test('monthly calendar follows travel city, not favorite city, and persists after reload',async()=>withPage(async page=>{

@@ -5,6 +5,7 @@ import app,{auth} from '../../firebase';
 import DeviceBackup from './DeviceBackup';
 import TravelWorkspacePanel from './TravelWorkspacePanel';
 import {readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
+import './trip-sync.css';
 
 import type { FormEvent } from 'react';
 import type { User } from 'firebase/auth';
@@ -109,46 +110,75 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
      tx.set(ref,{schema:1,revision:current.revision+1,trips});
      return 'saved';
     });
-    setNotice(outcome==='changed'?'Your cloud trips changed. Review them and try again.':outcome==='full'?'You already have three cloud trips. Remove one before adding another.':outcome==='large'?'That set of trips is too large to sync. Your local trips haven’t changed.':selected.kind==='remove'?'Cloud copy removed. Local copies are unchanged.':'Trip synced. Sign in with the same account on another device to open it.');
+    setNotice(outcome==='changed'?'Your cloud trips changed. Review them and try again.':outcome==='full'?'You already have three cloud trips. Remove one before adding another.':outcome==='large'?'That set of trips is too large to sync. Your local trips haven’t changed.':selected.kind==='remove'?'Cloud copy removed. Local copies are unchanged.':'Trip copied to your account. On another device, sign in to the same account and choose “Copy to this device.”');
    }
   }catch(e){
    setNotice(selected.kind==='download'&&e instanceof Error&&e.message.startsWith('This device already has')?e.message:'Could not finish syncing. Your local trips are still on this device.');
   }finally{setAction(null);setBusy(false);}
  }
- if(!auth||(!ready&&!user))return <section className="ww-panel ww-trip-panel" aria-label="Trip sync"><h2>Sync trips across devices</h2><p className="ww-small" role="status">{auth?'Opening email sign-in…':'Email sign-in is unavailable. You can still plan and save trips on this device.'}</p></section>;
+ if(!auth||(!ready&&!user))return <section className="ww-panel ww-trip-panel ww-trip-backup-panel" aria-label="Trip sync"><h2>Back up and move trips</h2><p className="ww-small" role="status">{auth?'Opening email sign-in…':'Email sign-in is unavailable. You can still plan and save trips on this device.'}</p></section>;
  const mine=cloud?.uid===user?.uid?cloud:null;
  const discuss=(kind: SyncKind,id: string)=>setAction({kind,id,revision:mine!.revision});
- return <section className="ww-panel ww-trip-panel" aria-label="Trip sync">
-  <h2>Sync trips across devices</h2>
-  <p className="ww-small">Optional. Trips stay in this browser until you choose to copy or back them up. Signing in alone does not move them to another device.</p>
-  {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} onClick={()=>setMode('sign-in')}>Sign in to sync</button>:
+ return <section className="ww-panel ww-trip-panel ww-trip-backup-panel" aria-label="Trip sync">
+  <header className="ww-backup-account">
+   <div>
+    <h2>Back up and move trips</h2>
+    <p>Trips stay in this browser unless you choose to back them up or copy them. Signing in alone doesn’t move anything.</p>
+   </div>
+   {user&&<button className="ww-secondary" type="button" disabled={busy} onClick={logout}>Sign out</button>}
+  </header>
+  {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} onClick={()=>setMode('sign-in')}>Sign in to manage backups</button>:
    <form className="ww-trip-form" onSubmit={login}>
     <label>Email <input type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
     {mode!=='reset'&&<label>Password <input type="password" minLength={mode==='create'?8:undefined} maxLength={128} autoComplete={mode==='create'?'new-password':'current-password'} required value={password} onChange={e=>setPassword(e.target.value)}/></label>}
-    <button type="submit" disabled={busy}>{mode==='create'?'Create sync account':mode==='reset'?'Send reset email':'Sign in'}</button>
+    <button type="submit" disabled={busy}>{mode==='create'?'Create an account':mode==='reset'?'Send reset email':'Sign in'}</button>
     {mode==='sign-in'&&<><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode('create');}}>Create an account</button><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode('reset');}}>Forgot password?</button></>}
     <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode(mode==='sign-in'?null:'sign-in');}}>Back</button>
    </form>):<>
-   <button className="ww-secondary" type="button" disabled={busy} onClick={logout}>Sign out of trip sync</button>
-   {!verified&&<div><p>Verify your email before syncing trips.</p>
+   {!verified&&<div><p>Verify your email before backing up or copying trips.</p>
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
    </div>}
    {verified&&<DeviceBackup key={user.uid} uid={user.uid} disabled={busy||!!action}/> }
+   {verified&&(!mine?<p className="ww-small">Checking for individual trips saved to your account.</p>:
+    <details className="ww-backup-tools ww-individual-copies">
+     <summary>Manage individual trip copies</summary>
+     <p className="ww-small">Move or remove one trip at a time. These copies are separate from your device backup.</p>
+     <div className="ww-backup-tool-grid">
+      <section aria-label="Trips on this device">
+       <h3>On this device <span>{itineraries.length}</span></h3>
+       {itineraries.length===0&&<p className="ww-small">No trips saved on this device yet.</p>}
+       {itineraries.length>0&&<ul className="ww-copy-list">
+        {itineraries.map(t=><li key={t.id}>
+         <strong>{t.name}</strong>
+         <div className="ww-backup-actions"><button type="button" className="ww-secondary" disabled={busy||!!action} onClick={()=>discuss('upload',t.id)}>{mine.trips.some(p=>p.id===t.id)?'Update cloud copy':'Save cloud copy'}</button></div>
+        </li>)}
+       </ul>}
+      </section>
+      <section aria-label="Trips in your account">
+       <h3>In your account <span>{mine.trips.length}</span></h3>
+       {mine.trips.length===0&&<p className="ww-small">No individual cloud copies yet.</p>}
+       {mine.trips.length>0&&<ul className="ww-copy-list">
+        {mine.trips.map(t=><li key={t.id}>
+         <strong>{t.name}</strong>
+         <div className="ww-backup-actions">
+          <button type="button" className="ww-secondary" disabled={busy||!!action} onClick={()=>discuss('download',t.id)}>Copy to this device</button>
+          <button type="button" className="ww-secondary ww-backup-danger" disabled={busy||!!action} onClick={()=>discuss('remove',t.id)}>Remove cloud copy</button>
+         </div>
+        </li>)}
+       </ul>}
+      </section>
+     </div>
+    </details>
+   )}
    {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<TravelWorkspacePanel key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
-   {verified&&(!mine?<p className="ww-small">Checking for trips saved to your account.</p>:<>
-    <h3>On this device</h3>
-    {itineraries.length===0&&<p className="ww-small">No trips saved on this device yet.</p>}
-    {itineraries.map(t=><p key={t.id}>{t.name}{' '}<button type="button" className="ww-secondary" disabled={busy||!!action} onClick={()=>discuss('upload',t.id)}>{mine.trips.some(p=>p.id===t.id)?'Update cloud copy':'Sync this trip'}</button></p>)}
-    <h3>In your account</h3>
-    {mine.trips.length===0&&<p className="ww-small">No synced trips yet.</p>}
-    {mine.trips.map(t=><p key={t.id}>{t.name}{' '}<button type="button" className="ww-secondary" disabled={busy||!!action} onClick={()=>discuss('download',t.id)}>Copy to this device</button>{' '}<button type="button" className="ww-secondary" disabled={busy||!!action} onClick={()=>discuss('remove',t.id)}>Remove cloud copy</button></p>)}
-   </>)}
   </>}
-  {action&&<div role="group" aria-label="Confirm trip sync">
+  {action&&<div className="ww-backup-confirm" role="group" aria-label="Confirm trip sync">
    <p>{action.kind==='upload'?'Copy this version of the trip to your account? This replaces any earlier cloud copy.':action.kind==='download'?'Save the cloud version on this device? It replaces any local copy of the same trip.':'Remove this trip from your account? Copies on your devices will stay.'}</p>
-   <button type="button" disabled={busy} className="ww-link-button" onClick={confirm}>Confirm</button>{' '}
-   <button type="button" disabled={busy} className="ww-secondary" onClick={()=>setAction(null)}>Cancel</button>
+   <div className="ww-backup-actions">
+    <button type="button" disabled={busy} className={action.kind==='remove'?'ww-secondary ww-backup-danger':'ww-link-button'} onClick={confirm}>Confirm</button>
+    <button type="button" disabled={busy} className="ww-secondary" onClick={()=>setAction(null)}>Cancel</button>
+   </div>
   </div>}
   {notice&&<p role="status">{notice}</p>}
  </section>;

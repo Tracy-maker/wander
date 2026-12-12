@@ -1,5 +1,5 @@
 import ServiceNotice from './ServiceNotice';
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {doc,getDocFromServer,getFirestore,runTransaction,serverTimestamp} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
 import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup} from '../../utils/deviceBackup.mjs';
@@ -18,6 +18,15 @@ export default function DeviceBackup({uid,disabled}:Props){
  const [cloud,setCloud]=useState<BackupRecord|null|undefined>(undefined),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState<Mode|null>(null);
  const [exported,setExported]=useState(''),[file,setFile]=useState<File|null>(null);
  const [loadFailed,setLoadFailed]=useState(false),[attempt,setAttempt]=useState(0);
+ const confirmTitle=useRef<HTMLHeadingElement>(null),returnTo=useRef<HTMLElement|null>(null);
+ useEffect(()=>{
+  if(mode)confirmTitle.current?.focus();
+  else if(returnTo.current){returnTo.current.focus({preventScroll:true});returnTo.current=null;}
+ },[mode]);
+ function choose(next:Mode){
+  returnTo.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  setNotice('');setMode(next);
+ }
  const current=()=>auth?.currentUser?.uid===uid&&auth.currentUser.emailVerified;
  const load=async()=>readRecord((await getDocFromServer(refFor(uid))).data());
  useEffect(()=>{
@@ -85,25 +94,58 @@ export default function DeviceBackup({uid,disabled}:Props){
   }finally{setMode(null);setFile(null);setBusy(false);}
  }
  const off=disabled||busy;
- return <section aria-label="WanderWhiz cloud backup" className="ww-trip-panel">
-  <h3>Back up or bring over trips</h3>
-  <p className="ww-small">On the device with your old trips, choose Back up this device. On your other device, sign into the same account and choose Copy missing trips. Signing in alone does not move or update any trip.</p>
-  <p className="ww-small">Save this device’s trips, favorites, expenses, budgets and trip progress to your private account. Pip chats, live location and sign-in details are not part of the backup. Nothing is uploaded until you confirm. This saves a copy, not automatic sync.</p>
+ return <section aria-label="WanderWhiz cloud backup" className="ww-device-backup">
+  <div className="ww-device-backup-heading">
+   <div><h3>Move trips with a backup</h3><p>A backup is a snapshot, not automatic sync. Nothing uploads until you confirm.</p></div>
+   {cloud!==undefined&&<p className="ww-device-backup-stamp">{cloud?'Last backed up: '+cloud.updatedAt.toDate().toLocaleString():'No cloud backup yet'}</p>}
+  </div>
   {loadFailed&&<ServiceNotice kind="unavailable" compact title="Cloud backup is not available." message="Your data is still on this device." onRetry={()=>{setLoadFailed(false);setAttempt(n=>n+1);}}/>}
-  {cloud&&<p className="ww-small">Last cloud backup: {cloud.updatedAt.toDate().toLocaleString()}</p>}
-  <button type="button" className="ww-secondary" disabled={off||!!mode||cloud===undefined} onClick={()=>setMode('upload')}>{cloud?'Update cloud backup':'Back up this device'}</button>{' '}
-  {cloud&&<><button type="button" className="ww-link-button" disabled={off||!!mode} onClick={()=>setMode('copy-trips')}>Copy missing trips</button>{' '}<button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>setMode('restore')}>Restore cloud backup</button>{' '}
-  <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>setMode('delete')}>Delete cloud backup</button></>}
-  {' '}<button type="button" className="ww-secondary" disabled={off||!!mode} onClick={exportLocal}>Download device copy</button>{' '}
-  <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>setMode('import')}>Import a device copy</button>
-  {mode&&<div role="group" aria-label="Confirm device backup action">
+  {!loadFailed&&cloud===undefined&&<p className="ww-small" role="status">Checking your cloud backup…</p>}
+  <div className="ww-backup-steps">
+   <div className="ww-backup-step">
+    <h4><span aria-hidden="true">1</span> On the device with your trips</h4>
+    <p>Save a private copy of its trips, favorites, spending, budgets and progress to your account.</p>
+    <button type="button" className="ww-link-button" disabled={off||!!mode||cloud===undefined} onClick={()=>choose('upload')}>Back up this device</button>
+   </div>
+   <div className="ww-backup-step">
+    <h4><span aria-hidden="true">2</span> On your other device</h4>
+    <p>Sign in to the same account and copy trips that aren’t there yet. Existing trips, favorites and spending stay as they are.</p>
+    <button type="button" className="ww-link-button" disabled={off||!!mode||!cloud} onClick={()=>choose('copy-trips')}>Copy missing trips</button>
+   </div>
+  </div>
+  <details className="ww-backup-tools">
+   <summary>Restore and manage backups</summary>
+   <div className="ww-backup-tool-grid">
+    {cloud&&<div>
+     <h4>Cloud backup</h4>
+     <p>Restoring can replace matching data on this device. Deleting the backup affects only the cloud copy.</p>
+     <div className="ww-backup-actions">
+      <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>choose('restore')}>Restore cloud backup</button>
+      <button type="button" className="ww-secondary ww-backup-danger" disabled={off||!!mode} onClick={()=>choose('delete')}>Delete cloud backup</button>
+     </div>
+    </div>}
+    <div>
+     <h4>Backup files</h4>
+     <p>Download a private file to keep, or import a copy you’ve saved. Imports can replace matching data on this device.</p>
+     <div className="ww-backup-actions">
+      <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={exportLocal}>Download device copy</button>
+      <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>choose('import')}>Import a device copy</button>
+     </div>
+    </div>
+   </div>
+   <p className="ww-small">Backups don’t include Pip chats, live location or sign-in details.</p>
+  </details>
+  {mode&&<div className="ww-backup-confirm" role="group" aria-label="Confirm device backup action">
+   <h4 ref={confirmTitle} tabIndex={-1}>{mode==='upload'?'Back up this device':mode==='copy-trips'?'Copy missing trips':mode==='restore'?'Restore cloud backup':mode==='import'?'Import a device copy':'Delete cloud backup'}</h4>
    <p>{mode==='upload'?(cloud?'Replace the existing cloud backup with this device’s data? It will not remove anything from this device.':'Save this device’s WanderWhiz data to your signed-in account?'):mode==='copy-trips'?'Copy only trips that are missing on this device? Your existing trips, favorites and spending won’t change.':mode==='restore'?'Restore the cloud copy on this device? Matching records will be replaced. Other local records remain. Download a device copy first if you have local changes.':mode==='import'?'Import a WanderWhiz device copy? Matching records will be replaced. Other local records remain.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
    {mode==='upload'&&<p className="ww-small">Your copy isn’t public. <a href="/privacy" target="_blank" rel="noreferrer">Data Privacy Notice (opens in a new tab)</a></p>}
    {mode==='import'&&<label>Choose a WanderWhiz device copy <input type="file" accept="application/json,.json" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
-   {(mode==='restore'||mode==='import')&&<button type="button" className="ww-secondary" disabled={off} onClick={exportLocal}>Download device copy</button>}{' '}
-   <button type="button" className="ww-link-button" disabled={off||(mode==='import'&&!file)} onClick={apply}>Confirm {mode==='upload'?'backup':mode==='copy-trips'?'trip copy':mode}</button>{' '}
-   <button type="button" className="ww-secondary" disabled={off} onClick={()=>setMode(null)}>Cancel</button>
+   <div className="ww-backup-actions">
+    {(mode==='restore'||mode==='import')&&<button type="button" className="ww-secondary" disabled={off} onClick={exportLocal}>Download device copy</button>}
+    <button type="button" className={mode==='delete'?'ww-secondary ww-backup-danger':'ww-link-button'} disabled={off||(mode==='import'&&!file)} onClick={apply}>Confirm {mode==='upload'?'backup':mode==='copy-trips'?'trip copy':mode}</button>
+    <button type="button" className="ww-secondary" disabled={off} onClick={()=>{setFile(null);setMode(null);}}>Cancel</button>
+   </div>
   </div>}
-  {notice&&<p role="status">{notice}</p>}
+  {notice&&<p className="ww-backup-notice" role="status">{notice}</p>}
  </section>;
 }

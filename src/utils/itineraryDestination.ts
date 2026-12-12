@@ -37,6 +37,16 @@ export function destinationSavedPlaces(city:EventCity|null, saved:SavedPlace[]) 
  return saved.map(place=>({place,distance:distanceKm(city,place)}))
   .filter(row=>row.distance<=cityRadiusKm).sort((a,b)=>a.distance-b.distance).map(row=>row.place);
 }
+// Saved events are selected by their listing city, not by device location or a made-up venue pin.
+export function destinationSavedEvents(city:EventCity|null,saved:SavedPlace[]){
+ if(!city)return [];
+ const resolved=exactDestinationCity(city.name);
+ const recognized=Boolean(resolved&&resolved.country===city.country&&distanceKm(city,resolved)<=20);
+ return saved.filter(event=>event.kind==='event'&&event.city&&
+  normalized(event.city.name)===normalized(first(city.name))&&
+  (!event.city.country||event.city.country===city.country)&&
+  (recognized||normalized(event.address.split(' · ').at(-1))===normalized(city.name)));
+}
 type PlaceFeature={
  geometry?:{type?:string;coordinates?:unknown[]};
  properties?:{osm_type?:string;osm_id?:number;name?:string;countrycode?:string;

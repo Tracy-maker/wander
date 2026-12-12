@@ -18,10 +18,19 @@ test('footer privacy notice explains backup and removal without sign-in',async t
  await page.waitForURL('**/privacy');
  await page.getByRole('heading',{name:'Data Privacy Notice',exact:true}).waitFor();
  await page.getByText(/Signing in does not upload your trips or spending/).waitFor();
+ await page.getByText(/we save a private online copy/).waitFor();
  await page.getByText(/We don’t include Pip chats, passwords, your live location/).waitFor();
  await page.getByRole('heading',{name:'How do I remove a copy?'}).waitFor();
  await page.getByRole('heading',{name:'What stays on this device?'}).waitFor();
  await page.getByRole('heading',{name:'What goes online?'}).waitFor();
+ const counts=page.getByRole('checkbox',{name:/Keep anonymous action counts/});
+ assert.equal(await counts.isChecked(),false);
+ await page.getByRole('button',{name:'Got it',exact:true}).click();
+ await page.getByRole('status').filter({hasText:'Thanks for taking a moment'}).waitFor();
+ assert.equal(await counts.isChecked(),false);
+ await page.reload();
+ await page.getByRole('button',{name:'Read',exact:true}).waitFor();
+ assert.equal(await counts.isChecked(),false);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
 

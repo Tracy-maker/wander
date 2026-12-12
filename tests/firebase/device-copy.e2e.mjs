@@ -75,17 +75,57 @@ try{
   await page.getByLabel('Email',{exact:true}).fill(email);
   await page.getByLabel('Password',{exact:true}).fill(password);
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
-  await page.getByRole('heading',{name:'Back up or bring over trips'}).waitFor();
+  await page.getByRole('heading',{name:'Move trips with a backup',exact:true}).waitFor();
   return page;
  }
  const desktop=await profile({width:1280,height:900},[trip('desktop','Legacy Osaka'),trip('shared','Desktop version')]);
  const read=p=>p.evaluate(key=>localStorage.getItem(key),key);
  const original=await read(desktop);
- await desktop.getByRole('button',{name:'Back up this device',exact:true}).click();
+ const desktopBackup=desktop.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
+ const desktopBackUp=desktopBackup.getByRole('button',{name:'Back up this device',exact:true});
+ const desktopCopy=desktopBackup.getByRole('button',{name:'Copy missing trips',exact:true});
+ await desktopBackup.getByText('No cloud backup yet',{exact:true}).waitFor();
+ assert.equal(await desktopCopy.isDisabled(),true);
+ assert.equal(await desktopBackup.getByRole('button',{name:'Download device copy',exact:true}).count(),0);
+ const desktopSteps=await desktopBackup.locator('.ww-backup-step').evaluateAll(cards=>cards.map(c=>{
+  const {width,x,y}=c.getBoundingClientRect();return {width,x,y};
+ }));
+ assert.equal(desktopSteps.length,2);
+ assert.ok(Math.abs(desktopSteps[0].width-desktopSteps[1].width)<=1);
+ assert.ok(Math.abs(desktopSteps[0].y-desktopSteps[1].y)<=1);
+ assert.ok(desktopSteps[1].x>desktopSteps[0].x);
+ await desktopBackUp.click();
+ const confirmation=desktopBackup.getByRole('group',{name:'Confirm device backup action',exact:true});
+ await confirmation.getByRole('heading',{name:'Back up this device',exact:true}).waitFor();
+ await desktop.waitForFunction(()=>document.activeElement?.textContent==='Back up this device'&&document.activeElement.tagName==='H4');
+ await confirmation.getByRole('button',{name:'Cancel',exact:true}).click();
+ await desktop.waitForFunction(()=>document.activeElement?.textContent==='Back up this device'&&document.activeElement.tagName==='BUTTON');
+ assert.equal(await desktopCopy.isDisabled(),true);
+ assert.equal(await read(desktop),original);
+ await desktopBackUp.click();
  await desktop.getByRole('button',{name:'Confirm backup',exact:true}).click();
  await desktop.getByRole('status').filter({hasText:'Cloud backup saved'}).waitFor();
  const phone=await profile({width:390,height:820},[trip('phone','Phone original'),trip('shared','Phone edit')]);
  assert.equal(await phone.getByRole('heading',{name:'Legacy Osaka',exact:true}).count(),0);
+ const phoneBackup=phone.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
+ const phoneSteps=await phoneBackup.locator('.ww-backup-step').evaluateAll(cards=>cards.map(c=>{
+  const {width,x,y}=c.getBoundingClientRect();return {width,x,y};
+ }));
+ assert.equal(phoneSteps.length,2);
+ assert.ok(Math.abs(phoneSteps[0].width-phoneSteps[1].width)<=1);
+ assert.ok(Math.abs(phoneSteps[0].x-phoneSteps[1].x)<=1);
+ assert.ok(phoneSteps[1].y>phoneSteps[0].y);
+ assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert.equal(await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).count(),0);
+ const management=phoneBackup.getByText('Restore and manage backups',{exact:true});
+ await management.click();
+ await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).waitFor();
+ await phoneBackup.getByRole('button',{name:'Delete cloud backup',exact:true}).click();
+ const deletion=phoneBackup.getByRole('group',{name:'Confirm device backup action',exact:true});
+ await deletion.getByText('Delete this cloud backup? Copies on your devices will remain.',{exact:true}).waitFor();
+ await deletion.getByRole('button',{name:'Cancel',exact:true}).click();
+ await management.click();
+ assert.equal(await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).count(),0);
  const copy=async()=>{
   await phone.getByRole('button',{name:'Copy missing trips',exact:true}).click();
   await phone.getByRole('button',{name:'Confirm trip copy',exact:true}).click();
@@ -129,7 +169,7 @@ try{
  await phoneWorkspace.getByLabel('Type DELETE ACCOUNT',{exact:true}).fill('DELETE ACCOUNT');
  await phoneWorkspace.getByLabel('Account password',{exact:true}).fill(password);
  await phoneWorkspace.getByRole('button',{name:'Confirm deletion',exact:true}).click();
- await phone.getByRole('button',{name:'Sign in to sync',exact:true}).waitFor();
+ await phone.getByRole('button',{name:'Sign in to manage backups',exact:true}).waitFor();
  assert.equal((JSON.parse(await read(phone))).some(row=>row.id==='desktop'),true);
  console.log('Verified workspace: manual migration, conflict recovery, opt-in live updates, account erasure and retained local records.');
 }finally{

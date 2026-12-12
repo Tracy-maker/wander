@@ -106,9 +106,9 @@ export function SpendingDayNote({plans,selectedDate,requestedPlan}:{plans:SavedI
  const [chosen,setChosen]=useState('');
  const covering=tripsOnDay(plans,selectedDate);
  if(!covering.length)return null;
- const plan=covering.find(p=>p.id===chosen)||covering.find(p=>p.id===requestedPlan)||(covering.length===1?covering[0]:null);
+ const plan=covering.find(p=>p.id===chosen)||covering.find(p=>p.id===requestedPlan)||covering.find(p=>readTripLifecycle(p.id).notes.some(note=>note.date===selectedDate))||covering[0];
  return <div className="ww-spending-day-note">
-  {covering.length>1&&<label>Trip for this day note <select value={plan?.id||''} onChange={event=>setChosen(event.target.value)}>
+  {covering.length>1&&<label>Show day note for <select value={plan?.id||''} onChange={event=>setChosen(event.target.value)}>
    <option value="">Choose a trip</option>{covering.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}
   </select></label>}
   {plan&&<SpendingTripNote key={plan.id+':'+selectedDate} planId={plan.id} date={selectedDate} editable={selectedDate<=localDay()}/>}

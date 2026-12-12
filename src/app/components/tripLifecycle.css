@@ -27,3 +27,15 @@
 
 .ww-day-note-hint{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;margin:0 0 .55rem}
 .ww-day-note-hint span:last-child{font-variant-numeric:tabular-nums}
+
+.ww-spending-day-note{margin-top:.6rem}
+.ww-spending-day-note>label{display:grid;gap:.35rem;margin:.55rem 0}
+.ww-spending-note-row{padding:.7rem .85rem;margin-top:.45rem;border:1px solid var(--ww-line);border-radius:10px;background:#fff;text-align:left}
+.ww-spending-note-row h3{font-size:.95rem;margin:0 0 .35rem}
+.ww-spending-note-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.ww-spending-note-text p{margin:.25rem 0}
+.ww-spending-note-row form label{display:grid;gap:.25rem;min-width:0}
+.ww-spending-note-row form :is(input,textarea){display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:38px;border:1px solid var(--ww-line);border-radius:8px;padding:.4rem .5rem;background:#fff;color:var(--ww-dark);font:inherit}
+.ww-note-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.45rem}
+.ww-spending-note-row .ww-note-actions button{min-height:44px}
+.ww-spending-note-row .ww-note-delete{color:#873832}

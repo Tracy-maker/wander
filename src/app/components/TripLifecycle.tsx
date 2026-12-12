@@ -91,8 +91,8 @@ export function TripLifecyclePanel({plan,life,onStart,onFinish,onReopen,feedback
  </section>;
 }
 
-export function TripDayNoteForm({date,life,change,onStatus:setStatus}:{
- date:string;life:Lifecycle;change:Change;onStatus:(status:string)=>void;
+export function TripDayNoteForm({date,life,change,onStatus:setStatus,onSaved,onCancel}:{
+ date:string;life:Lifecycle;change:Change;onStatus:(status:string)=>void;onSaved?:()=>void;onCancel?:()=>void;
 }){
  const savedNote=life.notes.find(note=>note.date===date);
  const currentNote=savedNote?.text||'',currentTitle=savedNote?.title||'';
@@ -102,7 +102,8 @@ export function TripDayNoteForm({date,life,change,onStatus:setStatus}:{
  useEffect(()=>{setDraft(currentNote);setTitle(currentTitle);},[currentNote,currentTitle]);
  return <form aria-label="Daily note" onSubmit={event=>{
     event.preventDefault();
-    if(change(old=>setTripDayNote(old,{date,text:draft,title}),''))setStatus('Day note saved.');
+    if(!draft.trim()&&!title.trim())return;
+    if(change(old=>setTripDayNote(old,{date,text:draft,title}),'')){setStatus('Day note saved.');onSaved?.();}
     else setStatus('Could not save this change.');
    }}>
     <label>Note title (optional)<input type="text" aria-describedby={titleCount} maxLength={dailyNoteTitleLimit} value={title} onChange={event=>{setTitle(event.target.value);setStatus('');}} placeholder="e.g. A rainy afternoon"/></label>
@@ -112,23 +113,37 @@ export function TripDayNoteForm({date,life,change,onStatus:setStatus}:{
      <span id={noteHelp}>A line or two about today is enough.</span>
      <span id={noteCount}>{draft.length} / {dailyNoteLimit} characters</span>
     </div>
-    <button type="submit" className="ww-secondary" disabled={draft.trim()===currentNote&&title.trim()===currentTitle}>Save day note</button>
+    <div className="ww-note-actions"><button type="submit" className="ww-secondary" disabled={(!draft.trim()&&!title.trim())||(draft.trim()===currentNote&&title.trim()===currentTitle)}>Save day note</button>
+    {onCancel&&<button type="button" className="ww-secondary" onClick={onCancel}>Cancel</button>}</div>
    </form>;
 }
 
 export function SpendingTripNote({planId,date,editable}:{planId:string;date:string;editable:boolean}){
  const {life,change}=useTripLifecycle(planId,true);
  const [status,setStatus]=useState('');
+ const [action,setAction]=useState<'edit'|'delete'|null>(null);
  if(!life)return null;
  const note=life.notes.find(entry=>entry.date===date);
  const canEdit=editable&&life.stage!=='finished';
  if(!canEdit&&!note)return null;
- return <details className="ww-panel ww-trip-day-review">
-  <summary><strong>{note?.title||'Day note'}</strong></summary>
-  <p className="ww-small">One note for this trip on {date}. It is not part of your spending.</p>
-  {canEdit?<TripDayNoteForm date={date} life={life} change={change} onStatus={setStatus}/>:<p>{note?.text}</p>}
+ function remove(){
+  if(change(old=>setTripDayNote(old,{date,text:'',title:''}),'')){setAction(null);setStatus('Day note deleted.');}
+  else setStatus('Could not delete this note.');
+ }
+ return <section className="ww-spending-note-row" aria-label="Travel note for the selected day">
+  <h3>Travel note</h3>
+  {note&&<div className="ww-spending-note-text"><strong>{note.title||'Day note'}</strong>{note.text&&<p>{note.text}</p>}</div>}
+  {!note&&!action&&<p className="ww-small">Optional. Your note isn’t included in spending totals.</p>}
+  {canEdit&&action===null&&<div className="ww-note-actions">{note?
+   <><button type="button" className="ww-secondary" onClick={()=>{setStatus('');setAction('edit');}}>Edit note</button><button type="button" className="ww-secondary ww-note-delete" onClick={()=>{setStatus('');setAction('delete');}}>Delete note</button></>:
+   <button type="button" className="ww-secondary" onClick={()=>{setStatus('');setAction('edit');}}>Add a note</button>}</div>}
+  {canEdit&&action==='edit'&&<TripDayNoteForm date={date} life={life} change={change} onStatus={setStatus} onSaved={()=>setAction(null)} onCancel={()=>setAction(null)}/>}
+  {canEdit&&action==='delete'&&<div role="group" aria-label="Confirm note deletion"><p className="ww-small">Delete this note? Your expenses won’t change.</p><div className="ww-note-actions">
+   <button type="button" className="ww-secondary" onClick={()=>setAction(null)}>Keep note</button>
+   <button type="button" className="ww-secondary ww-note-delete" onClick={remove}>Confirm delete note</button>
+  </div></div>}
   {status&&<p role="status" className="ww-small">{status}</p>}
- </details>;
+ </section>;
 }
 
 export function TripDayReview({active,date,allowReview,showEveningPrompt,life,change}:{
