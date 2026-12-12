@@ -23,7 +23,7 @@ export default function Footer(){
     </nav>
    </div>
    <div className="ww-site-footer-meta">
-    <p>© 2026 WanderWhiz. All rights reserved.</p>
+    <p>© {new Date().getFullYear()} WanderWhiz. All rights reserved.</p>
     <div className="ww-site-footer-credits">
      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather: Open-Meteo</a>
      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>

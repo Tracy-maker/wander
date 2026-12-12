@@ -301,13 +301,14 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage();
-  for(const width of [390,1280]){
+  for(const [width,year] of [[390,2026],[1280,2028]]){
+   await page.clock.setFixedTime(new Date(year,5,15,12));
    await page.setViewportSize({width,height:840});await page.goto(base);
    const footer=page.getByRole('contentinfo'),nav=footer.getByRole('navigation',{name:'Travel tools'}),support=footer.getByRole('navigation',{name:'Help and policies'});
    assert.deepEqual(await nav.getByRole('link').allTextContents(),['Explore','My Trip']);
    assert.deepEqual(await support.getByRole('link').allTextContents(),['Quick start','Data Privacy Notice','Report a security issue']);
    await footer.getByText('Plan your days and keep track of what you spend.',{exact:true}).waitFor();
-   await footer.getByText('© 2026 WanderWhiz. All rights reserved.',{exact:true}).waitFor();
+   await footer.getByText(`© ${year} WanderWhiz. All rights reserved.`,{exact:true}).waitFor();
    const version=footer.getByText(/^v\d+\.\d+\.\d+-beta\.\d+$/);
    await version.waitFor();
    const versionText=await version.textContent();
