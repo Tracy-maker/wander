@@ -14,7 +14,14 @@ const planSchema={type:'object',required:['destination','budget','currency','day
   }}}
  }}}
 }};
-const scenarios=new Set(['weather','plan-en','plan-zh']);
+const tripFixtures=Object.freeze({
+ 'plan-au':Object.freeze({city:'Melbourne',currency:'AUD',budget:300}),
+ 'plan-nz':Object.freeze({city:'Auckland',currency:'NZD',budget:320}),
+ 'plan-sg':Object.freeze({city:'Singapore',currency:'SGD',budget:240}),
+ 'plan-my':Object.freeze({city:'Kuala Lumpur',currency:'MYR',budget:600}),
+ 'plan-th':Object.freeze({city:'Bangkok',currency:'THB',budget:4500}),
+});
+const scenarios=new Set(['weather','plan-en','plan-zh',...Object.keys(tripFixtures)]);
 export const isPrivatePreview=(env)=>env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF===BRANCH;
 const failure=(status,code)=>Object.assign(Error('Gemini preview test failed'),{status,code});
 const user=text=>({role:'user',parts:[{text}]});
@@ -49,12 +56,13 @@ export async function runGeminiFixture(fixture,{key,signal,fetchImpl=fetch,getFo
   return {fixture,model:MODEL,weatherToolUsed:true,temperatureC,answer};
  }
  const zh=fixture==='plan-zh';
+ const trip=tripFixtures[fixture]??{city:'Tokyo',currency:'JPY',budget:30000};
  const prompt=zh
   ?'这是虚构数据测试。安排东京两天，预算30000日元，不含住宿。每天最多3个活动。可写建议时间，但不要写地铁线路、票价、营业时间或任何未核实详情。每项费用 estimate 必须为 null。'
-  :'This is a synthetic test. Plan two days in Tokyo with a JPY 30,000 budget, excluding lodging. At most three activities per day. Suggested visit times are okay. Do not state transit lines, ticket prices, opening hours or unverified details. Every activity estimate must be null.';
+  :'This is a synthetic test. Plan two days in '+trip.city+' with a '+trip.currency+' '+trip.budget+' budget, excluding lodging. At most three activities per day. Suggested visit times are okay. Do not state transit lines, ticket prices, opening hours or unverified details. Every activity estimate must be null.';
  const parts=await generate(key,{systemInstruction:instructions('Draft a simple itinerary for Pip. Follow the JSON schema and the provided budget and currency. Do not invent operational facts or prices.'),contents:[user(prompt)],generationConfig:{responseMimeType:'application/json',responseJsonSchema:planSchema,maxOutputTokens:2600}},{fetchImpl,signal});
  let draft;try{draft=validateItinerary(JSON.parse(textOf(parts)));}catch{throw failure(422,'no_saveable_plan');}
- if(draft.currency!=='JPY'||draft.budget!==30000||draft.days.length!==2||draft.days.some(d=>d.items.length>3||d.items.some(i=>i.estimate!==null)))throw failure(422,'fixture_rules_failed');
+ if(draft.currency!==trip.currency||draft.budget!==trip.budget||(tripFixtures[fixture]&&!draft.destination.toLowerCase().includes(trip.city.toLowerCase()))||draft.days.length!==2||draft.days.some(d=>d.items.length>3||d.items.some(i=>i.estimate!==null)))throw failure(422,'fixture_rules_failed');
  let stored;const scratch={getItem:()=>stored,setItem:(_key,value)=>{stored=value;}};
  const saved=saveItinerary(scratch,draft),reopened=readItineraries(scratch)[0];
  if(reopened?.id!==saved.id||reopened.days.length!==2)throw failure(422,'save_reopen_failed');

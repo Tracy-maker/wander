@@ -46,3 +46,23 @@ test('provider refusal yields a non-secret outcome without using paid tools',asy
  const fail=async()=>({ok:false,status:429});
  await assert.rejects(runGeminiFixture('plan-en',{key:'fixture-only',fetchImpl:fail}),e=>e.status===429&&e.code==='google_429');
 });
+
+test('five fixed city fixtures keep each city, currency and budget with no public or free-form input',async()=>{
+ const cases=[
+  ['plan-au','Melbourne','AUD',300],['plan-nz','Auckland','NZD',320],['plan-sg','Singapore','SGD',240],
+  ['plan-my','Kuala Lumpur','MYR',600],['plan-th','Bangkok','THB',4500]
+ ];
+ for(const [fixture,city,currency,budget] of cases){
+  const fake={...fixtureDraft,destination:city,currency,budget};
+  const result=await runGeminiFixture(fixture,{key:'fixture-only',fetchImpl:async(_, opts)=>{
+   const body=JSON.parse(opts.body),input=body.contents[0].parts[0].text;
+   assert.ok(input.includes(city)&&input.includes(currency+' '+budget));assert.equal(body.tools,undefined);
+   return answer([{text:JSON.stringify(fake)}]);
+  }});
+  assert.equal(result.canSaveAndReopen,true);
+  await assert.rejects(runGeminiFixture(fixture,{key:'fixture-only',fetchImpl:async()=>answer([{text:JSON.stringify({...fake,destination:'Wrong city'})}])}),e=>e.code==='fixture_rules_failed');
+ }
+ const run=async f=>({fixture:f});const base={GEMINI_API_KEY:'fixture-only',VERCEL_GIT_COMMIT_REF:BRANCH};
+ assert.equal((await request(createGeminiPreviewHandler({env:{...base,VERCEL_ENV:'production'},run}),{fixture:'plan-au'})).status,404);
+ assert.equal((await request(createGeminiPreviewHandler({env:{...base,VERCEL_ENV:'preview'},run}),{fixture:'plan-au',prompt:'never sent'})).status,400);
+});
