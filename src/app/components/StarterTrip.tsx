@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {useLocation,useNavigate} from 'react-router-dom';
-import {buildStarterItinerary,localDate,saveItinerary} from '../../utils/pipItinerary.mjs';
+import {buildStarterItinerary,localDate,MAX_TRIP_DAYS,saveItinerary} from '../../utils/pipItinerary.mjs';
 import {amountError,CURRENCIES,minorUnits} from '../../utils/tripPlan.mjs';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 
@@ -32,11 +32,11 @@ export default function StarterTrip({currency}: {currency: string}){
  }
  return <details ref={starter} id="trip-starter" className="ww-panel ww-trip-panel" style={{marginBottom:16}}>
   <summary><strong>Make a trip</strong></summary>
-  <p>Start with an editable day-by-day plan on this device. No AI needed.</p>
+  <p>Start with open days, then add your own stops. You can change the length at any time.</p>
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');}}>
    <label>Destination <input name="destination" required maxLength={100} placeholder="e.g. Tokyo"/></label>
    <label>Start date <input name="start-date" type="date" required defaultValue={localDate()}/></label>
-   <label>Days <input name="duration" type="number" min={1} max={14} step={1} defaultValue={2} required/></label>
+   <label>Days <input name="duration" type="number" min={1} max={MAX_TRIP_DAYS} step={1} defaultValue={2} required/></label>
    <label>Plan currency <select name="currency" value={code} required onChange={event=>setSelectedCurrency(event.target.value)}><option value="" disabled>Choose currency</option>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label>
    <label>Planned budget{code?` (${code})`:null} <input name="starter-budget" inputMode="decimal" maxLength={15} required aria-describedby={error?'starter-error':undefined}/></label>
    {error&&<p id="starter-error" role="alert">{error}</p>}

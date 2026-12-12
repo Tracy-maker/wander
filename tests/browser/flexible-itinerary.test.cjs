@@ -1,0 +1,223 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {join}=require('node:path');
+const {readFile}=require('node:fs/promises');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Tests must run against a local server.');
+
+const itineraryKey='wander.pip.itineraries.v1';
+const actualKey='wanderwhiz.trip.v1';
+const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
+const button=(p,name)=>p.getByRole('button',{name,exact:true});
+const heading=(p,name)=>p.getByRole('heading',{name,exact:true});
+const day=p=>p.getByRole('combobox',{name:'Itinerary day'});
+const dayOptions=p=>p.getByLabel('Day options',{exact:true});
+const options=(p,title)=>p.getByLabel('Options for '+title,{exact:true});
+const stops=p=>p.getByRole('list',{name:'Stops for this day'}).getByRole('heading');
+const seed=async(p,useTiles=false)=>{
+ if(!useTiles)await p.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+ await p.addInitScript(({itineraryKey,actualKey})=>{
+  if(localStorage.getItem('flexible-e2e'))return;
+  localStorage.setItem('flexible-e2e','yes');
+  const park={id:'park',name:'Royal Botanic Gardens',latitude:-37.8304,longitude:144.9804};
+  const market={id:'market',name:'Queen Victoria Market',latitude:-37.8077,longitude:144.9569};
+  const art={id:'gallery',name:'National Gallery of Victoria',latitude:-37.8226,longitude:144.9691};
+  localStorage.setItem(actualKey,JSON.stringify({currency:'AUD',currencyManual:true,saved:[
+   {...park,kind:'attraction',address:'Birdwood Avenue'},{...market,kind:'food',address:'Queen Street'},{...art,kind:'attraction',address:'St Kilda Road'}
+  ],expenses:[{id:'train',name:'Train already paid',amount:2250,day:'2027-04-26',category:'Transport',currency:'AUD'}]}));
+  const plan={id:'melbourne-legacy',name:'Melbourne city break',destination:'Melbourne',currency:'AUD',budget:500,startDate:'2027-04-26',transport:'Tram and walking',createdAt:'2026-12-11T00:00:00Z',
+   conversation:[{role:'You',text:'Private old conversation example'}],days:[{items:[
+    {title:'Royal Botanic Gardens',time:'09:00',category:'Outdoors',estimate:0,place:park},
+    {title:'Queen Victoria Market',time:'12:00',category:'Food',estimate:25,place:market},
+    {title:'National Gallery of Victoria',time:'15:00',category:'Culture',estimate:0,place:art}
+   ]},{items:[{title:'Keep tomorrow’s existing brunch',time:'10:30',category:'Food',estimate:20}]}]};
+  localStorage.setItem(itineraryKey,JSON.stringify([plan,{...plan,id:'manual',source:'manual',destination:'Geelong',name:'Geelong one day',days:[plan.days[0]]}]));
+ },{itineraryKey,actualKey});
+};
+async function addStop(p,title){
+ await button(p,'Add stop').click();
+ await p.getByLabel('Stop name',{exact:true}).fill(title);
+ await button(p,'Save stop').click();
+}
+async function move(p,label){
+ await p.getByLabel('Move to',{exact:true}).selectOption({label});
+ await button(p,'Confirm move').click();
+}
+
+test('saved My Trip is flexible across moves, weather days, budget, reload and offline export',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:1280,height:1000},acceptDownloads:true});p.setDefaultTimeout(7000);
+ await seed(p);
+ await p.goto(base+'/trip');
+ await p.getByRole('link',{name:'Melbourne · 2 days'}).click();
+ await heading(p,'Day 1 · 2027-04-26').waitFor();
+ await p.getByText('Show month calendar',{exact:true}).click();
+ await p.getByRole('button',{name:'27 Day 2'}).click();
+ await heading(p,'Day 2 · 2027-04-27').waitFor();
+ await p.getByText('Show month calendar',{exact:true}).click();
+
+ await button(p,'Add day').click();
+ await heading(p,'Day 3 · 2027-04-28').waitFor();
+ await p.getByText(/No stops planned/).waitFor();
+ await dayOptions(p).click();
+ await button(p,'Remove day').click();
+ await heading(p,'Day 2 · 2027-04-27').waitFor();
+ assert.equal(await p.getByRole('group',{name:'Confirm removing day'}).count(),0,'an empty day removes directly');
+ for(let i=0;i<9;i++)await button(p,'Add day').click();
+ await heading(p,'Day 11 · 2027-05-06').waitFor();
+ await button(p,'Previous day').click();
+ await heading(p,'Day 10 · 2027-05-05').waitFor();
+ await day(p).selectOption({label:'Day 1 of 11 · 2027-04-26'});
+
+ for(let i=4;i<=11;i++)await addStop(p,'Additional stop '+i);
+ assert.equal(await stops(p).count(),11);
+ await options(p,'Additional stop 4').click();
+ await button(p,'Edit stop').click();
+ await p.getByLabel('Stop name',{exact:true}).fill('Changed coffee stop');
+ await p.getByLabel('Time (optional)').fill('13:45');
+ await p.getByLabel('Estimated cost (AUD, optional)').fill('8.5');
+ await button(p,'Save stop').click();
+ await heading(p,'Changed coffee stop').waitFor();
+ assert.match(await p.getByText(/13:45.*AUD 8.5 estimated/).innerText(),/13:45/);
+
+ await options(p,'Additional stop 5').click();
+ await button(p,'Remove stop').click();
+ await button(p,'Cancel').click();
+ assert.equal(await stops(p).count(),11);
+ await options(p,'Additional stop 5').click();
+ await button(p,'Remove stop').click();
+ await button(p,'Confirm removal').click();
+ assert.equal(await stops(p).count(),10);
+
+ await options(p,'Changed coffee stop').click();
+ await button(p,'Move to another day').click();
+ await move(p,'Day 2 · 2027-04-27');
+ await heading(p,'Day 2 · 2027-04-27').waitFor();
+ assert.deepEqual(await stops(p).allTextContents(),['Keep tomorrow’s existing brunch','Changed coffee stop']);
+ await button(p,'Previous day').click();
+ await dayOptions(p).click();
+ await button(p,'Remove day').click();
+ await p.getByRole('group',{name:'Confirm removing day'}).waitFor();
+ await button(p,'Move stops instead').click();
+ await move(p,'Day 2 · 2027-04-27');
+ assert.equal(await stops(p).count(),11,'the destination retains 2 and receives 9');
+ assert.deepEqual((await stops(p).allTextContents()).slice(0,5),['Keep tomorrow’s existing brunch','Changed coffee stop','Royal Botanic Gardens','Queen Victoria Market','National Gallery of Victoria']);
+ assert.equal(await p.locator('.ww-itinerary-pin').count(),3);
+
+ const list=await p.getByRole('region',{name:'Schedule'}).boundingBox();
+ const map=await p.getByRole('region',{name:"Map of this day's confirmed stops"}).boundingBox();
+ assert.ok(Math.abs(list.height-map.height)<2&&Math.abs(list.width-map.width)<2&&Math.abs(list.y-map.y)<2);
+ assert.ok(await p.getByRole('list',{name:'Stops for this day'}).evaluate(el=>el.scrollHeight>el.clientHeight));
+
+ await p.getByText('Plan settings',{exact:true}).click();
+ await p.getByLabel('Planned budget (AUD)',{exact:true}).fill('720');
+ await button(p,'Save planned budget').click();
+ await p.getByText('AUD 720',{exact:true}).waitFor();
+ assert.equal(await p.getByText('Private old conversation example',{exact:true}).count(),0);
+ const raw=await p.evaluate(({itineraryKey,actualKey})=>({plans:JSON.parse(localStorage.getItem(itineraryKey)),ledger:JSON.parse(localStorage.getItem(actualKey))}),{itineraryKey,actualKey});
+ assert.equal(raw.plans[0].conversation[0].text,'Private old conversation example');
+ assert.equal(raw.plans[0].days[0].items.length,0);
+ assert.equal(raw.plans[1].name,'Geelong one day');
+ assert.equal(raw.ledger.expenses[0].amount,2250);
+
+ await p.reload();
+ await heading(p,'Day 1 · 2027-04-26').waitFor();
+ await p.getByText(/No stops planned/).waitFor();
+ await button(p,'Next day').click();
+ assert.equal(await stops(p).count(),11);
+ await p.getByText('AUD 720',{exact:true}).waitFor();
+ const download=p.waitForEvent('download');
+ await button(p,'Download offline itinerary').click();
+ const out=await download;
+ const html=await readFile(await out.path(),'utf8');
+ assert.match(html,/No stops planned/);assert.match(html,/Day 11/);assert.match(html,/Offline stop overview/);
+ assert.doesNotMatch(html,/Private old conversation/);
+});
+
+test('compact 390px mobile uses List and Map and edits old manual plans',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});p.setDefaultTimeout(7000);
+ await seed(p);
+ await p.goto(base+'/trip/pip/manual');
+ await heading(p,'My trip plan').waitFor();
+ assert.equal(await button(p,'Next day').isDisabled(),true);
+ await dayOptions(p).click();
+ assert.equal(await button(p,'Remove day').isDisabled(),true);
+ await dayOptions(p).click();
+ await button(p,'Map').click();
+ await p.locator('.ww-itinerary-pin').first().waitFor();
+ assert.equal(await p.getByRole('region',{name:'Schedule'}).isVisible(),false);
+ await button(p,'List').click();
+ await addStop(p,'New mobile stop');
+ await heading(p,'New mobile stop').waitFor();
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.equal(await p.locator('.ww-itinerary-map').count(),0,'list-only phone does not mount map tiles');
+ const last=options(p,'New mobile stop'),pip=button(p,'Ask Pip');
+ await last.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ const [target,launcher]=await Promise.all([last.boundingBox(),pip.boundingBox()]);
+ assert.ok(target.y+target.height<launcher.y,'the final action scrolls above the floating launcher');
+ await last.tap();
+ await button(p,'Edit stop').tap();
+ await p.getByLabel('Stop name',{exact:true}).waitFor();
+});
+
+test('two tabs keep fresh stops and block a stale edit without losing its unsaved field',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width:1280,height:900}});
+ const old=await context.newPage(),fresh=await context.newPage();
+ await seed(old);
+ await fresh.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+ await old.goto(base+'/trip/pip/melbourne-legacy');
+ await fresh.goto(base+'/trip/pip/melbourne-legacy');
+ const title='Royal Botanic Gardens';
+ await options(old,title).click();
+ await button(old,'Edit stop').click();
+ await old.getByLabel('Stop name',{exact:true}).fill('From the first tab');
+ await options(fresh,title).click();
+ await button(fresh,'Edit stop').click();
+ await fresh.getByLabel('Stop name',{exact:true}).fill('Newer edit in second tab');
+ await button(fresh,'Save stop').click();
+ await addStop(fresh,'Added separately');
+ await heading(old,'Added separately').waitFor();
+ await button(old,'Save stop').click();
+ await old.getByRole('alert').filter({hasText:'This stop changed in another tab'}).waitFor();
+ assert.equal(await old.getByLabel('Stop name',{exact:true}).inputValue(),'From the first tab');
+ await button(old,'Cancel').click();
+ await heading(old,'Newer edit in second tab').waitFor();
+ assert.equal(await old.getByRole('alert').count(),0);
+ await old.reload();
+ await heading(old,'Added separately').waitFor();
+ await heading(old,'Newer edit in second tab').waitFor();
+});
+
+if(process.env.WW_SCREENSHOTS)test('capture actual desktop and mobile itinerary UI',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ for(const [name,viewport,touch] of [['desktop',{width:1280,height:960},false],['mobile',{width:390,height:844},true]]){
+  const p=await browser.newPage({viewport,isMobile:touch,hasTouch:touch,deviceScaleFactor:touch?2:1});
+  await seed(p,process.env.WW_LIVE_TILES==='1');
+  await p.goto(base+'/trip/pip/melbourne-legacy');
+  await heading(p,'Day 1 · 2027-04-26').waitFor();
+  await addStop(p,'Federation Square photo stop');
+  await addStop(p,'Yarra River walk');
+  for(let i=0;i<9;i++)await button(p,'Add day').click();
+  await day(p).selectOption({label:'Day 1 of 11 · 2027-04-26'});
+  const panel=p.getByRole('region',{name:'Itinerary',exact:true});
+  async function screenshot(path){
+   const close=button(p,'Dismiss Pip greeting');
+   if(await close.isVisible())await close.click();
+   await panel.evaluate(el=>window.scrollTo({top:window.scrollY+el.getBoundingClientRect().top-90,behavior:'instant'}));
+   await p.screenshot({path:join(process.env.WW_SCREENSHOTS,path),animations:'disabled'});
+  }
+  if(name==='desktop'){
+   await p.waitForFunction(()=>[...document.querySelectorAll('.leaflet-tile')].some(img=>img.complete&&img.naturalWidth>2),{},{timeout:6500}).catch(()=>{});
+  }
+  await screenshot('wanderwhiz-trip-'+name+'.png');
+  if(name==='mobile'){
+   await button(p,'Map').click();
+   await p.waitForFunction(()=>[...document.querySelectorAll('.leaflet-tile')].some(img=>img.complete&&img.naturalWidth>2),{},{timeout:6500}).catch(()=>{});
+   await screenshot('wanderwhiz-trip-mobile-map.png');
+  }
+  await p.close();
+ }
+});

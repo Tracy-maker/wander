@@ -1,4 +1,4 @@
-import {validateItinerary, validDate} from './pipItinerary.mjs';
+import {validateEditableItinerary, validDate} from './pipItinerary.mjs';
 import type {PortableItinerary} from './pipItinerary.mjs';
 
 // A portable trip is an allowlisted snapshot, not a backup of browser storage.
@@ -8,7 +8,7 @@ export function toPortableTrip(input: unknown): PortableItinerary {
      typeof value.createdAt !== 'string' || !Number.isFinite(Date.parse(value.createdAt)) || !validDate(value.startDate)) {
   throw new Error('This trip could not be transferred.');
  }
- const {conversation: _privateConversation, ...data} = validateItinerary({
+ const {conversation: _privateConversation, ...data} = validateEditableItinerary({
   destination: value.destination,
   name: value.name,
   source: value.source,
@@ -18,6 +18,6 @@ export function toPortableTrip(input: unknown): PortableItinerary {
   currency: value.currency,
   budget: value.budget,
   days: value.days,
- }, {allowConfirmedPlaces: true});
+ });
  return {id: value.id, createdAt: new Date(value.createdAt).toISOString(), ...data};
 }

@@ -1,27 +1,32 @@
 .ww-itinerary-view-toggle{display:none}
-.ww-itinerary-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:20px;align-items:start}
-.ww-itinerary-stops{display:grid;gap:10px;list-style:none;margin:0;padding:0;min-width:0}
-.ww-itinerary-stops>li{padding:12px;border:1px solid var(--ww-line);border-radius:12px;min-width:0}
-.ww-itinerary-stops>li.ww-active-itinerary-stop{background:#eff7f3;border-color:#6faaa3}
-.ww-itinerary-stop-heading{display:grid;grid-template-columns:30px minmax(0,1fr);gap:9px}
-.ww-itinerary-stop-heading h3{margin:2px 0 6px;overflow-wrap:anywhere}
-.ww-itinerary-index{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:#e4f1eb;color:#174f4d;font-weight:800}
-.ww-itinerary-stop-place{display:grid;gap:6px;margin-top:8px}
-.ww-itinerary-stop-place label{display:grid;gap:4px;min-width:0}
-.ww-itinerary-stop-place select{width:100%;min-width:0}
-.ww-itinerary-map-pane{position:sticky;top:16px;min-width:0}
-.ww-itinerary-map,.ww-itinerary-map-empty{border:1px solid var(--ww-line);border-radius:14px;height:clamp(270px,54vh,530px);overflow:hidden}
-.ww-itinerary-map-empty{box-sizing:border-box;display:grid;place-content:center;justify-items:center;align-content:center;text-align:center;background:#eff5f0;padding:20px}
+.ww-itinerary-workspace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+.ww-itinerary-list-pane,.ww-itinerary-map-pane{display:flex;flex-direction:column;min-width:0;height:clamp(350px,57vh,510px);border:1px solid var(--ww-line);border-radius:14px;overflow:hidden;background:#fff}
+.ww-itinerary-pane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:8px 14px;border-bottom:1px solid var(--ww-line);background:#f4f7f2;color:var(--ww-dark)}
+.ww-itinerary-pane-title h3,.ww-itinerary-pane-title span{margin:0}
+.ww-itinerary-pane-title span{font-size:12px;color:var(--ww-muted)}
+.ww-itinerary-stops{list-style:none;margin:0;padding:0;min-width:0;min-height:0;overflow:auto}
+.ww-itinerary-stops>li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:start;min-width:0;padding:9px 9px 9px 12px;border-bottom:1px solid var(--ww-line)}
+.ww-itinerary-stops>li:last-child{border-bottom:0}
+.ww-itinerary-stops>li.ww-active-itinerary-stop{background:#eff7f3;box-shadow:inset 3px 0 #6faaa3}
+.ww-itinerary-index{width:26px;height:26px;margin-top:6px;display:grid;place-items:center;border-radius:50%;background:#e4f1eb;color:#174f4d;font-weight:800;font-size:12px}
+.ww-itinerary-stops:focus-visible{outline:2px solid var(--ww-teal);outline-offset:-2px}
+.ww-trip-stop-copy{padding-top:4px}
+.ww-trip-stop-copy h3{margin:0 0 3px;overflow-wrap:anywhere;line-height:1.35}
+.ww-trip-stop-copy p,.ww-itinerary-empty{margin:0;color:var(--ww-muted);font-size:13px}
+.ww-itinerary-empty{padding:14px}
+.ww-itinerary-map,.ww-itinerary-map-empty{flex:1 1 auto;min-height:0;width:100%}
+.ww-itinerary-map-empty{display:grid;place-content:center;justify-items:center;align-content:center;text-align:center;background:#eff5f0;padding:20px}
 .ww-itinerary-map-empty svg{font-size:2rem;color:#226865}
+.ww-itinerary-map-pane>.ww-small{margin:0;padding:5px 10px;font-size:12px}
 .ww-itinerary-pin{display:grid!important;place-items:center;border-radius:50%;background:#256864;color:white;border:2px solid white;box-shadow:0 2px 5px #203b3a55;font-weight:800;box-sizing:border-box}
 .ww-itinerary-pin-active{background:#9e512e;outline:2px solid #9e512e}
-.ww-itinerary-calendar-detail,.ww-itinerary-plan-detail{margin-bottom:14px}
+.ww-itinerary-plan-detail{margin-bottom:14px}
 .ww-itinerary-calendar-detail>.ww-pip-calendar{margin-top:10px}
 @media(max-width:700px){
- .ww-itinerary-view-toggle{display:flex;gap:8px;margin:0 0 12px}
- .ww-itinerary-view-toggle button{min-height:42px;padding:6px 15px;border:1px solid var(--ww-line);border-radius:9px;background:#fff;color:#226865;font-weight:700}
- .ww-itinerary-view-toggle button[aria-pressed=true]{background:#226865;color:white;border-color:#226865}
+ .ww-itinerary-view-toggle{display:flex;gap:8px}
  .ww-itinerary-workspace{display:block}
- .ww-itinerary-show-list .ww-itinerary-map-pane,.ww-itinerary-show-map .ww-itinerary-stops{display:none}
- .ww-itinerary-map-pane{position:static}
+ .ww-itinerary-show-list .ww-itinerary-map-pane,.ww-itinerary-show-map .ww-itinerary-list-pane{display:none}
+ .ww-itinerary-list-pane{height:auto}
+ .ww-itinerary-stops{overflow:visible}
+ .ww-itinerary-map-pane{height:clamp(315px,50vh,450px)}
 }

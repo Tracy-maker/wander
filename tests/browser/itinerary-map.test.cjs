@@ -26,8 +26,12 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
   for(const id of ['manual','pip']){
    await page.goto(base+'/trip/pip/'+id);
    await page.getByRole('heading',{name:'No stops pinned yet'}).waitFor();
-   await page.getByRole('combobox',{name:'Map location for stop 1'}).selectOption('park');
-   await page.getByRole('combobox',{name:'Map location for stop 2'}).selectOption('cafe');
+   for(const [title,place] of [['Go for a walk','park'],['Find lunch','cafe']]){
+    await page.getByLabel('Options for '+title,{exact:true}).click();
+    await page.getByRole('button',{name:'Edit stop',exact:true}).click();
+    await page.getByRole('combobox',{name:'Map location'}).selectOption(place);
+    await page.getByRole('button',{name:'Save stop',exact:true}).click();
+   }
    const pins=page.locator('.ww-itinerary-pin');
    await pins.nth(1).waitFor();
    assert.equal(await pins.count(),2);
@@ -35,7 +39,7 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
    await page.getByRole('status').filter({hasText:'Stop 1: Royal Park'}).waitFor();
    const map=await page.locator('.ww-itinerary-map').boundingBox(), list=await page.getByRole('list',{name:'Stops for this day'}).boundingBox();
    assert.ok(map.x>list.x+list.width);
-   await page.getByRole('button',{name:'Day 2 · 2027-04-11'}).click();
+   await page.getByRole('button',{name:'Next day',exact:true}).click();
    await page.getByRole('heading',{name:'No stops pinned yet'}).waitFor();
    assert.equal(await pins.count(),0);
   }
