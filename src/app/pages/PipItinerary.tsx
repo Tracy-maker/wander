@@ -7,7 +7,7 @@ import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary} from '.
 import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTripStops,reorderTripStop} from '../../utils/itineraryEditor.mjs';
 import {useTrip} from '../components/TripContext';
 import ItineraryDayMap from '../components/ItineraryDayMap';
-import {BudgetForm,MoveStopsForm,StopForm} from '../components/ItineraryControls';
+import {BudgetForm,MoveStopsForm,StopForm,TravelNotesForm} from '../components/ItineraryControls';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import {normalizeEventCity} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -113,7 +113,7 @@ function ItineraryWorkspace({id}: {id: string}){
   const next=plan?.days[index];
   if(next)openDay(next.id);
  }
- function update(patch: ItineraryPatch,feedback?: string){
+ function update(patch: ItineraryPatch,feedback?: string,inline=false){
   if(!plan)return;
   try{
    const next=preview?{...plan,...validateEditableItinerary({...plan,...(typeof patch==='function'?patch(plan):patch)})}
@@ -122,7 +122,7 @@ function ItineraryWorkspace({id}: {id: string}){
    setError('');
    if(feedback){setMessage(feedback);setDownloadNote('');}
    return next;
-  }catch(e){setError(e instanceof Error?e.message:'Could not update this trip.');}
+  }catch(e){if(inline)throw e;setError(e instanceof Error?e.message:'Could not update this trip.');}
  }
  function changeDays(transform: (days: EditableDay[])=>EditableDay[],feedback: string,nextFocus?: (next: SavedItinerary)=>string){
   const next=update(old=>({days:transform(old.days)}),feedback);
@@ -297,16 +297,10 @@ function ItineraryWorkspace({id}: {id: string}){
    <div className="ww-chips">{plans.map(p=><button type="button" key={p.id} aria-pressed={p.id===id} onClick={()=>navigate('/trip/pip/'+encodeURIComponent(p.id))}>{p.name||p.destination}</button>)}</div>
    <label>Plan name <input value={plan.name} maxLength={100} onChange={event=>update({name:event.target.value})}/><small>A nickname only. It does not change the trip destination.</small></label>
    <label>Start date <input type="date" value={plan.startDate} onChange={event=>{if(event.target.value)update({startDate:event.target.value},'Start date updated.');}}/></label>
-   <BudgetForm budget={plan.budget} currency={plan.currency} onSave={budget=>update({budget},'Planned budget updated.')}/>
+   <BudgetForm key={id+'-budget'} budget={plan.budget} currency={plan.currency} preview={preview} onSave={budget=>{update({budget},undefined,true);}}/>
    {hasPlanEstimates&&<p className="ww-small">Estimated costs: {money(totals.estimated)}. {plan.budget>0&&<>{totals.unknown?'Budget after known estimates':'Budget after estimates'}: {money(totals.remaining)}.</>}</p>}
-   <form key={id} className="ww-trip-inline ww-trip-form" aria-label="Travel notes" onSubmit={event=>{
-    event.preventDefault();const fields=new FormData(event.currentTarget);
-    update({accommodation:String(fields.get('accommodation')||'').trim(),transport:String(fields.get('transport')||'').trim()},'Travel notes saved.');
-   }}>
-    <label>Staying near (optional) <input name="accommodation" maxLength={200} defaultValue={plan.accommodation||''} placeholder="e.g. Near Tokyo Station"/></label>
-    <label>Transport (optional) <input name="transport" maxLength={100} defaultValue={plan.transport||''} placeholder="e.g. Flight to Tokyo, then metro"/></label>
-    <div className="ww-trip-actions"><button type="submit">Save travel notes</button></div>
-   </form>
+   <TravelNotesForm key={id+'-notes'} accommodation={plan.accommodation} transport={plan.transport} preview={preview}
+    onSave={notes=>{update(notes,undefined,true);}}/>
    <div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={removePlan}>Delete plan</button></div>
   </details>
  </div></main>;

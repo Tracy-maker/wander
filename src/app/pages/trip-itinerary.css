@@ -64,3 +64,5 @@
 .ww-trip-day-ledger{margin:2px 0 0;font-size:13px}.ww-trip-day-ledger a{text-underline-offset:2px}
 
 .ww-itinerary-backbar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:12px}.ww-itinerary-backbar a{min-height:44px;display:inline-flex;align-items:center}.ww-itinerary-backbar .ww-link-button{font-size:.9rem}
+
+.ww-save-form-status{color:#226152;font-weight:700}.ww-save-form-error{color:#8e3429;font-weight:650}.ww-save-form-status:empty{display:none}
