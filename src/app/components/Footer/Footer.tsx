@@ -1,23 +1,35 @@
-import React from 'react';
 import {Link} from 'react-router-dom';
-import '../../../wander.css';
+import {releaseVersion} from '../../release';
+import './footer.css';
 
 export default function Footer(){
- return <footer className="ww-footer ww-footer-redesign"><div className="ww-shell ww-footer-content">
-  <div className="ww-footer-main">
-   <div className="ww-footer-brand">
-    <strong>✦ WanderWhiz</strong>
-    <p>A little travel planner, in beta.</p>
+ return <footer className="ww-footer ww-site-footer">
+  <div className="ww-shell">
+   <div className="ww-site-footer-main">
+    <div className="ww-site-footer-brand">
+     <strong><span aria-hidden="true">✦ </span>WanderWhiz</strong>
+     <p>Plan your days and keep track of what you spend.</p>
+    </div>
+    <nav aria-label="Travel tools">
+     <strong aria-hidden="true">Travel tools</strong>
+     <Link to="/attractions">Explore</Link>
+     <Link to="/trip">My Trip</Link>
+    </nav>
+    <nav aria-label="Help and policies">
+     <strong aria-hidden="true">Help &amp; policies</strong>
+     <Link to="/help">Quick start</Link>
+     <Link to="/privacy">Data Privacy Notice</Link>
+     <a href="https://github.com/Tracy-maker/wander/blob/main/SECURITY.md">Report a security issue</a>
+    </nav>
    </div>
-   <nav aria-label="Footer navigation" className="ww-footer-sources">
-    <Link to="/attractions">Explore</Link><Link to="/trip">My Trip</Link><Link to="/help">Quick start</Link>
-   </nav>
+   <div className="ww-site-footer-meta">
+    <p>© 2026 WanderWhiz. All rights reserved.</p>
+    <div className="ww-site-footer-credits">
+     <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather: Open-Meteo</a>
+     <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
+    </div>
+    <span className="ww-site-footer-version">v{releaseVersion}</span>
+   </div>
   </div>
-  <div className="ww-footer-bottom">
-   <nav aria-label="Privacy and security" className="ww-footer-sources">
-    <Link to="/privacy">Data Privacy Notice</Link><a href="https://github.com/Tracy-maker/wander/blob/main/SECURITY.md">Report a security issue</a>
-   </nav>
-   <div className="ww-footer-sources"><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather: Open-Meteo</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
-  </div>
- </div></footer>;
+ </footer>;
 }
