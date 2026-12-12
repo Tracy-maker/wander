@@ -131,7 +131,7 @@ export default function TripPlanner(){
  <section id="trip-plans" aria-labelledby="trip-plans-title" tabIndex={-1} hidden={active!=='plans'}>
   <section className="ww-trip-choices ww-trip-start" aria-label="Ways to plan your trip">
    <div className="ww-trip-start-copy"><h2 id="trip-plans-title">{itineraries.length?'Your itineraries':'Plan your first trip'}</h2><p>{itineraries.length?'Open an existing itinerary or start a new one without changing the old ones.':'Start with a blank itinerary, or ask Pip for ideas.'}</p></div>
-   <div><Link to="/trip#trip-starter" className="ww-link-button">Create a trip</Link><button type="button" className="ww-secondary" onClick={()=>window.dispatchEvent(new CustomEvent('pip-open'))}>Ask Pip to plan</button>{tripSyncEnabled&&<Link to="/trip#trip-sync" className="ww-trip-sync-link">Email sign-in &amp; sync</Link>}</div>
+   <div><Link to="/trip#trip-starter" className="ww-link-button">Create a trip</Link><button type="button" className="ww-secondary" onClick={()=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip'}}))}>Ask Pip to plan</button>{tripSyncEnabled&&<Link to="/trip#trip-sync" className="ww-trip-sync-link">Email sign-in &amp; sync</Link>}</div>
   </section>
   {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate}/>}
   <StarterTrip currency={currencyReady?currency:''}/>

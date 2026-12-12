@@ -333,7 +333,7 @@ test('Quick Start offers a direct tool guide without starting the trail',async()
  }finally{await browser.close();}
 });
 
-test('My Trip exposes both planning choices without sending a Pip request',async()=>{
+test('My Trip opens Pip directly into planning without an extra send',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -343,12 +343,21 @@ test('My Trip exposes both planning choices without sending a Pip request',async
   await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
   await page.getByRole('button',{name:'Ask Pip to plan'}).click();
   const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
-  await pip.getByRole('textbox',{name:'Ask Pip'}).waitFor();
+  const input=pip.getByRole('textbox',{name:'Ask Pip'});
+  await pip.getByText(/Where would you like to go, and for how many days/).waitFor();
+  assert.equal(await input.inputValue(),'');
+  assert.equal(requests,0);
+  await page.route('**/api/travel-agent',route=>route.fulfill({json:{answer:'I can help with that Brisbane itinerary.'}}));
+  await input.fill('Brisbane for four days');
+  const [request]=await Promise.all([page.waitForRequest(r=>r.url().includes('/api/travel-agent')),pip.getByRole('button',{name:'Send',exact:true}).click()]);
+  assert.equal(request.postDataJSON().question,'Brisbane for four days');
+  assert.ok(request.postDataJSON().history.some(turn=>turn.content==='Help me plan a trip.'));
+  await pip.getByText('I can help with that Brisbane itinerary.').waitFor();
   await pip.getByRole('button',{name:'Minimise Pip'}).click();
   await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Budget & spending',exact:true}).click();
   await page.getByRole('region',{name:'Spending tracker'}).getByText(/all recorded expenses/).waitFor();
   await page.getByText('Record what you paid, even without an itinerary.',{exact:true}).waitFor();
-  assert.equal(requests,0);
+  assert.equal(requests,1);
  }finally{await browser.close();}
 });
 
