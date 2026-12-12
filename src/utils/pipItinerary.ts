@@ -46,6 +46,29 @@ export const itineraryKey='wander.pip.itineraries.v1';
 export const itinerariesChanged='wander:itineraries-changed';
 export const MAX_TRIP_DAYS=180;
 export const DEVICE_TRIP_LIMIT=12;
+export class DeviceTripLimitError extends Error {
+ readonly count: number;
+ constructor(count: number) {
+  super('This device has reached its '+DEVICE_TRIP_LIMIT+' saved-trip limit. Your existing trips are unchanged.');
+  this.count=count;
+ }
+}
+export function fullDeviceTripStorage(storage?: ReadStorage): DeviceTripLimitError | null {
+ const count=readItineraries(storage).length;
+ return count>=DEVICE_TRIP_LIMIT?new DeviceTripLimitError(count):null;
+}
+export function pipTripLimitMessage({count}:DeviceTripLimitError,{draft=false,chinese=false}={}){
+ if(chinese)return '这台设备已保存 '+count+' 趟行程。请先到 My Trip 删除一趟，再'+(draft?'保存这份草稿。草稿仍在。':'规划新行程。');
+ return 'You already have '+count+' saved trips on this device. Delete one in My Trip before '+(draft?'saving this draft. Your draft is still here.':'planning a new trip.');
+}
+
+// Keep the browser’s capacity check aligned with the server’s plan intent.
+export function isPipTripCreationRequest(text:string){
+ const q=text.trim();
+ // Suggestions about a saved trip or destination are not new trip plans.
+ const advice=/^(?:(?:please|can you|could you|would you)\s+)*(?:(?:suggest|give me)\s+(?:some |a few |good |the best )?(?:places|things|restaurants|activities|tips|ideas|recommendations|advice)\b|make\s+(?:changes|edits|updates|adjustments)\b)/iu.test(q);
+ return !advice&&/^(?:(?:please|can you|could you|would you|i want you to|i['’]d like you to)\s+)*(?:plan|make|draft|create|build|suggest|give me|put together|generate|help me (?:plan|make|create)).{0,75}\b(?:trip|itinerary|travel plan)\b|^(?:(?:请|帮我|麻烦(?:你)?|能不能|可以帮我|我想让你)\s*)*(?:规划|安排|做|制定|设计|生成|列).{0,30}(?:行程|旅行|旅游)/iu.test(q);
+}
 export const MAX_DAY_STOPS=60;
 export const MAX_TRIP_STOPS=400;
 
@@ -137,7 +160,8 @@ function writeItineraries(storage: WriteStorage,rows: unknown[]){
 }
 export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | EditableItinerary,{allowConfirmedPlaces=false}={}): SavedItinerary {
  const rows=storedRows(storage);
- if(readableRows(rows).length>=DEVICE_TRIP_LIMIT)throw Error('This device has reached its '+DEVICE_TRIP_LIMIT+' saved-trip limit. Your existing trips are unchanged.');
+ const count=readableRows(rows).length;
+ if(count>=DEVICE_TRIP_LIMIT)throw new DeviceTripLimitError(count);
  const strictDraft=draft.source==='manual'?draft:validateItinerary(draft,{allowConfirmedPlaces});
  const {conversation: _privateConversation,...clean}=validateEditableItinerary(strictDraft,{allowConfirmedPlaces});
  const plan={...clean,id:newItineraryItemId(),createdAt:new Date().toISOString()};

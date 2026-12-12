@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {useNavigate} from 'react-router-dom';
-import {buildStarterItinerary,formatTripCity,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary} from '../../../utils/pipItinerary.mjs';
+import {Link,useNavigate} from 'react-router-dom';
+import {buildStarterItinerary,DeviceTripLimitError,formatTripCity,localDate,MAX_TRIP_DAYS,pipTripLimitMessage,saveItinerary,tripDate,validDate,validateEditableItinerary} from '../../../utils/pipItinerary.mjs';
 import type {EditableItinerary} from '../../../utils/pipItinerary.mjs';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity} from '../../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../../utils/tripCurrency.mjs';
@@ -21,7 +21,7 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
  const [city,setCity]=useState(()=>formatTripCity(initialCity)),[start,setStart]=useState(localDate),[end,setEnd]=useState('');
  const [days,setDays]=useState(initialDays||0),[mode,setMode]=useState<Budget>('later');
  const [code,setCode]=useState(''),[amount,setAmount]=useState(''),[favorite,setFavorite]=useState('');
- const [error,setError]=useState(''),[review,setReview]=useState<EditableItinerary|null>(null);
+ const [error,setError]=useState<string | DeviceTripLimitError>(''),[review,setReview]=useState<EditableItinerary|null>(null);
  const questionHeading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{questionHeading.current?.focus({preventScroll:true});questionHeading.current?.scrollIntoView({block:'nearest'});},[step]);
  const cityMatch=exactDestinationCity(city);
@@ -52,7 +52,7 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
   if(!review)return;
   let saved;
   try{saved=saveItinerary(window.localStorage,review,{allowConfirmedPlaces:true});}
-  catch(e){setError(e instanceof Error?e.message:'That draft could not be saved.');return;}
+  catch(e){setError(e instanceof DeviceTripLimitError?e:e instanceof Error?e.message:'That draft could not be saved.');return;}
   countUsage('pip_plan_saved');
   onSave();navigate('/trip/pip/'+encodeURIComponent(saved.id));
  }
@@ -104,7 +104,7 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
    {review.days[0].items.length?<p>Day 1: {review.days[0].items[0].title}{review.days.length>1?' · Add more stops in My Trip.':''}</p>:<p>These days are open. You can add stops in My Trip.</p>}
    <button type="button" onClick={save}>Save to My Trip</button>
   </>}
-  {error&&<p role="alert">{error}</p>}
+  {error&&<p role="alert">{typeof error==='string'?error:<>{pipTripLimitMessage(error,{draft:true})} <Link to="/trip#trip-plans" target="_blank" rel="noopener">Manage trips in My Trip (new tab)</Link></>}</p>}
   <div className="pip-quick">
    {step!=='departure'&&<button type="button" onClick={()=>go(({destination:'departure',start:initialCity?'departure':'destination',days:'start',end:'days',budget:'days',currency:'budget',amount:'currency',favorite:mode==='amount'?'amount':'budget',review:favorites(mode).length?'favorite':mode==='amount'?'amount':'budget'} as Record<string,Step>)[step])}>Back</button>}
    <button type="button" onClick={onClose}>Cancel trip planning</button>

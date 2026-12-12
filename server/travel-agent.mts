@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {validateItinerary} from '../src/utils/pipItinerary.mjs';
+import {isPipTripCreationRequest,validateItinerary} from '../src/utils/pipItinerary.mjs';
 import {coordinate} from '../src/utils/mapData.mjs';
 import {WORLD_CITIES,clock,solarPosition,solarAltitude,daylight} from '../src/utils/worldTime.mjs';
 import {normalizeWeather,packingTips,describeWeather} from '../src/utils/weatherData.mjs';
@@ -85,7 +85,6 @@ export function selectTravelTools(question: unknown){
  const time=/\b(what time|local time|current time|time zone|sunrise|sunset|daylight)\b|几点|当地时间|时区|日出|日落/i.test(q);
  return tools.filter(t=>t.function.name==='get_city_time'?time:weather);
 }
-const explicitPlan=(q:string)=>/^(?:(?:please|can you|could you|would you)\s+)*(?:plan|make|draft|create|build|suggest|give me|put together|generate|help me (?:plan|make|create)).{0,75}\b(?:trip|itinerary|travel plan)\b|^(?:请|帮我|麻烦|能不能|可以帮我)?\s*(?:规划|安排|做|制定|设计|生成|列).{0,30}(?:行程|旅行|旅游)/iu.test(q);
 const cityOrPreferences=(q:string)=>q.length<=160&&!/\?|？|^(?:what|which|when|where|who|why|how|can|could|is|are|do|does|will|tell me|explain|describe)\b/iu.test(q);
 const isPlanClarification=(q:string)=>/[?？]/u.test(q)&&/\b(?:destination|city|days|duration|budget|currency|interests|preferences|dates)\b|目的地|城市|几天|预算|币种|兴趣|哪天/u.test(q.toLowerCase());
 const wantsLiveListing=(q:string)=>/\b(?:open (?:right )?(?:now|today|tonight)|(?:current|live|today'?s?) (?:ticket|admission) prices?|(?:current|live) availability|(?:events|concerts) (?:today|tonight|this evening)|sold out (?:now|today))\b|现在营业|今天开门|现在还有票|今晚(?:的)?(?:活动|演出)|实时票价/iu.test(q);
@@ -115,9 +114,9 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
  const {question,location,history:prior=[]}=validateRequest(input);
  const production=!handlers&&!toolDefinitions;
  const chinese=chosenLocale(question);
- const requestedPlan=explicitPlan(question);
+ const requestedPlan=isPipTripCreationRequest(question);
  const last=prior.at(-1);
- const earlierRequest=prior.slice(0,-1).reverse().find(turn=>turn.role==='user'&&explicitPlan(turn.content));
+ const earlierRequest=prior.slice(0,-1).reverse().find(turn=>turn.role==='user'&&isPipTripCreationRequest(turn.content));
  const planClarification=Boolean(earlierRequest&&last?.role==='assistant'&&isPlanClarification(last.content)&&cityOrPreferences(question));
  const planAllowed=requestedPlan||planClarification;
  const verifiedClock=production?directClock(question,new Date(),{allowDevice:false}):null;
