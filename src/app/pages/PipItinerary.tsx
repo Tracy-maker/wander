@@ -265,7 +265,7 @@ function ItineraryWorkspace({id}: {id: string}){
      <button type="button" className="ww-secondary" onClick={cancelEditor}>Cancel</button>
     </div>
    </div>}
-   <ItineraryDayMap key={active.id} items={active.items} emptyAction={exploreAction(mapCity?'Find places in '+mapCity.name:'Choose a city to find places')}>
+   <ItineraryDayMap key={active.id} items={active.items} city={mapCity} emptyAction={exploreAction(mapCity?'Find places in '+mapCity.name:'Choose a city to find places')}>
     {(stop,showOnMap)=> <>
      <div className="ww-trip-stop-copy">
       <h3>{stop.title}</h3>
