@@ -12,7 +12,7 @@ import './itineraryDayMap.css';
 type Stop = {id: string; index: number; point: LatLngTuple; title: string};
 type View = 'list' | 'map';
 
-function DayViewport({ stops, selectedPoint, view }: {stops: Stop[]; selectedPoint?: LatLngTuple; view: View}) {
+function DayViewport({ stops, selectedPoint, view, center }: {stops: Stop[]; selectedPoint?: LatLngTuple; view: View; center: LatLngTuple}) {
   const map = useMap();
   useEffect(() => {
     const container = map.getContainer();
@@ -23,9 +23,10 @@ function DayViewport({ stops, selectedPoint, view }: {stops: Stop[]; selectedPoi
   }, [map]);
   useEffect(() => {
     map.invalidateSize({ pan: false });
-    if (stops.length === 1) map.setView(stops[0].point, 15, { animate: false });
+    if (!stops.length) map.setView(center, 12, { animate: false });
+    else if (stops.length === 1) map.setView(stops[0].point, 15, { animate: false });
     else map.fitBounds(stops.map(stop => stop.point), { padding: [35, 35], maxZoom: 16, animate: false });
-  }, [map, stops, view]);
+  }, [map, stops, view, center]);
   useEffect(() => {
     if (selectedPoint && map.getSize().x && !map.getBounds().pad(-.12).contains(selectedPoint)) {
       map.panTo(selectedPoint, { animate: false });
@@ -34,14 +35,14 @@ function DayViewport({ stops, selectedPoint, view }: {stops: Stop[]; selectedPoi
   return null;
 }
 
-function MapPanel({ stops, selected, onSelect, view }: {stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View}) {
+function MapPanel({ stops, selected, onSelect, view, center }: {stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
   const [tileError, setTileError] = useState(false);
   const segments = stops.slice(1).flatMap((stop, n) => stops[n].index + 1 === stop.index
     ? [[stops[n].point, stop.point]] : []);
   return <>
     {tileError && <p className="ww-small" role="status">The basemap could not load. Your stops are still listed.</p>}
-    <MapContainer className="ww-itinerary-map" center={stops[0].point} zoom={14} scrollWheelZoom={false}>
-      <DayViewport stops={stops} selectedPoint={stops.find(stop => stop.id === selected)?.point} view={view} />
+    <MapContainer className="ww-itinerary-map" center={center} zoom={stops.length?14:12} scrollWheelZoom={false}>
+      <DayViewport center={center} stops={stops} selectedPoint={stops.find(stop => stop.id === selected)?.point} view={view} />
       <TileLayer url={process.env.REACT_APP_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'}
         attribution={process.env.REACT_APP_MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}
         eventHandlers={{ tileerror: () => setTileError(true), tileload: () => setTileError(false) }} maxZoom={19} />
@@ -60,8 +61,9 @@ function MapPanel({ stops, selected, onSelect, view }: {stops: Stop[]; selected:
   </>;
 }
 
-export default function ItineraryDayMap({items,children}: {
+export default function ItineraryDayMap({items,children,city}: {
  items: EditableActivity[];
+ city?: {name:string;lat:number;lng:number}|null;
  children: (item: EditableActivity, showOnMap: () => void) => ReactNode;
 }){
  const [selected,setSelected]=useState<string|null>(null);
@@ -77,6 +79,11 @@ export default function ItineraryDayMap({items,children}: {
   const point=coordinate(item.place?.latitude,item.place?.longitude);
   return point?[{id:item.id,index,point:[point.lat,point.lng],title:item.place?.name??item.title}]:[];
  }),[items]);
+ const lat=city?.lat,lng=city?.lng;
+ const fallbackCenter=useMemo<LatLngTuple|null>(()=>{
+  const point=coordinate(lat,lng);return point?[point.lat,point.lng]:null;
+ },[lat,lng]);
+ const center=stops[0]?.point??fallbackCenter;
  const selectedStop=stops.find(stop=>stop.id===selected);
  function selectStop(id: string){
   setSelected(id);
@@ -108,8 +115,10 @@ export default function ItineraryDayMap({items,children}: {
    </section>
    <section className="ww-itinerary-map-pane" aria-label="Map of this day's confirmed stops">
     <div className="ww-itinerary-pane-title"><h3>Map</h3><span>{stops.length} pinned</span></div>
-    {!mobile||view==='map'?stops.length>0?<MapPanel stops={stops} selected={selected} onSelect={selectStop} view={view}/>:
-     <div className="ww-itinerary-map-empty"><FiMapPin aria-hidden="true"/><h3>No stops pinned yet</h3><p>Choose one of your saved places when adding or editing a stop. Other stops stay in the schedule.</p></div>:null}
+    {(!mobile||view==='map')&&(center?<><MapPanel center={center} stops={stops} selected={selected} onSelect={selectStop} view={view}/>
+     {!stops.length&&<div className="ww-itinerary-unpinned-note"><h4>No stops pinned yet</h4><p>Showing the {city?.name} city map. Your unpinned stops stay in the schedule.</p></div>}
+    </>:<div className="ww-itinerary-map-empty"><FiMapPin aria-hidden="true"/><h3>No stops pinned yet</h3>
+     <p>Choose a destination city to see its map. Unpinned stops stay in your schedule.</p></div>)}
     {selectedStop&&<p className="ww-small ww-itinerary-selected-stop" role="status">Stop {selectedStop.index+1}: {selectedStop.title}</p>}
    </section>
   </div>

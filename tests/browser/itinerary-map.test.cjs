@@ -42,6 +42,10 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
    await page.getByRole('button',{name:'Next day',exact:true}).click();
    await page.getByRole('heading',{name:'No stops pinned yet'}).waitFor();
    assert.equal(await pins.count(),0);
+   const mapPane=page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true});
+   await mapPane.locator('.leaflet-tile-loaded').first().waitFor();
+   await mapPane.getByText(/Showing the Melbourne city map/).waitFor();
+   assert.equal(await mapPane.locator('.leaflet-overlay-pane path').count(),0);
   }
   await page.setViewportSize({width:390,height:844});
   await page.goto(base+'/trip/pip/manual');
@@ -53,5 +57,10 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.getByRole('button',{name:'List',exact:true}).click();
   await page.getByRole('list',{name:'Stops for this day'}).waitFor();
+  await page.getByRole('button',{name:'Next day',exact:true}).click();
+  await page.getByRole('button',{name:'Map',exact:true}).click();
+  await page.locator('.leaflet-tile-loaded').first().waitFor();
+  await page.getByText(/Showing the Melbourne city map/).waitFor();
+  assert.equal(await page.locator('.ww-itinerary-pin').count(),0);
  }finally{await browser.close();}
 });

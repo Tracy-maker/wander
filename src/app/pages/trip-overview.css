@@ -20,3 +20,22 @@
 .ww-trip-sync-anchor .ww-trip-panel{padding:14px 16px}
 
 .ww-trip-overview .ww-trip-start{display:flex;align-items:center;justify-content:space-between;gap:12px 22px;flex-wrap:wrap;padding:clamp(14px,3vw,22px);border:1px solid #cee1d6;border-radius:16px;background:#eef5ee;margin-bottom:16px}.ww-trip-start-copy h2{color:var(--ww-dark);font-size:clamp(17px,2vw,21px);font-weight:750;margin:0 0 4px}.ww-trip-overview .ww-trip-start .ww-trip-start-copy{display:block;min-width:0}.ww-trip-start-copy p{margin:0}.ww-trip-start .ww-link-button{white-space:nowrap}
+
+.ww-trip-start-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ww-trip-overview .ww-trip-start-grid .ww-trip-start{display:grid;align-content:space-between;gap:10px;margin:0}
+.ww-trip-start-copy h2{display:flex;align-items:center;gap:7px}
+.ww-trip-start-copy svg{flex:none;color:var(--ww-teal)}
+.ww-trip-overview .ww-trip-log-start{background:#fffdf5;border-color:#e5dfc9}
+.ww-trip-overview #trip-log{scroll-margin-top:98px}
+.ww-favorite-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ww-favorite-filters label{display:grid;min-width:0;gap:4px;font-size:12px;color:var(--ww-muted)}
+.ww-favorite-filters select{display:block;width:100%;min-height:44px}
+.ww-favorite-city-group{min-width:0;display:grid;gap:7px}
+.ww-favorite-city-head{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:6px 0;border-bottom:1px solid var(--ww-line)}
+.ww-favorite-city-head h4{margin:0;overflow-wrap:anywhere;font-weight:700}
+.ww-favorite-city-head span{flex:none;min-width:24px;padding:1px 5px;border-radius:99px;background:#edf3ed;text-align:center;color:var(--ww-muted);font-size:12px}
+.ww-favorite-card h5{margin:0;color:var(--ww-ink);font-size:16px;line-height:1.35;font-weight:650}
+@media(max-width:570px){.ww-trip-start-grid{grid-template-columns:minmax(0,1fr)}}
+
+.ww-favorite-country{display:grid;gap:7px;min-width:0;margin-top:4px}
+.ww-favorite-country-title{padding:6px 9px;border-radius:8px;background:#edf3ed;color:var(--ww-dark);overflow-wrap:anywhere}
