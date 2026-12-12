@@ -50,7 +50,7 @@ test('My Trip opens Plans by default and keeps plans, favorites and money indepe
  await plans.click();
  await starters.getByRole('link',{name:'Make a trip',exact:true}).click();
  const form=p.getByRole('form',{name:'Create a starter itinerary'});
- await form.getByLabel('Destination',{exact:true}).fill('Draft-only destination');
+ await form.getByLabel('Destination',{exact:true}).fill('new york');
  await starters.getByRole('button',{name:'Ask Pip to plan',exact:true}).click();
  const pip=p.getByRole('complementary',{name:'Pip travel assistant'});
  await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
@@ -65,7 +65,7 @@ test('My Trip opens Plans by default and keeps plans, favorites and money indepe
  await p.getByRole('form',{name:'Log an expense'}).waitFor();
  await p.goBack();await p.waitForURL('**/trip#trip-spending');
  await p.goBack();await p.waitForURL('**/trip#trip-starter');
- assert.equal(await form.getByLabel('Destination',{exact:true}).inputValue(),'Draft-only destination');
+ assert.equal(await form.getByLabel('Destination',{exact:true}).inputValue(),'New York');
  await p.goForward();await p.waitForURL('**/trip#trip-spending');
  assert.equal(await spending.getAttribute('aria-current'),'page');
  await p.goto(base+'/trip#trip-favorites');await favorites.getByRole('heading',{name:'Ottawa gallery'}).waitFor();
