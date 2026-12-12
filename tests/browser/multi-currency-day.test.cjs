@@ -26,9 +26,15 @@ test('a Melbourne to Bali travel day asks again for each payment and keeps both 
   await calendar.getByRole('button',{name:'Spending on 2028-04-12',exact:true}).click();
   await dialog.waitFor();
   assert.match(await dialog.innerText(),/Melbourne \(AUD\).*Bali \(IDR\)/s);
-  await dialog.getByRole('button',{name:'Got it',exact:true}).click();
-  assert.equal(await paid.inputValue(),'');
-  assert.equal(await form.getByRole('button',{name:'Add expense',exact:true}).isDisabled(),true);
+  if(width===390){
+   await dialog.getByRole('button',{name:'AUD · Melbourne',exact:true}).click();
+   assert.equal(await paid.inputValue(),'AUD');
+   assert.equal(await tracker.inputValue(),'AUD');
+  }else{
+   await dialog.getByRole('button',{name:'Choose later',exact:true}).click();
+   assert.equal(await paid.inputValue(),'');
+   assert.equal(await form.getByRole('button',{name:'Add expense',exact:true}).isDisabled(),true);
+  }
   const category=form.getByLabel('Expense category',{exact:true}),kind=form.getByLabel('Expense type',{exact:true});
   await category.selectOption('Tickets');
   assert.equal(await kind.getByRole('option',{name:'Park admission',exact:true}).count(),1);

@@ -150,8 +150,11 @@ export default function TripPlanner(){
  {showCurrencyReminder&&<dialog className="ww-panel ww-spending-currency-reminder" ref={currencyDialog} aria-label="Travel-day currency reminder" onClose={dismissCurrencyReminder}>
   <h3>More than one currency on {day}</h3>
   <p>Your plans include {suggestions.map(item=>item.names.join(', ')+' ('+item.code+')').join(' and ')}. If you’ll need cash, check what to exchange before you travel.</p>
-  <p>Choose the currency you actually paid in for each expense.</p>
-  <button type="button" className="ww-secondary" onClick={()=>currencyDialog.current?.close()}>Got it</button>
+  <p>Which currency did you pay in for this expense?</p>
+  <div className="ww-trip-actions">{suggestions.map(row=><button key={row.code} type="button" onClick={()=>{
+   selectTracker(row.code);currencyDialog.current?.close();
+  }}>{row.code} · {row.names.join(', ')}</button>)}
+  <button type="button" className="ww-secondary" onClick={()=>currencyDialog.current?.close()}>Choose later</button></div>
  </dialog>}</div>
  <section className="ww-panel ww-trip-panel" aria-label="Spending tracker"><h2>Spending tracker</h2><p className="ww-small">Record what you paid, even without an itinerary.</p><p className="ww-small" role="status">{locationNote}</p><button type="button" className="ww-secondary" onClick={()=>{rememberTracker('');setCurrencyChoice(null);manual.current=false;setCurrencyReady(false);setTrip(t=>({...t,currencyManual:false}));setLocationNote('Finding your local currency…');setRefresh(v=>v+1);}}>◎ Use local currency</button><div className="ww-trip-form ww-spending-currency"><label>Show tracker in <select aria-label="Budget currency" value={trackerCurrency} onChange={e=>selectTracker(e.target.value)}><option value="" disabled>Choose currency</option>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div><h3 id="trip-log" tabIndex={-1} ref={logHeading}>Log spending</h3><form noValidate onSubmit={addExpense} className="ww-trip-form" aria-label="Log an expense"><label>Paid in <select aria-label="Expense currency" value={paidCurrency} onChange={event=>{
   setCurrencyChoice({date:day,code:event.target.value});rememberTracker(event.target.value);setMessage('');
