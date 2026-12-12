@@ -11,3 +11,11 @@
 .ww-privacy-preferences{margin-top:16px}
 .ww-privacy-preferences label{display:flex;align-items:flex-start;gap:10px;margin-top:12px;line-height:1.45}
 .ww-privacy-preferences input{flex:none;margin-top:3px}
+
+.ww-device-clear{margin-top:14px}
+.ww-device-clear button{min-height:44px}
+.ww-device-clear-confirm{margin-top:12px;padding:14px;border:1px solid #dfb9b5;border-radius:12px;background:#fff8f5}
+.ww-device-clear-confirm h3{margin:0 0 8px;color:var(--ww-dark);font-size:1.05em}
+.ww-device-clear-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ww-device-clear-danger{background:#8b342e;color:#fff;border:1px solid #8b342e;border-radius:8px;padding:8px 14px;font:inherit;font-weight:650}
+.ww-device-clear [role="status"],.ww-device-clear [role="alert"]{margin-top:10px}
