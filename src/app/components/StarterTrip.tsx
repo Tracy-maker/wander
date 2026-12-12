@@ -2,7 +2,7 @@ import {countUsage} from '../../utils/localUsage';
 import React,{useEffect,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
-import {buildStarterItinerary,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';
+import {buildStarterItinerary,formatTripCity,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity} from '../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
 
@@ -24,6 +24,7 @@ export default function StarterTrip({currency}: {currency: string}){
  },[location.hash,location.key]);
  const origin=typeof location.state?.fromPlan==='string'&&/^[a-zA-Z0-9:_-]{1,160}$/.test(location.state.fromPlan)?'/trip/pip/'+encodeURIComponent(location.state.fromPlan):'/trip#trip-plans';
  const {trip}=useTrip();
+ const [departureCity,setDepartureCity]=useState('');
  const [destination,setDestination]=useState(''),[error,setError]=useState(''),[days,setDays]=useState('2');
  const [startDate,setStartDate]=useState(localDate),[endDate,setEndDate]=useState(''),[custom,setCustom]=useState(false);
  const [budgetChoice,setBudgetChoice]=useState<BudgetChoice>('later'),[chosenCode,setChosenCode]=useState('');
@@ -60,7 +61,7 @@ export default function StarterTrip({currency}: {currency: string}){
    }
    if(custom&&!pickedDays)throw Error('Choose an end date on or after the start date.');
    const blank=buildStarterItinerary({
-    destination:fields.get('destination'),startDate:fields.get('start-date'),
+    destination:fields.get('destination'),departureCity:fields.get('departure-city'),startDate:fields.get('start-date'),
     days:pickedDays,currency:code,budget
    });
    const plan=validateEditableItinerary({...blank,days:blank.days.map(day=>({...day,items:places
@@ -76,7 +77,7 @@ export default function StarterTrip({currency}: {currency: string}){
   try{
    const saved=saveItinerary(window.localStorage,plan,{allowConfirmedPlaces:true});
    countUsage('manual_plan_created');
-   setReview(null);setDestination('');setChosenDays({});setChosenCode('');setBudgetChoice('later');setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
+   setReview(null);setDepartureCity('');setDestination('');setChosenDays({});setChosenCode('');setBudgetChoice('later');setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
    navigate('/trip/pip/'+encodeURIComponent(saved.id),{state:{justSavedTrip:saved.id}});
   }catch(e){setError((e as {message?: string}).message||'This plan could not be saved. Try again.');}
  }
@@ -84,7 +85,8 @@ export default function StarterTrip({currency}: {currency: string}){
   <h3 id="trip-starter-title" ref={title} tabIndex={-1}>Trip details</h3>
   <p>Pick a destination and dates, then review a plan in My Trip. No chat needed.</p>
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
-   <label>Destination <input name="destination" value={destination} onChange={event=>{setDestination(event.target.value);setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo"/></label>
+   <label>Departure city (optional) <input name="departure-city" value={departureCity} onChange={event=>setDepartureCity(event.target.value)} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne"/></label>
+   <label>Destination <input name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{setDestination(event.target.value);setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo"/></label>
    <label>Start date <input name="start-date" type="date" required value={startDate} onChange={event=>{const value=event.target.value;setStartDate(value);if(custom&&endDate<value)setEndDate('');}}/></label>
    <div className="ww-trip-actions" aria-label="Quick duration choices">
     {[1,2,3,4,5,6,7].map(n=><button key={n} type="button" className="ww-secondary" aria-pressed={!custom&&days===String(n)} onClick={()=>chooseDays(n)}>{n===1?'1 day':n+' days'}</button>)}
@@ -114,6 +116,7 @@ export default function StarterTrip({currency}: {currency: string}){
   {review&&<section className="ww-panel ww-trip-panel" aria-labelledby="starter-review">
    <h3 id="starter-review" tabIndex={-1} ref={reviewTitle}>Review your trip</h3>
    <p>{review.plan.destination} · {review.plan.days.length} {review.plan.days.length===1?'day':'days'}</p>
+   {review.plan.departureCity&&<p>From: {review.plan.departureCity}</p>}
    <p>Budget: {review.budgetChoice==='free'?'Free / no spending planned':review.budgetChoice==='later'?'Decide later':review.plan.currency+' '+review.plan.budget}</p>
    <p>{review.plan.startDate}{review.plan.days.length>1?' to '+tripDate(review.plan.startDate,review.plan.days.length-1):''}</p>
    <ol>{review.plan.days.filter((day,i)=>i<7||day.items.length>0).map(day=><li key={day.id}>Day {day.day} · {tripDate(review.plan.startDate,day.day-1)}: {day.items.length?day.items.map(stop=>stop.title).join(', '):'Open day'}</li>)}</ol>

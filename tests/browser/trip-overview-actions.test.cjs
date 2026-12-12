@@ -145,12 +145,14 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('link',{name:'Trips',exact:true}).click();
  await p.getByRole('link',{name:'Make a trip',exact:true}).click();
  const form=p.getByRole('form',{name:'Create a starter itinerary',exact:true});
- await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
+ await form.getByLabel('Departure city (optional)',{exact:true}).fill('ho chi minh city');
+ await form.getByLabel('Destination',{exact:true}).fill('tokyo');
  assert.equal(await form.getByLabel('Plan currency',{exact:true}).count(),0);
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL('**/trip/pip/*');
  const firstUrl=p.url();
+ await p.getByText('From: Ho Chi Minh City',{exact:true}).waitFor();
  const savedNotice=p.getByRole('status').filter({hasText:'Trip saved'});
  await savedNotice.getByText('Find it any time in My Trip → Trips.',{exact:true}).waitFor();
  const backToTrips=p.getByRole('link',{name:'Go to My Trip',exact:true});

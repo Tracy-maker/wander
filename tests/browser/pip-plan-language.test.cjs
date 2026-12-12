@@ -41,10 +41,14 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
  const wizard=pip.getByRole('region',{name:'Plan a trip with Pip'});
  const input=pip.getByRole('textbox',{name:'Ask Pip'});
  await input.fill('Plan a trip');await pip.getByRole('button',{name:'Send',exact:true}).click();
+ await wizard.getByRole('heading',{name:'Where are you leaving from?'}).waitFor();
+ assert.equal(await wizard.getByLabel('Destination',{exact:true}).count(),0);
+ await wizard.getByLabel('Departure city',{exact:true}).fill('new york');
+ await wizard.getByRole('button',{name:'Next',exact:true}).click();
  await wizard.getByRole('heading',{name:'Where would you like to go?'}).waitFor();
  assert.equal(await wizard.getByRole('heading').count(),1);
  assert.equal(await wizard.getByLabel('Start date',{exact:true}).count(),0);
- await wizard.getByLabel('Destination',{exact:true}).fill('Melbourne');
+ await wizard.getByLabel('Destination',{exact:true}).fill('melbourne');
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
  await wizard.getByLabel('Start date',{exact:true}).fill('2027-01-01');
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
@@ -53,6 +57,7 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
  await wizard.getByRole('button',{name:'Free / no spending planned',exact:true}).click();
  await wizard.getByRole('heading',{name:'Review your trip',exact:true}).waitFor();
+ await wizard.getByText('From: New York',{exact:true}).waitFor();
  await wizard.getByText('Melbourne · 151 days',{exact:true}).waitFor();
  assert.equal(await wizard.getByLabel('Budget currency').count(),0);
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')||'[]'));
@@ -62,6 +67,8 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
  const plans=await read();
  assert.equal(plans.length,1);
  assert.equal(plans[0].budget,0);
+ assert.equal(plans[0].departureCity,'New York');
+ assert.equal(plans[0].destination,'Melbourne');
  assert.equal(plans[0].days.length,151);
  assert.equal(providerCalls,0);
 });
@@ -74,10 +81,11 @@ test('Pip offers budget choices without making other preferences mandatory',asyn
  const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
  const wizard=pip.getByRole('region',{name:'Plan a trip with Pip'});
  await pip.getByRole('button',{name:'Plan a trip',exact:true}).click();
- await wizard.getByRole('heading',{name:'Where would you like to go?'}).waitFor();
+ await wizard.getByRole('heading',{name:'Where are you leaving from?'}).waitFor();
  await wizard.getByRole('button',{name:'Cancel trip planning'}).click();
  const input=pip.getByRole('textbox',{name:'Ask Pip'});
  await input.fill('Plan a 3-day trip to Tokyo');await pip.getByRole('button',{name:'Send',exact:true}).click();
+ await wizard.getByRole('button',{name:'Skip departure',exact:true}).click();
  await wizard.getByRole('heading',{name:'When do you want to start?'}).waitFor();
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
  await wizard.getByRole('button',{name:'Set an amount',exact:true}).click();

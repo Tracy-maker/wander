@@ -86,7 +86,7 @@ ol{margin:8px 0 0;padding-left:23px}li+li{margin-top:12px;padding-top:10px;borde
 .stop-pin{fill:#275e55;stroke:#fff;stroke-width:2}.stop-number{fill:#fff;font-size:10px;font-weight:750}.stop-north{stroke:#315a52;fill:none;stroke-width:1.4}.stop-north-label{fill:#315a52;font-size:10px;font-weight:750}
 @media print{body{background:white}main{padding:0}li{break-inside:avoid}}
 </style></head><body><main>
-<header><p>WanderWhiz · Offline itinerary</p><h1>${escape(plan.name)}</h1><p>${escape(plan.destination)} · ${plan.days.length} ${plan.days.length===1?'day':'days'}</p>
+<header><p>WanderWhiz · Offline itinerary</p><h1>${escape(plan.name)}</h1>${plan.departureCity?'<p>From: '+escape(plan.departureCity)+'</p>':''}<p>${escape(plan.destination)} · ${plan.days.length} ${plan.days.length===1?'day':'days'}</p>
 <p><b>Planned budget:</b> ${money(plan.currency,plan.budget)}</p>${notes}</header>
 <aside>This copy opens without internet. The stop overview has no street map, live updates, GPS, or navigation. Confirm transport, conditions, and availability before leaving.</aside>${days}
 </main></body></html>`;

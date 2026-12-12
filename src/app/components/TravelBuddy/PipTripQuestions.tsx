@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
-import {buildStarterItinerary,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary} from '../../../utils/pipItinerary.mjs';
+import {buildStarterItinerary,formatTripCity,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary} from '../../../utils/pipItinerary.mjs';
 import type {EditableItinerary} from '../../../utils/pipItinerary.mjs';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity} from '../../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../../utils/tripCurrency.mjs';
@@ -10,14 +10,15 @@ import {countUsage} from '../../../utils/localUsage';
 import {useTrip} from '../TripContext';
 import './pip-trip-questions.css';
 
-type Step='destination'|'start'|'days'|'end'|'budget'|'currency'|'amount'|'favorite'|'review';
+type Step='departure'|'destination'|'start'|'days'|'end'|'budget'|'currency'|'amount'|'favorite'|'review';
 type Budget='later'|'free'|'amount';
 export default function PipTripQuestions({initialCity='',initialDays,onClose,onSave}:{
  initialCity?:string;initialDays?:number;onClose:()=>void;onSave:()=>void;
 }){
  const {trip}=useTrip(), navigate=useNavigate();
- const [step,setStep]=useState<Step>(initialCity?'start':'destination');
- const [city,setCity]=useState(initialCity),[start,setStart]=useState(localDate),[end,setEnd]=useState('');
+ const [step,setStep]=useState<Step>('departure');
+ const [departureCity,setDepartureCity]=useState('');
+ const [city,setCity]=useState(()=>formatTripCity(initialCity)),[start,setStart]=useState(localDate),[end,setEnd]=useState('');
  const [days,setDays]=useState(initialDays||0),[mode,setMode]=useState<Budget>('later');
  const [code,setCode]=useState(''),[amount,setAmount]=useState(''),[favorite,setFavorite]=useState('');
  const [error,setError]=useState(''),[review,setReview]=useState<EditableItinerary|null>(null);
@@ -34,7 +35,7 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
  function go(next:Step){setError('');setStep(next);}
  function prepare(choice:Budget,budget:number,placeId=''){
   try{
-   const plan=buildStarterItinerary({destination:city,startDate:start,days,currency,budget});
+   const plan=buildStarterItinerary({destination:city,departureCity,startDate:start,days,currency,budget});
    const place=favorites(choice).find(p=>p.id===placeId);
    setReview(place?validateEditableItinerary({...plan,days:plan.days.map((day,i)=>i?day:{...day,items:[{
     title:place.name,time:'',category:place.kind==='food'?'Food':place.kind==='event'?'Event':'Sightseeing',
@@ -56,13 +57,19 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
   onSave();navigate('/trip/pip/'+encodeURIComponent(saved.id));
  }
  const questions:Record<Step,string>={
-  destination:'Where would you like to go?',start:'When do you want to start?',days:'How long is your trip?',
+  departure:'Where are you leaving from?',destination:'Where would you like to go?',start:'When do you want to start?',days:'How long is your trip?',
   end:'When does your trip end?',budget:'What’s your budget?',currency:'Which currency should we use?',
   amount:'How much would you like to budget?',favorite:'Add a place from Favorites?',review:'Review your trip'
  };
  return <section className="ww-panel pip-trip-questions" aria-label="Plan a trip with Pip">
   <h3 ref={questionHeading} tabIndex={-1}>{questions[step]}</h3>
-  {step==='destination'&&<form onSubmit={e=>{e.preventDefault();if(city.trim())go('start');else setError('Enter a town or city.');}}>
+  {step==='departure'&&<>
+   <form onSubmit={e=>{e.preventDefault();if(!departureCity.trim())return;setDepartureCity(formatTripCity(departureCity));go(city?'start':'destination');}}>
+    <input aria-label="Departure city" maxLength={100} value={departureCity} placeholder="e.g. Melbourne" onChange={e=>setDepartureCity(e.target.value)}/><button disabled={!departureCity.trim()}>Next</button>
+   </form>
+   <div className="pip-quick"><button type="button" onClick={()=>{setDepartureCity('');go(city?'start':'destination');}}>Skip departure</button></div>
+  </>}
+  {step==='destination'&&<form onSubmit={e=>{e.preventDefault();if(city.trim()){setCity(formatTripCity(city));go('start');}else setError('Enter a town or city.');}}>
    <input aria-label="Destination" maxLength={100} value={city} placeholder="e.g. Melbourne" onChange={e=>setCity(e.target.value)}/><button>Next</button>
   </form>}
   {step==='start'&&<form onSubmit={e=>{e.preventDefault();if(!validDate(start)){setError('Choose a start date.');return;}if(initialDays&&days===initialDays&&validDate(tripDate(start,days-1)))go('budget');else go('days');}}>
@@ -92,13 +99,14 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
   {step==='review'&&review&&<>
    <p>{review.destination} · {review.days.length} {review.days.length===1?'day':'days'}</p>
    <p>{review.startDate}{review.days.length>1?' to '+tripDate(review.startDate,review.days.length-1):''}</p>
+   {review.departureCity&&<p>From: {review.departureCity}</p>}
    <p>Budget: {mode==='free'?'Free / no spending planned':mode==='later'?'Decide later':currency+' '+review.budget}</p>
    {review.days[0].items.length?<p>Day 1: {review.days[0].items[0].title}{review.days.length>1?' · Add more stops in My Trip.':''}</p>:<p>These days are open. You can add stops in My Trip.</p>}
    <button type="button" onClick={save}>Save to My Trip</button>
   </>}
   {error&&<p role="alert">{error}</p>}
   <div className="pip-quick">
-   {step!=='destination'&&<button type="button" onClick={()=>go(({start:'destination',days:'start',end:'days',budget:'days',currency:'budget',amount:'currency',favorite:mode==='amount'?'amount':'budget',review:favorites(mode).length?'favorite':mode==='amount'?'amount':'budget'} as Record<string,Step>)[step])}>Back</button>}
+   {step!=='departure'&&<button type="button" onClick={()=>go(({destination:'departure',start:initialCity?'departure':'destination',days:'start',end:'days',budget:'days',currency:'budget',amount:'currency',favorite:mode==='amount'?'amount':'budget',review:favorites(mode).length?'favorite':mode==='amount'?'amount':'budget'} as Record<string,Step>)[step])}>Back</button>}
    <button type="button" onClick={onClose}>Cancel trip planning</button>
   </div>
  </section>;
