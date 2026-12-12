@@ -1,3 +1,4 @@
+import {providerJson} from './provider-reliability.mjs';
 import {coordinate,safeLink} from '../src/utils/mapData.mjs';
 import type {MapPoint, MappedPlace} from '../src/utils/discovery.mjs';
 import {distanceKm} from '../src/utils/discovery.mjs';
@@ -24,9 +25,11 @@ export function parseVoyageListings(markup: unknown,point: MapPoint,title: strin
 export async function voyageAttractions(city: unknown,point: MapPoint,fetchImpl: typeof fetch=fetch){
  if(typeof city!=='string'||!city.trim()||city.length>100)return [];
  const params=new URLSearchParams({action:'query',titles:city,redirects:'1',prop:'revisions|coordinates',rvprop:'content',rvslots:'main',format:'json',formatversion:'2'});
- const res=await fetchImpl('https://en.wikivoyage.org/w/api.php?'+params,{headers:{'User-Agent':'WanderWhiz/1.0 (travel guide; https://wander-liard.vercel.app)'},signal:AbortSignal.timeout(6500),redirect:'error'});
- if(!res.ok)return [];
- const data=await res.json() as VoyageResponse;const page=data.query?.pages?.[0];
+ const options = {headers:{'User-Agent':'WanderWhiz/1.0 (travel guide; https://wander-liard.vercel.app)'}, redirect:'error'} as const;
+ const wiki = (query: URLSearchParams, timeoutMs: number) =>
+  providerJson<VoyageResponse>('https://en.wikivoyage.org/w/api.php?'+query, options, {fetchImpl, timeoutMs});
+ const data=await wiki(params,6500).catch(() => null);
+ const page=data?.query?.pages?.[0];
  if(!page||page.missing||page.ns!==0)return [];
  const coord=coordinate(page.coordinates?.[0]?.lat,page.coordinates?.[0]?.lon);
  if(coord&&distanceKm(point,coord)>30)return [];
@@ -35,8 +38,8 @@ export async function voyageAttractions(city: unknown,point: MapPoint,fetchImpl:
  if(rows.length<8){
   try{
    const q=new URLSearchParams({action:'query',generator:'allpages',gapprefix:page.title+'/',gapnamespace:'0',gaplimit:'12',prop:'revisions',rvprop:'content',rvslots:'main',format:'json',formatversion:'2'});
-   const r=await fetchImpl('https://en.wikivoyage.org/w/api.php?'+q,{headers:{'User-Agent':'WanderWhiz/1.0 (travel guide; https://wander-liard.vercel.app)'},signal:AbortSignal.timeout(4500),redirect:'error'});
-   if(r.ok){const d=await r.json() as VoyageResponse;for(const child of d.query?.pages||[]){if(child.ns===0&&child.title.startsWith(page.title+'/'))rows.push(...parseVoyageListings(child.revisions?.[0]?.slots?.main?.content,point,child.title));}}
+   const d=await wiki(q,4500);
+   for(const child of d.query?.pages||[]){if(child.ns===0&&child.title.startsWith(page.title+'/'))rows.push(...parseVoyageListings(child.revisions?.[0]?.slots?.main?.content,point,child.title));}
   }catch{}
  }
  return rows.slice(0,40);

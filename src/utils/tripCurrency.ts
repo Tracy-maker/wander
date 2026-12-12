@@ -4,16 +4,20 @@ const byCountry: Record<string,string>=Object.fromEntries(groups.split(';').flat
 export const COUNTRY_CODES=Object.keys(byCountry);
 export const LOCAL_CURRENCIES=[...new Set([...Object.values(byCountry),'BGN','ANG'])].sort();
 export const currencyForCountry=(country: unknown)=>Object.hasOwn(byCountry,String(country||'').toUpperCase())?byCountry[String(country).toUpperCase()]:null;
-export const currencyDecimals=(c: string)=>new Intl.NumberFormat('en',{style:'currency',currency:c}).resolvedOptions().maximumFractionDigits;
-export const EXPENSE_EXAMPLES: Record<string, [string,string]>={Food:['Lunch, ramen or coffee','Meal'],Tickets:['Museum admission','Entry ticket'],Transport:['Train or taxi','Transport'],Accommodation:['Hotel stay','Accommodation'],Other:['Gifts or shopping','Other expense']};
+export const currencyDecimals=(c: string): number=>new Intl.NumberFormat('en',{style:'currency',currency:c}).resolvedOptions().maximumFractionDigits??2;
+export const EXPENSE_EXAMPLES: Record<string, [string,string]>={Food:['Lunch, ramen or coffee','Meal'],Groceries:['Supermarket','Groceries'],Tickets:['Museum admission','Entry ticket'],Transport:['Train or taxi','Transport'],Fuel:['Petrol or charging','Fuel'],Accommodation:['Hotel stay','Accommodation'],Shopping:['Souvenirs or clothing','Shopping'],'Travel fees':['Baggage, SIM or ATM fee','Travel fee'],Other:['Laundry or miscellaneous','Other expense']};
 export const expenseName=(name: unknown,category: string)=>String(name||'').trim().slice(0,100)||(EXPENSE_EXAMPLES[category]||EXPENSE_EXAMPLES.Other)[1];
 
 export const EXPENSE_TYPES: Record<ExpenseCategory,string[]>={
- Food:['Meal','Breakfast','Lunch','Dinner','Rice','Noodles','Snack','Coffee','Tea','Drink','Groceries'],
- Tickets:['Entry ticket','Museum','Concert','Tour','Activity'],
- Transport:['Transport','Train','Bus','Taxi','Flight','Fuel','Parking'],
+ Food:['Meal','Breakfast','Lunch','Dinner','Rice','Noodles','Snack','Coffee','Tea','Drink'],
+ Groceries:['Groceries','Supermarket','Market','Drinking water'],
+ Tickets:['Entry ticket','Park admission','Museum admission','Gallery admission','Concert','Tour','Activity'],
+ Transport:['Transport','Train','Bus','Taxi','Flight','Parking','Rental car','Toll'],
+ Fuel:['Fuel','Petrol','Diesel','EV charging'],
  Accommodation:['Accommodation','Hotel','Hostel','Apartment','Camping'],
- Other:['Other expense','Shopping','Gift','Laundry','Travel insurance']
+ Shopping:['Shopping','Souvenir','Clothing','Gift'],
+ 'Travel fees':['Travel fee','Baggage fee','Visa fee','ATM fee','Travel insurance','SIM or internet'],
+ Other:['Other expense','Laundry']
 };
 export function expenseTypeName(category: ExpenseCategory,detail: string){
  const choices=EXPENSE_TYPES[category]||EXPENSE_TYPES.Other;

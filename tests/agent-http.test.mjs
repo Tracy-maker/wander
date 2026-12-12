@@ -7,3 +7,25 @@ async function call(handler,r=req){const out={headers:{}};const res={setHeader:(
 test('missing key and public production disabled fail closed without model requests',async()=>{let n=0;const run=async()=>{n++;return {answer:'test'};};for(const v of [{...env,OPENROUTER_API_KEY:''},{...env,VERCEL_ENV:'production'},{...env,VERCEL_ENV:undefined},{...env,AGENT_ENABLED:'false'}])assert.equal((await call(createAgentHandler({env:v,run}))).status,503);assert.equal(n,0);});
 test('agent endpoint validates method, origin, content type and question',async()=>{const h=createAgentHandler({env,run:async()=>{throw Error('must not run');}});assert.equal((await call(h,{...req,method:'GET'})).status,405);assert.equal((await call(h,{...req,headers:{...req.headers,origin:'https://other.example'}})).status,403);assert.equal((await call(h,{...req,headers:{...req.headers,'content-type':'text/plain'}})).status,415);assert.equal((await call(h,{...req,body:{question:'a'.repeat(501)}})).status,400);assert.equal((await call(h,{...req,body:'x'.repeat(8193)})).status,413);});
 test('valid preview request returns answer only, local rate limit and outage are handled',async()=>{let n=0;const h=createAgentHandler({env,run:async(body)=>{n++;assert.equal(body.question,req.body.question);return {answer:'9 AM',trace:['private internal detail']};}});for(let i=0;i<3;i++)assert.deepEqual((await call(h)).body,{answer:'9 AM'});assert.equal((await call(h)).status,429);assert.equal(n,3);assert.equal((await call(createAgentHandler({env,run:async()=>{throw Error('internal secret');}}))).status,502);});
+
+test('agent enforces a hard deadline even when the provider ignores cancellation',async()=>{
+ let pending=0, abated=0;
+ const h=createAgentHandler({env,requestTimeoutMs:15,run:async(_body,{signal})=>{
+  pending++;
+  signal.addEventListener('abort',()=>{abated++;},{once:true});
+  return new Promise(()=>{});
+ }});
+ const batch=await Promise.all([call(h),call(h),call(h)]);
+ assert.deepEqual(batch.map(r=>r.status),[504,504,504]);
+ assert.equal(abated,3);
+ const another=await call(h,{...req,headers:{...req.headers,'x-vercel-forwarded-for':'192.0.2.6'}});
+ assert.equal(another.status,504);assert.equal(pending,4,'the request slot is released at the deadline');
+});
+
+test('agent sets Retry-After without leaking upstream or request data',async()=>{
+ const h=createAgentHandler({env,run:async()=>{throw Object.assign(Error('Sensitive upstream detail'),{status:429});}});
+ const result=await call(h);
+ assert.equal(result.status,429);
+ assert.equal(result.headers['Retry-After'],'60');
+ assert.doesNotMatch(JSON.stringify(result.body),/Sensitive|upstream|192\.0\.2/);
+});

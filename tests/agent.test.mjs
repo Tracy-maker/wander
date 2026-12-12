@@ -56,3 +56,27 @@ test('Pip still decodes the internal structured itinerary for the Save action',a
  assert.equal(result.itinerary?.destination,'Melbourne');
  assert.match(result.answer,/Review and save/);
 });
+
+test('direct weather answers from forecast data without a model call',async()=>{
+ const tokyo={lat:35.6762,lng:139.6503,label:'Tokyo'};
+ const weather=async(location,{signal})=>{
+  assert.deepEqual(location,tokyo);assert.equal(signal.aborted,false);
+  return {current:{temperature:28,code:0},days:[{date:'2026-12-12',low:14,high:28,rain:8},{date:'2026-12-13',low:3,high:7,rain:85}]};
+ };
+ const call=question=>runTravelAgent({question,location:tokyo},{weather,complete:async()=>assert.fail('Do not call the model for weather')});
+ assert.match((await call('What is the weather in Tokyo?')).answer,/Tokyo is 28°C/);
+ const tomorrow=await call('What will the weather be in Tokyo tomorrow?');
+ assert.match(tomorrow.answer,/2026-12-13.*3°C–7°C.*85%/);
+ assert.doesNotMatch(tomorrow.answer,/28°C/);
+ assert.match((await call('东京明天天气怎么样')).answer,/东京|Tokyo.*3°C–7°C/);
+ assert.match((await call('What will the weather be in Tokyo next week?')).answer,/don't have a verified forecast/);
+ assert.match((await call('Weather in Tokyo on 2027-01-10')).answer,/don't have a verified forecast/);
+});
+
+test('a missing city or failed live forecast never falls through to fabricated output',async()=>{
+ const complete=async()=>assert.fail('No model fallback for live weather');
+ assert.match((await runTravelAgent({question:"What's the weather?"},{complete,weather:async()=>assert.fail('No coordinates')})).answer,/Which city/);
+ const failure=await runTravelAgent({question:'东京天气',location:{lat:35.67,lng:139.65,label:'Tokyo'}},{complete,weather:async()=>{throw Error('Provider failure');}});
+ assert.match(failure.answer,/查不到可核实的天气/);
+ assert.deepEqual(failure.trace,[]);
+});

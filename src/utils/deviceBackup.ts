@@ -1,0 +1,94 @@
+import * as z from 'zod/mini';
+import {DEVICE_TRIP_LIMIT,itinerariesChanged,itineraryKey,validateEditableItinerary} from './pipItinerary.mjs';
+import {STORAGE,sanitizeTrip} from './tripPlan.mjs';
+import {lifecycleKeyPrefix,normalizeTripLifecycle} from './tripLifecycle.mjs';
+const MAX_BYTES=700_000;
+type DeviceStorage=Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>;
+export type DeviceBackup={schema:1;entries:Record<string,string>};
+function owned(key:string){
+ return key===STORAGE||key===itineraryKey||(key.startsWith(lifecycleKeyPrefix)&&/^[A-Za-z0-9_:%-]{1,150}$/.test(key.slice(lifecycleKeyPrefix.length)));
+}
+const backupEnvelope=z.strictObject({schema:z.literal(1),entries:z.record(z.string().check(z.refine(owned)),z.string())});
+const bad=()=>Error('A saved record could not be read. Nothing was changed.');
+function clean(key:string,raw:string):string{
+ let v;try{v=JSON.parse(raw);}catch{throw bad();}
+ if(key===itineraryKey){
+  if(!Array.isArray(v))throw bad();
+  const ids=new Set<string>();
+  return JSON.stringify(v.map(row=>{
+   if(!row||typeof row.id!=='string'||!row.id||row.id==='preview'||ids.has(row.id))throw bad();
+   ids.add(row.id);
+   const {conversation: _private,...plan}=validateEditableItinerary({...row,conversation:[]});
+   return {...plan,id:row.id,...(typeof row.createdAt==='string'?{createdAt:row.createdAt}:{})};
+  }));
+ }
+ if(!v||typeof v!=='object'||Array.isArray(v))throw bad();
+ if(key===STORAGE)return JSON.stringify(sanitizeTrip(v));
+ if(key.startsWith(lifecycleKeyPrefix))return JSON.stringify(normalizeTripLifecycle(v));
+ return JSON.stringify(v);
+}
+export function encodeDeviceBackup(backup:DeviceBackup){
+ const payload=JSON.stringify(backup);
+ if(new TextEncoder().encode(payload).length>MAX_BYTES)throw Error('This backup is too large to save in one cloud copy. Your device data is unchanged.');
+ return payload;
+}
+export function parseDeviceBackup(payload:string):DeviceBackup{
+ if(typeof payload!=='string'||new TextEncoder().encode(payload).length>MAX_BYTES)throw bad();
+ let data:unknown;try{data=JSON.parse(payload);}catch{throw bad();}
+ // Validate original keys too; the parser may discard prototype-related keys.
+ const keys=data&&typeof data==='object'&&'entries' in data?data.entries:null;
+ if(keys&&typeof keys==='object'&&Object.keys(keys).some(key=>!owned(key)))throw bad();
+ const envelope=backupEnvelope.safeParse(data);
+ if(!envelope.success)throw bad();
+ const entries:Record<string,string>=Object.create(null);
+ for(const [key,raw] of Object.entries(envelope.data.entries)){
+  entries[key]=clean(key,raw);
+ }
+ return {schema:1,entries};
+}
+export function readDeviceBackup(storage:Pick<DeviceStorage,'length'|'key'|'getItem'>):DeviceBackup{
+ const entries:Record<string,string>=Object.create(null);
+ for(let i=0;i<storage.length;i++){
+  const key=storage.key(i);
+  if(!key||!owned(key))continue;
+  const raw=storage.getItem(key);
+  if(raw!==null)entries[key]=clean(key,raw);
+ }
+ const backup:DeviceBackup={schema:1,entries};
+ encodeDeviceBackup(backup);
+ return backup;
+}
+export function restoreDeviceBackup(storage:DeviceStorage,backup:DeviceBackup){
+ // Validate everything before touching local data, and undo completed writes if one fails.
+ const safe=parseDeviceBackup(encodeDeviceBackup(backup));
+ const old=new Map<string,string|null>();
+ try{
+  for(const [key,value] of Object.entries(safe.entries)){
+   const before=storage.getItem(key);
+   if(before!==value){storage.setItem(key,value);old.set(key,before);}
+  }
+ }catch{
+  let rollbackFailed=false;
+  for(const [key,before] of [...old].reverse())try{
+   if(before===null)storage.removeItem(key);else storage.setItem(key,before);
+  }catch{rollbackFailed=true;}
+  throw Error(rollbackFailed?'Restoring on this device was interrupted. Keep the cloud copy and use your downloaded device copy before trying again.':'Could not restore the backup on this device. Local changes were rolled back.');
+ }
+}
+
+// This path copies only missing itinerary IDs. Existing plans, even edited
+// versions of the same ID, and every other local storage entry stay untouched.
+export function copyMissingBackupTrips(storage:Pick<DeviceStorage,'getItem'|'setItem'>,payload:string){
+ const safe=parseDeviceBackup(payload);
+ const incoming=JSON.parse(safe.entries[itineraryKey]??'[]') as {id:string}[];
+ const raw=storage.getItem(itineraryKey);
+ const existing:unknown=raw===null?[]:JSON.parse(raw);
+ if(!Array.isArray(existing))throw bad();
+ const existingIds=new Set(existing.map(row=>row?.id));
+ const missing=incoming.filter(row=>!existingIds.has(row.id));
+ if(!missing.length)return 0;
+ if(existing.length+missing.length>DEVICE_TRIP_LIMIT)throw Error('Not enough room for all missing trips on this device. No trips were changed.');
+ storage.setItem(itineraryKey,JSON.stringify([...existing,...missing]));
+ if(typeof window!=='undefined')window.dispatchEvent(new Event(itinerariesChanged));
+ return missing.length;
+}

@@ -1,0 +1,66 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Tests must run against a local server.');
+
+test('mobile My Trip reviews explicit archives and charts locally recorded amounts without mixing currencies',async t=>{
+ const executablePath=process.env.WANDER_TEST_CHROMIUM;
+ const browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{})});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:375,height:812},isMobile:true,deviceScaleFactor:2,hasTouch:true});
+ page.setDefaultTimeout(8000);
+ const calledAnalytics=[],errors=[];
+ page.on('request',request=>{if(/analytics|telemetry|collect|segment|posthog|sentry/i.test(new URL(request.url()).pathname))calledAnalytics.push(request.url());});
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.addInitScript(()=>{
+  if(sessionStorage.getItem('trip-insights-fixtures'))return;
+  sessionStorage.setItem('trip-insights-fixtures','1');
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([
+   {id:'osaka',destination:'Osaka',name:'Osaka weekend',currency:'JPY',budget:10000,startDate:'2026-01-03',days:[{items:[{id:'park',title:'Park',time:'10:00'},{id:'museum',title:'Museum',time:'14:30'}]}]},
+   {id:'sydney',destination:'Sydney',name:'Sydney weekend',currency:'AUD',budget:100,startDate:'2026-01-03',days:[{items:[]}]},
+  ]));
+  localStorage.setItem('wander.trip.lifecycle.v1.osaka',JSON.stringify({stage:'finished',finishedOn:'2026-01-03',report:{from:'2026-01-03',to:'2026-01-03',days:1,planned:2,unconfirmed:1},visits:[{id:'park',title:'Park',date:'2026-01-03'}],reviewedDates:['2026-01-03']}));
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,expenses:[
+   {id:'jpy',name:'Museum ticket',amount:10200,category:'Tickets',currency:'JPY',day:'2026-01-03',itineraryId:'osaka'},
+   {id:'aud',name:'Food',amount:1750,category:'Food',currency:'AUD',day:'2026-01-03',itineraryId:'osaka'},
+   {id:'unlinked',name:'Unlinked',amount:5000,category:'Food',currency:'JPY',day:'2026-01-03'},
+   {id:'december',name:'Coffee',amount:420,category:'Food',currency:'AUD',day:'2025-12-31'},
+  ]}));
+ });
+ await page.goto(base+'/trip');
+ const snapshot=()=>page.evaluate(()=>['wander.pip.itineraries.v1','wanderwhiz.trip.v1','wander.trip.lifecycle.v1.osaka'].map(key=>localStorage.getItem(key)));
+ const original=await snapshot();
+ const history=page.getByRole('region',{name:'Trip history',exact:true});
+ await history.locator('summary').click();
+ await history.getByText('1 of 2 saved trips finished',{exact:true}).waitFor();
+ await history.getByRole('list',{name:'Completed trip totals'}).getByText('1 of 2 planned stops marked visited').waitFor();
+ assert.match(await history.getByRole('link',{name:'Osaka weekend'}).getAttribute('href'),/\/trip\/pip\/osaka$/);
+
+ await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
+ const spending=page.getByRole('region',{name:'Spending insights',exact:true});
+ await spending.locator('summary').click();
+ await spending.locator('details[open]').waitFor();
+ await spending.getByLabel('Insight currency',{exact:true}).selectOption('JPY');
+ const comparison=spending.getByRole('region',{name:'Cross-trip budget comparison'});
+ await comparison.getByText('Over budget',{exact:true}).waitFor();
+ const yen=await comparison.innerText();
+ assert.match(yen,/10,000/);assert.match(yen,/10,200/);assert.match(yen,/200/);
+ assert.doesNotMatch(yen,/15,200|17\.50|Sydney/);
+ await spending.getByRole('region',{name:'Monthly recorded spending'}).getByText(/15,200/).waitFor();
+ await spending.getByLabel('Trend category',{exact:true}).selectOption('Tickets');
+ await spending.getByRole('region',{name:'Monthly recorded spending'}).getByText(/10,200/).waitFor();
+
+ await spending.getByLabel('Insight currency',{exact:true}).selectOption('AUD');
+ assert.match(await comparison.innerText(),/Not set in this currency[\s\S]*17\.50/);
+ assert.match(await comparison.innerText(),/Sydney weekend[\s\S]*100\.00[\s\S]*None logged/);
+ await spending.getByLabel('Trend category',{exact:true}).selectOption('Food');
+ await spending.getByLabel('Trend ending month',{exact:true}).selectOption('2025-12');
+ await spending.getByRole('region',{name:'Monthly recorded spending'}).getByText(/4\.20/).waitFor();
+
+ assert.equal(await spending.evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
+ assert.deepEqual(await snapshot(),original);
+ assert.deepEqual(calledAnalytics,[]);
+ assert.deepEqual(errors,[]);
+});

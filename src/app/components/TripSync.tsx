@@ -2,6 +2,8 @@ import React,{useEffect,useState} from 'react';
 import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut} from 'firebase/auth';
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
+import DeviceBackup from './DeviceBackup';
+import TravelWorkspacePanel from './TravelWorkspacePanel';
 import {readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
 
 import type { FormEvent } from 'react';
@@ -118,7 +120,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
  const discuss=(kind: SyncKind,id: string)=>setAction({kind,id,revision:mine!.revision});
  return <section className="ww-panel ww-trip-panel" aria-label="Trip sync">
   <h2>Sync trips across devices</h2>
-  <p className="ww-small">Optional. Only the trips you choose are synced. Chats, favorites and spending stay on this device.</p>
+  <p className="ww-small">Optional. Trips stay in this browser until you choose to copy or back them up. Signing in alone does not move them to another device.</p>
   {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} onClick={()=>setMode('sign-in')}>Sign in to sync</button>:
    <form className="ww-trip-form" onSubmit={login}>
     <label>Email <input type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
@@ -132,7 +134,9 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
    </div>}
-   {verified&&(!mine?<p className="ww-small">Waiting for your cloud trips.</p>:<>
+   {verified&&<DeviceBackup key={user.uid} uid={user.uid} disabled={busy||!!action}/> }
+   {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<TravelWorkspacePanel key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
+   {verified&&(!mine?<p className="ww-small">Checking for trips saved to your account.</p>:<>
     <h3>On this device</h3>
     {itineraries.length===0&&<p className="ww-small">No trips saved on this device yet.</p>}
     {itineraries.map(t=><p key={t.id}>{t.name}{' '}<button type="button" className="ww-secondary" disabled={busy||!!action} onClick={()=>discuss('upload',t.id)}>{mine.trips.some(p=>p.id===t.id)?'Update cloud copy':'Sync this trip'}</button></p>)}

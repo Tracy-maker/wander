@@ -21,7 +21,11 @@ test('compact Pip keeps separate finger drag and tap interactions',async()=>{
   assert.ok(after.x<before.x-45&&after.y<before.y-90);
   assert.equal(await page.getByRole('complementary',{name:'Pip travel assistant'}).count(),0);
   await launcher.tap();
-  await page.getByRole('complementary',{name:'Pip travel assistant'}).waitFor();
+  const panel=page.getByRole('complementary',{name:'Pip travel assistant'});
+  await panel.waitFor();
+  await panel.getByRole('button',{name:'Minimise Pip'}).click();
+  await launcher.press('Enter');
+  await panel.waitFor();
  }finally{await browser.close();}
 });
 
@@ -38,9 +42,9 @@ test('mobile currency shows full codes and My Trip leads with creation',async()=
   await page.getByRole('searchbox',{name:'Search to currencies'}).fill('USD');
   await page.getByRole('button',{name:/^USD.*US Dollar/}).waitFor();
   await page.goto(base+'/trip');
-  const create=page.getByRole('link',{name:'Create a trip',exact:true});
+  const create=page.getByRole('link',{name:'Make a trip',exact:true});
   const nav=page.getByRole('navigation',{name:'My Trip sections'});
-  assert.equal(await nav.getByRole('link',{name:'Plans',exact:true}).getAttribute('aria-current'),'page');
+  assert.equal(await nav.getByRole('link',{name:'Trips',exact:true}).getAttribute('aria-current'),'page');
   assert.ok((await create.boundingBox()).y < page.viewportSize().height);
   await create.click();
   await page.waitForURL('**/trip#trip-starter');

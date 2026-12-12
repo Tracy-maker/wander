@@ -6,7 +6,8 @@ export interface ClockPreferences {home: ClockCity | null; favorites: ClockCity[
 export type ClockAction = 'add' | 'remove' | 'home' | 'local';
 type RawCity = Partial<Record<keyof ClockCity, unknown>>;
 type GeocodingResult = {name?: unknown; admin1?: unknown; country?: unknown; timezone?: unknown; latitude?: unknown; longitude?: unknown};
-export const MAX_FAVORITES = 3;
+export const MAX_FAVORITES = 3; // Maximum named clocks, including the optional home city.
+export const availableFavoriteClocks=(preferences:ClockPreferences)=>MAX_FAVORITES-(preferences.home?1:0);
 const MAX_SAVED_FAVORITES = 6; // Preserve older selections while limiting new additions.
 export const CITY_STORAGE = 'wanderwhiz.clock.preferences.v1';
 
@@ -92,7 +93,7 @@ export function updatePreferences(preferences: ClockPreferences, rawCity: unknow
   }
 
   const canAdd = action === 'add' &&
-    preferences.favorites.length < MAX_FAVORITES &&
+    preferences.favorites.length < availableFavoriteClocks(preferences) &&
     cityKey(preferences.home) !== key &&
     !preferences.favorites.some(favorite => cityKey(favorite) === key);
 

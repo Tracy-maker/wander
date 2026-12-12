@@ -27,3 +27,10 @@ test('Pip only accepts coordinates from a granted position',async()=>{
  assert.equal(await getPipLocalPosition({getCurrentPosition:(_ok,err)=>err({code:1})}),null);
  assert.equal(await getPipLocalPosition(undefined),null);
 });
+
+test('forecast time words are not treated as part of the city',()=>{
+ assert.deepEqual(pipPlaceIntent('Weather in Tokyo tomorrow'),{kind:'weather',query:'Tokyo'});
+ assert.deepEqual(pipPlaceIntent('What is the weather in Tokyo on 2026-12-20?'),{kind:'weather',query:'Tokyo'});
+ assert.deepEqual(pipPlaceIntent('东京明天天气怎么样？'),{kind:'weather',query:'东京'});
+ assert.equal(pipPlaceIntent('What is the weather in my area tonight?'),null);
+});

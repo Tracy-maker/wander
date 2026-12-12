@@ -52,10 +52,15 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await p.goto(base+'/trip');
  await p.getByRole('link',{name:'Melbourne · 2 days'}).click();
  await heading(p,'Day 1 · 2027-04-26').waitFor();
- await p.getByText('Show month calendar',{exact:true}).click();
+ const calendar=p.getByLabel('Trip calendar',{exact:true}),plans=p.getByRole('region',{name:'Your plans',exact:true});
+ await calendar.getByRole('button',{name:'27 Day 2'}).waitFor();
+ const sideBoxes=await Promise.all([calendar.boundingBox(),plans.boundingBox()]);
+ assert.ok(sideBoxes.every(Boolean));
+ const width=await p.evaluate(()=>innerWidth);
+ if(width>760){assert.ok(sideBoxes[1].x>sideBoxes[0].x);assert.ok(Math.abs(sideBoxes[1].y-sideBoxes[0].y)<2);}
+ else assert.ok(sideBoxes[1].y>sideBoxes[0].y);
  await p.getByRole('button',{name:'27 Day 2'}).click();
  await heading(p,'Day 2 · 2027-04-27').waitFor();
- await p.getByText('Show month calendar',{exact:true}).click();
 
  await button(p,'Add day').click();
  await heading(p,'Day 3 · 2027-04-28').waitFor();
@@ -76,10 +81,9 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await button(p,'Edit stop').click();
  await p.getByLabel('Stop name',{exact:true}).fill('Changed coffee stop');
  await p.getByLabel('Time (optional)').fill('13:45');
- await p.getByLabel('Estimated cost (AUD, optional)').fill('8.5');
  await button(p,'Save stop').click();
  await heading(p,'Changed coffee stop').waitFor();
- assert.match(await p.getByText(/13:45.*AUD 8.5 estimated/).innerText(),/13:45/);
+ assert.match(await p.getByText(/13:45/).innerText(),/13:45/);
 
  await options(p,'Additional stop 5').click();
  await button(p,'Remove stop').click();
@@ -111,6 +115,12 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  assert.ok(await p.getByRole('list',{name:'Stops for this day'}).evaluate(el=>el.scrollHeight>el.clientHeight));
 
  await p.getByText('Plan settings',{exact:true}).click();
+ await p.getByRole('link',{name:'View trip budget',exact:true}).click();
+ await p.getByText('Stop cost estimates (optional)',{exact:true}).click();
+ const costForm=p.getByRole('form',{name:'Estimate for Changed coffee stop',exact:true});
+ await costForm.getByLabel('Estimated cost for Changed coffee stop (AUD)',{exact:true}).fill('8.5');
+ await costForm.getByRole('button',{name:'Save estimate',exact:true}).click();
+ await costForm.getByText('Estimate saved.',{exact:true}).waitFor();
  await p.getByLabel('Planned budget (AUD)',{exact:true}).fill('720');
  await button(p,'Save planned budget').click();
  assert.equal(await p.getByLabel('Planned budget (AUD)',{exact:true}).inputValue(),'720');
@@ -122,10 +132,10 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  assert.equal(raw.ledger.expenses[0].amount,2250);
 
  await p.reload();
+ assert.equal(await p.getByLabel('Planned budget (AUD)',{exact:true}).inputValue(),'720');
+ await p.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open plan',exact:true}).click();
  await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.equal(await stops(p).count(),11);
- await p.getByText('Plan settings',{exact:true}).click();
- assert.equal(await p.getByLabel('Planned budget (AUD)',{exact:true}).inputValue(),'720');
  const download=p.waitForEvent('download');
  await button(p,'Download offline itinerary').click();
  const out=await download;
@@ -298,16 +308,16 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await heading(p,'Day 2 · 2027-06-21').waitFor();
  assert.equal(await p.getByRole('link',{name:'Log spending for this day',exact:true}).count(),0);
  assert.equal(await p.getByText('Not estimated yet',{exact:true}).count(),0);
- await p.getByText('Plan settings',{exact:true}).click();
+ await button(p,'Add stay & transport').click();
  await p.getByLabel('Transport (optional)',{exact:true}).fill('Flight to Tokyo, then metro');
- await p.getByRole('button',{name:'Save travel notes',exact:true}).click();
+ await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
  await p.reload();
- await p.getByText('Plan settings',{exact:true}).click();
+ await button(p,'Trip notes').click();await button(p,'Edit notes').click();
  assert.equal(await p.getByLabel('Transport (optional)',{exact:true}).inputValue(),'Flight to Tokyo, then metro');
  await p.getByLabel('Transport (optional)',{exact:true}).fill('');
- await p.getByRole('button',{name:'Save travel notes',exact:true}).click();
+ await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].transport,itineraryKey),'');
- await p.getByText('Plan settings',{exact:true}).click();
+ await button(p,'Close').click();
  await heading(p,'Day 2 · 2027-06-21').waitFor();
  assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
  await button(p,'Choose city to explore').click();

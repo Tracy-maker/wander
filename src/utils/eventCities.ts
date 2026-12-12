@@ -8,9 +8,9 @@ export type EventCity = ClockCity & {country: string};
 export interface EventListing {
  id: string; title: string; start: string; end?: string; category?: string; cost?: string;
  venue?: string; address?: string; price?: string; latitude?: number; longitude?: number;
- url?: string; venueWebsite?: string; caution?: string;
+ url?: string; venueWebsite?: string; caution?: string; listedDates?: string[];
 }
-export interface EventFeed {events: EventListing[]; partial?: boolean; truncated?: boolean; sources?: string[]}
+export interface EventFeed {events: EventListing[]; partial?: boolean; truncated?: boolean; sources?: string[]; retrievedAt?: string}
 export interface GuidePlace {
  id: string; name: string; address?: string; kind?: string; admission?: string; latitude?: number; longitude?: number;
  website?: string | null; officialWebsite?: string; guideUrl?: string; description?: string; summary?: string; recentViews?: number | null;

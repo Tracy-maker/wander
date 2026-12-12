@@ -1,0 +1,64 @@
+import {distanceKm} from './discovery.mjs';
+import {exactDestinationCity} from './itineraryDestination.mjs';
+import {addTripStop} from './itineraryEditor.mjs';
+import {readTripLifecycle} from './tripLifecycle.mjs';
+import {tripDate,updateItinerary,validDate} from './pipItinerary.mjs';
+import {coordinate} from './mapData.mjs';
+import {publicDestinationLink} from './pipDestination.mjs';
+import type {EventCity} from './eventCities.mjs';
+import type {SavedItinerary} from './pipItinerary.mjs';
+import type {SavedPlace} from './tripPlan.mjs';
+
+export type DiscoveryTripLocation = Pick<EventCity,'name'|'lat'|'lng'> & {country?: string};
+export type DiscoveryTripDay = {tripId: string; tripName: string; dayId: string; date: string};
+const firstCity=(label:string)=>label.split(',')[0].normalize('NFKC').trim().toLowerCase();
+const normalized=(label:string)=>label.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu,' ');
+
+// A new Explore selection doesn't select or change the travel destination. Scope only the
+// trip picker; the persisted trip destination, other stops and favorites are not overwritten.
+function matchesLocation(plan:SavedItinerary,item:SavedPlace,location:DiscoveryTripLocation){
+ const city=exactDestinationCity(plan.destination);
+ const spot=coordinate(item.latitude,item.longitude);
+ if(spot&&distanceKm(location,spot)>50)return false;
+ if(city)return (!city.country||!location.country||city.country===location.country)&&
+  (spot?distanceKm(city,spot)<=40:
+   firstCity(city.name)===firstCity(location.name)&&distanceKm(city,location)<=20);
+ // An exact full destination label is the only safe fallback for unlisted cities. If
+ // context is just an unnamed coordinate or "near me", don't guess the saved trip.
+ return normalized(plan.destination)===normalized(location.name)&&(!spot||distanceKm(location,spot)<=40);
+}
+function containsItem(day:SavedItinerary['days'][number],item:SavedPlace){
+ return day.items.some(stop=>stop.place?.id===item.id||
+  (normalized(stop.title)===normalized(item.name)&&(item.kind==='event'||!stop.place||
+   distanceKm({lat:stop.place.latitude,lng:stop.place.longitude},item)<=0.05)));
+}
+export function discoveryTripDays(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string):DiscoveryTripDay[]{
+ if(item.kind==='event'&&(!validDate(eventDate)||!item.start||eventDate<item.start||eventDate>(item.end||item.start)))return [];
+ return plans.flatMap(plan=>matchesLocation(plan,item,location)?plan.days.flatMap((day,index)=>{
+  const date=tripDate(plan.startDate,index);
+  return (item.kind!=='event'||date===eventDate)&&!containsItem(day,item)?
+   [{tripId:plan.id,tripName:plan.name,dayId:day.id,date}]:[];
+ }):[]);
+}
+export function addDiscoveryTripStop(storage:Pick<Storage,'getItem'|'setItem'>,selection:DiscoveryTripDay,
+ item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string){
+ if(readTripLifecycle(selection.tripId,storage).stage==='finished')throw Error('This trip is archived. Reopen it before adding stops.');
+ return updateItinerary(storage,selection.tripId,current=>{
+  const fresh=discoveryTripDays([current],item,location,eventDate).some(row=>row.dayId===selection.dayId&&row.date===selection.date);
+  if(!fresh)throw Error('This trip day is no longer available for that place. Close this window and try again.');
+  const spot=coordinate(item.latitude,item.longitude);
+  return {days:addTripStop(current.days,selection.dayId,{title:item.name,time:'',category:item.kind==='event'?'Event':item.kind==='food'?'Food':'Sightseeing',
+   estimate:null,...(spot?{place:{id:item.id,name:item.name,latitude:spot.lat,longitude:spot.lng}}:{})})};
+ });
+}
+
+export function tripDiscoveryLink(path:'/weather'|'/events',city:DiscoveryTripLocation,date:string,tripId:string){
+ const url=new URL(publicDestinationLink(path,{lat:city.lat,lng:city.lng,label:city.name}), 'https://wanderwhiz.invalid');
+ if(validDate(date))url.searchParams.set('date',date);
+ if(/^[A-Za-z0-9:_-]{1,64}$/.test(tripId))url.searchParams.set('trip',tripId);
+ return url.pathname+url.search;
+}
+export function discoveryTripReturn(params:URLSearchParams){
+ const id=params.get('trip'),date=params.get('date');
+ return id&&/^[A-Za-z0-9:_-]{1,64}$/.test(id)&&validDate(date)?'/trip/pip/'+encodeURIComponent(id)+'?date='+encodeURIComponent(date):null;
+}

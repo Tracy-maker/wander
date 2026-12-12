@@ -37,3 +37,17 @@ test('legacy clock favorites are preserved without allowing additional favorites
  assert.equal(removed.favorites.length,5);
  assert.equal(removed.favorites[0].name,other[1].name);
 });
+
+test('home city counts toward the three-clock limit while older saved favorites stay available',async()=>{
+ const {availableFavoriteClocks}=await import('../src/utils/cityPreferences.mjs');
+ const p=defaultPreferences();
+ const home={name:'Osaka',zone:'Asia/Tokyo',lat:34.6937,lng:135.5023};
+ const chosen=updatePreferences(p,home,'home');
+ assert.equal(availableFavoriteClocks(chosen),2);
+ assert.deepEqual(chosen.favorites,p.favorites);
+ const allowed=updatePreferences(chosen,p.favorites[1],'remove');
+ const londonRemoved=updatePreferences(allowed,p.favorites[0],'remove');
+ const next=updatePreferences(londonRemoved,{name:'Oslo',zone:'Europe/Oslo',lat:59.9,lng:10.7},'add');
+ assert.equal(next.favorites.length,2);
+ assert.equal(updatePreferences(next,{name:'Paris',zone:'Europe/Paris',lat:48.86,lng:2.35},'add'),next);
+});

@@ -22,5 +22,65 @@ service cloud.firestore {
      && request.resource.data.revision == resource.data.revision + 1;
    allow delete: if owner();
   }
+  match /wanderDeviceBackup/{uid} {
+   function owner() {
+    return request.auth != null && request.auth.uid == uid
+      && request.auth.token.firebase.sign_in_provider == 'password'
+      && request.auth.token.email_verified == true;
+   }
+   function validBackup() {
+    return request.resource.data.keys().hasOnly(['schema', 'revision', 'payload', 'updatedAt'])
+      && request.resource.data.schema == 1
+      && request.resource.data.revision is int
+      && request.resource.data.payload is string
+      && request.resource.data.payload.size() <= 700000
+      && request.resource.data.updatedAt == request.time;
+   }
+   allow get: if owner();
+   allow create: if owner() && validBackup() && request.resource.data.revision == 1;
+   allow update: if owner() && validBackup()
+     && request.resource.data.revision == resource.data.revision + 1;
+   allow delete: if owner();
+  }
+  match /wanderTravelWorkspace/{uid} {
+   function owner() {
+    return request.auth != null && request.auth.uid == uid
+      && request.auth.token.firebase.sign_in_provider == 'password'
+      && request.auth.token.email_verified == true;
+   }
+   function validWorkspace() {
+    return request.resource.data.keys().hasOnly(['schema', 'revision', 'recordCount', 'updatedAt'])
+      && request.resource.data.schema == 1 && request.resource.data.revision is int
+      && request.resource.data.recordCount is int
+      && request.resource.data.recordCount >= 0 && request.resource.data.recordCount <= 350
+      && request.resource.data.updatedAt == request.time;
+   }
+   allow get: if owner();
+   allow create: if owner() && validWorkspace() && request.resource.data.revision == 1;
+   allow update: if owner() && validWorkspace() && request.resource.data.revision == resource.data.revision + 1;
+   allow delete: if owner();
+   match /records/{id} {
+    function rootPath() { return /databases/$(database)/documents/wanderTravelWorkspace/$(uid); }
+    function bumped() {
+     return existsAfter(rootPath())
+       && ((!exists(rootPath()) && getAfter(rootPath()).data.revision == 1)
+         || (exists(rootPath()) && getAfter(rootPath()).data.revision == get(rootPath()).data.revision + 1));
+    }
+    function validRow() {
+     return request.resource.data.keys().hasOnly(['schema','id','kind','key','value','revision'])
+       && request.resource.data.schema == 1 && request.resource.data.id == id
+       && request.resource.data.kind in ['trip','favorite','expense','budget','day','progress']
+       && request.resource.data.key is string && request.resource.data.key.size() > 0
+       && request.resource.data.key.size() <= 300
+       && request.resource.data.value is map
+       && request.resource.data.revision == getAfter(rootPath()).data.revision;
+    }
+    allow get: if owner();
+    allow list: if owner() && request.query.limit <= 351;
+    allow create, update: if owner() && bumped() && validRow();
+    allow delete: if owner() && (bumped() || !existsAfter(rootPath()));
+   }
+  }
+
  }
 }

@@ -1,0 +1,69 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup} from '../src/utils/deviceBackup.mjs';
+
+function storage(init={},failKey=''){
+ const data=new Map(Object.entries(init));let fail=true;
+ return {get length(){return data.size;},key:i=>[...data.keys()][i]??null,getItem:key=>data.get(key)??null,
+  setItem(key,value){if(key===failKey&&fail){fail=false;throw Error('quota');}data.set(key,value);},removeItem:key=>data.delete(key)};
+}
+const tripKey='wander.pip.itineraries.v1';
+const clockKey='wanderwhiz.clock.preferences.v1';
+const greetings='wanderwhiz.pip.greetings';
+const lifecycle='wander.trip.lifecycle.v1.fixture';
+const expenseKey='wanderwhiz.trip.v1';
+test('backup round trips durable app data and never copies browser auth or Pip conversations',()=>{
+ const plan={id:'fixture',destination:'Tokyo',startDate:'2026-10-15',currency:'JPY',budget:10000,days:[{id:'first',items:[{id:'museum',title:'Museum',time:'14:30'}]}],conversation:[{role:'You',text:'PRIVATE CHAT CANARY'}]};
+ const src=storage({
+  [tripKey]:JSON.stringify([plan]),[lifecycle]:JSON.stringify({stage:'traveling',visits:[{id:'museum',date:'2026-10-15',title:'Museum'}]}),
+  [expenseKey]:JSON.stringify({currency:'AUD',expenses:[{id:'expense',name:'Ticket',day:'2026-10-15',amount:2300,currency:'JPY',category:'Tickets',itineraryId:'fixture'}]}),
+  [greetings]:'off','firebase:authUser:skip':'DO NOT COPY','wander.pip.history':'DO NOT COPY','other-app':'DO NOT COPY',
+ });
+ const backup=readDeviceBackup(src),data=encodeDeviceBackup(backup);
+ assert.doesNotMatch(data,/PRIVATE CHAT CANARY|DO NOT COPY|authUser|conversation/);
+ const dest=storage({unrelated:'keep',[clockKey]:'{}'});
+ restoreDeviceBackup(dest,parseDeviceBackup(data));
+ assert.equal(JSON.parse(dest.getItem(tripKey))[0].days[0].items[0].id,'museum');
+ assert.equal(JSON.parse(dest.getItem(lifecycle)).visits[0].date,'2026-10-15');
+ assert.equal(JSON.parse(dest.getItem(expenseKey)).expenses[0].currency,'JPY');
+ assert.equal(JSON.parse(dest.getItem(expenseKey)).expenses[0].itineraryId,'fixture');
+ assert.equal(dest.getItem(greetings),null);
+ assert.equal(dest.getItem('unrelated'),'keep');
+ assert.equal(dest.getItem(clockKey),'{}');
+ assert.match(src.getItem(tripKey),/PRIVATE CHAT CANARY/);
+});
+test('corrupt, oversized and foreign entries fail without touching local keys',()=>{
+ const dest=storage({[greetings]:'off'});
+ assert.throws(()=>restoreDeviceBackup(dest,{schema:1,entries:{[expenseKey]:'{}','firebase:authUser:skip':'oops'}}));
+ assert.throws(()=>parseDeviceBackup(JSON.stringify({schema:2,entries:{}})));
+ assert.throws(()=>encodeDeviceBackup({schema:1,entries:{[clockKey]:'🌏'.repeat(200000)}}),/too large/);
+ assert.equal(dest.getItem(greetings),'off');
+});
+test('device quota failure rolls earlier writes back',()=>{
+ const dest=storage({[expenseKey]:'{}'},lifecycle);
+ assert.throws(()=>restoreDeviceBackup(dest,{schema:1,entries:{[expenseKey]:'{"currency":"JPY"}',[lifecycle]:'{}'}}),/rolled back/);
+ assert.equal(dest.getItem(expenseKey),'{}');
+ assert.equal(dest.getItem(lifecycle),null);
+});
+
+test('copy legacy desktop trips to a second device without overwriting or duplicating',()=>{
+ const old={id:'desktop-trip',name:'Desktop Osaka',destination:'Osaka',startDate:'2026-12-12',currency:'JPY',budget:1000,days:[{id:'day-1',items:[{id:'stop-1',title:'Museum',time:'10:00'}]}]};
+ const same={...old,id:'existing',name:'Desktop version'};
+ const mobileEdit={...same,name:'Keep my phone edit'};
+ const desktopTrips=JSON.stringify([old,same]);
+ const desktop=storage({[tripKey]:desktopTrips});
+ const phone=storage({[tripKey]:JSON.stringify([mobileEdit]),[expenseKey]:'{"currency":"AUD"}'});
+ const cloud=encodeDeviceBackup(readDeviceBackup(desktop));
+ assert.equal(copyMissingBackupTrips(phone,cloud),1);
+ assert.equal(copyMissingBackupTrips(phone,cloud),0);
+ const [kept,added]=JSON.parse(phone.getItem(tripKey));
+ assert.deepEqual(kept,mobileEdit);
+ assert.equal(added.id,old.id);
+ assert.equal(added.days[0].items[0].id,'stop-1');
+ assert.equal(phone.getItem(expenseKey),'{"currency":"AUD"}');
+ assert.equal(desktop.getItem(tripKey),desktopTrips);
+ const full=JSON.stringify(Array.from({length:12},(_,i)=>({...mobileEdit,id:'phone-'+i})));
+ const fullPhone=storage({[tripKey]:full});
+ assert.throws(()=>copyMissingBackupTrips(fullPhone,cloud),/No trips were changed/);
+ assert.equal(fullPhone.getItem(tripKey),full);
+});

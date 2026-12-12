@@ -10,5 +10,7 @@
       "maxDuration": 30
     }
   },
-  "buildCommand": "npm run build"
+  "buildCommand": "npm run build:api && npm run build",
+  "framework": "vite",
+  "outputDirectory": "build"
 }

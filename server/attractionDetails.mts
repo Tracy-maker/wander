@@ -1,3 +1,4 @@
+import {providerJson} from './provider-reliability.mjs';
 import type {GuidePlace} from '../src/utils/eventCities.mjs';
 import {safeLink} from '../src/utils/mapData.mjs';
 import {admissionFromFee} from '../src/utils/attractionGuide.mjs';
@@ -10,7 +11,9 @@ const identity=(p: GuidePlace)=>{const m=String(p.id).match(/^photon:([NWR]):(\d
 const plain=(s: unknown)=>typeof s==='string'?s.replace(/<[^>]*>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&nbsp;/g,' ').trim().slice(0,250):'';
 const commonsFile=(s: unknown)=>typeof s==='string'&&s.trim()?'File:'+s.trim().replace(/^File:/i,'').replace(/_/g,' '):null;
 const fileKey=(s: unknown)=>commonsFile(s)?.toLowerCase();
-async function json<T>(url: string): Promise<T>{const r=await fetch(url,{headers:{'User-Agent':AGENT},signal:AbortSignal.timeout(4500)});if(!r.ok)throw Error('Attraction details unavailable');return r.json();}
+function json<T>(url: string): Promise<T> {
+ return providerJson<T>(url, {headers:{'User-Agent':AGENT}}, {timeoutMs:4500});
+}
 export function mappedCommonsFile(value: unknown){return typeof value==='string'&&/^File:[^\n|]{1,240}$/i.test(value.trim())?commonsFile(value):null;}
 export function mergeOsmTags(p: GuidePlace,t: OsmTags){
  const cost=admissionFromFee(t.fee),address=[t['addr:housenumber'],t['addr:street'],t['addr:city'],t['addr:postcode']].filter(Boolean).join(' ');
