@@ -38,7 +38,7 @@ async function setup(t,mobile=false){
   if(url.pathname==='/api/city-guide'){const mode=url.searchParams.get('mode');return route.fulfill({json:mode==='nearby'?{cities:[]}:{places:[]}});}
   if(url.pathname==='/api/events'){
    probes.events.push(url.searchParams.get('city'));
-   return route.fulfill({json:{retrievedAt:'2026-12-12T08:00:00Z',sources:['joino'],events:[{id:'tested-event',title:'Tokyo Trip Exhibition',start:'2026-12-17',end:'2026-12-19',listedDates:['2026-12-17','2026-12-19'],cost:'unknown',venue:'Exhibition venue'}]}});
+   return route.fulfill({json:{retrievedAt:'2026-12-12T08:00:00Z',sources:['joino'],events:[{id:'tested-event',title:'Tokyo Trip Exhibition',start:'2026-12-17',end:'2026-12-19',listedDates:['2026-12-17','2026-12-19'],cost:'unknown',venue:'Exhibition venue',url:'https://example.test/event',venueWebsite:'https://example.test/venue'}]}});
   }
   return route.continue();
  });
@@ -69,7 +69,7 @@ test('mobile Explore dialog does not touch a plan until an explicit schedule sel
  await page.getByText('Tokyo Trip Garden',{exact:true}).waitFor();
 });
 
-test('the trip-context Events date does not fill gaps or change the standalone city',async t=>{
+test('Events only saves favorites, which My Trip can add on the correct date and city',async t=>{
  const {page,probes}=await setup(t);
  await page.goto(base+runWithTrip('/events','2026-12-18'));
  const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
@@ -77,17 +77,62 @@ test('the trip-context Events date does not fill gaps or change the standalone c
  assert.deepEqual(probes.events,['Tokyo']);
  assert.equal(await calendar.getByText(/Listings checked/).count(),1);
  await calendar.getByRole('button',{name:'2026-12-17 · 1 listed events'}).click();
- await calendar.getByRole('button',{name:'Add Tokyo Trip Exhibition to a trip'}).click();
- const dialog=page.getByRole('dialog',{name:'Add to a trip'});
- assert.equal(await dialog.getByRole('option').count(),2);
- assert.equal(await dialog.getByLabel('Trip and day').inputValue(),'0');
- await dialog.getByRole('button',{name:'Add to day',exact:true}).click();
- await dialog.getByRole('status').getByText('Added to Pacific holiday · 2026-12-17.').waitFor();
- const trip=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0]);
+ const card=calendar.getByRole('article').filter({has:page.getByRole('heading',{name:'Tokyo Trip Exhibition',exact:true})});
+ const actions=card.getByRole('group',{name:'Event actions'});
+ assert.equal(await actions.locator(':scope > :is(a,button)').count(),4);
+ const addFromEvents=card.getByRole('button',{name:/Add to trip|Add .* to a trip/i});
+ assert.equal(await addFromEvents.count(),0);
+ const details=actions.getByRole('button',{name:'Details for Tokyo Trip Exhibition',exact:true});
+ assert.equal(await details.getAttribute('aria-expanded'),'false');
+ const savedPlans=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')));
+ await actions.getByRole('button',{name:'Save Tokyo Trip Exhibition',exact:true}).click();
+ await actions.getByRole('button',{name:'Unsave Tokyo Trip Exhibition',exact:true}).waitFor();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')||'{}').saved?.some(item=>item.name==='Tokyo Trip Exhibition'));
+ assert.deepEqual(await savedPlans(),plans,'saving to Favorites never adds a stop');
+ const geometry=()=>calendar.locator('.ww-month-layout').evaluate(grid=>{
+  const [calendar,agenda]=[...grid.children].map(node=>node.getBoundingClientRect());
+  return {calendarWidth:calendar.width,agendaWidth:agenda.width,calendarTop:calendar.top,agendaTop:agenda.top,
+   calendarBottom:calendar.bottom,agendaBottom:agenda.bottom};
+ });
+ await page.setViewportSize({width:1280,height:900});
+ const desktop=await geometry();
+ assert.ok(Math.abs(desktop.calendarWidth-desktop.agendaWidth)<1,'desktop calendar and agenda have equal width');
+ assert.ok(Math.abs(desktop.calendarTop-desktop.agendaTop)<1,'desktop columns align at the top');
+ await page.setViewportSize({width:390,height:844});
+ const mobile=await geometry();
+ assert.ok(mobile.agendaTop>=mobile.calendarBottom,'mobile places results after the calendar');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await details.click();
+ assert.equal(await details.getAttribute('aria-expanded'),'true');
+ assert.equal(await card.getByRole('link',{name:'View event details',exact:true}).getAttribute('href'),'https://example.test/event');
+ assert.equal(await addFromEvents.count(),0,'Details does not offer a separate trip action');
+ assert.deepEqual(await savedPlans(),plans,'opening event details does not change the trip');
+ await page.goto(base+'/trip#trip-favorites');
+ await page.getByRole('region',{name:'Saved places',exact:true}).getByRole('heading',{name:'Tokyo Trip Exhibition',exact:true}).waitFor();
+ await page.goto(base+'/trip/pip/fixture-melbourne?date=2026-12-17');
+ const favorites=page.getByRole('region',{name:'Saved places for this city',exact:true});
+ await favorites.getByRole('heading',{name:'Saved places near Melbourne'}).waitFor();
+ assert.equal(await favorites.getByText('Tokyo Trip Exhibition',{exact:true}).count(),0,'only itinerary-city events are offered');
+ await page.goto(base+'/trip/pip/fixture-tokyo?date=2026-12-18');
+ const unlisted=favorites.getByRole('button',{name:'Tokyo Trip Exhibition is not listed for this day'});
+ await unlisted.waitFor();
+ assert.equal(await unlisted.isDisabled(),true,'the gap between listed dates cannot be scheduled');
+ await page.getByLabel('Itinerary day').selectOption('tokyo-1');
+ const addOnDay=favorites.getByRole('button',{name:'Add Tokyo Trip Exhibition to this day',exact:true});
+ await addOnDay.click();
+ await page.getByText('Tokyo Trip Exhibition added to this day.',{exact:true}).waitFor();
+ const trip=(await savedPlans())[0];
  assert.equal(trip.days[0].items[0].title,'Tokyo Trip Exhibition');
- assert.equal(trip.days[0].items[0].place,undefined);
+ assert.equal(trip.days[0].items[0].place,undefined,'events without coordinates do not get made-up map pins');
  assert.equal(trip.days[0].items[0].estimate,null);
- await page.getByRole('button',{name:'Close',exact:true}).click();
+ assert.equal(trip.days[1].items.length,0);
+ assert.equal((await savedPlans())[1].days[0].items.length,0);
+ const added=favorites.getByRole('button',{name:'Tokyo Trip Exhibition already on this day'});
+ await added.waitFor();
+ assert.equal(await added.isDisabled(),true,'an event cannot be added twice to the same day');
+ await page.getByLabel('Itinerary day').selectOption('tokyo-3');
+ await addOnDay.waitFor();
+ assert.equal(await addOnDay.isEnabled(),true,'another listed date is eligible');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.event.destination.v1')).primary.name),'Melbourne');
  await page.goto(base+'/events');
  await calendar.getByRole('heading',{name:/Melbourne events/}).waitFor();

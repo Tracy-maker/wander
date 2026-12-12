@@ -205,3 +205,11 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-quick-start .ww-coin-cove span{position:absolute;right:85%;top:12%;padding:5px 8px;background:#fff6de;border:1px solid #9a8b63;border-radius:7px;box-shadow:0 2px 7px #30474040;font-size:12px;font-weight:750;white-space:nowrap;opacity:0;pointer-events:none}
 .ww-quick-start .ww-coin-cove:hover span,.ww-quick-start .ww-coin-cove:focus-visible span{opacity:1}
 .ww-quick-start .ww-coin-cove:focus-visible{outline:2px solid #123e40;outline-offset:2px}
+
+/* Give the places on the map a practical second label without crowding the artwork. */
+.ww-quick-start .ww-journey-stops{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:5px 8px;margin-top:9px}
+.ww-quick-start .ww-journey-stops button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:44px;padding:4px 3px;text-align:center;font-size:clamp(.75rem,1.15vw,.9rem);line-height:1.24;overflow-wrap:anywhere}
+.ww-journey-stops button small{color:#4d6961;font-size:.78rem;font-weight:550;line-height:1.15}
+.ww-quick-start .ww-guide-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:9px}
+.ww-quick-start .ww-guide-section .ww-small+.ww-small{margin-top:8px}
+@media(max-width:600px){.ww-quick-start .ww-journey-stops{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 5px}}

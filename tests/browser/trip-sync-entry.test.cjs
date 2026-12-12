@@ -34,7 +34,9 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  await page.waitForURL('**/trip#trip-sync');
  await sync.getByLabel('Email',{exact:true}).waitFor();
  assert.equal(await sync.count(),1);
- assert.equal(await page.getByRole('heading',{name:'Sync trips across devices',exact:true}).count(),1);
+ await sync.getByText('Trips stay in this browser unless you choose to back them up or copy them. Signing in alone doesn’t move anything.',{exact:true}).waitFor();
+ assert.equal(await sync.getByRole('region',{name:'WanderWhiz cloud backup',exact:true}).count(),0);
+ assert.equal(await page.getByRole('heading',{name:'Back up and move trips',exact:true}).count(),1);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-sync');
  await sync.getByLabel('Password',{exact:true}).waitFor();
@@ -45,7 +47,7 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  const trail=page.getByRole('navigation',{name:'Journey stops'});
  assert.equal(await trail.getByRole('button').count(),5);
  await trail.getByRole('button',{name:'Wisteria Cove',exact:true}).click();
- const guideLink=page.getByRole('link',{name:'Sync a trip by email',exact:true});
+ const guideLink=page.getByRole('link',{name:/^(?:Sync a trip by email|Back up or copy trips)$/});
  await guideLink.waitFor();
  assert.equal(await guideLink.getAttribute('href'),'/trip#trip-sync');
  await guideLink.click();

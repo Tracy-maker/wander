@@ -11,13 +11,13 @@ type TrailPoint = {x: number; y: number};
 type TrailStage = {at: number; to: number; phase: 'walking' | 'folding'} | {at: number; to: null; phase: 'dock' | 'revealing' | 'landed'};
 const tripSyncEnabled=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true';
 const guides=[
- {id:'sights',label:'Explore',title:'Find places near you',to:'/attractions',action:'Open Explore',example:'Example: find a place to stay, eat or shop',steps:['Search any city, or choose Current Location. On your phone, tap Filters to see the categories.','Choose Sightseeing, Travel essentials, Transport or Food & drink. Find Accommodation or Supermarkets under Travel essentials.','In Food & drink, pick a cuisine. Under Filters, sort by Recommended or Nearest first.','Open a result for directions, or tap Save to find it later in My Trip.']},
- {id:'events',label:'Events',title:'See what’s on that day',to:'/events',action:'Open Events',example:'Example: see what’s on near you on the 14th',steps:['Find a city and choose Set travel city.','Pick a date in the calendar. The activity list follows that date.','Use Details to check the organiser’s date and price before you go.']},
+ {id:'sights',label:'Explore',title:'Find places near you',to:'/attractions',action:'Open Explore',example:'Example: find a place to stay, eat or shop',steps:['Search any city, or choose Current Location. On your phone, tap Filters to see the categories.','Choose Sightseeing, Travel essentials, Transport or Food & drink. Find Accommodation or Supermarkets under Travel essentials.','In Food & drink, pick a cuisine. Under Filters, sort by Recommended or Nearest first.','Open a result for directions, or save it to My Trip → Favorites. A favorite doesn’t have a date yet.']},
+ {id:'events',label:'Events',title:'See what’s on that day',to:'/events',action:'Open Events',example:'Example: see what’s on near you on the 14th',steps:['Find a city and choose Set travel city.','Pick a date in the calendar. The activity list follows that date.','Open Details to check the organiser’s time and price. Save an event to Favorites. To schedule it, open your plan in My Trip, choose a listed date, then select Add to day under Saved events.']},
  {id:'weather',label:'Weather',title:'Check what to wear',to:'/weather',action:'Open Weather',example:'Example: check whether you’ll need a rain jacket',steps:['Search for your city, or choose Current location.','Look at today or the next seven days.','Scroll to Dress and pack for suggestions.']},
  {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Example: compare your local time with another city',steps:['Add a city in My city clocks.','Pick a city to see its time and whether it’s day or night.','Keep your own clock favourites. They don’t change your trip city.']},
  {id:'currency',label:'Currency',title:'Compare exchange rates',to:'/currency',action:'Open Currency converter',example:'Example: see what 1,000 Russian rubles (RUB) is worth in Australian dollars (AUD)',steps:['Enter the amount you want to convert.','Open From or To and search by country, currency name or code. Choose a currency from each list.','Check the estimate and when the rate was updated. Your bank or exchange counter may charge fees.'],tip:'Coin Cove gives you an estimate. It does not exchange money or change your My Trip budget.'},
- {id:'budget',label:'My Trip',title:'Find your saves and track spending',to:'/trip',action:'Open My Trip',example:'Example: set a budget of AUD 250 and record lunch',steps:['Find saved places in Favorites; open Trips to decide what to do each day.','In Budget & spending, choose a trip for its budget or log actual spending separately.','Add an expense with a date. Tap a date in the spending calendar to see its entries.'],tip:'Totals stay separate by currency. There is no automatic conversion. Your saves stay in this browser.'},
- {id:'pip',label:'Pip',title:'Ask for help with a plan',to:'/trip/pip/preview',action:'See a sample plan',example:'Example: ask for a two-day plan within your budget',steps:['Tap the floating Pip button and say where you want to go, for how long and what you can spend.','If a draft appears, check the dates, prices and travel times before you tap Save itinerary.','Open the saved plan from My Trip. If Pip is unavailable, you can still save places and track spending yourself.'],tip:'The sample plan shows the layout. It does not make an AI request.'}
+ {id:'budget',label:'My Trip',title:'Build your plan and log what you spend',to:'/trip',action:'Open My Trip',example:'Example: plan a weekend and record what lunch cost',steps:['In Trips, choose Make a trip. Enter a destination, choose dates or use Custom dates. Leaving from is optional.','Pick Free / no spending planned, Decide later, or set an amount. Review the plan, then choose Save to My Trip.','Find saved places and events in Favorites. Pick a day in your plan when you’re ready to add a stop.','In Spending, record what you actually paid. Tap a date to see its entries. Totals stay separate by currency.'],tip:'Plans and expenses stay in this browser until you choose to back them up. Signing in alone does not move or update a trip.'},
+ {id:'pip',label:'Pip',title:'Make a trip with Pip, one question at a time',to:'/trip/pip/preview',action:'See a sample plan',example:'Example: make a free two-day plan, then review it',steps:['In My Trip → Trips, choose Ask Pip to plan. Skip your departure city if it doesn’t apply.','Answer one question at a time: destination, start date, trip length and budget. Choose Custom dates or a free trip if that suits you.','Review the draft and choose Save to My Trip only when it’s ready. You can edit it later in Trips.'],tip:'You can plan without Pip: use Make a trip in My Trip. The sample below is only an example and doesn’t send an AI request.'}
 ];
 
 function GuideIllustration({id}: {id: string}){
@@ -30,7 +30,7 @@ function GuideIllustration({id}: {id: string}){
   clock:<>{[74,231].map((x,i)=><g key={x}><circle cx={x} cy="87" r="37" fill={i?'#dbe7ef':'#e4eee0'} stroke="#628b83" strokeWidth="2"/><path d={i?'M231 87v-22m0 22h16':'M74 87V61m0 26 20 8'} stroke="#28665c" strokeWidth="3" strokeLinecap="round"/></g>)}{t(37,146,'Your city')}{t(190,146,'Another city')}</>,
   currency:<>{pill(29,43,252,'From · RUB')}{pill(29,78,252,'To · AUD')}<rect x="29" y="120" width="252" height="44" rx="9" fill="#f5ead7"/>{t(41,147,'Estimated amount')}{t(236,148,'⇄',{fontSize:20})}</>,
   budget:<>{pill(26,46,145,'Trip budget · AUD 250')}<rect x="26" y="88" width="250" height="56" rx="10" fill="#f5ead7"/>{t(39,110,'Lunch')}{t(200,110,'AUD 18')}{t(39,131,'14 Dec',{fontSize:11})}{pill(26,150,131,'View in calendar')}</>,
-  pip:<>{pill(29,48,174,'Plan a two-day trip')}<path d="M29 96h204a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10H51l-14 9v-9h-8a10 10 0 0 1-10-10v-18a10 10 0 0 1 10-10" fill="#e0ece0"/>{t(36,119,'Pip · Review your draft')}{pill(151,145,124,'Save itinerary')}</>
+  pip:<>{pill(29,48,174,'Plan a two-day trip')}<path d="M29 96h204a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10H51l-14 9v-9h-8a10 10 0 0 1-10-10v-18a10 10 0 0 1 10-10" fill="#e0ece0"/>{t(36,119,'Pip · Review your draft')}{pill(151,145,124,'Save to My Trip')}</>
  };
  return <svg className="ww-guide-illustration" viewBox="0 0 310 190" aria-hidden="true" focusable="false"><rect x="4" y="4" width="302" height="182" rx="17" fill="#fbfcf6" stroke="#cadaD0"/><path d="M5 25h300" stroke="#dae7d9"/><circle cx="19" cy="15" r="3" fill="#dbad91"/><circle cx="30" cy="15" r="3" fill="#e1c283"/><circle cx="41" cy="15" r="3" fill="#9abca2"/>{blocks[id]}</svg>;
 }
@@ -38,9 +38,9 @@ function GuideIllustration({id}: {id: string}){
 
 const stations=[
  {tool:'weather',short:'Cloudwatch Isle',name:'Check the weather',story:'Check the forecast for your area before heading out.',quickSteps:['Search a city or use your location.','See today or the next seven days.','Open Dress and pack for suggestions.']},
- {tool:'sights',short:'Willowmere',name:'Explore what’s nearby',story:'Find places to eat and stay, sights to visit, supermarkets and transport on one map.',quickSteps:['Search a city or use your location.','Pick a category. For food, choose a cuisine.','Get directions or save a place to My Trip.']},
- {tool:'events',short:'Lantern Bay',name:'Find an event',story:'Pick a date to see what’s on.',quickSteps:['Set your travel city.','Choose a day on the calendar.','Open Details for times and tickets.']},
- {tool:'budget',short:'Wisteria Cove',name:'Plan in My Trip',story:'Plan it yourself, or ask Pip for an optional AI draft.',quickSteps:['Add saved places to the day you want to visit.','Use the map while travelling; log actual payments separately.','When the trip ends, finish and archive it to revisit your record.']},
+ {tool:'sights',short:'Willowmere',name:'Explore what’s nearby',story:'Find places to eat and stay, sights to visit, supermarkets and transport on one map.',quickSteps:['Search a city or use your location.','Pick a category. For food, choose a cuisine.','Get directions or save a place to Favorites.']},
+ {tool:'events',short:'Lantern Bay',name:'Find an event',story:'Pick a date to see what’s on.',quickSteps:['Set your travel city.','Choose a day on the calendar.','Open Details for times and tickets. Save to Favorites.']},
+ {tool:'budget',short:'Wisteria Cove',name:'Plan in My Trip',story:'Make a trip yourself or let Pip ask one question at a time.',quickSteps:['Review your dates, then save your plan to Trips.','Keep places in Favorites and record payments in Spending.','Finish the trip to keep it in your travel history.']},
  {tool:'currency',short:'Coin Cove',name:'Check exchange rates',story:'Stop by the island exchange booth to see what your travel money is worth.',quickSteps:['Enter an amount.','Pick the currency you have and the one you need.','Check the estimate before exchanging money.']}
 ];
 
@@ -188,7 +188,7 @@ export default function Help(){
  },[stage]);
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
   <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
-   <p>Find restaurants, places to stay and sights on the Explore map. Save places you like, see what’s on and bring it all together in My Trip.</p>
+   <p>Save places and events you like, build a day-by-day plan in My Trip, and keep track of what you actually spend.</p>
   </div></header>
   <section className="ww-journey" aria-label="The island trail">
    <div className="ww-journey-visual">
@@ -196,13 +196,13 @@ export default function Help(){
      <TrailOverview stage={stage} visited={visited} onCoinCove={()=>goTo(4)}/>
      {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide!.label} name={station.short}/></div>}
     </div>
-    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}>{s.short}</button>)}</nav>
+    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-label={s.short} aria-describedby={'guide-stop-'+s.tool} aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}><span className="ww-stop-name">{s.short}</span><small id={'guide-stop-'+s.tool}>{guides.find(g=>g.id===s.tool)?.label}</small></button>)}</nav>
    </div>
    <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
     {stage.phase==='dock'&&<div className="ww-dock-entry">
      <p className="ww-story-eyebrow">The island trail</p>
      <h2>Start at the dock</h2>
-     <p className="ww-story-intro">Pick an island or follow the trail. Coin Cove is an optional stop for checking exchange rates.</p>
+     <p className="ww-story-intro">Follow the traveler for a short tour, or pick any island to go straight to its tool. Coin Cove is optional.</p>
      <button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}
@@ -213,7 +213,7 @@ export default function Help(){
      <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
      {station.tool==='weather'&&!localCity&&<div className="ww-story-locate"><button type="button" onClick={lookUpLocalCity} disabled={locationStatus==='Finding your city…'}>Use my location</button>{locationStatus&&<p role="status">{locationStatus}</p>}</div>}
      <ol className="ww-landing-steps">{(tripSyncEnabled&&station.tool==='budget'?station.quickSteps.slice(0,2):station.quickSteps).map(step=><li key={step}>{step}</li>)}
-      {tripSyncEnabled&&station.tool==='budget'&&<li><span><Link to="/trip#trip-sync">Sync a trip by email</Link> (optional).</span></li>}
+      {tripSyncEnabled&&station.tool==='budget'&&<li><span><Link to="/trip#trip-sync">Back up or copy trips</Link> (optional).</span></li>}
      </ol>
      <div className="ww-journey-links"><Link to={stationGuide!.to}>{stationGuide!.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      </div>
@@ -228,7 +228,13 @@ export default function Help(){
    <section className="ww-panel ww-guide-section" id="guide-panel" aria-labelledby="guide-current">
     <figure><GuideIllustration id={guide.id}/><figcaption>{guide.example}</figcaption></figure>
     <div><h2 id="guide-current">{guide.title}</h2><ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol>
-    {guide.tip&&<p className="ww-small">{guide.tip}</p>}<Link to={guide.to}>{guide.action}</Link></div>
+    {guide.tip&&<p className="ww-small">{guide.tip}</p>}
+    {tripSyncEnabled&&guide.id==='budget'&&<p className="ww-small">To move your trips to another device, back them up on the first device. On the other device, sign in to the same account and copy the missing trips. This is a manual copy, not automatic sync.</p>}
+    <div className="ww-guide-links"><Link to={guide.to}>{guide.action}</Link>
+     {tripSyncEnabled&&guide.id==='budget'&&<Link to="/trip#trip-sync">Backup and copying options</Link>}
+     {guide.id==='budget'&&<Link to="/privacy">How travel data is stored</Link>}
+     {guide.id==='pip'&&<Link to="/trip">Open My Trip to ask Pip</Link>}
+    </div></div>
    </section>
   </details>}
  </div></main>;

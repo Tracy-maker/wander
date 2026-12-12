@@ -1,6 +1,6 @@
-/* The calendar picks a day; the agenda is where the visitor spends time. */
+/* The date picker and daily agenda share the desktop row equally. */
 .ww-events .ww-search{margin-bottom:18px}
-.ww-events .ww-month-layout{grid-template-columns:minmax(336px,0.95fr) minmax(0,1.25fr);gap:24px}
+.ww-events .ww-month-layout{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 .ww-events .ww-month-picker{padding:14px;border:1px solid #e4ebe2;border-radius:14px;background:#fbfcf8}
 .ww-events .ww-month-heading{margin:0 0 8px}
 .ww-events .ww-month-heading h2{margin:0;font-size:clamp(16px,1.7vw,22px);line-height:1.25}
@@ -13,7 +13,6 @@
 .ww-events .ww-month-day{min-height:44px;gap:1px}
 .ww-events .ww-month-agenda-list{gap:9px}
 .ww-events .ww-agenda-card{margin:0;padding:12px;border:1px solid #e3e9df;border-radius:12px;min-width:0;overflow-wrap:anywhere}
-.ww-events .ww-agenda-card .ww-event-date{display:none}
 .ww-events .ww-agenda-card .ww-event-actions{clear:both}
 .ww-events .ww-events-guides{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:850px){
@@ -22,7 +21,7 @@
  .ww-events .ww-month-agenda-heading h3{font-size:23px}
 }
 @media(max-width:420px){
- .ww-events .ww-agenda-card .ww-event-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ww-events .ww-agenda-card .ww-event-actions{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 /* Let the calendar sit at its own height next to any length of agenda. */
@@ -78,10 +77,11 @@
 .ww-events .ww-agenda-card{row-gap:5px}
 .ww-events .ww-agenda-card .ww-card-action-row{margin-top:0}
 
-/* Center the natural-height calendar and its notes beside the agenda. */
-@media(min-width:851px){
- .ww-events .ww-month-left{align-self:center}
-}
-
 .ww-events .ww-calendar-credits{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 6px;margin:5px 0 0;font-size:11px;line-height:1.35}
 .ww-events .ww-calendar-credits a{text-decoration:underline;text-underline-offset:2px}
+
+.ww-events .ww-agenda-instructions{margin:0 0 10px;color:var(--ww-muted);font-size:12px;line-height:1.45}
+.ww-events .ww-agenda-card .ww-card-action-row > button[aria-expanded=true]{background:#e9f2ec;border-color:#a9c9b7;color:#183f43}
+.ww-events .ww-agenda-details[hidden]{display:none}
+.ww-events .ww-agenda-details{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;margin-top:3px;padding:5px 8px 4px;border-top:1px solid var(--ww-line)}
+.ww-events .ww-agenda-details-link{display:inline-flex;align-items:center;gap:4px;min-height:44px;text-underline-offset:2px}

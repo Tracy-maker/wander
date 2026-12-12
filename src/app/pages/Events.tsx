@@ -5,18 +5,17 @@ import {exactDestinationCity} from '../../utils/itineraryDestination';
 import {distanceKm} from '../../utils/discovery.mjs';
 import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
-import React,{useCallback,useEffect,useState,useRef} from 'react';
+import React,{useCallback,useEffect,useId,useState,useRef} from 'react';
 import {EVENT_STORAGE,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl} from '../../utils/eventCities.mjs';
 import {FiInfo,FiMapPin,FiGlobe} from 'react-icons/fi';
 import {SavePlace} from '../components/TripContext';
-import AddDiscoveryTripStop from '../components/AddDiscoveryTripStop';
 import {NearbyCityGuide,FavoriteCityGuide,TravelCityFallback} from '../components/CityAttractionGuide';
 import {eventItem,monthCells,validDay} from '../../utils/tripPlan.mjs';
 import {safeLink} from '../../utils/mapData.mjs';
 import '../../wander.css';
 import './events-calendar.css';
 import type { FormEvent } from 'react';
-import type { EventCity, EventFeed } from '../../utils/eventCities.mjs';
+import type { EventCity, EventFeed, EventListing } from '../../utils/eventCities.mjs';
 const chooseLocation='Search for a city or use your current location.';
 function loadPrefs(){
  try{
@@ -24,6 +23,33 @@ function loadPrefs(){
   const primary=p?.manual?normalizeEventCity(p.primary):null;
   return {primary,favorite:normalizeEventCity(p?.favorite),manual:Boolean(primary)};
  }catch{return {primary:null,favorite:null,manual:false};}
+}
+function EventCard({event,city,date}: {event: EventListing; city: EventCity; date: string}){
+ const detailsId=useId(),[detailsOpen,setDetailsOpen]=useState(false);
+ const item=eventItem(event,city),detailsUrl=safeLink(event.url),website=safeLink(event.venueWebsite);
+ const venue=event.venue||city.name;
+ const address=event.address&&event.address!==event.venue&&!String(event.venue||'').includes(event.address)?event.address:'';
+ const directions='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(
+  Number.isFinite(event.latitude)&&Number.isFinite(event.longitude)?event.latitude+','+event.longitude:
+   [event.venue||event.title,event.address,city.name].filter(Boolean).join(' '));
+ return <article className="ww-event-card ww-agenda-card">
+  <h3>{event.title}</h3>
+  <div className="ww-agenda-meta">
+   <p className="ww-event-location"><FiMapPin aria-hidden="true"/><span>{venue}{address?' · '+address:''}</span></p>
+   <div className="ww-event-tags"><span>{event.category||'Event'}</span>{event.cost==='paid'?<span className="ww-paid" aria-label="Paid admission">🎟 Paid{event.price?' · '+event.price:''}</span>:event.cost==='free'?<span>Free</span>:<span>Check admission</span>}</div>
+  </div>
+  {event.caution&&<small className="ww-event-caution">{event.caution}</small>}
+  <div className="ww-event-actions ww-card-action-row" role="group" aria-label="Event actions">
+   <button type="button" aria-label={'Details for '+event.title} aria-expanded={detailsOpen} aria-controls={detailsId}
+    onClick={()=>setDetailsOpen(open=>!open)}><FiInfo aria-hidden="true"/><span>Details</span></button>
+   {website&&<a href={website} target="_blank" rel="noreferrer" aria-label="Visit website"><FiGlobe aria-hidden="true"/><span>Website</span></a>}
+   <a href={directions} target="_blank" rel="noreferrer"><FiMapPin aria-hidden="true"/><span>Directions</span></a>
+   <SavePlace item={item}/>
+  </div>
+  <div id={detailsId} className="ww-agenda-details" hidden={!detailsOpen}>
+   {detailsOpen&&<a className="ww-agenda-details-link" href={detailsUrl||eventSearchUrl(city,date,date)} target="_blank" rel="noreferrer" aria-label={detailsUrl?'View event details':'Search for event'}>{detailsUrl?'View the listing':'Look up this event'} <span aria-hidden="true">↗</span></a>}
+  </div>
+ </article>;
 }
 function TravelCityCalendar({city,initialDate}: {city: EventCity; initialDate?: string}){
  const today=localDate(city.zone);
@@ -54,7 +80,7 @@ function TravelCityCalendar({city,initialDate}: {city: EventCity; initialDate?: 
    <div className="ww-month-agenda" aria-label="Selected day events">
     <div className="ww-month-agenda-heading"><div><h3>{selected===today?'Today':format(selected,{weekday:'long',day:'numeric',month:'long'})}</h3>{selected===today&&<p className="ww-agenda-date">{format(selected,{weekday:'long',day:'numeric',month:'long'})}</p>}<p className="ww-small" aria-live="polite">{state.loading||state.error?null:admission==='all'&&category==='all'?`${daily.length} ${daily.length===1?'event':'events'}`:`Showing ${filtered.length} of ${daily.length} ${daily.length===1?'event':'events'}`}</p></div><label className="ww-month-admission"><span className="sr-only">Daily admission</span><select aria-label="Daily admission" value={admission} onChange={e=>{setAdmission(e.target.value);setPage(0);}}><option value="all">All events</option><option value="free">Free</option><option value="paid">Paid</option><option value="unknown">Check admission</option></select></label></div>
     {categories.length>1&&<label className="ww-event-filter">Category<select aria-label="Daily event category" value={category} onChange={e=>{setCategory(e.target.value);setPage(0);}}><option value="all">All categories</option>{categories.map(name=><option key={name}>{name}</option>)}</select></label>}
-    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="The selected date stays the same. Try loading the listings again." retryLabel="Retry" onRetry={()=>setRetry(v=>v+1)}/>:filtered.length?<><ul className="ww-month-agenda-list">{filtered.slice(current*pageSize,(current+1)*pageSize).map(e=><li key={e.id}><article className="ww-event-card ww-agenda-card"><div className="ww-event-date"><b>{e.start}</b>{e.end&&e.end!==e.start&&<span> – {e.end}</span>}</div><h3>{e.title}</h3><div className="ww-agenda-meta"><p className="ww-event-location"><FiMapPin aria-hidden="true"/><span>{e.venue||city.name}{e.address&&e.address!==e.venue&&!String(e.venue||"").includes(e.address)?" · "+e.address:""}</span></p><div className="ww-event-tags"><span>{e.category||'Event'}</span>{e.cost==='paid'?<span className="ww-paid" aria-label="Paid admission">🎟 Paid{e.price?' · '+e.price:''}</span>:e.cost==='free'?<span>Free</span>:<span>Check admission</span>}</div></div>{e.caution&&<small className="ww-event-caution">{e.caution}</small>}<div className="ww-event-actions ww-card-action-row" aria-label="Event links"><a href={safeLink(e.url)||eventSearchUrl(city,selected,selected)} target="_blank" rel="noreferrer" aria-label={safeLink(e.url)?'View event details':'Search for event'}><FiInfo aria-hidden="true"/><span>{safeLink(e.url)?'Details':'Search'}</span></a>{safeLink(e.venueWebsite)!&&<a href={safeLink(e.venueWebsite)!} target="_blank" rel="noreferrer" aria-label="Visit website"><FiGlobe aria-hidden="true"/><span>Website</span></a>}<a href={'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(Number.isFinite(e.latitude)&&Number.isFinite(e.longitude)?e.latitude+','+e.longitude:[e.venue||e.title,e.address,city.name].filter(Boolean).join(' '))} target="_blank" rel="noreferrer"><FiMapPin aria-hidden="true"/><span>Directions</span></a><SavePlace item={eventItem(e,city)}/></div>{selected>=today&&<div className="ww-agenda-plan"><AddDiscoveryTripStop item={eventItem(e,city)} location={city} eventDate={selected}/></div>}</article></li>)}</ul>{pages>1&&<nav className="ww-month-pagination" aria-label="Daily event pages"><button type="button" disabled={current===0} onClick={()=>setPage(current-1)} aria-label="Previous daily events">‹ Prev</button><span aria-live="polite">{current*pageSize+1}–{Math.min((current+1)*pageSize,filtered.length)} of {filtered.length}</span><button type="button" disabled={current+1>=pages} onClick={()=>setPage(current+1)} aria-label="Next daily events">Next ›</button></nav>}</>:<ServiceNotice kind="empty" compact title={admission==='all'?'No listings returned for this date.':'No matching listings returned for this date.'} message="Try another day or explore more local events."/>}
+    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="The selected date stays the same. Try loading the listings again." retryLabel="Retry" onRetry={()=>setRetry(v=>v+1)}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(current*pageSize,(current+1)*pageSize).map(event=><li key={event.id}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul>{pages>1&&<nav className="ww-month-pagination" aria-label="Daily event pages"><button type="button" disabled={current===0} onClick={()=>setPage(current-1)} aria-label="Previous daily events">‹ Prev</button><span aria-live="polite">{current*pageSize+1}–{Math.min((current+1)*pageSize,filtered.length)} of {filtered.length}</span><button type="button" disabled={current+1>=pages} onClick={()=>setPage(current+1)} aria-label="Next daily events">Next ›</button></nav>}</>:<ServiceNotice kind="empty" compact title={admission==='all'?'No listings returned for this date.':'No matching listings returned for this date.'} message="Try another day or explore more local events."/>}
    </div>
   </div>{!state.loading&&(state.error||!state.events.length)&&<TravelCityFallback city={city}/>}
  </section>;

@@ -29,8 +29,8 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   const journey=page.getByRole('region',{name:'The island trail'}),stops=journey.getByRole('navigation',{name:'Journey stops'});
   await journey.getByRole('heading',{name:'Start at the dock',exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
-  assert.equal(await journey.getByText('Events',{exact:true}).count(),0);
-  assert.deepEqual(await stops.getByRole('button').allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove','Coin Cove']);
+  assert.equal(await journey.getByRole('heading',{name:'Find an event',exact:true}).count(),0);
+  assert.deepEqual(await stops.locator('.ww-stop-name').allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove','Coin Cove']);
   await page.waitForFunction(()=>document.querySelector('.ww-trail-landscape')?.naturalWidth>=1000);
   await journey.locator('.ww-trail-stage').screenshot({path:'test-reports/screenshots/quick-start-map-desktop.png',animations:'disabled'});
   await page.setViewportSize({width:390,height:840});
@@ -379,7 +379,7 @@ test('Coin Cove is a fifth optional island, with its own scene and currency link
   const trail=page.getByRole('region',{name:'The island trail'});
   const cove=trail.getByRole('button',{name:'Coin Cove: currency guide'});
   const stops=trail.getByRole('navigation',{name:'Journey stops'}).getByRole('button');
-  assert.deepEqual(await stops.allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove','Coin Cove']);
+  assert.deepEqual(await stops.locator('.ww-stop-name').allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove','Coin Cove']);
   await page.waitForFunction(()=>document.querySelector('.ww-coin-island-paint')?.naturalWidth>0);
   for(const width of [1120,390,320]){
    await page.setViewportSize({width,height:900});
@@ -396,4 +396,27 @@ test('Coin Cove is a fifth optional island, with its own scene and currency link
   await page.getByRole('link',{name:'Open Currency converter'}).click();
   await page.waitForURL('**/currency');
  }finally{await browser.close();}
+});
+
+test('Quick Start explains the current trip workflow and local data without promising automatic sync',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:320,height:850},reducedMotion:'reduce'});
+ await page.goto(base+'/help');
+ const trail=page.getByRole('region',{name:'The island trail'});
+ assert.deepEqual(await trail.locator('.ww-journey-stops small').allTextContents(),['Weather','Explore','Events','My Trip','Currency']);
+ await trail.getByRole('button',{name:'Skip to the tool guide',exact:true}).click();
+ const nav=page.getByRole('navigation',{name:'Guide topics'});
+ const panel=page.locator('#guide-panel');
+ await nav.getByRole('button',{name:'My Trip',exact:true}).click();
+ await panel.getByText(/Free \/ no spending planned/).waitFor();
+ await panel.getByText(/Signing in alone does not move or update a trip/).waitFor();
+ assert.equal(await panel.getByRole('link',{name:'How travel data is stored',exact:true}).getAttribute('href'),'/privacy');
+ await nav.getByRole('button',{name:'Pip',exact:true}).click();
+ await panel.getByRole('heading',{name:'Make a trip with Pip, one question at a time',exact:true}).waitFor();
+ await panel.getByText(/choose Save to My Trip only when it’s ready/).waitFor();
+ assert.equal(await panel.getByText('Save itinerary',{exact:true}).count(),0);
+ for(const width of [320,1120]){
+  await page.setViewportSize({width,height:850});
+  assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+ }
 });
