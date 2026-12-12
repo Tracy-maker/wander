@@ -297,18 +297,18 @@ test('Pip keeps the question after a failed plan and lets the user resend or swi
  }finally{await browser.close();}
 });
 
-test('the grouped footer keeps every existing link and uses one font size on mobile and desktop',async()=>{
+test('the compact footer keeps essentials and uses one font size on mobile and desktop',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage();
   for(const width of [390,1280]){
    await page.setViewportSize({width,height:840});await page.goto(base);
    const footer=page.getByRole('contentinfo'),nav=footer.getByRole('navigation',{name:'Footer navigation'});
-   assert.deepEqual(await nav.getByRole('link').allTextContents(),['Explore','Weather','Events','World clock','My trip','Quick start']);
-   await footer.getByText('A travel planner in beta.',{exact:true}).waitFor();
+   assert.deepEqual(await nav.getByRole('link').allTextContents(),['Explore','My Trip','Quick start']);
+   await footer.getByText('A little travel planner, in beta.',{exact:true}).waitFor();
    assert.equal(await footer.getByText(/my own travel experiences/).count(),0);
-   assert.match(await footer.getByRole('link',{name:'Feedback on GitHub (public)',exact:true}).getAttribute('href'),/\/issues$/);
-   assert.match(await footer.getByRole('link',{name:'Security reporting',exact:true}).getAttribute('href'),/\/SECURITY\.md$/);
+   assert.equal(await footer.getByRole('link',{name:/Feedback on GitHub/i}).count(),0);
+   assert.match(await footer.getByRole('link',{name:'Report a security issue',exact:true}).getAttribute('href'),/\/SECURITY\.md$/);
    await footer.getByRole('link',{name:/Open-Meteo/}).waitFor();
    await footer.getByRole('link',{name:/OpenStreetMap/}).waitFor();
    const sizes=await footer.locator('strong,p,a').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).fontSize));
