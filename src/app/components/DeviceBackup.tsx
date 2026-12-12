@@ -89,7 +89,7 @@ export default function DeviceBackup({uid,disabled}:Props){
   <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>setMode('import')}>Import a device copy</button>
   {mode&&<div role="group" aria-label="Confirm device backup action">
    <p>{mode==='upload'?(cloud?'Replace the existing cloud backup with this device’s data? It will not remove anything from this device.':'Save this device’s WanderWhiz data to your signed-in account?'):mode==='restore'?'Restore the cloud copy on this device? Matching records will be replaced. Other local records remain. Download a device copy first if you have local changes.':mode==='import'?'Import a WanderWhiz device copy? Matching records will be replaced. Other local records remain.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
-   {mode==='upload'&&<p className="ww-small">Your copy isn’t public. <a href="/privacy" target="_blank" rel="noreferrer">Privacy &amp; your data (opens in a new tab)</a></p>}
+   {mode==='upload'&&<p className="ww-small">Your copy isn’t public. <a href="/privacy" target="_blank" rel="noreferrer">Data Privacy Notice (opens in a new tab)</a></p>}
    {mode==='import'&&<label>Choose a WanderWhiz device copy <input type="file" accept="application/json,.json" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
    {(mode==='restore'||mode==='import')&&<button type="button" className="ww-secondary" disabled={off} onClick={exportLocal}>Download device copy</button>}{' '}
    <button type="button" className="ww-link-button" disabled={off||(mode==='import'&&!file)} onClick={apply}>Confirm {mode==='upload'?'backup':mode}</button>{' '}

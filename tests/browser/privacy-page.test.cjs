@@ -9,9 +9,9 @@ test('footer privacy notice explains backup and removal without sign-in',async t
  const page=await browser.newPage({viewport:{width:360,height:850}});
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
  await page.goto(base);
- await page.getByRole('contentinfo').getByRole('link',{name:'Privacy & your data',exact:true}).click();
+ await page.getByRole('contentinfo').getByRole('link',{name:'Data Privacy Notice',exact:true}).click();
  await page.waitForURL('**/privacy');
- await page.getByRole('heading',{name:'Privacy & your data',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Data Privacy Notice',exact:true}).waitFor();
  await page.getByText(/Signing in does not upload your trips or spending/).waitFor();
  await page.getByText(/We don’t include Pip chats, passwords, your live location/).waitFor();
  await page.getByRole('heading',{name:'How do I remove a copy?'}).waitFor();

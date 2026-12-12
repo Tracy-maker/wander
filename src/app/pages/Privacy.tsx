@@ -3,7 +3,7 @@ import {Link} from 'react-router-dom';
 
 export default function Privacy(){
  return <main className="ww-page"><div className="ww-shell">
-  <header className="ww-heading"><div><span className="ww-kicker">YOUR CHOICE</span><h1>Privacy &amp; your data</h1><p>You can plan a trip without an account. Signing in does not upload your trips or spending.</p></div></header>
+  <header className="ww-heading"><div><span className="ww-kicker">YOUR CHOICE</span><h1>Data Privacy Notice</h1><p>You can plan a trip without an account. Signing in does not upload your trips or spending.</p></div></header>
   <section className="ww-panel" aria-labelledby="ww-private-copy">
    <h2 id="ww-private-copy">What gets backed up?</h2>
    <p>Only when you choose to back up, we save a copy of your itineraries, favorites, budgets, expenses and trip notes to your account. We don’t include Pip chats, passwords, your live location or other browser data.</p>
