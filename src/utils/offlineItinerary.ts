@@ -2,7 +2,7 @@ import type {MapPoint} from './discovery.mjs';
 import type {ItineraryActivity} from './pipItinerary.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
 import {coordinate} from './mapData.mjs';
-import {tripDate,validateItinerary} from './pipItinerary.mjs';
+import {tripDate,validateEditableItinerary} from './pipItinerary.mjs';
 
 const entities: Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const escape=(value: unknown)=>String(value??'').replace(/[&<>"']/g,char=>entities[char]);
@@ -51,10 +51,10 @@ export function offlineTripFilename(destination: unknown,start: string){
 }
 
 export function buildOfflineTrip(itinerary: unknown,savedPlaces: SavedPlace[]=[]){
- const plan=validateItinerary(itinerary,{allowConfirmedPlaces:true});
+ const plan=validateEditableItinerary(itinerary);
  const placeById=new Map(savedPlaces.map(p=>[p.id,p]));
  const days=plan.days.map((day,i)=>
-   '<section><h2>Day '+(i+1)+' <span>'+tripDate(plan.startDate,i)+'</span></h2>'+stopOverview(day.items)+'<ol>'+
+   '<section><h2>Day '+(i+1)+' <span>'+tripDate(plan.startDate,i)+'</span></h2>'+stopOverview(day.items)+(day.items.length?'<ol>':'<p>No stops planned.</p>')+
    day.items.map(item=>{
      const place = item.place;
      const pin=place&&coordinate(place.latitude,place.longitude);
@@ -65,7 +65,7 @@ export function buildOfflineTrip(itinerary: unknown,savedPlaces: SavedPlace[]=[]
          '<p><b>Coordinates:</b> '+pin.lat.toFixed(5)+', '+pin.lng.toFixed(5)+'</p>':'<p><b>Location:</b> Not confirmed</p>')+
        (item.estimate===null?'<p>Cost to confirm</p>':'<p>Estimated cost: '+money(plan.currency,item.estimate)+'</p>')+
        '</li>';
-   }).join('')+'</ol></section>').join('');
+   }).join('')+(day.items.length?'</ol>':'')+'</section>').join('');
  const notes=[
   ['Accommodation',plan.accommodation],
   ['Transport',plan.transport],

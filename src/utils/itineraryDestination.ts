@@ -1,0 +1,64 @@
+import {countryCodeForName, EVENT_CITIES, normalizeEventCity} from './eventCities.mjs';
+import type {EventCity} from './eventCities.mjs';
+import {distanceKm} from './discovery.mjs';
+import {coordinate} from './mapData.mjs';
+import type {SavedPlace} from './tripPlan.mjs';
+
+const cityRadiusKm=40;
+const normalized=(value:unknown)=>String(value??'').normalize('NFKC').trim().toLowerCase();
+const first=(value:string)=>value.split(',')[0].trim();
+const extraCountries:Record<string,string>={'Asia/Kolkata':'IN','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Asia/Dubai':'AE','America/Sao_Paulo':'BR'};
+const extraCities:EventCity[]=[{name:'Kuala Lumpur',country:'MY',zone:'Asia/Kuala_Lumpur',lat:3.139,lng:101.6869}];
+const cityCatalog:EventCity[]=[...EVENT_CITIES.flatMap(row=>{
+ const c=normalizeEventCity(row);
+ return c?[{...c,country:c.country||extraCountries[c.zone]||''}]:[];
+}),...extraCities];
+const aliases:Record<string,string>={'東京':'tokyo','东京':'tokyo','墨尔本':'melbourne','墨爾本':'melbourne','大阪':'osaka','京都':'kyoto'};
+export function destinationCountry(value:string){
+ const parts=value.split(',').map(piece=>piece.trim());
+ return countryCodeForName(parts.at(-1))||null;
+}
+export function exactDestinationCity(value:string):EventCity|null {
+ const namedCountry=countryCodeForName(value);
+ if(namedCountry&&!['SG'].includes(namedCountry))return null;
+ const country=destinationCountry(value), raw=normalized(first(value)), term=aliases[raw]||raw;
+ if(value.includes(',')&&!country)return null; // Do not guess which state/region a same-name city is in.
+ const found=cityCatalog.filter(c=>normalized(first(c.name))===term&&(!country||c.country===country));
+ if(!found.length)return null;
+ const chosen=found[0];return found.every(c=>distanceKm(chosen,c)<2)?chosen:null;
+}
+export function destinationSavedPlaces(city:EventCity|null, saved:SavedPlace[]) {
+ if(!city)return [];
+ return saved.map(place=>({place,distance:distanceKm(city,place)}))
+  .filter(row=>row.distance<=cityRadiusKm).sort((a,b)=>a.distance-b.distance).map(row=>row.place);
+}
+type PlaceFeature={
+ geometry?:{type?:string;coordinates?:unknown[]};
+ properties?:{osm_type?:string;osm_id?:number;name?:string;countrycode?:string;
+  housenumber?:string;street?:string;city?:string;state?:string;country?:string};
+};
+export function destinationPlaceResults(body:unknown,city:EventCity):SavedPlace[]{
+ const list=(body as {features?:unknown}|null)?.features;
+ if(!Array.isArray(list))return [];
+ const seen=new Set<string>();
+ return list.flatMap((row:PlaceFeature|null)=>{
+  const p=row?.properties,g=row?.geometry;
+  if(!p?.name?.trim()||!p.osm_id||!['N','W','R'].includes(p.osm_type??'')||g?.type!=='Point')return [];
+  const location=coordinate(g.coordinates?.[1],g.coordinates?.[0]);
+  if(!location||distanceKm(city,location)>cityRadiusKm||
+   (p.countrycode&&city.country&&p.countrycode.toUpperCase()!==city.country))return [];
+  const id='itinerary-photon:'+p.osm_type+':'+p.osm_id;
+  if(seen.has(id))return [];seen.add(id);
+  return [{id,kind:'attraction' as const,name:p.name.trim().slice(0,180),
+   latitude:location.lat,longitude:location.lng,
+   address:[[p.housenumber,p.street].filter(Boolean).join(' '),p.city||p.state,p.country].filter(Boolean).join(', ').slice(0,300),
+   url:null,admission:'unknown' as const,start:null,end:null}];
+ }).slice(0,8);
+}
+export async function searchDestinationPlaces(query:string,city:EventCity,signal:AbortSignal,fetchImpl:typeof fetch=fetch) {
+ const params=new URLSearchParams({q:query.trim().slice(0,120)+' '+first(city.name),
+  lat:String(city.lat),lon:String(city.lng),limit:'12'});
+ const response=await fetchImpl('https://photon.komoot.io/api/?'+params,{signal});
+ if(!response.ok)throw Error('Place lookup unavailable');
+ return destinationPlaceResults(await response.json(),city);
+}

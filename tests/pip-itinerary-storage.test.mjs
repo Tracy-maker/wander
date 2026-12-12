@@ -20,14 +20,14 @@ test('local storage disabled or malformed is a recoverable read',()=>{
  assert.deepEqual(readItineraries({getItem:()=>'{'}),[]);
 });
 
-test('a starter plan creates only editable slots and saves alongside an existing Pip plan',()=>{
- const data={destination:' Tokyo ',startDate:'2027-04-10',days:2,currency:'JPY',budget:25000};
+test('a starter plan creates real open days and saves alongside an existing Pip plan',()=>{
+ const data={destination:' Tokyo ',startDate:'2027-04-10',days:11,currency:'JPY',budget:25000};
  const draft=buildStarterItinerary(data);
  assert.equal(draft.destination,'Tokyo');assert.equal(draft.source,'manual');
- assert.equal(draft.days.length,2);assert.deepEqual(draft.conversation,[]);
- assert.ok(draft.days.every(day=>day.items.length===3&&day.items.every(item=>item.estimate===null)));
- draft.days[0].items[0].title='My first stop';assert.notEqual(draft.days[1].items[0].title,'My first stop');
- for(const patch of [{days:0},{days:15},{startDate:'2027-02-30'},{startDate:'9999-12-31'},{budget:0},{destination:' '}])assert.throws(()=>buildStarterItinerary({...data,...patch}));
+ assert.equal(draft.days.length,11);assert.deepEqual(draft.conversation,[]);
+ assert.ok(draft.days.every(day=>day.items.length===0));
+ assert.notEqual(draft.days[0].items,draft.days[1].items);
+ for(const patch of [{days:0},{days:91},{startDate:'2027-02-30'},{startDate:'9999-12-31'},{budget:0},{destination:' '}])assert.throws(()=>buildStarterItinerary({...data,...patch}));
  const storage=memory([plan]);
  saveItinerary(storage,draft);
  assert.deepEqual(readItineraries(storage).map(p=>p.source),['manual',undefined]);

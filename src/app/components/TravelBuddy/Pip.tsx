@@ -102,7 +102,7 @@ export default function Pip({children}: {children: ReactNode}){
    if('itinerary' in data&&data.itinerary){
     try{
      if(typeof data.itinerary!=='object')throw Error('Invalid itinerary');
-     setDraft(validateItinerary({...data.itinerary,conversation:[...historyAtRequest,{role:'You',text:q},reply]}));
+     setDraft(validateItinerary({...data.itinerary,conversation:[]}));
      setSaveError('');
     }catch{tryAgain("I couldn't finish your plan. Send your request again and I'll give it another go.",true);return;}
    }

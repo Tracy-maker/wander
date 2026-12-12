@@ -1,4 +1,4 @@
-import {itinerariesChanged, itineraryKey, readItineraries} from './pipItinerary.mjs';
+import {copyItineraryToDevice} from './pipItinerary.mjs';
 import type {PortableItinerary, SavedItinerary} from './pipItinerary.mjs';
 import {toPortableTrip} from './portableTrip.mjs';
 
@@ -19,15 +19,7 @@ export function readCloudTrips(data: unknown): CloudTrips {
 }
 
 export function saveTripToDevice(storage: Pick<Storage, 'getItem' | 'setItem'>, cloudTrip: PortableItinerary): void {
- const trip = toPortableTrip(cloudTrip);
- const local = readItineraries(storage);
- const old = local.find(t => t.id === trip.id);
- if (!old && local.length >= SYNC_LIMIT) throw Error('This device already has three saved trips. Remove one before copying a trip here.');
- // Do not discard the original conversation already on this device.
- const next = {...trip, conversation: old?.conversation ?? []};
- const rows = old ? local.map(t => t.id === trip.id ? next : t) : [next, ...local];
- storage.setItem(itineraryKey, JSON.stringify(rows));
- if (typeof window !== 'undefined') window.dispatchEvent(new Event(itinerariesChanged));
+ copyItineraryToDevice(storage, toPortableTrip(cloudTrip), SYNC_LIMIT);
 }
 
 export function setCloudTrip(current: CloudTrips, trip: SavedItinerary): PortableItinerary[] {

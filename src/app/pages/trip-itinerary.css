@@ -1,0 +1,51 @@
+.ww-trip-detail-page .ww-trip-calendar-panel{margin:16px 0}
+.ww-trip-detail-page .ww-trip-section-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px}
+.ww-trip-detail-page .ww-trip-section-heading h2{margin:3px 0}
+.ww-trip-detail-page .ww-trip-section-heading p{margin:0}
+.ww-trip-calendar-dates{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--ww-muted)}
+.ww-trip-detail-page summary{cursor:pointer}
+.ww-trip-day-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:stretch;gap:8px;padding:9px;border:1px solid var(--ww-line);background:#f4f7f2;border-radius:12px}
+.ww-trip-day-nav select{width:100%;min-height:44px}
+.ww-trip-detail-page :is(.ww-trip-section-heading,.ww-trip-day-nav,.ww-trip-inline,.ww-itinerary-view-toggle) button,
+.ww-trip-detail-page .ww-trip-overflow summary{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px}
+.ww-trip-detail-page :is(.ww-trip-actions,.ww-trip-day-nav,.ww-itinerary-view-toggle) button.ww-secondary,
+.ww-trip-detail-page .ww-trip-overflow summary{color:#164742;background:#fff;border:1px solid var(--ww-line);border-radius:9px}
+.ww-trip-detail-page :is(.ww-trip-actions,.ww-trip-day-nav,.ww-itinerary-view-toggle) button.ww-secondary:is(:hover,:active,:focus-visible),
+.ww-trip-detail-page .ww-trip-overflow summary:is(:hover,:active,:focus-visible),
+.ww-trip-detail-page .ww-trip-overflow[open] summary{color:#164742;background:#e8f3ec}
+.ww-trip-detail-page .ww-trip-overflow summary{width:44px;list-style:none}
+.ww-trip-detail-page .ww-trip-overflow summary::-webkit-details-marker{display:none}
+.ww-trip-overflow{position:relative;text-align:right;justify-self:end}
+.ww-trip-day-actions>div{position:absolute;z-index:3;right:0;width:170px;box-shadow:var(--ww-shadow)}
+.ww-trip-overflow>div{display:grid;gap:2px;border:1px solid var(--ww-line);padding:4px;border-radius:10px;background:white;text-align:left}
+.ww-itinerary-stops .ww-trip-overflow[open]{grid-column:2/-1;grid-row:2;justify-self:stretch}
+.ww-itinerary-stops .ww-trip-overflow>div{margin-top:5px}
+.ww-trip-detail-page .ww-trip-overflow button{background:#fff;color:#164742;text-align:left;justify-content:flex-start;min-height:44px}
+.ww-trip-detail-page .ww-trip-overflow button:is(:hover,:focus-visible){background:#e8f3ec;color:#164742}
+.ww-trip-detail-page .ww-trip-stop-copy button.ww-trip-pin-link{display:inline-flex;align-items:center;padding:0;background:transparent;color:#226865;text-decoration:underline;text-underline-offset:2px;min-height:27px;text-align:left;font-size:12px}
+.ww-trip-detail-page .ww-trip-stop-copy button.ww-trip-pin-link:is(:hover,:focus-visible){background:transparent;color:#123e3d}
+.ww-trip-detail-page .ww-itinerary-view-toggle button{background:#fff;color:#164742;border:1px solid var(--ww-line)}
+.ww-trip-detail-page .ww-itinerary-view-toggle button[aria-pressed=true]{background:var(--ww-teal);color:#fff;border-color:var(--ww-teal)}
+.ww-trip-inline{padding:12px;border:1px solid var(--ww-line);border-radius:12px;background:#f6f8f3}
+.ww-trip-inline h3,.ww-trip-inline p{margin:0 0 8px}
+.ww-trip-inline .ww-trip-actions{margin-top:4px}
+.ww-trip-edit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ww-trip-detail-page label,.ww-trip-detail-page :is(input,select){min-width:0;max-width:100%}
+.ww-trip-detail-page :is(button,summary,select,input):focus-visible{outline:2px solid #24665b;outline-offset:2px}
+.ww-trip-feedback{margin:0;padding:8px 11px;border-radius:8px;background:#e8f3ec;color:#164742}
+.ww-trip-feedback.ww-trip-error{background:#fceee7;color:#7a342a}
+.ww-trip-detail-page .ww-trip-inline button.ww-trip-danger{background:#7a342a;color:#fff}
+@media(max-width:460px){
+ .ww-trip-day-nav{gap:5px;padding:5px}
+ .ww-trip-day-nav button span{display:none}
+ .ww-trip-day-nav button{min-width:44px}
+ .ww-trip-edit-grid{grid-template-columns:1fr}
+}
+
+.ww-trip-detail-page .leaflet-control-zoom a{text-decoration:none;color:#164742;font-size:20px}
+
+/* Keep the last tap targets well away from the movable Pip launcher when scrolled. */
+@media(max-width:700px){
+ .ww-page.ww-trip-detail-page{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+ .ww-trip-detail-page .ww-itinerary-stops>li{scroll-margin-block:88px calc(88px + env(safe-area-inset-bottom,0px))}
+}
