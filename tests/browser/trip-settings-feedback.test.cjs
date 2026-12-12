@@ -93,8 +93,16 @@ test('planning Osaka from Melbourne uses the selected trip currency and the cale
  assert.equal(await ledger.getByLabel('Budget currency',{exact:true}).inputValue(),'AUD');
  const calendar=p.getByRole('region',{name:'Monthly spending calendar'});
  await calendar.getByRole('button',{name:'Spending on 2028-04-13',exact:true}).click();
- const linked=p.getByRole('complementary',{name:'Itineraries on the selected date',exact:true});
+ const linked=p.getByRole('complementary',{name:'Trips on the selected date',exact:true});
  assert.equal(await linked.getByRole('link').count(),2);
+ await linked.getByRole('heading',{name:'Trips on 2028-04-13',exact:true}).waitFor();
+ const sizes=await p.evaluate(()=>({
+  picker:getComputedStyle(document.querySelector('.ww-trip-budget-picker select')).fontSize,
+  link:getComputedStyle(document.querySelector('.ww-trip-day-matches a')).fontSize,
+  overflow:document.documentElement.scrollWidth>innerWidth,
+ }));
+ assert.ok(parseFloat(sizes.picker)<=15&&parseFloat(sizes.link)<=15);
+ assert.equal(sizes.overflow,false);
  await linked.getByRole('link',{name:'Osaka weekend · Osaka',exact:true}).click();
  await p.getByRole('heading',{name:'Day 2 · 2028-04-13',exact:true}).waitFor();
  await p.getByRole('heading',{name:'Osaka museum',exact:true}).waitFor();
@@ -102,7 +110,7 @@ test('planning Osaka from Melbourne uses the selected trip currency and the cale
  await p.getByText('Plan settings',{exact:true}).click();
  assert.equal(await p.getByRole('button',{name:'Save planned budget',exact:true}).count(),0);
  await p.getByRole('link',{name:'View trip budget',exact:true}).click();
- await money.getByLabel('Itinerary for budget',{exact:true}).selectOption('tokyo');
+ await money.getByLabel('Trip for budget',{exact:true}).selectOption('tokyo');
  await money.getByText('AUD 25',{exact:true}).waitFor();
  assert.equal(await ledger.getByLabel('Budget currency',{exact:true}).inputValue(),'AUD');
 });

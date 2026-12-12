@@ -46,7 +46,7 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
  if(!plans.length)return null;
  return <section className="ww-panel ww-trip-panel ww-trip-budget" id="trip-budget" aria-label="Trip budgets">
   <div className="ww-trip-budget-top"><div><h2>Trip budgets</h2><p className="ww-small">Plan ahead in the trip’s saved currency. This is separate from what you actually paid.</p></div>
-   <label>Choose an itinerary <select aria-label="Itinerary for budget" value={selected?.id||''} onChange={event=>{setId(event.target.value);setCurrencyStatus('');}}>
+   <label className="ww-trip-budget-picker">Trip <select aria-label="Trip for budget" value={selected?.id||''} onChange={event=>{setId(event.target.value);setCurrencyStatus('');}}>
     <option value="">Choose a trip</option>{plans.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.currency}</option>)}
    </select></label>
   </div>
@@ -95,7 +95,7 @@ export function expenseDayCurrencies(plans:SavedItinerary[],date:string){
 export function TripDayLinks({plans,selectedDate}:{plans:SavedItinerary[];selectedDate:string}){
  const covering=tripsOnDay(plans,selectedDate);
  if(!covering.length)return null;
- return <aside className="ww-trip-day-matches" aria-label="Itineraries on the selected date">
-  <h3>Itineraries on {selectedDate}</h3><ul>{covering.map(plan=><li key={plan.id}><Link to={'/trip/pip/'+encodeURIComponent(plan.id)+'?date='+encodeURIComponent(selectedDate)}>{plan.name} · {plan.destination}</Link></li>)}</ul>
+ return <aside className="ww-trip-day-matches" aria-label="Trips on the selected date">
+  <h3>Trips on {selectedDate}</h3><ul>{covering.map(plan=><li key={plan.id}><Link to={'/trip/pip/'+encodeURIComponent(plan.id)+'?date='+encodeURIComponent(selectedDate)}>{plan.name} · {plan.destination}</Link></li>)}</ul>
  </aside>;
 }
