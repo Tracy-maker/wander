@@ -11,7 +11,7 @@ import type {EventCity} from '../../utils/eventCities.mjs';
 import {destinationCountry,exactDestinationCity,isPinOutsideTripCity,searchDestinationGuidePlaces,searchDestinationPlaces} from '../../utils/itineraryDestination';
 import {publicExploreLink} from '../../utils/pipDestination.mjs';
 
-export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,onExplore,onCity,onSave,onCancel}: {
+export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,showEstimate=true,onExplore,onCity,onSave,onCancel}: {
  stop?: EditableActivity;
  places: SavedPlace[];
  destination: string;
@@ -19,6 +19,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
  showLookup: boolean;
  exploreFirst?: boolean;
  locationOnly?: boolean;
+ showEstimate?: boolean;
  onExplore: ()=>void;
  onCity: (city: EventCity)=>void;
  currency: string;
@@ -83,7 +84,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
    if(!stop||!verified){setError('Choose a place to confirm its map location.');return;}
    onSave({...stop,place:verified},place);return;
   }
-  const originalEstimate=stop?.estimate??null, unchanged=amount===String(originalEstimate??'');
+  const originalEstimate=stop?.estimate??null, unchanged=!showEstimate||amount===String(originalEstimate??'');
   const issue=amount&&!unchanged?amountError(amount,currency,true):'';
   if(issue){setError(issue);return;}
   onSave({
@@ -135,7 +136,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
   <div className="ww-trip-edit-grid">
    <label>Time (optional) <input name="time" aria-label="Time (optional)" list={timeChoices} defaultValue={stop?.time??''} maxLength={30} placeholder="e.g. 19:30 or 19:30–21:00"/><datalist id={timeChoices}>{Array.from({length:24},(_,hour)=><option key={hour} value={String(hour).padStart(2,'0')+':00'}/>)}</datalist><small>Destination local time, or leave blank.</small></label>
    <label>Category (optional) <input name="category" defaultValue={stop?.category??''} maxLength={40} placeholder="e.g. Food"/></label>
-   <label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>
+   {showEstimate&&<label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>}
   </div></>}
   {error&&<p role="alert">{error}</p>}
   <div className="ww-trip-actions"><button type="submit" disabled={locationOnly&&!choices.some(item=>item.id===placeId)}>{locationOnly?'Confirm location':'Save stop'}</button><button type="button" className="ww-secondary" onClick={onCancel}>{locationOnly?'Keep stop as-is':'Cancel'}</button></div>

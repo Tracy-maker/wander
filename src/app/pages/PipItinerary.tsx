@@ -1,13 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
 import type {MouseEvent} from 'react';
-import {Link,useParams,Navigate,useNavigate} from 'react-router-dom';
+import {Link,useLocation,useParams,Navigate,useNavigate} from 'react-router-dom';
 import {FiCalendar,FiChevronLeft,FiChevronRight,FiMoreHorizontal,FiPlus} from 'react-icons/fi';
-import {readItineraries,itineraryTotals,tripDate,localDate,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged} from '../../utils/pipItinerary.mjs';
+import {readItineraries,tripDate,localDate,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged} from '../../utils/pipItinerary.mjs';
 import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTripStops,reorderTripStop} from '../../utils/itineraryEditor.mjs';
 import {useTrip} from '../components/TripContext';
 import ItineraryDayMap from '../components/ItineraryDayMap';
-import {BudgetForm,MoveStopsForm,StopForm,TravelNotesForm} from '../components/ItineraryControls';
+import {MoveStopsForm,StopForm,TravelNotesForm} from '../components/ItineraryControls';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import {normalizeEventCity} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -51,13 +51,17 @@ export default function PipItinerary(){
 }
 
 function ItineraryWorkspace({id}: {id: string}){
- const preview=id==='preview',navigate=useNavigate();
+ const preview=id==='preview',navigate=useNavigate(),location=useLocation();
  const {trip,setTrip}=useTrip();
  const [plans,setPlans]=useState<SavedItinerary[]>(()=>preview?[{
   ...validateEditableItinerary({...demo,name:'Sydney Seafood Adventure',startDate:localDate(),accommodation:'Sydney CBD (sample)',transport:'Walking and public transport (sample)'}),id:'preview',
  }]:readItineraries());
  const exploreDayKey='wander.trip.explore-day.v1.'+id;
- const [selectedDay,setSelectedDay]=useState(()=>{try{return preview?'':localStorage.getItem(exploreDayKey)||sessionStorage.getItem(exploreDayKey)||'';}catch{return '';}});
+ const requestedDate=new URLSearchParams(location.search).get('date');
+ const requestedPlan=plans.find(p=>p.id===id);
+ const requestedDayId=requestedDate&&requestedPlan?.days.find((_,i)=>tripDate(requestedPlan.startDate,i)===requestedDate)?.id;
+ const [selectedDay,setSelectedDay]=useState(()=>{if(requestedDayId)return requestedDayId;try{return preview?'':localStorage.getItem(exploreDayKey)||sessionStorage.getItem(exploreDayKey)||'';}catch{return '';}});
+ useEffect(()=>{if(requestedDayId){setSelectedDay(requestedDayId);try{if(!preview)localStorage.setItem(exploreDayKey,requestedDayId);}catch{/* navigation still works */}}},[exploreDayKey,preview,requestedDayId,location.key]);
  const cityKey='wander.trip.map-city.v1.'+id;
  const [choice,setChoice]=useState<{destination:string;city:EventCity|null}|null>(()=>{
   if(preview)return null;
@@ -85,9 +89,6 @@ function ItineraryWorkspace({id}: {id: string}){
  if(!plan)return <Navigate to="/trip" replace/>;
  const dayIndex=Math.max(0,plan.days.findIndex(d=>d.id===selectedDay));
  const active=plan.days[dayIndex],dates=plan.days.map((_,index)=>tripDate(plan.startDate,index)),date=dates[dayIndex];
- const totals=itineraryTotals(plan);
- const hasPlanEstimates=plan.days.some(d=>d.items.some(stop=>stop.estimate!==null));
- const money=(amount: number)=>plan.currency+' '+amount.toLocaleString(undefined,{maximumFractionDigits:4});
  const scopedCountry=destinationCountry(plan.destination);
  const chosenCity=choice?.destination===plan.destination&&(!scopedCountry||choice.city?.country===scopedCountry)?choice.city:null;
  const mapCity=exactDestinationCity(plan.destination)||chosenCity;
@@ -101,7 +102,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const exploreAction=(label:string)=>preview?null:exploreLink?
   <Link to={exploreLink} onClick={rememberExploreDay} className="ww-trip-explore-link">{label}</Link>:
   <button type="button" onClick={()=>showEditor({kind:'explore'})}>{label}</button>;
- const placePicker={places,city:mapCity,destination:plan.destination,showLookup:!preview,onExplore:rememberExploreDay,onCity:(city:EventCity)=>{
+ const placePicker={places,showEstimate:false,city:mapCity,destination:plan.destination,showLookup:!preview,onExplore:rememberExploreDay,onCity:(city:EventCity)=>{
   const selected={destination:plan.destination,city};setChoice(selected);
   try{sessionStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* In-memory selection remains usable. */}
  }};
@@ -276,7 +277,7 @@ function ItineraryWorkspace({id}: {id: string}){
     {(stop,showOnMap)=> <>
      <div className="ww-trip-stop-copy">
       <h3>{stop.title}</h3>
-      <p>{[stop.time,stop.category,stop.estimate===null?'':money(stop.estimate)+' estimated'].filter(Boolean).join(' · ')}</p>
+      <p>{[stop.time,stop.category].filter(Boolean).join(' · ')}</p>
       {stop.place&&!isPinOutsideTripCity(mapCity,stop.place)?<button type="button" className="ww-trip-pin-link" onClick={showOnMap}>Show on map</button>:!preview&&
        <button type="button" className="ww-trip-pin-link" aria-label={'Confirm map location for '+stop.title} onClick={()=>showEditor({kind:'confirmLocation',stop})}>{stop.place?'Recheck map location':'Confirm map location'}</button>}
      </div>
@@ -297,8 +298,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <div className="ww-chips">{plans.map(p=><button type="button" key={p.id} aria-pressed={p.id===id} onClick={()=>navigate('/trip/pip/'+encodeURIComponent(p.id))}>{p.name||p.destination}</button>)}</div>
    <label>Plan name <input value={plan.name} maxLength={100} onChange={event=>update({name:event.target.value})}/><small>A nickname only. It does not change the trip destination.</small></label>
    <label>Start date <input type="date" value={plan.startDate} onChange={event=>{if(event.target.value)update({startDate:event.target.value},'Start date updated.');}}/></label>
-   <BudgetForm key={id+'-budget'} budget={plan.budget} currency={plan.currency} preview={preview} onSave={budget=>{update({budget},undefined,true);}}/>
-   {hasPlanEstimates&&<p className="ww-small">Estimated costs: {money(totals.estimated)}. {plan.budget>0&&<>{totals.unknown?'Budget after known estimates':'Budget after estimates'}: {money(totals.remaining)}.</>}</p>}
+   {!preview&&<p className="ww-small"><Link to={'/trip?plan='+encodeURIComponent(id)+'&spendingDate='+encodeURIComponent(date)+'#trip-budget'}>View trip budget</Link></p>}
    <TravelNotesForm key={id+'-notes'} accommodation={plan.accommodation} transport={plan.transport} preview={preview}
     onSave={notes=>{update(notes,undefined,true);}}/>
    <div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={removePlan}>Delete plan</button></div>

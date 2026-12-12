@@ -76,10 +76,9 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await button(p,'Edit stop').click();
  await p.getByLabel('Stop name',{exact:true}).fill('Changed coffee stop');
  await p.getByLabel('Time (optional)').fill('13:45');
- await p.getByLabel('Estimated cost (AUD, optional)').fill('8.5');
  await button(p,'Save stop').click();
  await heading(p,'Changed coffee stop').waitFor();
- assert.match(await p.getByText(/13:45.*AUD 8.5 estimated/).innerText(),/13:45/);
+ assert.match(await p.getByText(/13:45/).innerText(),/13:45/);
 
  await options(p,'Additional stop 5').click();
  await button(p,'Remove stop').click();
@@ -111,6 +110,12 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  assert.ok(await p.getByRole('list',{name:'Stops for this day'}).evaluate(el=>el.scrollHeight>el.clientHeight));
 
  await p.getByText('Plan settings',{exact:true}).click();
+ await p.getByRole('link',{name:'View trip budget',exact:true}).click();
+ await p.getByText('Stop cost estimates (optional)',{exact:true}).click();
+ const costForm=p.getByRole('form',{name:'Estimate for Changed coffee stop',exact:true});
+ await costForm.getByLabel('Estimated cost for Changed coffee stop (AUD)',{exact:true}).fill('8.5');
+ await costForm.getByRole('button',{name:'Save estimate',exact:true}).click();
+ await costForm.getByText('Estimate saved.',{exact:true}).waitFor();
  await p.getByLabel('Planned budget (AUD)',{exact:true}).fill('720');
  await button(p,'Save planned budget').click();
  assert.equal(await p.getByLabel('Planned budget (AUD)',{exact:true}).inputValue(),'720');
@@ -122,10 +127,10 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  assert.equal(raw.ledger.expenses[0].amount,2250);
 
  await p.reload();
+ assert.equal(await p.getByLabel('Planned budget (AUD)',{exact:true}).inputValue(),'720');
+ await p.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open itinerary',exact:true}).click();
  await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.equal(await stops(p).count(),11);
- await p.getByText('Plan settings',{exact:true}).click();
- assert.equal(await p.getByLabel('Planned budget (AUD)',{exact:true}).inputValue(),'720');
  const download=p.waitForEvent('download');
  await button(p,'Download offline itinerary').click();
  const out=await download;

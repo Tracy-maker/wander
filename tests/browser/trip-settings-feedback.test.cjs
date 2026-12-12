@@ -18,32 +18,72 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   await p.goto(base+'/trip/pip/osaka');
   const settings=p.getByText('Plan settings',{exact:true});
   await settings.click();
+  const moneyLink=p.getByRole('link',{name:'View trip budget',exact:true});
+  const returnPlan=p.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open itinerary',exact:true});
+  await moneyLink.click();
   const budget=p.getByRole('form',{name:'Edit planned budget',exact:true}),notes=p.getByRole('form',{name:'Travel notes',exact:true});
   const budgetInput=budget.getByLabel('Planned budget (JPY)',{exact:true}),near=notes.getByLabel('Staying near (optional)',{exact:true}),transport=notes.getByLabel('Transport (optional)',{exact:true});
   await budgetInput.fill('200000');await budget.getByRole('button',{name:'Save planned budget',exact:true}).click();
   await budget.getByRole('status').filter({hasText:'Budget saved: JPY 200,000.'}).waitFor();
+  await returnPlan.click();await settings.click();
   await near.fill('Near Namba Station');
   await transport.fill('Flight and train');
   await notes.getByRole('button',{name:'Save travel notes',exact:true}).click();
   await notes.getByRole('status').filter({hasText:'Travel notes saved.'}).waitFor();
   await p.reload();await settings.click();
-  assert.equal(await budgetInput.inputValue(),'200000');
   assert.equal(await near.inputValue(),'Near Namba Station');
   assert.equal(await transport.inputValue(),'Flight and train');
   await p.evaluate(key=>{
    const write=Storage.prototype.setItem;
    Storage.prototype.setItem=function(k,value){if(k===key)throw new DOMException('Storage is full','QuotaExceededError');return write.call(this,k,value);};
   },tripKey);
-  await budgetInput.fill('123');
-  await budget.getByRole('button',{name:'Save planned budget',exact:true}).click();
-  await budget.getByRole('alert').filter({hasText:'Could not save the planned budget'}).waitFor();
   await near.fill('Different area');
   await notes.getByRole('button',{name:'Save travel notes',exact:true}).click();
   await notes.getByRole('alert').filter({hasText:'Could not save the travel notes'}).waitFor();
+  await moneyLink.click();
+  assert.equal(await budgetInput.inputValue(),'200000');
+  await budgetInput.fill('123');
+  await budget.getByRole('button',{name:'Save planned budget',exact:true}).click();
+  await budget.getByRole('alert').filter({hasText:'Could not save the planned budget'}).waitFor();
   const data=await p.evaluate(({tripKey,ledgerKey})=>({plan:JSON.parse(localStorage.getItem(tripKey))[0],expense:JSON.parse(localStorage.getItem(ledgerKey)).expenses[0]}),{tripKey,ledgerKey});
   assert.equal(data.plan.budget,200000);
   assert.equal(data.plan.accommodation,'Near Namba Station');
   assert.equal(data.expense.amount,3900);
   await p.close();
  }
+});
+
+test('planning Osaka from Melbourne uses the selected trip currency and the calendar opens the correct itinerary day',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ const context=await browser.newContext({geolocation:{latitude:-37.81,longitude:144.96},permissions:['geolocation'],viewport:{width:390,height:900}});
+ const p=await context.newPage();p.setDefaultTimeout(8000);
+ await p.route('**/api/trip-location?*',route=>route.fulfill({json:{country:'AU',currency:'AUD'}}));
+ await p.addInitScript(()=>{
+  if(sessionStorage.getItem('trip-currency-fixture'))return;sessionStorage.setItem('trip-currency-fixture','1');
+  const stop=(title,estimate)=>({title,estimate,time:'10:00'});
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([
+   {id:'osaka',destination:'Osaka',name:'Osaka weekend',currency:'JPY',budget:50000,startDate:'2028-04-12',days:[{items:[stop('Castle',10000)]},{items:[stop('Osaka museum',5000)]}]},
+   {id:'tokyo',destination:'Tokyo',name:'Tokyo week',currency:'AUD',budget:900,startDate:'2028-04-13',days:[{items:[stop('Tokyo park',25)]}]},
+  ]));
+ });
+ await p.goto(base+'/trip?plan=osaka&spendingDate=2028-04-12#trip-budget');
+ const ledger=p.getByRole('region',{name:'Spending tracker',exact:true}),money=p.getByRole('region',{name:'Trip budgets',exact:true});
+ await ledger.getByText('Local currency: AUD',{exact:true}).waitFor();
+ await money.getByText('JPY 15,000',{exact:true}).waitFor();
+ await money.getByText('JPY 35,000',{exact:true}).waitFor();
+ assert.equal(await ledger.getByLabel('Budget currency',{exact:true}).inputValue(),'AUD');
+ const calendar=p.getByRole('region',{name:'Monthly spending calendar'});
+ await calendar.getByRole('button',{name:'Spending on 2028-04-13',exact:true}).click();
+ const linked=p.getByRole('complementary',{name:'Itineraries on the selected date',exact:true});
+ assert.equal(await linked.getByRole('link').count(),2);
+ await linked.getByRole('link',{name:'Osaka weekend · Osaka',exact:true}).click();
+ await p.getByRole('heading',{name:'Day 2 · 2028-04-13',exact:true}).waitFor();
+ await p.getByRole('heading',{name:'Osaka museum',exact:true}).waitFor();
+ assert.equal(await p.getByRole('heading',{name:'Tokyo park',exact:true}).count(),0);
+ await p.getByText('Plan settings',{exact:true}).click();
+ assert.equal(await p.getByRole('button',{name:'Save planned budget',exact:true}).count(),0);
+ await p.getByRole('link',{name:'View trip budget',exact:true}).click();
+ await money.getByLabel('Itinerary for budget',{exact:true}).selectOption('tokyo');
+ await money.getByText('AUD 25',{exact:true}).waitFor();
+ assert.equal(await ledger.getByLabel('Budget currency',{exact:true}).inputValue(),'AUD');
 });
