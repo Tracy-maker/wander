@@ -8,7 +8,9 @@ import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTri
 import {useTrip} from '../components/TripContext';
 import ItineraryDayMap from '../components/ItineraryDayMap';
 import {BudgetForm,MoveStopsForm,StopForm} from '../components/ItineraryControls';
-import {coordinate} from '../../utils/mapData.mjs';
+import {destinationCountry,destinationSavedPlaces,exactDestinationCity} from '../../utils/itineraryDestination';
+import {normalizeEventCity} from '../../utils/eventCities.mjs';
+import type {EventCity} from '../../utils/eventCities.mjs';
 import {downloadOfflineTrip} from '../../utils/offlineItinerary.mjs';
 import './trip-itinerary.css';
 
@@ -50,6 +52,14 @@ function ItineraryWorkspace({id}: {id: string}){
   ...validateEditableItinerary({...demo,name:'Sydney Seafood Adventure',startDate:localDate(),accommodation:'Sydney CBD (sample)',transport:'Walking and public transport (sample)'}),id:'preview',
  }]:readItineraries());
  const [selectedDay,setSelectedDay]=useState('');
+ const cityKey='wander.trip.map-city.v1.'+id;
+ const [choice,setChoice]=useState<{destination:string;city:EventCity|null}|null>(()=>{
+  if(preview)return null;
+  try{
+   const saved=JSON.parse(sessionStorage.getItem(cityKey)||'null');
+   return typeof saved?.destination==='string'?{destination:saved.destination,city:normalizeEventCity(saved.city)}:null;
+  }catch{return null;}
+ });
  const [error,setError]=useState(''),[message,setMessage]=useState('');
  const [downloadNote,setDownloadNote]=useState('');
  const [editor,setEditor]=useState<Editor|null>(null);
@@ -71,7 +81,14 @@ function ItineraryWorkspace({id}: {id: string}){
  const manual=plan.source==='manual',totals=itineraryTotals(plan);
  const money=(amount: number)=>plan.currency+' '+amount.toLocaleString(undefined,{maximumFractionDigits:4});
  const daily=active.items.reduce((sum,stop)=>sum+(stop.estimate??0),0);
- const places=preview?[]:trip.saved.filter(place=>coordinate(place.latitude,place.longitude));
+ const scopedCountry=destinationCountry(plan.destination);
+ const chosenCity=choice?.destination===plan.destination&&(!scopedCountry||choice.city?.country===scopedCountry)?choice.city:null;
+ const mapCity=exactDestinationCity(plan.destination)||chosenCity;
+ const places=preview?[]:destinationSavedPlaces(mapCity,trip.saved);
+ const placePicker={places,city:mapCity,destination:plan.destination,showLookup:!preview,onCity:(city:EventCity)=>{
+  const selected={destination:plan.destination,city};setChoice(selected);
+  try{sessionStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* In-memory selection remains usable. */}
+ }};
 
  function openDay(nextId: string){
   setSelectedDay(nextId);setEditor(null);setError('');setMessage('');
@@ -193,9 +210,9 @@ function ItineraryWorkspace({id}: {id: string}){
    </div>
    {error&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
    {message&&<p role="status" className="ww-trip-feedback">{message}</p>}
-   {editor?.kind==='add'&&<StopForm key="add" places={places} currency={plan.currency} onCancel={cancelEditor}
+   {editor?.kind==='add'&&<StopForm key="add" {...placePicker} currency={plan.currency} onCancel={cancelEditor}
     onSave={stop=>changeDays(days=>addTripStop(days,active.id,stop),'Stop added.')}/>}
-   {editor?.kind==='edit'&&<StopForm key={editor.stop.id} stop={editor.stop} places={places} currency={plan.currency} onCancel={cancelEditor}
+   {editor?.kind==='edit'&&<StopForm key={editor.stop.id} stop={editor.stop} {...placePicker} currency={plan.currency} onCancel={cancelEditor}
     onSave={stop=>changeDays(days=>editTripStop(days,active.id,editor.stop.id,stop,editor.stop),'Stop updated.')}/>}
    {(editor?.kind==='moveDay'||editor?.kind==='moveStop')&&<MoveStopsForm
     key={editor.kind==='moveDay'?'all':editor.stop.id} options={selectOptions} wholeDay={editor.kind==='moveDay'} onCancel={cancelEditor}

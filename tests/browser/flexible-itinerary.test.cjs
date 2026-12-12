@@ -221,3 +221,54 @@ if(process.env.WW_SCREENSHOTS)test('capture actual desktop and mobile itinerary 
   await p.close();
  }
 });
+
+test('local favorites and confirmed map pins follow the trip destination, not the visitor',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:1200,height:950},geolocation:{latitude:28.61,longitude:77.21},permissions:['geolocation']});
+ p.setDefaultTimeout(8000);
+ await p.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+ await p.route('https://photon.komoot.io/api/**',r=>r.fulfill({json:{features:[
+  {geometry:{type:'Point',coordinates:[139.7967,35.7148]},properties:{osm_type:'N',osm_id:12,name:'Sensō-ji Temple',city:'Tokyo',countrycode:'JP'}},
+  {geometry:{type:'Point',coordinates:[144.9569,-37.8077]},properties:{osm_type:'N',osm_id:13,name:'Melbourne market',countrycode:'AU'}},
+ ]}}));
+ await p.addInitScript(({itineraryKey,actualKey})=>{
+  const pos=(id,name,latitude,longitude)=>({id,name,latitude,longitude,kind:'attraction'});
+  if(localStorage.getItem('map-picker-seeded'))return;
+  localStorage.setItem('map-picker-seeded','yes');
+  localStorage.setItem(actualKey,JSON.stringify({saved:[
+   pos('au','Melbourne market',-37.8077,144.9569),pos('fr','Louvre',48.8606,2.3376),pos('cn','Forbidden City',39.9163,116.3972),
+  ],currency:'AUD',currencyManual:true}));
+  localStorage.setItem(itineraryKey,JSON.stringify(['Japan','Paris, France','Beijing, China'].map((destination,i)=>({
+   id:'destination-'+i,name:destination,destination,source:'manual',currency:'AUD',budget:300,startDate:'2027-05-11',
+   days:[{items:[{title:'Morning outing',time:'',category:'Walk',estimate:null}]}],
+  }))));
+ },{itineraryKey,actualKey});
+ await p.goto(base+'/trip/pip/destination-0');
+ await options(p,'Morning outing').click();
+ await button(p,'Edit stop').click();
+ await p.getByText(/Choose a city in Japan/).waitFor();
+ assert.equal(await p.getByLabel('Map location',{exact:true}).count(),0);
+ await p.getByText('Choose destination city',{exact:true}).click();
+ await p.getByLabel('City name',{exact:true}).fill('Tokyo');
+ await button(p,'Search').click();
+ await button(p,'Tokyo · JP').click();
+ await p.getByText(/No saved places near Tokyo/).waitFor();
+ assert.match(await p.getByRole('link',{name:'Explore Tokyo',exact:true}).getAttribute('href'),/destination=Tokyo/);
+ await p.getByLabel('Place name',{exact:true}).fill('Sensō-ji');
+ await button(p,'Search').click();
+ await button(p,'Use Sensō-ji Temple').click();
+ assert.equal(await button(p,'Use Melbourne market').count(),0);
+ await button(p,'Save stop').click();
+ await p.getByText('Stop updated.',{exact:true}).waitFor();
+ let saved=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),itineraryKey);
+ assert.equal(saved[0].days[0].items[0].place.name,'Sensō-ji Temple');
+ await p.reload();
+ await p.getByRole('button',{name:'Show on map',exact:true}).waitFor();
+ for(const [i,place] of [[1,'Louvre'],[2,'Forbidden City']]){
+  await p.goto(base+'/trip/pip/destination-'+i);
+  await options(p,'Morning outing').click();
+  await button(p,'Edit stop').click();
+  const select=p.getByLabel('Map location',{exact:true});
+  assert.deepEqual(await select.locator('option').allTextContents(),['No map location',place]);
+ }
+});

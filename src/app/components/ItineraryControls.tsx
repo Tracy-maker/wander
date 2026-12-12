@@ -1,14 +1,23 @@
 import {useEffect,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
+import {Link} from 'react-router-dom';
 import type {EditableActivity,ItineraryActivity} from '../../utils/pipItinerary.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import {amountError,minorUnits} from '../../utils/tripPlan.mjs';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
+import {searchEventCities} from '../../utils/eventCities.mjs';
+import type {EventCity} from '../../utils/eventCities.mjs';
+import {destinationCountry,exactDestinationCity,searchDestinationPlaces} from '../../utils/itineraryDestination';
+import {publicExploreLink} from '../../utils/pipDestination.mjs';
 
-export function StopForm({stop,places,currency,onSave,onCancel}: {
+export function StopForm({stop,places,currency,destination,city,showLookup,onCity,onSave,onCancel}: {
  stop?: EditableActivity;
  places: SavedPlace[];
+ destination: string;
+ city: EventCity|null;
+ showLookup: boolean;
+ onCity: (city: EventCity)=>void;
  currency: string;
  onSave: (stop: ItineraryActivity)=>void;
  onCancel: ()=>void;
@@ -17,7 +26,34 @@ export function StopForm({stop,places,currency,onSave,onCancel}: {
  const [title,setTitle]=useState(stop?.title??'');
  const [placeId,setPlaceId]=useState(stop?.place?.id??'');
  const [error,setError]=useState('');
+ const [lookup,setLookup]=useState(()=>city||destinationCountry(destination)?'':destination),[lookupNote,setLookupNote]=useState('');
+ const [cities,setCities]=useState<EventCity[]>([]),[results,setResults]=useState<SavedPlace[]>([]);
+ const [found,setFound]=useState<SavedPlace|null>(null),[loading,setLoading]=useState(false);
+ const request=useRef<AbortController|null>(null);
+ useEffect(()=>()=>request.current?.abort(),[]);
+ const country=destinationCountry(destination);
+ async function search(){
+  const q=lookup.trim();if(q.length<2){setLookupNote('Enter at least two characters.');return;}
+  request.current?.abort();const controller=new AbortController();request.current=controller;
+  const timer=setTimeout(()=>controller.abort('timeout'),8000);
+  setLoading(true);setLookupNote('');setCities([]);setResults([]);
+  try{
+   if(city){
+    const matches=await searchDestinationPlaces(q,city,controller.signal);
+    if(controller.signal.aborted)return;
+    setResults(matches);setLookupNote(matches.length?'':'No nearby matches. Try another spelling, or save without a map pin.');
+   }else{
+    const cityQuery=country&&!q.includes(',')?q+', '+country:q;
+    const known=exactDestinationCity(cityQuery);
+    const matches=(known?[known]:await searchEventCities(cityQuery,controller.signal)).filter(c=>!country||c.country===country);
+    if(controller.signal.aborted)return;
+    setCities(matches);setLookupNote(matches.length?'':'No matching city found for this destination.');
+   }
+  }catch{if(!controller.signal.aborted||controller.signal.reason==='timeout')setLookupNote('Search is temporarily unavailable. You can still save without a map pin.');}
+  finally{clearTimeout(timer);if(request.current===controller&&(!controller.signal.aborted||controller.signal.reason==='timeout'))setLoading(false);}
+ }
  useEffect(()=>{nameInput.current?.focus();},[]);
+ const choices=found&&!places.some(p=>p.id===found.id)?[...places,found]:places;
  const pinned=stop?.place;
  const pinnedOutsideSaved=pinned&&!places.some(p=>p.id===pinned.id);
  const label=stop?'Edit stop':'Add a stop';
@@ -28,7 +64,7 @@ export function StopForm({stop,places,currency,onSave,onCancel}: {
   const originalEstimate=stop?.estimate??null, unchanged=amount===String(originalEstimate??'');
   const issue=amount&&!unchanged?amountError(amount,currency,true):'';
   if(issue){setError(issue);return;}
-  const place=places.find(p=>p.id===placeId);
+  const place=choices.find(p=>p.id===placeId);
   const point=coordinate(place?.latitude,place?.longitude);
   onSave({
    title:title.trim(),
@@ -46,15 +82,39 @@ export function StopForm({stop,places,currency,onSave,onCancel}: {
    <label>Category (optional) <input name="category" defaultValue={stop?.category??''} maxLength={40} placeholder="e.g. Food"/></label>
    <label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>
   </div>
-  {(places.length>0||pinned)&&<label>Map location <select aria-label="Map location" value={placeId} onChange={event=>{
+  {(choices.length>0||pinned)&&<label>Map location <select aria-label="Map location" value={placeId} onChange={event=>{
    const id=event.target.value;
    setPlaceId(id);
    if(!title.trim())setTitle(places.find(p=>p.id===id)?.name??'');
   }}>
    <option value="">No map location</option>
    {pinnedOutsideSaved&&<option value={pinned.id}>{pinned.name} (current pin)</option>}
-   {places.map(place=><option key={place.id} value={place.id}>{place.name}{place.address?' · '+place.address:''}</option>)}
+   {choices.map(place=><option key={place.id} value={place.id}>{place.name}{place.address?' · '+place.address:''}</option>)}
   </select></label>}
+  {showLookup&&<div className="ww-trip-lookup">
+   {city?<><p className="ww-small">{places.length?'Saved places near ':'No saved places near '}{city.name}{places.length?'.':'. You can search below or save a place in Explore.'}</p>
+    <p className="ww-small"><Link to={publicExploreLink({...city,label:city.name})}>Explore {city.name}</Link> · Save a place there, then return here. Save this stop first to keep any edits.</p></>:
+    <p className="ww-small">Choose a city in {destination} before adding a map location. Your current location is not used.</p>}
+   <details>
+    <summary>{city?'Search places near '+city.name:'Choose destination city'}</summary>
+    <label>{city?'Place name':'City name'}
+     <input value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={120} onKeyDown={e=>{
+      if(e.key==='Enter'){e.preventDefault();if(!loading)void search();}
+     }} placeholder={city?'e.g. Sensō-ji Temple':'e.g. Tokyo'} />
+    </label>
+    <button type="button" className="ww-secondary" onClick={()=>void search()} disabled={loading}>{loading?'Searching…':'Search'}</button>
+    {lookupNote&&<p role="status" className="ww-small">{lookupNote}</p>}
+    {cities.map((item,index)=><button type="button" className="ww-secondary" key={item.name+index} onClick={()=>{
+     onCity(item);setCities([]);setLookup('');setLookupNote('');
+    }}>{item.name}{item.country?' · '+item.country:''}</button>)}
+    {results.map(item=><div key={item.id}>
+     <button type="button" className="ww-secondary" onClick={()=>{
+      setFound(item);setPlaceId(item.id);if(!title.trim())setTitle(item.name);setLookupNote('Selected '+item.name+' for this stop.');
+     }}>Use {item.name}</button>{item.address&&<span className="ww-small"> {item.address}</span>}
+    </div>)}
+    {city&&<p className="ww-small">Place search: <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> · © OpenStreetMap contributors</p>}
+   </details>
+  </div>}
   {error&&<p role="alert">{error}</p>}
   <div className="ww-trip-actions"><button type="submit">Save stop</button><button type="button" className="ww-secondary" onClick={onCancel}>Cancel</button></div>
  </form>;
