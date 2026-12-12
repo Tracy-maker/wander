@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup} from '../src/utils/deviceBackup.mjs';
+import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup} from '../src/utils/deviceBackup.mjs';
 
 function storage(init={},failKey=''){
  const data=new Map(Object.entries(init));let fail=true;
@@ -44,4 +44,26 @@ test('device quota failure rolls earlier writes back',()=>{
  assert.throws(()=>restoreDeviceBackup(dest,{schema:1,entries:{[expenseKey]:'{"currency":"JPY"}',[lifecycle]:'{}'}}),/rolled back/);
  assert.equal(dest.getItem(expenseKey),'{}');
  assert.equal(dest.getItem(lifecycle),null);
+});
+
+test('copy legacy desktop trips to a second device without overwriting or duplicating',()=>{
+ const old={id:'desktop-trip',name:'Desktop Osaka',destination:'Osaka',startDate:'2026-12-12',currency:'JPY',budget:1000,days:[{id:'day-1',items:[{id:'stop-1',title:'Museum',time:'10:00'}]}]};
+ const same={...old,id:'existing',name:'Desktop version'};
+ const mobileEdit={...same,name:'Keep my phone edit'};
+ const desktopTrips=JSON.stringify([old,same]);
+ const desktop=storage({[tripKey]:desktopTrips});
+ const phone=storage({[tripKey]:JSON.stringify([mobileEdit]),[expenseKey]:'{"currency":"AUD"}'});
+ const cloud=encodeDeviceBackup(readDeviceBackup(desktop));
+ assert.equal(copyMissingBackupTrips(phone,cloud),1);
+ assert.equal(copyMissingBackupTrips(phone,cloud),0);
+ const [kept,added]=JSON.parse(phone.getItem(tripKey));
+ assert.deepEqual(kept,mobileEdit);
+ assert.equal(added.id,old.id);
+ assert.equal(added.days[0].items[0].id,'stop-1');
+ assert.equal(phone.getItem(expenseKey),'{"currency":"AUD"}');
+ assert.equal(desktop.getItem(tripKey),desktopTrips);
+ const full=JSON.stringify(Array.from({length:12},(_,i)=>({...mobileEdit,id:'phone-'+i})));
+ const fullPhone=storage({[tripKey]:full});
+ assert.throws(()=>copyMissingBackupTrips(fullPhone,cloud),/No trips were changed/);
+ assert.equal(fullPhone.getItem(tripKey),full);
 });

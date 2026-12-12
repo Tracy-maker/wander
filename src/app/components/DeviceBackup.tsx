@@ -1,9 +1,9 @@
 import React,{useEffect,useState} from 'react';
 import {doc,getDocFromServer,getFirestore,runTransaction,serverTimestamp} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
-import {encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup} from '../../utils/deviceBackup.mjs';
+import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup} from '../../utils/deviceBackup.mjs';
 type BackupRecord={schema:1; revision:number; payload:string; updatedAt:{toDate:()=>Date}};
-type Mode='upload'|'restore'|'delete'|'import';
+type Mode='upload'|'restore'|'copy-trips'|'delete'|'import';
 type Props={uid:string; disabled:boolean};
 const refFor=(uid:string)=>doc(getFirestore(app!),'wanderDeviceBackup',uid);
 function readRecord(d:unknown):BackupRecord|null{
@@ -41,7 +41,7 @@ export default function DeviceBackup({uid,disabled}:Props){
   try{
    let payload:string|undefined;
    if(mode==='upload')payload=encodeDeviceBackup(readDeviceBackup(localStorage));
-   if(mode==='restore'||mode==='import'){
+   if(mode==='restore'||mode==='import'||mode==='copy-trips'){
     let source:string;
     if(mode==='import'){
      if(!file||file.size>700000){setNotice('Choose a valid WanderWhiz device copy under 700 KB.');return;}
@@ -52,6 +52,11 @@ export default function DeviceBackup({uid,disabled}:Props){
      source=latest.payload;
     }
     if(!current())return;
+    if(mode==='copy-trips'){
+     const copied=copyMissingBackupTrips(localStorage,source);
+     setNotice(copied?copied+' missing trip'+(copied===1?'':'s')+' copied to this device. Existing trips were not changed.':'No missing trips to copy. Existing trips were not changed.');
+     return;
+    }
     const safe=parseDeviceBackup(source);
     const conflicts=Object.entries(safe.entries).some(([key,value])=>{const local=localStorage.getItem(key);return local!==null&&local!==value;});
     if(conflicts&&exported!==encodeDeviceBackup(readDeviceBackup(localStorage))){
@@ -74,25 +79,26 @@ export default function DeviceBackup({uid,disabled}:Props){
   }catch(e){
    const message=e instanceof Error?e.message:'';
    if(message.startsWith('The cloud copy changed'))try{setCloud(await load());}catch{setCloud(undefined);}
-   setNotice(/^(?:The cloud copy changed|This backup is too large|A saved record|Could not restore|Restoring on this device)/.test(message)?message:'Could not finish the cloud backup action. Your local data has not been cleared.');
+   setNotice(/^(?:The cloud copy changed|This backup is too large|A saved record|Could not restore|Restoring on this device|Not enough room)/.test(message)?message:'Could not finish the cloud backup action. Your local data has not been cleared.');
   }finally{setMode(null);setFile(null);setBusy(false);}
  }
  const off=disabled||busy;
  return <section aria-label="WanderWhiz cloud backup" className="ww-trip-panel">
-  <h3>Back up your WanderWhiz data</h3>
+  <h3>Back up or bring over trips</h3>
+  <p className="ww-small">On the device with your old trips, choose Back up this device. On your other device, sign into the same account and choose Copy missing trips. Signing in alone does not move or update any trip.</p>
   <p className="ww-small">Save this device’s trips, favorites, expenses, budgets and trip progress to your private account. Pip chats, live location and sign-in details are not part of the backup. Nothing is uploaded until you confirm. This saves a copy, not automatic sync.</p>
   {cloud&&<p className="ww-small">Last cloud backup: {cloud.updatedAt.toDate().toLocaleString()}</p>}
   <button type="button" className="ww-secondary" disabled={off||!!mode||cloud===undefined} onClick={()=>setMode('upload')}>{cloud?'Update cloud backup':'Back up this device'}</button>{' '}
-  {cloud&&<><button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>setMode('restore')}>Restore cloud backup</button>{' '}
+  {cloud&&<><button type="button" className="ww-link-button" disabled={off||!!mode} onClick={()=>setMode('copy-trips')}>Copy missing trips</button>{' '}<button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>setMode('restore')}>Restore cloud backup</button>{' '}
   <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>setMode('delete')}>Delete cloud backup</button></>}
   {' '}<button type="button" className="ww-secondary" disabled={off||!!mode} onClick={exportLocal}>Download device copy</button>{' '}
   <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>setMode('import')}>Import a device copy</button>
   {mode&&<div role="group" aria-label="Confirm device backup action">
-   <p>{mode==='upload'?(cloud?'Replace the existing cloud backup with this device’s data? It will not remove anything from this device.':'Save this device’s WanderWhiz data to your signed-in account?'):mode==='restore'?'Restore the cloud copy on this device? Matching records will be replaced. Other local records remain. Download a device copy first if you have local changes.':mode==='import'?'Import a WanderWhiz device copy? Matching records will be replaced. Other local records remain.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
+   <p>{mode==='upload'?(cloud?'Replace the existing cloud backup with this device’s data? It will not remove anything from this device.':'Save this device’s WanderWhiz data to your signed-in account?'):mode==='copy-trips'?'Copy only trips that are missing on this device? Your existing trips, favorites and spending won’t change.':mode==='restore'?'Restore the cloud copy on this device? Matching records will be replaced. Other local records remain. Download a device copy first if you have local changes.':mode==='import'?'Import a WanderWhiz device copy? Matching records will be replaced. Other local records remain.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
    {mode==='upload'&&<p className="ww-small">Your copy isn’t public. <a href="/privacy" target="_blank" rel="noreferrer">Data Privacy Notice (opens in a new tab)</a></p>}
    {mode==='import'&&<label>Choose a WanderWhiz device copy <input type="file" accept="application/json,.json" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
    {(mode==='restore'||mode==='import')&&<button type="button" className="ww-secondary" disabled={off} onClick={exportLocal}>Download device copy</button>}{' '}
-   <button type="button" className="ww-link-button" disabled={off||(mode==='import'&&!file)} onClick={apply}>Confirm {mode==='upload'?'backup':mode}</button>{' '}
+   <button type="button" className="ww-link-button" disabled={off||(mode==='import'&&!file)} onClick={apply}>Confirm {mode==='upload'?'backup':mode==='copy-trips'?'trip copy':mode}</button>{' '}
    <button type="button" className="ww-secondary" disabled={off} onClick={()=>setMode(null)}>Cancel</button>
   </div>}
   {notice&&<p role="status">{notice}</p>}

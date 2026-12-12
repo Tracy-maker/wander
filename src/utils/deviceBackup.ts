@@ -1,4 +1,4 @@
-import {itineraryKey,validateEditableItinerary} from './pipItinerary.mjs';
+import {DEVICE_TRIP_LIMIT,itinerariesChanged,itineraryKey,validateEditableItinerary} from './pipItinerary.mjs';
 import {STORAGE,sanitizeTrip} from './tripPlan.mjs';
 import {lifecycleKeyPrefix,normalizeTripLifecycle} from './tripLifecycle.mjs';
 const MAX_BYTES=700_000;
@@ -69,4 +69,21 @@ export function restoreDeviceBackup(storage:DeviceStorage,backup:DeviceBackup){
   }catch{rollbackFailed=true;}
   throw Error(rollbackFailed?'Restoring on this device was interrupted. Keep the cloud copy and use your downloaded device copy before trying again.':'Could not restore the backup on this device. Local changes were rolled back.');
  }
+}
+
+// This path copies only missing itinerary IDs. Existing plans, even edited
+// versions of the same ID, and every other local storage entry stay untouched.
+export function copyMissingBackupTrips(storage:Pick<DeviceStorage,'getItem'|'setItem'>,payload:string){
+ const safe=parseDeviceBackup(payload);
+ const incoming=JSON.parse(safe.entries[itineraryKey]??'[]') as {id:string}[];
+ const raw=storage.getItem(itineraryKey);
+ const existing:unknown=raw===null?[]:JSON.parse(raw);
+ if(!Array.isArray(existing))throw bad();
+ const existingIds=new Set(existing.map(row=>row?.id));
+ const missing=incoming.filter(row=>!existingIds.has(row.id));
+ if(!missing.length)return 0;
+ if(existing.length+missing.length>DEVICE_TRIP_LIMIT)throw Error('Not enough room for all missing trips on this device. No trips were changed.');
+ storage.setItem(itineraryKey,JSON.stringify([...existing,...missing]));
+ if(typeof window!=='undefined')window.dispatchEvent(new Event(itinerariesChanged));
+ return missing.length;
 }
