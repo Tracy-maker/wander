@@ -8,6 +8,7 @@ test('a Melbourne to Bali travel day asks again for each payment and keeps both 
  const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
  for(const width of [390,1280]){
   const p=await browser.newPage({viewport:{width,height:900}});p.setDefaultTimeout(8000);
+  await p.clock.setFixedTime(new Date('2028-04-14T12:00:00Z'));
   await p.addInitScript(()=>{
    if(sessionStorage.getItem('test-currency-day'))return;sessionStorage.setItem('test-currency-day','1');
    localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,budgets:{AUD:40000}}));
@@ -24,7 +25,10 @@ test('a Melbourne to Bali travel day asks again for each payment and keeps both 
   const tracker=p.getByLabel('Budget currency',{exact:true});
   await tracker.selectOption('AUD');
   await calendar.getByRole('button',{name:'Spending on 2028-04-12',exact:true}).click();
+  assert.equal(await dialog.isVisible(),false,'choosing a date to review must not open the expense dialog');
+  await p.getByRole('link',{name:'Open Daily log',exact:true}).click();
   await dialog.waitFor();
+  assert.equal(await p.getByLabel('Log date',{exact:true}).inputValue(),'2028-04-12','opening the log keeps the date selected in the calendar');
   assert.match(await dialog.innerText(),/Melbourne \(AUD\).*Bali \(IDR\)/s);
   if(width===390){
    await dialog.getByRole('button',{name:'AUD · Melbourne',exact:true}).click();
@@ -65,7 +69,7 @@ test('a Melbourne to Bali travel day asks again for each payment and keeps both 
   await calendar.getByRole('button',{name:'Spending on 2028-04-11',exact:true}).click();
   assert.equal(await tracker.inputValue(),'AUD','viewing the previous day preserves its tracker currency');
   await calendar.getByRole('button',{name:'Spending on 2028-04-12',exact:true}).click();
-  assert.equal(await dialog.count(),0,'dismissal is not repeated for that date');
+  assert.equal(await dialog.isVisible(),false,'dismissal is not repeated for that date');
   assert.equal(await paid.inputValue(),'');
   await p.close();
  }

@@ -2,6 +2,8 @@ import ServiceNotice from '../ServiceNotice';
 import React,{useEffect,useState,useRef} from 'react';
 import {cityKey,findClockCities,availableFavoriteClocks,MAX_FAVORITES,updatePreferences} from '../../../utils/cityPreferences.mjs';
 import {clock} from '../../../utils/worldTime.mjs';
+import {requestDeviceLocation} from '../../../utils/deviceLocation.mjs';
+import {fetchLocalEventCity} from '../../../utils/eventCities.mjs';
 import {fetchWeather} from '../../../utils/travelWeather.mjs';
 import {describeWeather} from '../../../utils/weatherData.mjs';
 import type {Dispatch, FormEvent, SetStateAction} from 'react';
@@ -11,15 +13,31 @@ interface CityClockPreferencesProps {
  setPreferences: Dispatch<SetStateAction<ClockPreferences>>;
  now: Date;
  local: ReturnType<typeof clock>;
+ localCity: ClockCity|null;
+ onLocalCity: (city: ClockCity|null) => void;
+ selected: string|null;
  onSelect: (name: string | null) => void;
 }
 
-export default function CityClockPreferences({preferences,setPreferences,now,local,onSelect}: CityClockPreferencesProps){
+export default function CityClockPreferences({preferences,setPreferences,now,local,localCity,onLocalCity,selected,onSelect}: CityClockPreferencesProps){
  const [query,setQuery]=useState(''),[results,setResults]=useState<ClockCity[]>([]),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[conditions,setConditions]=useState<Record<string, Awaited<ReturnType<typeof fetchWeather>>['current'] | null>>({});
  const request=useRef<AbortController | null>(null), form=useRef<HTMLFormElement>(null);
+ const locationRequest=useRef<AbortController|null>(null), locationInteracted=useRef(false);
+ const [locating,setLocating]=useState(false);
+ const [locationStatus,setLocationStatus]=useState('');
  const [searchResult,setSearchResult]=useState<"error"|"empty"|null>(null);
  const favoriteLimit=availableFavoriteClocks(preferences);
- useEffect(()=>()=>{request.current?.abort();},[]);
+ useEffect(()=>()=>{request.current?.abort();locationRequest.current?.abort();},[]);
+ useEffect(()=>{
+  if(preferences.home||!navigator.permissions?.query)return;
+  let active=true;
+  // Reuse existing permission without prompting or guessing a city from a time zone.
+  void navigator.permissions.query({name:'geolocation'}).then(permission=>{
+   if(active&&permission.state==='granted'&&!locationInteracted.current)useCurrentLocation();
+  }).catch(()=>{});
+  return()=>{active=false;};
+ // Startup-only check; manual city and location actions take priority.
+ },[]);
  useEffect(()=>{
   let active=true;let controller: AbortController | undefined;
   async function refresh(){
@@ -32,18 +50,63 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
   refresh();const interval=setInterval(refresh,15*60000);
   return()=>{active=false;clearInterval(interval);controller?.abort();};
  },[favoriteLimit,preferences]);
+ function cancelLocation(){
+  locationRequest.current?.abort();
+  locationRequest.current=null;
+  setLocating(false);
+  setLocationStatus('');
+ }
+ function useCurrentLocation(){
+  locationInteracted.current=true;
+  cancelLocation();
+  const c=new AbortController();
+  locationRequest.current=c;
+  const current=()=>locationRequest.current===c&&!c.signal.aborted;
+  const finish=(message='')=>{
+   if(!current()) return;
+   clearTimeout(locationTimer);
+   locationRequest.current=null;
+   setLocating(false);
+   setLocationStatus(message&&localCity?'Couldn’t update your city. Still showing '+localCity.name+'.':message);
+  };
+  const locationTimer=setTimeout(()=>{
+   finish('Couldn’t get your location. You can still search by city name.');
+   c.abort();
+  },14000);
+  c.signal.addEventListener('abort',()=>clearTimeout(locationTimer),{once:true});
+  setLocating(true);
+  setLocationStatus('Finding your city…');
+  requestDeviceLocation(navigator.geolocation,{enableHighAccuracy:false,timeout:6500,maximumAge:60000},async position=>{
+   if(!current()) return;
+   clearTimeout(locationTimer);
+   const timer=setTimeout(()=>{
+    if(!current()) return;
+    finish('Couldn’t find your city. You can still search by name.');
+    c.abort();
+   },8000);
+   try{
+    const city=await fetchLocalEventCity(position.coords,c.signal);
+    if(!current()) return;
+    if(!city){finish('Couldn’t find your city. You can still search by name.');return;}
+    onLocalCity(city);
+    finish();
+   }catch{
+    finish('Couldn’t find your city. You can still search by name.');
+   }finally{clearTimeout(timer);}
+  },error=>finish(error.code===1?'Location is off. You can still search by city name.':'Couldn’t get your location. You can still search by city name.'),current);
+ }
  async function search(e: FormEvent<HTMLFormElement>){
-  e.preventDefault();request.current?.abort();const c=new AbortController();request.current=c;setBusy(true);setMessage('');setSearchResult(null);setResults([]);
+  e.preventDefault();locationInteracted.current=true;cancelLocation();request.current?.abort();const c=new AbortController();request.current=c;setBusy(true);setMessage('');setSearchResult(null);setResults([]);
   const timer=setTimeout(()=>c.abort('timeout'),12000);
   try{const found=await findClockCities(query,c.signal);if(request.current===c&&!c.signal.aborted){setResults(found);if(!found.length)setSearchResult('empty');}}
   catch(err){if(request.current===c&&(!c.signal.aborted||c.signal.reason==='timeout'))setSearchResult('error');}
   finally{clearTimeout(timer);if(request.current===c)setBusy(false);}
  }
- function choose(city: ClockCity,action: ClockAction){setPreferences(p=>updatePreferences(p,city,action));setMessage(action==='home'?'Home city updated.':action==='add'?'City added.':'City removed.');if(action!=='remove'){setResults([]);setQuery('');onSelect(city.name);}}
- function resetToLocal(){setPreferences(p=>updatePreferences(p,null,'local'));setMessage('Using your device’s local time.');onSelect(null);}
+ function choose(city: ClockCity,action: ClockAction){if(action==='home')cancelLocation();setPreferences(p=>updatePreferences(p,city,action));setMessage(action==='home'?'Home city updated.':action==='add'?'City added.':'City removed.');if(action!=='remove'){setResults([]);setQuery('');onSelect(city.name);}}
+ function resetToLocal(){cancelLocation();onLocalCity(null);setPreferences(p=>updatePreferences(p,null,'local'));setMessage('Using local time.');onSelect(null);}
  function renderCity(city: ClockCity,isHome: boolean){
   const time=clock(now,city.zone),weather=conditions[cityKey(city)],description=describeWeather(weather?.code);
-  return <article className={'ww-saved-city'+(isHome?' ww-saved-home':'')} key={cityKey(city)}><div className="ww-saved-top"><span className="ww-kicker">{isHome?'★ HOME CITY':'FAVORITE CITY'}</span>{!isHome&&<button type="button" aria-label={'Remove '+city.name} onClick={()=>choose(city,'remove')}>×</button>}</div><button className="ww-city-name" type="button" onClick={()=>onSelect(city.name)}>{city.name}</button><strong>{time.time}</strong><small>{time.date} · {time.offset}</small><p className="ww-saved-weather">{weather?description.icon+' '+Math.round(weather.temperature)+'°C · '+description.label:weather===null?'Weather unavailable':'Loading weather…'}</p>{weather?.time&&<small>Forecast updated {weather.time.replace('T',' ')}</small>}{isHome&&<button className="ww-secondary justify-self-start" type="button" onClick={resetToLocal}>Use local time</button>}</article>;
+  return <article className={'ww-saved-city'+(isHome?' ww-saved-home':'')} key={cityKey(city)}><div className="ww-saved-top"><span className="ww-kicker">{isHome?'★ HOME CITY':'FAVORITE CITY'}</span>{!isHome&&<button type="button" aria-label={'Remove '+city.name} onClick={()=>{choose(city,'remove');form.current?.querySelector('input')?.focus();}}>×</button>}</div><button className="ww-city-name" type="button" aria-pressed={selected===city.name} onClick={()=>onSelect(city.name)}>{city.name}</button><strong>{time.time}</strong><small>{time.date} · {time.offset}</small><p className="ww-saved-weather">{weather?description.icon+' '+Math.round(weather.temperature)+'°C · '+description.label:weather===null?'Weather unavailable':'Loading weather…'}</p>{weather?.time&&<small>Forecast updated {weather.time.replace('T',' ')}</small>}{isHome&&<button className="ww-secondary justify-self-start" type="button" onClick={resetToLocal}>Use local time</button>}</article>;
  }
- return <section className="ww-panel ww-clock-settings" aria-label="My city clocks"><div className="ww-section-head"><div><span className="ww-kicker">MAKE IT YOURS</span><h2>My city clocks</h2><p>Compare up to {MAX_FAVORITES} cities, including your home city if you set one. Saved on this device.</p></div><span className="ww-pill">{Math.min(preferences.favorites.length,favoriteLimit)+(preferences.home?1:0)}/{MAX_FAVORITES} cities</span></div><div className="ww-saved-grid">{preferences.home?renderCity(preferences.home,true):<article className="ww-saved-city ww-saved-home" aria-label="Device local time"><span className="ww-kicker">LOCAL TIME</span><span className="ww-city-name">This device</span><strong>{local.time}</strong><small>{local.date} · {local.offset}</small><small>Search below to set a home city.</small></article>}{preferences.favorites.slice(0,favoriteLimit).map(c=>renderCity(c,false))}</div>{preferences.favorites.length>favoriteLimit&&<details><summary>Previously saved favorites</summary><p>These cities are still saved. Remove a favorite from the board to bring the next one onto it.</p><ul>{preferences.favorites.slice(favoriteLimit).map(c=><li key={cityKey(c)}>{c.name} <button className="ww-secondary" type="button" onClick={()=>choose(c,'remove')}>Remove {c.name}</button></li>)}</ul></details>}<div className="ww-search ww-clock-search"><form ref={form} onSubmit={search}><input aria-label="Find a clock city" value={query} onChange={e=>{setQuery(e.target.value);setSearchResult(null);}} placeholder="Find any city, e.g. Shenzhen" required maxLength={100}/><button disabled={busy}>{busy?'Searching…':'Find city'}</button></form>{message&&<p role="status">{message}</p>}{searchResult==='error'&&<ServiceNotice kind="unavailable" compact title="City search is temporarily unavailable." message="Your saved clocks still work." onRetry={()=>form.current?.requestSubmit()}/>}{searchResult==='empty'&&<ServiceNotice kind="empty" compact title="No city found." message="Try a different name."/>}{results.map(city=><div className="ww-city-result" key={cityKey(city)}><div><b>{city.name}</b><small>{city.zone.replaceAll('_',' ')}</small></div><button type="button" className="ww-secondary" onClick={()=>choose(city,'home')}>Set as home</button><button type="button" disabled={preferences.favorites.length>=favoriteLimit||cityKey(preferences.home)===cityKey(city)||preferences.favorites.some(c=>cityKey(c)===cityKey(city))} onClick={()=>choose(city,'add')}>Add favorite</button></div>)}</div><small>Weather updates every 15 minutes while this page is open.</small></section>;
+ return <section className="ww-panel ww-clock-settings" aria-label="My city clocks"><div className="ww-section-head"><div><span className="ww-kicker">MAKE IT YOURS</span><h2>My city clocks</h2><p>Compare up to {MAX_FAVORITES} cities, including your home city if you set one. Saved on this device.</p></div><span className="ww-pill">{Math.min(preferences.favorites.length,favoriteLimit)+(preferences.home?1:0)}/{MAX_FAVORITES} cities</span></div><div className="ww-saved-grid">{preferences.home?renderCity(preferences.home,true):<article className="ww-saved-city ww-saved-home" aria-label="Device local time">{localCity?<><span className="ww-kicker">LOCAL TIME</span><span className="ww-city-name">{localCity.name}</span></>:<span className="ww-city-name">Local time</span>}<strong>{local.time}</strong><small>{local.date} · {local.offset}</small><button type="button" className="ww-secondary justify-self-start" disabled={locating} onClick={useCurrentLocation}>{localCity?'Update location':'Use my location'}</button>{locationStatus&&<p className="ww-small" role="status">{locationStatus}</p>}</article>}{preferences.favorites.slice(0,favoriteLimit).map(c=>renderCity(c,false))}</div>{preferences.favorites.length>favoriteLimit&&<details><summary>Previously saved favorites</summary><p>These cities are still saved. Remove a favorite from the board to bring the next one onto it.</p><ul>{preferences.favorites.slice(favoriteLimit).map(c=><li key={cityKey(c)}>{c.name} <button className="ww-secondary" type="button" onClick={()=>choose(c,'remove')}>Remove {c.name}</button></li>)}</ul></details>}<div className="ww-search ww-clock-search"><form ref={form} onSubmit={search}><input aria-label="Find a clock city" value={query} onChange={e=>{setQuery(e.target.value);setSearchResult(null);}} placeholder="Find any city, e.g. Shenzhen" required maxLength={100}/><button disabled={busy}>{busy?'Searching…':'Find city'}</button></form>{message&&<p role="status">{message}</p>}{searchResult==='error'&&<ServiceNotice kind="unavailable" compact title="City search is temporarily unavailable." message="Your saved clocks still work." onRetry={()=>form.current?.requestSubmit()}/>}{searchResult==='empty'&&<ServiceNotice kind="empty" compact title="No city found." message="Try a different name."/>}{results.map(city=><div className="ww-city-result" key={cityKey(city)}><div><b>{city.name}</b><small>{city.zone.replaceAll('_',' ')}</small></div><button type="button" className="ww-secondary" onClick={()=>choose(city,'home')}>Set as home</button><button type="button" disabled={preferences.favorites.length>=favoriteLimit||cityKey(preferences.home)===cityKey(city)||preferences.favorites.some(c=>cityKey(c)===cityKey(city))} onClick={()=>choose(city,'add')}>Add favorite</button></div>)}</div><small>Weather updates every 15 minutes while this page is open.</small></section>;
 }

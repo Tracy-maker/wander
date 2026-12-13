@@ -11,7 +11,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await page.goto(base);
   fs.mkdirSync('test-reports/screenshots',{recursive:true});
   const actions=page.locator('.ww-home-actions');
-  const explore=actions.getByRole('link',{name:/Start exploring/}), guide=actions.getByRole('link',{name:'Quick start guide',exact:true});
+  const explore=actions.getByRole('link',{name:'Start Exploring',exact:true}), guide=actions.getByRole('link',{name:'Quick Start',exact:true});
   assert.equal(await explore.getAttribute('href'),'/attractions');
   assert.equal(await guide.getAttribute('href'),'/help');
   const [first,second]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
@@ -30,7 +30,8 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await journey.getByRole('heading',{name:'Start at the dock',exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   assert.equal(await journey.getByRole('heading',{name:'Find an event',exact:true}).count(),0);
-  assert.deepEqual(await stops.locator('.ww-stop-name').allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove','Coin Cove']);
+  assert.deepEqual(await stops.getByRole('button').allTextContents(),['Weather','Explore','Events','My Trip','Currency']);
+  assert.doesNotMatch(await journey.innerText(),/Cloudwatch Isle|Willowmere|Lantern Bay|Wisteria Cove|Coin Cove/);
   await page.waitForFunction(()=>document.querySelector('.ww-trail-landscape')?.naturalWidth>=1000);
   await journey.locator('.ww-trail-stage').screenshot({path:'test-reports/screenshots/quick-start-map-desktop.png',animations:'disabled'});
   await page.setViewportSize({width:390,height:840});
@@ -57,8 +58,8 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   await journey.getByRole('heading',{name:'Explore what’s nearby',exact:true}).waitFor();
-  await journey.getByRole('img',{name:/Willowmere village under a willow tree/}).waitFor();
-  assert.equal((await journey.locator('.ww-story-eyebrow').textContent()).trim(),'Willowmere');
+  await journey.getByRole('img',{name:/village under a willow tree/}).waitFor();
+  assert.equal((await journey.locator('.ww-story-eyebrow').textContent()).trim(),'Explore');
   await page.waitForFunction(()=>document.querySelector('img[src="/guide/willowmere-explore.webp"]')?.naturalWidth>0);
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
   await page.getByRole('heading',{name:'Find places near you',exact:true}).waitFor();
@@ -78,7 +79,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.ok(desktopStory.x>desktopScene.x+desktopScene.width);
   assert.ok(Math.abs(desktopStory.y-desktopScene.y)<.5&&Math.abs(desktopStory.height-desktopScene.height)<.5,'Story and artwork line up top and bottom');
   await page.locator('.ww-quick-start').screenshot({path:'test-reports/screenshots/quick-start-events-desktop.png',animations:'disabled'});
-  await stops.getByRole('button',{name:'Wisteria Cove',exact:true}).click();
+  await stops.getByRole('button',{name:'My Trip',exact:true}).click();
   await journey.getByRole('heading',{name:'Plan in My Trip',exact:true}).waitFor();
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
   assert.deepEqual(await topics.getByRole('button').allTextContents(),['Explore','Events','Weather','World clock','Currency','My Trip','Pip']);
@@ -98,10 +99,13 @@ test('Desktop picture stays still and the story never overlaps during island tra
   await journey.getByRole('button',{name:'Start the trail'}).waitFor();
   await page.evaluate(()=>document.fonts.ready);
   await page.waitForTimeout(300); // Allow initial font/layout stabilization before measuring geometry.
-  const dock=await picture.boundingBox();
+  // Quick Start now begins above the trail; distinguish viewport scrolling from layout movement.
+  await journey.getByRole('button',{name:'Start the trail'}).scrollIntoViewIfNeeded();
+  const documentPicture=()=>picture.evaluate(el=>{const r=el.getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height};});
+  const dock=await documentPicture();
   const check=async()=>{
-   const [p,v,s]=await Promise.all([picture.boundingBox(),visual.boundingBox(),story.boundingBox()]);
-   for(const edge of ['x','y','width','height'])assert.ok(Math.abs(p[edge]-dock[edge])<1,'Picture did not shift: '+edge);
+   const [p,v,s,placement]=await Promise.all([picture.boundingBox(),visual.boundingBox(),story.boundingBox(),documentPicture()]);
+   for(const edge of ['x','y','width','height'])assert.ok(Math.abs(placement[edge]-dock[edge])<1,'Picture did not shift: '+edge);
    assert.ok(s.x>p.x+p.width&&Math.abs(s.y-v.y)<1&&Math.abs(s.height-v.height)<1,'Story stays next to the full visual at the same height');
    assert.equal(await picture.evaluate(el=>{const a=el.getBoundingClientRect();return el.contains(document.elementFromPoint(a.left+a.width/2,a.top+80))}),true);
   };
@@ -129,7 +133,7 @@ test('My Trip keeps saved places, budget and Pip without the intro panel',async(
   await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Favorites',exact:true}).click();
   await page.getByRole('region',{name:'Saved places'}).waitFor();
   await sections.getByRole('link',{name:'Spending',exact:true}).click();
-  await page.getByRole('region',{name:'Spending tracker'}).waitFor();
+  await page.getByRole('region',{name:'Daily log'}).waitFor();
   await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
   await page.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
  }finally{await browser.close()}
@@ -142,7 +146,7 @@ test('All four right-side guides fit without a scrollbar at normal desktop sizes
   await page.goto(base+'/help');
   const journey=page.getByRole('region',{name:'The island trail'});
   const guide=journey.locator('.ww-story-content');
-  for (const [isle,title] of [['Cloudwatch Isle','Check the weather'],['Willowmere','Explore what’s nearby'],['Lantern Bay','Find an event'],['Wisteria Cove','Plan in My Trip']]){
+  for (const [isle,title] of [['Weather','Check the weather'],['Explore','Explore what’s nearby'],['Events','Find an event'],['My Trip','Plan in My Trip']]){
    await journey.getByRole('button',{name:isle,exact:true}).click();
    await journey.getByRole('heading',{name:title,exact:true}).waitFor();
    for(const width of [900,1024,1120]){
@@ -163,7 +167,7 @@ test('Dock call to action is compact and the traveler is consistently larger on 
   const start=journey.getByRole('button',{name:'Start the trail'});await start.waitFor();
   const [cta,panel]=await Promise.all([start.boundingBox(),journey.locator('.ww-journey-story').boundingBox()]);
   assert.ok(cta.width<panel.width*.65,'start does not span the panel');
-  for (const [isle,title] of [['Cloudwatch Isle','Check the weather'],['Willowmere','Explore what’s nearby'],['Lantern Bay','Find an event'],['Wisteria Cove','Plan in My Trip']]){
+  for (const [isle,title] of [['Weather','Check the weather'],['Explore','Explore what’s nearby'],['Events','Find an event'],['My Trip','Plan in My Trip']]){
    await journey.getByRole('button',{name:isle,exact:true}).click();
    await journey.getByRole('heading',{name:title,exact:true}).waitFor();
    const [scene,person]=await Promise.all([journey.locator('.ww-scene-field').boundingBox(),journey.locator('.ww-scene-traveler').boundingBox()]);
@@ -312,6 +316,18 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
    const version=footer.getByText(/^v\d+\.\d+\.\d+-beta\.\d+$/);
    await version.waitFor();
    const versionText=await version.textContent();
+   assert.equal(versionText,'v'+require('../../src/app/release.ts').releaseVersion);
+   assert.equal(await footer.getByRole('link',{name:/RZ portfolio/}).count(),0);
+   const currentURL=page.url();
+   const opener=support.getByRole('button',{name:'About WanderWhiz',exact:true});
+   await opener.click();
+   const dialog=page.getByRole('dialog',{name:'About WanderWhiz',exact:true});
+   await dialog.waitFor();
+   assert.equal(page.url(),currentURL);
+   assert.match(await dialog.getByRole('link',{name:'RZ portfolio: WanderWhiz case study'}).getAttribute('href'),/\/projects#project-wander$/);
+   await page.keyboard.press('Escape');
+   await dialog.waitFor({state:'hidden'});
+   assert.equal(await opener.evaluate(button=>document.activeElement===button),true);
    await support.getByRole('link',{name:'Data Privacy Notice',exact:true}).click();
    await page.waitForURL('**/privacy');
    assert.equal(await version.textContent(),versionText,'the release number is the same on other pages');
@@ -365,21 +381,21 @@ test('My Trip opens Pip directly into planning without an extra send',async()=>{
   await pip.getByText('I can help with that Brisbane trip plan.').waitFor();
   await pip.getByRole('button',{name:'Minimise Pip'}).click();
   await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
-  await page.getByRole('region',{name:'Spending tracker'}).getByText(/all recorded expenses/).waitFor();
+  await page.getByRole('region',{name:'Daily log'}).getByText(/all recorded expenses/).waitFor();
   await page.getByText('Record what you paid, even without an itinerary.',{exact:true}).waitFor();
   assert.equal(requests,1);
  }finally{await browser.close();}
 });
 
-test('Coin Cove is a fifth optional island, with its own scene and currency link',async()=>{
+test('Currency is the optional fifth stop with its own scene and tool link',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:1120,height:900},reducedMotion:'reduce'});
   await page.goto(base+'/help');
   const trail=page.getByRole('region',{name:'The island trail'});
-  const cove=trail.getByRole('button',{name:'Coin Cove: currency guide'});
+  const cove=trail.getByRole('button',{name:'Open the Currency stop'});
   const stops=trail.getByRole('navigation',{name:'Journey stops'}).getByRole('button');
-  assert.deepEqual(await stops.locator('.ww-stop-name').allTextContents(),['Cloudwatch Isle','Willowmere','Lantern Bay','Wisteria Cove','Coin Cove']);
+  assert.deepEqual(await stops.locator('.ww-stop-name').allTextContents(),['Weather','Explore','Events','My Trip','Currency']);
   await page.waitForFunction(()=>document.querySelector('.ww-coin-island-paint')?.naturalWidth>0);
   for(const width of [1120,390,320]){
    await page.setViewportSize({width,height:900});
@@ -403,7 +419,7 @@ test('Quick Start explains the current trip workflow and local data without prom
  const page=await browser.newPage({viewport:{width:320,height:850},reducedMotion:'reduce'});
  await page.goto(base+'/help');
  const trail=page.getByRole('region',{name:'The island trail'});
- assert.deepEqual(await trail.locator('.ww-journey-stops small').allTextContents(),['Weather','Explore','Events','My Trip','Currency']);
+ assert.deepEqual(await trail.locator('.ww-journey-stops .ww-stop-name').allTextContents(),['Weather','Explore','Events','My Trip','Currency']);
  await trail.getByRole('button',{name:'Skip to the tool guide',exact:true}).click();
  const nav=page.getByRole('navigation',{name:'Guide topics'});
  const panel=page.locator('#guide-panel');

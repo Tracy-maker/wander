@@ -40,7 +40,12 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
 
  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
  const spending=page.getByRole('region',{name:'Spending insights',exact:true});
- await spending.locator('summary').click();
+ await spending.getByRole('heading',{name:'Spent this month'}).waitFor();
+ assert.equal(await spending.locator('details[open]').count(),0);
+ assert.equal(await spending.getByRole('combobox',{name:'Insight currency'}).isVisible(),false);
+ const position=await page.evaluate(()=>Array.from(document.querySelector('#trip-spending').children).map(el=>el.getAttribute('aria-label')||el.className));
+ assert.ok(position.indexOf('Spending insights')>=0&&position.indexOf('Spending insights')<position.indexOf('Daily log'));
+ await spending.getByText('View spending breakdown',{exact:true}).click();
  await spending.locator('details[open]').waitFor();
  await spending.getByLabel('Insight currency',{exact:true}).selectOption('JPY');
  const comparison=spending.getByRole('region',{name:'Cross-trip budget comparison'});
@@ -63,4 +68,117 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  assert.deepEqual(await snapshot(),original);
  assert.deepEqual(calledAnalytics,[]);
  assert.deepEqual(errors,[]);
+
+ // Losing the network after loading the planner must not block a local
+ // expense or change older rows. Check it in the UI and after reload.
+ await page.context().setOffline(true);
+ await page.getByRole('link',{name:'Open Daily log',exact:true}).click();
+ const form=page.getByRole('form',{name:'Log an expense'});
+ await form.getByLabel('Expense currency').selectOption('AUD');
+ await form.getByLabel('Purchase name').fill('Offline fixture snack');
+ await form.getByLabel('Expense amount').fill('12.34');
+ await form.evaluate(element=>{element.requestSubmit();element.requestSubmit();});
+ await page.getByText('Expense added.',{exact:true}).waitFor();
+ const totals=spending.getByRole('group',{name:'Recorded totals in original currencies'});
+ await totals.getByText('AUD',{exact:true}).waitFor();
+ const readExpenses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses);
+ const afterOffline=await readExpenses();
+ const receipt=afterOffline.find(row=>row.name==='Offline fixture snack');
+ assert.equal(receipt?.amount,1234);
+ assert.equal(receipt?.currency,'AUD');
+ assert.equal(JSON.parse(original[1]).expenses.length+1,afterOffline.length);
+ assert.deepEqual(afterOffline.filter(row=>row.id!==receipt.id),JSON.parse(original[1]).expenses);
+ await page.context().setOffline(false);
+ await page.goto(base+'/trip#trip-spending');
+ assert.deepEqual(await readExpenses(),afterOffline);
+ assert.deepEqual(errors,[]);
+});
+
+test('unreadable local favorites and spending stay untouched on reload',async t=>{
+ const executablePath=process.env.WANDER_TEST_CHROMIUM;
+ const browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{})});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:375,height:812}});
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.addInitScript(()=>{
+  if(sessionStorage.getItem('damaged-record-fixture'))return;
+  sessionStorage.setItem('damaged-record-fixture','1');
+  localStorage.setItem('wanderwhiz.trip.v1','{"saved":[');
+ });
+ const verify=async(expected)=>{
+  await page.getByRole('alert').filter({hasText:'The original copy has been kept'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Add expense',exact:true}).isEnabled(),false);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('wanderwhiz.trip.v1')),expected);
+ };
+ await page.goto(base+'/trip#trip-spending');
+ await verify('{"saved":[');
+ await page.reload();
+ await verify('{"saved":[');
+ const packed='{"expenses":{"futureShape":[]}}';
+ await page.evaluate(value=>localStorage.setItem('wanderwhiz.trip.v1',value),packed);
+ await page.reload();
+ await verify(packed);
+ const unfinished=JSON.stringify({currency:'AUD',expenses:[{id:'unreadable-legacy-record',name:'Not parsed',amount:'unsupported',day:'2026-12-13',category:'Food'}]});
+ await page.evaluate(value=>localStorage.setItem('wanderwhiz.trip.v1',value),unfinished);
+ await page.reload();
+ await verify(unfinished);
+});
+
+test('browser write refusal keeps expense input and does not say saved',async t=>{
+ const executablePath=process.env.WANDER_TEST_CHROMIUM;
+ const browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{})});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:375,height:812}});
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.addInitScript(()=>{
+  const key='wanderwhiz.trip.v1';
+  localStorage.setItem(key,JSON.stringify({currency:'AUD',currencyManual:true,saved:[],days:{},budget:0,budgets:{},expenses:[]}));
+  const storage=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){if(k===key&&JSON.parse(v).expenses.length>0)throw new DOMException('Fixture: storage refused the write','QuotaExceededError');return storage.call(this,k,v);};
+ });
+ await page.goto(base+'/trip#trip-spending');
+ const form=page.getByRole('form',{name:'Log an expense'});
+ await form.getByLabel('Purchase name').fill('Fixture receipt');
+ await form.getByLabel('Expense amount').fill('12.34');
+ await form.getByRole('button',{name:'Add expense'}).click();
+ await page.getByText('Expense could not be saved. Your input is still here.',{exact:true}).waitFor();
+ assert.equal(await form.getByLabel('Purchase name').inputValue(),'Fixture receipt');
+ assert.equal(await form.getByLabel('Expense amount').inputValue(),'12.34');
+ assert.equal(await page.getByText('Expense added.',{exact:true}).count(),0);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses.length),0);
+});
+
+
+test('blocked expense edit keeps the saved amount and can retry the retained draft',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:375,height:812}});
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.clock.setFixedTime(new Date('2026-12-13T08:00:00Z'));
+ await page.addInitScript(()=>{
+  const key='wanderwhiz.trip.v1';
+  if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({currency:'AUD',currencyManual:true,
+   expenses:[{id:'sample-expense',name:'Sample receipt',amount:1200,day:'2026-12-13',category:'Food',currency:'AUD'}]}));
+  const set=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){
+   if(window.fixtureExpenseWriteDenied&&k===key)throw new DOMException('Fixture quota exceeded','QuotaExceededError');
+   return set.call(this,k,v);
+  };
+ });
+ await page.goto(base+'/trip?spendingDate=2026-12-13#trip-spending');
+ const ledger=page.getByRole('region',{name:'Monthly spending calendar'});
+ await ledger.getByRole('button',{name:'Edit expense Sample receipt',exact:true}).click();
+ const edit=ledger.getByRole('form',{name:'Edit expense'});
+ await edit.getByLabel('Amount',{exact:true}).fill('99.50');
+ await page.evaluate(()=>{window.fixtureExpenseWriteDenied=true;});
+ await edit.getByRole('button',{name:'Save changes',exact:true}).click();
+ await edit.getByRole('alert').getByText('Changes could not be saved. Your edits are still here.').waitFor();
+ const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses[0].amount);
+ assert.equal(await stored(),1200);
+ assert.equal(await edit.getByLabel('Amount',{exact:true}).inputValue(),'99.50');
+ await page.evaluate(()=>{window.fixtureExpenseWriteDenied=false;});
+ await edit.getByRole('button',{name:'Save changes',exact:true}).click();
+ await ledger.getByRole('button',{name:'Edit expense Sample receipt',exact:true}).waitFor();
+ assert.equal(await stored(),9950);
+ await page.reload();
+ assert.equal(await stored(),9950);
 });

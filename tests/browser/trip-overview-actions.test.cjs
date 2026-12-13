@@ -30,13 +30,13 @@ test('My Trip opens Plans by default and keeps plans, favorites and money indepe
  assert.equal(await p.getByRole('link',{name:'Make a trip',exact:true}).count(),1);
  assert.equal(await p.getByRole('form',{name:'Create a starter itinerary'}).count(),0);
  assert.equal(await p.getByRole('region',{name:'Saved places'}).count(),0);
- assert.equal(await p.getByRole('region',{name:'Spending tracker'}).count(),0);
+ assert.equal(await p.getByRole('region',{name:'Daily log'}).count(),0);
  await favoriteTab.focus();await p.keyboard.press('Enter');
  await p.waitForURL('**/trip#trip-favorites');
  assert.equal(await favoriteTab.getAttribute('aria-current'),'page');
  assert.equal(await plans.getAttribute('aria-current'),null);
  assert.equal(await starters.count(),0);
- assert.equal(await p.getByRole('region',{name:'Spending tracker'}).count(),0);
+ assert.equal(await p.getByRole('region',{name:'Daily log'}).count(),0);
  const favorites=p.getByRole('region',{name:'Saved places'}),ottawa=favorites.getByRole('region',{name:'Canada',exact:true}).getByRole('region',{name:'Ottawa',exact:true});
  await ottawa.getByRole('heading',{name:'Ottawa gallery'}).waitFor();
  await ottawa.getByRole('heading',{name:'Ottawa café'}).waitFor();
@@ -60,7 +60,7 @@ test('My Trip opens Plans by default and keeps plans, favorites and money indepe
  assert.equal(await spending.getAttribute('aria-current'),'page');
  assert.equal(await starters.count(),0);
  assert.equal(await favorites.count(),0);
- await p.getByRole('link',{name:'Log spending',exact:true}).click();
+ await p.getByRole('link',{name:'Open Daily log',exact:true}).click();
  await p.waitForURL('**/trip#trip-log');
  await p.getByRole('form',{name:'Log an expense'}).waitFor();
  await p.goBack();await p.waitForURL('**/trip#trip-spending');
@@ -80,17 +80,18 @@ test('a dated spending link preselects calendar and log form without creating a 
  const b=await chromium.launch();t.after(()=>b.close());
  const p=await b.newPage({viewport:{width:1280,height:900}});
  p.setDefaultTimeout(8000);await seed(p);
+ await p.clock.setFixedTime(new Date('2030-02-16T12:00:00Z'));
  const day='2030-02-14';
  await p.goto(base+'/trip?spendingDate='+day+'#trip-spending');
  const nav=p.getByRole('navigation',{name:'My Trip sections'});
  assert.equal(await nav.getByRole('link',{name:'Spending',exact:true}).getAttribute('aria-current'),'page');
  assert.equal(await p.getByRole('region',{name:'Ways to plan your trip'}).count(),0);
  assert.equal(await p.getByRole('region',{name:'Saved places'}).count(),0);
- const budget=p.getByRole('region',{name:'Spending tracker'}),calendar=p.getByRole('region',{name:'Monthly spending calendar'});
+ const budget=p.getByRole('region',{name:'Daily log'}),calendar=p.getByRole('region',{name:'Monthly spending calendar'});
  const selected=calendar.getByRole('button',{name:'Spending on '+day,exact:true});
  await selected.waitFor();assert.equal(await selected.getAttribute('aria-pressed'),'true');
  const form=p.getByRole('form',{name:'Log an expense'});
- assert.equal(await form.getByLabel('Expense date',{exact:true}).inputValue(),day);
+ assert.equal(await budget.getByLabel('Log date',{exact:true}).inputValue(),day);
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).expenses?.length??0,key),0);
  assert.equal(await p.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
  await form.getByLabel('Purchase name',{exact:true}).fill('Trail shoes');
@@ -122,7 +123,7 @@ test('a dated spending link preselects calendar and log form without creating a 
  assert.equal(saved.day,day);assert.equal(saved.currency,'AUD');assert.equal(saved.amount,6000);
  assert.equal(await p.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
  await p.goto(base+'/trip?spendingDate=2030-02-31#trip-spending');
- assert.notEqual(await form.getByLabel('Expense date',{exact:true}).inputValue(),'2030-02-31');
+ assert.notEqual(await budget.getByLabel('Log date',{exact:true}).inputValue(),'2030-02-31');
 });
 
 test('first-time and returning planners can move between journeys without replacing old trips',async t=>{
@@ -134,7 +135,7 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('link',{name:'Favorites',exact:true}).click();
  await p.getByRole('region',{name:'Saved places'}).getByRole('heading',{name:'Ottawa café',exact:true}).waitFor();
  await p.getByRole('link',{name:'Spending',exact:true}).click();
- await p.getByRole('link',{name:'Log spending',exact:true}).click();
+ await p.getByRole('link',{name:'Open Daily log',exact:true}).click();
  const entry=p.getByRole('form',{name:'Log an expense',exact:true});
  await entry.getByLabel('Purchase name',{exact:true}).fill('A coffee');
  await entry.getByLabel('Expense amount',{exact:true}).fill('6');
@@ -154,7 +155,7 @@ test('first-time and returning planners can move between journeys without replac
  const firstUrl=p.url();
  await p.getByText('From: Ho Chi Minh City',{exact:true}).waitFor();
  const savedNotice=p.getByRole('status').filter({hasText:'Trip saved'});
- await savedNotice.getByText('Find it any time in My Trip → Trips.',{exact:true}).waitFor();
+ await savedNotice.getByText(/Find it any time in My Trip → Trips.*Choose a day and use Add stop/).waitFor();
  const backToTrips=p.getByRole('link',{name:'Go to My Trip',exact:true});
  assert.equal(await backToTrips.getAttribute('href'),'/trip#trip-plans');
  await p.emulateMedia({reducedMotion:'reduce'});

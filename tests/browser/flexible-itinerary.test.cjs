@@ -15,16 +15,16 @@ const day=p=>p.getByRole('combobox',{name:'Itinerary day'});
 const dayOptions=p=>p.getByLabel('Day options',{exact:true});
 const options=(p,title)=>p.getByLabel('Options for '+title,{exact:true});
 const stops=p=>p.getByRole('list',{name:'Stops for this day'}).getByRole('heading');
-const seed=async(p,useTiles=false)=>{
+const seed=async(p,useTiles=false,extraSaved=[])=>{
  if(!useTiles)await p.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
- await p.addInitScript(({itineraryKey,actualKey})=>{
+ await p.addInitScript(({itineraryKey,actualKey,extraSaved})=>{
   if(localStorage.getItem('flexible-e2e'))return;
   localStorage.setItem('flexible-e2e','yes');
   const park={id:'park',name:'Royal Botanic Gardens',latitude:-37.8304,longitude:144.9804};
   const market={id:'market',name:'Queen Victoria Market',latitude:-37.8077,longitude:144.9569};
   const art={id:'gallery',name:'National Gallery of Victoria',latitude:-37.8226,longitude:144.9691};
   localStorage.setItem(actualKey,JSON.stringify({currency:'AUD',currencyManual:true,saved:[
-   {...park,kind:'attraction',address:'Birdwood Avenue'},{...market,kind:'food',address:'Queen Street'},{...art,kind:'attraction',address:'St Kilda Road'}
+   {...park,kind:'attraction',address:'Birdwood Avenue'},{...market,kind:'food',address:'Queen Street'},{...art,kind:'attraction',address:'St Kilda Road'},...extraSaved
   ],expenses:[{id:'train',name:'Train already paid',amount:2250,day:'2027-04-26',category:'Transport',currency:'AUD'}]}));
   const plan={id:'melbourne-legacy',name:'Melbourne city break',destination:'Melbourne',currency:'AUD',budget:500,startDate:'2027-04-26',transport:'Tram and walking',createdAt:'2026-12-11T00:00:00Z',
    conversation:[{role:'You',text:'Private old conversation example'}],days:[{items:[
@@ -33,7 +33,7 @@ const seed=async(p,useTiles=false)=>{
     {title:'National Gallery of Victoria',time:'15:00',category:'Culture',estimate:0,place:art}
    ]},{items:[{title:'Keep tomorrow’s existing brunch',time:'10:30',category:'Food',estimate:20}]}]};
   localStorage.setItem(itineraryKey,JSON.stringify([plan,{...plan,id:'manual',source:'manual',destination:'Geelong',name:'Geelong one day',days:[plan.days[0]]}]));
- },{itineraryKey,actualKey});
+ },{itineraryKey,actualKey,extraSaved});
 };
 async function addStop(p,title){
  await button(p,'Add stop').click();
@@ -338,4 +338,34 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await button(p,'Tokyo Test Park already on this day').waitFor();
  assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
  await button(p,'Show on map').waitFor();
+});
+
+for(const width of [390,1280])test('change a single place without changing its time or other stops at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width,height:900}});p.setDefaultTimeout(8000);
+ await seed(p,false,[{id:'library',name:'State Library',kind:'attraction',latitude:-37.8098,longitude:144.9649}]);
+ await p.goto(base+'/trip/pip/melbourne-legacy');
+ const edit=()=>button(p,'Change place for Queen Victoria Market').click();
+ const form=p.getByRole('form',{name:'Change place',exact:true});
+ await edit();
+ await form.getByLabel('Map location',{exact:true}).selectOption('park');
+ await form.getByRole('button',{name:'Save replacement'}).click();
+ await p.getByRole('alert').getByText(/already on this day/).waitFor();
+ await form.getByLabel('Map location',{exact:true}).selectOption('library');
+ assert.equal(await form.getByLabel('Stop name',{exact:true}).inputValue(),'State Library');
+ assert.equal(await form.getByLabel('Time (optional)').inputValue(),'12:00');
+ assert.equal(await form.getByLabel(/Estimated cost/).count(),0);
+ await form.getByRole('button',{name:'Cancel',exact:true}).click();
+ await heading(p,'Queen Victoria Market').waitFor();
+ await edit();
+ await form.getByLabel('Map location',{exact:true}).selectOption('library');
+ await form.getByRole('button',{name:'Save replacement'}).click();
+ await heading(p,'State Library').waitFor();
+ await p.reload();
+ await heading(p,'State Library').waitFor();
+ assert.deepEqual(await stops(p).allTextContents(),['Royal Botanic Gardens','State Library','National Gallery of Victoria']);
+ const result=await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).find(v=>v.id==='melbourne-legacy'),itineraryKey);
+ assert.equal(result.days[0].items[1].time,'12:00');
+ assert.equal(result.days[0].items[1].estimate,null);
+ assert.equal(result.days[1].items[0].title,'Keep tomorrow’s existing brunch');
 });

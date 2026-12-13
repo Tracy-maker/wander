@@ -55,3 +55,12 @@ test('event dedup retains different listings that share a title or venue website
  const duplicate={...event,id:'d',title:'  OPEN  MIC  ',venue:'north hall ',url:'https://example.org/show'};
  assert.deepEqual(collectEvents([event,differentVenue,differentShow,duplicate]).events.map(e=>e.id).sort(),['a','b','c']);
 });
+
+test('event quality collapses matching venue and tracking-link duplicates without hiding the next date',()=>{
+ const event={id:'lml:1',title:'Evening Jazz',start:'2026-12-12',venue:'River Room · 12 River Street',url:'https://example.com/ticket?id=11&utm_source=lml'};
+ const otherFeed={...event,id:'headliner:1',venue:'River Room',url:'https://other.example/calendar'};
+ const sparseFeed={...event,id:'other:1',venue:'',url:'https://example.com/ticket?fbclid=test&id=11#map'};
+ const differentTicket={...event,id:'other:2',venue:'',url:'https://example.com/ticket?id=12'};
+ const nextDate={...event,id:'lml:2',start:'2026-12-13'};
+ assert.deepEqual(collectEvents([event,otherFeed,sparseFeed,differentTicket,nextDate]).events.map(e=>e.id),['lml:1','other:2','lml:2']);
+});

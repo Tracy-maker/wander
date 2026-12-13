@@ -1,18 +1,34 @@
 import {countUsage} from '../../utils/localUsage';
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,formatTripCity,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity} from '../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
 
-import {CURRENCIES,amountError} from '../../utils/tripPlan.mjs';
+import {CURRENCIES,amountError,canPlan,eventDatesLabel} from '../../utils/tripPlan.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
+import {distanceKm} from '../../utils/discovery.mjs';
+import {groupFavoriteCities} from '../../utils/favoriteCities.mjs';
+import {favoriteTripEntry} from '../../utils/favoriteTripEntry';
+import {fetchLocalEventCity,searchEventCities} from '../../utils/eventCities.mjs';
+import type {EventCity} from '../../utils/eventCities.mjs';
+import {starterDiscoverPlaces} from '../../utils/starterDiscovery';
+import type {StarterDiscoverPlace} from '../../utils/starterDiscovery';
 import {useTrip} from './TripContext';
+import PipFillTrip from './PipFillTrip';
+import {applyTripFill} from '../../utils/pipFillTrip';
+import {discoveryTripActivity,discoveryTripStarter} from '../../utils/discoveryTrip';
+import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
+import '../pages/trip-itinerary.css';
 import type {EditableItinerary} from '../../utils/pipItinerary.mjs';
 
 type BudgetChoice='later'|'free'|'amount';
-type Review={plan:EditableItinerary;budgetChoice:BudgetChoice};
+type Review={plan:EditableItinerary;budgetChoice:BudgetChoice;openPip?:boolean;discoveryDate?:string};
+type Discovery =
+ {kind:'idle'|'loading'|'error'|'no-city'} |
+ {kind:'cities';cities:EventCity[]} |
+ {kind:'places';places:StarterDiscoverPlace[]};
 
 export default function StarterTrip({currency}: {currency: string}){
  const navigate=useNavigate(),location=useLocation(),starter=useRef<HTMLElement>(null),title=useRef<HTMLHeadingElement>(null);
@@ -22,26 +38,107 @@ export default function StarterTrip({currency}: {currency: string}){
   title.current?.focus({preventScroll:true});
   starter.current.scrollIntoView({block:'start'});
  },[location.hash,location.key]);
- const origin=typeof location.state?.fromPlan==='string'&&/^[a-zA-Z0-9:_-]{1,160}$/.test(location.state.fromPlan)?'/trip/pip/'+encodeURIComponent(location.state.fromPlan):'/trip#trip-plans';
+ const favoriteGroup=typeof location.state?.favoriteCityGroup==='string'?location.state.favoriteCityGroup:'';
+ const seed=useMemo(()=>discoveryTripStarter(location.state?.discoveryStarter),[location.state]);
+ const origin=seed?.returnTo||(favoriteGroup?'/trip#trip-favorites':typeof location.state?.fromPlan==='string'&&/^[a-zA-Z0-9:_-]{1,160}$/.test(location.state.fromPlan)?'/trip/pip/'+encodeURIComponent(location.state.fromPlan):'/trip#trip-plans');
  const {trip}=useTrip();
  const [departureCity,setDepartureCity]=useState('');
- const [destination,setDestination]=useState(''),[error,setError]=useState(''),[days,setDays]=useState('2');
- const [startDate,setStartDate]=useState(localDate),[endDate,setEndDate]=useState(''),[custom,setCustom]=useState(false);
+ const [departureStatus,setDepartureStatus]=useState('');
+ const departureRequest=useRef<AbortController|null>(null);
+ useEffect(()=>()=>departureRequest.current?.abort(),[]);
+ function cancelDeparture(){departureRequest.current?.abort();departureRequest.current=null;setDepartureStatus('');}
+ function locateDeparture(){
+  cancelDeparture();
+  const ctrl=new AbortController();departureRequest.current=ctrl;
+  setDepartureStatus('Finding your departure city…');
+  const active=()=>departureRequest.current===ctrl&&!ctrl.signal.aborted;
+  const finish=(city?:EventCity|null)=>{
+   if(!active())return;
+   departureRequest.current=null;
+   if(city?.name){setDepartureCity(formatTripCity(city.name));setReview(null);setDepartureStatus('Departure city set. You can change it.');}
+   else setDepartureStatus('Couldn’t find your city. You can enter it or leave it blank.');
+  };
+  requestDeviceLocation(navigator.geolocation,{enableHighAccuracy:false,timeout:6500,maximumAge:60000},position=>{
+   const timer=setTimeout(()=>{finish();ctrl.abort();},7500);
+   void fetchLocalEventCity(position.coords,ctrl.signal).then(finish,()=>finish()).finally(()=>clearTimeout(timer));
+  },()=>finish(),active);
+ }
+ const [destination,setDestination]=useState(seed?.destination||''),[error,setError]=useState(''),[days,setDays]=useState(seed?'1':'2');
+ const [seedDay,setSeedDay]=useState(seed?'1':'');
+ const [startDate,setStartDate]=useState(()=>seed?.eventDate||localDate()),[endDate,setEndDate]=useState(''),[custom,setCustom]=useState(false);
  const [budgetChoice,setBudgetChoice]=useState<BudgetChoice>('later'),[chosenCode,setChosenCode]=useState('');
  const [chosenDays,setChosenDays]=useState<Record<string,string>>({});
  const [review,setReview]=useState<Review|null>(null);
+ const [discovery,setDiscovery]=useState<Discovery>({kind:'idle'});
+ const [confirmedCity,setConfirmedCity]=useState<EventCity|null>(seed?.city||null);
+ const discoveryRequest=useRef<AbortController|null>(null);
+ useEffect(()=>()=>discoveryRequest.current?.abort(),[]);
+ function clearDiscovery(){
+  const request=discoveryRequest.current;discoveryRequest.current=null;request?.abort();
+  setDiscovery({kind:'idle'});setConfirmedCity(null);
+ }
+
  const reviewTitle=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{if(review)reviewTitle.current?.focus();},[review]);
- const city=exactDestinationCity(destination);
+ const favoritesEntry=useMemo(()=>favoriteGroup?favoriteTripEntry(groupFavoriteCities(trip.saved).find(group=>group.key===favoriteGroup)):null,[favoriteGroup,trip.saved]);
+ const opened=useRef<{key:string;favorites:boolean}|null>(null);
+ useLayoutEffect(()=>{
+  if(!isOpen||opened.current?.key===location.key)return;
+  const wasFavorites=opened.current?.favorites;
+  opened.current={key:location.key,favorites:Boolean(favoriteGroup)};
+  if(!favoriteGroup&&!wasFavorites)return;
+  clearDiscovery();setDestination(favoritesEntry?.destination||'');setReview(null);setChosenDays({});setChosenCode('');setError('');
+ },[isOpen,location.key,favoriteGroup,favoritesEntry]);
+ const scopedSeed=seed&&formatTripCity(destination)===seed.destination?seed:null;
+ const scopedFavorites=favoritesEntry&&formatTripCity(destination).toLowerCase()===favoritesEntry.destination.toLowerCase();
+ const city=confirmedCity||exactDestinationCity(destination);
  const code=chosenCode||currencyForCountry(city?.country||destinationCountry(destination))||currency||'USD';
- const places=destinationSavedPlaces(city,trip.saved).flatMap(place=>{
+ const favoritePlaces=(scopedFavorites?favoritesEntry.places:destinationSavedPlaces(city,trip.saved).filter(place=>place.kind!=='event').flatMap(place=>{
   const point=coordinate(place.latitude,place.longitude);
   return point?[{...place,...point}]:[];
- }).slice(0,48);
+ })).filter(place=>place.id!==scopedSeed?.item.id).slice(0,48);
+ const found=discovery.kind==='places'?discovery.places:[];
+ const suggestions=found.filter(place=>place.id!==scopedSeed?.item.id&&!favoritePlaces.some(saved=>saved.id===place.id));
+ const places=[...favoritePlaces,...suggestions];
+ async function discover<T>(lookup:(signal:AbortSignal)=>Promise<T>,response:(data:T)=>Discovery){
+  discoveryRequest.current?.abort();
+  const request=new AbortController();discoveryRequest.current=request;
+  const timer=window.setTimeout(()=>request.abort('timeout'),15000);
+  setDiscovery({kind:'loading'});
+  try{
+   const result=await lookup(request.signal);
+   if(discoveryRequest.current===request)setDiscovery(request.signal.aborted?{kind:'error'}:response(result));
+  }catch{
+   if(discoveryRequest.current===request)setDiscovery({kind:'error'});
+  }finally{
+   window.clearTimeout(timer);
+   if(discoveryRequest.current===request)discoveryRequest.current=null;
+  }
+ }
+ function findPlaces(){
+  const query=formatTripCity(destination);
+  if(!query)return;
+  if(city){
+   void discover(signal=>starterDiscoverPlaces(city,signal),places=>({kind:'places',places}));
+  }else{
+   void discover(signal=>searchEventCities(query,signal),rows=>{
+    const cities=rows.filter(row=>row.name.length<=100);
+    return cities.length?{kind:'cities',cities}:{kind:'no-city'};
+   });
+  }
+ }
+ function pickDiscoveryCity(choice:EventCity){
+  setConfirmedCity(choice);setDestination(formatTripCity(choice.name));setChosenCode('');setChosenDays({});setReview(null);setError('');
+  void discover(signal=>starterDiscoverPlaces(choice,signal),places=>({kind:'places',places}));
+ }
+
  const pickedDays=custom?(validDate(startDate)&&validDate(endDate)&&endDate>=startDate?(Date.parse(endDate)-Date.parse(startDate))/86400000+1:0):Number(days);
  const dayOptions=Array.from({length:Math.max(0,Math.min(MAX_TRIP_DAYS,Math.floor(pickedDays)||0))},(_,i)=>i+1);
+ const seedDayOptions=dayOptions.filter(day=>!scopedSeed||canPlan(scopedSeed.item,tripDate(startDate,day-1)));
+ const activeSeedDay=seedDay&&seedDayOptions.includes(Number(seedDay))?Number(seedDay):undefined;
+ const seedDayInvalid=Boolean(scopedSeed&&seedDay&&!activeSeedDay);
  function chooseDays(n:number){
-  setCustom(false);setDays(String(n));setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>Number(d)<=n)));setReview(null);setError('');
+  setCustom(false);setDays(String(n));setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>d==='auto'||Number(d)<=n)));setReview(null);setError('');
  }
  function chooseCustom(){
   if(!custom){
@@ -52,6 +149,7 @@ export default function StarterTrip({currency}: {currency: string}){
  function create(event: FormEvent<HTMLFormElement>){
   event.preventDefault();
   const fields=new FormData(event.currentTarget);
+  cancelDeparture();
   try{
    let budget=0;
    if(budgetChoice==='amount'){
@@ -64,29 +162,84 @@ export default function StarterTrip({currency}: {currency: string}){
     destination:fields.get('destination'),departureCity:fields.get('departure-city'),startDate:fields.get('start-date'),
     days:pickedDays,currency:code,budget
    });
-   const plan=validateEditableItinerary({...blank,days:blank.days.map(day=>({...day,items:places
-    .filter(place=>Number(chosenDays[place.id])===day.day).slice(0,MAX_DAY_STOPS).map(place=>({
+   const selected=places.filter(place=>chosenDays[place.id]);
+   if(Object.keys(chosenDays).some(id=>chosenDays[id]&&!selected.some(place=>place.id===id))){
+    setChosenDays(Object.fromEntries(selected.map(place=>[place.id,chosenDays[place.id]])));
+    throw Error('A selected place is no longer available here. Check the remaining stops and review again.');
+   }
+   const assignments={...chosenDays};
+   if(selected.some(place=>assignments[place.id]!=='auto'&&!dayOptions.includes(Number(assignments[place.id]))))
+    throw Error('A selected place has a day outside these dates. Choose a new day for it.');
+   const grouping=new Map(dayOptions.map(day=>[day,selected.filter(place=>Number(assignments[place.id])===day)]));
+   const pending=selected.filter(place=>assignments[place.id]==='auto');
+   // Do not move places the traveler already assigned. Fill nearby clusters in
+   // open slots, with a predictable grouping rather than guessed visit times.
+   const groupSize=Math.ceil(selected.length/dayOptions.length);
+   for(const [day,group] of grouping){
+    while(pending.length&&group.length<groupSize){
+     const previous=group.at(-1);
+     const next=previous?pending.reduce((best,place,i)=>
+      distanceKm(previous,place)<distanceKm(previous,pending[best])?i:best,0):0;
+     const [place]=pending.splice(next,1);group.push(place);assignments[place.id]=String(day);
+    }
+   }
+   if(seedDayInvalid)
+    throw Error('The selected day is no longer available. Choose another day, or select Don’t add.');
+   if(pending.length||[...grouping].some(([day,group])=>group.length+(activeSeedDay===day?1:0)>MAX_DAY_STOPS))
+    throw Error('Choose no more than '+MAX_DAY_STOPS+' places for each day.');
+   const plan=validateEditableItinerary({...blank,accommodation:String(fields.get('accommodation')||'').trim(),days:blank.days.map(day=>({...day,items:[
+    ...(scopedSeed&&activeSeedDay===day.day?[discoveryTripActivity(scopedSeed.item)]:[]),
+    ...(grouping.get(day.day)??[]).map(place=>({
      title:place.name,time:'',category:place.kind==='food'?'Food':place.kind==='event'?'Event':'Sightseeing',estimate:null,
      place:{id:place.id,name:place.name,latitude:place.lat,longitude:place.lng}
-    }))}))});
+    }))
+   ]}))});
    setError('');
-   setReview({plan,budgetChoice});
+   const openPip=(event.nativeEvent as SubmitEvent).submitter?.getAttribute('data-pip')==='true';
+   setReview({plan,budgetChoice,openPip,discoveryDate:scopedSeed&&activeSeedDay?tripDate(blank.startDate,activeSeedDay-1):undefined});
   }catch(e){setError((e as {message?: string}).message||'This plan could not be prepared. Try again.');}
+ }
+ function suggestCloserOrder(){
+  if(!review)return;
+  const days=review.plan.days.map(day=>{
+   if(day.items.length<3||day.items.some(stop=>!stop.place))return day;
+   const pending=[...day.items],items=[pending.shift()!];
+   while(pending.length){
+    const last=items[items.length-1].place!;
+    const start={lat:last.latitude,lng:last.longitude};
+    const km=(stop:typeof last)=>distanceKm(start,{lat:stop.latitude,lng:stop.longitude});
+    let nearest=0;
+    for(let i=1;i<pending.length;i++)if(km(pending[i].place!)<km(pending[nearest].place!))nearest=i;
+    items.push(pending.splice(nearest,1)[0]);
+   }
+   return {...day,items};
+  });
+  setReview({...review,plan:{...review.plan,days}});
  }
  function savePlan(plan:EditableItinerary){
   try{
    const saved=saveItinerary(window.localStorage,plan,{allowConfirmedPlaces:true});
+   if(city&&!exactDestinationCity(saved.destination))try{
+    sessionStorage.setItem('wander.trip.map-city.v1.'+saved.id,JSON.stringify({destination:saved.destination,city}));
+   }catch{/* Saving remains usable without navigation metadata. */}
    countUsage('manual_plan_created');
-   setReview(null);setDepartureCity('');setDestination('');setChosenDays({});setChosenCode('');setBudgetChoice('later');setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
-   navigate('/trip/pip/'+encodeURIComponent(saved.id),{state:{justSavedTrip:saved.id}});
+   clearDiscovery();setReview(null);setDepartureCity('');setDestination('');setChosenDays({});setChosenCode('');setBudgetChoice('later');setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
+   const chosenDate=review?.discoveryDate;
+   const pinned=Boolean(scopedSeed?.item.latitude!=null&&scopedSeed.item.longitude!=null);
+   navigate('/trip/pip/'+encodeURIComponent(saved.id)+(chosenDate?'?date='+encodeURIComponent(chosenDate):''),{
+    replace:Boolean(seed),state:{justSavedTrip:saved.id,openDiscoveryMapDate:pinned?chosenDate:undefined}
+   });
   }catch(e){setError((e as {message?: string}).message||'This plan could not be saved. Try again.');}
  }
  return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" hidden={!isOpen} className="ww-panel ww-trip-panel">
-  <h3 id="trip-starter-title" ref={title} tabIndex={-1}>Trip details</h3>
-  <p>Pick a destination and dates, then review a plan in My Trip. No chat needed.</p>
+  <h3 id="trip-starter-title" ref={title} tabIndex={-1}>{scopedSeed?'Plan your trip to '+scopedSeed.destination:'Trip details'}</h3>
+  <p>{scopedSeed?'Pick your dates. Nothing is saved until you review and confirm.':scopedFavorites?'Choose which saved places to include. Pick a day yourself or choose Suggest a day, then review before saving.':'Pick a destination and dates, then review a plan in My Trip. No chat needed.'}</p>
+  {scopedFavorites&&<p className="ww-small">For saved events, open the itinerary after saving and add the event to a date it’s listed for.</p>}
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
-   <label>Departure city (optional) <input name="departure-city" value={departureCity} onChange={event=>setDepartureCity(event.target.value)} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne"/></label>
-   <label>Destination <input name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{setDestination(event.target.value);setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo"/></label>
+   <label>Departure city (optional) <input name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne"/></label>
+   <button type="button" className="ww-secondary" onClick={locateDeparture}>Use my current city</button>
+   {departureStatus&&<p role="status" className="ww-small">{departureStatus}</p>}
+   <label>Destination <input name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{clearDiscovery();setDestination(event.target.value);setSeedDay('');setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo"/></label>
    <label>Start date <input name="start-date" type="date" required value={startDate} onChange={event=>{const value=event.target.value;setStartDate(value);if(custom&&endDate<value)setEndDate('');}}/></label>
    <div className="ww-trip-actions" aria-label="Quick duration choices">
     {[1,2,3,4,5,6,7].map(n=><button key={n} type="button" className="ww-secondary" aria-pressed={!custom&&days===String(n)} onClick={()=>chooseDays(n)}>{n===1?'1 day':n+' days'}</button>)}
@@ -96,7 +249,16 @@ export default function StarterTrip({currency}: {currency: string}){
     max={validDate(startDate)&&validDate(tripDate(startDate,MAX_TRIP_DAYS-1))?tripDate(startDate,MAX_TRIP_DAYS-1):undefined}
     onChange={event=>setEndDate(event.target.value)}/></label>
     <p className="ww-small">{pickedDays>0&&pickedDays<=MAX_TRIP_DAYS?pickedDays+(pickedDays===1?' day':' days')+' · ':''}Up to {MAX_TRIP_DAYS} days, including the start and end dates.</p></>:
-   <label>Days <input name="duration" type="number" min={1} max={MAX_TRIP_DAYS} step={1} value={days} onChange={event=>{const value=event.target.value;setDays(value);setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>Number(d)<=Number(value))));}} required/></label>}
+   <label>Days <input name="duration" type="number" min={1} max={MAX_TRIP_DAYS} step={1} value={days} onChange={event=>{const value=event.target.value;setDays(value);setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>d==='auto'||Number(d)<=Number(value))));}} required/></label>}
+   {scopedSeed&&<fieldset>
+    <legend>{scopedSeed.item.kind==='event'?'Event you chose':'Place you chose'}</legend>
+    <label>{scopedSeed.item.name}<select aria-label={'Day for '+scopedSeed.item.name} aria-invalid={seedDayInvalid||undefined} aria-describedby={seedDayInvalid?'ww-starter-seed-day-message':undefined} value={activeSeedDay??(seedDay?'unavailable':'')} onChange={event=>setSeedDay(event.target.value)}>
+     <option value="">Don’t add</option>{seedDayInvalid&&<option value="unavailable" disabled>Choose a new day</option>}
+     {seedDayOptions.map(day=><option key={day} value={day}>Day {day} · {tripDate(startDate,day-1)}</option>)}
+    </select></label>
+    {seedDayInvalid&&<p id="ww-starter-seed-day-message" className="ww-small" role="status">Your previous day is no longer available. Choose another day, or select Don’t add.</p>}
+    {scopedSeed.item.kind==='event'&&<p className="ww-small">Listed dates: {eventDatesLabel(scopedSeed.item)}. Adding this event does not buy a ticket.</p>}
+   </fieldset>}
    <label>Budget <select aria-label="Budget choice" value={budgetChoice} onChange={event=>setBudgetChoice(event.target.value as BudgetChoice)}>
     <option value="later">Decide later</option><option value="free">Free / no spending planned</option><option value="amount">Set an amount</option>
    </select></label>
@@ -104,23 +266,53 @@ export default function StarterTrip({currency}: {currency: string}){
     <label>Budget currency <select value={code} onChange={event=>setChosenCode(event.target.value)}>{Array.from(new Set([code,...CURRENCIES])).map(c=><option key={c}>{c}</option>)}</select></label>
     <label>Planned amount <input name="planned-budget" type="number" min={10**(-currencyDecimals(code))} step={10**(-currencyDecimals(code))} inputMode="decimal" required/></label>
    </>}
-   {places.length>0?<fieldset><legend>Add places from Favorites (optional)</legend>
-    {places.map(place=><label key={place.id}>{place.name}<select aria-label={'Day for '+place.name} value={chosenDays[place.id]||''} onChange={event=>setChosenDays(old=>({...old,[place.id]:event.target.value}))}>
-     <option value="">Don't add</option>{dayOptions.map(day=><option key={day} value={day}>Day {day}</option>)}
+   <label>Where you’re staying (optional) <input name="accommodation" maxLength={200} placeholder="Add a hotel or area, or decide later"/></label>
+   {favoritePlaces.length>0&&<fieldset><legend>Add places from Favorites (optional)</legend>
+    {favoritePlaces.map(place=><label key={place.id}>{place.name}<select aria-label={'Day for '+place.name} value={chosenDays[place.id]||''} onChange={event=>setChosenDays(old=>({...old,[place.id]:event.target.value}))}>
+     <option value="">Don't add</option>{dayOptions.length>0&&<option value="auto">Suggest a day</option>}{dayOptions.map(day=><option key={day} value={day}>Day {day}</option>)}
     </select></label>)}
     {budgetChoice==='free'&&<p className="ww-small">Places you choose may charge admission. Check before you go.</p>}
-   </fieldset>:<small className="ww-small">No nearby Favorites with a map pin yet. You can start with open days and add stops later.</small>}
+   </fieldset>}
+   {(!favoritePlaces.length||suggestions.length>0)&&<fieldset><legend>Find places to visit (optional)</legend>
+    {!favoritePlaces.length&&<p className="ww-small">{scopedSeed?'You can keep just this stop or look for more places nearby.':'No favorites with a map pin for this destination yet. Find ideas here or start with open days and add stops later.'}</p>}
+    {!destination.trim()&&<p className="ww-small">Enter a destination to look for places nearby.</p>}
+    {destination.trim()&&discovery.kind==='idle'&&<button type="button" className="ww-secondary" onClick={findPlaces}>Find nearby places</button>}
+    {discovery.kind==='loading'&&<p role="status">Looking for {city?'places near '+city.name:'your destination city'}…</p>}
+    {discovery.kind==='error'&&<div><p role="status">Suggestions are temporarily unavailable. You can still review a trip with open days.</p><button type="button" className="ww-secondary" onClick={findPlaces}>Try again</button></div>}
+    {discovery.kind==='no-city'&&<p role="status">We couldn’t find that city. Try adding the country, or continue without suggestions.</p>}
+    {discovery.kind==='cities'&&<div><p>Choose the city you mean:</p><div className="ww-trip-actions">{discovery.cities.map((choice,i)=><button key={choice.name+':'+i} type="button" className="ww-secondary" onClick={()=>pickDiscoveryCity(choice)}>{choice.name}</button>)}</div></div>}
+    {discovery.kind==='places'&&(suggestions.length>0?<>
+     <p className="ww-small">Ideas from Explore. Check opening hours and admission with the venue before you go.</p>
+     {suggestions.map(place=><div className="ww-trip-inline" key={place.id}>
+      <label>{place.name}<select aria-label={'Day for '+place.name} value={chosenDays[place.id]||''} onChange={event=>setChosenDays(old=>({...old,[place.id]:event.target.value}))}>
+       <option value="">Don't add</option>{dayOptions.length>0&&<option value="auto">Suggest a day</option>}{dayOptions.map(day=><option key={day} value={day}>Day {day}</option>)}
+      </select></label>
+      <small className="ww-small">{place.address&&<>{place.address} · </>}Source: {place.source}{place.url&&<> · <a href={place.url} target="_blank" rel="noreferrer">Check listing</a></>}</small>
+     </div>)}
+    </>:<p role="status">No nearby place listings with a map pin were found. You can still plan open days.</p>)}
+   </fieldset>}
    {error&&<p id="starter-error" role="alert">{error}</p>}
-   <div className="ww-trip-actions"><button type="submit">Review trip</button><Link className="ww-secondary" to={origin}>Cancel</Link></div>
+   <div className="ww-trip-actions"><button type="submit">Review trip</button>{city&&<button type="submit" data-pip="true">Draft with Pip</button>}<Link className="ww-secondary" to={origin} replace={Boolean(seed)} state={seed?{resumeExploreCity:{label:seed.destination,lat:seed.location.lat,lng:seed.location.lng}}:undefined}>Cancel</Link></div>
   </form>
   {review&&<section className="ww-panel ww-trip-panel" aria-labelledby="starter-review">
    <h3 id="starter-review" tabIndex={-1} ref={reviewTitle}>Review your trip</h3>
    <p>{review.plan.destination} · {review.plan.days.length} {review.plan.days.length===1?'day':'days'}</p>
    {review.plan.departureCity&&<p>From: {review.plan.departureCity}</p>}
    <p>Budget: {review.budgetChoice==='free'?'Free / no spending planned':review.budgetChoice==='later'?'Decide later':review.plan.currency+' '+review.plan.budget}</p>
+   {Object.values(chosenDays).includes('auto')&&<p className="ww-small">Suggested days use only the places you picked, grouped by map distance. You can change a day above before saving.</p>}
    <p>{review.plan.startDate}{review.plan.days.length>1?' to '+tripDate(review.plan.startDate,review.plan.days.length-1):''}</p>
    <ol>{review.plan.days.filter((day,i)=>i<7||day.items.length>0).map(day=><li key={day.id}>Day {day.day} · {tripDate(review.plan.startDate,day.day-1)}: {day.items.length?day.items.map(stop=>stop.title).join(', '):'Open day'}</li>)}</ol>
    {review.plan.days.slice(7).some(day=>!day.items.length)&&<p className="ww-small">Other dates are kept as open days. See all dates in the trip calendar after saving.</p>}
+   {scopedFavorites&&review.plan.days.some(day=>day.items.length>=3)&&<div>
+    <button type="button" className="ww-secondary" onClick={suggestCloserOrder}>Suggest a closer stop order</button>
+    <p className="ww-small">Uses only the favorites you chose and keeps their days. Order is based on straight-line distance, not travel time or opening hours.</p>
+   </div>}
+   {city&&<PipFillTrip plan={{...review.plan,id:'starter-draft'}} city={city} dayIndex={0}
+    places={destinationSavedPlaces(city,trip.saved)} notBefore="" explore={null}
+    autoOpen={review.openPip} freeOnly={review.budgetChoice==='free'} onApply={(snapshot,slots)=>{
+     try{setReview({...review,openPip:false,plan:{...review.plan,days:applyTripFill({...review.plan,id:'starter-draft'},snapshot,slots)}});return true;}
+     catch(error){setError(error instanceof Error?error.message:'Could not update this draft.');return false;}
+    }}/>}
    <button type="button" onClick={()=>savePlan(review.plan)}>Save to My Trip</button>
   </section>}
  </section>;

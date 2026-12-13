@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {MouseEvent} from 'react';
 import {Link,useLocation,useParams,Navigate,useNavigate} from 'react-router-dom';
 import {FiCalendar,FiChevronLeft,FiChevronRight,FiFileText,FiMoreHorizontal,FiPlus} from 'react-icons/fi';
-import {readItineraries,tripDate,localDate,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged} from '../../utils/pipItinerary.mjs';
+import {readItineraries,tripDate,localDate,scheduledEvent,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged} from '../../utils/pipItinerary.mjs';
 import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTripStops,reorderTripStop} from '../../utils/itineraryEditor.mjs';
 import {useTrip} from '../components/TripContext';
@@ -13,21 +13,26 @@ import {MoveStopsForm,StopForm,TravelNotesForm} from '../components/ItineraryCon
 import {destinationCountry,destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import {normalizeEventCity} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
-import {canPlan} from '../../utils/tripPlan.mjs';
+import {canPlan,eventDatesLabel,eventOccursOn} from '../../utils/tripPlan.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
-import {favoriteMatchesPlace,saveConfirmedStopFavorites} from '../../utils/itineraryFavorites';
+import {favoriteMatchesPlace,saveConfirmedStopFavorites,stopMatchesFavorite,withLegacyEventDates} from '../../utils/itineraryFavorites';
 import type {ItineraryActivity} from '../../utils/pipItinerary.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
 import {distanceKm} from '../../utils/discovery.mjs';
 import {publicExploreLink} from '../../utils/pipDestination.mjs';
 import {downloadOfflineTrip} from '../../utils/offlineItinerary.mjs';
-import {finishTrip,removeTripLifecycle,startOrReopenTrip,tripReviewClock} from '../../utils/tripLifecycle.mjs';
+import {finishTrip,readTripLifecycle,removeTripLifecycle,startOrReopenTrip,tripReviewClock} from '../../utils/tripLifecycle.mjs';
 import {TripDayReview,TripLifecyclePanel,useTripLifecycle} from '../components/TripLifecycle';
+import TripAdjustment,{TripTimeConflicts,verifyTripAdjustment} from '../components/TripAdjustment';
+import PipDayReplan from '../components/PipDayReplan';
+import PipFillTrip from '../components/PipFillTrip';
+import {applyTripFill} from '../../utils/pipFillTrip';
+import {dayReplanSnapshot} from '../../utils/pipDayReplan';
 import './trip-itinerary.css';
 
 const demo={id:'preview',destination:'Sydney',currency:'AUD',budget:500,days:[{day:1,items:[{time:'09:00',category:'Explore',title:'Circular Quay & Royal Botanic Garden',estimate:0,place:{id:'sample-quay',name:'Circular Quay',latitude:-33.861,longitude:151.2127}},{time:'12:30',category:'Food',title:'Seafood lunch',estimate:35,place:{id:'sample-rocks',name:'The Rocks (sample lunch area)',latitude:-33.8597,longitude:151.2088}},{time:'15:00',category:'Culture',title:'Museum visit',estimate:null}]},{day:2,items:[{time:'09:00',category:'Nature',title:'Bondi coastal walk',estimate:0,place:{id:'sample-bondi',name:'Bondi Beach',latitude:-33.8915,longitude:151.2767}},{time:'12:30',category:'Food',title:'Beachside lunch',estimate:30},{time:'16:00',category:'Events',title:'Explore local events — availability to confirm',estimate:null}]},{day:3,items:[{time:'10:00',category:'Explore',title:'Darling Harbour',estimate:0},{time:'13:00',category:'Food',title:'Lunch at the fish market',estimate:40},{time:'15:00',category:'Culture',title:'Gallery visit',estimate:null}]}]};
 
-type Editor = {kind:'add'|'explore'} | {kind:'moveDay'} | {kind:'edit'|'confirmLocation'; stop: EditableActivity} | {kind:'moveStop'; stop: EditableActivity} | {kind:'removeStop'; stop: EditableActivity} | {kind:'removeDay'; day: EditableDay};
+type Editor = {kind:'add'|'explore'} | {kind:'moveDay'} | {kind:'edit'|'confirmLocation'|'swapPlace'; stop: EditableActivity} | {kind:'moveStop'; stop: EditableActivity} | {kind:'removeStop'; stop: EditableActivity} | {kind:'removeDay'; day: EditableDay};
 
 function closeMenu(event: MouseEvent<HTMLButtonElement>){
  const menu=event.currentTarget.closest('details');
@@ -97,11 +102,19 @@ function ItineraryWorkspace({id}: {id: string}){
    return typeof saved?.destination==='string'?{destination:saved.destination,city:normalizeEventCity(saved.city)}:null;
   }catch{return null;}
  });
- const [error,setError]=useState(''),[message,setMessage]=useState('');
+ const [error,setError]=useState(''),[message,setMessage]=useState(''),[dateError,setDateError]=useState('');
  const [downloadNote,setDownloadNote]=useState('');
  const [editor,setEditor]=useState<Editor|null>(null);
  const [unfavorite,setUnfavorite]=useState(false);
- const actionHead=useRef<HTMLHeadingElement>(null);
+ const actionHead=useRef<HTMLHeadingElement>(null),favoriteFocus=useRef<HTMLLIElement>(null),dayStopEditor=useRef<HTMLDivElement>(null);
+ const swapTrigger=useRef<HTMLButtonElement|null>(null);
+ const handoffFavorite=typeof location.state?.favoriteId==='string'?location.state.favoriteId:'';
+ useEffect(()=>{
+  if(handoffFavorite&&favoriteFocus.current){
+   favoriteFocus.current.focus({preventScroll:true});
+   favoriteFocus.current.scrollIntoView({block:'nearest'});
+  }
+ },[handoffFavorite,location.key]);
  useEffect(()=>{
   if(preview)return;
   const refresh=(event: Event)=>{
@@ -125,6 +138,9 @@ function ItineraryWorkspace({id}: {id: string}){
  const {today,evening}=tripReviewClock(mapCity?.zone);
  const places=preview?[]:destinationSavedPlaces(mapCity,trip.saved.filter(place=>place.kind!=='event'));
  const events=preview?[]:destinationSavedEvents(mapCity,trip.saved);
+ const prioritizeHandoff=(rows:SavedPlace[])=>handoffFavorite?
+  [...rows.filter(row=>row.id===handoffFavorite),...rows.filter(row=>row.id!==handoffFavorite)]:rows;
+ const shownPlaces=prioritizeHandoff(places),shownEvents=prioritizeHandoff(events);
  const removalPlace=editor?.kind==='removeStop'?editor.stop.place:undefined;
  const removalFavorite=removalPlace?trip.saved.find(row=>favoriteMatchesPlace(row,removalPlace)):undefined;
 
@@ -139,8 +155,20 @@ function ItineraryWorkspace({id}: {id: string}){
   try{sessionStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* In-memory selection remains usable. */}
  }};
 
+ function keepSelectedDate(current:SavedItinerary,dayId:string){
+  if(preview)return;
+  const index=current.days.findIndex(day=>day.id===dayId);
+  if(index<0)return;
+  const params=new URLSearchParams(location.search),nextDate=tripDate(current.startDate,index);
+  if(params.get('date')===nextDate&&!params.has('review'))return;
+  params.set('date',nextDate);
+  params.delete('review');
+  navigate({pathname:location.pathname,search:'?'+params.toString(),hash:location.hash},
+   {replace:true,state:location.state,preventScrollReset:true});
+ }
  function openDay(nextId: string){
   rememberDay(nextId);setSelectedDay(nextId);setEditor(null);setError('');setMessage('');
+  if(plan)keepSelectedDate(plan,nextId);
  }
  function selectDay(index: number){
   const next=plan?.days[index];
@@ -150,7 +178,11 @@ function ItineraryWorkspace({id}: {id: string}){
   if(!plan||archived)return;
   try{
    const next=preview?{...plan,...validateEditableItinerary({...plan,...(typeof patch==='function'?patch(plan):patch)})}
-    :updateItinerary(window.localStorage,plan.id,patch);
+    :updateItinerary(window.localStorage,plan.id,current=>{
+      const changes=typeof patch==='function'?patch(current):patch;
+      if(!changes.days&&!changes.startDate)return changes;
+      return {...changes,days:withLegacyEventDates(current,changes.days??current.days,events)};
+     });
    setPlans(old=>old.map(p=>p.id===next.id?next:p));
    setError('');
    if(feedback){setMessage(feedback);setDownloadNote('');}
@@ -160,21 +192,22 @@ function ItineraryWorkspace({id}: {id: string}){
  function changeDays(transform: (days: EditableDay[],current:SavedItinerary)=>EditableDay[],feedback: string,nextFocus?: (next: SavedItinerary)=>string){
   const next=update(old=>({days:transform(old.days,old)}),feedback);
   if(!next)return false;
-  if(nextFocus){const nextId=nextFocus(next);rememberDay(nextId);setSelectedDay(nextId);}
+  if(nextFocus){const nextId=nextFocus(next);rememberDay(nextId);setSelectedDay(nextId);keepSelectedDate(next,nextId);}
   setEditor(null);
   window.requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}));
   return true;
  }
  function renderSavedPlace(place:SavedPlace){
   const isEvent=place.kind==='event';
-  const duplicate=(day:EditableDay)=>day.items.some(stop=>stop.place?.id===place.id||
-   (isEvent&&stop.title.normalize('NFKC').trim().toLowerCase()===place.name.normalize('NFKC').trim().toLowerCase()));
+  const duplicate=(day:EditableDay)=>day.items.some(stop=>stopMatchesFavorite(stop,place));
   const alreadyAdded=duplicate(active),eligible=canPlan(place,date);
+  const eventListing=isEvent?scheduledEvent(place):undefined;
+  const highlighted=handoffFavorite===place.id;
   const point=coordinate(place.latitude,place.longitude);
   const pin=point&&mapCity&&distanceKm(mapCity,point)<=40
    ?{id:place.id,name:place.name,latitude:point.lat,longitude:point.lng}:undefined;
   const reason=alreadyAdded?'Added':!eligible?'Not listed for this day':'Add to day';
-  return <li key={place.id}><div><strong>{place.name}</strong>{place.address&&<small>{place.address}</small>}</div>
+  return <li key={place.id} ref={highlighted?favoriteFocus:undefined} tabIndex={highlighted?-1:undefined} className={highlighted?'ww-favorite-handoff':''}><div><strong>{place.name}</strong>{place.address&&<small>{place.address}</small>}{eventListing&&<small>Listed dates: {eventDatesLabel(eventListing)}</small>}</div>
    <button type="button" className="ww-secondary" disabled={alreadyAdded||!eligible||(!isEvent&&!pin)}
      aria-label={alreadyAdded?place.name+' already on this day':!eligible?place.name+' is not listed for this day':'Add '+place.name+' to this day'}
      onClick={()=>changeDays((days,current)=>{
@@ -182,7 +215,7 @@ function ItineraryWorkspace({id}: {id: string}){
       if(index<0||current.destination!==destinationBeforeEdit)throw Error('This trip changed. Choose a day again.');
       if(!canPlan(place,tripDate(current.startDate,index)))throw Error('This event is not listed for this day.');
       if(duplicate(days[index]))throw Error('This place is already on this day.');
-      return addTripStop(days,active.id,{title:place.name,time:'',category:place.kind==='food'?'Food':isEvent?'Event':'Sightseeing',estimate:null,...(pin?{place:pin}:{})});
+      return addTripStop(days,active.id,{title:place.name,time:'',category:place.kind==='food'?'Food':isEvent?'Event':'Sightseeing',estimate:null,...(pin?{place:pin}:{}),...(eventListing?{eventListing}:{})});
      },place.name+' added to this day.')}>{reason}</button>
   </li>;
  }
@@ -223,13 +256,44 @@ function ItineraryWorkspace({id}: {id: string}){
  function showEditor(next: Editor){
   setUnfavorite(false);setEditor(next);setMessage('');setError('');
  }
- function cancelEditor(){setEditor(null);setError('');}
+ function cancelEditor(){
+  const trigger=editor?.kind==='swapPlace'?swapTrigger.current:null;
+  swapTrigger.current=null;setEditor(null);setError('');
+  if(trigger)window.requestAnimationFrame(()=>{if(trigger.isConnected)trigger.focus();});
+ }
  const selectOptions=plan.days.flatMap((d,index)=>d.id===active.id?[]:[{id:d.id,label:'Day '+(index+1)+' · '+dates[index]}]);
+ const isMoving=editor?.kind==='moveDay'||editor?.kind==='moveStop';
+ const datedActive=withLegacyEventDates(plan,plan.days,events)[dayIndex]??active;
+ const fixedEventStops=new Set(datedActive.items.filter(stop=>stop.eventListing).map(stop=>stop.id));
+ const selectedMoves=editor?.kind==='moveStop'?datedActive.items.filter(stop=>stop.id===editor.stop.id):datedActive.items;
+ const eligibleMoveOptions=isMoving?selectOptions.filter(option=>{
+  const targetDate=dates[plan.days.findIndex(d=>d.id===option.id)];
+  return selectedMoves.every(stop=>!stop.eventListing||eventOccursOn(stop.eventListing,targetDate));
+ }):selectOptions;
+ const fillGaps=(!preview&&!archived&&mapCity&&<PipFillTrip key={plan.destination+':'+mapCity.lat+':'+mapCity.lng} plan={plan} city={mapCity}
+    places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex}
+    onApply={(snapshot,slots)=>changeDays((_,current)=>{
+     if(readTripLifecycle(current.id).stage==='finished')throw Error('This trip was archived.');
+     return applyTripFill(current,snapshot,slots);
+    },
+     slots.length===1?'1 stop added to your trip.':slots.length+' stops added to your trip.')}/>);
+ const savedPlaces=(!preview&&!archived&&<section className="ww-trip-inline ww-trip-day-favorites" aria-label="Saved places for this city">
+    <h3>{mapCity?'Saved places near '+mapCity.name:'Find places for this itinerary'}</h3>
+    {places.length?<><p className="ww-small">Add a saved place to this day. You can change the time later.</p>
+     <ul>{shownPlaces.slice(0,4).map(renderSavedPlace)}</ul>
+     {places.length>4&&<details><summary>Show all {places.length} saved places</summary><ul>{shownPlaces.slice(4).map(renderSavedPlace)}</ul></details>}
+    </>:!events.length&&<><p>{mapCity?'No saved places near '+mapCity.name+'. Browse Explore and save a place to see it here.':'Choose the city you want to visit. Your current location won’t change this itinerary.'}</p>
+     {editor?.kind!=='explore'&&exploreAction(mapCity?'Explore '+mapCity.name:'Choose city to explore')}
+    </>}
+    {events.length>0&&<><h4>Saved events</h4><p className="ww-small">Choose a day when the event is listed.</p>
+     <ul>{shownEvents.slice(0,4).map(renderSavedPlace)}</ul>
+     {events.length>4&&<details><summary>Show all {events.length} saved events</summary><ul>{shownEvents.slice(4).map(renderSavedPlace)}</ul></details>}</>}
+   </section>);
  return <main className="ww-page ww-trip-detail-page"><div className="ww-shell">
   <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link>{!preview&&<Link to="/trip#trip-starter" state={{fromPlan:id}} className="ww-link-button">Make a trip</Link>}</nav>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
-   <div role="status"><strong>Trip saved</strong><p>Find it any time in My Trip → Trips.</p></div>
+   <div role="status"><strong>Trip saved</strong><p>Find it any time in My Trip → Trips. Choose a day and use Add stop whenever you find somewhere else you’d like to go.</p></div>
    <Link to="/trip#trip-plans">Go to My Trip</Link>
   </div>}
   <header className="ww-heading ww-trip-detail-head"><div>
@@ -238,8 +302,9 @@ function ItineraryWorkspace({id}: {id: string}){
    {plan.departureCity&&<p><strong>From:</strong> {plan.departureCity}</p>}
    <p><strong>Destination:</strong> {mapCity?.name||plan.destination}</p>
    <p>{preview?'Sample data only. Edits are not saved.':plan.name+' · '+plan.days.length+(plan.days.length===1?' day':' days')}</p>
-   {!preview&&<div className="mt-3">
+   {!preview&&<div className="mt-3 ww-trip-header-actions">
     <button type="button" className="ww-link-button" onClick={saveOffline}>Download offline itinerary</button>
+    {!showBudget&&<Link className="ww-link-button ww-trip-budget-link" to={budgetLink}>View trip budget</Link>}
     {downloadNote&&<p role="status" className="ww-small mt-2">{downloadNote}</p>}
    </div>}
   </div>
@@ -267,10 +332,14 @@ function ItineraryWorkspace({id}: {id: string}){
 
    <summary>Plan settings</summary>
    <div className="ww-trip-settings-fields"><label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>Display name only.</small></label>
-   <label>Start date <input type="date" value={plan.startDate} readOnly={archived} onChange={event=>{if(event.target.value)update({startDate:event.target.value},'Start date updated.');}}/></label></div>
-   {archived&&<p>Reopen this trip to change its plan or notes.</p>}
+   <label>Start date <input type="date" value={plan.startDate} readOnly={archived} onChange={event=>{
+     if(!event.target.value)return;
+     try{update({startDate:event.target.value},'Start date updated.',true);setDateError('');}
+     catch(issue){event.target.value=plan.startDate;setDateError(issue instanceof Error?issue.message:'Start date could not be changed.');}
+    }} aria-invalid={Boolean(dateError)} aria-describedby={dateError?'trip-start-date-error':undefined}/></label></div>
+   {dateError&&<p role="alert" className="ww-small ww-trip-error" id="trip-start-date-error">{dateError}</p>}
+   {archived&&<p>Reopen this trip to change the plan. You can still add or edit notes for past dates in Spending.</p>}
    {!preview&&<div className="ww-trip-settings-actions">
-    {!showBudget&&<Link className="ww-trip-budget-link" to={budgetLink}>View trip budget</Link>}
     <button type="button" className="ww-secondary ww-trip-delete-link" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
     <span id="delete-trip-warning" className="ww-trip-settings-warning">Deletes this device’s copy. Can’t be undone.</span>
    </div>}
@@ -282,7 +351,7 @@ function ItineraryWorkspace({id}: {id: string}){
     <div><span className="ww-kicker">DAY PLAN · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
      <h2 tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
      {mapCity&&!preview&&<div className="ww-trip-associated-guides ww-small"><Link to={tripDiscoveryLink('/weather',mapCity,date,id)}>Weather for this day</Link> · <Link to={tripDiscoveryLink('/events',mapCity,date,id)}>Events for this day</Link></div>}
-     <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'}</p>
+     <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'}{active.items[0]&&!archived&&<> · <strong>First on the list:</strong> {active.items[0].title}</>}</p>
     </div>
     {!archived&&<div className="ww-trip-actions">
      <button type="button" className="ww-secondary" onClick={()=>showEditor({kind:'add'})}><FiPlus aria-hidden="true"/> Add stop</button>
@@ -307,30 +376,54 @@ function ItineraryWorkspace({id}: {id: string}){
     </select>
     <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
    </div>
-   {!preview&&!archived&&<section className="ww-trip-inline ww-trip-day-favorites" aria-label="Saved places for this city">
-    <h3>{mapCity?'Saved places near '+mapCity.name:'Find places for this itinerary'}</h3>
-    {places.length?<><p className="ww-small">Add a saved place to this day. You can change the time later.</p>
-     <ul>{places.slice(0,4).map(renderSavedPlace)}</ul>
-     {places.length>4&&<details><summary>Show all {places.length} saved places</summary><ul>{places.slice(4).map(renderSavedPlace)}</ul></details>}
-    </>:!events.length&&<><p>{mapCity?'No saved places near '+mapCity.name+'. Browse Explore and save a place to see it here.':'Choose the city you want to visit. Your current location won’t change this itinerary.'}</p>
-     {editor?.kind!=='explore'&&exploreAction(mapCity?'Explore '+mapCity.name:'Choose city to explore')}
-    </>}
-    {events.length>0&&<><h4>Saved events</h4><p className="ww-small">Choose a day when the event is listed.</p>
-     <ul>{events.slice(0,4).map(renderSavedPlace)}</ul>
-     {events.length>4&&<details><summary>Show all {events.length} saved events</summary><ul>{events.slice(4).map(renderSavedPlace)}</ul></details>}</>}
-   </section>}
+
+   <TripTimeConflicts items={active.items}/>
+   {!preview&&!archived&&<div className="ww-trip-manual-edit">
+    <button type="button" className="ww-secondary" onClick={()=>{
+     if(!active.items.length){showEditor({kind:'add'});return;}
+     dayStopEditor.current?.focus();
+     dayStopEditor.current?.scrollIntoView({block:'start'});
+    }}>Edit this day myself</button>
+    <span className="ww-small">Edit stops or drag to reorder. Pip is optional.</span>
+   </div>}
+
+
+   {!preview&&mapCity?.zone&&lifecycle.life?.stage==='traveling'&&<TripAdjustment
+    key={active.id+':'+date+':'+location.key} plan={plan} day={active} date={date} life={lifecycle.life}
+    zone={mapCity.zone} places={places} opened={requestedDate===date&&new URLSearchParams(location.search).get('review')==='weather'}
+    onApply={(review,place)=>changeDays((_,fresh)=>{
+     if(fresh.destination!==plan.destination)throw Error('The destination changed. Reopen this trip day before adjusting it.');
+     return verifyTripAdjustment(fresh,readTripLifecycle(fresh.id),mapCity.zone!,date,active.id,review,place);
+    },'Stop replaced.')}/>}
+   {!active.items.length&&savedPlaces}
+
    {error&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
    {message&&<p role="status" className="ww-trip-feedback">{message}</p>}
    {(editor?.kind==='add'||editor?.kind==='explore')&&<StopForm key={editor.kind} exploreFirst={editor.kind==='explore'} {...placePicker} currency={plan.currency} onCancel={cancelEditor}
     onSave={stop=>changeDays(days=>addTripStop(days,active.id,stop),'Stop added.')}/>}
-   {(editor?.kind==='edit'||editor?.kind==='confirmLocation')&&<StopForm key={editor.kind+editor.stop.id} stop={editor.stop} {...placePicker}
-    locationOnly={editor.kind==='confirmLocation'} currency={plan.currency} onCancel={cancelEditor}
+   {(editor?.kind==='edit'||editor?.kind==='confirmLocation'||editor?.kind==='swapPlace')&&<StopForm key={editor.kind+editor.stop.id} stop={editor.stop} {...placePicker}
+    locationOnly={editor.kind==='confirmLocation'} swapPlace={editor.kind==='swapPlace'} currency={plan.currency} onCancel={cancelEditor}
     onSave={(stop:ItineraryActivity,savedPlace?:SavedPlace)=>{
-     const ok=changeDays(days=>editTripStop(days,active.id,editor.stop.id,stop,editor.stop),editor.kind==='confirmLocation'?'Map location confirmed.':'Stop updated.');
-     if(ok&&!preview&&plan.source!=='manual'&&stop.place&&stop.place.id!==editor.stop.place?.id)setTrip(t=>saveConfirmedStopFavorites(t,[stop],mapCity?.name||plan.destination,savedPlace?[savedPlace]:[]));
+     const ok=changeDays((days,current)=>{
+      if(editor.kind==='swapPlace'){
+       const life=readTripLifecycle(current.id);
+       if(life.stage==='finished'||fixedEventStops.has(editor.stop.id)||life.visits.some(v=>v.id===editor.stop.id))throw Error('This stop is a dated event, has been visited, or the trip is archived. It was not replaced.');
+       const point=coordinate(stop.place?.latitude,stop.place?.longitude);
+       const normalized=(value:string)=>value.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g,' ');
+       if(!stop.place||!point)throw Error('This place could not be confirmed. Choose a different place.');
+       const selection=stop.place;
+       const samePlace=(item:EditableActivity)=>item.place&&(item.place.id===selection.id||
+        (normalized(item.place.name)===normalized(selection.name)&&distanceKm(point,item.place)<0.1));
+       if(samePlace(editor.stop))throw Error('This is the current place. Choose a different place.');
+       if(days.find(d=>d.id===active.id)?.items.some(item=>item.id!==editor.stop.id&&samePlace(item)))
+        throw Error('That place is already on this day. Choose a different place.');
+      }
+      return editTripStop(days,active.id,editor.stop.id,stop,editor.stop);
+     },editor.kind==='confirmLocation'?'Map location confirmed.':editor.kind==='swapPlace'?'Stop replaced.':'Stop updated.');
+     if(ok&&editor.kind!=='swapPlace'&&!preview&&plan.source!=='manual'&&stop.place&&stop.place.id!==editor.stop.place?.id)setTrip(t=>saveConfirmedStopFavorites(t,[stop],mapCity?.name||plan.destination,savedPlace?[savedPlace]:[]));
     }}/>}
    {(editor?.kind==='moveDay'||editor?.kind==='moveStop')&&<MoveStopsForm
-    key={editor.kind==='moveDay'?'all':editor.stop.id} options={selectOptions} wholeDay={editor.kind==='moveDay'} onCancel={cancelEditor}
+    key={editor.kind==='moveDay'?'all':editor.stop.id} options={eligibleMoveOptions} limitedByEventDates={eligibleMoveOptions.length<selectOptions.length} wholeDay={editor.kind==='moveDay'} onCancel={cancelEditor}
     onMove={target=>moveTo(target,editor.kind==='moveStop'?editor.stop:undefined)}/>}
    {editor?.kind==='removeStop'&&<div className="ww-trip-inline" role="group" aria-label="Confirm stop removal">
     <h3>Remove this stop?</h3><p>“{editor.stop.title}” will be removed from the itinerary.</p>
@@ -352,7 +445,8 @@ function ItineraryWorkspace({id}: {id: string}){
      <button type="button" className="ww-secondary" onClick={cancelEditor}>Cancel</button>
     </div>
    </div>}
-   <ItineraryDayMap key={active.id} items={active.items} city={mapCity} onReorder={archived?undefined:(itemId,anchorId,side)=>{
+   <div className="ww-trip-manual-focus" tabIndex={-1} ref={dayStopEditor} role="group" aria-label="Edit or reorder day stops">
+   <ItineraryDayMap key={active.id} initialView={location.state?.openDiscoveryMapDate===date?'map':'list'} items={active.items} city={mapCity} onReorder={archived?undefined:(itemId,anchorId,side)=>{
     const next=update(old=>({days:reorderTripStop(old.days,active.id,itemId,anchorId,side)}));
     const reordered=next?.days.find(day=>day.id===active.id)?.items;
     const position=reordered?.findIndex(item=>item.id===itemId)??-1;
@@ -362,11 +456,14 @@ function ItineraryWorkspace({id}: {id: string}){
      <div className="ww-trip-stop-copy">
       <h3>{stop.title}</h3>
       <p>{[stop.time,stop.category].filter(Boolean).join(' · ')}</p>
+       {stop.eventListing&&<p className="ww-small">Listed dates: {eventDatesLabel(stop.eventListing)}</p>}
       {lifecycle.life?.visits.some(visit=>visit.id===stop.id)&&<p className="ww-small">Visited</p>}
       {lifecycle.life?.visits.some(visit=>visit.id!==stop.id&&visit.placeId&&visit.placeId===stop.place?.id&&visit.date<date)&&<p className="ww-small">Previously visited · revisit allowed</p>}
       {!archived&&stop.place&&plan.days.some(day=>day.id!==active.id&&day.items.some(item=>item.place?.id===stop.place?.id))&&<p className="ww-small">Also planned on another day</p>}
       {stop.place&&!isPinOutsideTripCity(mapCity,stop.place)?<button type="button" className="ww-trip-pin-link" onClick={showOnMap}>Show on map</button>:!preview&&!archived&&
        <button type="button" className="ww-trip-pin-link" aria-label={'Confirm map location for '+stop.title} onClick={()=>showEditor({kind:'confirmLocation',stop})}>{stop.place?'Recheck map location':'Confirm map location'}</button>}
+      {!preview&&!archived&&mapCity&&!fixedEventStops.has(stop.id)&&!lifecycle.life?.visits.some(visit=>visit.id===stop.id)&&
+       <button type="button" className="ww-trip-pin-link ww-trip-swap-link" aria-label={'Change place for '+stop.title} onClick={event=>{swapTrigger.current=event.currentTarget;showEditor({kind:'swapPlace',stop});}}>Change place</button>}
      </div>
      {!archived&&<details className="ww-trip-overflow">
       <summary aria-label={'Options for '+stop.title}><FiMoreHorizontal aria-hidden="true"/></summary>
@@ -378,8 +475,21 @@ function ItineraryWorkspace({id}: {id: string}){
      </details>}
     </>}
    </ItineraryDayMap>
+   </div>
    {lifecycle.life?.stage==='traveling'&&<TripDayReview key={active.id+':'+date} active={active} date={date} allowReview={date<=today}
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
+   {fillGaps}
+   {!preview&&!archived&&lifecycle.life&&mapCity&&<PipDayReplan key={active.id+':'+date+':'+plan.destination+':'+JSON.stringify(active.items.map(item=>item.id))}
+    plan={plan} day={active} life={lifecycle.life} city={mapCity} places={places}
+    onApply={review=>changeDays((days,current)=>{
+     const latest=days.find(day=>day.id===active.id);
+     const freshLife=readTripLifecycle(current.id);
+     if(!latest||dayReplanSnapshot(current,latest,freshLife)!==review.snapshot)throw Error('This day changed. Get a new suggestion before saving.');
+     if(review.added.some(old=>!places.some(place=>place.id===old.id&&place.name===old.name&&place.latitude===old.latitude&&place.longitude===old.longitude)))
+      throw Error('A selected favorite changed. Get a new suggestion before saving.');
+     return days.map(day=>day.id===latest.id?{...day,items:review.items}:day);
+    },'Day plan updated.')}/>}
+   {active.items.length>0&&savedPlaces}
   </section>
 
  </div></main>;

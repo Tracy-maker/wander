@@ -40,7 +40,7 @@ export default function TravelWorkspacePanel({uid,disabled}:Props){
  const [remoteRevision,setRemoteRevision]=useState<number|null>(null),[notice,setNotice]=useState(''),[review,setReview]=useState<Review|null>(null);
  const [choices,setChoices]=useState<Record<string,'local'|'cloud'>>({}),[exported,setExported]=useState('');
  const [erase,setErase]=useState<'cloud'|'account'|null>(null),[phrase,setPhrase]=useState(''),[password,setPassword]=useState('');
- const base=useRef<CloudWorkspace|null>(null),running=useRef(false),mounted=useRef(true);
+ const base=useRef<Pick<CloudWorkspace,'revision'|'rows'>|null>(null),running=useRef(false),mounted=useRef(true);
  const isOwner=useCallback(()=>mounted.current&&auth?.currentUser?.uid===uid&&auth.currentUser.emailVerified,[uid]);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  const localBackup=()=>encodeDeviceBackup(readDeviceBackup(localStorage));

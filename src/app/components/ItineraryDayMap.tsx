@@ -93,14 +93,15 @@ function MapPanel({ stops, selected, onSelect, view, center }: {stops: Stop[]; s
   </>;
 }
 
-export default function ItineraryDayMap({items,children,city,onReorder}: {
+export default function ItineraryDayMap({items,children,city,onReorder,initialView='list'}: {
  items: EditableActivity[];
  city?: {name:string;lat:number;lng:number}|null;
  children: (item: EditableActivity, showOnMap: () => void) => ReactNode;
+ initialView?:View;
  onReorder?: (stopId: string,anchorId: string,side: Side)=>void;
 }){
  const [selected,setSelected]=useState<string|null>(null);
- const [view,setView]=useState<View>('list');
+ const [view,setView]=useState<View>(initialView);
  const [showOrder,setShowOrder]=useState(false);
  const dragging=useRef<string|null>(null);
  const [drop,setDrop]=useState<{id:string;side:Side}|null>(null);

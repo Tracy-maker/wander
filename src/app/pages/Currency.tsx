@@ -10,7 +10,6 @@ import { coordinate } from '../../utils/mapData.mjs';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import './Currency.css';
 
-import type {DeviceLocationError} from '../../utils/deviceLocation.mjs';
 import type { RateSnapshot } from '../../utils/exchangeRates.mjs';
 const names = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['en'], { type: 'currency' }) : null;
 const amountFormat = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 6 });
@@ -18,6 +17,9 @@ const rateFormat = new Intl.NumberFormat('en-AU', { maximumSignificantDigits: 6 
 const dateFormat = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
 const formatMoney = (amount: number, currency: string) => new Intl.NumberFormat('en-AU', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
 const quickPairs = [['AUD', 'USD'], ['CNY', 'USD'], ['CAD', 'USD'], ['RUB', 'AUD'], ['KRW', 'AUD'], ['INR', 'AUD'], ['AUD', 'JPY'], ['USD', 'EUR']];
+const DEVICE_LOCATION_DEADLINE = 14_000;
+const COUNTRY_LOOKUP_DEADLINE = 8_000;
+
 const currencyName = (code: string) => names?.of(code) ?? code;
 const regions = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
 const searchText = new Map<string | null, string>();
@@ -80,7 +82,7 @@ function CurrencyPicker({ label, value, currencies, onSelect, triggerRef }: Pick
     <button type="button" className="ww-currency-trigger" ref={trigger}
       aria-labelledby={id + '-label ' + id + '-value'} aria-expanded={open} aria-controls={id + '-popup'}
       onClick={() => { setQuery(''); setOpen(!open); }}>
-      <span id={id + '-value'} className={value ? undefined : 'ww-currency-trigger-empty'} aria-label={value ? value + ' · ' + currencyName(value) : undefined}>{value ? <><strong>{value}</strong><span className="ww-currency-trigger-name"> · {currencyName(value)}</span></> : 'Choose currency'}</span>
+      <span id={id + '-value'} className={value ? undefined : 'ww-currency-trigger-empty'} aria-label={value ? value + ' · ' + currencyName(value) : 'Choose currency'}>{value ? <><strong>{value}</strong><span className="ww-currency-trigger-name"> · {currencyName(value)}</span></> : <>Choose<span className="ww-currency-trigger-name"> currency</span></>}</span>
       <FiChevronDown aria-hidden="true" />
     </button>
     <div className="ww-currency-popover" id={id + '-popup'} hidden={!open}>
@@ -110,65 +112,72 @@ export default function Currency() {
   const requestedAmount=readAmount(reference?.amount);
   const [amount, setAmount] = useState(requestedFrom&&requestedAmount!==null?String(requestedAmount):'100');
   const [pair, setPair] = useState<{from: string; to: string}>({ from: requestedFrom, to: requestedFrom?requestedTo:'USD' });
-  const [locating, setLocating] = useState(false);
-  const [usingLocalCurrency, setUsingLocalCurrency] = useState(false);
-  const manualSource = useRef(Boolean(requestedFrom));
+  const [locationState, setLocationState] = useState<'idle' | 'device' | 'country' | 'local' | 'blocked' | 'device-unavailable' | 'country-unavailable'>('idle');
   const fromPicker = useRef<HTMLButtonElement>(null);
-  const [locationUnavailable,setLocationUnavailable]=useState<'blocked'|'unavailable'|null>(null);
-  const locationRequest=useRef<AbortController|null>(null);
-  const locateCurrency=useCallback(()=>{
-    locationRequest.current?.abort();
-    const controller=new AbortController();
-    locationRequest.current=controller;
-    manualSource.current=false;
-    setLocating(true);
-    setLocationUnavailable(null);
-    setUsingLocalCurrency(false);
-    const active=()=>!controller.signal.aborted&&!manualSource.current&&locationRequest.current===controller;
-    const finish=(success: boolean,error?: DeviceLocationError)=>{
-      if(locationRequest.current!==controller||manualSource.current)return;
-      setLocating(false);
-      setLocationUnavailable(success?null:error?.code===1?'blocked':'unavailable');
+  const locationRequest = useRef<AbortController | null>(null);
+  const cancelLocation = useCallback(() => {
+    const controller = locationRequest.current;
+    locationRequest.current = null;
+    controller?.abort();
+  }, []);
+  const locateCurrency = useCallback(() => {
+    cancelLocation();
+    const controller = new AbortController();
+    locationRequest.current = controller;
+    setLocationState('device');
+    const active = () => locationRequest.current === controller && !controller.signal.aborted;
+    const finish = (outcome: 'local' | 'blocked' | 'device-unavailable' | 'country-unavailable') => {
+      if (!active()) return;
+      cancelLocation();
+      setLocationState(outcome);
     };
-    requestDeviceLocation(navigator.geolocation,{enableHighAccuracy:false,maximumAge:60_000,timeout:6_500},async position=>{
-      const point=coordinate(position.coords.latitude,position.coords.longitude);
-      if(!point)return finish(false);
-      const params=new URLSearchParams({lat:point.lat.toFixed(3),lng:point.lng.toFixed(3)});
-      const timer=window.setTimeout(()=>controller.abort(),8_000);
-      let selected=false;
-      try{
-        const response=await fetch('/api/trip-location?'+params,{signal:controller.signal});
-        if(!response.ok)return;
+    // A browser can wait on a permission prompt before starting its own GPS timeout.
+    let deadline = window.setTimeout(() => finish('device-unavailable'), DEVICE_LOCATION_DEADLINE);
+    controller.signal.addEventListener('abort', () => window.clearTimeout(deadline), {once: true});
+    requestDeviceLocation(navigator.geolocation, {enableHighAccuracy: false, maximumAge: 60_000, timeout: 6_500}, async position => {
+      const point = coordinate(position.coords.latitude, position.coords.longitude);
+      if (!point) return finish('device-unavailable');
+      window.clearTimeout(deadline);
+      deadline = window.setTimeout(() => finish('country-unavailable'), COUNTRY_LOOKUP_DEADLINE);
+      setLocationState('country');
+      const params = new URLSearchParams({lat: point.lat.toFixed(3), lng: point.lng.toFixed(3)});
+      try {
+        const response = await fetch('/api/trip-location?' + params, {signal: controller.signal});
+        if (!response.ok) return finish('country-unavailable');
         const data: {source?: unknown; currency?: unknown} = await response.json();
-        if(active()&&data.source==='device location'&&typeof data.currency==='string'&&LOCAL_CURRENCIES.includes(data.currency)){
-          const currency = data.currency;
-          setPair(previous=>({...previous,from:currency}));
-          setUsingLocalCurrency(true);
-          selected=true;
+        if (!active()) return;
+        if (data.source !== 'device location' || typeof data.currency !== 'string' || !LOCAL_CURRENCIES.includes(data.currency)) {
+          return finish('country-unavailable');
         }
-      }catch{}finally{
-        window.clearTimeout(timer);
-        finish(selected);
+        const currency = data.currency;
+        setPair(previous => ({...previous, from: currency}));
+        finish('local');
+      } catch {
+        finish('country-unavailable');
       }
-    },error=>finish(false,error),active);
-  },[]);
-  useEffect(()=>{
-    if(!requestedFrom)locateCurrency();
-    else{setPair({from:requestedFrom,to:requestedTo});if(requestedAmount!==null)setAmount(String(requestedAmount));}
-    return ()=>{
-      const controller=locationRequest.current;
-      locationRequest.current=null;
-      controller?.abort();
-    };
-  },[locateCurrency,requestedAmount,requestedFrom,requestedTo]);
+    }, error => finish(error.code === 1 ? 'blocked' : 'device-unavailable'), active);
+  }, [cancelLocation]);
+  useEffect(() => {
+    if (!requestedFrom) locateCurrency();
+    else {
+      setLocationState('idle');
+      setPair({from: requestedFrom, to: requestedTo});
+      if (requestedAmount !== null) setAmount(String(requestedAmount));
+    }
+    return cancelLocation;
+  }, [cancelLocation, locateCurrency, requestedAmount, requestedFrom, requestedTo]);
 
   function choosePair(update: React.SetStateAction<{from: string; to: string}>) {
-    manualSource.current = true;
-    locationRequest.current?.abort();
-    setLocationUnavailable(null);
-    setUsingLocalCurrency(false);
-    setLocating(false);
+    cancelLocation();
+    setLocationState('idle');
     setPair(update);
+  }
+
+  function chooseCurrencyManually() {
+    cancelLocation();
+    if (locationState === 'device' || locationState === 'country') setLocationState('idle');
+    const picker = fromPicker.current;
+    if (picker?.getAttribute('aria-expanded') === 'false') picker.click();
   }
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{snapshot: RateSnapshot | null; failed: boolean}>({ snapshot: null, failed: false });
@@ -214,9 +223,19 @@ export default function Currency() {
         </button>
         <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => setPair(previous => ({ ...previous, to: code }))} />
       </div>
-      {locating && <p className="ww-currency-meta" role="status">Looking up your local currency…</p>}
-      {locationUnavailable&&<LocationRecovery blocked={locationUnavailable==='blocked'} locating={false} purpose="Use your location to set your local currency, or choose one yourself." onLocate={locateCurrency} onManual={()=>{const picker=fromPicker.current;if(picker?.getAttribute('aria-expanded')==='false')picker.click();}} manualLabel="Choose a currency"/>}
-      {usingLocalCurrency && <p className="ww-currency-meta">From is set to your local currency. You can change either currency.</p>}
+      {locationState !== 'idle' && locationState !== 'local' && <LocationRecovery
+        blocked={locationState === 'blocked'} locating={locationState === 'device' || locationState === 'country'}
+        failureTitle={locationState === 'device-unavailable' ? 'Couldn’t get your device location'
+          : locationState === 'country-unavailable' ? 'Couldn’t find your local currency' : undefined}
+        purpose={{
+          device: 'If your browser asks, allow location access. You can also choose a currency now.',
+          country: 'We have your device location and are checking which currency is used there.',
+          blocked: '',
+          'device-unavailable': 'Check your device’s location settings and try again, or choose a currency yourself.',
+          'country-unavailable': 'Your device shared its location, but we couldn’t find a currency for it. Try again or choose one yourself.',
+        }[locationState]}
+        onLocate={locateCurrency} onManual={chooseCurrencyManually} manualLabel="Choose a currency"/>}
+      {locationState === 'local' && <p className="ww-currency-meta" role="status">From is set to your local currency. You can change either currency.</p>}
       {invalidAmount && <p id="ww-currency-amount-error" className="ww-currency-error">Enter a positive amount or zero, without commas.</p>}
 
       {failed?<ServiceNotice kind="unavailable" title="Exchange rates are temporarily unavailable."

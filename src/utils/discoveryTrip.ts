@@ -1,15 +1,17 @@
 import {distanceKm} from './discovery.mjs';
-import {exactDestinationCity} from './itineraryDestination.mjs';
+import {destinationCountry,exactDestinationCity} from './itineraryDestination.mjs';
 import {addTripStop} from './itineraryEditor.mjs';
 import {readTripLifecycle} from './tripLifecycle.mjs';
-import {tripDate,updateItinerary,validDate} from './pipItinerary.mjs';
+import {formatTripCity,scheduledEvent,tripDate,updateItinerary,validDate} from './pipItinerary.mjs';
 import {coordinate} from './mapData.mjs';
 import {publicDestinationLink} from './pipDestination.mjs';
+import {normalizeEventCity} from './eventCities.mjs';
 import type {EventCity} from './eventCities.mjs';
 import type {SavedItinerary} from './pipItinerary.mjs';
+import {canPlan,savedItem} from './tripPlan.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
 
-export type DiscoveryTripLocation = Pick<EventCity,'name'|'lat'|'lng'> & {country?: string};
+export type DiscoveryTripLocation = Pick<EventCity,'name'|'lat'|'lng'> & {country?: string;zone?:string};
 export type DiscoveryTripDay = {tripId: string; tripName: string; dayId: string; date: string};
 const firstCity=(label:string)=>label.split(',')[0].normalize('NFKC').trim().toLowerCase();
 const normalized=(label:string)=>label.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu,' ');
@@ -32,13 +34,44 @@ function containsItem(day:SavedItinerary['days'][number],item:SavedPlace){
   (normalized(stop.title)===normalized(item.name)&&(item.kind==='event'||!stop.place||
    distanceKm({lat:stop.place.latitude,lng:stop.place.longitude},item)<=0.05)));
 }
-export function discoveryTripDays(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string):DiscoveryTripDay[]{
- if(item.kind==='event'&&(!validDate(eventDate)||!item.start||eventDate<item.start||eventDate>(item.end||item.start)))return [];
+function tripDaysFor(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate:string|undefined,alreadyAdded:boolean):DiscoveryTripDay[]{
+ if(item.kind==='event'&&(!validDate(eventDate)||!canPlan(item,eventDate)))return [];
  return plans.flatMap(plan=>matchesLocation(plan,item,location)?plan.days.flatMap((day,index)=>{
   const date=tripDate(plan.startDate,index);
-  return (item.kind!=='event'||date===eventDate)&&!containsItem(day,item)?
+  return (item.kind!=='event'||date===eventDate)&&containsItem(day,item)===alreadyAdded?
    [{tripId:plan.id,tripName:plan.name,dayId:day.id,date}]:[];
  }):[]);
+}
+export function discoveryTripDays(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string){
+ return tripDaysFor(plans,item,location,eventDate,false);
+}
+export function existingDiscoveryTripDay(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string){
+ return tripDaysFor(plans,item,location,eventDate,true)[0];
+}
+export function discoveryTripActivity(item:SavedPlace){
+ const spot=coordinate(item.latitude,item.longitude),eventListing=item.kind==='event'?scheduledEvent(item):undefined;
+ return {title:item.name,time:'',category:item.kind==='event'?'Event':item.kind==='food'?'Food':'Sightseeing',
+  estimate:null,...(eventListing?{eventListing}:{}),...(spot?{place:{id:item.id,name:item.name,latitude:spot.lat,longitude:spot.lng}}:{})};
+}
+
+export type DiscoveryTripStarter={item:SavedPlace;destination:string;location:DiscoveryTripLocation;city:EventCity|null;eventDate?:string;returnTo:string};
+export function discoveryTripStarter(value:unknown):DiscoveryTripStarter|null{
+ const state=value as {item?:unknown;location?:Partial<DiscoveryTripLocation>;eventDate?:unknown;returnTo?:unknown}|null;
+ const item=savedItem(state?.item),raw=state?.location,point=coordinate(raw?.lat,raw?.lng);
+ const name=typeof raw?.name==='string'?formatTripCity(raw.name):'';
+ if(!item||!point||!name||name.length>100||!/^\p{L}/u.test(name)||
+    /^(?:choose a city|current location|nearby(?: places)?|map area|coordinates|unknown|other)$/i.test(name))return null;
+ const spot=coordinate(item.latitude,item.longitude),country=typeof raw?.country==='string'&&/^[A-Z]{2}$/.test(raw.country)?raw.country:destinationCountry(name)||'';
+ // A moved map or guessed location must not attach the place to an unrelated trip.
+ if(spot&&distanceKm(point,spot)>40)return null;
+ if(!spot&&item.kind!=='event')return null;
+ const eventDate=validDate(state?.eventDate)?state.eventDate:undefined;
+ if(item.kind==='event'&&(!eventDate||!canPlan(item,eventDate)||!scheduledEvent(item)))return null;
+ const catalog=exactDestinationCity(name);
+ if(catalog&&distanceKm(catalog,point)>20)return null;
+ const city=normalizeEventCity({...point,name,country,zone:raw?.zone})||catalog;
+ const returnTo=typeof state?.returnTo==='string'&&/^\/attractions(?:\?[^#]*)?$/.test(state.returnTo)?state.returnTo:'/attractions';
+ return {item,destination:name,location:{...point,name,country,zone:city?.zone},city,eventDate,returnTo};
 }
 export function addDiscoveryTripStop(storage:Pick<Storage,'getItem'|'setItem'>,selection:DiscoveryTripDay,
  item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string){
@@ -46,9 +79,7 @@ export function addDiscoveryTripStop(storage:Pick<Storage,'getItem'|'setItem'>,s
  return updateItinerary(storage,selection.tripId,current=>{
   const fresh=discoveryTripDays([current],item,location,eventDate).some(row=>row.dayId===selection.dayId&&row.date===selection.date);
   if(!fresh)throw Error('This trip day is no longer available for that place. Close this window and try again.');
-  const spot=coordinate(item.latitude,item.longitude);
-  return {days:addTripStop(current.days,selection.dayId,{title:item.name,time:'',category:item.kind==='event'?'Event':item.kind==='food'?'Food':'Sightseeing',
-   estimate:null,...(spot?{place:{id:item.id,name:item.name,latitude:spot.lat,longitude:spot.lng}}:{})})};
+  return {days:addTripStop(current.days,selection.dayId,discoveryTripActivity(item))};
  });
 }
 

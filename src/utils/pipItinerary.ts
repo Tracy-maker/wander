@@ -1,4 +1,6 @@
 import {coordinate} from './mapData.mjs';
+import {eventDates,eventDatesLabel,eventOccursOn} from './tripPlan.mjs';
+import type {EventDates} from './tripPlan.mjs';
 
 export interface ConfirmedPlace {
  id: string;
@@ -6,12 +8,14 @@ export interface ConfirmedPlace {
  latitude: number;
  longitude: number;
 }
+export type ScheduledEvent=EventDates&{id:string};
 export interface ItineraryActivity {
  title: string;
  time: string;
  category: string;
  estimate: number | null;
  place?: ConfirmedPlace;
+ eventListing?:ScheduledEvent;
 }
 export interface ItineraryDraft {
  source?: 'manual';
@@ -79,6 +83,12 @@ function confirmedPlace(value: unknown): ConfirmedPlace | undefined {
  return {id:raw.id.slice(0,300),name:raw.name.trim().slice(0,180),latitude:q.lat,longitude:q.lng};
 }
 
+export function scheduledEvent(value:unknown):ScheduledEvent|undefined{
+ if(!value||typeof value!=='object')return undefined;
+ const row=value as Partial<Record<keyof ScheduledEvent,unknown>>;
+ const dates=eventDates(row);
+ return dates&&typeof row.id==='string'&&row.id.startsWith('event:')&&row.id.length<=300?{...dates,id:row.id}:undefined;
+}
 function identity(raw: unknown,fallback: string,used: Set<string>){
  let id=typeof raw==='string'&&/^[A-Za-z0-9:_-]{1,64}$/.test(raw)&&!used.has(raw)?raw:fallback;
  for(let suffix=1;used.has(id);suffix++)id=fallback+'-'+suffix;
@@ -104,7 +114,8 @@ function normalize(value: unknown,{editable=false,allowConfirmedPlaces=false}={}
   return {rawId:d.id,day:i+1,items:(d.items as (RawActivity | null)[]).map(a=>{
    if(typeof a?.title!=='string'||!a.title.trim()||typeof a.time!=='string')throw Error('Invalid activity');
    const place=allowConfirmedPlaces?confirmedPlace(a.place):undefined;
-   return {rawId:a.id,...(place?{place}:{}),title:a.title.slice(0,180),time:a.time.slice(0,30),category:String(a.category||'Activity').slice(0,40),
+   const eventListing=editable?scheduledEvent(a.eventListing):undefined;
+   return {rawId:a.id,...(place?{place}:{}),...(eventListing?{eventListing}:{}),title:a.title.slice(0,180),time:a.time.slice(0,30),category:String(a.category||'Activity').slice(0,40),
     estimate:typeof a.estimate==='number'&&Number.isFinite(a.estimate)&&a.estimate>=0?a.estimate:null};
   })};
  });
@@ -180,12 +191,31 @@ export function deleteItinerary(storage: WriteStorage,id: string){
  writeItineraries(storage,storedRows(storage).filter(row=>(row as RawTrip | null)?.id!==id));
 }
 
+// Recheck fixed-date events before writing any dates or stops. Keep pre-existing historical
+// rows editable if the change does not move them, and leave every trip intact on failure.
+export function assertScheduledEventChanges(previous:EditableItinerary,next:EditableItinerary){
+ const previousDates=new Map(previous.days.flatMap((day,index)=>day.items.map(item=>[item.id,tripDate(previous.startDate,index)] as const)));
+ for(const [index,day] of next.days.entries()){
+  const date=tripDate(next.startDate,index);
+  const occurrences=new Map<string,boolean>();
+  for(const item of day.items){
+   if(!item.eventListing)continue;
+   const changedDate=previousDates.get(item.id)!==date;
+   if(changedDate&&!eventOccursOn(item.eventListing,date))
+    throw Error('“'+item.title+'” is not listed for '+date+'. Listed dates: '+eventDatesLabel(item.eventListing)+'. No changes were saved.');
+   if(occurrences.has(item.eventListing.id)&&(changedDate||occurrences.get(item.eventListing.id)))
+    throw Error('“'+item.title+'” is already planned on '+date+'. No changes were saved.');
+   occurrences.set(item.eventListing.id,changedDate);
+  }
+ }
+}
 export function updateItinerary(storage: WriteStorage,id: string,patch: ItineraryPatch): SavedItinerary {
  const rows=storedRows(storage),entry=readableRows(rows).find(({plan})=>plan.id===id);
  if(!entry)throw Error('Trip not found');
  const old=entry.plan;
  const {conversation: _conversation, ...clean}=validateEditableItinerary({...old,...(typeof patch==='function'?patch(old):patch)});
  const next={...clean,id:old.id,createdAt:old.createdAt};
+ assertScheduledEventChanges(old,next);
  // Do not write new chat history, purge old chat, or rewrite unrelated records.
  rows[entry.index]={...next,...(Object.prototype.hasOwnProperty.call(entry.raw,'conversation')?{conversation:entry.raw.conversation}:{})};
  writeItineraries(storage,rows);

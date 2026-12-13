@@ -7,6 +7,7 @@ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Test
 test('roadmap finance compares only explicitly linked amounts and preserves currencies in local CSV',async t=>{
  const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
  const p=await browser.newPage({viewport:{width:390,height:820}});p.setDefaultTimeout(8000);
+ await p.clock.setFixedTime(new Date('2028-05-08T12:00:00Z'));
  await p.addInitScript(()=>{
   if(sessionStorage.getItem('roadmap-finance'))return;sessionStorage.setItem('roadmap-finance','1');
   localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,expenses:[

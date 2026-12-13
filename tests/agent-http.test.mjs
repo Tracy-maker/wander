@@ -29,3 +29,15 @@ test('agent sets Retry-After without leaking upstream or request data',async()=>
  assert.equal(result.headers['Retry-After'],'60');
  assert.doesNotMatch(JSON.stringify(result.body),/Sensitive|upstream|192\.0\.2/);
 });
+
+test('agent HTTP replan mode returns only an order for the chosen public places',async()=>{
+ const body={question:'Suggest a stop order',dayReplan:{destination:'Osaka',style:'relaxed',places:['Garden','Library']}};
+ const h=createAgentHandler({env,complete:async (messages,tools)=>{
+  assert.equal(messages.length,2);
+  assert.deepEqual(tools,[]);
+  return {content:'[2,1]'};
+ }});
+ const out=await call(h,{...req,body});
+ assert.equal(out.status,200);
+ assert.deepEqual(out.body,{answer:'Review this suggested stop order before applying it.',replanOrder:[1,0]});
+});

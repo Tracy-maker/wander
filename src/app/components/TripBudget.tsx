@@ -6,10 +6,10 @@ import type {SavedItinerary,EditableActivity} from '../../utils/pipItinerary.mjs
 import {amountError,CURRENCIES,minorUnits,localDay} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import TripSpendComparison from './TripSpendComparison';
-import {SpendingTripNote} from './TripLifecycle';
+import {SpendingTripNote,useTripLifecycle} from './TripLifecycle';
 import {destinationCountry,exactDestinationCity} from '../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
-import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
+import {readTripLifecycle,unlinkedNotesId} from '../../utils/tripLifecycle.mjs';
 import {editTripStop} from '../../utils/itineraryEditor.mjs';
 
 function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:EditableActivity}){
@@ -104,13 +104,22 @@ export function TripDayLinks({plans,selectedDate}:{plans:SavedItinerary[];select
 
 export function SpendingDayNote({plans,selectedDate,requestedPlan}:{plans:SavedItinerary[];selectedDate:string;requestedPlan:string}){
  const [chosen,setChosen]=useState('');
+ const {life:unlinked}=useTripLifecycle(unlinkedNotesId,true);
  const covering=tripsOnDay(plans,selectedDate);
- if(!covering.length)return null;
- const plan=covering.find(p=>p.id===chosen)||covering.find(p=>p.id===requestedPlan)||covering.find(p=>readTripLifecycle(p.id).notes.some(note=>note.date===selectedDate))||covering[0];
+ const hasUnlinked=unlinked?.notes.some(note=>note.date===selectedDate)??false;
+ const showUnlinked=hasUnlinked||!covering.length;
+ const plan=showUnlinked&&chosen===unlinkedNotesId?undefined:
+  covering.find(p=>p.id===chosen)||covering.find(p=>p.id===requestedPlan)||
+  covering.find(p=>readTripLifecycle(p.id).notes.some(note=>note.date===selectedDate))||
+  (hasUnlinked?undefined:covering[0]);
+ const id=plan?.id||unlinkedNotesId;
+ const hasMultipleContexts=covering.length+Number(showUnlinked)>1;
+ const context=hasMultipleContexts?
+  <label className="ww-spending-note-picker">Note for <select value={id} onChange={event=>setChosen(event.target.value)}>
+   {covering.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}
+   {showUnlinked&&<option value={unlinkedNotesId}>Just this date</option>}
+  </select></label>:<span>{plan?.name||'Just this date · no trip needed'}</span>;
  return <div className="ww-spending-day-note">
-  {covering.length>1&&<label>Show day note for <select value={plan?.id||''} onChange={event=>setChosen(event.target.value)}>
-   <option value="">Choose a trip</option>{covering.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}
-  </select></label>}
-  {plan&&<SpendingTripNote key={plan.id+':'+selectedDate} planId={plan.id} date={selectedDate} editable={selectedDate<=localDay()}/>}
+  <SpendingTripNote key={id+':'+selectedDate} planId={id} date={selectedDate} editable={selectedDate<=localDay()} context={context} hasMultipleContexts={hasMultipleContexts}/>
  </div>;
 }

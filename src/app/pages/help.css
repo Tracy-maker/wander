@@ -42,7 +42,7 @@
 @media(max-width:680px){}
 @media(prefers-reduced-motion:reduce){.ww-walk-steps{animation:none}}
 
-/* One shared landscape: the place names are trail markers, not tiles. */
+/* One shared landscape, with a single tool name at each stop. */
 .ww-journey{gap:24px;padding:0;align-items:center}
 
 .ww-journey-stops{display:flex;flex-wrap:wrap;justify-content:center;gap:3px 12px;margin-top:7px}
@@ -61,7 +61,7 @@
 .ww-scene-field[data-scene="2"] .ww-scene-atlas,.ww-scene-field[data-scene="4"] .ww-scene-atlas{left:-100%}
 .ww-scene-field[data-scene="3"] .ww-scene-atlas,.ww-scene-field[data-scene="4"] .ww-scene-atlas{top:-100%}
 .ww-scene-caption{position:absolute;top:12px;left:12px;background:#fffaf0f0;color:#244940;padding:7px 11px;border-radius:10px;line-height:1.2;box-shadow:0 2px 9px #1b2d2629}
-.ww-scene-caption b,.ww-scene-caption small{display:block}.ww-scene-caption small{margin-top:3px;font-size:11px;color:#476258}
+.ww-scene-caption b{display:block}
 .ww-scene-traveler{position:absolute;width:clamp(25px,7%,52px);left:27%;bottom:8%;filter:drop-shadow(0 1px 1px #233e3755);animation:ww-scene-walk 1.05s ease-out both}
 @keyframes ww-scene-arrive{from{opacity:.55}to{opacity:1}}
 @keyframes ww-scene-walk{from{transform:translateX(-165%) translateY(12%)}to{transform:translateX(0) translateY(0)}}
@@ -120,7 +120,6 @@
 /* An editorial guide panel, with one quiet color accent per destination. */
 .ww-quick-start .ww-journey-story{--story-ink:#28616a;--story-paper:#f4f9f7;--story-stroke:#d8e8e3;position:relative;align-self:start;min-width:0;box-sizing:border-box;padding:clamp(18px,2.5vw,30px);border:1px solid var(--story-stroke);border-radius:18px;background:linear-gradient(145deg,var(--story-paper),#fff 88%);color:#263b36}
 .ww-journey-story .ww-story-eyebrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;color:var(--story-ink);font-size:.79rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase;margin:0 0 10px}
-.ww-story-eyebrow span{border:1px solid var(--story-stroke);border-radius:999px;background:#fff;padding:3px 8px;letter-spacing:normal;text-transform:none}
 .ww-journey-story h2{font-size:clamp(1.25rem,2.15vw,1.65rem);line-height:1.18;letter-spacing:-.024em;margin:0 0 10px}
 .ww-journey-story .ww-story-intro{margin:0;line-height:1.55;color:#41544c}
 .ww-journey-story .ww-landing-steps{display:grid;gap:9px;margin:18px 0;padding:14px 0 0;border-top:1px solid var(--story-stroke);list-style:none}
@@ -208,8 +207,21 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 
 /* Give the places on the map a practical second label without crowding the artwork. */
 .ww-quick-start .ww-journey-stops{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:5px 8px;margin-top:9px}
-.ww-quick-start .ww-journey-stops button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:44px;padding:4px 3px;text-align:center;font-size:clamp(.75rem,1.15vw,.9rem);line-height:1.24;overflow-wrap:anywhere}
+.ww-quick-start .ww-journey-stops button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:4px 3px;text-align:center;font-size:clamp(.75rem,1.15vw,.9rem);line-height:1.24;overflow-wrap:anywhere}
 .ww-journey-stops button small{color:#4d6961;font-size:.78rem;font-weight:550;line-height:1.15}
 .ww-quick-start .ww-guide-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:9px}
 .ww-quick-start .ww-guide-section .ww-small+.ww-small{margin-top:8px}
 @media(max-width:600px){.ww-quick-start .ww-journey-stops{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 5px}}
+
+.ww-first-trip-guide{margin:0 0 22px;padding:clamp(16px,3vw,30px);border:1px solid #d1dfd3;border-radius:20px;background:#edf3ea;color:var(--ww-dark)}
+.ww-first-trip-guide>h2{margin:0 0 .85rem;font-size:clamp(20px,3vw,29px);line-height:1.2;letter-spacing:-.025em;font-weight:750}
+.ww-first-trip-guide ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem}
+.ww-first-trip-guide li{display:flex;align-items:flex-start;gap:.55rem;padding:.75rem;border:1px solid #dbe4d8;border-radius:12px;background:#fffdf7;min-width:0}
+.ww-first-trip-guide li>span{color:#45665d;font-size:.73rem;font-weight:750;padding-top:.16rem;flex:none}
+.ww-first-trip-guide h3{margin:0 0 .3rem;font-size:1rem;line-height:1.35;font-weight:730}
+.ww-first-trip-guide li p{margin:0;color:#456258;font-size:.9rem;line-height:1.55}
+.ww-first-trip-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem 1rem;margin-top:.85rem}
+.ww-first-trip-actions a{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;color:#245c53;font-size:.9rem;font-weight:730;text-decoration:underline;text-underline-offset:.18em}
+.ww-first-trip-actions a:first-child{padding:.5rem .85rem;background:#246763;color:#fff;border-radius:999px;text-decoration:none}
+.ww-first-trip-actions a:first-child:hover{background:#184c49}
+@media(max-width:735px){.ww-first-trip-guide ol{grid-template-columns:minmax(0,1fr)}}

@@ -15,7 +15,7 @@ const guides=[
  {id:'events',label:'Events',title:'See what’s on that day',to:'/events',action:'Open Events',example:'Example: see what’s on near you on the 14th',steps:['Find a city and choose Set travel city.','Pick a date in the calendar. The activity list follows that date.','Open Details to check the organiser’s time and price. Save an event to Favorites. To schedule it, open your plan in My Trip, choose a listed date, then select Add to day under Saved events.']},
  {id:'weather',label:'Weather',title:'Check what to wear',to:'/weather',action:'Open Weather',example:'Example: check whether you’ll need a rain jacket',steps:['Search for your city, or choose Current location.','Look at today or the next seven days.','Scroll to Dress and pack for suggestions.']},
  {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Example: compare your local time with another city',steps:['Add a city in My city clocks.','Pick a city to see its time and whether it’s day or night.','Keep your own clock favourites. They don’t change your trip city.']},
- {id:'currency',label:'Currency',title:'Compare exchange rates',to:'/currency',action:'Open Currency converter',example:'Example: see what 1,000 Russian rubles (RUB) is worth in Australian dollars (AUD)',steps:['Enter the amount you want to convert.','Open From or To and search by country, currency name or code. Choose a currency from each list.','Check the estimate and when the rate was updated. Your bank or exchange counter may charge fees.'],tip:'Coin Cove gives you an estimate. It does not exchange money or change your My Trip budget.'},
+ {id:'currency',label:'Currency',title:'Compare exchange rates',to:'/currency',action:'Open Currency converter',example:'Example: see what 1,000 Russian rubles (RUB) is worth in Australian dollars (AUD)',steps:['Enter the amount you want to convert.','Open From or To and search by country, currency name or code. Choose a currency from each list.','Check the estimate and when the rate was updated. Your bank or exchange counter may charge fees.'],tip:'The currency converter gives you an estimate. It does not exchange money or change your My Trip budget.'},
  {id:'budget',label:'My Trip',title:'Build your plan and log what you spend',to:'/trip',action:'Open My Trip',example:'Example: plan a weekend and record what lunch cost',steps:['In Trips, choose Make a trip. Enter a destination, choose dates or use Custom dates. Leaving from is optional.','Pick Free / no spending planned, Decide later, or set an amount. Review the plan, then choose Save to My Trip.','Find saved places and events in Favorites. Pick a day in your plan when you’re ready to add a stop.','In Spending, record what you actually paid. Tap a date to see its entries. Totals stay separate by currency.'],tip:'Plans and expenses stay in this browser until you choose to back them up. Signing in alone does not move or update a trip.'},
  {id:'pip',label:'Pip',title:'Make a trip with Pip, one question at a time',to:'/trip/pip/preview',action:'See a sample plan',example:'Example: make a free two-day plan, then review it',steps:['In My Trip → Trips, choose Ask Pip to plan. Skip your departure city if it doesn’t apply.','Answer one question at a time: destination, start date, trip length and budget. Choose Custom dates or a free trip if that suits you.','Review the draft and choose Save to My Trip only when it’s ready. You can edit it later in Trips.'],tip:'You can plan without Pip: use Make a trip in My Trip. The sample below is only an example and doesn’t send an AI request.'}
 ];
@@ -37,26 +37,26 @@ function GuideIllustration({id}: {id: string}){
 
 
 const stations=[
- {tool:'weather',short:'Cloudwatch Isle',name:'Check the weather',story:'Check the forecast for your area before heading out.',quickSteps:['Search a city or use your location.','See today or the next seven days.','Open Dress and pack for suggestions.']},
- {tool:'sights',short:'Willowmere',name:'Explore what’s nearby',story:'Find places to eat and stay, sights to visit, supermarkets and transport on one map.',quickSteps:['Search a city or use your location.','Pick a category. For food, choose a cuisine.','Get directions or save a place to Favorites.']},
- {tool:'events',short:'Lantern Bay',name:'Find an event',story:'Pick a date to see what’s on.',quickSteps:['Set your travel city.','Choose a day on the calendar.','Open Details for times and tickets. Save to Favorites.']},
- {tool:'budget',short:'Wisteria Cove',name:'Plan in My Trip',story:'Make a trip yourself or let Pip ask one question at a time.',quickSteps:['Review your dates, then save your plan to Trips.','Keep places in Favorites and record payments in Spending.','Finish the trip to keep it in your travel history.']},
- {tool:'currency',short:'Coin Cove',name:'Check exchange rates',story:'Stop by the island exchange booth to see what your travel money is worth.',quickSteps:['Enter an amount.','Pick the currency you have and the one you need.','Check the estimate before exchanging money.']}
+ {tool:'weather',name:'Check the weather',story:'Check the forecast for your area before heading out.',quickSteps:['Search a city or use your location.','See today or the next seven days.','Open Dress and pack for suggestions.']},
+ {tool:'sights',name:'Explore what’s nearby',story:'Find places to eat and stay, sights to visit, supermarkets and transport on one map.',quickSteps:['Search a city or use your location.','Pick a category. For food, choose a cuisine.','Get directions or save a place to Favorites.']},
+ {tool:'events',name:'Find an event',story:'Pick a date to see what’s on.',quickSteps:['Set your travel city.','Choose a day on the calendar.','Open Details for times and tickets. Save to Favorites.']},
+ {tool:'budget',name:'Plan in My Trip',story:'Make a trip yourself or let Pip ask one question at a time.',quickSteps:['Review your dates, then save your plan to Trips.','Keep places in Favorites and record payments in Spending.','Finish the trip to keep it in your travel history.']},
+ {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Pick the currency you have and the one you need.','Check the estimate before exchanging money.']}
 ];
 
 const sceneArt: {position: string; alt: string; src?: string}[]=[
  {position:'left top',alt:'A windy island lookout, clouds, birds and a weather station'},
- {position:'center',src:'/guide/willowmere-explore.webp',alt:'Willowmere village under a willow tree with a map stand, market, inn and railway stop'},
+ {position:'center',src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop'},
  {position:'left bottom',alt:'Lanterns and a music stage at an evening market'},
  {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'},
  {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
 ];
-function JourneyScene({stop,label,name}: {stop: number; label: string; name: string}){
+function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
- return <figure className="ww-big-scene" aria-label={label+' island'}>
+ return <figure className="ww-big-scene" aria-label={label+' illustration'}>
   <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1} style={({'--scene-position':art.position} as CSSProperties)}>
    <img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>
-   <div className="ww-scene-caption"><b>{label}</b><small>{name}</small></div>
+   <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
    <span className="ww-scene-traveler" aria-hidden="true"><img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/></span>
   </div>
  </figure>;
@@ -99,7 +99,7 @@ function WalkingTraveler({back}: {back: boolean}){
  </svg>;
 }
 
-function TrailOverview({stage,visited,onCoinCove}: {stage: TrailStage; visited: number[]; onCoinCove: () => void}){
+function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: number[]; onCurrency: () => void}){
  const from=points[stage.at+1];
  const moving=stage.phase==='walking';
  const traveler=React.useRef<HTMLDivElement>(null);
@@ -138,8 +138,8 @@ function TrailOverview({stage,visited,onCoinCove}: {stage: TrailStage; visited: 
    <div className="ww-hiker-shadow"/>
    {moving?<WalkingTraveler back={stage.to<stage.at}/>:<img src="/guide/traveler.png" alt="" draggable={false}/>}
   </div>
-  {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Coin Cove: currency guide" onClick={onCoinCove}>
-   <span aria-hidden="true">Coin Cove</span>
+  {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Open the Currency stop" onClick={onCurrency}>
+   <span aria-hidden="true">Currency</span>
   </button>}
  </div>;
 }
@@ -188,28 +188,37 @@ export default function Help(){
  },[stage]);
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
   <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
-   <p>Save places and events you like, build a day-by-day plan in My Trip, and keep track of what you actually spend.</p>
+   <p>Build a daily itinerary from saved places, or start with just a destination.</p>
   </div></header>
+  <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
+   <h2 id="ww-first-trip-guide-title">How it works</h2>
+   <ol>
+    <li><span aria-hidden="true">01</span><div><h3>Save places</h3><p>In Explore, choose Save to keep a place for later, or Add to trip to put it on a day.</p></div></li>
+    <li><span aria-hidden="true">02</span><div><h3>Plan each day</h3><p>Start with a city and a date. Add your own stops or ask Pip for suggestions.</p></div></li>
+    <li><span aria-hidden="true">03</span><div><h3>Track your trip</h3><p>Open your daily map. Add expenses and notes as you go.</p></div></li>
+   </ol>
+   <div className="ww-first-trip-actions"><Link to="/trip#trip-starter">Make a trip <span aria-hidden="true">→</span></Link><Link to="/trip/pip/preview">Open the Sydney example</Link></div>
+  </section>
   <section className="ww-journey" aria-label="The island trail">
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
-     <TrailOverview stage={stage} visited={visited} onCoinCove={()=>goTo(4)}/>
-     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide!.label} name={station.short}/></div>}
+     <TrailOverview stage={stage} visited={visited} onCurrency={()=>goTo(4)}/>
+     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide!.label}/></div>}
     </div>
-    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-label={s.short} aria-describedby={'guide-stop-'+s.tool} aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}><span className="ww-stop-name">{s.short}</span><small id={'guide-stop-'+s.tool}>{guides.find(g=>g.id===s.tool)?.label}</small></button>)}</nav>
+    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
    </div>
    <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
     {stage.phase==='dock'&&<div className="ww-dock-entry">
      <p className="ww-story-eyebrow">The island trail</p>
      <h2>Start at the dock</h2>
-     <p className="ww-story-intro">Follow the traveler for a short tour, or pick any island to go straight to its tool. Coin Cove is optional.</p>
+     <p className="ww-story-intro">Follow the traveler for a short tour, or choose a tool to jump straight to it. Currency is optional.</p>
      <button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
     {landed&&<>
      <div className="ww-story-content">
-     <p className="ww-story-eyebrow">{station.short}{station.tool!=='sights'&&<> <span>{stationGuide!.label}</span></>}</p>
+     <p className="ww-story-eyebrow">{stationGuide!.label}</p>
      <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
      {station.tool==='weather'&&!localCity&&<div className="ww-story-locate"><button type="button" onClick={lookUpLocalCity} disabled={locationStatus==='Finding your city…'}>Use my location</button>{locationStatus&&<p role="status">{locationStatus}</p>}</div>}
      <ol className="ww-landing-steps">{(tripSyncEnabled&&station.tool==='budget'?station.quickSteps.slice(0,2):station.quickSteps).map(step=><li key={step}>{step}</li>)}
@@ -217,7 +226,7 @@ export default function Help(){
      </ol>
      <div className="ww-journey-links"><Link to={stationGuide!.to}>{stationGuide!.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      </div>
-     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>{stop===3?'Visit Coin Cove':'Next stop'}</button></div>
+     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>{stop===3?'Go to Currency':'Next stop'}</button></div>
     </>}
    </div></div>
   </section>

@@ -2,7 +2,7 @@ import ServiceNotice from './ServiceNotice';
 import React,{useEffect,useRef,useState} from 'react';
 import {doc,getDocFromServer,getFirestore,runTransaction,serverTimestamp} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
-import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup} from '../../utils/deviceBackup.mjs';
+import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../../utils/deviceBackup.mjs';
 type BackupRecord={schema:1; revision:number; payload:string; updatedAt:{toDate:()=>Date}};
 type Mode='upload'|'restore'|'copy-trips'|'delete'|'import';
 type Props={uid:string; disabled:boolean};
@@ -16,13 +16,20 @@ function readRecord(d:unknown):BackupRecord|null{
 function version(d:BackupRecord|null){return d?JSON.stringify([d.revision,d.updatedAt.toDate().valueOf(),d.payload]):'';}
 export default function DeviceBackup({uid,disabled}:Props){
  const [cloud,setCloud]=useState<BackupRecord|null|undefined>(undefined),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState<Mode|null>(null);
- const [exported,setExported]=useState(''),[file,setFile]=useState<File|null>(null);
- const [loadFailed,setLoadFailed]=useState(false),[attempt,setAttempt]=useState(0);
+ const [exported,setExported]=useState(''),[file,setFile]=useState<File|null>(null),[fileReview,setFileReview]=useState<{file:File;raw?:string}|null>(null);
+ const [loadFailed,setLoadFailed]=useState(false),[attempt,setAttempt]=useState(0),[refreshing,setRefreshing]=useState(false);
  const confirmTitle=useRef<HTMLHeadingElement>(null),returnTo=useRef<HTMLElement|null>(null);
  useEffect(()=>{
   if(mode)confirmTitle.current?.focus();
   else if(returnTo.current){returnTo.current.focus({preventScroll:true});returnTo.current=null;}
  },[mode]);
+ useEffect(()=>{
+  let active=true;
+  if(!file)return;
+  if(file.size>700000)setFileReview({file});
+  else file.text().then(raw=>{if(active)setFileReview({file,raw});}).catch(()=>{if(active)setFileReview({file});});
+  return()=>{active=false;};
+ },[file]);
  function choose(next:Mode){
   returnTo.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
   setNotice('');setMode(next);
@@ -31,11 +38,16 @@ export default function DeviceBackup({uid,disabled}:Props){
  const load=async()=>readRecord((await getDocFromServer(refFor(uid))).data());
  useEffect(()=>{
   let active=true;
-  load().then(record=>{if(active){setCloud(record);setLoadFailed(false);}}).catch(()=>{if(active)setLoadFailed(true);});
+  load().then(record=>{if(active){setCloud(record);setLoadFailed(false);}}).catch(()=>{if(active)setLoadFailed(true);})
+   .finally(()=>{if(active)setRefreshing(false);});
   return()=>{active=false;};
  // Remounted when the verified account changes.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[uid,attempt]);
+ function refreshBackup(){
+  if(refreshing||busy||mode||disabled)return;
+  setRefreshing(true);setLoadFailed(false);setNotice('');setAttempt(n=>n+1);
+ }
  function exportLocal(){
   try{
    const raw=encodeDeviceBackup(readDeviceBackup(localStorage));
@@ -68,6 +80,10 @@ export default function DeviceBackup({uid,disabled}:Props){
      setNotice(copied?copied+' missing trip'+(copied===1?'':'s')+' copied to this device. Existing trips were not changed.':'No missing trips to copy. Existing trips were not changed.');
      return;
     }
+    if(!review||reviewDeviceReplacement(localStorage,source).snapshot!==review.snapshot){
+     setNotice('A copy changed since this review. Open the comparison again before restoring. Nothing was changed.');
+     return;
+    }
     const safe=parseDeviceBackup(source);
     const conflicts=Object.entries(safe.entries).some(([key,value])=>{const local=localStorage.getItem(key);return local!==null&&local!==value;});
     if(conflicts&&exported!==encodeDeviceBackup(readDeviceBackup(localStorage))){
@@ -85,32 +101,41 @@ export default function DeviceBackup({uid,disabled}:Props){
     if(mode==='delete')tx.delete(ref);
     else if(payload!==undefined)tx.set(ref,{schema:1,revision:(latest?.revision??0)+1,payload,updatedAt:serverTimestamp()});
    });
-   try{setCloud(await load());}catch{setCloud(undefined);}
+   try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
    setNotice(mode==='delete'?'Cloud backup deleted. Your data on this device was not deleted.':'Cloud backup saved. Your local copy stays on this device.');
   }catch(e){
    const message=e instanceof Error?e.message:'';
-   if(message.startsWith('The cloud copy changed'))try{setCloud(await load());}catch{setCloud(undefined);}
+   if(message.startsWith('The cloud copy changed'))try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
    setNotice(/^(?:The cloud copy changed|This backup is too large|A saved record|Could not restore|Restoring on this device|Not enough room)/.test(message)?message:'Could not finish the cloud backup action. Your local data has not been cleared.');
   }finally{setMode(null);setFile(null);setBusy(false);}
  }
- const off=disabled||busy;
+ const off=disabled||busy||refreshing;
+ const cloudOff=off||loadFailed;
+ const readingImport=mode==='import'&&!!file&&fileReview?.file!==file;
+ const reviewSource=mode==='restore'?cloud?.payload:mode==='import'&&file&&fileReview?.file===file?fileReview.raw:undefined;
+ let review:null|ReturnType<typeof reviewDeviceReplacement>=null;
+ let reviewFailed=mode==='import'&&!!file&&fileReview?.file===file&&!fileReview.raw;
+ if(reviewSource)try{review=reviewDeviceReplacement(localStorage,reviewSource);}catch{reviewFailed=true;}
  return <section aria-label="WanderWhiz cloud backup" className="ww-device-backup">
   <div className="ww-device-backup-heading">
    <div><h3>Move trips with a backup</h3><p>A backup is a snapshot, not automatic sync. Nothing uploads until you confirm.</p></div>
    {cloud!==undefined&&<p className="ww-device-backup-stamp">{cloud?'Last backed up: '+cloud.updatedAt.toDate().toLocaleString():'No cloud backup yet'}</p>}
   </div>
-  {loadFailed&&<ServiceNotice kind="unavailable" compact title="Cloud backup is not available." message="Your data is still on this device." onRetry={()=>{setLoadFailed(false);setAttempt(n=>n+1);}}/>}
-  {!loadFailed&&cloud===undefined&&<p className="ww-small" role="status">Checking your cloud backup…</p>}
+  {loadFailed&&<ServiceNotice kind="unavailable" compact title="Cloud backup is not available." message="Your data is still on this device." onRetry={refreshBackup}/>}
+  {!loadFailed&&(cloud===undefined||refreshing)&&<p className="ww-small" role="status">Checking your cloud backup…</p>}
   <div className="ww-backup-steps">
    <div className="ww-backup-step">
     <h4><span aria-hidden="true">1</span> On the device with your trips</h4>
     <p>Save a private copy of its trips, favorites, spending, budgets and progress to your account.</p>
-    <button type="button" className="ww-link-button" disabled={off||!!mode||cloud===undefined} onClick={()=>choose('upload')}>Back up this device</button>
+    <button type="button" className="ww-link-button" disabled={cloudOff||!!mode||cloud===undefined} onClick={()=>choose('upload')}>Back up this device</button>
    </div>
    <div className="ww-backup-step">
     <h4><span aria-hidden="true">2</span> On your other device</h4>
-    <p>Sign in to the same account and copy trips that aren’t there yet. Existing trips, favorites and spending stay as they are.</p>
-    <button type="button" className="ww-link-button" disabled={off||!!mode||!cloud} onClick={()=>choose('copy-trips')}>Copy missing trips</button>
+    <p>Sign in to the same account. If you backed up on another device just now, check for the latest backup first. Copying won’t update a trip that’s already here or change favorites or spending.</p>
+    <div className="ww-backup-actions">
+     <button type="button" className="ww-link-button" disabled={cloudOff||!!mode||!cloud} onClick={()=>choose('copy-trips')}>Copy missing trips</button>
+     <button type="button" className="ww-secondary" disabled={off||!!mode||!loadFailed&&cloud===undefined} onClick={refreshBackup}>Check for latest backup</button>
+    </div>
    </div>
   </div>
   <details className="ww-backup-tools">
@@ -118,15 +143,15 @@ export default function DeviceBackup({uid,disabled}:Props){
    <div className="ww-backup-tool-grid">
     {cloud&&<div>
      <h4>Cloud backup</h4>
-     <p>Restoring can replace matching data on this device. Deleting the backup affects only the cloud copy.</p>
+     <p>Restoring can replace entire saved lists on this device. To keep your local plans and only add missing trips, choose Copy missing trips. Deleting the backup affects only the cloud copy.</p>
      <div className="ww-backup-actions">
-      <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>choose('restore')}>Restore cloud backup</button>
-      <button type="button" className="ww-secondary ww-backup-danger" disabled={off||!!mode} onClick={()=>choose('delete')}>Delete cloud backup</button>
+      <button type="button" className="ww-secondary" disabled={cloudOff||!!mode} onClick={()=>choose('restore')}>Restore cloud backup</button>
+      <button type="button" className="ww-secondary ww-backup-danger" disabled={cloudOff||!!mode} onClick={()=>choose('delete')}>Delete cloud backup</button>
      </div>
     </div>}
     <div>
      <h4>Backup files</h4>
-     <p>Download a private file to keep, or import a copy you’ve saved. Imports can replace matching data on this device.</p>
+     <p>Download a private file to keep, or import a copy you’ve saved. Imports can replace entire saved lists for the data the file includes.</p>
      <div className="ww-backup-actions">
       <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={exportLocal}>Download device copy</button>
       <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>choose('import')}>Import a device copy</button>
@@ -137,12 +162,17 @@ export default function DeviceBackup({uid,disabled}:Props){
   </details>
   {mode&&<div className="ww-backup-confirm" role="group" aria-label="Confirm device backup action">
    <h4 ref={confirmTitle} tabIndex={-1}>{mode==='upload'?'Back up this device':mode==='copy-trips'?'Copy missing trips':mode==='restore'?'Restore cloud backup':mode==='import'?'Import a device copy':'Delete cloud backup'}</h4>
-   <p>{mode==='upload'?(cloud?'Replace the existing cloud backup with this device’s data? It will not remove anything from this device.':'Save this device’s WanderWhiz data to your signed-in account?'):mode==='copy-trips'?'Copy only trips that are missing on this device? Your existing trips, favorites and spending won’t change.':mode==='restore'?'Restore the cloud copy on this device? Matching records will be replaced. Other local records remain. Download a device copy first if you have local changes.':mode==='import'?'Import a WanderWhiz device copy? Matching records will be replaced. Other local records remain.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
+   <p>{mode==='upload'?(cloud?'Replace the existing cloud backup with this device’s data? It will not remove anything from this device.':'Save this device’s WanderWhiz data to your signed-in account?'):mode==='copy-trips'?'Copy only trips that are missing on this device? Your existing trips, favorites and spending won’t change.':mode==='restore'?'Restore the cloud copy on this device? For the data in this backup, entire lists can be replaced. This can remove local-only trips, favorites or expenses from those lists. Download a device copy first, or choose Copy missing trips to keep your local plans.':mode==='import'?'Import a WanderWhiz device copy? This can replace entire saved lists of the data in the file. Local-only items in those lists can be removed.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
    {mode==='upload'&&<p className="ww-small">Your copy isn’t public. <a href="/privacy" target="_blank" rel="noreferrer">Data Privacy Notice (opens in a new tab)</a></p>}
    {mode==='import'&&<label>Choose a WanderWhiz device copy <input type="file" accept="application/json,.json" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
+   {(mode==='restore'||mode==='import')&&<div className="ww-small" aria-label="Changes on this device">
+    <h5>Before and after</h5>
+    {reviewFailed?<p role="alert">Could not compare these copies safely. Nothing has been changed.</p>:review?<>{review.rows.length||review.otherEntries?<ul>{review.rows.map(row=><li key={row.label}><details><summary>{row.label}: {row.added} to add, {row.changed} to replace, {row.notInBackup} only on this device and would be removed</summary><ul>{row.changes.map(item=><li key={item.action+':'+item.id}>{item.action}: {item.label}</li>)}</ul></details></li>)}
+    {review.otherEntries>0&&<li><details><summary>{review.otherEntries} settings or progress records would change</summary><ul>{review.otherChanges.map((label,i)=><li key={i}>{label}</li>)}</ul></details></li>}</ul>:<p>No differences found in the records included in this copy.</p>}</>:<p>{mode==='import'&&!readingImport?'Choose a file to see the differences.':'Loading the comparison…'}</p>}
+   </div>}
    <div className="ww-backup-actions">
     {(mode==='restore'||mode==='import')&&<button type="button" className="ww-secondary" disabled={off} onClick={exportLocal}>Download device copy</button>}
-    <button type="button" className={mode==='delete'?'ww-secondary ww-backup-danger':'ww-link-button'} disabled={off||(mode==='import'&&!file)} onClick={apply}>Confirm {mode==='upload'?'backup':mode==='copy-trips'?'trip copy':mode}</button>
+    <button type="button" className={mode==='delete'?'ww-secondary ww-backup-danger':'ww-link-button'} disabled={off||((mode==='import'||mode==='restore')&&(!review||reviewFailed))} onClick={apply}>Confirm {mode==='upload'?'backup':mode==='copy-trips'?'trip copy':mode}</button>
     <button type="button" className="ww-secondary" disabled={off} onClick={()=>{setFile(null);setMode(null);}}>Cancel</button>
    </div>
   </div>}

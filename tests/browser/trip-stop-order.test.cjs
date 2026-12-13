@@ -35,7 +35,19 @@ test('desktop handle drags stop 3 to position 1 and updates stable map markers a
  assert.equal(await lines.count(),2);
  const before=await lines.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('d')));
  const source=button(page,'Drag '+names[2]+' to reorder');
- await source.dragTo(row(page,names[0]),{targetPosition:{x:45,y:7}});
+ // Bring both the source grip and destination row into view before the pointer goes down.
+ await schedule(page).evaluate(list=>list.scrollIntoView({block:'center',behavior:'instant'}));
+ const from=await source.boundingBox();
+ const to=await row(page,names[0]).boundingBox();
+ assert.ok(from&&to,'the drag grip and the target row are visible');
+ const start={x:from.x+from.width/2,y:from.y+from.height/2};
+ const end={x:to.x+45,y:to.y+7};
+ await page.mouse.move(start.x,start.y);
+ await page.mouse.down();
+ await page.mouse.move(start.x+12,start.y,{steps:3});
+ await page.mouse.move(end.x,end.y,{steps:15});
+ await page.mouse.move(end.x+1,end.y);
+ await page.mouse.up();
  await page.getByRole('status').filter({hasText:'Moved '+names[2]+' to stop 1 of 3.'}).waitFor();
  assert.deepEqual(await order(page),laterOrder);
  assert.match(await row(page,names[2]).innerText(),/Evening/);

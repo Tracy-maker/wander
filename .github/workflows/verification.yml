@@ -39,14 +39,16 @@ jobs:
           REACT_APP_FIREBASE_PROJECT_ID: demo-wanderwhiz-privacy
           REACT_APP_FIREBASE_APP_ID: demo-synthetic-browser-app
       - name: Verify private provider keys cannot enter browser artifacts
-        run: node scripts/verify-client-build.mjs
+        run: node scripts/verify-client-build.mts
       - name: Check client build size budgets
-        run: node scripts/client-performance-budget.mjs
+        run: node scripts/client-performance-budget.mts
       - name: Install browser tooling
         run: |
           npm install --prefix tests/browser --no-package-lock
           cd tests/browser
           npx playwright install --with-deps chromium firefox webkit
+      - name: Check TypeScript browser tests
+        run: npm run typecheck:browser
       - name: Start built application and run browser regression
         shell: bash
         env:

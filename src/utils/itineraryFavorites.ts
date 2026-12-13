@@ -1,10 +1,50 @@
 import {coordinate} from './mapData.mjs';
-import {savedItem} from './tripPlan.mjs';
+import {canPlan,savedItem} from './tripPlan.mjs';
 import type {SavedPlace,TripState} from './tripPlan.mjs';
-import type {ConfirmedPlace,ItineraryActivity,ItineraryDraft} from './pipItinerary.mjs';
+import {MAX_DAY_STOPS,MAX_TRIP_STOPS,scheduledEvent,tripDate} from './pipItinerary.mjs';
+import type {ConfirmedPlace,ItineraryActivity,ItineraryDraft,SavedItinerary} from './pipItinerary.mjs';
+import {destinationCountry,destinationSavedEvents,destinationSavedPlaces,exactDestinationCity} from './itineraryDestination.mjs';
+import {normalizeEventCity} from './eventCities.mjs';
 import {favoriteCityFromLabel} from './favoriteCities.mjs';
 
 const normalized=(value:string)=>value.normalize('NFKC').trim().toLowerCase();
+// Use only this trip's explicit destination (including a city the traveler chose for it).
+export function favoriteTripCity(plan:Pick<SavedItinerary,'id'|'destination'>,store?:Pick<Storage,'getItem'>){
+ const exact=exactDestinationCity(plan.destination);
+ if(exact)return exact;
+ try{
+  const saved=JSON.parse((store??window.sessionStorage).getItem('wander.trip.map-city.v1.'+plan.id)||'null');
+  const city=normalizeEventCity(saved?.city),country=destinationCountry(plan.destination);
+  return saved?.destination===plan.destination&&city&&(!country||country===city.country)?city:null;
+ }catch{return null;}
+}
+export function stopMatchesFavorite(stop:ItineraryActivity,place:SavedPlace){
+ if(stop.eventListing&&place.kind==='event')return stop.eventListing.id===place.id;
+ return stop.place?.id===place.id||Boolean(place.kind==='event'&&normalized(stop.category)==='event'&&normalized(stop.title)===normalized(place.name));
+}
+export function favoriteTripDay(plan:SavedItinerary,place:SavedPlace,city=favoriteTripCity(plan)){
+ const matches=place.kind==='event'?destinationSavedEvents(city,[place]):destinationSavedPlaces(city,[place]);
+ if(!matches.length||plan.days.reduce((n,day)=>n+day.items.length,0)>=MAX_TRIP_STOPS)return null;
+ const i=plan.days.findIndex((day,index)=>day.items.length<MAX_DAY_STOPS&&
+  canPlan(place,tripDate(plan.startDate,index))&&!day.items.some(stop=>stopMatchesFavorite(stop,place)));
+ return i<0?null:tripDate(plan.startDate,i);
+}
+// Recover only unambiguous old event stops. Never guess at a manually entered event with
+// no matching listing, or a stale favorite that did not cover the stop's original day.
+export function withLegacyEventDates(previous:SavedItinerary,days:SavedItinerary['days'],favorites:SavedPlace[]){
+ const recovered=new Map(previous.days.flatMap((day,index)=>day.items.flatMap(stop=>{
+  if(stop.eventListing)return [];
+  const date=tripDate(previous.startDate,index);
+  const matches=favorites.filter(place=>stopMatchesFavorite(stop,place)&&canPlan(place,date));
+  const event=matches.length===1?scheduledEvent(matches[0]):undefined;
+  return event?[[stop.id,event] as const]:[];
+ })));
+ if(!recovered.size)return days;
+ return days.map(day=>({...day,items:day.items.map(stop=>{
+  const eventListing=recovered.get(stop.id);
+  return eventListing&&!stop.eventListing?{...stop,eventListing}:stop;
+ })}));
+}
 export function favoriteMatchesPlace(row:SavedPlace,place:ConfirmedPlace){
  if(row.id===place.id)return true;
  const a=coordinate(row.latitude,row.longitude),b=coordinate(place.latitude,place.longitude);

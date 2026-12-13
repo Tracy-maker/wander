@@ -7,7 +7,7 @@ const routes = ['city-guide', 'discover', 'events', 'health', 'travel-agent', 't
 // Vercel packages only these ESM outputs. Bundling the TypeScript import graph
 // ourselves prevents the platform's TS emitter from overwriting same-basename
 // .mjs compatibility shims or losing named exports in shared utilities.
-const result = await build({
+const {metafile} = await build({
   absWorkingDir: root,
   entryPoints: Object.fromEntries(routes.map(route => [route, `server/api-handlers/${route}.mts`])),
   outdir: 'server/runtime',
@@ -19,7 +19,7 @@ const result = await build({
   metafile: true,
 });
 
-for (const [output, details] of Object.entries(result.metafile.outputs)) {
+for (const [output, details] of Object.entries(metafile.outputs)) {
   if (details.imports.some(item => !item.external || !item.path.startsWith('node:'))) {
     throw new Error(`Vercel API bundle ${output} has an unexpected runtime dependency.`);
   }

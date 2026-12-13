@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 import {DEVICE_TRIP_LIMIT,itinerariesChanged,itineraryKey,validateEditableItinerary} from './pipItinerary.mjs';
-import {STORAGE,sanitizeTrip} from './tripPlan.mjs';
-import {lifecycleKeyPrefix,normalizeTripLifecycle} from './tripLifecycle.mjs';
+import {STORAGE,sanitizeTrip,parseStoredTrip} from './tripPlan.mjs';
+import {lifecycleKeyPrefix,normalizeTripLifecycle,unlinkedNotesId} from './tripLifecycle.mjs';
 const MAX_BYTES=700_000;
 type DeviceStorage=Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>;
 export type DeviceBackup={schema:1;entries:Record<string,string>};
@@ -23,7 +23,7 @@ function clean(key:string,raw:string):string{
   }));
  }
  if(!v||typeof v!=='object'||Array.isArray(v))throw bad();
- if(key===STORAGE)return JSON.stringify(sanitizeTrip(v));
+ if(key===STORAGE)try{return JSON.stringify(parseStoredTrip(raw).trip);}catch{throw bad();}
  if(key.startsWith(lifecycleKeyPrefix))return JSON.stringify(normalizeTripLifecycle(v));
  return JSON.stringify(v);
 }
@@ -61,6 +61,10 @@ export function readDeviceBackup(storage:Pick<DeviceStorage,'length'|'key'|'getI
 export function restoreDeviceBackup(storage:DeviceStorage,backup:DeviceBackup){
  // Validate everything before touching local data, and undo completed writes if one fails.
  const safe=parseDeviceBackup(encodeDeviceBackup(backup));
+ for(const key of Object.keys(safe.entries)){
+  const raw=storage.getItem(key);
+  if(raw!==null)clean(key,raw);
+ }
  const old=new Map<string,string|null>();
  try{
   for(const [key,value] of Object.entries(safe.entries)){
@@ -91,4 +95,47 @@ export function copyMissingBackupTrips(storage:Pick<DeviceStorage,'getItem'|'set
  storage.setItem(itineraryKey,JSON.stringify([...existing,...missing]));
  if(typeof window!=='undefined')window.dispatchEvent(new Event(itinerariesChanged));
  return missing.length;
+}
+
+type RowChange={action:'Add'|'Replace'|'Remove from this device';label:string;id:string};
+type ChangeRow={label:string;added:number;changed:number;notInBackup:number;changes:RowChange[]};
+type Identified={id:string;name?:string;destination?:string};
+function compareRows(label:string,local:Identified[],incoming:Identified[]):ChangeRow{
+ const before=new Map(local.map(row=>[row.id,row]));
+ const after=new Map(incoming.map(row=>[row.id,row]));
+ const name=(row:Identified)=>row.name||row.destination||'Untitled record';
+ const add=incoming.filter(row=>!before.has(row.id));
+ const changed=incoming.filter(row=>before.has(row.id)&&JSON.stringify(before.get(row.id))!==JSON.stringify(row));
+ const gone=local.filter(row=>!after.has(row.id));
+ return {label,added:add.length,changed:changed.length,notInBackup:gone.length,
+  changes:[...add.map(row=>({action:'Add' as const,label:name(row),id:row.id})),
+   ...changed.map(row=>({action:'Replace' as const,label:name(before.get(row.id)!)===name(row)?name(row):name(before.get(row.id)!)+' → '+name(row),id:row.id})),
+   ...gone.map(row=>({action:'Remove from this device' as const,label:name(row),id:row.id}))]};
+}
+export function reviewDeviceReplacement(storage:Pick<DeviceStorage,'getItem'>,source:string){
+ const backup=parseDeviceBackup(source);
+ const rows:ChangeRow[]=[],otherChanges:string[]=[],snapshots:[string,string|null][]=[];
+ for(const [key,value] of Object.entries(backup.entries)){
+  const raw=storage.getItem(key);
+  snapshots.push([key,raw]);
+  if(raw===value)continue;
+  if(key===itineraryKey){
+   rows.push(compareRows('Trips',raw===null?[]:JSON.parse(clean(key,raw)),JSON.parse(value)));
+  }else if(key===STORAGE){
+   const before=sanitizeTrip(raw===null?null:JSON.parse(clean(key,raw))),after=sanitizeTrip(JSON.parse(value));
+   rows.push(compareRows('Favorites',before.saved,after.saved),compareRows('Expenses',before.expenses,after.expenses));
+   if(JSON.stringify(before.days)!==JSON.stringify(after.days))otherChanges.push('Saved day assignments');
+   if(before.currency!==after.currency||before.currencyManual!==after.currencyManual)otherChanges.push('Currency preference');
+   if(before.budget!==after.budget||JSON.stringify(before.budgets)!==JSON.stringify(after.budgets))otherChanges.push('Spending limits');
+  }else if(raw===null||clean(key,raw)!==value){
+   const id=key.slice(lifecycleKeyPrefix.length);
+   // Use names only from local/validated travel copies; never send them to logs.
+   const copies=JSON.parse(backup.entries[itineraryKey]??'[]') as Identified[];
+   const plan=copies.find(p=>p.id===id);
+   otherChanges.push(id===unlinkedNotesId?'Notes without a linked trip':'Trip progress, visits and notes'+(plan?.name?' for '+plan.name:''));
+  }
+ }
+ return {rows:rows.filter(r=>r.changes.length),otherEntries:otherChanges.length,otherChanges,
+  // Kept only in memory so a write cannot proceed after a different tab edits the reviewed records.
+  snapshot:JSON.stringify([source,snapshots])};
 }

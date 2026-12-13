@@ -1,11 +1,43 @@
 import React,{createContext,useContext,useState,useEffect} from 'react';
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import type { ReactNode, SetStateAction } from 'react';
 import type { SavedPlace, TripState } from '../../utils/tripPlan.mjs';
 import {FiHeart} from 'react-icons/fi';
-import {STORAGE,sanitizeTrip,emptyTrip,toggleSaved} from '../../utils/tripPlan.mjs';
+import {STORAGE,parseStoredTrip,emptyTrip,toggleSaved} from '../../utils/tripPlan.mjs';
 // Kept as literals here so the optional workspace code remains lazy-loaded.
-type TripContextValue = { trip: TripState; setTrip: Dispatch<SetStateAction<TripState>>; storageError: boolean };
-const TripContext=createContext<TripContextValue | null>(null);
-export function TripProvider({children}: {children: ReactNode}){const [trip,setTrip]=useState(()=>{try{return sanitizeTrip(JSON.parse(localStorage.getItem(STORAGE)!));}catch{return emptyTrip();}}),[storageError,setStorageError]=useState(false);useEffect(()=>{try{const next=JSON.stringify(trip);if(localStorage.getItem(STORAGE)!==next){localStorage.setItem(STORAGE,next);window.dispatchEvent(new Event('wander-device-travel-data-changed'));}setStorageError(false);}catch{setStorageError(true);}},[trip]);useEffect(()=>{const read=()=>{try{setTrip(sanitizeTrip(JSON.parse(localStorage.getItem(STORAGE)??'null')));}catch{setStorageError(true);}};const readOtherTab=(event:StorageEvent)=>{if(event.storageArea===window.localStorage&&(event.key===null||event.key===STORAGE))read();};window.addEventListener('wander-workspace-applied',read);window.addEventListener('storage',readOtherTab);return()=>{window.removeEventListener('wander-workspace-applied',read);window.removeEventListener('storage',readOtherTab);};},[]);return <TripContext.Provider value={{trip,setTrip,storageError}}>{children}</TripContext.Provider>;}
+type TripContextValue = {trip:TripState;setTrip:(next:SetStateAction<TripState>)=>boolean;persistTrip:(next:SetStateAction<TripState>)=>boolean;storageError:boolean;storageReadError:boolean};
+const TripContext=createContext<TripContextValue|null>(null);
+function start(){try{return {trip:parseStoredTrip(localStorage.getItem(STORAGE)).trip,failed:false};}catch{return {trip:emptyTrip(),failed:true};}}
+export function TripProvider({children}:{children:ReactNode}){
+ const [initial]=useState(start);
+ const [trip,setState]=useState(initial.trip);
+ const [storageError,setStorageError]=useState(initial.failed);
+ const [storageReadError,setStorageReadError]=useState(initial.failed);
+ useEffect(()=>{
+  const read=()=>{
+   try{setState(parseStoredTrip(localStorage.getItem(STORAGE)).trip);setStorageReadError(false);setStorageError(false);}
+   catch{setStorageReadError(true);setStorageError(true);}
+  };
+  const readOtherTab=(event:StorageEvent)=>{if(event.storageArea===window.localStorage&&(event.key===null||event.key===STORAGE))read();};
+  window.addEventListener('wander-workspace-applied',read);
+  window.addEventListener('storage',readOtherTab);
+  return()=>{window.removeEventListener('wander-workspace-applied',read);window.removeEventListener('storage',readOtherTab);};
+ },[]);
+ function persistTrip(value:SetStateAction<TripState>){
+  let raw:string|null,parsed:ReturnType<typeof parseStoredTrip>;
+  try{raw=localStorage.getItem(STORAGE);parsed=parseStoredTrip(raw);}
+  catch{setStorageReadError(true);setStorageError(true);return false;}
+  setStorageReadError(false);
+  // Re-read the device immediately before applying a mutation so a different tab's
+  // most recent changes are not replaced by an old rendered copy.
+  const next=typeof value==='function'?value(parsed.trip):value;
+  try{
+   const encoded=JSON.stringify({...parsed.record,...next});
+   if(raw!==encoded){localStorage.setItem(STORAGE,encoded);window.dispatchEvent(new Event('wander-device-travel-data-changed'));}
+  }catch{setStorageError(true);return false;}
+  setState(next);setStorageError(false);
+  return true;
+ }
+ return <TripContext.Provider value={{trip,setTrip:persistTrip,persistTrip,storageError,storageReadError}}>{children}</TripContext.Provider>;
+}
 export const useTrip=()=>useContext(TripContext)!;
-export function SavePlace({item}: {item?: SavedPlace | null}){const {trip,setTrip}=useTrip();if(!item)return null;const saved=trip.saved.some(x=>x.id===item.id);return <button type="button" className="ww-save-button" aria-pressed={saved} aria-label={(saved?'Unsave ':'Save ')+item.name} disabled={!saved&&trip.saved.length>=200} onClick={()=>setTrip(t=>toggleSaved(t,item))}><FiHeart aria-hidden="true" fill={saved?'currentColor':'none'}/><span>{saved?'Saved':'Save'}</span></button>;}
+export function SavePlace({item}: {item?: SavedPlace | null}){const {trip,persistTrip,storageReadError}=useTrip();if(!item)return null;const saved=trip.saved.some(x=>x.id===item.id);return <button type="button" className="ww-save-button" aria-pressed={saved} aria-label={(saved?'Unsave ':'Save ')+item.name} title={storageReadError?'Original data could not be read; changes are paused.':undefined} disabled={storageReadError||(!saved&&trip.saved.length>=200)} onClick={()=>persistTrip(current=>toggleSaved(current,item))}><FiHeart aria-hidden="true" fill={saved?'currentColor':'none'}/><span>{saved?'Saved':'Save'}</span></button>;}

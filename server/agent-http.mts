@@ -69,7 +69,7 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
    // The adapter still finishes on time if a provider never settles or ignores its signal.
    const result: AgentResult=await Promise.race([deadline,run(body,{complete:(messages,tools,signal)=>complete(messages,tools,signal,{env,...(metricsEnabled?{onAttempt}:{})}),signal:controller.signal})]);
    outcome=result.itineraryIncomplete?'draft_incomplete':result.unverified?'unverified':'ok';
-   return res.status(200).json({answer:result.answer,...(result.itinerary?{itinerary:result.itinerary}:{}),...(result.itineraryIncomplete?{itineraryIncomplete:true}:{})});
+   return res.status(200).json({answer:result.answer,...(result.itinerary?{itinerary:result.itinerary}:{}),...(result.replanOrder?{replanOrder:result.replanOrder}:{}),...(result.itineraryIncomplete?{itineraryIncomplete:true}:{})});
   }
   catch(error){
    const e=(error||{}) as HttpError,timeout=controller.signal.aborted||e.name==='TimeoutError'||e.name==='AbortError';

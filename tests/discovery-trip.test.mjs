@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {discoveryTripDays,addDiscoveryTripStop,tripDiscoveryLink,discoveryTripReturn} from '../src/utils/discoveryTrip.mjs';
+import {discoveryTripDays,discoveryTripStarter,discoveryTripActivity,addDiscoveryTripStop,tripDiscoveryLink,discoveryTripReturn} from '../src/utils/discoveryTrip.mjs';
 import {buildStarterItinerary,readItineraries,saveItinerary} from '../src/utils/pipItinerary.mjs';
 import {eventItem,placeItem} from '../src/utils/tripPlan.mjs';
 const tokyo={name:'Tokyo',country:'JP',lat:35.68,lng:139.77};
@@ -47,4 +47,31 @@ test('Trip context URLs preserve the selected day and disallow arbitrary return 
  assert.equal(discoveryTripReturn(url.searchParams),'/trip/pip/tokyo_test%3A1?date=2026-12-17');
  assert.equal(discoveryTripReturn(new URLSearchParams('trip=../../admin&date=2026-12-17')),null);
  assert.equal(discoveryTripReturn(new URLSearchParams('trip=test&date=2026-02-31')),null);
+});
+
+
+test('Explore starter trusts a named nearby city and preserves the exact stop; unnamed and distant places are not guessed',()=>{
+ const form=discoveryTripStarter({item:place,location:{...tokyo,name:'Tokyo, Japan'},returnTo:'/attractions?view=food'});
+ assert.equal(form?.destination,'Tokyo, Japan');
+ assert.equal(form?.city?.country,'JP');
+ assert.deepEqual(discoveryTripActivity(form.item).place,{id:place.id,name:place.name,latitude:35.715,longitude:139.79});
+ assert.equal(form.returnTo,'/attractions?view=food');
+ assert.equal(discoveryTripStarter({item:place,location:{...tokyo,name:'Current location'}}),null);
+ assert.equal(discoveryTripStarter({item:place,location:{...tokyo,name:'Map area'}}),null);
+ assert.equal(discoveryTripStarter({item:place,location:{...tokyo,name:'35.68, 139.77'}}),null);
+ assert.equal(discoveryTripStarter({item:place,location:melbourne}),null);
+ assert.equal(discoveryTripStarter({item:place,location:{...melbourne,name:'Tokyo'}}),null);
+ assert.equal(discoveryTripStarter({item:place,location:tokyo,returnTo:'//other.example'}).returnTo,'/attractions');
+});
+
+test('starter event handoff accepts only listed dates and keeps a coordinate-less listing off the map',()=>{
+ const event={...listed,end:'2026-12-19',listedDates:['2026-12-17','2026-12-19']};
+ assert.equal(discoveryTripStarter({item:event,location:tokyo}),null);
+ assert.equal(discoveryTripStarter({item:event,location:tokyo,eventDate:'2026-12-18'}),null);
+ const confirmed=discoveryTripStarter({item:event,location:tokyo,eventDate:'2026-12-19'});
+ assert.equal(confirmed?.eventDate,'2026-12-19');
+ const activity=discoveryTripActivity(confirmed.item);
+ assert.equal(activity.category,'Event');
+ assert.deepEqual(activity.eventListing.listedDates,['2026-12-17','2026-12-19']);
+ assert.equal(activity.place,undefined);
 });

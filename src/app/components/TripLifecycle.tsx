@@ -1,8 +1,10 @@
-import {useEffect,useId,useState} from 'react';
+import {useEffect,useId,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
+import type {ReactNode} from 'react';
+import {FiEdit2,FiFileText} from 'react-icons/fi';
 import type {EditableDay,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {
- buildTripReport,dailyNoteLimit,dailyNoteTitleLimit,lifecycleEvent,lifecycleKey,lifecycleKeyPrefix,readTripLifecycle,setStopVisited,
+ buildTripReport,dailyNoteLimit,dailyNoteTitleLimit,lifecycleEvent,lifecycleKey,lifecycleKeyPrefix,readTripLifecycle,readTripLifecycleForWrite,setStopVisited,
  setTripDayNote,setTripDayReviewed,tripStageName,writeTripLifecycle,
 } from '../../utils/tripLifecycle.mjs';
 import type {TripLifecycle as Lifecycle} from '../../utils/tripLifecycle.mjs';
@@ -29,7 +31,7 @@ export function useTripLifecycle(id:string,enabled:boolean){
  const change:Change=(next,note)=>{
   if(!enabled)return false;
   try{
-   const saved=writeTripLifecycle(id,next(readTripLifecycle(id)));
+   const saved=writeTripLifecycle(id,next(readTripLifecycleForWrite(id)));
    setLife(saved);setError('');setFeedback(note);
    window.dispatchEvent(new Event(lifecycleEvent));
    return true;
@@ -82,7 +84,7 @@ export function TripLifecyclePanel({plan,life,onStart,onFinish,onReopen,feedback
     <h4>Recorded visits</h4>
     {life.visits.length>0?<ul>{[...life.visits].sort((a,b)=>a.date.localeCompare(b.date)).map(visit=><li key={visit.id}><time>{visit.date}</time> · {visit.title}</li>)}</ul>:<p>No visits recorded.</p>}
     <h4>Daily notes</h4>
-    {life.notes.length>0?<ul>{[...life.notes].sort((a,b)=>a.date.localeCompare(b.date)).map(note=><li key={note.date}><time>{note.date}</time>{note.title&&<> · <strong>{note.title}</strong></>}{note.text&&<> · {note.text}</>}</li>)}</ul>:<p>No notes recorded.</p>}
+    {life.notes.length>0?<ol className="ww-journal-list">{[...life.notes].sort((a,b)=>b.date.localeCompare(a.date)).map(note=><li key={note.date}><JournalPost note={note}/></li>)}</ol>:<p>No notes recorded.</p>}
    </details>
    <div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={download}>Download trip summary</button>
     <Link to={'/trip?plan='+encodeURIComponent(plan.id)+'#trip-budget'}>See linked trip spending</Link></div>
@@ -91,8 +93,8 @@ export function TripLifecyclePanel({plan,life,onStart,onFinish,onReopen,feedback
  </section>;
 }
 
-export function TripDayNoteForm({date,life,change,onStatus:setStatus,onSaved,onCancel}:{
- date:string;life:Lifecycle;change:Change;onStatus:(status:string)=>void;onSaved?:()=>void;onCancel?:()=>void;
+export function TripDayNoteForm({date,life,change,onStatus:setStatus,onSaved,onCancel,allowArchived=false,compact=false}:{
+ date:string;life:Lifecycle;change:Change;onStatus:(status:string)=>void;onSaved?:()=>void;onCancel?:()=>void;allowArchived?:boolean;compact?:boolean;
 }){
  const savedNote=life.notes.find(note=>note.date===date);
  const currentNote=savedNote?.text||'',currentTitle=savedNote?.title||'';
@@ -100,50 +102,78 @@ export function TripDayNoteForm({date,life,change,onStatus:setStatus,onSaved,onC
  const [title,setTitle]=useState(currentTitle);
  const noteHelp=useId(),noteCount=useId(),titleCount=useId();
  useEffect(()=>{setDraft(currentNote);setTitle(currentTitle);},[currentNote,currentTitle]);
- return <form aria-label="Daily note" onSubmit={event=>{
+ return <form className={'ww-note-editor'+(compact?' ww-note-compact':'')} aria-label="Daily note" onSubmit={event=>{
     event.preventDefault();
     if(!draft.trim()&&!title.trim())return;
-    if(change(old=>setTripDayNote(old,{date,text:draft,title}),'')){setStatus('Day note saved.');onSaved?.();}
+    if(change(old=>setTripDayNote(old,{date,text:draft,title},{allowArchived}),'')){setStatus('Day note saved.');onSaved?.();}
     else setStatus('Could not save this change.');
    }}>
     <label>Note title (optional)<input type="text" aria-describedby={titleCount} maxLength={dailyNoteTitleLimit} value={title} onChange={event=>{setTitle(event.target.value);setStatus('');}} placeholder="e.g. A rainy afternoon"/></label>
-    <div className="ww-day-note-hint ww-small"><span id={titleCount}>{title.length} / {dailyNoteTitleLimit} characters</span></div>
-    <label>Day note (optional)<textarea aria-describedby={noteHelp+' '+noteCount} maxLength={dailyNoteLimit} value={draft} onChange={event=>{setDraft(event.target.value);setStatus('');}} rows={2}/></label>
-    <div className="ww-day-note-hint ww-small">
-     <span id={noteHelp}>A line or two about today is enough.</span>
+    {compact?<span className="sr-only" id={titleCount}>{title.length} of {dailyNoteTitleLimit} characters</span>:
+     <div className="ww-day-note-hint ww-small"><span id={titleCount}>{title.length} / {dailyNoteTitleLimit} characters</span></div>}
+    <label>Day note (optional)<textarea aria-describedby={compact?noteCount:noteHelp+' '+noteCount} maxLength={dailyNoteLimit} value={draft} onChange={event=>{setDraft(event.target.value);setStatus('');}} rows={2}/></label>
+    {!compact&&<div className="ww-day-note-hint ww-small">
+     <span id={noteHelp}>A line or two about this day is enough.</span>
      <span id={noteCount}>{draft.length} / {dailyNoteLimit} characters</span>
-    </div>
-    <div className="ww-note-actions"><button type="submit" className="ww-secondary" disabled={(!draft.trim()&&!title.trim())||(draft.trim()===currentNote&&title.trim()===currentTitle)}>Save day note</button>
-    {onCancel&&<button type="button" className="ww-secondary" onClick={onCancel}>Cancel</button>}</div>
+    </div>}
+    <div className="ww-note-actions"><button type="submit" className="ww-note-save" disabled={(!draft.trim()&&!title.trim())||(draft.trim()===currentNote&&title.trim()===currentTitle)}>Save day note</button>
+    {onCancel&&<button type="button" className="ww-secondary" onClick={onCancel}>Cancel</button>}
+    {compact&&<span className="ww-note-compact-count" id={noteCount}>{draft.length} / {dailyNoteLimit}<span className="sr-only"> characters</span></span>}</div>
    </form>;
 }
 
-export function SpendingTripNote({planId,date,editable}:{planId:string;date:string;editable:boolean}){
- const {life,change}=useTripLifecycle(planId,true);
- const [status,setStatus]=useState('');
- const [action,setAction]=useState<'edit'|'delete'|null>(null);
- if(!life)return null;
+const journalDate=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+function JournalPost({note,edit,showDate=true}:{note:Lifecycle['notes'][number];edit?:ReactNode;showDate?:boolean}){
+ const date=new Date(note.date+'T12:00:00Z');
+ return <article className="ww-journal-post">
+  {(showDate||edit)&&<div className="ww-journal-post-top">{showDate&&<time dateTime={note.date}>{Number.isNaN(date.valueOf())?note.date:journalDate.format(date)}</time>}{edit}</div>}
+  {note.title&&<h4>{note.title}</h4>}
+  {note.text&&<p>{note.text}</p>}
+ </article>;
+}
+type JournalProps={
+ date:string;life:Lifecycle;change:Change;editable:boolean;context?:ReactNode;hasMultipleContexts?:boolean;allowArchived?:boolean;compact?:boolean;
+};
+function DayJournal({date,life,change,editable,context,hasMultipleContexts,allowArchived=false,compact=false}:JournalProps){
+ const [status,setStatus]=useState(''),[editing,setEditing]=useState(false),[confirmDelete,setConfirmDelete]=useState(false);
+ const focusRef=useRef<HTMLElement|null>(null),returnFocus=useRef(false),action=useRef<HTMLButtonElement|null>(null);
  const note=life.notes.find(entry=>entry.date===date);
- const canEdit=editable&&life.stage!=='finished';
- if(!canEdit&&!note)return null;
+ const isEditing=editable&&editing;
+ useEffect(()=>{
+  if(isEditing)focusRef.current?.querySelector<HTMLElement>(confirmDelete?'[data-note-keep]':'input')?.focus({preventScroll:true});
+  else if(returnFocus.current){returnFocus.current=false;action.current?.focus({preventScroll:true});}
+ },[isEditing,confirmDelete]);
+ function closeEditor(){returnFocus.current=true;setConfirmDelete(false);setEditing(false);}
  function remove(){
-  if(change(old=>setTripDayNote(old,{date,text:'',title:''}),'')){setAction(null);setStatus('Day note deleted.');}
+  if(change(old=>setTripDayNote(old,{date,text:'',title:''},{allowArchived}),'')){closeEditor();setStatus('Day note deleted.');}
   else setStatus('Could not delete this note.');
  }
- return <section className="ww-spending-note-row" aria-label="Travel note for the selected day">
-  <h3>Travel note</h3>
-  {note&&<div className="ww-spending-note-text"><strong>{note.title||'Day note'}</strong>{note.text&&<p>{note.text}</p>}</div>}
-  {!note&&!action&&<p className="ww-small">Optional. Your note isn’t included in spending totals.</p>}
-  {canEdit&&action===null&&<div className="ww-note-actions">{note?
-   <><button type="button" className="ww-secondary" onClick={()=>{setStatus('');setAction('edit');}}>Edit note</button><button type="button" className="ww-secondary ww-note-delete" onClick={()=>{setStatus('');setAction('delete');}}>Delete note</button></>:
-   <button type="button" className="ww-secondary" onClick={()=>{setStatus('');setAction('edit');}}>Add a note</button>}</div>}
-  {canEdit&&action==='edit'&&<TripDayNoteForm date={date} life={life} change={change} onStatus={setStatus} onSaved={()=>setAction(null)} onCancel={()=>setAction(null)}/>}
-  {canEdit&&action==='delete'&&<div role="group" aria-label="Confirm note deletion"><p className="ww-small">Delete this note? Your expenses won’t change.</p><div className="ww-note-actions">
-   <button type="button" className="ww-secondary" onClick={()=>setAction(null)}>Keep note</button>
-   <button type="button" className="ww-secondary ww-note-delete" onClick={remove}>Confirm delete note</button>
+ const open=(label:string,iconOnly=false)=><button ref={action} type="button" className={'ww-journal-action'+(iconOnly?' ww-journal-edit-icon':'')} aria-label={label}
+  title={iconOnly?label:undefined} onClick={()=>{setStatus('');setEditing(true);}}>{iconOnly?<FiEdit2 aria-hidden="true" focusable="false"/>:label==='Edit note'?'Edit':label}</button>;
+ return <section ref={focusRef} className={'ww-journal'+(compact?' ww-journal-calendar':'')} aria-label="Travel note for the selected day">
+  <header className="ww-journal-header">
+   <h3><FiFileText aria-hidden="true"/> {isEditing?(note?'Edit note':'New note'):'Notes'}</h3>
+   {!note&&editable&&!isEditing&&open('Add note')}
+   {compact&&note&&editable&&!isEditing&&open('Edit note',true)}
+  </header>
+  {context&&(isEditing||hasMultipleContexts)&&<div className="ww-journal-context">{context}</div>}
+  {note&&!isEditing&&<JournalPost note={note} showDate={!compact} edit={editable&&!compact?open('Edit note'):undefined}/>}
+  {isEditing&&!confirmDelete&&<TripDayNoteForm date={date} life={life} change={change} allowArchived={allowArchived} compact={compact}
+   onStatus={setStatus} onSaved={closeEditor} onCancel={()=>{setStatus('');closeEditor();}}/>}
+  {isEditing&&note&&!confirmDelete&&<button type="button" className="ww-journal-action ww-note-delete" onClick={()=>{setStatus('');setConfirmDelete(true);}}>Delete note</button>}
+  {isEditing&&confirmDelete&&<div className="ww-journal-confirm" role="group" aria-label="Confirm note deletion">
+   <p>Delete this note? Your expenses won’t change.</p><div className="ww-note-actions">
+   <button type="button" data-note-keep className="ww-journal-action" onClick={()=>setConfirmDelete(false)}>Keep note</button>
+   <button type="button" className="ww-journal-action ww-note-delete" onClick={remove}>Confirm delete note</button>
   </div></div>}
-  {status&&<p role="status" className="ww-small">{status}</p>}
+  {!note&&!isEditing&&<p className="ww-journal-empty">{editable?'No notes for this day.':'You can add a note on this date or later.'}</p>}
+  {status&&<p role="status" className="ww-small ww-journal-status">{status}</p>}
  </section>;
+}
+
+export function SpendingTripNote({planId,...props}:Omit<JournalProps,'life'|'change'|'allowArchived'|'compact'>&{planId:string}){
+ const {life,change}=useTripLifecycle(planId,true);
+ return life?<DayJournal {...props} life={life} change={change} allowArchived compact/>:null;
 }
 
 export function TripDayReview({active,date,allowReview,showEveningPrompt,life,change}:{
@@ -153,7 +183,7 @@ export function TripDayReview({active,date,allowReview,showEveningPrompt,life,ch
  const visits=life.visits.filter(visit=>visit.date===date);
  const missingVisits=visits.filter(visit=>!active.items.some(stop=>stop.id===visit.id));
  const reviewed=life.reviewedDates.includes(date);
- return <details className="ww-trip-inline ww-trip-day-review">
+ return <div className="ww-trip-day-recap"><details className="ww-trip-inline ww-trip-day-review">
   <summary><strong>{showEveningPrompt&&!reviewed?'Where did you go today?':'Review this day'}</strong><span>{reviewed?'Reviewed · ':''}{visits.length} {visits.length===1?'visit':'visits'} recorded</span></summary>
   {!allowReview?<p>When it’s {date} or later, you can record the stops you actually visited.</p>:<>
    <fieldset>
@@ -175,14 +205,13 @@ export function TripDayReview({active,date,allowReview,showEveningPrompt,life,ch
     if(change(old=>setStopVisited(old,visit,false),''))setStatus('Visit mark removed.');else setStatus('Could not save this change.');
    }}>Remove visit mark</button></li>)}</ul></div>}
    <p className="ww-small">Only checked stops count as visited. You can still plan to visit the same place again.</p>
-   <TripDayNoteForm key={date} date={date} life={life} change={change} onStatus={setStatus}/>
    <button type="button" className="ww-secondary" onClick={()=>{
     if(change(old=>setTripDayReviewed(old,date,!reviewed),''))setStatus(reviewed?'Day review reopened.':'Day marked reviewed.');
     else setStatus('Could not save this change.');
    }}>{reviewed?'Undo day review':'Mark day reviewed'}</button>
    {status&&<p role="status" className="ww-small">{status}</p>}
   </>}
- </details>;
+ </details>{allowReview&&<DayJournal key={date} date={date} life={life} change={change} editable/>}</div>;
 }
 
 export function TripPlanList({plans,dateAt}:{
