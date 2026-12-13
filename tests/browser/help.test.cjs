@@ -51,16 +51,16 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.equal(await journey.getByText(/Melbourne/).count(),0);
   await journey.getByRole('button',{name:'Use my location'}).click();
   await journey.getByText(/Near Perth/).waitFor();
-  await journey.getByRole('img',{name:/windy island/}).waitFor();
+  await journey.getByRole('img',{name:/modern coastal lookout/}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),1);
   await journey.getByRole('button',{name:'Next stop'}).click();
   await journey.locator('.ww-scene-folding').waitFor();
   await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   await journey.getByRole('heading',{name:'Explore what’s nearby',exact:true}).waitFor();
-  await journey.getByRole('img',{name:/village under a willow tree/}).waitFor();
+  await journey.getByRole('img',{name:/modern pedestrian street/}).waitFor();
   assert.equal((await journey.locator('.ww-story-eyebrow').textContent()).trim(),'Explore');
-  await page.waitForFunction(()=>document.querySelector('img[src="/guide/willowmere-explore.webp"]')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('img[src="/guide/coast-explore.webp"]')?.naturalWidth>0);
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
   await page.getByRole('heading',{name:'Find places near you',exact:true}).waitFor();
   const topics=page.getByRole('navigation',{name:'Guide topics'});
@@ -70,7 +70,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.equal(await topics.getByRole('button',{name:'Food',exact:true}).count(),0);
   await journey.getByRole('button',{name:'Next stop'}).click();
   await journey.getByRole('heading',{name:'Find an event',exact:true}).waitFor();
-  await page.waitForFunction(()=>document.querySelector('.ww-scene-atlas')?.naturalWidth>0&&document.querySelector('.ww-scene-traveler-art')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('.ww-scene-single')?.naturalWidth>0&&document.querySelector('.ww-scene-traveler-art')?.naturalWidth>0);
   assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   await page.setViewportSize({width:1120,height:940});
   const desktopScene=await journey.locator('.ww-journey-visual').boundingBox(), desktopStory=await journey.locator('.ww-journey-story').boundingBox();
@@ -410,7 +410,7 @@ test('Currency is the optional fifth stop with its own scene and tool link',asyn
   assert.equal(await cove.locator('span').evaluate(el=>getComputedStyle(el).opacity),'0');
   await cove.click();
   await trail.getByRole('heading',{name:'Check exchange rates'}).waitFor();
-  await trail.getByRole('img',{name:/island exchange house/}).waitFor();
+  await trail.getByRole('img',{name:/modern ferry plaza exchange kiosk/}).waitFor();
   assert.equal(await stops.count(),5);
   await page.getByRole('link',{name:'Open Currency converter'}).click();
   await page.waitForURL('**/currency');

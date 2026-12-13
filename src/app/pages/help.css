@@ -57,9 +57,6 @@
 .ww-journey{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:clamp(14px,3vw,34px)}
 .ww-big-scene{margin:0}
 .ww-scene-field{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:3/2;background:#dce9d4;border-radius:18px;animation:ww-scene-arrive .32s ease-out}
-.ww-scene-atlas{display:block;width:200%;height:200%;max-width:none;object-fit:cover;object-position:var(--scene-position);position:absolute;inset:0;clip-path:inset(0)}
-.ww-scene-field[data-scene="2"] .ww-scene-atlas,.ww-scene-field[data-scene="4"] .ww-scene-atlas{left:-100%}
-.ww-scene-field[data-scene="3"] .ww-scene-atlas,.ww-scene-field[data-scene="4"] .ww-scene-atlas{top:-100%}
 .ww-scene-caption{position:absolute;top:12px;left:12px;background:#fffaf0f0;color:#244940;padding:7px 11px;border-radius:10px;line-height:1.2;box-shadow:0 2px 9px #1b2d2629}
 .ww-scene-caption b{display:block}
 .ww-scene-traveler{position:absolute;width:clamp(25px,7%,52px);left:27%;bottom:8%;filter:drop-shadow(0 1px 1px #233e3755);animation:ww-scene-walk 1.05s ease-out both}
@@ -225,34 +222,3 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-first-trip-actions a:first-child{padding:.5rem .85rem;background:#246763;color:#fff;border-radius:999px;text-decoration:none}
 .ww-first-trip-actions a:first-child:hover{background:#184c49}
 @media(max-width:735px){.ww-first-trip-guide ol{grid-template-columns:minmax(0,1fr)}}
-
-/* Ground-anchored painted characters sit behind the original traveler. */
-.ww-scene-people{position:absolute;inset:0;pointer-events:none;isolation:isolate}
-.ww-scene-person{
- position:absolute;
- aspect-ratio:1;
- transform:translateX(-50%);
- background:url('/guide/island-townspeople.webp') no-repeat;
- background-size:400% 300%;
- filter:drop-shadow(0 1px 1px #2b312955);
-}
-.ww-scene-neighbours{
- position:absolute;
- width:calc(var(--neighbours-width,16%) * 1.2);
- z-index:var(--neighbours-depth);
- aspect-ratio:1;
- left:var(--neighbours-left);
- bottom:var(--neighbours-bottom);
- transform:translateX(-50%);
- background-image:url('/guide/island-neighbours.webp');
- background-repeat:no-repeat;
- background-size:300% 200%;
- background-position:var(--neighbours-cell);
- pointer-events:none;
- filter:drop-shadow(0 1px 1px #2b31294f);
-}
-.ww-scene-field[data-scene="1"]{--neighbours-depth:77;--neighbours-left:62%;--neighbours-bottom:23%;--neighbours-width:16%;--neighbours-cell:0% 0%}
-.ww-scene-field[data-scene="2"]{--neighbours-depth:75;--neighbours-left:54%;--neighbours-bottom:25%;--neighbours-width:17%;--neighbours-cell:50% 0%}
-.ww-scene-field[data-scene="3"]{--neighbours-depth:80;--neighbours-left:54%;--neighbours-bottom:20%;--neighbours-width:17%;--neighbours-cell:100% 0%}
-.ww-scene-field[data-scene="4"]{--neighbours-depth:75;--neighbours-left:57%;--neighbours-bottom:25%;--neighbours-width:19%;--neighbours-cell:0% 100%}
-.ww-scene-field[data-scene="5"]{--neighbours-depth:71;--neighbours-left:69%;--neighbours-bottom:29%;--neighbours-width:17%;--neighbours-cell:50% 100%}

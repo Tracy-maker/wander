@@ -44,32 +44,18 @@ const stations=[
  {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Pick the currency you have and the one you need.','Check the estimate before exchanging money.']}
 ];
 
-const sceneArt: {position: string; alt: string; src?: string}[]=[
- {position:'left top',alt:'A weather station worker, two walkers and a pigeon on a windy island lookout'},
- {position:'center',src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a market vendor, shoppers, a shop cat and a railway stop'},
- {position:'left bottom',alt:'A crowd between the stalls and stage at a lantern-lit evening market, with a little bird nearby'},
- {position:'right bottom',alt:'A couple walking their dog and two visitors beside a quiet coastal cottage'},
- {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A shopkeeper, two customers and a parrot at the island exchange house'}
-];
-// Ground anchors in scene percentages: sprite, x, feet y, width.
-// Match scale to the painted path: the crowd gets smaller towards the horizon.
-const sceneCrowds: ReadonlyArray<ReadonlyArray<readonly [number, number, number, number]>>=[
- [[0,51,83,21],[1,75,68,13]],
- [[3,65,76,17],[4,84,85,21],[2,75,60,11]],
- [[8,72,54,11],[6,46,48,8],[7,52,49,8],[9,59,51,9],
-  [10,64,54,10],[11,79,62,13],[2,67,65,15],[5,85,73,19]],
- [[7,46,80,20],[9,71,69,13]],
- [[10,54,79,19],[11,78,87,21]]
+const sceneArt=[
+ {src:'/guide/coast-weather.webp',alt:'Walkers and a weather technician’s pavilion on a modern coastal lookout'},
+ {src:'/guide/coast-explore.webp',alt:'Shoppers, café staff and a shop cat on a modern pedestrian street'},
+ {src:'/guide/coast-events.webp',alt:'Visitors gather on the plaza at a modern night market and music stage'},
+ {src:'/guide/coast-trip.webp',alt:'Friends check their itinerary and a couple walk their dog along a coastal promenade'},
+ {src:'/guide/coast-currency.webp',alt:'A clerk and travelers with a suitcase at a modern ferry plaza exchange kiosk'}
 ];
 function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
-  <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1} style={({'--scene-position':art.position} as CSSProperties)}>
-   <img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>
-   <div className="ww-scene-people" aria-hidden="true">
-    <span className="ww-scene-neighbours"/>
-    {sceneCrowds[stop].map(([sprite,x,feet,width])=><span key={sprite} className="ww-scene-person" style={({left:x+'%',bottom:(100-feet)+'%',width:width+'%',zIndex:feet,backgroundPosition:(sprite%4)*100/3+'% '+Math.floor(sprite/4)*50+'%'} as CSSProperties)}/>)}
-   </div>
+  <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1}>
+   <img className="ww-scene-single" src={art.src} alt={art.alt} decoding="async"/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
    <span className="ww-scene-traveler" aria-hidden="true"><img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/></span>
   </div>
