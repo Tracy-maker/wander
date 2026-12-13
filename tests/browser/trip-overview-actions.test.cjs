@@ -154,7 +154,7 @@ test('first-time and returning planners can move between journeys without replac
  const firstUrl=p.url();
  await p.getByText('From: Ho Chi Minh City',{exact:true}).waitFor();
  const savedNotice=p.getByRole('status').filter({hasText:'Trip saved'});
- await savedNotice.getByText('Find it any time in My Trip → Trips.',{exact:true}).waitFor();
+ await savedNotice.getByText(/Find it any time in My Trip → Trips.*Choose a day and use Add stop/).waitFor();
  const backToTrips=p.getByRole('link',{name:'Go to My Trip',exact:true});
  assert.equal(await backToTrips.getAttribute('href'),'/trip#trip-plans');
  await p.emulateMedia({reducedMotion:'reduce'});
