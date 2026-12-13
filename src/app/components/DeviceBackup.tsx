@@ -118,7 +118,7 @@ export default function DeviceBackup({uid,disabled}:Props){
    <div className="ww-backup-tool-grid">
     {cloud&&<div>
      <h4>Cloud backup</h4>
-     <p>Restoring can replace matching data on this device. Deleting the backup affects only the cloud copy.</p>
+     <p>Restoring can replace entire saved lists on this device. To keep your local plans and only add missing trips, choose Copy missing trips. Deleting the backup affects only the cloud copy.</p>
      <div className="ww-backup-actions">
       <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>choose('restore')}>Restore cloud backup</button>
       <button type="button" className="ww-secondary ww-backup-danger" disabled={off||!!mode} onClick={()=>choose('delete')}>Delete cloud backup</button>
@@ -126,7 +126,7 @@ export default function DeviceBackup({uid,disabled}:Props){
     </div>}
     <div>
      <h4>Backup files</h4>
-     <p>Download a private file to keep, or import a copy you’ve saved. Imports can replace matching data on this device.</p>
+     <p>Download a private file to keep, or import a copy you’ve saved. Imports can replace entire saved lists for the data the file includes.</p>
      <div className="ww-backup-actions">
       <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={exportLocal}>Download device copy</button>
       <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>choose('import')}>Import a device copy</button>
@@ -137,7 +137,7 @@ export default function DeviceBackup({uid,disabled}:Props){
   </details>
   {mode&&<div className="ww-backup-confirm" role="group" aria-label="Confirm device backup action">
    <h4 ref={confirmTitle} tabIndex={-1}>{mode==='upload'?'Back up this device':mode==='copy-trips'?'Copy missing trips':mode==='restore'?'Restore cloud backup':mode==='import'?'Import a device copy':'Delete cloud backup'}</h4>
-   <p>{mode==='upload'?(cloud?'Replace the existing cloud backup with this device’s data? It will not remove anything from this device.':'Save this device’s WanderWhiz data to your signed-in account?'):mode==='copy-trips'?'Copy only trips that are missing on this device? Your existing trips, favorites and spending won’t change.':mode==='restore'?'Restore the cloud copy on this device? Matching records will be replaced. Other local records remain. Download a device copy first if you have local changes.':mode==='import'?'Import a WanderWhiz device copy? Matching records will be replaced. Other local records remain.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
+   <p>{mode==='upload'?(cloud?'Replace the existing cloud backup with this device’s data? It will not remove anything from this device.':'Save this device’s WanderWhiz data to your signed-in account?'):mode==='copy-trips'?'Copy only trips that are missing on this device? Your existing trips, favorites and spending won’t change.':mode==='restore'?'Restore the cloud copy on this device? For the data in this backup, entire lists can be replaced. This can remove local-only trips, favorites or expenses from those lists. Download a device copy first, or choose Copy missing trips to keep your local plans.':mode==='import'?'Import a WanderWhiz device copy? This can replace entire saved lists of the data in the file. Local-only items in those lists can be removed.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
    {mode==='upload'&&<p className="ww-small">Your copy isn’t public. <a href="/privacy" target="_blank" rel="noreferrer">Data Privacy Notice (opens in a new tab)</a></p>}
    {mode==='import'&&<label>Choose a WanderWhiz device copy <input type="file" accept="application/json,.json" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
    <div className="ww-backup-actions">

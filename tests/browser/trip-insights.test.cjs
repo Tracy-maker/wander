@@ -91,3 +91,25 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  assert.deepEqual(await readExpenses(),afterOffline);
  assert.deepEqual(errors,[]);
 });
+
+test('unreadable local favorites and spending stay untouched on reload',async t=>{
+ const executablePath=process.env.WANDER_TEST_CHROMIUM;
+ const browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{})});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:375,height:812}});
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.addInitScript(()=>{
+  if(sessionStorage.getItem('damaged-record-fixture'))return;
+  sessionStorage.setItem('damaged-record-fixture','1');
+  localStorage.setItem('wanderwhiz.trip.v1','{"saved":[');
+ });
+ const verify=async()=>{
+  await page.getByRole('alert').filter({hasText:'The original copy has been kept'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Add expense',exact:true}).isEnabled(),false);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('wanderwhiz.trip.v1')),'{"saved":[');
+ };
+ await page.goto(base+'/trip#trip-spending');
+ await verify();
+ await page.reload();
+ await verify();
+});
