@@ -94,7 +94,7 @@ test('planning Osaka from Melbourne uses the selected trip currency and the cale
   ]));
  });
  await p.goto(base+'/trip?plan=osaka&spendingDate=2028-04-12#trip-budget');
- const ledger=p.getByRole('region',{name:'Spending tracker',exact:true}),money=p.getByRole('region',{name:'Trip budgets',exact:true});
+ const ledger=p.getByRole('region',{name:'Daily log',exact:true}),money=p.getByRole('region',{name:'Trip budgets',exact:true});
  await ledger.getByText('Local currency: AUD',{exact:true}).waitFor();
  await money.getByText('JPY 15,000',{exact:true}).waitFor();
  await money.getByText('JPY 35,000',{exact:true}).waitFor();

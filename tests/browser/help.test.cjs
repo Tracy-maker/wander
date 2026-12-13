@@ -130,7 +130,7 @@ test('My Trip keeps saved places, budget and Pip without the intro panel',async(
   await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Favorites',exact:true}).click();
   await page.getByRole('region',{name:'Saved places'}).waitFor();
   await sections.getByRole('link',{name:'Spending',exact:true}).click();
-  await page.getByRole('region',{name:'Spending tracker'}).waitFor();
+  await page.getByRole('region',{name:'Daily log'}).waitFor();
   await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
   await page.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
  }finally{await browser.close()}
@@ -378,7 +378,7 @@ test('My Trip opens Pip directly into planning without an extra send',async()=>{
   await pip.getByText('I can help with that Brisbane trip plan.').waitFor();
   await pip.getByRole('button',{name:'Minimise Pip'}).click();
   await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
-  await page.getByRole('region',{name:'Spending tracker'}).getByText(/all recorded expenses/).waitFor();
+  await page.getByRole('region',{name:'Daily log'}).getByText(/all recorded expenses/).waitFor();
   await page.getByText('Record what you paid, even without an itinerary.',{exact:true}).waitFor();
   assert.equal(requests,1);
  }finally{await browser.close();}

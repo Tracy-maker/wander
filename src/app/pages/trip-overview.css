@@ -133,3 +133,17 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-spending-calendar .ww-calendar-summary{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
 .ww-spending-calendar .ww-calendar-icons{max-width:100%;overflow-wrap:normal}
 @media(max-width:450px){.ww-spending-calendar .ww-calendar-summary>div{padding:8px}}
+
+.ww-daily-log-header .ww-small{margin:.3rem 0 .75rem}
+.ww-daily-log-date{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:.5rem;min-height:44px;padding:.38rem .65rem;border:1px solid #c7d7cb;border-radius:9px;color:var(--ww-dark);font-weight:750}
+.ww-daily-log-date input{width:min(11rem,100%);min-width:0;justify-self:end;padding:.35rem .45rem;border:1px solid #bfd0c4;border-radius:7px;background:#fff;color:var(--ww-dark)}
+.ww-daily-log-date-error{color:#a32b24}
+.ww-daily-log .ww-spending-day-note{margin:.9rem 0 0}
+.ww-daily-log .ww-spending-note-row{margin:0;padding:.75rem;border-color:#cfe0d0;border-radius:10px;background:#f3f8f2}
+.ww-daily-log .ww-spending-note-heading{display:block}
+.ww-daily-log .ww-spending-note-heading .ww-small{margin:.12rem 0 0}
+.ww-daily-log .ww-spending-note-context{margin:.35rem 0 .5rem}
+.ww-daily-log .ww-spending-note-row textarea{min-height:68px}
+.ww-daily-log .ww-daily-log-delete-note{font-size:.82rem;margin-top:.45rem}
+.ww-daily-log-expenses{border-top:1px solid var(--ww-line);margin-top:1.05rem;padding-top:.95rem}
+.ww-daily-log-expenses h3:first-child{font-size:1.05rem;font-weight:750;margin:0 0 .3rem}

@@ -1,7 +1,7 @@
 import {useEffect,useId,useState} from 'react';
 import {Link} from 'react-router-dom';
 import type {ReactNode} from 'react';
-import {FiFileText,FiPlus} from 'react-icons/fi';
+import {FiFileText} from 'react-icons/fi';
 import type {EditableDay,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {
  buildTripReport,dailyNoteLimit,dailyNoteTitleLimit,lifecycleEvent,lifecycleKey,lifecycleKeyPrefix,readTripLifecycle,readTripLifecycleForWrite,setStopVisited,
@@ -123,28 +123,25 @@ export function TripDayNoteForm({date,life,change,onStatus:setStatus,onSaved,onC
 export function SpendingTripNote({planId,date,editable,context}:{planId:string;date:string;editable:boolean;context:ReactNode}){
  const {life,change}=useTripLifecycle(planId,true);
  const [status,setStatus]=useState('');
- const [action,setAction]=useState<'edit'|'delete'|null>(null);
+ const [confirmDelete,setConfirmDelete]=useState(false);
  if(!life)return null;
  const note=life.notes.find(entry=>entry.date===date);
  function remove(){
-  if(change(old=>setTripDayNote(old,{date,text:'',title:''},{allowArchived:true}),'')){setAction(null);setStatus('Day note deleted.');}
+  if(change(old=>setTripDayNote(old,{date,text:'',title:''},{allowArchived:true}),'')){setConfirmDelete(false);setStatus('Day note deleted.');}
   else setStatus('Could not delete this note.');
  }
  return <section className="ww-spending-note-row" aria-label="Travel note for the selected day">
   <header className="ww-spending-note-header">
    <span className="ww-spending-note-mark"><FiFileText aria-hidden="true"/></span>
-   <div className="ww-spending-note-heading"><h3>Travel note</h3></div>
-   {editable&&action===null&&!note&&<button type="button" className="ww-secondary ww-spending-note-add" onClick={()=>{setStatus('');setAction('edit');}}><FiPlus aria-hidden="true"/>Add a note</button>}
+   <div className="ww-spending-note-heading"><h3>Travel note</h3><p className="ww-small">Optional. Notes don’t count as spending.</p></div>
   </header>
   <div className="ww-spending-note-context">{context}</div>
-  {note&&action!=='edit'&&<div className="ww-spending-note-text"><strong>{note.title||'Day note'}</strong>{note.text&&<p>{note.text}</p>}</div>}
+  {editable&&!confirmDelete&&<TripDayNoteForm date={date} life={life} change={change} allowArchived onStatus={setStatus}/>}
+  {!editable&&note&&<div className="ww-spending-note-text"><strong>{note.title||'Day note'}</strong>{note.text&&<p>{note.text}</p>}</div>}
   {!editable&&!note&&<p className="ww-small ww-spending-note-help">You can add a note on this date or later.</p>}
-  {editable&&action===null&&note&&<div className="ww-note-actions">
-   <button type="button" className="ww-secondary" onClick={()=>{setStatus('');setAction('edit');}}>Edit note</button><button type="button" className="ww-secondary ww-note-delete" onClick={()=>{setStatus('');setAction('delete');}}>Delete note</button>
-  </div>}
-  {editable&&action==='edit'&&<TripDayNoteForm date={date} life={life} change={change} allowArchived onStatus={setStatus} onSaved={()=>setAction(null)} onCancel={()=>setAction(null)}/>}
-  {editable&&action==='delete'&&<div role="group" aria-label="Confirm note deletion"><p className="ww-small">Delete this note? Your expenses won’t change.</p><div className="ww-note-actions">
-   <button type="button" className="ww-secondary" onClick={()=>setAction(null)}>Keep note</button>
+  {editable&&note&&!confirmDelete&&<button type="button" className="ww-secondary ww-note-delete ww-daily-log-delete-note" onClick={()=>{setStatus('');setConfirmDelete(true);}}>Delete note</button>}
+  {editable&&confirmDelete&&<div role="group" aria-label="Confirm note deletion"><p className="ww-small">Delete this note? Your expenses won’t change.</p><div className="ww-note-actions">
+   <button type="button" className="ww-secondary" onClick={()=>setConfirmDelete(false)}>Keep note</button>
    <button type="button" className="ww-secondary ww-note-delete" onClick={remove}>Confirm delete note</button>
   </div></div>}
   {status&&<p role="status" className="ww-small">{status}</p>}

@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import type { Expense, ExpenseCategory, TripState } from '../../utils/tripPlan.mjs';
 import {localDay,monthCells,shiftMonth,shiftDay,spendingByDay,spendingForMonth,money,dailyCategories,CATEGORY_ICONS,CATEGORIES,CURRENCIES,amountText,minorUnits,amountError,validDay} from '../../utils/tripPlan.mjs';
 import {FiFileText} from 'react-icons/fi';
@@ -31,22 +31,14 @@ const expenseStyles = `
 .ww-expense-editor-footer {display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:4px}
 .ww-spending-calendar .ww-expense-entry button.ww-expense-save {background:#314b60;color:#fff;border-color:#314b60}
 .ww-spending-calendar .ww-expense-entry button.ww-expense-save:hover {background:#243b4e}
-.ww-spending-calendar .ww-calendar-selected-day{container:spending-selected-day / inline-size;margin:.85rem 0}
+.ww-spending-calendar .ww-calendar-selected-day{margin:.85rem 0}
 .ww-calendar-selected-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px .65rem;margin:0 0 .55rem;padding-inline:.1rem}
 .ww-calendar-selected-heading time{font-size:1.05rem;font-weight:750;color:var(--ww-dark)}
 .ww-calendar-day-panels{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:.7rem}
 .ww-spending-calendar .ww-calendar-day-panels .ww-calendar-detail{min-width:0;gap:.45rem .7rem;padding:.75rem .85rem;background:#fff;border:1px solid var(--ww-line);border-radius:12px}
 .ww-calendar-detail h3{margin:0;font-size:.98rem;color:var(--ww-dark)}
 .ww-calendar-detail .ww-calendar-no-expenses{flex-basis:100%;margin:0}
-.ww-calendar-note-slot{min-width:0}
-.ww-calendar-note-slot .ww-spending-day-note,.ww-calendar-note-slot .ww-spending-note-row{margin-top:0}
-.ww-calendar-note-slot .ww-spending-note-row{border-radius:12px}
-.ww-calendar-note-slot .ww-spending-note-row .ww-spending-note-add{background:var(--ww-teal);color:white;border-color:var(--ww-teal)}
-.ww-calendar-note-slot .ww-spending-note-row .ww-spending-note-add:hover{background:var(--ww-dark);border-color:var(--ww-dark)}
 .ww-spending-calendar .ww-calendar-selection-help{margin:.5rem 0 0;padding-inline:.15rem}
-@container spending-selected-day (min-width: 570px){
- .ww-calendar-day-panels:has(.ww-calendar-note-slot){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
-}
 @media(max-width:480px){.ww-expense-entry .ww-expense-editor{grid-template-columns:1fr}.ww-expense-entry .ww-expense-editor input,.ww-expense-entry .ww-expense-editor select{font-size:16px}.ww-spending-calendar .ww-expense-entry button.ww-expense-action{min-height:44px}.ww-spending-calendar .ww-expense-entry button.ww-expense-row{gap:6px;padding:8px}.ww-expense-entry .ww-expense-amount{font-size:13px}}
 `;
 function ExpenseEditor({expense,defaultCurrency,itineraries,onSave,onCancel}: {expense: Expense; defaultCurrency: string; itineraries: {id:string;name:string}[]; onSave: (expense: Expense) => boolean; onCancel: () => void}){
@@ -59,7 +51,7 @@ function ExpenseEditor({expense,defaultCurrency,itineraries,onSave,onCancel}: {e
 }
 const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 function Amounts({values}: {values?: Record<string, number>}){const rows=Object.entries(values||{});return rows.length?<>{rows.map(([currency,amount])=><span key={currency} className="ww-calendar-amount">{money(amount,currency)} <small>{currency}</small></span>)}</>:<span className="ww-calendar-none">—</span>;}
-export default function SpendingCalendar({trip,selectedDay,itineraries=[],onSelectDay,onUpdateExpense,onDeleteExpense,selectedDayNote}: {trip: TripState; selectedDay: string; itineraries?: {id:string;name:string}[]; onSelectDay: (day: string) => void; onUpdateExpense: (expense: Expense) => boolean; onDeleteExpense: (id: string) => boolean; selectedDayNote?: ReactNode}){
+export default function SpendingCalendar({trip,selectedDay,itineraries=[],onSelectDay,onUpdateExpense,onDeleteExpense}: {trip: TripState; selectedDay: string; itineraries?: {id:string;name:string}[]; onSelectDay: (day: string) => void; onUpdateExpense: (expense: Expense) => boolean; onDeleteExpense: (id: string) => boolean;}){
  const [today,setToday]=useState(localDay),[month,setMonth]=useState(()=>validDay(selectedDay)?selectedDay.slice(0,7):localDay().slice(0,7)),[editing,setEditing]=useState<string | null>(null),[expanded,setExpanded]=useState<string | null>(null);
  const selected=validDay(selectedDay)?selectedDay:today;
  const [noteRevision,setNoteRevision]=useState(0);
@@ -86,9 +78,8 @@ export default function SpendingCalendar({trip,selectedDay,itineraries=[],onSele
   <header className="ww-calendar-selected-heading"><span className="ww-kicker">Selected day</span><time dateTime={selected}>{dayTitle}</time></header>
   <div className="ww-calendar-day-panels">
  <div className="ww-calendar-detail" aria-label="Selected day expenses"><h3>Expenses</h3>{daily[selected]?<Amounts values={daily[selected]}/>:<small className="ww-calendar-no-expenses">No expenses recorded.</small>}{categories[selected]&&<div className="ww-calendar-category-detail">{categories[selected].map(r=><div key={r.category+r.currency}><span>{CATEGORY_ICONS[r.category]} {r.category}</span><b>{money(r.amount,r.currency)} {r.currency}</b></div>)}</div>}{trip.expenses.filter(e=>e.day===selected).map(e=><article className="ww-expense-entry" key={e.id}>{editing===e.id?<ExpenseEditor expense={e} defaultCurrency={currency} itineraries={itineraries} onSave={next=>{if(!onUpdateExpense(next))return false;setEditing(null);onSelectDay(next.day);return true;}} onCancel={()=>setEditing(null)}/>:<><div className="ww-expense-line"><button type="button" aria-expanded={expanded===e.id} onClick={()=>setExpanded(expanded===e.id?null:e.id)} className="ww-expense-row"><span aria-hidden="true" className="ww-expense-icon">{CATEGORY_ICONS[e.category]}</span><span className="ww-expense-description"><strong className="ww-expense-name">{e.name}</strong><small className="ww-expense-meta">{e.category} · {e.currency||currency}</small><small className="ww-expense-meta">{e.itineraryId?(itineraries.find(plan=>plan.id===e.itineraryId)?.name||'Linked trip'):'Not linked to a trip'}</small></span><strong className="ww-expense-amount">{money(e.amount,e.currency||currency)}</strong><span className="ww-expense-chevron" aria-hidden="true">{expanded===e.id?'⌃':'⌄'}</span></button><button type="button" className="ww-expense-action ww-expense-show-edit" aria-label={'Edit expense '+e.name} onClick={()=>{setExpanded(null);setEditing(e.id);}}>Edit</button></div>{expanded===e.id&&<div className="ww-expense-actions"><button type="button" className="ww-expense-action ww-expense-delete" aria-label={'Delete expense '+e.name} onClick={()=>{if(window.confirm('Delete this expense?')&&onDeleteExpense(e.id))setExpanded(null);}}>Delete</button></div>}</>}</article>)}</div>
-   {selectedDayNote&&<div className="ww-calendar-note-slot">{selectedDayNote}</div>}
   </div>
-  <p className="ww-small ww-calendar-selection-help">Pick a date in the calendar to see what you spent or add a note.</p>
+  <p className="ww-small ww-calendar-selection-help">Choose a date to update the Daily log. This calendar only adds up expenses.</p>
  </div>
  <div className="ww-calendar-summary"><div><small>Today</small><Amounts values={daily[today]}/></div><div><small>Yesterday</small><Amounts values={daily[shiftDay(today,-1)]}/></div><div><small>{title} spending</small><Amounts values={monthly}/></div></div>
  </section>;

@@ -44,7 +44,7 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  assert.equal(await spending.locator('details[open]').count(),0);
  assert.equal(await spending.getByRole('combobox',{name:'Insight currency'}).isVisible(),false);
  const position=await page.evaluate(()=>Array.from(document.querySelector('#trip-spending').children).map(el=>el.getAttribute('aria-label')||el.className));
- assert.ok(position.indexOf('Spending insights')>=0&&position.indexOf('Spending insights')<position.indexOf('Spending tracker'));
+ assert.ok(position.indexOf('Spending insights')>=0&&position.indexOf('Spending insights')<position.indexOf('Daily log'));
  await spending.getByText('View spending breakdown',{exact:true}).click();
  await spending.locator('details[open]').waitFor();
  await spending.getByLabel('Insight currency',{exact:true}).selectOption('JPY');
@@ -72,7 +72,7 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  // Losing the network after loading the planner must not block a local
  // expense or change older rows. Check it in the UI and after reload.
  await page.context().setOffline(true);
- await page.getByRole('link',{name:'Log spending',exact:true}).click();
+ await page.getByRole('link',{name:'Open Daily log',exact:true}).click();
  const form=page.getByRole('form',{name:'Log an expense'});
  await form.getByLabel('Expense currency').selectOption('AUD');
  await form.getByLabel('Purchase name').fill('Offline fixture snack');

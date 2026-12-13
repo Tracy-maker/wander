@@ -132,7 +132,6 @@ test('Spending edits the same short daily note as the trip, without adding an ex
  });
  await page.goto(base+'/trip?plan=note-trip&spendingDate=2025-11-15#trip-spending');
  const entry=page.locator('.ww-spending-day-note');
- await entry.getByRole('button',{name:'Add a note',exact:true}).click();
  const form=entry.getByRole('form',{name:'Daily note'});
  assert.equal(await form.getByLabel('Note title (optional)').getAttribute('maxlength'),'40');
  assert.equal(await form.getByLabel('Day note (optional)').getAttribute('maxlength'),'300');
@@ -140,8 +139,7 @@ test('Spending edits the same short daily note as the trip, without adding an ex
  await form.getByLabel('Day note (optional)').fill('I saw a beautiful flower.');
  await form.getByRole('button',{name:'Save day note'}).click();
  await entry.getByText('Day note saved.',{exact:true}).waitFor();
- await entry.getByText('I saw a beautiful flower.',{exact:true}).waitFor();
- assert.equal(await form.count(),0,'the saved note is shown as a read-only row');
+ assert.equal(await form.getByLabel('Day note (optional)').inputValue(),'I saw a beautiful flower.');
  assert.equal(await page.getByRole('button',{name:'Spending on 2025-11-15',exact:true}).getAttribute('aria-description'),'Has a day note');
  const spendingBefore=await page.getByLabel('Selected day expenses',{exact:true}).innerText();
  await page.getByRole('link',{name:'Garden day · Osaka',exact:true}).click();
@@ -153,17 +151,15 @@ test('Spending edits the same short daily note as the trip, without adding an ex
  await same.getByRole('button',{name:'Save day note'}).click();
  await page.getByText('Day note saved.',{exact:true}).waitFor();
  await page.goBack();
- await entry.getByText('It was a pink flower.',{exact:true}).waitFor();
- await entry.getByRole('button',{name:'Edit note',exact:true}).click();
+ await form.getByLabel('Day note (optional)').waitFor();
  assert.equal(await form.getByLabel('Day note (optional)').inputValue(),'It was a pink flower.');
- await form.getByRole('button',{name:'Cancel',exact:true}).click();
  await entry.getByRole('button',{name:'Delete note',exact:true}).click();
  await entry.getByRole('button',{name:'Keep note',exact:true}).click();
- await entry.getByText('It was a pink flower.',{exact:true}).waitFor();
+ assert.equal(await form.getByLabel('Day note (optional)').inputValue(),'It was a pink flower.');
  await entry.getByRole('button',{name:'Delete note',exact:true}).click();
  await entry.getByRole('button',{name:'Confirm delete note',exact:true}).click();
  await entry.getByText('Day note deleted.',{exact:true}).waitFor();
- assert.equal(await entry.getByText('It was a pink flower.',{exact:true}).count(),0);
+ assert.equal(await form.getByLabel('Day note (optional)').inputValue(),'');
  assert.equal(await page.getByRole('button',{name:'Spending on 2025-11-15',exact:true}).getAttribute('aria-description'),null);
  assert.equal(await page.getByLabel('Selected day expenses',{exact:true}).innerText(),spendingBefore);
 });
@@ -181,27 +177,27 @@ test('on the 13th, backfill the 11th on an archived trip and the 12th without a 
  });
  await page.goto(base+'/trip#trip-spending');
  const calendar=page.getByRole('region',{name:'Monthly spending calendar'});
- const note=calendar.getByRole('region',{name:'Travel note for the selected day'});
+ const note=page.getByRole('region',{name:'Daily log'}).getByRole('region',{name:'Travel note for the selected day'});
  const day=d=>calendar.getByRole('button',{name:'Spending on 2026-12-'+d,exact:true});
  const write=async(d,body)=>{
   await day(d).click();
   assert.equal(await calendar.locator('.ww-calendar-selected-heading time').getAttribute('datetime'),'2026-12-'+d);
-  await note.getByRole('button',{name:'Add a note',exact:true}).click();
   await note.getByLabel('Day note (optional)').fill(body);
   await note.getByRole('button',{name:'Save day note'}).click();
-  await note.getByText(body,{exact:true}).waitFor();
+  await note.getByText('Day note saved.',{exact:true}).waitFor();
+  assert.equal(await note.getByLabel('Day note (optional)').inputValue(),body);
   assert.equal(await day(d).getAttribute('aria-description'),'Has a day note');
  };
  await write('11','The archive can still receive a day note.');
  await write('12','Personal note without a trip.');
  assert.equal(await note.getByText('Just this date · no trip needed').count(),1);
  await day('14').click();
- assert.equal(await note.getByRole('button',{name:'Add a note',exact:true}).count(),0);
+ assert.equal(await note.getByRole('form',{name:'Daily note'}).count(),0);
  await page.reload();
  await day('12').click();
- await note.getByText('Personal note without a trip.',{exact:true}).waitFor();
+ assert.equal(await note.getByLabel('Day note (optional)').inputValue(),'Personal note without a trip.');
  await day('11').click();
- await note.getByText('The archive can still receive a day note.',{exact:true}).waitFor();
+ assert.equal(await note.getByLabel('Day note (optional)').inputValue(),'The archive can still receive a day note.');
  const records=await page.evaluate(()=>({
   archive:JSON.parse(localStorage.getItem('wander.trip.lifecycle.v1.archived-note')),
   separate:JSON.parse(localStorage.getItem('wander.trip.lifecycle.v1.__spending_date_notes__')),
@@ -215,22 +211,34 @@ test('on the 13th, backfill the 11th on an archived trip and the 12th without a 
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
 
-test('selected-date spending and travel note are side by side on desktop and stacked on a phone',async t=>{
+test('one Daily log shows a note above expense fields on desktop and mobile without a second entry or an expense write',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:1460,height:900},timezoneId:'Australia/Melbourne'});
  await page.clock.setFixedTime(new Date('2026-12-13T01:00:00Z'));
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.addInitScript(()=>localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,expenses:[]})));
  await page.goto(base+'/trip?spendingDate=2026-12-11#trip-spending');
- const ledger=page.getByLabel('Selected day expenses',{exact:true});
- const note=page.getByRole('region',{name:'Travel note for the selected day'});
- const date=page.locator('.ww-calendar-selected-heading time');
- assert.equal(await date.getAttribute('datetime'),'2026-12-11');
- const [left,right]=await Promise.all([ledger.boundingBox(),note.boundingBox()]);
- assert.ok(left&&right&&right.x>=left.x+left.width&&Math.abs(left.y-right.y)<3,'desktop places the note beside the ledger');
- await page.setViewportSize({width:390,height:844});
- const [top,bottom]=await Promise.all([ledger.boundingBox(),note.boundingBox()]);
- assert.ok(top&&bottom&&bottom.y>=top.y+top.height&&Math.abs(top.x-bottom.x)<3,'mobile stacks the note under the ledger');
- await note.getByRole('button',{name:'Add a note',exact:true}).click();
+ const tracker=page.getByRole('region',{name:'Daily log',exact:true});
+ const calendar=page.getByRole('region',{name:'Monthly spending calendar'});
+ const note=tracker.getByRole('region',{name:'Travel note for the selected day'});
+ const expense=tracker.getByRole('form',{name:'Log an expense'});
+ const date=tracker.getByLabel('Log date');
  await note.getByRole('textbox',{name:'Day note (optional)'}).waitFor();
- assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'the open note does not overflow');
+ assert.equal(await tracker.getByRole('tab').count(),0);
+ assert.equal(await calendar.getByRole('region',{name:'Travel note for the selected day'}).count(),0);
+ assert.equal(await date.inputValue(),'2026-12-11');
+ for(const width of [1460,390]){
+  await page.setViewportSize({width,height:900});
+  const [n,e]=await Promise.all([note.boundingBox(),expense.boundingBox()]);
+  assert.ok(n&&e&&n.y+n.height<=e.y&&Math.abs(n.x-e.x)<12,'note and expense fields use one vertical form area');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ }
+ await date.fill('2026-12-12');
+ await calendar.getByRole('button',{name:'Spending on 2026-12-12',exact:true}).waitFor();
+ assert.equal(await calendar.getByRole('button',{name:'Spending on 2026-12-12',exact:true}).getAttribute('aria-pressed'),'true');
+ await note.getByLabel('Day note (optional)').fill('Quiet walk after lunch');
+ await note.getByRole('button',{name:'Save day note',exact:true}).click();
+ await note.getByText('Day note saved.',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses.length),0);
+ assert.equal(await expense.getByLabel('Expense amount').inputValue(),'');
 });
