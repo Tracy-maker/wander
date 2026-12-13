@@ -18,12 +18,13 @@ export default function Footer(){
     <nav aria-label="Help and policies">
      <strong aria-hidden="true">Help &amp; policies</strong>
      <Link to="/help">Quick start</Link>
+     <Link to="/help#about-wanderwhiz">About WanderWhiz</Link>
      <Link to="/privacy">Data Privacy Notice</Link>
      <a href="https://github.com/Tracy-maker/wander/blob/main/SECURITY.md">Report a security issue</a>
     </nav>
    </div>
    <div className="ww-site-footer-meta">
-    <p>© {new Date().getFullYear()} WanderWhiz <span aria-hidden="true">·</span> <a href="https://yix-projects-collection.vercel.app/projects#project-wander" aria-label="RZ portfolio: WanderWhiz case study">RZ</a></p>
+    <p>© {new Date().getFullYear()} WanderWhiz. All rights reserved.</p>
     <div className="ww-site-footer-credits">
      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather: Open-Meteo</a>
      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>

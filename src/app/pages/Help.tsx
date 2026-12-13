@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link,useLocation} from 'react-router-dom';
 import {cityNearPoint} from '../../utils/eventCities.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
 import './help.css';
@@ -145,6 +145,9 @@ function TrailOverview({stage,visited,onCoinCove}: {stage: TrailStage; visited: 
 }
 
 export default function Help(){
+ const about=useLocation().hash==='#about-wanderwhiz';
+ const aboutHeading=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{if(about){aboutHeading.current?.focus({preventScroll:true});window.scrollTo(0,0);}},[about]);
  const [active,setActive]=useState<string | null>(null),[expanded,setExpanded]=useState(false);
  const [visited,setVisited]=useState<number[]>([]),[directGuide,setDirectGuide]=useState(false);
  const guideSummary=useRef<HTMLElement>(null);
@@ -186,6 +189,15 @@ export default function Help(){
   },reduce?0:delay);
   return ()=>clearTimeout(timer);
  },[stage]);
+ if(about)return <main className="ww-page"><div className="ww-shell">
+  <section className="ww-panel" aria-labelledby="about-wanderwhiz">
+   <h1 id="about-wanderwhiz" tabIndex={-1} ref={aboutHeading}>About WanderWhiz</h1>
+   <p>WanderWhiz began with a simple frustration: saved places, maps and notes were scattered, and it still took time to decide what would fit into one day.</p>
+   <p>The idea is to make that easier. Save what looks interesting, put it on a day that works, and keep track of what you spend. You can plan without an account.</p>
+   <p><a href="https://yix-projects-collection.vercel.app/projects#project-wander" aria-label="RZ portfolio: WanderWhiz case study">RZ</a> · Project case study</p>
+   <Link className="ww-link-button" to="/help">Back to Quick start</Link>
+  </section>
+ </div></main>;
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
   <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
    <p>Save places and events you like, build a day-by-day plan in My Trip, and keep track of what you actually spend.</p>
