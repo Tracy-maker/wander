@@ -10,6 +10,7 @@ test('footer privacy notice explains backup and removal without sign-in',async t
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
  await page.goto(base);
  const footer=page.getByRole('contentinfo');
+ await footer.getByText(/^v0\.2\.0-beta\.3$/).waitFor();
  const about=footer.getByRole('link',{name:'About WanderWhiz',exact:true});
  await about.click();
  await page.waitForURL('**/help#about-wanderwhiz');
