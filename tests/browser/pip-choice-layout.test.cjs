@@ -1,0 +1,40 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Use an isolated local server.');
+for(const width of [320,390,1280])test('Pip choices stay in two usable columns at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const mobile=width<760;
+ const page=await browser.newPage({viewport:{width,height:mobile?650:900},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
+ page.setDefaultTimeout(8000);
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ const tapOrClick=el=>mobile?el.tap():el.click();
+ async function assertSideBySide(row,first,second){
+  await row.waitFor();
+  const [a,b,c]=await Promise.all([first.boundingBox(),second.boundingBox(),row.boundingBox()]);
+  assert.ok(a&&b&&c);
+  assert.ok(Math.abs(a.y-b.y)<1&&a.x+a.width<=b.x+1);
+  assert.ok(a.height>=44&&b.height>=44&&a.x>=c.x&&b.x+b.width<=c.x+c.width+1);
+  assert.ok(await row.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ }
+ await page.goto(base+'/trip');
+ await tapOrClick(page.getByRole('button',{name:'Ask Pip to plan',exact:true}));
+ const guide=page.getByRole('region',{name:'Plan a trip with Pip'});
+ await tapOrClick(guide.getByRole('button',{name:'Skip departure',exact:true}));
+ await guide.getByLabel('Destination',{exact:true}).fill('Dalian');
+ await tapOrClick(guide.getByRole('button',{name:'Next',exact:true}));
+ await tapOrClick(guide.getByRole('button',{name:'Next',exact:true}));
+ const length=guide.getByRole('group',{name:'Trip length choices'});
+ const one=length.getByRole('button',{name:'1 day',exact:true}),two=length.getByRole('button',{name:'2 days',exact:true});
+ await assertSideBySide(length,one,two);
+ await tapOrClick(two);
+ const budget=guide.getByRole('group',{name:'Budget choices'});
+ const free=budget.getByRole('button',{name:'Free / no spending planned',exact:true}),later=budget.getByRole('button',{name:'Decide later',exact:true});
+ await assertSideBySide(budget,free,later);
+ await tapOrClick(free);
+ await guide.getByRole('heading',{name:'Review your trip'}).waitFor();
+ await guide.getByText('Dalian · 2 days',{exact:true}).waitFor();
+ await guide.getByText('Budget: Free / no spending planned',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
+});

@@ -4,3 +4,5 @@
 .pip-trip-questions form :is(input,select) {flex:1 1 8rem; min-width:0; max-width:100%;}
 .pip-trip-questions .pip-quick {flex-wrap:wrap; margin-block:.45rem;}
 .pip-trip-questions [role=alert] {overflow-wrap:anywhere;}
+.pip-trip-questions .pip-trip-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;}
+.pip-trip-questions .pip-trip-choice-grid button{min-width:0;min-height:44px;padding:.5rem .35rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere;}

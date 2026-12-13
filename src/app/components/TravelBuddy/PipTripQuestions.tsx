@@ -83,14 +83,14 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
   {step==='start'&&<form onSubmit={e=>{e.preventDefault();if(!validDate(start)){setError('Choose a start date.');return;}if(initialDays&&days===initialDays&&validDate(tripDate(start,days-1)))go('budget');else go('days');}}>
    <input type="date" aria-label="Start date" value={start} onChange={e=>setStart(e.target.value)} required/><button>Next</button>
   </form>}
-  {step==='days'&&<div className="pip-quick">{[1,2,3,4,5,6,7].map(n=><button type="button" key={n} onClick={()=>{if(!validDate(tripDate(start,n-1))){setError('Choose an earlier start date.');return;}setDays(n);go('budget');}}>{n===1?'1 day':n+' days'}</button>)}
+  {step==='days'&&<div className="pip-quick pip-trip-choice-grid" role="group" aria-label="Trip length choices">{[1,2,3,4,5,6,7].map(n=><button type="button" key={n} onClick={()=>{if(!validDate(tripDate(start,n-1))){setError('Choose an earlier start date.');return;}setDays(n);go('budget');}}>{n===1?'1 day':n+' days'}</button>)}
    <button type="button" onClick={()=>go('end')}>Custom dates</button>
   </div>}
   {step==='end'&&<form onSubmit={e=>{e.preventDefault();const n=validDate(end)?(Date.parse(end)-Date.parse(start))/86400000+1:0;
    if(!Number.isInteger(n)||n<1||n>MAX_TRIP_DAYS){setError('Choose an end date within '+MAX_TRIP_DAYS+' days of your start date.');return;}setDays(n);go('budget');}}>
    <input type="date" aria-label="End date" min={start} value={end} onChange={e=>setEnd(e.target.value)} required/><button>Next</button>
   </form>}
-  {step==='budget'&&<div className="pip-quick">
+  {step==='budget'&&<div className="pip-quick pip-trip-choice-grid" role="group" aria-label="Budget choices">
    <button type="button" onClick={()=>{setMode('free');advance('free');}}>Free / no spending planned</button>
    <button type="button" onClick={()=>{setMode('later');advance('later');}}>Decide later</button>
    <button type="button" onClick={()=>{setMode('amount');go('currency');}}>Set an amount</button>
