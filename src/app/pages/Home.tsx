@@ -1,6 +1,4 @@
-import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
-import {itinerariesChanged,itineraryKey,readItineraries} from '../../utils/pipItinerary.mjs';
 import home from '../../assets/Home.jpg';
 import '../../wander.css';
 import './home-start.css';
@@ -14,31 +12,13 @@ const features=[
 ];
 
 export default function Home(){
- const [trips,setTrips]=useState(readItineraries);
- useEffect(()=>{
-  const refresh=(event:Event)=>{
-   if(event instanceof StorageEvent&&event.key!==null&&event.key!==itineraryKey)return;
-   setTrips(readItineraries());
-  };
-  window.addEventListener(itinerariesChanged,refresh);
-  window.addEventListener('storage',refresh);
-  return ()=>{
-   window.removeEventListener(itinerariesChanged,refresh);
-   window.removeEventListener('storage',refresh);
-  };
- },[]);
- const returning=trips.length>0;
- const nextTrip=trips.length===1?'/trip/pip/'+encodeURIComponent(trips[0].id):'/trip';
  return <main className="ww-page ww-home"><div className="ww-shell">
   <section className="ww-home-hero" style={{backgroundImage:'linear-gradient(90deg,rgba(14,54,56,.91) 0%,rgba(14,54,56,.55) 55%,rgba(14,54,56,.1)),url('+home+')'}}>
    <div><span className="ww-kicker">YOUR LITTLE TRAVEL COMPANION</span><h1>Go a little<br/>further.</h1>
-    <p>{returning?'Pick up a saved trip or find something new to do.':'Find places you like and turn them into a day-by-day trip. No account needed.'}</p>
-    <Link className="ww-hero-button ww-home-trip-entry" to={returning?nextTrip:'/trip#trip-starter'}>
-     {trips.length===1?'Open my saved trip':returning?'Open my trips':'Make a trip'} <span aria-hidden="true">→</span>
-    </Link>
+    <p>A slow morning, a side street, a view worth the detour. See where your curiosity takes you.</p>
     <div className="ww-home-actions">
-     <Link className="ww-home-quick-start" to="/attractions">Start exploring</Link>
-     <Link className="ww-home-quick-start" to="/help">Quick start guide</Link>
+     <Link className="ww-hero-button" to="/attractions">Start Exploring <span aria-hidden="true">→</span></Link>
+     <Link className="ww-home-quick-start" to="/help">Quick Start</Link>
     </div>
    </div><div className="ww-hero-tag"><span>✦</span> Made for curious minds.</div>
   </section>

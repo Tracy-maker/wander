@@ -12,8 +12,8 @@ async function browserPage(t) {
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
  return page;
 }
-async function openFromHome(page) {
- await page.goto(base);
+async function openFromMyTrip(page) {
+ await page.goto(base+'/trip');
  await page.getByRole('main').getByRole('link',{name:'Make a trip',exact:true}).click();
  await page.waitForURL('**/trip#trip-starter');
  return page.getByRole('form',{name:'Create a starter itinerary'});
@@ -36,7 +36,7 @@ test('no favorites: discover pinned and attributed attractions only, then save o
    place('five','Test Kyoto park',35.04,135.77),
   ]}});
  });
- const form=await openFromHome(page);
+ const form=await openFromMyTrip(page);
  await form.getByLabel('Destination',{exact:true}).fill('Kyoto');
  assert.equal(queries.length,0,'typing a destination alone does not send a lookup');
  await find(form);
@@ -84,7 +84,7 @@ test('changing destination discards a late result; a provider outage does not bl
   }
   await route.fulfill({status:503,json:{message:'Fixture outage'}});
  });
- const form=await openFromHome(page),destination=form.getByLabel('Destination',{exact:true});
+ const form=await openFromMyTrip(page),destination=form.getByLabel('Destination',{exact:true});
  await destination.fill('Tokyo');await find(form);await gotTokyo;
  await destination.fill('Kyoto');await find(form);
  await form.getByRole('status').filter({hasText:'Suggestions are temporarily unavailable'}).waitFor();
@@ -110,7 +110,7 @@ test('an unfamiliar or ambiguous destination requires a city chosen by the trave
   queries.push(new URL(route.request().url()).searchParams);
   return route.fulfill({json:{places:[place('mass','Test Springfield attraction',42.101,-72.590)]}});
  });
- const form=await openFromHome(page),destination=form.getByLabel('Destination',{exact:true});
+ const form=await openFromMyTrip(page),destination=form.getByLabel('Destination',{exact:true});
  await destination.fill('Springfield');await find(form);
  const area=form.getByRole('group',{name:'Find places to visit (optional)'});
  await area.getByText('Choose the city you mean:').waitFor();

@@ -17,42 +17,28 @@ async function openLocal(t,viewport){
  return page;
 }
 
-test('home guides a first trip, then returns directly to a single saved itinerary or to the trip list',async t=>{
+test('home keeps just its two cover links and original line, without exposing saved trip names',async t=>{
  const page=await openLocal(t,{width:320,height:790});
- const main=page.getByRole('main');
+ const hero=page.locator('.ww-home-hero');
  await page.goto(base);
- const start=main.getByRole('link',{name:'Make a trip',exact:true});
- assert.equal(await start.count(),1);
- assert.equal(await main.getByRole('link',{name:'Quick start guide',exact:true}).getAttribute('href'),'/help');
- assert.equal(await main.getByRole('link',{name:'Start exploring',exact:true}).getAttribute('href'),'/attractions');
- assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- await start.focus();await page.keyboard.press('Enter');
- await page.waitForURL('**/trip#trip-starter');
- const form=page.getByRole('form',{name:'Create a starter itinerary'});
- await form.getByLabel('Destination',{exact:true}).fill('Kyoto');
- await form.getByRole('button',{name:'Review trip',exact:true}).click();
- assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
- await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
- await page.waitForURL('**/trip/pip/*');
- const single=new URL(page.url()).pathname;
- await page.goto(base);
- const resume=main.getByRole('link',{name:'Open my saved trip',exact:true});
- assert.equal(await resume.getAttribute('href'),single);
- assert.equal(await start.count(),0);
- assert.equal(await main.getByText('Kyoto adventure',{exact:true}).count(),0,'home does not expose private trip names');
- await resume.click();await page.waitForURL('**'+single);
- await page.goto(base);
+ const checkHero=async()=>{
+  assert.deepEqual(await hero.getByRole('link').allTextContents(),['Start Exploring →','Quick Start']);
+  assert.equal(await hero.getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');
+  assert.equal(await hero.getByRole('link',{name:'Quick Start',exact:true}).getAttribute('href'),'/help');
+  await hero.getByText('A slow morning, a side street, a view worth the detour. See where your curiosity takes you.',{exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ };
+ await checkHero();
  await page.evaluate(key=>{
-  const plans=JSON.parse(localStorage.getItem(key));
-  localStorage.setItem(key,JSON.stringify([...plans,{...plans[0],id:'qa-second-plan',name:'Second plan'}]));
+  localStorage.setItem(key,JSON.stringify([{id:'saved-test',name:'Private sample name',destination:'Kyoto',startDate:'2026-12-27',source:'manual',currency:'JPY',budget:0,days:[{id:'day-1',items:[]}]}]));
   window.dispatchEvent(new Event('wander:itineraries-changed'));
  },tripKey);
- const all=main.getByRole('link',{name:'Open my trips',exact:true});
- await all.waitFor();
- assert.equal(await resume.count(),0);
- await all.click();
- await page.waitForURL('**/trip');
- await page.getByRole('region',{name:'Saved itineraries'}).getByRole('heading',{name:'Second plan'}).waitFor();
+ await page.reload();
+ await checkHero();
+ assert.equal(await hero.getByText('Private sample name',{exact:true}).count(),0);
+ const guide=hero.getByRole('link',{name:'Quick Start',exact:true});
+ await guide.focus();await page.keyboard.press('Enter');
+ await page.waitForURL('**/help');
 });
 
 test('Plan from Favorites stays in the chosen city and country and only adds places explicitly reviewed',async t=>{
