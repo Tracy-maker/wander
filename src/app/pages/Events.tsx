@@ -36,11 +36,12 @@ function EventCard({event,city,date}: {event: EventListing; city: EventCity; dat
  return <article className="ww-event-card ww-agenda-card">
   <h3>{event.title}</h3>
   <div className="ww-agenda-meta">
-   <p className="ww-event-location"><FiMapPin aria-hidden="true"/><span>{venue}{address?' · '+address:''}</span></p>
+   <div className="ww-agenda-place">
+    <p className="ww-event-location"><FiMapPin aria-hidden="true"/><span>{venue}{address?' · '+address:''}</span></p>
+    {dates&&<p className="ww-event-listed-dates"><strong>Listed dates:</strong> {dates}</p>}
+   </div>
    <div className="ww-event-tags"><span>{event.category||'Event'}</span>{event.cost==='paid'?<span className="ww-paid" aria-label="Paid admission">🎟 Paid{event.price?' · '+event.price:''}</span>:event.cost==='free'?<span>Free</span>:<span>Check admission</span>}</div>
   </div>
-  {dates&&<p className="ww-small ww-event-listed-dates"><strong>Listed dates:</strong> {dates}</p>}
-  {event.caution&&<small className="ww-event-caution">{event.caution}</small>}
   <div className="ww-event-actions ww-card-action-row" role="group" aria-label="Event actions">
    <button type="button" aria-label={'Details for '+event.title} aria-expanded={detailsOpen} aria-controls={detailsId}
     onClick={()=>setDetailsOpen(open=>!open)}><FiInfo aria-hidden="true"/><span>Details</span></button>
@@ -49,6 +50,7 @@ function EventCard({event,city,date}: {event: EventListing; city: EventCity; dat
    <SavePlace item={item}/>
   </div>
   <div id={detailsId} className="ww-agenda-details" hidden={!detailsOpen}>
+   {detailsOpen&&event.caution&&<p className="ww-event-caution">{event.caution}</p>}
    {detailsOpen&&typeof event.source==='string'&&event.source.trim()&&<p className="ww-small">Listing source: {event.source}</p>}
    {detailsOpen&&<a className="ww-agenda-details-link" href={detailsUrl||eventSearchUrl(city,date,date)} target="_blank" rel="noreferrer" aria-label={detailsUrl?'View event details':'Search for event'}>{detailsUrl?'View the listing':'Look up this event'} <span aria-hidden="true">↗</span></a>}
   </div>

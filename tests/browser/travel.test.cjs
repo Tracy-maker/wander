@@ -199,15 +199,16 @@ test('the single calendar switches days and months without a second date picker'
  assert.equal(await heading.textContent(),original);
 }));
 
-test('calendar keeps a busy day compact, paginates and resets on date change',async()=>{for(const width of [390,1280])await withPage(async page=>{
- await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:30},(_,i)=>({id:'day-'+i,title:'Daily gig '+i,start:from,end:from,category:'Live music',cost:i%2?'free':'paid',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'last',title:'Last day festival',start:to,end:to,cost:'free',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Live Music Locator','Headliner'],partial:false}});});
+test('calendar keeps a busy day compact, paginates and resets on date change',async()=>{for(const width of [320,390,1024,1280])await withPage(async page=>{
+ await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:30},(_,i)=>({id:'day-'+i,title:'Daily gig '+i,start:from,end:from,category:'Live music',cost:i%2?'free':'paid',price:i%2?'':'AUD 10.95',venue:'Northcote Social Club',address:'301 High Street, Northcote VIC 3070, Melbourne, Australia',venueWebsite:'https://example.com/venue',caution:'Confirm the start time with the organiser.',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'last',title:'Last day festival',start:to,end:to,cost:'free',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Live Music Locator','Headliner'],partial:false}});});
  await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});
  const pickerPanel=cal.locator('.ww-month-picker'),monthHeading=cal.getByRole('heading',{name:/^Melbourne events ·/});
  const before=await pickerPanel.boundingBox(),monthTop=await monthHeading.boundingBox();
  assert.equal(await pickerPanel.getByRole('heading',{name:/^Melbourne events ·/}).count(),0,'month title is outside the bordered calendar');
- assert.ok(before&&monthTop&&before.y-(monthTop.y+monthTop.height)>=9,'heading has space before the calendar');
+ assert.ok(before&&monthTop&&before.y-(monthTop.y+monthTop.height)>=17,'heading has more space before the calendar');
  const rowGap=await pickerPanel.locator('.ww-month-grid').evaluate(el=>parseFloat(getComputedStyle(el).rowGap));
- assert.ok(rowGap>=8,'week rows have breathing room');
+ assert.ok(rowGap>=(width>850?12:10),'week rows have more breathing room');
+ assert.ok(await pickerPanel.locator('.ww-month-weekday').evaluateAll(days=>days.every(day=>parseFloat(getComputedStyle(day).fontSize)>=13)));
  if(width>850){
  const month=await cal.locator('.ww-month-heading h2').evaluate(el=>({top:el.getBoundingClientRect().top,width:el.clientWidth,content:el.scrollWidth,height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight)}));
  assert.ok(month.content<=month.width+1&&month.height<=month.line+1,'the full Melbourne calendar title fits on one line');
@@ -225,17 +226,26 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
    list.locator('.ww-card-action-row').first().boundingBox(),
    list.locator('.ww-event-listed-dates').first().boundingBox()
   ]);
-  assert.ok(dates&&dates.y-(tags.y+tags.height)<=7,'listed dates sit close to the event tags');
+  assert.ok(dates&&dates.y>=address.y+address.height-1,'listed dates follow the address');
   assert.ok(buttons&&buttons.y-(dates.y+dates.height)<=7,'actions sit directly after the listed dates');
  }
- if(width>850)assert.ok(tags.x>=address.x+address.width&&Math.abs((tags.y+tags.height/2)-(address.y+address.height/2))<2,'short addresses and tags share a row');
+ if(width>850)assert.ok(tags.x>=address.x+address.width&&Math.abs(tags.y-address.y)<2,'even a long address has its tags on the right');
+ else assert.ok(tags.y>=address.y+address.height,'tags naturally wrap beneath the metadata on narrow screens');
+ const gig=list.locator('article').first();
+ assert.equal(await gig.getByText('Confirm the start time with the organiser.').count(),0);
+ await gig.getByRole('button',{name:'Details for Daily gig 3'}).click();
+ await gig.getByText('Confirm the start time with the organiser.').waitFor();
+ await gig.getByRole('button',{name:'Details for Daily gig 3'}).click();
+ await gig.getByRole('button',{name:'Save Daily gig 3'}).click();
+ await gig.getByRole('button',{name:'Unsave Daily gig 3'}).waitFor();
+ assert.match(await gig.getByRole('link',{name:'Directions'}).getAttribute('href'),/google.com\/maps\/dir/);
 
  if(width>850){
  const picker=await cal.locator('.ww-month-picker').boundingBox(),note=await cal.locator('.ww-month-note').boundingBox();
  const dayHeights=await cal.locator('.ww-month-day').evaluateAll(days=>days.map(day=>day.getBoundingClientRect().height));
  const agenda=await cal.locator('.ww-month-agenda').boundingBox();
- assert.ok(dayHeights.every(height=>height>=44&&height<=58),'calendar buttons are compact but not undersized');
- assert.ok(Math.abs(before.height-picker.height)<=1&&picker.height<agenda.height,'a long agenda must not change the calendar height');
+ assert.ok(dayHeights.every(height=>height>=60&&height<=65),'desktop dates have a slightly taller layout');
+ assert.ok(Math.abs(before.height-picker.height)<=1,'a long agenda must not change the calendar height');
  const leftColumn=await cal.locator('.ww-month-left').boundingBox();
  assert.ok(Math.abs(leftColumn.y-agenda.y)<=1&&Math.abs(leftColumn.width-agenda.width)<=1,'calendar and agenda start together at equal widths');
  const credits=cal.locator('.ww-month-left .ww-calendar-credits');
@@ -245,7 +255,8 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  assert.ok(headlinerBox.x>musicBox.x&&Math.abs(headlinerBox.y-musicBox.y)<=2,'credits are side by side on desktop');
  assert.equal(await cal.getByText(/Listings reflect available sources/).count(),0);
  assert.ok(note.y>=creditBox.y+creditBox.height-1,'monthly count follows the credits');
- }await cal.getByLabel('Daily admission').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();if(width>850)assert.ok(right.x>left.x&&Math.abs(right.width-left.width)<=1&&Math.abs(right.y-left.y)<=1);else assert.ok(right.y>left.y);await capture(page,'calendar-compact-'+width);
+ assert.ok(Math.abs(note.y+note.height-(agenda.y+agenda.height))<110,'the calendar and busy agenda are broadly similar in height');
+ }await capture(page,'calendar-busy-'+width);await cal.getByLabel('Daily admission').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();if(width>850)assert.ok(right.x>left.x&&Math.abs(right.width-left.width)<=1&&Math.abs(right.y-left.y)<=1);else assert.ok(right.y>left.y);await capture(page,'calendar-compact-'+width);
  },{width});});
 
 test('monthly calendar follows travel city, not favorite city, and persists after reload',async()=>withPage(async page=>{
