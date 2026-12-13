@@ -16,7 +16,7 @@ const features=[
 export default function Home(){
  const hasTrips=readItineraries().length>0;
  return <main className="ww-page ww-home"><div className="ww-shell">
-  <section className="ww-home-hero" style={{backgroundImage:'linear-gradient(90deg,rgba(14,54,56,.91) 0%,rgba(14,54,56,.55) 55%,rgba(14,54,56,.1)),url('+home+')'}}>
+  <section className="ww-home-hero">
    <div><span className="ww-kicker">YOUR LITTLE TRAVEL COMPANION</span><h1>Go a little<br/>further.</h1>
     <p>A slow morning, a side street, a view worth the detour. See where your curiosity takes you.</p>
     <div className="ww-home-actions">
@@ -24,6 +24,7 @@ export default function Home(){
      <Link className="ww-home-quick-start" to="/help">Quick Start</Link>
     </div>
    </div><div className="ww-hero-tag"><span>✦</span> Made for curious minds.</div>
+   <img className="ww-home-hero-art" src={home} alt="" aria-hidden="true" loading="eager"/>
   </section>
   <section className="ww-home-trip" aria-labelledby="ww-home-trip-title">
    <div className="ww-home-trip-copy">

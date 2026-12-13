@@ -145,16 +145,21 @@ test('suggested days group only explicitly picked Favorites and honor a fixed da
 
 for(const width of [390,1440])test('home requests one small hero image at viewport '+width,async t=>{
  const page=await openLocal(t,{width,height:880});
+ const isHeroAsset=url=>/\/Home(?:\.[\da-f]+)?\.(?:jpe?g|webp)(?:\?|$)/i.test(url);
+ const requests=[];
+ page.on('request',request=>{if(isHeroAsset(request.url()))requests.push(request.url());});
+ const responsePromise=page.waitForResponse(response=>isHeroAsset(response.url()));
  await page.goto(base,{waitUntil:'load'});
  const hero=page.locator('.ww-home-hero');
- await hero.waitFor();
- await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>/\/Home(?:\.[\da-f]+)?\.webp(?:\?|$)/i.test(r.name)));
- const assets=await page.evaluate(()=>performance.getEntriesByType('resource')
-  .filter(r=>/\/Home(?:\.[\da-f]+)?\.(?:jpg|webp)(?:\?|$)/i.test(r.name))
-  .map(r=>({name:r.name,bytes:r.encodedBodySize})));
- assert.equal(assets.length,1);
- assert.match(assets[0].name,/\.webp(?:\?|$)/);
- assert.ok(assets[0].bytes>0&&assets[0].bytes<350000,'homepage hero fits the asset budget');
+ const art=hero.locator('img.ww-home-hero-art');
+ const response=await responsePromise;
+ assert.ok(response.ok(),'homepage hero was served successfully');
+ assert.match(response.url(),/\.webp(?:\?|$)/);
+ await art.evaluate(image=>image.decode());
+ assert.ok(await art.evaluate(image=>image.complete&&image.naturalWidth>0),'homepage hero actually decoded');
+ assert.equal(requests.length,1);
+ const bytes=(await response.body()).length;
+ assert.ok(bytes>0&&bytes<350000,'homepage hero fits the asset budget');
  assert.equal(await hero.getByRole('link').count(),2);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
