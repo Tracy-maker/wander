@@ -15,7 +15,7 @@ test('sample navigation and stop cancellation preserve keyboard focus; map pins 
  await page.goto(base);
  const sample=page.getByRole('link',{name:'See the sample plan',exact:true});
  await sample.focus();await page.keyboard.press('Enter');
- const tripHeading=page.getByRole('heading',{name:'Dalian',level:1,exact:true});
+ const tripHeading=page.getByRole('heading',{name:'Dalian, China',level:1,exact:true});
  assert.equal(await tripHeading.evaluate(el=>el===document.activeElement),true);
  const pin=page.getByRole('button',{name:/^Stop 1: Zhongshan Square/});
  await pin.waitFor();

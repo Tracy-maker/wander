@@ -348,7 +348,7 @@ function ItineraryWorkspace({id}: {id: string}){
   </div>}
   <header className="ww-heading ww-trip-detail-head"><div>
    <span className="ww-kicker">{preview?'SAMPLE ITINERARY':'PLANNED ITINERARY'}</span>
-   <h1 className={preview?'ww-trip-sample-title':undefined}>{preview?plan.destination:'Trip plan'}</h1>
+   <h1 className={preview?'ww-trip-sample-title':undefined}>{preview?'Dalian, China':'Trip plan'}</h1>
    {plan.departureCity&&<p><strong>From:</strong> {plan.departureCity}</p>}
    {!preview&&<p><strong>Destination:</strong> {mapCity?.name||plan.destination}</p>}
    <p>{preview?'Sample data only. Edits are not saved. Times and costs are examples.':plan.name+' · '+plan.days.length+(plan.days.length===1?' day':' days')+(travelerCount>1?' · '+travelerCount+' travelers':'')}</p>

@@ -13,10 +13,10 @@ for(const [width,height] of [[390,844],[1280,900]])test('Dalian sample walkthrou
  await page.goto(base);
  await page.getByText('A day in Dalian',{exact:true}).waitFor();
  await page.getByRole('link',{name:'See the sample plan',exact:true}).click();
- await page.getByRole('heading',{name:'Dalian',level:1,exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Dalian, China',level:1,exact:true}).waitFor();
  await page.getByText(/Sample data only. Edits are not saved/).waitFor();
  assert.equal(await page.getByText(/hometown/i).count(),0);
- assert.ok(await page.getByRole('heading',{name:'Dalian',level:1,exact:true}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=44));
+ assert.ok(await page.getByRole('heading',{name:'Dalian, China',level:1,exact:true}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=44));
  assert.equal(await saved(),null);
  await page.getByRole('heading',{name:'Zhongshan Square',exact:true}).waitFor();
  await page.getByRole('heading',{name:'Friendship Square',exact:true}).waitFor();
@@ -38,7 +38,7 @@ for(const [width,height] of [[390,844],[1280,900]])test('Dalian sample walkthrou
  await page.goto(base+'/help');
  const guide=page.getByRole('region',{name:'How it works'});
  await guide.getByRole('link',{name:'Open the Dalian example',exact:true}).click();
- await page.getByRole('heading',{name:'Dalian',level:1,exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Dalian, China',level:1,exact:true}).waitFor();
  await page.getByRole('heading',{name:/^Day 1 ·/}).waitFor();
  assert.equal(await saved(),null);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
