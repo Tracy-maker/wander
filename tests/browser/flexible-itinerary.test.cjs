@@ -164,8 +164,8 @@ test('compact 390px mobile uses List and Map and edits old manual plans',async t
  assert.equal(await p.locator('.ww-itinerary-map').count(),0,'list-only phone does not mount map tiles');
  const last=options(p,'New mobile stop'),pip=button(p,'Ask Pip');
  await last.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
- assert.equal(await pip.evaluate(el=>getComputedStyle(el).position),'static');
- assert.ok(await last.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'the inline launcher does not cover the final action');
+ assert.equal(await pip.evaluate(el=>getComputedStyle(el).position),'fixed');
+ assert.ok(await last.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'the final action can be scrolled clear of the launcher');
  await last.tap();
  await button(p,'Edit stop').tap();
  await p.getByLabel('Stop name',{exact:true}).waitFor();

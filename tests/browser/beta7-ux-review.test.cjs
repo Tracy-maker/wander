@@ -27,7 +27,7 @@ test('sample navigation and stop cancellation preserve keyboard focus; map pins 
  await page.waitForFunction(()=>document.activeElement.textContent.trim()==='Add stop');
  assert.equal(await add.evaluate(el=>el===document.activeElement),true);
 });
-for(const [width,height] of [[320,568],[390,844]])test('mobile Pip does not intercept next day and stays available after switching at '+width,async t=>{
+for(const [width,height] of [[320,568],[390,844]])test('mobile Pip stays square, floating and draggable when switching trips at '+width,async t=>{
  const page=await setup(t,width,height,true);
  await page.addInitScript(()=>{
   const key='wander.pip.itineraries.v1';if(localStorage.getItem(key))return;
@@ -39,7 +39,9 @@ for(const [width,height] of [[320,568],[390,844]])test('mobile Pip does not inte
  await page.goto(base+'/trip/pip/rome');
  const launch=page.getByRole('button',{name:'Ask Pip',exact:true});
  await launch.waitFor();
- assert.equal(await launch.evaluate(el=>getComputedStyle(el).position),'static');
+ assert.equal(await launch.evaluate(el=>getComputedStyle(el).position),'fixed');
+ const original=await launch.boundingBox();
+ assert.ok(original&&Math.abs(original.width-original.height)<1&&original.width>=44);
  const selector=page.getByRole('combobox',{name:'Switch trip',exact:true});
  await selector.selectOption({label:'Tokyo spring'});
  await page.waitForURL('**/trip/pip/tokyo');
@@ -52,12 +54,27 @@ for(const [width,height] of [[320,568],[390,844]])test('mobile Pip does not inte
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByText('MY TRIP · Tokyo',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Close Pip draft'}).tap();
+ const start=await launch.boundingBox();
+ const client=await page.context().newCDPSession(page);
+ const x=Math.round(start.x+start.width/2),y=Math.round(start.y+start.height/2);
+ const endX=44,endY=160;
+ await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+ for(let i=1;i<=5;i++)await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(x+(endX-x)*i/5),y:Math.round(y+(endY-y)*i/5)}]});
+ await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await page.waitForFunction(()=>document.querySelector('.pip-launch-float')!==null);
+ const dragged=await launch.boundingBox();
+ assert.ok(dragged.x<start.x-60&&dragged.y<start.y-60);
+ assert.equal(await page.getByRole('complementary',{name:'Pip travel assistant'}).count(),0,'dragging must not open the panel');
  const next=page.getByRole('button',{name:'Next day',exact:true});
- await next.scrollIntoViewIfNeeded();
- await next.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top-(innerHeight-42)));
+ await next.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ assert.equal(Math.round((await launch.boundingBox()).y),Math.round(dragged.y),'launcher stays at the chosen viewport position while the page scrolls');
  const directlyHittable=await next.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
  assert.equal(directlyHittable,true);
- await next.tap();
+ await client.detach();
+ await page.reload();
+ const restored=await launch.boundingBox();
+ assert.equal(Math.round(restored.x),Math.round(dragged.x),'drag position survives reload');
+ await next.click();
  await page.getByRole('heading',{name:'Day 2 · 2027-05-03'}).waitFor();
  await launch.tap();
  await page.getByRole('complementary',{name:'Pip travel assistant'}).getByRole('textbox',{name:'Ask Pip'}).waitFor();

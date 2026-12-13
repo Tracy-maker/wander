@@ -325,7 +325,7 @@ function ItineraryWorkspace({id}: {id: string}){
      {events.length>4&&<details><summary>Show all {events.length} saved events</summary><ul>{shownEvents.slice(4).map(renderSavedPlace)}</ul></details>}</>}
    </section>);
  return <main className="ww-page ww-trip-detail-page"><div className="ww-shell">
-  <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link><div id="pip-trip-launch-slot"/>{!preview&&<div className="ww-itinerary-new-trip">
+  <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link>{!preview&&<div className="ww-itinerary-new-trip">
    <Link to="/trip#trip-starter" state={{fromPlan:id}} className="ww-link-button">Make a trip</Link>
    <button type="button" className="ww-secondary" aria-haspopup="dialog" onClick={()=>{
     newPipDialog.current?.showModal();setNewPipOpen(true);

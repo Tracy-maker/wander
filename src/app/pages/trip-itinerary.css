@@ -212,10 +212,9 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-trip-detail-page .ww-trip-stop-copy button.ww-trip-swap-link{margin-inline-start:12px}
 
 .ww-trip-utility-actions{margin:.7rem 0 1rem}
-.ww-mobile-trip-switch,.ww-mobile-settings-label,#pip-trip-launch-slot{display:none}
+.ww-mobile-trip-switch,.ww-mobile-settings-label{display:none}
 .ww-pip-fill-head button{min-height:44px;min-width:44px}
 @media(max-width:760px){
- #pip-trip-launch-slot{display:flex;min-height:44px;margin-inline-start:auto}
  .ww-itinerary-backbar .ww-itinerary-new-trip{flex-basis:100%}
  .ww-mobile-trip-switch{display:flex;align-items:center;gap:.5rem;margin-top:.35rem;font-size:.875rem;font-weight:650}
  .ww-mobile-trip-switch select{min-width:0;max-width:100%;min-height:44px;padding:.35rem;border:1px solid var(--ww-line);border-radius:8px;font:inherit;background:#fff}
