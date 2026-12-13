@@ -78,7 +78,7 @@ test('desktop and narrow phone Notes keep only title and text until Edit, withou
  await calendar.getByRole('button',{name:'Spending on '+yesterday,exact:true}).click();
  await body.getByRole('heading',{name:'Market morning',exact:true}).waitFor();
  assert.equal(await dialog.isVisible(),false);
- await page.getByRole('link',{name:'Open Daily log',exact:true}).click();
+ await page.getByRole('link',{name:'Log an expense',exact:true}).click();
  await dialog.waitFor();
  assert.equal(await page.locator('#trip-spending input[aria-label="Log date"]').inputValue(),yesterday);
  assert.match(await dialog.innerText(),/Osaka \(JPY\).*Sydney \(AUD\)/s);

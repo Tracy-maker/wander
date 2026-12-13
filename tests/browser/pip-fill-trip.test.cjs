@@ -145,7 +145,7 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  await firstDialog.getByRole('button',{name:'Close Pip draft'}).tap();
  await firstDialog.waitFor({state:'hidden'});
  assert.deepEqual(await plans(page),first);
- await page.getByRole('button',{name:'Second holiday',exact:true}).click();
+ await page.getByRole('combobox',{name:'Switch trip',exact:true}).selectOption({label:'Second holiday'});
  await page.waitForURL('**/trip/pip/second-test');
  const nav=page.getByRole('navigation',{name:'Plan navigation'});
  await nav.getByRole('button',{name:'Ask Pip to plan a new trip',exact:true}).click();
@@ -210,7 +210,7 @@ test('three saved trips keep their own city and stops through failure, retry, ca
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await button.tap();await dialog.getByText('MY TRIP · Melbourne',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Close Pip draft'}).tap();
- await page.getByRole('button',{name:'Trip Two',exact:true}).tap();
+ await page.getByRole('combobox',{name:'Switch trip',exact:true}).selectOption({label:'Trip Two'});
  await button.tap();await dialog.getByText('MY TRIP · Dalian',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Make a draft'}).tap();
  await dialog.getByRole('alert').filter({hasText:'Place listings are unavailable'}).waitFor();
@@ -226,7 +226,7 @@ test('three saved trips keep their own city and stops through failure, retry, ca
  const saved=await plans(page);
  assert.ok(saved.find(p=>p.id==='second').days[0].items.some(stop=>stop.title.includes('Dalian')));
  assert.deepEqual(saved.filter(p=>p.id!=='second'),unchanged.filter(p=>p.id!=='second'));
- await page.getByRole('button',{name:'Trip Three',exact:true}).tap();
+ await page.getByRole('combobox',{name:'Switch trip',exact:true}).selectOption({label:'Trip Three'});
  await button.tap();await dialog.getByText('MY TRIP · Tokyo',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Make a draft'}).tap();
  await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
@@ -258,6 +258,7 @@ test('new-trip Pip questions preview actual places; cancel saves nothing and con
  }
  await prepare();
  await wizard.getByRole('button',{name:'Cancel trip planning',exact:true}).tap();
+ assert.equal(await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).evaluate(el=>el===document.activeElement),true);
  assert.deepEqual(await plans(page),[]);
  await prepare();
  await wizard.getByRole('button',{name:'Save to My Trip',exact:true}).tap();
@@ -290,6 +291,7 @@ test('the My Trip planning button responds even while Pip is waiting for a chat 
  await panel.getByRole('button',{name:'Minimise Pip'}).tap();
  await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).tap();
  await panel.getByRole('region',{name:'Plan a trip with Pip'}).waitFor();
+ await panel.getByRole('button',{name:'Open chat while planning',exact:true}).tap();
  await panel.getByText(/paused the earlier reply/).waitFor();
  assert.equal(await panel.getByLabel('Ask Pip',{exact:true}).inputValue(),question);
  release();

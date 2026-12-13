@@ -1,5 +1,6 @@
 import {countUsage} from '../../../utils/localUsage';
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {Link,useLocation} from 'react-router-dom';
 import {DeviceTripLimitError,fullDeviceTripStorage,isPipTripCreationRequest,pipTripLimitMessage,validateItinerary,saveItinerary} from '../../../utils/pipItinerary.mjs';
 import PipMascot from './PipMascot';
@@ -25,7 +26,7 @@ type Message = {role: 'You' | 'Pip'; text: string; planningStart?: boolean; erro
  {options: Destination[]; followUp: string; intent: NonNullable<ReturnType<typeof pipPlaceIntent>>['kind']}
  | {options?: never; followUp?: never; intent?: never}
 );
-type PipOpenDetail = {intent?: 'plan-new-trip'; question?: string; location?: Destination | null};
+type PipOpenDetail = {intent?: 'plan-new-trip'; question?: string; location?: Destination | null; trigger?: HTMLElement};
 type PipStyle = CSSProperties & {'--pip-size'?: string; '--pip-launch-size'?: string};
 type DragTarget = 'launcher' | 'panel';
 type DragGesture = {kind: DragTarget; id: number; x: number; y: number; left: number; top: number; width: number; height: number; moved: boolean};
@@ -50,6 +51,11 @@ export default function Pip({children}: {children: ReactNode}){
  const [draft,setDraft]=useState<ItineraryDraft | null>(null),[saveError,setSaveError]=useState<string | DeviceTripLimitError>('');
  const [question,setQuestion]=useState(''),[messages,setMessages]=useState<Message[]>([]),[busy,setBusy]=useState(false),[destination,setDestination]=useState<Destination | null>(null);
  const [guided,setGuided]=useState<{id:number;city:string;days?:number}|null>(null);
+ const [guidedChat,setGuidedChat]=useState(false);
+ const [tripLaunchSlot,setTripLaunchSlot]=useState<HTMLElement|null>(null);
+ useLayoutEffect(()=>{setTripLaunchSlot(view.width<=760&&pathname.startsWith('/trip/pip/')?document.getElementById('pip-trip-launch-slot'):null);},[pathname,view.width]);
+ const opener=useRef<HTMLElement|null>(null);
+ const touchOpenTimer=useRef<number>();
  const conversation=useRef<Message[]>([]);
  const replyCursor=useRef<Partial<Record<NonNullable<ReturnType<typeof smallTalkRotationKey>>,number>>>({});
  const travellerUsedPlanTerm=useRef(false);
@@ -58,9 +64,15 @@ export default function Pip({children}: {children: ReactNode}){
  const update=useCallback((patch: Partial<PipPreferences>)=>setPrefs(old=>({...old,...patch})),[]);
  useEffect(()=>{try{localStorage.setItem('wanderwhiz.pip.v2',JSON.stringify(prefs));}catch{}},[prefs]);
  useEffect(()=>{const resize=()=>setView(viewport());window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
- useEffect(()=>()=>{const previous=request.current;request.current=null;previous?.controller.abort();},[]);
- useEffect(()=>{if(open)input.current?.focus({preventScroll:true});else if(restoreFocus.current){launcher.current?.focus({preventScroll:true});restoreFocus.current=false;}},[open]);
- useEffect(()=>{if(messageList.current)messageList.current.scrollTop=messageList.current.scrollHeight;},[messages,busy,open,guided]);
+ useEffect(()=>()=>{const previous=request.current;request.current=null;previous?.controller.abort();window.clearTimeout(touchOpenTimer.current);},[]);
+ useEffect(()=>{
+  if(open&&!guided)input.current?.focus({preventScroll:true});
+  if(!open&&restoreFocus.current){
+   const target=opener.current?.isConnected?opener.current:launcher.current;
+   target?.focus({preventScroll:true});restoreFocus.current=false;opener.current=null;
+  }
+ },[open,guided]);
+ useEffect(()=>{if(!guided&&messageList.current)messageList.current.scrollTop=messageList.current.scrollHeight;},[messages,busy,open,guided]);
  const refuseFullTripPlanning=useCallback((turn:string)=>{
   const capacity=fullDeviceTripStorage();
   if(!capacity)return false;
@@ -80,6 +92,7 @@ export default function Pip({children}: {children: ReactNode}){
   }
   travellerUsedPlanTerm.current=false;
   setQuestion(pending?.turn.text??'');setSaveError('');
+  setGuidedChat(false);
   setGuided(previous=>({id:(previous?.id??0)+1,city:city||location?.label||'',days}));
   setMessages(m=>[...(pending?m.filter(existing=>existing!==pending.turn):m),
    ...(pending?[{role:'Pip' as const,text:'I paused the earlier reply to open trip planning. Your earlier question is still in the chat box.'}]:[]),
@@ -215,7 +228,7 @@ export default function Pip({children}: {children: ReactNode}){
   }
   finally{clearTimeout(timer);if(request.current?.controller===controller){request.current=null;setBusy(false);}}
  },[refuseFullTripPlanning,startPlanning,pathname,search]);
- useEffect(()=>{const show=(e: Event)=>{const detail=e instanceof CustomEvent?e.detail as PipOpenDetail|null:null;update({panel:null});setOpen(true);if(detail?.intent==='plan-new-trip')startPlanning(detail.location||null);else {if(detail?.location)setDestination(detail.location);if(detail?.question)ask(detail.question,detail.location||null);}};window.addEventListener('pip-open',show);return()=>window.removeEventListener('pip-open',show);},[ask,startPlanning,update]);
+ useEffect(()=>{const show=(e: Event)=>{const detail=e instanceof CustomEvent?e.detail as PipOpenDetail|null:null;update({panel:null});setOpen(true);if(detail?.intent==='plan-new-trip'){opener.current=detail.trigger??null;startPlanning(detail.location||null);}else {if(detail?.location)setDestination(detail.location);if(detail?.question)ask(detail.question,detail.location||null);}};window.addEventListener('pip-open',show);return()=>window.removeEventListener('pip-open',show);},[ask,startPlanning,update]);
  const stopWaiting=()=>{
   const pending=request.current;if(!pending)return;
   request.current=null;pending.controller.abort();setBusy(false);
@@ -234,6 +247,7 @@ export default function Pip({children}: {children: ReactNode}){
  const launcherStyle: PipStyle={'--pip-launch-size':launchSize+'px',...(prefs.dock==='float'?{left:freeLaunch.x,top:freeLaunch.y}:{})};
  function startDrag(e: ReactPointerEvent<HTMLElement>,kind: DragTarget){
   if(e.button!==0||!e.isPrimary)return;
+  window.clearTimeout(touchOpenTimer.current);
   const el=kind==='launcher'?launcher.current:panel.current;
   if(!el)return;
   const rect=el.getBoundingClientRect();
@@ -247,20 +261,27 @@ export default function Pip({children}: {children: ReactNode}){
   const point=clampPosition({x:g.left+dx,y:g.top+dy},viewport(),{width:g.width,height:g.height});
   update({dock:'float',[g.kind]:point});
  }
- function openLauncher(){update({panel:null});setOpen(true);}
+ function openLauncher(){window.clearTimeout(touchOpenTimer.current);opener.current=null;update({panel:null});setOpen(true);}
  function endDrag(e:ReactPointerEvent<HTMLElement>,released=false){
   const g=gesture.current;
   if(!g||g.id!==e.pointerId)return;
   gesture.current=null;setDragging(false);
   if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
-  // A completed touch tap shouldn't depend on a browser-generated click after dragging.
-  if(released&&g.kind==='launcher'&&e.pointerType==='touch'&&!g.moved&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<6)openLauncher();
+  // Keep the launcher mounted for the native click so the same tap cannot hit a control behind it.
+  if(released&&g.kind==='launcher'&&e.pointerType==='touch'&&!g.moved&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<6)
+   touchOpenTimer.current=window.setTimeout(openLauncher,350);
  }
  function moveKey(e: ReactKeyboardEvent<HTMLElement>,kind: DragTarget){if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const el=kind==='launcher'?launcher.current:panel.current;if(!el)return;const rect=el.getBoundingClientRect();const step=e.shiftKey?48:16;const point=clampPosition({x:rect.left+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0),y:rect.top+(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0)},viewport(),{width:rect.width,height:rect.height});update({dock:'float',[kind]:point});}
  const handlers=(kind: DragTarget)=>({onPointerDown:(e: ReactPointerEvent<HTMLElement>)=>startDrag(e,kind),onPointerMove:moveDrag,onPointerUp:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e,true),onPointerCancel:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e),onLostPointerCapture:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e),onKeyDown:(e: ReactKeyboardEvent<HTMLElement>)=>moveKey(e,kind)});
+ const launch=<button ref={launcher} className={tripLaunchSlot?'pip-launch pip-launch-inline':'pip-launch pip-launch-'+prefs.dock} style={tripLaunchSlot?undefined:launcherStyle} aria-label="Ask Pip" title={tripLaunchSlot?'Chat with Pip':'Chat with Pip · drag anywhere'} {...(tripLaunchSlot?{}:handlers('launcher'))} onClick={e=>{if(!tripLaunchSlot&&suppressClick.current&&e.detail!==0){suppressClick.current=false;return;}openLauncher();}}><span className="pip-bob"><PipMascot/></span><span>Ask Pip</span></button>;
  return <div className="pip-layout"><div className="pip-content">{children}</div>{open?<aside ref={panel} className={'pip-panel pip-'+prefs.dock} style={panelStyle} aria-label="Pip travel assistant">
  <header><div className="pip-panel-name"><PipMascot/><strong>Pip · Your travel buddy</strong></div><button className="pip-move" aria-label="Move Pip panel" title="Drag anywhere or use arrow keys" {...handlers('panel')}>⠿</button><button aria-label="Pip settings" aria-expanded={settings} onClick={()=>setSettings(s=>!s)}>⚙</button><button aria-label="Minimise Pip" onClick={close}>−</button></header>
  {settings&&<div className="pip-settings"><label className="pip-greeting-toggle"><input type="checkbox" checked={greetings} onChange={e=>setGreetings(e.target.checked)}/> Friendly greetings</label><small>Drag Pip or its chat window anywhere. Use arrow keys to move it. Your position is saved on this device.</small></div>}
- <div className="pip-messages" ref={messageList} aria-live="polite"><p>{greetings?greetingFor(new Date()).text:"Hi! I'm Pip. Let's explore together."}</p><div className="pip-quick" aria-label="Chat with Pip">{quickReplies.map(q=><button key={q} disabled={busy} onClick={()=>ask(q,destination)}>{q}</button>)}<button disabled={busy} onClick={()=>{if(pathname==='/'||pathname==='/trip')startPlanning();else setQuestion(topic);input.current?.focus();}}>{topic}</button></div>{destination&&<p className="pip-location">Destination: {destination.label}<button onClick={()=>setDestination(null)} aria-label="Clear destination">×</button></p>}{messages.map((m,i)=><p key={i} style={{whiteSpace:'pre-wrap'}}><b>{m.role}: </b>{m.role==='Pip'?String(m.text).split(/(\*\*[^*]+\*\*)/g).map((part,j)=>part.startsWith('**')&&part.endsWith('**')?<strong key={j}>{part.slice(2,-2)}</strong>:<React.Fragment key={j}>{part}</React.Fragment>):m.text}{m.options&&m.options.length>0&&<span className="pip-quick">{m.options.map(city=><button type="button" key={city.label+city.lat} disabled={busy} onClick={()=>ask(m.followUp,city,true)}>{city.label}</button>)}</span>}{m.links?.map(link=><React.Fragment key={link.to}><br/><Link to={link.to}>{link.action} →</Link></React.Fragment>)}{m.to&&<><br/><Link to={m.to==='/maps'?'/attractions?view=food':m.to} onClick={m.to==='/trip#trip-starter'||m.to==='/trip#trip-plans'||m.to.startsWith('/trip/pip/')?close:undefined}>{m.action} →</Link></>}</p>)}{guided&&<PipTripQuestions key={guided.id} initialCity={guided.city} initialDays={guided.days} onClose={()=>setGuided(null)} onSave={()=>{setGuided(null);close();}}/>}{!guided&&draft&&<section className="ww-panel"><h3>{draft.destination}</h3><p>{draft.days.length} days · {draft.currency} {draft.budget} planned budget</p><p>Save once to keep the full trip plan. Stops without a verified location stay in the schedule. This does not book or charge anything.</p><div className="pip-draft-actions"><button type="button" onClick={()=>{try{const p=saveItinerary(window.localStorage,matchDraftStopFavorites(draft,destinationSavedPlaces(exactDestinationCity(draft.destination),trip.saved)),{allowConfirmedPlaces:true});setTrip(t=>saveConfirmedStopFavorites(t,p.days.flatMap(day=>day.items),p.destination));countUsage('pip_plan_saved');setDraft(null);setSaveError('');setMessages(m=>[...m,{role:'Pip',text:'Your trip plan is saved!',to:'/trip/pip/'+p.id,action:'View my plan'}]);}catch(e){setSaveError(e instanceof DeviceTripLimitError?e:everydayPlanWords((e instanceof Error&&e.message)||'I couldn’t save that plan. Check whether your browser allows this site to save data.'));}}}>Save plan</button> <button type="button" onClick={()=>{setDraft(null);setSaveError('');}}>Discard</button></div><details><summary>Travel notes (optional)</summary><label>Accommodation or area <input value={draft.accommodation||''} onChange={e=>{const accommodation=e.target.value;setDraft(d=>d&&{...d,accommodation});}} placeholder="Hotel or neighbourhood"/></label><label>Transport (optional) <input maxLength={100} value={draft.transport||''} onChange={e=>{const transport=e.target.value;setDraft(d=>d&&{...d,transport});}} placeholder="e.g. Flight, then metro"/></label><p>Accommodation and transport are saved for reference; route times are not yet verified.</p></details><PipDraftStops draft={matchDraftStopFavorites(draft,destinationSavedPlaces(exactDestinationCity(draft.destination),trip.saved))} onConfirm={(dayIndex,stopIndex,stop)=>setDraft(d=>d&&({...d,days:d.days.map((day,i)=>i===dayIndex?{...day,items:day.items.map((item,j)=>j===stopIndex?{...item,place:stop.place}:item)}:day)}))}/></section>}{!guided&&saveError&&<p role="alert">{typeof saveError==='string'?saveError:<>{pipTripLimitMessage(saveError,{draft:true})} <Link to="/trip#trip-plans" target="_blank" rel="noopener">Manage trips in My Trip (new tab)</Link></>}</p>}{busy&&<><p role="status">Generating… This may take a little longer.</p><button type="button" onClick={stopWaiting}>Stop waiting</button></>}<nav aria-label="Pip shortcuts"><Link to="/attractions">Explore</Link> · <Link to="/events">Events</Link> · <Link to="/trip">My Trip</Link></nav></div>
- <form onSubmit={e=>{e.preventDefault();ask(question,destination,false,true);}}><input ref={input} aria-label="Ask Pip" maxLength={500} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Ask Pip…"/><button disabled={busy||!question.trim()}>Send</button></form><small className="pip-privacy">Your recent messages and chosen destination may be sent to AI services that help Pip answer. Do not include private booking or payment details.</small></aside>:<button ref={launcher} className={'pip-launch pip-launch-'+prefs.dock} style={launcherStyle} aria-label="Ask Pip" title="Chat with Pip · drag anywhere" {...handlers('launcher')} onClick={e=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;return;}openLauncher();}}><span className="pip-bob"><PipMascot/></span><span>Ask Pip</span></button>}<PipGreetings enabled={greetings} open={open} dragging={dragging} launcher={launcher} positionKey={JSON.stringify([prefs.dock,prefs.launcher,view])}/></div>;
+ <div className="pip-messages" ref={messageList}>
+ {guided&&<><PipTripQuestions key={guided.id} initialCity={guided.city} initialDays={guided.days}
+  onClose={()=>{setGuided(null);if(opener.current)close();}} onSave={()=>{setGuided(null);close();}}/>
+  <button type="button" className="pip-guided-chat" aria-expanded={guidedChat} onClick={()=>setGuidedChat(value=>!value)}>{guidedChat?'Hide chat':'Open chat while planning'}</button></>}
+ {(!guided||guidedChat)&&<div aria-live="polite"><p>{greetings?greetingFor(new Date()).text:"Hi! I'm Pip. Let's explore together."}</p><div className="pip-quick" aria-label="Chat with Pip">{quickReplies.map(q=><button key={q} disabled={busy} onClick={()=>ask(q,destination)}>{q}</button>)}<button disabled={busy} onClick={()=>{if(pathname==='/'||pathname==='/trip'||pathname==='/trip/pip/preview')startPlanning();else {setQuestion(topic);input.current?.focus();}}}>{pathname==='/trip/pip/preview'?'Plan a trip':topic}</button></div>{destination&&<p className="pip-location">Destination: {destination.label}<button onClick={()=>setDestination(null)} aria-label="Clear destination">×</button></p>}{messages.map((m,i)=><p key={i} style={{whiteSpace:'pre-wrap'}}><b>{m.role}: </b>{m.role==='Pip'?String(m.text).split(/(\*\*[^*]+\*\*)/g).map((part,j)=>part.startsWith('**')&&part.endsWith('**')?<strong key={j}>{part.slice(2,-2)}</strong>:<React.Fragment key={j}>{part}</React.Fragment>):m.text}{m.options&&m.options.length>0&&<span className="pip-quick">{m.options.map(city=><button type="button" key={city.label+city.lat} disabled={busy} onClick={()=>ask(m.followUp,city,true)}>{city.label}</button>)}</span>}{m.links?.map(link=><React.Fragment key={link.to}><br/><Link to={link.to}>{link.action} →</Link></React.Fragment>)}{m.to&&<><br/><Link to={m.to==='/maps'?'/attractions?view=food':m.to} onClick={m.to==='/trip#trip-starter'||m.to==='/trip#trip-plans'||m.to.startsWith('/trip/pip/')?close:undefined}>{m.action} →</Link></>}</p>)}{!guided&&draft&&<section className="ww-panel"><h3>{draft.destination}</h3><p>{draft.days.length} days · {draft.currency} {draft.budget} planned budget</p><p>Save once to keep the full trip plan. Stops without a verified location stay in the schedule. This does not book or charge anything.</p><div className="pip-draft-actions"><button type="button" onClick={()=>{try{const p=saveItinerary(window.localStorage,matchDraftStopFavorites(draft,destinationSavedPlaces(exactDestinationCity(draft.destination),trip.saved)),{allowConfirmedPlaces:true});setTrip(t=>saveConfirmedStopFavorites(t,p.days.flatMap(day=>day.items),p.destination));countUsage('pip_plan_saved');setDraft(null);setSaveError('');setMessages(m=>[...m,{role:'Pip',text:'Your trip plan is saved!',to:'/trip/pip/'+p.id,action:'View my plan'}]);}catch(e){setSaveError(e instanceof DeviceTripLimitError?e:everydayPlanWords((e instanceof Error&&e.message)||'I couldn’t save that plan. Check whether your browser allows this site to save data.'));}}}>Save plan</button> <button type="button" onClick={()=>{setDraft(null);setSaveError('');}}>Discard</button></div><details><summary>Travel notes (optional)</summary><label>Accommodation or area <input value={draft.accommodation||''} onChange={e=>{const accommodation=e.target.value;setDraft(d=>d&&{...d,accommodation});}} placeholder="Hotel or neighbourhood"/></label><label>Transport (optional) <input maxLength={100} value={draft.transport||''} onChange={e=>{const transport=e.target.value;setDraft(d=>d&&{...d,transport});}} placeholder="e.g. Flight, then metro"/></label><p>Accommodation and transport are saved for reference; route times are not yet verified.</p></details><PipDraftStops draft={matchDraftStopFavorites(draft,destinationSavedPlaces(exactDestinationCity(draft.destination),trip.saved))} onConfirm={(dayIndex,stopIndex,stop)=>setDraft(d=>d&&({...d,days:d.days.map((day,i)=>i===dayIndex?{...day,items:day.items.map((item,j)=>j===stopIndex?{...item,place:stop.place}:item)}:day)}))}/></section>}{!guided&&saveError&&<p role="alert">{typeof saveError==='string'?saveError:<>{pipTripLimitMessage(saveError,{draft:true})} <Link to="/trip#trip-plans" target="_blank" rel="noopener">Manage trips in My Trip (new tab)</Link></>}</p>}{busy&&<><p role="status">Generating… This may take a little longer.</p><button type="button" onClick={stopWaiting}>Stop waiting</button></>}<nav aria-label="Pip shortcuts"><Link to="/attractions">Explore</Link> · <Link to="/events">Events</Link> · <Link to="/trip">My Trip</Link></nav></div>}
+ </div>
+ {(!guided||guidedChat)&&<><form onSubmit={e=>{e.preventDefault();ask(question,destination,false,true);}}><input ref={input} aria-label="Ask Pip" maxLength={500} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Ask Pip…"/><button disabled={busy||!question.trim()}>Send</button></form><small className="pip-privacy">Your recent messages and chosen destination may be sent to AI services that help Pip answer. Do not include private booking or payment details.</small></>}</aside>:tripLaunchSlot?createPortal(launch,tripLaunchSlot):launch}<PipGreetings enabled={greetings} open={open} dragging={dragging} launcher={launcher} positionKey={JSON.stringify([prefs.dock,prefs.launcher,view])}/></div>;
 }

@@ -162,7 +162,7 @@ test('a traveler can find Ueno Park by activity name when Photon is unavailable'
  await result.waitFor();assert.equal(await result.count(),1);
  await result.click();
  await page.getByRole('button',{name:'Confirm location',exact:true}).click();
- await page.getByRole('button',{name:'Show on map',exact:true}).waitFor();
+ await page.getByRole('button',{name:/^Show on map: /}).waitFor();
  const stop=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0]);
  assert.equal(stop.title,'Ueno Park walk');
  assert.equal(stop.place.id,'correct');

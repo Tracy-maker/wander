@@ -60,7 +60,7 @@ test('My Trip opens Plans by default and keeps plans, favorites and money indepe
  assert.equal(await spending.getAttribute('aria-current'),'page');
  assert.equal(await starters.count(),0);
  assert.equal(await favorites.count(),0);
- await p.getByRole('link',{name:'Open Daily log',exact:true}).click();
+ await p.getByRole('link',{name:'Log an expense',exact:true}).click();
  await p.waitForURL('**/trip#trip-log');
  await p.getByRole('form',{name:'Log an expense'}).waitFor();
  await p.goBack();await p.waitForURL('**/trip#trip-spending');
@@ -135,7 +135,7 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('link',{name:'Favorites',exact:true}).click();
  await p.getByRole('region',{name:'Saved places'}).getByRole('heading',{name:'Ottawa café',exact:true}).waitFor();
  await p.getByRole('link',{name:'Spending',exact:true}).click();
- await p.getByRole('link',{name:'Open Daily log',exact:true}).click();
+ await p.getByRole('link',{name:'Log an expense',exact:true}).click();
  const entry=p.getByRole('form',{name:'Log an expense',exact:true});
  await entry.getByLabel('Purchase name',{exact:true}).fill('A coffee');
  await entry.getByLabel('Expense amount',{exact:true}).fill('6');

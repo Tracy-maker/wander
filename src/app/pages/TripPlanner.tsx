@@ -159,7 +159,7 @@ export default function TripPlanner(){
  <section id="trip-plans" aria-labelledby="trip-plans-title" tabIndex={-1} hidden={active!=='plans'}>
   <section className="ww-trip-start" aria-label="Ways to plan your trip">
    <div className="ww-trip-start-copy"><h2 id="trip-plans-title">{storedPlans.unreadable?'Saved trips':itineraries.length?'Where are you headed?':'Plan your first trip'}</h2><p>{storedPlans.unreadable?'Some plans could not be loaded.':itineraries.length?'Pick a saved plan below, or start something new.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
-   <div className="ww-trip-start-actions"><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={()=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip'}}))}>Ask Pip to plan</button></div>
+   <div className="ww-trip-start-actions"><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip',trigger:event.currentTarget}}))}>Ask Pip to plan</button></div>
   </section>
   {storedPlans.unreadable&&<p role="alert">This browser couldn’t read all saved trips. Nothing was deleted. Check the original browser and website address before clearing or restoring any data.</p>}
   <StarterTrip key={discoveryStart?route.key:'manual'} currency={currencyReady?currency:''}/>
@@ -171,10 +171,10 @@ export default function TripPlanner(){
   <TripFavorites places={trip.saved} onRemove={id=>setTrip(t=>removeSaved(t,id))}/>
  </div>
  <section id="trip-spending" aria-labelledby="trip-spending-title" tabIndex={-1} hidden={active!=='spending'}>
-  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title">Budget &amp; spending</h2><p className="ww-small">Keep trip estimates separate from actual spending.</p></div><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button">Open Daily log</Link></div>
+  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title">Budget &amp; spending</h2><p className="ww-small">Keep trip estimates separate from actual spending.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button">Log an expense</Link>{validDay(day)&&<button className="ww-secondary" type="button" onClick={()=>{const target=document.getElementById('trip-day-note');target?.focus({preventScroll:true});target?.scrollIntoView({block:'start'});}}>Day notes</button>}</div></div>
  <SpendingInsights plans={itineraries} expenses={trip.expenses} preferredCurrency={trackerCurrency}/>
  <TripBudget plans={itineraries} requestedPlan={requestedPlan} expenses={trip.expenses} comparisonCurrency={trackerCurrency}/>
- <div className="ww-trip-calendar-column"><SpendingCalendar trip={trip} itineraries={itineraries} selectedDay={day} notePanel={validDay(day)?<SpendingDayNote plans={itineraries} selectedDate={day} requestedPlan={requestedPlan}/>:null} onSelectDay={setDay} onUpdateExpense={next=>setTrip(t=>({...t,expenses:t.expenses.map(e=>e.id===next.id?next:e)}))} onDeleteExpense={id=>setTrip(t=>({...t,expenses:t.expenses.filter(e=>e.id!==id)}))}/><TripDayLinks plans={itineraries} selectedDate={day}/>
+ <div className="ww-trip-calendar-column"><SpendingCalendar trip={trip} itineraries={itineraries} selectedDay={day} notePanel={validDay(day)?<div id="trip-day-note" tabIndex={-1} role="group" aria-label="Notes for the selected day"><SpendingDayNote plans={itineraries} selectedDate={day} requestedPlan={requestedPlan}/></div>:null} onSelectDay={setDay} onUpdateExpense={next=>setTrip(t=>({...t,expenses:t.expenses.map(e=>e.id===next.id?next:e)}))} onDeleteExpense={id=>setTrip(t=>({...t,expenses:t.expenses.filter(e=>e.id!==id)}))}/><TripDayLinks plans={itineraries} selectedDate={day}/>
  </div>
  <section className="ww-panel ww-trip-panel ww-daily-log" aria-label="Daily log">
  {canChooseExpenseCurrency&&<dialog className="ww-panel ww-spending-currency-reminder" ref={currencyDialog} aria-label="Travel-day currency reminder" onClose={dismissCurrencyReminder}>
@@ -186,7 +186,7 @@ export default function TripPlanner(){
   }}>{row.code} · {row.names.join(', ')}</button>)}
   <button type="button" className="ww-secondary" onClick={()=>currencyDialog.current?.close()}>Choose later</button></div>
  </dialog>}
-  <header className="ww-daily-log-header"><h2 id="trip-log" tabIndex={-1} ref={logHeading}>Daily log</h2><p className="ww-small">Record what you did and what you spent, together by date.</p></header>
+  <header className="ww-daily-log-header"><h2 id="trip-log" tabIndex={-1} ref={logHeading}>Daily log</h2><p className="ww-small">Log an expense here. Use the spending calendar above to add or read a day note.</p></header>
   <label className="ww-daily-log-date"><FiCalendar aria-hidden="true"/> Date <input aria-label="Log date" aria-invalid={!!dateError} type="date" value={day} onChange={e=>{setDay(e.target.value);setMessage('');}} required/></label>
   {dateError&&<small role="alert" className="ww-daily-log-date-error">{dateError}</small>}
   {futureLogDay&&<p className="ww-small ww-daily-log-future" role="status">This date hasn’t happened yet. You can still edit future plans and budgets in My Trip. Add actual spending and notes on the day or later.</p>}

@@ -272,7 +272,7 @@ test('local favorites and confirmed map pins follow the trip destination, not th
  let saved=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),itineraryKey);
  assert.equal(saved[0].days[0].items[0].place.name,'Sensō-ji Temple');
  await p.reload();
- await p.getByRole('button',{name:'Show on map',exact:true}).waitFor();
+ await p.getByRole('button',{name:/^Show on map: /}).waitFor();
  for(const [i,place] of [[1,'Louvre'],[2,'Forbidden City']]){
   await p.goto(base+'/trip/pip/destination-'+i);
   await options(p,'Morning outing').click();
@@ -337,7 +337,7 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await heading(p,'Tokyo Test Park').waitFor();
  await button(p,'Tokyo Test Park already on this day').waitFor();
  assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
- await button(p,'Show on map').waitFor();
+ await p.getByRole('button',{name:/^Show on map: /}).waitFor();
 });
 
 for(const width of [390,1280])test('change a single place without changing its time or other stops at '+width,async t=>{

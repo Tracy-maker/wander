@@ -38,6 +38,15 @@ function DayViewport({ stops, selectedPoint, view, center }: {stops: Stop[]; sel
   return null;
 }
 
+class ItineraryPin extends L.DivIcon {
+ constructor(options:L.DivIconOptions,private readonly label:string){super(options);}
+ createIcon(previous?:HTMLElement){
+  const icon=super.createIcon(previous);
+  icon.setAttribute('aria-label',this.label);
+  return icon;
+ }
+}
+
 function StopMarkers({stops,selected,onSelect}: {stops:Stop[];selected:string|null;onSelect:(id:string)=>void}){
  const map=useMap(),[zoom,setZoom]=useState(()=>map.getZoom());
  useEffect(()=>{
@@ -68,7 +77,7 @@ function StopMarkers({stops,selected,onSelect}: {stops:Stop[];selected:string|nu
   const active=id===selected,offset=offsets[i];
   return <Marker key={id+':'+index} position={point} title={(index+1)+' · '+title} alt={'Stop '+(index+1)+': '+title}
    zIndexOffset={active?1000:0}
-   icon={L.divIcon({className:'ww-itinerary-pin'+(active?' ww-itinerary-pin-active':''),html:String(index+1),iconSize:[32,32],iconAnchor:[16-offset.x,16-offset.y]})}
+   icon={new ItineraryPin({className:'ww-itinerary-pin'+(active?' ww-itinerary-pin-active':''),html:String(index+1),iconSize:[32,32],iconAnchor:[16-offset.x,16-offset.y]},'Stop '+(index+1)+': '+title)}
    eventHandlers={{click:()=>onSelect(id)}}>
    <Tooltip direction="top" offset={[offset.x,offset.y-14]}>{title}</Tooltip>
   </Marker>;

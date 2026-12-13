@@ -353,3 +353,7 @@
  .ww-explore-paged .ww-map-frame{display:flex;flex:1;min-width:0;flex-direction:column}
  .ww-explore-paged .ww-map-canvas{height:auto;min-height:clamp(380px,calc(100vh - 315px),620px);flex:1}
 }
+
+.ww-results-jump{display:none}
+#explore-results{scroll-margin-top:90px}
+@media(max-width:1023px){.ww-results-jump{display:block;margin-bottom:8px}.ww-results-jump a{display:inline-flex;align-items:center;min-height:44px;color:#245c53;font-weight:700;text-decoration:underline;text-underline-offset:.18em}}

@@ -371,6 +371,9 @@ test('My Trip opens Pip directly into planning without an extra send',async()=>{
   const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
   const input=pip.getByRole('textbox',{name:'Ask Pip'});
   await pip.getByRole('heading',{name:'Where are you leaving from?',exact:true}).waitFor();
+  assert.equal(await input.count(),0);
+  assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Where are you leaving from?');
+  await pip.getByRole('button',{name:'Open chat while planning',exact:true}).click();
   assert.equal(await input.inputValue(),'');
   assert.equal(requests,0);
   await page.route('**/api/travel-agent',route=>route.fulfill({json:{answer:'I can help with that Brisbane itinerary.'}}));

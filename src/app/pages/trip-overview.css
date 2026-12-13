@@ -159,3 +159,5 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 /* A currency question belongs to the expense form, not the calendar or the Notes editor. */
 .ww-paid-currency-help {margin: -3px 0 2px;}
 .ww-daily-log .ww-paid-currency-help > button {min-height: 44px; color: var(--ww-teal); text-align: left;}
+#trip-day-note{scroll-margin-top:90px}
+.ww-trip-spending-heading .ww-secondary{min-height:44px}

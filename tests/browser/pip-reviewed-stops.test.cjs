@@ -71,6 +71,7 @@ test('one save pins an exact local favorite but keeps unmatched and ambiguous st
  await p.goto(base+'/trip');
  await b(p,'Ask Pip to plan').click();
  const pip=p.getByRole('complementary',{name:'Pip travel assistant'});
+ await b(pip,'Open chat while planning').click();
  await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).fill('Draft a 3-day trip to Tokyo with a JPY 10000 budget and temples.');
  await b(pip,'Send').click();
  await b(pip,'Save plan').click();

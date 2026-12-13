@@ -26,7 +26,7 @@ test('a Melbourne to Bali travel day asks again for each payment and keeps both 
   await tracker.selectOption('AUD');
   await calendar.getByRole('button',{name:'Spending on 2028-04-12',exact:true}).click();
   assert.equal(await dialog.isVisible(),false,'choosing a date to review must not open the expense dialog');
-  await p.getByRole('link',{name:'Open Daily log',exact:true}).click();
+  await p.getByRole('link',{name:'Log an expense',exact:true}).click();
   await dialog.waitFor();
   assert.equal(await p.getByLabel('Log date',{exact:true}).inputValue(),'2028-04-12','opening the log keeps the date selected in the calendar');
   assert.match(await dialog.innerText(),/Melbourne \(AUD\).*Bali \(IDR\)/s);

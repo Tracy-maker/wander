@@ -28,3 +28,11 @@
 .pip-draft-locations li>button{margin-left:6px;min-height:32px}
 .pip-messages .pip-draft-locations .ww-trip-inline{margin-top:5px;display:block}
 .pip-draft-locations input,.pip-draft-locations select{max-width:100%;width:100%;min-width:0}
+
+/* Guided planning takes precedence over secondary chat affordances. */
+.pip-panel .pip-guided-chat{margin-block:.4rem;min-height:44px;background:transparent;color:#245c53;text-decoration:underline;text-underline-offset:.18em}
+@media(max-width:760px){.pip-panel header button{min-height:44px;min-width:44px}}
+
+.pip-launch.pip-launch-inline{position:static;display:inline-flex;flex-direction:row;gap:5px;min-height:44px;width:auto;height:auto;padding:4px 10px;border-radius:12px;font-size:13px;box-shadow:none;cursor:pointer;touch-action:manipulation;z-index:auto}
+.pip-launch-inline svg{width:27px;height:27px}
+.pip-trip-questions form button,.pip-trip-questions .pip-quick button{min-height:44px}

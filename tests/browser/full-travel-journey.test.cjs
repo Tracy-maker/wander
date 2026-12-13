@@ -37,7 +37,7 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await add.getByRole('button',{name:'Add to day',exact:true}).click();
  await add.getByRole('link',{name:'Open this day',exact:true}).click();
  await page.getByRole('heading',{name:'Tokyo Pocket Garden',exact:true}).waitFor();
- await page.getByRole('button',{name:'Show on map',exact:true}).waitFor();
+ await page.getByRole('button',{name:/^Show on map: /}).waitFor();
 
  const lifecycle=page.getByRole('region',{name:'Trip status',exact:true});
  await lifecycle.getByRole('button',{name:'Start trip',exact:true}).click();

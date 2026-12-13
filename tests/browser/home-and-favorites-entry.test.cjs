@@ -195,7 +195,12 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  assert.ok(guideBox.y+guideBox.height<=trailBox.y);
  const sample=await guide.getByRole('link',{name:'Open the Sydney example',exact:true}).getAttribute('href');
  assert.equal(sample,'/trip/pip/preview');
- await guide.getByRole('link',{name:'Make a trip',exact:true}).click();
+ const exploreFirst=guide.getByRole('link',{name:'Start with Explore',exact:true});
+ assert.equal(await guide.getByRole('link').first().textContent(),'Start with Explore →');
+ await exploreFirst.click();
+ await page.waitForURL('**/attractions');
+ await page.goBack();
+ await guide.getByRole('link',{name:'Make a trip instead',exact:true}).click();
  await page.waitForURL('**/trip#trip-starter');
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
