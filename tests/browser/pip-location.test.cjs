@@ -66,3 +66,60 @@ test('Pip keeps a self-reported city for nearby follow-ups and shares its city l
   assert.equal(await page.evaluate(()=>window.geoCalls||0),0);
  }finally{await browser.close();}
 });
+
+test('Pip uses the open itinerary day without forwarding its title, notes or device location',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:850}});
+ page.setDefaultTimeout(8000);
+ const calls=[];
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:ok=>{
+   window.geoCalls=(window.geoCalls||0)+1;ok({coords:{latitude:-37.81,longitude:144.96}});
+  }}});
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'open-osaka',
+   name:'PRIVATE TRIP NAME',destination:'Osaka',startDate:'2026-12-19',budget:100,currency:'JPY',source:'manual',
+   accommodation:'PRIVATE HOTEL',days:[{id:'one',day:1,items:[{id:'stop',title:'PRIVATE STOP',time:'',category:'Sightseeing',estimate:null}]},{id:'two',day:2,items:[]}]}]));
+ });
+ await page.route('**/*',route=>{
+  const u=new URL(route.request().url());
+  if(u.origin!==new URL(base).origin)return route.abort();
+  if(u.pathname==='/api/travel-agent'){
+   calls.push(route.request().postDataJSON());
+   return route.fulfill({json:{answer:'Got the forecast for this check.'}});
+  }
+  return route.continue();
+ });
+ await page.goto(base+'/trip/pip/open-osaka?date=2026-12-20');
+ await page.getByRole('heading',{name:/Day 2 · 2026-12-20/}).waitFor();
+ const show=async()=>page.getByRole('button',{name:'Ask Pip',exact:true}).click();
+ const chat=page.getByRole('complementary',{name:'Pip travel assistant'});
+ async function ask(text){
+  await chat.getByRole('textbox',{name:'Ask Pip'}).fill(text);
+  await chat.getByRole('button',{name:'Send',exact:true}).click();
+  await chat.getByRole('button',{name:'Send',exact:true}).isDisabled();
+ }
+ await show();
+ await ask('Weather for this day');
+ await chat.getByText('Got the forecast for this check.',{exact:false}).first().waitFor();
+ assert.equal(calls[0].location.label,'Osaka');
+ assert.equal(calls[0].tripDate,'2026-12-20');
+ assert.doesNotMatch(JSON.stringify(calls[0]),/PRIVATE|open-osaka|JPY/);
+ assert.equal(await page.evaluate(()=>window.geoCalls||0),0);
+ await chat.getByRole('button',{name:'Minimise Pip'}).click();
+ await page.getByRole('button',{name:'Previous day',exact:true}).click();
+ await page.getByRole('heading',{name:/Day 1 · 2026-12-19/}).waitFor();
+ await show();
+ await ask('What should I wear for this trip?');
+ await chat.getByText('Got the forecast for this check.',{exact:false}).nth(1).waitFor();
+ assert.equal(calls[1].tripDate,'2026-12-19');
+ await ask('Weather in Tokyo tomorrow');
+ await chat.getByText('Got the forecast for this check.',{exact:false}).nth(2).waitFor();
+ assert.match(calls[2].location.label,/Tokyo/);
+ assert.equal(calls[2].tripDate,undefined);
+ await ask('Events for this day');
+ const listing=chat.getByRole('link',{name:/Find events/});
+ const href=await listing.getAttribute('href');
+ assert.match(href,/date=2026-12-19/);
+ assert.match(href,/destination=Osaka/);
+ assert.equal(calls.length,3,'Pip routes dated event discovery without asking a model for listings');
+});

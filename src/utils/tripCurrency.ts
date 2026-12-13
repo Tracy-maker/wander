@@ -4,7 +4,9 @@ const byCountry: Record<string,string>=Object.fromEntries(groups.split(';').flat
 export const COUNTRY_CODES=Object.keys(byCountry);
 export const LOCAL_CURRENCIES=[...new Set([...Object.values(byCountry),'BGN','ANG'])].sort();
 export const currencyForCountry=(country: unknown)=>Object.hasOwn(byCountry,String(country||'').toUpperCase())?byCountry[String(country).toUpperCase()]:null;
-export const currencyDecimals=(c: string): number=>new Intl.NumberFormat('en',{style:'currency',currency:c}).resolvedOptions().maximumFractionDigits??2;
+// The existing ledger writes IDR with two decimal places. A browser ICU
+// update can report zero, but must not redefine the unit of this stored data.
+export const currencyDecimals=(c: string): number=>c.toUpperCase()==='IDR'?2:new Intl.NumberFormat('en',{style:'currency',currency:c}).resolvedOptions().maximumFractionDigits??2;
 export const EXPENSE_EXAMPLES: Record<string, [string,string]>={Food:['Lunch, ramen or coffee','Meal'],Groceries:['Supermarket','Groceries'],Tickets:['Museum admission','Entry ticket'],Transport:['Train or taxi','Transport'],Fuel:['Petrol or charging','Fuel'],Accommodation:['Hotel stay','Accommodation'],Shopping:['Souvenirs or clothing','Shopping'],'Travel fees':['Baggage, SIM or ATM fee','Travel fee'],Other:['Laundry or miscellaneous','Other expense']};
 export const expenseName=(name: unknown,category: string)=>String(name||'').trim().slice(0,100)||(EXPENSE_EXAMPLES[category]||EXPENSE_EXAMPLES.Other)[1];
 

@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {isPipTripCreationRequest,validateItinerary} from '../src/utils/pipItinerary.mjs';
+import {isPipTripCreationRequest,validateItinerary,validDate} from '../src/utils/pipItinerary.mjs';
 import {coordinate} from '../src/utils/mapData.mjs';
 import {WORLD_CITIES,clock,solarPosition,solarAltitude,daylight} from '../src/utils/worldTime.mjs';
 import {normalizeWeather,packingTips,describeWeather} from '../src/utils/weatherData.mjs';
@@ -18,11 +18,11 @@ type Destination = {lat: number; lng: number; label?: string};
 type ToolArguments = Record<string, unknown>;
 type ToolHandler = (args: ToolArguments) => unknown | Promise<unknown>;
 type ForecastOptions = {fetchImpl?: typeof fetch; signal?: AbortSignal};
-type AgentInput = {question: string; location: Destination | null; history?: {role: 'user' | 'assistant'; content: string}[];dayReplan?:z.infer<typeof dayReplanSchema>};
+type AgentInput = {question: string; location: Destination | null; history?: {role: 'user' | 'assistant'; content: string}[];tripDate?:string;dayReplan?:z.infer<typeof dayReplanSchema>};
 // Input validation is a runtime boundary; TypeScript alone doesn't validate HTTP JSON.
 const agentQuestion=z.object({
  question:z.string().min(1).max(500).refine(value=>value.trim().length>0),
- location:z.unknown().optional(),history:z.unknown().optional(),dayReplan:dayReplanSchema.optional(),
+ location:z.unknown().optional(),history:z.unknown().optional(),tripDate:z.string().refine(validDate).optional(),dayReplan:dayReplanSchema.optional(),
 });
 const agentLocation=z.object({lat:z.unknown(),lng:z.unknown(),label:z.unknown().optional()});
 const agentHistoryTurn=z.object({role:z.enum(['user','assistant']),content:z.string()});
@@ -67,7 +67,7 @@ export function validateRequest(input: unknown): AgentInput {
   const parsed=agentHistoryTurn.safeParse(turn);
   return parsed.success?[{role:parsed.data.role,content:parsed.data.content.slice(0,500)}]:[];
  }):[];
- return {...(history.length?{history}:{}),question:body.question.trim(),location:point?{...point,label}:null};
+ return {...(history.length?{history}:{}),question:body.question.trim(),...(body.tripDate?{tripDate:body.tripDate}:{}),location:point?{...point,label}:null};
 }
 export async function loadForecast(location: Destination | null,{fetchImpl=fetch,signal}: ForecastOptions={}){
  if(!location)throw Error('No destination selected.');
@@ -94,7 +94,7 @@ export function selectTravelTools(question: unknown){
 }
 const cityOrPreferences=(q:string)=>q.length<=160&&!/\?|？|^(?:what|which|when|where|who|why|how|can|could|is|are|do|does|will|tell me|explain|describe)\b/iu.test(q);
 const isPlanClarification=(q:string)=>/[?？]/u.test(q)&&/\b(?:destination|city|days|duration|budget|currency|interests|preferences|dates)\b|目的地|城市|几天|预算|币种|兴趣|哪天/u.test(q.toLowerCase());
-const wantsLiveListing=(q:string)=>/\b(?:open (?:right )?(?:now|today|tonight)|(?:current|live|today'?s?) (?:ticket|admission) prices?|(?:current|live) availability|(?:events|concerts) (?:today|tonight|this evening)|sold out (?:now|today))\b|现在营业|今天开门|现在还有票|今晚(?:的)?(?:活动|演出)|实时票价/iu.test(q);
+const wantsLiveListing=(q:string)=>/\b(?:open (?:right )?(?:now|today|tonight)|(?:current|live|today'?s?) (?:ticket|admission) prices?|(?:current|live) availability|(?:events|concerts) (?:today|tonight|this evening)|sold out (?:now|today))\b|现在营业|今天开门|现在还有票|(?:今天|今晚|明天|这周|下周)(?:的)?(?:活动|演出)|实时票价/iu.test(q)||(/\b(?:events?|concerts?|festivals?|gigs?)\b|活动|演出|音乐会/iu.test(q)&&/\b(?:tomorrow|this weekend|next week|upcoming|\d{4}-\d{2}-\d{2})\b|\d{1,2}月\d{1,2}[日号]/iu.test(q));
 const claimsCompletedWrite=(q:string)=>/\b(?:I|we)(?:['’]ve| have)?\s+(?:already\s+|successfully\s+)?(?:booked your|cancelled your|canceled your|deleted your|saved your (?:trip|plan)|updated your (?:trip|plan)|sent your payment|charged your)\b|(?:我|已经)(?:已|已经|为你)?(?:成功)?(?:替你|帮你|为你)?(?:订好了|预订了你的|删除了你的|改好了你的|已扣款)/iu.test(q);
 const chosenLocale=(q:string)=>/[\u4e00-\u9fff]/u.test(q);
 function unavailableAnswer(zh:boolean){return zh?'我暂时没能核实这个结果。你可以稍后再试。':"I couldn't verify that result just now. Please try again in a little while.";}
@@ -118,7 +118,7 @@ function plainItineraryWording(text: string){
   .replace(/(?:以|用|采用)?\s*JSON\s*格式(?:的)?\s*/gi,'');
 }
 export async function runTravelAgent(input: unknown,{complete,handlers,signal,weather=loadForecast,toolDefinitions}: AgentOptions={}): Promise<AgentResult> {
- const {question,location,history:prior=[],dayReplan}=validateRequest(input);
+ const {question,location,history:prior=[],tripDate,dayReplan}=validateRequest(input);
  if(dayReplan){
   if(typeof complete!=='function')throw Error('AI completion service unavailable.');
   const spots=dayReplan.places.map((name,index)=>({number:index+1,name}));
@@ -146,7 +146,7 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
   try{
    const reading=await weather(location,{signal:signal?(AbortSignal as typeof AbortSignal & {any(signals: AbortSignal[]): AbortSignal}).any([signal,deadline]):deadline});
    signal?.throwIfAborted();
-   return {answer:reportWeather(question,location.label,reading),trace:['get_forecast']};
+   return {answer:reportWeather(question,location.label,reading,tripDate),trace:['get_forecast']};
   }catch{
    signal?.throwIfAborted();
    return {answer:chinese?'我现在查不到可核实的天气，稍后再试试吧。':"I couldn't verify the weather right now. Please try again in a little while.",trace:[],unverified:true};

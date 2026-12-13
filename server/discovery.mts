@@ -235,15 +235,31 @@ async function liveMusic(r: EventRange): Promise<EventBatch> {
 }
 // Retain listings throughout the requested date range, not only the earliest day.
 export function collectEvents(rows: FoundEvent[],limit=1200){
- const seen=new Set();
+ const seen=new Set<string>(),links=new Map<string,Set<string>>();
  const order=(a: FoundEvent,b: FoundEvent)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title)||a.id.localeCompare(b.id);
  const keyText=(value: unknown)=>String(value||'').normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
+ function canonicalLink(value:unknown){
+  const link=safeLink(value);
+  if(!link)return null;
+  const url=new URL(link);
+  url.hash='';
+  for(const key of [...url.searchParams.keys()]){
+   if(/^(?:utm_.+|gclid|fbclid|msclkid)$/i.test(key))url.searchParams.delete(key);
+  }
+  url.searchParams.sort();return url.href;
+ }
  const unique=rows.filter(e=>{
-  const keys=[JSON.stringify(['id',e.id,e.start])],title=keyText(e.title),venue=keyText(e.venue||e.address);
+  // Some providers append the full street address to the same venue name.
+  const title=keyText(e.title),venue=keyText(e.venue?.split(' · ')[0]||e.address),url=canonicalLink(e.url);
+  const keys=[JSON.stringify(['id',e.id,e.start])];
   if(venue)keys.push(JSON.stringify(['venue',title,e.start,venue]));
-  else if(e.url)keys.push(JSON.stringify(['url',title,e.start,e.url]));
-  if(keys.some(key=>seen.has(key)))return false;
-  keys.forEach(key=>seen.add(key));return true;
+  const linkKey=url?JSON.stringify([title,e.start,url]):null;
+  const locations=linkKey?links.get(linkKey):undefined;
+  // A shared calendar URL is not evidence that two known venues are the same.
+  if(keys.some(key=>seen.has(key))||locations&&(!venue||locations.has(venue)||locations.has('')))return false;
+  keys.forEach(key=>seen.add(key));
+  if(linkKey){if(locations)locations.add(venue);else links.set(linkKey,new Set([venue]));}
+  return true;
  }).sort(order);
  const total=unique.length;
  if(total<=limit)return {events:unique,total,truncated:false};

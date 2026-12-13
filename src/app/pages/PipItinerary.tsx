@@ -263,8 +263,9 @@ function ItineraryWorkspace({id}: {id: string}){
    {plan.departureCity&&<p><strong>From:</strong> {plan.departureCity}</p>}
    <p><strong>Destination:</strong> {mapCity?.name||plan.destination}</p>
    <p>{preview?'Sample data only. Edits are not saved.':plan.name+' · '+plan.days.length+(plan.days.length===1?' day':' days')}</p>
-   {!preview&&<div className="mt-3">
+   {!preview&&<div className="mt-3 ww-trip-header-actions">
     <button type="button" className="ww-link-button" onClick={saveOffline}>Download offline itinerary</button>
+    {!showBudget&&<Link className="ww-link-button ww-trip-budget-link" to={budgetLink}>View trip budget</Link>}
     {downloadNote&&<p role="status" className="ww-small mt-2">{downloadNote}</p>}
    </div>}
   </div>
@@ -300,7 +301,6 @@ function ItineraryWorkspace({id}: {id: string}){
    {dateError&&<p role="alert" className="ww-small ww-trip-error" id="trip-start-date-error">{dateError}</p>}
    {archived&&<p>Reopen this trip to change the plan. You can still add or edit notes for past dates in Spending.</p>}
    {!preview&&<div className="ww-trip-settings-actions">
-    {!showBudget&&<Link className="ww-trip-budget-link" to={budgetLink}>View trip budget</Link>}
     <button type="button" className="ww-secondary ww-trip-delete-link" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
     <span id="delete-trip-warning" className="ww-trip-settings-warning">Deletes this device’s copy. Can’t be undone.</span>
    </div>}

@@ -133,7 +133,7 @@ export const totalSpent=(t: TripState,c=t.currency)=>t.expenses.reduce((n,e)=>n+
 export function budgetFor(t: TripState,c: string){return t.budgets?.[c]??0;}
 export function changeTripCurrency(t: TripState,c: string){return CURRENCIES.includes(c)&&c!==t.currency?{...t,currency:c,budget:0,budgets:t.budgets||{},expenses:t.expenses.map(e=>({...e,currency:e.currency||t.currency}))}:t;}
 export function setCurrencyBudget(t: TripState,c: string,n: unknown){return CURRENCIES.includes(c)&&validAmount(n)?{...t,budget:0,budgets:{...t.budgets,[c]:n}}:t;}
-export const money=(n: number,c: string)=>new Intl.NumberFormat('en',{style:'currency',currency:c}).format(n/10**decimals(c));
+export const money=(n: number,c: string)=>{const d=decimals(c);return new Intl.NumberFormat('en',{style:'currency',currency:c,minimumFractionDigits:d,maximumFractionDigits:d}).format(n/10**d);};
 export const amountText=(n: number,c: string)=>String(n/10**decimals(c));
 export function weatherPreference(w: WeatherInput | null | undefined): WeatherPreference{if(!w?.current||!Number.isFinite(w.current.code))return 'neutral';const c=w.current,d=w.days?.[0]||{};if([51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(c.code!)||d.rain!>=60||c.wind!>=35||d.high!>=35)return 'indoor';if([0,1,2].includes(c.code!)&&d.rain!=null&&d.rain<40)return 'outdoor';return 'neutral';}
 export function setting(p: {kind?: unknown}){const k=String(p.kind||'').toLowerCase();return ['museum','gallery','aquarium'].includes(k)?'indoor':['park','garden','viewpoint','zoo'].includes(k)?'outdoor':'unknown';}

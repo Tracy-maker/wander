@@ -139,3 +139,18 @@ test('suggested days group only explicitly picked Favorites and honor a fixed da
  assert.equal(await review.getByText(/D Quiet Place/).count(),0);
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
 });
+
+for(const width of [390,1440])test('home requests one small hero image at viewport '+width,async t=>{
+ const page=await openLocal(t,{width,height:880});
+ await page.goto(base,{waitUntil:'load'});
+ const hero=page.locator('.ww-home-hero');
+ await hero.waitFor();
+ const assets=await page.evaluate(()=>performance.getEntriesByType('resource')
+  .filter(r=>/\/Home(?:\.[\da-f]+)?\.(?:jpg|webp)(?:\?|$)/i.test(r.name))
+  .map(r=>({name:r.name,bytes:r.encodedBodySize})));
+ assert.equal(assets.length,1);
+ assert.match(assets[0].name,/\.webp(?:\?|$)/);
+ assert.ok(assets[0].bytes>0&&assets[0].bytes<350000,'homepage hero fits the asset budget');
+ assert.equal(await hero.getByRole('link').count(),2);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});

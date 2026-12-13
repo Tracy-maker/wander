@@ -166,3 +166,7 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 @media(max-width:600px){.ww-pip-day-replan fieldset{grid-template-columns:1fr}.ww-pip-day-replan label{min-height:44px}}
 .ww-trip-manual-edit{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0}
 .ww-trip-manual-focus{min-width:0;scroll-margin-top:90px}
+
+.ww-trip-detail-page .ww-trip-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ww-trip-detail-page .ww-trip-header-actions .ww-link-button{min-height:44px}
+.ww-trip-detail-page .ww-trip-header-actions [role=status]{flex-basis:100%}

@@ -25,3 +25,11 @@ import {expenseTypeName} from '../src/utils/tripCurrency.mjs';
 test('expense inputs reject text, negative and zero amounts and respect currency precision',()=>{for(const value of ['abc','-1','0','1.001',''])assert.ok(amountError(value,'AUD'));assert.ok(amountError('10.5','JPY'));assert.equal(amountError('12.50','AUD'),'');assert.equal(amountError('0','AUD',true),'');assert.equal(expenseTypeName('Food','Lunch'),'Lunch');assert.equal(expenseTypeName('Food',''),'Meal');assert.equal(expenseTypeName('Transport','Lunch'),'Transport');});
 
 test('a manual currency selection survives reload without losing budgets in other currencies',()=>{const trip=sanitizeTrip({currency:'RUB',currencyManual:true,budgets:{RUB:10000,AUD:2400}});assert.equal(trip.currency,'RUB');assert.equal(trip.currencyManual,true);assert.deepEqual(trip.budgets,{RUB:10000,AUD:2400});});
+
+test('IDR ledger units do not change when the browser currency default changes',async()=>{
+ const {money,amountText}=await import('../src/utils/tripPlan.mjs');
+ assert.equal(minorUnits('85000','IDR'),8500000);
+ assert.equal(minorUnits('0.25','IDR'),25);
+ assert.equal(amountText(8500125,'IDR'),'85001.25');
+ assert.match(money(8500125,'IDR'),/85,001\.25/);
+});

@@ -1,5 +1,5 @@
 import {Link} from 'react-router-dom';
-import home from '../../assets/Home.jpg';
+import home from '../../assets/Home.webp';
 import '../../wander.css';
 import './home-start.css';
 

@@ -14,6 +14,8 @@ import {quickReplies,smallTalk,offlineMoodReply,smallTalkRotationKey} from '../.
 import {directClock,directExchangeRate,globalClock,looksLikeToolCall} from '../../../utils/pipDirectTools.mjs';
 import {clampPosition,readPipPreferences} from '../../../utils/pipPosition.mjs';
 import {searchCities} from '../../../utils/mapProviders.mjs';
+import {asksDeviceLocation,hasPipWeatherTime,readPipTripContext,refersToActiveTrip} from '../../../utils/pipTripContext';
+import {tripDiscoveryLink} from '../../../utils/discoveryTrip';
 import {isDirectWeather,pipPlaceIntent,wantsNearby,isNearbyDiscovery,publicExploreLink,publicDestinationLink,getPipLocalPosition} from '../../../utils/pipDestination.mjs';
 import type {CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode} from 'react';
 import type {ItineraryDraft} from '../../../utils/pipItinerary.mjs';
@@ -164,10 +166,20 @@ export default function Pip({children}: {children: ReactNode}){
     if(!location&&explicitDevice){setMessages(m=>[...m,{role:'Pip',text:chinese?'我没能获取你的位置。你想查哪个城市？':"I couldn't get your location. Which city should I look up?"}]);return;}
    }
    checkRequest();
+   const scopedWeather=isDirectWeather(agentQuestion),tripContext=(!intent||intent.kind==='weather')&&!asksDeviceLocation(q)?
+    readPipTripContext(pathname,search,window.localStorage,window.sessionStorage):null;
+   const tripCity=tripContext?.city;
+   // Scope implicit requests to the open trip, not private notes or unrelated chat.
+   const useTripCity=tripCity&&!intent&&(!location||refersToActiveTrip(q));
+   const selectedTripDate=useTripCity&&scopedWeather&&!hasPipWeatherTime(agentQuestion)?tripContext?.date:undefined;
+   if(useTripCity&&scopedWeather)location={lat:tripCity.lat,lng:tripCity.lng,label:tripCity.name};
+   if(tripContext&&tripCity&&!intent&&refersToActiveTrip(q)&&!hasPipWeatherTime(q)&&/\b(?:events|concerts|what(?:['’]s| is) on)\b|活动|演出/iu.test(q)){
+    setMessages(m=>[...m,{role:'Pip',text:chinese?`看看 ${tripCity.name} 在 ${tripContext.date} 有哪些活动。`:`See the listed events in ${tripCity.name} for ${tripContext.date}.`,to:tripDiscoveryLink('/events',tripCity,tripContext.date,tripContext.tripId),action:'Find events'}]);return;
+   }
    if(isDirectWeather(agentQuestion)&&!location){
     setMessages(m=>[...m,{role:'Pip',text:chinese?'你想查哪个城市的天气？':'Which city would you like the forecast for?',weatherFollowUp:agentQuestion}]);return;
    }
-   const res=await fetch(process.env.REACT_APP_AGENT_URL||'/api/travel-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:agentQuestion.slice(0,500),location,history:prior}),signal:controller.signal});
+   const res=await fetch(process.env.REACT_APP_AGENT_URL||'/api/travel-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:agentQuestion.slice(0,500),location,history:prior,...(selectedTripDate?{tripDate:selectedTripDate}:{})}),signal:controller.signal});
    const data: unknown=await res.json().catch(()=>({}));
    checkRequest();
    if(!res.ok||typeof data!=='object'||data===null||!('answer' in data)||typeof data.answer!=='string')throw Object.assign(Error('Chat unavailable'),{status:res.status});
@@ -194,7 +206,7 @@ export default function Pip({children}: {children: ReactNode}){
     chinese?'这次没能答上来。你可以再发一次。':'I couldn’t answer just now. Send your message again and I’ll try again.');
   }
   finally{clearTimeout(timer);if(request.current?.controller===controller){request.current=null;setBusy(false);}}
- },[refuseFullTripPlanning,startPlanning]);
+ },[refuseFullTripPlanning,startPlanning,pathname,search]);
  useEffect(()=>{const show=(e: Event)=>{const detail=e instanceof CustomEvent?e.detail as PipOpenDetail|null:null;update({panel:null});setOpen(true);if(detail?.intent==='plan-new-trip')startPlanning(detail.location||null);else {if(detail?.location)setDestination(detail.location);if(detail?.question)ask(detail.question,detail.location||null);}};window.addEventListener('pip-open',show);return()=>window.removeEventListener('pip-open',show);},[ask,startPlanning,update]);
  const stopWaiting=()=>{
   const pending=request.current;if(!pending)return;

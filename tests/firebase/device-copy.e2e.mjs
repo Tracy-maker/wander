@@ -164,11 +164,35 @@ try{
  await desktop.getByRole('heading',{name:'Phone original',exact:true}).waitFor();
  await desktop.getByRole('heading',{name:'Phone edit',exact:true}).waitFor();
  await deskWorkspace.getByRole('checkbox',{name:/Keep compatible changes/}).uncheck();
- await phoneWorkspace.getByText('Manage account data',{exact:true}).click();
- await phoneWorkspace.getByRole('button',{name:'Delete account and cloud copies',exact:true}).click();
- await phoneWorkspace.getByLabel('Type DELETE ACCOUNT',{exact:true}).fill('DELETE ACCOUNT');
- await phoneWorkspace.getByLabel('Account password',{exact:true}).fill(password);
- await phoneWorkspace.getByRole('button',{name:'Confirm deletion',exact:true}).click();
+ // Reload drops the previous merge base, as on a newly connected browser session.
+ // A differing phone record then needs review. Choosing all cloud versions is a
+ // no-op in Firestore, but still attempts to copy the snapshot onto the phone.
+ const rename=async(p,id,name)=>p.evaluate(({key,id,name})=>{
+  const values=JSON.parse(localStorage.getItem(key));
+  localStorage.setItem(key,JSON.stringify(values.map(v=>v.id===id?{...v,name}:v)));
+ },{key,id,name});
+ await rename(phone,'shared','Unpublished phone edit');
+ const beforeStale=await read(phone);
+ await phone.reload();
+ const staleWorkspace=await openWorkspace(phone);
+ const staleConflict=staleWorkspace.getByLabel(/Choose a version for trip plan/);
+ await staleConflict.selectOption('cloud');
+ await staleWorkspace.getByRole('button',{name:'Download a device copy',exact:true}).click();
+ await staleWorkspace.getByText('Device copy downloaded.',{exact:false}).waitFor();
+ await rename(desktop,'desktop','Desktop saved after phone review');
+ await deskWorkspace.getByRole('button',{name:'Review device and cloud',exact:true}).click();
+ await deskWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
+ await deskWorkspace.getByText(/Workspace saved\. Other connected devices/).waitFor();
+ await staleWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
+ await staleWorkspace.getByText(/Your cloud workspace changed on another device/).waitFor();
+ assert.equal(await read(phone),beforeStale,'a stale cloud selection must not change this device');
+ await staleWorkspace.getByRole('button',{name:'Cancel',exact:true}).click();
+ console.log('Verified stale cloud-only confirmation cannot overwrite unsynced browser edits.');
+ await staleWorkspace.getByText('Manage account data',{exact:true}).click();
+ await staleWorkspace.getByRole('button',{name:'Delete account and cloud copies',exact:true}).click();
+ await staleWorkspace.getByLabel('Type DELETE ACCOUNT',{exact:true}).fill('DELETE ACCOUNT');
+ await staleWorkspace.getByLabel('Account password',{exact:true}).fill(password);
+ await staleWorkspace.getByRole('button',{name:'Confirm deletion',exact:true}).click();
  await phone.getByRole('button',{name:'Sign in to manage backups',exact:true}).waitFor();
  assert.equal((JSON.parse(await read(phone))).some(row=>row.id==='desktop'),true);
  console.log('Verified workspace: manual migration, conflict recovery, opt-in live updates, account erasure and retained local records.');
