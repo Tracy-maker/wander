@@ -66,8 +66,8 @@ function TravelCityCalendar({city,initialDate}: {city: EventCity; initialDate?: 
  return <section className="ww-panel ww-month-panel" aria-label="Travel city monthly events calendar">
   <div className="ww-month-layout">
    <div className="ww-month-left">
-    <div className="ww-month-picker">
     <header className="ww-month-heading"><h2 title={`${city.name} events · ${format(first,{month:'long',year:'numeric'})}`}>{city.name} events · {format(first,{month:'long',year:'numeric'})}</h2></header>
+    <div className="ww-month-picker">
     <div className="ww-calendar-controls">
      <div className="ww-event-month-jump">
       <button type="button" aria-label="Previous event month" disabled={month==='0001-01'} onClick={()=>selectMonth(shiftMonth(month,-1))}><FiChevronLeft aria-hidden="true"/></button>

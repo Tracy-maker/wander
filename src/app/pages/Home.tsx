@@ -1,15 +1,15 @@
 import {Link} from 'react-router-dom';
-import {FiArrowRight,FiBookmark,FiCalendar,FiMapPin,FiBookOpen} from 'react-icons/fi';
+import {FiArrowRight,FiBookmark,FiCalendar,FiMapPin,FiBookOpen,FiSun,FiCompass,FiClock,FiRepeat} from 'react-icons/fi';
 import home from '../../assets/Home.webp';
 import '../../wander.css';
 import './home-start.css';
 
 const features=[
- {to:'/weather',icon:'☀',label:'01',title:'Weather',text:'Forecasts & packing',tone:'sun'},
- {to:'/attractions',icon:'⌖',label:'02',title:'Explore',text:'Food, sights & places to stay',tone:'food'},
- {to:'/time',icon:'◷',label:'03',title:'World clock',text:'Your favorite cities',tone:'time'},
- {to:'/events',icon:'✦',label:'04',title:'Events',text:'See what’s on',tone:'sun'},
- {to:'/currency',icon:'↔',label:'05',title:'Currency',text:'Check exchange rates',tone:'time'}
+ {to:'/weather',Icon:FiSun,label:'01',title:'Weather',text:'Forecasts & packing',tone:'weather'},
+ {to:'/attractions',Icon:FiCompass,label:'02',title:'Explore',text:'Food, sights & places to stay',tone:'explore'},
+ {to:'/time',Icon:FiClock,label:'03',title:'World clock',text:'Your favorite cities',tone:'clock'},
+ {to:'/events',Icon:FiCalendar,label:'04',title:'Events',text:'See what’s on',tone:'events'},
+ {to:'/currency',Icon:FiRepeat,label:'05',title:'Currency',text:'Check exchange rates',tone:'currency'}
 ];
 
 export default function Home(){
@@ -43,7 +43,7 @@ export default function Home(){
   </section>
   <div className="ww-section-head ww-home-tool-head"><div><span className="ww-kicker">TRAVEL TOOLS</span><h2>Useful along the way</h2></div><p>Find places to go, check the weather, and get ready for the day.</p></div>
   <div className="ww-feature-grid ww-feature-strip" aria-label="Travel tools">
-   {features.map(f=><Link className={'ww-feature ww-feature-'+f.tone} to={f.to} key={f.to}><span className="ww-feature-icon" aria-hidden="true">{f.icon}</span><span className="ww-kicker">{f.label}</span><h3>{f.title}</h3><p>{f.text}</p><b aria-hidden="true">→</b></Link>)}
+   {features.map(f=><Link className={'ww-feature ww-feature-'+f.tone} to={f.to} key={f.to}><span className="ww-feature-icon" aria-hidden="true"><f.Icon focusable="false"/></span><span className="ww-kicker">{f.label}</span><h3>{f.title}</h3><p>{f.text}</p><b aria-hidden="true">→</b></Link>)}
   </div><p className="ww-strip-hint">Swipe to see all five tools →</p>
  </div></main>;
 }

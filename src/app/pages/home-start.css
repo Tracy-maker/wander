@@ -22,8 +22,15 @@
 .ww-home-trip-example li strong{font-size:.9rem;color:var(--ww-dark)}
 .ww-home-trip-example li div>span{margin-top:.16rem;font-size:.83rem;color:#45665d;overflow-wrap:anywhere}
 .ww-home .ww-home-tool-head{margin-top:clamp(25px,4vw,43px)}
-.ww-home .ww-feature-strip .ww-feature{background:#fffdf8}
-.ww-home .ww-feature-strip .ww-feature-icon{background:#edf2e9;color:#246763}
+/* Match the Quick Start island markers, with a separate blue for World clock. */
+.ww-home .ww-feature-strip .ww-feature{background:var(--ww-tool-surface,#fffdf8)}
+.ww-home .ww-feature-strip .ww-feature-icon{background:var(--ww-tool-background);color:var(--ww-tool-ink)}
+.ww-home .ww-feature-strip .ww-feature-icon svg{width:22px;height:22px;stroke-width:1.8}
+.ww-home .ww-feature-strip .ww-feature-weather{--ww-tool-surface:#f6faf9;--ww-tool-background:#dceff0;--ww-tool-ink:#256368}
+.ww-home .ww-feature-strip .ww-feature-explore{--ww-tool-surface:#f8fbf5;--ww-tool-background:#e2eddb;--ww-tool-ink:#48744d}
+.ww-home .ww-feature-strip .ww-feature-clock{--ww-tool-surface:#f7f8fe;--ww-tool-background:#e3e8f7;--ww-tool-ink:#415990}
+.ww-home .ww-feature-strip .ww-feature-events{--ww-tool-surface:#fff9f5;--ww-tool-background:#f8e3d8;--ww-tool-ink:#a85635}
+.ww-home .ww-feature-strip .ww-feature-currency{--ww-tool-surface:#fffaf1;--ww-tool-background:#f5e8c7;--ww-tool-ink:#875520}
 @media(max-width:740px){.ww-home-trip{grid-template-columns:minmax(0,1fr);border-radius:20px;gap:17px}.ww-home-trip h2{max-width:23ch}}
 
 .ww-home-example-link{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;margin-top:.3rem;color:#245c53;font-size:.86rem;font-weight:700;text-decoration:underline;text-underline-offset:.18em}

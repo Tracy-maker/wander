@@ -145,6 +145,7 @@ for(const width of [390,1440])test('home requests one small hero image at viewpo
  await page.goto(base,{waitUntil:'load'});
  const hero=page.locator('.ww-home-hero');
  await hero.waitFor();
+ await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>/\/Home(?:\.[\da-f]+)?\.webp(?:\?|$)/i.test(r.name)));
  const assets=await page.evaluate(()=>performance.getEntriesByType('resource')
   .filter(r=>/\/Home(?:\.[\da-f]+)?\.(?:jpg|webp)(?:\?|$)/i.test(r.name))
   .map(r=>({name:r.name,bytes:r.encodedBodySize})));
@@ -189,4 +190,15 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  await page.waitForURL('**/trip#trip-starter');
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
+});
+
+test('home tool icons use five distinct Quick Start-inspired backgrounds without changing cover navigation',async t=>{
+ const page=await openLocal(t,{width:390,height:844});
+ await page.goto(base);
+ const icons=page.locator('.ww-feature-strip .ww-feature-icon');
+ const styles=await icons.evaluateAll(nodes=>nodes.map(node=>[getComputedStyle(node).backgroundColor,node.querySelector('svg')?.outerHTML]));
+ assert.equal(styles.length,5);
+ assert.equal(new Set(styles.map(s=>s[0])).size,5);
+ assert.equal(new Set(styles.map(s=>s[1])).size,5);
+ assert.equal(await page.locator('.ww-home-hero').getByRole('link').count(),2);
 });

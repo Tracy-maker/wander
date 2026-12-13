@@ -316,7 +316,7 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
    const version=footer.getByText(/^v\d+\.\d+\.\d+-beta\.\d+$/);
    await version.waitFor();
    const versionText=await version.textContent();
-   assert.equal(versionText,'v0.2.0-beta.4');
+   assert.equal(versionText,'v0.2.0-beta.5');
    assert.equal(await footer.getByRole('link',{name:/RZ portfolio/}).count(),0);
    const currentURL=page.url();
    const opener=support.getByRole('button',{name:'About WanderWhiz',exact:true});
