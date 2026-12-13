@@ -32,3 +32,15 @@
  font-weight: 650;
 }
 .ww-agenda-plan {margin-top: .35rem;}
+.ww-discovery-trip-dialog .ww-discovery-trip-create {
+ justify-self: start;
+ display: inline-flex;
+ align-items: center;
+ min-height: 44px;
+ padding: .5rem .75rem;
+ border-radius: .5rem;
+ background: #226864;
+ color: white;
+ text-decoration: none;
+ font-weight: 650;
+}

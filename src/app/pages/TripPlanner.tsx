@@ -24,6 +24,7 @@ const sections=[
 ] as const;
 export default function TripPlanner(){
  const route=useLocation(),params=new URLSearchParams(route.search),requested=params.get('spendingDate'),requestedPlan=params.get('plan')||'';
+ const discoveryStart=route.hash==='#trip-starter'&&Boolean(route.state?.discoveryStarter);
  const linkedDay=validDay(requested)?requested:null;
  const active=route.hash==='#trip-favorites'?'favorites':
   route.hash==='#trip-spending'||route.hash==='#trip-budget'||route.hash==='#trip-log'||(!route.hash&&linkedDay)?'spending':'plans';
@@ -103,7 +104,7 @@ export default function TripPlanner(){
  useEffect(()=>{setExpensePlanId('');},[day]);
  useEffect(()=>{
   void refresh;
-  if(manual.current)return;
+  if(manual.current||discoveryStart)return;
   let active=true,controller: AbortController | null=null,last: GeolocationCoordinates | null=null,watch: number | null=null;
   const noLocation=()=>{
    if(!active||manual.current)return;
@@ -128,7 +129,7 @@ export default function TripPlanner(){
    const point=p.coords;if(last&&Math.abs(last.latitude-point.latitude)<.04&&Math.abs(last.longitude-point.longitude)<.04)return;last=point;lookup(point);
   },noLocation,{enableHighAccuracy:false,maximumAge:60000,timeout:10000});}else noLocation();
   return()=>{active=false;controller?.abort();if(watch!==null)navigator.geolocation.clearWatch(watch);};
- },[refresh,setTrip]);
+ },[discoveryStart,refresh,setTrip]);
  function chooseCurrency(c: string){if(!CURRENCIES.includes(c))return;manual.current=true;setCurrencyReady(true);setTrip(t=>({...changeTripCurrency(t,c),currencyManual:true}));setLocationNote('Currency selected manually.');setMessage('');}
  function changeAmount(value: string,setValue: (v: string) => void,setError: (v: string) => void,code=currency){setMessage("");if(!/^\d{0,10}(?:\.\d{0,4})?$/.test(value)){setError("Enter a valid number in "+code+". Letters and symbols are not allowed.");return;}if(value.includes(".")&&currencyDecimals(code)===0){setError(code+" amounts must be whole numbers.");return;}setError("");setValue(value);}
  function saveBudget(e: FormEvent<HTMLFormElement>){e.preventDefault();if(!trackerReady||storageReadError)return;setAttemptBudget(true);const n=minorUnits(budget,trackerCurrency);if(budgetInputError||amountError(budget,trackerCurrency,true)){setMessage('');return;}if(!persistTrip(travel=>setCurrencyBudget(travel,trackerCurrency,n))){setMessage('Spending limit could not be saved. Your input is still here.');return;}setMessage('Budget saved in '+trackerCurrency+'.');}
@@ -144,7 +145,7 @@ export default function TripPlanner(){
    <div className="ww-trip-start-copy"><h2 id="trip-plans-title">{itineraries.length?'Where are you headed?':'Plan your first trip'}</h2><p>{itineraries.length?'Pick a saved plan below, or start something new.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
    <div className="ww-trip-start-actions"><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={()=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip'}}))}>Ask Pip to plan</button></div>
   </section>
-  <StarterTrip currency={currencyReady?currency:''}/>
+  <StarterTrip key={discoveryStart?route.key:'manual'} currency={currencyReady?currency:''}/>
   {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate}/>}
   <TripHistoryInsights plans={itineraries}/>
  {tripSyncEnabled&&<div ref={syncSection} id="trip-sync" className="ww-trip-sync-anchor" tabIndex={-1} aria-label="Email sign-in and trip sync"><Suspense fallback={<p className="ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense></div>}

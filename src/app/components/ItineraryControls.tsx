@@ -11,7 +11,7 @@ import type {EventCity} from '../../utils/eventCities.mjs';
 import {destinationCountry,exactDestinationCity,isPinOutsideTripCity,searchDestinationGuidePlaces,searchDestinationPlaces} from '../../utils/itineraryDestination';
 import {publicExploreLink} from '../../utils/pipDestination.mjs';
 
-export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,showEstimate=true,onExplore,onCity,onSave,onCancel}: {
+export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,swapPlace=false,showEstimate=true,onExplore,onCity,onSave,onCancel}: {
  stop?: EditableActivity;
  places: SavedPlace[];
  destination: string;
@@ -19,6 +19,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
  showLookup: boolean;
  exploreFirst?: boolean;
  locationOnly?: boolean;
+ swapPlace?: boolean;
  showEstimate?: boolean;
  onExplore: ()=>void;
  onCity: (city: EventCity)=>void;
@@ -30,6 +31,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
  const timeChoices=useId();
  const cityInput=useRef<HTMLInputElement>(null);
  const [title,setTitle]=useState(stop?.title??'');
+ const [category,setCategory]=useState(stop?.category??'');
  const invalidOriginalPin=isPinOutsideTripCity(city,stop?.place);
  const [placeId,setPlaceId]=useState(()=>invalidOriginalPin?'':stop?.place?.id??'');
  const [error,setError]=useState('');
@@ -52,7 +54,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
      matches=await Promise.any([nonEmpty(searchDestinationPlaces(q,city,controller.signal)),nonEmpty(searchDestinationGuidePlaces(q,city,controller.signal))]);
     }else matches=await searchDestinationPlaces(q,city,controller.signal);
     if(controller.signal.aborted)return;
-    setResults(matches);setLookupNote(matches.length?'':'No nearby matches. Try another spelling, or save without a map pin.');
+    setResults(matches);setLookupNote(matches.length?'':swapPlace?'No nearby matches. Try another spelling or keep this stop.':'No nearby matches. Try another spelling, or save without a map pin.');
    }else{
     const cityQuery=country&&!q.includes(',')?q+', '+country:q;
     const known=exactDestinationCity(cityQuery);
@@ -60,9 +62,9 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
     if(controller.signal.aborted)return;
     setCities(matches);setLookupNote(matches.length?'':'No matching city found for this destination.');
    }
-  }catch{if(!controller.signal.aborted||controller.signal.reason==='timeout')setLookupNote('Search is temporarily unavailable. You can still save without a map pin.');}
+  }catch{if(!controller.signal.aborted||controller.signal.reason==='timeout')setLookupNote(swapPlace?'Search is temporarily unavailable. Choose a favorite or keep this stop.':'Search is temporarily unavailable. You can still save without a map pin.');}
   finally{clearTimeout(timer);if(request.current===controller&&(!controller.signal.aborted||controller.signal.reason==='timeout'))setLoading(false);}
- },[city,country,locationOnly,lookup]);
+ },[city,country,locationOnly,lookup,swapPlace]);
  useEffect(()=>{
   if(!locationOnly||!city||lookup.trim().length<2||autoSearched.current)return;
   autoSearched.current=true;
@@ -72,11 +74,16 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
  const choices=found&&!places.some(p=>p.id===found.id)?[...places,found]:places;
  const pinned=invalidOriginalPin?undefined:stop?.place;
  const pinnedOutsideSaved=pinned&&!places.some(p=>p.id===pinned.id);
- const label=locationOnly?'Confirm map location':stop?'Edit stop':'Add a stop';
+ const label=locationOnly?'Confirm map location':swapPlace?'Change place':stop?'Edit stop':'Add a stop';
+ const candidate=swapPlace&&placeId!==stop?.place?.id?choices.find(p=>p.id===placeId):null;
+ function chooseReplacement(place:SavedPlace){
+  setPlaceId(place.id);setTitle(place.name);setCategory(place.kind==='food'?'Food':'Explore');setError('');
+ }
  function submit(event: FormEvent<HTMLFormElement>){
   event.preventDefault();
   const fields=new FormData(event.currentTarget),amount=String(fields.get('estimate')??'').trim();
   if(!title.trim()){setError('Enter a name for this stop.');return;}
+  if(swapPlace&&!candidate){setError('Choose a different place to replace this stop.');return;}
   const place=choices.find(p=>p.id===placeId);
   const point=coordinate(place?.latitude,place?.longitude);
   const verified=place&&point?{id:place.id,name:place.name,latitude:point.lat,longitude:point.lng}:pinned?.id===placeId?pinned:undefined;
@@ -91,17 +98,20 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
    title:title.trim(),
    time:String(fields.get('time')??'').trim(),
    category:String(fields.get('category')??'').trim()||'Activity',
-   estimate:unchanged?originalEstimate:amount?minorUnits(amount,currency)!/10**currencyDecimals(currency):null,
+   estimate:swapPlace?null:unchanged?originalEstimate:amount?minorUnits(amount,currency)!/10**currencyDecimals(currency):null,
    place:verified||(!placeId&&invalidOriginalPin?stop?.place:undefined),
   },place);
  }
  return <form className="ww-trip-inline ww-trip-form" aria-label={label} onSubmit={submit}>
   <h3>{label}</h3>
   {locationOnly&&<p className="ww-small">Choose a saved place or a search result for {title}. This changes the map pin, not your itinerary.</p>}
+  {swapPlace&&<p className="ww-small">Replace {stop?.title} with a place from this city. The time stays the same. Nothing changes until you save.</p>}
   {(choices.length>0||pinned)&&<label>Map location <select aria-label="Map location" value={placeId} onChange={event=>{
    const id=event.target.value;
+   const next=choices.find(p=>p.id===id);
+   if(swapPlace&&next&&id!==stop?.place?.id){chooseReplacement(next);return;}
    setPlaceId(id);
-   if(!title.trim())setTitle(places.find(p=>p.id===id)?.name??'');
+   if(!title.trim())setTitle(next?.name??'');
   }}>
    <option value="">No map location</option>
    {pinnedOutsideSaved&&<option value={pinned.id}>{pinned.name} (current pin)</option>}
@@ -109,9 +119,9 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
   </select></label>}
   {showLookup&&<div className="ww-trip-lookup">
    {city?<><p className="ww-small">{places.length?'Saved places near ':'No saved places near '}{city.name}{places.length?'.':'. You can search below or save a place in Explore.'}</p>
-    {!locationOnly&&<p className="ww-small"><Link className="ww-trip-explore-link" to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name}</Link> · Save a place there, then return here. Save this stop first to keep any edits.</p>}</>:
+    {!locationOnly&&!swapPlace&&<p className="ww-small"><Link className="ww-trip-explore-link" to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name}</Link> · Save a place there, then return here. Save this stop first to keep any edits.</p>}</>:
     <p className="ww-small">Choose a city in {destination} before adding a map location. Your current location is not used.</p>}
-   <details open={locationOnly||(exploreFirst&&!city)?true:undefined}>
+   <details open={locationOnly||(swapPlace&&!places.length)||(exploreFirst&&!city)?true:undefined}>
     <summary>{city?'Search places near '+city.name:'Choose destination city'}</summary>
     <label>{city?'Place name':'City name'}
      <input ref={cityInput} value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={120} onKeyDown={e=>{
@@ -126,7 +136,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
     }}>{item.name}{item.country?' · '+item.country:''}</button>)}
     {results.map(item=><div key={item.id}>
      <button type="button" className="ww-secondary" onClick={()=>{
-      setFound(item);setPlaceId(item.id);if(!title.trim())setTitle(item.name);setLookupNote('Selected '+item.name+' for this stop.');
+      setFound(item);if(swapPlace)chooseReplacement(item);else{setPlaceId(item.id);if(!title.trim())setTitle(item.name);}setLookupNote('Selected '+item.name+' for this stop.');
      }}>Use {item.name}</button>{item.address&&<span className="ww-small"> {item.address}</span>}
     </div>)}
     {city&&<p className="ww-small">Place search: <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> · © OpenStreetMap contributors</p>}
@@ -134,12 +144,12 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
   </div>}
   {!locationOnly&&<><label>Stop name <input ref={nameInput} value={title} onChange={event=>setTitle(event.target.value)} required maxLength={180} placeholder="e.g. Visit the botanic garden"/></label>
   <div className="ww-trip-edit-grid">
-   <label>Time (optional) <input name="time" aria-label="Time (optional)" list={timeChoices} defaultValue={stop?.time??''} maxLength={30} placeholder="e.g. 19:30 or 19:30–21:00"/><datalist id={timeChoices}>{Array.from({length:24},(_,hour)=><option key={hour} value={String(hour).padStart(2,'0')+':00'}/>)}</datalist><small>Destination local time, or leave blank.</small></label>
-   <label>Category (optional) <input name="category" defaultValue={stop?.category??''} maxLength={40} placeholder="e.g. Food"/></label>
+   <label>Time (optional) <input name="time" aria-label="Time (optional)" readOnly={swapPlace} list={timeChoices} defaultValue={stop?.time??''} maxLength={30} placeholder="e.g. 19:30 or 19:30–21:00"/><datalist id={timeChoices}>{Array.from({length:24},(_,hour)=><option key={hour} value={String(hour).padStart(2,'0')+':00'}/>)}</datalist><small>Destination local time, or leave blank.</small></label>
+   <label>Category (optional) <input name="category" value={category} onChange={e=>setCategory(e.target.value)} maxLength={40} placeholder="e.g. Food"/></label>
    {showEstimate&&<label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>}
   </div></>}
   {error&&<p role="alert">{error}</p>}
-  <div className="ww-trip-actions"><button type="submit" disabled={locationOnly&&!choices.some(item=>item.id===placeId)}>{locationOnly?'Confirm location':'Save stop'}</button><button type="button" className="ww-secondary" onClick={onCancel}>{locationOnly?'Keep stop as-is':'Cancel'}</button></div>
+  <div className="ww-trip-actions"><button type="submit" disabled={(locationOnly&&!choices.some(item=>item.id===placeId))||(swapPlace&&!candidate)}>{locationOnly?'Confirm location':swapPlace?'Save replacement':'Save stop'}</button><button type="button" className="ww-secondary" onClick={onCancel}>{locationOnly?'Keep stop as-is':'Cancel'}</button></div>
  </form>;
 }
 

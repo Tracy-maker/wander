@@ -4,7 +4,7 @@ import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
 import {EXPLORE_GROUPS, EXPLORE_CATEGORIES, EXPLORE_LABELS} from '../../utils/exploreCategories.mjs';
 import type {ExploreGroup} from '../../utils/exploreCategories.mjs';
-import {useSearchParams} from 'react-router-dom';
+import {useLocation,useSearchParams} from 'react-router-dom';
 import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -45,6 +45,7 @@ function PlacePhoto({place,food=false,failedUrls=[],onPhotoError}: {place: Mappe
 export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const explore=mode==='attractions';
   const [params,setParams]=useSearchParams();
+  const route=useLocation();
   const exploreFood=explore&&params.get('view')==='food';
   const type=exploreFood?'restaurants':mode;
   const attractions=type==='attractions';
@@ -67,7 +68,8 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const [searchOrigin,setSearchOrigin]=useState<MapPoint | null>(null);
   const [userLocation,setUserLocation]=useState<MapPoint | null>(null);
   const [locationLabel,setLocationLabel]=useState('Choose a city');
-  const [localCityName,setLocalCityName]=useState('');
+  const [localCity,setLocalCity]=useState<Awaited<ReturnType<typeof fetchLocalEventCity>>>(null);
+  const localCityName=localCity?.name||'';
   const [locationStatus,setLocationStatus]=useState('');
   const [locating,setLocating]=useState(false);
   const [query,setQuery]=useState('');
@@ -134,12 +136,12 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       setLocating(false);
       const p=coordinate(position.coords.latitude,position.coords.longitude);
       if(!p){setLocationStatus('Location unavailable. Search for a city to explore.');return;}
-      clearResults();setUserLocation(p);setTarget(p);setCenter(p);setLocationLabel('Current location');setLocalCityName('');setSearchOrigin(p);setLocationStatus('Location found.');
+      clearResults();setUserLocation(p);setTarget(p);setCenter(p);setLocationLabel('Current location');setLocalCity(null);setSearchOrigin(p);setLocationStatus('Location found.');
       const controller=new AbortController();
       locationNameRequest.current=controller;
       const timer=setTimeout(()=>controller.abort(),8000);
       fetchLocalEventCity(position.coords,controller.signal).then(city=>{
-        if(mounted.current&&request===geoRequest.current&&!controller.signal.aborted&&city?.name)setLocalCityName(city.name);
+        if(mounted.current&&request===geoRequest.current&&!controller.signal.aborted&&city?.name)setLocalCity(city);
       }).catch(()=>{}).finally(()=>clearTimeout(timer));
     },(err: {code: number})=>{
       if(!mounted.current || request!==geoRequest.current)return;
@@ -150,9 +152,10 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const chooseCity=useCallback((city: SearchLocation)=>{
     ++geoRequest.current;locationNameRequest.current?.abort();clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('');setCities([]);
   },[clearResults]);
-  const destLabel=explore?params.get('destination'):null;
-  const destLat=explore?params.get('lat'):null;
-  const destLng=explore?params.get('lng'):null;
+  const resumed=route.state?.resumeExploreCity;
+  const destLabel=explore?(params.get('destination')||(typeof resumed?.label==='string'?resumed.label:null)):null;
+  const destLat=explore?(params.get('lat')||(typeof resumed?.lat==='number'?String(resumed.lat):null)):null;
+  const destLng=explore?(params.get('lng')||(typeof resumed?.lng==='number'?String(resumed.lng):null)):null;
   const linkedDestination=useMemo(()=>publicExploreDestination(new URLSearchParams({destination:destLabel||'',lat:destLat||'',lng:destLng||''})),[destLabel,destLat,destLng]);
   useEffect(()=>{
     mounted.current=true;
@@ -259,7 +262,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
         {safeLink(detailPlace.officialWebsite||detailPlace.website)&&!detailPlace.source?.includes('Photon')&&<a href={safeLink(detailPlace.officialWebsite||detailPlace.website)??undefined} target="_blank" rel="noreferrer">Website</a>}
         {safeLink(detailPlace.guideUrl)&&<a href={safeLink(detailPlace.guideUrl)??undefined} target="_blank" rel="noreferrer">Visitor guide</a>}
       </div>}
-      <div className="ww-detail-actions"><SavePlace item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))}/><FoodDirections place={detailPlace}/> {attractions&&<a href={photoSearchLink(detailPlace)} target="_blank" rel="noreferrer">Photos &amp; reviews</a>}{explore&&(target||searchOrigin)&&<AddDiscoveryTripStop item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))} location={{...(target||searchOrigin)!,name:locationLabel}}/>}</div><p className="ww-small">{essentials?'Check access and opening hours before visiting.':'Check opening hours and prices before visiting.'}</p></div>}
+      <div className="ww-detail-actions"><SavePlace item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))}/><FoodDirections place={detailPlace}/> {attractions&&<a href={photoSearchLink(detailPlace)} target="_blank" rel="noreferrer">Photos &amp; reviews</a>}{explore&&(target||searchOrigin)&&<AddDiscoveryTripStop item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))} location={localCity&&locationLabel==='Current location'?localCity:{...(target||searchOrigin)!,name:locationLabel}}/>}</div><p className="ww-small">{essentials?'Check access and opening hours before visiting.':'Check opening hours and prices before visiting.'}</p></div>}
     </dialog>
   </main>;
 }

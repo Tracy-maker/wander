@@ -36,6 +36,9 @@ test('home keeps just its two cover links and original line, without exposing sa
  await page.reload();
  await checkHero();
  assert.equal(await hero.getByText('Private sample name',{exact:true}).count(),0);
+ const returning=page.locator('.ww-home-trip').getByRole('link',{name:'Open My Trip',exact:true});
+ assert.equal(await returning.getAttribute('href'),'/trip#trip-plans');
+ assert.equal(await page.getByText('Private sample name',{exact:true}).count(),0);
  const guide=hero.getByRole('link',{name:'Quick Start',exact:true});
  await guide.focus();await page.keyboard.press('Enter');
  await page.waitForURL('**/help');
@@ -174,8 +177,9 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  await page.getByText(/Sample data only. Edits are not saved./).waitFor();
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
  await page.goBack();
- await feature.getByRole('link',{name:'Open My Trip',exact:true}).click();
- await page.waitForURL('**/trip#trip-plans');
+ await feature.getByRole('link',{name:'Plan your first day',exact:true}).click();
+ await page.waitForURL('**/trip#trip-starter');
+ await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  await page.getByRole('heading',{name:'My Trip',exact:true}).waitFor();
  await page.goBack();
  await hero.getByRole('link',{name:'Quick Start',exact:true}).click();

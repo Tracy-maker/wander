@@ -17,7 +17,7 @@ const clockPreferences={
 };
 const weather={timezone:'Asia/Tokyo',current:{time:'2026-12-12T09:00',temperature_2m:19,apparent_temperature:18,weather_code:0,is_day:1},
  daily:{time:['2026-12-12','2026-12-17'],temperature_2m_max:[21,8],temperature_2m_min:[14,2],precipitation_probability_max:[0,80],weather_code:[0,61],uv_index_max:[0,0]}};
-async function setup(t,mobile=false){
+async function setup(t,mobile=false,initialPlans=plans){
  const browser=await chromium.launch();
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:900},timezoneId:'Australia/Melbourne'});
@@ -28,13 +28,13 @@ async function setup(t,mobile=false){
   localStorage.setItem('wanderwhiz.event.destination.v1',JSON.stringify({manual:true,primary:{name:'Melbourne',zone:'Australia/Melbourne',lat:melbourne[0],lng:melbourne[1],country:'AU'}}));
   localStorage.setItem('wanderwhiz.clock.preferences.v1',JSON.stringify(clockPreferences));
   Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(){window.unexpectedDeviceLookup=true;}}});
- },{plans,melbourne,clockPreferences});
+ },{plans:initialPlans,melbourne,clockPreferences});
  const probes={events:[],weather:[]};
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
   if(url.hostname==='api.open-meteo.com'){probes.weather.push(url.searchParams.get('latitude'));return route.fulfill({json:weather});}
   if(url.origin!==new URL(base).origin)return route.abort();
-  if(url.pathname==='/api/discover')return route.fulfill({json:{places:[{id:'tested-park',name:'Tokyo Trip Garden',latitude:35.69,longitude:139.76,kind:'park',source:'OpenStreetMap'}]}});
+  if(url.pathname==='/api/discover')return route.fulfill({json:{places:[{id:'tested-park',name:'Tokyo Trip Garden',latitude:35.69,longitude:139.745,kind:'park',source:'OpenStreetMap'}]}});
   if(url.pathname==='/api/city-guide'){const mode=url.searchParams.get('mode');return route.fulfill({json:mode==='nearby'?{cities:[]}:{places:[]}});}
   if(url.pathname==='/api/events'){
    probes.events.push(url.searchParams.get('city'));
@@ -222,6 +222,7 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  await logDate.waitFor();
  assert.equal(await logDate.inputValue(),'2026-12-18');
  const expense=page.getByRole('form',{name:'Log an expense',exact:true});
+ await page.getByRole('link',{name:'Open Daily log',exact:true}).click();
  const currencyPrompt=page.getByRole('dialog',{name:'Travel-day currency reminder',exact:true});
  await currencyPrompt.getByRole('button',{name:/^JPY ·/}).click();
  assert.equal(await expense.getByLabel('Expense currency',{exact:true}).inputValue(),'JPY');
@@ -235,4 +236,84 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  assert.deepEqual(data.expenses.map(e=>[e.name,e.day,e.currency,e.amount,e.itineraryId]),[['Station lunch','2026-12-18','JPY',650,'fixture-tokyo']]);
  assert.deepEqual(await snapshot(),plans,'reading weather and logging an expense must not alter either itinerary');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+async function openTokyoStop(page){
+ await page.getByRole('button',{name:'Explore Tokyo Trip Garden',exact:true}).click();
+ await page.getByRole('dialog',{name:'Tokyo Trip Garden'}).getByRole('button',{name:'Add Tokyo Trip Garden to a trip'}).click();
+ return page.getByRole('dialog',{name:'Add to a trip'});
+}
+
+for(const mobile of [true,false])test('first Explore stop carries its city and exact pin into a reviewed trip on '+(mobile?'mobile':'desktop'),async t=>{
+ const {page}=await setup(t,mobile,[]);
+ await page.goto(base+'/attractions');
+ // The named city was searched manually, not inferred from the visitor’s device.
+ await page.getByLabel('City or coordinates').fill('Tokyo');
+ await page.getByRole('button',{name:'Search',exact:true}).click();
+ const first=await openTokyoStop(page);
+ await first.getByRole('link',{name:'Create a trip with this place'}).click();
+ const form=page.getByRole('form',{name:'Create a starter itinerary'});
+ await form.getByLabel('Destination',{exact:true}).waitFor();
+ assert.equal(await form.getByLabel('Destination',{exact:true}).inputValue(),'Tokyo, Japan');
+ assert.equal(await form.getByLabel('Day for Tokyo Trip Garden').inputValue(),'1');
+ assert.equal(await form.getByLabel('Days',{exact:true}).inputValue(),'1');
+ await form.getByRole('link',{name:'Cancel',exact:true}).click();
+ await page.waitForURL('**/attractions');
+ assert.match(await page.locator('.ww-discovery-area-name').innerText(),/Tokyo, Japan/);
+ const snapshot=()=>page.evaluate(()=>({itineraries:JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')||'[]'),saved:JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')||'{}').saved||[]}));
+ assert.deepEqual(await snapshot(),{itineraries:[],saved:[]});
+ await page.goto(base+'/trip');
+ await page.getByRole('link',{name:'Make a trip',exact:true}).click();
+ assert.equal(await form.getByLabel('Destination',{exact:true}).inputValue(),'');
+ assert.equal(await form.getByLabel('Day for Tokyo Trip Garden').count(),0);
+ await page.goto(base+runWithTrip('/attractions','2026-12-18'));
+ await (await openTokyoStop(page)).getByRole('link',{name:'Create a trip with this place'}).click();
+ await form.getByLabel('Start date',{exact:true}).fill('2026-12-18');
+ await form.getByRole('button',{name:'2 days',exact:true}).click();
+ await form.getByLabel('Day for Tokyo Trip Garden').selectOption('2');
+ await form.getByRole('button',{name:'Review trip',exact:true}).click();
+ await page.getByText(/Day 2 · 2026-12-19: Tokyo Trip Garden/).waitFor();
+ assert.deepEqual(await snapshot(),{itineraries:[],saved:[]});
+ await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await page.waitForURL('**/trip/pip/*?date=2026-12-19');
+ await page.getByRole('heading',{name:'Day 2 · 2026-12-19',exact:true}).waitFor();
+ const map=page.getByRole('region',{name:"Map of this day's confirmed stops"});
+ await map.getByText('1 pinned',{exact:true}).waitFor();
+ await map.locator('.leaflet-container').waitFor();
+ if(mobile)assert.equal(await page.getByRole('button',{name:'Map',exact:true}).getAttribute('aria-pressed'),'true');
+ const after=await snapshot();
+ assert.equal(after.itineraries.length,1);
+ assert.equal(after.itineraries[0].days[0].items.length,0);
+ const stop=after.itineraries[0].days[1].items[0];
+ assert.equal(stop.category,'Sightseeing');
+ assert.deepEqual(stop.place,{id:'attraction:tested-park',name:'Tokyo Trip Garden',latitude:35.69,longitude:139.745});
+ assert.deepEqual(after.saved,[],'adding a stop never silently favorites it');
+ await page.reload();
+ await page.getByRole('heading',{name:'Day 2 · 2026-12-19',exact:true}).waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+test('a duplicate in the only eligible Tokyo day links to the existing stop rather than a new trip',async t=>{
+ const {page}=await setup(t);
+ await page.addInitScript(()=>{
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{
+   id:'duplicate',destination:'Tokyo, Japan',currency:'JPY',source:'manual',budget:0,name:'Tokyo day',startDate:'2026-12-18',
+   days:[{id:'first',items:[{id:'stop1',title:'Tokyo Trip Garden',time:'',category:'Sightseeing',estimate:null,
+    place:{id:'attraction:tested-park',name:'Tokyo Trip Garden',latitude:35.69,longitude:139.745}}]}]}]));
+ });
+ await page.goto(base+runWithTrip('/attractions','2026-12-18'));
+ const dialog=await openTokyoStop(page);
+ await dialog.getByText(/Already planned in Tokyo day/).waitFor();
+ assert.equal(await dialog.getByRole('link',{name:'Create a trip with this place'}).count(),0);
+ assert.equal(await dialog.getByRole('link',{name:'Open this day'}).getAttribute('href'),'/trip/pip/duplicate?date=2026-12-18');
+});
+
+test('an unnamed coordinate does not prefill a destination with an invented city',async t=>{
+ const {page}=await setup(t,false,[]);
+ await page.goto(base+'/attractions');
+ await page.getByLabel('City or coordinates').fill('35.68, 139.77');
+ await page.getByRole('button',{name:'Search',exact:true}).click();
+ const dialog=await openTokyoStop(page);
+ await dialog.getByText(/Search for a named city/).waitFor();
+ assert.equal(await dialog.getByRole('link',{name:'Create a trip with this place'}).count(),0);
 });

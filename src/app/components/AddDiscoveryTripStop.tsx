@@ -1,23 +1,28 @@
 import {useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {FormEvent} from 'react';
-import {Link} from 'react-router-dom';
+import {Link,useLocation} from 'react-router-dom';
 import {FiCalendar} from 'react-icons/fi';
-import {addDiscoveryTripStop,discoveryTripDays} from '../../utils/discoveryTrip';
+import {addDiscoveryTripStop,discoveryTripDays,discoveryTripStarter,existingDiscoveryTripDay} from '../../utils/discoveryTrip';
 import type {DiscoveryTripDay,DiscoveryTripLocation} from '../../utils/discoveryTrip';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
-import {readItineraries} from '../../utils/pipItinerary.mjs';
+import {fullDeviceTripStorage,readItineraries} from '../../utils/pipItinerary.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import './add-discovery-trip-stop.css';
 
 const tripUrl=(row:DiscoveryTripDay)=>'/trip/pip/'+encodeURIComponent(row.tripId)+'?date='+encodeURIComponent(row.date);
 export default function AddDiscoveryTripStop({item,location,eventDate}:{item:SavedPlace|null;location:DiscoveryTripLocation;eventDate?:string}){
+ const route=useLocation();
  const id=useId(),dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
  const [rows,setRows]=useState<DiscoveryTripDay[]>([]),[selected,setSelected]=useState(''),[error,setError]=useState(''),[added,setAdded]=useState<DiscoveryTripDay|null>(null);
+ const [existing,setExisting]=useState<DiscoveryTripDay|null>(null),[full,setFull]=useState(false);
  if(!item)return null;
  const entry=item;
+ const starter=discoveryTripStarter({item:entry,location,eventDate,returnTo:route.pathname+route.search});
  function open(){
-  const next=discoveryTripDays(readItineraries().filter(plan=>readTripLifecycle(plan.id).stage!=='finished'),entry,location,eventDate);
+  const plans=readItineraries().filter(plan=>readTripLifecycle(plan.id).stage!=='finished');
+  const next=discoveryTripDays(plans,entry,location,eventDate);
+  setExisting(existingDiscoveryTripDay(plans,entry,location,eventDate)||null);setFull(Boolean(fullDeviceTripStorage()));
   setRows(next);setSelected(next.length===1?'0':'');setError('');setAdded(null);
   dialog.current?.showModal();
  }
@@ -41,7 +46,11 @@ export default function AddDiscoveryTripStop({item,location,eventDate}:{item:Sav
      </select>
      {item.kind==='event'&&<p>Check times and availability with the organiser. Adding an event does not buy a ticket.</p>}
      {error&&<p role="alert">{error}</p>}
-     </>:<><p>{item.kind==='event'?'No available trip day in this city for this event date.':'No matching trip day in this city. A place already on a day won’t be added twice.'}</p><Link to="/trip" onClick={()=>dialog.current?.close()}>Open My Trip</Link></>}
+     </>:existing?<><p>Already planned in {existing.tripName} · {existing.date}.</p><Link to={tripUrl(existing)} onClick={()=>dialog.current?.close()}>Open this day</Link></>:
+     starter&&!full?<><p>No matching day in your saved trips. Start a trip in {starter.destination} with {item.name} already selected.</p>
+      <Link className="ww-discovery-trip-create" to="/trip#trip-starter" state={{discoveryStarter:starter}} onClick={()=>dialog.current?.close()}>{item.kind==='event'?'Create a trip with this event':'Create a trip with this place'}</Link></>:
+     <><p>{full?'Your saved trips are full. Free up a space in My Trip before creating another.':item.kind==='event'?'No available trip day in this city for this event date.':'Search for a named city in Explore first so we can put this place in the right trip.'}</p><Link to="/trip" onClick={()=>dialog.current?.close()}>Open My Trip</Link></>}
+
     <div className="ww-discovery-trip-actions"><button type="button" className="ww-secondary" onClick={()=>dialog.current?.close()}>{added?'Close':'Cancel'}</button>{!added&&rows.length>0&&<button type="submit" disabled={selected===''}>Add to day</button>}</div>
    </form>
   </dialog>,document.body)}</>;

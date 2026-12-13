@@ -1,4 +1,5 @@
 import {Link} from 'react-router-dom';
+import {readItineraries} from '../../utils/pipItinerary.mjs';
 import {FiArrowRight,FiBookmark,FiCalendar,FiMapPin,FiBookOpen,FiSun,FiCompass,FiClock,FiRepeat} from 'react-icons/fi';
 import home from '../../assets/Home.webp';
 import '../../wander.css';
@@ -13,6 +14,7 @@ const features=[
 ];
 
 export default function Home(){
+ const hasTrips=readItineraries().length>0;
  return <main className="ww-page ww-home"><div className="ww-shell">
   <section className="ww-home-hero" style={{backgroundImage:'linear-gradient(90deg,rgba(14,54,56,.91) 0%,rgba(14,54,56,.55) 55%,rgba(14,54,56,.1)),url('+home+')'}}>
    <div><span className="ww-kicker">YOUR LITTLE TRAVEL COMPANION</span><h1>Go a little<br/>further.</h1>
@@ -27,8 +29,8 @@ export default function Home(){
    <div className="ww-home-trip-copy">
     <span className="ww-home-trip-label"><FiCalendar aria-hidden="true"/> My Trip</span>
     <h2 id="ww-home-trip-title">See what fits in a day.</h2>
-    <p>Put your saved places on one map, group them into days, and open your plan on the go. Keep expenses and notes with the trip.</p>
-    <Link to="/trip#trip-plans" className="ww-home-trip-link">Open My Trip <FiArrowRight aria-hidden="true"/></Link>
+    <p>Turn the places you want to visit into a day-by-day plan you can open on the go. No saved places yet? Start with a city.</p>
+    <Link to={hasTrips?"/trip#trip-plans":"/trip#trip-starter"} className="ww-home-trip-link">{hasTrips?"Open My Trip":"Plan your first day"} <FiArrowRight aria-hidden="true"/></Link>
     <small>No account needed to plan.</small>
    </div>
    <figure className="ww-home-trip-example">

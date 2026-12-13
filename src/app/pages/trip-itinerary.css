@@ -208,3 +208,5 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 @media (pointer:coarse) {
  .ww-trip-detail-page .ww-trip-stop-copy button.ww-trip-pin-link {min-height:44px;}
 }
+
+.ww-trip-detail-page .ww-trip-stop-copy button.ww-trip-swap-link{margin-inline-start:12px}
