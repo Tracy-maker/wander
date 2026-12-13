@@ -1,0 +1,37 @@
+/* The small forecast cards are a reading surface, not a carousel on touch screens. */
+@media (max-width: 850px) {
+ .ww-weather .ww-forecast-grid {
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  overflow: visible;
+  padding-bottom: 0;
+ }
+ .ww-weather .ww-forecast-grid article {min-width: 0; padding-inline: 4px;}
+}
+@media (max-width: 550px) {
+ .ww-weather .ww-forecast-grid {grid-template-columns: repeat(3,minmax(0,1fr)); gap:7px;}
+ .ww-weather .ww-forecast-grid article {padding-block:10px;}
+ .ww-weather .ww-forecast-grid strong {font-size:18px; white-space:nowrap;}
+}
+.ww-world .ww-saved-top > button {
+ display: inline-grid;
+ place-items: center;
+ flex: 0 0 44px;
+ width: 44px;
+ height: 44px;
+ padding: 0;
+ color: #2a5d56;
+}
+.ww-world .ww-saved-city > button.ww-city-name {
+ justify-self: start;
+ min-height: 44px;
+ max-width: 100%;
+ padding-inline: 8px;
+ margin-inline-start: -8px;
+ border-radius: 8px;
+ text-decoration: underline;
+ text-underline-offset: 3px;
+}
+.ww-world .ww-saved-city > button.ww-city-name:hover,
+.ww-world .ww-saved-city > button.ww-city-name[aria-pressed=true] {background: #e1eee5; color:#194e48;}
+.ww-world .ww-saved-home > button.ww-city-name:hover,
+.ww-world .ww-saved-home > button.ww-city-name[aria-pressed=true] {background: #d9eae4; color:#143f44;}

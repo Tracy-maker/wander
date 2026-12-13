@@ -155,3 +155,7 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-daily-log-expenses h3:first-child{font-size:1.05rem;font-weight:750;margin:0 0 .3rem}
 .ww-daily-log form[hidden]{display:none}
 .ww-daily-log-future{margin:.7rem 0;padding:.55rem .65rem;border:1px solid #d7e3d8;border-radius:8px;background:#f2f7f1}
+
+/* A currency question belongs to the expense form, not the calendar or the Notes editor. */
+.ww-paid-currency-help {margin: -3px 0 2px;}
+.ww-daily-log .ww-paid-currency-help > button {min-height: 44px; color: var(--ww-teal); text-align: left;}

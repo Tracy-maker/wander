@@ -35,3 +35,14 @@
 
 .ww-home-example-link{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;margin-top:.3rem;color:#245c53;font-size:.86rem;font-weight:700;text-decoration:underline;text-underline-offset:.18em}
 .ww-home-example-link:hover{color:#183f39}
+
+/* All five matching tool colors and labels should be visible without a sideways swipe. */
+@media (max-width:800px) {
+ .ww-home .ww-feature-strip {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  overflow: visible;
+  padding-inline: 0;
+ }
+ .ww-home .ww-feature-strip .ww-feature {min-height:135px;}
+ .ww-home .ww-feature-strip .ww-feature:last-child {grid-column: 1/-1; min-height:110px;}
+}

@@ -58,7 +58,9 @@
 @media(max-width:420px){
  .ww-events .ww-agenda-card .ww-event-actions{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
  .ww-events .ww-month-picker .ww-month-grid{column-gap:4px}
- .ww-events .ww-event-month-jump button{width:32px;min-width:32px}
- .ww-events .ww-calendar-controls{gap:5px}
- .ww-events .ww-calendar-controls input{padding-inline:4px}
+ /* Keep the native month field wide enough to read; the small reset sits on its own line. */
+ .ww-events .ww-calendar-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+ .ww-events .ww-event-month-jump button{width:44px;min-width:44px}
+ .ww-events .ww-calendar-controls input{padding-inline:7px}
+ .ww-events .ww-calendar-controls .ww-month-today{justify-self:end}
 }

@@ -44,6 +44,6 @@ export default function Home(){
   <div className="ww-section-head ww-home-tool-head"><div><span className="ww-kicker">TRAVEL TOOLS</span><h2>Useful along the way</h2></div><p>Find places to go, check the weather, and get ready for the day.</p></div>
   <div className="ww-feature-grid ww-feature-strip" aria-label="Travel tools">
    {features.map(f=><Link className={'ww-feature ww-feature-'+f.tone} to={f.to} key={f.to}><span className="ww-feature-icon" aria-hidden="true"><f.Icon focusable="false"/></span><span className="ww-kicker">{f.label}</span><h3>{f.title}</h3><p>{f.text}</p><b aria-hidden="true">→</b></Link>)}
-  </div><p className="ww-strip-hint">Swipe to see all five tools →</p>
+  </div>
  </div></main>;
 }

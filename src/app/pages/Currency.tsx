@@ -80,7 +80,7 @@ function CurrencyPicker({ label, value, currencies, onSelect, triggerRef }: Pick
     <button type="button" className="ww-currency-trigger" ref={trigger}
       aria-labelledby={id + '-label ' + id + '-value'} aria-expanded={open} aria-controls={id + '-popup'}
       onClick={() => { setQuery(''); setOpen(!open); }}>
-      <span id={id + '-value'} className={value ? undefined : 'ww-currency-trigger-empty'} aria-label={value ? value + ' · ' + currencyName(value) : undefined}>{value ? <><strong>{value}</strong><span className="ww-currency-trigger-name"> · {currencyName(value)}</span></> : 'Choose currency'}</span>
+      <span id={id + '-value'} className={value ? undefined : 'ww-currency-trigger-empty'} aria-label={value ? value + ' · ' + currencyName(value) : 'Choose currency'}>{value ? <><strong>{value}</strong><span className="ww-currency-trigger-name"> · {currencyName(value)}</span></> : <>Choose<span className="ww-currency-trigger-name"> currency</span></>}</span>
       <FiChevronDown aria-hidden="true" />
     </button>
     <div className="ww-currency-popover" id={id + '-popup'} hidden={!open}>

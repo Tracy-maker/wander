@@ -70,3 +70,6 @@
 .ww-journal-calendar button.ww-journal-edit-icon svg{width:15px;height:15px}
 .ww-journal-calendar .ww-spending-note-picker{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.4rem}
 .ww-journal-calendar .ww-spending-note-picker select{width:100%;min-width:0;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Cancel the compact editor comfortably without tightening the saved post. */
+.ww-journal-calendar .ww-note-actions > .ww-secondary {min-height:44px;}
