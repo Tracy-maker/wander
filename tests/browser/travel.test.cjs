@@ -176,14 +176,18 @@ test('the single calendar switches days and months without a second date picker'
  await region.getByText('Showing 35 of 35 events',{exact:true}).waitFor();
  await region.getByLabel('Daily admission').selectOption('all');
  await region.getByRole('button',{name:'Next daily events'}).click();
- await region.getByRole('heading',{name:'First day gig 4',exact:true}).waitFor();
+ await region.getByRole('heading',{name:'First day gig 3',exact:true}).waitFor();
  await region.getByRole('button',{name:/ · 1 listed events/}).click();
  await region.getByRole('heading',{name:'Later arts festival'}).waitFor();
  const heading=region.getByRole('heading',{name:/^Melbourne events ·/});const original=await heading.textContent();
- const monthControl=region.getByLabel('Event month');const oldMonth=await monthControl.inputValue();
+ const monthControl=region.getByLabel('Event month',{exact:true});const oldMonth=await monthControl.inputValue();
  const next=new Date(oldMonth+'-01T12:00:00Z');next.setUTCMonth(next.getUTCMonth()+1);
  await monthControl.fill(next.toISOString().slice(0,7));
  assert.notEqual(await heading.textContent(),original);
+ await region.getByRole('button',{name:'Previous event month'}).click();
+ assert.equal(await monthControl.inputValue(),oldMonth);
+ await region.getByRole('button',{name:'Next event month'}).click();
+ assert.equal(await monthControl.inputValue(),next.toISOString().slice(0,7));
  await region.getByRole('button',{name:'Back to today',exact:true}).click();
  await region.getByRole('heading',{name:'Today',exact:true}).waitFor();
  assert.equal(await heading.textContent(),original);
@@ -194,7 +198,7 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});const before=await cal.locator('.ww-month-picker').boundingBox();if(width>850){
  const month=await cal.locator('.ww-month-heading h2').evaluate(el=>({top:el.getBoundingClientRect().top,width:el.clientWidth,content:el.scrollWidth,height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight)}));
  assert.ok(month.content<=month.width+1&&month.height<=month.line+1,'the full Melbourne calendar title fits on one line');
- }await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),4);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 4',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),4);
+ }await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),3);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 3',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),3);
  const actions=await list.locator('.ww-card-action-row').first().locator('a,button').evaluateAll(nodes=>nodes.map(node=>{const {width,height}=node.getBoundingClientRect();return {width,height}}));
  assert.ok(actions.length>=3&&actions.every(({height:h})=>width>850?h>=38&&h<44:h>=44),'compact on desktop without shrinking mobile tap targets');
  if(width>850)assert.ok(Math.max(...actions.map(a=>a.width))-Math.min(...actions.map(a=>a.width))<=1,'desktop actions keep equal widths');

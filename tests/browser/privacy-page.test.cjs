@@ -99,3 +99,33 @@ test('the existing About deep link opens the dialog over Quick Start and clears 
  await page.waitForURL('**/help');
  await page.getByRole('heading',{name:'Plan your first trip.',exact:true}).waitFor();
 });
+
+for(const width of [360,1280])test('usage counts stay compact and can be downloaded and cleared at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:850},acceptDownloads:true});
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.goto(base+'/privacy');
+ const panel=page.getByRole('region',{name:'Usage counts',exact:true});
+ const toggle=panel.getByRole('checkbox',{name:'Keep anonymous action counts on this device'});
+ assert.equal(await toggle.isChecked(),false);
+ assert.equal(await panel.locator('dl').count(),0);
+ await toggle.check();
+ const values=panel.locator('dd');
+ assert.deepEqual(await values.allTextContents(),['0','0','0','0']);
+ await page.evaluate(()=>{
+  localStorage.setItem('wanderwhiz.local-usage-counts.v1','{"manual_plan_created":3}');
+  window.dispatchEvent(new Event('wander-local-usage-changed'));
+ });
+ await panel.getByText('3',{exact:true}).waitFor();
+ const [download]=await Promise.all([page.waitForEvent('download'),panel.getByRole('button',{name:'Download counts'}).click()]);
+ assert.equal(download.suggestedFilename(),'wanderwhiz-action-counts.json');
+ const file=await download.createReadStream();const chunks=[];
+ for await(const chunk of file)chunks.push(chunk);
+ assert.deepEqual(JSON.parse(Buffer.concat(chunks).toString()),{schema:1,counts:{manual_plan_created:3}});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ if(process.env.USAGE_SCREENSHOTS==='1')await panel.screenshot({path:'/tmp/wander-usage-'+width+'.png'});
+ await toggle.uncheck();
+ await panel.getByRole('status').getByText(/Local counts were deleted/).waitFor();
+ assert.equal(await panel.locator('dl').count(),0);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('wanderwhiz.local-usage-counts.v1')),null);
+});

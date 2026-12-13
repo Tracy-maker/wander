@@ -7,10 +7,10 @@ import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React,{useCallback,useEffect,useId,useState,useRef} from 'react';
 import {EVENT_STORAGE,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl} from '../../utils/eventCities.mjs';
-import {FiInfo,FiMapPin,FiGlobe} from 'react-icons/fi';
+import {FiInfo,FiMapPin,FiGlobe,FiChevronLeft,FiChevronRight} from 'react-icons/fi';
 import {SavePlace} from '../components/TripContext';
 import {NearbyCityGuide,FavoriteCityGuide,TravelCityFallback} from '../components/CityAttractionGuide';
-import {eventDatesLabel,eventItem,eventOccursOn,monthCells,validDay} from '../../utils/tripPlan.mjs';
+import {eventDatesLabel,eventItem,eventOccursOn,monthCells,validDay,shiftMonth} from '../../utils/tripPlan.mjs';
 import {safeLink} from '../../utils/mapData.mjs';
 import '../../wander.css';
 import './events-calendar.css';
@@ -56,20 +56,24 @@ function TravelCityCalendar({city,initialDate}: {city: EventCity; initialDate?: 
  const today=localDate(city.zone);
  const [selected,setSelected]=useState(initialDate||today),[state,setState]=useState<EventFeed & {loading: boolean; error: boolean}>({loading:true,events:[],error:false}),[retry,setRetry]=useState(0),[page,setPage]=useState(0),[admission,setAdmission]=useState('all'),[category,setCategory]=useState('all');
  const month=selected.slice(0,7),cells=monthCells(month),days=cells.filter((day): day is string => day !== null);
- const first=days[0],last=days.at(-1)!,pageSize=4;
+ const first=days[0],last=days.at(-1)!,pageSize=3;
  useEffect(()=>{const controller=new AbortController();const timer=setTimeout(()=>controller.abort('timeout'),25000);setState({loading:true,events:[],error:false});fetchEvents(city,first,last,controller.signal).then(data=>{if(!controller.signal.aborted)setState({loading:false,events:data.events.filter(e=>validDay(e.start)&&e.title),partial:data.partial,truncated:data.truncated,sources:data.sources||[],retrievedAt:data.retrievedAt,error:false});}).catch(()=>{if(!controller.signal.aborted||controller.signal.reason==='timeout')setState({loading:false,events:[],error:true});}).finally(()=>clearTimeout(timer));return()=>{clearTimeout(timer);controller.abort();};},[city,first,last,retry]);
  const onDay=(day: string)=>state.events.filter(e=>eventOccursOn(e,day));
  const daily=onDay(selected),categories=[...new Set(daily.map(e=>e.category||'Event'))].sort(),filtered=daily.filter(e=>(admission==='all'||e.cost===admission)&&(category==='all'||(e.category||'Event')===category)),pages=Math.max(1,Math.ceil(filtered.length/pageSize)),current=Math.min(page,pages-1);
  const format=(day: string,options: Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat('en-AU',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
  function choose(day: string){setSelected(day);setCategory('all');setPage(0);}
- function selectMonth(value: string){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return;choose(value===today.slice(0,7)?today:value+'-01');}
+ function selectMonth(value: string){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)||!validDay(value+'-01'))return;choose(value===today.slice(0,7)?today:value+'-01');}
  return <section className="ww-panel ww-month-panel" aria-label="Travel city monthly events calendar">
   <div className="ww-month-layout">
    <div className="ww-month-left">
     <div className="ww-month-picker">
     <header className="ww-month-heading"><h2 title={`${city.name} events · ${format(first,{month:'long',year:'numeric'})}`}>{city.name} events · {format(first,{month:'long',year:'numeric'})}</h2></header>
     <div className="ww-calendar-controls">
-     <label><span className="sr-only">Event month</span><input type="month" aria-label="Event month" value={month} onChange={e=>selectMonth(e.target.value)}/></label>
+     <div className="ww-event-month-jump">
+      <button type="button" aria-label="Previous event month" disabled={month==='0001-01'} onClick={()=>selectMonth(shiftMonth(month,-1))}><FiChevronLeft aria-hidden="true"/></button>
+      <label><span className="sr-only">Event month</span><input type="month" aria-label="Event month" value={month} min="0001-01" max="9999-12" onChange={e=>selectMonth(e.target.value)}/></label>
+      <button type="button" aria-label="Next event month" disabled={month==='9999-12'} onClick={()=>selectMonth(shiftMonth(month,1))}><FiChevronRight aria-hidden="true"/></button>
+     </div>
      <button className="ww-month-today" type="button" onClick={()=>choose(today)}>Back to today</button>
     </div>
     <div className="ww-month-grid" aria-label="Choose a date">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small className="ww-month-weekday" key={d}>{d}</small>)}{cells.map((d,i)=>d?<button className="ww-month-day" key={d} type="button" aria-label={d+' · '+onDay(d).length+' listed events'} aria-pressed={selected===d} aria-current={d===today?'date':undefined} onClick={()=>choose(d)}><span>{Number(d.slice(-2))}</span>{onDay(d).length>0&&<small>{onDay(d).length}<span className="sr-only"> events</span></small>}</button>:<span key={'blank'+i}/>)}</div>

@@ -87,3 +87,15 @@
 .ww-events .ww-agenda-details-link{display:inline-flex;align-items:center;gap:4px;min-height:44px;text-underline-offset:2px}
 
 .ww-events .ww-event-listed-dates{margin:1px 0 3px;overflow-wrap:anywhere}
+
+
+.ww-events .ww-month-picker .ww-month-grid{column-gap:7px;row-gap:7px}
+.ww-events .ww-event-month-jump{display:flex;align-items:stretch;gap:4px;flex:1;min-width:0}
+.ww-events .ww-event-month-jump button{display:grid;place-items:center;flex:none;width:36px;min-width:36px;margin:0;padding:0;border:1px solid #d6e3d8;border-radius:8px;background:#fff;color:#276a65}
+.ww-events .ww-event-month-jump button:hover{background:#edf5ed}
+.ww-events .ww-event-month-jump button:disabled{opacity:.5}
+@media(max-width:420px){
+ .ww-events .ww-month-picker .ww-month-grid{column-gap:4px;row-gap:6px}
+ .ww-events .ww-event-month-jump button{width:32px;min-width:32px;min-height:44px}
+ .ww-events .ww-event-month-jump input,.ww-events .ww-month-today{min-height:44px}
+}
