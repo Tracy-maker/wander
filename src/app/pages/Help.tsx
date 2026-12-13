@@ -188,8 +188,17 @@ export default function Help(){
  },[stage]);
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
   <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
-   <p>Save places and events you like, build a day-by-day plan in My Trip, and keep track of what you actually spend.</p>
+   <p>WanderWhiz turns places you want to visit into a day-by-day plan you can open while you travel.</p>
   </div></header>
+  <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
+   <h2 id="ww-first-trip-guide-title">Start with a place you want to visit</h2>
+   <ol>
+    <li><span aria-hidden="true">01</span><div><h3>Save a few ideas</h3><p>In Explore, pick a city and save places you like. Nothing saved yet? You can start a trip with just a destination.</p></div></li>
+    <li><span aria-hidden="true">02</span><div><h3>Build your days in My Trip</h3><p>Choose your dates and put places on each day. Arrange them yourself or ask Pip for a draft, then keep what suits you.</p></div></li>
+    <li><span aria-hidden="true">03</span><div><h3>Use it on the trip</h3><p>Open the day’s plan to see your stops on the map. Log what you spend and leave a short note to look back on.</p></div></li>
+   </ol>
+   <div className="ww-first-trip-actions"><Link to="/trip#trip-starter">Make a trip <span aria-hidden="true">→</span></Link><Link to="/trip/pip/preview">Open the Sydney example</Link></div>
+  </section>
   <section className="ww-journey" aria-label="The island trail">
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>

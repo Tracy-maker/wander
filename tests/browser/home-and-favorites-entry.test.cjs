@@ -154,3 +154,34 @@ for(const width of [390,1440])test('home requests one small hero image at viewpo
  assert.equal(await hero.getByRole('link').count(),2);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
+
+for(const width of [390,1280])test('My Trip is the main home feature and Quick Start explains the workflow at '+width,async t=>{
+ const page=await openLocal(t,{width,height:900});
+ await page.goto(base);
+ const hero=page.locator('.ww-home-hero'),feature=page.getByRole('region',{name:'Turn saved places into a trip you can follow.'});
+ assert.equal(await hero.getByRole('link').count(),2);
+ assert.equal(await hero.getByText('My Trip',{exact:true}).count(),0);
+ assert.equal(await hero.evaluate(el=>el.nextElementSibling?.className),'ww-home-trip');
+ const steps=feature.getByRole('listitem');
+ assert.equal(await steps.count(),3);
+ await steps.nth(0).getByText(/Save what you like/).waitFor();
+ await steps.nth(1).getByText(/Make a plan for the day/).waitFor();
+ await steps.nth(2).getByText(/Keep a record of the trip/).waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await feature.getByRole('link',{name:'Open My Trip',exact:true}).click();
+ await page.waitForURL('**/trip#trip-plans');
+ await page.getByRole('heading',{name:'My Trip',exact:true}).waitFor();
+ await page.goBack();
+ await hero.getByRole('link',{name:'Quick Start',exact:true}).click();
+ const guide=page.getByRole('region',{name:'Start with a place you want to visit'});
+ await guide.getByRole('heading',{name:'Build your days in My Trip'}).waitFor();
+ assert.equal(await guide.getByRole('listitem').count(),3);
+ const guideBox=await guide.boundingBox(),trailBox=await page.getByRole('region',{name:'The island trail',exact:true}).boundingBox();
+ assert.ok(guideBox.y+guideBox.height<=trailBox.y);
+ const sample=await guide.getByRole('link',{name:'Open the Sydney example',exact:true}).getAttribute('href');
+ assert.equal(sample,'/trip/pip/preview');
+ await guide.getByRole('link',{name:'Make a trip',exact:true}).click();
+ await page.waitForURL('**/trip#trip-starter');
+ await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
+});

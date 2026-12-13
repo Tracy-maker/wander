@@ -99,10 +99,13 @@ test('Desktop picture stays still and the story never overlaps during island tra
   await journey.getByRole('button',{name:'Start the trail'}).waitFor();
   await page.evaluate(()=>document.fonts.ready);
   await page.waitForTimeout(300); // Allow initial font/layout stabilization before measuring geometry.
-  const dock=await picture.boundingBox();
+  // Quick Start now begins above the trail; distinguish viewport scrolling from layout movement.
+  await journey.getByRole('button',{name:'Start the trail'}).scrollIntoViewIfNeeded();
+  const documentPicture=()=>picture.evaluate(el=>{const r=el.getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height};});
+  const dock=await documentPicture();
   const check=async()=>{
-   const [p,v,s]=await Promise.all([picture.boundingBox(),visual.boundingBox(),story.boundingBox()]);
-   for(const edge of ['x','y','width','height'])assert.ok(Math.abs(p[edge]-dock[edge])<1,'Picture did not shift: '+edge);
+   const [p,v,s,placement]=await Promise.all([picture.boundingBox(),visual.boundingBox(),story.boundingBox(),documentPicture()]);
+   for(const edge of ['x','y','width','height'])assert.ok(Math.abs(placement[edge]-dock[edge])<1,'Picture did not shift: '+edge);
    assert.ok(s.x>p.x+p.width&&Math.abs(s.y-v.y)<1&&Math.abs(s.height-v.height)<1,'Story stays next to the full visual at the same height');
    assert.equal(await picture.evaluate(el=>{const a=el.getBoundingClientRect();return el.contains(document.elementFromPoint(a.left+a.width/2,a.top+80))}),true);
   };

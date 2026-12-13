@@ -1,4 +1,5 @@
 import {Link} from 'react-router-dom';
+import {FiArrowRight,FiBookmark,FiCalendar,FiMapPin,FiBookOpen} from 'react-icons/fi';
 import home from '../../assets/Home.webp';
 import '../../wander.css';
 import './home-start.css';
@@ -22,7 +23,24 @@ export default function Home(){
     </div>
    </div><div className="ww-hero-tag"><span>✦</span> Made for curious minds.</div>
   </section>
-  <div className="ww-section-head"><div><span className="ww-kicker">YOUR TRAVEL TOOLKIT</span><h2>Where to next?</h2></div><p>Save places, plan each day on a map, track spending, and look back on your trip.</p></div>
+  <section className="ww-home-trip" aria-labelledby="ww-home-trip-title">
+   <div className="ww-home-trip-copy">
+    <span className="ww-home-trip-label"><FiCalendar aria-hidden="true"/> My Trip</span>
+    <h2 id="ww-home-trip-title">Turn saved places into a trip you can follow.</h2>
+    <p>Found a spot you don’t want to forget? Save it, fit it into a day on the map, and take that plan with you. Keep your spending and travel notes in one place.</p>
+    <Link to="/trip#trip-plans" className="ww-home-trip-link">Open My Trip <FiArrowRight aria-hidden="true"/></Link>
+    <small>No account needed to plan.</small>
+   </div>
+   <figure className="ww-home-trip-example">
+    <figcaption><span className="ww-kicker">A TRIP IN THREE STEPS</span><strong>A day in Sydney</strong></figcaption>
+    <ol>
+     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>1. Save what you like</strong><span>Save Circular Quay and the Botanic Garden.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>2. Make a plan for the day</strong><span>Put both stops on Day 1 and see them on the map.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>3. Keep a record of the trip</strong><span>Log lunch and jot down a favourite moment.</span></div></li>
+    </ol>
+   </figure>
+  </section>
+  <div className="ww-section-head ww-home-tool-head"><div><span className="ww-kicker">TRAVEL TOOLS</span><h2>Useful along the way</h2></div><p>Find places to go, check the weather, and get ready for the day.</p></div>
   <div className="ww-feature-grid ww-feature-strip" aria-label="Travel tools">
    {features.map(f=><Link className={'ww-feature ww-feature-'+f.tone} to={f.to} key={f.to}><span className="ww-feature-icon" aria-hidden="true">{f.icon}</span><span className="ww-kicker">{f.label}</span><h3>{f.title}</h3><p>{f.text}</p><b aria-hidden="true">→</b></Link>)}
   </div><p className="ww-strip-hint">Swipe to see all five tools →</p>
