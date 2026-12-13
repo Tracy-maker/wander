@@ -120,7 +120,6 @@ export function TripDayNoteForm({date,life,change,onStatus:setStatus,onSaved,onC
    </form>;
 }
 
-const spendingNoteDate=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
 export function SpendingTripNote({planId,date,editable,context}:{planId:string;date:string;editable:boolean;context:ReactNode}){
  const {life,change}=useTripLifecycle(planId,true);
  const [status,setStatus]=useState('');
@@ -134,7 +133,7 @@ export function SpendingTripNote({planId,date,editable,context}:{planId:string;d
  return <section className="ww-spending-note-row" aria-label="Travel note for the selected day">
   <header className="ww-spending-note-header">
    <span className="ww-spending-note-mark"><FiFileText aria-hidden="true"/></span>
-   <div className="ww-spending-note-heading"><h3>Travel note</h3><time dateTime={date}>{spendingNoteDate.format(new Date(date+'T12:00:00Z'))}</time></div>
+   <div className="ww-spending-note-heading"><h3>Travel note</h3></div>
    {editable&&action===null&&!note&&<button type="button" className="ww-secondary ww-spending-note-add" onClick={()=>{setStatus('');setAction('edit');}}><FiPlus aria-hidden="true"/>Add a note</button>}
   </header>
   <div className="ww-spending-note-context">{context}</div>

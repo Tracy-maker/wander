@@ -185,7 +185,7 @@ test('on the 13th, backfill the 11th on an archived trip and the 12th without a 
  const day=d=>calendar.getByRole('button',{name:'Spending on 2026-12-'+d,exact:true});
  const write=async(d,body)=>{
   await day(d).click();
-  assert.equal(await note.locator('time').getAttribute('datetime'),'2026-12-'+d);
+  assert.equal(await calendar.locator('.ww-calendar-selected-heading time').getAttribute('datetime'),'2026-12-'+d);
   await note.getByRole('button',{name:'Add a note',exact:true}).click();
   await note.getByLabel('Day note (optional)').fill(body);
   await note.getByRole('button',{name:'Save day note'}).click();
@@ -213,4 +213,24 @@ test('on the 13th, backfill the 11th on an archived trip and the 12th without a 
  assert.deepEqual(records.separate.notes.map(n=>n.date),['2026-12-12']);
  assert.equal(records.expenses.length,0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+test('selected-date spending and travel note are side by side on desktop and stacked on a phone',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1460,height:900},timezoneId:'Australia/Melbourne'});
+ await page.clock.setFixedTime(new Date('2026-12-13T01:00:00Z'));
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.goto(base+'/trip?spendingDate=2026-12-11#trip-spending');
+ const ledger=page.getByLabel('Selected day expenses',{exact:true});
+ const note=page.getByRole('region',{name:'Travel note for the selected day'});
+ const date=page.locator('.ww-calendar-selected-heading time');
+ assert.equal(await date.getAttribute('datetime'),'2026-12-11');
+ const [left,right]=await Promise.all([ledger.boundingBox(),note.boundingBox()]);
+ assert.ok(left&&right&&right.x>=left.x+left.width&&Math.abs(left.y-right.y)<3,'desktop places the note beside the ledger');
+ await page.setViewportSize({width:390,height:844});
+ const [top,bottom]=await Promise.all([ledger.boundingBox(),note.boundingBox()]);
+ assert.ok(top&&bottom&&bottom.y>=top.y+top.height&&Math.abs(top.x-bottom.x)<3,'mobile stacks the note under the ledger');
+ await note.getByRole('button',{name:'Add a note',exact:true}).click();
+ await note.getByRole('textbox',{name:'Day note (optional)'}).waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'the open note does not overflow');
 });

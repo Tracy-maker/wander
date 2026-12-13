@@ -45,7 +45,7 @@
 .ww-spending-note-mark{display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:10px;background:#e5efe5;color:var(--ww-teal)}
 .ww-spending-note-heading{display:flex;min-width:0;flex:1;gap:3px .55rem;align-items:baseline;flex-wrap:wrap}
 .ww-spending-note-heading h3{margin:0;font-size:.95rem;font-weight:750;color:var(--ww-dark)}
-.ww-spending-note-heading time,.ww-spending-note-context{color:var(--ww-muted);font-size:.8rem}
+.ww-spending-note-context{color:var(--ww-muted);font-size:.8rem}
 .ww-spending-note-row .ww-spending-note-add{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:.2rem;min-height:44px;padding:.25rem .65rem;border:1px solid #bed4c5;border-radius:8px;background:#fff;color:var(--ww-teal);font-size:.83rem;font-weight:700;white-space:nowrap}
 .ww-spending-note-context{margin:.1rem 0 .3rem 2.6rem;overflow-wrap:anywhere}
 .ww-spending-note-picker{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem .5rem}
