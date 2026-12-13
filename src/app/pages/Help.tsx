@@ -45,19 +45,24 @@ const stations=[
 ];
 
 const sceneArt=[
- {src:'/guide/coast-weather.webp',alt:'Walkers and a weather technician’s pavilion on a modern coastal lookout'},
- {src:'/guide/coast-explore.webp',alt:'Shoppers, café staff and a shop cat on a modern pedestrian street'},
- {src:'/guide/coast-events.webp',alt:'Visitors gather on the plaza at a modern night market and music stage'},
- {src:'/guide/coast-trip.webp',alt:'Friends check their itinerary and a couple walk their dog along a coastal promenade'},
- {src:'/guide/coast-currency.webp',alt:'A clerk and travelers with a suitcase at a modern ferry plaza exchange kiosk'}
+ {src:'/guide/coast-weather.webp',alt:'Walkers and a weather technician’s pavilion on a modern coastal lookout',reply:'Clearing up!',replyX:73,replyY:33},
+ {src:'/guide/coast-explore.webp',alt:'Shoppers, café staff and a shop cat on a modern pedestrian street',reply:'Good morning!',replyX:25,replyY:24},
+ {src:'/guide/coast-events.webp',alt:'Visitors gather on the plaza at a modern night market and music stage',reply:'Enjoy the show!',replyX:74,replyY:32},
+ {src:'/guide/coast-trip.webp',alt:'Friends check their itinerary and a couple walk their dog along a coastal promenade',reply:'Nice view, right?',replyX:73,replyY:28},
+ {src:'/guide/coast-currency.webp',alt:'A clerk and travelers with a suitcase at a modern ferry plaza exchange kiosk',reply:'Hi there!',replyX:79,replyY:29}
 ];
 function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
+ const [waveReady,setWaveReady]=useState(false);
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
-  <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1}>
+  <div className={'ww-scene-field ww-scene-still'+(waveReady?' ww-scene-greeting-ready':'')} data-scene={stop+1}>
    <img className="ww-scene-single" src={art.src} alt={art.alt} decoding="async"/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
-   <span className="ww-scene-traveler" aria-hidden="true"><img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/></span>
+   <span className="ww-scene-traveler" aria-hidden="true">
+    <img className="ww-scene-traveler-art" src="/guide/coast-traveler.webp" alt="" draggable={false}/>
+    <img className="ww-scene-wave-art" src="/guide/coast-traveler-wave.webp" alt="" draggable={false} onLoad={()=>setWaveReady(true)}/>
+   </span>
+   <span className="ww-scene-reply" aria-hidden="true" style={{left:art.replyX+'%',top:art.replyY+'%'}}>{art.reply}</span>
   </div>
  </figure>;
 }
@@ -203,7 +208,7 @@ export default function Help(){
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
      <TrailOverview stage={stage} visited={visited} onCurrency={()=>goTo(4)}/>
-     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide!.label}/></div>}
+     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label}/></div>}
     </div>
     <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
    </div>

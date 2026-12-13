@@ -7,7 +7,7 @@ const stations=[
  ['Weather','weather','/weather'],['Explore','explore','/attractions'],['Events','events','/events'],
  ['My Trip','trip','/trip'],['Currency','currency','/currency']
 ];
-for(const width of [320,390,1280])test('all Quick Start stops use modern scene art without floating sprites at '+width,async t=>{
+for(const width of [320,390,1280])test('all Quick Start stops keep the modern art and respect reduced motion at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce',isMobile:width<700,hasTouch:width<700});
  page.setDefaultTimeout(8000);
@@ -25,9 +25,12 @@ for(const width of [320,390,1280])test('all Quick Start stops use modern scene a
   const art=trail.locator('.ww-scene-field'),scene=art.locator('.ww-scene-single'),girl=art.locator('.ww-scene-traveler-art');
   assert.equal(await scene.getAttribute('src'),'/guide/coast-'+image+'.webp');
   await scene.evaluate(async img=>{await img.decode();if(img.naturalWidth<800||img.naturalWidth/img.naturalHeight!==1.5)throw Error('Scene is missing its 3:2 illustration');});
-  assert.equal(await art.locator('img').count(),2,'only the scene and original heroine should be present');
+  assert.equal(await art.locator('img').count(),3,'only the scene and two poses of the heroine should be present');
+  assert.equal(await art.locator('.ww-scene-wave-art').isVisible(),false,'reduced motion skips the greeting');
+  assert.equal(await art.locator('.ww-scene-reply').isVisible(),false);
   assert.equal(await art.locator('.ww-scene-person,.ww-scene-neighbours,.ww-scene-people').count(),0);
-  assert.equal(await girl.getAttribute('src'),'/guide/traveler.png');
+  assert.equal(await girl.getAttribute('src'),'/guide/coast-traveler.webp');
+  await girl.evaluate(img=>img.decode());
   const size=await girl.evaluate(img=>{const {width,height}=img.getBoundingClientRect();return {width,height};});
   if(originalGirlSize)assert.deepEqual(size,originalGirlSize);else originalGirlSize=size;
   assert.equal(await button.getAttribute('aria-current'),'step');
@@ -37,6 +40,39 @@ for(const width of [320,390,1280])test('all Quick Start stops use modern scene a
   const evidence=process.env.GUIDE_SCENE_SCREENSHOTS;
   if(evidence){await art.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await art.screenshot({path:evidence+'/'+width+'-'+(i+1)+'.png'});}
  }
- assert.equal(requests.filter(p=>/^\/guide\/coast-/.test(p)).length,5);
+ assert.equal(new Set(requests.filter(p=>/^\/guide\/coast-(weather|explore|events|trip|currency)\.webp$/.test(p))).size,5);
  assert.ok(requests.every(p=>!/^\/guide\/island-(neighbours|townspeople)\.webp$/.test(p)));
+});
+
+test('each scene has a one-shot greeting and its own reply',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:850},isMobile:true,hasTouch:true});
+ page.setDefaultTimeout(8000);
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.goto(base+'/help');
+ const nav=page.getByRole('navigation',{name:'Journey stops'});
+ const replies=['Clearing up!','Good morning!','Enjoy the show!','Nice view, right?','Hi there!'];
+ for(const [i,[name]] of stations.entries()){
+  await nav.getByRole('button',{name,exact:true}).tap();
+  await page.waitForFunction(index=>{
+   const f=document.querySelector('.ww-scene-landed .ww-scene-greeting-ready');
+   return f?.dataset.scene===String(index+1)&&Number(getComputedStyle(f.querySelector('.ww-scene-wave-art')).opacity)>.8&&Number(getComputedStyle(f.querySelector('.ww-scene-reply')).opacity)>.85;
+  },i);
+  const scene=page.locator('.ww-scene-landed .ww-scene-field');
+  const reply=scene.locator('.ww-scene-reply'),wave=scene.locator('.ww-scene-wave-art'),rest=scene.locator('.ww-scene-traveler-art');
+  assert.equal(await reply.textContent(),replies[i]);
+  assert.equal(await wave.evaluate(img=>img.naturalWidth>0),true);
+  assert.equal(await reply.evaluate(el=>getComputedStyle(el).animationIterationCount),'1');
+  assert.equal(await reply.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  const layout=await reply.evaluate(el=>{
+   const a=el.getBoundingClientRect(),b=el.closest('.ww-scene-field').getBoundingClientRect();
+   return a.left>=b.left&&a.right<=b.right&&a.top>=b.top&&a.bottom<=b.bottom;
+  });
+  assert.equal(layout,true);
+  const [a,b]=await Promise.all([wave.boundingBox(),rest.boundingBox()]);
+  assert.ok(a&&b&&Math.abs(a.y+a.height-b.y-b.height)<1);
+  const evidence=process.env.GUIDE_SCENE_SCREENSHOTS;
+  if(evidence)await scene.screenshot({path:evidence+'/greeting-'+(i+1)+'.png'});
+ }
+ await page.waitForFunction(()=>[...document.querySelectorAll('.ww-scene-wave-art,.ww-scene-reply')].every(e=>Number(getComputedStyle(e).opacity)===0));
 });
