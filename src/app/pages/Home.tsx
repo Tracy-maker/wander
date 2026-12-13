@@ -26,8 +26,8 @@ export default function Home(){
   <section className="ww-home-trip" aria-labelledby="ww-home-trip-title">
    <div className="ww-home-trip-copy">
     <span className="ww-home-trip-label"><FiCalendar aria-hidden="true"/> My Trip</span>
-    <h2 id="ww-home-trip-title">Turn saved places into a day-by-day plan.</h2>
-    <p>See each day’s stops on a map. Keep expenses and notes with your trip.</p>
+    <h2 id="ww-home-trip-title">See what fits in a day.</h2>
+    <p>Put your saved places on one map, group them into days, and open your plan on the go. Keep expenses and notes with the trip.</p>
     <Link to="/trip#trip-plans" className="ww-home-trip-link">Open My Trip <FiArrowRight aria-hidden="true"/></Link>
     <small>No account needed to plan.</small>
    </div>
@@ -35,9 +35,10 @@ export default function Home(){
     <figcaption><span className="ww-kicker">EXAMPLE ITINERARY</span><strong>A day in Sydney</strong></figcaption>
     <ol>
      <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Circular Quay and the Botanic Garden.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>Add both stops to your Day 1 map.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>See the two stops together and put them on Day 1.</span></div></li>
      <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>Track your trip</strong><span>Log lunch and write a short note.</span></div></li>
     </ol>
+    <Link to="/trip/pip/preview" className="ww-home-example-link">See the sample plan <FiArrowRight aria-hidden="true"/></Link>
    </figure>
   </section>
   <div className="ww-section-head ww-home-tool-head"><div><span className="ww-kicker">TRAVEL TOOLS</span><h2>Useful along the way</h2></div><p>Find places to go, check the weather, and get ready for the day.</p></div>

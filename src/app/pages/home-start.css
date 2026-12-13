@@ -25,3 +25,6 @@
 .ww-home .ww-feature-strip .ww-feature{background:#fffdf8}
 .ww-home .ww-feature-strip .ww-feature-icon{background:#edf2e9;color:#246763}
 @media(max-width:740px){.ww-home-trip{grid-template-columns:minmax(0,1fr);border-radius:20px;gap:17px}.ww-home-trip h2{max-width:23ch}}
+
+.ww-home-example-link{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;margin-top:.3rem;color:#245c53;font-size:.86rem;font-weight:700;text-decoration:underline;text-underline-offset:.18em}
+.ww-home-example-link:hover{color:#183f39}
