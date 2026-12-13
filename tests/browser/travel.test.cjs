@@ -85,7 +85,7 @@ test('BR-PIP-01 global mascot floats, drags, persists and retains chat across na
  assert.ok(await panel.evaluate(el=>el.classList.contains('pip-float')));
  await panel.getByRole('button',{name:'Hello, Pip!',exact:true}).click();await panel.getByText('Hey! Good to see you.',{exact:false}).waitFor();
  await panel.getByLabel('Ask Pip').fill('What should I pack in Tokyo?');await panel.getByRole('button',{name:'Send',exact:true}).click();await panel.getByText('Pack a rain jacket for the test forecast.').waitFor();
- await panel.getByRole('link',{name:'Food',exact:true}).click();await page.waitForURL('**/attractions?view=food');await panel.getByText('Pack a rain jacket for the test forecast.').waitFor();
+ await panel.getByRole('navigation',{name:'Pip shortcuts'}).getByRole('link',{name:'Explore',exact:true}).click();await page.waitForURL('**/attractions');await panel.getByText('Pack a rain jacket for the test forecast.').waitFor();
  await panel.getByRole('button',{name:'Minimise Pip'}).click();await page.reload();await page.locator('.pip-launch-float').waitFor();
  await capture(page,'12-pip-global');
 }));

@@ -28,3 +28,15 @@ test('Pip varies greetings and check-ins without swallowing trip questions',()=>
  assert.notEqual(smallTalkRotationKey('Hi'),smallTalkRotationKey('How are you?'));
  assert.equal(smallTalk('Hello, Pip! Plan a trip to Tokyo.'),null);
 });
+
+test('Surprise me cycles through different offline ideas and returns only to real app routes',()=>{
+ for(const question of ['Surprise me!','给我个惊喜']){
+  const first=Array.from({length:6},(_,i)=>smallTalk(question,undefined,i));
+  assert.equal(new Set(first.map(x=>x.text)).size,6);
+  assert.ok(first.every(x=>['/attractions','/attractions?view=food','/events'].includes(x.to)));
+  assert.equal(smallTalk(question,undefined,6).text,first[0].text);
+  assert.equal(smallTalk(question,undefined,-1).text,first[0].text);
+ }
+ assert.equal(smallTalkRotationKey('surprise me!'),'surpriseEn');
+ assert.equal(smallTalkRotationKey('给我个惊喜！'),'surpriseZh');
+});
