@@ -45,18 +45,31 @@ const stations=[
 ];
 
 const sceneArt: {position: string; alt: string; src?: string}[]=[
- {position:'left top',alt:'A weather station worker with a clipboard and a pigeon on a windy island lookout'},
- {position:'center',src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a market vendor, a shop cat and a railway stop'},
- {position:'left bottom',alt:'Visitors chatting under the lanterns of an evening market, with a little bird nearby'},
- {position:'right bottom',alt:'A couple walking their dog beside a quiet coastal cottage'},
- {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A shopkeeper and a parrot at the island exchange house beside the footbridge'}
+ {position:'left top',alt:'A weather station worker, two walkers and a pigeon on a windy island lookout'},
+ {position:'center',src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a market vendor, shoppers, a shop cat and a railway stop'},
+ {position:'left bottom',alt:'A crowd between the stalls and stage at a lantern-lit evening market, with a little bird nearby'},
+ {position:'right bottom',alt:'A couple walking their dog and two visitors beside a quiet coastal cottage'},
+ {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A shopkeeper, two customers and a parrot at the island exchange house'}
+];
+// Ground anchors in scene percentages: sprite, x, feet y, width.
+// Match scale to the painted path: the crowd gets smaller towards the horizon.
+const sceneCrowds: ReadonlyArray<ReadonlyArray<readonly [number, number, number, number]>>=[
+ [[0,51,83,21],[1,75,68,13]],
+ [[3,65,76,17],[4,84,85,21],[2,75,60,11]],
+ [[8,72,54,11],[6,46,48,8],[7,52,49,8],[9,59,51,9],
+  [10,64,54,10],[11,79,62,13],[2,67,65,15],[5,85,73,19]],
+ [[7,46,80,20],[9,71,69,13]],
+ [[10,54,79,19],[11,78,87,21]]
 ];
 function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
   <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1} style={({'--scene-position':art.position} as CSSProperties)}>
    <img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>
-   <span className="ww-scene-neighbours" aria-hidden="true"/>
+   <div className="ww-scene-people" aria-hidden="true">
+    <span className="ww-scene-neighbours"/>
+    {sceneCrowds[stop].map(([sprite,x,feet,width])=><span key={sprite} className="ww-scene-person" style={({left:x+'%',bottom:(100-feet)+'%',width:width+'%',zIndex:feet,backgroundPosition:(sprite%4)*100/3+'% '+Math.floor(sprite/4)*50+'%'} as CSSProperties)}/>)}
+   </div>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
    <span className="ww-scene-traveler" aria-hidden="true"><img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/></span>
   </div>

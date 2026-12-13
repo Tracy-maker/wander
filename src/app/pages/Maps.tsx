@@ -15,12 +15,11 @@ import {placeItem,weatherPreference,weatherOrder} from '../../utils/tripPlan.mjs
 import {fetchWeather} from '../../utils/travelWeather.mjs';
 import {describeWeather} from '../../utils/weatherData.mjs';
 import Map from '../components/Map/Map';
-import EventArtwork from '../components/EventArtwork';
 import '../../wander.css';
 import { coordinate, safeLink } from '../../utils/mapData.mjs';
 import {favoriteCityFromSearch} from '../../utils/favoriteCities.mjs';
 import { CUISINES, rankPlaces, fetchGlobalPlaceFeed, ratingOptions, matchesCuisine, placePhotoCandidates, prioritizePlacePhotos, dedupeNearbyPlaces } from '../../utils/discovery.mjs';
-import {guidePlaces,photoSearchLink} from '../../utils/attractionGuide.mjs';
+import {guidePlaces} from '../../utils/attractionGuide.mjs';
 import { searchCities, searchPlaces } from '../../utils/mapProviders.mjs';
 
 import type {FormEvent} from 'react';
@@ -33,14 +32,14 @@ const field='ww-map-input';
 function directionsUrl(p: MappedPlace){const point=coordinate(p.latitude,p.longitude);return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(point?point.lat+','+point.lng:[p.name,p.address].filter(Boolean).join(' '));}
 function FoodDirections({place}: {place: MappedPlace}){return <a className="ww-food-directions" href={directionsUrl(place)} target="_blank" rel="noreferrer" aria-label={'Get directions to '+place.name}><FiMapPin aria-hidden="true"/><span>Directions</span></a>;}
 
-function PlacePhoto({place,food=false,failedUrls=[],onPhotoError}: {place: MappedPlace; food?: boolean; failedUrls?: string[]; onPhotoError?: (id: string, url: string) => void}){
+function PlacePhoto({place,failedUrls=[],onPhotoError}: {place: MappedPlace; failedUrls?: string[]; onPhotoError?: (id: string, url: string) => void}){
  const [localFailed,setLocalFailed]=useState<string[]>([]);
  const candidates=placePhotoCandidates(place);
  const candidate=candidates.find(c=>!localFailed.includes(c.url)&&!failedUrls.includes(c.url));
  const photo=candidate?.credit,url=candidate?.url;
  useEffect(()=>setLocalFailed([]),[place.id]);
  function failed(){if(!url)return;setLocalFailed(previous=>previous.includes(url)?previous:[...previous,url]);onPhotoError?.(place.id,url);}
- return url?<figure className="ww-guide-photo"><img key={url} src={url} alt={place.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={failed}/>{photo?<figcaption>Photo: <a href={photo.source} target="_blank" rel="noreferrer">{photo.author}</a> · {photo.licenseUrl?<a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a>:photo.license}</figcaption>:null}</figure>:food?null:<EventArtwork event={{title:place.name,category:place.kind==="restaurant"||place.kind==="cafe"||place.kind==="fast_food"||place.kind==="food_court"||place.cuisine?.length?"food":place.kind||"tourism"}}/>;
+ return url?<figure className="ww-guide-photo"><img key={url} src={url} alt={place.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={failed}/>{photo?<figcaption>Photo: <a href={photo.source} target="_blank" rel="noreferrer">{photo.author}</a> · {photo.licenseUrl?<a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a>:photo.license}</figcaption>:null}</figure>:null;
 }
 export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const explore=mode==='attractions';
@@ -105,7 +104,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const effectiveSort=sort==='rating'&&ratings.hasRatings?'rating':essentials?'distance':sort==='rating'?'recommended':sort;
   useEffect(()=>{if(!busy){if(rating&&!ratings.thresholds.includes(Number(rating)))setRating('');if(!ratings.hasRatings&&sort==='rating')setSort('recommended');}},[busy,ratings,rating,sort]);
   const ranked=useMemo(()=>!searchOrigin?[]:broadSights?weatherOrder(guidePlaces(available,searchedArea||searchOrigin,{rating:effectiveRating,sort:effectiveSort,radius}),effectiveSort==='recommended'?preference:'neutral'):weatherOrder(rankPlaces(available,searchedArea||searchOrigin,{cuisine,rating:effectiveRating,sort:effectiveSort}),attractions&&effectiveSort==='recommended'?preference:'neutral'),[broadSights,attractions,available,searchedArea,searchOrigin,cuisine,effectiveRating,effectiveSort,radius,preference]);
-  const visible=useMemo(()=>attractions?ranked:prioritizePlacePhotos(ranked,{sort:effectiveSort,failed:failedPhotos}),[attractions,ranked,effectiveSort,failedPhotos]);
+  const visible=useMemo(()=>explore?ranked:prioritizePlacePhotos(ranked,{sort:effectiveSort,failed:failedPhotos}),[explore,ranked,effectiveSort,failedPhotos]);
   useEffect(()=>{if(!attractions||essentials||!searchedArea)return;const c=new AbortController();setWeather(null);const timer=setTimeout(()=>c.abort(),10000);fetchWeather(searchedArea,c.signal).then(w=>{if(!c.signal.aborted)setWeather(w);}).catch(()=>{}).finally(()=>clearTimeout(timer));return()=>{clearTimeout(timer);c.abort();};},[attractions,essentials,searchedArea]);
   const pageCount=Math.max(1,Math.ceil(visible.length/RESULTS_PER_PAGE));
   const page=explore?Math.min(pageIndex,pageCount-1):0;
@@ -261,7 +260,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       {Number.isFinite(p.distance)&&<span className="ww-nearby-distance">{p.distance.toFixed(1)} km</span>}
       {p.rating!==null&&<span>★ {p.rating} / 5{p.num_reviews?` · ${p.num_reviews} reviews`:''}</span>}
     </p>:<p className="text-sm">{p.rating!==null?`★ ${p.rating} / 5 · `:''}{p.rating!==null&&p.num_reviews?`${p.num_reviews} reviews · `:''}{Number.isFinite(p.distance)?p.distance.toFixed(1)+' km':''}</p>}
-    {essentials&&!p.hours&&<span className="ww-nearby-kind ww-nearby-hours">Opening hours not confirmed.</span>}</div><PlacePhoto place={p} food={explore||!attractions||essentials} failedUrls={failedPhotos[p.id]} onPhotoError={reportPhotoError}/></div>{Array.isArray(p.cuisine)&&p.cuisine.length>0&&<p className="text-sm">{p.cuisine.map(c=>typeof c==='string'?c:c.name).filter(Boolean).join(', ')}</p>}{!explore&&!attractions&&typeof p.description==='string'&&p.description.trim()&&<p className="ww-food-description">{p.description.slice(0,240)}{p.description.length>240?'…':''}</p>}{!explore&&attractions&&(safeLink(p.web_url)!||(safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon'))||safeLink(p.guideUrl)!)&&<div className="ww-place-route-links">{safeLink(p.web_url)!&&<a href={safeLink(p.web_url)!} target="_blank" rel="noreferrer">Tripadvisor</a>}{safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon')&&<a href={safeLink(p.officialWebsite||p.website)!} target="_blank" rel="noreferrer">Website</a>}{attractions&&safeLink(p.guideUrl)!&&<a href={safeLink(p.guideUrl)!} target="_blank" rel="noreferrer">Visitor guide</a>}</div>}<div className="ww-food-actions ww-card-action-row"><button type="button" className="ww-place-details-link" aria-label={"Explore "+p.name} onClick={()=>showDetails(p)}><FiInfo aria-hidden="true"/><span>Details</span></button><FoodDirections place={p}/><SavePlace item={placeItem(p,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,p))}/></div></article>)}
+    {essentials&&!p.hours&&<span className="ww-nearby-kind ww-nearby-hours">Opening hours not confirmed.</span>}</div>{!explore&&<PlacePhoto place={p} failedUrls={failedPhotos[p.id]} onPhotoError={reportPhotoError}/>}</div>{Array.isArray(p.cuisine)&&p.cuisine.length>0&&<p className="text-sm">{p.cuisine.map(c=>typeof c==='string'?c:c.name).filter(Boolean).join(', ')}</p>}{!explore&&!attractions&&typeof p.description==='string'&&p.description.trim()&&<p className="ww-food-description">{p.description.slice(0,240)}{p.description.length>240?'…':''}</p>}{!explore&&attractions&&(safeLink(p.web_url)!||(safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon'))||safeLink(p.guideUrl)!)&&<div className="ww-place-route-links">{safeLink(p.web_url)!&&<a href={safeLink(p.web_url)!} target="_blank" rel="noreferrer">Tripadvisor</a>}{safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon')&&<a href={safeLink(p.officialWebsite||p.website)!} target="_blank" rel="noreferrer">Website</a>}{attractions&&safeLink(p.guideUrl)!&&<a href={safeLink(p.guideUrl)!} target="_blank" rel="noreferrer">Visitor guide</a>}</div>}<div className="ww-food-actions ww-card-action-row"><button type="button" className="ww-place-details-link" aria-label={"Explore "+p.name} onClick={()=>showDetails(p)}><FiInfo aria-hidden="true"/><span>Details</span></button><FoodDirections place={p}/><SavePlace item={placeItem(p,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,p))}/></div></article>)}
     {explore&&pageCount>1&&<nav className="ww-nearby-pagination" aria-label="Place results pages">
       <button type="button" aria-disabled={page===0} onClick={()=>{if(page>0)changePage(page-1);}}>Previous</button>
       <span role="status">Page {page+1} of {pageCount}</span>
@@ -270,7 +269,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     </section></div>}<details className="max-w-7xl mx-auto text-xs text-gray-500 mt-3"><summary>Map credits & visiting tips</summary><p>© <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Some listings use Photon, Tripadvisor or city open data. Distances are straight-line estimates. Check reviews and opening hours before visiting.</p></details>
     <dialog ref={detailDialog} className="ww-place-detail" aria-labelledby="ww-place-title" onClose={()=>setDetailPlace(null)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close();}}>
       {detailPlace&&<div className="ww-place-detail-inner"><div className="ww-detail-heading"><div><span className="ww-kicker">{group==='transport'&&attractions?'TRANSPORT':essentials?'TRAVEL ESSENTIALS':attractions?'A LITTLE ADVENTURE':'YOUR NEXT BITE'}</span><h2 id="ww-place-title">{detailPlace.name}</h2></div><button type="button" className="ww-detail-close" aria-label="Close place details" autoFocus onClick={()=>detailDialog.current!.close()}>×</button></div>
-      <PlacePhoto place={detailPlace} food={!attractions||essentials} failedUrls={failedPhotos[detailPlace.id]} onPhotoError={reportPhotoError}/>
+      {!explore&&<PlacePhoto place={detailPlace} failedUrls={failedPhotos[detailPlace.id]} onPhotoError={reportPhotoError}/>}
       <p>{detailPlace.rating!==null?'★ '+detailPlace.rating+' / 5 · ':''}{Number.isFinite(detailPlace.distance)?detailPlace.distance.toFixed(1)+' km straight-line distance':''}</p>
       <p>{detailPlace.address||'See map for address'}</p>
       {Array.isArray(detailPlace.cuisine)&&detailPlace.cuisine.length>0&&<p>{detailPlace.cuisine.map(c=>typeof c==='string'?c:c.name).join(', ')}</p>}
@@ -281,7 +280,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
         {safeLink(detailPlace.guideUrl)&&<a href={safeLink(detailPlace.guideUrl)??undefined} target="_blank" rel="noreferrer">Visitor guide</a>}
       </div>}
       {explore&&(target||searchOrigin)&&<p className="ww-small"><strong>Add to trip</strong> puts this place on a day. <strong>Save</strong> keeps it in Favorites for later.</p>}
-      <div className="ww-detail-actions">{explore&&(target||searchOrigin)&&<AddDiscoveryTripStop item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))} location={localCity&&locationLabel==='Current location'?localCity:{...(target||searchOrigin)!,name:locationLabel}}/>}<SavePlace item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))}/><FoodDirections place={detailPlace}/> {attractions&&<a href={photoSearchLink(detailPlace)} target="_blank" rel="noreferrer">Photos &amp; reviews</a>}</div><p className="ww-small">{essentials?'Check access and opening hours before visiting.':'Check opening hours and prices before visiting.'}</p></div>}
+      <div className="ww-detail-actions">{explore&&(target||searchOrigin)&&<AddDiscoveryTripStop item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))} location={localCity&&locationLabel==='Current location'?localCity:{...(target||searchOrigin)!,name:locationLabel}}/>}<SavePlace item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))}/><FoodDirections place={detailPlace}/></div><p className="ww-small">{essentials?'Check access and opening hours before visiting.':'Check opening hours and prices before visiting.'}</p></div>}
     </dialog>
   </main>;
 }

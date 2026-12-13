@@ -24,9 +24,21 @@
 .ww-currency-meta{margin:10px 0 0}
 .ww-currency-error{color:#9a2525;margin:8px 0 0}
 .ww-currency-retry{margin-top:12px}
-.ww-currency-pairs{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:16px}
-.ww-currency-pairs span{font-size:.84rem;font-weight:700;color:var(--ww-muted)}
-.ww-currency-pairs button{min-height:44px}
+.ww-currency-pairs{margin-top:16px;padding-top:12px;border-top:1px solid var(--ww-line)}
+.ww-currency-pairs>p{margin:0 0 7px;font-size:.78rem;font-weight:700;color:var(--ww-muted)}
+.ww-currency-pairs-grid{display:flex;flex-wrap:wrap;gap:6px}
+.ww-currency-pairs-grid button{
+ display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:36px;padding:5px 9px;
+ border:1px solid #c9dbd0;border-radius:8px;background:#f7faf7;color:#28564c;
+ font-size:.78rem;font-weight:650;line-height:1.1;white-space:nowrap;cursor:pointer
+}
+.ww-currency-pairs-grid svg{width:12px;height:12px;flex:none}
+.ww-currency-pairs-grid button:hover{background:#e7f1e9}
+.ww-currency-pairs-grid button[aria-pressed=true]{border-color:#216959;background:#216959;color:#fff}
+@media(max-width:650px){
+ .ww-currency-pairs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.125rem),1fr))}
+ .ww-currency-pairs-grid button{min-height:44px;padding-inline:4px}
+}
 .ww-currency-notes{margin:16px 2px 0;line-height:1.55}
 .ww-currency-notes p{margin:0 0 7px}
 .ww-currency-notes a{text-decoration:underline;color:var(--ww-teal);font-weight:650}

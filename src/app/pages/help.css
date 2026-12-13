@@ -226,10 +226,20 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-first-trip-actions a:first-child:hover{background:#184c49}
 @media(max-width:735px){.ww-first-trip-guide ol{grid-template-columns:minmax(0,1fr)}}
 
-/* Quiet, painted background characters; leave the traveler's art and motion untouched. */
+/* Ground-anchored painted characters sit behind the original traveler. */
+.ww-scene-people{position:absolute;inset:0;pointer-events:none;isolation:isolate}
+.ww-scene-person{
+ position:absolute;
+ aspect-ratio:1;
+ transform:translateX(-50%);
+ background:url('/guide/island-townspeople.webp') no-repeat;
+ background-size:400% 300%;
+ filter:drop-shadow(0 1px 1px #2b312955);
+}
 .ww-scene-neighbours{
  position:absolute;
- width:var(--neighbours-width,16%);
+ width:calc(var(--neighbours-width,16%) * 1.2);
+ z-index:var(--neighbours-depth);
  aspect-ratio:1;
  left:var(--neighbours-left);
  bottom:var(--neighbours-bottom);
@@ -241,8 +251,8 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
  pointer-events:none;
  filter:drop-shadow(0 1px 1px #2b31294f);
 }
-.ww-scene-field[data-scene="1"]{--neighbours-left:62%;--neighbours-bottom:23%;--neighbours-width:16%;--neighbours-cell:0% 0%}
-.ww-scene-field[data-scene="2"]{--neighbours-left:54%;--neighbours-bottom:25%;--neighbours-width:17%;--neighbours-cell:50% 0%}
-.ww-scene-field[data-scene="3"]{--neighbours-left:54%;--neighbours-bottom:20%;--neighbours-width:17%;--neighbours-cell:100% 0%}
-.ww-scene-field[data-scene="4"]{--neighbours-left:57%;--neighbours-bottom:25%;--neighbours-width:19%;--neighbours-cell:0% 100%}
-.ww-scene-field[data-scene="5"]{--neighbours-left:69%;--neighbours-bottom:29%;--neighbours-width:17%;--neighbours-cell:50% 100%}
+.ww-scene-field[data-scene="1"]{--neighbours-depth:77;--neighbours-left:62%;--neighbours-bottom:23%;--neighbours-width:16%;--neighbours-cell:0% 0%}
+.ww-scene-field[data-scene="2"]{--neighbours-depth:75;--neighbours-left:54%;--neighbours-bottom:25%;--neighbours-width:17%;--neighbours-cell:50% 0%}
+.ww-scene-field[data-scene="3"]{--neighbours-depth:80;--neighbours-left:54%;--neighbours-bottom:20%;--neighbours-width:17%;--neighbours-cell:100% 0%}
+.ww-scene-field[data-scene="4"]{--neighbours-depth:75;--neighbours-left:57%;--neighbours-bottom:25%;--neighbours-width:19%;--neighbours-cell:0% 100%}
+.ww-scene-field[data-scene="5"]{--neighbours-depth:71;--neighbours-left:69%;--neighbours-bottom:29%;--neighbours-width:17%;--neighbours-cell:50% 100%}

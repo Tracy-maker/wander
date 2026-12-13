@@ -269,3 +269,39 @@ test('a browser that never replies to location times out and leaves manual selec
   await page.getByRole('button', {name: /^From JPY/}).waitFor();
   await page.getByTestId('currency-total').waitFor();
 });
+
+for (const width of [320,390,1280]) test('compact Quick picks select and highlight pairs at '+width, async () => {
+  const browser=await chromium.launch({headless:true});
+  try {
+    const page=await browser.newPage({viewport:{width,height:870},hasTouch:width<650});
+    const data=fixture();data.rates.CAD=1.4;
+    await page.route(rateUrl, route=>route.fulfill({json:data,headers}));
+    await page.goto(base+'/currency');
+    const picks=page.getByRole('group',{name:'Quick picks'});
+    const buttons=picks.getByRole('button');
+    await buttons.last().waitFor();
+    assert.equal(await buttons.count(),8);
+    const amounts=page.getByRole('textbox',{name:'Amount'});
+    await amounts.fill('250');
+    const euro=picks.getByRole('button',{name:'USD to EUR',exact:true});
+    if(width<650)await euro.tap();else {await euro.focus();await page.keyboard.press('Enter');}
+    assert.equal(await euro.getAttribute('aria-pressed'),'true');
+    assert.equal(await picks.locator('[aria-pressed=true]').count(),1);
+    await page.waitForFunction(()=>/EUR\s*230[.,]00/.test(document.querySelector('[data-testid="currency-total"]')?.textContent??''));
+    const jpy=picks.getByRole('button',{name:'AUD to JPY',exact:true});
+    await jpy.click();
+    assert.equal(await jpy.getAttribute('aria-pressed'),'true');
+    assert.equal(await euro.getAttribute('aria-pressed'),'false');
+    await page.waitForFunction(()=>/JPY\s*25[, ]?000/.test(document.querySelector('[data-testid="currency-total"]')?.textContent??''));
+    assert.equal(await amounts.inputValue(),'250');
+    await page.getByRole('button',{name:'Swap currencies'}).click();
+    assert.equal(await picks.locator('[aria-pressed=true]').count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    const layout=await buttons.evaluateAll(els=>els.map(el=>({size:parseFloat(getComputedStyle(el).fontSize),height:el.getBoundingClientRect().height})));
+    assert.ok(layout.every(item=>item.size<=13&&item.height>=(width<650?44:36)));
+    if(process.env.CURRENCY_PICK_SCREENSHOTS){
+      await picks.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+      await picks.screenshot({path:process.env.CURRENCY_PICK_SCREENSHOTS+'/'+width+'.png'});
+    }
+  } finally {await browser.close();}
+});

@@ -337,9 +337,6 @@
 .ww-explore-paged .ww-nearby-summary{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;min-width:0}
 .ww-explore-paged .ww-nearby-text{display:grid;min-width:0;gap:2px}
 .ww-explore-paged .ww-nearby-kind{color:var(--ww-muted);font-size:12px;text-transform:capitalize}
-.ww-explore-paged .ww-nearby-summary .ww-guide-photo{width:70px;max-width:24%;min-width:0;flex:none;margin:0}
-.ww-explore-paged .ww-place-list article.ww-discovery-card .ww-guide-photo img{aspect-ratio:1.35}
-.ww-explore-paged .ww-nearby-summary figcaption{font-size:9px;overflow-wrap:anywhere;line-height:1.2}
 .ww-explore-paged .ww-nearby-text .ww-food-address{margin:0}
 .ww-explore-paged .ww-place-list article .ww-card-action-row{margin-top:0;gap:4px}
 .ww-explore-paged .ww-nearby-hours{text-transform:none}

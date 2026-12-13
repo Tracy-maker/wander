@@ -2,7 +2,7 @@ import ServiceNotice from '../components/ServiceNotice';
 import CurrencyTrend from '../components/CurrencyTrend';
 import LocationRecovery from '../components/LocationRecovery';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { FiCheck, FiChevronDown, FiRepeat } from 'react-icons/fi';
+import { FiArrowRight, FiCheck, FiChevronDown, FiRepeat } from 'react-icons/fi';
 import { Link,useLocation } from 'react-router-dom';
 import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
 import { convertAmount, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
@@ -253,9 +253,15 @@ export default function Currency() {
       </div>}
       {snapshot && <p className="ww-currency-meta">{stale ? 'Older rate. Last updated' : 'Rates updated'}: {dateFormat.format(snapshot.updated)} UTC.</p>}
 
-      {supportedPairs.length > 0 && <div className="ww-currency-pairs"><span>Quick picks</span>{supportedPairs.map(([left, right]) =>
-        <button className="ww-secondary" type="button" key={left + right} onClick={() => choosePair({ from: left, to: right })}>{left} to {right}</button>
-      )}</div>}
+      {supportedPairs.length > 0 && <div className="ww-currency-pairs" role="group" aria-labelledby="ww-currency-pairs-label">
+        <p id="ww-currency-pairs-label">Quick picks</p>
+        <div className="ww-currency-pairs-grid">{supportedPairs.map(([left, right]) =>
+          <button type="button" key={left + right} aria-label={left + ' to ' + right} aria-pressed={from === left && to === right}
+            onClick={() => choosePair({ from: left, to: right })}>
+            {left}<FiArrowRight aria-hidden="true"/>{right}
+          </button>
+        )}</div>
+      </div>}
     </section>
 
     <CurrencyTrend from={from} to={to}/>
