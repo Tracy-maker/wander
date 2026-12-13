@@ -199,7 +199,18 @@ try{
  await staleWorkspace.getByLabel('Type DELETE ACCOUNT',{exact:true}).fill('DELETE ACCOUNT');
  await staleWorkspace.getByLabel('Account password',{exact:true}).fill(password);
  await staleWorkspace.getByRole('button',{name:'Confirm deletion',exact:true}).click();
- await phone.getByRole('button',{name:'Sign in to manage backups',exact:true}).waitFor();
+ // Reloading the #trip-sync deep link may leave the sign-in form open on logout.
+ // Either signed-out entry is valid; verify account removal against local Auth as well.
+ const backupPanel=phone.getByRole('region',{name:'Trip sync',exact:true});
+ const signedOut=backupPanel.getByRole('button',{name:'Sign in to manage backups',exact:true})
+  .or(backupPanel.getByRole('button',{name:'Sign in',exact:true}));
+ await signedOut.waitFor();
+ const retry=await fetch(authUrl+'/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fixture',{
+  method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({email,password,returnSecureToken:true}),
+ });
+ assert.equal(retry.status,400,'The removed fixture account must no longer accept its original password.');
+ assert.match((await retry.json()).error?.message??'',/EMAIL_NOT_FOUND|INVALID_LOGIN_CREDENTIALS/);
  assert.equal((JSON.parse(await read(phone))).some(row=>row.id==='desktop'),true);
  console.log('Verified workspace: manual migration, conflict recovery, opt-in live updates, account erasure and retained local records.');
 }finally{

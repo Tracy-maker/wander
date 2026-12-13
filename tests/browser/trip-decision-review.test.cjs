@@ -51,8 +51,9 @@ for(const width of [390,1280])test('saved day review explains results without AI
  await review.getByRole('button',{name:'Check destination forecast'}).click();
  if(width===390)await review.getByText('Weather is unavailable. The rest of this review still works.').waitFor();
  else {
-  await review.getByRole('heading',{name:/Rain may affect outdoor stops.*Potential risk/}).waitFor();
-  await review.getByText(/75% daily chance of rain/).waitFor();
+  await review.getByRole('heading',{name:/Precipitation may affect outdoor stops.*Potential risk/}).waitFor();
+  await review.getByText(/Peak hourly chance of precipitation: 75%/).waitFor();
+  await review.getByText(/not a whole-day probability or a forecast for the exact stop time/).waitFor();
  }
  assert.equal(forecastCalls,1);
  assert.ok(Math.abs(Number(forecastUrl.searchParams.get('latitude'))-35.68)<0.05);
@@ -64,6 +65,6 @@ for(const width of [390,1280])test('saved day review explains results without AI
  await page.getByRole('button',{name:'Next day',exact:true}).click();
  await review.getByText('Check this day’s plan',{exact:true}).click();
  await review.getByRole('heading',{name:/Weather not verified/}).waitFor();
- assert.equal(await review.getByRole('heading',{name:/Rain may affect/}).count(),0);
+ assert.equal(await review.getByRole('heading',{name:/Precipitation may affect/}).count(),0);
  assert.equal(forecastCalls,1);
 });

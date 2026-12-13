@@ -91,10 +91,16 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await spending.getByText('Linked payments by category',{exact:true}).click();
  const amounts=await spending.innerText();
  assert.match(amounts,/Budget:\s*[^\n]*300 JPY/);
- assert.match(amounts,/Remaining:\s*[^\n]*100 JPY/);
+ assert.match(amounts,/Difference before other currencies:\s*[^\n]*100 JPY/);
+ assert.match(amounts,/not a total trip balance/);
  assert.match(amounts,/Tickets.*200 JPY/s);
  assert.match(amounts,/Food.*12\.34 AUD/s);
  assert.doesNotMatch(amounts,/700 JPY|900 JPY/);
+ await spending.getByText('Linked payments by date',{exact:true}).click();
+ const yenDays=spending.getByRole('region',{name:'Daily payments in JPY'});
+ assert.match(await yenDays.innerText(),/2025-11-15.*200 JPY/s);
+ const audDays=spending.getByRole('region',{name:'Daily payments in AUD'});
+ assert.match(await audDays.innerText(),/2025-11-15.*12\.34 AUD/s);
  if(mobile)assert.ok(await spending.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  const includeNotes=report.getByRole('checkbox',{name:'Include daily notes in the download'});
  assert.equal(await includeNotes.isChecked(),false);
@@ -105,6 +111,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  assert.match(noNotes,/Not included in this download\./);
  assert.match(noNotes,/Planned budget: .*300 JPY/);
  assert.match(noNotes,/Food: .*12\.34 AUD/);
+ assert.match(noNotes,/2025-11-15: .*12\.34 AUD/);
  assert.doesNotMatch(noNotes,/700 JPY|900 JPY/);
  await includeNotes.check();
  const pendingDownload=page.waitForEvent('download');

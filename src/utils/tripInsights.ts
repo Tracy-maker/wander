@@ -70,7 +70,7 @@ export function spendingInsights(
 }
 
 
-type CurrencyBreakdown={currency:string;total:number;count:number;categories:[ExpenseCategory,number][]};
+type CurrencyBreakdown={currency:string;total:number;count:number;categories:[ExpenseCategory,number][];days:[string,number][]};
 export type TripReportSpending={
  budget?:{currency:string;planned:number;recorded?:number;balance?:number};
  currencies:CurrencyBreakdown[];
@@ -79,22 +79,37 @@ export type TripReportSpending={
 // Only explicitly linked, validated ledger records count, including advance purchases.
 // A zero plan budget has no distinguishing metadata in older plans, so leave it unset.
 export function tripReportSpending(plan:SavedItinerary,expenses:readonly Expense[]):TripReportSpending{
- const byCode=new Map<string,{total:number;count:number;categories:Map<ExpenseCategory,number>}>();
+ const byCode=new Map<string,{total:number;count:number;categories:Map<ExpenseCategory,number>;days:Map<string,number>}>();
  for(const expense of expenses){
   if(expense.itineraryId!==plan.id||!isExpense(expense))continue;
-  const row=byCode.get(expense.currency)??{total:0,count:0,categories:new Map<ExpenseCategory,number>()};
+  const row=byCode.get(expense.currency)??{total:0,count:0,categories:new Map<ExpenseCategory,number>(),days:new Map<string,number>()};
   row.total+=expense.amount;
   row.count++;
   row.categories.set(expense.category,(row.categories.get(expense.category)??0)+expense.amount);
+  row.days.set(expense.day,(row.days.get(expense.day)??0)+expense.amount);
   byCode.set(expense.currency,row);
  }
  const currencies=[...byCode].sort(([a],[b])=>a.localeCompare(b)).map(([currency,row])=>({
   currency,total:row.total,count:row.count,categories:[...row.categories].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),
+  days:[...row.days].sort(([a],[b])=>a.localeCompare(b)),
  }));
  const planned=plannedMinorUnits(plan);
  const recorded=byCode.get(plan.currency)?.total;
  return {currencies,...(planned!==undefined?{budget:{currency:plan.currency,planned,...(recorded!==undefined?{recorded,balance:planned-recorded}:{})}}:{})};
 }
+
+export function tripReportHasOtherCurrencies(report:TripReportSpending){
+ return !!report.budget&&report.currencies.some(row=>row.currency!==report.budget?.currency);
+}
+
+export function tripReportBalanceLabel(report:TripReportSpending){
+ const budget=report.budget;
+ if(!budget||budget.balance===undefined)return null;
+ if(budget.balance<0)return 'Over budget in '+budget.currency;
+ return tripReportHasOtherCurrencies(report)?'Difference before other currencies':'Remaining against recorded payments';
+}
+
+export const mixedTripCurrencyNote='Other currencies are not included in this budget comparison. It is not a total trip balance.';
 
 export function tripReportSpendingText(report:TripReportSpending){
  const amount=(n:number,c:string)=>money(n,c)+' '+c;
@@ -104,10 +119,13 @@ export function tripReportSpendingText(report:TripReportSpending){
   'Only explicitly linked payments are included. Currency amounts are not converted.',
   budget?'Planned budget: '+amount(budget.planned,budget.currency):'No budget set.',
   ...(budget?[budget.recorded===undefined?'No linked payments in the budget currency.':'Recorded against budget: '+amount(budget.recorded,budget.currency)]:[]),
-  ...(budget&&budget.balance!==undefined?[(budget.balance<0?'Over budget: ':'Remaining: ')+amount(Math.abs(budget.balance),budget.currency)]:[]),
+  ...(budget&&budget.balance!==undefined?[tripReportBalanceLabel(report)+': '+amount(Math.abs(budget.balance),budget.currency)]:[]),
+  ...(tripReportHasOtherCurrencies(report)?[mixedTripCurrencyNote]:[]),
   ...report.currencies.flatMap(row=>[
    'Linked payments in '+row.currency+': '+amount(row.total,row.currency),
    ...row.categories.map(([label,total])=>label+': '+amount(total,row.currency)),
+   'By payment date (days with records only):',
+   ...row.days.map(([day,total])=>day+': '+amount(total,row.currency)),
   ]),
   ...(!report.currencies.length?['No linked payments recorded.']:[]),
  ].join('\n');

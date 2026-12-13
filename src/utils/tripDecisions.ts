@@ -21,7 +21,7 @@ const compareDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFi
 const rainThreshold=60;
 
 // A read-only review. Unknown input never becomes a clean bill of health.
-// Forecast is daily, not evidence of rain at a particular attraction or hour.
+// The input is the daily peak of hourly precipitation probabilities, not a stop-time forecast.
 export function reviewTripDecisions(input:DecisionInput):Finding[]{
  const findings:Finding[]=[];
  const timing=reviewDayTimeConflicts(input.stops);
@@ -43,7 +43,7 @@ export function reviewTripDecisions(input:DecisionInput):Finding[]{
    findings.push({status:'unknown',code:'weather-unknown',stopIds:outdoors,reason:'No usable rain forecast matches this destination and date.',
     evidence:{date:input.localDate},options:['Check the forecast nearer the day.','Keep an indoor option in reserve.']});
   }else if(forecast.probability>=rainThreshold){
-   findings.push({status:'risk',code:'rain-risk',stopIds:outdoors,reason:'The daily rain forecast may affect the outdoor stops; it does not specify their hours.',
+   findings.push({status:'risk',code:'rain-risk',stopIds:outdoors,reason:'The peak hourly precipitation probability indicates a possible risk to outdoor stops, but the highest risk may be at a different time.',
     evidence:{rainProbabilityPercent:forecast.probability,thresholdPercent:rainThreshold,date:forecast.localDate,source:forecast.source},
     options:['Keep the outdoor stop with a backup.','Consider an indoor favorite and check its opening hours.']});
   }

@@ -74,8 +74,41 @@ test('archive report totals only linked expenses, keeps currencies separate, and
  const report=tripReportSpending(plan,rows);
  assert.deepEqual(report.budget,{currency:'JPY',planned:400,recorded:500,balance:-100});
  assert.deepEqual(report.currencies.map(row=>[row.currency,row.total,row.categories]),[['AUD',355,[['Tickets',355]]],['JPY',500,[['Food',500]]]]);
- assert.match(tripReportSpendingText(report),/Over budget: .*100 JPY/);
+ assert.match(tripReportSpendingText(report),/Over budget in JPY: .*100 JPY/);
  assert.doesNotMatch(tripReportSpendingText(report),/900 JPY|800 JPY/);
  assert.deepEqual(tripReportSpending(plan,[]),{budget:{currency:'JPY',planned:400},currencies:[]});
  assert.deepEqual(tripReportSpending({...plan,budget:0},[]),{currencies:[]});
+});
+
+test('archive daily spending uses actual payment dates and separates currencies, including advance purchases',()=>{
+ const plan={...osaka,id:'daily'};
+ const report=tripReportSpending(plan,[
+  expense('late',245,'JPY','2026-01-04','Tickets','daily'),
+  expense('advance',100,'JPY','2025-12-30','Tickets','daily'),
+  expense('advance-aud',1550,'AUD','2025-12-30','Food','daily'),
+  expense('same-currency-day',200,'JPY','2025-12-30','Food','daily'),
+  expense('unlinked',200,'JPY','2026-01-05'),
+  expense('invalid',200,'JPY','2026-02-30','Food','daily'),
+ ]);
+ assert.deepEqual(report.currencies.map(row=>[row.currency,row.days]),[
+  ['AUD',[['2025-12-30',1550]]],['JPY',[['2025-12-30',300],['2026-01-04',245]]],
+ ]);
+ const exported=tripReportSpendingText(report);
+ assert.match(exported,/2025-12-30: .*15\.50 AUD/);
+ assert.match(exported,/2025-12-30: .*300 JPY/);
+ assert.doesNotMatch(exported,/2026-01-03|2026-01-05|2026-02-30/);
+});
+
+test('mixed currency reporting never labels the same-currency difference as the entire trip balance',()=>{
+ const plan={...melbourne,id:'mixed',budget:100};
+ const rows=[
+  expense('aud',8000,'AUD',dates[0],'Food','mixed'),
+  expense('yen',5000,'JPY',dates[0],'Tickets','mixed'),
+ ];
+ const text=tripReportSpendingText(tripReportSpending(plan,rows));
+ assert.match(text,/Difference before other currencies: .*20\.00 AUD/);
+ assert.match(text,/not a total trip balance/);
+ assert.doesNotMatch(text,/Remaining|Over budget/);
+ const over=tripReportSpendingText(tripReportSpending(plan,[...rows,expense('extra',3000,'AUD',dates[1],'Food','mixed')]));
+ assert.match(over,/Over budget in AUD: .*10\.00 AUD/);
 });

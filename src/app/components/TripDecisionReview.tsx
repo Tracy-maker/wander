@@ -12,7 +12,7 @@ import './trip-decision-review.css';
 
 type Finding=ReturnType<typeof reviewTripDecisions>[number];
 const names:Record<Finding['code'],string>={
- 'time-overlap':'Overlapping stop times','time-unknown':'Some times cannot be compared','rain-risk':'Rain may affect outdoor stops',
+ 'time-overlap':'Overlapping stop times','time-unknown':'Some times cannot be compared','rain-risk':'Precipitation may affect outdoor stops',
  'weather-unknown':'Weather not verified','over-budget':'Recorded spending is over budget',
  'budget-unknown':'Budget not verified','other-currencies':'Other currencies kept separate',
 };
@@ -23,7 +23,7 @@ function Evidence({finding}:{finding:Finding}){
  switch(finding.code){
  case 'time-overlap':return <p><strong>Basis:</strong> {e.firstTime} and {e.secondTime}, as written in the plan.</p>;
  case 'time-unknown':return <p><strong>Basis:</strong> {e.uncheckedStops} stop(s) without comparable times.</p>;
- case 'rain-risk':return <p><strong>Basis:</strong> {e.source} · {e.date} · {e.rainProbabilityPercent}% daily chance of rain. This is not a forecast for the exact stop time.</p>;
+ case 'rain-risk':return <p><strong>Basis:</strong> {e.source} · {e.date} · Peak hourly chance of precipitation: {e.rainProbabilityPercent}%. This is not a whole-day probability or a forecast for the exact stop time.</p>;
  case 'weather-unknown':return <p><strong>Basis:</strong> No matching forecast used for {e.date}.</p>;
  case 'over-budget':{
   const c=String(e.currency);
