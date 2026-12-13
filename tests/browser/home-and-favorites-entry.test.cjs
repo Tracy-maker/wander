@@ -193,7 +193,7 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  assert.equal(await guide.getByRole('listitem').count(),3);
  const guideBox=await guide.boundingBox(),trailBox=await page.getByRole('region',{name:'The island trail',exact:true}).boundingBox();
  assert.ok(guideBox.y+guideBox.height<=trailBox.y);
- const sample=await guide.getByRole('link',{name:'Open the Sydney example',exact:true}).getAttribute('href');
+ const sample=await guide.getByRole('link',{name:'Open the Dalian example',exact:true}).getAttribute('href');
  assert.equal(sample,'/trip/pip/preview');
  const exploreFirst=guide.getByRole('link',{name:'Start with Explore',exact:true});
  assert.equal(await guide.getByRole('link').first().textContent(),'Start with Explore →');

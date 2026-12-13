@@ -1,6 +1,7 @@
 import {coordinate} from './mapData.mjs';
 import {eventDates,eventDatesLabel,eventOccursOn} from './tripPlan.mjs';
 import type {EventDates} from './tripPlan.mjs';
+import {tripTravelerCount} from './tripParty.ts';
 
 export interface ConfirmedPlace {
  id: string;
@@ -34,13 +35,14 @@ export type EditableActivity = ItineraryActivity & {id: string};
 export type EditableDay = {id: string; day: number; items: EditableActivity[]};
 export type EditableItinerary = Omit<ItineraryDraft, 'days' | 'conversation'> & {
  days: EditableDay[];
+ travelerCount?: number;
  conversation?: ItineraryDraft['conversation'];
 };
 export type PortableItinerary = Omit<EditableItinerary, 'conversation'> & {id: string; createdAt: string};
 export type SavedItinerary = EditableItinerary & {id: string; createdAt?: unknown};
 export type ItineraryPatch = Partial<EditableItinerary> | ((current: SavedItinerary) => Partial<EditableItinerary>);
 
-type StarterOptions = {destination: unknown; departureCity?: unknown; startDate: unknown; days: number; currency: string; budget: number};
+type StarterOptions = {destination: unknown; departureCity?: unknown; startDate: unknown; days: number; currency: string; budget: number; travelerCount?: number};
 type ReadStorage = Pick<Storage, 'getItem'>;
 type WriteStorage = Pick<Storage, 'getItem' | 'setItem'>;
 type RawActivity = Partial<Record<keyof EditableActivity, unknown>>;
@@ -137,8 +139,9 @@ export function validateItinerary(value: unknown,{allowConfirmedPlaces=false}={}
 // Read/edit/sync/export accept an empty day and longer itineraries.
 export function validateEditableItinerary(value: unknown,{allowConfirmedPlaces=true}={}): EditableItinerary {
  const {days,...trip}=normalize(value,{editable:true,allowConfirmedPlaces});
+ const travelerCount=tripTravelerCount((value as {travelerCount?:unknown}).travelerCount);
  const usedDays=new Set<string>(),usedStops=new Set<string>();
- return {...trip,days:days.map(({rawId,day,items},i)=>({id:identity(rawId,'day-'+i,usedDays),day,
+ return {...trip,...(travelerCount>1?{travelerCount}:{}),days:days.map(({rawId,day,items},i)=>({id:identity(rawId,'day-'+i,usedDays),day,
   items:items.map(({rawId: itemId,...item},j)=>({id:identity(itemId,'stop-'+i+'-'+j,usedStops),...item}))}))};
 }
 
@@ -242,9 +245,9 @@ export function formatTripCity(value:string){
  return value.trim().replace(/\s+/g,' ').replace(/(^|[\s,.'’\-])(\p{Ll})/gu,(_,separator:string,letter:string)=>separator+letter.toUpperCase());
 }
 
-export function buildStarterItinerary({destination,departureCity,startDate,days,currency,budget}: StarterOptions){
+export function buildStarterItinerary({destination,departureCity,startDate,days,currency,budget,travelerCount}: StarterOptions){
  if(typeof destination!=='string'||!destination.trim())throw Error('Enter a destination.');
  if(!validDate(startDate))throw Error('Choose a valid start date.');
  if(!Number.isInteger(days)||days<1||days>MAX_TRIP_DAYS)throw Error('Choose 1 to '+MAX_TRIP_DAYS+' days.');
- return validateEditableItinerary({source:'manual',destination:formatTripCity(destination),departureCity:typeof departureCity==='string'?formatTripCity(departureCity):undefined,startDate,currency,budget,days:Array.from({length:days},()=>({items:[]}))});
+ return validateEditableItinerary({source:'manual',destination:formatTripCity(destination),departureCity:typeof departureCity==='string'?formatTripCity(departureCity):undefined,startDate,currency,budget,travelerCount,days:Array.from({length:days},()=>({items:[]}))});
 }

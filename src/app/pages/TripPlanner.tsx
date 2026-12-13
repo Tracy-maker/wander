@@ -10,7 +10,7 @@ import SpendingCalendar from '../components/SpendingCalendar';
 import TripFavorites from '../components/TripFavorites';
 import {TripPlanList} from '../components/TripLifecycle';
 import {SpendingInsights,TripHistoryInsights} from '../components/TripInsights';
-import TripBudget,{expenseDayCurrencies,TripDayLinks,SpendingDayNote} from '../components/TripBudget';
+import TripBudget,{expenseDayCurrencies,TripDayLinks} from '../components/TripBudget';
 import {CURRENCIES,CATEGORIES,localDay,shiftDay,validDay,removeSaved,minorUnits,money,totalSpent,amountText,budgetFor,changeTripCurrency,setCurrencyBudget,amountError,actualExpenseDateError} from '../../utils/tripPlan.mjs';
 import {currencyDecimals,EXPENSE_TYPES,expenseTypeName} from '../../utils/tripCurrency.mjs';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
@@ -93,7 +93,7 @@ export default function TripPlanner(){
  if(linkedDay&&validDay(day))logSearch.set('spendingDate',day);
  const promptedNavigation=useRef('');
  useEffect(()=>{
-  // Reading the calendar or its notes does not imply that the traveler is logging an expense.
+  // Reading the calendar does not imply that the traveler is logging an expense.
   if(!logNavigation||promptedNavigation.current===logNavigation||(linkedDay&&day!==linkedDay))return;
   promptedNavigation.current=logNavigation;
   if(canChooseExpenseCurrency&&!paidReady&&!dismissedDays.includes(day))currencyDialog.current?.showModal();
@@ -171,10 +171,10 @@ export default function TripPlanner(){
   <TripFavorites places={trip.saved} onRemove={id=>setTrip(t=>removeSaved(t,id))}/>
  </div>
  <section id="trip-spending" aria-labelledby="trip-spending-title" tabIndex={-1} hidden={active!=='spending'}>
-  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title">Budget &amp; spending</h2><p className="ww-small">Keep trip estimates separate from actual spending.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button">Log an expense</Link>{validDay(day)&&<button className="ww-secondary" type="button" onClick={()=>{const target=document.getElementById('trip-day-note');target?.focus({preventScroll:true});target?.scrollIntoView({block:'start'});}}>Day notes</button>}</div></div>
+  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title">Budget &amp; spending</h2><p className="ww-small">Keep trip estimates separate from actual spending.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button">Log an expense</Link></div></div>
  <SpendingInsights plans={itineraries} expenses={trip.expenses} preferredCurrency={trackerCurrency}/>
  <TripBudget plans={itineraries} requestedPlan={requestedPlan} expenses={trip.expenses} comparisonCurrency={trackerCurrency}/>
- <div className="ww-trip-calendar-column"><SpendingCalendar trip={trip} itineraries={itineraries} selectedDay={day} notePanel={validDay(day)?<div id="trip-day-note" tabIndex={-1} role="group" aria-label="Notes for the selected day"><SpendingDayNote plans={itineraries} selectedDate={day} requestedPlan={requestedPlan}/></div>:null} onSelectDay={setDay} onUpdateExpense={next=>setTrip(t=>({...t,expenses:t.expenses.map(e=>e.id===next.id?next:e)}))} onDeleteExpense={id=>setTrip(t=>({...t,expenses:t.expenses.filter(e=>e.id!==id)}))}/><TripDayLinks plans={itineraries} selectedDate={day}/>
+ <div className="ww-trip-calendar-column"><SpendingCalendar trip={trip} itineraries={itineraries} selectedDay={day} onSelectDay={setDay} onUpdateExpense={next=>setTrip(t=>({...t,expenses:t.expenses.map(e=>e.id===next.id?next:e)}))} onDeleteExpense={id=>setTrip(t=>({...t,expenses:t.expenses.filter(e=>e.id!==id)}))}/><TripDayLinks plans={itineraries} selectedDate={day}/>
  </div>
  <section className="ww-panel ww-trip-panel ww-daily-log" aria-label="Daily log">
  {canChooseExpenseCurrency&&<dialog className="ww-panel ww-spending-currency-reminder" ref={currencyDialog} aria-label="Travel-day currency reminder" onClose={dismissCurrencyReminder}>
@@ -186,10 +186,10 @@ export default function TripPlanner(){
   }}>{row.code} · {row.names.join(', ')}</button>)}
   <button type="button" className="ww-secondary" onClick={()=>currencyDialog.current?.close()}>Choose later</button></div>
  </dialog>}
-  <header className="ww-daily-log-header"><h2 id="trip-log" tabIndex={-1} ref={logHeading}>Daily log</h2><p className="ww-small">Log an expense here. Use the spending calendar above to add or read a day note.</p></header>
+  <header className="ww-daily-log-header"><h2 id="trip-log" tabIndex={-1} ref={logHeading}>Daily log</h2><p className="ww-small">Record what you paid for this date.</p></header>
   <label className="ww-daily-log-date"><FiCalendar aria-hidden="true"/> Date <input aria-label="Log date" aria-invalid={!!dateError} type="date" value={day} onChange={e=>{setDay(e.target.value);setMessage('');}} required/></label>
   {dateError&&<small role="alert" className="ww-daily-log-date-error">{dateError}</small>}
-  {futureLogDay&&<p className="ww-small ww-daily-log-future" role="status">This date hasn’t happened yet. You can still edit future plans and budgets in My Trip. Add actual spending and notes on the day or later.</p>}
+  {futureLogDay&&<p className="ww-small ww-daily-log-future" role="status">This date hasn’t happened yet. You can still edit future plans and budgets in My Trip. Add actual spending on the day or later.</p>}
 
   <div className="ww-daily-log-expenses" aria-labelledby="ww-daily-log-expenses-title">
   <h3 id="ww-daily-log-expenses-title">Log spending</h3><p className="ww-small">Record what you paid, even without an itinerary.</p><p className="ww-small" role="status">{locationNote}</p><button type="button" className="ww-secondary" onClick={useLocalCurrency}>◎ Use local currency</button><div className="ww-trip-form ww-spending-currency"><label>Show tracker in <select aria-label="Budget currency" value={trackerCurrency} onChange={e=>selectTracker(e.target.value)}><option value="" disabled>Choose currency</option>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div><form noValidate hidden={futureLogDay} onSubmit={addExpense} className="ww-trip-form" aria-label="Log an expense"><label>Paid in <select aria-label="Expense currency" value={paidCurrency} onChange={event=>{

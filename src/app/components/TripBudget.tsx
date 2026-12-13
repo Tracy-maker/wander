@@ -3,14 +3,14 @@ import {Link} from 'react-router-dom';
 import {BudgetForm} from './ItineraryControls';
 import {itineraryTotals,tripDate,updateItinerary} from '../../utils/pipItinerary.mjs';
 import type {SavedItinerary,EditableActivity} from '../../utils/pipItinerary.mjs';
-import {amountError,CURRENCIES,minorUnits,localDay} from '../../utils/tripPlan.mjs';
+import {amountError,CURRENCIES,minorUnits} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import TripSpendComparison from './TripSpendComparison';
-import {SpendingTripNote,useTripLifecycle} from './TripLifecycle';
+import {perPersonBudget,tripTravelerCount} from '../../utils/tripParty';
 import {destinationCountry,exactDestinationCity} from '../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
-import {readTripLifecycle,unlinkedNotesId} from '../../utils/tripLifecycle.mjs';
 import {editTripStop} from '../../utils/itineraryEditor.mjs';
+import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 
 function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:EditableActivity}){
  const [feedback,setFeedback]=useState(''),[error,setError]=useState('');
@@ -41,6 +41,8 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
  const [id,setId]=useState(requestedPlan),[currencyStatus,setCurrencyStatus]=useState('');
  useEffect(()=>{setId(requestedPlan);setCurrencyStatus('');},[requestedPlan]);
  const selected=plans.find(plan=>plan.id===id),totals=selected?itineraryTotals(selected):null;
+ const perPerson=selected?perPersonBudget(selected):null;
+ const travelers=tripTravelerCount(selected?.travelerCount);
  const archived=selected?readTripLifecycle(selected.id).stage==='finished':false;
  const hasEstimates=Boolean(selected?.days.some(day=>day.items.some(stop=>stop.estimate!==null)));
  const display=(n:number)=>selected?.currency+' '+n.toLocaleString(undefined,{maximumFractionDigits:4});
@@ -61,6 +63,7 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
      return {currency};
     });setCurrencyStatus('Plan currency saved.');}catch{setCurrencyStatus('Could not change the plan currency. Saved values are unchanged.');}
    }}>{Array.from(new Set([selected.currency,...CURRENCIES])).map(code=><option key={code}>{code}</option>)}</select><small>Available before you add a budget or estimates.</small></label>}
+   {perPerson&&<p className="ww-small">Group budget for {travelers} travelers: {display(selected.budget)} · Estimated per person: {perPerson}</p>}
    {currencyStatus&&<p role="status" className="ww-small">{currencyStatus}</p>}
    {archived?<p className="ww-small">Archived planned budget: {selected.budget?display(selected.budget):'not set'}. Reopen this itinerary to edit planning estimates.</p>:<BudgetForm key={selected.id+':'+selected.currency} budget={selected.budget} currency={selected.currency}
     onSave={budget=>{updateItinerary(localStorage,selected.id,latest=>{if(latest.currency!==selected.currency)throw Error('Trip currency changed.');return {budget};});}}/>}
@@ -99,27 +102,4 @@ export function TripDayLinks({plans,selectedDate}:{plans:SavedItinerary[];select
  return <aside className="ww-trip-day-matches" aria-label="Trips on the selected date">
   <h3>Trips on {selectedDate}</h3><ul>{covering.map(plan=><li key={plan.id}><Link to={'/trip/pip/'+encodeURIComponent(plan.id)+'?date='+encodeURIComponent(selectedDate)}>{plan.name} · {plan.destination}</Link></li>)}</ul>
  </aside>;
-}
-
-
-export function SpendingDayNote({plans,selectedDate,requestedPlan}:{plans:SavedItinerary[];selectedDate:string;requestedPlan:string}){
- const [chosen,setChosen]=useState('');
- const {life:unlinked}=useTripLifecycle(unlinkedNotesId,true);
- const covering=tripsOnDay(plans,selectedDate);
- const hasUnlinked=unlinked?.notes.some(note=>note.date===selectedDate)??false;
- const showUnlinked=hasUnlinked||!covering.length;
- const plan=showUnlinked&&chosen===unlinkedNotesId?undefined:
-  covering.find(p=>p.id===chosen)||covering.find(p=>p.id===requestedPlan)||
-  covering.find(p=>readTripLifecycle(p.id).notes.some(note=>note.date===selectedDate))||
-  (hasUnlinked?undefined:covering[0]);
- const id=plan?.id||unlinkedNotesId;
- const hasMultipleContexts=covering.length+Number(showUnlinked)>1;
- const context=hasMultipleContexts?
-  <label className="ww-spending-note-picker">Note for <select value={id} onChange={event=>setChosen(event.target.value)}>
-   {covering.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}
-   {showUnlinked&&<option value={unlinkedNotesId}>Just this date</option>}
-  </select></label>:<span>{plan?.name||'Just this date · no trip needed'}</span>;
- return <div className="ww-spending-day-note">
-  <SpendingTripNote key={id+':'+selectedDate} planId={id} date={selectedDate} editable={selectedDate<=localDay()} context={context} hasMultipleContexts={hasMultipleContexts}/>
- </div>;
 }

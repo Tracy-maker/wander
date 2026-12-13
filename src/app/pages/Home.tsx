@@ -35,9 +35,9 @@ export default function Home(){
     <small>No account needed to plan.</small>
    </div>
    <figure className="ww-home-trip-example">
-    <figcaption><span className="ww-kicker">EXAMPLE ITINERARY</span><strong>A day in Sydney</strong></figcaption>
+    <figcaption><span className="ww-kicker">EXAMPLE ITINERARY</span><strong>A day in Dalian</strong></figcaption>
     <ol>
-     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Find Circular Quay and the Botanic Garden in Explore.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Find Zhongshan Square and Friendship Square in Explore.</span></div></li>
      <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>Add both places to Day 1.</span></div></li>
      <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>Track your trip</strong><span>Open Day 1’s map to see where to go next.</span></div></li>
     </ol>

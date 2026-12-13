@@ -1,9 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import type { Expense, ExpenseCategory, TripState } from '../../utils/tripPlan.mjs';
 import {localDay,monthCells,shiftMonth,shiftDay,spendingByDay,spendingForMonth,money,dailyCategories,CATEGORY_ICONS,CATEGORIES,CURRENCIES,amountText,minorUnits,amountError,validDay,actualExpenseDateError} from '../../utils/tripPlan.mjs';
-import {FiFileText} from 'react-icons/fi';
-import {lifecycleEvent,lifecycleKeyPrefix,readTripLifecycle,unlinkedNotesId} from '../../utils/tripLifecycle.mjs';
 const expenseStyles = `
 .ww-expense-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-right:6px}
 .ww-spending-calendar .ww-expense-entry button.ww-expense-show-edit{min-height:44px;min-width:44px}
@@ -51,20 +49,9 @@ function ExpenseEditor({expense,defaultCurrency,itineraries,onSave,onCancel}: {e
 }
 const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 function Amounts({values}: {values?: Record<string, number>}){const rows=Object.entries(values||{});return rows.length?<>{rows.map(([currency,amount])=><span key={currency} className="ww-calendar-amount">{money(amount,currency)} <small>{currency}</small></span>)}</>:<span className="ww-calendar-none">—</span>;}
-export default function SpendingCalendar({trip,selectedDay,itineraries=[],onSelectDay,onUpdateExpense,onDeleteExpense,notePanel}: {trip: TripState; selectedDay: string; itineraries?: {id:string;name:string}[]; onSelectDay: (day: string) => void; onUpdateExpense: (expense: Expense) => boolean; onDeleteExpense: (id: string) => boolean; notePanel?: ReactNode;}){
+export default function SpendingCalendar({trip,selectedDay,itineraries=[],onSelectDay,onUpdateExpense,onDeleteExpense}: {trip: TripState; selectedDay: string; itineraries?: {id:string;name:string}[]; onSelectDay: (day: string) => void; onUpdateExpense: (expense: Expense) => boolean; onDeleteExpense: (id: string) => boolean;}){
  const [today,setToday]=useState(localDay),[month,setMonth]=useState(()=>validDay(selectedDay)?selectedDay.slice(0,7):localDay().slice(0,7)),[editing,setEditing]=useState<string | null>(null),[expanded,setExpanded]=useState<string | null>(null);
  const selected=validDay(selectedDay)?selectedDay:today;
- const [noteRevision,setNoteRevision]=useState(0);
- useEffect(()=>{
-  const refresh=(event:Event)=>{
-   if(event instanceof StorageEvent&&event.key!==null&&!event.key.startsWith(lifecycleKeyPrefix))return;
-   setNoteRevision(n=>n+1);
-  };
-  window.addEventListener(lifecycleEvent,refresh);
-  window.addEventListener('storage',refresh);
-  return()=>{window.removeEventListener(lifecycleEvent,refresh);window.removeEventListener('storage',refresh);};
- },[]);
- const noteDates=useMemo(()=>new Set([...itineraries.map(plan=>plan.id),unlinkedNotesId].flatMap(id=>readTripLifecycle(id).notes.map(note=>note.date))),[itineraries,noteRevision]);
  useEffect(()=>{const id=setInterval(()=>setToday(localDay()),1000);return()=>clearInterval(id);},[]);
  useEffect(()=>{setMonth(selected.slice(0,7));setEditing(null);setExpanded(null);},[selected]);
  const daily=useMemo(()=>spendingByDay(trip),[trip]),categories=useMemo(()=>dailyCategories(trip),[trip]),monthly=useMemo(()=>spendingForMonth(trip,month),[trip,month]),cells=monthCells(month),currency=trip.currency;
@@ -73,14 +60,13 @@ export default function SpendingCalendar({trip,selectedDay,itineraries=[],onSele
 
  function select(day: string){setExpanded(null);setEditing(null);onSelectDay(day);}
  return <section className="ww-panel ww-spending-calendar" aria-label="Monthly spending calendar"><style>{expenseStyles}</style><div className="ww-calendar-heading"><div><h2>My spending calendar</h2></div><div className="ww-calendar-nav"><button type="button" className="ww-secondary" aria-label="Previous month" onClick={()=>setMonth(m=>shiftMonth(m,-1))}>‹</button><strong>{title}</strong><button type="button" className="ww-secondary" aria-label="Next month" onClick={()=>setMonth(m=>shiftMonth(m,1))}>›</button><button type="button" className="ww-secondary" onClick={()=>{setMonth(today.slice(0,7));select(today);}}>Today</button></div></div>
- <div className="ww-calendar-grid">{weekdays.map(d=><div className="ww-calendar-weekday" key={d}>{d}</div>)}{cells.map((d,i)=>d?<button type="button" key={d} className={'ww-calendar-day'+(d===today?' ww-calendar-today':'')+(d===selected?' ww-calendar-selected':'')+(daily[d]?' ww-calendar-recorded':'')} aria-label={'Spending on '+d} aria-description={noteDates.has(d)?'Has a day note':undefined} aria-pressed={d===selected} aria-current={d===today?'date':undefined} onClick={()=>select(d)}><span className="ww-calendar-number">{Number(d.slice(-2))}</span>{(categories[d]||noteDates.has(d))&&<span className="ww-calendar-icons">{[...new Set((categories[d]||[]).map(r=>r.category))].map(category=><span key={category} title={category} aria-label={category}>{CATEGORY_ICONS[category]}</span>)}{noteDates.has(d)&&<FiFileText aria-hidden="true" title="Day note"/>}</span>}</button>:<div key={'blank'+i} className="ww-calendar-blank"/>)}</div>
+ <div className="ww-calendar-grid">{weekdays.map(d=><div className="ww-calendar-weekday" key={d}>{d}</div>)}{cells.map((d,i)=>d?<button type="button" key={d} className={'ww-calendar-day'+(d===today?' ww-calendar-today':'')+(d===selected?' ww-calendar-selected':'')+(daily[d]?' ww-calendar-recorded':'')} aria-label={'Spending on '+d} aria-pressed={d===selected} aria-current={d===today?'date':undefined} onClick={()=>select(d)}><span className="ww-calendar-number">{Number(d.slice(-2))}</span>{categories[d]&&<span className="ww-calendar-icons">{[...new Set((categories[d]||[]).map(r=>r.category))].map(category=><span key={category} title={category} aria-label={category}>{CATEGORY_ICONS[category]}</span>)}</span>}</button>:<div key={'blank'+i} className="ww-calendar-blank"/>)}</div>
  <div className="ww-calendar-selected-day">
   <header className="ww-calendar-selected-heading"><span className="ww-kicker">Selected day</span><time dateTime={selected}>{dayTitle}</time></header>
   <div className="ww-calendar-day-panels">
  <div className="ww-calendar-detail" aria-label="Selected day expenses"><h3>Expenses</h3>{daily[selected]?<Amounts values={daily[selected]}/>:<small className="ww-calendar-no-expenses">No expenses recorded.</small>}{categories[selected]&&<div className="ww-calendar-category-detail">{categories[selected].map(r=><div key={r.category+r.currency}><span>{CATEGORY_ICONS[r.category]} {r.category}</span><b>{money(r.amount,r.currency)} {r.currency}</b></div>)}</div>}{trip.expenses.filter(e=>e.day===selected).map(e=><article className="ww-expense-entry" key={e.id}>{editing===e.id?<ExpenseEditor expense={e} defaultCurrency={currency} itineraries={itineraries} onSave={next=>{if(!onUpdateExpense(next))return false;setEditing(null);onSelectDay(next.day);return true;}} onCancel={()=>setEditing(null)}/>:<><div className="ww-expense-line"><button type="button" aria-expanded={expanded===e.id} onClick={()=>setExpanded(expanded===e.id?null:e.id)} className="ww-expense-row"><span aria-hidden="true" className="ww-expense-icon">{CATEGORY_ICONS[e.category]}</span><span className="ww-expense-description"><strong className="ww-expense-name">{e.name}</strong><small className="ww-expense-meta">{e.category} · {e.currency||currency}</small>{e.day>today&&<small className="ww-expense-meta">Future-dated · correct the date to keep it as actual spending</small>}<small className="ww-expense-meta">{e.itineraryId?(itineraries.find(plan=>plan.id===e.itineraryId)?.name||'Linked trip'):'Not linked to a trip'}</small></span><strong className="ww-expense-amount">{money(e.amount,e.currency||currency)}</strong><span className="ww-expense-chevron" aria-hidden="true">{expanded===e.id?'⌃':'⌄'}</span></button><button type="button" className="ww-expense-action ww-expense-show-edit" aria-label={'Edit expense '+e.name} onClick={()=>{setExpanded(null);setEditing(e.id);}}>Edit</button></div>{expanded===e.id&&<div className="ww-expense-actions"><button type="button" className="ww-expense-action ww-expense-delete" aria-label={'Delete expense '+e.name} onClick={()=>{if(window.confirm('Delete this expense?')&&onDeleteExpense(e.id))setExpanded(null);}}>Delete</button></div>}</>}</article>)}</div>
-  {notePanel}
   </div>
-  <p className="ww-small ww-calendar-selection-help">Choose a date to see expenses and notes. Notes don’t count as spending.</p>
+  <p className="ww-small ww-calendar-selection-help">Choose a date to see its expenses.</p>
  </div>
  <div className="ww-calendar-summary"><div><small>Today</small><Amounts values={daily[today]}/></div><div><small>Yesterday</small><Amounts values={daily[shiftDay(today,-1)]}/></div><div><small>{title} spending</small><Amounts values={monthly}/></div></div>
  </section>;

@@ -164,8 +164,8 @@ test('compact 390px mobile uses List and Map and edits old manual plans',async t
  assert.equal(await p.locator('.ww-itinerary-map').count(),0,'list-only phone does not mount map tiles');
  const last=options(p,'New mobile stop'),pip=button(p,'Ask Pip');
  await last.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
- const [target,launcher]=await Promise.all([last.boundingBox(),pip.boundingBox()]);
- assert.ok(target.y+target.height<launcher.y,'the final action scrolls above the floating launcher');
+ assert.equal(await pip.evaluate(el=>getComputedStyle(el).position),'static');
+ assert.ok(await last.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'the inline launcher does not cover the final action');
  await last.tap();
  await button(p,'Edit stop').tap();
  await p.getByLabel('Stop name',{exact:true}).waitFor();
@@ -312,7 +312,7 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await p.getByLabel('Transport (optional)',{exact:true}).fill('Flight to Tokyo, then metro');
  await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
  await p.reload();
- await button(p,'Trip notes').click();await button(p,'Edit notes').click();
+ await button(p,'Stay & transport').click();await button(p,'Edit stay & transport').click();
  assert.equal(await p.getByLabel('Transport (optional)',{exact:true}).inputValue(),'Flight to Tokyo, then metro');
  await p.getByLabel('Transport (optional)',{exact:true}).fill('');
  await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();

@@ -53,6 +53,9 @@ test('My Trip opens Plans by default and keeps plans, favorites and money indepe
  await form.getByLabel('Destination',{exact:true}).fill('new york');
  await starters.getByRole('button',{name:'Ask Pip to plan',exact:true}).click();
  const pip=p.getByRole('complementary',{name:'Pip travel assistant'});
+ await pip.getByRole('heading',{name:'Where are you leaving from?',exact:true}).waitFor();
+ assert.equal(await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).count(),0);
+ await pip.getByRole('button',{name:'Open chat while planning',exact:true}).click();
  await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
  await pip.getByRole('button',{name:'Minimise Pip'}).click();
  await spending.click();
@@ -214,9 +217,8 @@ test('Guided trip review works without a model, permits a free trip and saves on
 });
 
 
-test('Trips use consistent headings, insets and a normal-sized Open plan action on phone and desktop',async t=>{
+for(const width of [390,1280])test('Trips use consistent headings, insets and a normal-sized Open plan action at '+width,async t=>{
  const b=await chromium.launch();t.after(()=>b.close());
- for(const width of [390,1280]){
   const p=await b.newPage({viewport:{width,height:820}});
   await p.addInitScript(()=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'layout-osaka',destination:'Osaka',name:'Osaka adventure',currency:'JPY',budget:0,startDate:'2028-04-12',days:[{items:[]}]}])));
   await p.goto(base+'/trip');
@@ -233,7 +235,6 @@ test('Trips use consistent headings, insets and a normal-sized Open plan action 
   assert.equal(values.title,values.history);assert.equal(values.cardInset,values.historyInset);
   assert.ok(values.action<parseFloat(values.title));assert.ok(values.actionHeight>=44);assert.equal(values.overflow,false);
   await p.close();
- }
 });
 
 

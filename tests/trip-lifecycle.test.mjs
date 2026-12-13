@@ -41,7 +41,7 @@ test('actual revisit, daily review and summary all require explicit user choices
  assert.equal(archived.stage,'finished');
  assert.deepEqual(archived.report,{from:dates[0],to:dates[2],days:3,planned:3,unconfirmed:1});
  assert.equal(setStopVisited(archived,revisit,false),archived);
- assert.doesNotMatch(buildTripReport('Weekend','Osaka',archived),/Saw ducks/);
+ assert.doesNotMatch(buildTripReport('Weekend','Osaka',archived),/Saw ducks|Daily notes/);
  const report=buildTripReport('Weekend','Osaka',archived,{includeNotes:true});
  assert.match(report,/Visits recorded: 2/);
  assert.match(report,/Planned stops not marked visited: 1/);

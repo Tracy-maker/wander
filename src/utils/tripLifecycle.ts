@@ -119,6 +119,6 @@ export function buildTripReport(name:string,destination:string,life:TripLifecycl
   name,'Trip summary · '+destination,from+' to '+to,'Finished on: '+life.finishedOn,'',
   'Planned days: '+days,'Dates reviewed: '+life.reviewedDates.length,'Planned stops: '+planned,'Visits recorded: '+visits.length,'Planned stops not marked visited: '+unconfirmed,'',
   'Recorded visits:',...(visits.length?visits.map(item=>item.date+' · '+item.title):['No visits recorded.']),'',
-  'Daily notes:',...(!includeNotes?['Not included in this download.']:notes.length?notes.map(item=>[item.date,item.title,item.text].filter(Boolean).join(' · ')):['No notes recorded.']),
+  ...(includeNotes?['Daily notes:',...(notes.length?notes.map(item=>[item.date,item.title,item.text].filter(Boolean).join(' · ')):['No notes recorded.'])]:[]),
  ].join('\n');
 }

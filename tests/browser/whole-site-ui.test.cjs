@@ -47,37 +47,19 @@ async function open(t,run){
  }
 }
 
-test('desktop and narrow phone Notes keep only title and text until Edit, without a currency prompt',async t=>open(t,async(page,width)=>{
+test('spending calendar keeps archived notes hidden and does not prompt for currency until logging an expense',async t=>open(t,async(page,width)=>{
  await page.goto(base+'/trip?spendingDate='+today+'#trip-spending');
  const calendar=page.getByRole('region',{name:'Monthly spending calendar',exact:true});
- const note=calendar.getByRole('region',{name:'Travel note for the selected day',exact:true});
  const dialog=page.getByRole('dialog',{name:'Travel-day currency reminder',exact:true});
- const body=note.locator('article');
- const pencil=note.getByRole('button',{name:'Edit note',exact:true});
- await body.getByText('We stayed longer by the river.').waitFor();
+ assert.equal(await calendar.getByRole('region',{name:'Travel note for the selected day',exact:true}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Day notes',exact:true}).count(),0);
  assert.equal(await dialog.isVisible(),false);
- assert.equal(await body.getByRole('heading').innerText(),title);
- assert.equal(await body.locator('time').count(),0);
- assert.equal(await note.getByRole('form').count(),0);
- const picker=note.getByRole('combobox',{name:'Note for',exact:true});
- assert.equal(await picker.inputValue(),'osaka');
- assert.equal(await picker.evaluate(el=>el.getBoundingClientRect().right<=el.closest('section').getBoundingClientRect().right),true);
- const target=await pencil.boundingBox();
- assert.ok(target.width>=44&&target.height>=44,`Edit tap target at ${width}`);
- await pencil.focus();
- await page.keyboard.press('Enter');
- const editor=note.getByRole('form',{name:'Daily note',exact:true});
- const input=editor.getByRole('textbox',{name:'Note title (optional)',exact:true});
- assert.equal(await input.evaluate(e=>e===document.activeElement),true);
- await input.fill('An unsaved change');
- const cancel=editor.getByRole('button',{name:'Cancel',exact:true});
- assert.ok((await cancel.boundingBox()).height>=44);
- await cancel.click();
- assert.equal(await pencil.evaluate(e=>e===document.activeElement),true);
- assert.equal(await body.getByRole('heading').innerText(),title);
- await calendar.getByRole('button',{name:'Spending on '+yesterday,exact:true}).click();
- await body.getByRole('heading',{name:'Market morning',exact:true}).waitFor();
+ const day=calendar.getByRole('button',{name:'Spending on '+yesterday,exact:true});
+ await day.click();
+ assert.equal(await day.getAttribute('aria-description'),null);
+ assert.doesNotMatch(await calendar.innerText(),/Market morning|We stayed longer by the river/);
  assert.equal(await dialog.isVisible(),false);
+ assert.ok(await calendar.evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1),width+' fits the calendar');
  await page.getByRole('link',{name:'Log an expense',exact:true}).click();
  await dialog.waitFor();
  assert.equal(await page.locator('#trip-spending input[aria-label="Log date"]').inputValue(),yesterday);
@@ -139,7 +121,7 @@ test('World clock cards and the narrow currency picker remain readable and keybo
  const picker=page.getByRole('button',{name:'From Choose currency',exact:true});
  await picker.focus();
  const words=picker.locator('.ww-currency-trigger-empty');
- assert.equal(await words.innerText(),width<=560?'Choose':'Choose currency');
+ assert.equal((await words.innerText()).trim(),width<=560?'Choose':'Choose currency');
  assert.equal(await words.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
  await page.keyboard.press('Enter');
  await page.getByRole('searchbox',{name:'Search from currencies',exact:true}).waitFor();

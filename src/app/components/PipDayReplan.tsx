@@ -95,7 +95,7 @@ export default function PipDayReplan({plan,day,life,city,places,onApply}:{
    <h4>Before</h4><ol>{day.items.map(item=><li key={item.id}>{item.title}</li>)}</ol>
    <h4>After</h4><ol>{review.items.map(item=><li key={item.id}>{item.title}</li>)}</ol>
    {stale&&<p role="alert">This day changed. Get a new suggestion before saving.</p>}
-   <p className="ww-small">Only this day’s flexible stops can change. Dates, other days, Favorites, visits, notes and expenses stay as they are.</p>
+   <p className="ww-small">Only this day’s flexible stops can change. Dates, other days, Favorites, visits and expenses stay as they are.</p>
    <div className="ww-trip-actions">
     <button type="button" disabled={Boolean(stale)} onClick={()=>{if(onApply(review)){setReview(null);setStatus('');}}}>Apply new day plan</button>
     <button type="button" className="ww-secondary" onClick={()=>{setReview(null);setStatus('Kept the current plan.');}}>Keep current plan</button>

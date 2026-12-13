@@ -211,17 +211,17 @@ export function BudgetForm({budget,currency,onSave,preview=false}: {budget:numbe
  </form>;
 }
 
-export function TravelNotesForm({accommodation,transport,onSave,preview=false}: {accommodation:string;transport:string;onSave:(notes:{accommodation:string;transport:string})=>void;preview?:boolean}){
+export function StayTransportForm({accommodation,transport,onSave,preview=false}: {accommodation:string;transport:string;onSave:(notes:{accommodation:string;transport:string})=>void;preview?:boolean}){
  const [error,setError]=useState(''),[saved,setSaved]=useState('');
- return <form className="ww-trip-inline ww-trip-form" aria-label="Travel notes" onChange={()=>{setError('');setSaved('');}} onSubmit={event=>{
+ return <form className="ww-trip-inline ww-trip-form" aria-label="Stay and transport" onChange={()=>{setError('');setSaved('');}} onSubmit={event=>{
   event.preventDefault();
   const fields=new FormData(event.currentTarget);
   const notes={accommodation:String(fields.get('accommodation')||'').trim(),transport:String(fields.get('transport')||'').trim()};
   setError('');setSaved('');
   try{
    onSave(notes);
-   setSaved(preview?'Sample travel notes updated (not saved).':notes.accommodation||notes.transport?'Travel notes saved.':'Travel notes cleared.');
-  }catch{setError('Could not save the travel notes. Your previous notes are unchanged.');}
+   setSaved(preview?'Sample stay and transport updated (not saved).':notes.accommodation||notes.transport?'Stay and transport saved.':'Stay and transport cleared.');
+  }catch{setError('Could not save stay and transport. Your previous details are unchanged.');}
  }}>
   <div className="ww-trip-settings-fields"><label>Staying near (optional) <input autoComplete="off" name="accommodation" maxLength={200} defaultValue={accommodation} placeholder="e.g. Near Tokyo Station"/></label>
   <label>Transport (optional) <input autoComplete="off" name="transport" maxLength={100} defaultValue={transport} placeholder="e.g. Flight to Tokyo, then metro"/></label></div>

@@ -15,9 +15,9 @@ test('sample navigation and stop cancellation preserve keyboard focus; map pins 
  await page.goto(base);
  const sample=page.getByRole('link',{name:'See the sample plan',exact:true});
  await sample.focus();await page.keyboard.press('Enter');
- const tripHeading=page.getByRole('heading',{name:'Trip plan',exact:true});
+ const tripHeading=page.getByRole('heading',{name:'Dalian',level:1,exact:true});
  assert.equal(await tripHeading.evaluate(el=>el===document.activeElement),true);
- const pin=page.getByRole('button',{name:/^Stop 1: Circular Quay/});
+ const pin=page.getByRole('button',{name:/^Stop 1: Zhongshan Square/});
  await pin.waitFor();
  const add=page.getByRole('button',{name:'Add stop',exact:true});
  await add.focus();await page.keyboard.press('Enter');
@@ -76,13 +76,11 @@ test('a floating Pip tap opens chat without clicking the page underneath',async 
  await page.getByRole('complementary',{name:'Pip travel assistant'}).waitFor();
  assert.equal(await page.locator('body').getAttribute('data-tap-behind-pip'),null);
 });
-test('spending note shortcut keeps the selected date and does not open expense currency prompt',async t=>{
+test('spending keeps the selected date without a notes shortcut or expense currency prompt',async t=>{
  const page=await setup(t,390,844,true);
  await page.goto(base+'/trip?spendingDate=2026-11-15#trip-spending');
- await page.getByRole('button',{name:'Day notes',exact:true}).tap();
- const note=page.getByRole('group',{name:'Notes for the selected day'});
- assert.equal(await note.evaluate(el=>el===document.activeElement),true);
- await note.getByRole('button',{name:'Add note',exact:true}).waitFor();
+ await page.getByRole('region',{name:'Monthly spending calendar'}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Day notes',exact:true}).count(),0);
  assert.equal(await page.getByRole('dialog',{name:'Travel-day currency reminder'}).count(),0);
  assert.equal(await page.getByLabel('Log date').inputValue(),'2026-11-15');
 });

@@ -9,6 +9,8 @@ import {coordinate} from '../../../utils/mapData.mjs';
 import {countUsage} from '../../../utils/localUsage';
 import {useTrip} from '../TripContext';
 import PipFillTrip from '../PipFillTrip';
+import TripPartyPicker from '../TripPartyPicker';
+import {perPersonBudget} from '../../../utils/tripParty';
 import {applyTripFill} from '../../../utils/pipFillTrip';
 import './pip-trip-questions.css';
 
@@ -25,6 +27,8 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
  const [code,setCode]=useState(''),[amount,setAmount]=useState(''),[favorite,setFavorite]=useState('');
  const [error,setError]=useState<string | DeviceTripLimitError>(''),[review,setReview]=useState<EditableItinerary|null>(null);
  const questionHeading=useRef<HTMLHeadingElement>(null);
+ const [travelerCount,setTravelerCount]=useState(1);
+ const perPerson=review?perPersonBudget({...review,travelerCount}):null;
  const [draftStatus,setDraftStatus]=useState('');
  useEffect(()=>{questionHeading.current?.focus({preventScroll:true});questionHeading.current?.scrollIntoView({block:'nearest'});},[step]);
  const cityMatch=exactDestinationCity(city);
@@ -55,7 +59,7 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
  function save(){
   if(!review)return;
   let saved;
-  try{saved=saveItinerary(window.localStorage,review,{allowConfirmedPlaces:true});}
+  try{saved=saveItinerary(window.localStorage,{...review,travelerCount},{allowConfirmedPlaces:true});}
   catch(e){setError(e instanceof DeviceTripLimitError?e:e instanceof Error?e.message:'That draft could not be saved.');return;}
   countUsage('pip_plan_saved');
   onSave();navigate('/trip/pip/'+encodeURIComponent(saved.id));
@@ -104,7 +108,9 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
    <p>{review.destination} · {review.days.length} {review.days.length===1?'day':'days'}</p>
    <p>{review.startDate}{review.days.length>1?' to '+tripDate(review.startDate,review.days.length-1):''}</p>
    {review.departureCity&&<p>From: {review.departureCity}</p>}
-   <p>Budget: {mode==='free'?'Free / no spending planned':mode==='later'?'Decide later':currency+' '+review.budget}</p>
+   <TripPartyPicker count={travelerCount} onChange={value=>{setTravelerCount(value);setError('');}}/>
+   <p>{perPerson?'Group budget':'Budget'}: {mode==='free'?'Free / no spending planned':mode==='later'?'Decide later':currency+' '+review.budget}</p>
+   {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}
    {review.days.some(day=>day.items.length>0)?<details><summary>Review proposed stops</summary><ol>{review.days.map(day=><li key={day.id}>Day {day.day}: {day.items.map(stop=>stop.title).join(', ')||'Open'}</li>)}</ol></details>:
     <p>These days are open. Draft suggestions now, or save and add stops yourself.</p>}
    {cityMatch?<PipFillTrip plan={{...review,id:'new-pip-draft'}} city={cityMatch} places={destinationSavedPlaces(cityMatch,trip.saved)}
