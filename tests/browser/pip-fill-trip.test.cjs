@@ -1,0 +1,125 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Run locally only.');
+const storage='wander.pip.itineraries.v1';
+const start='2031-02-10';
+async function setup(t,width){
+ const browser=await chromium.launch({executablePath:process.env.TEST_CHROME||undefined});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:820}});
+ const calls=[];
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.route('**/api/discover?*',route=>{
+  const query=new URL(route.request().url()).searchParams;
+  calls.push(Object.fromEntries(query));
+  const food=query.get('type')==='restaurants';
+  const places=Array.from({length:35},(_,i)=>({
+   id:(food?'dining':'walk')+i,name:(food?'Dalian restaurant ':'Dalian attraction ')+i,
+   latitude:38.916+i/13000,longitude:121.615+i/16000,
+   source:'Test listing',kind:food?(i%4===0?'cafe':'restaurant'):'museum',rating:food?(i===0?2:4.5):null,admission:'free'
+  }));
+  places.unshift({id:'other-city',name:'Wrong city',latitude:-37.81,longitude:144.96,source:'Test listing'});
+  return route.fulfill({json:{places}});
+ });
+ return {page,calls};
+}
+const plans=(page)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]'),storage);
+
+test('mobile: fill five Dalian days with no favorites, decline one suggestion, retain the existing stop',async t=>{
+ const {page,calls}=await setup(t,390);
+ await page.addInitScript(({key,startDate})=>{
+  if(localStorage.getItem(key))return;
+  const days=Array.from({length:5},(_,index)=>({items:index===0?[{id:'kept-1',title:'Original lunch',time:'12:30',category:'Food',estimate:null}]:[]}));
+  localStorage.setItem(key,JSON.stringify([{id:'dalian-five',destination:'Dalian',currency:'CNY',startDate,days,budget:0}]));
+ },{key:storage,startDate:start});
+ await page.goto(base+'/trip/pip/dalian-five');
+ await page.getByRole('button',{name:'Draft with Pip',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+ await dialog.getByRole('button',{name:'Make a draft'}).click();
+ await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
+ assert.equal(await dialog.getByRole('region',{name:/Draft for Day/}).count(),5);
+ assert.equal(await dialog.getByText(/Wrong city/).count(),0);
+ assert.equal(await dialog.getByRole('region',{name:'Draft for Day 1'}).getByText(/12:30 · Lunch/).count(),0);
+ assert.equal(await dialog.getByRole('region',{name:'Draft for Day 2'}).getByText(/12:30 · Lunch/).count(),1);
+ assert.equal((await plans(page))[0].days.flatMap(d=>d.items).length,1);
+ assert.ok(await page.evaluate(()=>{const d=document.querySelector('dialog[open]');return d.getBoundingClientRect().width<=innerWidth&&d.scrollWidth<=d.clientWidth;}));
+ const excluded=dialog.getByRole('region',{name:'Draft for Day 2'}).getByRole('checkbox').first();
+ const omitted=await excluded.locator('..').locator('strong').textContent();
+ await excluded.uncheck();
+ await dialog.getByRole('button',{name:/Add [0-9]+ selected/}).click();
+ await dialog.waitFor({state:'hidden'});
+ const [plan]=await plans(page),all=plan.days.flatMap(d=>d.items);
+ assert.deepEqual(all.filter(x=>x.id==='kept-1').map(x=>x.title),['Original lunch']);
+ assert.equal(all.some(x=>x.title===omitted),false);
+ assert.equal(new Set(all.filter(x=>x.place).map(x=>x.place.id)).size,all.filter(x=>x.place).length);
+ assert.ok(plan.days.every(day=>day.items.some(x=>x.category==='Sightseeing')));
+ assert.ok(plan.days.every(day=>day.items.length<=6));
+ assert.equal(calls.length,2);
+ assert.ok(calls.every(c=>Number(c.lat)>38&&Number(c.lng)>121));
+});
+
+test('desktop: draft ten days in Make a trip before saving, with optional budget and lodging chosen by the traveler',async t=>{
+ const {page}=await setup(t,1200);
+ await page.context().grantPermissions(['geolocation']);
+ await page.context().setGeolocation({latitude:-37.8136,longitude:144.9631});
+ await page.route('**/api/city-guide?*',route=>route.fulfill({json:{city:{name:'Melbourne',zone:'Australia/Melbourne',country:'AU',lat:-37.81,lng:144.96}}}));
+ await page.goto(base+'/trip#trip-starter');
+ const form=page.getByRole('form',{name:'Create a starter itinerary'});
+ await form.getByRole('button',{name:'Use my current city'}).click();
+ await form.getByText('Departure city set. You can change it.').waitFor();
+ await form.getByLabel('Destination',{exact:true}).fill('大连');
+ await form.getByLabel('Start date').fill(start);
+ await form.getByLabel('Days',{exact:true}).fill('10');
+ await form.getByLabel(/Where you’re staying/).fill('My own stay');
+ await form.getByRole('button',{name:'Draft with Pip'}).click();
+ const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+ await dialog.getByRole('radio',{name:'Full day'}).check();
+ await dialog.getByRole('checkbox',{name:'Include an optional evening idea'}).check();
+ await dialog.getByRole('button',{name:'Make a draft'}).click();
+ await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
+ assert.equal(await dialog.getByRole('region',{name:/Draft for Day/}).count(),10);
+ assert.equal(await dialog.getByRole('region',{name:'Draft for Day 10'}).getByText(/Evening \(optional\)/).count(),1);
+ assert.deepEqual(await plans(page),[]);
+ await dialog.getByRole('button',{name:/Add [0-9]+ selected/}).click();
+ assert.deepEqual(await plans(page),[]);
+ await page.getByRole('button',{name:'Save to My Trip'}).click();
+ await page.waitForURL('**/trip/pip/*');
+ const [plan]=await plans(page);
+ assert.equal(plan.departureCity,'Melbourne');
+ assert.equal(plan.destination,'大连');
+ assert.equal(plan.accommodation,'My own stay');
+ assert.equal(plan.budget,0);
+ assert.equal(plan.days.length,10);
+ assert.ok(plan.days.every(day=>day.items.length<=8));
+});
+
+test('sparse catalog gives each of five days a different place; a restaurant outage never invents a venue',async t=>{
+ const {page}=await setup(t,390);
+ await page.route('**/api/discover?*',route=>{
+  const food=new URL(route.request().url()).searchParams.get('type')==='restaurants';
+  if(food)return route.fulfill({status:503,json:{error:'test outage'}});
+  return route.fulfill({json:{places:Array.from({length:5},(_,i)=>({
+   id:'sight'+i,name:'Real listing '+i,latitude:38.915+i/10000,longitude:121.615,source:'Test listing',kind:'museum'
+  }))}});
+ });
+ await page.addInitScript(({key,startDate})=>{
+  localStorage.setItem(key,JSON.stringify([{id:'sparse',destination:'Dalian',currency:'CNY',startDate,
+   days:Array.from({length:5},()=>({items:[]})),budget:0}]));
+ },{key:storage,startDate:start});
+ await page.goto(base+'/trip/pip/sparse');
+ await page.getByRole('button',{name:'Draft with Pip',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+ await dialog.getByRole('button',{name:'Make a draft'}).click();
+ await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
+ assert.equal(await dialog.getByText(/listings couldn’t load/).count(),1);
+ for(let i=1;i<=5;i++){
+  const day=dialog.getByRole('region',{name:'Draft for Day '+i});
+  assert.equal(await day.getByText('Real listing '+(i-1),{exact:true}).count(),1);
+  assert.equal(await day.getByText('Lunch break',{exact:true}).count(),1);
+  assert.equal(await day.getByText('Dinner break',{exact:true}).count(),1);
+ }
+ await dialog.getByRole('button',{name:'Close Pip draft'}).click();
+ assert.equal((await plans(page))[0].days.flatMap(d=>d.items).length,0);
+});

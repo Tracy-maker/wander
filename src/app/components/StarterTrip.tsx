@@ -11,15 +11,19 @@ import {coordinate} from '../../utils/mapData.mjs';
 import {distanceKm} from '../../utils/discovery.mjs';
 import {groupFavoriteCities} from '../../utils/favoriteCities.mjs';
 import {favoriteTripEntry} from '../../utils/favoriteTripEntry';
-import {searchEventCities} from '../../utils/eventCities.mjs';
+import {fetchLocalEventCity,searchEventCities} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
 import {starterDiscoverPlaces} from '../../utils/starterDiscovery';
 import type {StarterDiscoverPlace} from '../../utils/starterDiscovery';
 import {useTrip} from './TripContext';
+import PipFillTrip from './PipFillTrip';
+import {applyTripFill} from '../../utils/pipFillTrip';
+import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
+import '../pages/trip-itinerary.css';
 import type {EditableItinerary} from '../../utils/pipItinerary.mjs';
 
 type BudgetChoice='later'|'free'|'amount';
-type Review={plan:EditableItinerary;budgetChoice:BudgetChoice};
+type Review={plan:EditableItinerary;budgetChoice:BudgetChoice;openPip?:boolean};
 type Discovery =
  {kind:'idle'|'loading'|'error'|'no-city'} |
  {kind:'cities';cities:EventCity[]} |
@@ -37,6 +41,26 @@ export default function StarterTrip({currency}: {currency: string}){
  const origin=favoriteGroup?'/trip#trip-favorites':typeof location.state?.fromPlan==='string'&&/^[a-zA-Z0-9:_-]{1,160}$/.test(location.state.fromPlan)?'/trip/pip/'+encodeURIComponent(location.state.fromPlan):'/trip#trip-plans';
  const {trip}=useTrip();
  const [departureCity,setDepartureCity]=useState('');
+ const [departureStatus,setDepartureStatus]=useState('');
+ const departureRequest=useRef<AbortController|null>(null);
+ useEffect(()=>()=>departureRequest.current?.abort(),[]);
+ function cancelDeparture(){departureRequest.current?.abort();departureRequest.current=null;setDepartureStatus('');}
+ function locateDeparture(){
+  cancelDeparture();
+  const ctrl=new AbortController();departureRequest.current=ctrl;
+  setDepartureStatus('Finding your departure city…');
+  const active=()=>departureRequest.current===ctrl&&!ctrl.signal.aborted;
+  const finish=(city?:EventCity|null)=>{
+   if(!active())return;
+   departureRequest.current=null;
+   if(city?.name){setDepartureCity(formatTripCity(city.name));setReview(null);setDepartureStatus('Departure city set. You can change it.');}
+   else setDepartureStatus('Couldn’t find your city. You can enter it or leave it blank.');
+  };
+  requestDeviceLocation(navigator.geolocation,{enableHighAccuracy:false,timeout:6500,maximumAge:60000},position=>{
+   const timer=setTimeout(()=>{finish();ctrl.abort();},7500);
+   void fetchLocalEventCity(position.coords,ctrl.signal).then(finish,()=>finish()).finally(()=>clearTimeout(timer));
+  },()=>finish(),active);
+ }
  const [destination,setDestination]=useState(''),[error,setError]=useState(''),[days,setDays]=useState('2');
  const [startDate,setStartDate]=useState(localDate),[endDate,setEndDate]=useState(''),[custom,setCustom]=useState(false);
  const [budgetChoice,setBudgetChoice]=useState<BudgetChoice>('later'),[chosenCode,setChosenCode]=useState('');
@@ -118,6 +142,7 @@ export default function StarterTrip({currency}: {currency: string}){
  function create(event: FormEvent<HTMLFormElement>){
   event.preventDefault();
   const fields=new FormData(event.currentTarget);
+  cancelDeparture();
   try{
    let budget=0;
    if(budgetChoice==='amount'){
@@ -153,12 +178,13 @@ export default function StarterTrip({currency}: {currency: string}){
    }
    if(pending.length||[...grouping.values()].some(group=>group.length>MAX_DAY_STOPS))
     throw Error('Choose no more than '+MAX_DAY_STOPS+' places for each day.');
-   const plan=validateEditableItinerary({...blank,days:blank.days.map(day=>({...day,items:(grouping.get(day.day)??[]).map(place=>({
+   const plan=validateEditableItinerary({...blank,accommodation:String(fields.get('accommodation')||'').trim(),days:blank.days.map(day=>({...day,items:(grouping.get(day.day)??[]).map(place=>({
      title:place.name,time:'',category:place.kind==='food'?'Food':place.kind==='event'?'Event':'Sightseeing',estimate:null,
      place:{id:place.id,name:place.name,latitude:place.lat,longitude:place.lng}
    }))}))});
    setError('');
-   setReview({plan,budgetChoice});
+   const openPip=(event.nativeEvent as SubmitEvent).submitter?.getAttribute('data-pip')==='true';
+   setReview({plan,budgetChoice,openPip});
   }catch(e){setError((e as {message?: string}).message||'This plan could not be prepared. Try again.');}
  }
  function suggestCloserOrder(){
@@ -181,6 +207,9 @@ export default function StarterTrip({currency}: {currency: string}){
  function savePlan(plan:EditableItinerary){
   try{
    const saved=saveItinerary(window.localStorage,plan,{allowConfirmedPlaces:true});
+   if(city&&!exactDestinationCity(saved.destination))try{
+    sessionStorage.setItem('wander.trip.map-city.v1.'+saved.id,JSON.stringify({destination:saved.destination,city}));
+   }catch{/* Saving remains usable without navigation metadata. */}
    countUsage('manual_plan_created');
    clearDiscovery();setReview(null);setDepartureCity('');setDestination('');setChosenDays({});setChosenCode('');setBudgetChoice('later');setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
    navigate('/trip/pip/'+encodeURIComponent(saved.id),{state:{justSavedTrip:saved.id}});
@@ -191,7 +220,9 @@ export default function StarterTrip({currency}: {currency: string}){
   <p>{scopedFavorites?'Choose which saved places to include. Pick a day yourself or choose Suggest a day, then review before saving.':'Pick a destination and dates, then review a plan in My Trip. No chat needed.'}</p>
   {scopedFavorites&&<p className="ww-small">For saved events, open the itinerary after saving and add the event to a date it’s listed for.</p>}
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
-   <label>Departure city (optional) <input name="departure-city" value={departureCity} onChange={event=>setDepartureCity(event.target.value)} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne"/></label>
+   <label>Departure city (optional) <input name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne"/></label>
+   <button type="button" className="ww-secondary" onClick={locateDeparture}>Use my current city</button>
+   {departureStatus&&<p role="status" className="ww-small">{departureStatus}</p>}
    <label>Destination <input name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{clearDiscovery();setDestination(event.target.value);setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo"/></label>
    <label>Start date <input name="start-date" type="date" required value={startDate} onChange={event=>{const value=event.target.value;setStartDate(value);if(custom&&endDate<value)setEndDate('');}}/></label>
    <div className="ww-trip-actions" aria-label="Quick duration choices">
@@ -210,6 +241,7 @@ export default function StarterTrip({currency}: {currency: string}){
     <label>Budget currency <select value={code} onChange={event=>setChosenCode(event.target.value)}>{Array.from(new Set([code,...CURRENCIES])).map(c=><option key={c}>{c}</option>)}</select></label>
     <label>Planned amount <input name="planned-budget" type="number" min={10**(-currencyDecimals(code))} step={10**(-currencyDecimals(code))} inputMode="decimal" required/></label>
    </>}
+   <label>Where you’re staying (optional) <input name="accommodation" maxLength={200} placeholder="Add a hotel or area, or decide later"/></label>
    {favoritePlaces.length>0&&<fieldset><legend>Add places from Favorites (optional)</legend>
     {favoritePlaces.map(place=><label key={place.id}>{place.name}<select aria-label={'Day for '+place.name} value={chosenDays[place.id]||''} onChange={event=>setChosenDays(old=>({...old,[place.id]:event.target.value}))}>
      <option value="">Don't add</option>{dayOptions.length>0&&<option value="auto">Suggest a day</option>}{dayOptions.map(day=><option key={day} value={day}>Day {day}</option>)}
@@ -235,7 +267,7 @@ export default function StarterTrip({currency}: {currency: string}){
     </>:<p role="status">No nearby place listings with a map pin were found. You can still plan open days.</p>)}
    </fieldset>}
    {error&&<p id="starter-error" role="alert">{error}</p>}
-   <div className="ww-trip-actions"><button type="submit">Review trip</button><Link className="ww-secondary" to={origin}>Cancel</Link></div>
+   <div className="ww-trip-actions"><button type="submit">Review trip</button>{city&&<button type="submit" data-pip="true">Draft with Pip</button>}<Link className="ww-secondary" to={origin}>Cancel</Link></div>
   </form>
   {review&&<section className="ww-panel ww-trip-panel" aria-labelledby="starter-review">
    <h3 id="starter-review" tabIndex={-1} ref={reviewTitle}>Review your trip</h3>
@@ -250,6 +282,12 @@ export default function StarterTrip({currency}: {currency: string}){
     <button type="button" className="ww-secondary" onClick={suggestCloserOrder}>Suggest a closer stop order</button>
     <p className="ww-small">Uses only the favorites you chose and keeps their days. Order is based on straight-line distance, not travel time or opening hours.</p>
    </div>}
+   {city&&<PipFillTrip plan={{...review.plan,id:'starter-draft'}} city={city} dayIndex={0}
+    places={destinationSavedPlaces(city,trip.saved)} notBefore="" explore={null}
+    autoOpen={review.openPip} freeOnly={review.budgetChoice==='free'} onApply={(snapshot,slots)=>{
+     try{setReview({...review,openPip:false,plan:{...review.plan,days:applyTripFill({...review.plan,id:'starter-draft'},snapshot,slots)}});return true;}
+     catch(error){setError(error instanceof Error?error.message:'Could not update this draft.');return false;}
+    }}/>}
    <button type="button" onClick={()=>savePlan(review.plan)}>Save to My Trip</button>
   </section>}
  </section>;

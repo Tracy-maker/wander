@@ -18,7 +18,7 @@ const cityCatalog:EventCity[]=[...EVENT_CITIES.flatMap(row=>{
  const c=normalizeEventCity(row);
  return c?[{...c,country:c.country||extraCountries[c.zone]||''}]:[];
 }),...extraCities];
-const aliases:Record<string,string>={'東京':'tokyo','东京':'tokyo','墨尔本':'melbourne','墨爾本':'melbourne','大阪':'osaka','京都':'kyoto'};
+const aliases:Record<string,string>={'東京':'tokyo','东京':'tokyo','墨尔本':'melbourne','墨爾本':'melbourne','大阪':'osaka','京都':'kyoto','大连':'dalian','大連':'dalian'};
 export function destinationCountry(value:string){
  const parts=value.split(',').map(piece=>piece.trim());
  return countryCodeForName(parts.at(-1))||null;

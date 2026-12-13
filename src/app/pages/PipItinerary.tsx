@@ -25,6 +25,8 @@ import {finishTrip,readTripLifecycle,removeTripLifecycle,startOrReopenTrip,tripR
 import {TripDayReview,TripLifecyclePanel,useTripLifecycle} from '../components/TripLifecycle';
 import TripAdjustment,{TripTimeConflicts,verifyTripAdjustment} from '../components/TripAdjustment';
 import PipDayReplan from '../components/PipDayReplan';
+import PipFillTrip from '../components/PipFillTrip';
+import {applyTripFill} from '../../utils/pipFillTrip';
 import {dayReplanSnapshot} from '../../utils/pipDayReplan';
 import './trip-itinerary.css';
 
@@ -337,6 +339,13 @@ function ItineraryWorkspace({id}: {id: string}){
     </select>
     <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
    </div>
+   {!preview&&!archived&&mapCity&&<PipFillTrip key={plan.destination+':'+mapCity.lat+':'+mapCity.lng} plan={plan} city={mapCity}
+    places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex}
+    onApply={(snapshot,slots)=>changeDays((_,current)=>{
+     if(readTripLifecycle(current.id).stage==='finished')throw Error('This trip was archived.');
+     return applyTripFill(current,snapshot,slots);
+    },
+     slots.length===1?'1 stop added to your trip.':slots.length+' stops added to your trip.')}/>}
    <TripTimeConflicts items={active.items}/>
    {!preview&&!archived&&<div className="ww-trip-manual-edit">
     <button type="button" className="ww-secondary" onClick={()=>{
