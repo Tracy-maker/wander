@@ -221,3 +221,51 @@ test('converter restores local currency after a timeout on reload, or allows a m
  await page.getByTestId('currency-total').waitFor();
  assert.equal(requests.length,2);
 });
+
+for (const width of [390, 1280]) {
+  test('currency explains a failed country lookup and retries on ' + width + 'px', async t => {
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({viewport: {width, height: 844},
+      geolocation: {latitude: -37.8136, longitude: 144.9631}, permissions: ['geolocation']});
+    let lookups = 0;
+    await page.route(rateUrl, route => route.fulfill({json: fixture(), headers}));
+    await page.route('**/api/trip-location?*', route => route.fulfill({json: ++lookups === 1
+      ? {country: null, currency: null, source: null, degraded: true}
+      : {country: 'AU', currency: 'AUD', source: 'device location'}}));
+    await page.goto(base + '/currency');
+    const recovery = page.getByRole('region', {name: 'Couldn’t find your local currency'});
+    await recovery.getByText(/Your device shared its location/).waitFor();
+    assert.equal(await page.getByTestId('currency-total').count(), 0);
+    assert.ok(await recovery.getByRole('button', {name: 'Choose a currency'}).isVisible());
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await recovery.getByRole('button', {name: 'Retry location'}).click();
+    await page.getByRole('button', {name: /^From AUD/}).waitFor();
+    await page.getByRole('button', {name: /^To USD/}).waitFor();
+    await page.getByText('From is set to your local currency. You can change either currency.').waitFor();
+    await page.getByTestId('currency-total').waitFor();
+    assert.equal(lookups, 2);
+  });
+}
+
+test('a browser that never replies to location times out and leaves manual selection available', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport: {width: 390, height: 844}});
+  await page.clock.install();
+  await page.addInitScript(() => Object.defineProperty(navigator, 'geolocation', {
+    configurable: true, value: {getCurrentPosition: () => {}}
+  }));
+  await page.route(rateUrl, route => route.fulfill({json: fixture(), headers}));
+  await page.goto(base + '/currency');
+  const waiting = page.getByRole('region', {name: 'Finding your location'});
+  await waiting.getByRole('button', {name: 'Choose a currency'}).waitFor();
+  await page.clock.fastForward(14_100);
+  const recovery = page.getByRole('region', {name: 'Couldn’t get your device location'});
+  await recovery.getByText(/Check your device’s location settings/).waitFor();
+  await recovery.getByRole('button', {name: 'Choose a currency'}).click();
+  await page.getByRole('searchbox', {name: 'Search from currencies'}).fill('JPY');
+  await page.getByRole('button', {name: /JPY.*Yen/i}).click();
+  await page.getByRole('button', {name: /^From JPY/}).waitFor();
+  await page.getByTestId('currency-total').waitFor();
+});

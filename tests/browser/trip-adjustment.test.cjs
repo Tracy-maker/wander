@@ -11,11 +11,12 @@ for(const mobile of [false,true]) test('Osaka rain can prompt a reviewed replace
   const url=new URL(route.request().url());
   if(url.hostname==='api.open-meteo.com')return route.fulfill({json:{timezone:'Asia/Tokyo',
    current:{time:'2026-12-17T09:00',temperature_2m:9,apparent_temperature:7,weather_code:61,is_day:1},
-   daily:{time:['2026-12-17'],temperature_2m_max:[12],temperature_2m_min:[4],precipitation_probability_max:[80],weather_code:[61],uv_index_max:[0]}}});
+   daily:{time:['2026-12-17','2026-12-18'],temperature_2m_max:[12,12],temperature_2m_min:[4,4],precipitation_probability_max:[80,80],weather_code:[61,61],uv_index_max:[0,0]}}});
   if(url.origin!==new URL(base).origin)return route.abort();
   return route.continue();
  });
  await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:(_ok,fail)=>fail({code:1,message:'Permission denied'})}});
   if(localStorage.getItem('wander.pip.itineraries.v1'))return;
   const stop=(id,title,time)=>({id,title,time,category:'Sightseeing',estimate:null});
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'rain-osaka',destination:'Osaka',currency:'JPY',source:'manual',budget:0,name:'Osaka rainy day',startDate:'2026-12-17',
@@ -27,13 +28,39 @@ for(const mobile of [false,true]) test('Osaka rain can prompt a reviewed replace
  });
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days);
  await page.goto(base+'/trip/pip/rain-osaka');
- await page.getByRole('button',{name:'Start trip'}).click();
- const original=await read();
  const forecast=page.getByRole('link',{name:/weather|forecast/i}).filter({hasText:/weather|forecast/i});
  const linked=(await Promise.all((await forecast.all()).map(x=>x.getAttribute('href')))).find(h=>h?.includes('trip=rain-osaka'));
  assert.ok(linked);
- await page.goto(new URL(linked,base).href);
- await page.getByRole('link',{name:'Review alternatives for this trip day'}).click();
+ const today=new URL(linked,base),tomorrow=new URL(today);
+ tomorrow.searchParams.set('date','2026-12-18');
+ const weatherPanel=page.getByRole('region',{name:'Trip-day forecast'});
+ const reviewLink=page.getByRole('link',{name:'Review alternatives for this trip day'});
+ await page.goto(today.href);
+ await weatherPanel.getByText(/Rain 80%/).waitFor();
+ assert.equal(await reviewLink.count(),0,'planning trip should not promise an unavailable replacement');
+ await page.getByRole('button',{name:/Use my location/i}).first().click();
+ await page.getByText('Location unavailable. Search for a city instead.',{exact:true}).waitFor();
+ assert.equal(await weatherPanel.getByRole('link',{name:'Back to this trip day',exact:true}).count(),1);
+ await weatherPanel.getByText(/Rain 80%/).waitFor();
+ await weatherPanel.getByRole('link',{name:'Back to this trip day',exact:true}).click();
+ await page.getByRole('button',{name:'Next day',exact:true}).click();
+ await page.waitForURL(/date=2026-12-18/);
+ await page.reload();
+ await page.getByRole('heading',{name:'Day 2 · 2026-12-18',exact:true}).waitFor();
+ const dayLinks=page.getByRole('region',{name:'Itinerary',exact:true});
+ for(const label of ['Weather for this day','Events for this day']){
+  assert.match(await dayLinks.getByRole('link',{name:label,exact:true}).getAttribute('href'),/date=2026-12-18/);
+ }
+ await page.getByRole('combobox',{name:'Itinerary day',exact:true}).selectOption('osaka-today');
+ await page.waitForURL(/date=2026-12-17/);
+ await page.getByRole('button',{name:'Start trip'}).click();
+ const original=await read();
+ await page.goto(tomorrow.href);
+ await weatherPanel.getByText(/Rain 80%/).waitFor();
+ assert.equal(await reviewLink.count(),0,'tomorrow weather should leave a way back but not promise a replacement today');
+ assert.equal(await weatherPanel.getByRole('link',{name:'Back to this trip day',exact:true}).count(),1);
+ await page.goto(today.href);
+ await reviewLink.click();
  const review=page.locator('details').filter({has:page.getByText('Review an alternative for today',{exact:true})});
  await review.getByRole('combobox',{name:'Upcoming stop'}).selectOption('esplanade');
  assert.equal(await review.getByRole('option',{name:/Paris Museum/}).count(),0);

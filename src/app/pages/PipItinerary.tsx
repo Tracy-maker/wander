@@ -154,8 +154,20 @@ function ItineraryWorkspace({id}: {id: string}){
   try{sessionStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* In-memory selection remains usable. */}
  }};
 
+ function keepSelectedDate(current:SavedItinerary,dayId:string){
+  if(preview)return;
+  const index=current.days.findIndex(day=>day.id===dayId);
+  if(index<0)return;
+  const params=new URLSearchParams(location.search),nextDate=tripDate(current.startDate,index);
+  if(params.get('date')===nextDate&&!params.has('review'))return;
+  params.set('date',nextDate);
+  params.delete('review');
+  navigate({pathname:location.pathname,search:'?'+params.toString(),hash:location.hash},
+   {replace:true,state:location.state,preventScrollReset:true});
+ }
  function openDay(nextId: string){
   rememberDay(nextId);setSelectedDay(nextId);setEditor(null);setError('');setMessage('');
+  if(plan)keepSelectedDate(plan,nextId);
  }
  function selectDay(index: number){
   const next=plan?.days[index];
@@ -179,7 +191,7 @@ function ItineraryWorkspace({id}: {id: string}){
  function changeDays(transform: (days: EditableDay[],current:SavedItinerary)=>EditableDay[],feedback: string,nextFocus?: (next: SavedItinerary)=>string){
   const next=update(old=>({days:transform(old.days,old)}),feedback);
   if(!next)return false;
-  if(nextFocus){const nextId=nextFocus(next);rememberDay(nextId);setSelectedDay(nextId);}
+  if(nextFocus){const nextId=nextFocus(next);rememberDay(nextId);setSelectedDay(nextId);keepSelectedDate(next,nextId);}
   setEditor(null);
   window.requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}));
   return true;

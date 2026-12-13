@@ -38,12 +38,7 @@ export function TripTimeConflicts({items}:{items:EditableActivity[]}){
   <p className="ww-small">Only explicit 24-hour times are compared. No stops were changed.</p>
  </aside>;
 }
-export default function TripAdjustment({plan,day,date,life,zone,places,opened,onApply}:{
- plan:SavedItinerary;day:EditableDay;date:string;life:TripLifecycle;zone:string;places:SavedPlace[];opened:boolean;
- onApply:(review:Review,place:SavedPlace)=>boolean;
-}){
- const [stopId,setStop]=useState(''),[placeId,setPlace]=useState('');
- const [review,setReview]=useState<Review|null>(null),[error,setError]=useState('');
+export function tripAdjustmentOptions(plan:SavedItinerary,day:EditableDay,date:string,life:TripLifecycle,zone:string,places:SavedPlace[]){
  let clock:ReturnType<typeof destinationClock>;
  try{clock=destinationClock(zone);}catch{return null;}
  if(clock.date!==date||life.stage!=='traveling')return null;
@@ -52,6 +47,17 @@ export default function TripAdjustment({plan,day,date,life,zone,places,opened,on
  const eligible=example?day.items.filter(stop=>{
   try{reviewRemainingStopReplacement(plan,life,{dayId:day.id,date,stopId:stop.id},clock,example);return true;}catch{return false;}
  }):[];
+ return {clock,pinned,eligible};
+}
+export default function TripAdjustment({plan,day,date,life,zone,places,opened,onApply}:{
+ plan:SavedItinerary;day:EditableDay;date:string;life:TripLifecycle;zone:string;places:SavedPlace[];opened:boolean;
+ onApply:(review:Review,place:SavedPlace)=>boolean;
+}){
+ const [stopId,setStop]=useState(''),[placeId,setPlace]=useState('');
+ const [review,setReview]=useState<Review|null>(null),[error,setError]=useState('');
+ const available=tripAdjustmentOptions(plan,day,date,life,zone,places);
+ if(!available)return null;
+ const {clock,pinned,eligible}=available;
  const stop=eligible.find(row=>row.id===stopId),place=pinned.find(row=>row.id===placeId);
  const anchor=stop?.place&&coordinate(stop.place.latitude,stop.place.longitude);
  const km=(p:SavedPlace)=>{const pin=coordinate(p.latitude,p.longitude);return anchor&&pin?distanceKm(anchor,pin):null;};

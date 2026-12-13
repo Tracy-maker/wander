@@ -4,7 +4,13 @@ import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
 import {Link,useLocation} from 'react-router-dom';
 import {discoveryTripReturn} from '../../utils/discoveryTrip';
-import {validDate} from '../../utils/pipItinerary.mjs';
+import {readItineraries,tripDate as dateAt,validDate} from '../../utils/pipItinerary.mjs';
+import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
+import {destinationSavedPlaces} from '../../utils/itineraryDestination';
+import {favoriteTripCity} from '../../utils/itineraryFavorites';
+import {distanceKm} from '../../utils/discovery.mjs';
+import {useTrip} from '../components/TripContext';
+import {tripAdjustmentOptions} from '../components/TripAdjustment';
 import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
@@ -25,6 +31,7 @@ function providerLabel(){
 
 export default function Weather(){
  const linkedSearch=useLocation().search;
+ const {trip}=useTrip();
  const [tripDate,setTripDate]=useState<string|null>(null);
  const [tripReturn,setTripReturn]=useState<string|null>(null);
  const [location,setLocation]=useState<WeatherLocation | null>(null),[weather,setWeather]=useState<Awaited<ReturnType<typeof fetchWeather>> | null>(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[query,setQuery]=useState(''),[results,setResults]=useState<SearchLocation[]>([]),[searching,setSearching]=useState(false),[locating,setLocating]=useState(false);
@@ -38,7 +45,6 @@ export default function Weather(){
   lifecycle.cityName?.abort();
   lifecycle.cityName=null;
   setSearching(false);
-  setTripDate(null);setTripReturn(null);
   setResults([]);
   const id=++lifecycle.geo;
   const current=()=>lifecycle.live&&lifecycle.geo===id;
@@ -56,6 +62,7 @@ export default function Weather(){
    if(!current())return;
    const point=coordinate(p.coords.latitude,p.coords.longitude);
    if(!point){unavailable();return;}
+   setTripDate(null);setTripReturn(null);
    setLocating(false);
    setLocalCityName('');
    setLocation({lat:Number(point.lat.toFixed(2)),lng:Number(point.lng.toFixed(2)),label:'Nearby forecast',deviceLocation:true});
@@ -96,13 +103,19 @@ export default function Weather(){
   tripDay.high!=null&&tripDay.high>=30?'Plan a shaded break and bring water.':null,
   tripDay.uv!=null&&tripDay.uv>=3?'Pack sun protection.':null
  ].filter(Boolean):[];
+ const rainyTrip=Boolean(!busy&&!error&&tripReturn&&tripDate&&tripDay?.rain!=null&&tripDay.rain>=40);
+ const plan=rainyTrip?readItineraries().find(p=>p.id===new URLSearchParams(linkedSearch).get('trip')):undefined;
+ const city=plan?favoriteTripCity(plan):null;
+ const dayPlan=plan?.days.find((_,index)=>dateAt(plan.startDate,index)===tripDate);
+ const alternatives=plan&&city&&location&&distanceKm(city,location)<=25&&dayPlan&&tripDate
+  ?tripAdjustmentOptions(plan,dayPlan,tripDate,readTripLifecycle(plan.id),city.zone,destinationSavedPlaces(city,trip.saved)):null;
  const weatherSource=providerLabel();
  return <main className="ww-page ww-weather"><div className="ww-shell"><header className="ww-heading"><div><span className="ww-kicker">TRAVEL FORECAST</span><h1>Chase the sunshine.</h1><p>We’ll show the city you choose, or the forecast near you if you allow location. If we can’t find your location, search for any city.</p></div></header>
  <section className="ww-panel ww-search"><form noValidate onSubmit={find}><input ref={cityInput} aria-label="City or coordinates" placeholder="Search a city" value={query} onChange={e=>{setQuery(e.target.value);setStatus('');}} aria-invalid={/^(Enter|No |We couldn|City search)/.test(status)} aria-describedby={status?'location-search-status':undefined} required/><button disabled={searching}>{searching?'Searching…':'Search'}</button><button className="ww-secondary" type="button" disabled={locating} onClick={locate}>◎ Use my location</button></form>{status&&<p id="location-search-status" role={/^(Enter|No |We couldn|City search)/.test(status)?"alert":"status"}>{status}</p>}{results.length>0&&<div className="ww-results">{results.map((c,i)=><button type="button" key={c.label+i} onClick={()=>select(c)}>{c.label}</button>)}</div>}</section>
  {tripDate&&<section className="ww-panel ww-forecast" aria-label="Trip-day forecast">
   <h2>{locationTitle||'Trip destination'} · {dateLabel}</h2>
   {tripReturn&&<p><Link className="underline" to={tripReturn}>Back to this trip day</Link></p>}
-  {!busy&&!error&&tripReturn&&tripDay?.rain!=null&&tripDay.rain>=40&&
+  {tripReturn&&alternatives&&alternatives.eligible.length>0&&
    <p><Link className="underline" to={tripReturn+'&review=weather'}>Review alternatives for this trip day</Link></p>}
   {busy||(!weather&&!error)?<p role="status">Checking the forecast for this trip day…</p>:
    error?<p>The forecast is temporarily unavailable. You can still open the trip day.</p>:

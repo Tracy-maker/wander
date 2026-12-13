@@ -6,22 +6,23 @@ interface LocationRecoveryProps {
   blocked: boolean;
   locating?: boolean;
   purpose: string;
+  failureTitle?: string;
   onLocate: () => void;
   onManual: () => void;
   manualLabel?: string;
 }
 
-export default function LocationRecovery({blocked, locating, purpose, onLocate, onManual, manualLabel = 'Search for a city'}: LocationRecoveryProps) {
+export default function LocationRecovery({blocked, locating, purpose, failureTitle, onLocate, onManual, manualLabel = 'Search for a city'}: LocationRecoveryProps) {
   const label = useId();
   return <section className="ww-location-recovery" aria-labelledby={label}>
     <div className="ww-location-recovery-icon"><FiMapPin aria-hidden="true"/></div>
     <div className="ww-location-recovery-copy">
       <span className="ww-location-recovery-tag">LOCATION</span>
-      <h3 id={label}>{blocked ? 'Location is blocked' : locating ? 'Finding your location' : 'Start with your location'}</h3>
-      <p>{blocked ? 'Your browser didn’t share your location. You can still continue without it.' : purpose}</p>
+      <h3 id={label}>{blocked ? 'Location is blocked' : locating ? 'Finding your location' : failureTitle ?? 'Start with your location'}</h3>
+      <p aria-live="polite">{blocked ? 'Your browser didn’t share your location. You can still continue without it.' : purpose}</p>
       <div className="ww-location-recovery-actions">
         {(!locating || blocked) && <button type="button" className="ww-location-recovery-locate" onClick={onLocate}>
-          <FiNavigation aria-hidden="true"/>{blocked ? 'Retry location' : 'Use my device location'}
+          <FiNavigation aria-hidden="true"/>{blocked || failureTitle ? 'Retry location' : 'Use my device location'}
         </button>}
         <button type="button" className="ww-location-recovery-manual" onClick={onManual}>{manualLabel}</button>
       </div>

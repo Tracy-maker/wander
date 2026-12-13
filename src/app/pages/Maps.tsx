@@ -53,6 +53,12 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const [placeCategory,setCategory]=useState('');
   const category=attractions?placeCategory:'';
   const [filtersOpen,setFiltersOpen]=useState(false);
+  const filterToggle=useRef<HTMLButtonElement>(null),filterBrowse=useRef<HTMLDivElement>(null);
+  const narrowFilters=()=>window.matchMedia('(max-width:900px)').matches;
+  useEffect(()=>{
+   if(!filtersOpen||!narrowFilters())return;
+   filterBrowse.current?.querySelector<HTMLButtonElement>('button')?.focus({preventScroll:true});
+  },[filtersOpen]);
   const essentials=attractions&&group!=='sights';
   const broadSights=attractions&&!category;
   const [detailPlace,setDetailPlace]=useState<RankedPlace | null>(null);const detailDialog=useRef<HTMLDialogElement>(null);
@@ -200,13 +206,18 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const moved=center && searchedArea && (Math.abs(center.lat-searchedArea.lat)>0.002 || Math.abs(center.lng-searchedArea.lng)>0.002);
   return <main className="ww-page ww-explore">
     <header className="ww-heading max-w-7xl mx-auto"><div><span className="ww-kicker">{explore?'EXPLORE THE WORLD':'FOOD & DINING'}</span><h1>{explore?'Find a little wonder.':'A taste of somewhere.'}</h1><p>{explore?'Find sights, food, places to stay and transport near you.':'Find your favorite food nearby. Choose a cuisine and find your next bite.'}</p></div></header>
-    <section className={"max-w-7xl mx-auto ww-map-toolbar ww-discovery-toolbar mb-4"+(explore?" ww-explore-toolbar":"")} aria-label={explore?"Explore search and filters":"Food search and filters"}>
+    <section className={"max-w-7xl mx-auto ww-map-toolbar ww-discovery-toolbar mb-4"+(explore?" ww-explore-toolbar":"")} aria-label={explore?"Explore search and filters":"Food search and filters"}
+     onKeyDown={event=>{
+      if(explore&&filtersOpen&&narrowFilters()&&event.key==='Escape'){
+       event.preventDefault();setFiltersOpen(false);filterToggle.current?.focus({preventScroll:true});
+      }
+     }}>
       <div className="ww-discovery-search-row"><div className="ww-discovery-area"><span className="ww-discovery-location-icon"><FiMapPin aria-hidden="true"/></span><div><span className="ww-discovery-label">Exploring</span><p className="ww-discovery-area-name"> <span className="sr-only">Map area: </span>{!searchOrigin&&locating?'Finding your location…':locationLabel==='Current location'?(localCityName||'Nearby places'):locationLabel}<span className="sr-only">.</span></p>{locationStatus&&(searchOrigin||!locating)&&<p role="status" className="ww-discovery-location-status">{locationStatus}</p>}</div></div>
       <form noValidate onSubmit={findCity} className="ww-discovery-search"><label className="sr-only" htmlFor="map-city">City or coordinates</label><div className="ww-discovery-search-field"><FiSearch aria-hidden="true"/><input id="map-city" ref={cityInput} className={field} value={query} onChange={e=>{setQuery(e.target.value);setCityError('');}} aria-invalid={!!cityError} aria-describedby={cityError?"map-city-error":undefined} maxLength={100} placeholder={explore?"Search any city or coordinates":"Find a city or coordinates"} required/></div><button className={button+' ww-discovery-search-button'} disabled={searching}>{searching?'Searching…':'Search'}</button><button type="button" className={button+' ww-discovery-locate'} disabled={locating} onClick={locate}><FiNavigation aria-hidden="true"/>{locating?'Locating…':'Use my location'}</button></form></div>
       {cityError&&<p id="map-city-error" role="alert" className="text-red-700 text-sm">{cityError}</p>}
       {cities.length>0&&<ul className="border rounded-lg divide-y">{cities.map(c=><li key={c.label}><button className="w-full text-left p-3 hover:bg-blue-50" onClick={()=>chooseCity(c)}>{c.label}</button></li>)}</ul>}
       {explore&&<div className={'ww-explore-controls'+(filtersOpen?' is-open':'')}>
-        <div className="ww-explore-browse" id="explore-categories">
+        <div ref={filterBrowse} className="ww-explore-browse" id="explore-categories">
           <div className="ww-explore-options" role="group" aria-label="What are you looking for?">
             {EXPLORE_GROUPS.map(([id,label])=><button type="button" key={id} aria-pressed={group===id} onClick={()=>chooseGroup(id)}>{label}</button>)}
           </div>
@@ -214,7 +225,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
         </div>
         <span className="ww-explore-current">{exploreFood?CUISINES.find(([key])=>key===cuisine)?.[1]||"Food & drink":EXPLORE_LABELS[category]}</span>
         <button type="button" className="ww-explore-shortcut" aria-pressed={category==='groceries'} onClick={showSupermarkets}>Supermarkets</button>
-        <button type="button" className="ww-explore-filter-toggle" aria-expanded={filtersOpen} aria-controls="explore-categories explore-filters" onClick={()=>setFiltersOpen(open=>!open)}><FiSliders aria-hidden="true"/> Filters</button>
+        <button ref={filterToggle} type="button" className="ww-explore-filter-toggle" aria-expanded={filtersOpen} aria-controls="explore-categories explore-filters" onClick={()=>setFiltersOpen(open=>!open)}><FiSliders aria-hidden="true"/> Filters</button>
       </div>}
       <div id={explore?'explore-filters':undefined} hidden={explore&&!filtersOpen} className={explore?'ww-explore-filter-panel':undefined}>
       <div className="ww-discovery-filter-row"><div className="ww-discovery-filters">{explore?null:<span className="ww-discovery-filter-icon" aria-hidden="true"><FiSliders/></span>}{!explore&&<label className="text-sm">Cuisine<span className="block mt-1">{cuisineInput}</span></label>}{explore&&attractions&&<><label className="text-sm">Distance<select aria-label="Distance radius" className={field+' block mt-1'} value={radius} onChange={e=>{setRadius(Number(e.target.value));setRating('');setSelected(null);}}>{(essentials?[1,3,5,10]:[10,20,30,40,50]).map(km=><option key={km} value={km}>Within {km} km</option>)}</select></label></>}<label className="text-sm">Sort by<select aria-label="Sort by" className={field+' block mt-1'} value={effectiveSort} onChange={e=>{setSort(e.target.value);changePage(0);}}>{!essentials&&<option value="recommended">Recommended</option>}{ratings.hasRatings&&<option value="rating">Highest rated</option>}<option value="distance">Nearest first</option></select></label>{ratings.hasRatings&&<label className="text-sm">Rating<select aria-label="Rating" className={field+' block mt-1'} value={effectiveRating} onChange={e=>{setRating(e.target.value);changePage(0);}}><option value="">All ratings</option>{ratings.thresholds.map(n=><option key={n} value={String(n)}>{n.toFixed(1)} and above</option>)}</select></label>}</div>

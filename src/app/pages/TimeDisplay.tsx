@@ -10,6 +10,7 @@ const labels: Record<string,[number,number]>={'Honolulu':[-8,18],'Los Angeles':[
 export default function TimeDisplay(){
  const [now,setNow]=useState(()=>new Date());
  const [preferences,setPreferences]=useState(()=>{try{return sanitizePreferences(JSON.parse(localStorage.getItem(CITY_STORAGE)!));}catch{return sanitizePreferences(null);}});
+ const [localCity,setLocalCity]=useState<ClockCity|null>(null);
  const [selected,setSelected]=useState(()=>preferences.home?.name??null);
  useEffect(()=>{try{localStorage.setItem(CITY_STORAGE,JSON.stringify(preferences));}catch{}},[preferences]);
  useEffect(()=>{const id=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(id);},[]);
@@ -20,10 +21,10 @@ export default function TimeDisplay(){
  const cities=allCities.map(c=>({...c,...clock(now,c.zone),light:daylight(solarAltitude(c.lat,c.lng,sun))}));
  const active=cities.find(c=>c.name===selected)||cities.find(c=>c.name===preferences.home?.name);
  const [sx,sy]=project(sun.declination*180/Math.PI,sun.longitude);
- const local=clock(now);
+ const local=clock(now,localCity?.zone);
  return <main className="ww-page ww-world"><div className="ww-shell">
- <header className="ww-heading"><div><span className="ww-kicker">THE WORLD, TOGETHER</span><h1>{worldClockGreeting(now)}</h1><p>{worldClockGreeting(now).startsWith('Good morning')?'Ready to begin a new journey today? ':''}Follow the sun across the world. Every clock updates live.</p></div><div className="ww-local"><span>Your local time</span><strong>{local.time}</strong><small>{local.date} · {local.offset}</small></div></header>
- <CityClockPreferences preferences={preferences} setPreferences={setPreferences} now={now} local={local} selected={selected} onSelect={setSelected}/>
+ <header className="ww-heading"><div><span className="ww-kicker">THE WORLD, TOGETHER</span><h1>{worldClockGreeting(now)}</h1><p>{worldClockGreeting(now).startsWith('Good morning')?'Ready to begin a new journey today? ':''}Follow the sun across the world. Every clock updates live.</p></div><div className="ww-local"><span>{localCity?localCity.name+' local time':'Your local time'}</span><strong>{local.time}</strong><small>{local.date} · {local.offset}</small></div></header>
+ <CityClockPreferences preferences={preferences} setPreferences={setPreferences} now={now} local={local} localCity={localCity} onLocalCity={setLocalCity} selected={selected} onSelect={setSelected}/>
  <div className="ww-world-layout"><section className="ww-map-card"><div className="ww-map-top"><div><span className="ww-kicker">LIVE WORLD CLOCK</span><h2>One planet. Many moments.</h2></div><span className="ww-live"><i/> LIVE · UTC {clock(now,'UTC').time}</span></div>
  <svg className="ww-world-svg" viewBox="0 0 1000 500" role="group" aria-label="World map with approximate daylight, twilight and night regions">
  <defs><clipPath id="ww-world-clip"><rect width="1000" height="500" rx="10"/></clipPath></defs><g clipPath="url(#ww-world-clip)"><rect width="1000" height="500" fill="#d9eaf0"/><image href={worldLand} width="1000" height="500"/>
