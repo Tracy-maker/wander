@@ -298,7 +298,7 @@ function ItineraryWorkspace({id}: {id: string}){
      catch(issue){event.target.value=plan.startDate;setDateError(issue instanceof Error?issue.message:'Start date could not be changed.');}
     }} aria-invalid={Boolean(dateError)} aria-describedby={dateError?'trip-start-date-error':undefined}/></label></div>
    {dateError&&<p role="alert" className="ww-small ww-trip-error" id="trip-start-date-error">{dateError}</p>}
-   {archived&&<p>Reopen this trip to change its plan or notes.</p>}
+   {archived&&<p>Reopen this trip to change the plan. You can still add or edit notes for past dates in Spending.</p>}
    {!preview&&<div className="ww-trip-settings-actions">
     {!showBudget&&<Link className="ww-trip-budget-link" to={budgetLink}>View trip budget</Link>}
     <button type="button" className="ww-secondary ww-trip-delete-link" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>

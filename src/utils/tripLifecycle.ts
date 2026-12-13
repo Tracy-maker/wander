@@ -14,6 +14,9 @@ export type TripLifecycle={
 };
 type StorageAccess=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 export const lifecycleKeyPrefix='wander.trip.lifecycle.v1.';
+// Date-only notes share the lifecycle storage family so backup and device clearing
+// include them automatically. This reserved ID is not an itinerary.
+export const unlinkedNotesId='__spending_date_notes__';
 export const lifecycleEvent='wander-trip-lifecycle-changed';
 export const lifecycleKey=(id:string)=>lifecycleKeyPrefix+encodeURIComponent(id);
 export const tripStageName:Record<TripStage,string>={planning:'Planning',traveling:'Traveling',finished:'Finished · Archived'};
@@ -46,6 +49,15 @@ export function normalizeTripLifecycle(value:unknown):TripLifecycle{
  if(stage==='planning')return {...emptyLifecycle(),notes:[...notes.values()]};
  const reviewedDates=Array.isArray(row.reviewedDates)?[...new Set(row.reviewedDates.slice(0,300).map(date).filter(Boolean))].sort():[];
  return {stage,visits:[...visits.values()],notes:[...notes.values()],reviewedDates,finishedOn:stage==='finished'?finishedOn:'',report:stage==='finished'?report:null};
+}
+export function readTripLifecycleForWrite(id:string,store?:Pick<StorageAccess,'getItem'>):TripLifecycle{
+ const storage=store??window.localStorage,value:unknown=JSON.parse(storage.getItem(lifecycleKey(id))??'null');
+ if(value!==null&&(!value||typeof value!=='object'||Array.isArray(value)))throw Error('Saved trip notes could not be read.');
+ const row=object(value);
+ if(['notes','visits','reviewedDates'].some(key=>Object.hasOwn(row,key)&&!Array.isArray(row[key])))throw Error('Saved trip notes could not be read.');
+ const safe=normalizeTripLifecycle(value);
+ if(Array.isArray(row.notes)&&safe.notes.length!==row.notes.length)throw Error('Saved trip notes could not be read without removing data.');
+ return safe;
 }
 export function readTripLifecycle(id:string,store?:Pick<StorageAccess,'getItem'>):TripLifecycle{
  try{
@@ -86,9 +98,13 @@ export function setStopVisited(current:TripLifecycle,stop:Visit,checked:boolean)
  const previous=current.visits.filter(visit=>visit.id!==stop.id);
  return normalizeTripLifecycle({...current,visits:checked?[...previous,stop]:previous});
 }
-export function setTripDayNote(current:TripLifecycle,note:DayNote):TripLifecycle{
- if(current.stage==='finished')return current;
- return normalizeTripLifecycle({...current,notes:[...current.notes.filter(item=>item.date!==note.date),note]});
+export function setTripDayNote(current:TripLifecycle,note:DayNote,{allowArchived=false}={}):TripLifecycle{
+ if(current.stage==='finished'&&!allowArchived)return current;
+ if(!validDate(note.date))throw Error('Choose a valid date for this note.');
+ const other=current.notes.filter(item=>item.date!==note.date);
+ const hasValue=Boolean(note.text.trim()||note.title?.trim());
+ if(hasValue&&other.length>=300)throw Error('This note list has reached 300 saved days.');
+ return normalizeTripLifecycle({...current,notes:hasValue?[...other,note]:other});
 }
 export function setTripDayReviewed(current:TripLifecycle,day:string,reviewed:boolean):TripLifecycle{
  if(current.stage!=='traveling'||!date(day))return current;

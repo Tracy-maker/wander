@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- buildTripReport,finishTrip,lifecycleKey,normalizeTripLifecycle,readTripLifecycle,removeTripLifecycle,
+ buildTripReport,finishTrip,lifecycleKey,normalizeTripLifecycle,readTripLifecycle,readTripLifecycleForWrite,removeTripLifecycle,unlinkedNotesId,
  setStopVisited,setTripDayNote,setTripDayReviewed,startOrReopenTrip,tripReviewClock,writeTripLifecycle,
 } from '../src/utils/tripLifecycle.mjs';
 
@@ -96,4 +96,34 @@ test('notes saved from Spending survive while planning without starting the trip
  const active=startOrReopenTrip(saved);
  const revised={...note,text:'Saw a pink flower.'};
  assert.deepEqual(setTripDayNote(active,revised).notes,[revised]);
+});
+
+
+test('backfilling an archived day changes notes only and keeps any note without a trip separate',()=>{
+ const first=startOrReopenTrip(normalizeTripLifecycle(null));
+ const archived=finishTrip(setStopVisited(first,park,true),dates[2],dates,[park.id]);
+ assert.equal(setTripDayNote(archived,{date:dates[0],text:'After returning'}),archived);
+ const later=setTripDayNote(archived,{date:dates[0],text:'After returning'},{allowArchived:true});
+ assert.equal(later.stage,'finished');
+ assert.deepEqual(later.report,archived.report);
+ assert.deepEqual(later.visits,archived.visits);
+ assert.match(buildTripReport('Weekend','Osaka',later),/After returning/);
+ const store=storage();
+ writeTripLifecycle(unlinkedNotesId,setTripDayNote(readTripLifecycle(unlinkedNotesId,store),{date:dates[1],text:'Independent date'}),store);
+ writeTripLifecycle('osaka',later,store);
+ assert.equal(readTripLifecycle(unlinkedNotesId,store).notes[0].text,'Independent date');
+ assert.equal(readTripLifecycle('osaka',store).notes[0].text,'After returning');
+});
+
+test('an unreadable existing note list is not considered empty when adding a note',()=>{
+ const store=storage(),key=lifecycleKey(unlinkedNotesId),raw='{"notes":[{"invalid":true}]}';
+ store.setItem(key,raw);
+ assert.throws(()=>readTripLifecycleForWrite(unlinkedNotesId,store),/without removing data/);
+ assert.equal(store.getItem(key),raw);
+ const full=normalizeTripLifecycle({notes:Array.from({length:300},(_,i)=>{
+  const date=new Date(Date.UTC(2025,0,1+i)).toISOString().slice(0,10);
+  return {date,text:'Saved'};
+ })});
+ assert.throws(()=>setTripDayNote(full,{date:'2026-12-11',text:'New'}),/300/);
+ assert.equal(setTripDayNote(full,{date:'2025-01-01',text:'Updated'}).notes.length,300);
 });

@@ -167,3 +167,50 @@ test('Spending edits the same short daily note as the trip, without adding an ex
  assert.equal(await page.getByRole('button',{name:'Spending on 2025-11-15',exact:true}).getAttribute('aria-description'),null);
  assert.equal(await page.getByLabel('Selected day expenses',{exact:true}).innerText(),spendingBefore);
 });
+
+test('on the 13th, backfill the 11th on an archived trip and the 12th without a trip',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Australia/Melbourne'});
+ await page.clock.setFixedTime(new Date('2026-12-13T01:00:00Z'));
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.addInitScript(()=>{
+  if(sessionStorage.getItem('retro-note-fixture'))return;
+  sessionStorage.setItem('retro-note-fixture','yes');
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'archived-note',name:'Osaka adventure',destination:'Osaka',startDate:'2026-12-11',budget:0,currency:'JPY',source:'manual',days:[{id:'one',day:1,items:[]}]}]));
+  localStorage.setItem('wander.trip.lifecycle.v1.archived-note',JSON.stringify({stage:'finished',notes:[],visits:[],reviewedDates:['2026-12-11'],finishedOn:'2026-12-11',report:{from:'2026-12-11',to:'2026-12-11',days:1,planned:0,unconfirmed:0}}));
+ });
+ await page.goto(base+'/trip#trip-spending');
+ const calendar=page.getByRole('region',{name:'Monthly spending calendar'});
+ const note=calendar.getByRole('region',{name:'Travel note for the selected day'});
+ const day=d=>calendar.getByRole('button',{name:'Spending on 2026-12-'+d,exact:true});
+ const write=async(d,body)=>{
+  await day(d).click();
+  assert.equal(await note.locator('time').getAttribute('datetime'),'2026-12-'+d);
+  await note.getByRole('button',{name:'Add a note',exact:true}).click();
+  await note.getByLabel('Day note (optional)').fill(body);
+  await note.getByRole('button',{name:'Save day note'}).click();
+  await note.getByText(body,{exact:true}).waitFor();
+  assert.equal(await day(d).getAttribute('aria-description'),'Has a day note');
+ };
+ await write('11','The archive can still receive a day note.');
+ await write('12','Personal note without a trip.');
+ assert.equal(await note.getByText('Just this date · no trip needed').count(),1);
+ await day('14').click();
+ assert.equal(await note.getByRole('button',{name:'Add a note',exact:true}).count(),0);
+ await page.reload();
+ await day('12').click();
+ await note.getByText('Personal note without a trip.',{exact:true}).waitFor();
+ await day('11').click();
+ await note.getByText('The archive can still receive a day note.',{exact:true}).waitFor();
+ const records=await page.evaluate(()=>({
+  archive:JSON.parse(localStorage.getItem('wander.trip.lifecycle.v1.archived-note')),
+  separate:JSON.parse(localStorage.getItem('wander.trip.lifecycle.v1.__spending_date_notes__')),
+  expenses:JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')||'{}').expenses??[]
+ }));
+ assert.equal(records.archive.stage,'finished');
+ assert.deepEqual(records.archive.reviewedDates,['2026-12-11']);
+ assert.deepEqual(records.archive.notes.map(n=>n.date),['2026-12-11']);
+ assert.deepEqual(records.separate.notes.map(n=>n.date),['2026-12-12']);
+ assert.equal(records.expenses.length,0);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});

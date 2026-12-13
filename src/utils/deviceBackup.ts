@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 import {DEVICE_TRIP_LIMIT,itinerariesChanged,itineraryKey,validateEditableItinerary} from './pipItinerary.mjs';
 import {STORAGE,sanitizeTrip,parseStoredTrip} from './tripPlan.mjs';
-import {lifecycleKeyPrefix,normalizeTripLifecycle} from './tripLifecycle.mjs';
+import {lifecycleKeyPrefix,normalizeTripLifecycle,unlinkedNotesId} from './tripLifecycle.mjs';
 const MAX_BYTES=700_000;
 type DeviceStorage=Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>;
 export type DeviceBackup={schema:1;entries:Record<string,string>};
@@ -132,7 +132,7 @@ export function reviewDeviceReplacement(storage:Pick<DeviceStorage,'getItem'>,so
    // Use names only from local/validated travel copies; never send them to logs.
    const copies=JSON.parse(backup.entries[itineraryKey]??'[]') as Identified[];
    const plan=copies.find(p=>p.id===id);
-   otherChanges.push('Trip progress, visits and notes'+(plan?.name?' for '+plan.name:''));
+   otherChanges.push(id===unlinkedNotesId?'Notes without a linked trip':'Trip progress, visits and notes'+(plan?.name?' for '+plan.name:''));
   }
  }
  return {rows:rows.filter(r=>r.changes.length),otherEntries:otherChanges.length,otherChanges,
