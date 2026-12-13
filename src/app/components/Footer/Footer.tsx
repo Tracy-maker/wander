@@ -57,7 +57,7 @@ export default function Footer(){
     </div>
     <span className="ww-site-footer-version">v{releaseVersion}</span>
    </div>
-   <div className="mt-2"><p><small>We use free data sources and free API tiers, so some results may be missing or temporarily unavailable; if a search fails, try again in a moment.</small></p></div>
+   <div className="mt-2"><p><small>Free data sources may have gaps. If results don’t load, try again later.</small></p></div>
   </div>
  </footer>
  <dialog ref={dialog} id="ww-about-dialog" className="ww-about-dialog" aria-labelledby="ww-about-title" onClose={onAboutClose}
