@@ -110,7 +110,7 @@ export function setTripDayReviewed(current:TripLifecycle,day:string,reviewed:boo
  if(current.stage!=='traveling'||!date(day))return current;
  return normalizeTripLifecycle({...current,reviewedDates:reviewed?[...current.reviewedDates,day]:current.reviewedDates.filter(value=>value!==day)});
 }
-export function buildTripReport(name:string,destination:string,life:TripLifecycle,{includeNotes=true}:{includeNotes?:boolean}={}):string{
+export function buildTripReport(name:string,destination:string,life:TripLifecycle,{includeNotes=false}:{includeNotes?:boolean}={}):string{
  if(!life.report)return '';
  const {from,to,days,planned,unconfirmed}=life.report;
  const visits=[...life.visits].sort((a,b)=>a.date.localeCompare(b.date));

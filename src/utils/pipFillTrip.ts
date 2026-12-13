@@ -1,7 +1,7 @@
 import {distanceKm} from './discovery.mjs';
 import {coordinate} from './mapData.mjs';
 import {MAX_DAY_STOPS,MAX_TRIP_STOPS,tripDate} from './pipItinerary.mjs';
-import {addTripStop} from './itineraryEditor.mjs';
+import {addTripStop,dayTimeSlot,slotsOverlap} from './itineraryEditor.mjs';
 import type {ItineraryActivity,SavedItinerary} from './pipItinerary.mjs';
 import type {MapPoint,MappedPlace} from './discovery.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
@@ -23,7 +23,6 @@ export type TripSlot={id:string;dayId:string;label:string;source:string;activity
 export type TripDraftDay={id:string;date:string;day:number;slots:TripSlot[]};
 export const fillSnapshot=(plan:SavedItinerary)=>JSON.stringify([plan.destination,plan.startDate,plan.days]);
 const placeKey=(name:string)=>name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
-const minutes=(time:string)=>{const [h,m]=time.split(':').map(Number);return time?60*h+m:NaN;};
 const foodTag=/restaurant|food|cafe|café|coffee|bakery|diner/i;
 export function tripCandidates(city:MapPoint,favorites:SavedPlace[],sights:MappedPlace[],food:MappedPlace[]):Candidate[]{
  const candidate=(id:string,name:string,lat:unknown,lng:unknown,kind:Candidate['kind'],tag:string,source:string,favorite:boolean,wikidata?:string,rating?:number,admission?:string):Candidate[]=>{
@@ -57,14 +56,20 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint,candidates:Candi
   const sightAllowance=Math.ceil(candidates.filter(eligibleSights).length/remaining);
   let namedSights=0;
   // An undated stop may already occupy a free block. Leave space instead of assigning a time for it.
-  let openActivities=Math.max(0,slots.filter(s=>s.kind!=='food').length-day.items.filter(s=>!s.time&&!foodTag.test(s.category)).length);
-  const unscheduledMeals=day.items.filter(s=>!s.time&&foodTag.test(s.category)).length;
+  const undated=day.items.filter(item=>!dayTimeSlot(item.time));
+  let openActivities=Math.max(0,slots.filter(s=>s.kind!=='food').length-undated.filter(s=>!foodTag.test(s.category)).length);
+  const unscheduledMeals=undated.filter(s=>foodTag.test(s.category)).length;
+  const occupied=day.items.flatMap(item=>{
+   const time=dayTimeSlot(item.time);
+   return time?[{time,isFood:foodTag.test(item.category)}]:[];
+  });
   for(const slot of slots){
-   const at=minutes(slot.time);
-   const overlaps=day.items.some(item=>{
-    const t=minutes(item.time);
-    if(Math.abs(t-at)<(slot.kind==='food'?50:75))return true;
-    return t>=slot.period[0]&&t<slot.period[1]&&(slot.kind==='food'?foodTag.test(item.category):!foodTag.test(item.category));
+   const target=dayTimeSlot(slot.time)!; // Every built-in slot is an exact clock time.
+   const at=target.from;
+   const overlaps=occupied.some(({time,isFood})=>{
+    if(slotsOverlap(time,target))return true;
+    if(Math.abs(time.from-at)<(slot.kind==='food'?50:75))return true;
+    return time.from>=slot.period[0]&&time.from<slot.period[1]&&(slot.kind==='food'?isFood:!isFood);
    });
    if(overlaps||(slot.kind==='food'&&unscheduledMeals>0)||room<=0||day.items.length+suggestions.length>=MAX_DAY_STOPS||
     (slot.kind!=='food'&&openActivities<=0))continue;
@@ -93,12 +98,18 @@ export function applyTripFill(plan:SavedItinerary,snapshot:string,slots:TripSlot
  let days=plan.days;
  // Insert new timed stops before the next later timed stop; never reorder existing stops.
  for(const slot of slots){
+  const day=days.find(candidate=>candidate.id===slot.dayId);
+  const target=dayTimeSlot(slot.activity.time);
+  if(!day||!target||day.items.some(item=>{
+   const existing=dayTimeSlot(item.time);
+   return existing&&slotsOverlap(existing,target);
+  }))throw Error('A draft stop overlaps an existing time or cannot be verified. Make a new draft.');
   days=addTripStop(days,slot.dayId,slot.activity);
   days=days.map(day=>{
    if(day.id!==slot.dayId)return day;
    const item=day.items.at(-1)!;
    const existing=day.items.slice(0,-1);
-   const next=existing.findIndex(stop=>stop.time&&stop.time>item.time);
+   const next=existing.findIndex(stop=>(dayTimeSlot(stop.time)?.from??-1)>target.from);
    return next<0?day:{...day,items:[...existing.slice(0,next),item,...existing.slice(next)]};
   });
  }

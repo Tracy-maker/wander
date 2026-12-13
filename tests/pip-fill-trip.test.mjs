@@ -26,3 +26,18 @@ test('no-spending draft does not recommend unverified admission or named restaur
  const days=fillTripDraft(plan,city,rows,'relaxed',false,0,'',true);
  assert.deepEqual(days.flatMap(d=>d.slots).filter(s=>s.activity.place).map(s=>s.activity.title),['Free']);
 });
+
+test('a booked time range is not open time in either draft or save',()=>{
+ const booking={id:'booked',title:'Booked museum',time:'10:00–15:00',category:'Sightseeing',estimate:null};
+ const current={...plan,days:[{...plan.days[0],items:[booking]},plan.days[1]]};
+ const catalog=tripCandidates(city,[],[sight('Garden'),sight('Tower')],[sight('Bistro',{kind:'restaurant',rating:4.6})]);
+ const [first,second]=fillTripDraft(current,city,catalog,'full',true);
+ for(const time of ['10:00','11:30','12:30','14:30']){
+  assert.equal(first.slots.some(slot=>slot.activity.time===time),false);
+ }
+ assert.ok(first.slots.some(slot=>slot.activity.time==='18:30'));
+ assert.ok(second.slots.some(slot=>slot.activity.time==='12:30'));
+ const forged={...second.slots.find(slot=>slot.activity.time==='12:30'),dayId:'a'};
+ assert.throws(()=>applyTripFill(current,fillSnapshot(current),[forged]),/overlaps/);
+ assert.deepEqual(applyTripFill(current,fillSnapshot(current),first.slots)[0].items.find(item=>item.id===booking.id),booking);
+});

@@ -30,3 +30,14 @@ Version: 0.2.0-beta.7 on `beta-7-quality-intelligence` only. Production and main
 - Reproduced on a narrow viewport with two saved plans: the selected itinerary had a manual “Make a trip” link but no new-trip Pip entry. A country-only destination also silently hid the existing-trip Pip drafting controls.
 - The itinerary now offers **Ask Pip to plan a new trip** separately from **Draft with Pip**, which fills only the current trip. If city evidence is missing, selecting a city is explicit; there is no device-location fallback. Nothing is added before preview and confirmation.
 - The regression switches from a saved Melbourne trip to a second, country-only China trip, opens Pip’s new-trip questions without saving, confirms Dalian for the second trip, and verifies that only the second itinerary changes after accepting the draft.
+
+## Follow-up on the first and second trip on phones
+
+- Put **Draft with Pip** directly under the trip title instead of below the calendar or map. It opens a trip-specific dialog, independent of the floating mascot. If the destination needs a city, confirming one opens the draft dialog directly. A past-only itinerary explains the date constraint before trying to fetch places.
+- **Ask Pip to plan a new trip** on a saved itinerary now opens a separate in-page questionnaire. It does not depend on the floating chat or a live model and keeps the device limit. Existing trips are not changed by opening either planner.
+- Local preview storage is origin-specific. A new immutable deployment URL is not the same device-storage space as the previous URL. Keep using the stable branch preview, and do not clear old site data. No automatic migration or writes to production are performed. Keep archived plans readable without enabling edits or automatic drafts.
+- Before sending another preview for review, independently walk through two distinct trips at phone size, under the same preview URL, and verify tap, dialog, review, confirm, and re-open. Record any remaining issues separately from pass results.
+
+## Independent Beta 7 review
+
+An independent reviewer walked from the Beta 6 baseline through P0–P4 and exercised both saved trips with touch-sized Chromium at 320×667 and 390×667, without saving or replacing any fixture trip. Findings corrected before the next preview: blocked time ranges in Pip drafts (preview and save); partial Events counts; unreadable saved trips being misrepresented as no trips; and private notes being included by default in the shared report builder. The reviewer rechecked the fixes using synthetic trips. The current increment passed TypeScript/build, 297 unit/API tests, 8 focused Chromium tests, 3 focused local WebKit-engine tests, and an isolated Chromium retest of the floating launcher. Local WebKit touch testing is not verification on Rita’s physical iPhone. This is only a protected preview, not approval for production.

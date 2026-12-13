@@ -8,7 +8,7 @@ const start='2031-02-10';
 async function setup(t,width){
  const browser=await chromium.launch({executablePath:process.env.TEST_CHROME||undefined});
  t.after(()=>browser.close());
- const page=await browser.newPage({viewport:{width,height:820}});
+ const page=await browser.newPage({viewport:{width,height:820},hasTouch:width<=390,isMobile:width<=390});
  const calls=[];
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
  await page.route('**/api/discover?*',route=>{
@@ -31,7 +31,7 @@ test('mobile: fill five Dalian days with no favorites, decline one suggestion, r
  const {page,calls}=await setup(t,390);
  await page.addInitScript(({key,startDate})=>{
   if(localStorage.getItem(key))return;
-  const days=Array.from({length:5},(_,index)=>({items:index===0?[{id:'kept-1',title:'Original lunch',time:'12:30',category:'Food',estimate:null}]:[]}));
+  const days=Array.from({length:5},(_,index)=>({items:index===0?[{id:'kept-1',title:'Original lunch',time:'10:00–15:00',category:'Food',estimate:null}]:[]}));
   localStorage.setItem(key,JSON.stringify([{id:'dalian-five',destination:'Dalian',currency:'CNY',startDate,days,budget:0}]));
  },{key:storage,startDate:start});
  await page.goto(base+'/trip/pip/dalian-five');
@@ -41,7 +41,7 @@ test('mobile: fill five Dalian days with no favorites, decline one suggestion, r
  await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
  assert.equal(await dialog.getByRole('region',{name:/Draft for Day/}).count(),5);
  assert.equal(await dialog.getByText(/Wrong city/).count(),0);
- assert.equal(await dialog.getByRole('region',{name:'Draft for Day 1'}).getByText(/12:30 · Lunch/).count(),0);
+ assert.equal(await dialog.getByRole('region',{name:'Draft for Day 1'}).getByText(/10:30 · Morning|12:30 · Lunch|14:30 · Afternoon/).count(),0);
  assert.equal(await dialog.getByRole('region',{name:'Draft for Day 2'}).getByText(/12:30 · Lunch/).count(),1);
  assert.equal((await plans(page))[0].days.flatMap(d=>d.items).length,1);
  assert.ok(await page.evaluate(()=>{const d=document.querySelector('dialog[open]');return d.getBoundingClientRect().width<=innerWidth&&d.scrollWidth<=d.clientWidth;}));
@@ -136,6 +136,15 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  },{key:storage,startDate:start});
  await page.goto(base+'/trip/pip/first-test');
  const first=await plans(page);
+ const primary=page.getByRole('button',{name:'Draft with Pip',exact:true});
+ await primary.waitFor();
+ assert.ok(await primary.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight;}));
+ await primary.tap();
+ const firstDialog=page.getByRole('dialog',{name:'Plan the open time'});
+ await firstDialog.getByText('MY TRIP · Melbourne',{exact:true}).waitFor();
+ await firstDialog.getByRole('button',{name:'Close Pip draft'}).tap();
+ await firstDialog.waitFor({state:'hidden'});
+ assert.deepEqual(await plans(page),first);
  await page.getByRole('button',{name:'Second holiday',exact:true}).click();
  await page.waitForURL('**/trip/pip/second-test');
  const nav=page.getByRole('navigation',{name:'Plan navigation'});
@@ -143,12 +152,12 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  await page.getByRole('region',{name:'Plan a trip with Pip'}).waitFor();
  assert.deepEqual(await plans(page),first);
  await page.keyboard.press('Escape');
- await page.getByRole('button',{name:'Choose city for Pip',exact:true}).click();
+ assert.ok(await primary.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight;}));
+ await primary.tap();
  const chooser=page.getByRole('form',{name:'Choose a city for Pip',exact:true});
  await chooser.getByLabel('City name').fill('Dalian');
  await chooser.getByRole('button',{name:'Search',exact:true}).click();
  await chooser.getByRole('button',{name:'Dalian · CN',exact:true}).click();
- await page.getByRole('button',{name:'Draft with Pip',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByText('MY TRIP · Dalian',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Make a draft'}).click();
@@ -165,4 +174,13 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  assert.equal(calls.length,2);
  assert.ok(calls.every(call=>Number(call.lat)>38&&Number(call.lng)>121));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+test('an unreadable trip list is not displayed as a brand-new My Trip and is not overwritten',async t=>{
+ const {page}=await setup(t,390);
+ await page.addInitScript(key=>localStorage.setItem(key,'{broken-backup'),storage);
+ await page.goto(base+'/trip#trip-plans');
+ await page.getByRole('alert').filter({hasText:'This browser couldn’t read all saved trips.'}).waitFor();
+ assert.equal(await page.getByRole('heading',{name:'Plan your first trip'}).count(),0);
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),storage),'{broken-backup');
 });

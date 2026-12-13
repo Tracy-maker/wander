@@ -74,14 +74,14 @@ export function reorderTripStop(days: EditableDay[],dayId: string,stopId: string
 type TimeSlot = {from:number; until:number};
 // Use only exact same-day, 24-hour times. "Morning", blank, ambiguous, and
 // overnight labels are deliberately not converted into times or durations.
-function dayTimeSlot(value:string):TimeSlot|null {
+export function dayTimeSlot(value:string):TimeSlot|null {
  const match=/^(\d{1,2}):([0-5]\d)(?:\s*(?:-|–|—|to)\s*(\d{1,2}):([0-5]\d))?$/i.exec(value.trim());
  if(!match||Number(match[1])>23||(match[3]!==undefined&&Number(match[3])>23))return null;
  const from=Number(match[1])*60+Number(match[2]);
  const until=match[3]===undefined?from:Number(match[3])*60+Number(match[4]);
  return (match[3]!==undefined&&until<=from)?null:{from,until};
 }
-const slotsOverlap=(a:TimeSlot,b:TimeSlot)=>a.from===b.from||(a.from<b.from?b.from<a.until:a.from<b.until);
+export const slotsOverlap=(a:TimeSlot,b:TimeSlot)=>a.from===b.from||(a.from<b.from?b.from<a.until:a.from<b.until);
 
 export function reviewDayTimeConflicts(items:readonly Pick<EditableActivity,'id'|'time'>[]){
  const recognised=items.flatMap(item=>{const slot=dayTimeSlot(item.time);return slot?[{id:item.id,slot}]:[];});

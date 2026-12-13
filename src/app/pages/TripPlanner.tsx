@@ -4,7 +4,7 @@ import './trip-overview.css';
 import {FiBookmark,FiCompass,FiCreditCard,FiCalendar} from 'react-icons/fi';
 import {Link,useLocation} from 'react-router-dom';
 import {useTrip} from '../components/TripContext';
-import {itineraryKey,itinerariesChanged,readItineraries,tripDate} from '../../utils/pipItinerary.mjs';
+import {itineraryKey,itinerariesChanged,inspectSavedItineraries,tripDate} from '../../utils/pipItinerary.mjs';
 import StarterTrip from '../components/StarterTrip';
 import SpendingCalendar from '../components/SpendingCalendar';
 import TripFavorites from '../components/TripFavorites';
@@ -45,9 +45,10 @@ export default function TripPlanner(){
   section.scrollIntoView({block:'start'});
   section.focus({preventScroll:true});
  },[signInRequest]);
- const [itineraries,setItineraries]=useState(()=>readItineraries()),[expensePlanId,setExpensePlanId]=useState('');
+ const [storedPlans,setStoredPlans]=useState(()=>inspectSavedItineraries()),[expensePlanId,setExpensePlanId]=useState('');
+ const itineraries=storedPlans.plans;
  useEffect(()=>{
-  const refreshPlans=(e: Event)=>{if((e as StorageEvent).type!=='storage'||(e as StorageEvent).key===null||(e as StorageEvent).key===itineraryKey)setItineraries(readItineraries());};
+  const refreshPlans=(e: Event)=>{if((e as StorageEvent).type!=='storage'||(e as StorageEvent).key===null||(e as StorageEvent).key===itineraryKey)setStoredPlans(inspectSavedItineraries());};
   window.addEventListener(itinerariesChanged,refreshPlans);window.addEventListener('storage',refreshPlans);
   return()=>{window.removeEventListener(itinerariesChanged,refreshPlans);window.removeEventListener('storage',refreshPlans);};
  },[]);
@@ -157,9 +158,10 @@ export default function TripPlanner(){
 
  <section id="trip-plans" aria-labelledby="trip-plans-title" tabIndex={-1} hidden={active!=='plans'}>
   <section className="ww-trip-start" aria-label="Ways to plan your trip">
-   <div className="ww-trip-start-copy"><h2 id="trip-plans-title">{itineraries.length?'Where are you headed?':'Plan your first trip'}</h2><p>{itineraries.length?'Pick a saved plan below, or start something new.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
+   <div className="ww-trip-start-copy"><h2 id="trip-plans-title">{storedPlans.unreadable?'Saved trips':itineraries.length?'Where are you headed?':'Plan your first trip'}</h2><p>{storedPlans.unreadable?'Some plans could not be loaded.':itineraries.length?'Pick a saved plan below, or start something new.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
    <div className="ww-trip-start-actions"><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={()=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip'}}))}>Ask Pip to plan</button></div>
   </section>
+  {storedPlans.unreadable&&<p role="alert">This browser couldn’t read all saved trips. Nothing was deleted. Check the original browser and website address before clearing or restoring any data.</p>}
   <StarterTrip key={discoveryStart?route.key:'manual'} currency={currencyReady?currency:''}/>
   {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate}/>}
   <TripHistoryInsights plans={itineraries}/>

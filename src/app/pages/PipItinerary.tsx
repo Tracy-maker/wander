@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {MouseEvent} from 'react';
 import {Link,useLocation,useParams,Navigate,useNavigate} from 'react-router-dom';
 import {FiCalendar,FiChevronLeft,FiChevronRight,FiFileText,FiMoreHorizontal,FiPlus} from 'react-icons/fi';
-import {readItineraries,tripDate,localDate,scheduledEvent,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged} from '../../utils/pipItinerary.mjs';
+import {readItineraries,tripDate,localDate,scheduledEvent,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged,fullDeviceTripStorage,pipTripLimitMessage} from '../../utils/pipItinerary.mjs';
 import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTripStops,reorderTripStop} from '../../utils/itineraryEditor.mjs';
 import {useTrip} from '../components/TripContext';
@@ -27,6 +27,8 @@ import TripAdjustment,{TripTimeConflicts,verifyTripAdjustment} from '../componen
 import PipDayReplan from '../components/PipDayReplan';
 import TripDecisionReview from '../components/TripDecisionReview';
 import PipFillTrip from '../components/PipFillTrip';
+import PipMascot from '../components/TravelBuddy/PipMascot';
+import PipTripQuestions from '../components/TravelBuddy/PipTripQuestions';
 import {applyTripFill} from '../../utils/pipFillTrip';
 import {dayReplanSnapshot} from '../../utils/pipDayReplan';
 import './trip-itinerary.css';
@@ -106,6 +108,9 @@ function ItineraryWorkspace({id}: {id: string}){
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[dateError,setDateError]=useState('');
  const [downloadNote,setDownloadNote]=useState('');
  const [editor,setEditor]=useState<Editor|null>(null);
+ const [openPipAfterCity,setOpenPipAfterCity]=useState(false);
+ const [newPipOpen,setNewPipOpen]=useState(false);
+ const newPipDialog=useRef<HTMLDialogElement>(null);
  const [unfavorite,setUnfavorite]=useState(false);
  const actionHead=useRef<HTMLHeadingElement>(null),favoriteFocus=useRef<HTMLLIElement>(null),dayStopEditor=useRef<HTMLDivElement>(null);
  const swapTrigger=useRef<HTMLButtonElement|null>(null);
@@ -272,15 +277,15 @@ function ItineraryWorkspace({id}: {id: string}){
   return selectedMoves.every(stop=>!stop.eventListing||eventOccursOn(stop.eventListing,targetDate));
  }):selectOptions;
  const fillGaps=(!preview&&!archived&&(mapCity?<PipFillTrip key={plan.destination+':'+mapCity.lat+':'+mapCity.lng} plan={plan} city={mapCity}
-    places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex}
+    places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex} autoOpen={openPipAfterCity} onClose={()=>setOpenPipAfterCity(false)}
     onApply={(snapshot,slots)=>changeDays((_,current)=>{
      if(readTripLifecycle(current.id).stage==='finished')throw Error('This trip was archived.');
      return applyTripFill(current,snapshot,slots);
     },
      slots.length===1?'1 stop added to your trip.':slots.length+' stops added to your trip.')}/>:
-   <div className="ww-pip-fill"><div className="ww-pip-fill-copy"><div><strong>Fill open time with Pip</strong>
+   <div className="ww-pip-fill"><div className="ww-pip-fill-copy"><PipMascot/><div><strong>Plan this trip with Pip</strong>
     <p>Confirm a destination city to draft stops for this trip.</p></div></div>
-    <button type="button" className="ww-pip-fill-primary" aria-expanded={editor?.kind==='pipCity'} onClick={()=>showEditor({kind:'pipCity'})}>Choose city for Pip</button>
+    <button type="button" className="ww-pip-fill-primary" aria-expanded={editor?.kind==='pipCity'} onClick={()=>showEditor({kind:'pipCity'})}>Draft with Pip</button>
    </div>));
  const savedPlaces=(!preview&&!archived&&<section className="ww-trip-inline ww-trip-day-favorites" aria-label="Saved places for this city">
     <h3>{mapCity?'Saved places near '+mapCity.name:'Find places for this itinerary'}</h3>
@@ -297,8 +302,20 @@ function ItineraryWorkspace({id}: {id: string}){
  return <main className="ww-page ww-trip-detail-page"><div className="ww-shell">
   <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link>{!preview&&<div className="ww-itinerary-new-trip">
    <Link to="/trip#trip-starter" state={{fromPlan:id}} className="ww-link-button">Make a trip</Link>
-   <button type="button" className="ww-secondary" onClick={()=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip'}}))}>Ask Pip to plan a new trip</button>
+   <button type="button" className="ww-secondary" aria-haspopup="dialog" onClick={()=>{
+    newPipDialog.current?.showModal();setNewPipOpen(true);
+   }}>Ask Pip to plan a new trip</button>
   </div>}</nav>
+  {!preview&&<dialog ref={newPipDialog} className="ww-pip-fill-dialog" aria-labelledby="new-trip-pip-title" onClose={()=>setNewPipOpen(false)}>
+   <header className="ww-pip-fill-head"><h2 id="new-trip-pip-title">Plan a new trip</h2>
+    <button type="button" className="ww-secondary" onClick={()=>newPipDialog.current?.close()}>Close</button>
+   </header>
+   <div className="ww-pip-fill-body">{newPipOpen&&(()=>{
+    const limit=fullDeviceTripStorage();
+    return limit?<p role="alert">{pipTripLimitMessage(limit)} <Link to="/trip#trip-plans">See saved trips</Link></p>:
+     <PipTripQuestions onClose={()=>newPipDialog.current?.close()} onSave={()=>newPipDialog.current?.close()}/>;
+   })()}</div>
+  </dialog>}
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
    <div role="status"><strong>Trip saved</strong><p>Find it any time in My Trip → Trips. Choose a day and use Add stop whenever you find somewhere else you’d like to go.</p></div>
@@ -322,6 +339,9 @@ function ItineraryWorkspace({id}: {id: string}){
    <span className="ww-trip-budget-glance-action" aria-hidden="true">View budget →</span>
   </Link>}
   </header>
+  {fillGaps}
+  {editor?.kind==='pipCity'&&<StopForm key="pip-city" cityOnly exploreFirst {...placePicker} currency={plan.currency}
+   onCity={city=>{setOpenPipAfterCity(true);placePicker.onCity(city);cancelEditor();}} onCancel={cancelEditor} onSave={()=>{}}/>}
   {lifecycle.life&&<TripLifecyclePanel plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
    onStart={()=>lifecycle.change(startOrReopenTrip,'Trip started.')}
    onFinish={()=>{
@@ -405,9 +425,6 @@ function ItineraryWorkspace({id}: {id: string}){
      if(fresh.destination!==plan.destination)throw Error('The destination changed. Reopen this trip day before adjusting it.');
      return verifyTripAdjustment(fresh,readTripLifecycle(fresh.id),mapCity.zone!,date,active.id,review,place);
     },'Stop replaced.')}/>}
-   {fillGaps}
-   {editor?.kind==='pipCity'&&<StopForm key="pip-city" cityOnly exploreFirst {...placePicker} currency={plan.currency}
-    onCity={city=>{placePicker.onCity(city);cancelEditor();}} onCancel={cancelEditor} onSave={()=>{}}/>}
    {!active.items.length&&savedPlaces}
 
    {error&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}

@@ -162,8 +162,15 @@ function readableRows(rows: unknown[]){
  });
  return plans;
 }
+export function inspectSavedItineraries(storage?: ReadStorage): {plans:SavedItinerary[]; unreadable:boolean}{
+ try{
+  const rows=storedRows(storage??window.localStorage);
+  const plans=readableRows(rows).map(row=>row.plan);
+  return {plans,unreadable:plans.length!==rows.length};
+ }catch{return {plans:[],unreadable:true};}
+}
 export function readItineraries(storage?: ReadStorage): SavedItinerary[]{
- try{return readableRows(storedRows(storage??window.localStorage)).map(row=>row.plan);}catch{return [];}
+ return inspectSavedItineraries(storage).plans;
 }
 function writeItineraries(storage: WriteStorage,rows: unknown[]){
  storage.setItem(itineraryKey,JSON.stringify(rows));
