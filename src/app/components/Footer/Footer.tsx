@@ -9,6 +9,7 @@ export default function Footer(){
     <div className="ww-site-footer-brand">
      <strong><span aria-hidden="true">✦ </span>WanderWhiz</strong>
      <p>Plan your days and keep track of what you spend.</p>
+     <p>Created by <a href="https://yix-projects-collection.vercel.app/projects#project-wander">Rita Zhang</a></p>
     </div>
     <nav aria-label="Travel tools">
      <strong aria-hidden="true">Travel tools</strong>
