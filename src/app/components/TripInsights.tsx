@@ -70,13 +70,16 @@ export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:Saved
  const insights=useMemo(()=>spendingInsights(plans,expenses,currency,end,category),[plans,expenses,currency,end,category]);
  const summaryMonth=localDay().slice(0,7);
  const summaryCurrency=preferredCurrency||currency;
- const monthSummary=useMemo(()=>spendingInsights([],expenses,summaryCurrency,summaryMonth).months.at(-1)?.amount??0,[expenses,summaryCurrency,summaryMonth]);
+ const monthTotals=useMemo(()=>codes.flatMap(code=>{
+  const amount=spendingInsights([],expenses,code,summaryMonth).months.at(-1)?.amount??0;
+  return amount>0?[{code,amount}]:[];
+ }),[codes,expenses,summaryMonth]);
  const start=insights.months.findIndex(row=>row.amount>0);
  const trend=start<0?[]:insights.months.slice(start);
  return <section className="ww-panel ww-trip-insights ww-spending-insights" aria-label="Spending insights">
   <div className="ww-spending-insight-summary">
-   <div><h3>Spent this month</h3><p className="ww-small">{monthLabel(summaryMonth)}{summaryCurrency?' · '+summaryCurrency:''}</p></div>
-   <strong>{summaryCurrency?money(monthSummary,summaryCurrency):'—'}</strong>
+   <div><h3>Spent this month</h3><p className="ww-small">{monthLabel(summaryMonth)} · Recorded payments (not trip estimates)</p></div>
+   {monthTotals.length?<div aria-label="Recorded totals in original currencies" role="group">{monthTotals.map(row=><p key={row.code}><strong>{money(row.amount,row.code)}</strong> <span>{row.code}</span></p>)}</div>:<strong>{summaryCurrency?money(0,summaryCurrency):'—'}</strong>}
   </div>
   <details>
    <summary>View spending breakdown</summary>

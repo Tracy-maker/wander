@@ -77,8 +77,10 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  await form.getByLabel('Expense currency').selectOption('AUD');
  await form.getByLabel('Purchase name').fill('Offline fixture snack');
  await form.getByLabel('Expense amount').fill('12.34');
- await form.getByRole('button',{name:'Add expense'}).click();
+ await form.evaluate(element=>{element.requestSubmit();element.requestSubmit();});
  await page.getByText('Expense added.',{exact:true}).waitFor();
+ const totals=spending.getByRole('group',{name:'Recorded totals in original currencies'});
+ await totals.getByText('AUD',{exact:true}).waitFor();
  const readExpenses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses);
  const afterOffline=await readExpenses();
  const receipt=afterOffline.find(row=>row.name==='Offline fixture snack');
