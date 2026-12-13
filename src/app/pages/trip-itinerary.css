@@ -155,3 +155,14 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 @media (prefers-reduced-motion: reduce) {.ww-trip-saved-icon {animation:none;}}
 
 .ww-trip-day-favorites li.ww-favorite-handoff{outline:2px solid var(--ww-teal,#246763);outline-offset:2px;border-radius:8px}
+.ww-pip-day-replan summary{cursor:pointer;font-weight:700}
+.ww-pip-day-replan fieldset{min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;border:0;padding:0;margin:10px 0}
+.ww-pip-day-replan label{display:flex;align-items:center;gap:8px;min-height:38px;overflow-wrap:anywhere}
+.ww-pip-day-replan input[type=checkbox]{flex:none;inline-size:1rem;block-size:1rem}
+.ww-pip-day-replan select{min-width:0;max-width:100%}
+.ww-pip-day-replan button{margin-inline-end:6px}
+.ww-pip-day-replan ol{list-style:decimal inside;padding:0}
+.ww-pip-day-replan ol>li{display:list-item}
+@media(max-width:600px){.ww-pip-day-replan fieldset{grid-template-columns:1fr}.ww-pip-day-replan label{min-height:44px}}
+.ww-trip-manual-edit{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0}
+.ww-trip-manual-focus{min-width:0;scroll-margin-top:90px}

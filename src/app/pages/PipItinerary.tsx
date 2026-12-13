@@ -24,6 +24,8 @@ import {downloadOfflineTrip} from '../../utils/offlineItinerary.mjs';
 import {finishTrip,readTripLifecycle,removeTripLifecycle,startOrReopenTrip,tripReviewClock} from '../../utils/tripLifecycle.mjs';
 import {TripDayReview,TripLifecyclePanel,useTripLifecycle} from '../components/TripLifecycle';
 import TripAdjustment,{TripTimeConflicts,verifyTripAdjustment} from '../components/TripAdjustment';
+import PipDayReplan from '../components/PipDayReplan';
+import {dayReplanSnapshot} from '../../utils/pipDayReplan';
 import './trip-itinerary.css';
 
 const demo={id:'preview',destination:'Sydney',currency:'AUD',budget:500,days:[{day:1,items:[{time:'09:00',category:'Explore',title:'Circular Quay & Royal Botanic Garden',estimate:0,place:{id:'sample-quay',name:'Circular Quay',latitude:-33.861,longitude:151.2127}},{time:'12:30',category:'Food',title:'Seafood lunch',estimate:35,place:{id:'sample-rocks',name:'The Rocks (sample lunch area)',latitude:-33.8597,longitude:151.2088}},{time:'15:00',category:'Culture',title:'Museum visit',estimate:null}]},{day:2,items:[{time:'09:00',category:'Nature',title:'Bondi coastal walk',estimate:0,place:{id:'sample-bondi',name:'Bondi Beach',latitude:-33.8915,longitude:151.2767}},{time:'12:30',category:'Food',title:'Beachside lunch',estimate:30},{time:'16:00',category:'Events',title:'Explore local events — availability to confirm',estimate:null}]},{day:3,items:[{time:'10:00',category:'Explore',title:'Darling Harbour',estimate:0},{time:'13:00',category:'Food',title:'Lunch at the fish market',estimate:40},{time:'15:00',category:'Culture',title:'Gallery visit',estimate:null}]}]};
@@ -102,7 +104,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const [downloadNote,setDownloadNote]=useState('');
  const [editor,setEditor]=useState<Editor|null>(null);
  const [unfavorite,setUnfavorite]=useState(false);
- const actionHead=useRef<HTMLHeadingElement>(null),favoriteFocus=useRef<HTMLLIElement>(null);
+ const actionHead=useRef<HTMLHeadingElement>(null),favoriteFocus=useRef<HTMLLIElement>(null),dayStopEditor=useRef<HTMLDivElement>(null);
  const handoffFavorite=typeof location.state?.favoriteId==='string'?location.state.favoriteId:'';
  useEffect(()=>{
   if(handoffFavorite&&favoriteFocus.current){
@@ -252,7 +254,7 @@ function ItineraryWorkspace({id}: {id: string}){
   <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link>{!preview&&<Link to="/trip#trip-starter" state={{fromPlan:id}} className="ww-link-button">Make a trip</Link>}</nav>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
-   <div role="status"><strong>Trip saved</strong><p>Find it any time in My Trip → Trips.</p></div>
+   <div role="status"><strong>Trip saved</strong><p>Find it any time in My Trip → Trips. Choose a day and use Add stop whenever you find somewhere else you’d like to go.</p></div>
    <Link to="/trip#trip-plans">Go to My Trip</Link>
   </div>}
   <header className="ww-heading ww-trip-detail-head"><div>
@@ -336,6 +338,25 @@ function ItineraryWorkspace({id}: {id: string}){
     <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
    </div>
    <TripTimeConflicts items={active.items}/>
+   {!preview&&!archived&&<div className="ww-trip-manual-edit">
+    <button type="button" className="ww-secondary" onClick={()=>{
+     if(!active.items.length){showEditor({kind:'add'});return;}
+     dayStopEditor.current?.focus();
+     dayStopEditor.current?.scrollIntoView({block:'start'});
+    }}>Edit this day myself</button>
+    <span className="ww-small">Edit stops or drag to reorder. Pip is optional.</span>
+   </div>}
+   {!preview&&!archived&&lifecycle.life&&mapCity&&<PipDayReplan key={active.id+':'+date+':'+plan.destination+':'+JSON.stringify(active.items.map(item=>item.id))}
+    plan={plan} day={active} life={lifecycle.life} city={mapCity} places={places}
+    onApply={review=>changeDays((days,current)=>{
+     const latest=days.find(day=>day.id===active.id);
+     const freshLife=readTripLifecycle(current.id);
+     if(!latest||dayReplanSnapshot(current,latest,freshLife)!==review.snapshot)throw Error('This day changed. Get a new suggestion before saving.');
+     if(review.added.some(old=>!places.some(place=>place.id===old.id&&place.name===old.name&&place.latitude===old.latitude&&place.longitude===old.longitude)))
+      throw Error('A selected favorite changed. Get a new suggestion before saving.');
+     return days.map(day=>day.id===latest.id?{...day,items:review.items}:day);
+    },'Day plan updated.')}/>}
+
    {!preview&&mapCity?.zone&&lifecycle.life?.stage==='traveling'&&<TripAdjustment
     key={active.id+':'+date+':'+location.key} plan={plan} day={active} date={date} life={lifecycle.life}
     zone={mapCity.zone} places={places} opened={requestedDate===date&&new URLSearchParams(location.search).get('review')==='weather'}
@@ -388,6 +409,7 @@ function ItineraryWorkspace({id}: {id: string}){
      <button type="button" className="ww-secondary" onClick={cancelEditor}>Cancel</button>
     </div>
    </div>}
+   <div className="ww-trip-manual-focus" tabIndex={-1} ref={dayStopEditor} role="group" aria-label="Edit or reorder day stops">
    <ItineraryDayMap key={active.id} items={active.items} city={mapCity} onReorder={archived?undefined:(itemId,anchorId,side)=>{
     const next=update(old=>({days:reorderTripStop(old.days,active.id,itemId,anchorId,side)}));
     const reordered=next?.days.find(day=>day.id===active.id)?.items;
@@ -415,6 +437,7 @@ function ItineraryWorkspace({id}: {id: string}){
      </details>}
     </>}
    </ItineraryDayMap>
+   </div>
    {lifecycle.life?.stage==='traveling'&&<TripDayReview key={active.id+':'+date} active={active} date={date} allowReview={date<=today}
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
   </section>

@@ -80,3 +80,26 @@ test('a missing city or failed live forecast never falls through to fabricated o
  assert.match(failure.answer,/查不到可核实的天气/);
  assert.deepEqual(failure.trace,[]);
 });
+
+test('day replan sends only a small structured choice list, cannot run tools and returns validated stop indices',async()=>{
+ const request={question:'Suggest a stop order',dayReplan:{destination:'Osaka',style:'food',places:['Garden','Library']},
+  history:[{role:'user',content:'PRIVATE NOTES SHOULD NOT BE SENT'}],location:{lat:34.7,lng:135.5,label:'Unrelated location'}};
+ let count=0;
+ const plan=await runTravelAgent(request,{complete:async (messages,selected)=>{
+  count++;assert.deepEqual(selected,[]);
+  assert.equal(messages.length,2);assert.doesNotMatch(messages[1].content,/PRIVATE|Unrelated/);
+  assert.deepEqual(JSON.parse(messages[1].content),{destination:'Osaka',preference:'a day focused on food stops',
+   places:[{number:1,name:'Garden'},{number:2,name:'Library'}]});
+  return {content:'[2,1]'};
+ }});
+ assert.equal(count,1);
+ assert.deepEqual(plan.replanOrder,[1,0]);
+ assert.equal(plan.itinerary,undefined);
+ for(const completion of [{content:'[1,3]'},{content:'[1,1]'},{content:'See the Aquarium'},call('get_forecast')]){
+  const checked=await runTravelAgent(request,{complete:async()=>completion});
+  assert.equal(checked.replanOrder,undefined);
+  assert.equal(checked.unverified,true);
+ }
+ await assert.rejects(runTravelAgent({...request,dayReplan:{...request.dayReplan,privateNotes:'Never accepted'}},{complete:async()=>{throw Error('should not call');}}),
+  e=>e.status===400);
+});

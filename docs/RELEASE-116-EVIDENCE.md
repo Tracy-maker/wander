@@ -43,3 +43,10 @@ GitHub PR #116 was already merged before this checklist was expanded. These foll
 - No test should use someone’s real itinerary. Hosted email verification must use approved test identities; do not change account security or disable authentication to run a test.
 - Cloudflare Workers AI remains a separate hosted check within this release: mock failure is not provider failover evidence. Use a protected test path with the same server settings; never interrupt production routing for a test.
 - The free hosting cap is not a reason to create other deployments or spend money. If an exact protected/canonical build is unavailable, record the blocker rather than marking it passed.
+
+### From a saved idea to a usable day
+
+- Returning traveler: open a city group in Favorites, explicitly pick stops and choose their days or ask for suggested days, then optionally suggest a closer ordering. Review once before saving. Do not include every favorite by default.
+- Empty Favorites: allow an optional set of existing Explore results for the chosen destination, kept separate from Favorites. Make a selection and review before saving, or make an empty trip and edit it manually. Unavailable locations or a service outage must not block manual planning.
+- After saving: show where the plan can be found and a simple instruction for adding another stop, without nudging through emails, push notifications, or pop-ups.
+- Replanning: select a day. Manually edit or drag as before, or choose which flexible pinned stops to keep and which current Favorites to add. A Pip order is only a draft, never a direct write. Send only the selected place names, city and preference after the person requests it. If unavailable, label a straight-line distance suggestion as such. Require before/after review and a separate apply action; check the saved day and chosen Favorites again at apply time. Keep timed, visited, dated, unpinned stops, other dates, expenses and notes. No invented destinations, bookings, opening hours or travel times.

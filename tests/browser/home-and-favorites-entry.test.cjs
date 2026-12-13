@@ -132,3 +132,24 @@ test('optional route suggestion orders only the selected favorites and only with
  const plan=await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],tripKey);
  assert.deepEqual(plan.days.map(day=>day.items.map(item=>item.place.id)),[['first','near','far'],['other-day']]);
 });
+
+test('suggested days group only explicitly picked Favorites and honor a fixed day',async t=>{
+ const page=await openLocal(t,{width:390,height:844});
+ await page.addInitScript(key=>{
+  const saved=[['a','A Garden',43.61],['b','B Park',43.62],['c','C Museum',43.65],['d','D Quiet Place',43.63]]
+   .map(([id,name,latitude])=>({id,name,latitude,longitude:-79.38,kind:'attraction',city:{name:'Riverside',country:'CA'}}));
+  localStorage.setItem(key,JSON.stringify({currency:'CAD',currencyManual:true,saved}));
+ },favoritesKey);
+ await page.goto(base+'/trip#trip-favorites');
+ await page.getByRole('link',{name:'Plan from Favorites in Riverside, Canada',exact:true}).click();
+ const form=page.getByRole('form',{name:'Create a starter itinerary'});
+ await form.getByRole('combobox',{name:'Day for A Garden'}).selectOption('auto');
+ await form.getByRole('combobox',{name:'Day for B Park'}).selectOption('auto');
+ await form.getByRole('combobox',{name:'Day for C Museum'}).selectOption('2');
+ await form.getByRole('button',{name:'Review trip',exact:true}).click();
+ const review=page.getByRole('region',{name:'Review your trip'});
+ await review.getByText(/Day 1 · .*A Garden, B Park/).waitFor();
+ await review.getByText(/Day 2 · .*C Museum/).waitFor();
+ assert.equal(await review.getByText(/D Quiet Place/).count(),0);
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
+});

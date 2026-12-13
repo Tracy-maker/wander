@@ -107,7 +107,7 @@ export default function StarterTrip({currency}: {currency: string}){
  const pickedDays=custom?(validDate(startDate)&&validDate(endDate)&&endDate>=startDate?(Date.parse(endDate)-Date.parse(startDate))/86400000+1:0):Number(days);
  const dayOptions=Array.from({length:Math.max(0,Math.min(MAX_TRIP_DAYS,Math.floor(pickedDays)||0))},(_,i)=>i+1);
  function chooseDays(n:number){
-  setCustom(false);setDays(String(n));setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>Number(d)<=n)));setReview(null);setError('');
+  setCustom(false);setDays(String(n));setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>d==='auto'||Number(d)<=n)));setReview(null);setError('');
  }
  function chooseCustom(){
   if(!custom){
@@ -135,13 +135,28 @@ export default function StarterTrip({currency}: {currency: string}){
     setChosenDays(Object.fromEntries(selected.map(place=>[place.id,chosenDays[place.id]])));
     throw Error('A selected place is no longer available here. Check the remaining stops and review again.');
    }
-   if(selected.some(place=>!dayOptions.includes(Number(chosenDays[place.id]))))throw Error('A selected place has a day outside these dates. Choose a new day for it.');
-   if(blank.days.some(day=>selected.filter(place=>Number(chosenDays[place.id])===day.day).length>MAX_DAY_STOPS))throw Error('Choose no more than '+MAX_DAY_STOPS+' places for each day.');
-   const plan=validateEditableItinerary({...blank,days:blank.days.map(day=>({...day,items:places
-    .filter(place=>Number(chosenDays[place.id])===day.day).map(place=>({
+   const assignments={...chosenDays};
+   if(selected.some(place=>assignments[place.id]!=='auto'&&!dayOptions.includes(Number(assignments[place.id]))))
+    throw Error('A selected place has a day outside these dates. Choose a new day for it.');
+   const grouping=new Map(dayOptions.map(day=>[day,selected.filter(place=>Number(assignments[place.id])===day)]));
+   const pending=selected.filter(place=>assignments[place.id]==='auto');
+   // Do not move places the traveler already assigned. Fill nearby clusters in
+   // open slots, with a predictable grouping rather than guessed visit times.
+   const groupSize=Math.ceil(selected.length/dayOptions.length);
+   for(const [day,group] of grouping){
+    while(pending.length&&group.length<groupSize){
+     const previous=group.at(-1);
+     const next=previous?pending.reduce((best,place,i)=>
+      distanceKm(previous,place)<distanceKm(previous,pending[best])?i:best,0):0;
+     const [place]=pending.splice(next,1);group.push(place);assignments[place.id]=String(day);
+    }
+   }
+   if(pending.length||[...grouping.values()].some(group=>group.length>MAX_DAY_STOPS))
+    throw Error('Choose no more than '+MAX_DAY_STOPS+' places for each day.');
+   const plan=validateEditableItinerary({...blank,days:blank.days.map(day=>({...day,items:(grouping.get(day.day)??[]).map(place=>({
      title:place.name,time:'',category:place.kind==='food'?'Food':place.kind==='event'?'Event':'Sightseeing',estimate:null,
      place:{id:place.id,name:place.name,latitude:place.lat,longitude:place.lng}
-    }))}))});
+   }))}))});
    setError('');
    setReview({plan,budgetChoice});
   }catch(e){setError((e as {message?: string}).message||'This plan could not be prepared. Try again.');}
@@ -173,7 +188,7 @@ export default function StarterTrip({currency}: {currency: string}){
  }
  return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" hidden={!isOpen} className="ww-panel ww-trip-panel">
   <h3 id="trip-starter-title" ref={title} tabIndex={-1}>Trip details</h3>
-  <p>{scopedFavorites?'Choose which saved places to include and pick a day for each. Nothing is added until you review and save.':'Pick a destination and dates, then review a plan in My Trip. No chat needed.'}</p>
+  <p>{scopedFavorites?'Choose which saved places to include. Pick a day yourself or choose Suggest a day, then review before saving.':'Pick a destination and dates, then review a plan in My Trip. No chat needed.'}</p>
   {scopedFavorites&&<p className="ww-small">For saved events, open the itinerary after saving and add the event to a date it’s listed for.</p>}
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
    <label>Departure city (optional) <input name="departure-city" value={departureCity} onChange={event=>setDepartureCity(event.target.value)} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne"/></label>
@@ -187,7 +202,7 @@ export default function StarterTrip({currency}: {currency: string}){
     max={validDate(startDate)&&validDate(tripDate(startDate,MAX_TRIP_DAYS-1))?tripDate(startDate,MAX_TRIP_DAYS-1):undefined}
     onChange={event=>setEndDate(event.target.value)}/></label>
     <p className="ww-small">{pickedDays>0&&pickedDays<=MAX_TRIP_DAYS?pickedDays+(pickedDays===1?' day':' days')+' · ':''}Up to {MAX_TRIP_DAYS} days, including the start and end dates.</p></>:
-   <label>Days <input name="duration" type="number" min={1} max={MAX_TRIP_DAYS} step={1} value={days} onChange={event=>{const value=event.target.value;setDays(value);setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>Number(d)<=Number(value))));}} required/></label>}
+   <label>Days <input name="duration" type="number" min={1} max={MAX_TRIP_DAYS} step={1} value={days} onChange={event=>{const value=event.target.value;setDays(value);setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>d==='auto'||Number(d)<=Number(value))));}} required/></label>}
    <label>Budget <select aria-label="Budget choice" value={budgetChoice} onChange={event=>setBudgetChoice(event.target.value as BudgetChoice)}>
     <option value="later">Decide later</option><option value="free">Free / no spending planned</option><option value="amount">Set an amount</option>
    </select></label>
@@ -197,7 +212,7 @@ export default function StarterTrip({currency}: {currency: string}){
    </>}
    {favoritePlaces.length>0&&<fieldset><legend>Add places from Favorites (optional)</legend>
     {favoritePlaces.map(place=><label key={place.id}>{place.name}<select aria-label={'Day for '+place.name} value={chosenDays[place.id]||''} onChange={event=>setChosenDays(old=>({...old,[place.id]:event.target.value}))}>
-     <option value="">Don't add</option>{dayOptions.map(day=><option key={day} value={day}>Day {day}</option>)}
+     <option value="">Don't add</option>{dayOptions.length>0&&<option value="auto">Suggest a day</option>}{dayOptions.map(day=><option key={day} value={day}>Day {day}</option>)}
     </select></label>)}
     {budgetChoice==='free'&&<p className="ww-small">Places you choose may charge admission. Check before you go.</p>}
    </fieldset>}
@@ -213,7 +228,7 @@ export default function StarterTrip({currency}: {currency: string}){
      <p className="ww-small">Ideas from Explore. Check opening hours and admission with the venue before you go.</p>
      {suggestions.map(place=><div className="ww-trip-inline" key={place.id}>
       <label>{place.name}<select aria-label={'Day for '+place.name} value={chosenDays[place.id]||''} onChange={event=>setChosenDays(old=>({...old,[place.id]:event.target.value}))}>
-       <option value="">Don't add</option>{dayOptions.map(day=><option key={day} value={day}>Day {day}</option>)}
+       <option value="">Don't add</option>{dayOptions.length>0&&<option value="auto">Suggest a day</option>}{dayOptions.map(day=><option key={day} value={day}>Day {day}</option>)}
       </select></label>
       <small className="ww-small">{place.address&&<>{place.address} · </>}Source: {place.source}{place.url&&<> · <a href={place.url} target="_blank" rel="noreferrer">Check listing</a></>}</small>
      </div>)}
@@ -227,6 +242,7 @@ export default function StarterTrip({currency}: {currency: string}){
    <p>{review.plan.destination} · {review.plan.days.length} {review.plan.days.length===1?'day':'days'}</p>
    {review.plan.departureCity&&<p>From: {review.plan.departureCity}</p>}
    <p>Budget: {review.budgetChoice==='free'?'Free / no spending planned':review.budgetChoice==='later'?'Decide later':review.plan.currency+' '+review.plan.budget}</p>
+   {Object.values(chosenDays).includes('auto')&&<p className="ww-small">Suggested days use only the places you picked, grouped by map distance. You can change a day above before saving.</p>}
    <p>{review.plan.startDate}{review.plan.days.length>1?' to '+tripDate(review.plan.startDate,review.plan.days.length-1):''}</p>
    <ol>{review.plan.days.filter((day,i)=>i<7||day.items.length>0).map(day=><li key={day.id}>Day {day.day} · {tripDate(review.plan.startDate,day.day-1)}: {day.items.length?day.items.map(stop=>stop.title).join(', '):'Open day'}</li>)}</ol>
    {review.plan.days.slice(7).some(day=>!day.items.length)&&<p className="ww-small">Other dates are kept as open days. See all dates in the trip calendar after saving.</p>}
