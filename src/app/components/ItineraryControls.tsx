@@ -11,7 +11,7 @@ import type {EventCity} from '../../utils/eventCities.mjs';
 import {destinationCountry,exactDestinationCity,isPinOutsideTripCity,searchDestinationGuidePlaces,searchDestinationPlaces} from '../../utils/itineraryDestination';
 import {publicExploreLink} from '../../utils/pipDestination.mjs';
 
-export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,swapPlace=false,showEstimate=true,onExplore,onCity,onSave,onCancel}: {
+export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,swapPlace=false,cityOnly=false,showEstimate=true,onExplore,onCity,onSave,onCancel}: {
  stop?: EditableActivity;
  places: SavedPlace[];
  destination: string;
@@ -20,6 +20,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
  exploreFirst?: boolean;
  locationOnly?: boolean;
  swapPlace?: boolean;
+ cityOnly?: boolean;
  showEstimate?: boolean;
  onExplore: ()=>void;
  onCity: (city: EventCity)=>void;
@@ -82,13 +83,14 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
  const choices=found&&!places.some(p=>p.id===found.id)?[...places,found]:places;
  const pinned=invalidOriginalPin?undefined:stop?.place;
  const pinnedOutsideSaved=pinned&&!places.some(p=>p.id===pinned.id);
- const label=locationOnly?'Confirm map location':swapPlace?'Change place':stop?'Edit stop':'Add a stop';
+ const label=cityOnly?'Choose a city for Pip':locationOnly?'Confirm map location':swapPlace?'Change place':stop?'Edit stop':'Add a stop';
  const candidate=swapPlace&&placeId!==stop?.place?.id?choices.find(p=>p.id===placeId):null;
  function chooseReplacement(place:SavedPlace){
   setPlaceId(place.id);setTitle(place.name);setCategory(place.kind==='food'?'Food':'Explore');setError('');
  }
  function submit(event: FormEvent<HTMLFormElement>){
   event.preventDefault();
+  if(cityOnly)return;
   const fields=new FormData(event.currentTarget),amount=String(fields.get('estimate')??'').trim();
   if(!title.trim()){setError('Enter a name for this stop.');return;}
   if(swapPlace&&!candidate){setError('Choose a different place to replace this stop.');return;}
@@ -128,8 +130,8 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
   {showLookup&&<div className="ww-trip-lookup">
    {city?<><p className="ww-small">{places.length?'Saved places near ':'No saved places near '}{city.name}{places.length?'.':'. You can search below or save a place in Explore.'}</p>
     {!locationOnly&&!swapPlace&&<p className="ww-small"><Link className="ww-trip-explore-link" to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name}</Link> · Save a place there, then return here. Save this stop first to keep any edits.</p>}</>:
-    <p className="ww-small">Choose a city in {destination} before adding a map location. Your current location is not used.</p>}
-   <details open={locationOnly||(swapPlace&&!places.length)||(exploreFirst&&!city)?true:undefined}>
+    <p className="ww-small">{cityOnly?<>Choose a city for {destination} so Pip can find nearby places.</>:<>Choose a city in {destination} before adding a map location.</>} Your current location is not used.</p>}
+   <details open={locationOnly||(swapPlace&&!places.length)||(exploreFirst&&!city)||cityOnly?true:undefined}>
     <summary ref={lookupSummary}>{city?'Search places near '+city.name:'Choose destination city'}</summary>
     <label>{city?'Place name':'City name'}
      <input ref={cityInput} value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={120} onKeyDown={e=>{
@@ -137,7 +139,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
      }} placeholder={city?'e.g. Sensō-ji Temple':'e.g. Tokyo'} />
     </label>
     <button type="button" className="ww-secondary" onClick={()=>void search()} disabled={loading}>{loading?'Searching…':'Search'}</button>
-    {lookupNote&&<p role="status" className="ww-small">{locationOnly&&!results.length?'No confirmed match right now. Your stop is already saved in the itinerary.':lookupNote}</p>}
+    {lookupNote&&<p role="status" className="ww-small">{locationOnly&&!results.length?'No confirmed match right now. Your stop is already saved in the itinerary.':cityOnly&&lookupNote.startsWith('Search is temporarily unavailable.')?'City search is temporarily unavailable. Try again or edit the trip yourself.':lookupNote}</p>}
     {locationOnly&&city&&lookupNote&&!results.length&&<Link to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name} instead</Link>}
     {cities.map((item,index)=><button type="button" className="ww-secondary" key={item.name+index} onClick={()=>{
      onCity(item);setCities([]);setLookup(locationOnly?title:'');setLookupNote('');
@@ -150,14 +152,14 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
     {city&&<p className="ww-small">Place search: <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> · © OpenStreetMap contributors</p>}
    </details>
   </div>}
-  {!locationOnly&&<><label>Stop name <input ref={nameInput} value={title} onChange={event=>setTitle(event.target.value)} required maxLength={180} placeholder="e.g. Visit the botanic garden"/></label>
+  {!locationOnly&&!cityOnly&&<><label>Stop name <input ref={nameInput} value={title} onChange={event=>setTitle(event.target.value)} required maxLength={180} placeholder="e.g. Visit the botanic garden"/></label>
   <div className="ww-trip-edit-grid">
    <label>Time (optional) <input name="time" aria-label="Time (optional)" readOnly={swapPlace} list={timeChoices} defaultValue={stop?.time??''} maxLength={30} placeholder="e.g. 19:30 or 19:30–21:00"/><datalist id={timeChoices}>{Array.from({length:24},(_,hour)=><option key={hour} value={String(hour).padStart(2,'0')+':00'}/>)}</datalist><small>Destination local time, or leave blank.</small></label>
    <label>Category (optional) <input name="category" value={category} onChange={e=>setCategory(e.target.value)} maxLength={40} placeholder="e.g. Food"/></label>
    {showEstimate&&<label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>}
   </div></>}
   {error&&<p role="alert">{error}</p>}
-  <div className="ww-trip-actions"><button type="submit" disabled={(locationOnly&&!choices.some(item=>item.id===placeId))||(swapPlace&&!candidate)}>{locationOnly?'Confirm location':swapPlace?'Save replacement':'Save stop'}</button><button type="button" className="ww-secondary" onClick={onCancel}>{locationOnly?'Keep stop as-is':'Cancel'}</button></div>
+  <div className="ww-trip-actions">{!cityOnly&&<button type="submit" disabled={(locationOnly&&!choices.some(item=>item.id===placeId))||(swapPlace&&!candidate)}>{locationOnly?'Confirm location':swapPlace?'Save replacement':'Save stop'}</button>}<button type="button" className="ww-secondary" onClick={onCancel}>{locationOnly?'Keep stop as-is':'Cancel'}</button></div>
  </form>;
 }
 

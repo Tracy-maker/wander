@@ -123,3 +123,46 @@ test('sparse catalog gives each of five days a different place; a restaurant out
  await dialog.getByRole('button',{name:'Close Pip draft'}).click();
  assert.equal((await plans(page))[0].days.flatMap(d=>d.items).length,0);
 });
+
+test('switching to a second saved trip keeps Pip available for this trip and for a separate new trip',async t=>{
+ const {page,calls}=await setup(t,390);
+ page.setDefaultTimeout(3500);
+ await page.addInitScript(({key,startDate})=>{
+  if(localStorage.getItem(key))return;
+  localStorage.setItem(key,JSON.stringify([
+   {id:'first-test',name:'First holiday',destination:'Melbourne',currency:'AUD',startDate,budget:0,days:[{items:[{id:'first-stop',title:'Keep first stop',time:'09:00',category:'Explore'}]}]},
+   {id:'second-test',name:'Second holiday',destination:'China',currency:'CNY',startDate,budget:0,days:[{items:[]},{items:[]}]},
+  ]));
+ },{key:storage,startDate:start});
+ await page.goto(base+'/trip/pip/first-test');
+ const first=await plans(page);
+ await page.getByRole('button',{name:'Second holiday',exact:true}).click();
+ await page.waitForURL('**/trip/pip/second-test');
+ const nav=page.getByRole('navigation',{name:'Plan navigation'});
+ await nav.getByRole('button',{name:'Ask Pip to plan a new trip',exact:true}).click();
+ await page.getByRole('region',{name:'Plan a trip with Pip'}).waitFor();
+ assert.deepEqual(await plans(page),first);
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Choose city for Pip',exact:true}).click();
+ const chooser=page.getByRole('form',{name:'Choose a city for Pip',exact:true});
+ await chooser.getByLabel('City name').fill('Dalian');
+ await chooser.getByRole('button',{name:'Search',exact:true}).click();
+ await chooser.getByRole('button',{name:'Dalian · CN',exact:true}).click();
+ await page.getByRole('button',{name:'Draft with Pip',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+ await dialog.getByText('MY TRIP · Dalian',{exact:true}).waitFor();
+ await dialog.getByRole('button',{name:'Make a draft'}).click();
+ await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
+ assert.equal(await dialog.getByRole('region',{name:/Draft for Day/}).count(),2);
+ assert.deepEqual(await plans(page),first);
+ await dialog.getByRole('button',{name:/Add [1-9][0-9]* selected/}).click();
+ await dialog.waitFor({state:'hidden'});
+ const updated=await plans(page);
+ assert.deepEqual(updated.find(p=>p.id==='first-test'),first.find(p=>p.id==='first-test'));
+ const second=updated.find(p=>p.id==='second-test');
+ assert.ok(second.days.every(day=>day.items.length>0));
+ assert.ok(second.days.flatMap(day=>day.items).every(stop=>stop.title.includes('Dalian')));
+ assert.equal(calls.length,2);
+ assert.ok(calls.every(call=>Number(call.lat)>38&&Number(call.lng)>121));
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
