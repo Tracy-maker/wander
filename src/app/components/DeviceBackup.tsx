@@ -17,7 +17,7 @@ function version(d:BackupRecord|null){return d?JSON.stringify([d.revision,d.upda
 export default function DeviceBackup({uid,disabled}:Props){
  const [cloud,setCloud]=useState<BackupRecord|null|undefined>(undefined),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState<Mode|null>(null);
  const [exported,setExported]=useState(''),[file,setFile]=useState<File|null>(null),[fileReview,setFileReview]=useState<{file:File;raw?:string}|null>(null);
- const [loadFailed,setLoadFailed]=useState(false),[attempt,setAttempt]=useState(0);
+ const [loadFailed,setLoadFailed]=useState(false),[attempt,setAttempt]=useState(0),[refreshing,setRefreshing]=useState(false);
  const confirmTitle=useRef<HTMLHeadingElement>(null),returnTo=useRef<HTMLElement|null>(null);
  useEffect(()=>{
   if(mode)confirmTitle.current?.focus();
@@ -38,11 +38,16 @@ export default function DeviceBackup({uid,disabled}:Props){
  const load=async()=>readRecord((await getDocFromServer(refFor(uid))).data());
  useEffect(()=>{
   let active=true;
-  load().then(record=>{if(active){setCloud(record);setLoadFailed(false);}}).catch(()=>{if(active)setLoadFailed(true);});
+  load().then(record=>{if(active){setCloud(record);setLoadFailed(false);}}).catch(()=>{if(active)setLoadFailed(true);})
+   .finally(()=>{if(active)setRefreshing(false);});
   return()=>{active=false;};
  // Remounted when the verified account changes.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[uid,attempt]);
+ function refreshBackup(){
+  if(refreshing||busy||mode||disabled)return;
+  setRefreshing(true);setLoadFailed(false);setNotice('');setAttempt(n=>n+1);
+ }
  function exportLocal(){
   try{
    const raw=encodeDeviceBackup(readDeviceBackup(localStorage));
@@ -96,15 +101,16 @@ export default function DeviceBackup({uid,disabled}:Props){
     if(mode==='delete')tx.delete(ref);
     else if(payload!==undefined)tx.set(ref,{schema:1,revision:(latest?.revision??0)+1,payload,updatedAt:serverTimestamp()});
    });
-   try{setCloud(await load());}catch{setCloud(undefined);}
+   try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
    setNotice(mode==='delete'?'Cloud backup deleted. Your data on this device was not deleted.':'Cloud backup saved. Your local copy stays on this device.');
   }catch(e){
    const message=e instanceof Error?e.message:'';
-   if(message.startsWith('The cloud copy changed'))try{setCloud(await load());}catch{setCloud(undefined);}
+   if(message.startsWith('The cloud copy changed'))try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
    setNotice(/^(?:The cloud copy changed|This backup is too large|A saved record|Could not restore|Restoring on this device|Not enough room)/.test(message)?message:'Could not finish the cloud backup action. Your local data has not been cleared.');
   }finally{setMode(null);setFile(null);setBusy(false);}
  }
- const off=disabled||busy;
+ const off=disabled||busy||refreshing;
+ const cloudOff=off||loadFailed;
  const readingImport=mode==='import'&&!!file&&fileReview?.file!==file;
  const reviewSource=mode==='restore'?cloud?.payload:mode==='import'&&file&&fileReview?.file===file?fileReview.raw:undefined;
  let review:null|ReturnType<typeof reviewDeviceReplacement>=null;
@@ -115,18 +121,21 @@ export default function DeviceBackup({uid,disabled}:Props){
    <div><h3>Move trips with a backup</h3><p>A backup is a snapshot, not automatic sync. Nothing uploads until you confirm.</p></div>
    {cloud!==undefined&&<p className="ww-device-backup-stamp">{cloud?'Last backed up: '+cloud.updatedAt.toDate().toLocaleString():'No cloud backup yet'}</p>}
   </div>
-  {loadFailed&&<ServiceNotice kind="unavailable" compact title="Cloud backup is not available." message="Your data is still on this device." onRetry={()=>{setLoadFailed(false);setAttempt(n=>n+1);}}/>}
-  {!loadFailed&&cloud===undefined&&<p className="ww-small" role="status">Checking your cloud backup…</p>}
+  {loadFailed&&<ServiceNotice kind="unavailable" compact title="Cloud backup is not available." message="Your data is still on this device." onRetry={refreshBackup}/>}
+  {!loadFailed&&(cloud===undefined||refreshing)&&<p className="ww-small" role="status">Checking your cloud backup…</p>}
   <div className="ww-backup-steps">
    <div className="ww-backup-step">
     <h4><span aria-hidden="true">1</span> On the device with your trips</h4>
     <p>Save a private copy of its trips, favorites, spending, budgets and progress to your account.</p>
-    <button type="button" className="ww-link-button" disabled={off||!!mode||cloud===undefined} onClick={()=>choose('upload')}>Back up this device</button>
+    <button type="button" className="ww-link-button" disabled={cloudOff||!!mode||cloud===undefined} onClick={()=>choose('upload')}>Back up this device</button>
    </div>
    <div className="ww-backup-step">
     <h4><span aria-hidden="true">2</span> On your other device</h4>
-    <p>Sign in to the same account and copy trips that aren’t there yet. Existing trips, favorites and spending stay as they are.</p>
-    <button type="button" className="ww-link-button" disabled={off||!!mode||!cloud} onClick={()=>choose('copy-trips')}>Copy missing trips</button>
+    <p>Sign in to the same account. If you backed up on another device just now, check for the latest backup first. Copying won’t update a trip that’s already here or change favorites or spending.</p>
+    <div className="ww-backup-actions">
+     <button type="button" className="ww-link-button" disabled={cloudOff||!!mode||!cloud} onClick={()=>choose('copy-trips')}>Copy missing trips</button>
+     <button type="button" className="ww-secondary" disabled={off||!!mode||!loadFailed&&cloud===undefined} onClick={refreshBackup}>Check for latest backup</button>
+    </div>
    </div>
   </div>
   <details className="ww-backup-tools">
@@ -136,8 +145,8 @@ export default function DeviceBackup({uid,disabled}:Props){
      <h4>Cloud backup</h4>
      <p>Restoring can replace entire saved lists on this device. To keep your local plans and only add missing trips, choose Copy missing trips. Deleting the backup affects only the cloud copy.</p>
      <div className="ww-backup-actions">
-      <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>choose('restore')}>Restore cloud backup</button>
-      <button type="button" className="ww-secondary ww-backup-danger" disabled={off||!!mode} onClick={()=>choose('delete')}>Delete cloud backup</button>
+      <button type="button" className="ww-secondary" disabled={cloudOff||!!mode} onClick={()=>choose('restore')}>Restore cloud backup</button>
+      <button type="button" className="ww-secondary ww-backup-danger" disabled={cloudOff||!!mode} onClick={()=>choose('delete')}>Delete cloud backup</button>
      </div>
     </div>}
     <div>

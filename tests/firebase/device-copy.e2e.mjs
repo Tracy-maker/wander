@@ -102,12 +102,18 @@ try{
  await desktop.waitForFunction(()=>document.activeElement?.textContent==='Back up this device'&&document.activeElement.tagName==='BUTTON');
  assert.equal(await desktopCopy.isDisabled(),true);
  assert.equal(await read(desktop),original);
+ // Leave the phone open before the desktop creates its first cloud copy.
+ const phone=await profile({width:390,height:820},[trip('phone','Phone original'),trip('shared','Phone edit')]);
+ const phoneBackup=phone.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
+ await phoneBackup.getByText('No cloud backup yet',{exact:true}).waitFor();
  await desktopBackUp.click();
  await desktop.getByRole('button',{name:'Confirm backup',exact:true}).click();
  await desktop.getByRole('status').filter({hasText:'Cloud backup saved'}).waitFor();
- const phone=await profile({width:390,height:820},[trip('phone','Phone original'),trip('shared','Phone edit')]);
  assert.equal(await phone.getByRole('heading',{name:'Legacy Osaka',exact:true}).count(),0);
- const phoneBackup=phone.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
+ assert.equal(await phoneBackup.getByRole('button',{name:'Copy missing trips',exact:true}).isDisabled(),true);
+ await phoneBackup.getByRole('button',{name:'Check for latest backup',exact:true}).click();
+ await phoneBackup.getByText(/Last backed up:/).waitFor();
+ console.log('Verified an already-open phone can fetch the latest cloud backup without signing in again.');
  const phoneSteps=await phoneBackup.locator('.ww-backup-step').evaluateAll(cards=>cards.map(c=>{
   const {width,x,y}=c.getBoundingClientRect();return {width,x,y};
  }));
