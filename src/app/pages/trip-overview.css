@@ -22,7 +22,16 @@
 
 .ww-trip-sync-anchor .ww-trip-panel{padding:14px 16px}
 
-.ww-trip-overview .ww-trip-start{display:flex;align-items:center;justify-content:space-between;gap:12px 22px;flex-wrap:wrap;padding:clamp(14px,3vw,22px);border:1px solid #cee1d6;border-radius:16px;background:#eef5ee;margin-bottom:16px}.ww-trip-start-copy h2{color:var(--ww-dark);font-size:clamp(17px,2vw,21px);font-weight:750;margin:0 0 4px}.ww-trip-overview .ww-trip-start .ww-trip-start-copy{display:block;min-width:0}.ww-trip-start-copy p{margin:0}.ww-trip-start .ww-link-button{white-space:nowrap}
+.ww-trip-overview .ww-trip-start{display:flex;align-items:center;justify-content:space-between;gap:14px 24px;flex-wrap:wrap;min-width:0;border:1px solid var(--ww-line);background:#fff}
+.ww-trip-start-copy{min-width:0}
+.ww-trip-start-copy h2{margin:0 0 4px}
+.ww-trip-start-copy p{margin:0;color:var(--ww-muted);font-size:13px;line-height:1.5}
+.ww-trip-overview .ww-trip-start-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ww-trip-overview .ww-trip-start-actions :is(a,button){display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;padding:8px 14px;border-radius:8px;font:inherit;font-size:13px;font-weight:700;line-height:1.25;white-space:nowrap;text-decoration:none}
+.ww-trip-overview .ww-trip-start-actions button{border:1px solid var(--ww-line);background:#fff;color:var(--ww-dark)}
+.ww-trip-overview .ww-trip-start-actions button:hover{border-color:var(--ww-teal);background:#eff5ef}
+.ww-trip-overview .ww-trip-sync-link{display:inline-flex;align-items:center;min-height:44px;color:var(--ww-teal);font-size:13px;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:520px){.ww-trip-overview .ww-trip-start-actions{width:100%}.ww-trip-overview .ww-trip-start-actions :is(a,button){flex:1 0 auto}}
 
 .ww-trip-overview #trip-log{scroll-margin-top:98px}
 .ww-favorite-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
@@ -138,12 +147,37 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-daily-log-date{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:.5rem;min-height:44px;padding:.38rem .65rem;border:1px solid #c7d7cb;border-radius:9px;color:var(--ww-dark);font-weight:750}
 .ww-daily-log-date input{width:min(11rem,100%);min-width:0;justify-self:end;padding:.35rem .45rem;border:1px solid #bfd0c4;border-radius:7px;background:#fff;color:var(--ww-dark)}
 .ww-daily-log-date-error{color:#a32b24}
-.ww-daily-log .ww-spending-day-note{margin:.9rem 0 0}
-.ww-daily-log .ww-spending-note-row{margin:0;padding:.75rem;border-color:#cfe0d0;border-radius:10px;background:#f3f8f2}
-.ww-daily-log .ww-spending-note-heading{display:block}
-.ww-daily-log .ww-spending-note-heading .ww-small{margin:.12rem 0 0}
-.ww-daily-log .ww-spending-note-context{margin:.35rem 0 .5rem}
-.ww-daily-log .ww-spending-note-row textarea{min-height:68px}
-.ww-daily-log .ww-daily-log-delete-note{font-size:.82rem;margin-top:.45rem}
+/* The note is one quiet section inside the log, not a second framed card. */
+.ww-calendar-day-panels .ww-spending-day-note{margin:0;min-width:0}
+.ww-spending-calendar{container-type:inline-size}
+@container (min-width: 500px){.ww-spending-calendar .ww-calendar-day-panels{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+.ww-calendar-day-panels .ww-spending-note-context[hidden]{display:none}
+.ww-calendar-day-panels .ww-spending-note-header{justify-content:space-between}
+.ww-calendar-day-panels .ww-spending-note-header h3{margin:0;font-size:15px;line-height:1.35;font-weight:750}
+.ww-calendar-day-panels .ww-spending-note-help{margin:4px 0 0}
+.ww-calendar-day-panels .ww-day-note-preview{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 6px 5px 10px}
+.ww-calendar-day-panels .ww-day-note-preview p{font-size:13px;line-height:1.4;margin:2px 0 0}
+.ww-spending-calendar .ww-calendar-day-panels .ww-day-note-add{min-height:44px}
+.ww-calendar-day-panels .ww-spending-note-row{min-width:0;margin:0;padding:.75rem .85rem;border:1px solid var(--ww-line);border-radius:12px;background:#fff}
+.ww-calendar-day-panels .ww-spending-note-header{gap:.45rem;align-items:center}
+.ww-calendar-day-panels .ww-spending-note-context{margin:5px 0 9px;color:#526b60;font-size:12px;line-height:1.45}
+.ww-calendar-day-panels .ww-spending-note-picker{gap:6px}
+.ww-calendar-day-panels .ww-spending-note-picker select{padding:3px 25px 3px 7px;min-height:34px;font-size:13px;border-radius:6px}
+.ww-calendar-day-panels .ww-note-compact{display:grid;gap:8px;margin:0}
+.ww-calendar-day-panels .ww-note-compact label{display:grid;gap:3px;color:#263d37;font-size:13px;line-height:1.35;font-weight:650}
+.ww-calendar-day-panels .ww-note-compact :is(input,textarea){padding:7px 9px;border-color:#cbd8cd;border-radius:7px;font-size:14px;line-height:1.4;font-weight:400}
+.ww-calendar-day-panels .ww-note-compact input{min-height:34px}
+.ww-calendar-day-panels .ww-note-compact textarea{min-height:64px}
+.ww-calendar-day-panels .ww-note-compact .ww-note-actions{margin:0;align-items:center;justify-content:space-between;gap:6px}
+.ww-calendar-day-panels .ww-note-compact button{padding:5px 10px;min-height:36px;border:1px solid var(--ww-teal);border-radius:7px;background:var(--ww-teal);color:white;font-size:13px;line-height:1.3;font-weight:700}
+.ww-calendar-day-panels .ww-note-compact button:disabled{color:#4d655b;background:#edf2ee;border-color:#d7e2d8;opacity:1}
+.ww-calendar-day-panels .ww-note-compact-count{margin-left:auto;color:#526b60;font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+ .ww-calendar-day-panels .ww-note-compact :is(input,textarea),.ww-calendar-day-panels .ww-spending-note-picker select{font-size:16px}
+ .ww-calendar-day-panels .ww-note-compact :is(input,button),.ww-calendar-day-panels .ww-spending-note-picker select{min-height:44px}
+}
+.ww-calendar-day-panels .ww-daily-log-delete-note{font-size:.82rem;margin-top:.45rem}
 .ww-daily-log-expenses{border-top:1px solid var(--ww-line);margin-top:1.05rem;padding-top:.95rem}
 .ww-daily-log-expenses h3:first-child{font-size:1.05rem;font-weight:750;margin:0 0 .3rem}
+.ww-daily-log form[hidden]{display:none}
+.ww-daily-log-future{margin:.7rem 0;padding:.55rem .65rem;border:1px solid #d7e3d8;border-radius:8px;background:#f2f7f1}

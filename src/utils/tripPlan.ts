@@ -52,6 +52,9 @@ export const CURRENCIES=LOCAL_CURRENCIES;
 export const CATEGORIES: ExpenseCategory[]=['Food','Groceries','Tickets','Transport','Fuel','Accommodation','Shopping','Travel fees','Other'];
 export const localDay=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 export const validDay=(s: unknown): s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
+export const actualExpenseDateError=(value:unknown,today=localDay())=>!validDay(value)?
+ 'Choose a valid date.':value>today?'Actual spending can only be logged for today or an earlier date.':'';
+
 type EventDatesInput={start?: unknown;end?: unknown;listedDates?: unknown};
 export type EventDates={start:string;end:string;listedDates?:string[]};
 export function eventDates(value:EventDatesInput|undefined):EventDates|undefined{

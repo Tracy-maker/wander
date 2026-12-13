@@ -80,6 +80,7 @@ test('a dated spending link preselects calendar and log form without creating a 
  const b=await chromium.launch();t.after(()=>b.close());
  const p=await b.newPage({viewport:{width:1280,height:900}});
  p.setDefaultTimeout(8000);await seed(p);
+ await p.clock.setFixedTime(new Date('2030-02-16T12:00:00Z'));
  const day='2030-02-14';
  await p.goto(base+'/trip?spendingDate='+day+'#trip-spending');
  const nav=p.getByRole('navigation',{name:'My Trip sections'});

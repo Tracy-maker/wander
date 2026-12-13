@@ -113,12 +113,13 @@ export function SpendingDayNote({plans,selectedDate,requestedPlan}:{plans:SavedI
   covering.find(p=>readTripLifecycle(p.id).notes.some(note=>note.date===selectedDate))||
   (hasUnlinked?undefined:covering[0]);
  const id=plan?.id||unlinkedNotesId;
- const context=covering.length+Number(showUnlinked)>1?
+ const hasMultipleContexts=covering.length+Number(showUnlinked)>1;
+ const context=hasMultipleContexts?
   <label className="ww-spending-note-picker">Note for <select value={id} onChange={event=>setChosen(event.target.value)}>
    {covering.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}
    {showUnlinked&&<option value={unlinkedNotesId}>Just this date</option>}
   </select></label>:<span>{plan?.name||'Just this date · no trip needed'}</span>;
  return <div className="ww-spending-day-note">
-  <SpendingTripNote key={id+':'+selectedDate} planId={id} date={selectedDate} editable={selectedDate<=localDay()} context={context}/>
+  <SpendingTripNote key={id+':'+selectedDate} planId={id} date={selectedDate} editable={selectedDate<=localDay()} context={context} hasMultipleContexts={hasMultipleContexts}/>
  </div>;
 }
