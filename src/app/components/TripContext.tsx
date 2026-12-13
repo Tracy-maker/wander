@@ -10,7 +10,14 @@ function readRecord(raw:string|null):unknown{
  if(raw===null)return null;
  const data:unknown=JSON.parse(raw);
  if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('Unrecognized local trip record');
- return data;
+ const record=data as Record<string,unknown>;
+ const known=['saved','expenses','days','currency','currencyManual','budget','budgets'];
+ if((Object.keys(record).length>0&&!known.some(key=>Object.hasOwn(record,key)))||
+    ['saved','expenses'].some(key=>Object.hasOwn(record,key)&&!Array.isArray(record[key]))||
+    ['days','budgets'].some(key=>Object.hasOwn(record,key)&&(!record[key]||typeof record[key]!=='object'||Array.isArray(record[key])))){
+  throw new Error('Unrecognized local trip record');
+ }
+ return record;
 }
 function start(){try{return {trip:sanitizeTrip(readRecord(localStorage.getItem(STORAGE))),failed:false};}catch{return {trip:emptyTrip(),failed:true};}}
 export function TripProvider({children}:{children:ReactNode}){

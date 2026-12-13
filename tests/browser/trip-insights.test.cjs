@@ -103,15 +103,19 @@ test('unreadable local favorites and spending stay untouched on reload',async t=
   sessionStorage.setItem('damaged-record-fixture','1');
   localStorage.setItem('wanderwhiz.trip.v1','{"saved":[');
  });
- const verify=async()=>{
+ const verify=async(expected)=>{
   await page.getByRole('alert').filter({hasText:'The original copy has been kept'}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Add expense',exact:true}).isEnabled(),false);
-  assert.equal(await page.evaluate(()=>localStorage.getItem('wanderwhiz.trip.v1')),'{"saved":[');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('wanderwhiz.trip.v1')),expected);
  };
  await page.goto(base+'/trip#trip-spending');
- await verify();
+ await verify('{"saved":[');
  await page.reload();
- await verify();
+ await verify('{"saved":[');
+ const packed='{"expenses":{"futureShape":[]}}';
+ await page.evaluate(value=>localStorage.setItem('wanderwhiz.trip.v1',value),packed);
+ await page.reload();
+ await verify(packed);
 });
 
 test('browser write refusal keeps expense input and does not say saved',async t=>{
