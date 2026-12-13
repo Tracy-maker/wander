@@ -2,7 +2,7 @@ import ServiceNotice from './ServiceNotice';
 import React,{useEffect,useRef,useState} from 'react';
 import {doc,getDocFromServer,getFirestore,runTransaction,serverTimestamp} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
-import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup} from '../../utils/deviceBackup.mjs';
+import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../../utils/deviceBackup.mjs';
 type BackupRecord={schema:1; revision:number; payload:string; updatedAt:{toDate:()=>Date}};
 type Mode='upload'|'restore'|'copy-trips'|'delete'|'import';
 type Props={uid:string; disabled:boolean};
@@ -16,13 +16,20 @@ function readRecord(d:unknown):BackupRecord|null{
 function version(d:BackupRecord|null){return d?JSON.stringify([d.revision,d.updatedAt.toDate().valueOf(),d.payload]):'';}
 export default function DeviceBackup({uid,disabled}:Props){
  const [cloud,setCloud]=useState<BackupRecord|null|undefined>(undefined),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState<Mode|null>(null);
- const [exported,setExported]=useState(''),[file,setFile]=useState<File|null>(null);
+ const [exported,setExported]=useState(''),[file,setFile]=useState<File|null>(null),[fileReview,setFileReview]=useState<{file:File;raw?:string}|null>(null);
  const [loadFailed,setLoadFailed]=useState(false),[attempt,setAttempt]=useState(0);
  const confirmTitle=useRef<HTMLHeadingElement>(null),returnTo=useRef<HTMLElement|null>(null);
  useEffect(()=>{
   if(mode)confirmTitle.current?.focus();
   else if(returnTo.current){returnTo.current.focus({preventScroll:true});returnTo.current=null;}
  },[mode]);
+ useEffect(()=>{
+  let active=true;
+  if(!file)return;
+  if(file.size>700000)setFileReview({file});
+  else file.text().then(raw=>{if(active)setFileReview({file,raw});}).catch(()=>{if(active)setFileReview({file});});
+  return()=>{active=false;};
+ },[file]);
  function choose(next:Mode){
   returnTo.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
   setNotice('');setMode(next);
@@ -94,6 +101,11 @@ export default function DeviceBackup({uid,disabled}:Props){
   }finally{setMode(null);setFile(null);setBusy(false);}
  }
  const off=disabled||busy;
+ const readingImport=mode==='import'&&!!file&&fileReview?.file!==file;
+ const reviewSource=mode==='restore'?cloud?.payload:mode==='import'&&file&&fileReview?.file===file?fileReview.raw:undefined;
+ let review:null|ReturnType<typeof reviewDeviceReplacement>=null;
+ let reviewFailed=mode==='import'&&!!file&&fileReview?.file===file&&!fileReview.raw;
+ if(reviewSource)try{review=reviewDeviceReplacement(localStorage,reviewSource);}catch{reviewFailed=true;}
  return <section aria-label="WanderWhiz cloud backup" className="ww-device-backup">
   <div className="ww-device-backup-heading">
    <div><h3>Move trips with a backup</h3><p>A backup is a snapshot, not automatic sync. Nothing uploads until you confirm.</p></div>
@@ -140,9 +152,13 @@ export default function DeviceBackup({uid,disabled}:Props){
    <p>{mode==='upload'?(cloud?'Replace the existing cloud backup with this device’s data? It will not remove anything from this device.':'Save this device’s WanderWhiz data to your signed-in account?'):mode==='copy-trips'?'Copy only trips that are missing on this device? Your existing trips, favorites and spending won’t change.':mode==='restore'?'Restore the cloud copy on this device? For the data in this backup, entire lists can be replaced. This can remove local-only trips, favorites or expenses from those lists. Download a device copy first, or choose Copy missing trips to keep your local plans.':mode==='import'?'Import a WanderWhiz device copy? This can replace entire saved lists of the data in the file. Local-only items in those lists can be removed.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
    {mode==='upload'&&<p className="ww-small">Your copy isn’t public. <a href="/privacy" target="_blank" rel="noreferrer">Data Privacy Notice (opens in a new tab)</a></p>}
    {mode==='import'&&<label>Choose a WanderWhiz device copy <input type="file" accept="application/json,.json" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
+   {(mode==='restore'||mode==='import')&&<div className="ww-small" aria-label="Changes on this device">
+    <h5>Before and after</h5>
+    {reviewFailed?<p role="alert">Could not compare these copies safely. Nothing has been changed.</p>:review?<>{review.rows.length||review.otherEntries?<ul>{review.rows.map(row=><li key={row.label}>{row.label}: {row.added} to add, {row.changed} to replace, {row.notInBackup} only on this device and would be removed</li>)}{review.otherEntries>0&&<li>{review.otherEntries} other settings or progress records would change.</li>}</ul>:<p>No differences found in the records included in this copy.</p>}</>:<p>{mode==='import'&&!readingImport?'Choose a file to see the differences.':'Loading the comparison…'}</p>}
+   </div>}
    <div className="ww-backup-actions">
     {(mode==='restore'||mode==='import')&&<button type="button" className="ww-secondary" disabled={off} onClick={exportLocal}>Download device copy</button>}
-    <button type="button" className={mode==='delete'?'ww-secondary ww-backup-danger':'ww-link-button'} disabled={off||(mode==='import'&&!file)} onClick={apply}>Confirm {mode==='upload'?'backup':mode==='copy-trips'?'trip copy':mode}</button>
+    <button type="button" className={mode==='delete'?'ww-secondary ww-backup-danger':'ww-link-button'} disabled={off||((mode==='import'||mode==='restore')&&(!review||reviewFailed))} onClick={apply}>Confirm {mode==='upload'?'backup':mode==='copy-trips'?'trip copy':mode}</button>
     <button type="button" className="ww-secondary" disabled={off} onClick={()=>{setFile(null);setMode(null);}}>Cancel</button>
    </div>
   </div>}

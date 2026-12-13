@@ -92,3 +92,29 @@ export function copyMissingBackupTrips(storage:Pick<DeviceStorage,'getItem'|'set
  if(typeof window!=='undefined')window.dispatchEvent(new Event(itinerariesChanged));
  return missing.length;
 }
+
+type ChangeRow={label:string;added:number;changed:number;notInBackup:number};
+type Identified={id:string};
+function compareRows(label:string,local:Identified[],incoming:Identified[]):ChangeRow{
+ const before=new Map(local.map(row=>[row.id,JSON.stringify(row)]));
+ const after=new Map(incoming.map(row=>[row.id,JSON.stringify(row)]));
+ return {label,added:[...after.keys()].filter(id=>!before.has(id)).length,
+  changed:[...after].filter(([id,value])=>before.has(id)&&before.get(id)!==value).length,
+  notInBackup:[...before.keys()].filter(id=>!after.has(id)).length};
+}
+export function reviewDeviceReplacement(storage:Pick<DeviceStorage,'getItem'>,source:string){
+ const backup=parseDeviceBackup(source);
+ const rows:ChangeRow[]=[];let otherEntries=0;
+ for(const [key,value] of Object.entries(backup.entries)){
+  const raw=storage.getItem(key);
+  if(raw===value)continue;
+  if(key===itineraryKey){
+   rows.push(compareRows('Trips',raw===null?[]:JSON.parse(clean(key,raw)),JSON.parse(value)));
+  }else if(key===STORAGE){
+   const before=sanitizeTrip(raw===null?null:JSON.parse(clean(key,raw))),after=sanitizeTrip(JSON.parse(value));
+   rows.push(compareRows('Favorites',before.saved,after.saved),compareRows('Expenses',before.expenses,after.expenses));
+   if(JSON.stringify([before.days,before.currency,before.currencyManual,before.budget,before.budgets])!==JSON.stringify([after.days,after.currency,after.currencyManual,after.budget,after.budgets]))otherEntries++;
+  }else if(raw===null||clean(key,raw)!==value)otherEntries++;
+ }
+ return {rows:rows.filter(r=>r.added||r.changed||r.notInBackup),otherEntries};
+}

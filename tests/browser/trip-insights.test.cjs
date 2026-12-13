@@ -113,3 +113,27 @@ test('unreadable local favorites and spending stay untouched on reload',async t=
  await page.reload();
  await verify();
 });
+
+test('browser write refusal keeps expense input and does not say saved',async t=>{
+ const executablePath=process.env.WANDER_TEST_CHROMIUM;
+ const browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{})});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:375,height:812}});
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.addInitScript(()=>{
+  const key='wanderwhiz.trip.v1';
+  localStorage.setItem(key,JSON.stringify({currency:'AUD',currencyManual:true,saved:[],days:{},budget:0,budgets:{},expenses:[]}));
+  const storage=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){if(k===key&&JSON.parse(v).expenses.length>0)throw new DOMException('Fixture: storage refused the write','QuotaExceededError');return storage.call(this,k,v);};
+ });
+ await page.goto(base+'/trip#trip-spending');
+ const form=page.getByRole('form',{name:'Log an expense'});
+ await form.getByLabel('Purchase name').fill('Fixture receipt');
+ await form.getByLabel('Expense amount').fill('12.34');
+ await form.getByRole('button',{name:'Add expense'}).click();
+ await page.getByText('Expense could not be saved. Your input is still here.',{exact:true}).waitFor();
+ assert.equal(await form.getByLabel('Purchase name').inputValue(),'Fixture receipt');
+ assert.equal(await form.getByLabel('Expense amount').inputValue(),'12.34');
+ assert.equal(await page.getByText('Expense added.',{exact:true}).count(),0);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses.length),0);
+});

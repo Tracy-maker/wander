@@ -4,7 +4,7 @@ import type { SavedPlace, TripState } from '../../utils/tripPlan.mjs';
 import {FiHeart} from 'react-icons/fi';
 import {STORAGE,sanitizeTrip,emptyTrip,toggleSaved} from '../../utils/tripPlan.mjs';
 // Kept as literals here so the optional workspace code remains lazy-loaded.
-type TripContextValue = {trip:TripState;setTrip:Dispatch<SetStateAction<TripState>>;storageError:boolean;storageReadError:boolean};
+type TripContextValue = {trip:TripState;setTrip:Dispatch<SetStateAction<TripState>>;persistTrip:(next:TripState)=>boolean;storageError:boolean;storageReadError:boolean};
 const TripContext=createContext<TripContextValue|null>(null);
 function readRecord(raw:string|null):unknown{
  if(raw===null)return null;
@@ -39,7 +39,19 @@ export function TripProvider({children}:{children:ReactNode}){
   window.addEventListener('storage',readOtherTab);
   return()=>{window.removeEventListener('wander-workspace-applied',read);window.removeEventListener('storage',readOtherTab);};
  },[]);
- return <TripContext.Provider value={{trip,setTrip,storageError,storageReadError}}>{children}</TripContext.Provider>;
+ function persistTrip(next:TripState){
+  let raw:string|null;
+  try{raw=localStorage.getItem(STORAGE);readRecord(raw);}
+  catch{setStorageReadError(true);setStorageError(true);return false;}
+  setStorageReadError(false);
+  try{
+   const encoded=JSON.stringify(next);
+   if(raw!==encoded){localStorage.setItem(STORAGE,encoded);window.dispatchEvent(new Event('wander-device-travel-data-changed'));}
+  }catch{setStorageError(true);return false;}
+  setTrip(next);setStorageError(false);
+  return true;
+ }
+ return <TripContext.Provider value={{trip,setTrip,persistTrip,storageError,storageReadError}}>{children}</TripContext.Provider>;
 }
 export const useTrip=()=>useContext(TripContext)!;
-export function SavePlace({item}: {item?: SavedPlace | null}){const {trip,setTrip,storageReadError}=useTrip();if(!item)return null;const saved=trip.saved.some(x=>x.id===item.id);return <button type="button" className="ww-save-button" aria-pressed={saved} aria-label={(saved?'Unsave ':'Save ')+item.name} title={storageReadError?'Original data could not be read; changes are paused.':undefined} disabled={storageReadError||(!saved&&trip.saved.length>=200)} onClick={()=>setTrip(t=>toggleSaved(t,item))}><FiHeart aria-hidden="true" fill={saved?'currentColor':'none'}/><span>{saved?'Saved':'Save'}</span></button>;}
+export function SavePlace({item}: {item?: SavedPlace | null}){const {trip,persistTrip,storageReadError}=useTrip();if(!item)return null;const saved=trip.saved.some(x=>x.id===item.id);return <button type="button" className="ww-save-button" aria-pressed={saved} aria-label={(saved?'Unsave ':'Save ')+item.name} title={storageReadError?'Original data could not be read; changes are paused.':undefined} disabled={storageReadError||(!saved&&trip.saved.length>=200)} onClick={()=>persistTrip(toggleSaved(trip,item))}><FiHeart aria-hidden="true" fill={saved?'currentColor':'none'}/><span>{saved?'Saved':'Save'}</span></button>;}

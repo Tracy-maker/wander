@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup} from '../src/utils/deviceBackup.mjs';
+import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../src/utils/deviceBackup.mjs';
 
 function storage(init={},failKey=''){
  const data=new Map(Object.entries(init));let fail=true;
@@ -66,4 +66,17 @@ test('copy legacy desktop trips to a second device without overwriting or duplic
  const fullPhone=storage({[tripKey]:full});
  assert.throws(()=>copyMissingBackupTrips(fullPhone,cloud),/No trips were changed/);
  assert.equal(fullPhone.getItem(tripKey),full);
+});
+
+test('full restore review shows local-only trips and compares without writing',()=>{
+ const first={id:'old',name:'Keep my Osaka trip',destination:'Osaka',startDate:'2026-12-12',currency:'JPY',budget:1000,days:[{id:'day-1',items:[{id:'stop-1',title:'Museum',time:'10:00'}]}]};
+ const changed={...first,id:'same',name:'Before'};
+ const incoming={...first,id:'new',name:'New trip'};
+ const local=storage({[tripKey]:JSON.stringify([first,changed]),[clockKey]:'{"unchanged":true}'});
+ const source=encodeDeviceBackup({schema:1,entries:{[tripKey]:JSON.stringify([incoming,{...changed,name:'After'}])}});
+ const preview=reviewDeviceReplacement(local,source);
+ assert.deepEqual(preview,{rows:[{label:'Trips',added:1,changed:1,notInBackup:1}],otherEntries:0});
+ assert.deepEqual(JSON.parse(local.getItem(tripKey)),[first,changed]);
+ assert.equal(local.getItem(clockKey),'{"unchanged":true}');
+ assert.throws(()=>reviewDeviceReplacement(storage({[tripKey]:'['}),source),/saved record could not be read/);
 });
