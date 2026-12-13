@@ -26,17 +26,17 @@ export default function Home(){
   <section className="ww-home-trip" aria-labelledby="ww-home-trip-title">
    <div className="ww-home-trip-copy">
     <span className="ww-home-trip-label"><FiCalendar aria-hidden="true"/> My Trip</span>
-    <h2 id="ww-home-trip-title">Turn saved places into a trip you can follow.</h2>
-    <p>Found a spot you don’t want to forget? Save it, fit it into a day on the map, and take that plan with you. Keep your spending and travel notes in one place.</p>
+    <h2 id="ww-home-trip-title">Turn saved places into a day-by-day plan.</h2>
+    <p>See each day’s stops on a map. Keep expenses and notes with your trip.</p>
     <Link to="/trip#trip-plans" className="ww-home-trip-link">Open My Trip <FiArrowRight aria-hidden="true"/></Link>
     <small>No account needed to plan.</small>
    </div>
    <figure className="ww-home-trip-example">
-    <figcaption><span className="ww-kicker">A TRIP IN THREE STEPS</span><strong>A day in Sydney</strong></figcaption>
+    <figcaption><span className="ww-kicker">EXAMPLE ITINERARY</span><strong>A day in Sydney</strong></figcaption>
     <ol>
-     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>1. Save what you like</strong><span>Save Circular Quay and the Botanic Garden.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>2. Make a plan for the day</strong><span>Put both stops on Day 1 and see them on the map.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>3. Keep a record of the trip</strong><span>Log lunch and jot down a favourite moment.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Circular Quay and the Botanic Garden.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>Add both stops to your Day 1 map.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>Track your trip</strong><span>Log lunch and write a short note.</span></div></li>
     </ol>
    </figure>
   </section>
