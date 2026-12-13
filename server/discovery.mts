@@ -1,4 +1,5 @@
 import {providerJson} from './provider-reliability.mjs';
+import {createCatalogueCache} from './catalogue-cache.mts';
 import {isExploreCategory} from '../src/utils/exploreCategories.mjs';
 import {searchExploreCategory} from './exploreCategories.mjs';
 import {areaFor,coordinate,normalizePlaces,normalizeOsm,osmQuery,safeLink} from '../src/utils/mapData.mjs';
@@ -16,14 +17,14 @@ type Query = Record<string, unknown>;
 type SearchArea = ReturnType<typeof areaFor>;
 type EventRange = {point: MapPoint; city: string; country: string; zone: string; from: string; to: string};
 type FoundPlace = GuidePlace & Partial<Omit<MappedPlace, keyof GuidePlace>>;
-type DiscoveryResult = {places: FoundPlace[]; source?: string};
+type DiscoveryResult = {places: FoundPlace[]; source?: string; retrievedAt?: string; stale?: boolean};
 type FoundEvent = {
  id: string; title: string; start: string; end: string; venue: string; category: string;
  cost: 'free' | 'paid' | 'unknown'; price: string; listedDates?: string[]; url: string; source: string; image: string | null; imageCredit: string; caution: string;
  address?: string; latitude?: number; longitude?: number; venueWebsite?: string | null; venuePhoto?: ReturnType<typeof liveMusicVenuePhoto>;
 };
 type EventBatch = {events: FoundEvent[]; partial: boolean};
-type EventsResult = EventBatch & {total: number; truncated: boolean; sources: string[]; sourceCounts: Record<string,number>; retrievedAt: string};
+type EventsResult = EventBatch & {total: number; truncated: boolean; sources: string[]; sourceCounts: Record<string,number>; retrievedAt: string; stale?: boolean};
 type EventVenue = {name?: string; address?: string; city?: string; country?: string; latitude?: unknown; longitude?: unknown; lat?: unknown; lng?: unknown; website?: string};
 type JoinoRow = {id?: unknown; start_date?: unknown; end_date?: unknown; joino_url_en?: unknown; official_url?: unknown; source_url?: unknown; title?: string; translations?: {en?: {title?: string; location_name?: string}}; event_dates?: unknown[]; caution?: unknown; has_source_link?: unknown; schedule_certainty?: string; location_name?: string; address?: string; category?: string; is_free?: boolean; price?: unknown; image_url?: unknown; image_source_type?: string; source_platform?: string};
 type FairyRow = {venue?: EventVenue; startDate?: unknown; endDate?: unknown; url?: unknown; displayName?: string; startingPrice?: {amount?: unknown; currency?: string}; image?: {url?: string} | string; imageUrl?: string};
@@ -32,17 +33,20 @@ type HeadlinerRow = {id?: unknown; title?: string; starts_on?: unknown; ends_on?
 type MusicRow = {id?: unknown; name?: string; status?: string; date?: unknown; venue?: EventVenue; short_url?: unknown; ticketing_url?: unknown; prices?: {amount?: unknown}[]; information_tags?: unknown[]; image_url?: unknown};
 type PhotonFeature = {geometry?: {type?: string; coordinates?: unknown[]}; properties?: {name?: string; osm_key?: string; osm_value?: string; osm_type?: string; osm_id?: string | number; housenumber?: string; street?: string; city?: string; country?: string; cuisine?: string}};
 type ArticleResponse = {query?: {redirects?: {from: string; to: string}[]; normalized?: {from: string; to: string}[]; pages?: Record<string,{ns: number; title?: string; pageprops?: {disambiguation?: unknown; wikibase_item?: string}; coordinates?: {lat: number; lon: number}[]; fullurl?: string}>}};
-const cache=new Map<string, {time: number; value: DiscoveryResult | EventsResult}>(),inflight=new Map<string, Promise<DiscoveryResult | EventsResult>>();
+const cache=createCatalogueCache<DiscoveryResult | EventsResult>();
 const allowed=new Set(CUISINES.map(c=>c[0]));
 const fail=(message: string,status=400)=>Object.assign(Error(message),{status});
-// Each caller owns a distinct cache-key namespace and supplies its result shape.
-async function cached<T extends DiscoveryResult | EventsResult>(key: string,ttl: number,fn: () => Promise<T>): Promise<T> {
- const hit=cache.get(key);
- if(hit&&Date.now()-hit.time<ttl)return hit.value as T;
- const running=inflight.get(key);
- if(running)return running as Promise<T>;
- const job=fn().then(value=>{const oldest=cache.keys().next();if(cache.size>=150&&!oldest.done)cache.delete(oldest.value);cache.set(key,{time:Date.now(),value});return value;}).finally(()=>inflight.delete(key));
- inflight.set(key,job);return job;
+// Validated search arguments define distinct route/scope namespaces. A stale
+// result keeps its original retrieval timestamp and is marked degraded.
+async function cached<T extends DiscoveryResult | EventsResult>(key: string,freshMs: number,fn: () => Promise<T>): Promise<T> {
+ return await cache.get(key,{
+  freshMs,staleMs:freshMs+300_000,degradedMs:30_000,
+  canStore:value=>!('events' in value && value.partial) && !('places' in value && !value.places.length),
+  fallback:value=>('events' in value ? {...value,partial:true,stale:true} : {...value,stale:true}),
+ },async()=>{
+  const value=await fn();
+  return {...value,retrievedAt:value.retrievedAt ?? new Date().toISOString()};
+ }) as T;
 }
 export function discoveryProviderJson<T>(url: string, options: RequestInit = {}, fetchImpl: typeof fetch = fetch): Promise<T> {
  return providerJson<T>(url, options, {fetchImpl, timeoutMs: 7000, retryGet: true});

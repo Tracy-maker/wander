@@ -8,6 +8,9 @@ import {
  setTripDayNote,setTripDayReviewed,tripStageName,writeTripLifecycle,
 } from '../../utils/tripLifecycle.mjs';
 import type {TripLifecycle as Lifecycle} from '../../utils/tripLifecycle.mjs';
+import type {Expense} from '../../utils/tripPlan.mjs';
+import {money} from '../../utils/tripPlan.mjs';
+import {tripReportSpending,tripReportSpendingText,type TripReportSpending} from '../../utils/tripInsights';
 import './tripLifecycle.css';
 
 type Change=(next:(current:Lifecycle)=>Lifecycle,note:string)=>boolean;
@@ -43,15 +46,19 @@ export function useTripLifecycle(id:string,enabled:boolean){
  return {life,change,feedback,error};
 }
 
-export function TripLifecyclePanel({plan,life,onStart,onFinish,onReopen,feedback,error}:{
- plan:SavedItinerary;life:Lifecycle;onStart:()=>boolean;onFinish:()=>boolean;onReopen:()=>boolean;feedback:string;error:string;
+export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen,feedback,error}:{
+ plan:SavedItinerary;life:Lifecycle;expenses:Expense[];onStart:()=>boolean;onFinish:()=>boolean;onReopen:()=>boolean;feedback:string;error:string;
 }){
  const [confirm,setConfirm]=useState<'finish'|'reopen'|null>(null),[downloadError,setDownloadError]=useState('');
  const archived=life.stage==='finished';
+ const [includeNotes,setIncludeNotes]=useState(false);
+ useEffect(()=>setIncludeNotes(false),[plan.id,archived]);
+ const spending=archived?tripReportSpending(plan,expenses):null;
  function apply(action:()=>boolean){if(action())setConfirm(null);}
  function download(){
   try{
-   const data=new Blob([buildTripReport(plan.name,plan.destination,life)],{type:'text/plain;charset=utf-8'});
+   if(!spending)return;
+   const data=new Blob([buildTripReport(plan.name,plan.destination,life,{includeNotes}),'\n\n',tripReportSpendingText(spending),'\n'],{type:'text/plain;charset=utf-8'});
    const url=URL.createObjectURL(data),link=document.createElement('a');
    const slug=plan.name.replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,55);
    link.href=url;link.download=(slug||'trip')+'-summary.txt';
@@ -86,6 +93,9 @@ export function TripLifecyclePanel({plan,life,onStart,onFinish,onReopen,feedback
     <h4>Daily notes</h4>
     {life.notes.length>0?<ol className="ww-journal-list">{[...life.notes].sort((a,b)=>b.date.localeCompare(a.date)).map(note=><li key={note.date}><JournalPost note={note}/></li>)}</ol>:<p>No notes recorded.</p>}
    </details>
+   {spending&&<ArchiveSpending report={spending}/>}
+   <label className="ww-report-notes-option"><input type="checkbox" checked={includeNotes} onChange={event=>setIncludeNotes(event.target.checked)}/> Include daily notes in the download</label>
+   <p className="ww-small">The summary is saved as a text file on this device. Nothing is uploaded.</p>
    <div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={download}>Download trip summary</button>
     <Link to={'/trip?plan='+encodeURIComponent(plan.id)+'#trip-budget'}>See linked trip spending</Link></div>
    {downloadError&&<p role="alert">{downloadError}</p>}
@@ -245,4 +255,25 @@ export function TripPlanList({plans,dateAt}:{
    <section className="ww-saved-trips" aria-label="Archived itineraries">{archived.map(card)}</section>
   </details>}
  </>;
+}
+
+
+function ArchiveSpending({report}:{report:TripReportSpending}){
+ const budget=report.budget;
+ const amount=(n:number,code:string)=>money(n,code)+' '+code;
+ return <section className="ww-report-spending" aria-label="Trip report spending">
+  <h4>Budget and recorded spending</h4>
+  <p className="ww-small">Only payments linked to this trip count, including advance purchases. Amounts are not converted.</p>
+  {budget?<dl>
+   <div><dt>Budget:</dt><dd>{amount(budget.planned,budget.currency)}</dd></div>
+   <div><dt>Recorded against budget:</dt><dd>{budget.recorded===undefined?'No linked payments in '+budget.currency:amount(budget.recorded,budget.currency)}</dd></div>
+   {budget.balance!==undefined&&<div><dt>{budget.balance<0?'Over budget:':'Remaining:'}</dt><dd>{amount(Math.abs(budget.balance),budget.currency)}</dd></div>}
+  </dl>:<p>No budget set.</p>}
+  {report.currencies.length?<details><summary>Linked payments by category</summary>
+   {report.currencies.map(row=><section key={row.currency} aria-label={'Linked payments in '+row.currency}>
+    <h5>{row.currency} · {amount(row.total,row.currency)}</h5>
+    <dl>{row.categories.map(([label,total])=><div key={label}><dt>{label}</dt><dd>{amount(total,row.currency)}</dd></div>)}</dl>
+   </section>)}
+  </details>:<p>No linked payments recorded.</p>}
+ </section>;
 }

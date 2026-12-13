@@ -1,4 +1,4 @@
-import {CATEGORIES,CURRENCIES,shiftMonth,validDay} from './tripPlan.mjs';
+import {CATEGORIES,CURRENCIES,money,shiftMonth,validDay} from './tripPlan.mjs';
 import {currencyDecimals} from './tripCurrency.mjs';
 import type {Expense,ExpenseCategory} from './tripPlan.mjs';
 import type {SavedItinerary} from './pipItinerary.mjs';
@@ -67,4 +67,48 @@ export function spendingInsights(
   months,comparison,
   categories:[...categories].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),
  };
+}
+
+
+type CurrencyBreakdown={currency:string;total:number;count:number;categories:[ExpenseCategory,number][]};
+export type TripReportSpending={
+ budget?:{currency:string;planned:number;recorded?:number;balance?:number};
+ currencies:CurrencyBreakdown[];
+};
+
+// Only explicitly linked, validated ledger records count, including advance purchases.
+// A zero plan budget has no distinguishing metadata in older plans, so leave it unset.
+export function tripReportSpending(plan:SavedItinerary,expenses:readonly Expense[]):TripReportSpending{
+ const byCode=new Map<string,{total:number;count:number;categories:Map<ExpenseCategory,number>}>();
+ for(const expense of expenses){
+  if(expense.itineraryId!==plan.id||!isExpense(expense))continue;
+  const row=byCode.get(expense.currency)??{total:0,count:0,categories:new Map<ExpenseCategory,number>()};
+  row.total+=expense.amount;
+  row.count++;
+  row.categories.set(expense.category,(row.categories.get(expense.category)??0)+expense.amount);
+  byCode.set(expense.currency,row);
+ }
+ const currencies=[...byCode].sort(([a],[b])=>a.localeCompare(b)).map(([currency,row])=>({
+  currency,total:row.total,count:row.count,categories:[...row.categories].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),
+ }));
+ const planned=plannedMinorUnits(plan);
+ const recorded=byCode.get(plan.currency)?.total;
+ return {currencies,...(planned!==undefined?{budget:{currency:plan.currency,planned,...(recorded!==undefined?{recorded,balance:planned-recorded}:{})}}:{})};
+}
+
+export function tripReportSpendingText(report:TripReportSpending){
+ const amount=(n:number,c:string)=>money(n,c)+' '+c;
+ const budget=report.budget;
+ return [
+  'Budget and linked payments:',
+  'Only explicitly linked payments are included. Currency amounts are not converted.',
+  budget?'Planned budget: '+amount(budget.planned,budget.currency):'No budget set.',
+  ...(budget?[budget.recorded===undefined?'No linked payments in the budget currency.':'Recorded against budget: '+amount(budget.recorded,budget.currency)]:[]),
+  ...(budget&&budget.balance!==undefined?[(budget.balance<0?'Over budget: ':'Remaining: ')+amount(Math.abs(budget.balance),budget.currency)]:[]),
+  ...report.currencies.flatMap(row=>[
+   'Linked payments in '+row.currency+': '+amount(row.total,row.currency),
+   ...row.categories.map(([label,total])=>label+': '+amount(total,row.currency)),
+  ]),
+  ...(!report.currencies.length?['No linked payments recorded.']:[]),
+ ].join('\n');
 }

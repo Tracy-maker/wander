@@ -92,9 +92,9 @@ export function createPublicHandler(route: PublicRoute, {
     versionHeaders(response);
     const send = (status: number, value: unknown) => {
       if (env.API_METRICS_ENABLED === 'true') {
-        const result = value as {partial?: boolean; degraded?: boolean} | null;
+        const result = value as {partial?: boolean; degraded?: boolean; stale?: boolean} | null;
         try {
-          metrics.record(route, status, Math.max(0, now() - start), result?.partial === true || result?.degraded === true);
+          metrics.record(route, status, Math.max(0, now() - start), result?.partial === true || result?.degraded === true || result?.stale === true);
         } catch {/* Monitoring must not interrupt a response. */}
       }
       return response.status(status).json(value);

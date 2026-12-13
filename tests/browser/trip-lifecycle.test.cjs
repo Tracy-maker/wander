@@ -15,12 +15,17 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
   const stop=(id,title,place)=>({id,title,time:'',category:'Sightseeing',estimate:null,...(place?{place}:{})});
   const place={id:'museum',name:'Osaka Science Museum',latitude:34.6925,longitude:135.492};
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([
-   {id:'life-osaka',destination:'Osaka',name:'Osaka break',source:'manual',currency:'JPY',budget:0,startDate:'2025-11-15',days:[
+   {id:'life-osaka',destination:'Osaka',name:'Osaka break',source:'manual',currency:'JPY',budget:300,startDate:'2025-11-15',days:[
     {id:'day-one',day:1,items:[stop('science-one','Osaka Science Museum',place),stop('night-market','Night market')]},
     {id:'day-two',day:2,items:[stop('science-two','Osaka Science Museum again',place)]},
    ]},
    {id:'life-melbourne',destination:'Melbourne',name:'Melbourne break',source:'manual',currency:'AUD',budget:0,startDate:'2025-12-20',days:[{id:'day-three',day:1,items:[]}]},
   ]));
+  const receipt=(id,category,currency,amount,itineraryId)=>({id,name:id,day:'2025-11-15',category,currency,amount,itineraryId});
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',expenses:[
+   receipt('linked-1','Tickets','JPY',200,'life-osaka'),receipt('linked-2','Food','AUD',1234,'life-osaka'),
+   receipt('elsewhere','Tickets','JPY',700,'life-melbourne'),receipt('unlinked','Food','JPY',900),
+  ]}));
  });
  await page.goto(base+'/trip');
  const original=await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
@@ -82,6 +87,26 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  assert.deepEqual(await report.getByRole('article').getByRole('heading').allTextContents(),['A walk by the river','Museum day']);
  assert.equal(await report.getByRole('button',{name:'Edit note',exact:true}).count(),0);
  assert.equal(await report.getByRole('form',{name:'Daily note'}).count(),0);
+ const spending=report.getByRole('region',{name:'Trip report spending'});
+ await spending.getByText('Linked payments by category',{exact:true}).click();
+ const amounts=await spending.innerText();
+ assert.match(amounts,/Budget:\s*[^\n]*300 JPY/);
+ assert.match(amounts,/Remaining:\s*[^\n]*100 JPY/);
+ assert.match(amounts,/Tickets.*200 JPY/s);
+ assert.match(amounts,/Food.*12\.34 AUD/s);
+ assert.doesNotMatch(amounts,/700 JPY|900 JPY/);
+ if(mobile)assert.ok(await spending.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ const includeNotes=report.getByRole('checkbox',{name:'Include daily notes in the download'});
+ assert.equal(await includeNotes.isChecked(),false);
+ const privateDownload=page.waitForEvent('download');
+ await report.getByRole('button',{name:'Download trip summary'}).click();
+ const noNotes=await readFile(await (await privateDownload).path(),'utf8');
+ assert.doesNotMatch(noNotes,/Museum day|Really enjoyed the planetarium/);
+ assert.match(noNotes,/Not included in this download\./);
+ assert.match(noNotes,/Planned budget: .*300 JPY/);
+ assert.match(noNotes,/Food: .*12\.34 AUD/);
+ assert.doesNotMatch(noNotes,/700 JPY|900 JPY/);
+ await includeNotes.check();
  const pendingDownload=page.waitForEvent('download');
  await report.getByRole('button',{name:'Download trip summary'}).click();
  const download=await pendingDownload;

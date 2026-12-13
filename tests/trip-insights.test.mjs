@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {availableMonths,insightCurrencies,spendingInsights,tripHistory} from '../src/utils/tripInsights.ts';
+import {availableMonths,insightCurrencies,spendingInsights,tripHistory,tripReportSpending,tripReportSpendingText} from '../src/utils/tripInsights.ts';
 import {
  finishTrip,normalizeTripLifecycle,setStopVisited,setTripDayReviewed,startOrReopenTrip,
 } from '../src/utils/tripLifecycle.mjs';
@@ -64,4 +64,18 @@ test('the trend spans six calendar months, preserving no-entry months and separa
  ]);
  assert.deepEqual(categories,[['Tickets',3200],['Food',1500]]);
  assert.deepEqual(spendingInsights([],entries,'AUD','2026-13').months,[]);
+});
+
+
+test('archive report totals only linked expenses, keeps currencies separate, and reports missing amounts truthfully',()=>{
+ const plan={...osaka,id:'test-archive',currency:'JPY',budget:400};
+ const entry=(id,amount,currency,category,itineraryId='test-archive')=>({id,amount,currency,category,itineraryId,day:'2026-11-01'});
+ const rows=[entry('1',300,'JPY','Food'),entry('2',200,'JPY','Food'),entry('3',355,'AUD','Tickets'),entry('4',900,'JPY','Food','OTHER'),entry('5',800,'JPY','Food',''),entry('6',-1,'JPY','Food')];
+ const report=tripReportSpending(plan,rows);
+ assert.deepEqual(report.budget,{currency:'JPY',planned:400,recorded:500,balance:-100});
+ assert.deepEqual(report.currencies.map(row=>[row.currency,row.total,row.categories]),[['AUD',355,[['Tickets',355]]],['JPY',500,[['Food',500]]]]);
+ assert.match(tripReportSpendingText(report),/Over budget: .*100 JPY/);
+ assert.doesNotMatch(tripReportSpendingText(report),/900 JPY|800 JPY/);
+ assert.deepEqual(tripReportSpending(plan,[]),{budget:{currency:'JPY',planned:400},currencies:[]});
+ assert.deepEqual(tripReportSpending({...plan,budget:0},[]),{currencies:[]});
 });

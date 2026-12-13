@@ -1,0 +1,9 @@
+.ww-trip-decision-review>summary {cursor:pointer; font-weight:700;}
+.ww-trip-decision-review[open]>summary {margin-bottom:8px;}
+.ww-trip-decision-weather {margin:8px 0;}
+.ww-trip-decision-weather>button {margin-bottom:6px;}
+.ww-trip-decision-findings {display:grid;gap:8px;list-style:none;margin:0;padding:0;}
+.ww-trip-decision-findings>li {min-width:0;overflow-wrap:anywhere;background:var(--ww-surface,#fff);border:1px solid var(--ww-line);border-radius:8px;padding:10px;}
+.ww-trip-decision-findings>li>h3 {font-size:1rem;}
+.ww-trip-decision-findings>li>p {margin-bottom:4px;}
+.ww-trip-decision-findings>li>p:last-child {margin-bottom:0;}

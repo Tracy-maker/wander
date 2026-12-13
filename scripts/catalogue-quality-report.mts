@@ -3,17 +3,17 @@ import {fileURLToPath} from 'node:url';
 import {fromJsonLines} from './operations-report.mts';
 
 const kinds=['place','event'] as const;
-const sources=['OpenStreetMap','Wikidata','Ticketmaster','Headliner','Live Music Locator','other'] as const;
+const sources=['OpenStreetMap','Wikidata','Wikipedia','Ticketmaster','Ticket Fairy','Headliner','Live Music Locator','Joino','Tripadvisor','Visit Victoria tourism guide','other'] as const;
 type Kind=typeof kinds[number];
 type Source=typeof sources[number];
-type Metrics={records:number;complete:number;invalidCoordinates:number;missingLocation:number;missingOrInvalidTimestamp:number;missingOrInvalidEndDate:number;expired:number;duplicateRows:number;duplicateAssessable:number};
+type Metrics={records:number;complete:number;invalidCoordinates:number;missingLocation:number;missingOrInvalidTimestamp:number;missingOrUnrecognizedSource:number;missingOrInvalidEndDate:number;expired:number;duplicateRows:number;duplicateAssessable:number};
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const text=(v:unknown,max=120):v is string=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
 const finite=(v:unknown,low:number,high:number):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=low&&v<=high;
 const day=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 const zoned=(v:unknown)=>typeof v==='string'&&day(v.slice(0,10))&&/^\d{4}-\d{2}-\d{2}T\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(v)&&Number.isFinite(Date.parse(v));
 const normalize=(v:string)=>v.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
-const bucket=():Metrics=>({records:0,complete:0,invalidCoordinates:0,missingLocation:0,missingOrInvalidTimestamp:0,missingOrInvalidEndDate:0,expired:0,duplicateRows:0,duplicateAssessable:0});
+const bucket=():Metrics=>({records:0,complete:0,invalidCoordinates:0,missingLocation:0,missingOrInvalidTimestamp:0,missingOrUnrecognizedSource:0,missingOrInvalidEndDate:0,expired:0,duplicateRows:0,duplicateAssessable:0});
 const knownKind=(v:unknown):v is Kind=>kinds.some(k=>k===v);
 const knownSource=(v:unknown):v is Source=>sources.some(s=>s===v);
 
@@ -29,7 +29,8 @@ export function summarizeCatalogueQuality(rows:readonly unknown[],asOf:string){
  for(const row of rows){
   if(!record(row)||!knownKind(row.kind)){ignored++;continue;}
   const group=[totals,byKind[row.kind]];
-  if(knownSource(row.source))bySource[row.source]=(bySource[row.source]??0)+1;
+  const provenance=knownSource(row.source)?row.source:null;
+  if(provenance)bySource[provenance]=(bySource[provenance]??0)+1;
   const coordinates=finite(row.latitude,-90,90)&&finite(row.longitude,-180,180);
   const location=text(row.city)&&typeof row.countryCode==='string'&&/^[A-Z]{2}$/.test(row.countryCode);
   const timestamp=zoned(row.observedAt);
@@ -41,13 +42,14 @@ export function summarizeCatalogueQuality(rows:readonly unknown[],asOf:string){
    ?JSON.stringify([row.kind,normalize(row.name),normalize(row.city),row.countryCode,Number(row.latitude).toFixed(4),Number(row.longitude).toFixed(4),row.kind==='event'?start:null]):null;
   const duplicate=key!==null&&seen.has(key);
   if(key!==null)seen.add(key);
-  const complete=text(row.name)&&location&&coordinates&&timestamp&&knownSource(row.source)&&validEnd;
+  const complete=text(row.name)&&location&&coordinates&&timestamp&&provenance!==null&&validEnd;
   for(const m of group){
    m.records++;
    if(complete)m.complete++;
    if(!coordinates)m.invalidCoordinates++;
    if(!location)m.missingLocation++;
    if(!timestamp)m.missingOrInvalidTimestamp++;
+   if(!provenance)m.missingOrUnrecognizedSource++;
    if(!validEnd)m.missingOrInvalidEndDate++;
    if(expired)m.expired++;
    if(key!==null)m.duplicateAssessable++;

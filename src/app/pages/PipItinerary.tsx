@@ -25,6 +25,7 @@ import {finishTrip,readTripLifecycle,removeTripLifecycle,startOrReopenTrip,tripR
 import {TripDayReview,TripLifecyclePanel,useTripLifecycle} from '../components/TripLifecycle';
 import TripAdjustment,{TripTimeConflicts,verifyTripAdjustment} from '../components/TripAdjustment';
 import PipDayReplan from '../components/PipDayReplan';
+import TripDecisionReview from '../components/TripDecisionReview';
 import PipFillTrip from '../components/PipFillTrip';
 import {applyTripFill} from '../../utils/pipFillTrip';
 import {dayReplanSnapshot} from '../../utils/pipDayReplan';
@@ -84,7 +85,7 @@ export default function PipItinerary(){
 function ItineraryWorkspace({id}: {id: string}){
  const preview=id==='preview',navigate=useNavigate(),location=useLocation();
  const lifecycle=useTripLifecycle(id,!preview),archived=lifecycle.life?.stage==='finished';
- const {trip,setTrip}=useTrip();
+ const {trip,setTrip,storageReadError}=useTrip();
  const [plans,setPlans]=useState<SavedItinerary[]>(()=>preview?[{
   ...validateEditableItinerary({...demo,name:'Sydney Seafood Adventure',startDate:localDate(),accommodation:'Sydney CBD (sample)',transport:'Walking and public transport (sample)'}),id:'preview',
  }]:readItineraries());
@@ -314,7 +315,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <span className="ww-trip-budget-glance-action" aria-hidden="true">View budget →</span>
   </Link>}
   </header>
-  {lifecycle.life&&<TripLifecyclePanel plan={plan} life={lifecycle.life} feedback={lifecycle.feedback} error={lifecycle.error}
+  {lifecycle.life&&<TripLifecyclePanel plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
    onStart={()=>lifecycle.change(startOrReopenTrip,'Trip started.')}
    onFinish={()=>{
     const saved=lifecycle.change(life=>finishTrip(life,today,dates,plan.days.flatMap(day=>day.items.map(stop=>stop.id))),'Trip moved to Archived trips.');
@@ -378,6 +379,8 @@ function ItineraryWorkspace({id}: {id: string}){
    </div>
 
    <TripTimeConflicts items={active.items}/>
+   {!preview&&!archived&&(active.items.length>0||showBudget)&&<TripDecisionReview
+    key={JSON.stringify([id,active.id,date,mapCity])} plan={plan} day={active} date={date} city={mapCity} expenses={storageReadError?null:trip.expenses}/>}
    {!preview&&!archived&&<div className="ww-trip-manual-edit">
     <button type="button" className="ww-secondary" onClick={()=>{
      if(!active.items.length){showEditor({kind:'add'});return;}

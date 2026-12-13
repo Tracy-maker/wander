@@ -333,3 +333,19 @@ test('Currency opens from normal desktop navigation without overflowing',async()
  await page.waitForURL('**/currency');
  assert.equal(await page.getByRole('link',{name:'Currency',exact:true}).getAttribute('aria-current'),'page');
 },{width:900}));
+
+
+test('catalogue outage fallback stays visible and marked as previously checked',async()=>withPage(async page=>{
+ await page.route('**/api/discover?*',route=>route.fulfill({json:{stale:true,retrievedAt:'2026-12-12T10:00:00Z',places:[{id:'fallback-park',name:'Fallback Park',kind:'park',latitude:-37.81,longitude:144.96}]}}));
+ await page.goto(base+'/attractions');
+ const places=page.getByRole('region',{name:'Nearby places'});
+ await places.getByRole('heading',{name:'Fallback Park',exact:true}).waitFor();
+ await places.getByText(/Showing previously checked places/).waitFor();
+ await page.route('**/api/events?*',route=>{
+  const from=new URL(route.request().url()).searchParams.get('from');
+  return route.fulfill({json:{stale:true,partial:true,retrievedAt:'2026-12-12T10:00:00Z',events:[{id:'fallback-event',title:'Fallback Event',start:from,end:from}]}});
+ });
+ await page.goto(base+'/events');
+ const events=page.getByRole('region',{name:'Travel city monthly events calendar'});
+ await events.getByText(/Showing previously checked events/).waitFor();
+}));

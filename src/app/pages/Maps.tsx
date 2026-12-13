@@ -19,7 +19,7 @@ import EventArtwork from '../components/EventArtwork';
 import '../../wander.css';
 import { coordinate, safeLink } from '../../utils/mapData.mjs';
 import {favoriteCityFromSearch} from '../../utils/favoriteCities.mjs';
-import { CUISINES, rankPlaces, fetchGlobalPlaces, ratingOptions, matchesCuisine, placePhotoCandidates, prioritizePlacePhotos, dedupeNearbyPlaces } from '../../utils/discovery.mjs';
+import { CUISINES, rankPlaces, fetchGlobalPlaceFeed, ratingOptions, matchesCuisine, placePhotoCandidates, prioritizePlacePhotos, dedupeNearbyPlaces } from '../../utils/discovery.mjs';
 import {guidePlaces,photoSearchLink} from '../../utils/attractionGuide.mjs';
 import { searchCities, searchPlaces } from '../../utils/mapProviders.mjs';
 
@@ -85,7 +85,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const radius=essentials?essentialRadius:sightRadius;
   const setRadius=essentials?setEssentialRadius:setSightRadius;
   const [rating,setRating]=useState('');
-  const [places,setPlaces]=useState<MappedPlace[]>([]);
+  const [places,setPlaces]=useState<MappedPlace[]>([]),[staleResults,setStaleResults]=useState(false);
   const [failedPhotos,setFailedPhotos]=useState<FailedPhotos>({});
   const reportPhotoError=useCallback((id: string,url: string)=>setFailedPhotos(old=>(old[id]||[]).includes(url)?old:{...old,[id]:[...(old[id]||[]),url]}),[]);
   const [pageIndex,setPageIndex]=useState(0);
@@ -116,14 +116,14 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const load=useCallback(async (point: MapPoint,searchType: SearchMode,food='',range=10,city='',filter='')=>{
     placesRequest.current?.abort();
     const controller=new AbortController(); placesRequest.current=controller;
-    setBusy(true); setError(''); setPlaces([]);setFailedPhotos({}); setSelected(null); setPageIndex(0); setHasSearched(true); setSearchedArea(point);
+    setBusy(true); setError(''); setPlaces([]);setStaleResults(false);setFailedPhotos({}); setSelected(null); setPageIndex(0); setHasSearched(true); setSearchedArea(point);
     const timer=setTimeout(()=>controller.abort('timeout'),35000);
-    try { let result: MappedPlace[] | undefined;try{result=await fetchGlobalPlaces(searchType,point,food,controller.signal,range,city,filter);}catch(e){if(controller.signal.aborted||filter)throw e;}if(!filter&&!result?.length)result=await searchPlaces(searchType,point,controller.signal);if(placesRequest.current===controller&&!controller.signal.aborted)setPlaces(result ?? []); }
+    try { let result: MappedPlace[] | undefined,stale=false;try{const feed=await fetchGlobalPlaceFeed(searchType,point,food,controller.signal,range,city,filter);result=feed.places;stale=feed.stale;}catch(e){if(controller.signal.aborted||filter)throw e;}if(!filter&&!result?.length){result=await searchPlaces(searchType,point,controller.signal);stale=false;}if(placesRequest.current===controller&&!controller.signal.aborted){setPlaces(result ?? []);setStaleResults(stale);} }
     catch(err){if(placesRequest.current===controller && (!controller.signal.aborted || controller.signal.reason==='timeout')) setError('Search unavailable. Try again.');}
     finally {clearTimeout(timer);if(placesRequest.current===controller) setBusy(false);}
   },[]);
   const clearResults=useCallback(()=>{
-    placesRequest.current?.abort(); placesRequest.current=null; setBusy(false);setPlaces([]);setSelected(null);setPageIndex(0);setHasSearched(false);setSearchedArea(null);setError('');setRating('');
+    placesRequest.current?.abort(); placesRequest.current=null; setBusy(false);setPlaces([]);setStaleResults(false);setSelected(null);setPageIndex(0);setHasSearched(false);setSearchedArea(null);setError('');setRating('');
   },[]);
   const locate=useCallback(()=>{
     const request=++geoRequest.current;
@@ -255,7 +255,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       {!busy&&!error&&visible.length>0&&<p className="ww-nearby-count">{visible.length} {visible.length===1?'matching place':'matching places'}</p>}
     </div>
     {explore&&!busy&&!error&&displayed.length>0&&<p className="ww-small"><strong>Save</strong> keeps a place in Favorites. Open <strong>Details</strong> to add it to a day.</p>}
-    {!busy&&!error&&displayed.length>0&&<p className="ww-small">Distances are straight-line. Use Directions for travel routes.</p>}{busy&&<p role="status">Loading places…</p>}{error&&<ServiceNotice kind="unavailable" title="Nearby places are temporarily unavailable." message="Your city and filters are still selected. Try the same search again, or pick another city." retryLabel="Retry search" onRetry={()=>load(searchedArea||searchOrigin,type,cuisine,radius,locationLabel,category)}/>}{!busy&&!error&&hasSearched&&!visible.length&&<ServiceNotice kind="empty" compact title={category?'None found in this area.':'No places found.'} message="Try a wider distance or choose another location."/>}{historical&&<p className="text-sm bg-amber-50 rounded-lg p-3 mb-3">2024 listings · Check opening status. <a className="underline" href="https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/" target="_blank" rel="noreferrer">Details</a></p>}{displayed.map((p,index)=><article key={p.id} ref={el=>{cards.current[p.id]=el;}} className={'ww-discovery-card border mb-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><div className="ww-nearby-summary"><div className="ww-nearby-text"><h3 aria-label={p.name} className="text-left font-bold text-lg text-black"><span className="ww-rank" aria-hidden="true">{pageOffset+index+1}</span><span className="sr-only"> </span>{p.name}</h3>{<p className="ww-food-address"><FiMapPin aria-hidden="true"/><span>{p.address||"Street address unavailable · use directions"}</span></p>}{explore?<p className="ww-nearby-meta">
+    {staleResults&&!busy&&!error&&<p className="ww-small" role="status">Live listings are unavailable. Showing previously checked places; confirm details before you go.</p>}{!busy&&!error&&displayed.length>0&&<p className="ww-small">Distances are straight-line. Use Directions for travel routes.</p>}{busy&&<p role="status">Loading places…</p>}{error&&<ServiceNotice kind="unavailable" title="Nearby places are temporarily unavailable." message="Your city and filters are still selected. Try the same search again, or pick another city." retryLabel="Retry search" onRetry={()=>load(searchedArea||searchOrigin,type,cuisine,radius,locationLabel,category)}/>}{!busy&&!error&&hasSearched&&!visible.length&&<ServiceNotice kind="empty" compact title={category?'None found in this area.':'No places found.'} message="Try a wider distance or choose another location."/>}{historical&&<p className="text-sm bg-amber-50 rounded-lg p-3 mb-3">2024 listings · Check opening status. <a className="underline" href="https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/" target="_blank" rel="noreferrer">Details</a></p>}{displayed.map((p,index)=><article key={p.id} ref={el=>{cards.current[p.id]=el;}} className={'ww-discovery-card border mb-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><div className="ww-nearby-summary"><div className="ww-nearby-text"><h3 aria-label={p.name} className="text-left font-bold text-lg text-black"><span className="ww-rank" aria-hidden="true">{pageOffset+index+1}</span><span className="sr-only"> </span>{p.name}</h3>{<p className="ww-food-address"><FiMapPin aria-hidden="true"/><span>{p.address||"Street address unavailable · use directions"}</span></p>}{explore?<p className="ww-nearby-meta">
       {p.kind&&<span className="ww-nearby-kind">{p.kind.replaceAll('_',' ')}</span>}
       {Number.isFinite(p.distance)&&<span className="ww-nearby-distance">{p.distance.toFixed(1)} km</span>}
       {p.rating!==null&&<span>★ {p.rating} / 5{p.num_reviews?` · ${p.num_reviews} reviews`:''}</span>}
