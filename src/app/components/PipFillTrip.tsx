@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {FiArrowUpRight} from 'react-icons/fi';
 import PipMascot from './TravelBuddy/PipMascot';
@@ -15,20 +15,21 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
  plan:SavedItinerary;city:EventCity;places:SavedPlace[];notBefore:string;explore:string|null;dayIndex:number;
  onApply:(snapshot:string,slots:TripSlot[])=>boolean;autoOpen?:boolean;freeOnly?:boolean;onClose?:()=>void;
 }){
+ const titleId=useId();
  const [pace,setPace]=useState<TripPace>('balanced'),[night,setNight]=useState(false),[fromHere,setFromHere]=useState(false);
  const [draft,setDraft]=useState<Draft|null>(null),[omitted,setOmitted]=useState<Set<string>>(new Set());
- const [loading,setLoading]=useState(false),[applyError,setApplyError]=useState(false);
- const request=useRef<AbortController|null>(null),panel=useRef<HTMLDialogElement>(null),heading=useRef<HTMLHeadingElement>(null);
+ const [loading,setLoading]=useState(false),[applyError,setApplyError]=useState(false),[draftError,setDraftError]=useState('');
+ const request=useRef<AbortController|null>(null),panel=useRef<HTMLDialogElement>(null),heading=useRef<HTMLElement|null>(null);
  const currentSnapshot=fillSnapshot(plan);
  useEffect(()=>()=>request.current?.abort(),[]);
  useEffect(()=>{if(autoOpen&&!panel.current?.open)panel.current?.showModal();},[autoOpen]);
  const hasUpcoming=plan.days.some((_,index)=>tripDate(plan.startDate,index)>=notBefore);
  const selected=draft?.days.flatMap(day=>day.slots.filter(slot=>!omitted.has(slot.id)))??[];
- function close(){request.current?.abort();request.current=null;setLoading(false);setDraft(null);setOmitted(new Set());setApplyError(false);onClose?.();}
+ function close(){request.current?.abort();request.current=null;setLoading(false);setDraft(null);setOmitted(new Set());setApplyError(false);setDraftError('');onClose?.();}
  async function build(){
   request.current?.abort();
   const ctrl=new AbortController();request.current=ctrl;
-  setDraft(null);setOmitted(new Set());setApplyError(false);setLoading(true);
+  setDraft(null);setOmitted(new Set());setApplyError(false);setDraftError('');setLoading(true);
   const timeout=setTimeout(()=>ctrl.abort('timeout'),10000);
   const scope=fromHere?dayIndex:0;
   try{
@@ -38,9 +39,16 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
    ]);
    if(request.current!==ctrl)return;
    const candidates=tripCandidates(city,places,sights.status==='fulfilled'?sights.value:[],food.status==='fulfilled'?food.value:[]);
+   if(sights.status==='rejected'&&food.status==='rejected'&&!candidates.length){
+    setDraftError('Place listings are unavailable right now. Nothing was changed. Try again or close to plan manually.');
+    requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
+    return;
+   }
    setDraft({days:fillTripDraft(plan,city,candidates,pace,night,scope,notBefore,freeOnly),snapshot:currentSnapshot,
     partial:sights.status==='rejected'||food.status==='rejected'});
    requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
+  }catch{
+   if(request.current===ctrl)setDraftError('Pip couldn’t finish the draft. Nothing was changed. Try again or close to plan manually.');
   }finally{
    clearTimeout(timeout);
    if(request.current===ctrl){request.current=null;setLoading(false);}
@@ -50,9 +58,9 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
   <div className="ww-pip-fill-copy"><PipMascot/><div><strong>Plan this trip with Pip</strong>
   <p>Get a day-by-day draft for {city.name}. Your existing stops stay put.</p></div></div>
   <button type="button" className="ww-pip-fill-primary" aria-haspopup="dialog" onClick={()=>panel.current?.showModal()}>Draft with Pip</button>
-  <dialog ref={panel} className="ww-pip-fill-dialog" aria-labelledby="ww-pip-fill-title" onClose={close}>
+  <dialog ref={panel} className="ww-pip-fill-dialog" aria-labelledby={titleId} onClose={close}>
    <header className="ww-pip-fill-head"><div><p className="ww-kicker">MY TRIP · {city.name}</p>
-   <h2 id="ww-pip-fill-title">Plan the open time</h2></div>
+   <h2 id={titleId}>Plan the open time</h2></div>
    <button type="button" className="ww-secondary" aria-label="Close Pip draft" onClick={()=>panel.current?.close()}>Close</button></header>
    <div className="ww-pip-fill-body">
     <fieldset disabled={loading}><legend>How much do you want to fit in?</legend>
@@ -63,9 +71,10 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
      {dayIndex>0&&<label><input type="checkbox" checked={fromHere} onChange={e=>{setFromHere(e.target.checked);setDraft(null);}}/> Start from Day {dayIndex+1}</label>}
     </fieldset>
     {!hasUpcoming&&<p role="status">All dates in this trip are in the past. You can still edit the plan yourself, or change the start date in Plan settings before asking Pip for a draft.</p>}
+    {draftError&&<p role="alert" tabIndex={-1} ref={el=>{heading.current=el;}}>{draftError}</p>}
     {loading&&<p role="status">Looking for places around {city.name}…</p>}
     {draft&&<>
-     <h3 tabIndex={-1} ref={heading}>Review your draft</h3>
+     <h3 tabIndex={-1} ref={el=>{heading.current=el;}}>Review your draft</h3>
      <p>Uncheck anything you don’t want. Times are suggestions; check opening hours and prices before you go. The draft doesn’t book anything or estimate your total.</p>
      {applyError&&<p role="alert">Couldn’t save the draft. Check your trip and try again.</p>}
      {draft.partial&&<p role="status">Some place listings couldn’t load. Unverified slots are left open.</p>}
@@ -83,9 +92,10 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
    </div>
    <footer className="ww-pip-fill-foot">
     {explore&&<Link to={explore}>{draft?'Choose different places in Explore':'Browse Explore'} <FiArrowUpRight aria-hidden="true"/></Link>}
+    {draft?.partial&&<button type="button" className="ww-secondary" disabled={loading} onClick={()=>void build()}>Retry place listings</button>}
     {draft&&draft.snapshot===currentSnapshot?
      <button type="button" className="ww-pip-fill-primary" disabled={!selected.length} onClick={()=>{if(onApply(draft.snapshot,selected))panel.current?.close();else setApplyError(true);}}>Add {selected.length} selected</button>:
-     <button type="button" className="ww-pip-fill-primary" disabled={loading||!hasUpcoming} onClick={()=>void build()}>Make a draft</button>}
+     <button type="button" className="ww-pip-fill-primary" disabled={loading||!hasUpcoming} onClick={()=>void build()}>{draftError?'Try again':'Make a draft'}</button>}
    </footer>
   </dialog>
  </div>;

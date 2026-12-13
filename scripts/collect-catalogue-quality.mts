@@ -2,6 +2,8 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {discoverEvents, discoverPlaces} from '../server/discovery.mts';
+import {distanceKm} from '../src/utils/discovery.mjs';
+import {coordinate} from '../src/utils/mapData.mjs';
 import {addDays, localDate} from '../src/utils/eventCities.mjs';
 import {summarizeCatalogueQuality} from './catalogue-quality-report.mts';
 
@@ -10,11 +12,12 @@ const cities = {
  melbourne: {city:'Melbourne',countryCode:'AU',zone:'Australia/Melbourne',lat:-37.8136,lng:144.9631},
  tokyo: {city:'Tokyo',countryCode:'JP',zone:'Asia/Tokyo',lat:35.6762,lng:139.6503},
  osaka: {city:'Osaka',countryCode:'JP',zone:'Asia/Tokyo',lat:34.6937,lng:135.5023},
+ rome: {city:'Rome',countryCode:'IT',zone:'Europe/Rome',lat:41.9028,lng:12.4964},
 } as const;
 const known = new Map<string, string>([
  ['openstreetmap','OpenStreetMap'], ['openstreetmap · photon search','OpenStreetMap'],
  ['wikidata','Wikidata'], ['wikipedia · nearby landmark article','Wikipedia'],
- ['wikipedia','Wikipedia'], ['ticketmaster','Ticketmaster'], ['ticket fairy','Ticket Fairy'],
+ ['wikipedia','Wikipedia'], ['wikivoyage','Wikivoyage'], ['ticketmaster','Ticketmaster'], ['ticket fairy','Ticket Fairy'],
  ['headliner','Headliner'], ['live music locator','Live Music Locator'], ['joino','Joino'],
  ['tripadvisor','Tripadvisor'], ['visit victoria tourism guide','Visit Victoria tourism guide'],
 ]);
@@ -65,39 +68,48 @@ const defaultDependencies: Dependencies = {places:discoverPlaces,events:discover
 export async function acquirePublicCatalogueSample(
  cityId: string,
  {places,events,now,monotonic}: Dependencies = defaultDependencies,
+ {withFood=false}: {withFood?:boolean} = {},
 ) {
- if (!Object.prototype.hasOwnProperty.call(cities,cityId)) throw Error('Choose a preset: melbourne, tokyo or osaka.');
+ if (!Object.prototype.hasOwnProperty.call(cities,cityId)) throw Error('Choose a preset: melbourne, tokyo, osaka or rome.');
  const scope = cities[cityId as keyof typeof cities];
  const catalogueRows: unknown[]=[];
  const startedAt = now();
  const from = localDate(scope.zone, startedAt);
  const to = addDays(from, 2);
- async function inspect(kind: 'place'|'event', load: () => Promise<unknown>) {
+ async function inspect(service:'Explore'|'Food'|'Events',radiusKm:number,load: () => Promise<unknown>) {
+  const kind=service==='Events'?'event':'place';
   const start = monotonic();
   const elapsedMs = () => Math.max(0,Math.round(monotonic()-start));
   try {
    const normalized = normalizePublicCatalogue(await load(),kind,scope);
    if (normalized) {
     catalogueRows.push(...normalized.recordsForAudit);
-    return {kind, outcome:normalized.degraded==='none'?'available':normalized.degraded,
+    const measured=normalized.recordsForAudit.flatMap(row=>{
+     const point=coordinate(row?.latitude,row?.longitude);
+     return point?[distanceKm(scope,point)]:[];
+    });
+    return {kind,service,radiusKm,coordinatesChecked:measured.length,outsideQueryRadius:measured.filter(distance=>distance>radiusKm).length,
+     outcome:normalized.degraded!=='none'?normalized.degraded:normalized.truncated?'truncated' as const:'available' as const,
      elapsedMs:elapsedMs(), observedAt:normalized.observedAt, providerSourceUpdatedAt:normalized.providerSourceUpdatedAt,
      truncated:normalized.truncated, quality:summarizeCatalogueQuality(normalized.recordsForAudit,from)};
    }
-   return {kind,outcome:'invalid-response',elapsedMs:elapsedMs(),quality:null};
+   return {kind,service,outcome:'invalid-response',elapsedMs:elapsedMs(),quality:null};
   } catch {
    // Never include error body, URL, provider headers, or records in evidence.
-   return {kind,outcome:'unavailable',elapsedMs:elapsedMs(),quality:null};
+   return {kind,service,outcome:'unavailable',elapsedMs:elapsedMs(),quality:null};
   }
  }
  const {city,countryCode,zone,lat,lng}=scope;
  const measurements=await Promise.all([
-  inspect('place',()=>places({city,lat,lng,type:'attractions',radius:5})),
-  inspect('event',()=>events({city,country:countryCode,zone,lat,lng,from,to})),
+  inspect('Explore',5,()=>places({city,lat,lng,type:'attractions',radius:5})),
+  inspect('Events',30,()=>events({city,country:countryCode,zone,lat,lng,from,to})),
  ]);
+ // The shared low-volume place fallback may rate-limit adjacent searches.
+ if(withFood)measurements.push(await inspect('Food',10,()=>places({city,lat,lng,type:'restaurants'})));
  const summary={schema:'wander.public-catalogue-probe.v1',mode:'one operator-initiated public catalogue observation',
   startedAt:startedAt.toISOString(),city,countryCode,cityLocalEventWindow:{from,to},measurements};
  const operationsRows=measurements.map(m=>({
-  service:m.kind==='event'?'Events':'Explore',
+  service:m.service,
   outcome:m.outcome==='available'?'ok':m.outcome==='unavailable'?'unavailable':'unverified',
   elapsedMs:m.elapsedMs,
  }));
@@ -111,9 +123,12 @@ const jsonl=(rows:readonly unknown[])=>rows.map(row=>JSON.stringify(row)+'\n').j
 
 if(process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]){
  try{
-  const [city, flag, output, ...extra]=process.argv.slice(2);
-  if(!city || extra.length || (flag && (flag!=='--write-samples' || !output)))throw Error('Usage: node scripts/collect-catalogue-quality.mts CITY [--write-samples NEW_DIRECTORY]');
-  const {summary,catalogueRows,operationsRows}=await acquirePublicCatalogueSample(city);
+  const [city,...args]=process.argv.slice(2);
+  const withFood=args[0]==='--with-food';
+  if(withFood)args.shift();
+  const [flag,output,...extra]=args;
+  if(!city || extra.length || (flag && (flag!=='--write-samples' || !output)))throw Error('Usage: node scripts/collect-catalogue-quality.mts CITY [--with-food] [--write-samples NEW_DIRECTORY]');
+  const {summary,catalogueRows,operationsRows}=await acquirePublicCatalogueSample(city,undefined,{withFood});
   if(output){
    // The path must be new; never clobber a previous catalogue sample.
    await mkdir(output,{mode:0o700});

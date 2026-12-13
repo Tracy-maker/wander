@@ -64,3 +64,5 @@
  .ww-events .ww-calendar-controls input{padding-inline:7px}
  .ww-events .ww-calendar-controls .ww-month-today{justify-self:end}
 }
+
+.ww-event-refresh{display:grid;gap:.25rem;justify-items:start;margin:.45rem 0}.ww-event-refresh p:empty{display:none}

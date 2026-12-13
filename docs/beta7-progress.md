@@ -41,3 +41,35 @@ Version: 0.2.0-beta.7 on `beta-7-quality-intelligence` only. Production and main
 ## Independent Beta 7 review
 
 An independent reviewer walked from the Beta 6 baseline through P0–P4 and exercised both saved trips with touch-sized Chromium at 320×667 and 390×667, without saving or replacing any fixture trip. Findings corrected before the next preview: blocked time ranges in Pip drafts (preview and save); partial Events counts; unreadable saved trips being misrepresented as no trips; and private notes being included by default in the shared report builder. The reviewer rechecked the fixes using synthetic trips. The current increment passed TypeScript/build, 297 unit/API tests, 8 focused Chromium tests, 3 focused local WebKit-engine tests, and an isolated Chromium retest of the floating launcher. Local WebKit touch testing is not verification on Rita’s physical iPhone. This is only a protected preview, not approval for production.
+
+## PR #119: acceptance-driven pass
+
+The draft [QA PR #119](https://github.com/Tracy-maker/wander/pull/119) points from the Beta 7 branch to main for testing only. No merge, production promotion, paid service, or automatic upload is authorized.
+
+### P0: Pip across first, second and later trips
+
+- Reproduce: open My Trip with three saved fixtures in distinct cities; open the first, switch to the second and third, and verify the heading and preview stay scoped to the active trip. To reproduce an apparent dead button, start a mocked slow Pip chat, minimize it, and then press Ask Pip to plan in My Trip. Previously the guided start silently returned while a chat request was pending.
+- Fix: selecting the explicit planning entry stops a pending chat safely and preserves the abandoned question; it opens new-trip questions instead of altering the selected trip. New-trip questions can now generate a reviewable city-specific stop draft before saving. A provider outage with no known places leaves existing plans untouched and offers retry or manual planning. Partial results remain explicitly partial.
+- Acceptance: tap start in each trip; verify correct city; induce failure, retry, cancel after seeing a proposal and prove the stored list is unchanged; generate again and confirm only the targeted trip changes. In new-trip planning, adding stops changes the draft in memory only; cancelling does not create a saved trip. These flows use controlled provider fixtures, not live model availability.
+
+### P1: from a finding to a reviewed adjustment
+
+- Reproduce with two saved overlapping stops. In **Check this day’s plan**, choose an editable stop and a non-overlapping time; verify the preview shows the old and new window, keeps duration and all other records, and writes only when confirmed.
+- Cancel, change the day from another tab, re-open an archived plan and mark a stop visited in separate fixtures. Stale drafts, past dates, visited stops and dated events cannot be changed by this action. Rule-based checks and the time fix do not need the AI; ordinary manual editing remains available. Budget links preserve trip/date context. Routing and opening hours are not verified; weather alternatives are advice, not automatic substitutions.
+
+### P2: catalogue truthfulness and retry
+
+- Reproduce from mobile Events in Rome: return partial results, then a provider failure, then a healthy response. **Retry listings** preserves still-useful listings for that city/month and does not turn missing coverage into zero events. Switching to Tokyo discards the old city’s records. Events identify the source and retain venue coordinates only where the existing provider adapter validates them.
+- Local UI also covered Explore/Food city continuity, filters, and Weather location permission/manual flow. Provider response fixtures are not live reliability measurements. A real one-off Rome probe (13 Dec 19:09 UTC, Events window 13–15 Dec local time) yielded 10 Explore records with valid in-radius coordinates but no recognized item attribution, 30 OpenStreetMap Food records with valid in-radius coordinates, and no verified Events records. Melbourne and Tokyo snapshots were checked separately. The dashboard is a local aggregate snapshot, not ongoing telemetry, and a single observation does not produce a reliability percentage.
+
+### P3: archive report and local export
+
+- Reproduce by recording a visit and expenses in different currencies, adding a daily note, and archiving. The report adds per-currency daily bars and a local location schematic for confirmed visits only when the saved stop and place IDs still match an eligible pin. Unmatched visits stay in the list; there is no historical GPS, route, or FX inference.
+- TXT stays available and a self-contained HTML export works offline (no network requests in the test). Both default to excluding notes; opting in treats the note as plain text, not HTML. No new data store or automatic upload.
+
+### P4: regression gates and version boundaries
+
+- Draft PR #119 at the previous base f721619 passed GitHub's exact-head checks: 297 unit/API, 226 Chromium browser cases across the existing travel workflows, Firefox and WebKit location matrix, and 5 Firestore rule tests. This does not transfer automatically to a new head.
+- This combined increment must run the same checks on its own head. Keep synthetic browser data, local emulator evidence, and isolated hosted evidence separate. Physical iPhone Safari, hosted real-device backup/restore, and controlled real provider failover are release gates unless separately verified. Existing traveler records are not available in the test harness. Use the same Beta 7 preview hostname to preserve preview-local records. Do not merge or promote.
+
+The Rome attribution check exposed a source-normalization gap. The adapters now retain the actual upstream source when known (Wikipedia, Wikivoyage, or OpenStreetMap); an unrecognized source remains unknown rather than being inferred. Response completeness still varies by provider, location and date.

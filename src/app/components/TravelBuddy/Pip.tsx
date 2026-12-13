@@ -71,11 +71,19 @@ export default function Pip({children}: {children: ReactNode}){
   return true;
  },[]);
  const startPlanning=useCallback((location:Destination|null=null,city='',days?:number,turn='Plan a trip')=>{
-  if(request.current||refuseFullTripPlanning(turn))return;
+  if(refuseFullTripPlanning(turn))return;
+  const pending=request.current;
+  if(pending){
+   request.current=null;
+   pending.controller.abort();
+   setBusy(false);
+  }
   travellerUsedPlanTerm.current=false;
-  setQuestion('');setSaveError('');
+  setQuestion(pending?.turn.text??'');setSaveError('');
   setGuided(previous=>({id:(previous?.id??0)+1,city:city||location?.label||'',days}));
-  setMessages(m=>[...m,{role:'You',planningStart:true,text:turn}]);
+  setMessages(m=>[...(pending?m.filter(existing=>existing!==pending.turn):m),
+   ...(pending?[{role:'Pip' as const,text:'I paused the earlier reply to open trip planning. Your earlier question is still in the chat box.'}]:[]),
+   {role:'You',planningStart:true,text:turn}]);
  },[refuseFullTripPlanning]);
  const ask=useCallback(async(text: string,location: Destination | null=null,confirmed=false,typed=false)=>{
   const q=text.trim();if(!q||request.current)return;

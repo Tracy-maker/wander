@@ -37,7 +37,7 @@ const attractionCategories=/^(?:Category:)?(?:museums|mosques|churches|cathedral
 export function recentViews(page: Pick<WikiPage,'pageviews'> | null | undefined){const values=Object.values(page?.pageviews||{}).filter((n): n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=0);return values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length*30):null;}
 export function rankCityAttractions<T extends GuidePlace>(rows: T[],point: MapPoint){return [...rows].sort((a,b)=>(b.recentViews??-1)-(a.recentViews??-1)||Number(Boolean(b.guideListing))-Number(Boolean(a.guideListing))||Number(Boolean(b.landmark))-Number(Boolean(a.landmark))||Number(Boolean(b.wikidata))-Number(Boolean(a.wikidata))||distanceKm(point,a)-distanceKm(point,b));}
 export function normalizeWikiAttractions(data: WikiResponse | null | undefined,point: MapPoint){
- return normalizePlaces(Object.values(data?.query?.pages||{}).filter(p=>p.ns===0&&!p.pageprops!?.disambiguation&&!nonPlace.test(p.title||'')&&!nonPlaceDescription.test(p.description||'')&&!(p.categories||[]).some(c=>/\b(?:destroyed|demolished|defunct|former churches|former palaces)\b/i.test(c.title||''))&&(tourist.test(p.title||'')||tourist.test(p.description||'')||(p.categories||[]).some(c=>attractionCategories.test(c.title||'')))).map(p=>({id:'wiki:'+p.pageid,name:clean(p.title),latitude:p.coordinates?.[0]?.lat,longitude:p.coordinates?.[0]?.lon,website:safeLink(p.fullurl),wikidata:/^Q\d+$/.test(p.pageprops!?.wikibase_item||'')?p.pageprops!.wikibase_item:undefined,summary:clean(p.description),recentViews:recentViews(p),kind:'attraction',landmark:true,admission:'unknown'}))).filter(p=>distanceKm(point,p)<=25);
+ return normalizePlaces(Object.values(data?.query?.pages||{}).filter(p=>p.ns===0&&!p.pageprops!?.disambiguation&&!nonPlace.test(p.title||'')&&!nonPlaceDescription.test(p.description||'')&&!(p.categories||[]).some(c=>/\b(?:destroyed|demolished|defunct|former churches|former palaces)\b/i.test(c.title||''))&&(tourist.test(p.title||'')||tourist.test(p.description||'')||(p.categories||[]).some(c=>attractionCategories.test(c.title||'')))).map(p=>({id:'wiki:'+p.pageid,name:clean(p.title),source:'Wikipedia',latitude:p.coordinates?.[0]?.lat,longitude:p.coordinates?.[0]?.lon,website:safeLink(p.fullurl),wikidata:/^Q\d+$/.test(p.pageprops!?.wikibase_item||'')?p.pageprops!.wikibase_item:undefined,summary:clean(p.description),recentViews:recentViews(p),kind:'attraction',landmark:true,admission:'unknown'}))).filter(p=>distanceKm(point,p)<=25);
 }
 export function normalizeNearbyTowns(data: OsmResponse | null | undefined,point: MapPoint,zone: string){
  const rows=(data?.elements||[]).flatMap(e=>{const p=coordinate(e.lat??e.center?.lat,e.lon??e.center?.lon);const name=clean(e.tags?.['name:en']||e.tags?.name);if(!p||!name||!['city','town'].includes(e.tags?.place!))return [];return [{...p,name,zone}];});
@@ -111,7 +111,7 @@ export async function cityGuide(q: Record<string,unknown>,{fetchImpl=fetch,enric
     const data=await overpass(q,fetchImpl);
     const elements=data.elements.filter(e=>{const t=e.tags||{};return !['yes','true','1'].includes(t.disused)&&!['yes','true','1'].includes(t.abandoned)&&!['private','no'].includes(t.access)&&!['closed','permanently_closed'].includes(t.status)&&!Object.keys(t).some(k=>/^(?:demolished|removed):/.test(k));});
     const osm=normalizeOsm({elements:elements.map(e=>({...e,tags:{...e.tags!,name:e.tags!['name:en']||e.tags!.name}}))});
-    rows.push(...osm.filter(p=>distanceKm(point,p)<=18));
+    rows.push(...osm.filter(p=>distanceKm(point,p)<=18).map(p=>({...p,source:'OpenStreetMap'})));
    }catch{}
   }
   if(!rows.length&&!curated.length)throw fail('No verified attractions available right now.');
@@ -129,7 +129,7 @@ export async function cityGuide(q: Record<string,unknown>,{fetchImpl=fetch,enric
      if(p.ns!==0||p.pageprops?.disambiguation||p.missing!==undefined)continue;
      const idx=names.findIndex(n=>{const a=normalized.get(n)||n;return (redirects.get(a)||a)===p.title;});
      if(idx<0||distanceKm(point,{lat:p.coordinates!?.[0]?.lat,lng:p.coordinates!?.[0]?.lon})>25)continue;
-     rows.push({id:'wiki:'+p.pageid,name:curated[idx].name,recentViews:recentViews(p),latitude:p.coordinates![0].lat,longitude:p.coordinates![0].lon,website:safeLink(p.fullurl),wikidata:p.pageprops?.wikibase_item,landmark:true,admission:'unknown',rating:null});
+     rows.push({id:'wiki:'+p.pageid,name:curated[idx].name,source:'Wikipedia',recentViews:recentViews(p),latitude:p.coordinates![0].lat,longitude:p.coordinates![0].lon,website:safeLink(p.fullurl),wikidata:p.pageprops?.wikibase_item,landmark:true,admission:'unknown',rating:null});
     }
    }catch{}
   }

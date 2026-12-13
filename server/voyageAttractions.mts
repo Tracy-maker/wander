@@ -18,7 +18,7 @@ export function parseVoyageListings(markup: unknown,point: MapPoint,title: strin
   if(!name||!p||distanceKm(point,p)>25)continue;
   if(/\b(?:closed permanently|permanently closed|defunct|demolished)\b/i.test(fields.content||''))continue;
   const source='https://en.wikivoyage.org/wiki/'+encodeURIComponent(title.replace(/ /g,'_'));
-  result.push({id:'voyage:'+createHash('sha256').update(title+'|'+name).digest('hex').slice(0,20),name,latitude:p.lat,longitude:p.lng,address:strip(fields.address).slice(0,180),kind:kind==='see'?'attraction':'activity',summary:'',guideUrl:source,website:safeLink(fields.url)||source,wikidata:/^Q\d+$/.test(fields.wikidata||'')?fields.wikidata:undefined,landmark:true,admission:'unknown',rating:null,guideListing:true});
+  result.push({id:'voyage:'+createHash('sha256').update(title+'|'+name).digest('hex').slice(0,20),name,latitude:p.lat,longitude:p.lng,address:strip(fields.address).slice(0,180),kind:kind==='see'?'attraction':'activity',summary:'',source:'Wikivoyage',guideUrl:source,website:safeLink(fields.url)||source,wikidata:/^Q\d+$/.test(fields.wikidata||'')?fields.wikidata:undefined,landmark:true,admission:'unknown',rating:null,guideListing:true});
  }
  return result;
 }

@@ -21,9 +21,10 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
    ]},
    {id:'life-melbourne',destination:'Melbourne',name:'Melbourne break',source:'manual',currency:'AUD',budget:0,startDate:'2025-12-20',days:[{id:'day-three',day:1,items:[]}]},
   ]));
-  const receipt=(id,category,currency,amount,itineraryId)=>({id,name:id,day:'2025-11-15',category,currency,amount,itineraryId});
+  const receipt=(id,category,currency,amount,itineraryId,day='2025-11-15')=>({id,name:id,day,category,currency,amount,itineraryId});
   localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',expenses:[
    receipt('linked-1','Tickets','JPY',200,'life-osaka'),receipt('linked-2','Food','AUD',1234,'life-osaka'),
+   receipt('linked-3','Food','JPY',50,'life-osaka','2025-11-16'),
    receipt('elsewhere','Tickets','JPY',700,'life-melbourne'),receipt('unlinked','Food','JPY',900),
   ]}));
  });
@@ -49,7 +50,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  const dayNote=page.getByRole('textbox',{name:'Day note (optional)'});
  assert.equal(await dayNote.getAttribute('maxlength'),'300');
  await page.getByText('0 / 300 characters',{exact:true}).waitFor();
- const noteText='Really enjoyed the planetarium.';
+ const noteText='Really enjoyed the planetarium. <img src=https://example.invalid/private-note-test>';
  await dayNote.fill(noteText);
  await page.getByText(noteText.length+' / 300 characters',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Save day note'}).click();
@@ -91,7 +92,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await spending.getByText('Linked payments by category',{exact:true}).click();
  const amounts=await spending.innerText();
  assert.match(amounts,/Budget:\s*[^\n]*300 JPY/);
- assert.match(amounts,/Difference before other currencies:\s*[^\n]*100 JPY/);
+ assert.match(amounts,/Difference before other currencies:\s*[^\n]*50 JPY/);
  assert.match(amounts,/not a total trip balance/);
  assert.match(amounts,/Tickets.*200 JPY/s);
  assert.match(amounts,/Food.*12\.34 AUD/s);
@@ -101,7 +102,17 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  assert.match(await yenDays.innerText(),/2025-11-15.*200 JPY/s);
  const audDays=spending.getByRole('region',{name:'Daily payments in AUD'});
  assert.match(await audDays.innerText(),/2025-11-15.*12\.34 AUD/s);
- if(mobile)assert.ok(await spending.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ assert.deepEqual(await yenDays.locator('.ww-report-chart-track>span').evaluateAll(elements=>elements.map(el=>el.style.width)),['100%','25%']);
+ assert.deepEqual(await audDays.locator('.ww-report-chart-track>span').evaluateAll(elements=>elements.map(el=>el.style.width)),['100%']);
+ await report.getByText('Visited places map',{exact:true}).click();
+ const plot=report.getByRole('img',{name:'Schematic map of confirmed visits'});
+ await plot.waitFor();
+ assert.equal(await plot.locator('[data-visit-pin]').count(),1);
+ assert.match(await plot.locator('title').textContent(),/Osaka Science Museum again/);
+ const places=report.getByRole('list',{name:'Places shown on the map'});
+ assert.equal(await places.getByRole('listitem').count(),2);
+ assert.doesNotMatch(await places.innerText(),/Night market/);
+ if(mobile)assert.ok(await report.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  const includeNotes=report.getByRole('checkbox',{name:'Include daily notes in the download'});
  assert.equal(await includeNotes.isChecked(),false);
  const privateDownload=page.waitForEvent('download');
@@ -113,7 +124,28 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  assert.match(noNotes,/Food: .*12\.34 AUD/);
  assert.match(noNotes,/2025-11-15: .*12\.34 AUD/);
  assert.doesNotMatch(noNotes,/700 JPY|900 JPY/);
+ const visualEvent=page.waitForEvent('download');
+ await report.getByRole('button',{name:'Download visual summary'}).click();
+ const visual=await visualEvent;
+ assert.equal(visual.suggestedFilename(),'Osaka-break-summary.html');
+ const html=await readFile(await visual.path(),'utf8');
+ assert.doesNotMatch(html,/Museum day|Really enjoyed the planetarium|<script|Night market/);
+ assert.match(html,/Content-Security-Policy/);
+ const detached=await browser.newPage();
+ let remote=0;
+ detached.on('request',()=>remote++);
+ await detached.setContent(html);
+ await detached.getByRole('img',{name:'Schematic map of confirmed visits'}).waitFor();
+ await detached.getByRole('region',{name:'Daily payments in JPY'}).getByText(/50 JPY/).waitFor();
+ assert.equal(remote,0);
+ await detached.close();
  await includeNotes.check();
+ const notesVisualEvent=page.waitForEvent('download');
+ await report.getByRole('button',{name:'Download visual summary'}).click();
+ const visualWithNotes=await readFile(await (await notesVisualEvent).path(),'utf8');
+ assert.match(visualWithNotes,/Museum day.*Really enjoyed the planetarium/);
+ assert.match(visualWithNotes,/&lt;img src=https:\/\/example\.invalid\/private-note-test&gt;/);
+ assert.doesNotMatch(visualWithNotes,/<img|<script/);
  const pendingDownload=page.waitForEvent('download');
  await report.getByRole('button',{name:'Download trip summary'}).click();
  const download=await pendingDownload;
@@ -138,7 +170,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await page.getByRole('button',{name:'Previous day'}).click();
  await page.getByText('Review this day',{exact:true}).click();
  assert.equal(await page.getByRole('checkbox',{name:'Osaka Science Museum',exact:true}).isChecked(),true);
- await post.getByText('Really enjoyed the planetarium.',{exact:true}).waitFor();
+ await post.getByText(noteText,{exact:true}).waitFor();
  assert.equal(await journal.getByRole('form').count(),0);
  await post.getByRole('button',{name:'Edit note',exact:true}).click();
  assert.equal(await dayTitle.inputValue(),'Museum day');
@@ -148,7 +180,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  assert.equal(await journal.getByRole('form').count(),0);
  await post.getByRole('button',{name:'Edit note',exact:true}).click();
  assert.equal(await dayTitle.inputValue(),'Museum day');
- assert.equal(await page.getByRole('textbox',{name:'Day note (optional)'}).inputValue(),'Really enjoyed the planetarium.');
+ assert.equal(await page.getByRole('textbox',{name:'Day note (optional)'}).inputValue(),noteText);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });
 

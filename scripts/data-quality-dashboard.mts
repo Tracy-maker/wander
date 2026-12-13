@@ -15,8 +15,9 @@ export function renderDataQualityDashboard(input:Input){
  const providerRows=Object.entries(catalogue.bySource).map(([source,count])=>'<li>'+escapeHtml(source)+': '+count+'</li>').join('');
  const serviceRows=operations.services.map(service=>{
   const ok=service.outcomes.ok??0;
+  const observed=service.samples>1?percent(ok/service.samples):'Single observation';
   const outcomes=Object.entries(service.outcomes).map(([outcome,count])=>escapeHtml(outcome)+': '+count).join(', ');
-  return '<tr><th scope="row">'+escapeHtml(service.service)+'</th><td>'+service.samples+'</td><td>'+percent(ok/service.samples)+' <small>('+ok+'/'+service.samples+')</small></td><td>'+milliseconds(service.p50Ms)+'</td><td>'+milliseconds(service.p95Ms)+'</td><td>'+outcomes+'</td></tr>';
+  return '<tr><th scope="row">'+escapeHtml(service.service)+'</th><td>'+service.samples+'</td><td>'+observed+' <small>('+ok+'/'+service.samples+')</small></td><td>'+milliseconds(service.p50Ms)+'</td><td>'+milliseconds(service.p95Ms)+'</td><td>'+outcomes+'</td></tr>';
  }).join('');
  return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,7 +34,7 @@ ${catalogue.totals.records?'<div class="table" role="region" aria-label="Catalog
 ${providerRows?'<h3>Recognized source counts</h3><ul class="sources">'+providerRows+'</ul>':''}</section>
 <section aria-labelledby="operations"><h2 id="operations">Service observations</h2>
 <p class="metric">${operations.accepted} accepted · ${operations.ignored} ignored</p>
-${operations.accepted?'<div class="table" role="region" aria-label="Service metrics table" tabindex="0"><table><caption>Latency includes all accepted observations</caption><thead><tr><th scope="col">Service</th><th scope="col">Samples</th><th scope="col">Recorded OK rate</th><th scope="col">Median</th><th scope="col">95th percentile</th><th scope="col">Outcomes</th></tr></thead><tbody>'+serviceRows+'</tbody></table></div>':'<p>No service measurements were supplied.</p>'}
+${operations.accepted?'<div class="table" role="region" aria-label="Service metrics table" tabindex="0"><table><caption>Latency includes all accepted observations</caption><thead><tr><th scope="col">Service</th><th scope="col">Samples</th><th scope="col">Recorded OK in supplied samples</th><th scope="col">Median</th><th scope="col">95th percentile</th><th scope="col">Outcomes</th></tr></thead><tbody>'+serviceRows+'</tbody></table></div>':'<p>No service measurements were supplied.</p>'}
 <p class="muted">Services without samples are not shown. Pip provider takeover is not measured by this snapshot.</p></section>
 </main></body></html>`;
 }

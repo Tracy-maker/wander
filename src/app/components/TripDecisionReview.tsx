@@ -1,4 +1,5 @@
 import {useEffect,useId,useRef,useState} from 'react';
+import {Link} from 'react-router-dom';
 import type {EditableDay,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {addDays,localDate} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -8,6 +9,8 @@ import {fetchWeather} from '../../utils/travelWeather.mjs';
 import {reviewTripDecisions} from '../../utils/tripDecisions.ts';
 import type {DecisionInput} from '../../utils/tripDecisions.ts';
 import {DAY_FORECAST_TTL_MS,decisionRainForecast,savedDayDecisionInput} from '../../utils/tripDecisionEvidence.ts';
+import type {TimeRepairClock,TimeRepairLife,TimeRepairReview} from '../../utils/tripTimeRepair.ts';
+import TripConflictAction from './TripConflictAction';
 import './trip-decision-review.css';
 
 type Finding=ReturnType<typeof reviewTripDecisions>[number];
@@ -34,8 +37,9 @@ function Evidence({finding}:{finding:Finding}){
  }
 }
 
-export default function TripDecisionReview({plan,day,date,city,expenses}:{
- plan:SavedItinerary;day:EditableDay;date:string;city:EventCity|null;expenses:readonly Expense[]|null;
+export default function TripDecisionReview({plan,day,date,city,expenses,timeRepair,budgetLink}:{
+ plan:SavedItinerary;day:EditableDay;date:string;city:EventCity|null;expenses:readonly Expense[]|null;budgetLink?:string;
+ timeRepair?:{life:TimeRepairLife;getClock:()=>TimeRepairClock;onApply:(review:TimeRepairReview)=>boolean};
 }){
  const forecastHelp=useId();
  const [weather,setWeather]=useState<{evidence:NonNullable<DecisionInput['forecast']>;expires:number}|null>(null);
@@ -91,7 +95,7 @@ export default function TripDecisionReview({plan,day,date,city,expenses}:{
 
  return <details className="ww-trip-inline ww-trip-decision-review">
   <summary>Check this day’s plan</summary>
-  <p className="ww-small">Check the selected day’s times and weather, plus spending across the trip. This review works without Pip, never changes your plan, and does not check travel time or opening hours.</p>
+  <p className="ww-small">Check the selected day’s times and weather, plus spending across the trip. Checking works without Pip and does not change your plan. Any time correction needs a preview and your confirmation.</p>
   {hasOutdoor&&<div className="ww-trip-decision-weather">
    {forecastsAvailable?<><button type="button" className="ww-secondary" onClick={()=>void checkForecast()} disabled={checking||!!input.forecast} aria-describedby={forecastHelp}>{checking?'Checking forecast…':input.forecast?'Forecast checked':'Check destination forecast'}</button>
    <p id={forecastHelp} className="ww-small">Checks public city coordinates, not your device location or itinerary.</p></>:
@@ -102,12 +106,16 @@ export default function TripDecisionReview({plan,day,date,city,expenses}:{
   {expenses===null&&<p className="ww-small">Spending records could not be read, so the budget comparison is unavailable.</p>}
   {!findings.length&&<p className="ww-small">No issue was found in the checks with enough information. Unchecked details may still affect your plans.</p>}
   {findings.length>0&&<ul className="ww-trip-decision-findings" aria-label="Review findings">
-   {findings.map((finding,index)=><li key={finding.code+':'+index}>
+   {findings.map((finding,index)=><li key={JSON.stringify([finding.code,finding.stopIds??index])}>
     <h3>{names[finding.code]} <span className="ww-small">· {statuses[finding.status]}</span></h3>
     {finding.stopIds?.length&&<p><strong>Stops:</strong> {finding.stopIds.map(id=>byId.get(id)).filter(Boolean).join(' · ')}</p>}
     <p>{finding.reason}</p>
     <Evidence finding={finding}/>
     <p><strong>What you can do:</strong> {finding.options.join(' ')}</p>
+    {budgetLink&&(finding.code==='over-budget'||finding.code==='other-currencies'||finding.code==='budget-unknown')&&<Link to={budgetLink}>Open trip budget and spending</Link>}
+    {finding.code==='time-overlap'&&timeRepair&&finding.stopIds?.length===2&&
+     <TripConflictAction plan={plan} life={timeRepair.life} getClock={timeRepair.getClock} onApply={timeRepair.onApply}
+      scope={{dayId:day.id,date,stopIds:[finding.stopIds[0],finding.stopIds[1]]}}/>}
    </li>)}
   </ul>}
  </details>;

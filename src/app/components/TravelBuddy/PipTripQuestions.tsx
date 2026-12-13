@@ -8,6 +8,8 @@ import {CURRENCIES,minorUnits} from '../../../utils/tripPlan.mjs';
 import {coordinate} from '../../../utils/mapData.mjs';
 import {countUsage} from '../../../utils/localUsage';
 import {useTrip} from '../TripContext';
+import PipFillTrip from '../PipFillTrip';
+import {applyTripFill} from '../../../utils/pipFillTrip';
 import './pip-trip-questions.css';
 
 type Step='departure'|'destination'|'start'|'days'|'end'|'budget'|'currency'|'amount'|'favorite'|'review';
@@ -23,6 +25,7 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
  const [code,setCode]=useState(''),[amount,setAmount]=useState(''),[favorite,setFavorite]=useState('');
  const [error,setError]=useState<string | DeviceTripLimitError>(''),[review,setReview]=useState<EditableItinerary|null>(null);
  const questionHeading=useRef<HTMLHeadingElement>(null);
+ const [draftStatus,setDraftStatus]=useState('');
  useEffect(()=>{questionHeading.current?.focus({preventScroll:true});questionHeading.current?.scrollIntoView({block:'nearest'});},[step]);
  const cityMatch=exactDestinationCity(city);
  const currency=code||currencyForCountry(cityMatch?.country||destinationCountry(city))||trip.currency||'USD';
@@ -34,6 +37,7 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
  }
  function go(next:Step){setError('');setStep(next);}
  function prepare(choice:Budget,budget:number,placeId=''){
+  setDraftStatus('');
   try{
    const plan=buildStarterItinerary({destination:city,departureCity,startDate:start,days,currency,budget});
    const place=favorites(choice).find(p=>p.id===placeId);
@@ -101,7 +105,16 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
    <p>{review.startDate}{review.days.length>1?' to '+tripDate(review.startDate,review.days.length-1):''}</p>
    {review.departureCity&&<p>From: {review.departureCity}</p>}
    <p>Budget: {mode==='free'?'Free / no spending planned':mode==='later'?'Decide later':currency+' '+review.budget}</p>
-   {review.days[0].items.length?<p>Day 1: {review.days[0].items[0].title}{review.days.length>1?' · Add more stops in My Trip.':''}</p>:<p>These days are open. You can add stops in My Trip.</p>}
+   {review.days.some(day=>day.items.length>0)?<details><summary>Review proposed stops</summary><ol>{review.days.map(day=><li key={day.id}>Day {day.day}: {day.items.map(stop=>stop.title).join(', ')||'Open'}</li>)}</ol></details>:
+    <p>These days are open. Draft suggestions now, or save and add stops yourself.</p>}
+   {cityMatch?<PipFillTrip plan={{...review,id:'new-pip-draft'}} city={cityMatch} places={destinationSavedPlaces(cityMatch,trip.saved)}
+     notBefore={localDate()} explore={null} dayIndex={0} freeOnly={mode==='free'}
+     onApply={(snapshot,slots)=>{
+      try{setReview({...review,days:applyTripFill({...review,id:'new-pip-draft'},snapshot,slots)});setDraftStatus('Stops added to the draft. Nothing is saved until you choose Save to My Trip.');return true;}
+      catch(e){setError(e instanceof Error?e.message:'The draft changed. Try again.');return false;}
+     }}/>:
+    <p className="ww-small">Pip needs a recognized destination city to suggest nearby stops. You can save open days and confirm a city in My Trip.</p>}
+   {draftStatus&&<p role="status">{draftStatus}</p>}
    <button type="button" onClick={save}>Save to My Trip</button>
   </>}
   {error&&<p role="alert">{typeof error==='string'?error:<>{pipTripLimitMessage(error,{draft:true})} <Link to="/trip#trip-plans" target="_blank" rel="noopener">Manage trips in My Trip (new tab)</Link></>}</p>}

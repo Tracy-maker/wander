@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {rankPlaces,distanceKm,ratingOptions,matchesCuisine,placePhotoCandidates,prioritizePlacePhotos,photoReadyPlaces,dedupeNearbyPlaces} from '../src/utils/discovery.mjs';
 import {EVENT_CITIES,nearbyCity,cityNearPoint,addDays,localDate} from '../src/utils/eventCities.mjs';
-import {collectEvents,liveMusicVenuePhoto,normalizeLiveMusic,normalizeJoino,normalizeTicketFairy,validateEvents,validatePlaces,foodQuery,normalizePhoton,attractionRadiusQuery,radiusCandidates,radiusSamplePoints,combineRadiusResults} from '../server/discovery.mjs';
+import {collectEvents,liveMusicVenuePhoto,normalizeLiveMusic,normalizeJoino,normalizeTicketFairy,normalizeHeadliner,validateEvents,validatePlaces,foodQuery,normalizePhoton,attractionRadiusQuery,radiusCandidates,radiusSamplePoints,combineRadiusResults} from '../server/discovery.mjs';
 import {areaFor,normalizePlaces} from '../src/utils/mapData.mjs';
 const tokyo=EVENT_CITIES.find(c=>c.name==='Tokyo'),range={city:'Tokyo',country:'JP',point:tokyo,zone:tokyo.zone,from:'2026-12-20',to:'2027-01-05'};
 test('default nearby city is geographically close, not a fixed Melbourne city',()=>{assert.equal(nearbyCity(tokyo).name,'Yokohama');assert.equal(cityNearPoint({lat:35.68,lng:139.65}).name,'Tokyo');assert.equal(nearbyCity(EVENT_CITIES.find(c=>c.name==='Berlin')).name,'Potsdam');assert.equal(nearbyCity(EVENT_CITIES.find(c=>c.name==='Rome')).name,'Tivoli');assert.equal(cityNearPoint({lat:0,lng:0}),null);assert.ok(distanceKm(tokyo,nearbyCity(tokyo))<30);assert.equal(addDays('2026-12-20',16),'2027-01-05');assert.equal(localDate('Asia/Tokyo',new Date('2026-12-05T16:00:00Z')),'2026-12-06');});
@@ -63,4 +63,22 @@ test('event quality collapses matching venue and tracking-link duplicates withou
  const differentTicket={...event,id:'other:2',venue:'',url:'https://example.com/ticket?id=12'};
  const nextDate={...event,id:'lml:2',start:'2026-12-13'};
  assert.deepEqual(collectEvents([event,otherFeed,sparseFeed,differentTicket,nextDate]).events.map(e=>e.id),['lml:1','other:2','lml:2']);
+});
+
+test('event venue pins are retained only when actually supplied and valid for this search',()=>{
+ const start='2026-12-24', listing={url:'https://example.com/event',displayName:'Sample event',startDate:start};
+ const result=normalizeTicketFairy({data:{events:[
+  {...listing,venue:{city:'Tokyo',country:'JP',latitude:'35.682',longitude:'139.755',address:'Example street'}},
+  {...listing,url:'https://example.com/no-pin',venue:{city:'Tokyo',country:'JP',latitude:null,longitude:'abc'}},
+  {...listing,venue:{city:'Tokyo',country:'JP',latitude:41.9,longitude:12.5}},
+  {...listing,venue:{city:'Tokyo',country:'IT',latitude:35.682,longitude:139.755}},
+  {...listing,endDate:'2026-12-22',venue:{city:'Tokyo',country:'JP'}},
+  null,
+ ]}},range);
+ assert.equal(result.length,2);
+ assert.deepEqual([result[0].latitude,result[0].longitude,result[0].address],[35.682,139.755,'Example street']);
+ assert.equal(result[1].latitude,undefined);
+ assert.equal(result[1].longitude,undefined);
+ const headliner=normalizeHeadliner({events:[{id:1,title:'Sample concert',starts_on:start,status:'scheduled',url:'https://example.com/another',venue:{name:'Example hall',lat:35.68,lng:139.65,address:'Venue street'}}]},range);
+ assert.deepEqual([headliner[0].latitude,headliner[0].longitude,headliner[0].address],[35.68,139.65,'Venue street']);
 });

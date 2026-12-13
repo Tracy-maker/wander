@@ -10,7 +10,8 @@ import {
 import type {TripLifecycle as Lifecycle} from '../../utils/tripLifecycle.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import {money} from '../../utils/tripPlan.mjs';
-import {mixedTripCurrencyNote,tripReportBalanceLabel,tripReportHasOtherCurrencies,tripReportSpending,tripReportSpendingText,type TripReportSpending} from '../../utils/tripInsights';
+import {mixedTripCurrencyNote,tripReportBalanceLabel,tripReportHasOtherCurrencies,tripReportSpending,tripReportSpendingText,tripReportVisitMap,type TripReportSpending} from '../../utils/tripInsights';
+import {TripReportDailyCharts,VisitedPlacesOverview} from './TripReportVisuals';
 import './tripLifecycle.css';
 
 type Change=(next:(current:Lifecycle)=>Lifecycle,note:string)=>boolean;
@@ -54,18 +55,28 @@ export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen
  const [includeNotes,setIncludeNotes]=useState(false);
  useEffect(()=>setIncludeNotes(false),[plan.id,archived]);
  const spending=archived?tripReportSpending(plan,expenses):null;
+ const mapped=archived?tripReportVisitMap(plan,life):null;
+ const [preparingVisual,setPreparingVisual]=useState(false);
  function apply(action:()=>boolean){if(action())setConfirm(null);}
- function download(){
+ async function download(visual=false){
   try{
-   if(!spending)return;
-   const data=new Blob([buildTripReport(plan.name,plan.destination,life,{includeNotes}),'\n\n',tripReportSpendingText(spending),'\n'],{type:'text/plain;charset=utf-8'});
+   if(!spending||!mapped)return;
+   const reportText=buildTripReport(plan.name,plan.destination,life,{includeNotes})+'\n\n'+tripReportSpendingText(spending)+'\n';
+   let content=reportText;
+   if(visual){
+    setPreparingVisual(true);
+    const {buildVisualTripReportExport}=await import('./visualTripReportExport');
+    content=buildVisualTripReportExport(plan.name,reportText,mapped,spending);
+   }
+   const data=new Blob([content],{type:visual?'text/html;charset=utf-8':'text/plain;charset=utf-8'});
    const url=URL.createObjectURL(data),link=document.createElement('a');
    const slug=plan.name.replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,55);
-   link.href=url;link.download=(slug||'trip')+'-summary.txt';
+   link.href=url;link.download=(slug||'trip')+'-summary.'+(visual?'html':'txt');
    document.body.appendChild(link);link.click();link.remove();
    window.setTimeout(()=>URL.revokeObjectURL(url),1_000);
    setDownloadError('');
   }catch{setDownloadError('Could not download the trip summary. Please try again.');}
+  finally{if(visual)setPreparingVisual(false);}
  }
  return <section className="ww-panel ww-trip-panel ww-trip-lifecycle" aria-label="Trip status">
   <div className="ww-trip-lifecycle-header"><div className="ww-trip-status-label"><h2>Trip status</h2><span className="ww-trip-status-badge">{tripStageName[life.stage]}</span></div>
@@ -93,10 +104,12 @@ export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen
     <h4>Daily notes</h4>
     {life.notes.length>0?<ol className="ww-journal-list">{[...life.notes].sort((a,b)=>b.date.localeCompare(a.date)).map(note=><li key={note.date}><JournalPost note={note}/></li>)}</ol>:<p>No notes recorded.</p>}
    </details>
+   {mapped&&life.visits.length>0&&<details><summary>Visited places map</summary><VisitedPlacesOverview report={mapped}/></details>}
    {spending&&<ArchiveSpending report={spending}/>}
    <label className="ww-report-notes-option"><input type="checkbox" checked={includeNotes} onChange={event=>setIncludeNotes(event.target.checked)}/> Include daily notes in the download</label>
-   <p className="ww-small">The summary is saved as a text file on this device. Nothing is uploaded.</p>
-   <div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={download}>Download trip summary</button>
+   <p className="ww-small">Both summaries are saved on this device. The visual copy is an HTML file that opens offline. Nothing is uploaded.</p>
+   <div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={()=>void download()}>Download trip summary</button>
+    <button type="button" className="ww-secondary" disabled={preparingVisual} onClick={()=>void download(true)}>{preparingVisual?'Preparing visual summary…':'Download visual summary'}</button>
     <Link to={'/trip?plan='+encodeURIComponent(plan.id)+'#trip-budget'}>See linked trip spending</Link></div>
    {downloadError&&<p role="alert">{downloadError}</p>}
   </section>}
@@ -277,11 +290,7 @@ function ArchiveSpending({report}:{report:TripReportSpending}){
    </section>)}
   </details>:<p>No linked payments recorded.</p>}
   {report.currencies.length>0&&<details><summary>Linked payments by date</summary>
-   <p className="ww-small">Only dates with recorded payments are shown. Advance payments use their recorded dates.</p>
-   {report.currencies.map(row=><section key={row.currency} aria-label={'Daily payments in '+row.currency}>
-    <h5>{row.currency}</h5>
-    <dl>{row.days.map(([day,total])=><div key={day}><dt><time dateTime={day}>{day}</time></dt><dd>{amount(total,row.currency)}</dd></div>)}</dl>
-   </section>)}
+   <TripReportDailyCharts spending={report}/>
   </details>}
  </section>;
 }

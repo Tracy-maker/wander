@@ -3,7 +3,7 @@ import {fileURLToPath} from 'node:url';
 import {fromJsonLines} from './operations-report.mts';
 
 const kinds=['place','event'] as const;
-const sources=['OpenStreetMap','Wikidata','Wikipedia','Ticketmaster','Ticket Fairy','Headliner','Live Music Locator','Joino','Tripadvisor','Visit Victoria tourism guide','other'] as const;
+const sources=['OpenStreetMap','Wikidata','Wikipedia','Wikivoyage','Ticketmaster','Ticket Fairy','Headliner','Live Music Locator','Joino','Tripadvisor','Visit Victoria tourism guide','other'] as const;
 type Kind=typeof kinds[number];
 type Source=typeof sources[number];
 type Metrics={records:number;complete:number;invalidCoordinates:number;missingLocation:number;missingOrInvalidTimestamp:number;missingOrUnrecognizedSource:number;missingOrInvalidEndDate:number;expired:number;duplicateRows:number;duplicateAssessable:number};

@@ -3,6 +3,8 @@ import {currencyDecimals} from './tripCurrency.mjs';
 import type {Expense,ExpenseCategory} from './tripPlan.mjs';
 import type {SavedItinerary} from './pipItinerary.mjs';
 import type {TripLifecycle} from './tripLifecycle.mjs';
+import {coordinate} from './mapData.mjs';
+import {exactDestinationCity,isPinOutsideTripCity} from './itineraryDestination.ts';
 
 export function tripHistory(plans:readonly SavedItinerary[],states:ReadonlyMap<string,TripLifecycle>){
  const archived=plans.flatMap(plan=>{
@@ -129,4 +131,25 @@ export function tripReportSpendingText(report:TripReportSpending){
   ]),
   ...(!report.currencies.length?['No linked payments recorded.']:[]),
  ].join('\n');
+}
+
+
+// Visits provide the proof of arrival. Pin only an exact saved stop and place
+// match; a title match, an unchecked itinerary pin or a deleted/replaced stop
+// is not sufficient evidence. The coordinates come from the saved pin, not GPS.
+export function tripReportVisitMap(plan:SavedItinerary,life:TripLifecycle){
+ const stops=new Map(plan.days.flatMap(day=>day.items.map(stop=>[stop.id,stop] as const)));
+ const city=exactDestinationCity(plan.destination);
+ const visits=life.stage==='finished'?[...life.visits].sort((a,b)=>a.date.localeCompare(b.date)):[];
+ const points=visits.flatMap((visit,index)=>{
+  const pin=stops.get(visit.id)?.place;
+  const point=pin&&visit.placeId===pin.id&&!isPinOutsideTripCity(city,pin)?coordinate(pin.latitude,pin.longitude):null;
+  return point?[{...point,id:visit.id,title:visit.title,date:visit.date,n:index+1}]:[];
+ });
+ return {points,unmapped:visits.length-points.length};
+}
+
+export function tripReportDailyBars(days:ReadonlyArray<readonly [string,number]>){
+ const maximum=Math.max(0,...days.map(([,amount])=>amount));
+ return days.map(([date,amount])=>({date,amount,percent:maximum>0?100*amount/maximum:0}));
 }

@@ -21,14 +21,15 @@ import {coordinate} from '../../utils/mapData.mjs';
 import {distanceKm} from '../../utils/discovery.mjs';
 import {publicExploreLink} from '../../utils/pipDestination.mjs';
 import {downloadOfflineTrip} from '../../utils/offlineItinerary.mjs';
-import {finishTrip,readTripLifecycle,removeTripLifecycle,startOrReopenTrip,tripReviewClock} from '../../utils/tripLifecycle.mjs';
+import {finishTrip,readTripLifecycle,readTripLifecycleForWrite,removeTripLifecycle,startOrReopenTrip,tripReviewClock} from '../../utils/tripLifecycle.mjs';
 import {TripDayReview,TripLifecyclePanel,useTripLifecycle} from '../components/TripLifecycle';
-import TripAdjustment,{TripTimeConflicts,verifyTripAdjustment} from '../components/TripAdjustment';
+import TripAdjustment,{destinationClock,TripTimeConflicts,verifyTripAdjustment} from '../components/TripAdjustment';
 import PipDayReplan from '../components/PipDayReplan';
 import TripDecisionReview from '../components/TripDecisionReview';
 import PipFillTrip from '../components/PipFillTrip';
 import PipMascot from '../components/TravelBuddy/PipMascot';
 import PipTripQuestions from '../components/TravelBuddy/PipTripQuestions';
+import {applyTripTimeRepair} from '../../utils/tripTimeRepair';
 import {applyTripFill} from '../../utils/pipFillTrip';
 import {dayReplanSnapshot} from '../../utils/pipDayReplan';
 import './trip-itinerary.css';
@@ -407,7 +408,14 @@ function ItineraryWorkspace({id}: {id: string}){
 
    <TripTimeConflicts items={active.items}/>
    {!preview&&!archived&&(active.items.length>0||showBudget)&&<TripDecisionReview
-    key={JSON.stringify([id,active.id,date,mapCity])} plan={plan} day={active} date={date} city={mapCity} expenses={storageReadError?null:trip.expenses}/>}
+    key={JSON.stringify([id,active.id,date,mapCity])} plan={{...plan,days:withLegacyEventDates(plan,plan.days,events)}} day={datedActive} date={date} city={mapCity} expenses={storageReadError?null:trip.expenses} budgetLink={budgetLink}
+    timeRepair={mapCity?.zone&&lifecycle.life?{
+     life:lifecycle.life,getClock:()=>destinationClock(mapCity.zone!),
+     onApply:review=>changeDays((_,fresh)=>{
+      if(fresh.destination!==plan.destination||review.scope.dayId!==active.id||review.scope.date!==date)throw Error('The destination or day changed. Reopen this trip day before adjusting it.');
+      return applyTripTimeRepair({...fresh,days:withLegacyEventDates(fresh,fresh.days,events)},readTripLifecycleForWrite(fresh.id),destinationClock(mapCity.zone!),review);
+     },'Time change saved.'),
+    }:undefined}/>}
    {!preview&&!archived&&<div className="ww-trip-manual-edit">
     <button type="button" className="ww-secondary" onClick={()=>{
      if(!active.items.length){showEditor({kind:'add'});return;}

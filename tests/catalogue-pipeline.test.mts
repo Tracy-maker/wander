@@ -105,3 +105,27 @@ test('explicit sample export is compatible with the dashboard and drops unexpect
  assert.deepEqual(result.operationsRows,[{service:'Explore',outcome:'unavailable',elapsedMs:0},{service:'Events',outcome:'ok',elapsedMs:0}]);
  assert.doesNotMatch(JSON.stringify(result),/PRIVATE_/);
 });
+
+test('bounded Rome samples distinguish Food from Explore and incomplete event windows',async()=>{
+ const calls:unknown[]=[];
+ const r=await acquirePublicCatalogueSample('rome',{
+  now:()=>new Date('2026-12-13T23:30:00Z'),monotonic:()=>1,
+  places:async q=>{
+   calls.push(q);
+   return {places:[
+    {name:'Nearby sample',source:'OpenStreetMap',latitude:41.9,longitude:12.49},
+    {name:'Out-of-radius sample',source:'OpenStreetMap',latitude:52.52,longitude:13.40},
+    {name:'Location missing',source:'OpenStreetMap',latitude:null,longitude:12.49},
+   ],retrievedAt:'2026-12-13T23:30:00Z'};
+  },
+  events:async q=>{
+   assert.deepEqual([q.city,q.country,q.zone,q.from,q.to],['Rome','IT','Europe/Rome','2026-12-14','2026-12-16']);
+   return {events:[],truncated:true};
+  },
+ },{withFood:true});
+ assert.deepEqual(calls.map((q:any)=>q.type),['attractions','restaurants']);
+ assert.deepEqual(r.summary.measurements.map(m=>[m.service,m.outcome]),[['Explore','available'],['Events','truncated'],['Food','available']]);
+ assert.deepEqual(r.summary.measurements.filter(m=>m.kind==='place').map(m=>[m.coordinatesChecked,m.outsideQueryRadius]),[[2,1],[2,1]]);
+ assert.deepEqual(r.operationsRows.map(m=>[m.service,m.outcome]),[['Explore','ok'],['Events','unverified'],['Food','ok']]);
+ assert.doesNotMatch(JSON.stringify(r.summary),/Nearby sample|41\.9/);
+});

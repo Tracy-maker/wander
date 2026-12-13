@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {availableMonths,insightCurrencies,spendingInsights,tripHistory,tripReportSpending,tripReportSpendingText} from '../src/utils/tripInsights.ts';
+import {availableMonths,insightCurrencies,spendingInsights,tripHistory,tripReportSpending,tripReportSpendingText,tripReportVisitMap,tripReportDailyBars} from '../src/utils/tripInsights.ts';
 import {
  finishTrip,normalizeTripLifecycle,setStopVisited,setTripDayReviewed,startOrReopenTrip,
 } from '../src/utils/tripLifecycle.mjs';
@@ -111,4 +111,36 @@ test('mixed currency reporting never labels the same-currency difference as the 
  assert.doesNotMatch(text,/Remaining|Over budget/);
  const over=tripReportSpendingText(tripReportSpending(plan,[...rows,expense('extra',3000,'AUD',dates[1],'Food','mixed')]));
  assert.match(over,/Over budget in AUD: .*10\.00 AUD/);
+});
+
+
+test('archived visit overview requires a recorded stop with a matching, valid saved pin',()=>{
+ const pin={id:'park-ref',name:'Park',latitude:34.69,longitude:135.49};
+ const stops=[
+  {id:'park',title:'Park',place:pin},
+  {id:'unchecked',title:'Planned park',place:pin},
+  {id:'legacy',title:'Old check-in',place:pin},
+  {id:'changed',title:'Replaced stop',place:{...pin,id:'new-pin'}},
+  {id:'distant',title:'Wrong-city pin',place:{...pin,latitude:-37.8,longitude:144.9}},
+  {id:'invalid',title:'Invalid pin',place:{...pin,latitude:140}},
+ ];
+ const plan={...osaka,days:[{items:stops}]};
+ let trip=startOrReopenTrip(normalizeTripLifecycle(null));
+ for(const stop of stops.filter(s=>s.id!=='unchecked')){
+  trip=setStopVisited(trip,{id:stop.id,title:stop.title,date:dates[0],...stop.id==='legacy'?{}:{placeId:pin.id}},true);
+ }
+ trip=setStopVisited(trip,{id:'removed',title:'Removed stop',date:dates[0],placeId:pin.id},true);
+ assert.deepEqual(tripReportVisitMap(plan,trip),{points:[],unmapped:0});
+ const archived=finishTrip(trip,dates[1],dates,stops.map(s=>s.id));
+ assert.deepEqual(tripReportVisitMap(plan,archived),{points:[{id:'park',title:'Park',date:dates[0],n:1,lat:34.69,lng:135.49}],unmapped:5});
+});
+
+test('daily chart compares within a single original currency and does not invent missing days',()=>{
+ const [yen,aud]=[
+  [['2025-12-30',300],['2026-01-04',75]],
+  [['2026-01-03',5000]],
+ ];
+ assert.deepEqual(tripReportDailyBars(yen),[{date:'2025-12-30',amount:300,percent:100},{date:'2026-01-04',amount:75,percent:25}]);
+ assert.deepEqual(tripReportDailyBars(aud),[{date:'2026-01-03',amount:5000,percent:100}]);
+ assert.deepEqual(tripReportDailyBars([]),[]);
 });

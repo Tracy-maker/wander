@@ -7,3 +7,8 @@
 .ww-trip-decision-findings>li>h3 {font-size:1rem;}
 .ww-trip-decision-findings>li>p {margin-bottom:4px;}
 .ww-trip-decision-findings>li>p:last-child {margin-bottom:0;}
+
+.ww-conflict-action {border-inline-start:2px solid var(--ww-line);margin-top:8px;padding:8px 0 3px 10px;}
+.ww-conflict-action h4 {font-size:.98rem;margin:0 0 5px;}
+.ww-conflict-action .ww-trip-actions {display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;}
+.ww-conflict-action .ww-trip-actions button {min-height:40px;}

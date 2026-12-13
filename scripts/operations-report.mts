@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 
 const outcomes=new Set(['ok','draft_incomplete','timeout','rate_limited','local_rate_limited','unavailable','unverified','failed']);
-const services=new Set(['Pip','Explore','Events','City guide','Location','Health']);
+const services=new Set(['Pip','Explore','Food','Events','City guide','Location','Health']);
 const tokenNames=['input','output','total'] as const;
 type TokenName=typeof tokenNames[number];
 type TokenCounts=Record<TokenName,number>;

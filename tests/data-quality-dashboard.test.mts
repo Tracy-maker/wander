@@ -18,3 +18,10 @@ test('dashboard reports supplied measures and never echoes raw input detail',()=
  assert.match(html,/150 ms/);
  assert.doesNotMatch(html,/PRIVATE_MARKER|144\.96/);
 });
+
+test('a single Food or Events observation is a count, not a service rate',()=>{
+ const html=renderDataQualityDashboard({...base,operations:[{service:'Food',outcome:'ok',elapsedMs:32},{service:'Events',outcome:'unverified',elapsedMs:58}]});
+ assert.match(html,/Food<\/th><td>1<\/td><td>Single observation <small>\(1\/1\)/);
+ assert.match(html,/Events<\/th><td>1<\/td><td>Single observation <small>\(0\/1\)/);
+ assert.doesNotMatch(html,/(100|0)\.0%/);
+});

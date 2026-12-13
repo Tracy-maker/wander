@@ -17,6 +17,7 @@ import './events-calendar.css';
 import type { FormEvent } from 'react';
 import type { EventCity, EventFeed, EventListing } from '../../utils/eventCities.mjs';
 const chooseLocation='Search for a city or use your current location.';
+type CalendarFeed=EventFeed & {range:string;loading:boolean;error:boolean;refreshing?:boolean;retryFailed?:boolean};
 function loadPrefs(){
  try{
   const p=JSON.parse(localStorage.getItem(EVENT_STORAGE)!);
@@ -48,16 +49,42 @@ function EventCard({event,city,date}: {event: EventListing; city: EventCity; dat
    <SavePlace item={item}/>
   </div>
   <div id={detailsId} className="ww-agenda-details" hidden={!detailsOpen}>
+   {detailsOpen&&typeof event.source==='string'&&event.source.trim()&&<p className="ww-small">Listing source: {event.source}</p>}
    {detailsOpen&&<a className="ww-agenda-details-link" href={detailsUrl||eventSearchUrl(city,date,date)} target="_blank" rel="noreferrer" aria-label={detailsUrl?'View event details':'Search for event'}>{detailsUrl?'View the listing':'Look up this event'} <span aria-hidden="true">↗</span></a>}
   </div>
  </article>;
 }
 function TravelCityCalendar({city,initialDate}: {city: EventCity; initialDate?: string}){
  const today=localDate(city.zone);
- const [selected,setSelected]=useState(initialDate||today),[state,setState]=useState<EventFeed & {loading: boolean; error: boolean}>({loading:true,events:[],error:false}),[retry,setRetry]=useState(0),[page,setPage]=useState(0),[admission,setAdmission]=useState('all'),[category,setCategory]=useState('all');
+ const [selected,setSelected]=useState(initialDate||today),[feed,setState]=useState<CalendarFeed>({range:'',loading:true,events:[],error:false}),[retry,setRetry]=useState(0),[page,setPage]=useState(0),[admission,setAdmission]=useState('all'),[category,setCategory]=useState('all');
  const month=selected.slice(0,7),cells=monthCells(month),days=cells.filter((day): day is string => day !== null);
  const first=days[0],last=days.at(-1)!,pageSize=3;
- useEffect(()=>{const controller=new AbortController();const timer=setTimeout(()=>controller.abort('timeout'),25000);setState({loading:true,events:[],error:false});fetchEvents(city,first,last,controller.signal).then(data=>{if(!controller.signal.aborted)setState({loading:false,events:data.events.filter(e=>validDay(e.start)&&e.title),partial:data.partial,stale:data.stale===true,truncated:data.truncated,sources:data.sources||[],retrievedAt:data.retrievedAt,error:false});}).catch(()=>{if(!controller.signal.aborted||controller.signal.reason==='timeout')setState({loading:false,events:[],error:true});}).finally(()=>clearTimeout(timer));return()=>{clearTimeout(timer);controller.abort();};},[city,first,last,retry]);
+ const state:CalendarFeed=feed.range===first?feed:{range:first,loading:true,events:[],error:false};
+ useEffect(()=>{
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort('timeout'),25000);
+  // A retry of a partial month can keep that month's evidence. A new month must never inherit it.
+  const sameSnapshot=(old:CalendarFeed)=>old.range===first && (old.events.length>0||old.partial===true||old.stale===true);
+  setState(old=>sameSnapshot(old)?{...old,refreshing:true,retryFailed:false}:{range:first,loading:true,events:[],error:false});
+  fetchEvents(city,first,last,controller.signal).then(data=>{
+   if(controller.signal.aborted)return;
+   const seen=new Set<string>();
+   const listings=data.events.filter(e=>{
+    if(!e||typeof e.id!=='string'||!e.id.trim()||!validDay(e.start)||typeof e.title!=='string'||!e.title.trim())return false;
+    const end=e.end??e.start,key=JSON.stringify([e.id,e.start,end]);
+    if(!validDay(end)||end<e.start||end<first||e.start>last||seen.has(key))return false;
+    seen.add(key);
+    return true;
+   });
+   const sources=Array.isArray(data.sources)?data.sources.filter(s=>typeof s==='string'&&s.trim()):[];
+   setState({range:first,loading:false,events:listings,partial:data.partial===true||listings.length!==data.events.length,
+    stale:data.stale===true,truncated:data.truncated,sources,retrievedAt:data.retrievedAt,error:false});
+  }).catch(()=>{
+   if(controller.signal.aborted&&controller.signal.reason!=='timeout')return;
+   setState(old=>sameSnapshot(old)?{...old,refreshing:false,retryFailed:true}:{range:first,loading:false,events:[],error:true});
+  }).finally(()=>clearTimeout(timer));
+  return()=>{clearTimeout(timer);controller.abort();};
+ },[city,first,last,retry]);
  const onDay=(day: string)=>state.events.filter(e=>eventOccursOn(e,day));
  const daily=onDay(selected),categories=[...new Set(daily.map(e=>e.category||'Event'))].sort(),filtered=daily.filter(e=>(admission==='all'||e.cost===admission)&&(category==='all'||(e.category||'Event')===category)),pages=Math.max(1,Math.ceil(filtered.length/pageSize)),current=Math.min(page,pages-1);
  const incomplete=Boolean(state.partial||state.stale||state.truncated);
@@ -81,13 +108,17 @@ function TravelCityCalendar({city,initialDate}: {city: EventCity; initialDate?: 
     <div className="ww-month-grid" aria-label="Choose a date">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small className="ww-month-weekday" key={d}>{d}</small>)}{cells.map((d,i)=>d?<button className="ww-month-day" key={d} type="button" aria-label={d+' · '+dayCountLabel(onDay(d).length)} aria-pressed={selected===d} aria-current={d===today?'date':undefined} onClick={()=>choose(d)}><span>{Number(d.slice(-2))}</span>{onDay(d).length>0&&<small>{onDay(d).length}<span className="sr-only"> events</span></small>}</button>:<span key={'blank'+i}/>)}</div>
     </div>
     {(state.sources?.includes('Live Music Locator')||state.sources?.includes('Headliner'))&&<p className="ww-small ww-calendar-credits" aria-label="Event data sources">{state.sources?.includes('Live Music Locator')&&<span>Data courtesy of <a href="https://lml.live/" target="_blank" rel="noreferrer">Live Music Locator</a></span>}{state.sources?.includes('Live Music Locator')&&state.sources?.includes('Headliner')&&<span aria-hidden="true">·</span>}{state.sources?.includes('Headliner')&&<a href="https://headliner.guide/melbourne" target="_blank" rel="noreferrer">Events provided by Headliner.guide</a>}</p>}
-    <p className="ww-month-note">{state.sources?.length?'Checked sources: '+state.sources.map(source=>source==='joino'?'Joino':source).join(', ')+'.':''} {state.retrievedAt&&Number.isFinite(Date.parse(state.retrievedAt))?<time dateTime={state.retrievedAt}>Listings checked {new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:city.zone}).format(new Date(state.retrievedAt))} ({city.zone}). </time>:null}{state.loading?'Finding '+city.name+' events…':state.error?'Listings unavailable.':incomplete&&!state.events.length?'Coverage incomplete. No listings were verified in this check.':state.events.length+(incomplete?' known':'')+' listings this month · Select a date to explore.'}{state.stale?' Live listings are unavailable. Showing previously checked events; confirm details before you go.':state.partial?' Some sources or dates unavailable.':''}{state.truncated?' Results limited.':''}</p>
+    <p className="ww-month-note">{state.sources?.length?'Checked sources: '+state.sources.map(source=>source==='joino'?'Joino':source).join(', ')+'.':''} {state.retrievedAt&&Number.isFinite(Date.parse(state.retrievedAt))?<time dateTime={state.retrievedAt}>Listings checked {new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:city.zone}).format(new Date(state.retrievedAt))} ({city.zone}). </time>:null}{state.loading?'Finding '+city.name+' events…':state.error?'Listings unavailable.':incomplete&&!state.events.length?'Coverage incomplete. No listings were verified in this check.':state.events.length+(incomplete?' known':'')+(state.events.length===1?' listing':' listings')+' this month · Select a date to explore.'}{state.stale?' Live listings are unavailable. Showing previously checked events; confirm details before you go.':state.partial?' Some sources or dates unavailable.':''}{state.truncated?' Results limited.':''}</p>
+    {(state.partial||state.stale)&&!state.error&&<div className="ww-event-refresh">
+     <button type="button" className="ww-secondary" disabled={state.refreshing} onClick={()=>setRetry(v=>v+1)}>{state.refreshing?'Checking listings…':'Retry event listings'}</button>
+     <p className="ww-small" role="status">{state.refreshing?'Keeping this month’s available listings while checking again.':state.retryFailed?'Couldn’t refresh. The last check is still shown.':''}</p>
+    </div>}
     {!(city.name==='Melbourne'&&city.zone==='Australia/Melbourne')&&<a className="ww-month-guide" href={city.name==='Tokyo'&&city.zone==='Asia/Tokyo'?'https://www.gotokyo.org/en/calendar/index.html':eventSearchUrl(city,first,last)} target="_blank" rel="noreferrer">{city.name==='Tokyo'&&city.zone==='Asia/Tokyo'?'Official Tokyo calendar':'Explore more '+city.name+' events'} <span aria-hidden="true">↗</span></a>}
    </div>
    <div className="ww-month-agenda" aria-label="Selected day events">
     <div className="ww-month-agenda-heading"><div><h3>{selected===today?'Today':format(selected,{weekday:'long',day:'numeric',month:'long'})}</h3>{selected===today&&<p className="ww-agenda-date">{format(selected,{weekday:'long',day:'numeric',month:'long'})}</p>}<p className="ww-small" aria-live="polite">{state.loading||state.error?null:incomplete&&!daily.length?'Coverage incomplete':admission==='all'&&category==='all'?`${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`:`Showing ${filtered.length} of ${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`}</p></div><label className="ww-month-admission"><span className="sr-only">Daily admission</span><select aria-label="Daily admission" value={admission} onChange={e=>{setAdmission(e.target.value);setPage(0);}}><option value="all">All events</option><option value="free">Free</option><option value="paid">Paid</option><option value="unknown">Check admission</option></select></label></div>
     {categories.length>1&&<label className="ww-event-filter">Category<select aria-label="Daily event category" value={category} onChange={e=>{setCategory(e.target.value);setPage(0);}}><option value="all">All categories</option>{categories.map(name=><option key={name}>{name}</option>)}</select></label>}
-    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="The selected date stays the same. Try loading the listings again." retryLabel="Retry" onRetry={()=>setRetry(v=>v+1)}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(current*pageSize,(current+1)*pageSize).map(event=><li key={event.id}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul>{pages>1&&<nav className="ww-month-pagination" aria-label="Daily event pages"><button type="button" disabled={current===0} onClick={()=>setPage(current-1)} aria-label="Previous daily events">‹ Prev</button><span aria-live="polite">{current*pageSize+1}–{Math.min((current+1)*pageSize,filtered.length)} of {filtered.length}</span><button type="button" disabled={current+1>=pages} onClick={()=>setPage(current+1)} aria-label="Next daily events">Next ›</button></nav>}</>:<ServiceNotice kind="empty" compact title={incomplete?'No matching listings verified for this date.':admission==='all'?'No listings returned for this date.':'No matching listings returned for this date.'} message="Try another day or explore more local events."/>}
+    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="The selected date stays the same. Try loading the listings again." retryLabel="Retry" onRetry={()=>setRetry(v=>v+1)}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(current*pageSize,(current+1)*pageSize).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul>{pages>1&&<nav className="ww-month-pagination" aria-label="Daily event pages"><button type="button" disabled={current===0} onClick={()=>setPage(current-1)} aria-label="Previous daily events">‹ Prev</button><span aria-live="polite">{current*pageSize+1}–{Math.min((current+1)*pageSize,filtered.length)} of {filtered.length}</span><button type="button" disabled={current+1>=pages} onClick={()=>setPage(current+1)} aria-label="Next daily events">Next ›</button></nav>}</>:<ServiceNotice kind="empty" compact title={incomplete?'No matching listings verified for this date.':admission==='all'?'No listings returned for this date.':'No matching listings returned for this date.'} message="Try another day or explore more local events."/>}
    </div>
   </div>{!state.loading&&(state.error||!state.events.length)&&<TravelCityFallback city={city}/>}
  </section>;

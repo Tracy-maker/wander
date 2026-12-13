@@ -81,3 +81,15 @@
 .ww-report-spending dd{margin:0;font-weight:700}
 .ww-report-spending section+section{margin-top:.45rem}
 .ww-report-notes-option{display:flex;align-items:center;gap:.5rem;min-height:44px;cursor:pointer}
+
+/* All bars compare original-currency values and keep exact text equivalents. */
+.ww-report-chart{min-width:0}
+.ww-trip-lifecycle-report .ww-report-bar-list{list-style:none;margin:0;padding:0}
+.ww-report-bar-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.08rem .5rem;margin:.4rem 0}
+.ww-report-chart-track{grid-column:1/-1;display:block;background:#e0eae0;border-radius:999px;height:.55rem;overflow:hidden}
+.ww-report-chart-track>span{display:block;height:100%;background:#386c59;border-radius:999px}
+.ww-report-visit-map{min-width:0;margin:.45rem 0;padding:.65rem;border:1px solid var(--ww-line);border-radius:10px}
+.ww-report-visit-plot{display:block;width:100%;max-width:480px;margin:.3rem auto;background:#eff6ef;border-radius:10px}
+.ww-report-map-grid{stroke:#d3e1d9;fill:none}.ww-report-map-north{stroke:#315a52;fill:none;stroke-width:1.4}
+.ww-report-map-north-label,.ww-report-map-label{font-size:10px;font-weight:750}.ww-report-map-north-label{fill:#315a52}
+.ww-report-map-pin{fill:#275e55;stroke:white;stroke-width:2}.ww-report-map-label{fill:white}

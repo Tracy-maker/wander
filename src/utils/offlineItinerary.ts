@@ -3,6 +3,7 @@ import type {ItineraryActivity} from './pipItinerary.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
 import {coordinate} from './mapData.mjs';
 import {tripDate,validateEditableItinerary} from './pipItinerary.mjs';
+import {groupStopPositions,projectStopOverview} from './stopOverviewGeometry.ts';
 
 const entities: Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const escape=(value: unknown)=>String(value??'').replace(/[&<>"']/g,char=>entities[char]);
@@ -17,24 +18,11 @@ function stopOverview(items: ItineraryActivity[]) {
    return c?[{...c,n:index+1,title:item.title}]:[];
  });
  if(!points.length)return '';
- const wrap=(lng: number)=>((lng+180)%360+360)%360-180;
- const radians=Math.PI/180;
- const meanLat=points.reduce((total,p)=>total+p.lat,0)/points.length;
- const cos=Math.max(.08,Math.cos(meanLat*radians));
- const coords=points.map(p=>({...p,east:wrap(p.lng-points[0].lng)*cos,north:p.lat}));
- const xs=coords.map(p=>p.east),ys=coords.map(p=>p.north);
- const left=Math.min(...xs),right=Math.max(...xs),bottom=Math.min(...ys),top=Math.max(...ys);
- const scale=Math.min(270/Math.max(.00001,right-left),122/Math.max(.00001,top-bottom));
- const projected=coords.map(p=>({...p,x:(176+(p.east-(left+right)/2)*scale).toFixed(2),y:(96-(p.north-(top+bottom)/2)*scale).toFixed(2)}));
- const groups=new Map<string, typeof projected>();
- for(const p of projected){
-  const k=p.x+'/'+p.y;
-  const peers=groups.get(k)||[];
-  peers.push(p);groups.set(k,peers);
- }
+ const projected=projectStopOverview(points);
+ const groups=groupStopPositions(projected);
  const segments=projected.flatMap((p,i)=>i&&projected[i-1].n===p.n-1?
    ['<line class="stop-path" x1="'+projected[i-1].x+'" y1="'+projected[i-1].y+'" x2="'+p.x+'" y2="'+p.y+'"/>']:[]).join('');
- const dots=Array.from(groups.values()).map(group=>{
+ const dots=groups.map(group=>{
   const {x,y}=group[0],label=group.length<=3?group.map(p=>p.n).join(','):'×'+group.length;
   return '<g><title>'+group.map(p=>p.n+'. '+escape(p.title)).join(' · ')+'</title><circle class="stop-pin" cx="'+x+'" cy="'+y+'" r="12"/><text class="stop-number" x="'+x+'" y="'+y+'" text-anchor="middle" dy=".35em">'+label+'</text></g>';
  }).join('');

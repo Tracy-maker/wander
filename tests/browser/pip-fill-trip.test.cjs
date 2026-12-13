@@ -184,3 +184,115 @@ test('an unreadable trip list is not displayed as a brand-new My Trip and is not
  assert.equal(await page.getByRole('heading',{name:'Plan your first trip'}).count(),0);
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),storage),'{broken-backup');
 });
+
+test('three saved trips keep their own city and stops through failure, retry, cancel, and confirm',async t=>{
+ const {page}=await setup(t,390);
+ await page.addInitScript(({key,startDate})=>{
+  if(localStorage.getItem(key))return;
+  localStorage.setItem(key,JSON.stringify([
+   ['first','Trip One','Melbourne','AUD'],['second','Trip Two','Dalian','CNY'],['third','Trip Three','Tokyo','JPY'],
+  ].map(([id,name,destination,currency])=>({id,name,destination,currency,startDate,budget:0,days:[{items:[]}]}))));
+ },{key:storage,startDate:start});
+ let failDalian=true;
+ const searched=[];
+ await page.route('**/api/discover?*',route=>{
+  const query=new URL(route.request().url()).searchParams,lat=Number(query.get('lat')),lng=Number(query.get('lng'));
+  const city=lat<0?'Melbourne':lat>37?'Dalian':'Tokyo';
+  searched.push(city);
+  if(city==='Dalian'&&failDalian)return route.fulfill({status:503,json:{message:'offline'}});
+  return route.fulfill({json:{places:[{id:city+query.get('type'),name:city+' example '+query.get('type'),latitude:lat,longitude:lng,source:'Synthetic acceptance catalogue',kind:'park'}]}});
+ });
+ await page.goto(base+'/trip#trip-plans');
+ const plansList=page.getByRole('region',{name:'Saved itineraries',exact:true});
+ await plansList.getByRole('link',{name:/Trip One/}).tap();
+ const unchanged=await plans(page);
+ const button=page.getByRole('button',{name:'Draft with Pip',exact:true});
+ const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+ await button.tap();await dialog.getByText('MY TRIP · Melbourne',{exact:true}).waitFor();
+ await dialog.getByRole('button',{name:'Close Pip draft'}).tap();
+ await page.getByRole('button',{name:'Trip Two',exact:true}).tap();
+ await button.tap();await dialog.getByText('MY TRIP · Dalian',{exact:true}).waitFor();
+ await dialog.getByRole('button',{name:'Make a draft'}).tap();
+ await dialog.getByRole('alert').filter({hasText:'Place listings are unavailable'}).waitFor();
+ assert.deepEqual(await plans(page),unchanged);
+ failDalian=false;
+ await dialog.getByRole('button',{name:'Try again',exact:true}).tap();
+ await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
+ await dialog.getByRole('button',{name:'Close Pip draft'}).tap();
+ assert.deepEqual(await plans(page),unchanged);
+ await button.tap();await dialog.getByRole('button',{name:'Make a draft'}).tap();
+ await dialog.getByRole('button',{name:/Add [0-9]+ selected/}).tap();
+ await dialog.waitFor({state:'hidden'});
+ const saved=await plans(page);
+ assert.ok(saved.find(p=>p.id==='second').days[0].items.some(stop=>stop.title.includes('Dalian')));
+ assert.deepEqual(saved.filter(p=>p.id!=='second'),unchanged.filter(p=>p.id!=='second'));
+ await page.getByRole('button',{name:'Trip Three',exact:true}).tap();
+ await button.tap();await dialog.getByText('MY TRIP · Tokyo',{exact:true}).waitFor();
+ await dialog.getByRole('button',{name:'Make a draft'}).tap();
+ await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
+ assert.ok(await dialog.getByText('Tokyo example attractions',{exact:true}).count()>0);
+ assert.ok(searched.includes('Tokyo')&&searched.includes('Dalian'));
+ assert.deepEqual(await plans(page),saved);
+});
+
+test('new-trip Pip questions preview actual places; cancel saves nothing and confirm saves one trip',async t=>{
+ const {page}=await setup(t,390);
+ const wizard=page.getByRole('region',{name:'Plan a trip with Pip'});
+ async function prepare(){
+  await page.goto(base+'/trip#trip-plans');
+  await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).tap();
+  await wizard.getByRole('button',{name:'Skip departure'}).tap();
+  await wizard.getByLabel('Destination',{exact:true}).fill('Dalian');
+  await wizard.getByRole('button',{name:'Next',exact:true}).tap();
+  await wizard.getByLabel('Start date',{exact:true}).fill(start);
+  await wizard.getByRole('button',{name:'Next',exact:true}).tap();
+  await wizard.getByRole('button',{name:'2 days',exact:true}).tap();
+  await wizard.getByRole('button',{name:'Decide later',exact:true}).tap();
+  await wizard.getByRole('button',{name:'Draft with Pip',exact:true}).tap();
+  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+  await dialog.getByRole('button',{name:'Make a draft'}).tap();
+  await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
+  await dialog.getByRole('button',{name:/Add [0-9]+ selected/}).tap();
+  await wizard.getByRole('status').filter({hasText:'Stops added to the draft.'}).waitFor();
+  assert.deepEqual(await plans(page),[]);
+ }
+ await prepare();
+ await wizard.getByRole('button',{name:'Cancel trip planning',exact:true}).tap();
+ assert.deepEqual(await plans(page),[]);
+ await prepare();
+ await wizard.getByRole('button',{name:'Save to My Trip',exact:true}).tap();
+ await page.waitForURL('**/trip/pip/*');
+ const [saved,...others]=await plans(page);
+ assert.deepEqual(others,[]);
+ assert.equal(saved.destination,'Dalian');
+ assert.equal(saved.days.length,2);
+ assert.ok(saved.days.every(day=>day.items.some(stop=>stop.title.includes('Dalian'))));
+});
+
+test('the My Trip planning button responds even while Pip is waiting for a chat reply',async t=>{
+ const {page}=await setup(t,390);
+ let release;
+ const wait=new Promise(resolve=>{release=resolve;});
+ t.after(()=>release());
+ await page.route('**/api/travel-agent',async route=>{
+  await wait;
+  try{await route.fulfill({json:{answer:'Stale test response must not interrupt planning.'}});}catch{/* request was cancelled */}
+ });
+ await page.goto(base+'/trip#trip-plans');
+ await page.getByRole('button',{name:'Ask Pip',exact:true}).tap();
+ const panel=page.getByRole('complementary',{name:'Pip travel assistant'});
+ const question='Tell me a fun fact about steam locomotives.';
+ await panel.getByLabel('Ask Pip',{exact:true}).fill(question);
+ const pending=page.waitForRequest(req=>new URL(req.url()).pathname==='/api/travel-agent',{timeout:4000});
+ await panel.getByRole('button',{name:'Send',exact:true}).tap();
+ await pending;
+ await panel.getByText(/Generating/).waitFor();
+ await panel.getByRole('button',{name:'Minimise Pip'}).tap();
+ await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).tap();
+ await panel.getByRole('region',{name:'Plan a trip with Pip'}).waitFor();
+ await panel.getByText(/paused the earlier reply/).waitFor();
+ assert.equal(await panel.getByLabel('Ask Pip',{exact:true}).inputValue(),question);
+ release();
+ assert.deepEqual(await plans(page),[]);
+ assert.equal(await panel.getByText('Stale test response must not interrupt planning.').count(),0);
+});
