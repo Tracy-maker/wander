@@ -24,7 +24,7 @@ type FoundEvent = {
  address?: string; latitude?: number; longitude?: number; venueWebsite?: string | null; venuePhoto?: ReturnType<typeof liveMusicVenuePhoto>;
 };
 type EventBatch = {events: FoundEvent[]; partial: boolean};
-type EventsResult = EventBatch & {total: number; truncated: boolean; sources: string[]; sourceCounts: Record<string,number>; retrievedAt: string; stale?: boolean};
+type EventsResult = EventBatch & {total: number; truncated: boolean; sources: string[]; sourceCounts: Record<string,number>; retrievedAt: string; stale?: boolean; coverage?: 'single-source'};
 type EventVenue = {name?: string; address?: string; city?: string; country?: string; latitude?: unknown; longitude?: unknown; lat?: unknown; lng?: unknown; website?: string};
 type JoinoRow = {id?: unknown; start_date?: unknown; end_date?: unknown; joino_url_en?: unknown; official_url?: unknown; source_url?: unknown; title?: string; translations?: {en?: {title?: string; location_name?: string}}; event_dates?: unknown[]; caution?: unknown; has_source_link?: unknown; schedule_certainty?: string; location_name?: string; address?: string; category?: string; is_free?: boolean; price?: unknown; image_url?: unknown; image_source_type?: string; source_platform?: string};
 type FairyRow = {venue?: EventVenue; startDate?: unknown; endDate?: unknown; url?: unknown; displayName?: string; startingPrice?: {amount?: unknown; currency?: string}; image?: {url?: string} | string; imageUrl?: string};
@@ -302,5 +302,5 @@ export async function discoverEvents(q: Query): Promise<EventsResult> {const r=v
  const rows=settled.flatMap(x=>x.status==='fulfilled'?(Array.isArray(x.value)?x.value:x.value.events):[]);
  const result=collectEvents(rows);
  const sourceCounts: Record<string,number>={};for(const e of result.events)sourceCounts[e.source]=(sourceCounts[e.source]||0)+1;
- return {...result,sources,sourceCounts,retrievedAt:new Date().toISOString(),partial:sources.length!==jobs.length||settled.some(x=>x.status==='fulfilled'&&!Array.isArray(x.value)&&x.value.partial===true)};
+ return {...result,sources,sourceCounts,retrievedAt:new Date().toISOString(),...(jobs.length===1?{coverage:'single-source' as const}:{}),partial:sources.length!==jobs.length||settled.some(x=>x.status==='fulfilled'&&!Array.isArray(x.value)&&x.value.partial===true)};
  });}

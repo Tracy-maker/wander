@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {rankPlaces,distanceKm,ratingOptions,matchesCuisine,placePhotoCandidates,prioritizePlacePhotos,photoReadyPlaces,dedupeNearbyPlaces} from '../src/utils/discovery.mjs';
 import {EVENT_CITIES,nearbyCity,cityNearPoint,addDays,localDate} from '../src/utils/eventCities.mjs';
-import {collectEvents,liveMusicVenuePhoto,normalizeLiveMusic,normalizeJoino,normalizeTicketFairy,normalizeHeadliner,validateEvents,validatePlaces,foodQuery,normalizePhoton,attractionRadiusQuery,radiusCandidates,radiusSamplePoints,combineRadiusResults} from '../server/discovery.mjs';
+import {discoverEvents,collectEvents,liveMusicVenuePhoto,normalizeLiveMusic,normalizeJoino,normalizeTicketFairy,normalizeHeadliner,validateEvents,validatePlaces,foodQuery,normalizePhoton,attractionRadiusQuery,radiusCandidates,radiusSamplePoints,combineRadiusResults} from '../server/discovery.mjs';
 import {areaFor,normalizePlaces} from '../src/utils/mapData.mjs';
 const tokyo=EVENT_CITIES.find(c=>c.name==='Tokyo'),range={city:'Tokyo',country:'JP',point:tokyo,zone:tokyo.zone,from:'2026-12-20',to:'2027-01-05'};
 test('default nearby city is geographically close, not a fixed Melbourne city',()=>{assert.equal(nearbyCity(tokyo).name,'Yokohama');assert.equal(cityNearPoint({lat:35.68,lng:139.65}).name,'Tokyo');assert.equal(nearbyCity(EVENT_CITIES.find(c=>c.name==='Berlin')).name,'Potsdam');assert.equal(nearbyCity(EVENT_CITIES.find(c=>c.name==='Rome')).name,'Tivoli');assert.equal(cityNearPoint({lat:0,lng:0}),null);assert.ok(distanceKm(tokyo,nearbyCity(tokyo))<30);assert.equal(addDays('2026-12-20',16),'2027-01-05');assert.equal(localDate('Asia/Tokyo',new Date('2026-12-05T16:00:00Z')),'2026-12-06');});
@@ -81,4 +81,25 @@ test('event venue pins are retained only when actually supplied and valid for th
  assert.equal(result[1].longitude,undefined);
  const headliner=normalizeHeadliner({events:[{id:1,title:'Sample concert',starts_on:start,status:'scheduled',url:'https://example.com/another',venue:{name:'Example hall',lat:35.68,lng:139.65,address:'Venue street'}}]},range);
  assert.deepEqual([headliner[0].latitude,headliner[0].longitude,headliner[0].address],[35.68,139.65,'Venue street']);
+});
+
+
+test('Rome empty upstream response is successful but explicitly single-source',async t=>{
+ const key=process.env.TICKETMASTER_API_KEY;
+ delete process.env.TICKETMASTER_API_KEY;
+ t.after(()=>{if(key!==undefined)process.env.TICKETMASTER_API_KEY=key;});
+ const requests=[];
+ t.mock.method(globalThis,'fetch',async input=>{
+  const url=new URL(input);
+  requests.push(url);
+  return Response.json({data:{events:[],pagination:{}}});
+ });
+ const result=await discoverEvents({city:'Rome',country:'IT',zone:'Europe/Rome',lat:41.9028,lng:12.4964,from:'2026-12-13',to:'2026-12-15'});
+ assert.equal(requests.length,1);
+ assert.equal(requests[0].hostname,'www.ticketfairy.com');
+ assert.equal(requests[0].searchParams.get('country'),'IT');
+ assert.deepEqual(result.sources,['Ticket Fairy']);
+ assert.deepEqual(result.events,[]);
+ assert.equal(result.partial,false);
+ assert.equal(result.coverage,'single-source');
 });

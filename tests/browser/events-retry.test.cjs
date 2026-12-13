@@ -71,3 +71,24 @@ for(const engine of (process.env.P2_BROWSER_ENGINES||'chromium').split(',')){
   assert.equal(await list.getByRole('button',{name:'Retry event listings',exact:true}).isVisible(),true);
  });
 }
+
+test('Rome shows the official calendar when its one successful event feed returns no listings',async t=>{
+ const browser=await browsers.chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:820}});
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!==base)return route.abort();
+  if(url.pathname==='/api/events')return route.fulfill({json:{events:[],sources:['Ticket Fairy'],coverage:'single-source',partial:false}});
+  if(url.pathname==='/api/city-guide')return route.fulfill({json:{cities:[],places:[]}});
+  return route.continue();
+ });
+ await page.goto(base+'/events');
+ const search=page.getByRole('textbox',{name:'Find event city'});
+ await search.fill('Rome');
+ await page.getByRole('button',{name:'Find city'}).click();
+ await page.getByRole('button',{name:'Set travel city'}).first().click();
+ const col=calendar(page);
+ await col.getByText('No listings from the one connected source. This does not mean the city has no events.',{exact:false}).waitFor();
+ assert.equal(await col.getByRole('link',{name:'Official Rome events calendar'}).getAttribute('href'),'https://turismoroma.it/it/romalive');
+ assert.equal(await col.getByText(/0 listings this month|^0 events$/).count(),0);
+});

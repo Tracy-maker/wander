@@ -10,7 +10,7 @@ export interface EventListing {
  venue?: string; address?: string; price?: string; latitude?: number; longitude?: number;
  url?: string; venueWebsite?: string; caution?: string; listedDates?: string[]; source?: string;
 }
-export interface EventFeed {events: EventListing[]; partial?: boolean; stale?: boolean; truncated?: boolean; sources?: string[]; retrievedAt?: string}
+export interface EventFeed {events: EventListing[]; partial?: boolean; stale?: boolean; truncated?: boolean; sources?: string[]; retrievedAt?: string; coverage?: 'single-source'}
 export interface GuidePlace {
  id: string; name: string; address?: string; kind?: string; admission?: string; source?: string; latitude?: number; longitude?: number;
  website?: string | null; officialWebsite?: string; guideUrl?: string; description?: string; summary?: string; recentViews?: number | null;

@@ -17,3 +17,9 @@ The JSON response is aggregate only. It uses a closed list for source labels and
 The dashboard does not turn a single successful or unsuccessful observation into a percentage. A retry from Events rechecks the same date range and can reuse the short server cache; available same-month listings stay visible during the request, while switching cities or months does not reuse them.
 
 There is no ongoing collection, historical archive, public operator dashboard, new provider, or paid service in this increment.
+
+## Rome single-source finding (13–15 December 2026)
+
+The same unauthenticated Ticket Fairy request used by the probe was reissued and returned a valid raw `data.events: []` before any WanderWhiz filtering. This is vendor coverage, not evidence that Rome had no events, and not a provider outage. The [official Roma Live calendar](https://turismoroma.it/it/romalive) separately lists public events in the sampled dates. For example, the [14–16 December calendar](https://turismoroma.it/it/daybydayall?field_periodo_08_value2%5Bvalue%5D%5Bdate%5D=12%2F14%2F2026&field_periodo_08_value%5Bvalue%5D%5Bdate%5D=12%2F16%2F2026&field_tipo_evento_tid=All) lists Herbie Hancock on 14 December.
+
+The Events response now marks queries with just one configured source as single-source coverage, independent of whether that source was reachable. A successful empty feed no longer implies a city-wide count. Rome links to its real official calendar directly, including if the API is unreachable. The calendar is a link, not a newly connected feed: no event records were scraped, fabricated or imported. Ticketmaster is optional and was not part of the anonymous reproduction.
