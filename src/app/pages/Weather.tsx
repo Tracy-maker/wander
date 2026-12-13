@@ -102,6 +102,8 @@ export default function Weather(){
  {tripDate&&<section className="ww-panel ww-forecast" aria-label="Trip-day forecast">
   <h2>{locationTitle||'Trip destination'} · {dateLabel}</h2>
   {tripReturn&&<p><Link className="underline" to={tripReturn}>Back to this trip day</Link></p>}
+  {!busy&&!error&&tripReturn&&tripDay?.rain!=null&&tripDay.rain>=40&&
+   <p><Link className="underline" to={tripReturn+'&review=weather'}>Review alternatives for this trip day</Link></p>}
   {busy||(!weather&&!error)?<p role="status">Checking the forecast for this trip day…</p>:
    error?<p>The forecast is temporarily unavailable. You can still open the trip day.</p>:
    tripDay?<><p>{describeWeather(tripDay.code).label} · High {value(tripDay.high,'°C')} · Low {value(tripDay.low,'°C')} · Rain {value(tripDay.rain,'%')}</p>{tripAdvice.length>0&&<ul>{tripAdvice.map(tip=><li key={tip}>{tip}</li>)}</ul>}</>:

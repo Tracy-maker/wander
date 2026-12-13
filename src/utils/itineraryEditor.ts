@@ -1,5 +1,6 @@
-import {MAX_DAY_STOPS,MAX_TRIP_DAYS,MAX_TRIP_STOPS,newItineraryItemId} from './pipItinerary.mjs';
-import type {EditableDay,EditableActivity,ItineraryActivity} from './pipItinerary.mjs';
+import {MAX_DAY_STOPS,MAX_TRIP_DAYS,MAX_TRIP_STOPS,newItineraryItemId,tripDate,validDate} from './pipItinerary.mjs';
+import {coordinate} from './mapData.mjs';
+import type {ConfirmedPlace,EditableDay,EditableActivity,ItineraryActivity,SavedItinerary} from './pipItinerary.mjs';
 
 function findDay(days: EditableDay[],id: string){
  const index=days.findIndex(d=>d.id===id);
@@ -67,4 +68,62 @@ export function reorderTripStop(days: EditableDay[],dayId: string,stopId: string
  if(destination===from)return days;
  remaining.splice(destination,0,items[from]);
  return days.map((day,index)=>index===dayIndex?{...day,items:remaining}:day);
+}
+
+
+type TimeSlot = {from:number; until:number};
+// Use only exact same-day, 24-hour times. "Morning", blank, ambiguous, and
+// overnight labels are deliberately not converted into times or durations.
+function dayTimeSlot(value:string):TimeSlot|null {
+ const match=/^(\d{1,2}):([0-5]\d)(?:\s*(?:-|–|—|to)\s*(\d{1,2}):([0-5]\d))?$/i.exec(value.trim());
+ if(!match||Number(match[1])>23||(match[3]!==undefined&&Number(match[3])>23))return null;
+ const from=Number(match[1])*60+Number(match[2]);
+ const until=match[3]===undefined?from:Number(match[3])*60+Number(match[4]);
+ return (match[3]!==undefined&&until<=from)?null:{from,until};
+}
+const slotsOverlap=(a:TimeSlot,b:TimeSlot)=>a.from===b.from||(a.from<b.from?b.from<a.until:a.from<b.until);
+
+export function reviewDayTimeConflicts(items:readonly Pick<EditableActivity,'id'|'time'>[]){
+ const recognised=items.flatMap(item=>{const slot=dayTimeSlot(item.time);return slot?[{id:item.id,slot}]:[];});
+ const conflicts:{first:string;second:string}[]=[];
+ recognised.forEach(({id,slot},i)=>{
+  for(const next of recognised.slice(i+1)){
+   if(slotsOverlap(slot,next.slot))conflicts.push({first:id,second:next.id});
+  }
+ });
+ const checkable=new Set(recognised.map(({id})=>id));
+ return {conflicts,uncheckable:items.filter(item=>!checkable.has(item.id)).map(item=>item.id)};
+}
+
+type ReplacementScope = {dayId:string; date:string; stopId:string};
+type ReviewClock = {date:string; minute:number};
+type ReplacementCandidate = {id:string; title:string; category:string; place:ConfirmedPlace};
+type StopDiffLifecycle = {stage:'planning'|'traveling'|'finished'; visits:readonly {id:string}[]};
+
+// Only produce a reviewable replacement, never a write. The caller must supply
+// a provider-verified, user-selected candidate and the destination's local clock.
+// "Indoor", opening hours, price, weather and travel time are not inferred here.
+export function reviewRemainingStopReplacement(plan:Pick<SavedItinerary,'id'|'destination'|'startDate'|'days'>,
+ life:StopDiffLifecycle, scope:ReplacementScope, clock:ReviewClock, candidate:ReplacementCandidate){
+ if(life.stage!=='traveling')throw Error('Only a trip in progress can be adjusted.');
+ const index=findDay(plan.days,scope.dayId),day=plan.days[index];
+ if(!validDate(scope.date)||scope.date!==tripDate(plan.startDate,index)||clock.date!==scope.date||
+    !Number.isInteger(clock.minute)||clock.minute<0||clock.minute>=1440)throw Error('Check the selected day and destination time.');
+ const itemIndex=findStop(day.items,scope.stopId),before=day.items[itemIndex],slot=dayTimeSlot(before.time);
+ if(life.visits.some(visit=>visit.id===before.id)||!slot||slot.from<=clock.minute)throw Error('Choose an unvisited stop with a confirmed later time.');
+ const {place}=candidate,point=coordinate(place.latitude,place.longitude);
+ if(!candidate.title.trim()||!place.name.trim()||!place.id.trim()||!point||
+    !/^[A-Za-z0-9:_-]{1,64}$/.test(candidate.id)||plan.days.some(d=>d.items.some(item=>item.id===candidate.id))||
+    life.visits.some(visit=>visit.id===candidate.id))throw Error('Choose a verified replacement with a new stop ID.');
+ if(day.items.some(item=>item.place?.id===place.id))throw Error('That place is already planned on this day.');
+ const after:EditableActivity={id:candidate.id,title:candidate.title.trim().slice(0,180),category:candidate.category.trim().slice(0,40)||'Activity',
+  time:before.time,estimate:null,place:{id:place.id,name:place.name,latitude:point.lat,longitude:point.lng}};
+ const review=reviewDayTimeConflicts(day.items.map((item,i)=>i===itemIndex?after:item));
+ const dst={...before,...(before.place?{place:{...before.place}}:{})};
+ // Recompute and compare this exact signature immediately before confirmation,
+ // supplying fresh trip + lifecycle + clock. Different days are not changed.
+ const signature=JSON.stringify([plan.id,plan.destination,scope.date,day.id,day.items,
+  life.visits.filter(visit=>day.items.some(item=>item.id===visit.id)).map(visit=>visit.id).sort(),after]);
+ return {tripId:plan.id,dayId:day.id,date:scope.date,before:dst,after,signature,
+  conflicts:review.conflicts.filter(pair=>pair.first===after.id||pair.second===after.id),uncheckable:review.uncheckable};
 }

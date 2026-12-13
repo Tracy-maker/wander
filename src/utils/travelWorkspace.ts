@@ -1,7 +1,7 @@
 import {DEVICE_TRIP_LIMIT,itineraryKey} from './pipItinerary.mjs';
 import {CURRENCIES,emptyTrip,sanitizeTrip,STORAGE,validDay} from './tripPlan.mjs';
 import {lifecycleKeyPrefix} from './tripLifecycle.mjs';
-import {encodeDeviceBackup,parseDeviceBackup} from './deviceBackup.mjs';
+import {encodeDeviceBackup,parseDeviceBackup,readDeviceBackup} from './deviceBackup.mjs';
 import type {DeviceBackup} from './deviceBackup.mjs';
 
 export const WORKSPACE_SCHEMA=1;
@@ -90,7 +90,8 @@ export function backupFromWorkspace(rows:WorkspaceRow[],deviceLedger?:unknown):D
  trips.sort((a,b)=>String((b as {createdAt?:string}).createdAt??'').localeCompare(String((a as {createdAt?:string}).createdAt??'')));
  entries[itineraryKey]=JSON.stringify(trips);
  entries[STORAGE]=JSON.stringify(state);
- const decoded=parseDeviceBackup(encodeDeviceBackup({schema:1,entries}));
+ let decoded:DeviceBackup;
+ try{decoded=parseDeviceBackup(encodeDeviceBackup({schema:1,entries}));}catch{throw denied();}
  if(!sameWorkspace(safe,workspaceFromBackup(decoded)))throw denied();
  return decoded;
 }

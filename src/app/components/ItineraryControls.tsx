@@ -143,8 +143,9 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
  </form>;
 }
 
-export function MoveStopsForm({options,wholeDay,onMove,onCancel}: {
+export function MoveStopsForm({options,wholeDay,limitedByEventDates=false,onMove,onCancel}: {
  options: {id: string; label: string}[];
+ limitedByEventDates?:boolean;
  wholeDay: boolean;
  onMove: (id: string)=>void;
  onCancel: ()=>void;
@@ -157,11 +158,12 @@ export function MoveStopsForm({options,wholeDay,onMove,onCancel}: {
   if(target)onMove(target);
  }}>
   <h3>{wholeDay?'Move all stops':'Move stop'}</h3>
-  <label>Move to <select aria-label="Move to" ref={selector} name="target" defaultValue="" required><option value="" disabled>Choose a day</option>
+  <label>Move to <select aria-label="Move to" ref={selector} name="target" defaultValue="" required disabled={!options.length}><option value="" disabled>Choose a day</option>
    {options.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}
   </select></label>
+  {limitedByEventDates&&<p className="ww-small">{options.length?'Only dates when every selected event is listed are available.':'None of the other trip days match the selected event dates. No stops were moved.'}</p>}
   <p className="ww-small">Existing stops on the destination day stay in place. Moved stops go after them.</p>
-  <div className="ww-trip-actions"><button type="submit">Confirm move</button><button type="button" className="ww-secondary" onClick={onCancel}>Cancel</button></div>
+  <div className="ww-trip-actions"><button type="submit" disabled={!options.length}>Confirm move</button><button type="button" className="ww-secondary" onClick={onCancel}>Cancel</button></div>
  </form>;
 }
 

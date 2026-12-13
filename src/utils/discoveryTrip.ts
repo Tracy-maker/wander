@@ -2,11 +2,12 @@ import {distanceKm} from './discovery.mjs';
 import {exactDestinationCity} from './itineraryDestination.mjs';
 import {addTripStop} from './itineraryEditor.mjs';
 import {readTripLifecycle} from './tripLifecycle.mjs';
-import {tripDate,updateItinerary,validDate} from './pipItinerary.mjs';
+import {scheduledEvent,tripDate,updateItinerary,validDate} from './pipItinerary.mjs';
 import {coordinate} from './mapData.mjs';
 import {publicDestinationLink} from './pipDestination.mjs';
 import type {EventCity} from './eventCities.mjs';
 import type {SavedItinerary} from './pipItinerary.mjs';
+import {canPlan} from './tripPlan.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
 
 export type DiscoveryTripLocation = Pick<EventCity,'name'|'lat'|'lng'> & {country?: string};
@@ -33,7 +34,7 @@ function containsItem(day:SavedItinerary['days'][number],item:SavedPlace){
    distanceKm({lat:stop.place.latitude,lng:stop.place.longitude},item)<=0.05)));
 }
 export function discoveryTripDays(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string):DiscoveryTripDay[]{
- if(item.kind==='event'&&(!validDate(eventDate)||!item.start||eventDate<item.start||eventDate>(item.end||item.start)))return [];
+ if(item.kind==='event'&&(!validDate(eventDate)||!canPlan(item,eventDate)))return [];
  return plans.flatMap(plan=>matchesLocation(plan,item,location)?plan.days.flatMap((day,index)=>{
   const date=tripDate(plan.startDate,index);
   return (item.kind!=='event'||date===eventDate)&&!containsItem(day,item)?
@@ -46,9 +47,9 @@ export function addDiscoveryTripStop(storage:Pick<Storage,'getItem'|'setItem'>,s
  return updateItinerary(storage,selection.tripId,current=>{
   const fresh=discoveryTripDays([current],item,location,eventDate).some(row=>row.dayId===selection.dayId&&row.date===selection.date);
   if(!fresh)throw Error('This trip day is no longer available for that place. Close this window and try again.');
-  const spot=coordinate(item.latitude,item.longitude);
+  const spot=coordinate(item.latitude,item.longitude),eventListing=item.kind==='event'?scheduledEvent(item):undefined;
   return {days:addTripStop(current.days,selection.dayId,{title:item.name,time:'',category:item.kind==='event'?'Event':item.kind==='food'?'Food':'Sightseeing',
-   estimate:null,...(spot?{place:{id:item.id,name:item.name,latitude:spot.lat,longitude:spot.lng}}:{})})};
+   estimate:null,...(eventListing?{eventListing}:{}),...(spot?{place:{id:item.id,name:item.name,latitude:spot.lat,longitude:spot.lng}}:{})})};
  });
 }
 

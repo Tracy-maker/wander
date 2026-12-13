@@ -10,7 +10,7 @@ import {EVENT_STORAGE,fetchLocalEventCity,normalizeEventCity,searchEventCities,l
 import {FiInfo,FiMapPin,FiGlobe} from 'react-icons/fi';
 import {SavePlace} from '../components/TripContext';
 import {NearbyCityGuide,FavoriteCityGuide,TravelCityFallback} from '../components/CityAttractionGuide';
-import {eventItem,monthCells,validDay} from '../../utils/tripPlan.mjs';
+import {eventDatesLabel,eventItem,eventOccursOn,monthCells,validDay} from '../../utils/tripPlan.mjs';
 import {safeLink} from '../../utils/mapData.mjs';
 import '../../wander.css';
 import './events-calendar.css';
@@ -26,7 +26,7 @@ function loadPrefs(){
 }
 function EventCard({event,city,date}: {event: EventListing; city: EventCity; date: string}){
  const detailsId=useId(),[detailsOpen,setDetailsOpen]=useState(false);
- const item=eventItem(event,city),detailsUrl=safeLink(event.url),website=safeLink(event.venueWebsite);
+ const item=eventItem(event,city),detailsUrl=safeLink(event.url),website=safeLink(event.venueWebsite),dates=eventDatesLabel(event);
  const venue=event.venue||city.name;
  const address=event.address&&event.address!==event.venue&&!String(event.venue||'').includes(event.address)?event.address:'';
  const directions='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(
@@ -38,6 +38,7 @@ function EventCard({event,city,date}: {event: EventListing; city: EventCity; dat
    <p className="ww-event-location"><FiMapPin aria-hidden="true"/><span>{venue}{address?' · '+address:''}</span></p>
    <div className="ww-event-tags"><span>{event.category||'Event'}</span>{event.cost==='paid'?<span className="ww-paid" aria-label="Paid admission">🎟 Paid{event.price?' · '+event.price:''}</span>:event.cost==='free'?<span>Free</span>:<span>Check admission</span>}</div>
   </div>
+  {dates&&<p className="ww-small ww-event-listed-dates"><strong>Listed dates:</strong> {dates}</p>}
   {event.caution&&<small className="ww-event-caution">{event.caution}</small>}
   <div className="ww-event-actions ww-card-action-row" role="group" aria-label="Event actions">
    <button type="button" aria-label={'Details for '+event.title} aria-expanded={detailsOpen} aria-controls={detailsId}
@@ -57,7 +58,7 @@ function TravelCityCalendar({city,initialDate}: {city: EventCity; initialDate?: 
  const month=selected.slice(0,7),cells=monthCells(month),days=cells.filter((day): day is string => day !== null);
  const first=days[0],last=days.at(-1)!,pageSize=4;
  useEffect(()=>{const controller=new AbortController();const timer=setTimeout(()=>controller.abort('timeout'),25000);setState({loading:true,events:[],error:false});fetchEvents(city,first,last,controller.signal).then(data=>{if(!controller.signal.aborted)setState({loading:false,events:data.events.filter(e=>validDay(e.start)&&e.title),partial:data.partial,truncated:data.truncated,sources:data.sources||[],retrievedAt:data.retrievedAt,error:false});}).catch(()=>{if(!controller.signal.aborted||controller.signal.reason==='timeout')setState({loading:false,events:[],error:true});}).finally(()=>clearTimeout(timer));return()=>{clearTimeout(timer);controller.abort();};},[city,first,last,retry]);
- const onDay=(day: string)=>state.events.filter(e=>e.start<=day&&(validDay(e.end)&&e.end>=e.start?e.end:e.start)>=day&&(!Array.isArray(e.listedDates)||!e.listedDates.length||e.listedDates.includes(day)));
+ const onDay=(day: string)=>state.events.filter(e=>eventOccursOn(e,day));
  const daily=onDay(selected),categories=[...new Set(daily.map(e=>e.category||'Event'))].sort(),filtered=daily.filter(e=>(admission==='all'||e.cost===admission)&&(category==='all'||(e.category||'Event')===category)),pages=Math.max(1,Math.ceil(filtered.length/pageSize)),current=Math.min(page,pages-1);
  const format=(day: string,options: Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat('en-AU',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
  function choose(day: string){setSelected(day);setCategory('all');setPage(0);}

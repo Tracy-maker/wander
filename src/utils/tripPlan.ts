@@ -52,6 +52,35 @@ export const CURRENCIES=LOCAL_CURRENCIES;
 export const CATEGORIES: ExpenseCategory[]=['Food','Groceries','Tickets','Transport','Fuel','Accommodation','Shopping','Travel fees','Other'];
 export const localDay=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 export const validDay=(s: unknown): s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
+type EventDatesInput={start?: unknown;end?: unknown;listedDates?: unknown};
+export type EventDates={start:string;end:string;listedDates?:string[]};
+export function eventDates(value:EventDatesInput|undefined):EventDates|undefined{
+ if(!validDay(value?.start))return undefined;
+ const start=value.start,end=validDay(value.end)&&value.end>=start?value.end:start;
+ const listedDates=Array.isArray(value.listedDates)
+  ?[...new Set(value.listedDates.slice(0,366).filter(validDay).filter(date=>date>=start&&date<=end))].sort():[];
+ return {start,end,...(listedDates.length?{listedDates}:{})};
+}
+export function eventOccursOn(input:EventDatesInput|undefined,day:string){
+ if(!validDay(input?.start)||!validDay(day)||day<input.start)return false;
+ const end=validDay(input.end)&&input.end>=input.start?input.end:input.start;
+ return day<=end&&(!Array.isArray(input.listedDates)||!input.listedDates.length||input.listedDates.includes(day));
+}
+const listingDateFormatter=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+export function eventDatesLabel(input:EventDatesInput|undefined){
+ const dates=eventDates(input);
+ if(!dates)return '';
+ const format=(date:string)=>listingDateFormatter.format(new Date(date+'T12:00:00Z'));
+ if(dates.listedDates){
+  const runs:{from:string;to:string}[]=[];
+  for(const date of dates.listedDates){
+   const last=runs.at(-1);
+   if(last&&shiftDay(last.to,1)===date)last.to=date;else runs.push({from:date,to:date});
+  }
+  return runs.map(run=>run.from===run.to?format(run.from):format(run.from)+' – '+format(run.to)).join(', ');
+ }
+ return dates.start===dates.end?format(dates.start):format(dates.start)+' – '+format(dates.end);
+}
 const str=(v: unknown,n=200)=>typeof v==='string'?v.trim().slice(0,n):'';
 const cost=(v: unknown): Admission=>v==='free'||v==='paid'?v:'unknown';
 export function savedItem(input: unknown): SavedPlace | null {const p=input as RawSavedPlace | null | undefined;if(!p||!['food','attraction','event'].includes(p.kind as string)||!str(p.id,300)||!str(p.name))return null;
@@ -65,9 +94,32 @@ export function minorUnits(value: unknown,c='AUD'){const s=String(value??'').tri
 const validAmount=(n: unknown): n is number=>Number.isSafeInteger(n)&&(n as number)>=0&&(n as number)<=999999999999;
 export const emptyTrip=(): TripState=>({saved:[],days:{},currency:'AUD',budget:0,budgets:{},expenses:[]});
 export function sanitizeTrip(value: unknown): TripState {const out=emptyTrip();if(!value||typeof value!=='object')return out;const v=value as RawTripState;const seen=new Set<string>();for(const raw of Array.isArray(v.saved)?v.saved.slice(0,200):[]){const p=savedItem(raw);if(p&&!seen.has(p.id)){seen.add(p.id);out.saved.push(p);}}for(const [day,ids] of Object.entries(v.days||{}).slice(0,180)){if(validDay(day)&&Array.isArray(ids))out.days[day]=[...new Set(ids.filter((id): id is string=>seen.has(id)))].slice(0,20);}if(CURRENCIES.includes(v.currency as string)){out.currency=v.currency as string;if(v.currencyManual===true)out.currencyManual=true;}if(validAmount(v.budget))out.budget=v.budget;if(v.budgets&&typeof v.budgets==='object'){for(const [code,n] of Object.entries(v.budgets))if(CURRENCIES.includes(code)&&validAmount(n))out.budgets[code]=n;}else if(out.budget)out.budgets[out.currency]=out.budget;const used=new Set<unknown>();for(const e of (Array.isArray(v.expenses)?v.expenses.slice(0,500):[]) as (RawExpense | null | undefined)[]){if(e&&str(e.id)&&!used.has(e.id)&&str(e.name)&&validAmount(e.amount)&&e.amount>0&&validDay(e.day)&&CATEGORIES.includes(e.category as ExpenseCategory)){used.add(e.id);out.expenses.push({id:str(e.id),name:str(e.name),amount:e.amount,day:e.day,category:e.category as ExpenseCategory,currency:CURRENCIES.includes(e.currency as string)?e.currency as string:out.currency,...(typeof e.itineraryId==='string'&&/^[A-Za-z0-9:_-]{1,160}$/.test(e.itineraryId)?{itineraryId:e.itineraryId}:{})});}}return out;}
+// A v1 migration may add defaults, but must never silently discard rows.
+export function parseStoredTrip(raw:string|null):{record:Record<string,unknown>;trip:TripState}{
+ const data:unknown=raw===null?{}:JSON.parse(raw);
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Unrecognized local travel data.');
+ const record=data as Record<string,unknown>;
+ const known=['saved','expenses','days','currency','currencyManual','budget','budgets'];
+ if((Object.keys(record).length>0&&!known.some(key=>Object.hasOwn(record,key)))||
+    ['saved','expenses'].some(key=>Object.hasOwn(record,key)&&!Array.isArray(record[key]))||
+    ['days','budgets'].some(key=>Object.hasOwn(record,key)&&(!record[key]||typeof record[key]!=='object'||Array.isArray(record[key])))){
+  throw Error('Unrecognized local travel data.');
+ }
+ const trip=sanitizeTrip(record);
+ const days=record.days as Record<string,unknown>|undefined;
+ const budgets=record.budgets as Record<string,unknown>|undefined;
+ if((Array.isArray(record.saved)&&trip.saved.length!==record.saved.length)||
+    (Array.isArray(record.expenses)&&trip.expenses.length!==record.expenses.length)||
+    (days&&Object.entries(days).some(([key,items])=>!Array.isArray(items)||trip.days[key]?.length!==items.length))||
+    (budgets&&Object.keys(budgets).length!==Object.keys(trip.budgets).length)||
+    (Object.hasOwn(record,'budget')&&!validAmount(record.budget))){
+  throw Error('Some saved travel records could not be read without removing data.');
+ }
+ return {record,trip};
+}
 export function removeSaved(t: TripState,id: string){return {...t,saved:t.saved.filter(p=>p.id!==id),days:Object.fromEntries(Object.entries(t.days).map(([d,a])=>[d,a.filter(x=>x!==id)]))};}
 export function toggleSaved(t: TripState,item: unknown){const p=savedItem(item);if(!p)return t;if(t.saved.some(x=>x.id===p.id))return removeSaved(t,p.id);return t.saved.length>=200?t:{...t,saved:[...t.saved,p]};}
-export const canPlan=(item: SavedPlace | undefined,day: string)=>validDay(day)&&!!item&&(item.kind!=='event'||(validDay(item.start)&&day>=item.start&&day<=(validDay(item.end)&&item.end>=item.start?item.end:item.start)&&(!item.listedDates?.length||item.listedDates.includes(day))));
+export const canPlan=(item: SavedPlace | undefined,day: string)=>validDay(day)&&!!item&&(item.kind!=='event'||eventOccursOn(item,day));
 export function addStop(t: TripState,day: string,id: string){const p=t.saved.find(x=>x.id===id),ids=t.days[day]||[];if(!canPlan(p,day)||ids.includes(id)||ids.length>=20||(!t.days[day]&&Object.keys(t.days).length>=180))return t;return {...t,days:{...t.days,[day]:[...ids,id]}};}
 export function removeStop(t: TripState,day: string,id: string){return {...t,days:{...t.days,[day]:(t.days[day]||[]).filter(x=>x!==id)}};}
 export function moveStop(t: TripState,day: string,id: string,delta: number){const ids=[...(t.days[day]||[])],i=ids.indexOf(id),j=i+delta;if(i<0||j<0||j>=ids.length||![-1,1].includes(delta))return t;[ids[i],ids[j]]=[ids[j],ids[i]];return {...t,days:{...t.days,[day]:ids}};}

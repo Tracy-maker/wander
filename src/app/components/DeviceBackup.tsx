@@ -75,6 +75,10 @@ export default function DeviceBackup({uid,disabled}:Props){
      setNotice(copied?copied+' missing trip'+(copied===1?'':'s')+' copied to this device. Existing trips were not changed.':'No missing trips to copy. Existing trips were not changed.');
      return;
     }
+    if(!review||reviewDeviceReplacement(localStorage,source).snapshot!==review.snapshot){
+     setNotice('A copy changed since this review. Open the comparison again before restoring. Nothing was changed.');
+     return;
+    }
     const safe=parseDeviceBackup(source);
     const conflicts=Object.entries(safe.entries).some(([key,value])=>{const local=localStorage.getItem(key);return local!==null&&local!==value;});
     if(conflicts&&exported!==encodeDeviceBackup(readDeviceBackup(localStorage))){
@@ -154,7 +158,8 @@ export default function DeviceBackup({uid,disabled}:Props){
    {mode==='import'&&<label>Choose a WanderWhiz device copy <input type="file" accept="application/json,.json" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
    {(mode==='restore'||mode==='import')&&<div className="ww-small" aria-label="Changes on this device">
     <h5>Before and after</h5>
-    {reviewFailed?<p role="alert">Could not compare these copies safely. Nothing has been changed.</p>:review?<>{review.rows.length||review.otherEntries?<ul>{review.rows.map(row=><li key={row.label}>{row.label}: {row.added} to add, {row.changed} to replace, {row.notInBackup} only on this device and would be removed</li>)}{review.otherEntries>0&&<li>{review.otherEntries} other settings or progress records would change.</li>}</ul>:<p>No differences found in the records included in this copy.</p>}</>:<p>{mode==='import'&&!readingImport?'Choose a file to see the differences.':'Loading the comparison…'}</p>}
+    {reviewFailed?<p role="alert">Could not compare these copies safely. Nothing has been changed.</p>:review?<>{review.rows.length||review.otherEntries?<ul>{review.rows.map(row=><li key={row.label}><details><summary>{row.label}: {row.added} to add, {row.changed} to replace, {row.notInBackup} only on this device and would be removed</summary><ul>{row.changes.map(item=><li key={item.action+':'+item.id}>{item.action}: {item.label}</li>)}</ul></details></li>)}
+    {review.otherEntries>0&&<li><details><summary>{review.otherEntries} settings or progress records would change</summary><ul>{review.otherChanges.map((label,i)=><li key={i}>{label}</li>)}</ul></details></li>}</ul>:<p>No differences found in the records included in this copy.</p>}</>:<p>{mode==='import'&&!readingImport?'Choose a file to see the differences.':'Loading the comparison…'}</p>}
    </div>}
    <div className="ww-backup-actions">
     {(mode==='restore'||mode==='import')&&<button type="button" className="ww-secondary" disabled={off} onClick={exportLocal}>Download device copy</button>}

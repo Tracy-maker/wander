@@ -153,3 +153,5 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-trip-saved-icon {display:grid;place-items:center;flex:0 0 2rem;width:2rem;height:2rem;border-radius:50%;color:#fff;background:#236760;animation:ww-trip-save-check .36s ease-out both;}
 @keyframes ww-trip-save-check {from {opacity:0;transform:scale(.7);}60% {opacity:1;transform:scale(1.08);}to {opacity:1;transform:scale(1);}}
 @media (prefers-reduced-motion: reduce) {.ww-trip-saved-icon {animation:none;}}
+
+.ww-trip-day-favorites li.ww-favorite-handoff{outline:2px solid var(--ww-teal,#246763);outline-offset:2px;border-radius:8px}

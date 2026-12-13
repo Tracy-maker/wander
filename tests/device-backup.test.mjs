@@ -75,8 +75,22 @@ test('full restore review shows local-only trips and compares without writing',(
  const local=storage({[tripKey]:JSON.stringify([first,changed]),[clockKey]:'{"unchanged":true}'});
  const source=encodeDeviceBackup({schema:1,entries:{[tripKey]:JSON.stringify([incoming,{...changed,name:'After'}])}});
  const preview=reviewDeviceReplacement(local,source);
- assert.deepEqual(preview,{rows:[{label:'Trips',added:1,changed:1,notInBackup:1}],otherEntries:0});
+ assert.deepEqual(preview.rows,[{label:'Trips',added:1,changed:1,notInBackup:1,changes:[
+  {action:'Add',label:'New trip',id:'new'},{action:'Replace',label:'Before → After',id:'same'},
+  {action:'Remove from this device',label:'Keep my Osaka trip',id:'old'}]}]);
+ assert.equal(preview.otherEntries,0);
+ const altered=storage({[tripKey]:JSON.stringify([{...first,name:'Edited in another tab'},changed])});
+ assert.notEqual(reviewDeviceReplacement(altered,source).snapshot,preview.snapshot);
  assert.deepEqual(JSON.parse(local.getItem(tripKey)),[first,changed]);
  assert.equal(local.getItem(clockKey),'{"unchanged":true}');
  assert.throws(()=>reviewDeviceReplacement(storage({[tripKey]:'['}),source),/saved record could not be read/);
+});
+
+
+test('a syntactically valid old spending record with an unreadable expense cannot be silently omitted in a backup or restore',()=>{
+ const raw=JSON.stringify({currency:'AUD',expenses:[{id:'bad-old-record',name:'Unrecognized amount',amount:'unknown',day:'2026-12-15',category:'Food'}]});
+ const device=storage({[expenseKey]:raw});
+ assert.throws(()=>readDeviceBackup(device),/saved record could not be read/);
+ assert.throws(()=>reviewDeviceReplacement(device,encodeDeviceBackup({schema:1,entries:{[expenseKey]:'{}'}})),/saved record could not be read/);
+ assert.equal(device.getItem(expenseKey),raw);
 });

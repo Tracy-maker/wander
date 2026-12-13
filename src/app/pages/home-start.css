@@ -1,0 +1,14 @@
+.ww-home-hero .ww-home-trip-entry {
+ box-sizing: border-box;
+ min-height: 48px;
+ max-width: 100%;
+ min-width: min(11.5rem, 100%);
+ justify-content: center;
+ margin-bottom: 10px;
+ text-align: center;
+ white-space: normal;
+}
+.ww-home-hero .ww-home-trip-entry:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+@media (max-width: 460px) {
+ .ww-home-hero .ww-home-trip-entry { width: min(11.5rem, 100%); }
+}
