@@ -60,3 +60,13 @@
 .ww-trip-lifecycle-report .ww-journal-list{list-style:none;display:grid;gap:.55rem;margin:.45rem 0;padding:0}
 .ww-journal-list li{min-width:0}
 @media(max-width:600px){.ww-journal .ww-spending-note-picker select{font-size:16px}}
+
+/* The spending calendar already names the selected date above the Notes card. */
+.ww-journal-calendar .ww-journal-post{gap:.25rem;padding:.6rem .7rem;border:0;border-radius:8px;background:#f4f7f2}
+.ww-journal-calendar .ww-journal-post h4{font-size:.9rem;line-height:1.35}
+.ww-journal-calendar .ww-journal-post p{font-size:.875rem;line-height:1.5}
+.ww-journal-calendar .ww-journal-header h3{min-width:0;font-size:.9rem}
+.ww-journal-calendar button.ww-journal-edit-icon{flex:0 0 44px;display:grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0;text-decoration:none}
+.ww-journal-calendar button.ww-journal-edit-icon svg{width:15px;height:15px}
+.ww-journal-calendar .ww-spending-note-picker{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.4rem}
+.ww-journal-calendar .ww-spending-note-picker select{width:100%;min-width:0;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -249,7 +249,14 @@ test('Selected day has one Notes entry beside expenses and collapses its editor 
  const page=await browser.newPage({viewport:{width:1460,height:900},timezoneId:'Australia/Melbourne'});
  await page.clock.setFixedTime(new Date('2026-12-13T01:00:00Z'));
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
- await page.addInitScript(()=>localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,expenses:[]})));
+ await page.addInitScript(()=>{
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,expenses:[]}));
+  const fixture={destination:'Osaka',currency:'JPY',source:'manual',startDate:'2026-12-12',budget:0,days:[{items:[]}]};
+  if(localStorage.getItem('wander.pip.itineraries.v1')===null)localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([
+   {...fixture,id:'long-plan',name:'Osaka trip with a very long saved trip name for a crowded calendar column'},
+   {...fixture,id:'other-plan',name:'Another Osaka plan'},
+  ]));
+ });
  await page.goto(base+'/trip?spendingDate=2026-12-11#trip-spending');
  const tracker=page.getByRole('region',{name:'Daily log',exact:true});
  const calendar=page.getByRole('region',{name:'Monthly spending calendar'});
@@ -273,12 +280,31 @@ test('Selected day has one Notes entry beside expenses and collapses its editor 
  await calendar.getByRole('button',{name:'Spending on 2026-12-12',exact:true}).waitFor();
  assert.equal(await calendar.getByRole('button',{name:'Spending on 2026-12-12',exact:true}).getAttribute('aria-pressed'),'true');
  await note.getByRole('button',{name:'Add note',exact:true}).click();
+ await note.getByLabel('Note title (optional)').fill('Afternoon walk');
  await note.getByLabel('Day note (optional)').fill('Quiet walk after lunch');
  await note.getByRole('button',{name:'Save day note',exact:true}).click();
  await note.getByText('Day note saved.',{exact:true}).waitFor();
  await note.getByText('Quiet walk after lunch',{exact:true}).waitFor();
+ const post=note.getByRole('article');
+ const editNote=note.getByRole('button',{name:'Edit note',exact:true});
+ for(const width of [1460,1200,390,320]){
+  await page.setViewportSize({width,height:900});
+  assert.equal(await calendar.locator('.ww-calendar-selected-heading time').getAttribute('datetime'),'2026-12-12');
+  assert.equal(await post.locator('time').count(),0,'the selected-day heading supplies the date');
+  assert.deepEqual(await post.locator('h4,p').allTextContents(),['Afternoon walk','Quiet walk after lunch']);
+  assert.equal(await post.getByRole('button').count(),0,'edit stays outside the post');
+  assert.equal((await editNote.textContent()).trim(),'','no Edit text to wrap');
+  assert.equal(await editNote.locator('svg').count(),1);
+  const box=await editNote.boundingBox();
+  assert.ok(box&&box.width>=44&&box.height>=44,'pencil stays an accessible tap target');
+  assert.ok(await note.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'note does not overflow');
+  const selector=note.getByRole('combobox',{name:'Note for',exact:true});
+  assert.equal(await selector.inputValue(),'long-plan');
+  const selectorFits=await selector.evaluate(el=>{const b=el.getBoundingClientRect(),parent=el.parentElement.getBoundingClientRect();return b.left>=parent.left&&b.right<=parent.right+1;});
+  assert.ok(selectorFits,'long trip name stays inside the trip selector');
+ }
  assert.equal(await note.getByRole('form').count(),0);
- await note.getByRole('button',{name:'Edit note',exact:true}).click();
+ await editNote.click();
  assert.equal(await note.getByLabel('Day note (optional)').inputValue(),'Quiet walk after lunch');
  await note.getByRole('button',{name:'Cancel',exact:true}).click();
  await note.getByText('Quiet walk after lunch',{exact:true}).waitFor();

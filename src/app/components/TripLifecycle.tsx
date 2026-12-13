@@ -1,7 +1,7 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import type {ReactNode} from 'react';
-import {FiFileText} from 'react-icons/fi';
+import {FiEdit2,FiFileText} from 'react-icons/fi';
 import type {EditableDay,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {
  buildTripReport,dailyNoteLimit,dailyNoteTitleLimit,lifecycleEvent,lifecycleKey,lifecycleKeyPrefix,readTripLifecycle,readTripLifecycleForWrite,setStopVisited,
@@ -123,10 +123,10 @@ export function TripDayNoteForm({date,life,change,onStatus:setStatus,onSaved,onC
 }
 
 const journalDate=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-function JournalPost({note,edit}:{note:Lifecycle['notes'][number];edit?:ReactNode}){
+function JournalPost({note,edit,showDate=true}:{note:Lifecycle['notes'][number];edit?:ReactNode;showDate?:boolean}){
  const date=new Date(note.date+'T12:00:00Z');
  return <article className="ww-journal-post">
-  <div className="ww-journal-post-top"><time dateTime={note.date}>{Number.isNaN(date.valueOf())?note.date:journalDate.format(date)}</time>{edit}</div>
+  {(showDate||edit)&&<div className="ww-journal-post-top">{showDate&&<time dateTime={note.date}>{Number.isNaN(date.valueOf())?note.date:journalDate.format(date)}</time>}{edit}</div>}
   {note.title&&<h4>{note.title}</h4>}
   {note.text&&<p>{note.text}</p>}
  </article>;
@@ -148,14 +148,16 @@ function DayJournal({date,life,change,editable,context,hasMultipleContexts,allow
   if(change(old=>setTripDayNote(old,{date,text:'',title:''},{allowArchived}),'')){closeEditor();setStatus('Day note deleted.');}
   else setStatus('Could not delete this note.');
  }
- const open=(label:string)=><button ref={action} type="button" className="ww-journal-action" aria-label={label} onClick={()=>{setStatus('');setEditing(true);}}>{label==='Edit note'?'Edit':label}</button>;
- return <section ref={focusRef} className="ww-journal" aria-label="Travel note for the selected day">
+ const open=(label:string,iconOnly=false)=><button ref={action} type="button" className={'ww-journal-action'+(iconOnly?' ww-journal-edit-icon':'')} aria-label={label}
+  title={iconOnly?label:undefined} onClick={()=>{setStatus('');setEditing(true);}}>{iconOnly?<FiEdit2 aria-hidden="true" focusable="false"/>:label==='Edit note'?'Edit':label}</button>;
+ return <section ref={focusRef} className={'ww-journal'+(compact?' ww-journal-calendar':'')} aria-label="Travel note for the selected day">
   <header className="ww-journal-header">
    <h3><FiFileText aria-hidden="true"/> {isEditing?(note?'Edit note':'New note'):'Notes'}</h3>
    {!note&&editable&&!isEditing&&open('Add note')}
+   {compact&&note&&editable&&!isEditing&&open('Edit note',true)}
   </header>
   {context&&(isEditing||hasMultipleContexts)&&<div className="ww-journal-context">{context}</div>}
-  {note&&!isEditing&&<JournalPost note={note} edit={editable?open('Edit note'):undefined}/>}
+  {note&&!isEditing&&<JournalPost note={note} showDate={!compact} edit={editable&&!compact?open('Edit note'):undefined}/>}
   {isEditing&&!confirmDelete&&<TripDayNoteForm date={date} life={life} change={change} allowArchived={allowArchived} compact={compact}
    onStatus={setStatus} onSaved={closeEditor} onCancel={()=>{setStatus('');closeEditor();}}/>}
   {isEditing&&note&&!confirmDelete&&<button type="button" className="ww-journal-action ww-note-delete" onClick={()=>{setStatus('');setConfirmDelete(true);}}>Delete note</button>}
