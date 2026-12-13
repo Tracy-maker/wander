@@ -10,8 +10,9 @@ test('footer privacy notice explains backup and removal without sign-in',async t
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
  await page.goto(base);
  const footer=page.getByRole('contentinfo');
- const author=footer.getByRole('link',{name:'Rita Zhang',exact:true});
+ const author=footer.getByRole('link',{name:'RZ portfolio: WanderWhiz case study',exact:true});
  await author.waitFor();
+ assert.equal(await author.innerText(),'RZ');
  assert.equal(await author.getAttribute('href'),'https://yix-projects-collection.vercel.app/projects#project-wander');
  await footer.getByRole('link',{name:'Weather: Open-Meteo',exact:true}).waitFor();
  await footer.getByRole('link',{name:'© OpenStreetMap contributors',exact:true}).waitFor();

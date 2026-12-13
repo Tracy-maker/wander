@@ -9,7 +9,6 @@ export default function Footer(){
     <div className="ww-site-footer-brand">
      <strong><span aria-hidden="true">✦ </span>WanderWhiz</strong>
      <p>Plan your days and keep track of what you spend.</p>
-     <p>Created by <a href="https://yix-projects-collection.vercel.app/projects#project-wander">Rita Zhang</a></p>
     </div>
     <nav aria-label="Travel tools">
      <strong aria-hidden="true">Travel tools</strong>
@@ -24,7 +23,7 @@ export default function Footer(){
     </nav>
    </div>
    <div className="ww-site-footer-meta">
-    <p>© {new Date().getFullYear()} WanderWhiz. All rights reserved.</p>
+    <p>© {new Date().getFullYear()} WanderWhiz <span aria-hidden="true">·</span> <a href="https://yix-projects-collection.vercel.app/projects#project-wander" aria-label="RZ portfolio: WanderWhiz case study">RZ</a></p>
     <div className="ww-site-footer-credits">
      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather: Open-Meteo</a>
      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
