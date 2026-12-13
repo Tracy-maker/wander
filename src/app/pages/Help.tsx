@@ -45,17 +45,18 @@ const stations=[
 ];
 
 const sceneArt: {position: string; alt: string; src?: string}[]=[
- {position:'left top',alt:'A windy island lookout, clouds, birds and a weather station'},
- {position:'center',src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop'},
- {position:'left bottom',alt:'Lanterns and a music stage at an evening market'},
- {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'},
- {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
+ {position:'left top',alt:'A weather station worker with a clipboard and a pigeon on a windy island lookout'},
+ {position:'center',src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a market vendor, a shop cat and a railway stop'},
+ {position:'left bottom',alt:'Visitors chatting under the lanterns of an evening market, with a little bird nearby'},
+ {position:'right bottom',alt:'A couple walking their dog beside a quiet coastal cottage'},
+ {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A shopkeeper and a parrot at the island exchange house beside the footbridge'}
 ];
 function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
   <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1} style={({'--scene-position':art.position} as CSSProperties)}>
    <img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>
+   <span className="ww-scene-neighbours" aria-hidden="true"/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
    <span className="ww-scene-traveler" aria-hidden="true"><img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/></span>
   </div>
