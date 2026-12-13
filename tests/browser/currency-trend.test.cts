@@ -1,12 +1,14 @@
-const {test}=require('node:test'),assert=require('node:assert/strict');
-const {chromium}=require('playwright');
+import type {BrowserType} from 'playwright';
+const {test}=require('node:test') as typeof import('node:test');
+const assert:typeof import('node:assert/strict')=require('node:assert/strict');
+const {chromium}=require('playwright') as {chromium:BrowserType};
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname)) throw Error('Local test server required');
 for(const width of [390,1280])test('centered currency trend shows date gaps and follows the pair at '+width,async()=>{
  const browser=await chromium.launch();try{
   const page=await browser.newPage({viewport:{width,height:820}});
-  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_,fail)=>fail({code:1})}}));
-  const urls=[];
+  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_ok:PositionCallback,fail:PositionErrorCallback)=>fail({code:1} as GeolocationPositionError)}}));
+  const urls:URL[]=[];
   await page.route('https://open.er-api.com/**',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},json:{result:'success',base_code:'USD',time_last_update_unix:1797010800,rates:{AUD:1.5,USD:1,CNY:7.1}}}));
   await page.route('https://api.frankfurter.dev/**',r=>{
    const u=new URL(r.request().url());urls.push(u);
@@ -20,6 +22,7 @@ for(const width of [390,1280])test('centered currency trend shows date gaps and 
   await trend.locator('dd').filter({hasText:'No quote'}).waitFor();
   await trend.getByText('1 AUD = 0.647 USD').waitFor();
   const graph=await trend.getByRole('img').boundingBox(),card=await trend.boundingBox();
+  assert.ok(graph&&card);
   assert.ok(Math.abs((graph.x+graph.width/2)-(card.x+card.width/2))<=2);
   assert.ok(graph.width<=card.width && (width<600 || graph.width>=600));
   await trend.getByText('View daily rates').click();

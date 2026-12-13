@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { verifyClientBuild } from '../scripts/verify-client-build.mjs';
-import clientScripts from '../scripts/client-scripts.cjs';
+import { verifyClientBuild } from '../scripts/verify-client-build.mts';
+import { clientEnvDefines } from '../scripts/client-scripts.mts';
 
 test('browser build defines only exact reviewed public settings, without mutating server settings', () => {
   const env = Object.freeze({
@@ -16,7 +16,7 @@ test('browser build defines only exact reviewed public settings, without mutatin
     REACT_APP_FIREBASE_PROJECT_ID: 'public-demo-project',
     REACT_APP_AGENT_URL: '/api/travel-agent',
   });
-  const definitions = clientScripts.clientEnvDefines(env);
+  const definitions = clientEnvDefines(env);
   assert.equal(definitions['process.env.REACT_APP_FIREBASE_PROJECT_ID'], '"public-demo-project"');
   assert.equal(definitions['process.env.REACT_APP_AGENT_URL'], '"/api/travel-agent"');
   assert.equal(definitions['process.env.REACT_APP_WEATHER_URL'], 'undefined');

@@ -30,6 +30,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
  const nameInput=useRef<HTMLInputElement>(null);
  const timeChoices=useId();
  const cityInput=useRef<HTMLInputElement>(null);
+ const replacementSelect=useRef<HTMLSelectElement>(null),lookupSummary=useRef<HTMLElement>(null);
  const [title,setTitle]=useState(stop?.title??'');
  const [category,setCategory]=useState(stop?.category??'');
  const invalidOriginalPin=isPinOutsideTripCity(city,stop?.place);
@@ -70,7 +71,14 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
   autoSearched.current=true;
   void search();
  },[locationOnly,city,lookup,search]);
- useEffect(()=>{(exploreFirst||locationOnly?cityInput:nameInput).current?.focus();},[exploreFirst,locationOnly]);
+ useEffect(()=>{
+  if(swapPlace){
+   const chooser=replacementSelect.current;
+   if(chooser&&Array.from(chooser.options).some(option=>!option.disabled&&option.value&&option.value!==chooser.value)){chooser.focus();return;}
+   (cityInput.current?.getClientRects().length?cityInput.current:lookupSummary.current)?.focus();return;
+  }
+  (exploreFirst||locationOnly?cityInput:nameInput).current?.focus();
+ },[exploreFirst,locationOnly,swapPlace]);
  const choices=found&&!places.some(p=>p.id===found.id)?[...places,found]:places;
  const pinned=invalidOriginalPin?undefined:stop?.place;
  const pinnedOutsideSaved=pinned&&!places.some(p=>p.id===pinned.id);
@@ -106,7 +114,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
   <h3>{label}</h3>
   {locationOnly&&<p className="ww-small">Choose a saved place or a search result for {title}. This changes the map pin, not your itinerary.</p>}
   {swapPlace&&<p className="ww-small">Replace {stop?.title} with a place from this city. The time stays the same. Nothing changes until you save.</p>}
-  {(choices.length>0||pinned)&&<label>Map location <select aria-label="Map location" value={placeId} onChange={event=>{
+  {(choices.length>0||pinned)&&<label>Map location <select ref={replacementSelect} aria-label="Map location" value={placeId} onChange={event=>{
    const id=event.target.value;
    const next=choices.find(p=>p.id===id);
    if(swapPlace&&next&&id!==stop?.place?.id){chooseReplacement(next);return;}
@@ -122,7 +130,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
     {!locationOnly&&!swapPlace&&<p className="ww-small"><Link className="ww-trip-explore-link" to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name}</Link> · Save a place there, then return here. Save this stop first to keep any edits.</p>}</>:
     <p className="ww-small">Choose a city in {destination} before adding a map location. Your current location is not used.</p>}
    <details open={locationOnly||(swapPlace&&!places.length)||(exploreFirst&&!city)?true:undefined}>
-    <summary>{city?'Search places near '+city.name:'Choose destination city'}</summary>
+    <summary ref={lookupSummary}>{city?'Search places near '+city.name:'Choose destination city'}</summary>
     <label>{city?'Place name':'City name'}
      <input ref={cityInput} value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={120} onKeyDown={e=>{
       if(e.key==='Enter'){e.preventDefault();if(!loading)void search();}

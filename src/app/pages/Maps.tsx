@@ -4,7 +4,7 @@ import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
 import {EXPLORE_GROUPS, EXPLORE_CATEGORIES, EXPLORE_LABELS} from '../../utils/exploreCategories.mjs';
 import type {ExploreGroup} from '../../utils/exploreCategories.mjs';
-import {useLocation,useSearchParams} from 'react-router-dom';
+import {useLocation,useNavigate,useSearchParams} from 'react-router-dom';
 import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -45,7 +45,7 @@ function PlacePhoto({place,food=false,failedUrls=[],onPhotoError}: {place: Mappe
 export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const explore=mode==='attractions';
   const [params,setParams]=useSearchParams();
-  const route=useLocation();
+  const route=useLocation(),navigate=useNavigate();
   const exploreFood=explore&&params.get('view')==='food';
   const type=exploreFood?'restaurants':mode;
   const attractions=type==='attractions';
@@ -153,10 +153,26 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     ++geoRequest.current;locationNameRequest.current?.abort();clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('');setCities([]);
   },[clearResults]);
   const resumed=route.state?.resumeExploreCity;
-  const destLabel=explore?(params.get('destination')||(typeof resumed?.label==='string'?resumed.label:null)):null;
-  const destLat=explore?(params.get('lat')||(typeof resumed?.lat==='number'?String(resumed.lat):null)):null;
-  const destLng=explore?(params.get('lng')||(typeof resumed?.lng==='number'?String(resumed.lng):null)):null;
-  const linkedDestination=useMemo(()=>publicExploreDestination(new URLSearchParams({destination:destLabel||'',lat:destLat||'',lng:destLng||''})),[destLabel,destLat,destLng]);
+  const destLabel=explore?params.get('destination'):null;
+  const destLat=explore?params.get('lat'):null;
+  const destLng=explore?params.get('lng'):null;
+  const resumedLabel=explore&&typeof resumed?.label==='string'?resumed.label:'';
+  const resumedLat=explore&&typeof resumed?.lat==='number'?String(resumed.lat):'';
+  const resumedLng=explore&&typeof resumed?.lng==='number'?String(resumed.lng):'';
+  const linkedDestination=useMemo(()=>
+    publicExploreDestination(new URLSearchParams({destination:resumedLabel,lat:resumedLat,lng:resumedLng}))||
+    publicExploreDestination(new URLSearchParams({destination:destLabel||'',lat:destLat||'',lng:destLng||''})),
+    [destLabel,destLat,destLng,resumedLabel,resumedLat,resumedLng]);
+  function chooseManualCity(city: SearchLocation){
+    // Only preserve a deliberately chosen public city on this history entry.
+    // Device coordinates and manually entered coordinate pairs remain transient.
+    const named=publicExploreDestination(new URLSearchParams({destination:city.label,lat:String(city.lat),lng:String(city.lng)}));
+    if(!explore||!named||!/^\p{L}/u.test(city.label)||(resumedLabel===city.label&&resumedLat===String(city.lat)&&resumedLng===String(city.lng))){
+      chooseCity(city);return;
+    }
+    navigate({pathname:route.pathname,search:route.search,hash:route.hash},
+      {replace:true,preventScrollReset:true,state:{...route.state,resumeExploreCity:named}});
+  }
   useEffect(()=>{
     mounted.current=true;
     return ()=>{mounted.current=false;placesRequest.current?.abort();cityRequest.current?.abort();locationNameRequest.current?.abort();};
@@ -173,7 +189,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     ++geoRequest.current;locationNameRequest.current?.abort();setLocating(false);setLocationStatus('');
     setSearching(true);setCityError('');setCities([]);
     const timer=setTimeout(()=>c.abort('timeout'),12000);
-    try{const result=await searchCities(query,c.signal);if(cityRequest.current!==c || c.signal.aborted)return;if(result.length===1&&!result[0].suggestion)chooseCity(result[0]);else if(result.length)setCities(result);else setCityError('No city found. Try another city name.');}
+    try{const result=await searchCities(query,c.signal);if(cityRequest.current!==c || c.signal.aborted)return;if(result.length===1&&!result[0].suggestion)chooseManualCity(result[0]);else if(result.length)setCities(result);else setCityError('No city found. Try another city name.');}
     catch(e){if(cityRequest.current===c && (!c.signal.aborted || c.signal.reason==='timeout'))setCityError(c.signal.reason==='timeout'?'City search is taking longer than usual. Try again.':'We couldn’t find that city right now. Please try again.');}
     finally{clearTimeout(timer);if(cityRequest.current===c)setSearching(false);}
   }
@@ -191,7 +207,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     if((next==='food')!==exploreFood){
       const query=new URLSearchParams(params);
       if(next==='food')query.set('view','food');else query.delete('view');
-      setParams(query,{replace:true});
+      setParams(query,{replace:true,state:route.state});
     }
   }
   function chooseGroup(next: ExploreGroup){
@@ -218,7 +234,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       <div className="ww-discovery-search-row"><div className="ww-discovery-area"><span className="ww-discovery-location-icon"><FiMapPin aria-hidden="true"/></span><div><span className="ww-discovery-label">Exploring</span><p className="ww-discovery-area-name"> <span className="sr-only">Map area: </span>{!searchOrigin&&locating?'Finding your location…':locationLabel==='Current location'?(localCityName||'Nearby places'):locationLabel}<span className="sr-only">.</span></p>{locationStatus&&(searchOrigin||!locating)&&<p role="status" className="ww-discovery-location-status">{locationStatus}</p>}</div></div>
       <form noValidate onSubmit={findCity} className="ww-discovery-search"><label className="sr-only" htmlFor="map-city">City or coordinates</label><div className="ww-discovery-search-field"><FiSearch aria-hidden="true"/><input id="map-city" ref={cityInput} className={field} value={query} onChange={e=>{setQuery(e.target.value);setCityError('');}} aria-invalid={!!cityError} aria-describedby={cityError?"map-city-error":undefined} maxLength={100} placeholder={explore?"Search any city or coordinates":"Find a city or coordinates"} required/></div><button className={button+' ww-discovery-search-button'} disabled={searching}>{searching?'Searching…':'Search'}</button><button type="button" className={button+' ww-discovery-locate'} disabled={locating} onClick={locate}><FiNavigation aria-hidden="true"/>{locating?'Locating…':'Use my location'}</button></form></div>
       {cityError&&<p id="map-city-error" role="alert" className="text-red-700 text-sm">{cityError}</p>}
-      {cities.length>0&&<ul className="border rounded-lg divide-y">{cities.map(c=><li key={c.label}><button className="w-full text-left p-3 hover:bg-blue-50" onClick={()=>chooseCity(c)}>{c.label}</button></li>)}</ul>}
+      {cities.length>0&&<ul className="border rounded-lg divide-y">{cities.map(c=><li key={c.label}><button className="w-full text-left p-3 hover:bg-blue-50" onClick={()=>chooseManualCity(c)}>{c.label}</button></li>)}</ul>}
       {explore&&<div className={'ww-explore-controls'+(filtersOpen?' is-open':'')}>
         <div ref={filterBrowse} className="ww-explore-browse" id="explore-categories">
           <div className="ww-explore-options" role="group" aria-label="What are you looking for?">
@@ -238,6 +254,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       <h2 className="text-xl font-semibold">{category?EXPLORE_LABELS[category]:attractions?'Things to do nearby':'Nearby places'}</h2>
       {!busy&&!error&&visible.length>0&&<p className="ww-nearby-count">{visible.length} {visible.length===1?'matching place':'matching places'}</p>}
     </div>
+    {explore&&!busy&&!error&&displayed.length>0&&<p className="ww-small"><strong>Save</strong> keeps a place in Favorites. Open <strong>Details</strong> to add it to a day.</p>}
     {!busy&&!error&&displayed.length>0&&<p className="ww-small">Distances are straight-line. Use Directions for travel routes.</p>}{busy&&<p role="status">Loading places…</p>}{error&&<ServiceNotice kind="unavailable" title="Nearby places are temporarily unavailable." message="Your city and filters are still selected. Try the same search again, or pick another city." retryLabel="Retry search" onRetry={()=>load(searchedArea||searchOrigin,type,cuisine,radius,locationLabel,category)}/>}{!busy&&!error&&hasSearched&&!visible.length&&<ServiceNotice kind="empty" compact title={category?'None found in this area.':'No places found.'} message="Try a wider distance or choose another location."/>}{historical&&<p className="text-sm bg-amber-50 rounded-lg p-3 mb-3">2024 listings · Check opening status. <a className="underline" href="https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/" target="_blank" rel="noreferrer">Details</a></p>}{displayed.map((p,index)=><article key={p.id} ref={el=>{cards.current[p.id]=el;}} className={'ww-discovery-card border mb-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><div className="ww-nearby-summary"><div className="ww-nearby-text"><h3 aria-label={p.name} className="text-left font-bold text-lg text-black"><span className="ww-rank" aria-hidden="true">{pageOffset+index+1}</span><span className="sr-only"> </span>{p.name}</h3>{<p className="ww-food-address"><FiMapPin aria-hidden="true"/><span>{p.address||"Street address unavailable · use directions"}</span></p>}{explore?<p className="ww-nearby-meta">
       {p.kind&&<span className="ww-nearby-kind">{p.kind.replaceAll('_',' ')}</span>}
       {Number.isFinite(p.distance)&&<span className="ww-nearby-distance">{p.distance.toFixed(1)} km</span>}
@@ -262,7 +279,8 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
         {safeLink(detailPlace.officialWebsite||detailPlace.website)&&!detailPlace.source?.includes('Photon')&&<a href={safeLink(detailPlace.officialWebsite||detailPlace.website)??undefined} target="_blank" rel="noreferrer">Website</a>}
         {safeLink(detailPlace.guideUrl)&&<a href={safeLink(detailPlace.guideUrl)??undefined} target="_blank" rel="noreferrer">Visitor guide</a>}
       </div>}
-      <div className="ww-detail-actions"><SavePlace item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))}/><FoodDirections place={detailPlace}/> {attractions&&<a href={photoSearchLink(detailPlace)} target="_blank" rel="noreferrer">Photos &amp; reviews</a>}{explore&&(target||searchOrigin)&&<AddDiscoveryTripStop item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))} location={localCity&&locationLabel==='Current location'?localCity:{...(target||searchOrigin)!,name:locationLabel}}/>}</div><p className="ww-small">{essentials?'Check access and opening hours before visiting.':'Check opening hours and prices before visiting.'}</p></div>}
+      {explore&&(target||searchOrigin)&&<p className="ww-small"><strong>Add to trip</strong> puts this place on a day. <strong>Save</strong> keeps it in Favorites for later.</p>}
+      <div className="ww-detail-actions">{explore&&(target||searchOrigin)&&<AddDiscoveryTripStop item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))} location={localCity&&locationLabel==='Current location'?localCity:{...(target||searchOrigin)!,name:locationLabel}}/>}<SavePlace item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(locationLabel,searchOrigin,detailPlace))}/><FoodDirections place={detailPlace}/> {attractions&&<a href={photoSearchLink(detailPlace)} target="_blank" rel="noreferrer">Photos &amp; reviews</a>}</div><p className="ww-small">{essentials?'Check access and opening hours before visiting.':'Check opening hours and prices before visiting.'}</p></div>}
     </dialog>
   </main>;
 }

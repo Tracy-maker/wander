@@ -107,6 +107,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const [editor,setEditor]=useState<Editor|null>(null);
  const [unfavorite,setUnfavorite]=useState(false);
  const actionHead=useRef<HTMLHeadingElement>(null),favoriteFocus=useRef<HTMLLIElement>(null),dayStopEditor=useRef<HTMLDivElement>(null);
+ const swapTrigger=useRef<HTMLButtonElement|null>(null);
  const handoffFavorite=typeof location.state?.favoriteId==='string'?location.state.favoriteId:'';
  useEffect(()=>{
   if(handoffFavorite&&favoriteFocus.current){
@@ -255,7 +256,11 @@ function ItineraryWorkspace({id}: {id: string}){
  function showEditor(next: Editor){
   setUnfavorite(false);setEditor(next);setMessage('');setError('');
  }
- function cancelEditor(){setEditor(null);setError('');}
+ function cancelEditor(){
+  const trigger=editor?.kind==='swapPlace'?swapTrigger.current:null;
+  swapTrigger.current=null;setEditor(null);setError('');
+  if(trigger)window.requestAnimationFrame(()=>{if(trigger.isConnected)trigger.focus();});
+ }
  const selectOptions=plan.days.flatMap((d,index)=>d.id===active.id?[]:[{id:d.id,label:'Day '+(index+1)+' · '+dates[index]}]);
  const isMoving=editor?.kind==='moveDay'||editor?.kind==='moveStop';
  const datedActive=withLegacyEventDates(plan,plan.days,events)[dayIndex]??active;
@@ -265,6 +270,25 @@ function ItineraryWorkspace({id}: {id: string}){
   const targetDate=dates[plan.days.findIndex(d=>d.id===option.id)];
   return selectedMoves.every(stop=>!stop.eventListing||eventOccursOn(stop.eventListing,targetDate));
  }):selectOptions;
+ const fillGaps=(!preview&&!archived&&mapCity&&<PipFillTrip key={plan.destination+':'+mapCity.lat+':'+mapCity.lng} plan={plan} city={mapCity}
+    places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex}
+    onApply={(snapshot,slots)=>changeDays((_,current)=>{
+     if(readTripLifecycle(current.id).stage==='finished')throw Error('This trip was archived.');
+     return applyTripFill(current,snapshot,slots);
+    },
+     slots.length===1?'1 stop added to your trip.':slots.length+' stops added to your trip.')}/>);
+ const savedPlaces=(!preview&&!archived&&<section className="ww-trip-inline ww-trip-day-favorites" aria-label="Saved places for this city">
+    <h3>{mapCity?'Saved places near '+mapCity.name:'Find places for this itinerary'}</h3>
+    {places.length?<><p className="ww-small">Add a saved place to this day. You can change the time later.</p>
+     <ul>{shownPlaces.slice(0,4).map(renderSavedPlace)}</ul>
+     {places.length>4&&<details><summary>Show all {places.length} saved places</summary><ul>{shownPlaces.slice(4).map(renderSavedPlace)}</ul></details>}
+    </>:!events.length&&<><p>{mapCity?'No saved places near '+mapCity.name+'. Browse Explore and save a place to see it here.':'Choose the city you want to visit. Your current location won’t change this itinerary.'}</p>
+     {editor?.kind!=='explore'&&exploreAction(mapCity?'Explore '+mapCity.name:'Choose city to explore')}
+    </>}
+    {events.length>0&&<><h4>Saved events</h4><p className="ww-small">Choose a day when the event is listed.</p>
+     <ul>{shownEvents.slice(0,4).map(renderSavedPlace)}</ul>
+     {events.length>4&&<details><summary>Show all {events.length} saved events</summary><ul>{shownEvents.slice(4).map(renderSavedPlace)}</ul></details>}</>}
+   </section>);
  return <main className="ww-page ww-trip-detail-page"><div className="ww-shell">
   <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link>{!preview&&<Link to="/trip#trip-starter" state={{fromPlan:id}} className="ww-link-button">Make a trip</Link>}</nav>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
@@ -327,7 +351,7 @@ function ItineraryWorkspace({id}: {id: string}){
     <div><span className="ww-kicker">DAY PLAN · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
      <h2 tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
      {mapCity&&!preview&&<div className="ww-trip-associated-guides ww-small"><Link to={tripDiscoveryLink('/weather',mapCity,date,id)}>Weather for this day</Link> · <Link to={tripDiscoveryLink('/events',mapCity,date,id)}>Events for this day</Link></div>}
-     <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'}</p>
+     <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'}{active.items[0]&&!archived&&<> · <strong>First on the list:</strong> {active.items[0].title}</>}</p>
     </div>
     {!archived&&<div className="ww-trip-actions">
      <button type="button" className="ww-secondary" onClick={()=>showEditor({kind:'add'})}><FiPlus aria-hidden="true"/> Add stop</button>
@@ -352,13 +376,7 @@ function ItineraryWorkspace({id}: {id: string}){
     </select>
     <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
    </div>
-   {!preview&&!archived&&mapCity&&<PipFillTrip key={plan.destination+':'+mapCity.lat+':'+mapCity.lng} plan={plan} city={mapCity}
-    places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex}
-    onApply={(snapshot,slots)=>changeDays((_,current)=>{
-     if(readTripLifecycle(current.id).stage==='finished')throw Error('This trip was archived.');
-     return applyTripFill(current,snapshot,slots);
-    },
-     slots.length===1?'1 stop added to your trip.':slots.length+' stops added to your trip.')}/>}
+
    <TripTimeConflicts items={active.items}/>
    {!preview&&!archived&&<div className="ww-trip-manual-edit">
     <button type="button" className="ww-secondary" onClick={()=>{
@@ -368,16 +386,7 @@ function ItineraryWorkspace({id}: {id: string}){
     }}>Edit this day myself</button>
     <span className="ww-small">Edit stops or drag to reorder. Pip is optional.</span>
    </div>}
-   {!preview&&!archived&&lifecycle.life&&mapCity&&<PipDayReplan key={active.id+':'+date+':'+plan.destination+':'+JSON.stringify(active.items.map(item=>item.id))}
-    plan={plan} day={active} life={lifecycle.life} city={mapCity} places={places}
-    onApply={review=>changeDays((days,current)=>{
-     const latest=days.find(day=>day.id===active.id);
-     const freshLife=readTripLifecycle(current.id);
-     if(!latest||dayReplanSnapshot(current,latest,freshLife)!==review.snapshot)throw Error('This day changed. Get a new suggestion before saving.');
-     if(review.added.some(old=>!places.some(place=>place.id===old.id&&place.name===old.name&&place.latitude===old.latitude&&place.longitude===old.longitude)))
-      throw Error('A selected favorite changed. Get a new suggestion before saving.');
-     return days.map(day=>day.id===latest.id?{...day,items:review.items}:day);
-    },'Day plan updated.')}/>}
+
 
    {!preview&&mapCity?.zone&&lifecycle.life?.stage==='traveling'&&<TripAdjustment
     key={active.id+':'+date+':'+location.key} plan={plan} day={active} date={date} life={lifecycle.life}
@@ -386,18 +395,8 @@ function ItineraryWorkspace({id}: {id: string}){
      if(fresh.destination!==plan.destination)throw Error('The destination changed. Reopen this trip day before adjusting it.');
      return verifyTripAdjustment(fresh,readTripLifecycle(fresh.id),mapCity.zone!,date,active.id,review,place);
     },'Stop replaced.')}/>}
-   {!preview&&!archived&&<section className="ww-trip-inline ww-trip-day-favorites" aria-label="Saved places for this city">
-    <h3>{mapCity?'Saved places near '+mapCity.name:'Find places for this itinerary'}</h3>
-    {places.length?<><p className="ww-small">Add a saved place to this day. You can change the time later.</p>
-     <ul>{shownPlaces.slice(0,4).map(renderSavedPlace)}</ul>
-     {places.length>4&&<details><summary>Show all {places.length} saved places</summary><ul>{shownPlaces.slice(4).map(renderSavedPlace)}</ul></details>}
-    </>:!events.length&&<><p>{mapCity?'No saved places near '+mapCity.name+'. Browse Explore and save a place to see it here.':'Choose the city you want to visit. Your current location won’t change this itinerary.'}</p>
-     {editor?.kind!=='explore'&&exploreAction(mapCity?'Explore '+mapCity.name:'Choose city to explore')}
-    </>}
-    {events.length>0&&<><h4>Saved events</h4><p className="ww-small">Choose a day when the event is listed.</p>
-     <ul>{shownEvents.slice(0,4).map(renderSavedPlace)}</ul>
-     {events.length>4&&<details><summary>Show all {events.length} saved events</summary><ul>{shownEvents.slice(4).map(renderSavedPlace)}</ul></details>}</>}
-   </section>}
+   {!active.items.length&&savedPlaces}
+
    {error&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
    {message&&<p role="status" className="ww-trip-feedback">{message}</p>}
    {(editor?.kind==='add'||editor?.kind==='explore')&&<StopForm key={editor.kind} exploreFirst={editor.kind==='explore'} {...placePicker} currency={plan.currency} onCancel={cancelEditor}
@@ -464,7 +463,7 @@ function ItineraryWorkspace({id}: {id: string}){
       {stop.place&&!isPinOutsideTripCity(mapCity,stop.place)?<button type="button" className="ww-trip-pin-link" onClick={showOnMap}>Show on map</button>:!preview&&!archived&&
        <button type="button" className="ww-trip-pin-link" aria-label={'Confirm map location for '+stop.title} onClick={()=>showEditor({kind:'confirmLocation',stop})}>{stop.place?'Recheck map location':'Confirm map location'}</button>}
       {!preview&&!archived&&mapCity&&!fixedEventStops.has(stop.id)&&!lifecycle.life?.visits.some(visit=>visit.id===stop.id)&&
-       <button type="button" className="ww-trip-pin-link ww-trip-swap-link" aria-label={'Change place for '+stop.title} onClick={()=>showEditor({kind:'swapPlace',stop})}>Change place</button>}
+       <button type="button" className="ww-trip-pin-link ww-trip-swap-link" aria-label={'Change place for '+stop.title} onClick={event=>{swapTrigger.current=event.currentTarget;showEditor({kind:'swapPlace',stop});}}>Change place</button>}
      </div>
      {!archived&&<details className="ww-trip-overflow">
       <summary aria-label={'Options for '+stop.title}><FiMoreHorizontal aria-hidden="true"/></summary>
@@ -479,6 +478,18 @@ function ItineraryWorkspace({id}: {id: string}){
    </div>
    {lifecycle.life?.stage==='traveling'&&<TripDayReview key={active.id+':'+date} active={active} date={date} allowReview={date<=today}
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
+   {fillGaps}
+   {!preview&&!archived&&lifecycle.life&&mapCity&&<PipDayReplan key={active.id+':'+date+':'+plan.destination+':'+JSON.stringify(active.items.map(item=>item.id))}
+    plan={plan} day={active} life={lifecycle.life} city={mapCity} places={places}
+    onApply={review=>changeDays((days,current)=>{
+     const latest=days.find(day=>day.id===active.id);
+     const freshLife=readTripLifecycle(current.id);
+     if(!latest||dayReplanSnapshot(current,latest,freshLife)!==review.snapshot)throw Error('This day changed. Get a new suggestion before saving.');
+     if(review.added.some(old=>!places.some(place=>place.id===old.id&&place.name===old.name&&place.latitude===old.latitude&&place.longitude===old.longitude)))
+      throw Error('A selected favorite changed. Get a new suggestion before saving.');
+     return days.map(day=>day.id===latest.id?{...day,items:review.items}:day);
+    },'Day plan updated.')}/>}
+   {active.items.length>0&&savedPlaces}
   </section>
 
  </div></main>;

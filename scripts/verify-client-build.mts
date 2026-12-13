@@ -6,7 +6,7 @@ import { join, relative, resolve } from 'node:path';
 // client-side provider variables, so accidentally reviving such a read fails.
 const marker = 'wanderwhiz_ci_provider_credential_canary';
 
-export async function verifyClientBuild(directory) {
+export async function verifyClientBuild(directory: string): Promise<void> {
   const files = await readdir(directory, { recursive: true, withFileTypes: true });
   const artifacts = files.filter(file => file.isFile() && /\.(js|map|html|json)$/.test(file.name));
   if (!artifacts.some(file => file.name.endsWith('.js'))) {

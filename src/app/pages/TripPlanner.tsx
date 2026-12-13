@@ -13,6 +13,7 @@ import {SpendingInsights,TripHistoryInsights} from '../components/TripInsights';
 import TripBudget,{expenseDayCurrencies,TripDayLinks,SpendingDayNote} from '../components/TripBudget';
 import {CURRENCIES,CATEGORIES,localDay,shiftDay,validDay,removeSaved,minorUnits,money,totalSpent,amountText,budgetFor,changeTripCurrency,setCurrencyBudget,amountError,actualExpenseDateError} from '../../utils/tripPlan.mjs';
 import {currencyDecimals,EXPENSE_TYPES,expenseTypeName} from '../../utils/tripCurrency.mjs';
+import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import type {FormEvent} from 'react';
 import type {ExpenseCategory} from '../../utils/tripPlan.mjs';
 const TripSync=lazy(()=>import('../components/TripSync'));
@@ -28,7 +29,8 @@ export default function TripPlanner(){
  const linkedDay=validDay(requested)?requested:null;
  const active=route.hash==='#trip-favorites'?'favorites':
   route.hash==='#trip-spending'||route.hash==='#trip-budget'||route.hash==='#trip-log'||(!route.hash&&linkedDay)?'spending':'plans';
- const {trip,setTrip,persistTrip,storageError,storageReadError}=useTrip(),[day,setDay]=useState(()=>linkedDay||localDay()),[purchaseName,setPurchaseName]=useState(''),[drafts,setDrafts]=useState<Record<string,string>>({}),[detail,setDetail]=useState(''),[amount,setAmount]=useState(''),[category,setCategory]=useState<ExpenseCategory>('Food'),[message,setMessage]=useState(''),[currencyReady,setCurrencyReady]=useState(Boolean(trip.currencyManual)),[locationNote,setLocationNote]=useState(trip.currencyManual?'Currency selected manually.':'Finding your local currency…'),[refresh,setRefresh]=useState(0);
+ const {trip,setTrip,persistTrip,storageError,storageReadError}=useTrip(),[day,setDay]=useState(()=>linkedDay||localDay()),[purchaseName,setPurchaseName]=useState(''),[drafts,setDrafts]=useState<Record<string,string>>({}),[detail,setDetail]=useState(''),[amount,setAmount]=useState(''),[category,setCategory]=useState<ExpenseCategory>('Food'),[message,setMessage]=useState(''),[currencyReady,setCurrencyReady]=useState(Boolean(trip.currencyManual)),[locationNote,setLocationNote]=useState(trip.currencyManual?'Selected currency: '+trip.currency+'.':'Choose a currency, or use your location.');
+ const currencyLookup=useRef<AbortController|null>(null);
  const syncSection=useRef<HTMLDivElement>(null),logHeading=useRef<HTMLHeadingElement>(null),lastExpenseSave=useRef<{key:string,time:number}|null>(null);
  useEffect(()=>{if(linkedDay)setDay(linkedDay);},[linkedDay]);
  useEffect(()=>{
@@ -54,7 +56,7 @@ export default function TripPlanner(){
  });
  const currencyDialog=useRef<HTMLDialogElement>(null);
  const suggestions=expenseDayCurrencies(itineraries,day),multipleCurrencies=suggestions.length>1;
- const manual=useRef(Boolean(trip.currencyManual));const [budgetInputError,setBudgetInputError]=useState(""),[expenseInputError,setExpenseInputError]=useState("");const [attemptBudget,setAttemptBudget]=useState(false),[attemptExpense,setAttemptExpense]=useState(false);
+ const [budgetInputError,setBudgetInputError]=useState(""),[expenseInputError,setExpenseInputError]=useState("");const [attemptBudget,setAttemptBudget]=useState(false),[attemptExpense,setAttemptExpense]=useState(false);
  const [trackerChoices,setTrackerChoices]=useState<Record<string,string>>(()=>{
   try{const raw=JSON.parse(localStorage.getItem('wander.tracker-currency-by-day.v1')||'{}');
    return Object.fromEntries(Object.entries(raw||{}).filter(([date,code])=>validDay(date)&&typeof code==='string'&&CURRENCIES.includes(code))) as Record<string,string>;
@@ -79,6 +81,8 @@ export default function TripPlanner(){
  }
  function selectTracker(code:string){
   if(!CURRENCIES.includes(code))return;
+  stopCurrencyLookup();
+  setLocationNote('Selected currency: '+code+'.');
   if(!suggestions.length)chooseCurrency(code);
   rememberTracker(code);setCurrencyChoice({date:day,code});setMessage('');
  }
@@ -103,34 +107,45 @@ export default function TripPlanner(){
  useEffect(()=>{setAmount('');setAttemptExpense(false);setExpenseInputError('');},[day,paidCurrency]);
  useEffect(()=>{setExpensePlanId('');},[day]);
  useEffect(()=>{
-  void refresh;
-  if(manual.current||discoveryStart)return;
-  let active=true,controller: AbortController | null=null,last: GeolocationCoordinates | null=null,watch: number | null=null;
-  const noLocation=()=>{
-   if(!active||manual.current)return;
-   controller?.abort();setCurrencyReady(false);setLocationNote('Could not detect your local currency. Please choose it below.');
+  setLocationNote(previous=>previous==='Finding your local currency…'?'Choose a currency, or use your location.':previous);
+  return()=>{currencyLookup.current?.abort();currencyLookup.current=null;};
+ },[active,day]);
+ function stopCurrencyLookup(){
+  currencyLookup.current?.abort();currencyLookup.current=null;
+ }
+ function useLocalCurrency(){
+  if(active!=='spending')return;
+  stopCurrencyLookup();
+  const controller=new AbortController(),signal=controller.signal;
+  currencyLookup.current=controller;
+  const isCurrent=()=>currencyLookup.current===controller&&!signal.aborted;
+  const finish=(note:string)=>{
+   if(!isCurrent())return;
+   currencyLookup.current=null;setLocationNote(note);
   };
-  async function lookup(point: GeolocationCoordinates | null){
-   if(manual.current)return;
-   if(!point||!Number.isFinite(point.latitude)||!Number.isFinite(point.longitude)){noLocation();return;}
-   controller?.abort();controller=new AbortController();const signal=controller.signal;
-   const timer=setTimeout(()=>controller?.signal===signal&&controller.abort('timeout'),8500);
+  const noLocation=()=>finish('Could not detect your local currency. You can choose it below.');
+  const timer=setTimeout(()=>{noLocation();controller.abort();},14000);
+  signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+  setLocationNote('Finding your local currency…');
+  requestDeviceLocation(navigator.geolocation,{enableHighAccuracy:false,maximumAge:60000,timeout:8500},async p=>{
+   clearTimeout(timer);
+   const point=p.coords;
+   if(!Number.isFinite(point.latitude)||!Number.isFinite(point.longitude)){noLocation();return;}
+   const networkTimer=setTimeout(()=>{noLocation();controller.abort();},8500);
    const params=new URLSearchParams({lat:point.latitude.toFixed(3),lng:point.longitude.toFixed(3)});
    try{
     const r=await fetch('/api/trip-location?'+params,{signal});if(!r.ok)throw Error('Unavailable');
-    const d: unknown=await r.json();if(!active||signal.aborted)return;
+    const d: unknown=await r.json();if(!isCurrent())return;
     if(typeof d!=='object'||d===null||!('currency' in d)||typeof d.currency!=='string'||!CURRENCIES.includes(d.currency))throw Error('Unknown currency');
-    const localCurrency=d.currency;
-    if(!manual.current){setTrip(t=>changeTripCurrency(t,localCurrency));setCurrencyReady(true);setLocationNote('Local currency: '+localCurrency);}
-   }catch{if(active&&(!signal.aborted||signal.reason==='timeout')&&!manual.current){setCurrencyReady(false);setLocationNote('Could not detect your local currency. Please choose it below.');}}
-   finally{clearTimeout(timer);}
-  }
-  if(navigator.geolocation?.watchPosition){watch=navigator.geolocation.watchPosition(p=>{
-   const point=p.coords;if(last&&Math.abs(last.latitude-point.latitude)<.04&&Math.abs(last.longitude-point.longitude)<.04)return;last=point;lookup(point);
-  },noLocation,{enableHighAccuracy:false,maximumAge:60000,timeout:10000});}else noLocation();
-  return()=>{active=false;controller?.abort();if(watch!==null)navigator.geolocation.clearWatch(watch);};
- },[discoveryStart,refresh,setTrip]);
- function chooseCurrency(c: string){if(!CURRENCIES.includes(c))return;manual.current=true;setCurrencyReady(true);setTrip(t=>({...changeTripCurrency(t,c),currencyManual:true}));setLocationNote('Currency selected manually.');setMessage('');}
+    const code=d.currency;
+    if(!setTrip(t=>({...changeTripCurrency(t,code),currencyManual:true}))){
+     finish('This browser could not save the currency. Your previous choice was kept.');return;
+    }
+    rememberTracker(code);setCurrencyChoice({date:day,code});setCurrencyReady(true);finish('Local currency: '+code+'.');
+   }catch{noLocation();}finally{clearTimeout(networkTimer);}
+  },()=>{clearTimeout(timer);noLocation();},isCurrent);
+ }
+ function chooseCurrency(c: string){if(!CURRENCIES.includes(c))return;stopCurrencyLookup();setCurrencyReady(true);setTrip(t=>({...changeTripCurrency(t,c),currencyManual:true}));setLocationNote('Selected currency: '+c+'.');setMessage('');}
  function changeAmount(value: string,setValue: (v: string) => void,setError: (v: string) => void,code=currency){setMessage("");if(!/^\d{0,10}(?:\.\d{0,4})?$/.test(value)){setError("Enter a valid number in "+code+". Letters and symbols are not allowed.");return;}if(value.includes(".")&&currencyDecimals(code)===0){setError(code+" amounts must be whole numbers.");return;}setError("");setValue(value);}
  function saveBudget(e: FormEvent<HTMLFormElement>){e.preventDefault();if(!trackerReady||storageReadError)return;setAttemptBudget(true);const n=minorUnits(budget,trackerCurrency);if(budgetInputError||amountError(budget,trackerCurrency,true)){setMessage('');return;}if(!persistTrip(travel=>setCurrencyBudget(travel,trackerCurrency,n))){setMessage('Spending limit could not be saved. Your input is still here.');return;}setMessage('Budget saved in '+trackerCurrency+'.');}
  function addExpense(e: FormEvent<HTMLFormElement>){e.preventDefault();if(!paidReady||storageReadError)return;const dayProblem=actualExpenseDateError(day);if(dayProblem){setMessage(dayProblem);return;}setAttemptExpense(true);const n=minorUnits(amount,paidCurrency);if(expenseInputError||amountError(amount,paidCurrency)||!validDay(day)){setMessage('');return;}if(trip.expenses.length>=500){setMessage('Your expense list is full.');return;}const id=window.crypto?.randomUUID?.()||Date.now()+':'+Math.random(),name=purchaseName.trim()||expenseTypeName(category,detail);const saveKey=JSON.stringify([name,category,paidCurrency,day,n,expensePlanId]);const saveTime=Date.now();if(lastExpenseSave.current?.key===saveKey&&saveTime-lastExpenseSave.current.time<550)return;if(!persistTrip(travel=>({...travel,expenses:[...travel.expenses,{id,name,amount:n!,category,day,currency:paidCurrency,...(itineraries.some(p=>p.id===expensePlanId)?{itineraryId:expensePlanId}:{})}]}))){setMessage('Expense could not be saved. Your input is still here.');return;}lastExpenseSave.current={key:saveKey,time:saveTime};setPurchaseName('');setDetail('');setAmount('');setAttemptExpense(false);if(multipleCurrencies)setCurrencyChoice(null);countUsage('expense_logged');setMessage(purchaseName.trim()||detail?'Expense added.':'Expense added as “'+name+'” (default name).');}
@@ -175,8 +190,8 @@ export default function TripPlanner(){
   {futureLogDay&&<p className="ww-small ww-daily-log-future" role="status">This date hasn’t happened yet. You can still edit future plans and budgets in My Trip. Add actual spending and notes on the day or later.</p>}
 
   <div className="ww-daily-log-expenses" aria-labelledby="ww-daily-log-expenses-title">
-  <h3 id="ww-daily-log-expenses-title">Log spending</h3><p className="ww-small">Record what you paid, even without an itinerary.</p><p className="ww-small" role="status">{locationNote}</p><button type="button" className="ww-secondary" onClick={()=>{rememberTracker('');setCurrencyChoice(null);manual.current=false;setCurrencyReady(false);setTrip(t=>({...t,currencyManual:false}));setLocationNote('Finding your local currency…');setRefresh(v=>v+1);}}>◎ Use local currency</button><div className="ww-trip-form ww-spending-currency"><label>Show tracker in <select aria-label="Budget currency" value={trackerCurrency} onChange={e=>selectTracker(e.target.value)}><option value="" disabled>Choose currency</option>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div><form noValidate hidden={futureLogDay} onSubmit={addExpense} className="ww-trip-form" aria-label="Log an expense"><label>Paid in <select aria-label="Expense currency" value={paidCurrency} onChange={event=>{
-  setCurrencyChoice({date:day,code:event.target.value});rememberTracker(event.target.value);setMessage('');
+  <h3 id="ww-daily-log-expenses-title">Log spending</h3><p className="ww-small">Record what you paid, even without an itinerary.</p><p className="ww-small" role="status">{locationNote}</p><button type="button" className="ww-secondary" onClick={useLocalCurrency}>◎ Use local currency</button><div className="ww-trip-form ww-spending-currency"><label>Show tracker in <select aria-label="Budget currency" value={trackerCurrency} onChange={e=>selectTracker(e.target.value)}><option value="" disabled>Choose currency</option>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div><form noValidate hidden={futureLogDay} onSubmit={addExpense} className="ww-trip-form" aria-label="Log an expense"><label>Paid in <select aria-label="Expense currency" value={paidCurrency} onChange={event=>{
+  stopCurrencyLookup();setLocationNote('Selected currency: '+event.target.value+'.');setCurrencyChoice({date:day,code:event.target.value});rememberTracker(event.target.value);setMessage('');
  }}><option value="" disabled>Choose the currency you paid in</option>
  {suggestions.length>0&&<optgroup label="Suggested for this date">{suggestions.map(row=><option key={row.code} value={row.code}>{row.code} · {row.names.join(', ')}</option>)}</optgroup>}
  <optgroup label={suggestions.length?'Other currencies':'Currencies'}>{CURRENCIES.filter(code=>!suggestions.some(row=>row.code===code)).map(code=><option key={code}>{code}</option>)}</optgroup>

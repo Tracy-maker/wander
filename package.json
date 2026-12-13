@@ -32,10 +32,11 @@
     "build": "vite build",
     "test": "npm run test:unit",
     "start:server": "node --env-file-if-exists=.env.server server/index.mjs",
-    "test:unit": "npm run build:api && node --test tests/*.test.mjs",
-    "test:browser": "node --test tests/browser/*.test.cjs",
+    "test:unit": "npm run build:api && node --test tests/*.test.mjs tests/*.test.mts",
+    "test:browser": "node --test tests/browser/*.test.cjs tests/browser/*.test.cts",
     "typecheck": "tsc --noEmit",
-    "build:api": "node scripts/build-vercel-api.mjs",
+    "typecheck:browser": "tsc --noEmit --project tsconfig.browser-tests.json",
+    "build:api": "node scripts/build-vercel-api.mts",
     "vercel-build": "npm run build:api"
   },
   "browserslist": {

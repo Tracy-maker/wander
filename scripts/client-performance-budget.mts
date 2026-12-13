@@ -5,8 +5,8 @@ import {gzipSync} from 'node:zlib';
 const build=process.argv[2]??'build';
 const js=join(build,'static','js'),css=join(build,'static','css');
 const scripts=await readdir(js), styles=await readdir(css);
-const list=(entry)=>scripts.filter(name=>entry.test(name));
-async function check(names,dir,limit,label,compressed=true){
+const list=(entry: RegExp)=>scripts.filter(name=>entry.test(name));
+async function check(names: string[],dir: string,limit: number,label: string,compressed=true){
  if(!names.length)throw Error('Cannot verify '+label+': no build artifact.');
  const sizes=await Promise.all(names.map(async name=>compressed?gzipSync(await readFile(join(dir,name))).byteLength:(await stat(join(dir,name))).size));
  const total=sizes.reduce((sum,size)=>sum+size,0);
@@ -15,5 +15,5 @@ async function check(names,dir,limit,label,compressed=true){
 }
 await check(list(/^main\.[0-9a-f]+\.js$/),js,280,'Main entry');
 await check(styles.filter(name=>name.endsWith('.css')),css,60,'Styles');
-const image=join(build,'static','jpg');
-await check((await readdir(image)).filter(name=>/^Home\./.test(name)),image,4600,'Existing home illustration',false);
+const image=join(build,'static','webp');
+await check((await readdir(image)).filter(name=>/^Home\./.test(name)),image,350,'Home illustration',false);

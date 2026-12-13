@@ -135,7 +135,8 @@ export default function StarterTrip({currency}: {currency: string}){
  const pickedDays=custom?(validDate(startDate)&&validDate(endDate)&&endDate>=startDate?(Date.parse(endDate)-Date.parse(startDate))/86400000+1:0):Number(days);
  const dayOptions=Array.from({length:Math.max(0,Math.min(MAX_TRIP_DAYS,Math.floor(pickedDays)||0))},(_,i)=>i+1);
  const seedDayOptions=dayOptions.filter(day=>!scopedSeed||canPlan(scopedSeed.item,tripDate(startDate,day-1)));
- const activeSeedDay=seedDay?(seedDayOptions.includes(Number(seedDay))?Number(seedDay):seedDayOptions[0]):undefined;
+ const activeSeedDay=seedDay&&seedDayOptions.includes(Number(seedDay))?Number(seedDay):undefined;
+ const seedDayInvalid=Boolean(scopedSeed&&seedDay&&!activeSeedDay);
  function chooseDays(n:number){
   setCustom(false);setDays(String(n));setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>d==='auto'||Number(d)<=n)));setReview(null);setError('');
  }
@@ -182,8 +183,8 @@ export default function StarterTrip({currency}: {currency: string}){
      const [place]=pending.splice(next,1);group.push(place);assignments[place.id]=String(day);
     }
    }
-   if(scopedSeed&&seedDay&&!activeSeedDay)
-    throw Error('Choose dates that include this event, or leave it out of the trip.');
+   if(seedDayInvalid)
+    throw Error('The selected day is no longer available. Choose another day, or select Don’t add.');
    if(pending.length||[...grouping].some(([day,group])=>group.length+(activeSeedDay===day?1:0)>MAX_DAY_STOPS))
     throw Error('Choose no more than '+MAX_DAY_STOPS+' places for each day.');
    const plan=validateEditableItinerary({...blank,accommodation:String(fields.get('accommodation')||'').trim(),days:blank.days.map(day=>({...day,items:[
@@ -251,10 +252,11 @@ export default function StarterTrip({currency}: {currency: string}){
    <label>Days <input name="duration" type="number" min={1} max={MAX_TRIP_DAYS} step={1} value={days} onChange={event=>{const value=event.target.value;setDays(value);setChosenDays(old=>Object.fromEntries(Object.entries(old).filter(([,d])=>d==='auto'||Number(d)<=Number(value))));}} required/></label>}
    {scopedSeed&&<fieldset>
     <legend>{scopedSeed.item.kind==='event'?'Event you chose':'Place you chose'}</legend>
-    <label>{scopedSeed.item.name}<select aria-label={'Day for '+scopedSeed.item.name} value={activeSeedDay??(seedDay?'unavailable':'')} onChange={event=>setSeedDay(event.target.value)}>
-     <option value="">Don’t add</option>{seedDay&&!activeSeedDay&&<option value="unavailable" disabled>No eligible day in these dates</option>}
+    <label>{scopedSeed.item.name}<select aria-label={'Day for '+scopedSeed.item.name} aria-invalid={seedDayInvalid||undefined} aria-describedby={seedDayInvalid?'ww-starter-seed-day-message':undefined} value={activeSeedDay??(seedDay?'unavailable':'')} onChange={event=>setSeedDay(event.target.value)}>
+     <option value="">Don’t add</option>{seedDayInvalid&&<option value="unavailable" disabled>Choose a new day</option>}
      {seedDayOptions.map(day=><option key={day} value={day}>Day {day} · {tripDate(startDate,day-1)}</option>)}
     </select></label>
+    {seedDayInvalid&&<p id="ww-starter-seed-day-message" className="ww-small" role="status">Your previous day is no longer available. Choose another day, or select Don’t add.</p>}
     {scopedSeed.item.kind==='event'&&<p className="ww-small">Listed dates: {eventDatesLabel(scopedSeed.item)}. Adding this event does not buy a ticket.</p>}
    </fieldset>}
    <label>Budget <select aria-label="Budget choice" value={budgetChoice} onChange={event=>setBudgetChoice(event.target.value as BudgetChoice)}>

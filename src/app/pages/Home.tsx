@@ -29,16 +29,16 @@ export default function Home(){
    <div className="ww-home-trip-copy">
     <span className="ww-home-trip-label"><FiCalendar aria-hidden="true"/> My Trip</span>
     <h2 id="ww-home-trip-title">See what fits in a day.</h2>
-    <p>Turn the places you want to visit into a day-by-day plan you can open on the go. No saved places yet? Start with a city.</p>
+    <p>Find two places you like, put them on the same day, then open that day’s map when you go.</p>
     <Link to={hasTrips?"/trip#trip-plans":"/trip#trip-starter"} className="ww-home-trip-link">{hasTrips?"Open My Trip":"Plan your first day"} <FiArrowRight aria-hidden="true"/></Link>
     <small>No account needed to plan.</small>
    </div>
    <figure className="ww-home-trip-example">
     <figcaption><span className="ww-kicker">EXAMPLE ITINERARY</span><strong>A day in Sydney</strong></figcaption>
     <ol>
-     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Circular Quay and the Botanic Garden.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>See the two stops together and put them on Day 1.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>Track your trip</strong><span>Log lunch and write a short note.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Find Circular Quay and the Botanic Garden in Explore.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>Add both places to Day 1.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>Track your trip</strong><span>Open Day 1’s map to see where to go next.</span></div></li>
     </ol>
     <Link to="/trip/pip/preview" className="ww-home-example-link">See the sample plan <FiArrowRight aria-hidden="true"/></Link>
    </figure>

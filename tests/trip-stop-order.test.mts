@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {reorderTripStop} from '../src/utils/itineraryEditor.mjs';
 
 test('reorder within one day preserves stable stop data, other days and an explicit positional not time-based order',()=>{
- const stop=(id,time)=>({id,title:id,time,category:'Sightseeing',estimate:5,place:{id:'pin-'+id,name:id,latitude:-37,longitude:145}});
+ const stop=(id:string,time:string)=>({id,title:id,time,category:'Sightseeing',estimate:5,place:{id:'pin-'+id,name:id,latitude:-37,longitude:145}});
  const first=stop('one','08:00'),second=stop('two','Morning'),third=stop('three','Evening');
  const day={id:'day-one',day:1,items:[first,second,third]},tomorrow={id:'day-two',day:2,items:[stop('four','12:00')]};
  const original=[day,tomorrow];
