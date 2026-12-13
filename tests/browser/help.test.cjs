@@ -11,7 +11,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await page.goto(base);
   fs.mkdirSync('test-reports/screenshots',{recursive:true});
   const actions=page.locator('.ww-home-actions');
-  const explore=actions.getByRole('link',{name:/Start exploring/}), guide=actions.getByRole('link',{name:'Quick start guide',exact:true});
+  const explore=actions.getByRole('link',{name:'Start Exploring',exact:true}), guide=actions.getByRole('link',{name:'Quick Start',exact:true});
   assert.equal(await explore.getAttribute('href'),'/attractions');
   assert.equal(await guide.getAttribute('href'),'/help');
   const [first,second]=await Promise.all([explore.boundingBox(),guide.boundingBox()]);
@@ -306,7 +306,7 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
    await page.setViewportSize({width,height:840});await page.goto(base);
    const footer=page.getByRole('contentinfo'),nav=footer.getByRole('navigation',{name:'Travel tools'}),support=footer.getByRole('navigation',{name:'Help and policies'});
    assert.deepEqual(await nav.getByRole('link').allTextContents(),['Explore','My Trip']);
-   assert.deepEqual(await support.getByRole('link').allTextContents(),['Quick start','About WanderWhiz','Data Privacy Notice','Report a security issue']);
+   assert.deepEqual(await support.getByRole('link').allTextContents(),['Quick start','Data Privacy Notice','Report a security issue']);
    await footer.getByText('Plan your days and keep track of what you spend.',{exact:true}).waitFor();
    await footer.getByText(`© ${year} WanderWhiz. All rights reserved.`,{exact:true}).waitFor();
    const version=footer.getByText(/^v\d+\.\d+\.\d+-beta\.\d+$/);
@@ -314,10 +314,16 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
    const versionText=await version.textContent();
    assert.equal(versionText,'v0.2.0-beta.3');
    assert.equal(await footer.getByRole('link',{name:/RZ portfolio/}).count(),0);
-   await support.getByRole('link',{name:'About WanderWhiz',exact:true}).click();
-   await page.waitForURL('**/help#about-wanderwhiz');
-   await page.getByRole('heading',{name:'About WanderWhiz',exact:true}).waitFor();
-   assert.match(await page.getByRole('link',{name:'RZ portfolio: WanderWhiz case study'}).getAttribute('href'),/\/projects#project-wander$/);
+   const currentURL=page.url();
+   const opener=support.getByRole('button',{name:'About WanderWhiz',exact:true});
+   await opener.click();
+   const dialog=page.getByRole('dialog',{name:'About WanderWhiz',exact:true});
+   await dialog.waitFor();
+   assert.equal(page.url(),currentURL);
+   assert.match(await dialog.getByRole('link',{name:'RZ portfolio: WanderWhiz case study'}).getAttribute('href'),/\/projects#project-wander$/);
+   await page.keyboard.press('Escape');
+   await dialog.waitFor({state:'hidden'});
+   assert.equal(await opener.evaluate(button=>document.activeElement===button),true);
    await support.getByRole('link',{name:'Data Privacy Notice',exact:true}).click();
    await page.waitForURL('**/privacy');
    assert.equal(await version.textContent(),versionText,'the release number is the same on other pages');

@@ -10,18 +10,21 @@ test('footer privacy notice explains backup and removal without sign-in',async t
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
  await page.goto(base);
  const footer=page.getByRole('contentinfo');
- await footer.getByText(/^v0\.2\.0-beta\.3$/).waitFor();
- const about=footer.getByRole('link',{name:'About WanderWhiz',exact:true});
+ await footer.getByText(/^v\d+\.\d+\.\d+-beta\.\d+$/).waitFor();
+ const about=footer.getByRole('button',{name:'About WanderWhiz',exact:true});
+ const homeURL=page.url();
  await about.click();
- await page.waitForURL('**/help#about-wanderwhiz');
- const aboutTitle=page.getByRole('heading',{name:'About WanderWhiz',exact:true});
- await aboutTitle.waitFor();
- await page.waitForFunction(()=>document.activeElement?.id==='about-wanderwhiz');
- const author=page.getByRole('link',{name:'RZ portfolio: WanderWhiz case study',exact:true});
- assert.equal(await author.innerText(),'RZ');
+ const dialog=page.getByRole('dialog',{name:'About WanderWhiz',exact:true});
+ await dialog.waitFor();
+ assert.equal(page.url(),homeURL);
+ await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Close About WanderWhiz');
+ const author=dialog.getByRole('link',{name:'RZ portfolio: WanderWhiz case study',exact:true});
+ assert.match(await author.innerText(),/RZ portfolio/);
  assert.equal(await author.getAttribute('href'),'https://yix-projects-collection.vercel.app/projects#project-wander');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await page.goBack();
+ await dialog.getByRole('button',{name:'Close About WanderWhiz'}).click();
+ await dialog.waitFor({state:'hidden'});
+ assert.equal(await about.evaluate(button=>document.activeElement===button),true);
  await footer.getByRole('link',{name:'Weather: Open-Meteo',exact:true}).waitFor();
  await footer.getByRole('link',{name:'© OpenStreetMap contributors',exact:true}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Meet your travel buddy',exact:true}).count(),0);
@@ -82,4 +85,17 @@ test('device travel clear needs confirmation and preserves unrelated browser dat
  assert.equal(data.unrelated,'leave-me');
  assert.ok(data.pip);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+test('the existing About deep link opens the dialog over Quick Start and clears on close',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:850}});
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ await page.goto(base+'/help#about-wanderwhiz');
+ const dialog=page.getByRole('dialog',{name:'About WanderWhiz',exact:true});
+ await dialog.waitFor();
+ await page.keyboard.press('Escape');
+ await dialog.waitFor({state:'hidden'});
+ await page.waitForURL('**/help');
+ await page.getByRole('heading',{name:'Plan your first trip.',exact:true}).waitFor();
 });
