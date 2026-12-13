@@ -28,27 +28,35 @@
 .ww-day-note-hint{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;margin:0 0 .55rem}
 .ww-day-note-hint span:last-child{font-variant-numeric:tabular-nums}
 
-.ww-spending-day-note{margin-top:.6rem}
-.ww-spending-day-note>label{display:grid;gap:.35rem;margin:.55rem 0}
-.ww-spending-note-row{padding:.7rem .85rem;margin-top:.45rem;border:1px solid var(--ww-line);border-radius:10px;background:#fff;text-align:left}
-.ww-spending-note-row h3{font-size:.95rem;margin:0 0 .35rem}
-.ww-spending-note-text{white-space:pre-wrap;overflow-wrap:anywhere}
-.ww-spending-note-text p{margin:.25rem 0}
-.ww-spending-note-row form label{display:grid;gap:.25rem;min-width:0}
-.ww-spending-note-row form :is(input,textarea){display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:38px;border:1px solid var(--ww-line);border-radius:8px;padding:.4rem .5rem;background:#fff;color:var(--ww-dark);font:inherit}
-.ww-note-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.45rem}
-.ww-spending-note-row .ww-note-actions button{min-height:44px}
-.ww-spending-note-row .ww-note-delete{color:#873832}
-/* A small dated note in the selected-day ledger, rather than a second form. */
-.ww-spending-note-row{border:1px solid #dce6dc;background:#f7faf5;padding:.7rem .8rem}
-.ww-spending-note-header{display:flex;gap:.6rem;align-items:center;min-width:0}
-.ww-spending-note-mark{display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:10px;background:#e5efe5;color:var(--ww-teal)}
-.ww-spending-note-heading{display:flex;min-width:0;flex:1;gap:3px .55rem;align-items:baseline;flex-wrap:wrap}
-.ww-spending-note-heading h3{margin:0;font-size:.95rem;font-weight:750;color:var(--ww-dark)}
-.ww-spending-note-context{color:var(--ww-muted);font-size:.8rem}
-.ww-spending-note-row .ww-spending-note-add{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:.2rem;min-height:44px;padding:.25rem .65rem;border:1px solid #bed4c5;border-radius:8px;background:#fff;color:var(--ww-teal);font-size:.83rem;font-weight:700;white-space:nowrap}
-.ww-spending-note-context{margin:.1rem 0 .3rem 2.6rem;overflow-wrap:anywhere}
+.ww-spending-day-note{min-width:0}
+.ww-journal{min-width:0;display:grid;gap:.6rem;padding:.85rem;border:1px solid var(--ww-line);border-radius:12px;background:#fff;color:var(--ww-dark);text-align:left}
+.ww-trip-day-recap>.ww-journal{margin:.75rem 0 0}
+.ww-journal-header,.ww-journal-post-top{display:flex;align-items:center;justify-content:space-between;gap:.55rem;min-width:0}
+.ww-journal .ww-journal-header h3{margin:0;display:flex;align-items:center;gap:.4rem;font-size:.95rem;line-height:1.35;font-weight:720}
+.ww-journal-header svg{color:var(--ww-teal);flex:none}
+.ww-journal-post{min-width:0;display:grid;gap:.4rem;padding:.65rem .85rem .85rem;border:1px solid #e2e8df;border-left:3px solid #8eaf9e;border-radius:10px;background:#f7f9f5;overflow-wrap:anywhere}
+.ww-journal-post-top{min-height:32px}
+.ww-journal-post time{color:#45665c;font-size:.79rem;line-height:1.4;font-weight:650}
+.ww-journal-post h4{margin:0;color:var(--ww-dark);font-size:1.02rem;line-height:1.38;font-weight:740}
+.ww-journal .ww-journal-post p,.ww-journal-post p{margin:0;font-size:.91rem;line-height:1.6;white-space:pre-wrap}
+.ww-journal .ww-journal-context,.ww-journal .ww-journal-empty,.ww-journal .ww-journal-status{margin:0;color:#45665c;font-size:.82rem;line-height:1.45}
 .ww-spending-note-picker{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem .5rem}
-.ww-spending-note-picker select{max-width:100%;min-width:0;padding:.35rem .5rem;border:1px solid #c6d8cb;border-radius:7px;background:#fff;color:var(--ww-dark)}
-.ww-spending-note-text,.ww-spending-note-row form,.ww-spending-note-help{margin-top:.6rem}
-@media(max-width:440px){.ww-spending-note-context{margin-left:0}.ww-spending-note-header{gap:.4rem}.ww-spending-note-heading{display:grid;gap:0}}
+.ww-spending-note-picker select{max-width:100%;min-width:0;min-height:44px;padding:.35rem .5rem;border:1px solid #c6d8cb;border-radius:8px;background:white;color:var(--ww-dark)}
+.ww-journal form.ww-note-editor{display:grid;gap:.55rem;margin:0}
+.ww-journal .ww-note-editor label{display:grid;gap:.25rem;min-width:0;font-size:.87rem;font-weight:650}
+.ww-journal .ww-note-editor :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin:0;border:1px solid #c6d8cb;border-radius:8px;padding:.45rem .6rem;background:white;color:var(--ww-dark);font-size:1rem;font-weight:400}
+.ww-journal .ww-note-editor textarea{resize:vertical;min-height:5rem}
+.ww-journal .ww-day-note-hint{margin:0}
+.ww-note-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .55rem}
+.ww-journal .ww-note-compact-count{margin-left:auto;color:#45665c;font-size:.76rem;font-variant-numeric:tabular-nums}
+.ww-journal button:is(.ww-journal-action,.ww-note-save){min-height:44px;border-radius:8px;padding:.3rem .6rem;color:#225c55;background:transparent;font:inherit;font-size:.82rem;font-weight:700}
+.ww-journal button.ww-journal-action{border:1px solid transparent;text-decoration:underline;text-underline-offset:.18em}
+.ww-journal button.ww-journal-action:hover{background:#edf3ee}
+.ww-journal button.ww-note-save{border:1px solid #246763;background:#246763;color:white}
+.ww-journal button.ww-note-save:disabled{background:#e7ede8;border-color:#e7ede8;color:#516b60;opacity:1}
+.ww-journal button:focus-visible{outline:2px solid #246763;outline-offset:2px}
+.ww-journal button.ww-note-delete{justify-self:start;color:#873832}
+.ww-journal-confirm p{margin:0 0 .5rem;font-size:.87rem}
+.ww-trip-lifecycle-report .ww-journal-list{list-style:none;display:grid;gap:.55rem;margin:.45rem 0;padding:0}
+.ww-journal-list li{min-width:0}
+@media(max-width:600px){.ww-journal .ww-spending-note-picker select{font-size:16px}}
