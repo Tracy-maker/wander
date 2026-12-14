@@ -25,14 +25,15 @@ for(const width of [320,390,1280])test('all Quick Start stops keep the modern ar
   const art=trail.locator('.ww-scene-field'),scene=art.locator('.ww-scene-single'),girl=art.locator('.ww-scene-traveler-art');
   assert.equal(await scene.getAttribute('src'),'/guide/coast-'+image+'.webp');
   await scene.evaluate(async img=>{await img.decode();if(img.naturalWidth<800||img.naturalWidth/img.naturalHeight!==1.5)throw Error('Scene is missing its 3:2 illustration');});
-  assert.equal(await art.locator('img').count(),3,'only the scene and two poses of the heroine should be present');
+  assert.equal(await art.locator('img').count(),4,'only the scene, the two heroine poses and the local responder should be present');
+  assert.equal(await art.locator('.ww-scene-responder').isVisible(),false);
   assert.equal(await art.locator('.ww-scene-wave-art').isVisible(),false,'reduced motion skips the greeting');
-  assert.equal(await art.locator('.ww-scene-reply').isVisible(),false);
+  assert.equal(await art.locator('.ww-scene-answer').isVisible(),false);
   assert.equal(await art.locator('.ww-scene-person,.ww-scene-neighbours,.ww-scene-people').count(),0);
-  assert.equal(await girl.getAttribute('src'),'/guide/coast-traveler.webp');
+  assert.equal(await girl.getAttribute('src'),'/guide/traveler.png');
   await girl.evaluate(img=>img.decode());
   const size=await girl.evaluate(img=>{const {width,height}=img.getBoundingClientRect();return {width,height};});
-  if(originalGirlSize)assert.deepEqual(size,originalGirlSize);else originalGirlSize=size;
+  if(originalGirlSize)assert.ok(Math.abs(size.width-originalGirlSize.width)<.1&&Math.abs(size.height-originalGirlSize.height)<.1);else originalGirlSize=size;
   assert.equal(await button.getAttribute('aria-current'),'step');
   assert.ok(await trail.getByRole('link',{name:'Show me how',exact:true}).isVisible());
   assert.ok(await trail.locator('.ww-journey-links a[href="'+target+'"]').isVisible());
@@ -44,23 +45,31 @@ for(const width of [320,390,1280])test('all Quick Start stops keep the modern ar
  assert.ok(requests.every(p=>!/^\/guide\/island-(neighbours|townspeople)\.webp$/.test(p)));
 });
 
-test('each scene has a one-shot greeting and its own reply',async t=>{
+test('each scene has a one-shot two-line exchange and visible response',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:850},isMobile:true,hasTouch:true});
- page.setDefaultTimeout(8000);
+ page.setDefaultTimeout(11000);
  await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
  await page.goto(base+'/help');
  const nav=page.getByRole('navigation',{name:'Journey stops'});
- const replies=['Clearing up!','Good morning!','Enjoy the show!','Nice view, right?','Hi there!'];
- for(const [i,[name]] of stations.entries()){
+ const replies=['Looks like it’s clearing.','It looks good! What flavour is it?','Great, I’ll watch from here.','I’m saving that spot.','Yes, just comparing for now.'];
+ for(const [i,[name,theme]] of stations.entries()){
   await nav.getByRole('button',{name,exact:true}).tap();
   await page.waitForFunction(index=>{
    const f=document.querySelector('.ww-scene-landed .ww-scene-greeting-ready');
-   return f?.dataset.scene===String(index+1)&&Number(getComputedStyle(f.querySelector('.ww-scene-wave-art')).opacity)>.8&&Number(getComputedStyle(f.querySelector('.ww-scene-reply')).opacity)>.85;
-  },i);
+   return f?.dataset.scene===String(index+1)&&Number(getComputedStyle(f.querySelector('.ww-scene-ask')).opacity)>.85&&Number(getComputedStyle(f.querySelector('.ww-scene-answer')).opacity)===0;
+  },i,{timeout:11000});
+  await page.waitForFunction(index=>{
+   const f=document.querySelector('.ww-scene-landed .ww-scene-greeting-ready');
+   return f?.dataset.scene===String(index+1)&&Number(getComputedStyle(f.querySelector('.ww-scene-wave-art')).opacity)>.8&&Number(getComputedStyle(f.querySelector('.ww-scene-answer')).opacity)>.85&&Number(getComputedStyle(f.querySelector('.ww-scene-responder')).opacity)>.85;
+  },i,{timeout:11000});
   const scene=page.locator('.ww-scene-landed .ww-scene-field');
-  const reply=scene.locator('.ww-scene-reply'),wave=scene.locator('.ww-scene-wave-art'),rest=scene.locator('.ww-scene-traveler-art');
+  const reply=scene.locator('.ww-scene-answer'),wave=scene.locator('.ww-scene-wave-art'),rest=scene.locator('.ww-scene-traveler-art');
   assert.equal(await reply.textContent(),replies[i]);
+  assert.equal((await scene.locator('.ww-scene-ask').textContent()).includes('Rita'),theme==='explore');
+  const response=scene.locator('.ww-scene-responder');
+  assert.equal(await response.getAttribute('src'),'/guide/coast-'+theme+'-reply.webp');
+  assert.equal(await response.evaluate(img=>img.naturalWidth>0&&getComputedStyle(img).pointerEvents==='none'),true);
   assert.equal(await wave.evaluate(img=>img.naturalWidth>0),true);
   assert.equal(await reply.evaluate(el=>getComputedStyle(el).animationIterationCount),'1');
   assert.equal(await reply.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
@@ -74,5 +83,5 @@ test('each scene has a one-shot greeting and its own reply',async t=>{
   const evidence=process.env.GUIDE_SCENE_SCREENSHOTS;
   if(evidence)await scene.screenshot({path:evidence+'/greeting-'+(i+1)+'.png'});
  }
- await page.waitForFunction(()=>[...document.querySelectorAll('.ww-scene-wave-art,.ww-scene-reply')].every(e=>Number(getComputedStyle(e).opacity)===0));
+ await page.waitForFunction(()=>[...document.querySelectorAll('.ww-scene-wave-art,.ww-scene-reply,.ww-scene-responder')].every(e=>Number(getComputedStyle(e).opacity)===0));
 });

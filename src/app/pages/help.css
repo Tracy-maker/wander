@@ -190,6 +190,7 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-journey-story .ww-dock-entry .ww-story-intro{font-size:.94rem;line-height:1.5}
 .ww-journey-story .ww-dock-entry .ww-secondary{width:auto;min-height:42px;margin-top:14px;padding-inline:15px;align-self:flex-start}
 .ww-scene-layer .ww-scene-traveler{width:clamp(46px,15%,104px);transform:scale(1.49);transform-origin:center bottom}
+.ww-scene-layer .ww-scene-field[data-scene="2"] .ww-scene-traveler{transform:scale(-1.49,1.49)}
 @media(min-width:900px){
  .ww-quick-start .ww-journey-story[data-phase=dock]{justify-content:center;padding-inline:clamp(22px,3.1vw,44px)}
 }
@@ -198,22 +199,32 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-coin-island-paint{position:absolute;left:63.8889%;top:42.1875%;width:36.1111%;height:57.8125%;pointer-events:none;mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%);-webkit-mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%)}
 /* One little greeting upon arrival; no motion for users who prefer less. */
 .ww-scene-wave-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none}
+/* A registered crop changes only the responder's face and gesture, not the setting. */
+.ww-scene-responder{
+ position:absolute;width:26.666667%;height:40%;object-fit:fill;pointer-events:none;opacity:0;
+ mask-image:radial-gradient(ellipse farthest-side,#000 64%,transparent 100%)
+}
 .ww-scene-reply{
  position:absolute;z-index:1;transform:translate(-50%,-50%);opacity:0;pointer-events:none;
  padding:4px 7px;border:1px solid #b8cec2;border-radius:10px;background:#fffdf4;color:#224942;
- font-size:clamp(10px,1.55vw,13px);font-weight:700;line-height:1.15;white-space:nowrap;
+ font-size:clamp(10px,1.55vw,13px);font-weight:700;line-height:1.2;max-width:37%;text-align:center;text-wrap:balance;
  box-shadow:0 2px 6px #263f4340
 }
 .ww-scene-reply::after{content:"";position:absolute;left:60%;bottom:-4px;width:6px;height:6px;transform:rotate(45deg);background:inherit;border-bottom:1px solid #b8cec2;border-right:1px solid #b8cec2}
+.ww-scene-hero-reply{left:36%;top:39%}
 @media(prefers-reduced-motion:no-preference){
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-traveler-art{animation:ww-greeting-rest 2.6s steps(1,end) 1 both}
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-wave-art{animation:ww-greeting-wave 2.6s steps(1,end) 1 both}
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-reply{animation:ww-greeting-reply 2.6s ease-out 1 both}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-traveler-art{animation:ww-greeting-rest 5s steps(1,end) 1 both}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-wave-art{animation:ww-greeting-wave 5s steps(1,end) 1 both}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-responder{animation:ww-greeting-response 5s ease-out 1 both}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-ask{animation:ww-greeting-ask 5s ease-out 1 both}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-answer{animation:ww-greeting-reply 5s ease-out 1 both}
 }
-@keyframes ww-greeting-rest{0%,78%,100%{opacity:1}17%{opacity:0}}
-@keyframes ww-greeting-wave{0%,78%,100%{opacity:0}17%{opacity:1}}
-@keyframes ww-greeting-reply{0%,35%,100%{opacity:0}45%,87%{opacity:1}}
-@media(prefers-reduced-motion:reduce){.ww-scene-wave-art,.ww-scene-reply{display:none}}
+@keyframes ww-greeting-rest{0%,71%,100%{opacity:1}9%{opacity:0}}
+@keyframes ww-greeting-wave{0%,71%,100%{opacity:0}9%{opacity:1}}
+@keyframes ww-greeting-response{0%,14%,100%{opacity:0}21%,91%{opacity:1}}
+@keyframes ww-greeting-ask{0%,18%,49%,100%{opacity:0}22%,42%{opacity:1}}
+@keyframes ww-greeting-reply{0%,45%,100%{opacity:0}51%,94%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ww-scene-wave-art,.ww-scene-responder,.ww-scene-reply{display:none}}
 .ww-scene-single{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ww-quick-start .ww-coin-cove{position:absolute;z-index:1;left:86.5%;top:80.4%;transform:translate(-50%,-50%);width:44px;height:44px;display:block;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#324a43;touch-action:manipulation;cursor:pointer}
 .ww-quick-start .ww-coin-cove span{position:absolute;right:85%;top:12%;padding:5px 8px;background:#fff6de;border:1px solid #9a8b63;border-radius:7px;box-shadow:0 2px 7px #30474040;font-size:12px;font-weight:750;white-space:nowrap;opacity:0;pointer-events:none}

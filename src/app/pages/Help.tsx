@@ -45,24 +45,27 @@ const stations=[
 ];
 
 const sceneArt=[
- {src:'/guide/coast-weather.webp',alt:'Walkers and a weather technician’s pavilion on a modern coastal lookout',reply:'Clearing up!',replyX:73,replyY:33},
- {src:'/guide/coast-explore.webp',alt:'Shoppers, café staff and a shop cat on a modern pedestrian street',reply:'Good morning!',replyX:25,replyY:24},
- {src:'/guide/coast-events.webp',alt:'Visitors gather on the plaza at a modern night market and music stage',reply:'Enjoy the show!',replyX:74,replyY:32},
- {src:'/guide/coast-trip.webp',alt:'Friends check their itinerary and a couple walk their dog along a coastal promenade',reply:'Nice view, right?',replyX:73,replyY:28},
- {src:'/guide/coast-currency.webp',alt:'A clerk and travelers with a suitcase at a modern ferry plaza exchange kiosk',reply:'Hi there!',replyX:79,replyY:29}
+ {src:'/guide/coast-weather.webp',alt:'Walkers and a weather technician’s pavilion on a modern coastal lookout',ask:'See that bit of blue?',reply:'Looks like it’s clearing.',replyX:57,replyY:25,patchX:468,patchY:176},
+ {src:'/guide/coast-explore.webp',alt:'Shoppers, café staff and a shop cat on a modern pedestrian street',ask:'Rita, like the look of this tart?',reply:'It looks good! What flavour is it?',replyX:27,replyY:24,patchX:121,patchY:124},
+ {src:'/guide/coast-events.webp',alt:'Visitors gather on the plaza at a modern night market and music stage',ask:'The band’s about to start.',reply:'Great, I’ll watch from here.',replyX:64,replyY:31,patchX:490,patchY:183},
+ {src:'/guide/coast-trip.webp',alt:'Friends check their itinerary and a couple walk their dog along a coastal promenade',ask:'That’s the harbour lookout.',reply:'I’m saving that spot.',replyX:60,replyY:25,patchX:411,patchY:173},
+ {src:'/guide/coast-currency.webp',alt:'A clerk and travelers with a suitcase at a modern ferry plaza exchange kiosk',ask:'Checking today’s rates?',reply:'Yes, just comparing for now.',replyX:80,replyY:26,patchX:701,patchY:147}
 ];
 function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
- const [waveReady,setWaveReady]=useState(false);
+ const [waveReady,setWaveReady]=useState(false),[replyReady,setReplyReady]=useState(false);
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
-  <div className={'ww-scene-field ww-scene-still'+(waveReady?' ww-scene-greeting-ready':'')} data-scene={stop+1}>
+  <div className={'ww-scene-field ww-scene-still'+(waveReady&&replyReady?' ww-scene-greeting-ready':'')} data-scene={stop+1}>
    <img className="ww-scene-single" src={art.src} alt={art.alt} decoding="async"/>
+   <img className="ww-scene-responder" src={art.src.replace('.webp','-reply.webp')} alt="" aria-hidden="true" decoding="async"
+    style={{left:art.patchX/960*100+'%',top:art.patchY/640*100+'%'}} onLoad={()=>setReplyReady(true)}/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
    <span className="ww-scene-traveler" aria-hidden="true">
-    <img className="ww-scene-traveler-art" src="/guide/coast-traveler.webp" alt="" draggable={false}/>
-    <img className="ww-scene-wave-art" src="/guide/coast-traveler-wave.webp" alt="" draggable={false} onLoad={()=>setWaveReady(true)}/>
+    <img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/>
+    <img className="ww-scene-wave-art" src="/guide/traveler-straw-wave.webp" alt="" draggable={false} onLoad={()=>setWaveReady(true)}/>
    </span>
-   <span className="ww-scene-reply" aria-hidden="true" style={{left:art.replyX+'%',top:art.replyY+'%'}}>{art.reply}</span>
+   <span className="ww-scene-reply ww-scene-hero-reply ww-scene-answer" aria-hidden="true">{art.reply}</span>
+   <span className="ww-scene-reply ww-scene-ask" aria-hidden="true" style={{left:art.replyX+'%',top:art.replyY+'%'}}>{art.ask}</span>
   </div>
  </figure>;
 }
