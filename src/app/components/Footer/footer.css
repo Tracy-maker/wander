@@ -6,13 +6,15 @@
 }
 .ww-site-footer-main{
  display:grid;
- grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) minmax(0,1fr);
+ grid-template-columns:minmax(345px,1.65fr) minmax(0,1fr) minmax(0,1fr);
  gap:20px 24px;
 }
 .ww-footer.ww-site-footer :is(p,strong,a,.ww-site-footer-about){font-size:inherit}
 .ww-footer.ww-site-footer strong{color:#fff;font-weight:700}
 .ww-footer.ww-site-footer p{margin:0;color:#bed2cd}
-.ww-footer.ww-site-footer .ww-site-footer-brand p{margin-top:6px;max-width:30ch}
+.ww-footer.ww-site-footer .ww-footer-tagline{margin-top:6px}
+.ww-footer-tagline-short{display:none}
+@media(min-width:761px){.ww-footer-tagline-long{white-space:nowrap}}
 .ww-footer.ww-site-footer nav{display:grid;align-content:start;gap:2px}
 .ww-footer.ww-site-footer nav strong{margin-bottom:3px}
 .ww-footer.ww-site-footer :is(a,.ww-site-footer-about){
@@ -32,18 +34,19 @@
  color:#e1eeeb;font-size:.875rem;white-space:nowrap;
 }
 @media(max-width:760px){
- .ww-footer.ww-site-footer{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+ .ww-footer.ww-site-footer{padding-top:26px;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+ .ww-site-footer-main{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
+ .ww-site-footer-brand{grid-column:1/-1;padding-bottom:14px;border-bottom:1px solid #ffffff30}
+ .ww-site-footer-meta{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px 10px;margin-top:16px}
+ .ww-site-footer-version{grid-column:2;grid-row:1;margin-inline-start:0}
+ .ww-site-footer-credits{grid-column:1/-1}
 }
 @media(max-width:640px){
- .ww-footer.ww-site-footer{padding-top:24px}
- .ww-site-footer-main{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
- .ww-site-footer-brand{grid-column:1/-1}
+ .ww-footer-tagline-long{display:none}
+ .ww-footer-tagline-short{display:inline}
+ .ww-site-footer-meta :is(p,.ww-site-footer-version){font-size:.75rem}
  .ww-site-footer nav :is(a,.ww-site-footer-about){min-height:44px}
- .ww-site-footer-meta{margin-top:14px}
- .ww-site-footer-credits{flex-basis:100%;order:1}
-}
-@media(max-width:360px){
- .ww-site-footer-version{margin-inline-start:0}
+ .ww-site-footer nav strong{margin-bottom:0}
 }
 
 .ww-footer.ww-site-footer .ww-site-footer-about{

@@ -24,3 +24,19 @@
 @media (max-width: 550px) {
  .ww-weather .ww-buddy .ww-weather-pip-cta { width: 100%; }
 }
+
+.ww-weather .ww-tip-ask {
+ display:flex; align-items:center; gap:8px; min-width:0; min-height:44px; width:100%;
+ padding:10px; text-align:start; background:#fbfaf4; color:inherit; font:inherit;
+ border:1px solid #dce1d6; border-radius:12px; cursor:pointer;
+}
+.ww-tip-ask > span { flex:none; }
+.ww-tip-ask:hover { border-color:var(--ww-teal); background:#edf4ef; }
+.ww-tip-ask:focus-visible { outline:2px solid var(--ww-teal); outline-offset:2px; }
+
+@media(max-width:550px) {
+ .ww-weather .ww-buddy .ww-weather-prompts {
+  display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 8px; justify-content:start; align-items:start;
+ }
+ .ww-weather .ww-buddy .ww-weather-prompts button { justify-self:start; min-height:44px; }
+}

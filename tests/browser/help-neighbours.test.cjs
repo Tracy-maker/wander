@@ -23,9 +23,12 @@ async function confirmScene(p,i){
  const art=trail.getByRole('figure',{name:label+' illustration'});
  const img=art.getByRole('img');
  await img.waitFor();
- assert.equal(await img.getAttribute('src'),'/guide/coast-'+key+'-traveler-v'+(['weather','explore'].includes(key)?7:6)+'.webp');
- assert.deepEqual(await img.evaluate(async x=>{await x.decode();return [x.naturalWidth,x.naturalHeight];}),[960,640]);
- assert.equal(await art.locator('img').count(),1,'only the scene artwork is rendered');
+ const originalArt=['island-scenes.png','willowmere-explore.webp','island-scenes.png','island-scenes.png','coin-cove-arrival.webp'];
+ assert.equal(await img.getAttribute('src'),'/guide/'+originalArt[i]);
+ await img.evaluate(x=>x.decode());
+ const traveler=art.locator('img[alt=""]');
+ assert.equal(await traveler.getAttribute('src'),'/guide/traveler.png');
+ assert.equal(await traveler.evaluate(async x=>{await x.decode();return x.getAnimations().length;}),0);
  assert.equal(await trail.getByRole('group',{name:'Scene conversation'}).count(),0);
  assert.equal(await trail.locator('.ww-scene-bubble,.ww-face-motion,.ww-speech-leader').count(),0);
  assert.equal(await p.getByText(removedDialogue).count(),0,'dialogue is not relocated under the scene or hidden elsewhere');

@@ -45,22 +45,24 @@ const stations=[
  {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Choose the currencies to convert.','Check the conversion estimate.']}
 ];
 
-const sceneArt=[
- {src:'/guide/coast-weather-traveler-v7.webp',alt:'A traveler pauses by a coastal shelter on a rain-washed path.'},
- {src:'/guide/coast-explore-traveler-v7.webp',alt:'A traveler meets a café worker on a lively coastal street.'},
- {src:'/guide/coast-events-traveler-v6.webp',alt:'Three travelers pause by a night market and music stage.'},
- {src:'/guide/coast-trip-traveler-v6.webp',alt:'Three travelers check a map together at a harbour overlook.'},
- {src:'/guide/coast-currency-traveler-v6.webp',alt:'A traveler visits a currency exchange beside the ferry plaza.'},
+const sceneArt: {position: string; alt: string; src?: string}[]=[
+ {position:'left top',alt:'A windy island lookout, clouds, birds and a weather station'},
+ {position:'center',src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop'},
+ {position:'left bottom',alt:'Lanterns and a music stage at an evening market'},
+ {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'},
+ {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
 ];
 function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
-  <div className="ww-scene-field" data-scene={stop+1}>
-   <img className="ww-scene-single" src={art.src} width={960} height={640} alt={art.alt} decoding="async"/>
+  <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1} style={({'--scene-position':art.position} as CSSProperties)}>
+   <img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
+   <span className="ww-scene-traveler" aria-hidden="true"><img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/></span>
   </div>
  </figure>;
 }
+
 
 const WALK_MS=3200, REVEAL_MS=780, FOLD_MS=660;
 const points=[{x:10,y:70},{x:24,y:52},{x:49,y:37},{x:64,y:57},{x:86,y:36},{x:86.5,y:80.4}];
