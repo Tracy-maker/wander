@@ -2,6 +2,7 @@ import {providerJson} from '../provider-reliability.mjs';
 import {routeEventProviders} from './regions.mts';
 import type {ProviderId} from './regions.mts';
 import {brisbaneCouncilEvents,brisbaneCouncilName,isBrisbaneEventRange} from './brisbane.mts';
+import {isJakartaSnapshotRange,jakartaSnapshot,jakartaSnapshotName} from './jakarta.mts';
 import {createCatalogueCache} from '../catalogue-cache.mts';
 import {coordinate,safeLink} from '../../src/utils/mapData.mjs';
 import {distanceKm} from '../../src/utils/discovery.mjs';
@@ -294,6 +295,7 @@ const registry:Record<ProviderId,SourceDefinition>={
  'live-music-locator':{name:'Live Music Locator',plan:range=>melbourneOnly(range)?()=>liveMusic(range):null},
  joino:{name:'joino',plan:range=>range.country==='JP'||(!range.country&&range.zone==='Asia/Tokyo')?()=>joino(range):null},
  'come-alone':{name:comeAloneSource,plan:range=>{const city=comeAloneCity(range);return city?()=>comeAloneEvents(range,city):null;}},
+ 'jakarta-snapshot':{name:jakartaSnapshotName,plan:range=>isJakartaSnapshotRange(range)?()=>jakartaSnapshot(range):null},
  'brisbane-council':{name:brisbaneCouncilName,plan:range=>isBrisbaneEventRange(range)?()=>brisbaneCouncilEvents(range):null},
  ticketmaster:{name:'Ticketmaster',plan:(range,env)=>{const key=env.TICKETMASTER_API_KEY?.trim();return key?()=>ticketmaster(range,key):null;}},
 };

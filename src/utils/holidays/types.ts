@@ -1,4 +1,4 @@
-export type HolidayKind = 'public' | 'observed' | 'part-day' | 'commemoration' | 'limited' | 'period';
+export type HolidayKind = 'public' | 'observed' | 'part-day' | 'commemoration' | 'limited' | 'period' | 'collective-leave' | 'provisional-public';
 export type HolidaySeed = [day: string, name: string, kind?: HolidayKind, detail?: string];
 export type HolidayCity = {name: string; country: string; zone: string};
 export type Holiday = {day: string; name: string; kind: HolidayKind; detail: string; scope: string; source: string};
