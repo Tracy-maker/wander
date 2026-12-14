@@ -3,7 +3,7 @@ import ServiceNotice from '../components/ServiceNotice';
 import LocationRecovery from '../components/LocationRecovery';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
-import {Link,useLocation} from 'react-router-dom';
+import {useLocation} from 'react-router-dom';
 import {discoveryTripReturn} from '../../utils/discoveryTrip';
 import {readItineraries,tripDate as dateAt,validDate} from '../../utils/pipItinerary.mjs';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
@@ -14,16 +14,17 @@ import {useTrip} from '../components/TripContext';
 import {tripAdjustmentOptions} from '../components/TripAdjustment';
 import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import React,{lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import {coordinate} from '../../utils/mapData.mjs';
 import {searchCities} from '../../utils/mapProviders.mjs';
 import {fetchWeather} from '../../utils/travelWeather.mjs';
 import {describeWeather,travelAdvice} from '../../utils/weatherData.mjs';
 import TravelBuddy from '../components/TravelBuddy/TravelBuddy';
 import '../../wander.css';
-import './trip-weather-view.css';
+
 import type {FormEvent} from 'react';
 import type {SearchLocation} from '../../utils/mapProviders.mjs';
+const TripDayWeather=lazy(()=>import('./TripDayWeather'));
 type WeatherLocation = SearchLocation & {deviceLocation?: boolean};
 const value=(n: number | null | undefined,suffix='')=>n===null||n===undefined?'—':`${Math.round(n)}${suffix}`;
 function providerLabel(){
@@ -101,12 +102,6 @@ export default function Weather(){
  const todayForecast=weather?.days.find(day=>day.date===today);
  const tripDay=tripDate?weather?.days.find(day=>day.date===tripDate):null;
  const dateLabel=tripDate?new Intl.DateTimeFormat('en-AU',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(tripDate+'T12:00:00Z')):'';
- const tripAdvice=tripDay?[
-  tripDay.rain!=null&&tripDay.rain>=40?'Pack a rain layer or keep an indoor option.':null,
-  tripDay.low!=null&&tripDay.low<=12?'Bring a warm layer for the cooler hours.':null,
-  tripDay.high!=null&&tripDay.high>=30?'Plan a shaded break and bring water.':null,
-  tripDay.uv!=null&&tripDay.uv>=3?'Pack sun protection.':null
- ].filter(Boolean):[];
  const rainyTrip=Boolean(!busy&&!error&&tripReturn&&tripDate&&tripDay?.rain!=null&&tripDay.rain>=40);
  const plan=rainyTrip?readItineraries().find(p=>p.id===new URLSearchParams(linkedSearch).get('trip')):undefined;
  const city=plan?favoriteTripCity(plan):null;
@@ -124,21 +119,10 @@ export default function Weather(){
  })}</div></>:<ServiceNotice kind="unavailable" compact title="Daily forecast unavailable." message="Current conditions are shown above. Try again for the daily forecast." onRetry={()=>{if(location)setLocation({...location});}}/>}</section><section className="ww-panel ww-packing"><h2>Dress and pack for your day</h2><p className="ww-small">Personalized to today’s feels-like temperature, forecast range, rain, wind and UV when available.</p><div className="ww-advice-grid">{travelAdvice(weather).map((t,i)=><article key={t.title} id={'weather-advice-'+i} tabIndex={-1}><h3><span aria-hidden="true">{t.icon}</span> {t.title}</h3><p>{t.text}</p></article>)}</div></section></>}
  </>;
  return <main className="ww-page ww-weather"><div className="ww-shell">{!tripDate&&<header className="ww-heading"><div><span className="ww-kicker">TRAVEL FORECAST</span><h1>Chase the sunshine.</h1><p>We’ll show the city you choose, or the forecast near you if you allow location. If we can’t find your location, search for any city.</p></div></header>}
- {tripDate&&<section className="ww-panel ww-trip-day-weather" aria-labelledby="trip-day-weather-title">
-  <div className="ww-trip-day-weather-head"><div><span className="ww-kicker">TRIP-DAY FORECAST</span>
-   <h1 id="trip-day-weather-title">{locationTitle||'Trip destination'} · {dateLabel}</h1></div>
-   {tripReturn&&<Link className="ww-secondary" to={tripReturn}>Back to this trip day</Link>}
-  </div>
-  {busy||(!weather&&!error)?<p role="status">Checking the forecast for this trip day…</p>:
-   error?<p>The forecast is temporarily unavailable. You can still open the trip day.</p>:
-   tripDay?<><div className="ww-trip-day-weather-summary">
-    <div className="ww-trip-day-condition"><span aria-hidden="true">{describeWeather(tripDay.code).icon}</span><strong>{describeWeather(tripDay.code).label}</strong></div>
-    <dl><div><dt>High</dt><dd>{value(tripDay.high,'°C')}</dd></div><div><dt>Low</dt><dd>{value(tripDay.low,'°C')}</dd></div>
-     <div><dt>Chance of rain</dt><dd>{value(tripDay.rain,'%')}</dd></div></dl>
-   </div>{tripAdvice.length>0&&<ul>{tripAdvice.map(tip=><li key={tip}>{tip}</li>)}</ul>}</>:
-   <p>No forecast for this date. {weather?.days.length?'Look for an update closer to the trip.':'The weather service did not return usable daily forecasts.'}</p>}
-  {tripReturn&&alternatives&&alternatives.eligible.length>0&&<Link className="ww-link-button" to={tripReturn+'&review=weather'}>Review alternatives for this trip day</Link>}
- </section>}
+ {tripDate&&<Suspense fallback={<p role="status">Opening trip-day forecast…</p>}><TripDayWeather
+  title={locationTitle||'Trip destination'} dateLabel={dateLabel} tripReturn={tripReturn}
+  canReplan={Boolean(alternatives?.eligible.length)} pending={busy||(!weather&&!error)} failed={!!error}
+  tripDay={tripDay} hasForecast={!!weather?.days.length}/></Suspense>}
  {tripDate?<details className="ww-panel ww-trip-weather-secondary"><summary>Today’s weather and other forecast days</summary>{regularWeather}</details>:regularWeather}
  </div></main>;
 }
