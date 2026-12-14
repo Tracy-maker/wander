@@ -96,6 +96,7 @@ test('Jakarta distinguishes collective leave and Christmas while the event feed 
  await p.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(_ok,err){err({code:1});}}}));
  await p.route('**/*',r=>{
   const u=new URL(r.request().url());
+  if(u.hostname==='geocoding-api.open-meteo.com')return r.fulfill({json:{results:[{name:'Jakarta',admin1:'Jakarta Special Capital Region',country:'Indonesia',country_code:'ID',latitude:-6.21,longitude:106.85,timezone:'Asia/Jakarta'}]}});
   if(u.origin!==new URL(base).origin)return r.abort();
   if(u.pathname==='/api/city-guide')return r.fulfill({json:{cities:[],places:[]}});
   if(u.pathname==='/api/events')return r.fulfill({status:503,json:{error:'Fixture event data unavailable'}});
