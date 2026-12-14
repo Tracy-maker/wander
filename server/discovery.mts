@@ -159,6 +159,59 @@ export function normalizeTicketFairy(input: unknown,range: EventRange): FoundEve
 }
 async function ticketFairy(r: EventRange): Promise<FoundEvent[]> {const p=new URLSearchParams({search:r.city.split(',')[0],section_type:'upcoming',from:r.from,to:r.to,timezone:r.zone,sort:'start_date',order:'asc',size:'50'});if(r.country)p.set('country',r.country);return normalizeTicketFairy(await json('https://www.ticketfairy.com/api/v1/events/listing?'+p),r);}
 async function joino(r: EventRange): Promise<FoundEvent[]> {const p=new URLSearchParams({lat:String(r.point.lat),lng:String(r.point.lng),radius_km:'15',date_from:r.from,date_to:r.to,limit:'30'});return normalizeJoino(await json('https://joino.me/api/events/nearby?'+p),r);}
+const comeAloneSource='Come Alone / Meet & Mint';
+const comeAloneCities=[
+ {slug:'singapore',country:'SG',zone:'Asia/Singapore',name:'Singapore',lat:1.3521,lng:103.8198,price:/^(?:from\s+)?(?:S\$|SGD\s*|\$)\s*[1-9]/i},
+ {slug:'kuala-lumpur',country:'MY',zone:'Asia/Kuala_Lumpur',name:'Kuala Lumpur',lat:3.139,lng:101.6869,price:/^(?:from\s+)?(?:RM|MYR)\s*[1-9]/i},
+];
+type ComeAloneCity=(typeof comeAloneCities)[number];
+type ComeAloneRow={id?:unknown;title?:unknown;start?:unknown;timezone?:unknown;city_slug?:unknown;country_code?:unknown;category?:unknown;venue?:unknown;is_free?:unknown;price?:unknown;source_url?:unknown};
+type ComeAloneFeed={meta?:{slug?:unknown;country_code?:unknown;timezone?:unknown;generated_at?:unknown};events?:unknown[];stale?:boolean};
+const comeAloneCache=createCatalogueCache<ComeAloneFeed>();
+const comeAloneCity=(r:EventRange)=>comeAloneCities.find(c=>r.country===c.country&&r.zone===c.zone&&
+ r.city.split(',')[0].trim().toLowerCase()===c.name.toLowerCase()&&distanceKm(r.point,c)<=45);
+function validComeAloneFeed(input:unknown,city:ComeAloneCity,now:number):ComeAloneFeed {
+ const feed=input as ComeAloneFeed|null;
+ const meta=feed?.meta;
+ const generated=typeof meta?.generated_at==='string'?Date.parse(meta.generated_at):NaN;
+ if(meta?.slug!==city.slug||meta.country_code!==city.country||meta.timezone!==city.zone||
+    !Number.isFinite(generated)||generated>now+3600000||now-generated>3*86400000||
+    !Array.isArray(feed?.events)||feed.events.length>500)throw fail('Local listings feed is unavailable.',503);
+ return feed;
+}
+export function normalizeComeAloneEvents(input:unknown,r:EventRange,now=Date.now()):FoundEvent[]{
+ const city=comeAloneCity(r);
+ if(!city)return [];
+ const feed=validComeAloneFeed(input,city,now);
+ const today=eventDay(new Date(now).toISOString(),city.zone);
+ return feed.events!.flatMap((entry)=>{
+  if(!entry||typeof entry!=='object')return [];
+  const row=entry as ComeAloneRow;
+  const title=short(row.title).trim(),venue=short(row.venue).trim(),id=short(row.id).trim();
+  const url=safeLink(row.source_url);
+  if(row.city_slug!==city.slug||row.country_code!==city.country||row.timezone!==city.zone||!id||!title||!venue||
+    !url||!url.startsWith('https://')||typeof row.start!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/.test(row.start))return [];
+  const start=eventDay(row.start,city.zone);
+  if(!dateOk(row.start.slice(0,10))||!start||start<today||start<r.from||start>r.to)return [];
+  const price=short(row.price).trim(),paid=row.is_free===false&&city.price.test(price);
+  // The feed may estimate end times. Import only the advertised start day, and
+  // let the organiser confirm times, any repeat dates and ticket availability.
+  return [{id:'comealone:'+id,title,start,end:start,venue,category:short(row.category)||'Event',
+   cost:row.is_free===true?'free':paid?'paid':'unknown',price:paid?price:'',url,source:comeAloneSource,
+   image:null,imageCredit:'',caution:'Check times, other dates and ticket availability with the organiser.'}];
+ });
+}
+async function comeAloneEvents(r:EventRange,city:ComeAloneCity):Promise<EventBatch>{
+ // Keyless per-city snapshots, used in the documented non-commercial tier
+ // with visible attribution and direct links to each organiser.
+ const feed=await comeAloneCache.get(city.slug,{
+  freshMs:30*60_000,staleMs:2*60*60_000,fallback:value=>({...value,stale:true}),
+ },async()=>{
+  try{return validComeAloneFeed(await json('https://comealone.app/feed/v1/city/'+city.slug+'.json'),city,Date.now());}
+  catch{throw fail('Local listings feed is unavailable.',503);}
+ });
+ return {events:normalizeComeAloneEvents(feed,r),partial:feed.stale===true};
+}
 async function ticketmaster(r: EventRange): Promise<FoundEvent[]> {const key=process.env.TICKETMASTER_API_KEY;if(!key)return [];const p=new URLSearchParams({apikey:key,latlong:r.point.lat+','+r.point.lng,radius:'30',unit:'km',size:'40',sort:'date,asc',startDateTime:r.from+'T00:00:00Z',endDateTime:r.to+'T23:59:59Z'});const d=await json<{_embedded?: {events?: TicketmasterRow[]}}>('https://app.ticketmaster.com/discovery/v2/events.json?'+p);return (d._embedded?.events||[]).flatMap(e=>{const start=e.dates?.start?.localDate,url=safeLink(e.url),v=e._embedded?.venues?.[0],price=e.priceRanges?.[0];if(!dateOk(start)||start<r.from||start>r.to||!url||!e.name||['cancelled','postponed'].includes(e.dates?.status?.code??''))return [];const min=typeof price?.min==='number'?price.min:null;return [{id:'tm:'+e.id,title:short(e.name),start,end:start,venue:short(v?.name||''),category:short(e.classifications?.[0]?.segment?.name||'Event'),cost:min===null?'unknown':min>0?'paid':'free',price:min!==null&&min>0?String(min)+' '+(price?.currency||''):'',url,source:'Ticketmaster',image:eventImageUrl((e.images||[]).filter(i=>!i.fallback&&i.url).sort((a,b)=>Math.abs((a.width||0)-640)-Math.abs((b.width||0)-640))[0]?.url),imageCredit:'Ticketmaster',caution:'Confirm ticket availability and final price.'}];});}
 export function normalizeHeadliner(input: unknown,range: EventRange): FoundEvent[] {
  const data=input as {events?: HeadlinerRow[]} | null | undefined;
@@ -295,6 +348,8 @@ export async function discoverEvents(q: Query): Promise<EventsResult> {const r=v
  const jobs: [string,Promise<FoundEvent[] | EventBatch>][]=[['Ticket Fairy',ticketFairy(r)]];
  if(r.country==='AU'&&distanceKm(r.point,{lat:-37.8136,lng:144.9631})<=30){jobs.push(['Headliner',headliner(r)]);jobs.push(['Live Music Locator',liveMusic(r)]);}
  if(r.country==='JP'||r.zone==='Asia/Tokyo')jobs.push(['joino',joino(r)]);
+ const localFeedCity=comeAloneCity(r);
+ if(localFeedCity)jobs.push([comeAloneSource,comeAloneEvents(r,localFeedCity)]);
  if(process.env.TICKETMASTER_API_KEY)jobs.push(['Ticketmaster',ticketmaster(r)]);
  const settled=await Promise.allSettled(jobs.map(j=>j[1]));
  const sources=jobs.filter((_,i)=>settled[i].status==='fulfilled').map(j=>j[0]);

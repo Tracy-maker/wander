@@ -197,7 +197,8 @@ test('My Trip recovers valid records and reflects an explicitly saved Pip draft 
   await input.fill('Which museums would you suggest?');await panel.getByRole('button',{name:'Send',exact:true}).click();
   await panel.getByText('A later chat reply.',{exact:false}).waitFor();
   await panel.getByRole('button',{name:'Save plan'}).click();
-  await page.waitForFunction(()=>[...document.querySelectorAll('main a')].filter(a=>a.getAttribute('aria-label')?.startsWith('Tokyo · 1 days')).length===2);
+  await page.getByRole('link',{name:/^Tokyo, Japan · 1 days ·/}).waitFor();
+  assert.equal(await page.getByRole('link',{name:/^Tokyo · 1 days ·/}).count(),1,'older trip remains unchanged');
   const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],itineraryKey);
   assert.equal(Object.hasOwn(saved,'conversation'),false,'freshly saved itineraries must not contain chat');
   await panel.getByRole('link',{name:/View my plan/}).click();
@@ -411,7 +412,7 @@ test('Currency is the optional fifth stop with its own scene and tool link',asyn
   assert.equal(await cove.locator('span').evaluate(el=>getComputedStyle(el).opacity),'0');
   await cove.click();
   await trail.getByRole('heading',{name:'Check exchange rates'}).waitFor();
-  await trail.getByRole('img',{name:/modern ferry plaza exchange kiosk/}).waitFor();
+  await trail.getByRole('img',{name:/ferry plaza/}).waitFor();
   assert.equal(await stops.count(),5);
   await page.getByRole('link',{name:'Open Currency converter'}).click();
   await page.waitForURL('**/currency');

@@ -117,6 +117,7 @@ test('the stacked Events layout jumps to the selected day, even when there are n
  const emptyDate=list.getByRole('button',{name:'2026-12-12 · 0 listed events',exact:true});
  await emptyDate.tap();
  const agenda=list.getByRole('heading',{name:/Saturday.*12 December/});
+ await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  const scrollBefore=await page.evaluate(()=>window.scrollY);
  assert.ok(await agenda.evaluate(el=>el.getBoundingClientRect().top>innerHeight),'With a stacked calendar the changed list is below the fold.');
  await list.getByRole('button',{name:'View selected day’s events',exact:true}).tap();
