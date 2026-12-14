@@ -101,3 +101,15 @@
 .ww-events .ww-agenda-attraction-actions a{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;min-width:40px;color:#245e57;font-size:12px;text-decoration:underline;text-underline-offset:2px}
 .ww-events .ww-agenda-attraction-actions svg{flex:none}
 @media(max-width:420px){.ww-events .ww-agenda-attraction-actions{gap:4px}.ww-events .ww-agenda-attraction-actions a{padding-inline:3px}}
+
+/* Holidays use a second marker, independent from the existing event count. */
+.ww-events .ww-month-day{position:relative}
+.ww-events .ww-holiday-dot{display:inline-block;height:7px;width:7px;flex:0 0 7px;border-radius:50%;background:#9c581e}
+.ww-events .ww-month-day>.ww-holiday-dot{position:absolute;right:4px;top:4px}
+.ww-events .ww-month-day[aria-pressed=true]>.ww-holiday-dot{background:#ffd59b}
+.ww-events .ww-holiday-legend{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12px;color:#654222}
+.ww-events .ww-holiday-info{display:grid;gap:7px;margin:0 0 10px}
+.ww-events .ww-holiday-info>article{padding:9px 12px;border:1px solid #e8dac5;border-radius:10px;background:#fdf8ee;min-width:0}
+.ww-events .ww-holiday-info h4{margin:0 0 2px;font-size:15px;font-weight:700;color:var(--ww-dark)}
+.ww-events .ww-holiday-kind{display:flex;align-items:center;gap:5px;margin:0 0 3px;color:#75502e;font-size:12px}
+.ww-events .ww-holiday-info a{color:#654222;text-decoration:underline;text-underline-offset:2px}

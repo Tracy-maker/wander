@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {publicHolidays} from '../src/utils/publicHolidays.ts';
+import {discoverEvents} from '../server/events/index.mts';
+const city=(name:string,zone:string,country='AU')=>({name,zone,country});
+const mel=city('Melbourne','Australia/Melbourne'),wa=city('Perth','Australia/Perth'),qld=city('Brisbane','Australia/Brisbane');
+const act=city('Canberra','Australia/Sydney'),nsw=city('Sydney','Australia/Sydney'),nt=city('Darwin','Australia/Darwin'),sa=city('Adelaide','Australia/Adelaide'),tas=city('Hobart','Australia/Hobart');
+const day=(c:ReturnType<typeof city>,date:string)=>publicHolidays(c,date,date);
+test('Australian 2026 and 2027 Anzac days follow the eight local jurisdictions',()=>{
+ for(const c of [mel,wa,qld,act,nsw,nt,sa,tas])assert.equal(day(c,'2026-04-25')[0]?.kind,'public',c.name);
+ for(const c of [act,nsw,wa])assert.equal(day(c,'2026-04-27')[0]?.kind,'observed',c.name);
+ for(const c of [mel,qld,nt,sa,tas])assert.equal(day(c,'2026-04-27').length,0,c.name);
+ for(const c of [act,nsw,wa]){
+  assert.equal(day(c,'2027-04-25').length,1,c.name);
+  assert.equal(day(c,'2027-04-26')[0]?.kind,'observed',c.name);
+ }
+ for(const c of [qld,nt]){
+  assert.equal(day(c,'2027-04-25')[0]?.kind,'commemoration',c.name);
+  assert.equal(day(c,'2027-04-26')[0]?.kind,'observed',c.name);
+ }
+ for(const c of [mel,sa,tas]){
+  assert.equal(day(c,'2027-04-25')[0]?.kind,'public',c.name);
+  assert.equal(day(c,'2027-04-26').length,0,c.name);
+ }
+});
+test('metro holidays do not spread by shared country or zone',()=>{
+ assert.match(day(mel,'2026-11-03')[0]?.name,/Melbourne Cup/);
+ assert.equal(day(city('Geelong','Australia/Melbourne'),'2026-11-03').length,0);
+ assert.match(day(city('Geelong','Australia/Melbourne'),'2026-10-21')[0]?.name,/Geelong Cup/);
+ assert.match(day(wa,'2027-09-27')[0]?.name,/Birthday/);
+ assert.equal(day(city('Karratha','Australia/Perth'),'2027-09-27').length,0);
+ assert.match(day(qld,'2027-08-11')[0]?.name,/Ekka/);
+ assert.equal(day(city('Gold Coast','Australia/Brisbane'),'2027-08-11').length,0);
+ assert.match(day(nt,'2027-07-23')[0]?.name,/Show Day/);
+ assert.match(day(tas,'2027-10-21')[0]?.name,/Hobart Show/);
+ assert.match(day(act,'2027-05-31')[0]?.name,/Reconciliation/);
+ assert.equal(day(nsw,'2027-05-31').length,0);
+ assert.equal(day(nsw,'2027-08-02').length,0,'bank-only holiday');
+ assert.equal(day(mel,'2027-09-25').length,0,'unconfirmed AFL date');
+});
+test('scoped and part-day holidays include their limits',()=>{
+ assert.deepEqual(day(qld,'2027-12-24').map(h=>[h.kind,h.detail]),[['part-day','Public holiday from 6 pm to midnight, local time.']]);
+ assert.deepEqual(day(sa,'2026-12-31').map(h=>[h.kind,h.detail]),[['part-day','Public holiday from 7 pm to midnight, local time.']]);
+ assert.equal(day(wa,'2026-12-31').length,0);
+ assert.equal(day(tas,'2026-04-05').length,0);
+ assert.equal(day(tas,'2027-03-28')[0]?.name,'Easter Sunday');
+ assert.equal(day(tas,'2027-03-30')[0]?.kind,'limited');
+ assert.equal(day(tas,'2026-12-26').length,0);
+ assert.equal(day(tas,'2026-12-28')[0]?.kind,'observed');
+});
+test('official source fixtures remain separate across five regions',()=>{
+ assert.equal(day(city('London','Europe/London','GB'),'2027-01-04').length,0);
+ assert.equal(day(city('Edinburgh','Europe/London','GB'),'2027-01-04')[0]?.kind,'observed');
+ assert.equal(day(city('Paris','Europe/Paris','FR'),'2027-08-16').length,0);
+ assert.equal(day(city('Madrid','Europe/Madrid','ES'),'2027-08-16')[0]?.kind,'observed');
+ assert.equal(day(city('Singapore','Asia/Singapore','SG'),'2027-02-08')[0]?.kind,'observed');
+ assert.equal(day(city('Hong Kong','Asia/Hong_Kong','HK'),'2027-02-09')[0]?.kind,'observed');
+ assert.equal(day(city('Dalian','Asia/Shanghai','CN'),'2027-02-05')[0]?.kind,'period');
+ assert.equal(day(city('Dalian','Asia/Shanghai','CN'),'2027-02-14').length,0);
+ assert.notEqual(day(city('Hong Kong','Asia/Hong_Kong','HK'),'2027-02-06')[0]?.kind,'period');
+ assert.equal(day(city('Delhi','Asia/Kolkata','IN'),'2026-12-14')[0]?.kind,'limited');
+ assert.equal(day(city('Mumbai','Asia/Kolkata','IN'),'2026-12-14').length,0);
+ assert.equal(day(city('Nairobi','Africa/Nairobi','KE'),'2027-10-10').length,0);
+ assert.equal(day(city('Nairobi','Africa/Nairobi','KE'),'2027-10-11')[0]?.kind,'observed');
+ assert.equal(day(city('Mexico City','America/Mexico_City','MX'),'2027-09-16')[0]?.name,'Independence Day');
+ assert.equal(day(city('New York','America/New_York','US'),'2027-07-05')[0]?.kind,'limited');
+ assert.equal(day(city('Wellington','Pacific/Auckland','NZ'),'2027-02-01').length,0);
+ assert.equal(day(city('Auckland','Pacific/Auckland','NZ'),'2027-02-01')[0]?.name,'Auckland Anniversary Day');
+ assert.deepEqual(day(wa,'2028-09-27'),[]);
+ assert.deepEqual(day(wa,'2027-02-31'),[]);
+});
+test('existing Events endpoint returns holidays separately, never as event counts',async t=>{
+ t.mock.method(globalThis,'fetch',async(input:URL|string)=>{assert.match(String(input),/^https:\/\/www\.ticketfairy\.com\//);return Response.json({data:{events:[]}});});
+ const result=await discoverEvents({city:'Perth',country:'AU',zone:'Australia/Perth',lat:-31.9523,lng:115.8613,from:'2027-04-25',to:'2027-04-26'});
+ assert.deepEqual(result.events,[]);
+ assert.deepEqual(result.holidays.map(h=>[h.day,h.kind]),[['2027-04-25','public'],['2027-04-26','observed']]);
+ assert.equal(result.total,0);
+});

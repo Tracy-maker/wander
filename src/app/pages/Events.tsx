@@ -1,3 +1,4 @@
+import {holidayLabel,publicHolidays} from '../../utils/publicHolidays';
 import CompactPager,{pageWindow} from '../components/CompactPager';
 import ServiceNotice from '../components/ServiceNotice';
 import {Link,useLocation} from 'react-router-dom';
@@ -6,7 +7,7 @@ import {exactDestinationCity} from '../../utils/itineraryDestination';
 import {distanceKm} from '../../utils/discovery.mjs';
 import {publicExploreDestination,publicExploreLink} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
-import React,{useCallback,useEffect,useId,useLayoutEffect,useState,useRef} from 'react';
+import React,{useCallback,useEffect,useId,useLayoutEffect,useMemo,useState,useRef} from 'react';
 import {EVENT_STORAGE,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions} from '../../utils/eventCities.mjs';
 import {FiInfo,FiMapPin,FiGlobe,FiChevronLeft,FiChevronRight} from 'react-icons/fi';
 import {SavePlace} from '../components/TripContext';
@@ -118,6 +119,14 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const [selected,setSelected]=useState(initialDate||today),[feed,setState]=useState<CalendarFeed>({range:'',loading:true,events:[],error:false}),[retry,setRetry]=useState<{range:string;attempt:number}|null>(null),[page,setPage]=useState(0),[eventFilter,setEventFilter]=useState('all');
  const month=selected.slice(0,7),cells=monthCells(month),days=cells.filter((day): day is string => day !== null);
  const first=days[0],last=days.at(-1)!,pageSize=3;
+ const monthHolidays=useMemo(()=>publicHolidays(city,first,last),[city,first,last]);
+ const holidaysByDay=new Map<string,typeof monthHolidays>();
+ for(const holiday of monthHolidays){
+  const existing=holidaysByDay.get(holiday.day)??[];
+  holidaysByDay.set(holiday.day,[...existing,holiday]);
+ }
+ const selectedHolidays=holidaysByDay.get(selected)??[];
+
  const state:CalendarFeed=feed.range===first?feed:{range:first,loading:true,events:[],error:false};
  useEffect(()=>{
   const controller=new AbortController();
@@ -184,7 +193,15 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
      </div>
      <button className="ww-month-today" type="button" onClick={()=>choose(today)}>Back to today</button>
     </div>
-    <div className="ww-month-grid" aria-label="Choose a date">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small className="ww-month-weekday" key={d}>{d}</small>)}{cells.map((d,i)=>d?<button className="ww-month-day" key={d} type="button" aria-label={d+' · '+dayCountLabel(onDay(d).length)} aria-pressed={selected===d} aria-current={d===today?'date':undefined} onClick={()=>choose(d)}><span>{Number(d.slice(-2))}</span>{onDay(d).length>0&&<small>{onDay(d).length}<span className="sr-only"> events</span></small>}</button>:<span key={'blank'+i}/>)}</div>
+    <div className="ww-month-grid" aria-label="Choose a date">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small className="ww-month-weekday" key={d}>{d}</small>)}{cells.map((d,i)=>{
+     if(!d)return <span key={'blank'+i}/>;
+     const count=onDay(d).length,holidays=holidaysByDay.get(d)??[];
+     const suffix=holidays.map(h=>holidayLabel[h.kind]+': '+h.name).join('; ');
+     return <button className="ww-month-day" key={d} type="button" aria-label={d+' · '+dayCountLabel(count)+(suffix?' · '+suffix:'')} aria-pressed={selected===d} aria-current={d===today?'date':undefined} onClick={()=>choose(d)}>
+      {holidays.length>0&&<span className="ww-holiday-dot" aria-hidden="true"/>}<span>{Number(d.slice(-2))}</span>{count>0&&<small>{count}<span className="sr-only"> events</span></small>}
+     </button>;
+    })}</div>
+    {monthHolidays.length>0&&<p className="ww-holiday-legend"><span className="ww-holiday-dot" aria-hidden="true"/> Holidays &amp; observances</p>}
     <button type="button" className="ww-secondary ww-mobile-agenda-jump" aria-controls={agendaId} onClick={jumpToAgenda}>View selected day’s events <span aria-hidden="true">↓</span></button>
     </div>
     {(state.sources?.includes('Live Music Locator')||state.sources?.includes('Headliner'))&&<p className="ww-small ww-calendar-credits" aria-label="Event data sources">{state.sources?.includes('Live Music Locator')&&<span>Data courtesy of <a href="https://lml.live/" target="_blank" rel="noreferrer">Live Music Locator</a></span>}{state.sources?.includes('Live Music Locator')&&state.sources?.includes('Headliner')&&<span aria-hidden="true">·</span>}{state.sources?.includes('Headliner')&&<a href="https://headliner.guide/melbourne" target="_blank" rel="noreferrer">Events provided by Headliner.guide</a>}</p>}
@@ -197,6 +214,13 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
    </div>
    <div className="ww-month-agenda" id={agendaId} aria-label="Selected day events">
     <div className="ww-month-agenda-heading"><div><h3 ref={agendaHeading} tabIndex={-1}>{selected===today?'Today':format(selected,{weekday:'long',day:'numeric',month:'long'})}</h3>{selected===today&&<p className="ww-agenda-date">{format(selected,{weekday:'long',day:'numeric',month:'long'})}</p>}<p className="ww-small" aria-live="polite">{state.loading||state.error||!daily.length?null:eventFilter==='all'?`${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`:`Showing ${filtered.length} of ${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`}</p></div>{daily.length>0&&<label className="ww-month-admission"><span className="sr-only">Filter events</span><select aria-label="Filter events" value={eventFilter} onChange={e=>{setEventFilter(e.target.value);setPage(0);}}><option value="all">All events</option><option value="free">Free</option><option value="paid">Paid</option><option value="unknown">Check admission</option></select></label>}</div>
+    {selectedHolidays.length>0&&<section className="ww-holiday-info" aria-label="Holiday information">
+     {selectedHolidays.map(holiday=><article key={holiday.name}>
+      <p className="ww-holiday-kind"><span className="ww-holiday-dot" aria-hidden="true"/> {holidayLabel[holiday.kind]} · {holiday.scope}</p>
+      <h4>{holiday.name}</h4>
+      <p className="ww-small">{holiday.detail} <a href={holiday.source} target="_blank" rel="noreferrer" aria-label={'Official source for '+holiday.name}>Official source <span aria-hidden="true">↗</span></a></p>
+     </article>)}
+    </section>}
     {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="The selected date stays the same. Try loading the listings again." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'}/>:
      <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
     {emptyDay&&<AgendaAttractions city={city}/>}
