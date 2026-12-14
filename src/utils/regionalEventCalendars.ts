@@ -40,9 +40,13 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  AU:[
   {names:['sydney'],link:{label:'City of Sydney events',url:'https://whatson.cityofsydney.nsw.gov.au/events'}},
   {names:['brisbane','brisbane city'],link:{label:'Brisbane City Council events',url:'https://www.brisbane.qld.gov.au/whats-on-and-events'}},
+  {names:['adelaide'],link:{label:'Experience Adelaide events',url:'https://www.experienceadelaide.com.au/visit/whats-on'}},
+  {names:['hobart'],link:{label:'City of Hobart events',url:'https://www.hobartcity.com.au/Things-To-Do/Upcoming-events'}},
+  {names:['canberra'],link:{label:'Visit Canberra events',url:'https://visitcanberra.com.au/events'}},
+  {names:['darwin'],link:{label:'City of Darwin events',url:'https://www.darwin.nt.gov.au/community/things-to-do/whats-on'}},
   {names:['perth'],link:{label:'Visit Perth events',url:'https://www.visitperth.com/events/'}},
  ],
- RU:[{names:['saint petersburg','st petersburg','st. petersburg','санкт-петербург','圣彼得堡'],link:{label:'Visit Petersburg events',url:'https://visit-petersburg.ru/en/event/'}}],
+ RU:[{names:['moscow','moskva','москва','莫斯科'],link:{label:'Moscow municipal venue calendar',url:'https://kdp.mos.ru/afisha'}},{names:['saint petersburg','st petersburg','st. petersburg','санкт-петербург','圣彼得堡'],link:{label:'Visit Petersburg events',url:'https://visit-petersburg.ru/en/event/'}}],
  GB:[{names:['london'],link:{label:'Visit London events',url:'https://www.visitlondon.com/things-to-do/whats-on'}}],
  DE:[{names:['berlin'],link:{label:'Visit Berlin events',url:'https://www.visitberlin.de/en/event-calendar-berlin'}}],
  JP:[{names:['osaka'],link:{label:'Osaka Info events',url:'https://osaka-info.jp/event/'}}],
@@ -70,6 +74,7 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  AR:[{names:['buenos aires'],link:{label:'Buenos Aires events',url:'https://turismo.buenosaires.gob.ar/es/eventos'}}],
  CL:[{names:['santiago'],link:{label:'Santiago Turismo events',url:'https://www.santiagoturismo.cl/es/agenda/'}}],
 
+ ES:[{names:['madrid'],link:{label:'Madrid Tourism events',url:'https://www.esmadrid.com/agenda'}}],
  FR:[{names:['paris'],link:{label:'City of Paris events',url:'https://www.paris.fr/quefaire'}}],
  NC:[{names:['noumea','nouméa'],link:{label:'Nouméa city calendar',url:'https://www.noumea.nc/noumea-dynamique/webzine/agenda'}}],
  PG:[{names:['port moresby'],link:{label:'Port Moresby city events',url:'https://www.ncdc.gov.pg/events/'}}],
@@ -96,3 +101,10 @@ export const brisbaneCouncilCredit={
  source:'https://data.brisbane.qld.gov.au/explore/dataset/brisbane-city-council-events/',
  license:'https://creativecommons.org/licenses/by/4.0/',
 };
+
+
+type EventCredit={name:string;source:string;license?:string;useListingLink?:boolean};
+export const agendaEventCredits:readonly EventCredit[]=[
+ brisbaneCouncilCredit,
+ {name:'Come Alone / Meet & Mint',source:'https://comealone.app/',license:'https://creativecommons.org/licenses/by/4.0/',useListingLink:true},
+];

@@ -71,3 +71,12 @@ test('Perth multi-session listing does not imply activities on intervening days'
  assert.equal(eventOccursOn(listing,'2026-12-19'),false);
  assert.deepEqual(normalizeTicketFairy(rows,{...month,from:'2026-12-19',to:'2026-12-24'}),[]);
 });
+
+test('popular reviewed destinations do not need a live city search to reach Events',async()=>{
+ const {searchEventCities}=await import('../src/utils/eventCities.mjs');
+ for(const [query,name,country] of [['Hong Kong','Hong Kong','HK'],['香港','Hong Kong','HK'],['Canberra','Canberra','AU'],
+  ['Nairobi','Nairobi','KE'],['Lagos','Lagos','NG'],['Johannesburg','Johannesburg','ZA']]){
+  const cities=await searchEventCities(query,undefined,()=>Promise.reject(Error('No geocoder should be needed')));
+  assert.deepEqual(cities.map(x=>[x.name,x.country]),[[name,country]]);
+ }
+});

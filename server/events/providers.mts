@@ -17,7 +17,7 @@ export type FoundEvent = {
  cost: 'free' | 'paid' | 'unknown'; price: string; listedDates?: string[]; url: string; source: string; image: string | null; imageCredit: string; caution: string;
  address?: string; latitude?: number; longitude?: number; venueWebsite?: string | null; venuePhoto?: ReturnType<typeof liveMusicVenuePhoto>;
 };
-export type EventBatch = {events: FoundEvent[]; partial: boolean; truncated?: boolean};
+export type EventBatch = {events: FoundEvent[]; partial: boolean; truncated?: boolean; limitedScope?: boolean};
 export type EventsResult = EventBatch & {total: number; truncated: boolean; sources: string[]; sourceCounts: Record<string,number>; retrievedAt: string; stale?: boolean; coverage?: 'single-source'};
 type EventVenue = {name?: string; address?: string; city?: string; country?: string; latitude?: unknown; longitude?: unknown; lat?: unknown; lng?: unknown; website?: string};
 type JoinoRow = {id?: unknown; start_date?: unknown; end_date?: unknown; joino_url_en?: unknown; official_url?: unknown; source_url?: unknown; title?: string; translations?: {en?: {title?: string; location_name?: string}}; event_dates?: unknown[]; caution?: unknown; has_source_link?: unknown; schedule_certainty?: string; location_name?: string; address?: string; category?: string; is_free?: boolean; price?: unknown; image_url?: unknown; image_source_type?: string; source_platform?: string};
@@ -74,17 +74,33 @@ async function joino(r:EventRange):Promise<EventBatch>{
  return {events:normalizeJoino(payload,r),partial:false,truncated:eventProviderCapped(payload?.events,limit)};
 }
 const comeAloneSource='Come Alone / Meet & Mint';
-const comeAloneCities=[
+type ComeAloneCity={slug:string;country:string;zone:string;name:string;lat:number;lng:number;price:RegExp;aliases?:readonly string[];organiserRoutes?:Readonly<Record<string,readonly string[]>>};
+const comeAloneCities:readonly ComeAloneCity[]=[
  {slug:'singapore',country:'SG',zone:'Asia/Singapore',name:'Singapore',lat:1.3521,lng:103.8198,price:/^(?:from\s+)?(?:S\$|SGD\s*|\$)\s*[1-9]/i},
  {slug:'kuala-lumpur',country:'MY',zone:'Asia/Kuala_Lumpur',name:'Kuala Lumpur',lat:3.139,lng:101.6869,price:/^(?:from\s+)?(?:RM|MYR)\s*[1-9]/i},
  {slug:'seoul',country:'KR',zone:'Asia/Seoul',name:'Seoul',lat:37.5665,lng:126.978,price:/^(?:from\s+)?(?:₩|KRW)\s*[1-9]/i},
+ // Deliberately narrow pilot: reviewed organisers only, not city-wide coverage.
+ {slug:'cape-town',country:'ZA',zone:'Africa/Johannesburg',name:'Cape Town',aliases:['Kaapstad','iKapa'],lat:-33.9249,lng:18.4241,price:/^(?:from\s+)?(?:R|ZAR)\s*[1-9]/i,
+  organiserRoutes:{'almacafe.co.za':['/alma-event/'],'thegalileo.co.za':['/movie/'],'norvalfoundation.org':['/event/']}},
+ {slug:'cairo',country:'EG',zone:'Africa/Cairo',name:'Cairo',aliases:['Al Qahirah','El Qahira','القاهرة'],lat:30.0444,lng:31.2357,price:/^(?:from\s+)?(?:EGP|E£)\s*[1-9]/i,
+  organiserRoutes:{'cairoopera.org':['/en/calendar/']}},
+ {slug:'lagos',country:'NG',zone:'Africa/Lagos',name:'Lagos',aliases:['Lagos City','Eko','Èkó'],lat:6.5244,lng:3.3792,price:/^(?:from\s+)?(?:₦|NGN)\s*[1-9]/i,
+  organiserRoutes:{'dmwhq.com':['/event-details/']}},
+ {slug:'nairobi',country:'KE',zone:'Africa/Nairobi',name:'Nairobi',aliases:['Nairobi City'],lat:-1.2921,lng:36.8219,price:/^(?:from\s+)?(?:KES|KSh)\s*[1-9]/i,
+  organiserRoutes:{'ticketsasa.com':['/events/']}},
 ];
-type ComeAloneCity=(typeof comeAloneCities)[number];
 type ComeAloneRow={id?:unknown;title?:unknown;start?:unknown;timezone?:unknown;city_slug?:unknown;country_code?:unknown;category?:unknown;venue?:unknown;is_free?:unknown;price?:unknown;source_url?:unknown};
 type ComeAloneFeed={meta?:{slug?:unknown;country_code?:unknown;timezone?:unknown;generated_at?:unknown};events?:unknown[];stale?:boolean};
 const comeAloneCache=createCatalogueCache<ComeAloneFeed>();
+const localCityKey=(name:string)=>name.split(',')[0].normalize('NFKD').replace(/\p{M}/gu,'').trim().replace(/\s+/g,' ').toLowerCase();
 const comeAloneCity=(r:EventRange)=>comeAloneCities.find(c=>r.country===c.country&&r.zone===c.zone&&
- r.city.split(',')[0].trim().toLowerCase()===c.name.toLowerCase()&&distanceKm(r.point,c)<=45);
+ [c.name,...(c.aliases??[])].some(name=>localCityKey(r.city)===localCityKey(name))&&distanceKm(r.point,c)<=45);
+function approvedComeAloneLink(value:string,city:ComeAloneCity){
+ if(!city.organiserRoutes)return true;
+ const url=new URL(value),hostname=url.hostname.replace(/^www\./,'');
+ if(url.port||url.username||url.password||!Object.hasOwn(city.organiserRoutes,hostname))return false;
+ return city.organiserRoutes[hostname].some(prefix=>url.pathname.startsWith(prefix)&&url.pathname.length>prefix.length);
+}
 function validComeAloneFeed(input:unknown,city:ComeAloneCity,now:number):ComeAloneFeed {
  const feed=input as ComeAloneFeed|null;
  const meta=feed?.meta;
@@ -105,14 +121,15 @@ export function normalizeComeAloneEvents(input:unknown,r:EventRange,now=Date.now
   const title=short(row.title).trim(),venue=short(row.venue).trim(),id=short(row.id).trim();
   const url=safeLink(row.source_url);
   if(row.city_slug!==city.slug||row.country_code!==city.country||row.timezone!==city.zone||!id||!title||!venue||
-    !url||!url.startsWith('https://')||typeof row.start!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/.test(row.start))return [];
+    !url||!url.startsWith('https://')||!approvedComeAloneLink(url,city)||typeof row.start!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/.test(row.start))return [];
   const start=eventDay(row.start,city.zone);
   if(!dateOk(row.start.slice(0,10))||!start||start<today||start<r.from||start>r.to)return [];
-  const price=short(row.price).trim(),paid=row.is_free===false&&city.price.test(price);
+  const price=short(row.price).trim(),paid=!city.organiserRoutes&&row.is_free===false&&city.price.test(price);
+  const free=!city.organiserRoutes&&row.is_free===true;
   // The feed may estimate end times. Import only the advertised start day, and
   // let the organiser confirm times, any repeat dates and ticket availability.
   return [{id:'comealone:'+id,title,start,end:start,venue,category:short(row.category)||'Event',
-   cost:row.is_free===true?'free':paid?'paid':'unknown',price:paid?price:'',url,source:comeAloneSource,
+   cost:free?'free':paid?'paid':'unknown',price:paid?price:'',url,source:comeAloneSource,
    image:null,imageCredit:'',caution:'Check times, other dates and ticket availability with the organiser.'}];
  });
 }
@@ -125,7 +142,7 @@ async function comeAloneEvents(r:EventRange,city:ComeAloneCity):Promise<EventBat
   try{return validComeAloneFeed(await eventJson('https://comealone.app/feed/v1/city/'+city.slug+'.json'),city,Date.now());}
   catch{throw fail('Local listings feed is unavailable.',503);}
  });
- return {events:normalizeComeAloneEvents(feed,r),partial:feed.stale===true};
+ return {events:normalizeComeAloneEvents(feed,r),partial:feed.stale===true,limitedScope:Boolean(city.organiserRoutes)};
 }
 export function eventProviderUtcBounds(from:string,to:string){
  // Provider filters use UTC, but the selected month belongs to the venue's local

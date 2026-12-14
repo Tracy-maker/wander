@@ -19,5 +19,5 @@ export async function discoverEvents(q:Record<string,unknown>):Promise<EventsRes
  const rows=settled.flatMap(x=>x.status==='fulfilled'?(Array.isArray(x.value)?x.value:x.value.events):[]);
  const result=collectEvents(rows);
  const sourceCounts: Record<string,number>={};for(const e of result.events)sourceCounts[e.source]=(sourceCounts[e.source]||0)+1;
- return {...result,truncated:result.truncated||settled.some(x=>x.status==='fulfilled'&&!Array.isArray(x.value)&&x.value.truncated===true),sources,sourceCounts,retrievedAt:new Date().toISOString(),...(jobs.length===1?{coverage:'single-source' as const}:{}),partial:sources.length!==jobs.length||settled.some(x=>x.status==='fulfilled'&&!Array.isArray(x.value)&&x.value.partial===true)};
+ return {...result,truncated:result.truncated||settled.some(x=>x.status==='fulfilled'&&!Array.isArray(x.value)&&x.value.truncated===true),sources,sourceCounts,...(settled.some(x=>x.status==='fulfilled'&&!Array.isArray(x.value)&&x.value.limitedScope===true)?{limitedScope:true}:{}),retrievedAt:new Date().toISOString(),...(jobs.length===1?{coverage:'single-source' as const}:{}),partial:sources.length!==jobs.length||settled.some(x=>x.status==='fulfilled'&&!Array.isArray(x.value)&&x.value.partial===true)};
  });}

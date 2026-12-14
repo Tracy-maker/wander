@@ -172,7 +172,7 @@ test('a sparse Auckland calendar leads from today to the next listed date and of
  await agenda.getByText('No verified listings for today.').waitFor();
  assert.equal(await agenda.getByRole('link',{name:/Discover Auckland events/}).getAttribute('href'),'https://www.aucklandnz.com/events');
  assert.equal(await agenda.getByRole('heading',{name:'Auckland New Year fixture'}).count(),0);
- await agenda.getByRole('button',{name:/31 Dec/}).click();
+ await page.getByRole('button',{name:/^2026-12-31 · /}).click();
  await agenda.getByRole('heading',{name:'Auckland New Year fixture'}).waitFor();
  await page.getByRole('button',{name:'Back to today'}).click();
  await agenda.getByRole('heading',{name:'Today',exact:true}).waitFor();
@@ -199,7 +199,8 @@ test('New Zealand country search offers multiple cities and Pacific coverage sta
  assert.ok(await options.getByRole('button',{name:'Set travel city',exact:true}).count()>=10);
  await options.locator('.ww-city-result').filter({hasText:'Christchurch'}).getByRole('button',{name:'Set travel city',exact:true}).click();
  await agenda.getByRole('link',{name:/ChristchurchNZ events/}).waitFor();
- assert.equal(new URL(await agenda.getByRole('link',{name:'Explore Christchurch'}).getAttribute('href'),base).searchParams.get('destination'),'Christchurch');
+ assert.equal(await agenda.getByRole('link',{name:/ChristchurchNZ events/}).getAttribute('href'),'https://www.christchurchnz.com/visit/whats-on');
+ assert.equal(await agenda.getByRole('link',{name:'Explore Christchurch'}).count(),0);
  assert.deepEqual(requests.at(-1),['NZ','Pacific/Auckland']);
  await input.fill('Suva');await find.click();
  await p.getByRole('button',{name:'Set travel city',exact:true}).click();

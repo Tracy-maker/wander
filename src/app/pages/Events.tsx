@@ -16,7 +16,7 @@ import {coordinate,safeLink} from '../../utils/mapData.mjs';
 import {curatedAttractions,mergeRecommendations} from '../../utils/curatedCityGuide.mjs';
 import '../../wander.css';
 import './events-calendar.css';
-import {brisbaneCouncilCredit,linkedLocalCalendar,singaporeAgendaSources,kualaLumpurAgendaSources} from '../../utils/regionalEventCalendars';
+import {agendaEventCredits,linkedLocalCalendar,singaporeAgendaSources,kualaLumpurAgendaSources} from '../../utils/regionalEventCalendars';
 import type {AgendaLink} from '../../utils/regionalEventCalendars';
 import type { FormEvent, Ref } from 'react';
 import type { EventCity, EventFeed, EventListing, GuidePlace } from '../../utils/eventCities.mjs';
@@ -82,7 +82,7 @@ function loadPrefs(){
 }
 function EventCard({event,city,date}: {event: EventListing; city: EventCity; date: string}){
  const detailsId=useId(),[detailsOpen,setDetailsOpen]=useState(false);
- const item=eventItem(event,city),detailsUrl=safeLink(event.url),regionalProvider=event.source==='Come Alone / Meet & Mint',
+ const item=eventItem(event,city),detailsUrl=safeLink(event.url),regionalProvider=agendaEventCredits.some(source=>source.name===event.source&&source.useListingLink),
   website=regionalProvider?detailsUrl:safeLink(event.venueWebsite),dates=eventDatesLabel(event);
  const venue=event.venue||city.name;
  const address=event.address&&event.address!==event.venue&&!String(event.venue||'').includes(event.address)?event.address:'';
@@ -138,7 +138,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
    });
    const sources=Array.isArray(data.sources)?data.sources.filter(s=>typeof s==='string'&&s.trim()):[];
    setState({range:first,loading:false,events:listings,partial:data.partial===true||listings.length!==data.events.length,
-    stale:data.stale===true,truncated:data.truncated,coverage:data.coverage==='single-source'?data.coverage:undefined,sources,retrievedAt:data.retrievedAt,error:false});
+    stale:data.stale===true,truncated:data.truncated,limitedScope:data.limitedScope===true,coverage:data.coverage==='single-source'?data.coverage:undefined,sources,retrievedAt:data.retrievedAt,error:false});
   }).catch(()=>{
    if(!active||(controller.signal.aborted&&controller.signal.reason!=='timeout'))return;
    setState(old=>sameSnapshot(old)?{...old,refreshing:false,retryFailed:true}:{range:first,loading:false,events:[],error:true});
@@ -151,7 +151,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const singleSource=state.coverage==='single-source';
  const singapore=isSingaporeCity(city),kualaLumpur=isKualaLumpurCity(city);
  const regional=singapore||kualaLumpur;
- const incomplete=Boolean(state.partial||state.stale||state.truncated||singleSource||regional);
+ const incomplete=Boolean(state.partial||state.stale||state.truncated||state.limitedScope||singleSource||regional);
  const emptyDay=!state.loading&&!state.error&&!daily.length;
  const regionalOnlyTicketFairy=regional&&state.sources?.length===1&&state.sources[0]==='Ticket Fairy';
  const isRome=city.country==='IT'&&city.zone==='Europe/Rome'&&/^(rome|roma)$/i.test(city.name.split(',')[0].trim());
@@ -160,7 +160,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
   isTokyo?{label:'Official Tokyo calendar',url:'https://www.gotokyo.org/en/calendar/index.html'}:
   {label:'Explore more '+city.name+' events',url:eventSearchUrl(city,first,last)};
  const localCalendar=linkedLocalCalendar(city);
- const showLocalLinks=!state.loading&&(state.error||!daily.length||regional);
+ const showLocalLinks=!state.loading&&(state.error||!daily.length||regional||state.limitedScope&&Boolean(localCalendar));
  const links=singapore?singaporeAgendaSources:kualaLumpur?kualaLumpurAgendaSources:localCalendar?[localCalendar]:[guide];
  const dayCountLabel=(count:number)=>state.loading?'listings loading':state.error?'listings unavailable':incomplete&&!count?'coverage incomplete':count+(incomplete?' known':' listed')+' events';
  const format=(day: string,options: Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat('en-AU',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
@@ -188,7 +188,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     <button type="button" className="ww-secondary ww-mobile-agenda-jump" aria-controls={agendaId} onClick={jumpToAgenda}>View selected day’s events <span aria-hidden="true">↓</span></button>
     </div>
     {(state.sources?.includes('Live Music Locator')||state.sources?.includes('Headliner'))&&<p className="ww-small ww-calendar-credits" aria-label="Event data sources">{state.sources?.includes('Live Music Locator')&&<span>Data courtesy of <a href="https://lml.live/" target="_blank" rel="noreferrer">Live Music Locator</a></span>}{state.sources?.includes('Live Music Locator')&&state.sources?.includes('Headliner')&&<span aria-hidden="true">·</span>}{state.sources?.includes('Headliner')&&<a href="https://headliner.guide/melbourne" target="_blank" rel="noreferrer">Events provided by Headliner.guide</a>}</p>}
-    <p className="ww-month-note">{state.sources?.length?'Checked sources: '+state.sources.map(source=>source==='joino'?'Joino':source).join(', ')+'.':''} {state.retrievedAt&&Number.isFinite(Date.parse(state.retrievedAt))?<time dateTime={state.retrievedAt}>Listings checked {new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:city.zone}).format(new Date(state.retrievedAt))} ({city.zone}). </time>:null}{state.loading?'Finding '+city.name+' events…':state.error?'Listings unavailable.':regionalOnlyTicketFairy&&!state.events.length?'Ticket Fairy had no listings this month. Other sources may have more.':singleSource&&!state.events.length?'No listings from the one connected source. This does not mean the city has no events.':incomplete&&!state.events.length?'Coverage incomplete. No listings were verified in this check.':state.events.length+(incomplete?' known':'')+(state.events.length===1?' listing':' listings')+' this month · Select a date to explore.'}{state.stale?' Live listings are unavailable. Showing previously checked events; confirm details before you go.':state.partial?' Some sources or dates unavailable.':''}{state.truncated?' Results limited.':''}{singleSource&&state.events.length?' Only one event source is connected for this search.':''}</p>
+    <p className="ww-month-note">{state.sources?.length?'Checked sources: '+state.sources.map(source=>source==='joino'?'Joino':source).join(', ')+'.':''} {state.retrievedAt&&Number.isFinite(Date.parse(state.retrievedAt))?<time dateTime={state.retrievedAt}>Listings checked {new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:city.zone}).format(new Date(state.retrievedAt))} ({city.zone}). </time>:null}{state.loading?'Finding '+city.name+' events…':state.error?'Listings unavailable.':regionalOnlyTicketFairy&&!state.events.length?'Ticket Fairy had no listings this month. Other sources may have more.':singleSource&&!state.events.length?'No listings from the one connected source. This does not mean the city has no events.':incomplete&&!state.events.length?'Coverage incomplete. No listings were verified in this check.':state.events.length+(incomplete?' known':'')+(state.events.length===1?' listing':' listings')+' this month · Select a date to explore.'}{state.stale?' Live listings are unavailable. Showing previously checked events; confirm details before you go.':state.partial?' Some sources or dates unavailable.':''}{state.truncated?' Results limited.':''}{state.limitedScope?' Local sources cover selected listings only.':''}{singleSource&&state.events.length?' Only one event source is connected for this search.':''}</p>
     {(state.partial||state.stale||singleSource&&!state.events.length)&&!state.loading&&!state.error&&<div className="ww-event-refresh">
      <button type="button" className="ww-secondary" disabled={state.refreshing} onClick={retryListings}>{state.refreshing?'Checking listings…':'Retry event listings'}</button>
      <p className="ww-small" role="status">{state.refreshing?'Keeping this month’s available listings while checking again.':state.retryFailed?'Couldn’t refresh. The last check is still shown.':''}</p>
@@ -200,8 +200,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="The selected date stays the same. Try loading the listings again." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'}/>:
      <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
     {emptyDay&&<AgendaAttractions city={city}/>}
-    {state.sources?.includes(brisbaneCouncilCredit.name)&&<p className="ww-small ww-agenda-local-attribution">Events by <a href={brisbaneCouncilCredit.source} target="_blank" rel="noreferrer">Brisbane City Council</a> · <a href={brisbaneCouncilCredit.license} target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
-    {state.events.some(event=>event.source==='Come Alone / Meet & Mint')&&<p className="ww-small ww-agenda-local-attribution">Events by <a href="https://comealone.app/" target="_blank" rel="noreferrer">Come Alone / Meet &amp; Mint</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
+    {agendaEventCredits.filter(credit=>state.events.some(event=>event.source===credit.name)).map(credit=><p key={credit.name} className="ww-small ww-agenda-local-attribution">Events by <a href={credit.source} target="_blank" rel="noreferrer">{credit.name}</a>{credit.license&&<> · <a href={credit.license} target="_blank" rel="noreferrer">CC BY 4.0</a></>}</p>)}
     {showLocalLinks&&<AgendaDiscoveryLinks city={city} links={links}/>}
    </div>
   </div>

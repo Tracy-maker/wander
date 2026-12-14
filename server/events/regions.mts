@@ -17,7 +17,7 @@ export function eventRegion(country:string,zone=''):EventRegion|null{
 const regionalFeeds:Record<EventRegion,readonly ProviderId[]>={
  asia:['joino','come-alone'],
  europe:[],
- africa:[],
+ africa:['come-alone'],
  americas:[],
  oceania:['headliner','live-music-locator','brisbane-council'],
 };
