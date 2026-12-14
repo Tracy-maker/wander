@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Read the application calendar directly, without calling any city or holiday API.
 import { readFileSync } from 'node:fs';
-import { EVENT_CITIES, normalizeEventCity } from '../src/utils/eventCities.ts';
-import { publicHolidays } from '../src/utils/publicHolidays.ts';
+import { EVENT_CITIES, normalizeEventCity } from '../../src/utils/eventCities.ts';
+import { publicHolidays } from '../../src/utils/publicHolidays.ts';
 
 const args = process.argv.slice(2);
 const years = [...new Set(args)].sort();
