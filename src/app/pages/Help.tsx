@@ -46,11 +46,11 @@ const stations=[
 ];
 
 const sceneArt=[
- {src:'/guide/coast-weather-traveler-v3.webp',alt:'A traveler pauses by a coastal shelter on a rain-washed path.'},
- {src:'/guide/coast-explore-traveler-v3.webp',alt:'A traveler meets a café worker on a lively coastal street.'},
- {src:'/guide/coast-events-traveler-v3.webp',alt:'Two travelers pause by a night market and music stage.'},
- {src:'/guide/coast-trip-traveler-v3.webp',alt:'Two travelers check a map together at a harbour overlook.'},
- {src:'/guide/coast-currency-traveler-v3.webp',alt:'A traveler visits a currency exchange beside the ferry plaza.'},
+ {src:'/guide/coast-weather-traveler-v4.webp',alt:'A traveler pauses by a coastal shelter on a rain-washed path.'},
+ {src:'/guide/coast-explore-traveler-v4.webp',alt:'A traveler meets a café worker on a lively coastal street.'},
+ {src:'/guide/coast-events-traveler-v4.webp',alt:'Two travelers pause by a night market and music stage.'},
+ {src:'/guide/coast-trip-traveler-v4.webp',alt:'Two travelers check a map together at a harbour overlook.'},
+ {src:'/guide/coast-currency-traveler-v4.webp',alt:'A traveler visits a currency exchange beside the ferry plaza.'},
 ];
 function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];

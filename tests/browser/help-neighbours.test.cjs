@@ -23,7 +23,7 @@ async function confirmScene(p,i){
  const art=trail.getByRole('figure',{name:label+' illustration'});
  const img=art.getByRole('img');
  await img.waitFor();
- assert.equal(await img.getAttribute('src'),'/guide/coast-'+key+'-traveler-v3.webp');
+ assert.equal(await img.getAttribute('src'),'/guide/coast-'+key+'-traveler-v4.webp');
  assert.deepEqual(await img.evaluate(async x=>{await x.decode();return [x.naturalWidth,x.naturalHeight];}),[960,640]);
  assert.equal(await art.locator('img').count(),1,'only the scene artwork is rendered');
  assert.equal(await trail.getByRole('group',{name:'Scene conversation'}).count(),0);
@@ -36,7 +36,7 @@ async function confirmScene(p,i){
 for(const width of [320,390,768,1280])test('direct stations show clean artwork without dialogue or motion at '+width,async t=>{
  const p=await launch(t,width,'reduce');
  const nav=p.getByRole('navigation',{name:'Journey stops'});
- for(let i=0;i<stations.length;i++){
+ for(const i of [0,1,2,3,4,2,0]){
   const button=nav.getByRole('button',{name:stations[i][0],exact:true});
   await button.click();await confirmScene(p,i);
   assert.equal(await button.getAttribute('aria-current'),'step');
