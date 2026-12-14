@@ -5,7 +5,7 @@ export type WeatherForecast = {timezone?: string; current?: ForecastCurrent; day
 type ProviderWeather = {
  timezone?: string;
  current?: {time?: string; temperature_2m?: number; apparent_temperature?: unknown; relative_humidity_2m?: unknown; wind_speed_10m?: unknown; weather_code?: unknown; is_day?: number};
- daily?: {time?: string[]; temperature_2m_max?: unknown[]; temperature_2m_min?: unknown[]; precipitation_probability_max?: unknown[]; weather_code?: unknown[]; uv_index_max?: unknown[]; sunrise?: string[]; sunset?: string[]};
+ daily?: {time?: unknown[]; temperature_2m_max?: unknown[]; temperature_2m_min?: unknown[]; precipitation_probability_max?: unknown[]; weather_code?: unknown[]; uv_index_max?: unknown[]; sunrise?: string[]; sunset?: string[]};
 };
 export function describeWeather(code: MaybeNumber | undefined){
  if(code===0)return {label:'Clear sky',icon:'☀'};
@@ -17,15 +17,26 @@ export function describeWeather(code: MaybeNumber | undefined){
  return {label:'Weather unavailable',icon:'—'};
 }
 const finite=(v: unknown)=>typeof v==='number'&&Number.isFinite(v)?v:null;
+const isForecastDate=(date: unknown): date is string=>
+ typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
 export function normalizeWeather(raw: unknown){
  const data=raw as ProviderWeather | null | undefined;
  const c=data?.current,d=data?.daily;
- if(!c||!Array.isArray(d?.time)||finite(c.temperature_2m)===null)throw Error('Weather provider returned an incomplete forecast.');
- return {timezone:data.timezone||'UTC',current:{time:c.time,temperature:c.temperature_2m!,feelsLike:finite(c.apparent_temperature),humidity:finite(c.relative_humidity_2m),wind:finite(c.wind_speed_10m),code:finite(c.weather_code),isDay:c.is_day===1},days:d!.time!.map((date,i)=>({date,high:finite(d!.temperature_2m_max?.[i]),low:finite(d!.temperature_2m_min?.[i]),rain:finite(d!.precipitation_probability_max?.[i]),code:finite(d!.weather_code?.[i]),uv:finite(d!.uv_index_max?.[i]),sunrise:d!.sunrise?.[i]||null,sunset:d!.sunset?.[i]||null}))};
+ if(!c||finite(c.temperature_2m)===null)throw Error('Weather provider returned an incomplete forecast.');
+ const dates=Array.isArray(d?.time)?d.time:[];
+ const seen=new Set<string>();
+ const days=dates.flatMap((date,i)=>{
+  if(!isForecastDate(date)||seen.has(date))return [];
+  seen.add(date);
+  return [{date,high:finite(d?.temperature_2m_max?.[i]),low:finite(d?.temperature_2m_min?.[i]),rain:finite(d?.precipitation_probability_max?.[i]),code:finite(d?.weather_code?.[i]),uv:finite(d?.uv_index_max?.[i]),sunrise:d?.sunrise?.[i]||null,sunset:d?.sunset?.[i]||null}];
+ }).sort((a,b)=>a.date.localeCompare(b.date));
+ const time=typeof c.time==='string'&&isForecastDate(c.time.slice(0,10))?c.time:undefined;
+ return {timezone:typeof data?.timezone==='string'&&data.timezone?data.timezone:'UTC',current:{time,temperature:c.temperature_2m!,feelsLike:finite(c.apparent_temperature),humidity:finite(c.relative_humidity_2m),wind:finite(c.wind_speed_10m),code:finite(c.weather_code),isDay:c.is_day===1},days,discardedDays:dates.length-days.length};
 }
 export function travelAdvice(weather: WeatherForecast | null | undefined){
  if(!weather?.current)return [];
- const c=weather.current,d=weather.days?.[0]||{},t=c.feelsLike??c.temperature,lo=d.low??t,hi=d.high??t,r=d.rain,uv=d.uv,wind=c.wind,h=c.humidity;
+ const c=weather.current,today=c.time?.slice(0,10);
+ const d=(isForecastDate(today)?weather.days?.find(day=>day.date===today):weather.days?.[0])||{},t=c.feelsLike??c.temperature,lo=d.low??t,hi=d.high??t,r=d.rain,uv=d.uv,wind=c.wind,h=c.humidity;
  const rainCodes=[51,53,55,56,57,61,63,65,66,67,80,81,82],snow=[71,73,75,77,85,86],storm=[95,96,99];
  const has=(codes: number[])=>codes.includes(c.code!)||codes.includes(d.code!),wet=has(rainCodes)||r!>=40,icy=has([56,57,66,67])||has(snow),thunder=has(storm);
  const day=Number(String(c.time||'').slice(8,10))||0;

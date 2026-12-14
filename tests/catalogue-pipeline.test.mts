@@ -129,3 +129,30 @@ test('bounded Rome samples distinguish Food from Explore and incomplete event wi
  assert.deepEqual(r.operationsRows.map(m=>[m.service,m.outcome]),[['Explore','ok'],['Events','unverified'],['Food','ok']]);
  assert.doesNotMatch(JSON.stringify(r.summary),/Nearby sample|41\.9/);
 });
+
+test('explicit Events retry refreshes only degraded cache, shares work and observes its own cooldown',async()=>{
+ let time=0,calls=0;
+ const cache=createCatalogueCache<Batch>({now:()=>time});
+ const refresh={...policy,refreshDegradedCooldownMs:5};
+ const partial={...clean,partial:true};
+ const key='events:tokyo';
+ const loadPartial=async()=>{calls++;return partial;};
+ assert.deepEqual(await cache.get(key,policy,loadPartial),partial);
+ time=1;
+ assert.deepEqual(await cache.get(key,policy,loadPartial),partial);
+ assert.equal(calls,1,'a normal same-month re-read keeps cached results');
+ let resolve!: (value:Batch)=>void;
+ const check=cache.get(key,refresh,()=>{calls++;return new Promise(r=>{resolve=r;});});
+ const duplicate=cache.get(key,refresh,loadPartial);
+ assert.equal(check,duplicate,'two explicit refreshes share live work');
+ assert.deepEqual(await cache.get(key,policy,loadPartial),partial);
+ resolve(partial);
+ assert.deepEqual(await check,partial);
+ time=2;
+ assert.deepEqual(await cache.get(key,refresh,loadPartial),partial);
+ assert.equal(calls,2,'cooldown also applies when the refresh is still partial');
+ time=6;
+ assert.deepEqual(await cache.get(key,refresh,async()=>{calls++;return clean;}),clean);
+ assert.deepEqual(await cache.get(key,refresh,loadPartial),clean);
+ assert.equal(calls,3,'explicit refresh never bypasses a current complete result');
+});

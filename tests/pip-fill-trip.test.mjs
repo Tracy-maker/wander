@@ -17,14 +17,16 @@ test('time and trip revision guards preserve confirmed stops and never apply a s
  assert.equal(draft[0].slots.some(s=>s.activity.time==='12:30'),false);
  const selected=draft[0].slots;
  assert.throws(()=>applyTripFill({...current,startDate:'2031-04-02'},fillSnapshot(current),selected),/trip changed/i);
+ assert.throws(()=>applyTripFill({...current,budgetIntent:'free'},fillSnapshot(current),selected),/trip changed/i);
+ assert.throws(()=>applyTripFill({...current,id:'unrelated'},fillSnapshot(current),selected),/trip changed/i);
  const next=applyTripFill(current,fillSnapshot(current),selected);
  assert.deepEqual(next[0].items.find(s=>s.id==='reservation'),current.days[0].items[0]);
  assert.deepEqual(next[1],current.days[1]);
 });
 test('no-spending draft does not recommend unverified admission or named restaurants',()=>{
- const rows=tripCandidates(city,[],[sight('Free',{admission:'free'}),sight('Paid',{admission:'paid'})],[sight('Dinner',{kind:'restaurant',rating:4.8})]);
- const days=fillTripDraft(plan,city,rows,'relaxed',false,0,'',true);
- assert.deepEqual(days.flatMap(d=>d.slots).filter(s=>s.activity.place).map(s=>s.activity.title),['Free']);
+ const rows=tripCandidates(city,[sight('Free favorite',{admission:'free'})],[sight('Free',{admission:'free'}),sight('Paid',{admission:'paid'})],[sight('Dinner',{kind:'restaurant',rating:4.8})]);
+ const days=fillTripDraft({...plan,budgetIntent:'free'},city,rows,'relaxed',false);
+ assert.deepEqual(days.flatMap(d=>d.slots).filter(s=>s.activity.place).map(s=>s.activity.title),['Free favorite','Free']);
 });
 
 test('a booked time range is not open time in either draft or save',()=>{

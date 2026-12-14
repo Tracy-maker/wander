@@ -23,6 +23,7 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
  const [step,setStep]=useState<Step>('departure');
  const [departureCity,setDepartureCity]=useState('');
  const [city,setCity]=useState(()=>formatTripCity(initialCity)),[start,setStart]=useState(localDate),[end,setEnd]=useState('');
+ const confirmedCity=useRef(formatTripCity(initialCity));
  const [days,setDays]=useState(initialDays||0),[mode,setMode]=useState<Budget>('later');
  const [code,setCode]=useState(''),[amount,setAmount]=useState(''),[favorite,setFavorite]=useState('');
  const [error,setError]=useState<string | DeviceTripLimitError>(''),[review,setReview]=useState<EditableItinerary|null>(null);
@@ -43,7 +44,7 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
  function prepare(choice:Budget,budget:number,placeId=''){
   setDraftStatus('');
   try{
-   const plan=buildStarterItinerary({destination:city,departureCity,startDate:start,days,currency,budget});
+   const plan=buildStarterItinerary({destination:city,departureCity,startDate:start,days,currency,budget,budgetIntent:choice==='amount'?undefined:choice});
    const place=favorites(choice).find(p=>p.id===placeId);
    setReview(place?validateEditableItinerary({...plan,days:plan.days.map((day,i)=>i?day:{...day,items:[{
     title:place.name,time:'',category:place.kind==='food'?'Food':place.kind==='event'?'Event':'Sightseeing',
@@ -72,20 +73,24 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
  return <section className="ww-panel pip-trip-questions" aria-label="Plan a trip with Pip">
   <h3 ref={questionHeading} tabIndex={-1}>{questions[step]}</h3>
   {step==='departure'&&<>
-   <form onSubmit={e=>{e.preventDefault();if(!departureCity.trim())return;setDepartureCity(formatTripCity(departureCity));go(city?'start':'destination');}}>
+   <form onSubmit={e=>{e.preventDefault();if(!departureCity.trim())return;setDepartureCity(formatTripCity(departureCity));go('destination');}}>
     <input aria-label="Departure city" maxLength={100} value={departureCity} placeholder="e.g. Melbourne" onChange={e=>setDepartureCity(e.target.value)}/><button disabled={!departureCity.trim()}>Next</button>
    </form>
-   <div className="pip-quick"><button type="button" onClick={()=>{setDepartureCity('');go(city?'start':'destination');}}>Skip departure</button></div>
+   <div className="pip-quick"><button type="button" onClick={()=>{setDepartureCity('');go('destination');}}>Skip departure</button></div>
   </>}
-  {step==='destination'&&<form onSubmit={e=>{e.preventDefault();if(city.trim()){setCity(formatTripCity(city));go('start');}else setError('Enter a town or city.');}}>
+  {step==='destination'&&<form onSubmit={e=>{e.preventDefault();if(!city.trim()){setError('Enter a town or city.');return;}
+   const destination=formatTripCity(city);
+   if(confirmedCity.current!==destination){setCode('');setFavorite('');}
+   confirmedCity.current=destination;setCity(destination);go('start');}}>
    <input aria-label="Destination" maxLength={100} value={city} placeholder="e.g. Melbourne" onChange={e=>setCity(e.target.value)}/><button>Next</button>
   </form>}
-  {step==='start'&&<form onSubmit={e=>{e.preventDefault();if(!validDate(start)){setError('Choose a start date.');return;}if(initialDays&&days===initialDays&&validDate(tripDate(start,days-1)))go('budget');else go('days');}}>
+  {step==='start'&&<form onSubmit={e=>{e.preventDefault();if(!validDate(start)){setError('Choose a start date.');return;}go('days');}}>
    <input type="date" aria-label="Start date" value={start} onChange={e=>setStart(e.target.value)} required/><button>Next</button>
   </form>}
-  {step==='days'&&<div className="pip-quick pip-trip-choice-grid" role="group" aria-label="Trip length choices">{[1,2,3,4,5,6,7].map(n=><button type="button" key={n} onClick={()=>{if(!validDate(tripDate(start,n-1))){setError('Choose an earlier start date.');return;}setDays(n);go('budget');}}>{n===1?'1 day':n+' days'}</button>)}
+  {step==='days'&&<>{initialDays&&<p className="ww-small">You asked for {initialDays} {initialDays===1?'day':'days'}. Keep it or choose a different length.</p>}
+   <div className="pip-quick pip-trip-choice-grid" role="group" aria-label="Trip length choices">{[1,2,3,4,5,6,7,...(initialDays&&initialDays>7?[initialDays]:[])].map(n=><button type="button" key={n} onClick={()=>{if(!validDate(tripDate(start,n-1))){setError('Choose an earlier start date.');return;}setDays(n);go('budget');}}>{n===1?'1 day':n+' days'}</button>)}
    <button type="button" onClick={()=>go('end')}>Custom dates</button>
-  </div>}
+  </div></>}
   {step==='end'&&<form onSubmit={e=>{e.preventDefault();const n=validDate(end)?(Date.parse(end)-Date.parse(start))/86400000+1:0;
    if(!Number.isInteger(n)||n<1||n>MAX_TRIP_DAYS){setError('Choose an end date within '+MAX_TRIP_DAYS+' days of your start date.');return;}setDays(n);go('budget');}}>
    <input type="date" aria-label="End date" min={start} value={end} onChange={e=>setEnd(e.target.value)} required/><button>Next</button>
@@ -114,7 +119,7 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
    {review.days.some(day=>day.items.length>0)?<details><summary>Review proposed stops</summary><ol>{review.days.map(day=><li key={day.id}>Day {day.day}: {day.items.map(stop=>stop.title).join(', ')||'Open'}</li>)}</ol></details>:
     <p>These days are open. Draft suggestions now, or save and add stops yourself.</p>}
    {cityMatch?<PipFillTrip plan={{...review,id:'new-pip-draft'}} city={cityMatch} places={destinationSavedPlaces(cityMatch,trip.saved)}
-     notBefore={localDate()} explore={null} dayIndex={0} freeOnly={mode==='free'}
+     notBefore={localDate()} explore={null} dayIndex={0}
      onApply={(snapshot,slots)=>{
       try{setReview({...review,days:applyTripFill({...review,id:'new-pip-draft'},snapshot,slots)});setDraftStatus('Stops added to the draft. Nothing is saved until you choose Save to My Trip.');return true;}
       catch(e){setError(e instanceof Error?e.message:'The draft changed. Try again.');return false;}
@@ -125,7 +130,7 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
   </>}
   {error&&<p role="alert">{typeof error==='string'?error:<>{pipTripLimitMessage(error,{draft:true})} <Link to="/trip#trip-plans" target="_blank" rel="noopener">Manage trips in My Trip (new tab)</Link></>}</p>}
   <div className="pip-quick">
-   {step!=='departure'&&<button type="button" onClick={()=>go(({destination:'departure',start:initialCity?'departure':'destination',days:'start',end:'days',budget:'days',currency:'budget',amount:'currency',favorite:mode==='amount'?'amount':'budget',review:favorites(mode).length?'favorite':mode==='amount'?'amount':'budget'} as Record<string,Step>)[step])}>Back</button>}
+   {step!=='departure'&&<button type="button" onClick={()=>go(({destination:'departure',start:'destination',days:'start',end:'days',budget:'days',currency:'budget',amount:'currency',favorite:mode==='amount'?'amount':'budget',review:favorites(mode).length?'favorite':mode==='amount'?'amount':'budget'} as Record<string,Step>)[step])}>Back</button>}
    <button type="button" onClick={onClose}>Cancel trip planning</button>
   </div>
  </section>;

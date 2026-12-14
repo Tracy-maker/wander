@@ -352,6 +352,7 @@ function ItineraryWorkspace({id}: {id: string}){
    {plan.departureCity&&<p><strong>From:</strong> {plan.departureCity}</p>}
    {!preview&&<p><strong>Destination:</strong> {mapCity?.name||plan.destination}</p>}
    <p>{preview?'Sample data only. Edits are not saved. Times and costs are examples.':plan.name+' · '+plan.days.length+(plan.days.length===1?' day':' days')+(travelerCount>1?' · '+travelerCount+' travelers':'')}</p>
+   {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
    {!preview&&plans.length>1&&<label className="ww-mobile-trip-switch">Switch trip <select value={id} onChange={event=>navigate('/trip/pip/'+encodeURIComponent(event.target.value))}>
     {plans.map(item=><option key={item.id} value={item.id}>{item.name||item.destination}</option>)}
    </select></label>}
@@ -550,7 +551,8 @@ function ItineraryWorkspace({id}: {id: string}){
      const latest=days.find(day=>day.id===active.id);
      const freshLife=readTripLifecycle(current.id);
      if(!latest||dayReplanSnapshot(current,latest,freshLife)!==review.snapshot)throw Error('This day changed. Get a new suggestion before saving.');
-     if(review.added.some(old=>!places.some(place=>place.id===old.id&&place.name===old.name&&place.latitude===old.latitude&&place.longitude===old.longitude)))
+     if(review.added.some(old=>!places.some(place=>place.id===old.id&&place.name===old.name&&place.latitude===old.latitude&&place.longitude===old.longitude&&
+      (current.budgetIntent!=='free'||place.admission==='free'))))
       throw Error('A selected favorite changed. Get a new suggestion before saving.');
      return days.map(day=>day.id===latest.id?{...day,items:review.items}:day);
     },'Day plan updated.')}/>}

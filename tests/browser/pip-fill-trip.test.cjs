@@ -27,6 +27,76 @@ async function setup(t,width){
 }
 const plans=(page)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]'),storage);
 
+for(const width of [390,1280])test('an explicit free trip keeps free-only suggestions after saving and reopening at '+width,async t=>{
+ const {page}=await setup(t,width);
+ await page.route('**/api/discover?*',route=>{
+  const food=new URL(route.request().url()).searchParams.get('type')==='restaurants';
+  return route.fulfill({json:{places:food?[]:['paid','free'].map((admission,i)=>({
+   id:'dalian-'+admission,name:admission==='free'?'Free museum':'Paid museum',kind:'museum',admission,
+   latitude:38.915+i/10000,longitude:121.615,source:'Synthetic test listing'
+  }))}});
+ });
+ const legacy={id:'old-dalian',destination:'Dalian',name:'Earlier Dalian trip',budget:0,currency:'CNY',startDate:start,days:[{items:[]}]};
+ await page.addInitScript(({key,legacy})=>{
+  if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify([legacy]));
+ },{key:storage,legacy});
+ async function reviewDraft(scope,freeOnly){
+  await scope.getByRole('button',{name:'Draft with Pip',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+  await dialog.getByRole('button',{name:'Make a draft'}).click();
+  await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
+  await dialog.getByText('Free museum',{exact:true}).waitFor();
+  assert.equal(await dialog.getByText('Paid museum',{exact:true}).count(),freeOnly?0:1);
+  await dialog.getByRole('button',{name:'Close Pip draft'}).click();
+ }
+ if(width===390){
+  await page.goto(base+'/trip');
+  await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).click();
+  const pip=page.getByRole('region',{name:'Plan a trip with Pip'});
+  await pip.getByRole('button',{name:'Skip departure'}).tap();
+  await pip.getByLabel('Destination',{exact:true}).fill('Dalian');
+  await pip.getByRole('button',{name:'Next',exact:true}).tap();
+  await pip.getByLabel('Start date').fill(start);
+  await pip.getByRole('button',{name:'Next',exact:true}).tap();
+  await pip.getByRole('button',{name:'2 days',exact:true}).tap();
+  await pip.getByRole('button',{name:'Free / no spending planned'}).tap();
+  await reviewDraft(pip,true);
+  assert.deepEqual(await plans(page),[legacy]);
+  await pip.getByRole('button',{name:'Save to My Trip'}).tap();
+ }else{
+  await page.goto(base+'/trip#trip-starter');
+  const form=page.getByRole('form',{name:'Create a starter itinerary'});
+  await form.getByLabel('Destination',{exact:true}).fill('Dalian');
+  await form.getByLabel('Start date').fill(start);
+  await form.getByRole('combobox',{name:'Budget choice'}).selectOption('free');
+  await form.getByRole('button',{name:'Review trip',exact:true}).click();
+  const review=page.getByRole('region',{name:'Review your trip'});
+  await reviewDraft(review,true);
+  assert.deepEqual(await plans(page),[legacy]);
+  await review.getByRole('button',{name:'Save to My Trip'}).click();
+ }
+ await page.waitForURL('**/trip/pip/*');
+ await page.reload();
+ await reviewDraft(page,true);
+ const [saved,unchanged]=await plans(page);
+ assert.equal(saved.budgetIntent,'free');
+ assert.deepEqual(unchanged,legacy);
+ assert.ok(saved.days.every(d=>d.items.length===0),'closing review never applied stops');
+ const savedURL=page.url();
+ await page.goto(base+'/trip/pip/old-dalian');
+ await reviewDraft(page,false);
+ await page.goto(savedURL);
+ await page.getByRole('link',{name:'View trip budget',exact:true}).click();
+ const budget=page.getByRole('form',{name:'Edit planned budget'});
+ await budget.getByLabel('Planned budget (CNY)').fill('100');
+ await budget.getByRole('button',{name:'Save planned budget'}).click();
+ await budget.getByText(/Budget saved/).waitFor();
+ assert.equal((await plans(page))[0].budget,100);
+ assert.equal((await plans(page))[0].budgetIntent,undefined);
+ await page.goto(savedURL);
+ await reviewDraft(page,false);
+});
+
 test('mobile: fill five Dalian days with no favorites, decline one suggestion, retain the existing stop',async t=>{
  const {page,calls}=await setup(t,390);
  await page.addInitScript(({key,startDate})=>{

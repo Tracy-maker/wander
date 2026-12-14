@@ -65,8 +65,11 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
    }}>{Array.from(new Set([selected.currency,...CURRENCIES])).map(code=><option key={code}>{code}</option>)}</select><small>Available before you add a budget or estimates.</small></label>}
    {perPerson&&<p className="ww-small">Group budget for {travelers} travelers: {display(selected.budget)} · Estimated per person: {perPerson}</p>}
    {currencyStatus&&<p role="status" className="ww-small">{currencyStatus}</p>}
-   {archived?<p className="ww-small">Archived planned budget: {selected.budget?display(selected.budget):'not set'}. Reopen this itinerary to edit planning estimates.</p>:<BudgetForm key={selected.id+':'+selected.currency} budget={selected.budget} currency={selected.currency}
-    onSave={budget=>{updateItinerary(localStorage,selected.id,latest=>{if(latest.currency!==selected.currency)throw Error('Trip currency changed.');return {budget};});}}/>}
+   {archived?<p className="ww-small">Archived planned budget: {selected.budget?display(selected.budget):selected.budgetIntent==='free'?'free / no spending planned':'not set'}. Reopen this itinerary to edit planning estimates.</p>:<>
+    {selected.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned. Saving a budget amount removes the free-only preference.</p>}
+    <BudgetForm key={selected.id+':'+selected.currency} budget={selected.budget} currency={selected.currency}
+     onSave={budget=>{updateItinerary(localStorage,selected.id,latest=>{if(latest.currency!==selected.currency)throw Error('Trip currency changed.');return {budget,budgetIntent:budget>0?undefined:latest.budgetIntent==='free'?'free':'later'};});}}/>
+   </>}
    {hasEstimates?<p>Estimated costs: <strong>{display(totals.estimated)}</strong>. {selected.budget>0&&<>{totals.remaining<0?'Over plan budget by':totals.unknown?'Budget after known estimates':'Estimated budget remaining'}: <strong>{display(Math.abs(totals.remaining))}</strong>. </>}
     {totals.unknown>0&&<small>{totals.unknown} {totals.unknown===1?'stop has':'stops have'} no estimate yet.</small>}</p>:<p className="ww-small">No stop costs estimated yet.</p>}
    <Link to="/currency" state={{budgetReference:{from:selected.currency,to:comparisonCurrency&&comparisonCurrency!==selected.currency?comparisonCurrency:selected.currency==='USD'?'AUD':'USD',amount:selected.budget||100}}}>Check a reference exchange rate</Link>

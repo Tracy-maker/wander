@@ -269,7 +269,7 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-first-trip-guide li>span{color:#45665d;font-size:.73rem;font-weight:750;padding-top:.16rem;flex:none}
 .ww-first-trip-guide h3{margin:0 0 .3rem;font-size:1rem;line-height:1.35;font-weight:730}
 .ww-first-trip-guide li p{margin:0;color:#456258;font-size:.9rem;line-height:1.55}
-.ww-first-trip-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem 1rem;margin-top:.85rem}
+.ww-first-trip-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem 1rem;margin:0 0 .85rem}
 .ww-first-trip-actions a{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;color:#245c53;font-size:.9rem;font-weight:730;text-decoration:underline;text-underline-offset:.18em}
 .ww-first-trip-actions a:first-child{padding:.5rem .85rem;background:#246763;color:#fff;border-radius:999px;text-decoration:none}
 .ww-first-trip-actions a:first-child:hover{background:#184c49}

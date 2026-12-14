@@ -51,22 +51,22 @@ const sceneArt=[
  {src:'/guide/coast-trip.webp',alt:'Friends check their itinerary and a couple walk their dog along a coastal promenade',ask:'That’s the harbour lookout.',reply:'I’m saving that spot.',replyX:60,replyY:25,patchX:411,patchY:173,beat:5250},
  {src:'/guide/coast-currency.webp',alt:'A clerk and travelers with a suitcase at a modern ferry plaza exchange kiosk',ask:'Checking today’s rates?',reply:'Yes, just comparing for now.',replyX:80,replyY:26,patchX:701,patchY:147,beat:5350}
 ];
-function JourneyScene({stop,label}: {stop: number; label: string}){
+function JourneyScene({stop,label,animated}: {stop: number; label: string; animated:boolean}){
  const art=sceneArt[stop];
  const [waveReady,setWaveReady]=useState(false),[liftReady,setLiftReady]=useState(false),[replyReady,setReplyReady]=useState(false);
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
-  <div className={'ww-scene-field ww-scene-still'+(waveReady&&liftReady&&replyReady?' ww-scene-greeting-ready':'')} data-scene={stop+1} style={{'--greeting-duration':art.beat+'ms'} as CSSProperties}>
+  <div className={'ww-scene-field ww-scene-still'+(animated&&waveReady&&liftReady&&replyReady?' ww-scene-greeting-ready':'')} data-scene={stop+1} style={{'--greeting-duration':art.beat+'ms'} as CSSProperties}>
    <img className="ww-scene-single" src={art.src} alt={art.alt} decoding="async"/>
-   <img className="ww-scene-responder" src={art.src.replace('.webp','-eyelevel.webp')} alt="" aria-hidden="true" decoding="async"
-    style={{left:art.patchX/960*100+'%',top:art.patchY/640*100+'%'}} onLoad={()=>setReplyReady(true)}/>
+   {animated&&<img className="ww-scene-responder" src={art.src.replace('.webp','-eyelevel.webp')} alt="" aria-hidden="true" decoding="async"
+    style={{left:art.patchX/960*100+'%',top:art.patchY/640*100+'%'}} onLoad={()=>setReplyReady(true)}/>}
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
    <span className="ww-scene-traveler" aria-hidden="true">
     <img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/>
-    <img className="ww-scene-lift-art" src="/guide/traveler-straw-lift.webp" alt="" draggable={false} onLoad={()=>setLiftReady(true)}/>
-    <img className="ww-scene-wave-art" src="/guide/traveler-straw-wave.webp" alt="" draggable={false} onLoad={()=>setWaveReady(true)}/>
+    {animated&&<><img className="ww-scene-lift-art" src="/guide/traveler-straw-lift.webp" alt="" draggable={false} onLoad={()=>setLiftReady(true)}/>
+    <img className="ww-scene-wave-art" src="/guide/traveler-straw-wave.webp" alt="" draggable={false} onLoad={()=>setWaveReady(true)}/></>}
    </span>
-   <span className="ww-scene-reply ww-scene-hero-reply ww-scene-answer" aria-hidden="true">{art.reply}</span>
-   <span className="ww-scene-reply ww-scene-ask" aria-hidden="true" style={{left:art.replyX+'%',top:art.replyY+'%'}}>{art.ask}</span>
+   {animated&&<><span className="ww-scene-reply ww-scene-hero-reply ww-scene-answer" aria-hidden="true">{art.reply}</span>
+   <span className="ww-scene-reply ww-scene-ask" aria-hidden="true" style={{left:art.replyX+'%',top:art.replyY+'%'}}>{art.ask}</span></>}
   </div>
  </figure>;
 }
@@ -170,7 +170,7 @@ export default function Help(){
    else setLocationStatus('City not found. You can search for your city in Weather.');
   },()=>setLocationStatus('Location unavailable. You can search for your city in Weather.'),{maximumAge:60000,timeout:8000});
  };
- const [stage,setStage]=useState<TrailStage>({at:-1,to:null,phase:'dock'});
+ const [stage,setStage]=useState<TrailStage>({at:-1,to:null,phase:'dock'}),[guided,setGuided]=useState(false);
  const stop=stage.at;
  const moving=stage.phase!=='landed'&&stage.phase!=='dock';
  const station=stations[stop],stationGuide=station&&guides.find(g=>g.id===station.tool);
@@ -178,10 +178,17 @@ export default function Help(){
  const landed=stage.phase==='landed';
  const visibleGuides=directGuide?guides:guides.filter(g=>g.id==='currency'||visited.some(i=>stations[i].tool===g.id)||(visited.includes(3)&&['sights','clock','pip'].includes(g.id)));
  const guide=visibleGuides.find(g=>g.id===active)||stationGuide||visibleGuides[0];
- function goTo(index: number){
-  if(moving||index<0||index>=stations.length||index===stop)return;
+ function arrive(index: number){
+  setVisited(old=>old.includes(index)?old:[...old,index]);
+  setActive(stations[index].tool);
+  setStage({at:index,to:null,phase:'landed'});
+ }
+ function goTo(index: number,animate=false){
+  if(index<0||index>=stations.length||(landed&&index===stop)||(animate&&moving))return;
   setExpanded(false);
-  setStage({at:stop,to:index,phase:landed?'folding':'walking'});
+  setGuided(animate);
+  if(animate)setStage({at:stop,to:index,phase:landed?'folding':'walking'});
+  else arrive(index);
  }
  useEffect(()=>{
   const {at,to,phase}=stage;
@@ -191,7 +198,7 @@ export default function Help(){
   const timer=setTimeout(()=>{
    if(phase==='folding')setStage({at,to,phase:'walking'});
    else if(phase==='walking')setStage({at:to,to:null,phase:'revealing'});
-   else {setVisited(old=>old.includes(at)?old:[...old,at]);setActive(stations[at].tool);setStage({at,to:null,phase:'landed'});}
+   else arrive(at);
   },reduce?0:delay);
   return ()=>clearTimeout(timer);
  },[stage]);
@@ -201,27 +208,27 @@ export default function Help(){
   </div></header>
   <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
    <h2 id="ww-first-trip-guide-title">How it works</h2>
+   <div className="ww-first-trip-actions"><Link to="/attractions">Start with Explore <span aria-hidden="true">→</span></Link><Link to="/trip#trip-starter">Make a trip instead</Link><Link to="/trip/pip/preview">Open the Dalian example</Link></div>
    <ol>
     <li><span aria-hidden="true">01</span><div><h3>Save places</h3><p>In Explore, choose Save to keep a place for later, or Add to trip to put it on a day.</p></div></li>
     <li><span aria-hidden="true">02</span><div><h3>Plan each day</h3><p>Start with a city and a date. Add your own stops or ask Pip for suggestions.</p></div></li>
     <li><span aria-hidden="true">03</span><div><h3>Track your trip</h3><p>Open your daily map. Record expenses as you go.</p></div></li>
    </ol>
-   <div className="ww-first-trip-actions"><Link to="/attractions">Start with Explore <span aria-hidden="true">→</span></Link><Link to="/trip#trip-starter">Make a trip instead</Link><Link to="/trip/pip/preview">Open the Dalian example</Link></div>
   </section>
   <section className="ww-journey" aria-label="The island trail">
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
      <TrailOverview stage={stage} visited={visited} onCurrency={()=>goTo(4)}/>
-     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label}/></div>}
+     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label} animated={guided}/></div>}
     </div>
-    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
+    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
    </div>
    <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
     {stage.phase==='dock'&&<div className="ww-dock-entry">
      <p className="ww-story-eyebrow">The island trail</p>
      <h2>Start at the dock</h2>
-     <p className="ww-story-intro">Follow the traveler for a short tour, or choose a tool to jump straight to it. Currency is optional.</p>
-     <button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button>
+     <p className="ww-story-intro">Pick any stop to open it right away, or start the trail for a short animated tour.</p>
+     <button className="ww-secondary" type="button" onClick={()=>goTo(0,true)}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
@@ -229,13 +236,13 @@ export default function Help(){
      <div className="ww-story-content">
      <p className="ww-story-eyebrow">{stationGuide!.label}</p>
      <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
+     <div className="ww-journey-links"><Link to={stationGuide!.to}>{stationGuide!.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      {station.tool==='weather'&&!localCity&&<div className="ww-story-locate"><button type="button" onClick={lookUpLocalCity} disabled={locationStatus==='Finding your city…'}>Use my location</button>{locationStatus&&<p role="status">{locationStatus}</p>}</div>}
      <ol className="ww-landing-steps">{(tripSyncEnabled&&station.tool==='budget'?station.quickSteps.slice(0,2):station.quickSteps).map(step=><li key={step}>{step}</li>)}
       {tripSyncEnabled&&station.tool==='budget'&&<li><span><Link to="/trip#trip-sync">Back up or copy trips</Link> (optional).</span></li>}
      </ol>
-     <div className="ww-journey-links"><Link to={stationGuide!.to}>{stationGuide!.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      </div>
-     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>{stop===3?'Go to Currency':'Next stop'}</button></div>
+     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1,guided)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1,guided)}>{stop===3?'Go to Currency':'Next stop'}</button></div>
     </>}
    </div></div>
   </section>

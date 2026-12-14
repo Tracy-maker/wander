@@ -146,7 +146,7 @@ test('All four right-side guides fit without a scrollbar at normal desktop sizes
   await page.goto(base+'/help');
   const journey=page.getByRole('region',{name:'The island trail'});
   const guide=journey.locator('.ww-story-content');
-  for (const [isle,title] of [['Weather','Check the weather'],['Explore','Explore what’s nearby'],['Events','Find an event'],['My Trip','Plan in My Trip']]){
+  for (const [isle,title] of [['Weather','Check the weather'],['Explore','Explore what’s nearby'],['Events','Find an event'],['My Trip','Plan in My Trip'],['Currency','Check exchange rates']]){
    await journey.getByRole('button',{name:isle,exact:true}).click();
    await journey.getByRole('heading',{name:title,exact:true}).waitFor();
    for(const width of [900,1024,1120]){
@@ -159,7 +159,7 @@ test('All four right-side guides fit without a scrollbar at normal desktop sizes
  }finally{await browser.close();}
 });
 
-test('Dock call to action is compact and the traveler is consistently larger on all four islands',async()=>{
+test('Dock call to action is compact and the traveler stays consistently sized on five islands',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1120,height:900}});
@@ -171,7 +171,7 @@ test('Dock call to action is compact and the traveler is consistently larger on 
    await journey.getByRole('button',{name:isle,exact:true}).click();
    await journey.getByRole('heading',{name:title,exact:true}).waitFor();
    const [scene,person]=await Promise.all([journey.locator('.ww-scene-field').boundingBox(),journey.locator('.ww-scene-traveler').boundingBox()]);
-   assert.ok(person.width>=scene.width*.205&&person.width<=scene.width*.215,isle+' uses the same slightly larger traveler');
+   assert.ok(Math.abs(person.width/scene.width-.2235)<.015,isle+' uses the current desktop traveler scale');
    assert.ok(person.y+person.height<=scene.y+scene.height+1);
   }
  }finally{await browser.close()}

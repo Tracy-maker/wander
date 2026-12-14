@@ -17,6 +17,7 @@ export default function PipDayReplan({plan,day,life,city,places,onApply}:{
 }){
  const flexible=day.items.filter(item=>!lockedForReplan(item,life));
  const favorites=places.filter(place=>place.kind!=='event'&&coordinate(place.latitude,place.longitude)&&
+  (plan.budgetIntent!=='free'||place.admission==='free')&&
   !day.items.some(item=>item.place?.id===place.id)).slice(0,8);
  const [selected,setSelected]=useState(()=>flexible.slice(0,replanningLimit).map(item=>'old:'+item.id));
  const [style,setStyle]=useState<ReplanStyle>('relaxed'),[review,setReview]=useState<DayReplanReview|null>(null);
@@ -73,11 +74,12 @@ export default function PipDayReplan({plan,day,life,city,places,onApply}:{
    if(controller.current===c){controller.current=null;setBusy(false);}
   }
  }
- const stale=review&&(review.snapshot!==snapshot||review.added.some(old=>!places.some(place=>
+ const stale=review&&(review.snapshot!==snapshot||review.added.some(old=>!favorites.some(place=>
   old.id===place.id&&old.name===place.name&&old.latitude===place.latitude&&old.longitude===place.longitude)));
  return <details className="ww-trip-inline ww-trip-day-favorites ww-pip-day-replan">
   <summary>Replan this day with Pip</summary>
   <p className="ww-small">Choose what to keep and any saved places you’d like to add. Timed, visited and dated stops stay in place.</p>
+  {plan.budgetIntent==='free'&&<p className="ww-small">Only Favorites listed as free can be added to this draft.</p>}
   <p className="ww-small"><Link to="/trip#trip-favorites">Manage Favorites</Link> before requesting a new draft. Your current day stays as it is.</p>
   <fieldset disabled={busy}>
    <legend>Flexible stops</legend>

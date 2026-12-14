@@ -12,6 +12,7 @@
 .ww-privacy-details summary{width:fit-content;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .ww-privacy-details[open] p{margin-top:6px}
 .ww-privacy-actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 16px}
+.ww-privacy .ww-privacy-download{min-height:44px;margin:8px 0}
 .ww-privacy-actions .ww-device-clear{min-width:0}
 .ww-privacy-ack{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:16px 0;padding:16px clamp(16px,4vw,28px);border:1px solid var(--ww-line);border-radius:16px;background:#f4f8f4}
 .ww-privacy-ack-button{min-height:44px;padding:8px 18px;border:1px solid transparent;border-radius:9px;background:var(--ww-dark);color:white;font:inherit;font-weight:700;cursor:pointer}

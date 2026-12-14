@@ -8,7 +8,7 @@ import {
 import type {TripLifecycle as Lifecycle} from '../../utils/tripLifecycle.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import {money} from '../../utils/tripPlan.mjs';
-import {mixedTripCurrencyNote,tripReportBalanceLabel,tripReportHasOtherCurrencies,tripReportSpending,tripReportSpendingText,tripReportVisitMap,type TripReportSpending} from '../../utils/tripInsights';
+import {mixedTripCurrencyNote,plannedBudgetIntentLabel,tripReportBalanceLabel,tripReportHasOtherCurrencies,tripReportSpending,tripReportSpendingText,tripReportVisitMap,type TripReportSpending} from '../../utils/tripInsights';
 import {TripReportDailyCharts,VisitedPlacesOverview} from './TripReportVisuals';
 import './tripLifecycle.css';
 
@@ -191,7 +191,7 @@ function ArchiveSpending({report}:{report:TripReportSpending}){
    <div><dt>Budget:</dt><dd>{amount(budget.planned,budget.currency)}</dd></div>
    <div><dt>Recorded against budget:</dt><dd>{budget.recorded===undefined?'No linked payments in '+budget.currency:amount(budget.recorded,budget.currency)}</dd></div>
    {budget.balance!==undefined&&<div><dt>{tripReportBalanceLabel(report)}:</dt><dd>{amount(Math.abs(budget.balance),budget.currency)}</dd></div>}
-  </dl>:<p>No budget set.</p>}
+  </dl>:<p>{report.budgetIntent?'Planned budget: '+plannedBudgetIntentLabel(report.budgetIntent):'No budget set.'}</p>}
   {tripReportHasOtherCurrencies(report)&&<p className="ww-small">{mixedTripCurrencyNote}</p>}
   {report.currencies.length?<details><summary>Linked payments by category</summary>
    {report.currencies.map(row=><section key={row.currency} aria-label={'Linked payments in '+row.currency}>

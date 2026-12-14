@@ -11,9 +11,9 @@ import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
 
 type Draft={days:TripDraftDay[];snapshot:string;partial:boolean};
-export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex,onApply,autoOpen=false,freeOnly=false,onClose}:{
+export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex,onApply,autoOpen=false,onClose}:{
  plan:SavedItinerary;city:EventCity;places:SavedPlace[];notBefore:string;explore:string|null;dayIndex:number;
- onApply:(snapshot:string,slots:TripSlot[])=>boolean;autoOpen?:boolean;freeOnly?:boolean;onClose?:()=>void;
+ onApply:(snapshot:string,slots:TripSlot[])=>boolean;autoOpen?:boolean;onClose?:()=>void;
 }){
  const titleId=useId();
  const [pace,setPace]=useState<TripPace>('balanced'),[night,setNight]=useState(false),[fromHere,setFromHere]=useState(false);
@@ -21,6 +21,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
  const [loading,setLoading]=useState(false),[applyError,setApplyError]=useState(false),[draftError,setDraftError]=useState('');
  const request=useRef<AbortController|null>(null),panel=useRef<HTMLDialogElement>(null),heading=useRef<HTMLElement|null>(null);
  const currentSnapshot=fillSnapshot(plan);
+ const freeOnly=plan.budgetIntent==='free';
  useEffect(()=>()=>request.current?.abort(),[]);
  useEffect(()=>{if(autoOpen&&!panel.current?.open)panel.current?.showModal();},[autoOpen]);
  const hasUpcoming=plan.days.some((_,index)=>tripDate(plan.startDate,index)>=notBefore);
@@ -44,7 +45,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
     requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
     return;
    }
-   setDraft({days:fillTripDraft(plan,city,candidates,pace,night,scope,notBefore,freeOnly),snapshot:currentSnapshot,
+   setDraft({days:fillTripDraft(plan,city,candidates,pace,night,scope,notBefore),snapshot:currentSnapshot,
     partial:sights.status==='rejected'||food.status==='rejected'});
    requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
   }catch{
@@ -63,6 +64,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
    <h2 id={titleId}>Plan the open time</h2></div>
    <button type="button" className="ww-secondary" aria-label="Close Pip draft" onClick={()=>panel.current?.close()}>Close</button></header>
    <div className="ww-pip-fill-body">
+    {freeOnly&&<p className="ww-small">Free trip: Pip only suggests places listed as free.</p>}
     <fieldset disabled={loading}><legend>How much do you want to fit in?</legend>
      <div className="ww-pip-fill-paces">{(Object.entries(paces) as Array<[TripPace,string]>).map(([value,label])=><label key={value}>
       <input name="pip-trip-pace" type="radio" checked={pace===value} onChange={()=>{setPace(value);setDraft(null);}}/>{label}

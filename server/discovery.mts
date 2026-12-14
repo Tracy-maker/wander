@@ -38,9 +38,9 @@ const allowed=new Set(CUISINES.map(c=>c[0]));
 const fail=(message: string,status=400)=>Object.assign(Error(message),{status});
 // Validated search arguments define distinct route/scope namespaces. A stale
 // result keeps its original retrieval timestamp and is marked degraded.
-async function cached<T extends DiscoveryResult | EventsResult>(key: string,freshMs: number,fn: () => Promise<T>): Promise<T> {
+async function cached<T extends DiscoveryResult | EventsResult>(key: string,freshMs: number,fn: () => Promise<T>,refreshDegraded=false): Promise<T> {
  return await cache.get(key,{
-  freshMs,staleMs:freshMs+300_000,degradedMs:30_000,
+  freshMs,staleMs:freshMs+300_000,degradedMs:30_000,refreshDegradedCooldownMs:refreshDegraded?5_000:undefined,
   canStore:value=>!('events' in value && value.partial) && !('places' in value && !value.places.length),
   fallback:value=>('events' in value ? {...value,partial:true,stale:true} : {...value,stale:true}),
  },async()=>{
@@ -303,4 +303,4 @@ export async function discoverEvents(q: Query): Promise<EventsResult> {const r=v
  const result=collectEvents(rows);
  const sourceCounts: Record<string,number>={};for(const e of result.events)sourceCounts[e.source]=(sourceCounts[e.source]||0)+1;
  return {...result,sources,sourceCounts,retrievedAt:new Date().toISOString(),...(jobs.length===1?{coverage:'single-source' as const}:{}),partial:sources.length!==jobs.length||settled.some(x=>x.status==='fulfilled'&&!Array.isArray(x.value)&&x.value.partial===true)};
- });}
+ },q.refresh==='1');}

@@ -17,6 +17,7 @@ export function toPortableTrip(input: unknown): PortableItinerary {
   transport: value.transport,
   currency: value.currency,
   budget: value.budget,
+  budgetIntent: value.budgetIntent,
   travelerCount: value.travelerCount,
   days: value.days,
  });

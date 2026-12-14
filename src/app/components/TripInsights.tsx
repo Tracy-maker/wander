@@ -4,7 +4,7 @@ import {lifecycleEvent,lifecycleKeyPrefix,readTripLifecycle} from '../../utils/t
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {CATEGORIES,localDay,money} from '../../utils/tripPlan.mjs';
 import type {Expense,ExpenseCategory} from '../../utils/tripPlan.mjs';
-import {availableMonths,insightCurrencies,spendingInsights,tripHistory} from '../../utils/tripInsights';
+import {availableMonths,insightCurrencies,plannedBudgetIntentLabel,spendingInsights,tripHistory} from '../../utils/tripInsights';
 import './tripInsights.css';
 
 const count=(n:number,noun:string)=>`${n} ${noun}${n===1?'':'s'}`;
@@ -62,18 +62,19 @@ function InsightBars({label,rows,currency}:{label:string;rows:BarRow[];currency:
  </section>;
 }
 export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:SavedItinerary[];expenses:Expense[];preferredCurrency:string}){
- const codes=useMemo(()=>insightCurrencies(plans,expenses),[plans,expenses]);
+ const today=localDay();
+ const codes=useMemo(()=>insightCurrencies(plans,expenses,today),[plans,expenses,today]);
  const [choice,setChoice]=useState(''),[chosenMonth,setChosenMonth]=useState(''),[category,setCategory]=useState<ExpenseCategory>();
  const currency=codes.includes(choice)?choice:codes.includes(preferredCurrency)?preferredCurrency:codes[0]||'';
- const months=useMemo(()=>availableMonths(expenses,currency),[expenses,currency]);
+ const months=useMemo(()=>availableMonths(expenses,currency,today),[expenses,currency,today]);
  const end=months.includes(chosenMonth)?chosenMonth:months[0]||'';
- const insights=useMemo(()=>spendingInsights(plans,expenses,currency,end,category),[plans,expenses,currency,end,category]);
- const summaryMonth=localDay().slice(0,7);
+ const insights=useMemo(()=>spendingInsights(plans,expenses,currency,end,category,today),[plans,expenses,currency,end,category,today]);
+ const summaryMonth=today.slice(0,7);
  const summaryCurrency=preferredCurrency||currency;
  const monthTotals=useMemo(()=>codes.flatMap(code=>{
-  const amount=spendingInsights([],expenses,code,summaryMonth).months.at(-1)?.amount??0;
+  const amount=spendingInsights([],expenses,code,summaryMonth,undefined,today).months.at(-1)?.amount??0;
   return amount>0?[{code,amount}]:[];
- }),[codes,expenses,summaryMonth]);
+ }),[codes,expenses,summaryMonth,today]);
  const start=insights.months.findIndex(row=>row.amount>0);
  const trend=start<0?[]:insights.months.slice(start);
  return <section className="ww-panel ww-trip-insights ww-spending-insights" aria-label="Spending insights">
@@ -109,7 +110,7 @@ export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:Saved
      {insights.comparison.length===0?<p>No linked trip spending or budgets in {currency}.</p>:<ul className="ww-insight-trips">
       {insights.comparison.map(row=><li key={row.id}>
        <h5><Link to={'/trip?plan='+encodeURIComponent(row.id)+'#trip-budget'}>{row.name}</Link></h5>
-       <dl><div><dt>Planned budget</dt><dd>{row.budget===undefined?'Not set in this currency':money(row.budget,currency)}</dd></div>
+       <dl><div><dt>Planned budget</dt><dd>{row.budget===undefined?(plannedBudgetIntentLabel(row.budgetIntent)||'Not set in this currency'):money(row.budget,currency)}</dd></div>
         <div><dt>Linked actual</dt><dd>{row.spent===undefined?'None logged':money(row.spent,currency)}</dd></div>
         {row.balance!==undefined&&<div><dt>{row.balance<0?'Over budget':'Remaining'}</dt><dd>{money(Math.abs(row.balance),currency)}</dd></div>}
        </dl>

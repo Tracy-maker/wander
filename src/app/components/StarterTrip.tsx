@@ -163,7 +163,7 @@ export default function StarterTrip({currency}: {currency: string}){
    if(custom&&!pickedDays)throw Error('Choose an end date on or after the start date.');
    const blank=buildStarterItinerary({
     destination:fields.get('destination'),departureCity:fields.get('departure-city'),startDate:fields.get('start-date'),
-    days:pickedDays,currency:code,budget,travelerCount
+    days:pickedDays,currency:code,budget,travelerCount,budgetIntent:budgetChoice==='amount'?undefined:budgetChoice
    });
    const selected=places.filter(place=>chosenDays[place.id]);
    if(Object.keys(chosenDays).some(id=>chosenDays[id]&&!selected.some(place=>place.id===id))){
@@ -316,7 +316,7 @@ export default function StarterTrip({currency}: {currency: string}){
    </div>}
    {city&&<PipFillTrip plan={{...review.plan,id:'starter-draft'}} city={city} dayIndex={0}
     places={destinationSavedPlaces(city,trip.saved)} notBefore="" explore={null}
-    autoOpen={review.openPip} freeOnly={review.budgetChoice==='free'} onApply={(snapshot,slots)=>{
+    autoOpen={review.openPip} onApply={(snapshot,slots)=>{
      try{setReview({...review,openPip:false,plan:{...review.plan,days:applyTripFill({...review.plan,id:'starter-draft'},snapshot,slots)}});return true;}
      catch(error){setError(error instanceof Error?error.message:'Could not update this draft.');return false;}
     }}/>}

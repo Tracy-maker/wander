@@ -21,7 +21,7 @@ const night:Slot={time:'20:30',label:'Evening (optional)',kind:'evening',period:
 type Candidate={id:string;name:string;point:MapPoint;kind:'food'|'sight';tag:string;source:string;favorite:boolean;rating?:number;admission?:string;wikidata?:string};
 export type TripSlot={id:string;dayId:string;label:string;source:string;activity:ItineraryActivity};
 export type TripDraftDay={id:string;date:string;day:number;slots:TripSlot[]};
-export const fillSnapshot=(plan:SavedItinerary)=>JSON.stringify([plan.destination,plan.startDate,plan.days]);
+export const fillSnapshot=(plan:SavedItinerary)=>JSON.stringify([plan.id,plan.destination,plan.startDate,plan.budgetIntent,plan.days]);
 const placeKey=(name:string)=>name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const foodTag=/restaurant|food|cafe|café|coffee|bakery|diner/i;
 export function tripCandidates(city:MapPoint,favorites:SavedPlace[],sights:MappedPlace[],food:MappedPlace[]):Candidate[]{
@@ -30,7 +30,7 @@ export function tripCandidates(city:MapPoint,favorites:SavedPlace[],sights:Mappe
   return point&&name.trim()&&source.trim()&&distanceKm(city,point)<=12?[{id,name,point,kind,tag,source,favorite,wikidata,rating,admission}]:[];
  };
  const input=[
-  ...favorites.filter(p=>p.kind!=='event').flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,p.kind==='food'?'food':'sight',p.kind,'Your favorites',true)),
+  ...favorites.filter(p=>p.kind!=='event').flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,p.kind==='food'?'food':'sight',p.kind,'Your favorites',true,undefined,undefined,p.admission)),
   ...sights.filter(p=>!p.dissolved&&!p.historical).flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,'sight',p.kind||'',p.source||'',false,p.wikidata,p.rating??undefined,p.admission)),
   ...food.flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,'food',p.kind||'',p.source||'',false,p.wikidata,p.rating??undefined,p.admission)),
  ];
@@ -38,7 +38,8 @@ export function tripCandidates(city:MapPoint,favorites:SavedPlace[],sights:Mappe
  for(const c of input)if(!picked.some(p=>p.id===c.id||(p.wikidata&&p.wikidata===c.wikidata)||(placeKey(p.name)===placeKey(c.name)&&distanceKm(p.point,c.point)<=.25)))picked.push(c);
  return picked;
 }
-export function fillTripDraft(plan:SavedItinerary,city:MapPoint,candidates:Candidate[],pace:TripPace,nightOut:boolean,fromIndex=0,fromDate='',freeOnly=false):TripDraftDay[]{
+export function fillTripDraft(plan:SavedItinerary,city:MapPoint,candidates:Candidate[],pace:TripPace,nightOut:boolean,fromIndex=0,fromDate=''):TripDraftDay[]{
+ const freeOnly=plan.budgetIntent==='free';
  const keys=new Set(plan.days.flatMap(day=>day.items.flatMap(s=>[placeKey(s.title),...(s.place?[placeKey(s.place.name),s.place.id]:[])])));
  const distinct=(c:Candidate)=>!keys.has(c.id)&&!keys.has(placeKey(c.name))&&!(c.wikidata&&keys.has(c.wikidata));
  const eligibleSights=(c:Candidate)=>c.kind==='sight'&&distinct(c)&&(!freeOnly||c.admission==='free');

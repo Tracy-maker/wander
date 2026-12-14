@@ -15,6 +15,11 @@ for(const width of [320,390,768,1280])test('all Quick Start stops keep the moder
  page.on('request',r=>requests.push(new URL(r.url()).pathname));
  await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
  await page.goto(base+'/help');
+ const actions=page.locator('.ww-first-trip-actions');
+ const travelLink=actions.getByRole('link',{name:'Make a trip instead',exact:true}), tips=page.locator('.ww-first-trip-guide ol');
+ assert.equal(await travelLink.getAttribute('href'),'/trip#trip-starter');
+ const [actionBox, tipsBox]=await Promise.all([actions.boundingBox(),tips.boundingBox()]);
+ assert.ok(actionBox&&tipsBox&&actionBox.y+actionBox.height<=tipsBox.y,'go straight to a feature without scrolling past the tips');
  const trail=page.getByRole('region',{name:'The island trail'});
  const nav=trail.getByRole('navigation',{name:'Journey stops'});
  let originalGirlSize=null;
@@ -25,7 +30,7 @@ for(const width of [320,390,768,1280])test('all Quick Start stops keep the moder
   const art=trail.locator('.ww-scene-field'),scene=art.locator('.ww-scene-single'),girl=art.locator('.ww-scene-traveler-art');
   assert.equal(await scene.getAttribute('src'),'/guide/coast-'+image+'.webp');
   await scene.evaluate(async img=>{await img.decode();if(img.naturalWidth<800||img.naturalWidth/img.naturalHeight!==1.5)throw Error('Scene is missing its 3:2 illustration');});
-  assert.equal(await art.locator('img').count(),5,'only the scene, three heroine poses and the local responder should be present');
+  assert.equal(await art.locator('img').count(),2,'direct stops only load static scene and traveler assets');
   assert.equal(await art.locator('.ww-scene-lift-art').isVisible(),false);
   assert.equal(await art.locator('.ww-scene-responder').isVisible(),false);
   assert.equal(await art.locator('.ww-scene-wave-art').isVisible(),false,'reduced motion skips the greeting');
@@ -49,7 +54,10 @@ for(const width of [320,390,768,1280])test('all Quick Start stops keep the moder
   if(originalGirlSize)assert.ok(Math.abs(size.width-originalGirlSize.width)<.1&&Math.abs(size.height-originalGirlSize.height)<.1);else originalGirlSize=size;
   assert.equal(await button.getAttribute('aria-current'),'step');
   assert.ok(await trail.getByRole('link',{name:'Show me how',exact:true}).isVisible());
-  assert.ok(await trail.locator('.ww-journey-links a[href="'+target+'"]').isVisible());
+  const primary=trail.locator('.ww-journey-links a[href="'+target+'"]');
+  assert.ok(await primary.isVisible());
+  const [primaryBox,stepsBox]=await Promise.all([primary.boundingBox(),trail.locator('.ww-landing-steps').boundingBox()]);
+  assert.ok(primaryBox&&stepsBox&&primaryBox.y<stepsBox.y,'the direct tool link is before the extended instructions');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const evidence=process.env.GUIDE_SCENE_SCREENSHOTS;
   if(evidence){await art.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await art.screenshot({path:evidence+'/'+width+'-'+(i+1)+'.png'});}
@@ -67,7 +75,9 @@ test('each scene has a one-shot two-line exchange and visible response',async t=
  const nav=page.getByRole('navigation',{name:'Journey stops'});
  const replies=['Looks like it’s clearing.','It looks good! What flavour is it?','Great, I’ll watch from here.','I’m saving that spot.','Yes, just comparing for now.'];
  for(const [i,[name,theme]] of stations.entries()){
-  await nav.getByRole('button',{name,exact:true}).tap();
+  const trail=page.getByRole('region',{name:'The island trail'});
+  if(i===0)await trail.getByRole('button',{name:'Start the trail'}).tap();
+  else await trail.getByRole('button',{name:i===4?'Go to Currency':'Next stop',exact:true}).tap();
   await page.waitForFunction(index=>{
    const f=document.querySelector('.ww-scene-landed .ww-scene-greeting-ready');
    return f?.dataset.scene===String(index+1)&&Number(getComputedStyle(f.querySelector('.ww-scene-lift-art')).opacity)>.8&&Number(getComputedStyle(f.querySelector('.ww-scene-wave-art')).opacity)<.25;
@@ -106,4 +116,24 @@ test('each scene has a one-shot two-line exchange and visible response',async t=
   if(evidence)await scene.screenshot({path:evidence+'/greeting-'+(i+1)+'.png'});
  }
  await page.waitForFunction(()=>[...document.querySelectorAll('.ww-scene-wave-art,.ww-scene-lift-art,.ww-scene-reply,.ww-scene-responder')].every(e=>Number(getComputedStyle(e).opacity)===0));
+});
+
+test('a station shortcut interrupts the optional walk and opens tools immediately',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1280,height:900}});
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.goto(base+'/help');
+ const trail=page.getByRole('region',{name:'The island trail'}),nav=trail.getByRole('navigation',{name:'Journey stops'});
+ await trail.getByRole('button',{name:'Start the trail'}).click();
+ await trail.getByText('Walking to the next island…',{exact:true}).waitFor();
+ const events=nav.getByRole('button',{name:'Events',exact:true});
+ await events.press('Enter');
+ await trail.getByRole('link',{name:'Open Events',exact:true}).waitFor({timeout:1000});
+ assert.equal(await trail.locator('.ww-journey-story').getAttribute('data-phase'),'landed');
+ assert.equal(await trail.locator('.ww-scene-wave-art').count(),0);
+ assert.equal(await events.getAttribute('aria-current'),'step');
+ await trail.getByRole('button',{name:'Next stop'}).click();
+ await trail.getByRole('link',{name:'Open My Trip',exact:true}).waitFor({timeout:1000});
+ await new Promise(resolve=>setTimeout(resolve,3300));
+ assert.equal(await trail.locator('.ww-journey-story').getAttribute('data-tool'),'budget','the interrupted walk cannot land later');
 });

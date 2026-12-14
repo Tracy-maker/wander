@@ -1,4 +1,4 @@
-import {CATEGORIES,CURRENCIES,money,shiftMonth,validDay} from './tripPlan.mjs';
+import {actualExpenseDateError,CATEGORIES,CURRENCIES,localDay,money,shiftMonth,validDay} from './tripPlan.mjs';
 import {currencyDecimals} from './tripCurrency.mjs';
 import type {Expense,ExpenseCategory} from './tripPlan.mjs';
 import type {SavedItinerary} from './pipItinerary.mjs';
@@ -22,28 +22,31 @@ export function tripHistory(plans:readonly SavedItinerary[],states:ReadonlyMap<s
   visits:sum(row=>row.visits),days:sum(row=>row.days),reviewed:sum(row=>row.reviewed)};
 }
 
-const isExpense=(expense:Expense)=>CURRENCIES.includes(expense.currency)&&CATEGORIES.includes(expense.category)
- && Number.isSafeInteger(expense.amount)&&expense.amount>0&&validDay(expense.day);
+export const isRecordedExpense=(expense:Expense,today=localDay())=>CURRENCIES.includes(expense.currency)&&CATEGORIES.includes(expense.category)
+ && Number.isSafeInteger(expense.amount)&&expense.amount>0&&!actualExpenseDateError(expense.day,today);
+
+const budgetIntent=(plan:SavedItinerary)=>plan.budget===0?plan.budgetIntent:undefined;
+export const plannedBudgetIntentLabel=(intent:SavedItinerary['budgetIntent'])=>intent==='free'?'Free / no spending planned':intent==='later'?'Decide later':'';
 
 function plannedMinorUnits(plan:SavedItinerary){
  const amount=Math.round(plan.budget*10**currencyDecimals(plan.currency));
  return Number.isSafeInteger(amount)&&amount>0&&CURRENCIES.includes(plan.currency)?amount:undefined;
 }
 
-export function insightCurrencies(plans:readonly SavedItinerary[],expenses:readonly Expense[]){
- const codes=new Set(expenses.filter(isExpense).map(expense=>expense.currency));
+export function insightCurrencies(plans:readonly SavedItinerary[],expenses:readonly Expense[],today=localDay()){
+ const codes=new Set(expenses.filter(expense=>isRecordedExpense(expense,today)).map(expense=>expense.currency));
  for(const plan of plans)if(plannedMinorUnits(plan)!==undefined)codes.add(plan.currency);
  return [...codes].sort();
 }
 
-export function availableMonths(expenses:readonly Expense[],currency:string){
- return [...new Set(expenses.filter(row=>row.currency===currency&&isExpense(row)).map(row=>row.day.slice(0,7)))].sort().reverse();
+export function availableMonths(expenses:readonly Expense[],currency:string,today=localDay()){
+ return [...new Set(expenses.filter(row=>row.currency===currency&&isRecordedExpense(row,today)).map(row=>row.day.slice(0,7)))].sort().reverse();
 }
 
 export function spendingInsights(
- plans:readonly SavedItinerary[],expenses:readonly Expense[],currency:string,endingMonth:string,category?:ExpenseCategory,
+ plans:readonly SavedItinerary[],expenses:readonly Expense[],currency:string,endingMonth:string,category?:ExpenseCategory,today=localDay(),
 ){
- const recorded=expenses.filter(expense=>expense.currency===currency&&isExpense(expense));
+ const recorded=expenses.filter(expense=>expense.currency===currency&&isRecordedExpense(expense,today));
  const linked=new Map<string,{spent:number;count:number}>();
  const categories=new Map<ExpenseCategory,number>(),byMonth=new Map<string,number>();
  for(const item of recorded){
@@ -62,7 +65,8 @@ export function spendingInsights(
  const comparison=plans.flatMap(plan=>{
   const target=plan.currency===currency?plannedMinorUnits(plan):undefined;
   const row=linked.get(plan.id);
-  return target===undefined&&!row?[]:[{id:plan.id,name:plan.name,budget:target,spent:row?.spent,count:row?.count??0,
+  const intent=plan.currency===currency?budgetIntent(plan):undefined;
+  return target===undefined&&!row?[]:[{id:plan.id,name:plan.name,budget:target,budgetIntent:intent,spent:row?.spent,count:row?.count??0,
    balance:target!==undefined&&row?target-row.spent:undefined}];
  }).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
  return {
@@ -75,15 +79,16 @@ export function spendingInsights(
 type CurrencyBreakdown={currency:string;total:number;count:number;categories:[ExpenseCategory,number][];days:[string,number][]};
 export type TripReportSpending={
  budget?:{currency:string;planned:number;recorded?:number;balance?:number};
+ budgetIntent?:SavedItinerary['budgetIntent'];
  currencies:CurrencyBreakdown[];
 };
 
 // Only explicitly linked, validated ledger records count, including advance purchases.
-// A zero plan budget has no distinguishing metadata in older plans, so leave it unset.
-export function tripReportSpending(plan:SavedItinerary,expenses:readonly Expense[]):TripReportSpending{
+// Historical zero budgets had no intent. Only display an explicit choice for new plans.
+export function tripReportSpending(plan:SavedItinerary,expenses:readonly Expense[],today=localDay()):TripReportSpending{
  const byCode=new Map<string,{total:number;count:number;categories:Map<ExpenseCategory,number>;days:Map<string,number>}>();
  for(const expense of expenses){
-  if(expense.itineraryId!==plan.id||!isExpense(expense))continue;
+  if(expense.itineraryId!==plan.id||!isRecordedExpense(expense,today))continue;
   const row=byCode.get(expense.currency)??{total:0,count:0,categories:new Map<ExpenseCategory,number>(),days:new Map<string,number>()};
   row.total+=expense.amount;
   row.count++;
@@ -97,7 +102,8 @@ export function tripReportSpending(plan:SavedItinerary,expenses:readonly Expense
  }));
  const planned=plannedMinorUnits(plan);
  const recorded=byCode.get(plan.currency)?.total;
- return {currencies,...(planned!==undefined?{budget:{currency:plan.currency,planned,...(recorded!==undefined?{recorded,balance:planned-recorded}:{})}}:{})};
+ const intent=budgetIntent(plan);
+ return {currencies,...(planned!==undefined?{budget:{currency:plan.currency,planned,...(recorded!==undefined?{recorded,balance:planned-recorded}:{})}}:intent?{budgetIntent:intent}:{})};
 }
 
 export function tripReportHasOtherCurrencies(report:TripReportSpending){
@@ -119,7 +125,7 @@ export function tripReportSpendingText(report:TripReportSpending){
  return [
   'Budget and linked payments:',
   'Only explicitly linked payments are included. Currency amounts are not converted.',
-  budget?'Planned budget: '+amount(budget.planned,budget.currency):'No budget set.',
+  budget?'Planned budget: '+amount(budget.planned,budget.currency):report.budgetIntent?'Planned budget: '+plannedBudgetIntentLabel(report.budgetIntent):'No budget set.',
   ...(budget?[budget.recorded===undefined?'No linked payments in the budget currency.':'Recorded against budget: '+amount(budget.recorded,budget.currency)]:[]),
   ...(budget&&budget.balance!==undefined?[tripReportBalanceLabel(report)+': '+amount(Math.abs(budget.balance),budget.currency)]:[]),
   ...(tripReportHasOtherCurrencies(report)?[mixedTripCurrencyNote]:[]),
