@@ -10,13 +10,20 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  await page.clock.setFixedTime(new Date('2026-12-14T03:00:00Z'));
  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(_ok,err){err({code:1});}}}));
  const calls=[],guideCalls=[];
+ const sgSights=Array.from({length:5},(_,i)=>({id:'sg-sight-'+i,name:'Singapore sight fixture '+(i+1),kind:'garden',
+  latitude:1.3521,longitude:103.8198,source:'Public fixture source',guideUrl:'https://example.com/sight',guidePhoto:{url:'https://example.com/giant.png'}}));
  await page.route('**/*',route=>{
   const u=new URL(route.request().url()),s=u.searchParams;
   if(u.hostname==='geocoding-api.open-meteo.com')return route.fulfill({json:{results:[
    {name:'Kuala Lumpur',admin1:'Kuala Lumpur',country:'Malaysia',country_code:'MY',timezone:'Asia/Kuala_Lumpur',latitude:3.139,longitude:101.6869},
   ]}});
   if(u.origin!==new URL(base).origin)return route.abort();
-  if(u.pathname==='/api/city-guide'){guideCalls.push(s.get('mode'));return route.fulfill({json:{cities:[],places:[]}});}
+  if(u.pathname==='/api/city-guide'){
+   guideCalls.push({mode:s.get('mode'),city:s.get('city')});
+   if(s.get('city')==='Kuala Lumpur, Malaysia')return route.fulfill({status:503,json:{message:'Guide fixture offline'}});
+   return route.fulfill({json:{cities:[],places:s.get('city')==='Singapore'?[...sgSights,
+    {id:'wrong-city',name:'Unrelated city sight',latitude:3.139,longitude:101.6869}]:[]}});
+  }
   if(u.pathname==='/api/discover')return route.fulfill({json:{places:[{id:'test-kl-park',name:'Kuala Lumpur park fixture',latitude:3.139,longitude:101.6869,kind:'park'}]}});
   if(u.pathname!=='/api/events')return route.continue();
   const country=s.get('country'),month=s.get('from')?.slice(0,7);
@@ -31,16 +38,38 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  const set=page.getByRole('button',{name:'Set travel city',exact:true});
  const agenda=page.locator('[aria-label="Selected day events"]');
  const dates=page.locator('.ww-month-picker');
+ assert.equal(guideCalls.length,0);
  await search.fill('Singapore');await find.click();
  await set.waitFor();assert.equal(await set.count(),1);
  assert.equal(await page.getByRole('button',{name:'Add favorite city'}).count(),0);
  await set.click();
  await page.getByRole('heading',{name:'Singapore events · December 2026'}).waitFor();
- await agenda.getByText('No listings from our sources for this date.').waitFor();
+ await agenda.getByText('No verified listings for today.').waitFor();
  assert.match(await agenda.getByRole('link',{name:/Visit Singapore events/}).getAttribute('href'),/visitsingapore\.com/);
  assert.equal(await agenda.getByRole('link',{name:/Catch.sg/}).getAttribute('href'),'https://www.catch.sg/');
  assert.equal(await page.getByLabel('Nearby city',{exact:true}).count(),0);
- assert.equal(await page.getByRole('heading',{name:'Other things to do',exact:true}).count(),0);
+ const sights=agenda.getByRole('region',{name:'Other things to do'});
+ await sights.getByRole('heading',{name:'Singapore sight fixture 1',exact:true}).waitFor();
+ const layout=await agenda.evaluate(node=>[...node.children].map(child=>child.textContent));
+ assert.ok(layout.findIndex(text=>text.includes('No verified listings'))<layout.findIndex(text=>text.includes('Next listed dates')));
+ assert.ok(layout.findIndex(text=>text.includes('Next listed dates'))<layout.findIndex(text=>text.includes('Other things to do')));
+ assert.equal(await sights.getByRole('listitem').count(),2);
+ assert.equal(await sights.locator('img').count(),0);
+ assert.equal(await sights.getByText('Unrelated city sight').count(),0);
+ const pages=sights.getByRole('navigation',{name:'Attraction pages'});
+ await pages.getByText('1–2 of 5').waitFor();
+ await pages.getByRole('button',{name:'Next attractions'}).click();
+ await pages.getByText('3–4 of 5').waitFor();
+ await sights.getByRole('heading',{name:'Singapore sight fixture 3',exact:true}).waitFor();
+ await pages.getByRole('button',{name:'Next attractions'}).click();
+ await pages.getByText('5 of 5').waitFor();
+ assert.equal(await sights.getByRole('listitem').count(),1);
+ assert.equal(await pages.getByRole('button',{name:'Next attractions'}).isDisabled(),true);
+ const directions=new URL(await sights.getByRole('link',{name:'Directions to Singapore sight fixture 5'}).getAttribute('href'));
+ assert.equal(directions.searchParams.get('destination'),'1.3521,103.8198');
+ await pages.getByRole('button',{name:'Previous attractions'}).click();
+ await pages.getByRole('button',{name:'Previous attractions'}).click();
+ await pages.getByText('1–2 of 5').waitFor();
  const agendaBox=await agenda.boundingBox(),dateBox=await dates.boundingBox(),card=await agenda.getByRole('region',{name:'More Singapore events'}).boundingBox();
  assert.ok(card.height<320&&card.y>=agendaBox.y&&card.y+card.height<=agendaBox.y+agendaBox.height+1);
  if(width>850)assert.ok(card.x>dateBox.x+dateBox.width);
@@ -51,6 +80,7 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  await agenda.getByRole('button',{name:/19 Dec/}).click();
  const sg=agenda.getByRole('heading',{name:'Singapore gardens fixture'});
  await sg.waitFor();
+ assert.equal(await sights.count(),0);
  assert.equal(await agenda.getByRole('link',{name:'Organiser website'}).getAttribute('href'),'https://example.com/organiser');
  await agenda.getByRole('button',{name:'Details for Singapore gardens fixture'}).click();
  assert.equal(await agenda.getByRole('link',{name:'View event details'}).getAttribute('href'),'https://example.com/organiser');
@@ -63,13 +93,15 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  assert.equal(await page.getByText('Kuala Lumpur, Kuala Lumpur, Malaysia',{exact:true}).count(),0);
  await set.click();
  await page.getByRole('heading',{name:'Kuala Lumpur, Malaysia events · December 2026'}).waitFor();
- await agenda.getByText('No listings from our sources for this date.').waitFor();
+ await agenda.getByText('No verified listings for today.').waitFor();
  assert.equal(await agenda.getByRole('link',{name:/VisitKL official calendar/}).getAttribute('href'),'https://visitkl.dbkl.gov.my/web/');
  assert.equal(await agenda.getByRole('link',{name:/Warisan KL events/}).getAttribute('href'),'https://www.warisankl.my/events');
  assert.equal(await agenda.getByText('0 events',{exact:true}).count(),0);
  assert.equal(await sg.count(),0);
  assert.deepEqual(calls.at(-1),{country:'MY',month:'2026-12',city:'Kuala Lumpur, Malaysia',zone:'Asia/Kuala_Lumpur'});
- assert.equal(guideCalls.length,0);
+ assert.ok(guideCalls.some(call=>call.mode==='attractions'&&call.city==='Singapore'));
+ assert.ok(guideCalls.some(call=>call.mode==='attractions'&&call.city==='Kuala Lumpur, Malaysia'));
+ assert.equal(await sights.count(),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  if(shotDir)await page.screenshot({path:shotDir+'/kuala-lumpur-'+width+'.png',fullPage:true,animations:'disabled'});
  const next=page.getByRole('button',{name:'Next event month'});
@@ -103,14 +135,14 @@ test('a sparse Auckland calendar leads from today to the next listed date and of
  await page.getByRole('button',{name:'Find city',exact:true}).click();
  await page.getByRole('button',{name:'Set travel city',exact:true}).click();
  const agenda=page.locator('[aria-label="Selected day events"]');
- await agenda.getByText('No matching listings verified for this date.').waitFor();
+ await agenda.getByText('No verified listings for today.').waitFor();
  assert.equal(await agenda.getByRole('link',{name:/Discover Auckland events/}).getAttribute('href'),'https://www.aucklandnz.com/events');
  assert.equal(await agenda.getByRole('heading',{name:'Auckland New Year fixture'}).count(),0);
  await agenda.getByRole('button',{name:/31 Dec/}).click();
  await agenda.getByRole('heading',{name:'Auckland New Year fixture'}).waitFor();
  await page.getByRole('button',{name:'Back to today'}).click();
  await agenda.getByRole('heading',{name:'Today',exact:true}).waitFor();
- await agenda.getByText('No matching listings verified for this date.').waitFor();
+ await agenda.getByText('No verified listings for today.').waitFor();
 });
 
 test('New Zealand country search offers multiple cities and Pacific coverage stays city-aware',async t=>{
@@ -141,4 +173,40 @@ test('New Zealand country search offers multiple cities and Pacific coverage sta
  assert.deepEqual(requests.at(-1),['FJ','Pacific/Fiji']);
  assert.equal(await p.getByRole('heading',{name:'Other things to do',exact:true}).count(),0);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+test('a slow attraction response cannot appear after switching travel cities',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:810}});
+ await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(_ok,err){err({code:1});}}}));
+ let singaporeSeen,releaseSingapore,singaporeDone;
+ const requested=new Promise(resolve=>{singaporeSeen=resolve;});
+ const release=new Promise(resolve=>{releaseSingapore=resolve;});
+ const completed=new Promise(resolve=>{singaporeDone=resolve;});
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==='geocoding-api.open-meteo.com')return route.fulfill({json:{results:[
+   {name:'Kuala Lumpur',admin1:'Kuala Lumpur',country:'Malaysia',country_code:'MY',timezone:'Asia/Kuala_Lumpur',latitude:3.139,longitude:101.6869},
+  ]}});
+  if(url.origin!==new URL(base).origin)return route.abort();
+  if(url.pathname==='/api/events')return route.fulfill({json:{events:[],sources:['Ticket Fairy'],coverage:'single-source'}});
+  if(url.pathname!=='/api/city-guide'||url.searchParams.get('mode')!=='attractions')return route.continue();
+  if(url.searchParams.get('city')==='Singapore'){
+   singaporeSeen();await release;
+   try{await route.fulfill({json:{places:[{id:'old-sg',name:'Delayed Singapore fixture',latitude:1.3521,longitude:103.8198}]}});}
+   catch{/* The old fetch is intentionally aborted on city change. */}
+   finally{singaporeDone();}
+   return;
+  }
+  return route.fulfill({json:{places:[{id:'new-kl',name:'Fresh Kuala Lumpur fixture',latitude:3.139,longitude:101.6869}]}});
+ });
+ const agenda=page.locator('[aria-label="Selected day events"]');
+ const search=page.getByLabel('Find event city'),find=page.getByRole('button',{name:'Find city',exact:true}),set=page.getByRole('button',{name:'Set travel city',exact:true});
+ await page.goto(base+'/events');
+ await search.fill('Singapore');await find.click();await set.click();await requested;
+ await search.fill('Kuala Lumpur');await find.click();await set.click();
+ await agenda.getByRole('heading',{name:'Fresh Kuala Lumpur fixture'}).waitFor();
+ releaseSingapore();await completed;
+ assert.equal(await agenda.getByRole('heading',{name:'Delayed Singapore fixture'}).count(),0);
+ await agenda.getByRole('link',{name:/VisitKL official calendar/}).waitFor();
 });

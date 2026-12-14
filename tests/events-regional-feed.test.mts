@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {collectEvents,normalizeComeAloneEvents} from '../server/discovery.mjs';
-import {normalizeEventCity,searchEventCities} from '../src/utils/eventCities.mjs';
+import {collectEvents,eventProviderCapped,eventProviderUtcBounds,normalizeComeAloneEvents} from '../server/discovery.mjs';
+import {countryForZone,EVENT_CITIES,normalizeEventCity,searchEventCities} from '../src/utils/eventCities.mjs';
 
 const now=Date.parse('2026-12-14T01:00:00Z');
 const sg={point:{lat:1.3521,lng:103.8198},city:'Singapore',country:'SG',zone:'Asia/Singapore',from:'2026-12-01',to:'2026-12-31'};
@@ -52,4 +52,29 @@ test('deduplicates a matching local listing and Ticket Fairy by same title, venu
  const ticket={...local,id:'tf:matched',source:'Ticket Fairy',url:'https://example.com/tickets'};
  assert.deepEqual(collectEvents([ticket,local]).events,[ticket]);
  assert.equal(collectEvents([ticket,{...local,start:'2026-12-19',end:'2026-12-19'}]).total,2);
+});
+
+test('providers that fill their page, or report more rows, are flagged as capped',()=>{
+ assert.equal(eventProviderCapped(Array(30).fill({}),30),true);
+ assert.equal(eventProviderCapped(Array(12).fill({}),50,24),true);
+ assert.equal(eventProviderCapped(Array(12).fill({}),50,12),false);
+ assert.equal(eventProviderCapped([],50,0),false);
+});
+test('UTC provider windows include both venue-local month edges without changing the selected dates',()=>{
+ const range=eventProviderUtcBounds('2026-12-01','2026-12-31');
+ assert.deepEqual(range,{startDateTime:'2026-11-30T00:00:00Z',endDateTime:'2027-01-01T23:59:59Z'});
+ assert.ok(Date.parse(range.startDateTime)<=Date.parse('2026-12-01T00:00:00+13:45'));
+ assert.ok(Date.parse(range.endDateTime)>=Date.parse('2026-12-31T23:59:59-10:00'));
+});
+
+test('built-in Delhi and Canadian cities keep their country, including time-zone aliases',async()=>{
+ assert.equal(countryForZone('Asia/Calcutta'),'IN');
+ assert.equal(countryForZone('America/Vancouver'),'CA');
+ const delhi=await searchEventCities('Delhi',undefined,async()=>assert.fail('Delhi is in the starter catalogue'));
+ const toronto=await searchEventCities('Toronto',undefined,async()=>assert.fail('Toronto is in the starter catalogue'));
+ assert.equal(delhi[0]?.country,'IN');
+ assert.equal(toronto[0]?.country,'CA');
+ const india=await searchEventCities('India',undefined,async()=>assert.fail('India has built-in city choices'));
+ assert.ok(india.length>=6&&india.every(x=>x.country==='IN'));
+ assert.ok(EVENT_CITIES.every(city=>countryForZone(city.zone)));
 });

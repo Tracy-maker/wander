@@ -124,7 +124,7 @@ test('the stacked Events layout jumps to the selected day, even when there are n
  assert.ok(await page.evaluate(()=>window.scrollY)>scrollBefore);
  assert.equal(await agenda.evaluate(el=>el===document.activeElement),true);
  assert.equal(await emptyDate.getAttribute('aria-pressed'),'true');
- await list.getByText('No listings returned for this date.',{exact:true}).waitFor();
+ await list.getByText('No verified listings for this date.',{exact:true}).waitFor();
  await page.setViewportSize({width:1280,height:900});
  assert.equal(await list.getByRole('button',{name:'View selected day’s events',exact:true}).isVisible(),false);
 }));

@@ -73,7 +73,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  const {page,probes}=await setup(t);
  await page.goto(base+runWithTrip('/events','2026-12-18'));
  const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
- await calendar.getByText(/No listings returned for this date/).waitFor();
+ await calendar.getByText(/No verified listings for (?:today|this date)/).waitFor();
  assert.deepEqual(probes.events,['Tokyo']);
  assert.equal(await calendar.getByText(/Listings checked/).count(),1);
  await calendar.getByRole('button',{name:'2026-12-17 · 1 listed events'}).click();

@@ -63,7 +63,7 @@ for(const engine of (process.env.P2_BROWSER_ENGINES||'chromium').split(',')){
   assert.deepEqual(calls[2],calls[0]);
   await choose('Tokyo');
   await list.getByText('Coverage incomplete. No listings were verified in this check.',{exact:false}).waitFor();
-  await list.getByText('No matching listings verified for this date.',{exact:true}).waitFor();
+  await list.getByText('No verified listings for today.',{exact:true}).waitFor();
   assert.equal(await list.getByRole('heading',{name:'Verified sample market',exact:true}).count(),0);
   assert.equal(await list.getByText(/0 listings this month|^0 events$/).count(),0);
   assert.equal(calls.at(-1).zone,'Asia/Tokyo');

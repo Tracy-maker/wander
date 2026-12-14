@@ -99,3 +99,17 @@
 @media(max-width:420px){.ww-events .ww-agenda-discovery-sources{grid-template-columns:minmax(0,1fr)}}
 
 .ww-events-city-options-scroll{max-height:21rem;overflow-y:auto;overscroll-behavior:contain}
+
+.ww-events .ww-agenda-attractions{margin-top:14px;padding:12px 14px;border:1px solid var(--ww-line);border-radius:13px;background:#f9fbf7;min-width:0}
+.ww-events .ww-agenda-attractions h4{margin:0 0 3px;color:var(--ww-dark);font-size:15px;font-weight:700}
+.ww-events .ww-agenda-attractions ul{display:grid;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+.ww-events .ww-agenda-attractions li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;min-width:0;padding:6px 9px;border:1px solid #d6e4d8;border-radius:8px;background:#fff}
+.ww-events .ww-agenda-attractions h5{font-size:14px;font-weight:650;color:var(--ww-dark);overflow-wrap:anywhere}
+.ww-events .ww-agenda-attractions li p{margin:2px 0 0;text-transform:none;overflow-wrap:anywhere}
+.ww-events .ww-agenda-attraction-actions{display:flex;align-items:center;gap:8px}
+.ww-events .ww-agenda-attraction-actions a{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;min-width:40px;color:#245e57;font-size:12px;text-decoration:underline;text-underline-offset:2px}
+.ww-events .ww-agenda-attraction-actions svg{flex:none}
+.ww-events .ww-agenda-attractions-pagination{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px;color:var(--ww-muted);font-size:12px}
+.ww-events .ww-agenda-attractions-pagination button{min-height:44px;padding:4px 10px;border:1px solid #cadacf;border-radius:8px;background:#fff;color:#245e57;font-size:12px}
+.ww-events .ww-agenda-attractions-pagination button:disabled{opacity:.55}
+@media(max-width:420px){.ww-events .ww-agenda-attraction-actions{gap:4px}.ww-events .ww-agenda-attraction-actions a{padding-inline:3px}}
