@@ -33,11 +33,14 @@ async function confirmScene(p,i){
   const style=getComputedStyle(el);
   return {background:style.backgroundImage,size:style.backgroundSize,position:style.backgroundPosition,width:el.clientWidth,height:el.clientHeight,motion:el.getAnimations().length};
  });
- const map=await trail.locator('.ww-map-hiker .ww-hiker-pose').evaluate(el=>{
+ const mapIdle=trail.locator('.ww-map-hiker .ww-hiker-pose:not([data-walking])');
+ await mapIdle.waitFor();
+ const map=await mapIdle.evaluate(el=>{
   const style=getComputedStyle(el);
-  return {background:style.backgroundImage,size:style.backgroundSize,position:style.backgroundPosition};
+  return {background:style.backgroundImage,size:style.backgroundSize};
  });
- assert.deepEqual({background:actual.background,size:actual.size,position:actual.position},map,'the map and painting use the same traveler and idle pose');
+ assert.deepEqual({background:actual.background,size:actual.size},map,'the map and painting use the same traveler artwork');
+ assert.match(actual.position,/^0(?:px|%) 0(?:px|%)$/,'the painting uses the first pose of the shared sprite sheet');
  assert.match(actual.background,/traveler-walk-cycle\.webp/);
  assert.ok(actual.width>0&&actual.height>0&&Math.abs(actual.width/actual.height-32/45)<.025);
  assert.equal(actual.motion,0);
@@ -81,6 +84,7 @@ test('the new map traveler decodes with transparency and stays aligned with the 
  const file='/guide/traveler-walk-cycle.webp';
  assert.ok((await sprite.evaluate(el=>getComputedStyle(el).backgroundImage)).includes(file));
  assert.equal(await sprite.getAttribute('data-walking'),null);
+ assert.match(await sprite.evaluate(el=>getComputedStyle(el).backgroundPosition),/^0(?:px|%) 0(?:px|%)$/,'the resting map traveler starts with the same pose as the painting');
  const chart=trail.locator('.ww-trail-landscape');
  assert.equal(await chart.getAttribute('src'),'/guide/archipelago.webp');
  const dimensions=await chart.evaluate(async img=>{
