@@ -176,3 +176,12 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-optional-trip-arrival{min-width:0;grid-column:1/-1}
 .ww-optional-trip-arrival summary{min-height:44px;align-content:center;cursor:pointer}
 .ww-optional-trip-arrival[open] label+label{margin-top:.55rem}
+
+/* Offer a clear next action without turning optional Pip lookups into a requirement. */
+#starter-review{scroll-margin-top:calc(var(--ww-sticky-nav, 80px) + 14px)}
+.ww-starter-review-actions{display:grid;justify-items:start;gap:8px;margin-block:12px}
+.ww-starter-review-actions > button,.ww-starter-form-actions > :is(button,a){min-height:44px}
+.ww-starter-form-actions > button:disabled{cursor:not-allowed;opacity:.72}
+@media(max-width:520px){
+ .ww-starter-review-actions > button{width:100%}
+}

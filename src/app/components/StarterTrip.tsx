@@ -94,7 +94,11 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  }
 
  const reviewTitle=useRef<HTMLHeadingElement>(null);
- useEffect(()=>{if(review)reviewTitle.current?.focus();},[review]);
+ useEffect(()=>{
+  if(!review)return;
+  reviewTitle.current?.focus({preventScroll:true});
+  reviewTitle.current?.scrollIntoView({block:'start'});
+ },[review]);
  const favoritesEntry=useMemo(()=>favoriteGroup?favoriteTripEntry(groupFavoriteCities(trip.saved).find(group=>group.key===favoriteGroup)):null,[favoriteGroup,trip.saved]);
  const opened=useRef<{key:string;favorites:boolean}|null>(null);
  useLayoutEffect(()=>{
@@ -376,7 +380,8 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
     </>:<p role="status">No nearby place listings with a map pin were found. You can still plan open days.</p>)}
    </fieldset>}
    {error&&<p id="starter-error" role="alert">{error}</p>}
-   <div className="ww-trip-actions"><button type="submit">Review trip</button>{city&&<button type="submit" data-pip="true">Draft with Pip</button>}<Link className="ww-secondary" to={origin} replace={Boolean(seed)} state={seed?{resumeExploreCity:{label:seed.destination,lat:seed.location.lat,lng:seed.location.lng}}:undefined} onClick={onCancel}>Cancel</Link></div>
+   {!city&&<p id="ww-starter-pip-help" className="ww-small">Find nearby places and confirm a city to draft with Pip. You can review and save a manual trip without this step.</p>}
+   <div className="ww-trip-actions ww-starter-form-actions"><button type="submit">Review trip</button><button type="submit" className="ww-secondary" data-pip="true" disabled={!city} aria-describedby={!city?'ww-starter-pip-help':undefined}>Draft with Pip</button><Link className="ww-secondary" to={origin} replace={Boolean(seed)} state={seed?{resumeExploreCity:{label:seed.destination,lat:seed.location.lat,lng:seed.location.lng}}:undefined} onClick={onCancel}>Cancel</Link></div>
   </form>
   {review&&<section className="ww-panel ww-trip-panel" aria-labelledby="starter-review">
    <h3 id="starter-review" tabIndex={-1} ref={reviewTitle}>Review your trip</h3>
@@ -390,6 +395,10 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    <TripDateOverlapNotice review overlaps={savedTripDateOverlaps(window.localStorage,review.plan,true)}/>
    {review.plan.arrival?.departureDate&&<p>Depart {review.plan.arrival.departureDate} · Arrive {review.plan.arrival.date}</p>}
    {review.plan.arrival&&<p>{review.plan.arrival.planThatDay?'Arrive at '+review.plan.arrival.time+' local time. Pip will suggest one meal and one sight, starting at least one hour later.':'Day 1 is left open for travel.'}</p>}
+   <div className="ww-starter-review-actions">
+    <button type="button" onClick={()=>savePlan(review.plan,review.overlapKey)}>Save to My Trip</button>
+    {saveError&&<p role="alert" tabIndex={-1} ref={saveErrorAlert}>{saveError}</p>}
+   </div>
    <ol>{review.plan.days.filter((day,i)=>i<7||day.items.length>0).map(day=><li key={day.id}>Day {day.day} · {tripDate(review.plan.startDate,day.day-1)}: {day.items.length?day.items.map(stop=>stop.title).join(', '):'Open day'}</li>)}</ol>
    {review.plan.days.slice(7).some(day=>!day.items.length)&&<p className="ww-small">Other dates are kept as open days. See all dates in the trip calendar after saving.</p>}
    {scopedFavorites&&review.plan.days.some(day=>day.items.length>=3)&&<div>
@@ -403,8 +412,6 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
      catch(error){setError(error instanceof Error?error.message:'Could not update this draft.');return false;}
     }}/>}
    {review.draftApplied&&<p role="status">Stops added to the draft. Nothing is saved until you choose Save to My Trip.</p>}
-   {saveError&&<p role="alert" tabIndex={-1} ref={saveErrorAlert}>{saveError}</p>}
-   <button type="button" onClick={()=>savePlan(review.plan,review.overlapKey)}>Save to My Trip</button>
   </section>}
  </section>;
 }

@@ -55,3 +55,31 @@ test('a full device shelf shows the save error beside Save and leaves data uncha
  assert.equal(await alert.evaluate(el=>el===document.activeElement),true);
  assert.deepEqual(await read(),rows);
 });
+
+for(const width of [320,390,1280])test('manual trip actions stay discoverable without city lookup and the save action is above optional suggestions at '+width,async t=>{
+ const rows=width===390?[{id:'kept',name:'Existing trip',destination:'Auckland, New Zealand',currency:'NZD',budget:0,startDate:'2029-12-05',days:[{items:[]}]}]:[];
+ const {page,form,feedback,read}=await fixture(t,width,rows);
+ const review=form.getByRole('button',{name:'Review trip',exact:true});
+ const draft=form.getByRole('button',{name:'Draft with Pip',exact:true});
+ assert.equal(await review.isVisible(),true);
+ assert.equal(await draft.isVisible(),true);
+ assert.equal(await draft.isDisabled(),true);
+ await form.getByLabel('Destination',{exact:true}).fill('Luang Prabang, Laos');
+ await form.getByLabel('Start date',{exact:true}).fill('2030-01-04');
+ assert.equal(await draft.isVisible(),true);
+ assert.equal(await draft.isDisabled(),true);
+ await form.getByText(/confirm a city to draft with Pip/i).waitFor();
+ await review.click();
+ const save=feedback.getByRole('button',{name:'Save to My Trip',exact:true});
+ await save.waitFor();
+ const heading=feedback.getByRole('heading',{name:'Review your trip'});
+ const [h,s,day]=await Promise.all([heading.boundingBox(),save.boundingBox(),feedback.getByRole('list').boundingBox()]);
+ assert.ok(h&&s&&day&&s.y>=h.y&&s.y<day.y&&s.height>=44);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await save.click();
+ await page.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
+ const saved=await read();
+ assert.equal(saved.length,rows.length+1);
+ assert.equal(saved.filter(x=>x.destination==='Luang Prabang, Laos').length,1);
+ if(rows.length)assert.ok(saved.some(x=>x.id==='kept'));
+});
