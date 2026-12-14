@@ -116,5 +116,6 @@ export const brisbaneCouncilCredit={
 type EventCredit={name:string;source:string;license?:string;useListingLink?:boolean};
 export const agendaEventCredits:readonly EventCredit[]=[
  brisbaneCouncilCredit,
+ {name:'Jakarta official calendar (curated snapshot)',source:'https://www.jakarta.go.id/natal/kegiatan/'},
  {name:'Come Alone / Meet & Mint',source:'https://comealone.app/',license:'https://creativecommons.org/licenses/by/4.0/',useListingLink:true},
 ];
