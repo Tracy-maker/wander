@@ -58,7 +58,7 @@ function JourneyScene({stop,label}: {stop: number; label: string}){
   <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1} style={({'--scene-position':art.position} as CSSProperties)}>
    <img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
-   <span className="ww-scene-traveler" aria-hidden="true"><img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/></span>
+   <div className="ww-scene-traveler" aria-hidden="true"><WalkingTraveler moving={false} back={false}/></div>
   </div>
  </figure>;
 }

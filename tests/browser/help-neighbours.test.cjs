@@ -26,9 +26,21 @@ async function confirmScene(p,i){
  const originalArt=['island-scenes.png','willowmere-explore.webp','island-scenes.png','island-scenes.png','coin-cove-arrival.webp'];
  assert.equal(await img.getAttribute('src'),'/guide/'+originalArt[i]);
  await img.evaluate(x=>x.decode());
- const traveler=art.locator('img[alt=""]');
- assert.equal(await traveler.getAttribute('src'),'/guide/traveler.png');
- assert.equal(await traveler.evaluate(async x=>{await x.decode();return x.getAnimations().length;}),0);
+ const traveler=art.locator('.ww-hiker-pose');
+ assert.equal(await traveler.count(),1);
+ assert.equal(await art.locator('img[alt=""]').count(),0,'the old alternate traveler is absent');
+ const actual=await traveler.evaluate(el=>{
+  const style=getComputedStyle(el);
+  return {background:style.backgroundImage,size:style.backgroundSize,position:style.backgroundPosition,width:el.clientWidth,height:el.clientHeight,motion:el.getAnimations().length};
+ });
+ const map=await trail.locator('.ww-map-hiker .ww-hiker-pose').evaluate(el=>{
+  const style=getComputedStyle(el);
+  return {background:style.backgroundImage,size:style.backgroundSize,position:style.backgroundPosition};
+ });
+ assert.deepEqual({background:actual.background,size:actual.size,position:actual.position},map,'the map and painting use the same traveler and idle pose');
+ assert.match(actual.background,/traveler-walk-cycle\.webp/);
+ assert.ok(actual.width>0&&actual.height>0&&Math.abs(actual.width/actual.height-32/45)<.025);
+ assert.equal(actual.motion,0);
  assert.equal(await trail.getByRole('group',{name:'Scene conversation'}).count(),0);
  assert.equal(await trail.locator('.ww-scene-bubble,.ww-face-motion,.ww-speech-leader').count(),0);
  assert.equal(await p.getByText(removedDialogue).count(),0,'dialogue is not relocated under the scene or hidden elsewhere');

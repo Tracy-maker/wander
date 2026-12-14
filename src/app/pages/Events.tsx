@@ -1,4 +1,3 @@
-import {AGENDA_LABEL} from '../../utils/agendaNavigation';
 import {holidayLabel,publicHolidays} from '../../utils/publicHolidays';
 import CompactPager,{pageWindow} from '../components/CompactPager';
 import ServiceNotice from '../components/ServiceNotice';
@@ -350,7 +349,7 @@ export default function Events(){
  }
  const searchFailed=/^(Enter|No |We couldn|City search)/.test(status);
  return <main className="ww-page ww-events"><div className="ww-shell">
-  <header className="ww-heading"><div><h1>{AGENDA_LABEL}</h1><p>Find local events and holidays.</p></div></header>
+  <header className="ww-heading"><div><span className="ww-kicker">YOUR TRAVEL CALENDAR</span><h1>Make a day of it.</h1><p>Find local events and check public holidays at your destination.</p></div></header>
   <section className="ww-panel ww-search">
    <form noValidate onSubmit={search}>
     <input aria-label="Find event city" value={query} onChange={e=>editQuery(e.target.value)} aria-invalid={searchFailed} aria-describedby={status?'location-search-status':undefined} placeholder="Search city or country" required maxLength={100}/>
