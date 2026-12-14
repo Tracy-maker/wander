@@ -1,0 +1,4 @@
+.ww-weather .ww-buddy .ww-weather-pip-cta{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;max-width:100%;margin:2px 0 0;padding:10px 17px;border:1px solid transparent;border-radius:11px;background:var(--ww-teal);color:#fff;font-size:14px;font-weight:700;line-height:1.3;text-align:center}
+.ww-weather .ww-buddy .ww-weather-pip-cta:hover{background:var(--ww-dark)}
+.ww-weather .ww-buddy .ww-weather-pip-cta svg{width:17px;height:17px;flex:none}
+@media(max-width:550px){.ww-weather .ww-buddy .ww-weather-pip-cta{width:100%}}
