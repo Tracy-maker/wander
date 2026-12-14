@@ -203,7 +203,10 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
       {holidays.length>0&&<span className="ww-holiday-dot" aria-hidden="true"/>}<span>{Number(d.slice(-2))}</span>{count>0&&<small>{count}<span className="sr-only"> events</span></small>}
      </button>;
     })}</div>
-    {monthHolidays.length>0&&<p className="ww-holiday-legend"><span className="ww-holiday-dot" aria-hidden="true"/> Holidays &amp; observances</p>}
+    <p className="ww-holiday-legend">
+     {monthHolidays.length>0&&<span className="ww-holiday-dot" aria-hidden="true"/>}
+     <span>{monthHolidays.length>0&&<>Holidays &amp; observances. </>}Unmarked dates may still be holidays.</span>
+    </p>
     <button type="button" className="ww-secondary ww-mobile-agenda-jump" aria-controls={agendaId} onClick={jumpToAgenda}>View selected day’s events <span aria-hidden="true">↓</span></button>
     </div>
     {(state.sources?.includes('Live Music Locator')||state.sources?.includes('Headliner'))&&<p className="ww-small ww-calendar-credits" aria-label="Event data sources">{state.sources?.includes('Live Music Locator')&&<span>Data courtesy of <a href="https://lml.live/" target="_blank" rel="noreferrer">Live Music Locator</a></span>}{state.sources?.includes('Live Music Locator')&&state.sources?.includes('Headliner')&&<span aria-hidden="true">·</span>}{state.sources?.includes('Headliner')&&<a href="https://headliner.guide/melbourne" target="_blank" rel="noreferrer">Events provided by Headliner.guide</a>}</p>}
@@ -222,8 +225,9 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
       <h4>{holiday.name}</h4>
       <p className="ww-small">{holiday.detail} <a href={holiday.source} target="_blank" rel="noreferrer" aria-label={'Official source for '+holiday.name}>Official source <span aria-hidden="true">↗</span></a></p>
      </article>)}
+     <p className="ww-small">Check local opening hours before visiting.</p>
     </section>}
-    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="The selected date stays the same. Try loading the listings again." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'}/>:
+    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="We couldn’t check the event sources." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'} message="Other sources may have more events."/>:
      <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
     {emptyDay&&<AgendaAttractions city={city}/>}
     {agendaEventCredits.filter(credit=>state.events.some(event=>event.source===credit.name)).map(credit=><p key={credit.name} className="ww-small ww-agenda-local-attribution">Events by <a href={credit.source} target="_blank" rel="noreferrer">{credit.name}</a>{credit.license&&<> · <a href={credit.license} target="_blank" rel="noreferrer">CC BY 4.0</a></>}</p>)}
