@@ -43,14 +43,13 @@ async function confirmScene(p,i){
 for(const width of [320,390,768,1280])test('direct stations show the correct conversation without motion at '+width,async t=>{
  const p=await launch(t,width,'reduce');
  const nav=p.getByRole('navigation',{name:'Journey stops'});
- await p.getByRole('button',{name:'Jump to stops',exact:true}).click();
  for(let i=0;i<stations.length;i++){
   const button=nav.getByRole('button',{name:stations[i][0],exact:true});
   await button.click();await confirmScene(p,i);
   assert.equal(await button.getAttribute('aria-current'),'step');
  }
 });
-test('clicking a station walks along the map until Jump to stops is explicitly chosen',async t=>{
+test('clicking a station walks along the map without extra playback controls',async t=>{
  const p=await launch(t,390);const trail=p.getByRole('region',{name:'The island trail'});
  const stops=trail.getByRole('navigation',{name:'Journey stops'}),status=trail.getByText('Walking to the next island…');
  await stops.getByRole('button',{name:'Weather',exact:true}).click();await status.waitFor();
@@ -63,12 +62,9 @@ test('clicking a station walks along the map until Jump to stops is explicitly c
  const chat=trail.getByRole('group',{name:'Scene conversation'});
  await chat.locator('.ww-scene-bubble-1').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
  assert.equal(await chat.locator('.ww-scene-bubble-1').evaluate(el=>getComputedStyle(el).opacity),'1');
- await trail.getByRole('button',{name:'Replay conversation',exact:true}).click();
- assert.ok(await chat.locator('.ww-scene-bubble-1').evaluate(el=>Number(getComputedStyle(el).opacity)<1));
+ for(const label of ['Walk between stops','Jump to stops','Replay conversation'])assert.equal(await trail.getByRole('button',{name:label,exact:true}).count(),0);
  await stops.getByRole('button',{name:'My Trip',exact:true}).click();await status.waitFor();
  await confirmScene(p,3);
- await trail.getByRole('button',{name:'Jump to stops',exact:true}).click();
- await stops.getByRole('button',{name:'Currency',exact:true}).click();await confirmScene(p,4);
  assert.equal(await trail.locator('.ww-journey-story').getAttribute('data-phase'),'landed');
  assert.equal(await status.count(),0);
 });

@@ -201,14 +201,6 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-speech-leader-1 .ww-speech-leader-fill{stroke:#ebf4eb}
 .ww-scene-bubble-1{background:#ebf4eb}
 .ww-scene-bubble b{display:block;margin-bottom:2px;font-size:.75em;line-height:1.1}
-.ww-trail-mode{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;margin-top:5px}
-.ww-trail-mode button{
- min-height:36px;padding:4px 9px;border:1px solid transparent;border-radius:8px;background:none;color:#244940;
- font:inherit;font-size:.8rem;font-weight:650;cursor:pointer
-}
-.ww-trail-mode button[aria-pressed=true]{background:#e6efe6;border-color:#b9cfc2}
-.ww-trail-mode button:focus-visible{outline:2px solid #b67834;outline-offset:2px}
-.ww-trail-mode .ww-trail-replay{margin-left:auto;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:600px){
  .ww-scene-caption{left:6px;top:6px;padding:3px 6px;border-radius:6px;font-size:.71rem}
  .ww-scene-bubble{padding:3px 5px;border-radius:8px}

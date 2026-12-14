@@ -97,13 +97,13 @@ function SceneConversation({art}:{art:StoryScene}){
   </p>)}
  </div>;
 }
-function JourneyScene({stop,label,landed,replay}: {stop: number; label: string;landed:boolean;replay:number}){
+function JourneyScene({stop,label,landed}: {stop: number; label: string;landed:boolean}){
  const art=sceneArt[stop];
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
   <div className="ww-scene-field" data-scene={stop+1}>
    <img className="ww-scene-single" src={art.src} width={960} height={640} alt={art.alt} decoding="async"/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
-   {landed&&<SceneConversation key={replay} art={art}/>}
+   {landed&&<SceneConversation art={art}/>}
   </div>
  </figure>;
 }
@@ -206,8 +206,7 @@ export default function Help(){
    else setLocationStatus('City not found. You can search for your city in Weather.');
   },()=>setLocationStatus('Location unavailable. You can search for your city in Weather.'),{maximumAge:60000,timeout:8000});
  };
- const [stage,setStage]=useState<TrailStage>({at:-1,to:null,phase:'dock'}),[guided,setGuided]=useState(true);
- const [sceneReplay,setSceneReplay]=useState(0);
+ const [stage,setStage]=useState<TrailStage>({at:-1,to:null,phase:'dock'});
  const stop=stage.at;
  const moving=stage.phase!=='landed'&&stage.phase!=='dock';
  const station=stations[stop],stationGuide=station&&guides.find(g=>g.id===station.tool);
@@ -220,7 +219,7 @@ export default function Help(){
   setActive(stations[index].tool);
   setStage({at:index,to:null,phase:'landed'});
  }
- function goTo(index: number,animate=false){
+ function goTo(index: number,animate=true){
   if(index<0||index>=stations.length||(landed&&index===stop)||(animate&&moving))return;
   setExpanded(false);
   if(animate)setStage({at:stop,to:index,phase:landed?'folding':'walking'});
@@ -254,22 +253,17 @@ export default function Help(){
   <section className="ww-journey" aria-label="The island trail">
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
-     <TrailOverview stage={stage} visited={visited} onCurrency={()=>goTo(4,guided)}/>
-     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label} landed={landed} replay={sceneReplay}/></div>}
+     <TrailOverview stage={stage} visited={visited} onCurrency={()=>goTo(4)}/>
+     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label} landed={landed}/></div>}
     </div>
-    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i,guided&&!moving)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
-    <div className="ww-trail-mode" aria-label="Trail playback">
-     <button type="button" aria-pressed={guided} onClick={()=>setGuided(true)}>Walk between stops</button>
-     <button type="button" aria-pressed={!guided} onClick={()=>setGuided(false)}>Jump to stops</button>
-     {landed&&<button type="button" className="ww-trail-replay" onClick={()=>setSceneReplay(n=>n+1)}>Replay conversation</button>}
-    </div>
+    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i,!moving)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
    </div>
    <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
     {stage.phase==='dock'&&<div className="ww-dock-entry">
      <p className="ww-story-eyebrow">The island trail</p>
      <h2>Start at the dock</h2>
-     <p className="ww-story-intro">Start the walk at the dock or pick an island. Use Jump to stops if you’d rather go straight there.</p>
-     <button className="ww-secondary" type="button" onClick={()=>{setGuided(true);goTo(0,true);}}>Start the trail</button>
+     <p className="ww-story-intro">Start at the dock or choose an island.</p>
+     <button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
@@ -283,7 +277,7 @@ export default function Help(){
       {tripSyncEnabled&&station.tool==='budget'&&<li><span><Link to="/trip#trip-sync">Back up or copy trips</Link> (optional).</span></li>}
      </ol>
      </div>
-     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1,guided)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1,guided)}>{stop===3?'Go to Currency':'Next stop'}</button></div>
+     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>{stop===3?'Go to Currency':'Next stop'}</button></div>
     </>}
    </div></div>
   </section>
