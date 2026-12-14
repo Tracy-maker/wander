@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "country": "BT",
+  "year": 2026,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2026-12-17",
+      "name": "National Day",
+      "kind": "public",
+      "source_url": "https://www.moha.gov.bt/wp-content/uploads/2025/11/calender-2026.pdf#page=4",
+      "source_locator": "English Nationwide Holidays table, National Day, 17 Dec 2026",
+      "checked_on": "2026-12-14",
+      "review_status": "official_verified"
+    }
+  ]
+}

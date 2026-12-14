@@ -51,6 +51,18 @@ jobs:
           next=$((year+1))
           node scripts/holiday-coverage/export-baseline.mjs "$year" "$next" > holiday-audit-output/app-baseline.json
           python scripts/holiday-coverage/audit_holiday_coverage.py --baseline holiday-audit-output/app-baseline.json --years "$year" "$next" --output holiday-audit-output/coverage-report.json
+      - name: Stage verified holiday evidence for review
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/holiday-coverage/stage_official_holidays.py \
+            --audit holiday-audit-output/coverage-report.json \
+            --baseline holiday-audit-output/app-baseline.json \
+            --authorities scripts/holiday-coverage/national-authorities.json \
+            --snapshots scripts/holiday-coverage/official-snapshots \
+            --output holiday-audit-output/holiday-official-review.json
+          printf '\n## Official holidays ready for manual review (not published)\n\n' >> "$GITHUB_STEP_SUMMARY"
+          python -c 'import json; print(json.load(open("holiday-audit-output/holiday-official-review.json"))["summary"])' >> "$GITHUB_STEP_SUMMARY"
       - name: Report configured event source coverage
         if: always()
         shell: bash
