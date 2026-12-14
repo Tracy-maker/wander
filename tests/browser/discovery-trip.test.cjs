@@ -196,7 +196,7 @@ test('Weather leads with the trip city and date, or says forecast unavailable ou
  const trip=page.getByRole('region',{name:/^Tokyo.*December 2026/});
  await trip.getByText('Rain or showers',{exact:true}).waitFor();
  for(const [label,value] of [['High','8°C'],['Low','2°C'],['Chance of rain','80%']]){
-  await trip.locator('dl div').filter({has:trip.getByText(label,{exact:true})}).getByText(value,{exact:true}).waitFor();
+  await trip.locator('dl > div').filter({has:page.getByText(label,{exact:true})}).getByText(value,{exact:true}).waitFor();
  }
  await trip.getByText('Pack a rain layer or keep an indoor option.').waitFor();
  assert.equal(await trip.getByRole('link',{name:'Back to this trip day'}).getAttribute('href'),'/trip/pip/fixture-tokyo?date=2026-12-17');
@@ -233,7 +233,7 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  const forecast=page.getByRole('region',{name:/^Tokyo.*December 2026/});
  await forecast.getByText('Rain or showers',{exact:true}).waitFor();
  for(const [label,value] of [['High','8°C'],['Low','2°C'],['Chance of rain','80%']]){
-  await forecast.locator('dl div').filter({has:forecast.getByText(label,{exact:true})}).getByText(value,{exact:true}).waitFor();
+  await forecast.locator('dl > div').filter({has:page.getByText(label,{exact:true})}).getByText(value,{exact:true}).waitFor();
  }
  const weatherPageCalls=probes.weatherPlaces.slice(priorWeatherCalls);
  assert.equal(weatherPageCalls.length,1,'the Weather page makes one new request independently of the itinerary warning');
