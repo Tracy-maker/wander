@@ -1,0 +1,14 @@
+.ww-favorite-city-head { flex-wrap: wrap; }
+.ww-favorite-city-heading {
+ display: flex;
+ align-items: center;
+ min-width: 0;
+ gap: 7px;
+}
+.ww-favorite-plan-link {
+ display: inline-flex;
+ align-items: center;
+ padding: 6px 12px;
+ min-height: 44px;
+ text-decoration: none;
+}

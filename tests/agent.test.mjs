@@ -56,3 +56,75 @@ test('Pip still decodes the internal structured itinerary for the Save action',a
  assert.equal(result.itinerary?.destination,'Melbourne');
  assert.match(result.answer,/Review and save/);
 });
+
+test('direct weather answers from forecast data without a model call',async()=>{
+ const tokyo={lat:35.6762,lng:139.6503,label:'Tokyo'};
+ const weather=async(location,{signal})=>{
+  assert.deepEqual(location,tokyo);assert.equal(signal.aborted,false);
+  return {current:{temperature:28,code:0},days:[{date:'2026-12-12',low:14,high:28,rain:8},{date:'2026-12-13',low:3,high:7,rain:85}]};
+ };
+ const call=question=>runTravelAgent({question,location:tokyo},{weather,complete:async()=>assert.fail('Do not call the model for weather')});
+ assert.match((await call('What is the weather in Tokyo?')).answer,/Tokyo is 28°C/);
+ const tomorrow=await call('What will the weather be in Tokyo tomorrow?');
+ assert.match(tomorrow.answer,/2026-12-13.*3°C–7°C.*85%/);
+ assert.doesNotMatch(tomorrow.answer,/28°C/);
+ assert.match((await call('东京明天天气怎么样')).answer,/东京|Tokyo.*3°C–7°C/);
+ assert.match((await call('What will the weather be in Tokyo next week?')).answer,/don't have a verified forecast/);
+ assert.match((await call('Weather in Tokyo on 2027-01-10')).answer,/don't have a verified forecast/);
+});
+
+test('a missing city or failed live forecast never falls through to fabricated output',async()=>{
+ const complete=async()=>assert.fail('No model fallback for live weather');
+ assert.match((await runTravelAgent({question:"What's the weather?"},{complete,weather:async()=>assert.fail('No coordinates')})).answer,/Which city/);
+ const failure=await runTravelAgent({question:'东京天气',location:{lat:35.67,lng:139.65,label:'Tokyo'}},{complete,weather:async()=>{throw Error('Provider failure');}});
+ assert.match(failure.answer,/查不到可核实的天气/);
+ assert.deepEqual(failure.trace,[]);
+});
+
+test('day replan sends only a small structured choice list, cannot run tools and returns validated stop indices',async()=>{
+ const request={question:'Suggest a stop order',dayReplan:{destination:'Osaka',style:'food',places:['Garden','Library']},
+  history:[{role:'user',content:'PRIVATE NOTES SHOULD NOT BE SENT'}],location:{lat:34.7,lng:135.5,label:'Unrelated location'}};
+ let count=0;
+ const plan=await runTravelAgent(request,{complete:async (messages,selected)=>{
+  count++;assert.deepEqual(selected,[]);
+  assert.equal(messages.length,2);assert.doesNotMatch(messages[1].content,/PRIVATE|Unrelated/);
+  assert.deepEqual(JSON.parse(messages[1].content),{destination:'Osaka',preference:'a day focused on food stops',
+   places:[{number:1,name:'Garden'},{number:2,name:'Library'}]});
+  return {content:'[2,1]'};
+ }});
+ assert.equal(count,1);
+ assert.deepEqual(plan.replanOrder,[1,0]);
+ assert.equal(plan.itinerary,undefined);
+ for(const completion of [{content:'[1,3]'},{content:'[1,1]'},{content:'See the Aquarium'},call('get_forecast')]){
+  const checked=await runTravelAgent(request,{complete:async()=>completion});
+  assert.equal(checked.replanOrder,undefined);
+  assert.equal(checked.unverified,true);
+ }
+ await assert.rejects(runTravelAgent({...request,dayReplan:{...request.dayReplan,privateNotes:'Never accepted'}},{complete:async()=>{throw Error('should not call');}}),
+  e=>e.status===400);
+});
+
+test('Pip does not skip a missing destination-local date or use present conditions for a selected trip day',async()=>{
+ const osaka={lat:34.6937,lng:135.5023,label:'Osaka'};
+ const forecast={current:{time:'2026-12-13T00:30',temperature:37,code:0},days:[
+  {date:'2026-12-15',low:2,high:5,rain:82},{date:'2026-12-13',low:22,high:37,rain:0}]};
+ const call=(question,tripDate)=>runTravelAgent({question,tripDate,location:osaka},{
+  weather:async city=>{assert.deepEqual(city,osaka);return forecast;},complete:async()=>assert.fail('Forecast should not call the model'),
+ });
+ const planned=await call('Weather for this day','2026-12-15');
+ assert.match(planned.answer,/Osaka \(2026-12-15\).*2°C–5°C.*82%/);
+ assert.doesNotMatch(planned.answer,/37°C/);
+ assert.match((await call('Weather tomorrow','2026-12-15')).answer,/verified forecast/);
+ assert.match((await call('Weather the day after tomorrow','2026-12-13')).answer,/2026-12-15.*82%/);
+ assert.match((await call('Weather right now','2026-12-15')).answer,/37°C right now/);
+ assert.match((await call('Weather on 2026-12-13','2026-12-15')).answer,/2026-12-13/);
+ assert.throws(()=>validateRequest({question:'Weather',tripDate:'2026-02-30'}));
+});
+
+test('date-specific event questions do not trigger speculative model listings',async()=>{
+ for(const question of ['What events are in Osaka tomorrow?','What festivals are on this weekend?','Concerts on 2026-12-15','大阪明天的活动','12月18日大阪有什么活动']){
+  const result=await runTravelAgent({question},{complete:async()=>assert.fail('Do not invent a live listing')});
+  assert.equal(result.unverified,true);
+  assert.match(result.answer,/Explore|Events/);
+ }
+});

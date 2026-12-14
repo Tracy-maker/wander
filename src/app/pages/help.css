@@ -42,7 +42,7 @@
 @media(max-width:680px){}
 @media(prefers-reduced-motion:reduce){.ww-walk-steps{animation:none}}
 
-/* One shared landscape: the place names are trail markers, not tiles. */
+/* One shared landscape, with a single tool name at each stop. */
 .ww-journey{gap:24px;padding:0;align-items:center}
 
 .ww-journey-stops{display:flex;flex-wrap:wrap;justify-content:center;gap:3px 12px;margin-top:7px}
@@ -57,11 +57,8 @@
 .ww-journey{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:clamp(14px,3vw,34px)}
 .ww-big-scene{margin:0}
 .ww-scene-field{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:3/2;background:#dce9d4;border-radius:18px;animation:ww-scene-arrive .32s ease-out}
-.ww-scene-atlas{display:block;width:200%;height:200%;max-width:none;object-fit:cover;object-position:var(--scene-position);position:absolute;inset:0;clip-path:inset(0)}
-.ww-scene-field[data-scene="2"] .ww-scene-atlas,.ww-scene-field[data-scene="4"] .ww-scene-atlas{left:-100%}
-.ww-scene-field[data-scene="3"] .ww-scene-atlas,.ww-scene-field[data-scene="4"] .ww-scene-atlas{top:-100%}
 .ww-scene-caption{position:absolute;top:12px;left:12px;background:#fffaf0f0;color:#244940;padding:7px 11px;border-radius:10px;line-height:1.2;box-shadow:0 2px 9px #1b2d2629}
-.ww-scene-caption b,.ww-scene-caption small{display:block}.ww-scene-caption small{margin-top:3px;font-size:11px;color:#476258}
+.ww-scene-caption b{display:block}
 .ww-scene-traveler{position:absolute;width:clamp(25px,7%,52px);left:27%;bottom:8%;filter:drop-shadow(0 1px 1px #233e3755);animation:ww-scene-walk 1.05s ease-out both}
 @keyframes ww-scene-arrive{from{opacity:.55}to{opacity:1}}
 @keyframes ww-scene-walk{from{transform:translateX(-165%) translateY(12%)}to{transform:translateX(0) translateY(0)}}
@@ -120,7 +117,6 @@
 /* An editorial guide panel, with one quiet color accent per destination. */
 .ww-quick-start .ww-journey-story{--story-ink:#28616a;--story-paper:#f4f9f7;--story-stroke:#d8e8e3;position:relative;align-self:start;min-width:0;box-sizing:border-box;padding:clamp(18px,2.5vw,30px);border:1px solid var(--story-stroke);border-radius:18px;background:linear-gradient(145deg,var(--story-paper),#fff 88%);color:#263b36}
 .ww-journey-story .ww-story-eyebrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;color:var(--story-ink);font-size:.79rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase;margin:0 0 10px}
-.ww-story-eyebrow span{border:1px solid var(--story-stroke);border-radius:999px;background:#fff;padding:3px 8px;letter-spacing:normal;text-transform:none}
 .ww-journey-story h2{font-size:clamp(1.25rem,2.15vw,1.65rem);line-height:1.18;letter-spacing:-.024em;margin:0 0 10px}
 .ww-journey-story .ww-story-intro{margin:0;line-height:1.55;color:#41544c}
 .ww-journey-story .ww-landing-steps{display:grid;gap:9px;margin:18px 0;padding:14px 0 0;border-top:1px solid var(--story-stroke);list-style:none}
@@ -193,15 +189,88 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-journey-story .ww-dock-entry h2{font-size:clamp(1.45rem,2.45vw,1.9rem);font-weight:720;margin:0 0 9px}
 .ww-journey-story .ww-dock-entry .ww-story-intro{font-size:.94rem;line-height:1.5}
 .ww-journey-story .ww-dock-entry .ww-secondary{width:auto;min-height:42px;margin-top:14px;padding-inline:15px;align-self:flex-start}
-.ww-scene-layer .ww-scene-traveler{width:clamp(46px,15%,104px);transform:scale(1.4);transform-origin:center bottom}
+/* Ground positions follow the painted path in each scene rather than a shared foreground slot. */
+.ww-scene-layer .ww-scene-field[data-scene="1"]{--hero-x:32%;--hero-ground:18%;--hero-phone-ground:23%}
+.ww-scene-layer .ww-scene-field[data-scene="2"]{--hero-x:31%;--hero-ground:22%;--hero-phone-ground:29%}
+.ww-scene-layer .ww-scene-field[data-scene="3"]{--hero-x:27%;--hero-ground:12%;--hero-phone-ground:17%}
+.ww-scene-layer .ww-scene-field[data-scene="4"]{--hero-x:27%;--hero-ground:17%;--hero-phone-ground:23%}
+.ww-scene-layer .ww-scene-field[data-scene="5"]{--hero-x:32%;--hero-ground:19%;--hero-phone-ground:26%}
+.ww-scene-layer .ww-scene-traveler{
+ --hero-scale:1.49;
+ left:var(--hero-x,27%);bottom:var(--hero-ground,7%);
+ width:clamp(46px,15%,104px);transform:scale(var(--hero-scale));transform-origin:center bottom
+}
+.ww-scene-layer .ww-scene-field[data-scene="2"] .ww-scene-traveler{transform:scale(calc(-1 * var(--hero-scale)),var(--hero-scale))}
+@media(max-width:640px){
+ .ww-scene-layer .ww-scene-traveler{--hero-scale:1.20;width:clamp(37px,15%,104px);bottom:var(--hero-phone-ground,7%)}
+}
 @media(min-width:900px){
  .ww-quick-start .ww-journey-story[data-phase=dock]{justify-content:center;padding-inline:clamp(22px,3.1vw,44px)}
 }
 
 /* A painted island extension in the southeast, without moving the original stops. */
 .ww-coin-island-paint{position:absolute;left:63.8889%;top:42.1875%;width:36.1111%;height:57.8125%;pointer-events:none;mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%);-webkit-mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%)}
+/* One little greeting upon arrival; no motion for users who prefer less. */
+.ww-scene-wave-art,.ww-scene-lift-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none}
+/* A registered crop changes only the responder's face and gesture, not the setting. */
+.ww-scene-responder{
+ position:absolute;width:26.666667%;height:40%;object-fit:fill;pointer-events:none;opacity:0;
+ mask-image:radial-gradient(ellipse farthest-side,#000 64%,transparent 100%)
+}
+/* The promenade shot changes only her glance; the original hand and leash stay intact. */
+.ww-scene-field[data-scene="4"] .ww-scene-responder{mask-image:radial-gradient(ellipse 23% 30% at 56% 31%,#000 65%,transparent 100%)}
+.ww-scene-reply{
+ position:absolute;z-index:1;transform:translate(-50%,-50%);opacity:0;pointer-events:none;
+ padding:4px 7px;border:1px solid #b8cec2;border-radius:10px;background:#fffdf4;color:#224942;
+ font-size:clamp(10px,1.55vw,13px);font-weight:700;line-height:1.2;max-width:37%;text-align:center;text-wrap:balance;
+ box-shadow:0 2px 6px #263f4340
+}
+.ww-scene-reply::after{content:"";position:absolute;left:60%;bottom:-4px;width:6px;height:6px;transform:rotate(45deg);background:inherit;border-bottom:1px solid #b8cec2;border-right:1px solid #b8cec2}
+.ww-scene-hero-reply{left:20%;top:35%;max-width:31%}
+.ww-scene-field[data-scene="2"] .ww-scene-hero-reply{left:45%;top:26%;max-width:31%}
+@media(prefers-reduced-motion:no-preference){
+ .ww-scene-landed .ww-scene-greeting-ready :is(.ww-scene-traveler-art,.ww-scene-lift-art,.ww-scene-wave-art,.ww-scene-responder,.ww-scene-ask,.ww-scene-answer){
+  animation-duration:var(--greeting-duration,5s);animation-timing-function:ease-in-out;animation-iteration-count:1;animation-fill-mode:both
+ }
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-traveler-art{animation-name:ww-greeting-rest}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-lift-art{animation-name:ww-greeting-lift}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-wave-art{animation-name:ww-greeting-wave}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-responder{animation-name:ww-greeting-response}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-ask{animation-name:ww-greeting-ask}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-answer{animation-name:ww-greeting-reply}
+}
+/* Relaxed rest → hand lifting → brief greeting → hand lowering, before the answer. */
+@keyframes ww-greeting-rest{0%,4%,38%,100%{opacity:1}8%,34%{opacity:0}}
+@keyframes ww-greeting-lift{0%,4%,15%,25%,38%,100%{opacity:0}8%,11%,30%,34%{opacity:1}}
+@keyframes ww-greeting-wave{0%,11%,30%,100%{opacity:0}15%,25%{opacity:1}}
+@keyframes ww-greeting-response{0%,13%,100%{opacity:0}21%,82%{opacity:1}}
+@keyframes ww-greeting-ask{0%,21%,47%,100%{opacity:0}25%,41%{opacity:1}}
+/* Leave a short visual listening beat before the other person replies. */
+@keyframes ww-greeting-reply{0%,53%,100%{opacity:0}58%,93%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ww-scene-wave-art,.ww-scene-lift-art,.ww-scene-responder,.ww-scene-reply{display:none}}
 .ww-scene-single{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ww-quick-start .ww-coin-cove{position:absolute;z-index:1;left:86.5%;top:80.4%;transform:translate(-50%,-50%);width:44px;height:44px;display:block;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#324a43;touch-action:manipulation;cursor:pointer}
 .ww-quick-start .ww-coin-cove span{position:absolute;right:85%;top:12%;padding:5px 8px;background:#fff6de;border:1px solid #9a8b63;border-radius:7px;box-shadow:0 2px 7px #30474040;font-size:12px;font-weight:750;white-space:nowrap;opacity:0;pointer-events:none}
 .ww-quick-start .ww-coin-cove:hover span,.ww-quick-start .ww-coin-cove:focus-visible span{opacity:1}
 .ww-quick-start .ww-coin-cove:focus-visible{outline:2px solid #123e40;outline-offset:2px}
+
+/* Give the places on the map a practical second label without crowding the artwork. */
+.ww-quick-start .ww-journey-stops{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:5px 8px;margin-top:9px}
+.ww-quick-start .ww-journey-stops button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:4px 3px;text-align:center;font-size:clamp(.75rem,1.15vw,.9rem);line-height:1.24;overflow-wrap:anywhere}
+.ww-journey-stops button small{color:#4d6961;font-size:.78rem;font-weight:550;line-height:1.15}
+.ww-quick-start .ww-guide-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:9px}
+.ww-quick-start .ww-guide-section .ww-small+.ww-small{margin-top:8px}
+@media(max-width:600px){.ww-quick-start .ww-journey-stops{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 5px}}
+
+.ww-first-trip-guide{margin:0 0 22px;padding:clamp(16px,3vw,30px);border:1px solid #d1dfd3;border-radius:20px;background:#edf3ea;color:var(--ww-dark)}
+.ww-first-trip-guide>h2{margin:0 0 .85rem;font-size:clamp(20px,3vw,29px);line-height:1.2;letter-spacing:-.025em;font-weight:750}
+.ww-first-trip-guide ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem}
+.ww-first-trip-guide li{display:flex;align-items:flex-start;gap:.55rem;padding:.75rem;border:1px solid #dbe4d8;border-radius:12px;background:#fffdf7;min-width:0}
+.ww-first-trip-guide li>span{color:#45665d;font-size:.73rem;font-weight:750;padding-top:.16rem;flex:none}
+.ww-first-trip-guide h3{margin:0 0 .3rem;font-size:1rem;line-height:1.35;font-weight:730}
+.ww-first-trip-guide li p{margin:0;color:#456258;font-size:.9rem;line-height:1.55}
+.ww-first-trip-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem 1rem;margin:0 0 .85rem}
+.ww-first-trip-actions a{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;color:#245c53;font-size:.9rem;font-weight:730;text-decoration:underline;text-underline-offset:.18em}
+.ww-first-trip-actions a:first-child{padding:.5rem .85rem;background:#246763;color:#fff;border-radius:999px;text-decoration:none}
+.ww-first-trip-actions a:first-child:hover{background:#184c49}
+@media(max-width:735px){.ww-first-trip-guide ol{grid-template-columns:minmax(0,1fr)}}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="WanderWhiz">
+  <rect width="64" height="64" rx="17" fill="#246760"/>
+  <circle cx="32" cy="32" r="19" fill="none" stroke="#fffef6" stroke-width="2"/>
+  <path d="M41 23l-6 13-12 5 6-13z" fill="#fffef6"/>
+  <circle cx="32" cy="32" r="2" fill="#246760"/>
+</svg>

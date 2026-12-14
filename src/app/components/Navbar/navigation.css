@@ -1,0 +1,57 @@
+:root {
+  --ww-focus-ink: #1b5a55;
+  --ww-focus-light: #fffdf6;
+}
+
+.ww-nav .ww-skip-link {
+  position: absolute;
+  inset: 12px auto auto 12px;
+  z-index: 2;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--ww-focus-ink);
+  color: var(--ww-focus-light);
+  font-weight: 700;
+  transform: translateY(-180%);
+}
+
+.ww-nav .ww-skip-link:focus {
+  transform: none;
+}
+
+.ww-nav .ww-nav-inner :is(a, button):focus-visible {
+  outline: 3px solid var(--ww-focus-ink);
+  outline-offset: 3px;
+}
+
+.ww-footer a:focus-visible {
+  outline: 3px solid var(--ww-focus-light);
+  outline-offset: 3px;
+}
+
+@media (max-width: 850px) {
+  .ww-nav .ww-menu {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 8px;
+  }
+
+  .ww-nav .ww-nav-links {
+    max-height: calc(100vh - 74px);
+    max-height: calc(100dvh - 74px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ww-nav .ww-nav-links a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .ww-nav .ww-nav-links a[aria-current='page'] {
+    background: #e1eee7;
+    color: var(--ww-focus-ink);
+    border-inline-start: 3px solid currentColor;
+  }
+}

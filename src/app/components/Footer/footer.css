@@ -1,0 +1,80 @@
+.ww-footer.ww-site-footer{
+ padding:32px clamp(16px,4vw,48px) 24px;
+ color:#e1eeeb;
+ font-size:14px;
+ line-height:1.5;
+}
+.ww-site-footer-main{
+ display:grid;
+ grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) minmax(0,1fr);
+ gap:20px 24px;
+}
+.ww-footer.ww-site-footer :is(p,strong,a,.ww-site-footer-about){font-size:inherit}
+.ww-footer.ww-site-footer strong{color:#fff;font-weight:700}
+.ww-footer.ww-site-footer p{margin:0;color:#bed2cd}
+.ww-footer.ww-site-footer .ww-site-footer-brand p{margin-top:6px;max-width:30ch}
+.ww-footer.ww-site-footer nav{display:grid;align-content:start;gap:2px}
+.ww-footer.ww-site-footer nav strong{margin-bottom:3px}
+.ww-footer.ww-site-footer :is(a,.ww-site-footer-about){
+ display:inline-flex;align-items:center;justify-self:start;min-height:32px;
+ color:#e1eeeb;text-decoration:underline;text-underline-offset:3px;
+ text-decoration-color:#e1eeeb85;overflow-wrap:anywhere;
+}
+.ww-footer.ww-site-footer :is(a,.ww-site-footer-about):hover{color:white;text-decoration-color:currentColor}
+.ww-footer.ww-site-footer :is(a,.ww-site-footer-about):focus-visible{outline:2px solid #f5d19b;outline-offset:3px;border-radius:2px}
+.ww-site-footer-meta{
+ display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;
+ margin-top:20px;padding-top:12px;border-top:1px solid #ffffff30;
+}
+.ww-site-footer-credits{display:flex;align-items:center;flex-wrap:wrap;gap:0 14px}
+.ww-site-footer-version{
+ margin-inline-start:auto;padding:2px 9px;border:1px solid #ffffff45;border-radius:999px;
+ color:#e1eeeb;font-size:.875rem;white-space:nowrap;
+}
+@media(max-width:760px){
+ .ww-footer.ww-site-footer{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:640px){
+ .ww-footer.ww-site-footer{padding-top:24px}
+ .ww-site-footer-main{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+ .ww-site-footer-brand{grid-column:1/-1}
+ .ww-site-footer nav :is(a,.ww-site-footer-about){min-height:44px}
+ .ww-site-footer-meta{margin-top:14px}
+ .ww-site-footer-credits{flex-basis:100%;order:1}
+}
+@media(max-width:360px){
+ .ww-site-footer-version{margin-inline-start:0}
+}
+
+.ww-footer.ww-site-footer .ww-site-footer-about{
+ appearance:none;background:none;border:0;padding:0;cursor:pointer;text-align:left;
+ font-family:inherit;font-weight:inherit;line-height:inherit;
+}
+.ww-about-dialog{
+ box-sizing:border-box;width:min(430px,calc(100% - 32px));max-width:none;
+ max-height:calc(100% - 32px);max-height:calc(100dvh - 32px);margin:auto;padding:0;
+ color:var(--ww-ink);background:#fbfaf5;border:1px solid var(--ww-line);
+ border-radius:20px;box-shadow:0 24px 64px #0c292957;
+ font:inherit;line-height:1.55;
+}
+.ww-about-dialog::backdrop{background:#14343682}
+.ww-about-inner{position:relative;padding:clamp(18px,5vw,28px)}
+.ww-about-kicker{display:block;color:var(--ww-teal);font-size:.875rem;font-weight:750;letter-spacing:.02em}
+.ww-about-inner h2{margin:5px 44px 12px 0;color:var(--ww-dark);font-size:clamp(1.25rem,5vw,1.5rem);font-weight:750;line-height:1.25}
+.ww-about-inner p{margin:0 0 10px;color:var(--ww-ink);font-size:.9375rem}
+.ww-about-close{
+ position:absolute;right:12px;top:12px;display:grid;place-items:center;
+ width:44px;height:44px;padding:0;border:1px solid var(--ww-line);border-radius:999px;
+ color:var(--ww-dark);background:transparent;cursor:pointer;font-size:1.4rem;
+}
+.ww-about-case-study{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;
+ margin-top:16px;padding:11px;border:1px solid #cbded2;border-radius:12px;
+ background:#e9f2ea;color:var(--ww-dark);text-decoration:none;
+}
+.ww-about-case-study>span:nth-child(2){display:grid;min-width:0;overflow-wrap:anywhere}
+.ww-about-case-study strong{font-weight:750;text-decoration:underline;text-underline-offset:3px}
+.ww-about-case-study span span{font-size:.875rem}
+.ww-about-rz{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--ww-teal);color:white;font-size:.8125rem;font-weight:750}
+.ww-about-case-study:hover,.ww-about-close:hover{background:#dfeee3}
+.ww-about-dialog :is(a,button):focus-visible{outline:3px solid var(--ww-teal);outline-offset:2px}

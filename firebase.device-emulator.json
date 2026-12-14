@@ -1,0 +1,9 @@
+{
+  "firestore": {"rules": "trip-sync.firestore.rules"},
+  "emulators": {
+    "auth": {"host": "127.0.0.1", "port": 9499},
+    "firestore": {"host": "127.0.0.1", "port": 9480},
+    "ui": {"enabled": false},
+    "singleProjectMode": true
+  }
+}

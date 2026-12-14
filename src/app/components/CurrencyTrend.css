@@ -1,0 +1,15 @@
+.ww-currency-trend{margin:16px 0;color:var(--ww-ink);min-width:0}
+.ww-trend-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ww-trend-head h2{margin:4px 0 9px;font-size:clamp(19px,4vw,24px)}
+.ww-trend-pair{color:#235951;background:#e5f1e9;border-radius:999px;padding:5px 11px;font-weight:700;font-size:.85rem}
+.ww-trend-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin:10px 0}
+.ww-trend-metrics div{padding:10px 12px;border:1px solid var(--ww-line);border-radius:12px;background:#f5f8f2;min-width:0}
+.ww-trend-metrics dt{font-size:.77rem;color:var(--ww-muted)}
+.ww-trend-metrics dd{margin:4px 0 0;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ww-trend-summary,.ww-trend-source,.ww-trend-dates{font-size:.82rem;color:var(--ww-muted);line-height:1.55;margin-top:9px}
+.ww-trend-chart{display:block;width:100%;max-width:632px;margin:14px auto 7px;font-size:9px;fill:#3a5953}
+.ww-trend-grid{stroke:#d9e5dc}.ww-trend-line{stroke:#276a65;stroke-width:2;stroke-linecap:round}.ww-trend-point{fill:#276a65;stroke:white;stroke-width:1.2}
+.ww-trend-dates summary{width:fit-content;cursor:pointer;text-decoration:underline;font-weight:650}
+.ww-trend-dates table{margin-top:7px;width:100%;text-align:left;font-variant-numeric:tabular-nums}
+.ww-trend-dates th,.ww-trend-dates td{padding:4px;border-bottom:1px solid var(--ww-line)}
+.ww-trend-source a{text-decoration:underline}

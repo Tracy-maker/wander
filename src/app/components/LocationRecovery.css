@@ -1,0 +1,13 @@
+.ww-page .ww-location-recovery{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:16px;padding:clamp(14px,3vw,24px);color:var(--ww-dark,#163735);background:linear-gradient(135deg,#f2f7f0,#fffaf0);border:1px solid #c8ded2;border-radius:18px;text-align:left}
+.ww-location-recovery-icon{display:grid;place-items:center;background:#e0ede4;color:#235d55;border-radius:13px;width:42px;height:42px;font-size:21px}
+.ww-location-recovery-tag{display:block;color:#315f56;font-size:11px;font-weight:750;letter-spacing:.12em}
+.ww-page .ww-location-recovery h3{font-size:clamp(17px,2vw,21px);line-height:1.2;color:#173d3a;margin:4px 0 6px;font-weight:750}
+.ww-page .ww-location-recovery p{font-size:14px;line-height:1.55;color:#395652;margin:0}
+.ww-location-recovery-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+.ww-page .ww-location-recovery-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 12px;font-size:14px;font-weight:700;border:1px solid #2d6058;border-radius:10px;background:#285e55;color:white;text-align:center}
+.ww-page .ww-location-recovery-actions .ww-location-recovery-manual{background:white;color:#204c44;border-color:#92b3a7}
+.ww-location-recovery details{margin-top:12px;color:#315b52;font-size:13px}
+.ww-location-recovery summary{cursor:pointer;width:fit-content;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.ww-page .ww-location-recovery details p{margin-top:7px;max-width:54ch}
+.ww-weather .ww-location-recovery,.ww-currency .ww-location-recovery{margin-top:14px}
+@media(max-width:380px){.ww-page .ww-location-recovery{gap:10px}.ww-location-recovery-icon{width:34px;height:34px}}

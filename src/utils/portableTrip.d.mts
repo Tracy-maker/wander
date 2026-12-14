@@ -1,0 +1,1 @@
+export {toPortableTrip} from './portableTrip';

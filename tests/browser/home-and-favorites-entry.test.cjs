@@ -1,0 +1,218 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Tests must run against a local server.');
+const tripKey='wander.pip.itineraries.v1',favoritesKey='wanderwhiz.trip.v1';
+async function openLocal(t,viewport){
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport});
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!==new URL(base).origin)return route.abort();
+  if(url.pathname==='/api/trip-location')return route.fulfill({json:{currency:'AUD'}});
+  return route.continue();
+ });
+ page.setDefaultTimeout(8000);
+ return page;
+}
+
+test('home keeps just its two cover links and original line, without exposing saved trip names',async t=>{
+ const page=await openLocal(t,{width:320,height:790});
+ const hero=page.locator('.ww-home-hero');
+ await page.goto(base);
+ const checkHero=async()=>{
+  assert.deepEqual(await hero.getByRole('link').allTextContents(),['Start Exploring →','Quick Start']);
+  assert.equal(await hero.getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');
+  assert.equal(await hero.getByRole('link',{name:'Quick Start',exact:true}).getAttribute('href'),'/help');
+  await hero.getByText('A slow morning, a side street, a view worth the detour. See where your curiosity takes you.',{exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ };
+ await checkHero();
+ await page.evaluate(key=>{
+  localStorage.setItem(key,JSON.stringify([{id:'saved-test',name:'Private sample name',destination:'Kyoto',startDate:'2026-12-27',source:'manual',currency:'JPY',budget:0,days:[{id:'day-1',items:[]}]}]));
+  window.dispatchEvent(new Event('wander:itineraries-changed'));
+ },tripKey);
+ await page.reload();
+ await checkHero();
+ assert.equal(await hero.getByText('Private sample name',{exact:true}).count(),0);
+ const returning=page.locator('.ww-home-trip').getByRole('link',{name:'Open My Trip',exact:true});
+ assert.equal(await returning.getAttribute('href'),'/trip#trip-plans');
+ assert.equal(await page.getByText('Private sample name',{exact:true}).count(),0);
+ const guide=hero.getByRole('link',{name:'Quick Start',exact:true});
+ await guide.focus();await page.keyboard.press('Enter');
+ await page.waitForURL('**/help');
+});
+
+test('Plan from Favorites stays in the chosen city and country and only adds places explicitly reviewed',async t=>{
+ const page=await openLocal(t,{width:390,height:844});
+ await page.addInitScript(key=>{
+  if(localStorage.getItem(key))return;
+  localStorage.setItem(key,JSON.stringify({currency:'AUD',currencyManual:true,saved:[
+   {id:'canada',name:'Riverwalk Ontario',kind:'attraction',city:{name:'Riverside',country:'CA'},latitude:43.61,longitude:-79.38},
+   {id:'us',name:'Riverwalk California',kind:'attraction',city:{name:'Riverside',country:'US'},latitude:33.98,longitude:-117.37},
+   {id:'pinless',name:'Ontario café without pin',kind:'food',city:{name:'Riverside',country:'CA'}},
+   {id:'event',name:'Ontario concert on one date',kind:'event',city:{name:'Riverside',country:'CA'},latitude:43.62,longitude:-79.39,start:'2030-02-03',listedDates:['2030-02-03']},
+   {id:'other',name:'Older item with no city',kind:'attraction'},
+   {id:'known',name:'Quiet Kyoto Garden',kind:'attraction',city:{name:'Kyoto',country:'JP'},latitude:35.02,longitude:135.77},
+   {id:'wrong-pin',name:'Wrongly labelled Kyoto pin',kind:'attraction',city:{name:'Kyoto',country:'JP'},latitude:34.69,longitude:135.50}
+  ]}));
+ },favoritesKey);
+ await page.goto(base+'/trip#trip-favorites');
+ const favorites=page.getByRole('region',{name:'Saved places',exact:true});
+ const canada=favorites.getByRole('region',{name:'Canada',exact:true});
+ const canadaLink=canada.getByRole('link',{name:'Plan from Favorites in Riverside, Canada',exact:true});
+ assert.equal(await canadaLink.count(),1);
+ assert.equal(await favorites.getByRole('region',{name:'United States',exact:true}).getByRole('link',{name:'Plan from Favorites in Riverside, United States',exact:true}).count(),1);
+ assert.equal(await favorites.getByRole('region',{name:'Other cities',exact:true}).getByRole('link',{name:/Plan from Favorites/}).count(),0);
+ await canadaLink.focus();await page.keyboard.press('Enter');
+ await page.waitForURL('**/trip#trip-starter');
+ const form=page.getByRole('form',{name:'Create a starter itinerary'});
+ const destination=form.getByLabel('Destination',{exact:true});
+ assert.equal(await destination.inputValue(),'Riverside, Canada');
+ const day=form.getByRole('combobox',{name:'Day for Riverwalk Ontario',exact:true});
+ assert.equal(await day.inputValue(),'');
+ assert.equal(await form.getByRole('combobox',{name:/California|café|concert/}).count(),0);
+ await form.getByRole('link',{name:'Cancel',exact:true}).click();
+ await page.waitForURL('**/trip#trip-favorites');
+ assert.equal(await favorites.evaluate(el=>el===document.activeElement),true);
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
+ const kyotoLink=favorites.getByRole('link',{name:'Plan from Favorites in Kyoto, Japan',exact:true});
+ await kyotoLink.click();
+ assert.equal(await destination.inputValue(),'Kyoto, Japan');
+ assert.equal(await form.getByRole('combobox',{name:'Day for Wrongly labelled Kyoto pin',exact:true}).count(),0);
+ await form.getByRole('link',{name:'Cancel',exact:true}).click();
+ await canadaLink.click();
+ await day.selectOption('1');
+ await form.getByRole('button',{name:'Review trip',exact:true}).click();
+ await page.getByText(/Day 1 · .*Riverwalk Ontario/).waitFor();
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
+ await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await page.waitForURL('**/trip/pip/*');
+ const plan=await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],tripKey);
+ assert.equal(plan.destination,'Riverside, Canada');
+ assert.equal(plan.currency,'CAD');
+ assert.deepEqual(plan.days.map(day=>day.items.map(item=>item.place?.id)),[['canada'],[]]);
+ assert.equal((await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).saved,favoritesKey)).length,7);
+});
+
+test('optional route suggestion orders only the selected favorites and only within their chosen day',async t=>{
+ const page=await openLocal(t,{width:1280,height:900});
+ await page.addInitScript(key=>{
+  if(localStorage.getItem(key))return;
+  const saved=[['first','A Garden',43.61,-79.38],['far','B Museum',43.67,-79.37],
+   ['near','C Gallery',43.612,-79.382],['other-day','D Park',43.62,-79.37],['not-chosen','E Cafe',43.611,-79.38]]
+   .map(([id,name,latitude,longitude])=>({id,name,latitude,longitude,kind:'attraction',city:{name:'Riverside',country:'CA'}}));
+  localStorage.setItem(key,JSON.stringify({currency:'AUD',currencyManual:true,saved}));
+ },favoritesKey);
+ await page.goto(base+'/trip#trip-favorites');
+ await page.getByRole('link',{name:'Plan from Favorites in Riverside, Canada',exact:true}).click();
+ const form=page.getByRole('form',{name:'Create a starter itinerary'});
+ for(const name of ['A Garden','B Museum','C Gallery'])await form.getByRole('combobox',{name:'Day for '+name,exact:true}).selectOption('1');
+ await form.getByRole('combobox',{name:'Day for D Park',exact:true}).selectOption('2');
+ await form.getByRole('button',{name:'Review trip',exact:true}).click();
+ await page.getByText(/Day 1 · .*A Garden, B Museum, C Gallery/).waitFor();
+ await page.getByRole('button',{name:'Suggest a closer stop order'}).click();
+ await page.getByText(/Day 1 · .*A Garden, C Gallery, B Museum/).waitFor();
+ await page.getByText(/Day 2 · .*D Park/).waitFor();
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
+ await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await page.waitForURL('**/trip/pip/*');
+ const plan=await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],tripKey);
+ assert.deepEqual(plan.days.map(day=>day.items.map(item=>item.place.id)),[['first','near','far'],['other-day']]);
+});
+
+test('suggested days group only explicitly picked Favorites and honor a fixed day',async t=>{
+ const page=await openLocal(t,{width:390,height:844});
+ await page.addInitScript(key=>{
+  const saved=[['a','A Garden',43.61],['b','B Park',43.62],['c','C Museum',43.65],['d','D Quiet Place',43.63]]
+   .map(([id,name,latitude])=>({id,name,latitude,longitude:-79.38,kind:'attraction',city:{name:'Riverside',country:'CA'}}));
+  localStorage.setItem(key,JSON.stringify({currency:'CAD',currencyManual:true,saved}));
+ },favoritesKey);
+ await page.goto(base+'/trip#trip-favorites');
+ await page.getByRole('link',{name:'Plan from Favorites in Riverside, Canada',exact:true}).click();
+ const form=page.getByRole('form',{name:'Create a starter itinerary'});
+ await form.getByRole('combobox',{name:'Day for A Garden'}).selectOption('auto');
+ await form.getByRole('combobox',{name:'Day for B Park'}).selectOption('auto');
+ await form.getByRole('combobox',{name:'Day for C Museum'}).selectOption('2');
+ await form.getByRole('button',{name:'Review trip',exact:true}).click();
+ const review=page.getByRole('region',{name:'Review your trip'});
+ await review.getByText(/Day 1 · .*A Garden, B Park/).waitFor();
+ await review.getByText(/Day 2 · .*C Museum/).waitFor();
+ assert.equal(await review.getByText(/D Quiet Place/).count(),0);
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
+});
+
+for(const width of [390,1440])test('home requests one small hero image at viewport '+width,async t=>{
+ const page=await openLocal(t,{width,height:880});
+ const isHeroAsset=url=>/\/Home(?:\.[\da-f]+)?\.(?:jpe?g|webp)(?:\?|$)/i.test(url);
+ const requests=[];
+ page.on('request',request=>{if(isHeroAsset(request.url()))requests.push(request.url());});
+ const responsePromise=page.waitForResponse(response=>isHeroAsset(response.url()));
+ await page.goto(base,{waitUntil:'load'});
+ const hero=page.locator('.ww-home-hero');
+ const art=hero.locator('img.ww-home-hero-art');
+ const response=await responsePromise;
+ assert.ok(response.ok(),'homepage hero was served successfully');
+ assert.match(response.url(),/\.webp(?:\?|$)/);
+ await art.evaluate(image=>image.decode());
+ assert.ok(await art.evaluate(image=>image.complete&&image.naturalWidth>0),'homepage hero actually decoded');
+ assert.equal(requests.length,1);
+ const bytes=(await response.body()).length;
+ assert.ok(bytes>0&&bytes<350000,'homepage hero fits the asset budget');
+ assert.equal(await hero.getByRole('link').count(),2);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+for(const width of [390,1280])test('My Trip is the main home feature and Quick Start explains the workflow at '+width,async t=>{
+ const page=await openLocal(t,{width,height:900});
+ await page.goto(base);
+ const hero=page.locator('.ww-home-hero'),feature=page.getByRole('region',{name:'See what fits in a day.'});
+ assert.equal(await hero.getByRole('link').count(),2);
+ assert.equal(await hero.getByText('My Trip',{exact:true}).count(),0);
+ assert.equal(await hero.evaluate(el=>el.nextElementSibling?.className),'ww-home-trip');
+ const steps=feature.getByRole('listitem');
+ assert.equal(await steps.count(),3);
+ await steps.nth(0).getByText(/Save places/).waitFor();
+ await steps.nth(1).getByText(/Plan each day/).waitFor();
+ await steps.nth(2).getByText(/Track your trip/).waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await feature.getByRole('link',{name:'See the sample plan',exact:true}).click();
+ await page.waitForURL('**/trip/pip/preview');
+ await page.getByText(/Sample data only. Edits are not saved./).waitFor();
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
+ await page.goBack();
+ await feature.getByRole('link',{name:'Plan your first day',exact:true}).click();
+ await page.waitForURL('**/trip#trip-starter');
+ await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
+ await page.getByRole('heading',{name:'My Trip',exact:true}).waitFor();
+ await page.goBack();
+ await hero.getByRole('link',{name:'Quick Start',exact:true}).click();
+ const guide=page.getByRole('region',{name:'How it works'});
+ await guide.getByRole('heading',{name:'Plan each day'}).waitFor();
+ assert.equal(await guide.getByRole('listitem').count(),3);
+ const guideBox=await guide.boundingBox(),trailBox=await page.getByRole('region',{name:'The island trail',exact:true}).boundingBox();
+ assert.ok(guideBox.y+guideBox.height<=trailBox.y);
+ const sample=await guide.getByRole('link',{name:'Open the Dalian example',exact:true}).getAttribute('href');
+ assert.equal(sample,'/trip/pip/preview');
+ const exploreFirst=guide.getByRole('link',{name:'Start with Explore',exact:true});
+ assert.equal(await guide.getByRole('link').first().textContent(),'Start with Explore →');
+ await exploreFirst.click();
+ await page.waitForURL('**/attractions');
+ await page.goBack();
+ await guide.getByRole('link',{name:'Make a trip instead',exact:true}).click();
+ await page.waitForURL('**/trip#trip-starter');
+ await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
+});
+
+test('home tool icons use five distinct Quick Start-inspired backgrounds without changing cover navigation',async t=>{
+ const page=await openLocal(t,{width:390,height:844});
+ await page.goto(base);
+ const icons=page.locator('.ww-feature-strip .ww-feature-icon');
+ const styles=await icons.evaluateAll(nodes=>nodes.map(node=>[getComputedStyle(node).backgroundColor,node.querySelector('svg')?.outerHTML]));
+ assert.equal(styles.length,5);
+ assert.equal(new Set(styles.map(s=>s[0])).size,5);
+ assert.equal(new Set(styles.map(s=>s[1])).size,5);
+ assert.equal(await page.locator('.ww-home-hero').getByRole('link').count(),2);
+});
