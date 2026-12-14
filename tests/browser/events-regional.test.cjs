@@ -48,6 +48,14 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  await agenda.getByText('No verified listings for today.').waitFor();
  assert.match(await agenda.getByRole('link',{name:/Visit Singapore events/}).getAttribute('href'),/visitsingapore\.com/);
  assert.equal(await agenda.getByRole('link',{name:/Catch.sg/}).getAttribute('href'),'https://www.catch.sg/');
+ const resources=agenda.getByRole('navigation',{name:'More Singapore events'});
+ await resources.getByRole('heading',{name:'Explore local calendars',exact:true}).waitFor();
+ assert.equal(await resources.getByRole('link',{name:'CC BY 4.0',exact:true}).count(),0);
+ const credits=agenda.locator('.ww-agenda-source-notes');
+ await credits.getByText('Listing sources',{exact:true}).waitFor();
+ assert.match(await credits.getByRole('link',{name:'CC BY 4.0',exact:true}).getAttribute('href'),/creativecommons.org/);
+ assert.ok((await credits.boundingBox()).y>(await resources.boundingBox()).y);
+
  assert.equal(await page.getByLabel('Nearby city',{exact:true}).count(),0);
  await page.reload();
  await page.getByRole('heading',{name:'Singapore · December 2026'}).waitFor();
@@ -60,6 +68,7 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  assert.ok(layout.findIndex(text=>text.includes('No verified listings'))<layout.findIndex(text=>text.includes('Other things to do')));
  assert.equal(await agenda.getByRole('heading',{name:'Next listed dates'}).count(),0);
  assert.equal(await sights.getByRole('listitem').count(),3);
+ assert.ok(await sights.locator('ul').evaluate(el=>parseFloat(getComputedStyle(el).rowGap)>=9));
  assert.equal(await sights.locator('img').count(),0);
  assert.equal(await sights.getByText('Unrelated city sight').count(),0);
  const pages=sights.getByRole('navigation',{name:'Attraction pages'});

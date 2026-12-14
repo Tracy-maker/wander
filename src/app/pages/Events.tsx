@@ -28,8 +28,9 @@ const isKualaLumpurCity=(city: EventCity | null)=>city?.country==='MY'&&city.zon
 function AgendaDiscoveryLinks({city,links}: {city:EventCity;links:AgendaLink[]}){
  const name=city.name.split(',')[0];
  return <nav className="ww-agenda-discovery-links" aria-label={'More '+name+' events'}>
+   <h4>Explore local calendars</h4>
    {links.map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">
-    {source.label} <span aria-hidden="true">↗</span>
+    <span>{source.label}</span><span aria-hidden="true">↗</span>
    </a>)}
   </nav>;
 }
@@ -170,6 +171,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
   isTokyo?{label:'Official Tokyo calendar',url:'https://www.gotokyo.org/en/calendar/index.html'}:
   {label:'Explore more '+city.name+' events',url:eventSearchUrl(city,first,last)};
  const localCalendar=linkedLocalCalendar(city);
+ const localCredits=agendaEventCredits.filter(credit=>state.events.some(event=>event.source===credit.name));
  const showLocalLinks=!state.loading&&(state.error||!daily.length||regional||state.limitedScope&&Boolean(localCalendar));
  const links=singapore?singaporeAgendaSources:kualaLumpur?kualaLumpurAgendaSources:localCalendar?[localCalendar]:[guide];
  const dayCountLabel=(count:number)=>state.loading?'listings loading':state.error?'listings unavailable':incomplete&&!count?'coverage incomplete':count+(incomplete?' known':' listed')+' events';
@@ -232,8 +234,13 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="We couldn’t check the event sources." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'} message="Other sources may have more events."/>:
      <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
     {emptyDay&&<AgendaAttractions city={city}/>}
-    {agendaEventCredits.filter(credit=>state.events.some(event=>event.source===credit.name)).map(credit=><p key={credit.name} className="ww-small ww-agenda-local-attribution">Events by <a href={credit.source} target="_blank" rel="noreferrer">{credit.name}</a>{credit.license&&<> · <a href={credit.license} target="_blank" rel="noreferrer">CC BY 4.0</a></>}</p>)}
-    {showLocalLinks&&<AgendaDiscoveryLinks city={city} links={links}/>}
+    {(showLocalLinks||localCredits.length>0)&&<div className="ww-agenda-resources">
+     {showLocalLinks&&<AgendaDiscoveryLinks city={city} links={links}/>}
+     {localCredits.length>0&&<div className="ww-agenda-source-notes" aria-label="Local listing credits">
+      <strong>Listing sources</strong>
+      {localCredits.map(credit=><p key={credit.name} className="ww-small ww-agenda-local-attribution"><a href={credit.source} target="_blank" rel="noreferrer">{credit.name}</a>{credit.license&&<> <span aria-hidden="true">·</span> <a href={credit.license} target="_blank" rel="noreferrer">CC BY 4.0</a></>}</p>)}
+     </div>}
+    </div>}
    </div>
    </div>
    <NearbyCityGuide primary={city}/>
