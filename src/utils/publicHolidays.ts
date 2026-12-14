@@ -1,5 +1,6 @@
 import {australianHolidays} from './holidays/australia.ts';
 import {indonesianHolidays} from './holidays/indonesia.ts';
+import {verifiedSnapshotHolidays} from './holidays/verifiedSnapshots.ts';
 import {worldHolidays} from './holidays/world.ts';
 import type {Holiday,HolidayCity,HolidayKind} from './holidays/types.ts';
 
@@ -11,7 +12,7 @@ export function publicHolidays(city:HolidayCity,from:string,to:string):Holiday[]
  const seen=new Set<string>(),result:Holiday[]=[];
  for(const year of ['2026','2027'] as const){
   if(year<from.slice(0,4)||year>to.slice(0,4))continue;
-  const rows=city.country==='AU'?australianHolidays(city,year):city.country==='ID'?indonesianHolidays(year):worldHolidays(city,year);
+  const rows=city.country==='AU'?australianHolidays(city,year):city.country==='ID'?indonesianHolidays(year):verifiedSnapshotHolidays(city,year)??worldHolidays(city,year);
   for(const row of rows){
    const id=row.day+'|'+row.name;
    if(!isDate(row.day)||row.day<from||row.day>to||seen.has(id))continue;

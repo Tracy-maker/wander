@@ -124,6 +124,8 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const month=selected.slice(0,7),cells=monthCells(month),days=cells.filter((day): day is string => day !== null);
  const first=days[0],last=days.at(-1)!,pageSize=3;
  const monthHolidays=useMemo(()=>publicHolidays(city,first,last),[city,first,last]);
+ const holidayYear=month.slice(0,4);
+ const yearHasHolidayData=useMemo(()=>publicHolidays(city,holidayYear+'-01-01',holidayYear+'-12-31').length>0,[city,holidayYear]);
  const holidaysByDay=new Map<string,typeof monthHolidays>();
  for(const holiday of monthHolidays){
   const existing=holidaysByDay.get(holiday.day)??[];
@@ -214,7 +216,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     })}</div>
     <p className="ww-holiday-legend">
      {monthHolidays.length>0&&<span className="ww-holiday-dot" aria-hidden="true"/>}
-     <span>{monthHolidays.length>0&&<>Holidays &amp; observances. </>}Unmarked dates may still be holidays.</span>
+     <span>{yearHasHolidayData?<>{monthHolidays.length>0&&<>Holidays &amp; observances. </>}Unmarked dates may still be holidays.</>:'Holiday dates are not verified for this location and year.'}</span>
     </p>
     <button type="button" className="ww-secondary ww-mobile-agenda-jump" aria-controls={agendaId} onClick={jumpToAgenda}>View selected day’s events <span aria-hidden="true">↓</span></button>
     </div>
@@ -383,3 +385,4 @@ export default function Events(){
   <p className="ww-small mt-4">Event dates and prices can change. Check the organizer’s website before heading out.</p>
  </div></main>;
 }
+

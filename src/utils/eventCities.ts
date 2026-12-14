@@ -20,6 +20,7 @@ export interface GuidePlace {
 type NearbyPoint = {lat: number; lng: number};
 type SearchResult = {name?: string; admin1?: string; country?: string; latitude?: number; longitude?: number; timezone?: string; country_code?: string};
 const extraCityRows: [string,string,number,number][]=[
+ ['Thimphu','Asia/Thimphu',27.4728,89.6393],
  ['Yokohama','Asia/Tokyo',35.4437,139.6380],['Kamakura','Asia/Tokyo',35.3192,139.5467],['Osaka','Asia/Tokyo',34.6937,135.5023],['Kyoto','Asia/Tokyo',35.0116,135.7681],['Nara','Asia/Tokyo',34.6851,135.8048],['Kobe','Asia/Tokyo',34.6901,135.1956],['Nagoya','Asia/Tokyo',35.1815,136.9066],['Fukuoka','Asia/Tokyo',33.5904,130.4017],['Sapporo','Asia/Tokyo',43.0618,141.3545],
  ['Geelong','Australia/Melbourne',-38.1499,144.3617],['Bendigo','Australia/Melbourne',-36.757,144.279],['Torquay','Australia/Melbourne',-38.333,144.322],['Daylesford','Australia/Melbourne',-37.341,144.142],['Mornington','Australia/Melbourne',-38.217,145.038],['Healesville','Australia/Melbourne',-37.654,145.514],['Castlemaine','Australia/Melbourne',-37.065,144.218],['Ballarat','Australia/Melbourne',-37.5622,143.8503],['Wollongong','Australia/Sydney',-34.4278,150.8931],['Newcastle','Australia/Sydney',-32.9283,151.7817],['Brisbane','Australia/Brisbane',-27.4698,153.0251],['Gold Coast','Australia/Brisbane',-28.0167,153.4000],['Perth','Australia/Perth',-31.9523,115.8613],['Fremantle','Australia/Perth',-32.0569,115.7439],['Adelaide','Australia/Adelaide',-34.9285,138.6007],['Hobart','Australia/Hobart',-42.8821,147.3272],['Darwin','Australia/Darwin',-12.4634,130.8456],['Canberra','Australia/Sydney',-35.2809,149.1300],
  ['Berlin','Europe/Berlin',52.5200,13.4050],['Potsdam','Europe/Berlin',52.3906,13.0645],['Munich','Europe/Berlin',48.1351,11.5820],['Hamburg','Europe/Berlin',53.5511,9.9937],['Rome','Europe/Rome',41.9028,12.4964],['Tivoli','Europe/Rome',41.9609,12.7988],['Florence','Europe/Rome',43.7696,11.2558],['Milan','Europe/Rome',45.4642,9.1900],['Monza','Europe/Rome',45.5845,9.2744],['Venice','Europe/Rome',45.4408,12.3155],['Oxford','Europe/London',51.752, -1.2577],['Windsor','Europe/London',51.4816,-.6130],['Versailles','Europe/Paris',48.8049,2.1204],['Jersey City','America/New_York',40.7178,-74.0431],['Boston','America/New_York',42.3601,-71.0589],['Washington DC','America/New_York',38.9072,-77.0369],['San Francisco','America/Los_Angeles',37.7749,-122.4194],['Oakland','America/Los_Angeles',37.8044,-122.2712],['Long Beach','America/Los_Angeles',33.7701,-118.1937],['Chicago','America/Chicago',41.8781,-87.6298],['Evanston','America/Chicago',42.0451,-87.6877],['Seattle','America/Los_Angeles',47.6062,-122.3321],['Bellevue','America/Los_Angeles',47.6101,-122.2015],['Toronto','America/Toronto',43.6532,-79.3832],['Vancouver','America/Vancouver',49.2827,-123.1207],['Shenzhen','Asia/Shanghai',22.5431,114.0579],['Guangzhou','Asia/Shanghai',23.1291,113.2644],['Hangzhou','Asia/Shanghai',30.2741,120.1551],['Suzhou','Asia/Shanghai',31.2989,120.5853],['Beijing','Asia/Shanghai',39.9042,116.4074],['Tianjin','Asia/Shanghai',39.3434,117.3616],['Dalian','Asia/Shanghai',38.914,121.6147],['Seoul','Asia/Seoul',37.5665,126.978],['Incheon','Asia/Seoul',37.4563,126.7052],['Busan','Asia/Seoul',35.1028,129.0403],['Wellington','Pacific/Auckland',-41.2866,174.7756],
@@ -37,6 +38,7 @@ export const EVENT_STORAGE='wanderwhiz.event.destination.v1';
 // Country metadata for the built-in catalog only. Explicit geocoder country codes
 // take precedence, particularly for territories that use somebody else's time zone.
 const catalogZoneCountry:Record<string,string>={
+ 'Asia/Thimphu':'BT',
  'Asia/Tokyo':'JP','Europe/Berlin':'DE','Europe/Rome':'IT','Europe/London':'GB','Europe/Paris':'FR','Europe/Moscow':'RU','Europe/Madrid':'ES',
  'Asia/Hong_Kong':'HK','Asia/Bangkok':'TH','America/Mexico_City':'MX','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
  'Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Dubai':'AE','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Africa/Nairobi':'KE','Africa/Lagos':'NG','America/Sao_Paulo':'BR',
@@ -63,6 +65,7 @@ export async function searchEventCities(query: string,signal: AbortSignal | unde
  const typed=query.trim();
  const raw=typed.replace(/^香港(?=,|$)/u,'Hong Kong').replace(/^Nukualofa(?=,|$)/i,"Nuku'alofa").replace(/^Bangalore(?=,|$)/i,'Bengaluru')
   .replace(/^(?:Pusan|부산(?:광역시)?|釜山)(?=,|$)/iu,'Busan')
+  .replace(/^(?:廷布|ཐིམ་ཕུག)(?=,|$)/u,'Thimphu')
   .replace(/^(?:Moskva|Москва|莫斯科)(?=,|$)/iu,'Moscow')
   .replace(/^(?:St[.]? Petersburg|Санкт-Петербург|Санкт‑Петербург|圣彼得堡|聖彼得堡)(?=,|$)/iu,'Saint Petersburg');
  const key=(s:string)=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
