@@ -4,7 +4,7 @@ import type {WeatherForecast} from '../../utils/weatherData.mjs';
 import './trip-weather-view.css';
 
 type Props={title:string;dateLabel:string;tripReturn:string|null;canReplan:boolean;pending:boolean;failed:boolean;
- tripDay:WeatherForecast['days'][number]|undefined;hasForecast:boolean};
+ tripDay:NonNullable<WeatherForecast['days']>[number]|undefined;hasForecast:boolean};
 const value=(n:number|null|undefined,suffix:string)=>n==null?'—':Math.round(n)+suffix;
 export default function TripDayWeather({title,dateLabel,tripReturn,canReplan,pending,failed,tripDay,hasForecast}:Props){
  const condition=describeWeather(tripDay?.code);

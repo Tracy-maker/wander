@@ -68,7 +68,7 @@ test('Pip keeps a self-reported city for nearby follow-ups and shares its city l
   await chat.getByRole('link',{name:/Find events/}).click();
   await page.waitForURL(url=>url.pathname==='/events'&&url.searchParams.get('destination')==='Singapore');
   const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
-  await calendar.getByRole('heading',{name:/^Singapore ·/}).waitFor();
+  await calendar.getByRole('heading',{name:/^Singapore, Singapore ·/}).waitFor();
   await calendar.getByText(/No verified listings for today/).waitFor();
   assert.deepEqual([...new Set(eventCities)],['Singapore']);
   assert.equal(await calendar.getByRole('complementary',{name:'NEARBY CITY attractions'}).count(),0);

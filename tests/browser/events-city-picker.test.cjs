@@ -52,7 +52,7 @@ for(const width of [320,1280]){
   await picker(page).press('Enter');
   const setTokyo=results(page).filter({hasText:'Tokyo'}).getByRole('button',{name:'Set travel city',exact:true});
   if(narrow)await setTokyo.tap();else{await setTokyo.focus();await page.keyboard.press('Enter');}
-  const title=calendar(page).getByRole('heading',{name:/^Tokyo ·/});
+  const title=calendar(page).getByRole('heading',{name:/^Tokyo, Japan ·/});
   await title.waitFor();
   assert.equal(await title.evaluate(el=>el===document.activeElement),true);
   await page.keyboard.press('Tab');
@@ -62,7 +62,7 @@ for(const width of [320,1280]){
   assert.equal(await results(page).getByRole('button',{name:'Add favorite city'}).count(),0);
   const selectParis=results(page).filter({hasText:'Paris'}).getByRole('button',{name:'Set travel city',exact:true});
   if(narrow)await selectParis.tap();else{await selectParis.focus();await page.keyboard.press('Enter');}
-  const parisHeading=calendar(page).getByRole('heading',{name:/^Paris ·/});
+  const parisHeading=calendar(page).getByRole('heading',{name:/^Paris, France ·/});
   await parisHeading.waitFor();
   assert.equal(await parisHeading.evaluate(el=>el===document.activeElement),true);
   assert.equal(await title.count(),0);

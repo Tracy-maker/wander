@@ -48,7 +48,7 @@ test('Weather retains current conditions, the chosen city and search when all da
   time:['',null,'bad-date'],temperature_2m_max:[75,74,73],weather_code:[95,95,95]
  });
  await page.getByText('Daily forecast unavailable.',{exact:true}).waitFor();
- await page.getByRole('textbox',{name:'City or coordinates'}).waitFor();
+ await page.getByRole('combobox',{name:'City or coordinates'}).waitFor();
  await page.getByRole('heading',{name:'Chase the sunshine.'}).waitFor();
  assert.match(await page.locator('.ww-weather-hero').innerText(),/Tokyo[\s\S]*18°/);
  assert.equal(await page.locator('.ww-forecast-grid article').count(),0);

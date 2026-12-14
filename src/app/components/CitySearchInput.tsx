@@ -1,4 +1,4 @@
-import {forwardRef,lazy,Suspense,useEffect,useId,useState} from 'react';
+import {forwardRef,lazy,Suspense,useEffect,useId,useRef,useState} from 'react';
 import type {ComponentPropsWithoutRef} from 'react';
 import {countryCodeForName,EVENT_CITIES,normalizeEventCity,searchEventCities} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -19,6 +19,8 @@ export function citySuggestionLabel(city:EventCity){
 type Props=Omit<ComponentPropsWithoutRef<'input'>,'value'>&{value:string;onCityPick:(city:EventCity)=>void;hideSuggestions?:boolean};
 export const CitySearchInput=forwardRef<HTMLInputElement,Props>(function CitySearchInput({value,onCityPick,hideSuggestions,onFocus,onBlur,onKeyDown,onChange,...input},ref){
  const id=useId();
+ const blurTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ useEffect(()=>()=>clearTimeout(blurTimer.current),[]);
  const [focused,setFocused]=useState(false);
  const [dismissed,setDismissed]=useState(false);
  const [active,setActive]=useState(-1);
@@ -46,8 +48,8 @@ export const CitySearchInput=forwardRef<HTMLInputElement,Props>(function CitySea
   <div className="ww-city-typeahead-field">
   <input {...input} aria-describedby={[input['aria-describedby'],id+'-hint'].filter(Boolean).join(' ')} ref={ref} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={open?id:undefined}
    aria-activedescendant={open&&active>=0&&active<rows.length?id+'-'+active:undefined} value={value}
-   onFocus={event=>{setFocused(true);setDismissed(false);onFocus?.(event);}}
-   onBlur={event=>{setFocused(false);setActive(-1);onBlur?.(event);}}
+   onFocus={event=>{clearTimeout(blurTimer.current);setFocused(true);setDismissed(false);onFocus?.(event);}}
+   onBlur={event=>{blurTimer.current=setTimeout(()=>{setFocused(false);setActive(-1);},300);onBlur?.(event);}}
    onChange={event=>{setDismissed(false);setActive(-1);onChange?.(event);}}
    onKeyDown={event=>{
     if(event.nativeEvent.isComposing)return;

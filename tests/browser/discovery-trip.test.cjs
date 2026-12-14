@@ -188,7 +188,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  assert.deepEqual(afterShift[1],eventPlans[1]);
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.event.destination.v1')).primary.name),'Melbourne');
  await page.goto(base+'/events');
- await calendar.getByRole('heading',{name:/^Melbourne ·/}).waitFor();
+ await calendar.getByRole('heading',{name:/^Melbourne, Australia ·/}).waitFor();
 });
 test('Weather leads with the trip city and date, or says forecast unavailable outside seven days',async t=>{
  const {page,probes}=await setup(t,true);

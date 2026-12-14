@@ -6,7 +6,7 @@ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Loca
 
 for(const width of [390,1280])test('City autocomplete starts after 3 characters on the travel tools at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
- const page=await browser.newPage({viewport:{width,height:850},timezoneId:'Australia/Melbourne',isMobile:width<500,hasTouch:width<500});
+ const page=await browser.newPage({viewport:{width,height:850},timezoneId:'Australia/Melbourne',reducedMotion:'reduce',isMobile:width<500,hasTouch:width<500});
  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(_ok,err){err({code:1});}}}));
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
@@ -16,7 +16,11 @@ for(const width of [390,1280])test('City autocomplete starts after 3 characters 
  });
  for(const [path,label] of [['/attractions','City or coordinates'],['/maps','City or coordinates'],['/events','Find event city'],['/weather','City or coordinates'],['/time','Find a clock city'],['/trip','Destination']]){
   await page.goto(base+path);
-  if(path==='/trip')await page.getByRole('link',{name:'Make a trip',exact:true}).click();
+  if(path==='/trip'){
+   const start=page.getByRole('link',{name:'Make a trip',exact:true});
+   await start.evaluate(el=>el.scrollIntoView({block:'center'}));
+   await start.click();
+  }
   const input=page.getByRole('combobox',{name:label,exact:true});
   await input.fill('M');
   const list=page.getByRole('listbox',{name:'Suggested cities'});

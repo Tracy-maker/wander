@@ -41,7 +41,7 @@ for(const engine of (process.env.P2_BROWSER_ENGINES||'chromium').split(',')){
    await page.getByLabel('Find event city').fill(city);
    await page.getByRole('button',{name:'Find city',exact:true}).click();
    await page.getByRole('button',{name:'Set travel city',exact:true}).click();
-   await calendar(page).getByRole('heading',{name:new RegExp(city+' ·')}).waitFor();
+   await calendar(page).getByRole('heading',{name:new RegExp(city+', '+(city==='Rome'?'Italy':'Japan')+' ·')}).waitFor();
   }
   await choose('Rome');
   const list=calendar(page);
@@ -83,7 +83,7 @@ test('Rome shows the official calendar when its one successful event feed return
   return route.continue();
  });
  await page.goto(base+'/events');
- const search=page.getByRole('textbox',{name:'Find event city'});
+ const search=page.getByRole('combobox',{name:'Find event city'});
  await search.fill('Rome');
  await page.getByRole('button',{name:'Find city'}).click();
  await page.getByRole('button',{name:'Set travel city'}).first().click();

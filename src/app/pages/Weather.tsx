@@ -122,7 +122,7 @@ export default function Weather(){
  {tripDate&&<Suspense fallback={<p role="status">Opening trip-day forecast…</p>}><TripDayWeather
   title={locationTitle||'Trip destination'} dateLabel={dateLabel} tripReturn={tripReturn}
   canReplan={Boolean(alternatives?.eligible.length)} pending={busy||(!weather&&!error)} failed={!!error}
-  tripDay={tripDay} hasForecast={!!weather?.days.length}/></Suspense>}
+  tripDay={tripDay??undefined} hasForecast={!!weather?.days.length}/></Suspense>}
  {tripDate?<details className="ww-panel ww-trip-weather-secondary"><summary>Today’s weather and other forecast days</summary>{regularWeather}</details>:regularWeather}
  </div></main>;
 }

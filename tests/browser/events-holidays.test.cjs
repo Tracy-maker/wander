@@ -31,7 +31,7 @@ for(const width of [320,390,1280])test('local holiday markers and holiday detail
   await p.getByLabel('Find event city').fill(name);
   await p.getByRole('button',{name:'Find city',exact:true}).click();
   await p.getByRole('button',{name:'Set travel city',exact:true}).click();
-  await p.getByRole('heading',{name:new RegExp('^'+name+' ·')}).waitFor();
+  await p.getByRole('heading',{name:new RegExp('^'+name+', Australia ·')}).waitFor();
  };
  const agenda=p.getByRole('region',{name:'Holiday information'});
  const date=d=>p.getByRole('button',{name:new RegExp('^2027-04-'+d+' · ')});
@@ -84,7 +84,7 @@ for(const width of [320,390,1280])test('local holiday markers and holiday detail
  }
  if(process.env.HOLIDAY_SHOTS)await main.screenshot({path:process.env.HOLIDAY_SHOTS+'/events-holidays-'+width+'.png'});
  await p.getByLabel('Event month',{exact:true}).fill('2028-04');
- await main.getByRole('heading',{name:'Perth · April 2028'}).waitFor();
+ await main.getByRole('heading',{name:'Perth, Australia · April 2028'}).waitFor();
  await main.getByText('Unmarked dates may still be holidays.',{exact:true}).waitFor();
  assert.equal(await main.locator('.ww-month-day .ww-holiday-dot').count(),0);
 });
