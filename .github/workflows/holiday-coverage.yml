@@ -1,0 +1,56 @@
+name: Holiday coverage audit
+on:
+  schedule:
+    - cron: '17 17 * * 1'  # Monday 17:17 UTC = Melbourne Tuesday 03:17 AEST / 04:17 AEDT
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/holiday-coverage.yml'
+      - 'scripts/holiday-coverage/**'
+      - 'src/utils/publicHolidays.ts'
+      - 'src/utils/holidays/**'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned audit dependencies
+        run: |
+          npm ci --ignore-scripts
+          python -m pip install --disable-pip-version-check -r scripts/holiday-coverage/requirements.txt
+      - name: Test report logic
+        run: python -m unittest discover -s scripts/holiday-coverage -p 'test_*.py'
+      - name: Compare candidate dates and app samples
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p holiday-audit-output
+          year=$(date -u +%Y)
+          next=$((year+1))
+          node scripts/holiday-coverage/export-baseline.mjs "$year" "$next" > holiday-audit-output/app-baseline.json
+          python scripts/holiday-coverage/audit_holiday_coverage.py --baseline holiday-audit-output/app-baseline.json --years "$year" "$next" --output holiday-audit-output/coverage-report.json
+      - name: Show coverage triage summary
+        if: always()
+        shell: bash
+        run: |
+          if test -s holiday-audit-output/coverage-report.json; then
+            printf '## Holiday coverage triage (unverified)\n\n` Date comparisons only; not a source of official holidays. `\n\n```json\n' >> "$GITHUB_STEP_SUMMARY"
+            python -c 'import json; print(json.dumps(json.load(open("holiday-audit-output/coverage-report.json"))["summary"],indent=2))' >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: holiday-coverage-audit
+          path: holiday-audit-output/*.json
+          if-no-files-found: warn
+          retention-days: 14
