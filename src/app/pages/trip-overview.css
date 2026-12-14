@@ -147,10 +147,6 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-daily-log-date{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:.5rem;min-height:44px;padding:.38rem .65rem;border:1px solid #c7d7cb;border-radius:9px;color:var(--ww-dark);font-weight:750}
 .ww-daily-log-date input{width:min(11rem,100%);min-width:0;justify-self:end;padding:.35rem .45rem;border:1px solid #bfd0c4;border-radius:7px;background:#fff;color:var(--ww-dark)}
 .ww-daily-log-date-error{color:#a32b24}
-/* Keep the journal beside the selected day’s expenses on wider screens. */
-.ww-calendar-day-panels .ww-spending-day-note,.ww-calendar-day-panels .ww-journal{margin:0;min-width:0}
-.ww-spending-calendar{container-type:inline-size}
-@container (min-width: 500px){.ww-spending-calendar .ww-calendar-day-panels{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
 .ww-daily-log-expenses{border-top:1px solid var(--ww-line);margin-top:1.05rem;padding-top:.95rem}
 .ww-daily-log-expenses h3:first-child{font-size:1.05rem;font-weight:750;margin:0 0 .3rem}
 .ww-daily-log form[hidden]{display:none}
@@ -161,3 +157,22 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-daily-log .ww-paid-currency-help > button {min-height: 44px; color: var(--ww-teal); text-align: left;}
 #trip-day-note{scroll-margin-top:90px}
 .ww-trip-spending-heading .ww-secondary{min-height:44px}
+
+/* Receipt actions and the optional daily limit should not compete visually. */
+.ww-daily-log-expense-heading,.ww-spending-limit-head{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.ww-daily-log .ww-daily-log-expense-heading h3,.ww-daily-log .ww-spending-limit-head h3{margin:0;font-size:1rem;font-weight:750}
+.ww-daily-log .ww-expense-submit{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:2px}
+.ww-daily-log .ww-expense-submit :is(button,.ww-secondary),.ww-daily-log-expense-heading button,.ww-spending-limit-head button{width:auto;min-height:44px;max-width:100%;margin:0}
+.ww-daily-log .ww-expense-submit p{margin:0;overflow-wrap:anywhere}
+.ww-daily-log .ww-daily-log-expense-heading+form{margin-top:.4rem}
+.ww-spending-limit-panel{display:grid;gap:.5rem;margin-top:1rem;padding:.85rem;border:1px solid var(--ww-line);border-radius:12px;background:#f7faf6;color:var(--ww-ink)}
+.ww-spending-limit-panel .ww-trip-form,.ww-spending-limit-panel label,.ww-spending-limit-panel .ww-budget-total,.ww-spending-limit-panel p{margin:0}
+.ww-spending-limit-panel .ww-budget-total{padding:.55rem .65rem}
+.ww-spending-limit-panel .ww-spending-exchange{justify-self:start;color:var(--ww-teal);line-height:1.5;text-decoration:underline;text-underline-offset:2px}
+
+.ww-daily-log :is(input,select)[aria-invalid=true]{border-color:#a32b24}
+.ww-daily-log :is(small[role=alert],.ww-daily-log-future){color:#a32b24}
+
+.ww-optional-trip-arrival{min-width:0;grid-column:1/-1}
+.ww-optional-trip-arrival summary{min-height:44px;align-content:center;cursor:pointer}
+.ww-optional-trip-arrival[open] label+label{margin-top:.55rem}

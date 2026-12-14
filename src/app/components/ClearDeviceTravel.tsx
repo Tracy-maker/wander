@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {clearDeviceTravel} from '../../utils/clearDeviceTravel';
+import {clearPipDraftMemory} from '../../utils/pipDraftReview';
 import {itinerariesChanged} from '../../utils/pipItinerary.mjs';
 
 export default function ClearDeviceTravel(){
@@ -21,6 +22,7 @@ export default function ClearDeviceTravel(){
     }
    }
    clearDeviceTravel(window.localStorage,window.sessionStorage);
+   clearPipDraftMemory();
    window.dispatchEvent(new Event('wander-workspace-applied'));
    window.dispatchEvent(new Event(itinerariesChanged));
    close();setDone(true);
@@ -31,7 +33,7 @@ export default function ClearDeviceTravel(){
   <button ref={trigger} type="button" className="ww-secondary" aria-expanded={open} aria-controls="ww-device-clear-confirm" onClick={()=>{setDone(false);setOpen(true);}}>Clear travel data on this device</button>
   {open&&<div id="ww-device-clear-confirm" className="ww-device-clear-confirm" role="group" aria-labelledby="ww-device-clear-title">
    <h3 id="ww-device-clear-title" ref={title} tabIndex={-1}>Clear saved travel data from this browser?</h3>
-   <p>This removes local trips, favorites, spending, budgets and notes. Data not backed up cannot be recovered. Cloud copies, other devices and downloaded files are not deleted.</p>
+   <p>This removes local trips, trip drafts, favorites, spending, budgets and notes. Data not backed up cannot be recovered. Cloud copies, other devices and downloaded files are not deleted.</p>
    <p>Close other WanderWhiz tabs first. Download a device copy above if you want to keep one.{(process.env.REACT_APP_TRIP_SYNC_ENABLED==='true'||process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true')&&<> If you’re signed in, <Link to="/trip#trip-sync">open My Trip</Link> to sign out.</>}</p>
    {error&&<p role="alert">{error}</p>}
    <div className="ww-device-clear-actions"><button type="button" className="ww-secondary" disabled={busy} onClick={close}>Cancel</button><button type="button" className="ww-device-clear-danger" disabled={busy} onClick={clear}>{busy?'Checking…':'Clear this browser'}</button></div>

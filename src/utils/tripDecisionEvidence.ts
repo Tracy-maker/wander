@@ -1,4 +1,5 @@
 import {cityKey} from './cityPreferences.mjs';
+import {addDays} from './eventCities.mjs';
 import type {EventCity} from './eventCities.mjs';
 import type {EditableDay,SavedItinerary} from './pipItinerary.mjs';
 import {CURRENCIES,minorUnits,setting,validDay} from './tripPlan.mjs';
@@ -28,7 +29,7 @@ export function savedDayDecisionInput(plan:TripScope,day:EditableDay,date:string
 
 // Request the city forecast, not device or stop locations. Use a current-day
 // snapshot for the destination zone and only the exact mapped itinerary date.
-export function decisionRainForecast(city:EventCity,localDate:string,weather:WeatherForecast,receivedAt:Date):DecisionInput['forecast'] {
+export function reliableCityForecastDay(city:EventCity,localDate:string,weather:WeatherForecast,receivedAt:Date){
  if(!validDay(localDate)||!Number.isFinite(receivedAt.getTime())||!weather.timezone)return undefined;
  let localNow:string;
  try{
@@ -45,8 +46,13 @@ export function decisionRainForecast(city:EventCity,localDate:string,weather:Wea
  if(!current||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(current)||!validDay(current.slice(0,10)))return undefined;
  const age=Date.parse(localNow+'Z')-Date.parse(current+'Z');
  if(!Number.isFinite(age)||age>120*60_000||age< -15*60_000||localDate<localNow.slice(0,10))return undefined;
+ if(localDate>addDays(localNow.slice(0,10),6))return undefined;
  const days=weather.days?.filter(day=>day.date===localDate)??[];
- const probability=days.length===1?days[0].rain:null;
+ return days.length===1?days[0]:undefined;
+}
+
+export function decisionRainForecast(city:EventCity,localDate:string,weather:WeatherForecast,receivedAt:Date):DecisionInput['forecast'] {
+ const probability=reliableCityForecastDay(city,localDate,weather,receivedAt)?.rain;
  if(typeof probability!=='number'||!Number.isFinite(probability)||probability<0||probability>100)return undefined;
  return {cityKey:cityKey(city),localDate,source:'Destination weather service',probability};
 }

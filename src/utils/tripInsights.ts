@@ -83,7 +83,7 @@ export type TripReportSpending={
  currencies:CurrencyBreakdown[];
 };
 
-// Only explicitly linked, validated ledger records count, including advance purchases.
+// Only linked, validated ledger records count, including advance purchases.
 // Historical zero budgets had no intent. Only display an explicit choice for new plans.
 export function tripReportSpending(plan:SavedItinerary,expenses:readonly Expense[],today=localDay()):TripReportSpending{
  const byCode=new Map<string,{total:number;count:number;categories:Map<ExpenseCategory,number>;days:Map<string,number>}>();
@@ -124,7 +124,7 @@ export function tripReportSpendingText(report:TripReportSpending){
  const budget=report.budget;
  return [
   'Budget and linked payments:',
-  'Only explicitly linked payments are included. Currency amounts are not converted.',
+  'Only linked payments are included. Currency amounts are not converted.',
   budget?'Planned budget: '+amount(budget.planned,budget.currency):report.budgetIntent?'Planned budget: '+plannedBudgetIntentLabel(report.budgetIntent):'No budget set.',
   ...(budget?[budget.recorded===undefined?'No linked payments in the budget currency.':'Recorded against budget: '+amount(budget.recorded,budget.currency)]:[]),
   ...(budget&&budget.balance!==undefined?[tripReportBalanceLabel(report)+': '+amount(Math.abs(budget.balance),budget.currency)]:[]),

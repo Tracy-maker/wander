@@ -2,6 +2,7 @@ import {coordinate} from './mapData.mjs';
 import {eventDates,eventDatesLabel,eventOccursOn} from './tripPlan.mjs';
 import type {EventDates} from './tripPlan.mjs';
 import {assertSmallTripParty,tripTravelerCount} from './tripParty.ts';
+import {dayTimeSlot} from './tripClockTime.ts';
 
 export interface ConfirmedPlace {
  id: string;
@@ -33,13 +34,14 @@ export interface ItineraryDraft {
 }
 export type EditableActivity = ItineraryActivity & {id: string};
 export type EditableDay = {id: string; day: number; items: EditableActivity[]};
-export type TripArrival = {date:string; planThatDay:boolean; time?:string};
+export type TripArrival = {date:string; planThatDay:boolean; time?:string; departureDate?:string};
 function readTripArrival(value:unknown,startDate:string):TripArrival|undefined{
  const a=value as Partial<TripArrival>|null;
  if(!a||!validDate(a.date)||a.date!==startDate||typeof a.planThatDay!=='boolean')return;
  const time=typeof a.time==='string'&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(a.time)?a.time:undefined;
  if(a.planThatDay&&!time)return;
- return {date:a.date,planThatDay:a.planThatDay,...(time?{time}:{})};
+ const departureDate=validDate(a.departureDate)&&a.departureDate<=a.date?a.departureDate:undefined;
+ return {date:a.date,planThatDay:a.planThatDay,...(time?{time}:{}),...(departureDate?{departureDate}:{})};
 }
 export type TripBudgetIntent = 'free' | 'later';
 export type EditableItinerary = Omit<ItineraryDraft, 'days' | 'conversation'> & {
@@ -202,6 +204,8 @@ export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | Edit
  const strictDraft=draft.source==='manual'?draft:validateItinerary(draft,{allowConfirmedPlaces});
  assertSmallTripParty((strictDraft as Partial<EditableItinerary>).travelerCount);
  const {conversation: _privateConversation,...clean}=validateEditableItinerary(strictDraft,{allowConfirmedPlaces});
+ if((strictDraft as Partial<EditableItinerary>).arrival&&!clean.arrival)throw Error('Confirm arrival details before saving this trip.');
+ assertArrivalChanges(undefined,clean);
  const plan={...clean,id:newItineraryItemId(),createdAt:new Date().toISOString()};
  writeItineraries(storage,[plan,...rows]);
  return plan;
@@ -236,6 +240,32 @@ export function assertScheduledEventChanges(previous:EditableItinerary,next:Edit
   }
  }
 }
+
+// Recheck the actual arrival day at the storage boundary for every editor
+// (manual, bulk move, Pip draft and adjustment). Legacy stops are not
+// rewritten or blocked if their day and time were not touched.
+export function assertArrivalChanges(previous:EditableItinerary|undefined,next:EditableItinerary){
+ const arrival=next.arrival;
+ if(previous?.arrival&&previous.startDate!==next.startDate&&!arrival)
+  throw Error('Confirm the arrival details for the new start date. No changes were saved.');
+ if(previous?.arrival&&!arrival)throw Error('Arrival details could not be confirmed. No changes were saved.');
+ if(!arrival)return;
+ const day=next.days[0];
+ const oldDay=previous?.startDate===next.startDate&&previous.days[0].id===day.id?previous.days[0]:undefined;
+ const sameWindow=Boolean(oldDay&&previous?.arrival?.planThatDay===arrival.planThatDay&&previous?.arrival?.time===arrival.time);
+ const arrivalMinute=arrival.time?dayTimeSlot(arrival.time)?.from:undefined;
+ for(const stop of day.items){
+  if(sameWindow&&oldDay?.items.some(item=>item.id===stop.id&&item.time===stop.time))continue;
+  if(!arrival.planThatDay)throw Error('Arrival day is left open. Move “'+stop.title+'” to a later day before saving.');
+  const time=stop.time.trim();
+  if(!time)continue; // Keep it on the list, but do not schedule it.
+  const slot=dayTimeSlot(time);
+  if(!slot)throw Error('Enter an exact local time for “'+stop.title+'” on arrival day, or leave its time blank.');
+  if(arrivalMinute!==undefined&&slot.from<arrivalMinute)
+   throw Error('“'+stop.title+'” starts before arrival at '+arrival.time+'. Choose a later time.');
+ }
+}
+
 export function updateItinerary(storage: WriteStorage,id: string,patch: ItineraryPatch): SavedItinerary {
  const rows=storedRows(storage),entry=readableRows(rows).find(({plan})=>plan.id===id);
  if(!entry)throw Error('Trip not found');
@@ -245,6 +275,7 @@ export function updateItinerary(storage: WriteStorage,id: string,patch: Itinerar
  const {conversation: _conversation, ...clean}=validateEditableItinerary({...old,...changes});
  const next={...clean,id:old.id,createdAt:old.createdAt};
  assertScheduledEventChanges(old,next);
+ assertArrivalChanges(old,next);
  // Do not write new chat history, purge old chat, or rewrite unrelated records.
  rows[entry.index]={...next,...(Object.prototype.hasOwnProperty.call(entry.raw,'conversation')?{conversation:entry.raw.conversation}:{})};
  writeItineraries(storage,rows);

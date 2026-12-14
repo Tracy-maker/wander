@@ -10,8 +10,28 @@ import type {TripDraftDay,TripPace,TripSlot,TripPreferences} from '../../utils/p
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
+import {fetchWeather} from '../../utils/travelWeather.mjs';
+import {inTripForecastWindow,tripWeatherByDate} from '../../utils/tripWeather';
+import type {TripWeatherByDate} from '../../utils/tripWeather';
+import TripWeatherNotice from './TripWeatherNotice';
+import {reliableCityForecastDay} from '../../utils/tripDecisionEvidence';
 
-type Draft={days:TripDraftDay[];snapshot:string;partial:boolean};
+type Draft={days:TripDraftDay[];snapshot:string;partial:boolean;weather:TripWeatherByDate;weatherUnavailable:boolean};
+
+async function checkDraftWeather(city:EventCity,dates:readonly string[],signal:AbortSignal){
+ if(!inTripForecastWindow(city,dates[0]??'',dates.at(-1)??''))return {weather:new Map(),weatherUnavailable:false};
+ const ctrl=new AbortController(),abort=()=>ctrl.abort();
+ if(signal.aborted)abort();else signal.addEventListener('abort',abort,{once:true});
+ const timer=setTimeout(abort,3300);
+ try{
+  const forecast=await fetchWeather(city,ctrl.signal);
+  const now=new Date();
+  const weatherUnavailable=dates.some(date=>inTripForecastWindow(city,date,date,now)&&
+   typeof reliableCityForecastDay(city,date,forecast,now)?.code!=='number');
+  return {weather:tripWeatherByDate(city,dates,forecast,now),weatherUnavailable};
+ }catch{return {weather:new Map(),weatherUnavailable:true};}
+ finally{clearTimeout(timer);signal.removeEventListener('abort',abort);}
+}
 export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex,onApply,autoOpen=false,onClose,draftOnly=false,preferences}:{
  plan:SavedItinerary;city:EventCity;places:SavedPlace[];notBefore:string;explore:string|null;dayIndex:number;
  onApply:(snapshot:string,slots:TripSlot[])=>boolean;autoOpen?:boolean;onClose?:()=>void;draftOnly?:boolean;preferences?:TripPreferences;
@@ -36,10 +56,13 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
   const timeout=setTimeout(()=>ctrl.abort('timeout'),10000);
   const scope=fromHere?dayIndex:0;
   try{
+   const dates=plan.days.flatMap((_,i)=>{const date=tripDate(plan.startDate,i);return i>=scope&&date>=notBefore?[date]:[];});
+   const forecast=checkDraftWeather(city,dates,ctrl.signal);
    const [sights,food]=await Promise.allSettled([
     preferences?.sight==='skip'?Promise.resolve([]):fetchGlobalPlaces('attractions',city,'',ctrl.signal,10,city.name),
     preferences?.food==='skip'?Promise.resolve([]):fetchGlobalPlaces('restaurants',city,'',ctrl.signal),
    ]);
+   const weather=await forecast;
    if(request.current!==ctrl)return;
    const candidates=tripCandidates(city,places,sights.status==='fulfilled'?sights.value:[],food.status==='fulfilled'?food.value:[]);
    if(sights.status==='rejected'&&food.status==='rejected'&&!candidates.length){
@@ -47,7 +70,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
     requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
     return;
    }
-   setDraft({days:fillTripDraft(plan,city,candidates,pace,night,scope,notBefore,draftOnly,preferences),snapshot:currentSnapshot,
+   setDraft({days:fillTripDraft(plan,city,candidates,pace,night,scope,notBefore,draftOnly,preferences,weather.weather),snapshot:currentSnapshot,...weather,
     partial:sights.status==='rejected'||food.status==='rejected'});
    requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
   }catch{
@@ -82,12 +105,14 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
      <p>Uncheck anything you don’t want. Times are suggestions; check opening hours and prices before you go. The draft doesn’t book anything or estimate your total.</p></div>
      {applyError&&<p role="alert">Couldn’t save the draft. Check your trip and try again.</p>}
      {draft.partial&&<p role="status">Some place listings couldn’t load. Unverified slots are left open.</p>}
+     {draft.weatherUnavailable&&<p role="status">The forecast is unavailable for some days. Check conditions before choosing any outings.</p>}
      {draft.days.some(day=>day.slots.some(slot=>slot.open))&&<p className="ww-pip-draft-intro">Open time is a suggestion, not a stop. Add your own places later.</p>}
      {draft.days.length>0&&!draft.days.some(day=>day.slots.some(slot=>!slot.open))&&<p role="status">No suitable places to add. Close the draft to plan your open days manually.</p>}
      {draft.snapshot!==currentSnapshot&&<p role="alert">The trip changed. Make a new draft before adding stops.</p>}
      {!draft.days.length&&<p>No upcoming days to fill.</p>}
      {draft.days.map(day=><section className="ww-pip-fill-day" key={day.id} aria-label={'Draft for Day '+day.day}>
       <h4>Day {day.day} <span>{day.date}</span></h4>
+      {draft.weather.has(day.date)&&<TripWeatherNotice city={displayCity} date={day.date} risk={draft.weather.get(day.date)!} draft/>}
       {day.slots.length?<ul>{day.slots.map(slot=><li key={slot.id}>{slot.open?<div className="ww-pip-fill-open-slot">
        <small>{slot.activity.time} · {slot.label}</small><strong>{slot.activity.title}</strong><small>{slot.source}</small>
       </div>:<label>

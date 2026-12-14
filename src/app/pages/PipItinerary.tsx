@@ -1,10 +1,14 @@
+import TripWeatherNotice,{useTripForecast} from '../components/TripWeatherNotice';
+import {tripWeatherForDate} from '../../utils/tripWeather';
+import {tripDateOverlaps,validArrivalTime} from '../../utils/tripArrival';
+import TripDateOverlapNotice from '../components/TripDateOverlapNotice';
 import {AGENDA_LABEL} from '../../utils/agendaNavigation';
 import {useEffect,useRef,useState} from 'react';
 import type {MouseEvent} from 'react';
 import {Link,useLocation,useParams,Navigate,useNavigate} from 'react-router-dom';
 import {FiCalendar,FiChevronLeft,FiChevronRight,FiCloud,FiFileText,FiMoreHorizontal,FiPlus} from 'react-icons/fi';
-import {readItineraries,tripDate,localDate,scheduledEvent,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged,fullDeviceTripStorage,pipTripLimitMessage} from '../../utils/pipItinerary.mjs';
-import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary} from '../../utils/pipItinerary.mjs';
+import {readItineraries,tripDate,localDate,validDate,scheduledEvent,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged,fullDeviceTripStorage,pipTripLimitMessage} from '../../utils/pipItinerary.mjs';
+import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary,TripArrival} from '../../utils/pipItinerary.mjs';
 import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTripStops,reorderTripStop} from '../../utils/itineraryEditor.mjs';
 import {useTrip} from '../components/TripContext';
 import {tripDiscoveryLink} from '../../utils/discoveryTrip';
@@ -126,7 +130,11 @@ function ItineraryWorkspace({id}: {id: string}){
   }catch{return null;}
  });
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[dateError,setDateError]=useState('');
+ const [pendingArrivalEdit,setArrivalEdit]=useState<{tripId:string;date:string;originalStart:string;originalArrival?:TripArrival;time:string;departureDate:string;mode:'plan'|'open'|''}|null>(null);
+ const arrivalEdit=pendingArrivalEdit?.tripId===id?pendingArrivalEdit:null;
+ useEffect(()=>{setArrivalEdit(null);setDateError('');},[id]);
  const [downloadNote,setDownloadNote]=useState('');
+ const [startConflict,setStartConflict]=useState('');
  const [editor,setEditor]=useState<Editor|null>(null);
  const [openPipAfterCity,setOpenPipAfterCity]=useState(false);
  const [newPipOpen,setNewPipOpen]=useState(false);
@@ -151,18 +159,38 @@ function ItineraryWorkspace({id}: {id: string}){
   return()=>{window.removeEventListener('storage',refresh);window.removeEventListener(itinerariesChanged,refresh);};
  },[preview]);
 
- const plan=plans.find(p=>p.id===id);
+ const plan=requestedPlan;
+ const scopedCountry=plan?destinationCountry(plan.destination):undefined;
+ const chosenCity=plan&&choice?.destination===plan.destination&&(!scopedCountry||choice.city?.country===scopedCountry)?choice.city:null;
+ const mapCity=plan?(exactDestinationCity(plan.destination)||chosenCity):null;
+ const weather=useTripForecast(preview||archived?null:mapCity,plan?.startDate??'',plan?tripDate(plan.startDate,plan.days.length-1):'');
  if(!plan)return <Navigate to="/trip" replace/>;
+ const dateOverlaps=preview?[]:tripDateOverlaps(plan,plans,true);
+ function startWithoutDoubleTravel(reopening=false){
+  const fresh=readItineraries(),current=fresh.find(plan=>plan.id===id);
+  if(!current)return false;
+  const unresolved=tripDateOverlaps(current,fresh).filter(({canShareBoundary})=>!canShareBoundary);
+  if(unresolved.length){setStartConflict('Change the dates in Plan settings before starting. This plan overlaps '+unresolved.map(({plan})=>plan.destination).join(', ')+'.');return false;}
+  const pendingTransfer=tripDateOverlaps(current,fresh).some(({first,canShareBoundary,transfer})=>canShareBoundary&&!transfer&&first===current.startDate);
+  if(pendingTransfer){setStartConflict('Confirm your arrival details in Plan settings before starting this trip. Its start date is shared with another city.');return false;}
+  const conflicts=tripDateOverlaps(current,fresh,true).filter(({plan:other})=>readTripLifecycle(other.id).stage==='traveling');
+  if(conflicts.length){setStartConflict('Another trip is already in progress on overlapping dates: '+conflicts.map(({plan:other})=>other.destination).join(', ')+'. End that trip or change the dates first.');return false;}
+  setStartConflict('');
+  return lifecycle.change(startOrReopenTrip,reopening?'Trip reopened. Visits kept.':'Trip started.');
+ }
  const destinationBeforeEdit=plan.destination;
  const dayIndex=Math.max(0,plan.days.findIndex(d=>d.id===selectedDay));
  const active=plan.days[dayIndex],dates=plan.days.map((_,index)=>tripDate(plan.startDate,index)),date=dates[dayIndex];
+ const isArrivalDay=plan.arrival?.date===date;
  const budgetLink='/trip?plan='+encodeURIComponent(id)+'&spendingDate='+encodeURIComponent(date)+'#trip-budget';
  const showBudget=!preview&&plan.budget>0;
  const travelerCount=tripTravelerCount(plan.travelerCount);
- const scopedCountry=destinationCountry(plan.destination);
- const chosenCity=choice?.destination===plan.destination&&(!scopedCountry||choice.city?.country===scopedCountry)?choice.city:null;
- const mapCity=exactDestinationCity(plan.destination)||chosenCity;
  const {today,evening}=tripReviewClock(mapCity?.zone);
+ const forecastRisk=(on:string)=>mapCity&&weather?tripWeatherForDate(mapCity,on,weather.forecast,weather.seen):undefined;
+ const weatherRisk=forecastRisk(date),tomorrow=tripDate(today,1);
+ const tomorrowIndex=date===today?dates.indexOf(tomorrow):-1;
+ const tomorrowRisk=tomorrowIndex>=0?forecastRisk(tomorrow):undefined;
+ const hasVisitedStops=active.items.some(item=>lifecycle.life?.visits.some(visit=>visit.id===item.id));
  const places=preview?[]:destinationSavedPlaces(mapCity,trip.saved.filter(place=>place.kind!=='event'));
  const events=preview?[]:destinationSavedEvents(mapCity,trip.saved);
  const prioritizeHandoff=(rows:SavedPlace[])=>handoffFavorite?
@@ -208,6 +236,16 @@ function ItineraryWorkspace({id}: {id: string}){
     :updateItinerary(window.localStorage,plan.id,current=>{
       const changes=typeof patch==='function'?patch(current):patch;
       if(!changes.days&&!changes.startDate)return changes;
+      const nextRange={...current,...changes};
+      if(nextRange.startDate!==current.startDate||nextRange.days.length!==current.days.length){
+       const latest=readItineraries();
+       const before=tripDateOverlaps(current,latest);
+       const addedConflict=tripDateOverlaps(nextRange,latest).find(overlap=>!overlap.transfer&&
+        !before.some(prior=>prior.plan.id===overlap.plan.id&&!prior.transfer&&prior.first<=overlap.first&&prior.last>=overlap.last));
+       if(addedConflict)throw Error(addedConflict.canShareBoundary
+        ?'These dates now share a transfer day with '+addedConflict.plan.destination+'. Confirm the arrival details for the trip that starts that day.'
+        :'These trip dates overlap '+addedConflict.plan.destination+'. Choose non-overlapping dates, or share only the transfer day.');
+      }
       return {...changes,days:withLegacyEventDates(current,changes.days??current.days,events)};
      });
    setPlans(old=>old.map(p=>p.id===next.id?next:p));
@@ -215,6 +253,38 @@ function ItineraryWorkspace({id}: {id: string}){
    if(feedback){setMessage(feedback);setDownloadNote('');}
    return next;
   }catch(e){if(inline)throw e;setError(e instanceof Error?e.message:'Could not update this trip.');}
+ }
+ function editStartDate(nextDate:string){
+  if(!plan||!validDate(nextDate))return;
+  const needsArrival=plan.arrival||(!preview&&tripDateOverlaps({...plan,startDate:nextDate,arrival:undefined},readItineraries()).some(
+   row=>row.canShareBoundary&&!row.transfer&&nextDate===row.first));
+  setDateError('');
+  if(needsArrival){
+   setArrivalEdit({tripId:plan.id,date:nextDate,originalStart:plan.startDate,originalArrival:plan.arrival,time:'',departureDate:'',mode:''});
+   return;
+  }
+  setArrivalEdit(null);
+  try{update({startDate:nextDate},'Start date updated.',true);setStartConflict('');}
+  catch(issue){setDateError(issue instanceof Error?issue.message:'Start date could not be changed.');}
+ }
+ function confirmArrivalEdit(){
+  if(!arrivalEdit)return;
+  const {date,originalStart,originalArrival,time,departureDate,mode}=arrivalEdit;
+  if(!mode||(time&&!validArrivalTime(time))||(mode==='plan'&&!time)){
+   setDateError('Choose whether to plan after arrival. Enter the local arrival time if you want to plan that day.');return;
+  }
+  if(departureDate&&(!validDate(departureDate)||departureDate>date)){
+   setDateError('Departure cannot be after arrival.');return;
+  }
+  const arrival={date,planThatDay:mode==='plan',...(time?{time}:{}),...(departureDate?{departureDate}:{})};
+  try{
+   const next=update(current=>{
+    if(current.startDate!==originalStart||JSON.stringify(current.arrival)!==JSON.stringify(originalArrival))
+     throw Error('The trip dates or arrival details changed. Cancel and review them again.');
+    return {startDate:date,arrival};
+   },'Arrival details confirmed.',true);
+   if(next){setArrivalEdit(null);setDateError('');setStartConflict('');}
+  }catch(issue){setDateError(issue instanceof Error?issue.message:'Arrival details could not be changed.');}
  }
  function changeDays(transform: (days: EditableDay[],current:SavedItinerary)=>EditableDay[],feedback: string,nextFocus?: (next: SavedItinerary)=>string){
   const next=update(old=>({days:transform(old.days,old)}),feedback);
@@ -351,6 +421,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <span className="ww-kicker">{preview?'SAMPLE PLAN':'MY TRIP'}</span>
    <h1 className={preview?'ww-trip-sample-title':undefined}>{preview?demo.destination:'Trip plan'}</h1>
    {plan.departureCity&&<p><strong>From:</strong> {tripCityLabel(plan.departureCity)||plan.departureCity}</p>}
+   {plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time+' local time':''}</p>}
    {!preview&&<p><strong>Destination:</strong> {(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}</p>}
    <p>{preview?'Sample data only. Edits are not saved. Times and costs are examples.':plan.name+' · '+plan.days.length+(plan.days.length===1?' day':' days')+(travelerCount>1?' · '+travelerCount+' travelers':'')}</p>
    {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
@@ -372,13 +443,15 @@ function ItineraryWorkspace({id}: {id: string}){
   {editor?.kind==='pipCity'&&<StopForm key="pip-city" cityOnly exploreFirst {...placePicker} currency={plan.currency}
    onCity={city=>{setOpenPipAfterCity(true);placePicker.onCity(city);cancelEditor();}} onCancel={cancelEditor} onSave={()=>{}}/>}
   {lifecycle.life&&<TripLifecyclePanel plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
-   onStart={()=>lifecycle.change(startOrReopenTrip,'Trip started.')}
+   onStart={()=>startWithoutDoubleTravel()}
    onFinish={()=>{
     const saved=lifecycle.change(life=>finishTrip(life,today,dates,plan.days.flatMap(day=>day.items.map(stop=>stop.id))),'Trip moved to Archived trips.');
     if(saved)cancelEditor();
     return saved;
    }}
-   onReopen={()=>lifecycle.change(startOrReopenTrip,'Trip reopened. Visits kept.')}/>}
+   onReopen={()=>startWithoutDoubleTravel(true)}/>}
+  {startConflict&&<p role="alert" className="ww-trip-inline ww-trip-error">{startConflict}</p>}
+  <TripDateOverlapNotice overlaps={dateOverlaps}/>
   <div className="ww-trip-calendar-layout">
   <Calendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onViewDay={()=>{actionHead.current?.focus({preventScroll:true});actionHead.current?.scrollIntoView({block:'start'});}}
    onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}/>
@@ -389,12 +462,24 @@ function ItineraryWorkspace({id}: {id: string}){
 
    <summary>Plan settings</summary>
    <div className="ww-trip-settings-fields"><label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>Display name only.</small></label>
-   <label>Start date <input type="date" value={plan.startDate} readOnly={archived} onChange={event=>{
-     if(!event.target.value)return;
-     try{update({startDate:event.target.value},'Start date updated.',true);setDateError('');}
-     catch(issue){event.target.value=plan.startDate;setDateError(issue instanceof Error?issue.message:'Start date could not be changed.');}
-    }} aria-invalid={Boolean(dateError)} aria-describedby={dateError?'trip-start-date-error':undefined}/></label>
+   <label>Start date <input type="date" value={arrivalEdit?.date??plan.startDate} readOnly={archived} onChange={event=>editStartDate(event.target.value)}
+    aria-invalid={Boolean(dateError)} aria-describedby={dateError?'trip-start-date-error':undefined}/></label>
    {!preview&&<TripPartyPicker count={travelerCount} label="Travelers" disabled={archived} onChange={value=>{update({travelerCount:value},'Travelers updated.');}}/>}</div>
+   {!archived&&!arrivalEdit&&(plan.arrival||dateOverlaps.some(row=>!row.sameCity&&row.canShareBoundary&&!row.transfer&&row.first===plan.startDate))&&<button type="button" className="ww-secondary" onClick={()=>editStartDate(plan.startDate)}>Edit arrival details</button>}
+   {!archived&&arrivalEdit&&<fieldset className="ww-trip-inline">
+    <legend>Confirm arrival on {arrivalEdit.date}</legend>
+    <p className="ww-small">Your current dates and arrival details stay unchanged until you confirm. Times are local to your destination.</p>
+    {plan.arrival&&<p className="ww-small">Previously saved: {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time:''}{plan.arrival.departureDate?' · Departure '+plan.arrival.departureDate:''}.</p>}
+    <div className="ww-trip-settings-fields">
+     <label>Departure date (optional) <input type="date" max={arrivalEdit.date} value={arrivalEdit.departureDate} onChange={e=>setArrivalEdit({...arrivalEdit,departureDate:e.target.value})}/></label>
+     <label>Arrival time (local) <input type="time" value={arrivalEdit.time} onChange={e=>setArrivalEdit({...arrivalEdit,time:e.target.value})}/></label>
+     <label>Arrival day <select aria-label="Arrival day" value={arrivalEdit.mode} onChange={e=>setArrivalEdit({...arrivalEdit,mode:e.target.value as typeof arrivalEdit.mode})}>
+      <option value="">Choose one</option><option value="plan">Plan after arrival</option><option value="open">Leave arrival day open</option>
+     </select></label>
+    </div>
+    <div className="ww-trip-actions"><button type="button" onClick={confirmArrivalEdit}>Confirm arrival details</button>
+     <button type="button" className="ww-secondary" onClick={()=>{setArrivalEdit(null);setDateError('');}}>Cancel date change</button></div>
+   </fieldset>}
    {dateError&&<p role="alert" className="ww-small ww-trip-error" id="trip-start-date-error">{dateError}</p>}
    {archived&&<p>Reopen this trip to change the plan.</p>}
    {!preview&&<div className="ww-trip-settings-actions">
@@ -437,6 +522,18 @@ function ItineraryWorkspace({id}: {id: string}){
     </select>
     <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
    </div>
+
+   {mapCity&&weatherRisk&&<TripWeatherNotice key={active.id+':'+date+':'+weatherRisk.label} city={plan.destination} date={date} risk={weatherRisk}
+    onClear={!archived&&!hasVisitedStops&&active.items.length?()=>changeDays((days,current)=>{
+     const sameDay=days.find(day=>day.id===active.id);
+     const life=readTripLifecycleForWrite(current.id);
+     if(current.startDate!==plan.startDate||current.destination!==plan.destination||life.stage==='finished'||JSON.stringify(sameDay?.items)!==JSON.stringify(active.items)||
+      active.items.some(item=>life.visits.some(visit=>visit.id===item.id)))throw Error('This day changed. Review it again before removing any stops.');
+     return days.map(day=>day.id===active.id?{...day,items:[]}:day);
+    },'This day is open. The trip dates are unchanged.'):undefined}
+    onReschedule={!archived&&!hasVisitedStops&&active.items.length&&selectOptions.length?trigger=>showEditor({kind:'moveDay'},trigger):undefined}/>}
+   {mapCity&&tomorrowRisk&&<TripWeatherNotice key={'tomorrow:'+tomorrow} city={plan.destination} date={tomorrow} risk={tomorrowRisk}
+    soon onView={()=>{selectDay(tomorrowIndex);requestAnimationFrame(()=>actionHead.current?.focus());}}/>}
 
    <TripTimeConflicts items={active.items}/>
    {!preview&&!archived&&(active.items.length>0||showBudget)&&<TripDecisionReview
@@ -550,11 +647,14 @@ function ItineraryWorkspace({id}: {id: string}){
    </div>
    {lifecycle.life?.stage==='traveling'&&<TripDayReview key={active.id+':'+date} active={active} date={date} allowReview={date<=today}
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
-   {!preview&&!archived&&lifecycle.life&&mapCity&&<PipDayReplan key={active.id+':'+date+':'+plan.destination+':'+JSON.stringify(active.items.map(item=>item.id))}
+   {!preview&&!archived&&isArrivalDay&&<p className="ww-small">{plan.arrival?.planThatDay?'Use Draft with Pip for arrival day so suggested stops have times after you arrive.':'Arrival day is left open.'}</p>}
+   {!preview&&!archived&&!weatherRisk&&!isArrivalDay&&lifecycle.life&&mapCity&&<PipDayReplan key={active.id+':'+date+':'+plan.destination+':'+JSON.stringify(active.items.map(item=>item.id))}
     plan={plan} day={active} life={lifecycle.life} city={mapCity} places={places}
     onApply={review=>changeDays((days,current)=>{
      const latest=days.find(day=>day.id===active.id);
      const freshLife=readTripLifecycle(current.id);
+     if(latest&&current.arrival?.date===tripDate(current.startDate,days.indexOf(latest)))
+      throw Error('Use Draft with Pip to schedule arrival day after your arrival time.');
      if(!latest||dayReplanSnapshot(current,latest,freshLife)!==review.snapshot)throw Error('This day changed. Get a new suggestion before saving.');
      if(review.added.some(old=>!places.some(place=>place.id===old.id&&place.name===old.name&&place.latitude===old.latitude&&place.longitude===old.longitude&&
       (current.budgetIntent!=='free'||place.admission==='free'))))

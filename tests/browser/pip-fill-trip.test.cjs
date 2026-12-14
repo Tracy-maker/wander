@@ -60,9 +60,10 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByRole('button',{name:'2 days',exact:true}).tap();
   await pip.getByRole('button',{name:'Free / no spending planned'}).tap();
-  await reviewDraft(pip,true);
+  await page.waitForURL('**/trip/draft/*');
+  await reviewDraft(page,true);
   assert.deepEqual(await plans(page),[legacy]);
-  await pip.getByRole('button',{name:'Save to My Trip'}).tap();
+  await page.getByRole('button',{name:'Save to My Trip'}).tap();
  }else{
   await page.goto(base+'/trip#trip-starter');
   const form=page.getByRole('form',{name:'Create a starter itinerary'});
@@ -321,26 +322,26 @@ for(const width of [390,1280])test('Pip shows the unsaved draft, then opens and 
   await press(wizard.getByRole('button',{name:'Next',exact:true}));
   await press(wizard.getByRole('button',{name:'2 days',exact:true}));
   await press(wizard.getByRole('button',{name:'Decide later',exact:true}));
-  await press(wizard.getByRole('button',{name:'Draft with Pip',exact:true}));
+  await page.waitForURL('**/trip/draft/*');
+  await press(page.getByRole('button',{name:'Draft with Pip',exact:true}));
   const dialog=page.getByRole('dialog',{name:'Plan the open time'});
   await press(dialog.getByRole('button',{name:'Make a draft'}));
   await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
   await press(dialog.getByRole('button',{name:/^Add [0-9]+ selected to draft$/}));
-  const preview=wizard.getByRole('region',{name:'Draft itinerary'});
-  await preview.getByRole('status').filter({hasText:'Nothing is saved until you choose Save to My Trip.'}).waitFor();
+  const preview=page.getByRole('region',{name:'Draft itinerary'});
+  await page.getByRole('status').filter({hasText:'Nothing is saved until you choose Save to My Trip.'}).waitFor();
   await preview.getByText(/Dalian attraction/).first().waitFor();
   assert.equal(await page.getByText('Trip saved',{exact:true}).count(),0);
   assert.deepEqual(await plans(page),[]);
-  await press(wizard.getByRole('button',{name:'Back',exact:true}));
-  await press(wizard.getByRole('button',{name:'Decide later',exact:true}));
+  await page.reload();
   await preview.getByText(/Dalian attraction/).first().waitFor();
  }
  await prepare();
- await press(wizard.getByRole('button',{name:'Cancel trip planning',exact:true}));
- assert.equal(await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).evaluate(el=>el===document.activeElement),true);
+ await press(page.getByRole('link',{name:'Back to My Trip',exact:true}));
  assert.deepEqual(await plans(page),[]);
- await prepare();
- await press(wizard.getByRole('button',{name:'Save to My Trip',exact:true}));
+ await press(page.getByRole('link',{name:/Continue .* draft/}));
+ await page.getByRole('region',{name:'Draft itinerary'}).getByText(/Dalian attraction/).first().waitFor();
+ await press(page.getByRole('button',{name:'Save to My Trip',exact:true}));
  await page.waitForURL('**/trip/pip/*');
  await page.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
  const [saved,...others]=await plans(page);

@@ -1,3 +1,7 @@
+import OptionalTripArrival from './OptionalTripArrival';
+import type {OptionalArrivalChoice} from './OptionalTripArrival';
+import TripTransferDates from './TripTransferDates';
+import TripDateOverlapNotice from './TripDateOverlapNotice';
 import {countUsage} from '../../utils/localUsage';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
@@ -23,11 +27,11 @@ import {applyTripFill} from '../../utils/pipFillTrip';
 import {discoveryTripActivity,discoveryTripStarter} from '../../utils/discoveryTrip';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import '../pages/trip-itinerary.css';
-import {sharedTripStart,validArrivalTime} from '../../utils/tripArrival';
+import {mayTransferFromSavedTrip,reviewedTripOverlapKey,savedTripDateOverlaps,sharedTripStart,validArrivalTime} from '../../utils/tripArrival';
 import type {EditableItinerary,TripArrival} from '../../utils/pipItinerary.mjs';
 
 type BudgetChoice='later'|'free'|'amount';
-type Review={plan:EditableItinerary;budgetChoice:BudgetChoice;openPip?:boolean;discoveryDate?:string;draftApplied?:boolean};
+type Review={plan:EditableItinerary;overlapKey:string;budgetChoice:BudgetChoice;openPip?:boolean;discoveryDate?:string;draftApplied?:boolean};
 type Discovery =
  {kind:'idle'|'loading'|'error'|'no-city'} |
  {kind:'cities';cities:EventCity[]} |
@@ -69,6 +73,8 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  const [destination,setDestination]=useState(seed?.destination||''),[error,setError]=useState(''),[days,setDays]=useState(seed?'1':'2');
  const [seedDay,setSeedDay]=useState(seed?'1':'');
  const [startDate,setStartDate]=useState(()=>seed?.eventDate||localDate()),[endDate,setEndDate]=useState(''),[custom,setCustom]=useState(false);
+ const [optionalArrival,setOptionalArrival]=useState<OptionalArrivalChoice>({mode:'',time:''});
+ const [revisedDates,setRevisedDates]=useState<{destination:string;departure:string;arrival:string}|null>(null);
  const [transfer,setTransfer]=useState<{key:string;choice:string;time:string;day:string}>({key:'',choice:'',time:'',day:''});
  const transferFields=useRef<HTMLFieldSetElement>(null);
  const [budgetChoice,setBudgetChoice]=useState<BudgetChoice>('later'),[chosenCode,setChosenCode]=useState('');
@@ -102,7 +108,9 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  const scopedFavorites=favoritesEntry&&formatTripCity(destination).toLowerCase()===favoritesEntry.destination.toLowerCase();
  const city=confirmedCity||exactDestinationCity(destination);
  const checkedDestination=tripCityLabel(destination,city?.country||scopedSeed?.location.country);
- const shared=isOpen?sharedTripStart(window.localStorage,checkedDestination,startDate):{cities:[],currencies:[]};
+ const shared=isOpen?sharedTripStart(window.localStorage,checkedDestination,startDate):{cities:[],currencies:[],lastDeparture:''};
+ const revised=revisedDates?.destination===checkedDestination&&revisedDates.arrival===startDate?revisedDates:null;
+ const conflictContinues=shared.cities.length>0&&!mayTransferFromSavedTrip(window.localStorage,checkedDestination,startDate);
  const transferKey=JSON.stringify([checkedDestination,startDate,shared.cities]);
  const tripTransfer=transfer.key===transferKey?transfer:{key:transferKey,choice:'',time:'',day:''};
  const code=chosenCode||currencyForCountry(city?.country||destinationCountry(destination))||currency||'USD';
@@ -186,19 +194,24 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    if(rawDeparture&&!fullDeparture)throw Error('For your departure, '+tripCityFormatHint.toLowerCase());
    const existing=sharedTripStart(window.localStorage,fullDestination,startDate);
    let arrival:TripArrival|undefined;
-   if(existing.cities.length){
+   if(conflictContinues)throw Error('The earlier trip continues after this date. Choose when you’ll reach your next city before reviewing.');
+   if(existing.cities.length||revised){
     const currentKey=JSON.stringify([fullDestination,startDate,existing.cities]);
     if(tripTransfer.key!==currentKey||!tripTransfer.choice||
       (tripTransfer.choice==='transfer'&&(!tripTransfer.day||(tripTransfer.day==='plan'&&!validArrivalTime(tripTransfer.time))))){
      requestAnimationFrame(()=>transferFields.current?.querySelector('select')?.focus());
      throw Error('Confirm your travel day before reviewing this trip.');
     }
-    if(tripTransfer.choice==='transfer')arrival={date:startDate,planThatDay:tripTransfer.day==='plan',...(validArrivalTime(tripTransfer.time)?{time:tripTransfer.time}:{})};
+    if(tripTransfer.choice==='transfer')arrival={date:startDate,...(revised?{departureDate:revised.departure}:{}),planThatDay:tripTransfer.day==='plan',...(validArrivalTime(tripTransfer.time)?{time:tripTransfer.time}:{})};
+   }else if(optionalArrival.mode){
+    if(optionalArrival.mode==='after'&&!validArrivalTime(optionalArrival.time))throw Error('Enter your local arrival time or leave the first day open.');
+    arrival={date:startDate,planThatDay:optionalArrival.mode==='after',...(optionalArrival.mode==='after'?{time:optionalArrival.time}:{})};
    }
    const blank=buildStarterItinerary({
     destination:fullDestination,departureCity:fullDeparture,startDate:fields.get('start-date'),
     days:pickedDays,currency:code,budget,travelerCount,budgetIntent:budgetChoice==='amount'?undefined:budgetChoice
    });
+   if(savedTripDateOverlaps(window.localStorage,{...blank,arrival}).some(item=>!item.canShareBoundary))throw Error('These dates overlap another city. Change the start or end date before reviewing.');
    const selected=places.filter(place=>chosenDays[place.id]);
    if(Object.keys(chosenDays).some(id=>chosenDays[id]&&!selected.some(place=>place.id===id))){
     setChosenDays(Object.fromEntries(selected.map(place=>[place.id,chosenDays[place.id]])));
@@ -238,7 +251,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    setError('');
    const openPip=(event.nativeEvent as SubmitEvent).submitter?.getAttribute('data-pip')==='true';
    setSaveError('');saving.current=false;
-   setReview({plan,budgetChoice,openPip,discoveryDate:scopedSeed&&activeSeedDay?tripDate(blank.startDate,activeSeedDay-1):undefined});
+   setReview({plan,overlapKey:reviewedTripOverlapKey(window.localStorage,plan),budgetChoice,openPip,discoveryDate:scopedSeed&&activeSeedDay?tripDate(blank.startDate,activeSeedDay-1):undefined});
   }catch(e){setError((e as {message?: string}).message||'This plan could not be prepared. Try again.');}
  }
  function suggestCloserOrder(){
@@ -258,17 +271,19 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
   });
   setReview({...review,plan:{...review.plan,days}});
  }
- function savePlan(plan:EditableItinerary){
+ function savePlan(plan:EditableItinerary,overlapKey:string){
   if(saving.current)return;
   saving.current=true;
   setSaveError('');
   try{
+   if(reviewedTripOverlapKey(window.localStorage,plan)!==overlapKey)throw Error('Other saved trips changed on these dates. Choose Review trip again before saving.');
+   if(savedTripDateOverlaps(window.localStorage,plan).some(item=>!item.canShareBoundary))throw Error('These dates now overlap another city. Change the dates before saving.');
    const saved=saveItinerary(window.localStorage,plan,{allowConfirmedPlaces:true});
    if(city&&!exactDestinationCity(saved.destination))try{
     sessionStorage.setItem('wander.trip.map-city.v1.'+saved.id,JSON.stringify({destination:saved.destination,city}));
    }catch{/* Saving remains usable without navigation metadata. */}
    countUsage('manual_plan_created');
-   clearDiscovery();setReview(null);setDepartureCity('');setDestination('');setChosenDays({});setChosenCode('');setBudgetChoice('later');setTravelerCount(1);setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
+   clearDiscovery();setReview(null);setOptionalArrival({mode:'',time:''});setDepartureCity('');setDestination('');setChosenDays({});setChosenCode('');setBudgetChoice('later');setTravelerCount(1);setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
    const chosenDate=review?.discoveryDate;
    const pinned=Boolean(scopedSeed?.item.latitude!=null&&scopedSeed.item.longitude!=null);
    navigate('/trip/pip/'+encodeURIComponent(saved.id)+(chosenDate?'?date='+encodeURIComponent(chosenDate):''),{
@@ -288,12 +303,18 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    <label>Destination <input name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{clearDiscovery();setDestination(event.target.value);setSeedDay('');setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo, Japan"/></label>
    <p className="ww-small">Use a city and country for each location.</p>
    <label>Start date <input name="start-date" type="date" required value={startDate} onChange={event=>{const value=event.target.value;setStartDate(value);if(custom&&endDate<value)setEndDate('');}}/></label>
-   {shared.cities.length>0&&<fieldset ref={transferFields} className="ww-starter-transfer">
+   {shared.cities.length>0&&!revised&&<TripTransferDates key={transferKey} lastDate={shared.lastDeparture} onChoose={dates=>{
+    if(custom&&pickedDays&&validDate(tripDate(dates.arrival,pickedDays-1)))setEndDate(tripDate(dates.arrival,pickedDays-1));
+    const next=sharedTripStart(window.localStorage,checkedDestination,dates.arrival);
+    setStartDate(dates.arrival);setRevisedDates({...dates,destination:checkedDestination});
+    setTransfer({key:JSON.stringify([checkedDestination,dates.arrival,next.cities]),choice:'transfer',time:'',day:''});setError('');
+   }}/>}
+   {(!conflictContinues&&(shared.cities.length>0||revised))&&<fieldset ref={transferFields} className="ww-starter-transfer">
     <legend>Are you travelling between cities that day?</legend>
-    <p>{startDate} is already part of a saved trip in {shared.cities.join(', ')}. That trip won’t change.</p>
+    {shared.cities.length>0?<p>{startDate} is already part of a saved trip in {shared.cities.join(', ')}. That trip won’t change.</p>:<p>Plan from {startDate}, the day you arrive.</p>}
     {shared.currencies.length>1&&<p className="ww-small">Currencies for this date: {shared.currencies.join(', ')}. Record each expense in the currency you paid.</p>}
     <label>Travel day <select aria-label="Travel day" value={tripTransfer.choice} onChange={e=>setTransfer({key:transferKey,choice:e.target.value,time:'',day:''})}>
-     <option value="">Choose one</option><option value="transfer">Yes, it’s a travel day</option><option value="separate">No, plan separately</option>
+     <option value="">Choose one</option>{(revised||mayTransferFromSavedTrip(window.localStorage,checkedDestination,startDate))&&<option value="transfer">Yes, it’s a travel day</option>}<option value="separate">No, plan separately</option>
     </select></label>
     {tripTransfer.choice==='transfer'&&<>
      <label>Arrival time (local, if known) <input type="time" value={tripTransfer.time} onChange={e=>setTransfer({...tripTransfer,time:e.target.value})}/></label>
@@ -302,6 +323,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
      </select></label>
     </>}
    </fieldset>}
+   {!shared.cities.length&&!revised&&<OptionalTripArrival choice={optionalArrival} onChange={setOptionalArrival}/>}
    <div className="ww-trip-actions" aria-label="Quick duration choices">
     {[1,2,3,4,5,6,7].map(n=><button key={n} type="button" className="ww-secondary" aria-pressed={!custom&&days===String(n)} onClick={()=>chooseDays(n)}>{n===1?'1 day':n+' days'}</button>)}
     <button type="button" className="ww-secondary" aria-pressed={custom} onClick={chooseCustom}>Custom dates</button>
@@ -365,6 +387,8 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}
    {Object.values(chosenDays).includes('auto')&&<p className="ww-small">Suggested days use only the places you picked, grouped by map distance. You can change a day above before saving.</p>}
    <p>{review.plan.startDate}{review.plan.days.length>1?' to '+tripDate(review.plan.startDate,review.plan.days.length-1):''}</p>
+   <TripDateOverlapNotice review overlaps={savedTripDateOverlaps(window.localStorage,review.plan,true)}/>
+   {review.plan.arrival?.departureDate&&<p>Depart {review.plan.arrival.departureDate} · Arrive {review.plan.arrival.date}</p>}
    {review.plan.arrival&&<p>{review.plan.arrival.planThatDay?'Arrive at '+review.plan.arrival.time+' local time. Pip will suggest one meal and one sight, starting at least one hour later.':'Day 1 is left open for travel.'}</p>}
    <ol>{review.plan.days.filter((day,i)=>i<7||day.items.length>0).map(day=><li key={day.id}>Day {day.day} · {tripDate(review.plan.startDate,day.day-1)}: {day.items.length?day.items.map(stop=>stop.title).join(', '):'Open day'}</li>)}</ol>
    {review.plan.days.slice(7).some(day=>!day.items.length)&&<p className="ww-small">Other dates are kept as open days. See all dates in the trip calendar after saving.</p>}
@@ -380,7 +404,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
     }}/>}
    {review.draftApplied&&<p role="status">Stops added to the draft. Nothing is saved until you choose Save to My Trip.</p>}
    {saveError&&<p role="alert" tabIndex={-1} ref={saveErrorAlert}>{saveError}</p>}
-   <button type="button" onClick={()=>savePlan(review.plan)}>Save to My Trip</button>
+   <button type="button" onClick={()=>savePlan(review.plan,review.overlapKey)}>Save to My Trip</button>
   </section>}
  </section>;
 }

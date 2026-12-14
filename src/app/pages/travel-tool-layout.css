@@ -1,6 +1,8 @@
 /* Each incomplete forecast row expands rather than leaving empty slots. */
-.ww-weather .ww-forecast>h2,.ww-weather .ww-packing>h2,.ww-weather .ww-packing>p,
-.ww-weather .ww-forecast-grid article,.ww-weather .ww-advice-grid article{text-align:center}
+.ww-weather .ww-forecast>h2,.ww-weather .ww-forecast>p,
+.ww-weather .ww-packing>h2,.ww-weather .ww-packing>p{text-align:start}
+.ww-weather .ww-forecast-grid article,.ww-weather .ww-advice-grid article>h3{text-align:center}
+.ww-weather .ww-advice-grid article>p{text-align:justify;text-align-last:start;hyphens:auto;overflow-wrap:anywhere}
 .ww-weather .ww-forecast-grid{display:flex;flex-wrap:wrap;overflow:visible;padding-bottom:0}
 .ww-weather .ww-forecast-grid article{flex:1 0 calc((100% - 54px)/7);min-width:0}
 .ww-weather .ww-advice-grid{display:flex;flex-wrap:wrap}

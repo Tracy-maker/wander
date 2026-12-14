@@ -23,7 +23,7 @@ async function confirmScene(p,i){
  const art=trail.getByRole('figure',{name:label+' illustration'});
  const img=art.getByRole('img');
  await img.waitFor();
- assert.equal(await img.getAttribute('src'),'/guide/coast-'+key+'-traveler-v6.webp');
+ assert.equal(await img.getAttribute('src'),'/guide/coast-'+key+'-traveler-v'+(['weather','explore'].includes(key)?7:6)+'.webp');
  assert.deepEqual(await img.evaluate(async x=>{await x.decode();return [x.naturalWidth,x.naturalHeight];}),[960,640]);
  assert.equal(await art.locator('img').count(),1,'only the scene artwork is rendered');
  assert.equal(await trail.getByRole('group',{name:'Scene conversation'}).count(),0);
@@ -62,9 +62,10 @@ test('clicking a station walks along the map without extra playback controls',as
 test('the new map traveler decodes with transparency and stays aligned with the island path in both directions',async t=>{
  const p=await launch(t,390);
  const trail=p.getByRole('region',{name:'The island trail'});
- const sprite=trail.locator('.ww-map-hiker>img');
- const file='/guide/traveler-map-v6.webp';
- assert.equal(await sprite.getAttribute('src'),file);
+ const sprite=trail.locator('.ww-hiker-pose');
+ const file='/guide/traveler-walk-cycle.webp';
+ assert.ok((await sprite.evaluate(el=>getComputedStyle(el).backgroundImage)).includes(file));
+ assert.equal(await sprite.getAttribute('data-walking'),null);
  const chart=trail.locator('.ww-trail-landscape');
  assert.equal(await chart.getAttribute('src'),'/guide/archipelago.webp');
  const dimensions=await chart.evaluate(async img=>{
@@ -75,17 +76,35 @@ test('the new map traveler decodes with transparency and stays aligned with the 
  assert.ok(Math.abs(dimensions.rendered-1.5)<.02);
  assert.equal(await trail.locator('.ww-coin-island-paint').getAttribute('src'),'/guide/coin-cove-island.webp');
  assert.equal(await trail.locator('.ww-trail-bridge').count(),0);
- const alpha=await sprite.evaluate(async img=>{
-  await img.decode();
+ const alpha=await sprite.evaluate(async (_,url)=>{
+  const img=new Image();img.src=url;await img.decode();
   const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
   const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
-  return [[0,0],[canvas.width-1,0],[0,canvas.height-1],[canvas.width-1,canvas.height-1]].map(([x,y])=>ctx.getImageData(x,y,1,1).data[3]);
- });assert.deepEqual(alpha,[0,0,0,0]);
+  const clear=[[0,0],[canvas.width-1,0],[0,canvas.height-1],[canvas.width-1,canvas.height-1]].map(([x,y])=>ctx.getImageData(x,y,1,1).data[3]);
+  const soles=Array.from({length:7},(_,frame)=>{
+   for(let y=224;y>=0;y--) if(ctx.getImageData(frame*160,y,160,1).data.some((a,i)=>i%4===3&&a>=128))return y;
+   return -1;
+  });
+  return {clear,soles,size:[img.naturalWidth,img.naturalHeight]};
+ },file);
+ assert.deepEqual(alpha.clear,[0,0,0,0]);
+ assert.deepEqual(alpha.size,[1120,225]);
+ assert.ok(alpha.soles.every(y=>y>=220)&&Math.max(...alpha.soles)-Math.min(...alpha.soles)<=1,'all seven frames share one ground line');
  const nav=trail.getByRole('navigation',{name:'Journey stops'});
  const walking=trail.getByText('Walking to the next island…',{exact:true});
  await nav.getByRole('button',{name:'Explore',exact:true}).click();
  await walking.waitFor();
- assert.equal(await trail.locator('.ww-hiker-stride image[href="'+file+'"]').count(),3);
+ assert.equal(await sprite.getAttribute('data-walking'),'true');
+ const frames=await sprite.evaluate(el=>{
+  const cycle=el.getAnimations()[0];cycle.pause();
+  const period=cycle.effect.getTiming().duration;
+  const result=Array.from({length:6},(_,i)=>{
+   cycle.currentTime=(i+.5)*period/6;
+   return parseFloat(getComputedStyle(el).backgroundPositionX);
+  });
+  cycle.play();return result;
+ });
+ assert.ok(frames.every((x,i)=>Math.abs(x-(i+1)*100/6)<.02),'advances through all six alternating heel, lift and passing poses');
  const aligned=await trail.evaluate(el=>{
   const walker=el.querySelector('.ww-map-hiker');
   const frames=walker.getAnimations()[0]?.effect.getKeyframes()??[];
@@ -121,7 +140,9 @@ test('the traveler changes walking direction when the Currency bridge turns back
  await nav.getByRole('button',{name:'Currency',exact:true}).click();await confirmScene(p,4);
  await p.emulateMedia({reducedMotion:'no-preference'});
  await nav.getByRole('button',{name:'My Trip',exact:true}).click();
- const walker=trail.locator('.ww-hiker-stride');await walker.waitFor();
+ await trail.getByText('Walking to the next island…',{exact:true}).waitFor();
+ const walker=trail.locator('.ww-hiker-stride:has(.ww-hiker-pose[data-walking=true])');await walker.waitFor();
+ await p.waitForFunction(()=>document.querySelector('.ww-hiker-stride:has(.ww-hiker-pose[data-walking=true])')?.getAnimations().length>0);
  const direction=await walker.evaluate(el=>el.getAnimations().flatMap(a=>a.effect.getKeyframes()).map(f=>f.transform));
  assert.equal(direction[0],'scaleX(-1)');
  assert.ok(direction.includes('scaleX(1)'),'the traveler turns to face the rising bridge after the fork');

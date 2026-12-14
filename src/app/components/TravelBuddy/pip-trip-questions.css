@@ -41,3 +41,5 @@
 .pip-city-preference-grid select{width:100%;min-width:0;min-height:40px;}
 .pip-city-preferences .ww-trip-party-field{margin-top:.55rem;}
 .pip-city-preferences .ww-trip-party-field>small{display:none;}
+
+.pip-trip-questions .ww-optional-trip-arrival{flex:1 0 100%}

@@ -1,0 +1,72 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+assert.ok(['localhost','127.0.0.1'].includes(new URL(base).hostname));
+const key='wander.pip.itineraries.v1';
+const first={id:'arrival',items:[{id:'dinner',title:'Harbour dinner',time:'19:00',category:'Food',estimate:null}]};
+const second={id:'next',items:[{id:'park',title:'Morning park',time:'10:00',category:'Sightseeing',estimate:null}]};
+const trip={id:'dalian',name:'Dalian City Break',destination:'Dalian, China',startDate:'2031-02-16',currency:'CNY',budget:0,source:'manual',
+  arrival:{date:'2031-02-16',departureDate:'2031-02-15',time:'16:00',planThatDay:true},days:[first,second]};
+
+test('saved date edits confirm local arrival; the actual editor blocks earlier stops and preserves the trip on rejection',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:1280,height:900}});p.setDefaultTimeout(8000);
+ await p.clock.setFixedTime(new Date('2031-02-10T04:00:00Z'));
+ await p.addInitScript(({key,trip})=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify([trip]));},{key,trip});
+ await p.route('**/*',r=>{
+  const u=new URL(r.request().url());
+  if(u.origin!==new URL(base).origin)return r.abort();
+  if(u.pathname.startsWith('/api/'))return r.fulfill({json:{}});
+  return r.continue();
+ });
+ const stored=()=>p.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],key);
+ const button=name=>p.getByRole('button',{name,exact:true});
+ const date=p.getByLabel('Start date',{exact:true});
+ await p.goto(base+'/trip/pip/dalian');
+ await p.getByText('Plan settings',{exact:true}).click();
+ const initial=await stored();
+ await date.fill('2031-02-18');
+ await p.getByRole('group',{name:'Confirm arrival on 2031-02-18',exact:true}).waitFor();
+ assert.deepEqual(await stored(),initial,'typing a new date never writes it');
+ await button('Cancel date change').click();
+ assert.equal(await date.inputValue(),'2031-02-16');
+ assert.deepEqual(await stored(),initial);
+ await date.fill('2031-02-18');
+ await p.getByLabel('Departure date (optional)',{exact:true}).fill('2031-02-17');
+ await p.getByLabel('Arrival time (local)',{exact:true}).fill('20:00');
+ await p.getByLabel('Arrival day',{exact:true}).selectOption('plan');
+ await button('Confirm arrival details').click();
+ await p.getByText(/Harbour dinner.*before arrival at 20:00/).waitFor();
+ assert.deepEqual(await stored(),initial,'an existing scheduled stop is never silently lost');
+ await p.getByLabel('Arrival time (local)',{exact:true}).fill('18:00');
+ await button('Confirm arrival details').click();
+ await p.getByRole('heading',{name:'Day 1 · 2031-02-18',exact:true}).waitFor();
+ const confirmed=await stored();
+ assert.deepEqual(confirmed.arrival,{date:'2031-02-18',departureDate:'2031-02-17',time:'18:00',planThatDay:true});
+ assert.equal(confirmed.startDate,'2031-02-18');
+ assert.deepEqual(confirmed.days.map(d=>d.items.map(s=>s.id)),[['dinner'],['park']]);
+
+ assert.equal(await p.getByText('Replan this day with Pip',{exact:true}).count(),0);
+ await p.getByText(/Use Draft with Pip for arrival day/).waitFor();
+ await button('Add stop').click();
+ await p.getByLabel('Stop name',{exact:true}).fill('Early gallery');
+ await p.getByLabel('Time (optional)',{exact:true}).fill('14:00');
+ await button('Save stop').click();
+ await p.getByText(/Early gallery.*before arrival at 18:00/).waitFor();
+ assert.deepEqual(await stored(),confirmed);
+ await p.getByLabel('Time (optional)',{exact:true}).fill('18:30');
+ await button('Save stop').click();
+ await p.getByRole('heading',{name:'Early gallery',exact:true}).waitFor();
+ assert.deepEqual((await stored()).days[0].items.map(s=>s.time),['19:00','18:30']);
+
+ await p.getByRole('combobox',{name:'Itinerary day'}).selectOption('next');
+ await p.getByLabel('Options for Morning park',{exact:true}).click();
+ await button('Move to another day').click();
+ await p.getByLabel('Move to',{exact:true}).selectOption('arrival');
+ await button('Confirm move').click();
+ await p.getByText(/Morning park.*before arrival at 18:00/).waitFor();
+ assert.deepEqual((await stored()).days[1].items.map(s=>s.id),['park']);
+ await p.reload();
+ assert.equal((await stored()).arrival.time,'18:00');
+});

@@ -23,11 +23,14 @@ test('confirmed Pip places save to favorites and removal can leave them there',a
  const pip=p.getByRole('complementary',{name:'Pip travel assistant'});
  await pip.getByRole('textbox',{name:'Ask Pip'}).fill('Draft a 3-day trip to Tokyo with a JPY 10000 budget and temples.');
  await b(pip,'Send').click();
- await b(pip,'Confirm map location for Sensō-ji').click();
- const confirm=pip.getByRole('form',{name:'Confirm map location',exact:true});
+ await p.waitForURL('**/trip/draft/*');
+ await b(p,'Confirm map location for Sensō-ji').click();
+ const confirm=p.getByRole('form',{name:'Confirm map location',exact:true});
  await confirm.getByLabel('Map location',{exact:true}).selectOption('tokyo-temple');
  await b(confirm,'Confirm location').click();
- await b(pip,'Save plan').click();
+ await p.waitForURL('**/trip/draft/*');
+ await b(p,'Save to My Trip').click();
+ await p.waitForURL('**/trip/pip/*');
  await p.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
  let records=await p.evaluate(()=>({trips:JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')),saved:JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).saved}));
  assert.equal(records.saved.length,1,'already saved favorite is not duplicated');
@@ -74,7 +77,9 @@ test('one save pins an exact local favorite but keeps unmatched and ambiguous st
  await b(pip,'Open chat while planning').click();
  await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).fill('Draft a 3-day trip to Tokyo with a JPY 10000 budget and temples.');
  await b(pip,'Send').click();
- await b(pip,'Save plan').click();
+ await p.waitForURL('**/trip/draft/*');
+ await b(p,'Save to My Trip').click();
+ await p.waitForURL('**/trip/pip/*');
  const result=await p.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items);
  assert.equal(result.length,3);
  assert.deepEqual(result.map(stop=>stop.place?.id??null),['temple',null,null]);

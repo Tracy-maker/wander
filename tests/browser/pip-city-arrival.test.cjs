@@ -45,7 +45,9 @@ for(const width of [390,1280])test('Dalian city choices and overlapping Osaka ar
  await wizard.getByRole('button',{name:width===390?'Leave arrival day open':'Plan after I arrive',exact:true}).click();
  await wizard.getByRole('button',{name:'2 days',exact:true}).click();
  await wizard.getByRole('button',{name:'Decide later',exact:true}).click();
- await wizard.getByRole('button',{name:'Draft with Pip',exact:true}).click();
+ await p.waitForURL('**/trip/draft/*');
+ assert.equal(await pip.isVisible(),false);
+ await p.getByRole('button',{name:'Draft with Pip',exact:true}).click();
  const dialog=p.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByRole('button',{name:'Make a draft'}).click();
  const day1=dialog.getByRole('region',{name:'Draft for Day 1'});
@@ -61,7 +63,8 @@ for(const width of [390,1280])test('Dalian city choices and overlapping Osaka ar
  await dialog.getByRole('button',{name:/Add \d+ selected to draft/}).click();
  const read=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),storage);
  assert.deepEqual(await read(),[osaka]);
- await wizard.getByRole('button',{name:'Save to My Trip'}).click();
+ await p.waitForURL('**/trip/draft/*');
+ await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.getByText('Trip saved',{exact:true}).waitFor();
  await p.reload();
  const [dalian,old]=await read();
@@ -146,10 +149,114 @@ test('a free-form Pip draft cannot silently save over an overlapping city date',
  const pip=p.getByRole('complementary',{name:'Pip travel assistant'});
  await pip.getByRole('textbox',{name:'Ask Pip'}).fill('Could you suggest a Dalian itinerary with local food?');
  await pip.getByRole('button',{name:'Send',exact:true}).click();
- await pip.getByRole('button',{name:'Review travel day',exact:true}).click();
- const guide=pip.getByRole('region',{name:'Plan a trip with Pip'});
+ await p.waitForURL('**/trip/draft/*');
+ await p.getByRole('button',{name:'Review travel day',exact:true}).click();
+ const guide=p.getByRole('region',{name:'Plan a trip with Pip'});
  assert.equal(await guide.getByLabel('Start date').inputValue(),'2031-02-15');
  await guide.getByRole('button',{name:'Next',exact:true}).click();
  await guide.getByText(/already part of a saved trip in Osaka/).waitFor();
  assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),storage),[osaka]);
+});
+
+for(const [arrival,shortcut] of [['2031-02-16',true],['2031-02-18',false]]){
+ test('a conflicting Osaka to Dalian trip begins on actual arrival '+arrival,async t=>{
+  const browser=await chromium.launch();t.after(()=>browser.close());
+  const p=await browser.newPage({viewport:{width:390,height:840}});p.setDefaultTimeout(7500);
+  await p.addInitScript(({storage,osaka})=>{if(!localStorage.getItem(storage))localStorage.setItem(storage,JSON.stringify([osaka]));},{storage,osaka});
+  await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+  await p.goto(base+'/trip');
+  await p.getByRole('button',{name:'Ask Pip',exact:true}).click();
+  const pip=p.getByRole('complementary',{name:'Pip travel assistant'});
+  await pip.getByRole('textbox',{name:'Ask Pip'}).fill('Dalian');
+  await pip.getByRole('button',{name:'Send',exact:true}).click();
+  await pip.getByRole('group',{name:'Explore Dalian, China'}).getByRole('button',{name:'Plan with Pip'}).click();
+  const wizard=pip.getByRole('region',{name:'Plan a trip with Pip'});
+  await wizard.getByLabel('Start date').fill('2031-02-14');
+  await wizard.getByRole('button',{name:'Next',exact:true}).click();
+  assert.equal(await wizard.getByLabel('Departure date').inputValue(),'2031-02-15');
+  if(shortcut)await wizard.getByRole('button',{name:'Arrive the next day'}).click();
+  else await wizard.getByLabel('Arrival date',{exact:true}).fill(arrival);
+  await wizard.getByRole('button',{name:'Use arrival date'}).click();
+  await wizard.getByText('Arriving '+arrival+'. Use local time in Dalian.').waitFor();
+  await wizard.getByRole('button',{name:'Not sure · leave that day open'}).click();
+  await wizard.getByRole('button',{name:'5 days',exact:true}).click();
+  await wizard.getByRole('button',{name:'Decide later',exact:true}).click();
+  await p.waitForURL('**/trip/draft/*');
+ await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+  await p.getByText('Trip saved',{exact:true}).waitFor();
+  const [saved,previous]=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),storage);
+  assert.equal(saved.startDate,arrival);assert.equal(saved.days.length,5);
+  assert.equal(saved.arrival.departureDate,'2031-02-15');
+  assert.deepEqual(saved.days[0].items,[]);assert.deepEqual(previous,osaka);
+ });
+}
+
+test('existing Osaka and Dalian plans show both overlapping dates without rewriting either',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:1280,height:840}});p.setDefaultTimeout(7500);
+ const dalian={...osaka,id:'dalian',name:'Dalian trip',destination:'Dalian, China',currency:'CNY',days:Array.from({length:5},()=>({items:[]}))};
+ const original=[dalian,osaka];
+ await p.addInitScript(({storage,original})=>localStorage.setItem(storage,JSON.stringify(original)),{storage,original});
+ await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await p.goto(base+'/trip/pip/dalian');
+ const notice=p.getByRole('complementary',{name:'Overlapping trip dates'});
+ await notice.getByText(/2031-02-14 to 2031-02-15/).waitFor();
+ await p.getByRole('button',{name:'Start trip',exact:true}).click();
+ await p.getByRole('alert').filter({hasText:'Change the dates in Plan settings before starting'}).waitFor();
+ await notice.getByRole('link',{name:'Osaka, Japan'}).click();
+ await notice.getByRole('link',{name:'Dalian, China'}).waitFor();
+ assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),storage),original);
+});
+
+test('manual review blocks overlap in the middle of a new trip even when its first day is free',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1280,height:850}});page.setDefaultTimeout(7500);
+ const later={...osaka,startDate:'2031-02-16'};
+ await page.addInitScript(({storage,later})=>localStorage.setItem(storage,JSON.stringify([later])),{storage,later});
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.goto(base+'/trip#trip-starter');
+ const form=page.getByRole('form',{name:'Create a starter itinerary'});
+ await form.getByLabel('Destination',{exact:true}).fill('Dalian');
+ await form.getByLabel('Start date',{exact:true}).fill('2031-02-14');
+ await form.getByRole('button',{name:'4 days',exact:true}).click();
+ await form.getByRole('button',{name:'Review trip',exact:true}).click();
+ await form.getByRole('alert').filter({hasText:'These dates overlap another city.'}).waitFor();
+ assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),storage),[later]);
+});
+
+for(const mode of ['manual','guided'])test('first trip can optionally leave arrival day open without any existing trip in '+mode,async t=>{
+ const b=await chromium.launch();t.after(()=>b.close());
+ const page=await b.newPage({viewport:{width:390,height:840}});page.setDefaultTimeout(9000);
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.goto(base+(mode==='manual'?'/trip#trip-starter':'/trip'));
+ let panel;
+ if(mode==='guided'){
+  await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).click();
+  panel=page.getByRole('region',{name:'Plan a trip with Pip'});
+  await panel.getByRole('button',{name:'Skip departure',exact:true}).click();
+  await panel.getByLabel('Destination',{exact:true}).fill('Dalian');
+  await panel.getByRole('button',{name:'Next',exact:true}).click();
+ }else{
+  panel=page.getByRole('form',{name:'Create a starter itinerary'});
+  await panel.getByLabel('Destination',{exact:true}).fill('Dalian');
+ }
+ await panel.getByLabel('Start date',{exact:true}).fill('2031-03-16');
+ const firstDay=panel.getByLabel('First day',{exact:true});
+ assert.equal(await firstDay.isVisible(),false);
+ await panel.getByText('Arrival day (optional)',{exact:true}).click();
+ await firstDay.selectOption('open');
+ if(mode==='guided'){
+  await panel.getByRole('button',{name:'Next',exact:true}).click();
+  await panel.getByRole('button',{name:'2 days',exact:true}).click();
+  await panel.getByRole('button',{name:'Decide later',exact:true}).click();
+  await page.waitForURL('**/trip/draft/*');
+ }else{
+  await panel.getByRole('button',{name:'Review trip',exact:true}).click();
+ }
+ await page.getByText('Day 1 is left open for travel.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await page.getByText('Trip saved',{exact:true}).waitFor();
+ const [trip]=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storage);
+ assert.deepEqual(trip.arrival,{date:'2031-03-16',planThatDay:false});
+ assert.deepEqual(trip.days[0].items,[]);
 });

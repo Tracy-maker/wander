@@ -37,7 +37,7 @@ async function openWeather(t,{localCityStatus=200,delayCityName=false,degradedCi
  await page.getByText('Finding your location…',{exact:true}).waitFor();
  return {page,coordinates,lookup,cityRequests,finishCityName};
 }
-for(const [width,dayCount] of [[320,7],[390,7],[1280,7],[1280,3]])test('Weather panels center text and fill every row at '+width+' with '+dayCount+' days',async t=>{
+for(const [width,dayCount] of [[320,7],[390,7],[1280,7],[1280,3]])test('Weather panels align headings and fill every row at '+width+' with '+dayCount+' days',async t=>{
  const repeat=v=>Array.from({length:dayCount},()=>v);
  const forecastResponse={...forecast,daily:{time:Array.from({length:dayCount},(_,n)=>'2026-12-'+String(n+6).padStart(2,'0')),temperature_2m_max:repeat(22),temperature_2m_min:repeat(14),precipitation_probability_max:repeat(80),weather_code:repeat(61)}};
  const {page}=await openWeather(t,{viewport:{width,height:850},forecastResponse});
@@ -53,11 +53,11 @@ for(const [width,dayCount] of [[320,7],[390,7],[1280,7],[1280,3]])test('Weather 
    }
    return {
     errors:Object.values(rows).map(row=>Math.abs(Math.max(...row)-edge.right)),
-    cards:[...el.querySelectorAll('article')].map(card=>getComputedStyle(card).textAlign),
+    cards:[...el.querySelectorAll('article')].map(card=>getComputedStyle(card.querySelector('h3')||card).textAlign),
     heading:getComputedStyle(el.parentElement.querySelector('h2')).textAlign
    };
   });
-  assert.equal(layout.heading,'center');
+  assert.equal(layout.heading,'start');
   assert.ok(layout.cards.length>0&&layout.cards.every(value=>value==='center'));
   assert.ok(layout.errors.every(distance=>distance<2),JSON.stringify(layout));
  }

@@ -103,7 +103,8 @@ function EventCard({event,city,date}: {event: EventListing; city: EventCity; dat
   <div className="ww-event-actions ww-card-action-row" role="group" aria-label="Event actions">
    <button type="button" aria-label={'Details for '+event.title} aria-expanded={detailsOpen} aria-controls={detailsId}
     onClick={()=>setDetailsOpen(open=>!open)}><FiInfo aria-hidden="true"/><span>Details</span></button>
-   {website&&<a href={website} target="_blank" rel="noreferrer" aria-label={regionalProvider?"Organiser website":"Visit website"}><FiGlobe aria-hidden="true"/><span>{regionalProvider?"Organiser":"Website"}</span></a>}
+   {website?<a href={website} target="_blank" rel="noreferrer" aria-label={regionalProvider?"Organiser website":"Visit website"}><FiGlobe aria-hidden="true"/><span>{regionalProvider?"Organiser":"Website"}</span></a>
+    :<button type="button" aria-label="Website unavailable" title="No website listed" disabled><FiGlobe aria-hidden="true"/><span>Website</span></button>}
    <a href={directions} target="_blank" rel="noreferrer"><FiMapPin aria-hidden="true"/><span>Directions</span></a>
    <SavePlace item={item}/>
   </div>

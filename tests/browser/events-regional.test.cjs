@@ -247,12 +247,14 @@ test('a slow attraction response cannot appear after switching travel cities',as
 });
 
 
-for(const width of [390,1280])test('Bangkok and Auckland place a five-card Nearby rail below the calendar and agenda at '+width,async t=>{
+for(const width of [320,390,1280])test('Bangkok and Auckland show three aligned Nearby rows with readable details at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
- const page=await browser.newPage({viewport:{width,height:830},hasTouch:width===390,reducedMotion:'reduce'});
+ const page=await browser.newPage({viewport:{width,height:830},hasTouch:width<600,reducedMotion:'reduce'});
  await page.clock.setFixedTime(new Date('2026-12-14T03:00:00Z'));
  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(_ok,err){err({code:1});}}}));
  const bangkok={name:'Bangkok',admin1:'Bangkok',country:'Thailand',country_code:'TH',timezone:'Asia/Bangkok',latitude:13.7563,longitude:100.5018};
+ const longTitle='The River Conservation Museum, Regional Historical Collection, Traditional Gardens and Cultural Heritage Centre for Archaeology, Landscape Interpretation, Ecological Restoration, Architectural Conservation, Waterways and Community Arts';
+ const longAddress='56–74 Regional Historical Conservation Drive, behind the harbour and heritage precinct';
  const cityCalls=[];
  await page.route('**/*',route=>{
   const url=new URL(route.request().url()),params=url.searchParams;
@@ -269,9 +271,9 @@ for(const width of [390,1280])test('Bangkok and Auckland place a five-card Nearb
      {name:'Samut Prakan',country:'TH',zone:'Asia/Bangkok',lat:13.5991,lng:100.5998}]:[]}});
   }
   const lat=Number(params.get('lat')),lng=Number(params.get('lng'));
-  return route.fulfill({json:{places:Array.from({length:8},(_,i)=>({id:'sight-'+i,name:city+' sight fixture '+(i+1),
+  return route.fulfill({json:{places:Array.from({length:8},(_,i)=>({id:'sight-'+i,name:i===2&&city==='Nonthaburi'?longTitle:city+' sight fixture '+(i+1),
    kind:'garden',latitude:lat,longitude:lng,source:'Public test fixture',
-   ...(i===0?{hours:'Mo-Su 09:00-17:00',guidePhoto:{url:'https://example.invalid/credited-photo.png',source:'https://example.invalid/credit',author:'Test photographer',license:'CC BY 4.0'}}:i===1?{hours:'unknown',guidePhoto:{url:'https://example.invalid/uncredited.png'}}:{})}))}});
+   ...(i===0?{officialWebsite:'https://example.invalid/official',hours:'Mo-Su 09:00-17:00',guidePhoto:{url:'https://example.invalid/credited-photo.png',source:'https://example.invalid/credit',author:'Test photographer',license:'CC BY 4.0'}}:i===1?{hours:'unknown',guidePhoto:{url:'https://example.invalid/uncredited.png'}}:i===2?{address:longAddress,officialWebsite:'https://example.invalid/museum'}:{})}))}});
  });
  await page.goto(base+'/events');
  const search=page.getByLabel('Find event city'),find=page.getByRole('button',{name:'Find city',exact:true});
@@ -287,7 +289,7 @@ for(const width of [390,1280])test('Bangkok and Auckland place a five-card Nearb
  assert.equal(await sights.getByRole('listitem').count(),2);
  assert.equal(await sights.locator('img').count(),0);
  const dateBox=await calendar.locator('.ww-month-picker').boundingBox(),sightBox=await sights.boundingBox();
- assert.ok(sightBox.height<320);
+ assert.ok(sightBox.height<(width<851?440:320),'two compact attractions remain bounded while mobile copy can wrap: '+sightBox.height);
  if(width<851)assert.ok(sightBox.y>dateBox.y+dateBox.height);
  else assert.ok(sightBox.x>=dateBox.x+dateBox.width,'the day stays next to the calendar');
  await sights.getByRole('button',{name:'Next attractions'}).click();
@@ -298,38 +300,83 @@ for(const width of [390,1280])test('Bangkok and Auckland place a five-card Nearb
  if(width>850)assert.ok(agendaBox.x>calendarPanel.x+calendarPanel.width,'Today is to the right of the calendar');
  else assert.ok(agendaBox.y>=calendarPanel.y+calendarPanel.height,'mobile keeps the day below the calendar');
  assert.ok(nearBox.y>=flow.y+flow.height-1&&Math.abs(nearBox.width-flow.width)<2,'Nearby spans the full width below both columns');
- const positions=await nearby.locator('article').evaluateAll(cards=>cards.map(el=>{const rect=el.getBoundingClientRect();return [rect.x,rect.y];}));
- assert.ok(positions.every(([x,y],i)=>Math.abs(y-positions[0][1])<2&&(!i||x>positions[i-1][0])),'Nearby cards stay in a single row');
- if(width<851)assert.ok(await nearby.getByRole('list',{name:'Nearby places'}).evaluate(el=>el.scrollWidth>el.clientWidth));
- assert.equal(await nearby.locator('article').count(),5);
+ const positions=await nearby.locator('article').evaluateAll(cards=>cards.map(el=>{
+  const card=el.getBoundingClientRect(),photo=el.querySelector('.ww-nearby-image').getBoundingClientRect();
+  const copy=el.querySelector('.ww-nearby-sight-copy').getBoundingClientRect();
+  const action=el.querySelector('.ww-card-action-row').getBoundingClientRect();
+  const buttons=Array.from(el.querySelectorAll('.ww-card-action-row > :is(a,button)')).map(button=>{
+   const rect=button.getBoundingClientRect();
+   return {x:rect.x,y:rect.y-card.y,height:rect.height,width:rect.width};
+  });
+  return {x:card.x,y:card.y,width:card.width,height:card.height,photoX:photo.x,copyRight:copy.right,buttonY:action.y-card.y,buttons};
+ }));
+ assert.equal(positions.length,3);
+ for(const [index,card] of positions.entries()){
+  assert.equal(card.x,positions[0].x);
+  assert.ok(card.width>nearBox.width-34&&card.photoX>=card.copyRight,'full-width row, with the thumbnail to the right of the copy');
+  assert.ok(Math.abs(card.height-positions[0].height)<1&&Math.abs(card.buttonY-positions[0].buttonY)<1,'short and long titles reserve the same button and card positions');
+  assert.ok(index===0||card.y>positions[index-1].y+positions[index-1].height);
+ }
+ assert.ok(positions[0].buttons.every(button=>button.height>=44&&button.width>=44),'controls remain fully tappable');
+ const numberOfRows=new Set(positions[0].buttons.map(button=>button.y)).size;
+ assert.equal(numberOfRows,width===1280?1:2);
+ assert.deepEqual(positions[0].buttons,positions[2].buttons,'all action slots line up, including the long-name card');
+ assert.deepEqual(positions[1].buttons,positions[0].buttons,'a missing website does not move other actions');
+ const noSite=nearby.getByRole('article',{name:'Nonthaburi sight fixture 2',exact:true});
+ assert.equal(await noSite.getByRole('link',{name:'Website'}).count(),0,'avoid inventing an unofficial website');
+ assert.equal(await noSite.getByRole('button',{name:'Website unavailable'}).isDisabled(),true);
+ assert.equal(await nearby.locator('article').count(),3);
  assert.equal(await nearby.locator('img').count(),1);
- assert.equal(await nearby.getByRole('img',{name:'Scenic illustration, not a site photo'}).count(),4);
- assert.equal(await nearby.getByText('Hours: Mo-Su 09:00-17:00',{exact:true}).count(),1);
+ assert.equal(await nearby.getByRole('img',{name:'Scenic illustration, not a site photo'}).count(),2);
  const firstCard=nearby.locator('article').first();
+ const longCard=nearby.getByRole('article',{name:longTitle,exact:true});
+ const longHeading=longCard.getByRole('heading',{name:longTitle,exact:true});
+ assert.equal(await longHeading.getAttribute('title'),longTitle);
+ assert.ok(await longHeading.evaluate(el=>el.clientHeight<=2*parseFloat(getComputedStyle(el).lineHeight)+1));
+ assert.equal(await firstCard.getByRole('link',{name:'Website'}).getAttribute('href'),'https://example.invalid/official');
+ assert.match(await firstCard.getByRole('link',{name:'Directions'}).getAttribute('href'),/^https:\/\/www\.google\.com\/maps\/search\//);
+ await longCard.getByRole('button',{name:'Details',exact:true}).click();
+ await longCard.locator('.ww-nearby-full-name').getByText(longTitle,{exact:true}).waitFor();
+ await longCard.locator('.ww-nearby-details').getByText(longAddress,{exact:true}).waitFor();
+ await longCard.getByRole('button',{name:'Details',exact:true}).click();
+ const shotDir=process.env.REGIONAL_EVENTS_SCREENSHOTS;
+ if(shotDir)await nearby.screenshot({path:shotDir+'/nearby-rows-'+width+'.png',animations:'disabled'});
+ const save=firstCard.getByRole('button',{name:'Save Nonthaburi sight fixture 1',exact:true});
+ await save.click();
+ await firstCard.getByRole('button',{name:'Unsave Nonthaburi sight fixture 1',exact:true}).click();
  assert.equal(await firstCard.getByText(/Photo credit/i).count(),0);
  const credit=firstCard.getByRole('link',{name:'Test photographer'});
  assert.equal(await credit.count(),0);
  await firstCard.getByRole('button',{name:'Details',exact:true}).click();
  await credit.waitFor();
+ await firstCard.getByText('Hours: Mo-Su 09:00-17:00',{exact:true}).waitFor();
  await firstCard.getByRole('button',{name:'Details',exact:true}).click();
  const towns=nearby.getByRole('combobox',{name:'Nearby city'});
  await towns.selectOption(await towns.locator('option').filter({hasText:'Samut Prakan'}).getAttribute('value'));
  await nearby.getByRole('heading',{name:'Samut Prakan sight fixture 1',exact:true}).waitFor();
  assert.ok(cityCalls.some(call=>call.mode==='attractions'&&call.city==='Samut Prakan'));
  const pages=nearby.getByRole('navigation',{name:'Nearby places pages'});
+ await pages.getByText('1–3 of 8',{exact:true}).waitFor();
  await pages.getByRole('button',{name:'Next nearby places'}).click();
- await nearby.getByRole('heading',{name:'Samut Prakan sight fixture 6',exact:true}).waitFor();
+ await pages.getByText('4–6 of 8',{exact:true}).waitFor();
+ await nearby.getByRole('heading',{name:'Samut Prakan sight fixture 4',exact:true}).waitFor();
  assert.equal(await nearby.locator('article').count(),3);
  const afterPaging=await agenda.boundingBox();
  assert.ok(Math.abs(agendaBox.height-afterPaging.height)<2,'the right-side page does not stretch Today');
  await pages.getByRole('button',{name:'Previous nearby places'}).click();
  await nearby.getByRole('heading',{name:'Samut Prakan sight fixture 1',exact:true}).waitFor();
- const shotDir=process.env.REGIONAL_EVENTS_SCREENSHOTS;
  if(shotDir)await page.screenshot({path:shotDir+'/bangkok-cards-'+width+'.png',fullPage:true,animations:'disabled'});
  await search.fill('Auckland');await find.click();await set.click();
  await calendar.getByRole('heading',{name:'Auckland, New Zealand · December 2026',exact:true}).waitFor();
  await agenda.getByRole('link',{name:/Discover Auckland events/}).waitFor();
  await nearby.getByRole('combobox',{name:'Nearby city'}).locator('option').filter({hasText:'Hamilton'}).waitFor({state:'attached'});
+ const whangarei=nearby.getByRole('combobox',{name:'Nearby city'}).locator('option').filter({hasText:'Whangarei'});
+ await whangarei.waitFor({state:'attached'});
+ await nearby.getByRole('combobox',{name:'Nearby city'}).selectOption(await whangarei.getAttribute('value'));
+ await nearby.getByRole('heading',{name:'Whangarei sight fixture 1',exact:true}).waitFor();
+ assert.equal(await nearby.getByRole('article').count(),3);
+ await nearby.getByRole('button',{name:'Next nearby places'}).click();
+ await nearby.getByRole('heading',{name:'Whangarei sight fixture 4',exact:true}).waitFor();
  assert.equal(await page.getByText('Your favorite city',{exact:true}).count(),0);
  await page.reload();
  await calendar.getByRole('heading',{name:'Auckland, New Zealand · December 2026',exact:true}).waitFor();

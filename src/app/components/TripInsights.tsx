@@ -80,7 +80,9 @@ export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:Saved
  return <section className="ww-panel ww-trip-insights ww-spending-insights" aria-label="Spending insights">
   <div className="ww-spending-insight-summary">
    <div><h3>Spent this month</h3><p className="ww-small">{monthLabel(summaryMonth)} · Recorded payments (not trip estimates)</p></div>
-   {monthTotals.length?<div aria-label="Recorded totals in original currencies" role="group">{monthTotals.map(row=><p key={row.code}><strong>{money(row.amount,row.code)}</strong> <span>{row.code}</span></p>)}</div>:<strong>{summaryCurrency?money(0,summaryCurrency):'—'}</strong>}
+   <div aria-label="Recorded totals in original currencies" role="group" aria-live="polite" aria-atomic="true">
+    {monthTotals.length?monthTotals.map(row=><p key={row.code}><strong>{money(row.amount,row.code)}</strong> <span>{row.code}</span></p>):<strong>{summaryCurrency?money(0,summaryCurrency):'—'}</strong>}
+   </div>
   </div>
   <details>
    <summary>View spending breakdown</summary>
@@ -106,7 +108,7 @@ export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:Saved
     </div>:<p>No actual expenses recorded in {currency} yet.</p>}
     <section aria-label="Cross-trip budget comparison" className="ww-insight-comparisons">
      <h4>Trip budgets and actual spending · {currency}</h4>
-     <p className="ww-small">All dates. Only expenses you link to a trip count against that trip’s budget. Unlinked expenses still appear in the charts above.</p>
+     <p className="ww-small">All dates. Only payments linked to a trip count against its budget. Everyday spending still appears in the charts above.</p>
      {insights.comparison.length===0?<p>No linked trip spending or budgets in {currency}.</p>:<ul className="ww-insight-trips">
       {insights.comparison.map(row=><li key={row.id}>
        <h5><Link to={'/trip?plan='+encodeURIComponent(row.id)+'#trip-budget'}>{row.name}</Link></h5>

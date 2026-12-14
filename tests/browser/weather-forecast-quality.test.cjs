@@ -58,3 +58,39 @@ test('Weather retains current conditions, the chosen city and search when all da
  assert.match(await page.locator('.ww-weather-hero .ww-metrics').innerText(),/Rain today\s*34%/);
  assert.equal(new URL(page.url()).searchParams.get('destination'),'Tokyo');
 });
+
+for(const width of [390,1280])test('Weather keeps section headings left, forecast cards centered and packing copy justified at '+width,async t=>{
+ const page=await open(t,width,()=>({
+  time:['2026-12-13','2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-19','invalid'],
+  weather_code:[1,61,3,0,2,0,2,0],
+  temperature_2m_max:[26,24,20,21,19,25,22,0],
+  temperature_2m_min:[16,17,17,14,15,17,16,0],
+  precipitation_probability_max:[42,55,0,0,2,0,1,0]
+ }));
+ await page.getByRole('heading',{name:'Your next 7 days',exact:true}).waitFor();
+ const result=await page.evaluate(()=>{
+  const align=sel=>Array.from(document.querySelectorAll(sel),el=>getComputedStyle(el).textAlign);
+  const edges=selector=>{
+   const cells=Array.from(document.querySelectorAll(selector),el=>el.getBoundingClientRect());
+   return {first:cells[0].left,last:cells.at(-1).right};
+  };
+  return {
+   headings:align('.ww-forecast>h2,.ww-forecast>p,.ww-packing>h2,.ww-packing>p'),
+   forecast:align('.ww-forecast-grid article'),
+   cardHeadings:align('.ww-advice-grid h3'),
+   paragraphs:align('.ww-advice-grid p'),
+   last:getComputedStyle(document.querySelector('.ww-advice-grid p')).textAlignLast,
+   forecastEdges:edges('.ww-forecast-grid article'),
+   adviceEdges:edges('.ww-advice-grid article'),
+   overflow:document.documentElement.scrollWidth>innerWidth
+  };
+ });
+ assert.deepEqual(result.headings,['start','start','start','start']);
+ assert.deepEqual(result.forecast,Array(7).fill('center'));
+ assert.deepEqual(result.cardHeadings,Array(4).fill('center'));
+ assert.deepEqual(result.paragraphs,Array(4).fill('justify'));
+ assert.equal(result.last,'start');
+ assert.ok(Math.abs(result.forecastEdges.first-result.adviceEdges.first)<1);
+ assert.ok(Math.abs(result.forecastEdges.last-result.adviceEdges.last)<1);
+ assert.equal(result.overflow,false);
+});

@@ -102,9 +102,9 @@ for(const width of [390,1280])test('future-dated legacy receipt stays editable b
  await compare.getByRole('link',{name:'Log an expense for this trip: Unrelated Osaka',exact:true}).click();
  assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'osaka');
  await page.getByRole('link',{name:'Log an expense',exact:true}).click();
- assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'');
+ assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'@choose');
  await page.getByRole('navigation',{name:'My Trip sections',exact:true}).getByRole('link',{name:'Spending',exact:true}).click();
- assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'');
+ assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'@choose');
  const calendar=page.getByRole('region',{name:'Monthly spending calendar',exact:true});
  await calendar.getByRole('button',{name:'Spending on '+tomorrow,exact:true}).click();
  await calendar.getByText('These future-dated entries are not counted as actual spending. Edit the date to correct them.').waitFor();

@@ -57,6 +57,30 @@ test('backup is not available to a visitor, unverified user, or another verified
   assert.deepEqual((await assertSucceeds(getDoc(tripRef(owner, uid)))).data(), document(1));
 });
 
+test('verified owner can round trip departure and arrival in individual and workspace backups', async () => {
+  const uid = 'fixture-arrival-owner';
+  const owner = passwordUser(uid);
+  const stranger = passwordUser('fixture-arrival-stranger');
+  const sample = {
+    id: 'arrival-plan', destination: 'Tokyo', startDate: '2026-12-12', departureCity: 'Osaka, Japan',
+    arrival: { date: '2026-12-12', departureDate: '2026-12-11', time: '19:00', planThatDay: false },
+  };
+  const ref = tripRef(owner, uid);
+  await assertSucceeds(setDoc(ref, {schema: 1, revision: 1, trips: [sample]}));
+  assert.deepEqual((await assertSucceeds(getDoc(ref))).data().trips, [sample]);
+  await assertFails(getDoc(tripRef(stranger, uid)));
+
+  const path = ['wanderTravelWorkspace', uid];
+  const root = doc(owner, ...path);
+  const item = doc(owner, ...path, 'records', 'trip_arrival-plan');
+  const batch = writeBatch(owner);
+  batch.set(root, {schema: 1, revision: 1, recordCount: 1, updatedAt: serverTimestamp()});
+  batch.set(item, {schema: 1, id: 'trip_arrival-plan', kind: 'trip', key: sample.id, value: sample, revision: 1});
+  await assertSucceeds(batch.commit());
+  assert.deepEqual((await assertSucceeds(getDoc(item))).data().value, sample);
+  await assertFails(getDoc(doc(stranger, ...path, 'records', 'trip_arrival-plan')));
+});
+
 test('owner writes must have the supported shape, maximum synced trip count, and next revision', async () => {
   const uid = 'fixture-document-owner';
   const ref = tripRef(passwordUser(uid), uid);

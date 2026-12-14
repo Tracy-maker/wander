@@ -37,7 +37,8 @@ test('a Melbourne to Bali travel day asks again for each payment and keeps both 
   }else{
    await dialog.getByRole('button',{name:'Choose later',exact:true}).click();
    assert.equal(await paid.inputValue(),'');
-   assert.equal(await form.getByRole('button',{name:'Add expense',exact:true}).isDisabled(),true);
+   await form.getByRole('button',{name:'Add expense',exact:true}).click();
+   await form.getByRole('alert').filter({hasText:'Choose the currency on your receipt.'}).waitFor();
   }
   const category=form.getByLabel('Expense category',{exact:true}),kind=form.getByLabel('Expense type',{exact:true});
   await category.selectOption('Tickets');
@@ -46,6 +47,9 @@ test('a Melbourne to Bali travel day asks again for each payment and keeps both 
   for(const [code,place,amount] of [['AUD','Airport coffee','7.25'],['IDR','Bali dinner','85000']]){
    await paid.selectOption(code);
    assert.equal(await tracker.inputValue(),code);
+   const attribution=form.getByLabel('Expense itinerary',{exact:true});
+   assert.equal(await attribution.inputValue(),'@choose');
+   await attribution.selectOption(code==='AUD'?'melb':'bali');
    await category.selectOption(code==='AUD'?'Fuel':'Groceries');
    await kind.selectOption(code==='AUD'?'Petrol':'Supermarket');
    await form.getByLabel('Purchase name',{exact:true}).fill(place);
@@ -55,7 +59,7 @@ test('a Melbourne to Bali travel day asks again for each payment and keeps both 
    assert.equal(await tracker.inputValue(),code);
   }
   const data=await p.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')));
-  assert.deepEqual(data.expenses.map(e=>[e.name,e.currency,e.amount,e.day]),[['Airport coffee','AUD',725,'2028-04-12'],['Bali dinner','IDR',8500000,'2028-04-12']]);
+  assert.deepEqual(data.expenses.map(e=>[e.name,e.currency,e.amount,e.day,e.itineraryId]),[['Airport coffee','AUD',725,'2028-04-12','melb'],['Bali dinner','IDR',8500000,'2028-04-12','bali']]);
   assert.deepEqual(data.expenses.map(e=>e.category),['Fuel','Groceries']);
   assert.equal(data.budgets.AUD,40000);
   assert.equal(data.currency,'AUD');

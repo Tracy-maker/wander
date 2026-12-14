@@ -27,7 +27,7 @@ test('sample navigation and stop cancellation preserve keyboard focus; map pins 
  await page.waitForFunction(()=>document.activeElement.textContent.trim()==='Add stop');
  assert.equal(await add.evaluate(el=>el===document.activeElement),true);
 });
-for(const [width,height] of [[320,568],[390,844]])test('mobile Pip stays square, floating and draggable when switching trips at '+width,async t=>{
+async function openSwitchedTrip(t,width,height){
  const page=await setup(t,width,height,true);
  await page.addInitScript(()=>{
   const key='wander.pip.itineraries.v1';if(localStorage.getItem(key))return;
@@ -37,24 +37,35 @@ for(const [width,height] of [[320,568],[390,844]])test('mobile Pip stays square,
   ]));
  });
  await page.goto(base+'/trip/pip/rome');
- const launch=page.getByRole('button',{name:'Ask Pip',exact:true});
- await launch.waitFor();
- assert.equal(await launch.evaluate(el=>getComputedStyle(el).position),'fixed');
- const original=await launch.boundingBox();
- assert.ok(original&&Math.abs(original.width-original.height)<1&&original.width>=44);
  const selector=page.getByRole('combobox',{name:'Switch trip',exact:true});
  await selector.selectOption({label:'Tokyo spring'});
  await page.waitForURL('**/trip/pip/tokyo');
  assert.equal(await selector.inputValue(),'tokyo');
+ return page;
+}
+for(const [width,height] of [[320,568],[390,844]])test('the saved-trip Pip action fits above the fold and is tappable at '+width,async t=>{
+ const page=await openSwitchedTrip(t,width,height);
  const draft=page.getByRole('button',{name:'Draft with Pip',exact:true});
  await draft.waitFor();
  const box=await draft.boundingBox();
- assert.ok(box.y+box.height<=height+1,JSON.stringify(box));
+ assert.ok(box&&box.height>=44&&box.y>=0&&box.y+box.height<=height+1,JSON.stringify(box));
+ const unobstructed=await draft.evaluate(el=>{
+  const {left,right,bottom}=el.getBoundingClientRect();
+  return [left+8,(left+right)/2,right-8].every(x=>el.contains(document.elementFromPoint(x,bottom-8)));
+ });
+ assert.equal(unobstructed,true,'the floating launcher must not cover the trip action');
  await draft.tap();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByText('MY TRIP · Tokyo, Japan',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Close Pip draft'}).tap();
+});
+for(const [width,height] of [[320,568],[390,844]])test('mobile Pip stays square, floating and draggable when switching trips at '+width,async t=>{
+ const page=await openSwitchedTrip(t,width,height);
+ const launch=page.getByRole('button',{name:'Ask Pip',exact:true});
+ await launch.waitFor();
+ assert.equal(await launch.evaluate(el=>getComputedStyle(el).position),'fixed');
  const start=await launch.boundingBox();
+ assert.ok(start&&Math.abs(start.width-start.height)<1&&start.width>=44);
  const client=await page.context().newCDPSession(page);
  const x=Math.round(start.x+start.width/2),y=Math.round(start.y+start.height/2);
  const endX=44,endY=160;

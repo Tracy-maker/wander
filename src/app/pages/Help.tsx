@@ -42,12 +42,12 @@ const stations=[
  {tool:'sights',name:'Explore what’s nearby',story:'Find places to eat and stay, sights to visit, supermarkets and transport on one map.',quickSteps:['Search a city or use your location.','Pick a category. For food, choose a cuisine.','Get directions or save a place to Favorites.']},
  {tool:'events',name:'Check the agenda',story:'Pick a date to see local events and holidays.',quickSteps:['Set your travel city.','Choose a day on the calendar.','Open Details for times and tickets. Save to Favorites.']},
  {tool:'budget',name:'Plan in My Trip',story:'Make a trip yourself or let Pip ask one question at a time.',quickSteps:['Review your dates, then save your plan to Trips.','Keep places in Favorites and record payments in Spending.','Finish the trip to keep it in your travel history.']},
- {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Pick the currency you have and the one you need.','Check the estimate before exchanging money.']}
+ {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Choose the currencies to convert.','Check the conversion estimate.']}
 ];
 
 const sceneArt=[
- {src:'/guide/coast-weather-traveler-v6.webp',alt:'A traveler pauses by a coastal shelter on a rain-washed path.'},
- {src:'/guide/coast-explore-traveler-v6.webp',alt:'A traveler meets a café worker on a lively coastal street.'},
+ {src:'/guide/coast-weather-traveler-v7.webp',alt:'A traveler pauses by a coastal shelter on a rain-washed path.'},
+ {src:'/guide/coast-explore-traveler-v7.webp',alt:'A traveler meets a café worker on a lively coastal street.'},
  {src:'/guide/coast-events-traveler-v6.webp',alt:'Three travelers pause by a night market and music stage.'},
  {src:'/guide/coast-trip-traveler-v6.webp',alt:'Three travelers check a map together at a harbour overlook.'},
  {src:'/guide/coast-currency-traveler-v6.webp',alt:'A traveler visits a currency exchange beside the ferry plaza.'},
@@ -83,21 +83,10 @@ function walkingRoute(start: number,end: number): TrailPoint[] {
  return legs.slice(start,end).flatMap((leg,i)=>i?leg.slice(1):leg);
 }
 
-const MAP_TRAVELER='/guide/traveler-map-v6.webp';
-
-function WalkingTraveler({back}: {back: boolean}){
- return <svg className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} viewBox="0 0 1024 1536" aria-hidden="true" focusable="false">
-  <defs>
-   <clipPath id="ww-hiker-torso"><path d="M0 0H1024V875H645L590 803 523 821 367 849 322 873H0Z"/></clipPath>
-   <clipPath id="ww-hiker-rear"><path d="M343 778L477 840 497 918 452 1039 390 1133 311 1264 271 1355 299 1404 305 1536H38V1293L143 1153 243 1032 298 925Z"/></clipPath>
-   <clipPath id="ww-hiker-front"><path d="M374 790L506 785 586 835 625 927 675 999 703 1114 765 1214 808 1297 981 1330 982 1536H649L616 1415 539 1322 480 1181 421 1030 367 905Z"/></clipPath>
-  </defs>
-  <g className="ww-hiker-bob">
-   <g className="ww-hiker-boot ww-hiker-boot-rear" clipPath="url(#ww-hiker-rear)"><image href={MAP_TRAVELER} width="1024" height="1536"/></g>
-   <g className="ww-hiker-boot ww-hiker-boot-front" clipPath="url(#ww-hiker-front)"><image href={MAP_TRAVELER} width="1024" height="1536"/></g>
-   <image href={MAP_TRAVELER} width="1024" height="1536" clipPath="url(#ww-hiker-torso)"/>
-  </g>
- </svg>;
+function WalkingTraveler({moving,back}: {moving: boolean; back: boolean}){
+ return <div className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} aria-hidden="true">
+  <span className="ww-hiker-pose" data-walking={moving?'true':undefined}/>
+ </div>;
 }
 
 function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: number[]; onCurrency: (keyboard: boolean) => void}){
@@ -111,11 +100,16 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   const node=traveler.current;
   if(!moving||!node||typeof node.animate!=='function'||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
   const legsToTravel=walkingRoute(stage.at+1,stage.to+1);
-  const distances=legsToTravel.map((p,i)=>i?Math.hypot((p.x-legsToTravel[i-1].x)*1.5,p.y-legsToTravel[i-1].y):0);
+  const map=node.parentElement;
+  const width=map?.clientWidth||600,height=map?.clientHeight||400;
+  const distances=legsToTravel.map((p,i)=>i?Math.hypot((p.x-legsToTravel[i-1].x)*width/100,(p.y-legsToTravel[i-1].y)*height/100):0);
   const length=distances.reduce((a,b)=>a+b,0);
+  // Fit a whole number of strides to each route so the feet match its pace.
+  const cycles=Math.max(3,Math.min(6,Math.round(length/(node.clientWidth*1.2))));
+  node.style.setProperty('--stride-ms',(WALK_MS/cycles)+'ms');
   let progress=0;
   const frames=legsToTravel.map((p,i)=>({left:p.x+'%',top:p.y+'%',offset:length?(progress+=distances[i])/length:0}));
-  const timing={duration:WALK_MS,easing:'ease-in-out',fill:'both' as const};
+  const timing={duration:WALK_MS,easing:'linear',fill:'both' as const};
   const animation=node.animate(frames,timing);
   let direction=back?-1:1;
   const facing=frames.map(({offset},i)=>{
@@ -148,7 +142,7 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   </svg>
   <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={({'--from-x':from.x+'%','--from-y':from.y+'%'} as CSSProperties)}>
    <div className="ww-hiker-shadow"/>
-   {moving?<WalkingTraveler back={back}/>:<img src={MAP_TRAVELER} alt="" draggable={false}/>}
+   <WalkingTraveler moving={moving} back={back}/>
   </div>
   {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Open the Currency stop" onClick={e=>onCurrency(e.detail===0)}>
    <span aria-hidden="true">Currency</span>

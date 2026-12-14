@@ -42,9 +42,11 @@ test('mobile Pip does not accept a country alone, then reviews and saves Melbour
  await g.getByRole('button',{name:'Next',exact:true}).click();
  await g.getByRole('button',{name:'4 days',exact:true}).click();
  await g.getByRole('button',{name:'Decide later',exact:true}).click();
- await g.getByText('Melbourne, Australia · 4 days',{exact:true}).waitFor();
+ await p.waitForURL('**/trip/draft/*');
+ await p.getByRole('heading',{name:'Melbourne, Australia',exact:true}).waitFor();
+ await p.getByRole('region',{name:'Trip draft'}).getByText(/4 days/).waitFor();
  assert.deepEqual(await saved(p),[]);
- await g.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL('**/trip/pip/*');assert.equal((await saved(p))[0].destination,'Melbourne, Australia');
 });
 test('Pip chat holds an AI draft until its missing country is supplied',async t=>{
@@ -54,11 +56,12 @@ test('Pip chat holds an AI draft until its missing country is supplied',async t=
  const g=p.getByRole('complementary',{name:'Pip travel assistant'});
  await g.getByLabel('Ask Pip',{exact:true}).fill('Please create a 1-day trip to Ballina. I prefer river walks and have 100 EUR.');
  await g.getByRole('button',{name:'Send',exact:true}).click();
- const country=g.getByLabel('Destination country',{exact:false});await country.waitFor();
- assert.equal(await g.getByRole('button',{name:'Save plan',exact:true}).isEnabled(),false);
+ await p.waitForURL('**/trip/draft/*');
+ const country=p.getByLabel('Destination country',{exact:false});await country.waitFor();
+ assert.equal(await p.getByRole('button',{name:'Save to My Trip',exact:true}).isEnabled(),false);
  await country.fill('Ireland');
- await g.getByRole('heading',{name:'Ballina, Ireland',exact:true}).waitFor();
- await g.getByRole('button',{name:'Save plan',exact:true}).click();
+ await p.getByRole('heading',{name:'Ballina, Ireland',exact:true}).waitFor();
+ await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
  assert.equal((await saved(p))[0].destination,'Ballina, Ireland');
 });

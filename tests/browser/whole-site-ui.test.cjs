@@ -66,7 +66,8 @@ test('spending calendar keeps archived notes hidden and does not prompt for curr
  assert.match(await dialog.innerText(),/Osaka \(JPY\).*Sydney \(AUD\)/s);
  await dialog.getByRole('button',{name:'Choose later',exact:true}).click();
  const expense=page.getByRole('form',{name:'Log an expense',exact:true});
- assert.equal(await expense.getByRole('button',{name:'Add expense',exact:true}).isDisabled(),true);
+ await expense.getByRole('button',{name:'Add expense',exact:true}).click();
+ await expense.getByRole('alert').filter({hasText:'Choose the currency on your receipt.'}).waitFor();
  const help=expense.getByRole('button',{name:'See the currencies for this day'});
  await help.click();
  await dialog.getByRole('button',{name:'JPY · Osaka',exact:true}).click();

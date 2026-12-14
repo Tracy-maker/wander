@@ -20,6 +20,11 @@ for(const width of [320,390,1280])test('Weather opens Pip via one clear button w
  assert.equal(await card.getByRole('button',{name:'What should I pack today?'}).count(),1);
  const bounds=await btn.boundingBox(),cardSize=await card.boundingBox();
  assert.ok(bounds.height>=44);
+ const promptBottom=await card.locator('.ww-chips').evaluate(el=>el.getBoundingClientRect().bottom);
+ assert.ok(bounds.y-promptBottom>=14);
+ const styles=await btn.evaluate(el=>{const css=getComputedStyle(el); return {background:css.backgroundColor,weight:css.fontWeight};});
+ assert.equal(styles.background,'rgb(237, 244, 239)');
+ assert.equal(styles.weight,'600');
  if(width<600)assert.ok(bounds.width>cardSize.width-65);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  if(width<600)await btn.tap();

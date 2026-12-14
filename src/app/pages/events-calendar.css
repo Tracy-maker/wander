@@ -59,18 +59,47 @@
 .ww-events .ww-nearby-town{margin:0;font-size:14px;color:var(--ww-dark);font-weight:700}
 .ww-events .ww-calendar-nearby .ww-event-filter{margin:0;max-width:24rem}
 .ww-events .ww-calendar-nearby select{min-height:44px;background:#fff}
-.ww-events .ww-nearby-guide-places>ul{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(11rem,1fr);grid-template-columns:repeat(5,minmax(0,1fr));align-items:start;gap:10px;list-style:none;padding:4px 0 8px;margin:8px 0 0;overflow-x:auto;scroll-snap-type:inline proximity}
-.ww-events .ww-nearby-guide-places>ul>li{min-width:0;scroll-snap-align:start}
-.ww-events .ww-nearby-guide-places article{background:#fff;min-width:0;padding:9px}
-.ww-events .ww-nearby-sight-copy{min-width:0}
-.ww-events .ww-nearby-guide-places h4{margin:0;font-size:14px;font-weight:680;line-height:1.3;overflow-wrap:anywhere}
-.ww-events .ww-nearby-guide-places .ww-nearby-sight-copy p{margin:2px 0 0;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
-.ww-events .ww-nearby-picture{display:block;width:100%;height:auto;aspect-ratio:20/11;object-fit:cover;border-radius:7px;background:#edf1e9}
-.ww-events .ww-nearby-guide-places .ww-card-action-row{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-.ww-events .ww-nearby-guide-places .ww-card-action-row>:is(a,button){flex-direction:row;min-height:40px;font-size:11px;gap:4px}
-.ww-events .ww-nearby-details:not([hidden]){display:grid}
-@media(max-width:1040px){
- .ww-events .ww-nearby-guide-places>ul{grid-template-columns:none;grid-auto-columns:clamp(11rem,48vw,15rem);scroll-padding-inline:2px}
+.ww-events .ww-nearby-guide-places{container:nearby-places / inline-size}
+.ww-events .ww-nearby-guide-places>ul{display:grid;gap:8px;list-style:none;padding:0;margin:10px 0 0}
+.ww-events .ww-nearby-guide-places>ul>li{min-width:0}
+.ww-events .ww-nearby-guide-places .ww-nearby-place-card{
+ display:grid;grid-template-columns:minmax(0,1fr) clamp(100px,15%,160px);
+ grid-template-areas:"copy picture" "actions picture" "details details";
+ column-gap:14px;row-gap:7px;align-items:start;background:#fff;padding:10px 12px;
+}
+/* Reserve the same space for two title lines and one subtitle on every card. */
+.ww-events .ww-nearby-sight-copy{grid-area:copy;min-width:0;min-height:54px}
+.ww-events .ww-nearby-sight-copy h4{
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+ overflow:hidden;max-height:2.6em;margin:0;font-size:14px;font-weight:680;line-height:1.3;overflow-wrap:anywhere
+}
+.ww-events .ww-nearby-sight-copy p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:2px 0 0;font-size:12px;line-height:1.3}
+.ww-events .ww-nearby-image{grid-area:picture;align-self:center;min-width:0}
+.ww-events .ww-nearby-picture{display:block;width:100%;height:auto;aspect-ratio:20/11;object-fit:cover;border-radius:8px;background:#edf1e9}
+.ww-events .ww-nearby-guide-places .ww-nearby-place-card .ww-card-action-row{
+ grid-area:actions;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"details website directions save";gap:6px
+}
+.ww-events .ww-nearby-guide-places .ww-nearby-place-card .ww-card-action-row>:is(a,button){
+ flex-direction:row;min-height:44px;font-size:12px;gap:5px;padding:6px 3px
+}
+.ww-events .ww-nearby-place-card .ww-nearby-details-button{grid-area:details}
+.ww-events .ww-nearby-place-card .ww-nearby-website{grid-area:website}
+.ww-events .ww-agenda-card .ww-card-action-row>button[aria-label="Website unavailable"]:disabled{opacity:1;background:#f5f7f4;color:#667971;border-color:#e4e9e4;cursor:not-allowed}
+.ww-events .ww-nearby-place-card .ww-nearby-directions{grid-area:directions}
+.ww-events .ww-nearby-place-card .ww-save-button{grid-area:save}
+.ww-events .ww-nearby-details{grid-area:details;min-width:0}
+.ww-events .ww-nearby-details:not([hidden]){display:grid;justify-content:stretch}
+.ww-events .ww-nearby-full-name{font-size:14px;color:var(--ww-dark);overflow-wrap:anywhere}
+@container nearby-places (max-width:520px){
+ .ww-events .ww-nearby-guide-places .ww-nearby-place-card{
+  grid-template-columns:minmax(0,1fr) clamp(64px,28%,104px);
+  grid-template-areas:"copy picture" "actions actions" "details details";column-gap:9px;padding:9px
+ }
+}
+@container nearby-places (max-width:370px){
+ .ww-events .ww-nearby-guide-places .ww-nearby-place-card .ww-card-action-row{
+  grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"details website" "directions save"
+ }
 }
 @media(min-width:851px){
  .ww-events .ww-month-layout>.ww-calendar-flow{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:clamp(18px,3vw,30px)}

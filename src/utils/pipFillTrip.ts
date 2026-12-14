@@ -1,10 +1,11 @@
 import {distanceKm} from './discovery.mjs';
 import {coordinate} from './mapData.mjs';
-import {MAX_DAY_STOPS,MAX_TRIP_STOPS,tripDate} from './pipItinerary.mjs';
+import {MAX_DAY_STOPS,MAX_TRIP_STOPS,assertArrivalChanges,tripDate} from './pipItinerary.mjs';
 import {addTripStop,dayTimeSlot,slotsOverlap} from './itineraryEditor.mjs';
 import type {ItineraryActivity,SavedItinerary} from './pipItinerary.mjs';
 import type {MapPoint,MappedPlace} from './discovery.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
+import type {TripWeatherByDate} from './tripWeather';
 
 export const paces={relaxed:'Relaxed',balanced:'Balanced',full:'Full day'} as const;
 export const foodPreferences={'':'Anything','seafood':'Seafood','local':'Local food','cafes':'Cafés & bakeries','vegetarian':'Vegetarian options','skip':'Skip food suggestions'} as const;
@@ -25,9 +26,12 @@ const extra:Slot={time:'16:30',label:'Late afternoon',kind:'sight',period:[945,1
 const night:Slot={time:'20:30',label:'Evening',kind:'evening',period:[1200,1440]};
 const clock=(minute:number)=>Math.floor(minute/60).toString().padStart(2,'0')+':'+(minute%60).toString().padStart(2,'0');
 function arrivalSlots(at:number):Slot[]{
- const baseMeal=at<720?breakfast:at<1020?lunch:dinner;
- const baseSight=at<720?morning:at<1020?afternoon:night;
- const meal=Math.max(dayTimeSlot(baseMeal.time)!.from,at+60);
+ const ready=at+60;
+ // Choose by the first time the traveler can actually sit down, not by
+ // landing time: an 11:50 arrival means lunch rather than breakfast at 12:50.
+ const baseMeal=ready<breakfast.period[1]?breakfast:ready<lunch.period[1]?lunch:dinner;
+ const baseSight=baseMeal===breakfast?morning:baseMeal===lunch?afternoon:night;
+ const meal=Math.max(dayTimeSlot(baseMeal.time)!.from,ready);
  const sight=Math.max(dayTimeSlot(baseSight.time)!.from,meal+75);
  const candidates:[Slot,number][]=[[baseMeal,meal],[baseSight,sight]];
  return candidates.flatMap(([slot,minute])=>{
@@ -87,7 +91,7 @@ export function tripCandidates(city:MapPoint,favorites:SavedPlace[],sights:Mappe
  }
  return picked;
 }
-export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string},candidates:Candidate[],pace:TripPace,nightOut:boolean,fromIndex=0,fromDate='',showOpenSightSlots=false,preferences?:TripPreferences):TripDraftDay[]{
+export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string},candidates:Candidate[],pace:TripPace,nightOut:boolean,fromIndex=0,fromDate='',showOpenSightSlots=false,preferences?:TripPreferences,weather?:TripWeatherByDate):TripDraftDay[]{
  const freeOnly=plan.budgetIntent==='free';
  const localTags:Record<string,RegExp>={CN:/chinese|dalian|东北|中餐/i,AU:/australian/i,JP:/japanese|washoku/i,KR:/korean/i,IN:/indian/i,TH:/thai/i,VN:/vietnamese/i,MY:/malaysian|malay/i,SG:/singaporean|peranakan/i,NZ:/new zealand|kiwi/i,IT:/italian/i,FR:/french/i,MX:/mexican/i};
  const preferred=(p:Candidate)=>{
@@ -112,7 +116,10 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
   const arrival=plan.arrival?.date===date?plan.arrival:undefined;
   const arrivalAt=arrival?.time?dayTimeSlot(arrival.time)?.from:undefined;
   if(arrival&&!arrival.planThatDay)return [{id:day.id,date,day:index+1,slots:[]}];
-  const slots=arrivalAt===undefined?normalSlots:arrivalSlots(arrivalAt);
+  const risk=weather?.get(date);
+  if(risk?.level==='severe')return [{id:day.id,date,day:index+1,slots:[]}];
+  const normalOrArrival=arrivalAt===undefined?normalSlots:arrivalSlots(arrivalAt);
+  const slots=risk?normalOrArrival.filter(slot=>slot.kind==='food'):normalOrArrival;
   // Share a short city catalog across the remaining days before adding extras.
   // Empty blocks remain open rather than repeating a place to fill the grid.
   const remaining=plan.days.slice(index).filter(d=>d.items.length<MAX_DAY_STOPS).length||1;
@@ -141,6 +148,7 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
    const nearby=room>0&&day.items.length+addedPlaces<MAX_DAY_STOPS?candidates.filter(c=>{
     if((freeOnly&&(c.kind!=='sight'||c.admission!=='free'))||!distinct(c)||distanceKm(anchor,c.point)>(pace==='relaxed'?4:6))return false;
     const opens=knownOpenAt(c.hours,date,at);
+    if(risk)return c.kind==='food'&&opens===true&&foodTag.test(c.tag+' '+c.name)&&!/outdoor|open.air|food.truck|kiosk|street.food|market/i.test(c.tag+' '+c.name);
     return slot.kind==='evening'?opens===true:opens!==false;
    }):[];
    const options=nearby.filter(c=>slot.kind==='food'?c.kind==='food'&&(slot.label!==breakfast.label||/cafe|café|coffee|bakery/i.test(c.tag+' '+c.name)):
@@ -182,5 +190,6 @@ export function applyTripFill(plan:SavedItinerary,snapshot:string,slots:TripSlot
    return next<0?day:{...day,items:[...existing.slice(0,next),item,...existing.slice(next)]};
   });
  }
+ assertArrivalChanges(plan,{...plan,days});
  return days;
 }

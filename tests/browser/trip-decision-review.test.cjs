@@ -46,7 +46,8 @@ for(const width of [390,1280])test('saved day review explains results without AI
  await review.getByRole('heading',{name:/Recorded spending is over budget.*Confirmed issue/}).waitFor();
  await review.getByRole('heading',{name:/Other currencies kept separate/}).waitFor();
  await review.getByRole('heading',{name:/Weather not verified/}).waitFor();
- assert.equal(forecastCalls,0);
+ const dayBannerCalls=forecastCalls;
+ assert.equal(dayBannerCalls,1,'a passive weather check loads the current trip city once');
  assert.equal(agentCalls,0);
  await review.getByRole('button',{name:'Check destination forecast'}).click();
  if(width===390)await review.getByText('Weather is unavailable. The rest of this review still works.').waitFor();
@@ -55,7 +56,7 @@ for(const width of [390,1280])test('saved day review explains results without AI
   await review.getByText(/Peak hourly chance of precipitation: 75%/).waitFor();
   await review.getByText(/not a whole-day probability or a forecast for the exact stop time/).waitFor();
  }
- assert.equal(forecastCalls,1);
+ assert.equal(forecastCalls,dayBannerCalls+1,'only the explicit review adds a forecast request');
  assert.ok(Math.abs(Number(forecastUrl.searchParams.get('latitude'))-35.68)<0.05);
  assert.ok(Math.abs(Number(forecastUrl.searchParams.get('longitude'))-139.6503)<0.05);
  assert.equal(forecastUrl.searchParams.has('date'),false);
@@ -66,5 +67,5 @@ for(const width of [390,1280])test('saved day review explains results without AI
  await review.getByText('Check this day’s plan',{exact:true}).click();
  await review.getByRole('heading',{name:/Weather not verified/}).waitFor();
  assert.equal(await review.getByRole('heading',{name:/Precipitation may affect/}).count(),0);
- assert.equal(forecastCalls,1);
+ assert.equal(forecastCalls,dayBannerCalls+1,'only the explicit review adds a forecast request');
 });
