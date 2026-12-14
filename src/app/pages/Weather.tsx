@@ -1,8 +1,9 @@
+import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import ServiceNotice from '../components/ServiceNotice';
 import LocationRecovery from '../components/LocationRecovery';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
-import {Link,useLocation} from 'react-router-dom';
+import {useLocation} from 'react-router-dom';
 import {discoveryTripReturn} from '../../utils/discoveryTrip';
 import {readItineraries,tripDate as dateAt,validDate} from '../../utils/pipItinerary.mjs';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
@@ -13,15 +14,17 @@ import {useTrip} from '../components/TripContext';
 import {tripAdjustmentOptions} from '../components/TripAdjustment';
 import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import React,{lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import {coordinate} from '../../utils/mapData.mjs';
 import {searchCities} from '../../utils/mapProviders.mjs';
 import {fetchWeather} from '../../utils/travelWeather.mjs';
 import {describeWeather,travelAdvice} from '../../utils/weatherData.mjs';
 import TravelBuddy from '../components/TravelBuddy/TravelBuddy';
 import '../../wander.css';
+
 import type {FormEvent} from 'react';
 import type {SearchLocation} from '../../utils/mapProviders.mjs';
+const TripDayWeather=lazy(()=>import('./TripDayWeather'));
 type WeatherLocation = SearchLocation & {deviceLocation?: boolean};
 const value=(n: number | null | undefined,suffix='')=>n===null||n===undefined?'—':`${Math.round(n)}${suffix}`;
 function providerLabel(){
@@ -99,12 +102,6 @@ export default function Weather(){
  const todayForecast=weather?.days.find(day=>day.date===today);
  const tripDay=tripDate?weather?.days.find(day=>day.date===tripDate):null;
  const dateLabel=tripDate?new Intl.DateTimeFormat('en-AU',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(tripDate+'T12:00:00Z')):'';
- const tripAdvice=tripDay?[
-  tripDay.rain!=null&&tripDay.rain>=40?'Pack a rain layer or keep an indoor option.':null,
-  tripDay.low!=null&&tripDay.low<=12?'Bring a warm layer for the cooler hours.':null,
-  tripDay.high!=null&&tripDay.high>=30?'Plan a shaded break and bring water.':null,
-  tripDay.uv!=null&&tripDay.uv>=3?'Pack sun protection.':null
- ].filter(Boolean):[];
  const rainyTrip=Boolean(!busy&&!error&&tripReturn&&tripDate&&tripDay?.rain!=null&&tripDay.rain>=40);
  const plan=rainyTrip?readItineraries().find(p=>p.id===new URLSearchParams(linkedSearch).get('trip')):undefined;
  const city=plan?favoriteTripCity(plan):null;
@@ -112,23 +109,20 @@ export default function Weather(){
  const alternatives=plan&&city&&location&&distanceKm(city,location)<=25&&dayPlan&&tripDate
   ?tripAdjustmentOptions(plan,dayPlan,tripDate,readTripLifecycle(plan.id),city.zone,destinationSavedPlaces(city,trip.saved)):null;
  const weatherSource=providerLabel();
- return <main className="ww-page ww-weather"><div className="ww-shell"><header className="ww-heading"><div><span className="ww-kicker">TRAVEL FORECAST</span><h1>Chase the sunshine.</h1><p>We’ll show the city you choose, or the forecast near you if you allow location. If we can’t find your location, search for any city.</p></div></header>
- <section className="ww-panel ww-search"><form noValidate onSubmit={find}><input ref={cityInput} aria-label="City or coordinates" placeholder="Search a city" value={query} onChange={e=>{lifecycle.search?.abort();lifecycle.search=null;setSearching(false);setResults([]);setQuery(e.target.value);setStatus('');}} aria-invalid={/^(Enter|No |We couldn|City search)/.test(status)} aria-describedby={status?'location-search-status':undefined} required/><button disabled={searching}>{searching?'Searching…':'Search'}</button><button className="ww-secondary" type="button" disabled={locating} onClick={locate}>◎ Use my location</button></form>{status&&<p id="location-search-status" role={/^(Enter|No |We couldn|City search)/.test(status)?"alert":"status"}>{status}</p>}{results.length>0&&<div className="ww-results">{results.map((c,i)=><button type="button" key={c.label+i} onClick={()=>select(c)}>{c.label}</button>)}</div>}</section>
- {tripDate&&<section className="ww-panel ww-forecast" aria-label="Trip-day forecast">
-  <h2>{locationTitle||'Trip destination'} · {dateLabel}</h2>
-  {tripReturn&&<p><Link className="underline" to={tripReturn}>Back to this trip day</Link></p>}
-  {tripReturn&&alternatives&&alternatives.eligible.length>0&&
-   <p><Link className="underline" to={tripReturn+'&review=weather'}>Review alternatives for this trip day</Link></p>}
-  {busy||(!weather&&!error)?<p role="status">Checking the forecast for this trip day…</p>:
-   error?<p>The forecast is temporarily unavailable. You can still open the trip day.</p>:
-   tripDay?<><p>{describeWeather(tripDay.code).label} · High {value(tripDay.high,'°C')} · Low {value(tripDay.low,'°C')} · Rain {value(tripDay.rain,'%')}</p>{tripAdvice.length>0&&<ul>{tripAdvice.map(tip=><li key={tip}>{tip}</li>)}</ul>}</>:
-   <p>No forecast for this date. {weather?.days.length?'The provider only supplies forecasts up to seven days ahead and some dates may be missing.':'The weather service did not return usable daily forecasts.'}</p>}
- </section>}
+ const regularWeather=<>
+ <section className="ww-panel ww-search"><form noValidate onSubmit={find}><CitySearchInput onCityPick={city=>{lifecycle.search?.abort();lifecycle.search=null;setSearching(false);const label=citySuggestionLabel(city);setQuery(label);select({...city,label});}} hideSuggestions={searching||results.length>0} ref={cityInput} aria-label="City or coordinates" placeholder="Search a city" value={query} onChange={e=>{lifecycle.search?.abort();lifecycle.search=null;setSearching(false);setResults([]);setQuery(e.target.value);setStatus('');}} aria-invalid={/^(Enter|No |We couldn|City search)/.test(status)} aria-describedby={status?'location-search-status':undefined} required/><button disabled={searching}>{searching?'Searching…':'Search'}</button><button className="ww-secondary" type="button" disabled={locating} onClick={locate}>◎ Use my location</button></form>{status&&<p id="location-search-status" role={/^(Enter|No |We couldn|City search)/.test(status)?"alert":"status"}>{status}</p>}{results.length>0&&<div className="ww-results">{results.map((c,i)=><button type="button" key={c.label+i} onClick={()=>select(c)}>{c.label}</button>)}</div>}</section>
  <div className="ww-weather-grid"><section className="ww-weather-hero"><span className="ww-kicker">CURRENT WEATHER</span><h2>{locationTitle||"Choose a city"}</h2>{!location?<LocationRecovery blocked={permissionDenied} locating={locating} purpose="Use your location for the nearby forecast, or search any city." onLocate={locate} onManual={()=>cityInput.current?.focus()}/>:busy?<p role="status">Getting the latest forecast…</p>:error?<ServiceNotice kind="unavailable" title="The forecast is temporarily unavailable." message={error} onRetry={()=>setLocation({...location})}/>:!current?<ServiceNotice kind="empty" compact title="No current conditions were returned." message="If a daily forecast is available, you can still see it below."/>:<><div className="ww-weather-main"><span className="ww-weather-icon" aria-hidden="true">{current.isDay?condition.icon:current.code===0?'☾':condition.icon}</span><strong>{value(current.temperature,'°')}</strong><div><span>{condition.label}</span><small>Feels like {value(current.feelsLike,'°C')}</small></div></div><div className="ww-metrics"><span>Humidity <b>{value(current.humidity,'%')}</b></span><span>Wind <b>{value(current.wind,' km/h')}</b></span><span>Rain today <b>{value(todayForecast?.rain,'%')}</b></span></div><p className="ww-small">{weatherSource} · {weather!.timezone}{current.time&&' · Conditions as of '+current.time.replace('T',' ')}</p></>}</section>
  <TravelBuddy city={location?.deviceLocation?(localCityName||undefined):location?.label} weather={weather} location={location}/></div>
- {weather&&<><section className="ww-panel ww-forecast"><h2>Your next 7 days</h2>{weather.days.length>0?<>{weather.discardedDays>0&&<p className="ww-small" role="status">Some daily forecasts were missing or incomplete.</p>}<div className="ww-forecast-grid">{weather.days.map(day=>{
+ {weather&&<><section className="ww-panel ww-forecast"><h2>{tripDate?'Other forecast days':'Your next 7 days'}</h2>{weather.days.some(day=>day.date!==tripDate)?<>{weather.discardedDays>0&&<p className="ww-small" role="status">Some daily forecasts were missing or incomplete.</p>}<div className="ww-forecast-grid">{weather.days.filter(day=>day.date!==tripDate).map(day=>{
   const description=describeWeather(day.code);
   return <article key={day.date}><b>{day.date===today?'Today':new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'UTC'}).format(new Date(day.date+'T12:00:00Z'))}</b><span role="img" aria-label={description.label}>{description.icon}</span><strong>{value(day.high,'°')} <small>{value(day.low,'°')}</small></strong><small>Rain {value(day.rain,'%')}</small></article>;
  })}</div></>:<ServiceNotice kind="unavailable" compact title="Daily forecast unavailable." message="Current conditions are shown above. Try again for the daily forecast." onRetry={()=>{if(location)setLocation({...location});}}/>}</section><section className="ww-panel ww-packing"><h2>Dress and pack for your day</h2><p className="ww-small">Personalized to today’s feels-like temperature, forecast range, rain, wind and UV when available.</p><div className="ww-advice-grid">{travelAdvice(weather).map((t,i)=><article key={t.title} id={'weather-advice-'+i} tabIndex={-1}><h3><span aria-hidden="true">{t.icon}</span> {t.title}</h3><p>{t.text}</p></article>)}</div></section></>}
+ </>;
+ return <main className="ww-page ww-weather"><div className="ww-shell">{!tripDate&&<header className="ww-heading"><div><span className="ww-kicker">TRAVEL FORECAST</span><h1>Chase the sunshine.</h1><p>We’ll show the city you choose, or the forecast near you if you allow location. If we can’t find your location, search for any city.</p></div></header>}
+ {tripDate&&<Suspense fallback={<p role="status">Opening trip-day forecast…</p>}><TripDayWeather
+  title={locationTitle||'Trip destination'} dateLabel={dateLabel} tripReturn={tripReturn}
+  canReplan={Boolean(alternatives?.eligible.length)} pending={busy||(!weather&&!error)} failed={!!error}
+  tripDay={tripDay??undefined} hasForecast={!!weather?.days.length}/></Suspense>}
+ {tripDate?<details className="ww-panel ww-trip-weather-secondary"><summary>Today’s weather and other forecast days</summary>{regularWeather}</details>:regularWeather}
  </div></main>;
 }

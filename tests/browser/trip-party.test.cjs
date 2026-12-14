@@ -75,7 +75,7 @@ test('Pip guided review offers optional group size without introducing a new ste
   await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).tap();
   const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
   await pip.getByRole('button',{name:'Skip departure'}).tap();
-  await pip.getByRole('textbox',{name:'Destination'}).fill('Tokyo');
+  await pip.getByRole('combobox',{name:'Destination'}).fill('Tokyo');
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByLabel('Start date',{exact:true}).fill('2027-05-29');
   await pip.getByRole('button',{name:'Next',exact:true}).tap();

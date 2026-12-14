@@ -1,3 +1,4 @@
+import {CitySearchInput,citySuggestionLabel} from '../CitySearchInput';
 import OptionalTripArrival from '../OptionalTripArrival';
 import type {OptionalArrivalChoice} from '../OptionalTripArrival';
 import TripTransferDates from '../TripTransferDates';
@@ -86,7 +87,7 @@ export default function PipTripQuestions({initialCity='',initialDays,initialStar
   <h3 ref={questionHeading} tabIndex={-1}>{questions[step]}</h3>
   {step==='departure'&&<>
    <form onSubmit={e=>{e.preventDefault();if(!departureCity.trim())return;const full=tripCityLabel(departureCity);if(!full){setError(tripCityFormatHint);return;}setDepartureCity(full);go('destination');}}>
-    <input aria-label="Departure city" maxLength={100} value={departureCity} placeholder="e.g. Melbourne, Australia" onChange={e=>setDepartureCity(e.target.value)}/><button disabled={!departureCity.trim()}>Next</button>
+    <CitySearchInput onCityPick={item=>setDepartureCity(citySuggestionLabel(item))} aria-label="Departure city" maxLength={100} value={departureCity} placeholder="e.g. Melbourne, Australia" onChange={e=>setDepartureCity(e.target.value)}/><button disabled={!departureCity.trim()}>Next</button>
    </form>
   </>}
   {step==='destination'&&<form onSubmit={e=>{e.preventDefault();if(!city.trim()){setError('Enter a town or city.');return;}
@@ -94,7 +95,7 @@ export default function PipTripQuestions({initialCity='',initialDays,initialStar
    if(!destination){setError(tripCityFormatHint);return;}
    if(confirmedCity.current!==destination){setCode('');setFavorite('');}
    confirmedCity.current=destination;setCity(destination);go('start');}}>
-   <input aria-label="Destination" maxLength={100} value={city} placeholder="e.g. Melbourne, Australia" onChange={e=>setCity(e.target.value)}/><button>Next</button>
+   <CitySearchInput onCityPick={item=>setCity(citySuggestionLabel(item))} aria-label="Destination" maxLength={100} value={city} placeholder="e.g. Melbourne, Australia" onChange={e=>setCity(e.target.value)}/><button>Next</button>
   </form>}
   {step==='start'&&<>
    {replaceDraftId&&<p className="ww-small">Your current draft stays as it is until you finish reviewing the new dates.</p>}

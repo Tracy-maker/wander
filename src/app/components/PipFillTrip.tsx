@@ -65,7 +65,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
    const weather=await forecast;
    if(request.current!==ctrl)return;
    const candidates=tripCandidates(city,places,sights.status==='fulfilled'?sights.value:[],food.status==='fulfilled'?food.value:[]);
-   if(sights.status==='rejected'&&food.status==='rejected'&&!candidates.length){
+   if(sights.status==='rejected'&&food.status==='rejected'&&!candidates.length&&![...weather.weather.values()].some(risk=>risk.level==='adverse')){
     setDraftError('Place listings are unavailable right now. Nothing was changed. Try again or close to plan manually.');
     requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
     return;
@@ -106,6 +106,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
      {applyError&&<p role="alert">Couldn’t save the draft. Check your trip and try again.</p>}
      {draft.partial&&<p role="status">Some place listings couldn’t load. Unverified slots are left open.</p>}
      {draft.weatherUnavailable&&<p role="status">The forecast is unavailable for some days. Check conditions before choosing any outings.</p>}
+     {draft.days.some(day=>day.slots.some(slot=>slot.mealPlaceholder))&&<p className="ww-small">Meal times without a venue can be saved. They appear on the map after you choose a place.</p>}
      {draft.days.some(day=>day.slots.some(slot=>slot.open))&&<p className="ww-pip-draft-intro">Open time is a suggestion, not a stop. Add your own places later.</p>}
      {draft.days.length>0&&!draft.days.some(day=>day.slots.some(slot=>!slot.open))&&<p role="status">No suitable places to add. Close the draft to plan your open days manually.</p>}
      {draft.snapshot!==currentSnapshot&&<p role="alert">The trip changed. Make a new draft before adding stops.</p>}

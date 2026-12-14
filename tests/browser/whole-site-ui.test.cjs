@@ -94,7 +94,7 @@ test('home tools, weather and Events all fit at four widths while keeping the ex
  await page.goto(base+'/events');
  const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
  const eventGrid=calendar.locator('.ww-month-picker');
- await calendar.getByRole('heading',{name:'Melbourne · December 2026'}).waitFor();
+ await calendar.getByRole('heading',{name:'Melbourne, Australia · December 2026'}).waitFor();
  assert.equal(await eventGrid.getByRole('heading').count(),0);
  assert.ok((await calendar.getByLabel('Event month',{exact:true}).boundingBox()).width>=125);
  await calendar.getByRole('button',{name:'Next daily events'}).waitFor();
@@ -109,7 +109,7 @@ test('World clock cards and the narrow currency picker remain readable and keybo
  const board=page.getByRole('region',{name:'My city clocks',exact:true});
  const london=board.getByRole('button',{name:'London',exact:true});
  const remove=board.getByRole('button',{name:'Remove London',exact:true});
- const search=board.getByRole('textbox',{name:'Find a clock city',exact:true});
+ const search=board.getByRole('combobox',{name:'Find a clock city',exact:true});
  await london.focus();await page.keyboard.press('Space');
  assert.equal(await london.getAttribute('aria-pressed'),'true');
  await page.getByRole('heading',{name:'London',exact:true}).waitFor();

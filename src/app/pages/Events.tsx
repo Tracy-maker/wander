@@ -1,4 +1,4 @@
-import {AGENDA_LABEL} from '../../utils/agendaNavigation';
+import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import {holidayLabel,publicHolidays} from '../../utils/publicHolidays';
 import CompactPager,{pageWindow} from '../components/CompactPager';
 import ServiceNotice from '../components/ServiceNotice';
@@ -9,7 +9,7 @@ import {distanceKm} from '../../utils/discovery.mjs';
 import {publicExploreDestination,publicExploreLink} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React,{useCallback,useEffect,useId,useLayoutEffect,useMemo,useState,useRef} from 'react';
-import {EVENT_STORAGE,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions,nearbyGuideAllowed} from '../../utils/eventCities.mjs';
+import {EVENT_STORAGE,countryCodeForName,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions,nearbyGuideAllowed} from '../../utils/eventCities.mjs';
 import {FiInfo,FiMapPin,FiGlobe,FiChevronLeft,FiChevronRight} from 'react-icons/fi';
 import {SavePlace} from '../components/TripContext';
 import {NearbyCityGuide} from '../components/CityAttractionGuide';
@@ -22,6 +22,7 @@ import {agendaEventCredits,linkedLocalCalendar,singaporeAgendaSources,kualaLumpu
 import type {AgendaLink} from '../../utils/regionalEventCalendars';
 import type { FormEvent, Ref } from 'react';
 import type { EventCity, EventFeed, EventListing, GuidePlace } from '../../utils/eventCities.mjs';
+const countryNames=new Intl.DisplayNames(['en'],{type:'region',fallback:'none'});
 const chooseLocation='Search for a city or use your current location.';
 type CalendarFeed=EventFeed & {range:string;loading:boolean;error:boolean;refreshing?:boolean;retryFailed?:boolean};
 const isSingaporeCity=(city: EventCity | null)=>city?.country==='SG'&&city.zone==='Asia/Singapore';
@@ -29,8 +30,9 @@ const isKualaLumpurCity=(city: EventCity | null)=>city?.country==='MY'&&city.zon
 function AgendaDiscoveryLinks({city,links}: {city:EventCity;links:AgendaLink[]}){
  const name=city.name.split(',')[0];
  return <nav className="ww-agenda-discovery-links" aria-label={'More '+name+' events'}>
+   <h4>Explore local calendars</h4>
    {links.map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">
-    {source.label} <span aria-hidden="true">↗</span>
+    <span>{source.label}</span><span aria-hidden="true">↗</span>
    </a>)}
   </nav>;
 }
@@ -171,11 +173,15 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
   isTokyo?{label:'Official Tokyo calendar',url:'https://www.gotokyo.org/en/calendar/index.html'}:
   {label:'Explore more '+city.name+' events',url:eventSearchUrl(city,first,last)};
  const localCalendar=linkedLocalCalendar(city);
+ const localCredits=agendaEventCredits.filter(credit=>state.events.some(event=>event.source===credit.name));
  const showLocalLinks=!state.loading&&(state.error||!daily.length||regional||state.limitedScope&&Boolean(localCalendar));
  const links=singapore?singaporeAgendaSources:kualaLumpur?kualaLumpurAgendaSources:localCalendar?[localCalendar]:[guide];
  const dayCountLabel=(count:number)=>state.loading?'listings loading':state.error?'listings unavailable':incomplete&&!count?'coverage incomplete':count+(incomplete?' known':' listed')+' events';
  const format=(day: string,options: Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat('en-AU',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
- const calendarCity=city.country==='NZ'&&/^auckland$/i.test(city.name.trim())?'Auckland, New Zealand':city.name;
+ const countryName=city.country?countryNames.of(city.country):undefined;
+ const nameParts=city.name.split(/[,，]/u).map(part=>part.trim()).filter(Boolean);
+ const hasCountry=nameParts.length>1&&countryCodeForName(nameParts.at(-1))===city.country;
+ const calendarCity=countryName&&!hasCountry?city.name+', '+countryName:city.name;
  const calendarTitle=calendarCity+' · '+format(first,{month:'long',year:'numeric'});
  function choose(day: string){if(day.slice(0,7)!==month)setRetry(null);if(day!==selected)setEventFilter('all');setSelected(day);setPage(0);}
  function retryListings(){setRetry(previous=>({range:first,attempt:(previous?.attempt??0)+1}));}
@@ -233,8 +239,13 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="We couldn’t check the event sources." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'} message="Other sources may have more events."/>:
      <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
     {emptyDay&&<AgendaAttractions city={city}/>}
-    {agendaEventCredits.filter(credit=>state.events.some(event=>event.source===credit.name)).map(credit=><p key={credit.name} className="ww-small ww-agenda-local-attribution">Events by <a href={credit.source} target="_blank" rel="noreferrer">{credit.name}</a>{credit.license&&<> · <a href={credit.license} target="_blank" rel="noreferrer">CC BY 4.0</a></>}</p>)}
-    {showLocalLinks&&<AgendaDiscoveryLinks city={city} links={links}/>}
+    {(showLocalLinks||localCredits.length>0)&&<div className="ww-agenda-resources">
+     {showLocalLinks&&<AgendaDiscoveryLinks city={city} links={links}/>}
+     {localCredits.length>0&&<div className="ww-agenda-source-notes" aria-label="Local listing credits">
+      <strong>Listing sources</strong>
+      {localCredits.map(credit=><p key={credit.name} className="ww-small ww-agenda-local-attribution"><a href={credit.source} target="_blank" rel="noreferrer">{credit.name}</a>{credit.license&&<> <span aria-hidden="true">·</span> <a href={credit.license} target="_blank" rel="noreferrer">CC BY 4.0</a></>}</p>)}
+     </div>}
+    </div>}
    </div>
    </div>
    <NearbyCityGuide primary={city}/>
@@ -350,10 +361,10 @@ export default function Events(){
  }
  const searchFailed=/^(Enter|No |We couldn|City search)/.test(status);
  return <main className="ww-page ww-events"><div className="ww-shell">
-  <header className="ww-heading"><div><h1>{AGENDA_LABEL}</h1><p>Find local events and holidays.</p></div></header>
+  <header className="ww-heading"><div><span className="ww-kicker">YOUR TRAVEL CALENDAR</span><h1>Make a day of it.</h1><p>Find local events and check public holidays at your destination.</p></div></header>
   <section className="ww-panel ww-search">
    <form noValidate onSubmit={search}>
-    <input aria-label="Find event city" value={query} onChange={e=>editQuery(e.target.value)} aria-invalid={searchFailed} aria-describedby={status?'location-search-status':undefined} placeholder="Search city or country" required maxLength={100}/>
+    <CitySearchInput onCityPick={choose} hideSuggestions={searching||choices.length>0} aria-label="Find event city" value={query} onChange={e=>editQuery(e.target.value)} aria-invalid={searchFailed} aria-describedby={status?'location-search-status':undefined} placeholder="Search city or country" required maxLength={100}/>
     <button disabled={searching}>{searching?'Searching…':'Find city'}</button>
     <button type="button" className="ww-secondary" onClick={locate} disabled={locating}>◎ {locating?'Finding location…':'Current location'}</button>
    </form>
@@ -361,7 +372,7 @@ export default function Events(){
    {choices.length>0&&<div className={choices.length>4?'ww-events-city-options ww-events-city-options-scroll':'ww-events-city-options'} aria-label="Matching cities" role="region" tabIndex={choices.length>4?0:undefined}>{choices.map((city,index)=>{
     const descriptionId=cityChoiceId+'-'+index;
     return <div className="ww-city-result" key={city.name+city.zone}>
-     <div id={descriptionId}><b>{city.name}</b><small>{city.zone}</small></div>
+     <div id={descriptionId}><b>{citySuggestionLabel(city)}</b><small>{city.zone}</small></div>
      <button type="button" aria-describedby={descriptionId} onClick={()=>choose(city)}>Set travel city</button>
     </div>;
    })}</div>}

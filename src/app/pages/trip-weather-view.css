@@ -1,0 +1,15 @@
+.ww-trip-day-weather{display:grid;gap:14px;margin-bottom:14px}
+.ww-trip-day-weather-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ww-trip-day-weather-head>div{min-width:0}
+.ww-trip-day-weather-head h1{margin:3px 0 0;font-size:clamp(1.22rem,2.2vw,1.75rem);line-height:1.2;overflow-wrap:anywhere}
+.ww-trip-day-weather a{width:max-content;max-width:100%}
+.ww-trip-day-weather-summary{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;padding:11px 14px;background:#eef4ed;border-radius:12px}
+.ww-trip-day-condition{display:flex;align-items:center;gap:9px}
+.ww-trip-day-condition span{font-size:1.4rem}
+.ww-trip-day-weather-summary dl{display:flex;gap:9px 18px;flex-wrap:wrap;margin:0}
+.ww-trip-day-weather-summary dl div{min-width:0}
+.ww-trip-day-weather-summary dt{font-size:.78rem;color:var(--ww-muted)}
+.ww-trip-day-weather-summary dd{margin:1px 0 0;font-weight:700}
+.ww-trip-day-weather ul{list-style:disc;margin:0;padding-inline-start:1.15rem;color:var(--ww-muted)}
+.ww-trip-weather-secondary>summary{cursor:pointer;font-weight:700;color:var(--ww-teal)}
+.ww-trip-weather-secondary[open]>summary{margin-bottom:14px}

@@ -88,7 +88,7 @@ test('Pip offers budget choices without making other preferences mandatory',asyn
  const input=pip.getByRole('textbox',{name:'Ask Pip'});
  await input.fill('Plan a 3-day trip to Osaka');await pip.getByRole('button',{name:'Send',exact:true}).click();
  await wizard.getByRole('button',{name:'Skip departure',exact:true}).click();
- const destination=wizard.getByRole('textbox',{name:'Destination'});
+ const destination=wizard.getByRole('combobox',{name:'Destination'});
  assert.equal(await destination.inputValue(),'Osaka');
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
  await wizard.getByRole('heading',{name:'When do you want to start?'}).waitFor();

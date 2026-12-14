@@ -48,6 +48,6 @@ test('mobile currency shows full codes and My Trip leads with creation',async()=
   assert.ok((await create.boundingBox()).y < page.viewportSize().height);
   await create.click();
   await page.waitForURL('**/trip#trip-starter');
-  await page.getByRole('textbox',{name:/destination/i}).waitFor();
+  await page.getByRole('combobox',{name:/destination/i}).waitFor();
  }finally{await browser.close();}
 });

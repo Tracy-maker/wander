@@ -321,7 +321,7 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await heading(p,'Day 2 · 2027-06-21').waitFor();
  assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
  await button(p,'Choose city to explore').click();
- await p.getByRole('textbox',{name:'City name',exact:true}).fill('Tokyo');
+ await p.getByRole('combobox',{name:'City name',exact:true}).fill('Tokyo');
  await button(p,'Search').click();
  await button(p,'Tokyo · JP').click();
  await p.getByRole('form',{name:'Add a stop',exact:true}).getByRole('link',{name:'Explore Tokyo',exact:true}).click();

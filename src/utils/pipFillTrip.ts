@@ -39,7 +39,7 @@ function arrivalSlots(at:number):Slot[]{
  });
 }
 type Candidate={id:string;name:string;point:MapPoint;kind:'food'|'sight';tag:string;source:string;favorite:boolean;rating?:number;admission?:string;wikidata?:string;hours?:string;cuisine?:string};
-export type TripSlot={id:string;dayId:string;label:string;source:string;activity:ItineraryActivity;open?:true};
+export type TripSlot={id:string;dayId:string;label:string;source:string;activity:ItineraryActivity;open?:true;mealPlaceholder?:true};
 export type TripDraftDay={id:string;date:string;day:number;slots:TripSlot[]};
 export const fillSnapshot=(plan:SavedItinerary)=>JSON.stringify([plan.id,plan.destination,plan.startDate,plan.budgetIntent,plan.arrival,plan.days]);
 const placeKey=(name:string)=>name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
@@ -161,10 +161,11 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
    })[0];
    if(!best&&slot.kind==='sight'&&!showOpenSightSlots)continue;
    if(best){keys.add(best.id);keys.add(placeKey(best.name));if(best.wikidata)keys.add(best.wikidata);if(best.kind==='sight')namedSights++;}
-   if(best){addedPlaces++;room--;}
-   suggestions.push({id:day.id+':'+slot.time,dayId:day.id,label:slot.label,source:best?(best.source+(best.rating&&best.rating>0&&best.rating<=5?' · '+best.rating+'/5':'')):'No place selected · add one later',
-    ...(!best?{open:true as const}:{}),
-    activity:{title:best?.name??(slot.kind==='food'?slot.label+' break':slot.label+' free time'),time:slot.time,estimate:null,category:slot.kind==='food'?'Food':slot.kind==='evening'?'Evening':'Sightseeing',
+   const mealPlaceholder=!best&&!!risk&&slot.kind==='food'&&room>0&&day.items.length+addedPlaces<MAX_DAY_STOPS;
+   if(best||mealPlaceholder){addedPlaces++;room--;}
+   suggestions.push({id:day.id+':'+slot.time,dayId:day.id,label:slot.label,source:best?(best.source+(best.rating&&best.rating>0&&best.rating<=5?' · '+best.rating+'/5':'')):mealPlaceholder?'No place chosen yet':'No place selected · add one later',
+    ...(mealPlaceholder?{mealPlaceholder:true as const}:!best?{open:true as const}:{}),
+    activity:{title:best?.name??(slot.kind==='food'?(mealPlaceholder?slot.label+' · place to choose':slot.label+' break'):slot.label+' free time'),time:slot.time,estimate:null,category:slot.kind==='food'?'Food':slot.kind==='evening'?'Evening':'Sightseeing',
      ...(best?{place:{id:best.id,name:best.name,latitude:best.point.lat,longitude:best.point.lng}}:{})}});
   }
   return [{id:day.id,date,day:index+1,slots:suggestions}];

@@ -178,7 +178,8 @@ test('Dock call to action is compact and five station scenes use complete, corre
    const [frame,photo]=await Promise.all([scene.boundingBox(),art.boundingBox()]);
    assert.ok(frame&&photo&&photo.x<=frame.x+.5&&photo.y<=frame.y+.5&&photo.x+photo.width>=frame.x+frame.width-.5&&photo.y+photo.height>=frame.y+frame.height-.5,isle+' fills the scenic frame');
    await art.evaluate(img=>img.decode());
-   assert.equal(await scene.locator('img[alt=""]').count(),1,'only one decorative traveler overlays the painting');
+   assert.equal(await scene.locator('.ww-scene-traveler[aria-hidden="true"] .ww-hiker-pose:not([data-walking])').count(),1,'one static decorative traveler overlays the painting');
+   assert.equal(await scene.locator('img[alt=""]').count(),0,'the old separate traveler image is not rendered');
   }
  }finally{await browser.close()}
 });

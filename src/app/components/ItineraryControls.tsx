@@ -1,3 +1,4 @@
+import {CitySearchInput} from './CitySearchInput';
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {Link} from 'react-router-dom';
@@ -133,11 +134,13 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
     <p className="ww-small">{cityOnly?<>Choose a city for {destination} so Pip can find nearby places.</>:<>Choose a city in {destination} before adding a map location.</>} Your current location is not used.</p>}
    <details open={locationOnly||(swapPlace&&!places.length)||(exploreFirst&&!city)||cityOnly?true:undefined}>
     <summary ref={lookupSummary}>{city?'Search places near '+city.name:'Choose destination city'}</summary>
-    <label>{city?'Place name':'City name'}
+    {city?<label>Place name
      <input ref={cityInput} value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={120} onKeyDown={e=>{
       if(e.key==='Enter'){e.preventDefault();if(!loading)void search();}
-     }} placeholder={city?'e.g. Sensō-ji Temple':'e.g. Tokyo'} />
-    </label>
+     }} placeholder="e.g. Sensō-ji Temple" />
+    </label>:<CitySearchInput aria-label="City name" ref={cityInput} value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={120}
+     hideSuggestions={loading||cities.length>0} onCityPick={item=>{onCity(item);setCities([]);setLookup(locationOnly?title:'');setLookupNote('');}}
+     onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(!loading)void search();}}} placeholder="e.g. Tokyo" />}
     <button type="button" className="ww-secondary" onClick={()=>void search()} disabled={loading}>{loading?'Searching…':'Search'}</button>
     {lookupNote&&<p role="status" className="ww-small">{locationOnly&&!results.length?'No confirmed match right now. Your stop is already saved in the itinerary.':cityOnly&&lookupNote.startsWith('Search is temporarily unavailable.')?'City search is temporarily unavailable. Try again or edit the trip yourself.':lookupNote}</p>}
     {locationOnly&&city&&lookupNote&&!results.length&&<Link to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name} instead</Link>}

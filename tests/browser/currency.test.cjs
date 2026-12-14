@@ -15,6 +15,15 @@ for (const width of [390, 1280]) test('keeps the estimate, total and unit rate o
   await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
   await page.goto(base + '/currency');
   await page.getByRole('button', { name: 'USD to EUR' }).click();
+  const cards=await page.locator('.ww-currency-workspace>.ww-panel').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width};}));
+  assert.equal(cards.length,2);
+  if(width>=900){
+    assert.ok(Math.abs(cards[0].y-cards[1].y)<2);
+    assert.ok(cards[0].right+12<=cards[1].x);
+  }else{
+    assert.ok(Math.abs(cards[0].x-cards[1].x)<2);
+    assert.ok(cards[0].bottom+12<=cards[1].y);
+  }
   const total = page.getByTestId('currency-total');
   await total.waitFor();
   const offsets = await total.evaluate(el => {
@@ -40,7 +49,8 @@ test('mobile converter handles the RUB to AUD example, swaps, and keeps amounts 
       return route.fulfill({ json: fixture(), headers });
     });
     await page.goto(base + '/currency');
-    await page.getByRole('heading', { name: 'Currency converter' }).waitFor();
+    await page.getByRole('heading', { name: 'Know what it’s worth.' }).waitFor();
+    await page.getByText('Convert amounts and compare recent exchange rates before you travel.', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'RUB to AUD' }).click();
     await page.getByRole('textbox', { name: 'Amount' }).fill('1000');
     await page.waitForFunction(() => /AUD\s*20\.00/.test(document.querySelector('[data-testid="currency-total"]')?.textContent ?? ''));
@@ -126,7 +136,7 @@ test('the Currency journey stop opens the converter from the fifth island', asyn
     assert.equal(await page.getByRole('navigation', { name: 'Journey stops' }).getByRole('button').count(), 5);
     await page.getByRole('link', { name: 'Open Currency converter' }).click();
     await page.waitForURL('**/currency');
-    await page.getByRole('heading', { name: 'Currency converter' }).waitFor();
+    await page.getByRole('heading', { name: 'Know what it’s worth.' }).waitFor();
   } finally { await browser.close(); }
 });
 

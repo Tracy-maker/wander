@@ -215,10 +215,13 @@ export default function Currency() {
   return <main className="ww-page ww-currency"><div className="ww-shell ww-currency-shell">
     <header className="ww-heading"><div>
       <span className="ww-kicker">TRAVEL MONEY</span>
-      <h1>Currency converter</h1>
+      <h1>Know what it’s worth.</h1>
+      <p>Convert amounts and compare recent exchange rates before you travel.</p>
     </div></header>
 
+    <div className="ww-currency-workspace">
     <section className="ww-panel ww-currency-panel" aria-label="Currency conversion">
+      <div className="ww-currency-converter-head"><span className="ww-kicker">TODAY’S ESTIMATE</span><h2>Convert currencies</h2></div>
       <div className="ww-currency-fields">
         <label>Amount <input id="ww-currency-amount" value={amount} onChange={event => setAmount(event.target.value)}
           inputMode="decimal" maxLength={20} aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? 'ww-currency-amount-error' : undefined} /></label>
@@ -278,6 +281,7 @@ export default function Currency() {
     </section>
 
     <CurrencyTrend from={from} to={to}/>
+    </div>
 
     <section className="ww-currency-notes" aria-label="About these rates">
       <p>These are estimates, not an offer to exchange money. Your bank, card or cash exchange may use a different rate, charge fees, or not accept a particular currency.</p>
