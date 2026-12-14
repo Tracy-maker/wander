@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../src/utils/deviceBackup.mjs';
+import {applyBackupTripUpdates,reviewBackupTripUpdates,copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../src/utils/deviceBackup.mjs';
 
 function storage(init={},failKey=''){
  const data=new Map(Object.entries(init));let fail=true;
@@ -93,4 +93,29 @@ test('a syntactically valid old spending record with an unreadable expense canno
  assert.throws(()=>readDeviceBackup(device),/saved record could not be read/);
  assert.throws(()=>reviewDeviceReplacement(device,encodeDeviceBackup({schema:1,entries:{[expenseKey]:'{}'}})),/saved record could not be read/);
  assert.equal(device.getItem(expenseKey),raw);
+});
+
+test('preview then apply only itinerary changes from a backup, preserving private and unrelated device records',()=>{
+ const plan={id:'shared',name:'Cloud version',destination:'Osaka',startDate:'2026-12-12',currency:'JPY',budget:1000,days:[{id:'day-1',items:[{id:'stop-1',title:'Museum',time:'10:00'}]}]};
+ const other={...plan,id:'local-only',name:'Local-only plan'};
+ const localOriginal={...plan,name:'Phone version',conversation:[{role:'You',text:'local private note'}]};
+ const local=storage({[tripKey]:JSON.stringify([localOriginal,other]),[expenseKey]:'{"currency":"AUD"}',[lifecycle]:'{"stage":"traveling"}'});
+ const incoming=encodeDeviceBackup(readDeviceBackup(storage({[tripKey]:JSON.stringify([plan,{...plan,id:'missing',name:'New plan'}]),[expenseKey]:'{"currency":"JPY"}'})));
+ const review=reviewBackupTripUpdates(local,incoming);
+ assert.deepEqual(review.changes.map(r=>[r.action,r.id]),[['Add','missing'],['Replace','shared']]);
+ assert.equal(JSON.parse(local.getItem(tripKey))[0].name,'Phone version');
+ const edited=storage({[tripKey]:JSON.stringify([{...localOriginal,name:'New local edit'},other])});
+ assert.throws(()=>applyBackupTripUpdates(edited,incoming,review.snapshot),/A copy changed/);
+ assert.equal(JSON.parse(edited.getItem(tripKey))[0].name,'New local edit');
+ assert.equal(applyBackupTripUpdates(local,incoming,review.snapshot),2);
+ const [updated,kept,added]=JSON.parse(local.getItem(tripKey));
+ assert.equal(updated.name,'Cloud version');
+ assert.deepEqual(updated.conversation,localOriginal.conversation);
+ assert.deepEqual(kept,other);
+ assert.equal(added.name,'New plan');
+ assert.equal(local.getItem(expenseKey),'{"currency":"AUD"}');
+ assert.equal(local.getItem(lifecycle),'{"stage":"traveling"}');
+ const again=reviewBackupTripUpdates(local,incoming);
+ assert.equal(again.changes.length,0);
+ assert.equal(applyBackupTripUpdates(local,incoming,again.snapshot),0);
 });

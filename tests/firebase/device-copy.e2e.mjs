@@ -83,9 +83,11 @@ try{
  const original=await read(desktop);
  const desktopBackup=desktop.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
  const desktopBackUp=desktopBackup.getByRole('button',{name:'Back up this device',exact:true});
- const desktopCopy=desktopBackup.getByRole('button',{name:'Copy missing trips',exact:true});
+ const desktopCopy=desktopBackup.getByRole('button',{name:'Review trip updates',exact:true});
  await desktopBackup.getByText('No cloud backup yet',{exact:true}).waitFor();
- assert.equal(await desktopCopy.isDisabled(),true);
+ assert.equal(await desktopCopy.isEnabled(),true);
+ await desktopCopy.click();
+ await desktopBackup.getByText('No cloud backup yet. Back up the device with your latest trips first.',{exact:true}).waitFor();
  assert.equal(await desktopBackup.getByRole('button',{name:'Download device copy',exact:true}).count(),0);
  const desktopSteps=await desktopBackup.locator('.ww-backup-step').evaluateAll(cards=>cards.map(c=>{
   const {width,x,y}=c.getBoundingClientRect();return {width,x,y};
@@ -100,7 +102,7 @@ try{
  await desktop.waitForFunction(()=>document.activeElement?.textContent==='Back up this device'&&document.activeElement.tagName==='H4');
  await confirmation.getByRole('button',{name:'Cancel',exact:true}).click();
  await desktop.waitForFunction(()=>document.activeElement?.textContent==='Back up this device'&&document.activeElement.tagName==='BUTTON');
- assert.equal(await desktopCopy.isDisabled(),true);
+ assert.equal(await desktopCopy.isEnabled(),true);
  assert.equal(await read(desktop),original);
  // Leave the phone open before the desktop creates its first cloud copy.
  const phone=await profile({width:390,height:820},[trip('phone','Phone original'),trip('shared','Phone edit')]);
@@ -110,9 +112,14 @@ try{
  await desktop.getByRole('button',{name:'Confirm backup',exact:true}).click();
  await desktop.getByRole('status').filter({hasText:'Cloud backup saved'}).waitFor();
  assert.equal(await phone.getByRole('heading',{name:'Legacy Osaka',exact:true}).count(),0);
- assert.equal(await phoneBackup.getByRole('button',{name:'Copy missing trips',exact:true}).isDisabled(),true);
- await phoneBackup.getByRole('button',{name:'Check for latest backup',exact:true}).click();
+ const firstPhoneCopy=await read(phone);
+ await phoneBackup.getByRole('button',{name:'Review trip updates',exact:true}).click();
  await phoneBackup.getByText(/Last backed up:/).waitFor();
+ const updateReview=phoneBackup.getByRole('group',{name:'Confirm device backup action',exact:true});
+ await updateReview.getByText('1 to add, 1 to update.',{exact:true}).waitFor();
+ assert.equal(await read(phone),firstPhoneCopy);
+ await updateReview.getByRole('button',{name:'Cancel',exact:true}).click();
+ assert.equal(await read(phone),firstPhoneCopy);
  console.log('Verified an already-open phone can fetch the latest cloud backup without signing in again.');
  const phoneSteps=await phoneBackup.locator('.ww-backup-step').evaluateAll(cards=>cards.map(c=>{
   const {width,x,y}=c.getBoundingClientRect();return {width,x,y};
@@ -123,7 +130,7 @@ try{
  assert.ok(phoneSteps[1].y>phoneSteps[0].y);
  assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  assert.equal(await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).count(),0);
- const management=phoneBackup.getByText('Restore and manage backups',{exact:true});
+ const management=phoneBackup.getByText('More backup options',{exact:true});
  await management.click();
  await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).waitFor();
  await phoneBackup.getByRole('button',{name:'Delete cloud backup',exact:true}).click();
@@ -133,9 +140,10 @@ try{
  await management.click();
  assert.equal(await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).count(),0);
  const copy=async()=>{
-  await phone.getByRole('button',{name:'Copy missing trips',exact:true}).click();
+  await phone.getByRole('button',{name:'Copy missing trips only',exact:true}).click();
   await phone.getByRole('button',{name:'Confirm trip copy',exact:true}).click();
  };
+ await management.click();
  await copy();
  await phone.getByRole('heading',{name:'Legacy Osaka',exact:true}).waitFor();
  const once=await read(phone);
@@ -147,6 +155,13 @@ try{
  assert.equal(await read(phone),once);
  assert.equal(await read(desktop),original);
  console.log('Verified old-trip copy across two separate browsers: no duplicate, no overwrite, IDs preserved.');
+ const receiving=await profile({width:390,height:820},[trip('other','Only on this device'),trip('shared','Older shared copy')]);
+ await receiving.getByRole('button',{name:'Review trip updates',exact:true}).click();
+ await receiving.getByText('1 to add, 1 to update.',{exact:true}).waitFor();
+ await receiving.getByRole('button',{name:'Apply trip updates',exact:true}).click();
+ await receiving.getByRole('heading',{name:'Desktop version',exact:true}).waitFor();
+ assert.deepEqual(JSON.parse(await read(receiving)).map(t=>t.name),['Only on this device','Desktop version','Legacy Osaka']);
+ assert.equal(await read(desktop),original);
  const openWorkspace=async page=>{
   const view=page.getByRole('region',{name:'Travel workspace',exact:true});
   await view.getByRole('button',{name:'Open workspace',exact:true}).click();

@@ -112,6 +112,34 @@ function compareRows(label:string,local:Identified[],incoming:Identified[]):Chan
    ...changed.map(row=>({action:'Replace' as const,label:name(before.get(row.id)!)===name(row)?name(row):name(before.get(row.id)!)+' → '+name(row),id:row.id})),
    ...gone.map(row=>({action:'Remove from this device' as const,label:name(row),id:row.id}))]};
 }
+// Review and apply itinerary plans only; never replace other device data.
+export function reviewBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'>,source:string){
+ const backup=parseDeviceBackup(source);
+ const raw=storage.getItem(itineraryKey);
+ const local:Identified[]=JSON.parse(raw===null?'[]':clean(itineraryKey,raw));
+ const incoming:Identified[]=JSON.parse(backup.entries[itineraryKey]??'[]');
+ const row=compareRows('Trips',local,incoming);
+ return {added:row.added,changed:row.changed,changes:row.changes.filter(item=>item.action!=='Remove from this device'),
+  fits:local.length+row.added<=DEVICE_TRIP_LIMIT,snapshot:JSON.stringify([source,raw])};
+}
+export function applyBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'|'setItem'>,source:string,snapshot:string){
+ const review=reviewBackupTripUpdates(storage,source);
+ if(review.snapshot!==snapshot)throw Error('A copy changed since this review. Nothing was changed.');
+ if(!review.fits)throw Error('Not enough room for all new trips on this device. No trips were changed.');
+ if(!review.changes.length)return 0;
+ const existing=JSON.parse(storage.getItem(itineraryKey)??'[]') as (Identified&{conversation?:unknown})[];
+ const incoming=JSON.parse(parseDeviceBackup(source).entries[itineraryKey]??'[]') as Identified[];
+ const changes=new Map(incoming.filter(t=>review.changes.some(c=>c.id===t.id)).map(t=>[t.id,t]));
+ const next=existing.map(row=>{
+  const replacement=changes.get(row.id);
+  if(!replacement)return row;
+  changes.delete(row.id);
+  return {...replacement,...(Object.prototype.hasOwnProperty.call(row,'conversation')?{conversation:row.conversation}:{})};
+ });
+ storage.setItem(itineraryKey,JSON.stringify([...next,...changes.values()]));
+ if(typeof window!=='undefined')window.dispatchEvent(new Event(itinerariesChanged));
+ return review.changes.length;
+}
 export function reviewDeviceReplacement(storage:Pick<DeviceStorage,'getItem'>,source:string){
  const backup=parseDeviceBackup(source);
  const rows:ChangeRow[]=[],otherChanges:string[]=[],snapshots:[string,string|null][]=[];
