@@ -59,27 +59,19 @@
 .ww-scene-field{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:3/2;background:#dce9d4;border-radius:18px;animation:ww-scene-arrive .32s ease-out}
 .ww-scene-caption{position:absolute;top:12px;left:12px;background:#fffaf0f0;color:#244940;padding:7px 11px;border-radius:10px;line-height:1.2;box-shadow:0 2px 9px #1b2d2629}
 .ww-scene-caption b{display:block}
-.ww-scene-traveler{position:absolute;width:clamp(25px,7%,52px);left:27%;bottom:8%;filter:drop-shadow(0 1px 1px #233e3755);animation:ww-scene-walk 1.05s ease-out both}
 @keyframes ww-scene-arrive{from{opacity:.55}to{opacity:1}}
-@keyframes ww-scene-walk{from{transform:translateX(-165%) translateY(12%)}to{transform:translateX(0) translateY(0)}}
 @media(max-width:680px){.ww-journey{grid-template-columns:minmax(0,1fr)}.ww-scene-field{border-radius:13px}}
-@media(prefers-reduced-motion:reduce){.ww-scene-field,.ww-scene-traveler{animation:none}}
+@media(prefers-reduced-motion:reduce){.ww-scene-field{animation:none}}
 
 .ww-journey-stops button{font-weight:700}.ww-journey-stops button:focus-visible,.ww-journey-pager button:focus-visible{outline:2px solid #bd8b46;outline-offset:3px}
 
 .ww-journey{grid-template-columns:minmax(0,1fr);max-width:690px;margin-inline:auto;gap:12px}
 .ww-journey-story{max-width:64ch;margin-inline:auto;width:100%}
-.ww-scene-traveler{animation-duration:3.2s}
-@media(prefers-reduced-motion:reduce){.ww-scene-traveler{animation:none}}
 
-.ww-scene-traveler{display:block;width:clamp(38px,10.5%,76px);bottom:7%}
-.ww-scene-traveler-art{display:block;width:100%;height:auto;animation:ww-hike-step .46s ease-in-out 6}
-@keyframes ww-hike-step{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-2px) rotate(1deg)}}
-@media(prefers-reduced-motion:reduce){.ww-scene-traveler-art{animation:none}}
 
 .ww-trail-stage{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:3/2;border-radius:18px;background:#c8e0dd}
 .ww-trail-overview,.ww-trail-chart,.ww-scene-layer,.ww-scene-layer .ww-big-scene,.ww-scene-layer .ww-scene-field{position:absolute;inset:0;width:100%;height:100%;margin:0}
-.ww-scene-layer .ww-scene-field,.ww-scene-still .ww-scene-traveler,.ww-scene-still .ww-scene-traveler-art{animation:none}
+.ww-scene-layer .ww-scene-field{animation:none}
 .ww-map-hiker{position:absolute;left:var(--from-x);top:var(--from-y);width:clamp(26px,6.5%,54px);transform:translate(-50%,-96%);filter:drop-shadow(0 1px 2px #395d4f44)}
 .ww-map-hiker-walk{animation:ww-map-travel var(--walk-ms) ease-in-out both}
 @keyframes ww-map-travel{to{left:var(--to-x);top:var(--to-y)}}
@@ -189,65 +181,22 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-journey-story .ww-dock-entry h2{font-size:clamp(1.45rem,2.45vw,1.9rem);font-weight:720;margin:0 0 9px}
 .ww-journey-story .ww-dock-entry .ww-story-intro{font-size:.94rem;line-height:1.5}
 .ww-journey-story .ww-dock-entry .ww-secondary{width:auto;min-height:42px;margin-top:14px;padding-inline:15px;align-self:flex-start}
-/* Ground positions follow the painted path in each scene rather than a shared foreground slot. */
-.ww-scene-layer .ww-scene-field[data-scene="1"]{--hero-x:32%;--hero-ground:18%;--hero-phone-ground:23%}
-.ww-scene-layer .ww-scene-field[data-scene="2"]{--hero-x:31%;--hero-ground:22%;--hero-phone-ground:29%}
-.ww-scene-layer .ww-scene-field[data-scene="3"]{--hero-x:27%;--hero-ground:12%;--hero-phone-ground:17%}
-.ww-scene-layer .ww-scene-field[data-scene="4"]{--hero-x:27%;--hero-ground:17%;--hero-phone-ground:23%}
-.ww-scene-layer .ww-scene-field[data-scene="5"]{--hero-x:32%;--hero-ground:19%;--hero-phone-ground:26%}
-.ww-scene-layer .ww-scene-traveler{
- --hero-scale:1.49;
- left:var(--hero-x,27%);bottom:var(--hero-ground,7%);
- width:clamp(46px,15%,104px);transform:scale(var(--hero-scale));transform-origin:center bottom
-}
-.ww-scene-layer .ww-scene-field[data-scene="2"] .ww-scene-traveler{transform:scale(calc(-1 * var(--hero-scale)),var(--hero-scale))}
-@media(max-width:640px){
- .ww-scene-layer .ww-scene-traveler{--hero-scale:1.20;width:clamp(37px,15%,104px);bottom:var(--hero-phone-ground,7%)}
-}
 @media(min-width:900px){
  .ww-quick-start .ww-journey-story[data-phase=dock]{justify-content:center;padding-inline:clamp(22px,3.1vw,44px)}
 }
 
 /* A painted island extension in the southeast, without moving the original stops. */
 .ww-coin-island-paint{position:absolute;left:63.8889%;top:42.1875%;width:36.1111%;height:57.8125%;pointer-events:none;mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%);-webkit-mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%)}
-/* One little greeting upon arrival; no motion for users who prefer less. */
-.ww-scene-wave-art,.ww-scene-lift-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none}
-/* A registered crop changes only the responder's face and gesture, not the setting. */
-.ww-scene-responder{
- position:absolute;width:26.666667%;height:40%;object-fit:fill;pointer-events:none;opacity:0;
- mask-image:radial-gradient(ellipse farthest-side,#000 64%,transparent 100%)
+.ww-scene-dialogue{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-top:8px
 }
-/* The promenade shot changes only her glance; the original hand and leash stay intact. */
-.ww-scene-field[data-scene="4"] .ww-scene-responder{mask-image:radial-gradient(ellipse 23% 30% at 56% 31%,#000 65%,transparent 100%)}
-.ww-scene-reply{
- position:absolute;z-index:1;transform:translate(-50%,-50%);opacity:0;pointer-events:none;
- padding:4px 7px;border:1px solid #b8cec2;border-radius:10px;background:#fffdf4;color:#224942;
- font-size:clamp(10px,1.55vw,13px);font-weight:700;line-height:1.2;max-width:37%;text-align:center;text-wrap:balance;
- box-shadow:0 2px 6px #263f4340
+.ww-scene-dialogue p{
+ margin:0;padding:8px 10px;min-width:0;border:1px solid #c9d9ce;border-radius:10px;
+ background:#fbfcf6;color:#244940;line-height:1.35;overflow-wrap:break-word;font-size:.88rem
 }
-.ww-scene-reply::after{content:"";position:absolute;left:60%;bottom:-4px;width:6px;height:6px;transform:rotate(45deg);background:inherit;border-bottom:1px solid #b8cec2;border-right:1px solid #b8cec2}
-.ww-scene-hero-reply{left:20%;top:35%;max-width:31%}
-.ww-scene-field[data-scene="2"] .ww-scene-hero-reply{left:45%;top:26%;max-width:31%}
-@media(prefers-reduced-motion:no-preference){
- .ww-scene-landed .ww-scene-greeting-ready :is(.ww-scene-traveler-art,.ww-scene-lift-art,.ww-scene-wave-art,.ww-scene-responder,.ww-scene-ask,.ww-scene-answer){
-  animation-duration:var(--greeting-duration,5s);animation-timing-function:ease-in-out;animation-iteration-count:1;animation-fill-mode:both
- }
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-traveler-art{animation-name:ww-greeting-rest}
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-lift-art{animation-name:ww-greeting-lift}
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-wave-art{animation-name:ww-greeting-wave}
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-responder{animation-name:ww-greeting-response}
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-ask{animation-name:ww-greeting-ask}
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-answer{animation-name:ww-greeting-reply}
-}
-/* Relaxed rest → hand lifting → brief greeting → hand lowering, before the answer. */
-@keyframes ww-greeting-rest{0%,4%,38%,100%{opacity:1}8%,34%{opacity:0}}
-@keyframes ww-greeting-lift{0%,4%,15%,25%,38%,100%{opacity:0}8%,11%,30%,34%{opacity:1}}
-@keyframes ww-greeting-wave{0%,11%,30%,100%{opacity:0}15%,25%{opacity:1}}
-@keyframes ww-greeting-response{0%,13%,100%{opacity:0}21%,82%{opacity:1}}
-@keyframes ww-greeting-ask{0%,21%,47%,100%{opacity:0}25%,41%{opacity:1}}
-/* Leave a short visual listening beat before the other person replies. */
-@keyframes ww-greeting-reply{0%,53%,100%{opacity:0}58%,93%{opacity:1}}
-@media(prefers-reduced-motion:reduce){.ww-scene-wave-art,.ww-scene-lift-art,.ww-scene-responder,.ww-scene-reply{display:none}}
+.ww-scene-dialogue p:nth-child(2){background:#eaf1e7}
+.ww-scene-dialogue b{display:block;margin-bottom:2px;font-size:.76rem;line-height:1.25}
+@media(max-width:370px){.ww-scene-dialogue{grid-template-columns:1fr}}
 .ww-scene-single{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ww-quick-start .ww-coin-cove{position:absolute;z-index:1;left:86.5%;top:80.4%;transform:translate(-50%,-50%);width:44px;height:44px;display:block;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#324a43;touch-action:manipulation;cursor:pointer}
 .ww-quick-start .ww-coin-cove span{position:absolute;right:85%;top:12%;padding:5px 8px;background:#fff6de;border:1px solid #9a8b63;border-radius:7px;box-shadow:0 2px 7px #30474040;font-size:12px;font-weight:750;white-space:nowrap;opacity:0;pointer-events:none}

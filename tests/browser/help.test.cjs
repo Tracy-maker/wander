@@ -51,16 +51,16 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.equal(await journey.getByText(/Melbourne/).count(),0);
   await journey.getByRole('button',{name:'Use my location'}).click();
   await journey.getByText(/Near Perth/).waitFor();
-  await journey.getByRole('img',{name:/modern coastal lookout/}).waitFor();
+  await journey.getByRole('img',{name:/coastal shelter/}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),1);
   await journey.getByRole('button',{name:'Next stop'}).click();
   await journey.locator('.ww-scene-folding').waitFor();
   await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   await journey.getByRole('heading',{name:'Explore what’s nearby',exact:true}).waitFor();
-  await journey.getByRole('img',{name:/modern pedestrian street/}).waitFor();
+  await journey.getByRole('img',{name:/coastal street/}).waitFor();
   assert.equal((await journey.locator('.ww-story-eyebrow').textContent()).trim(),'Explore');
-  await page.waitForFunction(()=>document.querySelector('img[src="/guide/coast-explore.webp"]')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('img[src="/guide/coast-explore-conversation.webp"]')?.naturalWidth>0);
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
   await page.getByRole('heading',{name:'Find places near you',exact:true}).waitFor();
   const topics=page.getByRole('navigation',{name:'Guide topics'});
@@ -70,7 +70,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.equal(await topics.getByRole('button',{name:'Food',exact:true}).count(),0);
   await journey.getByRole('button',{name:'Next stop'}).click();
   await journey.getByRole('heading',{name:'Find an event',exact:true}).waitFor();
-  await page.waitForFunction(()=>document.querySelector('.ww-scene-single')?.naturalWidth>0&&document.querySelector('.ww-scene-traveler-art')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('.ww-scene-single')?.naturalWidth>0);
   assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   await page.setViewportSize({width:1120,height:940});
   const desktopScene=await journey.locator('.ww-journey-visual').boundingBox(), desktopStory=await journey.locator('.ww-journey-story').boundingBox();
@@ -159,7 +159,7 @@ test('All four right-side guides fit without a scrollbar at normal desktop sizes
  }finally{await browser.close();}
 });
 
-test('Dock call to action is compact and the traveler stays consistently sized on five islands',async()=>{
+test('Dock call to action is compact and five station scenes use complete, correctly sized illustrations',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1120,height:900}});
@@ -170,9 +170,10 @@ test('Dock call to action is compact and the traveler stays consistently sized o
   for (const [isle,title] of [['Weather','Check the weather'],['Explore','Explore what’s nearby'],['Events','Find an event'],['My Trip','Plan in My Trip']]){
    await journey.getByRole('button',{name:isle,exact:true}).click();
    await journey.getByRole('heading',{name:title,exact:true}).waitFor();
-   const [scene,person]=await Promise.all([journey.locator('.ww-scene-field').boundingBox(),journey.locator('.ww-scene-traveler').boundingBox()]);
-   assert.ok(Math.abs(person.width/scene.width-.2235)<.015,isle+' uses the current desktop traveler scale');
-   assert.ok(person.y+person.height<=scene.y+scene.height+1);
+   const scene=journey.locator('.ww-scene-field'),art=scene.getByRole('img');
+   const [frame,photo]=await Promise.all([scene.boundingBox(),art.boundingBox()]);
+   assert.ok(frame&&photo&&Math.abs(frame.width-photo.width)<1&&Math.abs(frame.height-photo.height)<1,isle+' fills the scenic frame');
+   assert.equal(await scene.locator('img').count(),1);
   }
  }finally{await browser.close()}
 });

@@ -45,32 +45,28 @@ const stations=[
 ];
 
 const sceneArt=[
- {src:'/guide/coast-weather.webp',alt:'Walkers and a weather technician’s pavilion on a modern coastal lookout',ask:'The forecast says rain later.',reply:'I’ll bring a rain jacket.',replyX:57,replyY:25,patchX:468,patchY:176,beat:5000},
- {src:'/guide/coast-explore.webp',alt:'Shoppers, café staff and a shop cat on a modern pedestrian street',ask:'Looking for a café, Rita?',reply:'Yes, I’ll see what’s nearby on Explore.',replyX:27,replyY:24,patchX:121,patchY:124,beat:5700},
- {src:'/guide/coast-events.webp',alt:'Visitors gather on the plaza at a modern night market and music stage',ask:'The night market’s on this weekend.',reply:'I’ll check the calendar for times.',replyX:64,replyY:31,patchX:490,patchY:183,beat:4900},
- {src:'/guide/coast-trip.webp',alt:'Friends check their itinerary and a couple walk their dog along a coastal promenade',ask:'When are you visiting the lookout?',reply:'I’ve put it on Day 2 in My Trip.',replyX:60,replyY:25,patchX:411,patchY:173,beat:5250},
- {src:'/guide/coast-currency.webp',alt:'A clerk and travelers with a suitcase at a modern ferry plaza exchange kiosk',ask:'Changing money for your trip?',reply:'I’ll compare rates and fees first.',replyX:80,replyY:26,patchX:701,patchY:147,beat:5350}
+ {src:'/guide/coast-weather-conversation.webp',alt:'The traveller and a walker pause by the coastal shelter, with birds tucked out of the rain.',speaker:'Weather technician',ask:'The forecast says rain later.',reply:'I’ll bring a rain jacket.'},
+ {src:'/guide/coast-explore-conversation.webp',alt:'The traveller stops to talk with a café worker on a lively coastal street.',speaker:'Café worker',ask:'Looking for a café, Rita?',reply:'Yes, I’ll see what’s nearby on Explore.'},
+ {src:'/guide/coast-events-conversation.webp',alt:'The traveller and another visitor chat beside the night market and music stage.',speaker:'Market visitor',ask:'The night market’s on this weekend.',reply:'I’ll check the calendar for times.'},
+ {src:'/guide/coast-trip-conversation.webp',alt:'Two travellers stop to compare their plans beside the harbour map board.',speaker:'Fellow traveller',ask:'When are you visiting the lookout?',reply:'I’ve put it on Day 2 in My Trip.'},
+ {src:'/guide/coast-currency-conversation.webp',alt:'The traveller asks an exchange clerk about rates by the ferry plaza.',speaker:'Exchange clerk',ask:'Changing money for your trip?',reply:'I’ll compare rates and fees first.'},
 ];
-function JourneyScene({stop,label,animated}: {stop: number; label: string; animated:boolean}){
+function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
- const [waveReady,setWaveReady]=useState(false),[liftReady,setLiftReady]=useState(false),[replyReady,setReplyReady]=useState(false);
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
-  <div className={'ww-scene-field ww-scene-still'+(animated&&waveReady&&liftReady&&replyReady?' ww-scene-greeting-ready':'')} data-scene={stop+1} style={{'--greeting-duration':art.beat+'ms'} as CSSProperties}>
-   <img className="ww-scene-single" src={art.src} alt={art.alt} decoding="async"/>
-   {animated&&<img className="ww-scene-responder" src={art.src.replace('.webp','-eyelevel.webp')} alt="" aria-hidden="true" decoding="async"
-    style={{left:art.patchX/960*100+'%',top:art.patchY/640*100+'%'}} onLoad={()=>setReplyReady(true)}/>}
+  <div className="ww-scene-field" data-scene={stop+1}>
+   <img className="ww-scene-single" src={art.src} width={960} height={640} alt={art.alt} decoding="async"/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
-   <span className="ww-scene-traveler" aria-hidden="true">
-    <img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/>
-    {animated&&<><img className="ww-scene-lift-art" src="/guide/traveler-straw-lift.webp" alt="" draggable={false} onLoad={()=>setLiftReady(true)}/>
-    <img className="ww-scene-wave-art" src="/guide/traveler-straw-wave.webp" alt="" draggable={false} onLoad={()=>setWaveReady(true)}/></>}
-   </span>
-   {animated&&<><span className="ww-scene-reply ww-scene-hero-reply ww-scene-answer" aria-hidden="true">{art.reply}</span>
-   <span className="ww-scene-reply ww-scene-ask" aria-hidden="true" style={{left:art.replyX+'%',top:art.replyY+'%'}}>{art.ask}</span></>}
   </div>
  </figure>;
 }
-
+function SceneDialogue({stop}: {stop: number}){
+ const {speaker,ask,reply}=sceneArt[stop];
+ return <section className="ww-scene-dialogue" aria-label="Scene conversation" aria-live="polite">
+  <p><b>{speaker}</b><span>{ask}</span></p>
+  <p><b>Traveller</b><span>{reply}</span></p>
+ </section>;
+}
 
 const WALK_MS=3200, REVEAL_MS=780, FOLD_MS=660;
 const points=[{x:10,y:70},{x:24,y:52},{x:49,y:37},{x:64,y:57},{x:86,y:36},{x:86.5,y:80.4}];
@@ -219,9 +215,10 @@ export default function Help(){
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
      <TrailOverview stage={stage} visited={visited} onCurrency={()=>goTo(4)}/>
-     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label} animated={guided}/></div>}
+     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label}/></div>}
     </div>
     <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
+    {landed&&<SceneDialogue stop={stop}/>}
    </div>
    <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
     {stage.phase==='dock'&&<div className="ww-dock-entry">
