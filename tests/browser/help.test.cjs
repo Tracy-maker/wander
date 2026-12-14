@@ -32,7 +32,9 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.equal(await journey.getByRole('heading',{name:'Check the agenda',exact:true}).count(),0);
   assert.deepEqual(await stops.getByRole('button').allTextContents(),['Weather','Explore','Agenda','My Trip','Currency']);
   assert.doesNotMatch(await journey.innerText(),/Cloudwatch Isle|Willowmere|Lantern Bay|Wisteria Cove|Coin Cove/);
-  await page.waitForFunction(()=>document.querySelector('.ww-trail-landscape')?.naturalWidth>=1000);
+  const mapArt=journey.locator('.ww-trail-landscape');
+  await mapArt.evaluate(img=>img.decode());
+  assert.deepEqual(await mapArt.evaluate(img=>[img.naturalWidth,img.naturalHeight]),[1440,960]);
   await journey.locator('.ww-trail-stage').screenshot({path:'test-reports/screenshots/quick-start-map-desktop.png',animations:'disabled'});
   await page.setViewportSize({width:390,height:840});
   const mobileMap=await journey.locator('.ww-trail-stage').boundingBox(), mobileStory=await journey.locator('.ww-journey-story').boundingBox();
@@ -60,7 +62,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await journey.getByRole('heading',{name:'Explore what’s nearby',exact:true}).waitFor();
   await journey.getByRole('img',{name:/coastal street/}).waitFor();
   assert.equal((await journey.locator('.ww-story-eyebrow').textContent()).trim(),'Explore');
-  await page.waitForFunction(()=>document.querySelector('img[src="/guide/coast-explore-traveler.webp"]')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('img[src="/guide/coast-explore-traveler-v3.webp"]')?.naturalWidth>0);
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
   await page.getByRole('heading',{name:'Find places near you',exact:true}).waitFor();
   const topics=page.getByRole('navigation',{name:'Guide topics'});

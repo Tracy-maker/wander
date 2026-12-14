@@ -45,66 +45,19 @@ const stations=[
  {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Pick the currency you have and the one you need.','Check the estimate before exchanging money.']}
 ];
 
-type SceneLine={speaker:string;text:string;x:number;y:number;face:[number,number]};
-type StoryScene={src:string;alt:string;lines:[SceneLine,SceneLine]};
-const sceneArt:StoryScene[]=[
- {src:'/guide/coast-weather-traveler.webp',alt:'The traveler and a weather technician stop by the coastal shelter, with birds tucked out of the rain.',lines:[
-  {speaker:'Weather technician',text:'Rain later, says the forecast.',x:79,y:17,face:[690,275]},
-  {speaker:'Traveler',text:'I’ll pack a rain jacket.',x:51,y:22,face:[592,281]},
- ]},
- {src:'/guide/coast-explore-traveler.webp',alt:'The traveler stops to talk with a café worker on a lively coastal street.',lines:[
-  {speaker:'Café worker',text:'Looking for a café?',x:20,y:25,face:[221,213]},
-  {speaker:'Traveler',text:'Yes. I’ll check Explore.',x:46,y:20,face:[293,229]},
- ]},
- {src:'/guide/coast-events-traveler.webp',alt:'The traveler and another visitor chat beside the night market and music stage.',lines:[
-  {speaker:'Market visitor',text:'Night market this weekend.',x:75,y:23,face:[629,276]},
-  {speaker:'Traveler',text:'I’ll check when it starts.',x:45,y:28,face:[546,299]},
- ]},
- {src:'/guide/coast-trip-traveler.webp',alt:'Two travelers stop to compare their plans beside the harbour map board.',lines:[
-  {speaker:'Fellow traveler',text:'When’s the lookout?',x:84,y:18,face:[806,257]},
-  {speaker:'Traveler',text:'Day 2, in My Trip.',x:57,y:21,face:[721,265]},
- ]},
- {src:'/guide/coast-currency-traveler.webp',alt:'The traveler asks an exchange clerk about rates by the ferry plaza.',lines:[
-  {speaker:'Exchange clerk',text:'Exchanging money?',x:84,y:16,face:[771,245]},
-  {speaker:'Traveler',text:'I’ll compare rates and fees.',x:56,y:20,face:[708,269]},
- ]},
+const sceneArt=[
+ {src:'/guide/coast-weather-traveler-v3.webp',alt:'A traveler pauses by a coastal shelter on a rain-washed path.'},
+ {src:'/guide/coast-explore-traveler-v3.webp',alt:'A traveler meets a café worker on a lively coastal street.'},
+ {src:'/guide/coast-events-traveler-v3.webp',alt:'Two travelers pause by a night market and music stage.'},
+ {src:'/guide/coast-trip-traveler-v3.webp',alt:'Two travelers check a map together at a harbour overlook.'},
+ {src:'/guide/coast-currency-traveler-v3.webp',alt:'A traveler visits a currency exchange beside the ferry plaza.'},
 ];
-function SceneConversation({art}:{art:StoryScene}){
- const id=React.useId().replaceAll(':','');
- return <div className="ww-in-scene-conversation" role="group" aria-label="Scene conversation">
-  <svg className="ww-face-motion" aria-hidden="true" focusable="false" viewBox="0 0 960 640" preserveAspectRatio="xMidYMid slice">
-   <defs>
-    <radialGradient id={id+'fade'}><stop offset="45%" stopColor="white"/><stop offset="100%" stopColor="black"/></radialGradient>
-    {art.lines.map(({face},index)=><mask key={index} id={id+index} maskUnits="userSpaceOnUse" x={face[0]-20} y={face[1]-24} width="40" height="48">
-     <ellipse cx={face[0]} cy={face[1]} rx="20" ry="24" fill={'url(#'+id+'fade)'}/>
-    </mask>)}
-   </defs>
-   {art.lines.map((line,index)=><g className={'ww-face-beat ww-face-beat-'+index} mask={'url(#'+id+index+')'} key={line.speaker}>
-    <image href={art.src} width="960" height="640"/>
-   </g>)}
-   {art.lines.map(({x,y,face,speaker},index)=>{
-    const boxX=x*9.6,boxY=y*6.4,dx=face[0]-boxX;
-    const anchor=boxX+Math.max(-62,Math.min(62,dx*.55)),targetY=face[1]-18;
-    const path='M '+anchor+' '+(boxY+14)+' Q '+anchor+' '+(targetY-9)+' '+face[0]+' '+targetY;
-    return <g className={'ww-speech-leader ww-speech-leader-'+index} key={speaker}>
-     <path d={path} className="ww-speech-leader-outline" vectorEffect="non-scaling-stroke"/>
-     <path d={path} className="ww-speech-leader-fill" vectorEffect="non-scaling-stroke"/>
-    </g>;
-   })}
-  </svg>
-  {art.lines.map((line,index)=><p key={line.speaker} className={'ww-scene-bubble ww-scene-bubble-'+index} style={{left:line.x+'%',top:line.y+'%'} as CSSProperties}>
-   {index===0?<span className="sr-only">{line.speaker}: </span>:<b>{line.speaker}</b>}
-   <span>{line.text}</span>
-  </p>)}
- </div>;
-}
-function JourneyScene({stop,label,landed}: {stop: number; label: string;landed:boolean}){
+function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
   <div className="ww-scene-field" data-scene={stop+1}>
    <img className="ww-scene-single" src={art.src} width={960} height={640} alt={art.alt} decoding="async"/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
-   {landed&&<SceneConversation art={art}/>}
   </div>
  </figure>;
 }
@@ -130,24 +83,29 @@ function walkingRoute(start: number,end: number): TrailPoint[] {
  return legs.slice(start,end).flatMap((leg,i)=>i?leg.slice(1):leg);
 }
 
+const MAP_TRAVELER='/guide/traveler-map-v3.webp';
+
 function WalkingTraveler({back}: {back: boolean}){
  return <svg className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} viewBox="0 0 1024 1536" aria-hidden="true" focusable="false">
   <defs>
-   <clipPath id="ww-hiker-torso"><path d="M0 0H1024V955H668L631 904 599 834 509 857 342 872 299 949H0Z"/></clipPath>
-   <clipPath id="ww-hiker-rear"><path d="M331 830L484 850 485 958 441 1060 403 1143 324 1224 275 1320 327 1420 325 1536H50V1271L139 1171 236 1031 293 921Z"/></clipPath>
-   <clipPath id="ww-hiker-front"><path d="M391 821L567 810 612 871 657 968 705 1111 775 1230 833 1314 975 1332 982 1536H624L590 1403 539 1305 473 1144 423 1014 373 895Z"/></clipPath>
+   <clipPath id="ww-hiker-torso"><path d="M0 0H1024V875H645L590 803 523 821 367 849 322 873H0Z"/></clipPath>
+   <clipPath id="ww-hiker-rear"><path d="M343 778L477 840 497 918 452 1039 390 1133 311 1264 271 1355 299 1404 305 1536H38V1293L143 1153 243 1032 298 925Z"/></clipPath>
+   <clipPath id="ww-hiker-front"><path d="M374 790L506 785 586 835 625 927 675 999 703 1114 765 1214 808 1297 981 1330 982 1536H649L616 1415 539 1322 480 1181 421 1030 367 905Z"/></clipPath>
   </defs>
   <g className="ww-hiker-bob">
-   <g className="ww-hiker-boot ww-hiker-boot-rear" clipPath="url(#ww-hiker-rear)"><image href="/guide/traveler-no-hat.webp" width="1024" height="1536"/></g>
-   <g className="ww-hiker-boot ww-hiker-boot-front" clipPath="url(#ww-hiker-front)"><image href="/guide/traveler-no-hat.webp" width="1024" height="1536"/></g>
-   <image href="/guide/traveler-no-hat.webp" width="1024" height="1536" clipPath="url(#ww-hiker-torso)"/>
+   <g className="ww-hiker-boot ww-hiker-boot-rear" clipPath="url(#ww-hiker-rear)"><image href={MAP_TRAVELER} width="1024" height="1536"/></g>
+   <g className="ww-hiker-boot ww-hiker-boot-front" clipPath="url(#ww-hiker-front)"><image href={MAP_TRAVELER} width="1024" height="1536"/></g>
+   <image href={MAP_TRAVELER} width="1024" height="1536" clipPath="url(#ww-hiker-torso)"/>
   </g>
  </svg>;
 }
 
-function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: number[]; onCurrency: () => void}){
+function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: number[]; onCurrency: (keyboard: boolean) => void}){
  const from=points[stage.at+1];
  const moving=stage.phase==='walking';
+ const routeForStage=moving&&stage.to!==null?walkingRoute(stage.at+1,stage.to+1):null;
+ const firstHorizontal=routeForStage?.slice(1).find(p=>Math.abs(p.x-from.x)>0.01);
+ const back=Boolean(firstHorizontal&&firstHorizontal.x<from.x);
  const traveler=React.useRef<HTMLDivElement>(null);
  useEffect(()=>{
   const node=traveler.current;
@@ -157,9 +115,17 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   const length=distances.reduce((a,b)=>a+b,0);
   let progress=0;
   const frames=legsToTravel.map((p,i)=>({left:p.x+'%',top:p.y+'%',offset:length?(progress+=distances[i])/length:0}));
-  const animation=node.animate(frames,{duration:WALK_MS,easing:'ease-in-out',fill:'both'});
-  return ()=>animation.cancel();
- },[moving,stage.at,stage.to]);
+  const timing={duration:WALK_MS,easing:'ease-in-out',fill:'both' as const};
+  const animation=node.animate(frames,timing);
+  let direction=back?-1:1;
+  const facing=frames.map(({offset},i)=>{
+   const dx=(legsToTravel[i+1]?.x??legsToTravel[i].x)-legsToTravel[i].x;
+   if(Math.abs(dx)>.01)direction=dx<0?-1:1;
+   return {offset,transform:'scaleX('+direction+')',easing:'steps(1, end)'};
+  });
+  const turn=node.querySelector('.ww-hiker-stride')?.animate(facing,timing);
+  return ()=>{animation.cancel();turn?.cancel();};
+ },[moving,stage.at,stage.to,back]);
  return <div className="ww-trail-overview" aria-label="Route map">
   <img className="ww-trail-landscape" src="/guide/archipelago.webp" alt="" {...{fetchPriority:"high"}} draggable={false}/>
   <img className="ww-coin-island-paint" src="/guide/coin-cove-island.webp" alt="" draggable={false}/>
@@ -182,9 +148,9 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   </svg>
   <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={({'--from-x':from.x+'%','--from-y':from.y+'%'} as CSSProperties)}>
    <div className="ww-hiker-shadow"/>
-   {moving?<WalkingTraveler back={stage.to<stage.at}/>:<img src="/guide/traveler-no-hat.webp" alt="" draggable={false}/>}
+   {moving?<WalkingTraveler back={back}/>:<img src={MAP_TRAVELER} alt="" draggable={false}/>}
   </div>
-  {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Open the Currency stop" onClick={onCurrency}>
+  {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Open the Currency stop" onClick={e=>onCurrency(e.detail===0)}>
    <span aria-hidden="true">Currency</span>
   </button>}
  </div>;
@@ -194,6 +160,7 @@ export default function Help(){
  const [active,setActive]=useState<string | null>(null),[expanded,setExpanded]=useState(false);
  const [visited,setVisited]=useState<number[]>([]),[directGuide,setDirectGuide]=useState(false);
  const guideSummary=useRef<HTMLElement>(null);
+ const stopNavigation=useRef<HTMLElement>(null);
  useEffect(()=>{if(directGuide)guideSummary.current?.focus();},[directGuide]);
  function openToolGuide(tool='weather'){setDirectGuide(true);setActive(tool);setExpanded(true);if(directGuide)guideSummary.current?.focus();}
  const [localCity,setLocalCity]=useState<string | null>(null),[locationStatus,setLocationStatus]=useState('');
@@ -220,8 +187,10 @@ export default function Help(){
   setActive(stations[index].tool);
   setStage({at:index,to:null,phase:'landed'});
  }
- function goTo(index: number,animate=true){
+ function goTo(index: number,animate=true,keyboard=false){
   if(index<0||index>=stations.length||(landed&&index===stop)||(animate&&moving))return;
+  // Keep keyboard focus on a persistent control before the dock or pager unmounts.
+  if(keyboard)stopNavigation.current?.querySelectorAll('button')[index]?.focus({preventScroll:true});
   setExpanded(false);
   if(animate)setStage({at:stop,to:index,phase:landed?'folding':'walking'});
   else arrive(index);
@@ -254,17 +223,17 @@ export default function Help(){
   <section className="ww-journey" aria-label="The island trail">
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
-     <TrailOverview stage={stage} visited={visited} onCurrency={()=>goTo(4)}/>
-     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label} landed={landed}/></div>}
+     <TrailOverview stage={stage} visited={visited} onCurrency={keyboard=>goTo(4,true,keyboard)}/>
+     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label}/></div>}
     </div>
-    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i,!moving)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
+    <nav ref={stopNavigation} className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i,!moving)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
    </div>
    <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
     {stage.phase==='dock'&&<div className="ww-dock-entry">
      <p className="ww-story-eyebrow">The island trail</p>
      <h2>Start at the dock</h2>
      <p className="ww-story-intro">Start at the dock or choose an island.</p>
-     <button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button>
+     <button className="ww-secondary" type="button" onClick={e=>goTo(0,true,e.detail===0)}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
@@ -278,7 +247,7 @@ export default function Help(){
       {tripSyncEnabled&&station.tool==='budget'&&<li><span><Link to="/trip#trip-sync">Back up or copy trips</Link> (optional).</span></li>}
      </ol>
      </div>
-     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>{stop===3?'Go to Currency':'Next stop'}</button></div>
+     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={e=>goTo(stop-1,true,e.detail===0)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={e=>goTo(stop+1,true,e.detail===0)}>{stop===3?'Go to Currency':'Next stop'}</button></div>
     </>}
    </div></div>
   </section>
