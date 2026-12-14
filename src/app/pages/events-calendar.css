@@ -86,14 +86,8 @@
 /* Official calendars use the same text-link treatment as source credits. */
 .ww-events .ww-agenda-discovery-links{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:8px}
 .ww-events .ww-agenda-discovery-links>a{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:#245e57;font-size:13px;text-decoration:underline;text-underline-offset:2px}
-.ww-events .ww-agenda-upcoming h4{margin:0 0 3px;color:var(--ww-dark);font-size:15px;font-weight:700}
 .ww-events .ww-agenda-local-attribution a{color:#245e57;text-decoration:underline;text-underline-offset:2px}
 .ww-events .ww-agenda-local-attribution{margin:10px 0 0}
-.ww-events .ww-agenda-upcoming{margin-top:14px}
-.ww-events .ww-agenda-upcoming>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.ww-events .ww-agenda-upcoming button{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:5px 9px;border:1px solid #c7ddd1;border-radius:8px;background:#f6faf6;color:#245e57;font-size:13px}
-.ww-events .ww-agenda-upcoming button:hover{background:#e9f3eb}
-.ww-events .ww-agenda-upcoming button small{border-radius:10px;background:#dfefe3;padding:1px 5px}
 
 .ww-events-city-options-scroll{max-height:21rem;overflow-y:auto;overscroll-behavior:contain}
 

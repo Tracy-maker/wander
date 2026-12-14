@@ -153,8 +153,6 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const regional=singapore||kualaLumpur;
  const incomplete=Boolean(state.partial||state.stale||state.truncated||singleSource||regional);
  const emptyDay=!state.loading&&!state.error&&!daily.length;
- const comingDates=emptyDay?
-    days.filter(day=>day>selected&&day>=today&&onDay(day).length>0).slice(0,3):[];
  const regionalOnlyTicketFairy=regional&&state.sources?.length===1&&state.sources[0]==='Ticket Fairy';
  const isRome=city.country==='IT'&&city.zone==='Europe/Rome'&&/^(rome|roma)$/i.test(city.name.split(',')[0].trim());
  const isTokyo=city.name==='Tokyo'&&city.zone==='Asia/Tokyo';
@@ -202,12 +200,6 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="The selected date stays the same. Try loading the listings again." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'}/>:
      <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
     {emptyDay&&<AgendaAttractions city={city}/>}
-    {comingDates.length>0&&<div className="ww-agenda-upcoming">
-     <h4>Next listed dates</h4>
-     <div>{comingDates.map(day=><button key={day} type="button" onClick={()=>{choose(day);jumpToAgenda();}}>
-      {format(day,{weekday:'short',day:'numeric',month:'short'})} <small>{onDay(day).length}</small>
-     </button>)}</div>
-    </div>}
     {state.sources?.includes(brisbaneCouncilCredit.name)&&<p className="ww-small ww-agenda-local-attribution">Events by <a href={brisbaneCouncilCredit.source} target="_blank" rel="noreferrer">Brisbane City Council</a> · <a href={brisbaneCouncilCredit.license} target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
     {state.events.some(event=>event.source==='Come Alone / Meet & Mint')&&<p className="ww-small ww-agenda-local-attribution">Events by <a href="https://comealone.app/" target="_blank" rel="noreferrer">Come Alone / Meet &amp; Mint</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
     {showLocalLinks&&<AgendaDiscoveryLinks city={city} links={links}/>}

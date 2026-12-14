@@ -67,7 +67,7 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  await sights.getByRole('heading',{name:'Singapore sight fixture 1',exact:true}).waitFor();
  const layout=await agenda.evaluate(node=>[...node.children].map(child=>child.textContent));
  assert.ok(layout.findIndex(text=>text.includes('No verified listings'))<layout.findIndex(text=>text.includes('Other things to do')));
- assert.ok(layout.findIndex(text=>text.includes('Other things to do'))<layout.findIndex(text=>text.includes('Next listed dates')));
+ assert.equal(await agenda.getByRole('heading',{name:'Next listed dates'}).count(),0);
  assert.equal(await sights.getByRole('listitem').count(),2);
  assert.equal(await sights.locator('img').count(),0);
  assert.equal(await sights.getByText('Unrelated city sight').count(),0);
@@ -91,8 +91,7 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  else assert.ok(card.y>dateBox.y+dateBox.height);
  const shotDir=process.env.REGIONAL_EVENTS_SCREENSHOTS;
  if(shotDir)await page.screenshot({path:shotDir+'/singapore-'+width+'.png',fullPage:true,animations:'disabled'});
- await agenda.getByRole('heading',{name:'Next listed dates'}).waitFor();
- await agenda.getByRole('button',{name:/19 Dec/}).click();
+ await dates.getByRole('button',{name:/^2026-12-19 · /}).click();
  const sg=agenda.getByRole('heading',{name:'Singapore gardens fixture'});
  await sg.waitFor();
  assert.equal(await sights.count(),0);
@@ -141,7 +140,7 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  const next=page.getByRole('button',{name:'Next event month'});
  await next.click();await next.click();
  await page.getByRole('heading',{name:/Kuala Lumpur, Malaysia events · February 2027/}).waitFor();
- await agenda.getByRole('button',{name:/13 Feb/}).click();
+ await dates.getByRole('button',{name:/^2027-02-13 · /}).click();
  await agenda.getByRole('heading',{name:'Kuala Lumpur concert fixture'}).waitFor();
  await page.getByRole('button',{name:'Back to today'}).click();
  await agenda.getByText('No verified listings for today.').waitFor();
