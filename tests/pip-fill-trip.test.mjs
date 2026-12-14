@@ -32,7 +32,7 @@ test('no-spending draft does not recommend unverified admission or named restaur
 test('a booked time range is not open time in either draft or save',()=>{
  const booking={id:'booked',title:'Booked museum',time:'10:00–15:00',category:'Sightseeing',estimate:null};
  const current={...plan,days:[{...plan.days[0],items:[booking]},plan.days[1]]};
- const catalog=tripCandidates(city,[],[sight('Garden'),sight('Tower')],[sight('Bistro',{kind:'restaurant',rating:4.6})]);
+ const catalog=tripCandidates(city,[],[sight('Garden'),sight('Tower')],[sight('Bistro',{kind:'restaurant',rating:4.6,hours:'Mo-Su 11:30-14:30'})]);
  const [first,second]=fillTripDraft(current,city,catalog,'full',true);
  for(const time of ['10:00','11:30','12:30','14:30']){
   assert.equal(first.slots.some(slot=>slot.activity.time===time),false);
@@ -40,6 +40,38 @@ test('a booked time range is not open time in either draft or save',()=>{
  assert.ok(first.slots.some(slot=>slot.activity.time==='18:30'));
  assert.ok(second.slots.some(slot=>slot.activity.time==='12:30'));
  const forged={...second.slots.find(slot=>slot.activity.time==='12:30'),dayId:'a'};
+ assert.ok(!forged.open&&forged.activity.place);
  assert.throws(()=>applyTripFill(current,fillSnapshot(current),[forged]),/overlaps/);
  assert.deepEqual(applyTripFill(current,fillSnapshot(current),first.slots)[0].items.find(item=>item.id===booking.id),booking);
+});
+
+test('a balanced new trip alternates three meals and three sights, respecting known hours',()=>{
+ const trip={...plan,days:[plan.days[0]]};
+ const rows=tripCandidates(city,[],[
+  sight('Morning gallery',{kind:'museum',hours:'Mo-Su 09:00-12:00'}),
+  sight('Afternoon museum',{kind:'museum',hours:'Mo-Su 13:00-17:00'}),
+  sight('Closed at night park',{hours:'Mo-Su 08:00-16:00',latitude:38.916}),
+  sight('Evening waterfront',{kind:'waterfront',hours:'Mo-Su 18:00-22:00'}),
+ ],[
+  sight('Closed at breakfast cafe',{kind:'cafe',rating:5,hours:'Mo-Su 17:00-18:00'}),
+  sight('Breakfast bakery',{kind:'bakery',hours:'Mo-Su 07:00-11:30'}),
+  sight('Lunch cafe',{kind:'restaurant',hours:'Mo-Su 11:30-15:00'}),
+  sight('Dinner restaurant',{kind:'restaurant',hours:'Mo-Su 17:00-21:00'}),
+ ]);
+ const [day]=fillTripDraft(trip,city,rows,'balanced',true,0,'',true);
+ assert.deepEqual(day.slots.map(slot=>slot.label),['Breakfast','Morning','Lunch','Afternoon','Dinner','Evening']);
+ assert.deepEqual(day.slots.map(slot=>slot.activity.title),['Breakfast bakery','Morning gallery','Lunch cafe','Afternoon museum','Dinner restaurant','Evening waterfront']);
+ assert.deepEqual(day.slots.map(slot=>slot.activity.time),['09:00','10:30','12:30','14:30','18:30','20:30']);
+});
+
+test('unverified evening hours and missing meals remain review-only open time even on a long trip',()=>{
+ const days=Array.from({length:150},(_,i)=>({id:'day-'+i,day:i+1,items:[]}));
+ const trip={...plan,days};
+ const rows=tripCandidates(city,[],[sight('Unknown evening park',{hours:'Mo-Su sunset'})],[]);
+ const [first]=fillTripDraft(trip,city,rows,'balanced',true,0,'',true);
+ assert.ok(first.slots.find(slot=>slot.label==='Evening')?.open);
+ const draft=fillTripDraft(trip,city,[],'balanced',true,0,'',true);
+ assert.equal(draft.length,150);
+ assert.ok(draft.every(day=>day.slots.length===6&&day.slots.every(slot=>slot.open&&!slot.activity.place)));
+ assert.deepEqual(applyTripFill(trip,fillSnapshot(trip),draft.flatMap(day=>day.slots)),days);
 });

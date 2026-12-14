@@ -28,7 +28,7 @@ test('confirmed Pip places save to favorites and removal can leave them there',a
  await confirm.getByLabel('Map location',{exact:true}).selectOption('tokyo-temple');
  await b(confirm,'Confirm location').click();
  await b(pip,'Save plan').click();
- await pip.getByRole('link',{name:/View my plan/}).click();
+ await p.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
  let records=await p.evaluate(()=>({trips:JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')),saved:JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).saved}));
  assert.equal(records.saved.length,1,'already saved favorite is not duplicated');
  assert.equal(records.trips[0].days[0].items[0].place.id,'tokyo-temple');

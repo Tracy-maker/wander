@@ -85,7 +85,7 @@ test('Pip preserves a reviewed draft when the last slot is taken before Save',as
  assert.deepEqual(await read(),[...rows,last]);
  await page.evaluate(({key,id})=>localStorage.setItem(key,JSON.stringify(JSON.parse(localStorage.getItem(key)).filter(trip=>trip.id!==id))),{key:itineraryKey,id:last.id});
  await button(panel(page),'Save plan').click();
- await panel(page).getByRole('link',{name:/View my plan/}).waitFor();
+ await page.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
  assert.equal((await read()).length,cap);
  assert.deepEqual((await read()).slice(1),rows);
  assert.deepEqual(calls,[question]);

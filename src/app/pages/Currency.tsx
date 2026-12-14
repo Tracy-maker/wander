@@ -2,7 +2,7 @@ import ServiceNotice from '../components/ServiceNotice';
 import CurrencyTrend from '../components/CurrencyTrend';
 import LocationRecovery from '../components/LocationRecovery';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { FiArrowRight, FiCheck, FiChevronDown, FiRepeat } from 'react-icons/fi';
+import { FiArrowRight, FiCheck, FiChevronDown, FiClock, FiRepeat } from 'react-icons/fi';
 import { Link,useLocation } from 'react-router-dom';
 import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
 import { convertAmount, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
@@ -33,12 +33,13 @@ const matchesCurrency = (code: string, needle: string) => (code + ' ' + currency
 
 interface PickerProps {
   label: string;
+  local?: boolean;
   value: string;
   currencies: string[];
   onSelect: (code: string) => void;
   triggerRef?: React.RefObject<HTMLButtonElement>;
 }
-function CurrencyPicker({ label, value, currencies, onSelect, triggerRef }: PickerProps) {
+function CurrencyPicker({ label, local, value, currencies, onSelect, triggerRef }: PickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const id = useId();
@@ -78,8 +79,12 @@ function CurrencyPicker({ label, value, currencies, onSelect, triggerRef }: Pick
       closeAndFocus();
     }
   }}>
-    <span id={id + '-label'}>{label}</span>
+    <div className="ww-currency-field-label">
+      <span id={id + '-label'}>{label}</span>
+      {local && <span className="ww-currency-local" id={id + '-local'} role="status">Local</span>}
+    </div>
     <button type="button" className="ww-currency-trigger" ref={trigger}
+      aria-describedby={local ? id + '-local' : undefined}
       aria-labelledby={id + '-label ' + id + '-value'} aria-expanded={open} aria-controls={id + '-popup'}
       onClick={() => { setQuery(''); setOpen(!open); }}>
       <span id={id + '-value'} className={value ? undefined : 'ww-currency-trigger-empty'} aria-label={value ? value + ' · ' + currencyName(value) : 'Choose currency'}>{value ? <><strong>{value}</strong><span className="ww-currency-trigger-name"> · {currencyName(value)}</span></> : <>Choose<span className="ww-currency-trigger-name"> currency</span></>}</span>
@@ -204,20 +209,20 @@ export default function Currency() {
   const supportedPairs = snapshot ? quickPairs.filter(([left, right]) => snapshot.rates[left] && snapshot.rates[right]) : [];
   const invalidAmount = amount.trim() !== '' && readAmount(amount) === null;
   const result = snapshot && convertAmount(snapshot.rates, amount, from, to);
+  const formattedTotal = result ? formatMoney(result.total, to) : '';
   const stale = snapshot && Date.now() - snapshot.updated > 48 * 3_600_000;
 
   return <main className="ww-page ww-currency"><div className="ww-shell ww-currency-shell">
     <header className="ww-heading"><div>
       <span className="ww-kicker">TRAVEL MONEY</span>
       <h1>Currency converter</h1>
-      <p>Choose the money you have and the currency you want to get.</p>
     </div></header>
 
     <section className="ww-panel ww-currency-panel" aria-label="Currency conversion">
       <div className="ww-currency-fields">
         <label>Amount <input id="ww-currency-amount" value={amount} onChange={event => setAmount(event.target.value)}
           inputMode="decimal" maxLength={20} aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? 'ww-currency-amount-error' : undefined} /></label>
-        <CurrencyPicker triggerRef={fromPicker} label="From" value={from} currencies={currencies} onSelect={code => choosePair(previous => ({ ...previous, from: code }))} />
+        <CurrencyPicker triggerRef={fromPicker} label="From" local={locationState === 'local'} value={from} currencies={currencies} onSelect={code => choosePair(previous => ({ ...previous, from: code }))} />
         <button type="button" className="ww-secondary ww-currency-swap" aria-label="Swap currencies" disabled={!from || !to} onClick={() => choosePair(previous => ({ from: previous.to, to: previous.from }))}>
           <FiRepeat aria-hidden="true" />
         </button>
@@ -235,23 +240,31 @@ export default function Currency() {
           'country-unavailable': 'Your device shared its location, but we couldn’t find a currency for it. Try again or choose one yourself.',
         }[locationState]}
         onLocate={locateCurrency} onManual={chooseCurrencyManually} manualLabel="Choose a currency"/>}
-      {locationState === 'local' && <p className="ww-currency-meta" role="status">From is set to your local currency. You can change either currency.</p>}
-      {invalidAmount && <p id="ww-currency-amount-error" className="ww-currency-error">Enter a positive amount or zero, without commas.</p>}
+      {invalidAmount && <p id="ww-currency-amount-error" className="ww-currency-error" role="alert">
+        {Number(amount) > 1_000_000_000_000 ? 'The maximum amount is 1,000,000,000,000.'
+          : /^\d*\.\d{7,}$/.test(amount.trim()) ? 'Use up to 6 decimal places.'
+          : 'Enter zero or a positive number without commas.'}
+      </p>}
 
       {failed?<ServiceNotice kind="unavailable" title="Exchange rates are temporarily unavailable."
         message="Your amount and currencies are still selected." onRetry={()=>{
           setState({snapshot:null,failed:false});setAttempt(value=>value+1);
-        }}/>:<div className="ww-currency-result" role="status" aria-live="polite" aria-atomic="true">
-        {result ? <>
-          <span>Estimated value of {amountFormat.format(result.amount)} {from}</span>
-          <strong data-testid="currency-total">{formatMoney(result.total, to)}</strong>
-          <span>1 {from} ≈ {rateFormat.format(result.rate)} {to}</span>
-        </> : !snapshot ? <p>Checking the latest available rates…</p>
-          : !from || !to ? <p>{!from && !to ? 'Choose two currencies to see an estimate.' : !from ? 'Choose the currency you have.' : 'Choose the currency you want to get.'}</p>
-          : amount.trim() === '' || invalidAmount ? <p>Enter an amount to see the estimate.</p>
-          : <p>No rate is available for {from} to {to}. Please choose another currency.</p>}
+        }}/>:!invalidAmount && <div className="ww-currency-quote">
+        <div className="ww-currency-result" role="status" aria-live="polite" aria-atomic="true">
+          {result ? <>
+            <span>Estimated value of {amountFormat.format(result.amount)} {from}</span>
+            <strong data-testid="currency-total" style={{'--ww-quote-length': formattedTotal.length} as React.CSSProperties}>{formattedTotal}</strong>
+            <span>1 {from} ≈ {rateFormat.format(result.rate)} {to}</span>
+          </> : !snapshot ? <p>Checking the latest available rates…</p>
+            : !from || !to ? <p>{!from && !to ? 'Choose two currencies to see an estimate.' : !from ? 'Choose the currency you have.' : 'Choose the currency you want to get.'}</p>
+            : amount.trim() === '' ? <p>Enter an amount to see the estimate.</p>
+            : <p>No rate is available for {from} to {to}. Please choose another currency.</p>}
+        </div>
+        {snapshot && <p className="ww-currency-meta" data-stale={stale || undefined}>
+          <FiClock aria-hidden="true" />
+          <span>{stale ? 'Older rate. Last updated' : 'Rates updated'}: <time dateTime={new Date(snapshot.updated).toISOString()}>{dateFormat.format(snapshot.updated)} UTC</time></span>
+        </p>}
       </div>}
-      {snapshot && <p className="ww-currency-meta">{stale ? 'Older rate. Last updated' : 'Rates updated'}: {dateFormat.format(snapshot.updated)} UTC.</p>}
 
       {supportedPairs.length > 0 && <div className="ww-currency-pairs" role="group" aria-labelledby="ww-currency-pairs-label">
         <p id="ww-currency-pairs-label">Quick picks</p>

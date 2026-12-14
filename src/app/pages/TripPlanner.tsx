@@ -27,6 +27,7 @@ export default function TripPlanner(){
  const route=useLocation(),params=new URLSearchParams(route.search),requested=params.get('spendingDate'),requestedPlan=params.get('plan')||'';
  const explicitExpenseTrip=route.hash==='#trip-log'?params.get('expenseTrip')||'':'';
  const discoveryStart=route.hash==='#trip-starter'&&Boolean(route.state?.discoveryStarter);
+ const [starterVersion,setStarterVersion]=useState(0);
  const linkedDay=validDay(requested)?requested:null;
  const active=route.hash==='#trip-favorites'?'favorites':
   route.hash==='#trip-spending'||route.hash==='#trip-budget'||route.hash==='#trip-log'||(!route.hash&&linkedDay)?'spending':'plans';
@@ -164,7 +165,7 @@ export default function TripPlanner(){
    <div className="ww-trip-start-actions"><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip',trigger:event.currentTarget}}))}>Ask Pip to plan</button></div>
   </section>
   {storedPlans.unreadable&&<p role="alert">This browser couldn’t read all saved trips. Nothing was deleted. Check the original browser and website address before clearing or restoring any data.</p>}
-  <StarterTrip key={discoveryStart?route.key:'manual'} currency={currencyReady?currency:''}/>
+  <StarterTrip key={(discoveryStart?route.key:'manual')+':'+starterVersion} currency={currencyReady?currency:''} onCancel={()=>setStarterVersion(value=>value+1)}/>
   {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate}/>}
   <TripHistoryInsights plans={itineraries}/>
  {tripSyncEnabled&&<div ref={syncSection} id="trip-sync" className="ww-trip-sync-anchor" tabIndex={-1} aria-label="Email sign-in and trip sync"><Suspense fallback={<p className="ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense></div>}

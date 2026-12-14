@@ -29,6 +29,15 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  await guide.getByRole('heading',{name:'Where would you like to go?',exact:true}).waitFor();
  await assertSideBySide(actions,actions.getByRole('button',{name:'Back',exact:true}),cancel);
  await guide.getByLabel('Destination',{exact:true}).fill('Dalian');
+ const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
+ await tapOrClick(pip.getByRole('button',{name:'Open chat while planning'}));
+ await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).fill('hi');
+ await tapOrClick(pip.getByRole('button',{name:'Send',exact:true}));
+ assert.equal(await guide.getByLabel('Destination',{exact:true}).inputValue(),'Dalian');
+ await tapOrClick(pip.getByRole('button',{name:'Minimise Pip'}));
+ await guide.waitFor({state:'hidden'});
+ await tapOrClick(page.getByRole('button',{name:'Ask Pip',exact:true}));
+ assert.equal(await guide.getByLabel('Destination',{exact:true}).inputValue(),'Dalian');
  await tapOrClick(guide.getByRole('button',{name:'Next',exact:true}));
  await tapOrClick(guide.getByRole('button',{name:'Next',exact:true}));
  const length=guide.getByRole('group',{name:'Trip length choices'});

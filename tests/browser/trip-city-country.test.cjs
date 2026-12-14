@@ -59,5 +59,6 @@ test('Pip chat holds an AI draft until its missing country is supplied',async t=
  await country.fill('Ireland');
  await g.getByRole('heading',{name:'Ballina, Ireland',exact:true}).waitFor();
  await g.getByRole('button',{name:'Save plan',exact:true}).click();
+ await p.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
  assert.equal((await saved(p))[0].destination,'Ballina, Ireland');
 });

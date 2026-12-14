@@ -16,6 +16,7 @@ import {fetchWeather} from '../../utils/travelWeather.mjs';
 import {describeWeather} from '../../utils/weatherData.mjs';
 import Map from '../components/Map/Map';
 import '../../wander.css';
+import './explore-ui.css';
 import { coordinate, safeLink } from '../../utils/mapData.mjs';
 import {favoriteCityFromSearch} from '../../utils/favoriteCities.mjs';
 import { CUISINES, rankPlaces, fetchGlobalPlaceFeed, ratingOptions, matchesCuisine, placePhotoCandidates, prioritizePlacePhotos, dedupeNearbyPlaces, distanceKm } from '../../utils/discovery.mjs';
@@ -274,7 +275,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       <span role="status">Page {page+1} of {pageCount}</span>
       <button type="button" aria-disabled={page+1>=pageCount} onClick={()=>{if(page+1<pageCount)changePage(page+1);}}>Next</button>
     </nav>}
-    </section></div>}<details className="max-w-7xl mx-auto text-xs text-gray-500 mt-3"><summary>Map credits & visiting tips</summary><p>© <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Some listings use Photon, Tripadvisor or city open data. Distances are straight-line estimates. Check reviews and opening hours before visiting.</p></details>
+    </section></div>}<details className="ww-explore-map-credits max-w-7xl mx-auto"><summary>Map credits & visiting tips</summary><p>© <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Some listings use Photon, Tripadvisor or city open data. Distances are straight-line estimates. Check reviews and opening hours before visiting.</p></details>
     <dialog ref={detailDialog} className="ww-place-detail" aria-labelledby="ww-place-title" onClose={()=>setDetailPlace(null)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close();}}>
       {detailPlace&&<div className="ww-place-detail-inner"><div className="ww-detail-heading"><div><span className="ww-kicker">{group==='transport'&&attractions?'TRANSPORT':essentials?'TRAVEL ESSENTIALS':attractions?'A LITTLE ADVENTURE':'YOUR NEXT BITE'}</span><h2 id="ww-place-title">{detailPlace.name}</h2></div><button type="button" className="ww-detail-close" aria-label="Close place details" autoFocus onClick={()=>detailDialog.current!.close()}>×</button></div>
       {!explore&&<PlacePhoto place={detailPlace} failedUrls={failedPhotos[detailPlace.id]} onPhotoError={reportPhotoError}/>}

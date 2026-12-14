@@ -199,11 +199,13 @@ test('My Trip recovers valid records and reflects an explicitly saved Pip draft 
   await input.fill('Which museums would you suggest?');await panel.getByRole('button',{name:'Send',exact:true}).click();
   await panel.getByText('A later chat reply.',{exact:false}).waitFor();
   await panel.getByRole('button',{name:'Save plan'}).click();
+  await page.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
+  await page.getByRole('link',{name:'Go to My Trip',exact:true}).click();
   await page.getByRole('link',{name:/^Tokyo, Japan · 1 days ·/}).waitFor();
   assert.equal(await page.getByRole('link',{name:/^Tokyo · 1 days ·/}).count(),1,'older trip remains unchanged');
   const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],itineraryKey);
   assert.equal(Object.hasOwn(saved,'conversation'),false,'freshly saved itineraries must not contain chat');
-  await panel.getByRole('link',{name:/View my plan/}).click();
+  await page.locator('a[href="/trip/pip/'+saved.id+'"]').click();
   await page.getByRole('heading',{name:'Trip plan',exact:true}).waitFor();
   assert.equal(await page.getByText('View conversation with Pip',{exact:true}).count(),0);
   const previous=await page.getByRole('combobox',{name:'Itinerary day'}).locator('option').count();

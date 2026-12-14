@@ -17,6 +17,8 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
   await p.goto(base+'/trip/pip/osaka');
   const settings=p.getByText('Plan settings',{exact:true});
   const moneyLink=p.getByRole('link',{name:'View trip budget',exact:true});
+  const [downloadBox,budgetBox]=await Promise.all([p.getByRole('button',{name:'Download trip plan',exact:true}).boundingBox(),moneyLink.boundingBox()]);
+  assert.ok(downloadBox.x<budgetBox.x&&Math.abs(downloadBox.y-budgetBox.y)<1&&Math.abs(downloadBox.height-budgetBox.height)<1);
   await moneyLink.getByText('Planned budget',{exact:true}).waitFor();
   await moneyLink.getByText('JPY 50,000',{exact:true}).waitFor();
   const returnPlan=p.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open plan',exact:true});

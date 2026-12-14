@@ -33,11 +33,20 @@ export interface ItineraryDraft {
 }
 export type EditableActivity = ItineraryActivity & {id: string};
 export type EditableDay = {id: string; day: number; items: EditableActivity[]};
+export type TripArrival = {date:string; planThatDay:boolean; time?:string};
+function readTripArrival(value:unknown,startDate:string):TripArrival|undefined{
+ const a=value as Partial<TripArrival>|null;
+ if(!a||!validDate(a.date)||a.date!==startDate||typeof a.planThatDay!=='boolean')return;
+ const time=typeof a.time==='string'&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(a.time)?a.time:undefined;
+ if(a.planThatDay&&!time)return;
+ return {date:a.date,planThatDay:a.planThatDay,...(time?{time}:{})};
+}
 export type TripBudgetIntent = 'free' | 'later';
 export type EditableItinerary = Omit<ItineraryDraft, 'days' | 'conversation'> & {
  days: EditableDay[];
  travelerCount?: number;
  budgetIntent?: TripBudgetIntent;
+ arrival?: TripArrival;
  conversation?: ItineraryDraft['conversation'];
 };
 export type PortableItinerary = Omit<EditableItinerary, 'conversation'> & {id: string; createdAt: string};
@@ -141,13 +150,14 @@ export function validateItinerary(value: unknown,{allowConfirmedPlaces=false}={}
 // Read/edit/sync/export accept an empty day and longer itineraries.
 export function validateEditableItinerary(value: unknown,{allowConfirmedPlaces=true}={}): EditableItinerary {
  const {days,...trip}=normalize(value,{editable:true,allowConfirmedPlaces});
- const saved=value as {travelerCount?:unknown;budgetIntent?:unknown};
+ const saved=value as {travelerCount?:unknown;budgetIntent?:unknown;arrival?:unknown};
  const travelerCount=tripTravelerCount(saved.travelerCount);
  // Old zero budgets did not distinguish these choices. Do not guess for them,
  // and clear a zero-budget choice if the traveler later sets a positive amount.
  const budgetIntent=trip.budget===0&&(saved.budgetIntent==='free'||saved.budgetIntent==='later')?saved.budgetIntent:undefined;
+ const arrival=readTripArrival(saved.arrival,trip.startDate);
  const usedDays=new Set<string>(),usedStops=new Set<string>();
- return {...trip,...(travelerCount>1?{travelerCount}:{}),...(budgetIntent?{budgetIntent}:{}),days:days.map(({rawId,day,items},i)=>({id:identity(rawId,'day-'+i,usedDays),day,
+ return {...trip,...(arrival?{arrival}:{}),...(travelerCount>1?{travelerCount}:{}),...(budgetIntent?{budgetIntent}:{}),days:days.map(({rawId,day,items},i)=>({id:identity(rawId,'day-'+i,usedDays),day,
   items:items.map(({rawId: itemId,...item},j)=>({id:identity(itemId,'stop-'+i+'-'+j,usedStops),...item}))}))};
 }
 

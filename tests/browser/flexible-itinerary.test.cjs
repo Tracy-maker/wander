@@ -137,7 +137,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.equal(await stops(p).count(),11);
  const download=p.waitForEvent('download');
- await button(p,'Download offline itinerary').click();
+ await button(p,'Download trip plan').click();
  const out=await download;
  const html=await readFile(await out.path(),'utf8');
  assert.match(html,/No stops planned/);assert.match(html,/Day 11/);assert.match(html,/Offline stop overview/);

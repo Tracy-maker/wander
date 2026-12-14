@@ -13,3 +13,10 @@
 .ww-trend-dates table{margin-top:7px;width:100%;text-align:left;font-variant-numeric:tabular-nums}
 .ww-trend-dates th,.ww-trend-dates td{padding:4px;border-bottom:1px solid var(--ww-line)}
 .ww-trend-source a{text-decoration:underline}
+@media(max-width:540px){
+ .ww-currency-trend .ww-trend-head h2{font-size:1.18rem;margin-bottom:0}
+ .ww-trend-metrics{grid-template-columns:1fr;gap:0;border-block:1px solid var(--ww-line)}
+ .ww-trend-metrics div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 0;background:none;border:0;border-radius:0}
+ .ww-trend-metrics div+div{border-top:1px solid var(--ww-line)}
+ .ww-trend-metrics dd{margin:0;font-size:.9rem}
+}

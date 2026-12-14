@@ -96,7 +96,7 @@ test('an old Tokyo stop pinned in Australia stays in the plan but never plots or
  const original=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0].place);
  assert.equal(original.id,'wrong-melbourne');
  const saved=page.waitForEvent('download');
- await page.getByRole('button',{name:'Download offline itinerary',exact:true}).click();
+ await page.getByRole('button',{name:'Download trip plan',exact:true}).click();
  const file=await saved;
  const html=await require('node:fs/promises').readFile(await file.path(),'utf8');
  assert.match(html,/Sensō-ji Temple/);assert.doesNotMatch(html,/-37\.81360|144\.96310/);

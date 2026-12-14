@@ -178,6 +178,8 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('heading',{name:/Day 2 ·/}).waitFor();
  await newTrip.click();
  await form.getByLabel('Destination',{exact:true}).fill('Seoul');
+ await form.getByText(/Currencies for this date: JPY, KRW/).waitFor();
+ await form.getByLabel('Travel day',{exact:true}).selectOption('separate');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL(url=>url.pathname.startsWith('/trip/pip/')&&url.href!==firstUrl);

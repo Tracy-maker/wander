@@ -21,7 +21,7 @@ test('an offline itinerary download reopens in a fresh offline tab without requi
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'offline',conversation:[{role:'You',text:'Private test conversation'}],name:'Weekend itinerary',destination:'Melbourne',currency:'AUD',budget:200,startDate:'2027-04-10',accommodation:'Meet at the inn',days}]));
  });
  await p.goto(base+'/trip/pip/preview');
- assert.equal(await p.getByRole('button',{name:'Download offline itinerary'}).count(),0);
+ assert.equal(await p.getByRole('button',{name:'Download trip plan'}).count(),0);
  await p.goto(base+'/trip/pip/offline');
  await p.getByText('Plan settings',{exact:true}).click();
  assert.equal(await p.getByText('View conversation with Pip',{exact:true}).count(),0);
@@ -30,7 +30,7 @@ test('an offline itinerary download reopens in a fresh offline tab without requi
  const noNetwork=[];
  p.on('request',r=>{if(r.url().includes('trip-sync')||r.url().includes('travel-agent'))noNetwork.push(r.url());});
  const download=p.waitForEvent('download');
- await p.getByRole('button',{name:'Download offline itinerary'}).click();
+ await p.getByRole('button',{name:'Download trip plan'}).click();
  const out=await download;
  assert.equal(out.suggestedFilename(),'WanderWhiz-Melbourne-2027-04-10.html');
  const path=join(folder,out.suggestedFilename());
