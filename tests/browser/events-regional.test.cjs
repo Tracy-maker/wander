@@ -29,9 +29,10 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
   const country=s.get('country'),month=s.get('from')?.slice(0,7);
   calls.push({country,month,city:s.get('city'),zone:s.get('zone')});
   const day=country==='SG'&&month==='2026-12'?'2026-12-19':country==='MY'&&month==='2027-02'?'2027-02-13':null;
-  return route.fulfill({json:{events:day?[{id:'local-fixture',title:country==='SG'?'Singapore gardens fixture':'Kuala Lumpur concert fixture',
-   start:day,end:day,venue:'Public fixture venue',category:'Culture',cost:'free',url:'https://example.com/organiser',source:'Come Alone / Meet & Mint'}]:[],
-   sources:['Ticket Fairy','Come Alone / Meet & Mint'],partial:false}});
+  const events=day?[{id:'local-fixture',title:country==='SG'?'Singapore gardens fixture':'Kuala Lumpur concert fixture',
+   start:day,end:day,venue:'Public fixture venue',category:'Culture',cost:'free',url:'https://example.com/organiser',source:'Come Alone / Meet & Mint'}]:[];
+  if(country==='SG'&&day)events.push(...Array.from({length:6},(_,i)=>({id:'sg-social-'+i,title:'Singapore social fixture '+i,start:day,end:day,venue:'Public fixture venue',category:'Social',cost:'paid',url:'https://example.com/social/'+i,source:'Come Alone / Meet & Mint'})));
+  return route.fulfill({json:{events,sources:['Ticket Fairy','Come Alone / Meet & Mint'],partial:false}});
  });
  await page.goto(base+'/events');
  const search=page.getByLabel('Find event city'),find=page.getByRole('button',{name:'Find city',exact:true});
@@ -65,8 +66,8 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  const sights=agenda.getByRole('region',{name:'Other things to do'});
  await sights.getByRole('heading',{name:'Singapore sight fixture 1',exact:true}).waitFor();
  const layout=await agenda.evaluate(node=>[...node.children].map(child=>child.textContent));
- assert.ok(layout.findIndex(text=>text.includes('No verified listings'))<layout.findIndex(text=>text.includes('Next listed dates')));
- assert.ok(layout.findIndex(text=>text.includes('Next listed dates'))<layout.findIndex(text=>text.includes('Other things to do')));
+ assert.ok(layout.findIndex(text=>text.includes('No verified listings'))<layout.findIndex(text=>text.includes('Other things to do')));
+ assert.ok(layout.findIndex(text=>text.includes('Other things to do'))<layout.findIndex(text=>text.includes('Next listed dates')));
  assert.equal(await sights.getByRole('listitem').count(),2);
  assert.equal(await sights.locator('img').count(),0);
  assert.equal(await sights.getByText('Unrelated city sight').count(),0);
@@ -84,8 +85,8 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  await pages.getByRole('button',{name:'Previous attractions'}).click();
  await pages.getByRole('button',{name:'Previous attractions'}).click();
  await pages.getByText('1–2 of 5').waitFor();
- const agendaBox=await agenda.boundingBox(),dateBox=await dates.boundingBox(),card=await agenda.getByRole('region',{name:'More Singapore events'}).boundingBox();
- assert.ok(card.height<320&&card.y>=agendaBox.y&&card.y+card.height<=agendaBox.y+agendaBox.height+1);
+ const agendaBox=await agenda.boundingBox(),dateBox=await dates.boundingBox(),card=await agenda.getByRole('navigation',{name:'More Singapore events'}).boundingBox();
+ assert.ok(card.height<=90&&card.y>=agendaBox.y&&card.y+card.height<=agendaBox.y+agendaBox.height+1);
  if(width>850)assert.ok(card.x>dateBox.x+dateBox.width);
  else assert.ok(card.y>dateBox.y+dateBox.height);
  const shotDir=process.env.REGIONAL_EVENTS_SCREENSHOTS;
@@ -95,6 +96,24 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  const sg=agenda.getByRole('heading',{name:'Singapore gardens fixture'});
  await sg.waitFor();
  assert.equal(await sights.count(),0);
+ const filter=agenda.getByRole('combobox',{name:'Filter events'});
+ assert.equal(await agenda.getByRole('combobox').count(),1);
+ const listings=agenda.locator('.ww-month-agenda-list');
+ assert.equal(await listings.locator('li').count(),3);
+ await agenda.getByRole('button',{name:'Next daily events'}).click();
+ await agenda.getByText('4–6 of 7',{exact:true}).waitFor();
+ assert.equal(await listings.locator('li').count(),3);
+ await filter.selectOption({label:'Social'});
+ await agenda.getByText('Showing 6 of 7 known events',{exact:true}).waitFor();
+ await agenda.getByText('1–3 of 6',{exact:true}).waitFor();
+ assert.equal(await sg.count(),0);
+ await agenda.getByRole('button',{name:'Next daily events'}).click();
+ await agenda.getByText('4–6 of 6',{exact:true}).waitFor();
+ await agenda.getByRole('button',{name:'Previous daily events'}).click();
+ await agenda.getByText('1–3 of 6',{exact:true}).waitFor();
+ await filter.selectOption({label:'Free'});
+ await sg.waitFor();
+ assert.equal(await agenda.getByRole('navigation',{name:'Daily event pages'}).count(),0);
  assert.equal(await agenda.getByRole('link',{name:'Organiser website'}).getAttribute('href'),'https://example.com/organiser');
  await agenda.getByRole('button',{name:'Details for Singapore gardens fixture'}).click();
  assert.equal(await agenda.getByRole('link',{name:'View event details'}).getAttribute('href'),'https://example.com/organiser');
@@ -124,9 +143,10 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  await agenda.getByRole('button',{name:/13 Feb/}).click();
  await agenda.getByRole('heading',{name:'Kuala Lumpur concert fixture'}).waitFor();
  await page.getByRole('button',{name:'Back to today'}).click();
- await agenda.getByRole('link',{name:'Explore Kuala Lumpur'}).click();
- assert.equal(new URL(page.url()).searchParams.get('destination'),'Kuala Lumpur, Malaysia');
- await page.getByRole('heading',{name:'Kuala Lumpur park fixture'}).waitFor();
+ await agenda.getByText('No verified listings for today.').waitFor();
+ assert.equal(await agenda.getByRole('heading',{name:'Local event calendars'}).count(),0);
+ assert.equal(await agenda.getByRole('link',{name:'Explore Kuala Lumpur'}).count(),0);
+ assert.equal(await agenda.getByRole('navigation',{name:/More Kuala Lumpur events/}).getByRole('link').count(),2);
 });
 
 test('a sparse Auckland calendar leads from today to the next listed date and official directory',async t=>{

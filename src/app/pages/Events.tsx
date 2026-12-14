@@ -1,3 +1,4 @@
+import CompactPager,{pageWindow} from '../components/CompactPager';
 import ServiceNotice from '../components/ServiceNotice';
 import {Link,useLocation} from 'react-router-dom';
 import {discoveryTripReturn} from '../../utils/discoveryTrip';
@@ -23,17 +24,13 @@ const chooseLocation='Search for a city or use your current location.';
 type CalendarFeed=EventFeed & {range:string;loading:boolean;error:boolean;refreshing?:boolean;retryFailed?:boolean};
 const isSingaporeCity=(city: EventCity | null)=>city?.country==='SG'&&city.zone==='Asia/Singapore';
 const isKualaLumpurCity=(city: EventCity | null)=>city?.country==='MY'&&city.zone==='Asia/Kuala_Lumpur'&&/^kuala lumpur(?:,|$)/i.test(city.name);
-function AgendaDiscoveryLinks({city,links,empty}: {city:EventCity;links:AgendaLink[];empty:boolean}){
+function AgendaDiscoveryLinks({city,links}: {city:EventCity;links:AgendaLink[]}){
  const name=city.name.split(',')[0];
- const explore={label:city.name,lat:city.lat,lng:city.lng};
- return <section className="ww-agenda-discovery-links" aria-label={'More '+name+' events'}>
-   <h4>Local event calendars</h4>
-   <p className="ww-small">{empty?'Check local calendars for listings not shown here.':'For a wider selection, check the local calendars.'}</p>
-   <div className="ww-agenda-discovery-sources">{links.map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">
-    <strong>{source.label} <span aria-hidden="true">↗</span></strong>{source.summary&&<small>{source.summary}</small>}
-   </a>)}</div>
-   {empty&&<p className="ww-small ww-agenda-discovery-attractions">Looking for sights, not events? <Link to={publicExploreLink(explore)}>{'Explore '+name}</Link></p>}
-  </section>;
+ return <nav className="ww-agenda-discovery-links" aria-label={'More '+name+' events'}>
+   {links.map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">
+    {source.label} <span aria-hidden="true">↗</span>
+   </a>)}
+  </nav>;
 }
 const attractionsPageSize=2;
 function AgendaAttractions({city}: {city:EventCity}){
@@ -55,8 +52,7 @@ function AgendaAttractions({city}: {city:EventCity}){
   return()=>{active=false;clearTimeout(timer);controller.abort();};
  },[city]);
  if(!places.length)return null;
- const pages=Math.ceil(places.length/attractionsPageSize),current=Math.min(page,pages-1),start=current*attractionsPageSize,
-   end=Math.min(start+attractionsPageSize,places.length),range=start+1===end?String(end):(start+1)+'–'+end;
+ const {start,end}=pageWindow(page,attractionsPageSize,places.length);
  return <section className="ww-agenda-attractions" aria-label="Other things to do">
   <h4>Other things to do</h4>
   <p className="ww-small">Nearby sights, not scheduled events. Check opening hours before visiting.</p>
@@ -74,11 +70,7 @@ function AgendaAttractions({city}: {city:EventCity}){
     <a href={'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(destination)} target="_blank" rel="noreferrer" aria-label={'Directions to '+place.name}><FiMapPin aria-hidden="true"/> Directions</a>
    </div></li>;
   })}</ul>
-  {pages>1&&<nav aria-label="Attraction pages" className="ww-agenda-attractions-pagination">
-   <button type="button" disabled={current===0} aria-label="Previous attractions" onClick={()=>setPage(current-1)}>‹ Prev</button>
-   <span aria-live="polite">{range} of {places.length}</span>
-   <button type="button" disabled={current===pages-1} aria-label="Next attractions" onClick={()=>setPage(current+1)}>Next ›</button>
-  </nav>}
+  <CompactPager page={page} pageSize={attractionsPageSize} total={places.length} label="Attraction pages" previousLabel="Previous attractions" nextLabel="Next attractions" onPageChange={setPage}/>
  </section>;
 }
 function loadPrefs(){
@@ -123,7 +115,7 @@ function EventCard({event,city,date}: {event: EventListing; city: EventCity; dat
 function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; initialDate?: string; headingRef: Ref<HTMLHeadingElement>}){
  const today=localDate(city.zone);
  const agendaId=useId(),agendaHeading=useRef<HTMLHeadingElement>(null);
- const [selected,setSelected]=useState(initialDate||today),[feed,setState]=useState<CalendarFeed>({range:'',loading:true,events:[],error:false}),[retry,setRetry]=useState<{range:string;attempt:number}|null>(null),[page,setPage]=useState(0),[admission,setAdmission]=useState('all'),[category,setCategory]=useState('all');
+ const [selected,setSelected]=useState(initialDate||today),[feed,setState]=useState<CalendarFeed>({range:'',loading:true,events:[],error:false}),[retry,setRetry]=useState<{range:string;attempt:number}|null>(null),[page,setPage]=useState(0),[eventFilter,setEventFilter]=useState('all');
  const month=selected.slice(0,7),cells=monthCells(month),days=cells.filter((day): day is string => day !== null);
  const first=days[0],last=days.at(-1)!,pageSize=3;
  const state:CalendarFeed=feed.range===first?feed:{range:first,loading:true,events:[],error:false};
@@ -154,7 +146,8 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
   return()=>{active=false;clearTimeout(timer);controller.abort();};
  },[city,first,last,retry]);
  const onDay=(day: string)=>state.events.filter(e=>eventOccursOn(e,day));
- const daily=onDay(selected),categories=[...new Set(daily.map(e=>e.category||'Event'))].sort(),filtered=daily.filter(e=>(admission==='all'||e.cost===admission)&&(category==='all'||(e.category||'Event')===category)),pages=Math.max(1,Math.ceil(filtered.length/pageSize)),current=Math.min(page,pages-1);
+ const daily=onDay(selected),categories=[...new Set(daily.map(e=>e.category||'Event'))].sort(),filtered=daily.filter(e=>eventFilter==='all'||eventFilter===e.cost||eventFilter==='category:'+(e.category||'Event'));
+ const {start,end}=pageWindow(page,pageSize,filtered.length);
  const singleSource=state.coverage==='single-source';
  const singapore=isSingaporeCity(city),kualaLumpur=isKualaLumpurCity(city);
  const regional=singapore||kualaLumpur;
@@ -173,7 +166,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const links=singapore?singaporeAgendaSources:kualaLumpur?kualaLumpurAgendaSources:localCalendar?[localCalendar]:[guide];
  const dayCountLabel=(count:number)=>state.loading?'listings loading':state.error?'listings unavailable':incomplete&&!count?'coverage incomplete':count+(incomplete?' known':' listed')+' events';
  const format=(day: string,options: Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat('en-AU',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
- function choose(day: string){if(day.slice(0,7)!==month)setRetry(null);setSelected(day);setCategory('all');setPage(0);}
+ function choose(day: string){if(day.slice(0,7)!==month)setRetry(null);if(day!==selected)setEventFilter('all');setSelected(day);setPage(0);}
  function retryListings(){setRetry(previous=>({range:first,attempt:(previous?.attempt??0)+1}));}
  function jumpToAgenda(){
   agendaHeading.current?.focus({preventScroll:true});
@@ -205,20 +198,19 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     {!regional&&!showLocalLinks&&!(city.name==='Melbourne'&&city.zone==='Australia/Melbourne')&&<a className="ww-month-guide" href={(localCalendar||guide).url} target="_blank" rel="noreferrer">{(localCalendar||guide).label} <span aria-hidden="true">↗</span></a>}
    </div>
    <div className="ww-month-agenda" id={agendaId} aria-label="Selected day events">
-    <div className="ww-month-agenda-heading"><div><h3 ref={agendaHeading} tabIndex={-1}>{selected===today?'Today':format(selected,{weekday:'long',day:'numeric',month:'long'})}</h3>{selected===today&&<p className="ww-agenda-date">{format(selected,{weekday:'long',day:'numeric',month:'long'})}</p>}<p className="ww-small" aria-live="polite">{state.loading||state.error||!daily.length?null:admission==='all'&&category==='all'?`${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`:`Showing ${filtered.length} of ${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`}</p></div>{(!regional||daily.length>0)&&<label className="ww-month-admission"><span className="sr-only">Daily admission</span><select aria-label="Daily admission" value={admission} onChange={e=>{setAdmission(e.target.value);setPage(0);}}><option value="all">All events</option><option value="free">Free</option><option value="paid">Paid</option><option value="unknown">Check admission</option></select></label>}</div>
-    {categories.length>1&&<label className="ww-event-filter">Category<select aria-label="Daily event category" value={category} onChange={e=>{setCategory(e.target.value);setPage(0);}}><option value="all">All categories</option>{categories.map(name=><option key={name}>{name}</option>)}</select></label>}
-    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="The selected date stays the same. Try loading the listings again." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(current*pageSize,(current+1)*pageSize).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul>{pages>1&&<nav className="ww-month-pagination" aria-label="Daily event pages"><button type="button" disabled={current===0} onClick={()=>setPage(current-1)} aria-label="Previous daily events">‹ Prev</button><span aria-live="polite">{current*pageSize+1}–{Math.min((current+1)*pageSize,filtered.length)} of {filtered.length}</span><button type="button" disabled={current+1>=pages} onClick={()=>setPage(current+1)} aria-label="Next daily events">Next ›</button></nav>}</>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'}/>:
-     <ServiceNotice kind="empty" compact title="No listings match these filters." message="Change the filters or choose another date."/>}
+    <div className="ww-month-agenda-heading"><div><h3 ref={agendaHeading} tabIndex={-1}>{selected===today?'Today':format(selected,{weekday:'long',day:'numeric',month:'long'})}</h3>{selected===today&&<p className="ww-agenda-date">{format(selected,{weekday:'long',day:'numeric',month:'long'})}</p>}<p className="ww-small" aria-live="polite">{state.loading||state.error||!daily.length?null:eventFilter==='all'?`${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`:`Showing ${filtered.length} of ${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`}</p></div>{daily.length>0&&<label className="ww-month-admission"><span className="sr-only">Filter events</span><select aria-label="Filter events" value={eventFilter} onChange={e=>{setEventFilter(e.target.value);setPage(0);}}><option value="all">All events</option><optgroup label="Admission"><option value="free">Free</option><option value="paid">Paid</option><option value="unknown">Check admission</option></optgroup>{categories.length>1&&<optgroup label="Event type">{categories.map(name=><option key={name} value={'category:'+name}>{name}</option>)}</optgroup>}</select></label>}</div>
+    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="The selected date stays the same. Try loading the listings again." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'}/>:
+     <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
+    {emptyDay&&<AgendaAttractions city={city}/>}
     {comingDates.length>0&&<div className="ww-agenda-upcoming">
      <h4>Next listed dates</h4>
      <div>{comingDates.map(day=><button key={day} type="button" onClick={()=>{choose(day);jumpToAgenda();}}>
       {format(day,{weekday:'short',day:'numeric',month:'short'})} <small>{onDay(day).length}</small>
      </button>)}</div>
     </div>}
-    {emptyDay&&<AgendaAttractions city={city}/>}
     {state.sources?.includes(brisbaneCouncilCredit.name)&&<p className="ww-small ww-agenda-local-attribution">Events by <a href={brisbaneCouncilCredit.source} target="_blank" rel="noreferrer">Brisbane City Council</a> · <a href={brisbaneCouncilCredit.license} target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
     {state.events.some(event=>event.source==='Come Alone / Meet & Mint')&&<p className="ww-small ww-agenda-local-attribution">Events by <a href="https://comealone.app/" target="_blank" rel="noreferrer">Come Alone / Meet &amp; Mint</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
-    {showLocalLinks&&<AgendaDiscoveryLinks city={city} links={links} empty={state.error||!daily.length}/>}
+    {showLocalLinks&&<AgendaDiscoveryLinks city={city} links={links}/>}
    </div>
   </div>
  </section>;

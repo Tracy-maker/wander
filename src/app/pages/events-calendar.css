@@ -29,7 +29,10 @@
 .ww-events .ww-month-note{color:#4d685e;margin:12px 0 3px;padding:0;font-size:12px;line-height:1.55}
 .ww-events .ww-calendar-credits+.ww-month-note{margin-top:6px}
 .ww-events .ww-month-guide{display:flex;align-items:center;gap:5px;min-height:44px}
-.ww-events .ww-month-pagination{margin-top:auto;padding-top:10px;min-height:48px}
+.ww-events .ww-month-pagination{margin-top:auto;padding-top:8px;min-height:52px}
+.ww-events .ww-month-pagination button{min-height:44px}
+.ww-events .ww-month-admission{flex:0 1 9.5rem;min-width:0}
+.ww-events .ww-month-admission select{width:100%;min-height:44px}
 
 .ww-events .ww-month-agenda-list{gap:9px}
 .ww-events .ww-agenda-instructions{margin:0 0 10px;color:var(--ww-muted);font-size:13px;line-height:1.4}
@@ -80,23 +83,17 @@
 
 .ww-event-refresh{display:grid;gap:.25rem;justify-items:start;margin:.45rem 0}.ww-event-refresh p:empty{display:none}
 
-/* Keep external event calendars beside the relevant day, not below oversized sightseeing cards. */
-.ww-events .ww-agenda-discovery-links{margin-top:12px;padding:14px;border:1px solid var(--ww-line);border-radius:13px;background:#f9fbf7}
-.ww-events :is(.ww-agenda-discovery-links,.ww-agenda-upcoming) h4{margin:0 0 3px;color:var(--ww-dark);font-size:15px;font-weight:700}
-.ww-events .ww-agenda-discovery-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
-.ww-events .ww-agenda-discovery-sources>a{display:grid;align-content:start;gap:2px;min-height:44px;padding:8px 10px;border:1px solid #d6e4d8;border-radius:8px;background:#fff;color:#245e57;line-height:1.4;text-decoration:none}
-.ww-events .ww-agenda-discovery-sources>a:hover{background:#edf6ee}
-.ww-events .ww-agenda-discovery-sources strong{font-size:13px}
-.ww-events .ww-agenda-discovery-sources small{color:var(--ww-muted);font-size:12px}
-.ww-events .ww-agenda-discovery-attractions{margin-top:10px}
-.ww-events :is(.ww-agenda-discovery-attractions,.ww-agenda-local-attribution) a{color:#245e57;text-decoration:underline;text-underline-offset:2px}
+/* Official calendars use the same text-link treatment as source credits. */
+.ww-events .ww-agenda-discovery-links{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:8px}
+.ww-events .ww-agenda-discovery-links>a{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:#245e57;font-size:13px;text-decoration:underline;text-underline-offset:2px}
+.ww-events .ww-agenda-upcoming h4{margin:0 0 3px;color:var(--ww-dark);font-size:15px;font-weight:700}
+.ww-events .ww-agenda-local-attribution a{color:#245e57;text-decoration:underline;text-underline-offset:2px}
 .ww-events .ww-agenda-local-attribution{margin:10px 0 0}
 .ww-events .ww-agenda-upcoming{margin-top:14px}
 .ww-events .ww-agenda-upcoming>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .ww-events .ww-agenda-upcoming button{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:5px 9px;border:1px solid #c7ddd1;border-radius:8px;background:#f6faf6;color:#245e57;font-size:13px}
 .ww-events .ww-agenda-upcoming button:hover{background:#e9f3eb}
 .ww-events .ww-agenda-upcoming button small{border-radius:10px;background:#dfefe3;padding:1px 5px}
-@media(max-width:420px){.ww-events .ww-agenda-discovery-sources{grid-template-columns:minmax(0,1fr)}}
 
 .ww-events-city-options-scroll{max-height:21rem;overflow-y:auto;overscroll-behavior:contain}
 
@@ -109,7 +106,4 @@
 .ww-events .ww-agenda-attraction-actions{display:flex;align-items:center;gap:8px}
 .ww-events .ww-agenda-attraction-actions a{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;min-width:40px;color:#245e57;font-size:12px;text-decoration:underline;text-underline-offset:2px}
 .ww-events .ww-agenda-attraction-actions svg{flex:none}
-.ww-events .ww-agenda-attractions-pagination{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px;color:var(--ww-muted);font-size:12px}
-.ww-events .ww-agenda-attractions-pagination button{min-height:44px;padding:4px 10px;border:1px solid #cadacf;border-radius:8px;background:#fff;color:#245e57;font-size:12px}
-.ww-events .ww-agenda-attractions-pagination button:disabled{opacity:.55}
 @media(max-width:420px){.ww-events .ww-agenda-attraction-actions{gap:4px}.ww-events .ww-agenda-attraction-actions a{padding-inline:3px}}
