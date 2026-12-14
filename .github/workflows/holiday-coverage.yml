@@ -12,6 +12,16 @@ on:
       - 'src/utils/regionalEventCalendars.ts'
       - 'src/utils/publicHolidays.ts'
       - 'src/utils/holidays/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/holiday-coverage.yml'
+      - 'scripts/holiday-coverage/**'
+      - 'scripts/audit-event-source-coverage.mts'
+      - 'server/events/**'
+      - 'src/utils/regionalEventCalendars.ts'
+      - 'src/utils/publicHolidays.ts'
+      - 'src/utils/holidays/**'
 permissions:
   contents: read
 jobs:
