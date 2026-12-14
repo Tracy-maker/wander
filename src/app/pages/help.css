@@ -198,12 +198,14 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 /* A painted island extension in the southeast, without moving the original stops. */
 .ww-coin-island-paint{position:absolute;left:63.8889%;top:42.1875%;width:36.1111%;height:57.8125%;pointer-events:none;mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%);-webkit-mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%)}
 /* One little greeting upon arrival; no motion for users who prefer less. */
-.ww-scene-wave-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none}
+.ww-scene-wave-art,.ww-scene-lift-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none}
 /* A registered crop changes only the responder's face and gesture, not the setting. */
 .ww-scene-responder{
  position:absolute;width:26.666667%;height:40%;object-fit:fill;pointer-events:none;opacity:0;
  mask-image:radial-gradient(ellipse farthest-side,#000 64%,transparent 100%)
 }
+/* The promenade shot changes only her glance; the original hand and leash stay intact. */
+.ww-scene-field[data-scene="4"] .ww-scene-responder{mask-image:radial-gradient(ellipse 23% 30% at 56% 31%,#000 65%,transparent 100%)}
 .ww-scene-reply{
  position:absolute;z-index:1;transform:translate(-50%,-50%);opacity:0;pointer-events:none;
  padding:4px 7px;border:1px solid #b8cec2;border-radius:10px;background:#fffdf4;color:#224942;
@@ -212,19 +214,26 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 }
 .ww-scene-reply::after{content:"";position:absolute;left:60%;bottom:-4px;width:6px;height:6px;transform:rotate(45deg);background:inherit;border-bottom:1px solid #b8cec2;border-right:1px solid #b8cec2}
 .ww-scene-hero-reply{left:36%;top:39%}
+.ww-scene-field[data-scene="2"] .ww-scene-hero-reply{left:18.5%;top:60%;max-width:31%}
 @media(prefers-reduced-motion:no-preference){
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-traveler-art{animation:ww-greeting-rest 5s steps(1,end) 1 both}
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-wave-art{animation:ww-greeting-wave 5s steps(1,end) 1 both}
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-responder{animation:ww-greeting-response 5s ease-out 1 both}
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-ask{animation:ww-greeting-ask 5s ease-out 1 both}
- .ww-scene-landed .ww-scene-greeting-ready .ww-scene-answer{animation:ww-greeting-reply 5s ease-out 1 both}
+ .ww-scene-landed .ww-scene-greeting-ready :is(.ww-scene-traveler-art,.ww-scene-lift-art,.ww-scene-wave-art,.ww-scene-responder,.ww-scene-ask,.ww-scene-answer){
+  animation-duration:var(--greeting-duration,5s);animation-timing-function:ease-in-out;animation-iteration-count:1;animation-fill-mode:both
+ }
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-traveler-art{animation-name:ww-greeting-rest}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-lift-art{animation-name:ww-greeting-lift}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-wave-art{animation-name:ww-greeting-wave}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-responder{animation-name:ww-greeting-response}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-ask{animation-name:ww-greeting-ask}
+ .ww-scene-landed .ww-scene-greeting-ready .ww-scene-answer{animation-name:ww-greeting-reply}
 }
-@keyframes ww-greeting-rest{0%,71%,100%{opacity:1}9%{opacity:0}}
-@keyframes ww-greeting-wave{0%,71%,100%{opacity:0}9%{opacity:1}}
-@keyframes ww-greeting-response{0%,14%,100%{opacity:0}21%,91%{opacity:1}}
-@keyframes ww-greeting-ask{0%,18%,49%,100%{opacity:0}22%,42%{opacity:1}}
-@keyframes ww-greeting-reply{0%,45%,100%{opacity:0}51%,94%{opacity:1}}
-@media(prefers-reduced-motion:reduce){.ww-scene-wave-art,.ww-scene-responder,.ww-scene-reply{display:none}}
+/* Relaxed rest → hand lifting → brief greeting → hand lowering, before the answer. */
+@keyframes ww-greeting-rest{0%,4%,38%,100%{opacity:1}8%,34%{opacity:0}}
+@keyframes ww-greeting-lift{0%,4%,15%,25%,38%,100%{opacity:0}8%,11%,30%,34%{opacity:1}}
+@keyframes ww-greeting-wave{0%,11%,30%,100%{opacity:0}15%,25%{opacity:1}}
+@keyframes ww-greeting-response{0%,13%,100%{opacity:0}21%,82%{opacity:1}}
+@keyframes ww-greeting-ask{0%,21%,49%,100%{opacity:0}25%,44%{opacity:1}}
+@keyframes ww-greeting-reply{0%,49%,100%{opacity:0}55%,91%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ww-scene-wave-art,.ww-scene-lift-art,.ww-scene-responder,.ww-scene-reply{display:none}}
 .ww-scene-single{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ww-quick-start .ww-coin-cove{position:absolute;z-index:1;left:86.5%;top:80.4%;transform:translate(-50%,-50%);width:44px;height:44px;display:block;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#324a43;touch-action:manipulation;cursor:pointer}
 .ww-quick-start .ww-coin-cove span{position:absolute;right:85%;top:12%;padding:5px 8px;background:#fff6de;border:1px solid #9a8b63;border-radius:7px;box-shadow:0 2px 7px #30474040;font-size:12px;font-weight:750;white-space:nowrap;opacity:0;pointer-events:none}

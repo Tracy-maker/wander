@@ -25,7 +25,8 @@ for(const width of [320,390,1280])test('all Quick Start stops keep the modern ar
   const art=trail.locator('.ww-scene-field'),scene=art.locator('.ww-scene-single'),girl=art.locator('.ww-scene-traveler-art');
   assert.equal(await scene.getAttribute('src'),'/guide/coast-'+image+'.webp');
   await scene.evaluate(async img=>{await img.decode();if(img.naturalWidth<800||img.naturalWidth/img.naturalHeight!==1.5)throw Error('Scene is missing its 3:2 illustration');});
-  assert.equal(await art.locator('img').count(),4,'only the scene, the two heroine poses and the local responder should be present');
+  assert.equal(await art.locator('img').count(),5,'only the scene, three heroine poses and the local responder should be present');
+  assert.equal(await art.locator('.ww-scene-lift-art').isVisible(),false);
   assert.equal(await art.locator('.ww-scene-responder').isVisible(),false);
   assert.equal(await art.locator('.ww-scene-wave-art').isVisible(),false,'reduced motion skips the greeting');
   assert.equal(await art.locator('.ww-scene-answer').isVisible(),false);
@@ -57,18 +58,22 @@ test('each scene has a one-shot two-line exchange and visible response',async t=
   await nav.getByRole('button',{name,exact:true}).tap();
   await page.waitForFunction(index=>{
    const f=document.querySelector('.ww-scene-landed .ww-scene-greeting-ready');
+   return f?.dataset.scene===String(index+1)&&Number(getComputedStyle(f.querySelector('.ww-scene-lift-art')).opacity)>.8&&Number(getComputedStyle(f.querySelector('.ww-scene-wave-art')).opacity)<.25;
+  },i,{timeout:11000});
+  await page.waitForFunction(index=>{
+   const f=document.querySelector('.ww-scene-landed .ww-scene-greeting-ready');
    return f?.dataset.scene===String(index+1)&&Number(getComputedStyle(f.querySelector('.ww-scene-ask')).opacity)>.85&&Number(getComputedStyle(f.querySelector('.ww-scene-answer')).opacity)===0;
   },i,{timeout:11000});
   await page.waitForFunction(index=>{
    const f=document.querySelector('.ww-scene-landed .ww-scene-greeting-ready');
-   return f?.dataset.scene===String(index+1)&&Number(getComputedStyle(f.querySelector('.ww-scene-wave-art')).opacity)>.8&&Number(getComputedStyle(f.querySelector('.ww-scene-answer')).opacity)>.85&&Number(getComputedStyle(f.querySelector('.ww-scene-responder')).opacity)>.85;
+   return f?.dataset.scene===String(index+1)&&Number(getComputedStyle(f.querySelector('.ww-scene-traveler-art')).opacity)>.95&&Number(getComputedStyle(f.querySelector('.ww-scene-wave-art')).opacity)===0&&Number(getComputedStyle(f.querySelector('.ww-scene-answer')).opacity)>.85&&Number(getComputedStyle(f.querySelector('.ww-scene-responder')).opacity)>.85;
   },i,{timeout:11000});
   const scene=page.locator('.ww-scene-landed .ww-scene-field');
   const reply=scene.locator('.ww-scene-answer'),wave=scene.locator('.ww-scene-wave-art'),rest=scene.locator('.ww-scene-traveler-art');
   assert.equal(await reply.textContent(),replies[i]);
   assert.equal((await scene.locator('.ww-scene-ask').textContent()).includes('Rita'),theme==='explore');
   const response=scene.locator('.ww-scene-responder');
-  assert.equal(await response.getAttribute('src'),'/guide/coast-'+theme+'-reply.webp');
+  assert.equal(await response.getAttribute('src'),'/guide/coast-'+theme+'-natural.webp');
   assert.equal(await response.evaluate(img=>img.naturalWidth>0&&getComputedStyle(img).pointerEvents==='none'),true);
   assert.equal(await wave.evaluate(img=>img.naturalWidth>0),true);
   assert.equal(await reply.evaluate(el=>getComputedStyle(el).animationIterationCount),'1');
@@ -83,5 +88,5 @@ test('each scene has a one-shot two-line exchange and visible response',async t=
   const evidence=process.env.GUIDE_SCENE_SCREENSHOTS;
   if(evidence)await scene.screenshot({path:evidence+'/greeting-'+(i+1)+'.png'});
  }
- await page.waitForFunction(()=>[...document.querySelectorAll('.ww-scene-wave-art,.ww-scene-reply,.ww-scene-responder')].every(e=>Number(getComputedStyle(e).opacity)===0));
+ await page.waitForFunction(()=>[...document.querySelectorAll('.ww-scene-wave-art,.ww-scene-lift-art,.ww-scene-reply,.ww-scene-responder')].every(e=>Number(getComputedStyle(e).opacity)===0));
 });
