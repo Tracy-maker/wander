@@ -46,11 +46,15 @@ export function normalizeTicketFairy(input: unknown,range: EventRange): FoundEve
   // Do not paint unsupported daily occurrences from abnormally long ranges.
   const end=rawEnd>start&&start&&rawEnd>addDays(start,31)?start:rawEnd;
   if(!start||!end||end<start||end<range.from||start>range.to||!url||!short(e.displayName).trim())return [];
+  // Listings can span weeks of ticket sales or non-daily sessions. Without
+  // independent session dates, show the published start, not every gap day.
+  const unknownSessions=end>addDays(start,1);
+  if(unknownSessions&&start<range.from)return [];
   const raw=e.startingPrice?.amount,amount=raw!==undefined&&raw!==null&&String(raw).trim()!==''?Number(raw):NaN;
   return [{id:'tf:'+url,title:short(e.displayName),start,end,venue:short(v.name||v.city),address:short(v.address),
    ...(p?{latitude:p.lat,longitude:p.lng}:{}),venueWebsite:safeLink(v.website),category:'Event',
    cost:Number.isFinite(amount)?amount>0?'paid':amount===0?'free':'unknown':'unknown',price:amount>0?short(String(raw)+' '+(e.startingPrice?.currency||'')):'',
-   url,source:'Ticket Fairy',image:eventImageUrl((typeof e.image==='object'?e.image?.url:undefined)||e.imageUrl||e.image),imageCredit:'Ticket Fairy',caution:'Confirm admission and exact times with the organiser.'}];
+   ...(unknownSessions?{listedDates:[start]}:{}),url,source:'Ticket Fairy',image:eventImageUrl((typeof e.image==='object'?e.image?.url:undefined)||e.imageUrl||e.image),imageCredit:'Ticket Fairy',caution:unknownSessions?'Only the listed start date is shown. Check other sessions with the organiser.':'Confirm admission and exact times with the organiser.'}];
  });
 }
 const eventJson=<T,>(url:string)=>providerJson<T>(url,{}, {timeoutMs:7000,retryGet:true,retryNetwork:true});

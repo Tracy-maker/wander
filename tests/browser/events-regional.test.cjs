@@ -103,7 +103,8 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  await agenda.getByRole('button',{name:'Next daily events'}).click();
  await agenda.getByText('4–6 of 7',{exact:true}).waitFor();
  assert.equal(await listings.locator('li').count(),3);
- await filter.selectOption({label:'Social'});
+ assert.deepEqual(await filter.locator('option').allTextContents(),['All events','Free','Paid','Check admission']);
+ await filter.selectOption({label:'Paid'});
  await agenda.getByText('Showing 6 of 7 known events',{exact:true}).waitFor();
  await agenda.getByText('1–3 of 6',{exact:true}).waitFor();
  assert.equal(await sg.count(),0);

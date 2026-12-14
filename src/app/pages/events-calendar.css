@@ -29,7 +29,7 @@
 .ww-events .ww-month-note{color:#4d685e;margin:12px 0 3px;padding:0;font-size:12px;line-height:1.55}
 .ww-events .ww-calendar-credits+.ww-month-note{margin-top:6px}
 .ww-events .ww-month-guide{display:flex;align-items:center;gap:5px;min-height:44px}
-.ww-events .ww-month-pagination{margin-top:auto;padding-top:8px;min-height:52px}
+.ww-events .ww-month-pagination{width:min(100%,18rem);margin:auto auto 0;padding-top:8px;min-height:52px}
 .ww-events .ww-month-pagination button{min-height:44px}
 .ww-events .ww-month-admission{flex:0 1 9.5rem;min-width:0}
 .ww-events .ww-month-admission select{width:100%;min-height:44px}

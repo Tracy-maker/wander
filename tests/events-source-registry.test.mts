@@ -58,3 +58,16 @@ test('Ticket Fairy anomalous year-long sales windows do not fill unrelated calen
  const [normal]=normalizeTicketFairy({data:{events:[{...row,startDate:'2026-12-18T18:00:00-06:00',endDate:'2026-12-19T00:30:00-06:00'}]}},r);
  assert.deepEqual([normal.start,normal.end],['2026-12-18','2026-12-19']);
 });
+
+test('Perth multi-session listing does not imply activities on intervening days',async()=>{
+ const {normalizeTicketFairy}=await import('../server/events/providers.mts');
+ const {eventOccursOn}=await import('../src/utils/tripPlan.ts');
+ const month=range('Perth','AU','Australia/Perth',-31.9523,115.8613);
+ const rows={data:{events:[{displayName:'Friday fixture',url:'https://example.com/friday',venue:{city:'Perth',country:'AU'},
+  startDate:'2026-12-18T21:00:00+08:00',endDate:'2026-12-25T23:00:00+08:00'}]}};
+ const [listing]=normalizeTicketFairy(rows,month);
+ assert.deepEqual(listing.listedDates,['2026-12-18']);
+ assert.equal(eventOccursOn(listing,'2026-12-18'),true);
+ assert.equal(eventOccursOn(listing,'2026-12-19'),false);
+ assert.deepEqual(normalizeTicketFairy(rows,{...month,from:'2026-12-19',to:'2026-12-24'}),[]);
+});
