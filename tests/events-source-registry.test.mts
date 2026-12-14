@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {planEventSources,validateEvents} from '../server/events/providers.mts';
+import {discoverEvents} from '../server/events/index.mts';
+
+const range=(city:string,country:string,zone:string,lat:number,lng:number)=>validateEvents({city,country,zone,lat,lng,from:'2026-12-01',to:'2026-12-31'});
+const selected=(input:ReturnType<typeof range>,key='')=>planEventSources(input,{TICKETMASTER_API_KEY:key}).map(s=>s.name);
+test('one registry plans the available providers without mixing countries or enabling a missing key',()=>{
+ assert.deepEqual(selected(range('Melbourne','AU','Australia/Melbourne',-37.81,144.96)),['Ticket Fairy','Headliner','Live Music Locator']);
+ assert.deepEqual(selected(range('Osaka','JP','Asia/Tokyo',34.69,135.5)),['Ticket Fairy','joino']);
+ assert.deepEqual(selected(range('Singapore','SG','Asia/Singapore',1.3521,103.8198)),['Ticket Fairy','Come Alone / Meet & Mint']);
+ assert.deepEqual(selected(range('Moscow','RU','Europe/Moscow',55.75,37.62)),['Ticket Fairy']);
+ assert.deepEqual(selected(range('Tokyo','RU','Asia/Tokyo',35.68,139.69)),['Ticket Fairy']);
+ assert.deepEqual(selected(range('Port Vila','VU','Pacific/Efate',-17.73,168.32),'  '),['Ticket Fairy']);
+ assert.deepEqual(selected(range('Paris','FR','Europe/Paris',48.86,2.35),'server-only-fixture'),['Ticket Fairy','Ticketmaster']);
+});
+test('gateway rejects unsafe input before it could reach a data source',async()=>{
+ await assert.rejects(discoverEvents({city:'Moscow',country:'RU',zone:'not-a-zone',lat:55.75,lng:37.62,from:'2026-12-01',to:'2026-12-31'}),{status:400});
+});
+
+test('all five catalogues use the same public provider plan and keep regional choices separate',async()=>{
+ const {eventRegion,routeEventProviders}=await import('../server/events/regions.mts');
+ assert.deepEqual(['KR','RU','KE','MX','NZ'].map(x=>eventRegion(x)),['asia','europe','africa','americas','oceania']);
+ assert.equal(eventRegion(''),null);
+ assert.ok(routeEventProviders('AQ').includes('ticket-fairy'));
+ assert.deepEqual(selected(range('Brisbane','AU','Australia/Brisbane',-27.4698,153.0251)),['Ticket Fairy','Brisbane City Council']);
+ assert.deepEqual(selected(range('Seoul','KR','Asia/Seoul',37.5665,126.978)),['Ticket Fairy','Come Alone / Meet & Mint']);
+ assert.deepEqual(selected(range('Sydney','AU','Australia/Sydney',-33.87,151.21)),['Ticket Fairy']);
+ const {searchEventCities}=await import('../src/utils/eventCities.mjs');
+ const call=()=>assert.fail('Russian starter city names do not need network');
+ assert.equal((await searchEventCities('莫斯科',undefined,call))[0]?.country,'RU');
+ assert.equal((await searchEventCities('圣彼得堡',undefined,call))[0]?.name,'Saint Petersburg');
+ assert.equal((await searchEventCities('Singapore',undefined,call)).length,1);
+});
+
+test('Brisbane dates, attribution, event links and status have narrow validators',async()=>{
+ const {normalizeBrisbaneCouncil}=await import('../server/events/brisbane.mts');
+ const r=range('Brisbane','AU','Australia/Brisbane',-27.4698,153.0251);
+ const item={subject:'Public fixture',start_datetime:'2026-12-14T15:00:00Z',venue:'City fixture library',
+  web_link:'https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D194328697',geolocation:{lat:-27.4698,lon:153.0251},cost:'Free'};
+ const out=normalizeBrisbaneCouncil({results:[item,{...item,status:'Cancelled'},{...item,status:'Booked out'},
+  {...item,web_link:'https://example.com/?trumbaEmbed=eventid%3D785'}, {...item,geolocation:{lat:-33,lon:151}},
+  {...item,start_datetime:'2027-01-01T14:00:00Z'}]},r);
+ assert.equal(out.length,1);
+ assert.equal(out[0].start,'2026-12-15');
+ assert.equal(out[0].end,out[0].start);
+ assert.equal(out[0].source,'Brisbane City Council');
+ assert.equal(out[0].image,null);
+ assert.deepEqual(normalizeBrisbaneCouncil({results:[item]},{...r,country:'NZ'}),[]);
+});
+
+test('Ticket Fairy anomalous year-long sales windows do not fill unrelated calendar days',async()=>{
+ const {normalizeTicketFairy}=await import('../server/events/providers.mts');
+ const r=range('Mexico City','MX','America/Mexico_City',19.4326,-99.1332);
+ const row={displayName:'Fixture club',url:'https://example.com/event',venue:{city:'Mexico City',country:'mx'},
+  startDate:'2026-10-09T22:00:00-06:00',endDate:'2027-10-10T05:00:00-06:00'};
+ assert.deepEqual(normalizeTicketFairy({data:{events:[row]}},r),[]);
+ const [normal]=normalizeTicketFairy({data:{events:[{...row,startDate:'2026-12-18T18:00:00-06:00',endDate:'2026-12-19T00:30:00-06:00'}]}},r);
+ assert.deepEqual([normal.start,normal.end],['2026-12-18','2026-12-19']);
+});
