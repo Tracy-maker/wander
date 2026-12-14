@@ -55,16 +55,16 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.equal(await journey.getByText(/Melbourne/).count(),0);
   await journey.getByRole('button',{name:'Use my location'}).click();
   await journey.getByText(/Near Perth/).waitFor();
-  await journey.getByRole('img',{name:/coastal shelter/}).waitFor();
+  await journey.getByRole('img',{name:/weather station/}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),1);
   await journey.getByRole('button',{name:'Next stop'}).click();
   await journey.locator('.ww-scene-folding').waitFor();
   await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   await journey.getByRole('heading',{name:'Explore what’s nearby',exact:true}).waitFor();
-  await journey.getByRole('img',{name:/coastal street/}).waitFor();
+  await journey.getByRole('img',{name:/willow tree/}).waitFor();
   assert.equal((await journey.locator('.ww-story-eyebrow').textContent()).trim(),'Explore');
-  await page.waitForFunction(()=>document.querySelector('img[src="/guide/coast-explore-traveler-v7.webp"]')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('img[src="/guide/willowmere-explore.webp"]')?.naturalWidth>0);
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
   await page.getByRole('heading',{name:'Find places near you',exact:true}).waitFor();
   const topics=page.getByRole('navigation',{name:'Guide topics'});
@@ -74,7 +74,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.equal(await topics.getByRole('button',{name:'Food',exact:true}).count(),0);
   await journey.getByRole('button',{name:'Next stop'}).click();
   await journey.getByRole('heading',{name:'Check the agenda',exact:true}).waitFor();
-  await page.waitForFunction(()=>document.querySelector('.ww-scene-single')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('.ww-scene-atlas')?.naturalWidth>0);
   assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   await page.setViewportSize({width:1120,height:940});
   const desktopScene=await journey.locator('.ww-journey-visual').boundingBox(), desktopStory=await journey.locator('.ww-journey-story').boundingBox();
@@ -176,8 +176,9 @@ test('Dock call to action is compact and five station scenes use complete, corre
    await journey.getByRole('heading',{name:title,exact:true}).waitFor();
    const scene=journey.locator('.ww-scene-field'),art=scene.getByRole('img');
    const [frame,photo]=await Promise.all([scene.boundingBox(),art.boundingBox()]);
-   assert.ok(frame&&photo&&Math.abs(frame.width-photo.width)<1&&Math.abs(frame.height-photo.height)<1,isle+' fills the scenic frame');
-   assert.equal(await scene.locator('img').count(),1);
+   assert.ok(frame&&photo&&photo.x<=frame.x+.5&&photo.y<=frame.y+.5&&photo.x+photo.width>=frame.x+frame.width-.5&&photo.y+photo.height>=frame.y+frame.height-.5,isle+' fills the scenic frame');
+   await art.evaluate(img=>img.decode());
+   assert.equal(await scene.locator('img[alt=""]').count(),1,'only one decorative traveler overlays the painting');
   }
  }finally{await browser.close()}
 });
@@ -319,7 +320,9 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
    const footer=page.getByRole('contentinfo'),nav=footer.getByRole('navigation',{name:'Travel tools'}),support=footer.getByRole('navigation',{name:'Help and policies'});
    assert.deepEqual(await nav.getByRole('link').allTextContents(),['Explore','My Trip']);
    assert.deepEqual(await support.getByRole('link').allTextContents(),['Quick start','Data Privacy Notice','Report a security issue']);
-   await footer.getByText('Plan your days and keep track of what you spend.',{exact:true}).waitFor();
+   const tagline=footer.getByText(width<=640?'Plan trips and track spending.':'Plan your days and keep track of what you spend.',{exact:true});
+   await tagline.waitFor();
+   assert.equal(await tagline.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length;}),1,'the visible tagline fits one line');
    await footer.getByText(`© ${year} WanderWhiz. All rights reserved.`,{exact:true}).waitFor();
    const version=footer.getByText(/^v\d+\.\d+\.\d+-beta\.\d+$/);
    await version.waitFor();
