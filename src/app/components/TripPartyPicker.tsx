@@ -11,8 +11,8 @@ export default function TripPartyPicker({count,onChange,label='Travelers (option
  return <div className="ww-trip-party-field">
   <label className="ww-trip-party-picker">{label}
    <select value={count} disabled={disabled} aria-describedby={hint} onChange={event=>onChange(Number(event.target.value))}>
-    {legacy&&<option value={count} disabled>{count} travelers (saved)</option>}
-    {counts.map(n=><option key={n} value={n}>{n} {n===1?'traveler':'travelers'}</option>)}
+    {legacy&&<option value={count} disabled>{count}</option>}
+    {counts.map(n=><option key={n} value={n}>{n}</option>)}
    </select>
   </label>
   <small id={hint} className="ww-small">{legacy

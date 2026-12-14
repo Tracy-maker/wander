@@ -10,7 +10,20 @@ import {SavePlace} from './TripContext';
 import CompactPager,{pageWindow} from './CompactPager';
 
 const key=(c:EventCity)=>[c.country,c.name,c.lat.toFixed(4),c.lng.toFixed(4)].join(':');
-const pageSize=2;
+const pageSize=6;
+
+function NearbyThumbnail({photo}: {photo:NonNullable<GuidePlace['guidePhoto']>}){
+ const [failed,setFailed]=useState(false);
+ const url=safeLink(photo.url),source=safeLink(photo.source);
+ const author=typeof photo.author==='string'?photo.author.trim():'';
+ const license=typeof photo.license==='string'?photo.license.trim():'';
+ if(failed||!url?.startsWith('https://')||!source?.startsWith('https://')||!author||!license)return null;
+ const credit=author+' · '+license;
+ return <figure className="ww-nearby-thumbnail">
+  <img src={url} alt="" width={68} height={45} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
+  <figcaption><a href={source} target="_blank" rel="noreferrer" title={credit} aria-label={'Photo credit: '+credit}>Photo credit</a></figcaption>
+ </figure>;
+}
 
 function NearbyPlaces({city}: {city:EventCity}){
  const fallback=useMemo(()=>curatedAttractions(city),[city]);
@@ -35,15 +48,20 @@ function NearbyPlaces({city}: {city:EventCity}){
   {places.length>0&&<ul>{places.slice(start,end).map(place=>{
    const guide=safeLink(place.guideUrl),website=safeLink(place.officialWebsite||place.website);
    const map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place.name+' '+city.name);
+   const hours=typeof place.hours==='string'?place.hours.trim():'';
    return <li key={place.id}><article className="ww-event-card">
+    <div className="ww-nearby-sight-copy">
     <h4>{place.name}</h4>
     {(place.address||place.kind)&&<p className="ww-small">{place.address||place.kind?.replaceAll('_',' ')}</p>}
+    {hours&&!/^(?:unknown|by appointment only|none|n\/a|not specified)$/i.test(hours)&&<p className="ww-small ww-nearby-hours">Hours: {hours==='24/7'?'Open 24 hours':hours}</p>}
     <div className="ww-event-actions ww-card-action-row" aria-label="Attraction links">
      {guide&&<a href={guide} target="_blank" rel="noreferrer" aria-label="Visitor guide"><FiInfo aria-hidden="true"/><span>Guide</span></a>}
      {website&&website!==guide&&<a href={website} target="_blank" rel="noreferrer" aria-label="Visit website"><FiGlobe aria-hidden="true"/><span>Website</span></a>}
      <a href={map} target="_blank" rel="noreferrer" aria-label="Find on map"><FiMapPin aria-hidden="true"/><span>Map</span></a>
      <SavePlace item={placeItem({...place,website:website||guide},'attraction')}/>
     </div>
+    </div>
+    {place.guidePhoto&&<NearbyThumbnail key={place.guidePhoto.url} photo={place.guidePhoto}/>}
    </article></li>;
   })}</ul>}
   <CompactPager page={page} pageSize={pageSize} total={places.length} label="Nearby places pages" previousLabel="Previous nearby places" nextLabel="Next nearby places" onPageChange={setPage}/>
@@ -69,10 +87,13 @@ export function NearbyCityGuide({primary}: {primary:EventCity}){
  const city=choices.find(c=>key(c)===selected)||choices[0];
  if(!city)return null;
  return <aside className="ww-calendar-nearby" aria-label="NEARBY CITY attractions">
-  <div className="ww-event-city-head"><div><span className="ww-kicker">Nearby City</span><h2>{city.name}</h2></div></div>
+  <header className="ww-month-heading"><h2>Nearby City</h2></header>
+  <div className="ww-calendar-nearby-panel">
   {choices.length>1&&<label className="ww-event-filter"><span className="sr-only">Nearby city</span><select aria-label="Nearby city" value={key(city)} onChange={e=>setSelected(e.target.value)}>
    {choices.map(c=><option key={key(c)} value={key(c)}>{c.name} · {Math.round(distanceKm(primary,c))} km</option>)}
   </select></label>}
+  {choices.length===1&&<h3 className="ww-nearby-town">{city.name}</h3>}
   <NearbyPlaces city={city} key={key(city)}/>
+  </div>
  </aside>;
 }
