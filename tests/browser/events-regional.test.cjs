@@ -327,11 +327,11 @@ for(const width of [390,1280])test('Bangkok and Auckland place a five-card Nearb
  const shotDir=process.env.REGIONAL_EVENTS_SCREENSHOTS;
  if(shotDir)await page.screenshot({path:shotDir+'/bangkok-cards-'+width+'.png',fullPage:true,animations:'disabled'});
  await search.fill('Auckland');await find.click();await set.click();
- await calendar.getByRole('heading',{name:/^Auckland ·/}).waitFor();
+ await calendar.getByRole('heading',{name:'Auckland, New Zealand · December 2026',exact:true}).waitFor();
  await agenda.getByRole('link',{name:/Discover Auckland events/}).waitFor();
  await nearby.getByRole('combobox',{name:'Nearby city'}).locator('option').filter({hasText:'Hamilton'}).waitFor({state:'attached'});
  assert.equal(await page.getByText('Your favorite city',{exact:true}).count(),0);
  await page.reload();
- await calendar.getByRole('heading',{name:/^Auckland ·/}).waitFor();
+ await calendar.getByRole('heading',{name:'Auckland, New Zealand · December 2026',exact:true}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });

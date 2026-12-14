@@ -174,6 +174,8 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const links=singapore?singaporeAgendaSources:kualaLumpur?kualaLumpurAgendaSources:localCalendar?[localCalendar]:[guide];
  const dayCountLabel=(count:number)=>state.loading?'listings loading':state.error?'listings unavailable':incomplete&&!count?'coverage incomplete':count+(incomplete?' known':' listed')+' events';
  const format=(day: string,options: Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat('en-AU',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
+ const calendarCity=city.country==='NZ'&&/^auckland$/i.test(city.name.trim())?'Auckland, New Zealand':city.name;
+ const calendarTitle=calendarCity+' · '+format(first,{month:'long',year:'numeric'});
  function choose(day: string){if(day.slice(0,7)!==month)setRetry(null);if(day!==selected)setEventFilter('all');setSelected(day);setPage(0);}
  function retryListings(){setRetry(previous=>({range:first,attempt:(previous?.attempt??0)+1}));}
  function jumpToAgenda(){
@@ -185,7 +187,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
   <div className="ww-month-layout">
    <div className="ww-calendar-flow">
    <div className="ww-month-left">
-    <header className="ww-month-heading"><h2 ref={headingRef} tabIndex={-1} title={`${city.name} · ${format(first,{month:'long',year:'numeric'})}`}>{city.name} · {format(first,{month:'long',year:'numeric'})}</h2></header>
+    <header className="ww-month-heading"><h2 ref={headingRef} tabIndex={-1} title={calendarTitle}>{calendarTitle}</h2></header>
     <div className="ww-month-picker">
     <div className="ww-calendar-controls">
      <div className="ww-event-month-jump">
