@@ -30,7 +30,7 @@ export default function Home(){
   <section className="ww-home-trip" aria-labelledby="ww-home-trip-title">
    <div className="ww-home-trip-copy">
     <span className="ww-home-trip-label"><FiCalendar aria-hidden="true"/> My Trip</span>
-    <h2 id="ww-home-trip-title">Plan your trip, day by day.</h2>
+    <h2 id="ww-home-trip-title">Plan your trip.</h2>
     <p>Save places you like, organise them across your trip, and open each day’s map when you go.</p>
     <Link to={hasTrips?"/trip#trip-plans":"/trip#trip-starter"} className="ww-home-trip-link">{hasTrips?"Open My Trip":"Plan your first trip"} <FiArrowRight aria-hidden="true"/></Link>
     <small>No account needed to plan.</small>

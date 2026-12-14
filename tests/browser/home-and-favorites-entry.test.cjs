@@ -167,7 +167,7 @@ for(const width of [390,1440])test('home requests one small hero image at viewpo
 for(const width of [390,1280])test('My Trip is the main home feature and Quick Start explains the workflow at '+width,async t=>{
  const page=await openLocal(t,{width,height:900});
  await page.goto(base);
- const hero=page.locator('.ww-home-hero'),feature=page.getByRole('region',{name:'Plan your trip, day by day.'});
+ const hero=page.locator('.ww-home-hero'),feature=page.getByRole('region',{name:'Plan your trip.'});
  assert.equal(await hero.getByRole('link').count(),2);
  assert.equal(await hero.getByText('My Trip',{exact:true}).count(),0);
  assert.equal(await hero.evaluate(el=>el.nextElementSibling?.className),'ww-home-trip');
