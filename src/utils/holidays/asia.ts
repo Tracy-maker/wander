@@ -22,9 +22,6 @@ const calendars:Calendar[]=[
  {country:'HK',zones:['Asia/Hong_Kong'],scope:'Hong Kong general holidays',sources:['https://www.gld.gov.hk/egazette/english/gazette/file.php?extra=0&no=20&number=2965&type=0&vol=29&year=2025','https://www.info.gov.hk/gia/general/202605/15/P2026051400300.htm'],dates:[
   [['04-06','Easter Monday'],['04-07','Additional general holiday','observed','A replacement general holiday after the Ching Ming and Easter holidays overlapped.'],['12-25','Christmas Day']],
   [['02-06','Lunar New Year'],['02-08','Lunar New Year'],['02-09','Lunar New Year (observed)','observed'],['12-25','Christmas Day'],['12-27','First weekday after Christmas','observed']]]},
- {country:'ID',zones:['Asia/Jakarta','Asia/Makassar','Asia/Jayapura','Asia/Pontianak'],scope:'Indonesia',sources:['https://www.setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2026','https://setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2027'],dates:[
-  [['03-19','Nyepi','public','The Balinese Hindu New Year and a day of silence. Check local travel and opening arrangements.'],['08-17','Independence Day']],
-  [['03-08','Nyepi','public','The Balinese Hindu New Year and a day of silence. Check local travel and opening arrangements.'],['08-17','Independence Day']]]},
  {country:'KR',zones:['Asia/Seoul'],scope:'South Korea',sources:['https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=202','https://m.korea.kr/briefing/pressReleaseView.do?newsId=156768474'],dates:[
   [['08-15','Liberation Day'],['08-17','Liberation Day (observed)','observed']],
   [['02-06','Seollal'],['02-07','Seollal'],['02-08','Seollal'],['02-09','Seollal (observed)','observed'],['07-17','Constitution Day'],['07-19','Constitution Day (observed)','observed'],['12-25','Christmas Day'],['12-27','Christmas Day (observed)','observed']]]},

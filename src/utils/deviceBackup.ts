@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import {DEVICE_TRIP_LIMIT,itinerariesChanged,itineraryKey,validateEditableItinerary} from './pipItinerary.mjs';
+import type {PortableItinerary} from './pipItinerary.mjs';
 import {STORAGE,sanitizeTrip,parseStoredTrip} from './tripPlan.mjs';
 import {lifecycleKeyPrefix,normalizeTripLifecycle,unlinkedNotesId} from './tripLifecycle.mjs';
 const MAX_BYTES=700_000;
@@ -111,6 +112,47 @@ function compareRows(label:string,local:Identified[],incoming:Identified[]):Chan
   changes:[...add.map(row=>({action:'Add' as const,label:name(row),id:row.id})),
    ...changed.map(row=>({action:'Replace' as const,label:name(before.get(row.id)!)===name(row)?name(row):name(before.get(row.id)!)+' → '+name(row),id:row.id})),
    ...gone.map(row=>({action:'Remove from this device' as const,label:name(row),id:row.id}))]};
+}
+// Review and apply itinerary plans only; never replace other device data.
+export function reviewBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'>,source:string){
+ const backup=parseDeviceBackup(source);
+ const raw=storage.getItem(itineraryKey);
+ const local:PortableItinerary[]=JSON.parse(raw===null?'[]':clean(itineraryKey,raw));
+ const incoming:PortableItinerary[]=JSON.parse(backup.entries[itineraryKey]??'[]');
+ const row=compareRows('Trips',local,incoming);
+ const planSummary=(plan:PortableItinerary)=>{
+  const stops=plan.days.flatMap(day=>day.items.map(item=>({id:item.id,text:['Day '+day.day,item.time,item.title,item.place?.name].filter(Boolean).join(' · ')})));
+  return {stops,overview:[plan.destination,plan.startDate,plan.transport,plan.accommodation,plan.budgetIntent??(plan.currency+' '+plan.budget)].filter(Boolean).join(' · ')};
+ };
+ const changes=row.changes.filter(item=>item.action!=='Remove from this device').map(item=>{
+  if(item.action!=='Replace')return item;
+  const before=planSummary(local.find(plan=>plan.id===item.id)!);
+  const after=planSummary(incoming.find(plan=>plan.id===item.id)!);
+  return {...item,difference:{currentCount:before.stops.length,backupCount:after.stops.length,
+   before:before.stops.filter(stop=>!after.stops.some(other=>other.id===stop.id&&other.text===stop.text)).map(stop=>stop.text),
+   after:after.stops.filter(stop=>!before.stops.some(other=>other.id===stop.id&&other.text===stop.text)).map(stop=>stop.text),
+   ...(before.overview!==after.overview?{currentDetails:before.overview,backupDetails:after.overview}:{})}};
+ });
+ return {added:row.added,changed:row.changed,changes,
+  fits:local.length+row.added<=DEVICE_TRIP_LIMIT,snapshot:JSON.stringify([source,raw])};
+}
+export function applyBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'|'setItem'>,source:string,snapshot:string){
+ const review=reviewBackupTripUpdates(storage,source);
+ if(review.snapshot!==snapshot)throw Error('A copy changed since this review. Nothing was changed.');
+ if(!review.fits)throw Error('Not enough room for all new trips on this device. No trips were changed.');
+ if(!review.changes.length)return 0;
+ const existing=JSON.parse(storage.getItem(itineraryKey)??'[]') as (Identified&{conversation?:unknown})[];
+ const incoming=JSON.parse(parseDeviceBackup(source).entries[itineraryKey]??'[]') as Identified[];
+ const changes=new Map(incoming.filter(t=>review.changes.some(c=>c.id===t.id)).map(t=>[t.id,t]));
+ const next=existing.map(row=>{
+  const replacement=changes.get(row.id);
+  if(!replacement)return row;
+  changes.delete(row.id);
+  return {...replacement,...(Object.prototype.hasOwnProperty.call(row,'conversation')?{conversation:row.conversation}:{})};
+ });
+ storage.setItem(itineraryKey,JSON.stringify([...next,...changes.values()]));
+ if(typeof window!=='undefined')window.dispatchEvent(new Event(itinerariesChanged));
+ return review.changes.length;
 }
 export function reviewDeviceReplacement(storage:Pick<DeviceStorage,'getItem'>,source:string){
  const backup=parseDeviceBackup(source);
