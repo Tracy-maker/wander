@@ -123,7 +123,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
   <header className="ww-backup-account">
    <div>
     <h2>Back up and move trips</h2>
-    <p>Trips stay in this browser unless you choose to back them up or copy them. Signing in alone doesn’t move anything.</p>
+    <p>Trips stay on this device. Sign in to back them up or bring them to another device.</p>
    </div>
    {user&&<button className="ww-secondary" type="button" disabled={busy} onClick={logout}>Sign out</button>}
   </header>

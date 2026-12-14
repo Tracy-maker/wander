@@ -112,18 +112,37 @@ test('the original straw-hat map traveler decodes with transparency and stays al
  await nav.getByRole('button',{name:'Explore',exact:true}).click();
  await walking.waitFor();
  assert.equal(await sprite.getAttribute('data-walking'),'true');
- const step=await sprite.evaluate(el=>{
+ await trail.locator('.ww-hiker-pose[data-gait=ready]').waitFor();
+ const gait='/guide/traveler-straw-walk.webp';
+ const phases=await sprite.evaluate(el=>{
   const cycle=el.getAnimations()[0];cycle.pause();
   const period=cycle.effect.getTiming().duration;
-  const result=[0,.25,.5,.75].map(phase=>{
-   cycle.currentTime=phase*period;
+  const result=Array.from({length:6},(_,i)=>{
+   cycle.currentTime=(i+.5)*period/6;
    const style=getComputedStyle(el);
-   return [new DOMMatrixReadOnly(style.transform).m42,style.backgroundImage];
+   return [parseFloat(style.backgroundPositionX),style.backgroundImage,style.transform];
   });
   cycle.play();return result;
  });
- assert.ok(step.every(([,src])=>src.includes(file)),'the moving traveler does not switch back to the hatless artwork');
- assert.ok(step[1][0]<step[0][0]&&step[3][0]<step[2][0],'each travel stride includes two gentle lifts');
+ assert.deepEqual(phases.map(([position])=>position),[0,20,40,60,80,100]);
+ assert.ok(phases.every(([,source,transform])=>source.includes(gait)&&transform==='none'),'real foot poses replace the vertical bob');
+ const footFrames=await sprite.evaluate(async (_,url)=>{
+  const img=new Image();img.src=url;await img.decode();
+  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+  const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+  const poses=Array.from({length:6},(_,i)=>{
+   const footMask=ctx.getImageData(i*160,165,160,60).data;
+   let hash=0,baseline=-1;
+   for(let pixel=0;pixel<9600;pixel++)if(footMask[pixel*4+3]>=128){
+    hash=(hash+Math.imul(pixel+1,pixel+19))>>>0;baseline=Math.floor(pixel/160)+165;
+   }
+   return [hash,baseline];
+  });
+  return {width:img.naturalWidth,height:img.naturalHeight,poses};
+ },gait);
+ assert.deepEqual([footFrames.width,footFrames.height],[960,225]);
+ assert.equal(new Set(footFrames.poses.map(([hash])=>hash)).size,6,'all six lower-leg silhouettes are distinct');
+ assert.ok(footFrames.poses.every(([,baseline])=>baseline>=220),'each pose has a boot on the same ground baseline');
  const aligned=await trail.evaluate(el=>{
   const walker=el.querySelector('.ww-map-hiker');
   const frames=walker.getAnimations()[0]?.effect.getKeyframes()??[];

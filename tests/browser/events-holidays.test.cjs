@@ -88,3 +88,32 @@ for(const width of [320,390,1280])test('local holiday markers and holiday detail
  await main.getByText('Unmarked dates may still be holidays.',{exact:true}).waitFor();
  assert.equal(await main.locator('.ww-month-day .ww-holiday-dot').count(),0);
 });
+
+test('Jakarta distinguishes collective leave and Christmas while the event feed is down',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:390,height:840},timezoneId:'Asia/Jakarta'});
+ await p.clock.setFixedTime(new Date('2026-12-15T04:00:00Z'));
+ await p.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(_ok,err){err({code:1});}}}));
+ await p.route('**/*',r=>{
+  const u=new URL(r.request().url());
+  if(u.hostname==='geocoding-api.open-meteo.com')return r.fulfill({json:{results:[{name:'Jakarta',admin1:'Jakarta Special Capital Region',country:'Indonesia',country_code:'ID',latitude:-6.21,longitude:106.85,timezone:'Asia/Jakarta'}]}});
+  if(u.origin!==new URL(base).origin)return r.abort();
+  if(u.pathname==='/api/city-guide')return r.fulfill({json:{cities:[],places:[]}});
+  if(u.pathname==='/api/events')return r.fulfill({status:503,json:{error:'Fixture event data unavailable'}});
+  return r.continue();
+ });
+ await p.goto(base+'/events');
+ await p.getByRole('combobox',{name:'Find event city'}).fill('Jak');
+ await p.getByRole('listbox',{name:'Suggested cities'}).getByRole('option',{name:/^Jakarta.*Indonesia/}).first().click();
+ await p.getByRole('heading',{name:/^Jakarta.*Indonesia · December 2026/}).waitFor();
+ const holiday=p.getByRole('region',{name:'Holiday information'});
+ const leave=p.getByRole('button',{name:/^2026-12-24.*Collective leave: Christmas/});
+ const christmas=p.getByRole('button',{name:/^2026-12-25.*Public holiday: Christmas Day/});
+ await leave.click();
+ await holiday.getByText('Collective leave · Indonesia',{exact:true}).waitFor();
+ await holiday.getByText(/not a public holiday/).waitFor();
+ await christmas.click();
+ await holiday.getByText('Public holiday · Indonesia',{exact:true}).waitFor();
+ await holiday.getByRole('heading',{name:'Christmas Day',exact:true}).waitFor();
+ assert.match(await holiday.getByRole('link',{name:'Official source for Christmas Day'}).getAttribute('href'),/^https:\/\/www\.setneg\.go\.id\//);
+});

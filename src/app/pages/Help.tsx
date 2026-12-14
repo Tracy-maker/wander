@@ -64,7 +64,7 @@ function JourneyScene({stop,label}: {stop: number; label: string}){
 }
 
 
-const WALK_MS=3200, REVEAL_MS=780, FOLD_MS=660;
+const WALK_MS=3800, REVEAL_MS=780, FOLD_MS=660;
 const points=[{x:10,y:70},{x:24,y:52},{x:49,y:37},{x:64,y:57},{x:86,y:36},{x:86.5,y:80.4}];
 const legs=[
  [points[0],{x:17,y:67},{x:22,y:61},points[1]],
@@ -85,9 +85,11 @@ function walkingRoute(start: number,end: number): TrailPoint[] {
  return legs.slice(start,end).flatMap((leg,i)=>i?leg.slice(1):leg);
 }
 
-function WalkingTraveler({moving,back}: {moving: boolean; back: boolean}){
+const STRAW_GAIT='/guide/traveler-straw-walk.webp';
+
+function WalkingTraveler({moving,back,gaitReady}: {moving: boolean; back: boolean; gaitReady?: boolean}){
  return <div className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} aria-hidden="true">
-  <span className="ww-hiker-pose" data-walking={moving?'true':undefined}/>
+  <span className="ww-hiker-pose" data-walking={moving?'true':undefined} data-gait={moving&&gaitReady?'ready':undefined}/>
  </div>;
 }
 
@@ -98,6 +100,13 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
  const firstHorizontal=routeForStage?.slice(1).find(p=>Math.abs(p.x-from.x)>0.01);
  const back=Boolean(firstHorizontal&&firstHorizontal.x<from.x);
  const traveler=React.useRef<HTMLDivElement>(null);
+ const [gaitReady,setGaitReady]=useState(false);
+ useEffect(()=>{
+  const gait=new Image();
+  gait.onload=()=>setGaitReady(true);
+  gait.src=STRAW_GAIT;
+  return ()=>{gait.onload=null;};
+ },[]);
  useEffect(()=>{
   const node=traveler.current;
   if(!moving||!node||typeof node.animate!=='function'||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
@@ -106,12 +115,12 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   const width=map?.clientWidth||600,height=map?.clientHeight||400;
   const distances=legsToTravel.map((p,i)=>i?Math.hypot((p.x-legsToTravel[i-1].x)*width/100,(p.y-legsToTravel[i-1].y)*height/100):0);
   const length=distances.reduce((a,b)=>a+b,0);
-  // Fit a whole number of strides to each route so the feet match its pace.
-  const cycles=Math.max(3,Math.min(6,Math.round(length/(node.clientWidth*1.2))));
+  // Fit complete left-right strides to each route without rushing the cadence.
+  const cycles=Math.max(3,Math.min(5,Math.round(length/(node.clientWidth*1.35))));
   node.style.setProperty('--stride-ms',(WALK_MS/cycles)+'ms');
   let progress=0;
   const frames=legsToTravel.map((p,i)=>({left:p.x+'%',top:p.y+'%',offset:length?(progress+=distances[i])/length:0}));
-  const timing={duration:WALK_MS,easing:'linear',fill:'both' as const};
+  const timing={duration:WALK_MS,easing:'cubic-bezier(.24,.04,.76,.96)',fill:'both' as const};
   const animation=node.animate(frames,timing);
   let direction=back?-1:1;
   const facing=frames.map(({offset},i)=>{
@@ -144,7 +153,7 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   </svg>
   <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={({'--from-x':from.x+'%','--from-y':from.y+'%'} as CSSProperties)}>
    <div className="ww-hiker-shadow"/>
-   <WalkingTraveler moving={moving} back={back}/>
+   <WalkingTraveler moving={moving} back={back} gaitReady={gaitReady}/>
   </div>
   {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Open the Currency stop" onClick={e=>onCurrency(e.detail===0)}>
    <span aria-hidden="true">Currency</span>
