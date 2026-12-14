@@ -66,14 +66,15 @@ for(const width of [320,390,768,1280])test('all Quick Start stops keep the moder
  assert.ok(requests.every(p=>!/^\/guide\/island-(neighbours|townspeople)\.webp$/.test(p)));
 });
 
-test('each scene has a one-shot two-line exchange and visible response',async t=>{
+for(const width of [390,1280])test('each scene has a tool-specific two-line exchange at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
- const page=await browser.newPage({viewport:{width:390,height:850},isMobile:true,hasTouch:true});
+ const page=await browser.newPage({viewport:{width,height:850},isMobile:width===390,hasTouch:true});
  page.setDefaultTimeout(11000);
  await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
  await page.goto(base+'/help');
  const nav=page.getByRole('navigation',{name:'Journey stops'});
- const replies=['Looks like it’s clearing.','It looks good! What flavour is it?','Great, I’ll watch from here.','I’m saving that spot.','Yes, just comparing for now.'];
+ const replies=['I’ll bring a rain jacket.','Yes, I’ll see what’s nearby on Explore.','I’ll check the calendar for times.','I’ve put it on Day 2 in My Trip.','I’ll compare rates and fees first.'];
+ const questions=['The forecast says rain later.','Looking for a café, Rita?','The night market’s on this weekend.','When are you visiting the lookout?','Changing money for your trip?'];
  for(const [i,[name,theme]] of stations.entries()){
   const trail=page.getByRole('region',{name:'The island trail'});
   if(i===0)await trail.getByRole('button',{name:'Start the trail'}).tap();
@@ -98,22 +99,23 @@ test('each scene has a one-shot two-line exchange and visible response',async t=
   const scene=page.locator('.ww-scene-landed .ww-scene-field');
   const reply=scene.locator('.ww-scene-answer'),wave=scene.locator('.ww-scene-wave-art'),rest=scene.locator('.ww-scene-traveler-art');
   assert.equal(await reply.textContent(),replies[i]);
-  assert.equal((await scene.locator('.ww-scene-ask').textContent()).includes('Rita'),theme==='explore');
+  assert.equal(await scene.locator('.ww-scene-ask').textContent(),questions[i]);
   const response=scene.locator('.ww-scene-responder');
   assert.equal(await response.getAttribute('src'),'/guide/coast-'+theme+'-eyelevel.webp');
   assert.equal(await response.evaluate(img=>img.naturalWidth>0&&getComputedStyle(img).pointerEvents==='none'),true);
   assert.equal(await wave.evaluate(img=>img.naturalWidth>0),true);
   assert.equal(await reply.evaluate(el=>getComputedStyle(el).animationIterationCount),'1');
   assert.equal(await reply.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
-  const layout=await reply.evaluate(el=>{
-   const a=el.getBoundingClientRect(),b=el.closest('.ww-scene-field').getBoundingClientRect();
-   return a.left>=b.left&&a.right<=b.right&&a.top>=b.top&&a.bottom<=b.bottom;
-  });
-  assert.equal(layout,true);
+  for(const bubble of [reply,scene.locator('.ww-scene-ask')]){
+   assert.equal(await bubble.evaluate(el=>{
+    const a=el.getBoundingClientRect(),b=el.closest('.ww-scene-field').getBoundingClientRect();
+    return a.left>=b.left&&a.right<=b.right&&a.top>=b.top&&a.bottom<=b.bottom&&el.scrollWidth<=el.clientWidth+1;
+   }),true);
+  }
   const [a,b]=await Promise.all([wave.boundingBox(),rest.boundingBox()]);
   assert.ok(a&&b&&Math.abs(a.y+a.height-b.y-b.height)<1);
   const evidence=process.env.GUIDE_SCENE_SCREENSHOTS;
-  if(evidence)await scene.screenshot({path:evidence+'/greeting-'+(i+1)+'.png'});
+  if(evidence)await scene.screenshot({path:evidence+'/greeting-'+width+'-'+(i+1)+'.png'});
  }
  await page.waitForFunction(()=>[...document.querySelectorAll('.ww-scene-wave-art,.ww-scene-lift-art,.ww-scene-reply,.ww-scene-responder')].every(e=>Number(getComputedStyle(e).opacity)===0));
 });

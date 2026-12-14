@@ -45,11 +45,11 @@ const stations=[
 ];
 
 const sceneArt=[
- {src:'/guide/coast-weather.webp',alt:'Walkers and a weather technician’s pavilion on a modern coastal lookout',ask:'See that bit of blue?',reply:'Looks like it’s clearing.',replyX:57,replyY:25,patchX:468,patchY:176,beat:5000},
- {src:'/guide/coast-explore.webp',alt:'Shoppers, café staff and a shop cat on a modern pedestrian street',ask:'Rita, like the look of this tart?',reply:'It looks good! What flavour is it?',replyX:27,replyY:24,patchX:121,patchY:124,beat:5700},
- {src:'/guide/coast-events.webp',alt:'Visitors gather on the plaza at a modern night market and music stage',ask:'The band’s about to start.',reply:'Great, I’ll watch from here.',replyX:64,replyY:31,patchX:490,patchY:183,beat:4900},
- {src:'/guide/coast-trip.webp',alt:'Friends check their itinerary and a couple walk their dog along a coastal promenade',ask:'That’s the harbour lookout.',reply:'I’m saving that spot.',replyX:60,replyY:25,patchX:411,patchY:173,beat:5250},
- {src:'/guide/coast-currency.webp',alt:'A clerk and travelers with a suitcase at a modern ferry plaza exchange kiosk',ask:'Checking today’s rates?',reply:'Yes, just comparing for now.',replyX:80,replyY:26,patchX:701,patchY:147,beat:5350}
+ {src:'/guide/coast-weather.webp',alt:'Walkers and a weather technician’s pavilion on a modern coastal lookout',ask:'The forecast says rain later.',reply:'I’ll bring a rain jacket.',replyX:57,replyY:25,patchX:468,patchY:176,beat:5000},
+ {src:'/guide/coast-explore.webp',alt:'Shoppers, café staff and a shop cat on a modern pedestrian street',ask:'Looking for a café, Rita?',reply:'Yes, I’ll see what’s nearby on Explore.',replyX:27,replyY:24,patchX:121,patchY:124,beat:5700},
+ {src:'/guide/coast-events.webp',alt:'Visitors gather on the plaza at a modern night market and music stage',ask:'The night market’s on this weekend.',reply:'I’ll check the calendar for times.',replyX:64,replyY:31,patchX:490,patchY:183,beat:4900},
+ {src:'/guide/coast-trip.webp',alt:'Friends check their itinerary and a couple walk their dog along a coastal promenade',ask:'When are you visiting the lookout?',reply:'I’ve put it on Day 2 in My Trip.',replyX:60,replyY:25,patchX:411,patchY:173,beat:5250},
+ {src:'/guide/coast-currency.webp',alt:'A clerk and travelers with a suitcase at a modern ferry plaza exchange kiosk',ask:'Changing money for your trip?',reply:'I’ll compare rates and fees first.',replyX:80,replyY:26,patchX:701,patchY:147,beat:5350}
 ];
 function JourneyScene({stop,label,animated}: {stop: number; label: string; animated:boolean}){
  const art=sceneArt[stop];
