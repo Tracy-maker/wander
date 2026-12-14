@@ -26,7 +26,7 @@ for(const width of [390,1280])test('curated Jakarta activities populate date cel
  });
  await p.goto(base+'/events');
  const date=day=>p.getByRole('button',{name:new RegExp('^'+day+' · ')});
- const selected=p.getByRole('region',{name:'Selected day events',exact:true});
+ const selected=p.locator('.ww-month-agenda');
  const card=selected.getByRole('heading',{name:'Christmas Market',exact:true});
  await card.waitFor();
  assert.match(await date('2026-12-15').getAttribute('aria-label'),/1 known events/);
