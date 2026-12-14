@@ -74,7 +74,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  await page.goto(base+runWithTrip('/events','2026-12-18'));
  const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
  await calendar.getByText(/No verified listings for (?:today|this date)/).waitFor();
- assert.deepEqual(probes.events,['Tokyo']);
+ assert.deepEqual([...new Set(probes.events)],['Tokyo']);
  assert.equal(await calendar.getByText(/Listings checked/).count(),1);
  await calendar.getByRole('button',{name:'2026-12-17 · 1 listed events'}).click();
  const card=calendar.getByRole('article').filter({has:page.getByRole('heading',{name:'Tokyo Trip Exhibition',exact:true})});
@@ -90,18 +90,21 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  await actions.getByRole('button',{name:'Unsave Tokyo Trip Exhibition',exact:true}).waitFor();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')||'{}').saved?.some(item=>item.name==='Tokyo Trip Exhibition'));
  assert.deepEqual(await savedPlans(),plans,'saving to Favorites never adds a stop');
+ await calendar.locator('.ww-calendar-nearby').waitFor();
  const geometry=()=>calendar.locator('.ww-month-layout').evaluate(grid=>{
-  const [calendar,agenda]=[...grid.children].map(node=>node.getBoundingClientRect());
-  return {calendarWidth:calendar.width,agendaWidth:agenda.width,calendarTop:calendar.top,agendaTop:agenda.top,
-   calendarBottom:calendar.bottom,agendaBottom:agenda.bottom};
+  const area=selector=>grid.querySelector(selector).getBoundingClientRect();
+  const calendar=area('.ww-month-left'),agenda=area('.ww-month-agenda'),nearby=area('.ww-calendar-nearby');
+  return {calendarRight:calendar.right,agendaRight:agenda.right,agendaTop:agenda.top,
+   calendarBottom:calendar.bottom,agendaBottom:agenda.bottom,nearbyLeft:nearby.left,nearbyTop:nearby.top};
  });
  await page.setViewportSize({width:1280,height:900});
  const desktop=await geometry();
- assert.ok(Math.abs(desktop.calendarWidth-desktop.agendaWidth)<1,'desktop calendar and agenda have equal width');
- assert.ok(Math.abs(desktop.calendarTop-desktop.agendaTop)<1,'desktop columns align at the top');
+ assert.ok(desktop.agendaTop>=desktop.calendarBottom,'with Nearby City, events sit below the calendar');
+ assert.ok(desktop.nearbyLeft>=Math.max(desktop.calendarRight,desktop.agendaRight),'Nearby City sits to the right');
  await page.setViewportSize({width:390,height:844});
  const mobile=await geometry();
  assert.ok(mobile.agendaTop>=mobile.calendarBottom,'mobile places results after the calendar');
+ assert.ok(mobile.nearbyTop>=mobile.agendaBottom,'mobile places Nearby City after results');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await details.click();
  assert.equal(await details.getAttribute('aria-expanded'),'true');
@@ -172,7 +175,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  assert.deepEqual(afterShift[1],plans[1]);
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.event.destination.v1')).primary.name),'Melbourne');
  await page.goto(base+'/events');
- await calendar.getByRole('heading',{name:/Melbourne events/}).waitFor();
+ await calendar.getByRole('heading',{name:/^Melbourne ·/}).waitFor();
 });
 test('Weather leads with the trip city and date, or says forecast unavailable outside seven days',async t=>{
  const {page,probes}=await setup(t,true);

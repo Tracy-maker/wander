@@ -78,8 +78,16 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  await pages.getByText('1–2 of 5').waitFor();
  const agendaBox=await agenda.boundingBox(),dateBox=await dates.boundingBox(),card=await agenda.getByRole('navigation',{name:'More Singapore events'}).boundingBox();
  assert.ok(card.height<=90&&card.y>=agendaBox.y&&card.y+card.height<=agendaBox.y+agendaBox.height+1);
- assert.ok(card.y>dateBox.y+dateBox.height);
- assert.ok(Math.abs(agendaBox.x-dateBox.x)<=1);
+ const calendarColumn=await page.locator('.ww-month-left').boundingBox();
+ assert.equal(await page.locator('.ww-calendar-nearby').count(),0);
+ if(width>850){
+  assert.ok(agendaBox.x>=calendarColumn.x+calendarColumn.width,'events use the right column when there is no nearby city');
+  assert.ok(Math.abs(agendaBox.y-calendarColumn.y)<=1,'calendar and selected day align at the top');
+  assert.ok(Math.abs(agendaBox.width-calendarColumn.width)<=1,'no empty third column');
+ }else{
+  assert.ok(card.y>dateBox.y+dateBox.height);
+  assert.ok(Math.abs(agendaBox.x-dateBox.x)<=1);
+ }
  const shotDir=process.env.REGIONAL_EVENTS_SCREENSHOTS;
  if(shotDir)await page.screenshot({path:shotDir+'/singapore-'+width+'.png',fullPage:true,animations:'disabled'});
  await dates.getByRole('button',{name:/^2026-12-19 · /}).click();

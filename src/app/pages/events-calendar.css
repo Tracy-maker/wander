@@ -62,7 +62,11 @@
 .ww-events .ww-nearby-guide-places article{margin:0;padding:8px 10px;gap:5px}
 .ww-events .ww-nearby-guide-places h4{font-weight:650;line-height:1.3;overflow-wrap:anywhere}
 .ww-events .ww-nearby-guide-places .ww-event-actions{margin:0}
-@media(min-width:851px){.ww-events .ww-month-layout:has(>.ww-calendar-nearby){grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+@media(min-width:851px){
+ .ww-events .ww-month-layout:has(>.ww-calendar-nearby){grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+ .ww-events .ww-month-layout:not(:has(>.ww-calendar-nearby))>.ww-calendar-flow{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:clamp(18px,3vw,30px)}
+ .ww-events .ww-month-layout:not(:has(>.ww-calendar-nearby)) .ww-month-agenda{border-top:0;padding-top:0}
+}
 @media(min-width:851px) and (pointer:fine){
  .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button){flex-direction:row;gap:4px;min-height:38px;padding:5px 3px;border-radius:7px;font-size:12px}
  .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button)>svg{width:14px;height:14px;flex-basis:14px}
