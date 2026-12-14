@@ -9,7 +9,7 @@ import {distanceKm} from '../../utils/discovery.mjs';
 import {publicExploreDestination,publicExploreLink} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React,{useCallback,useEffect,useId,useLayoutEffect,useMemo,useState,useRef} from 'react';
-import {EVENT_STORAGE,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions} from '../../utils/eventCities.mjs';
+import {EVENT_STORAGE,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions,nearbyGuideAllowed} from '../../utils/eventCities.mjs';
 import {FiInfo,FiMapPin,FiGlobe,FiChevronLeft,FiChevronRight} from 'react-icons/fi';
 import {SavePlace} from '../components/TripContext';
 import {NearbyCityGuide} from '../components/CityAttractionGuide';
@@ -34,8 +34,8 @@ function AgendaDiscoveryLinks({city,links}: {city:EventCity;links:AgendaLink[]})
    </a>)}
   </nav>;
 }
-const attractionsPageSize=2;
 function AgendaAttractions({city}: {city:EventCity}){
+ const attractionsPageSize=nearbyGuideAllowed(city)?2:3;
  const [places,setPlaces]=useState<GuidePlace[]>(()=>curatedAttractions(city)),[page,setPage]=useState(0);
  useEffect(()=>{
   const controller=new AbortController();

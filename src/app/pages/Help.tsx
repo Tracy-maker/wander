@@ -46,11 +46,11 @@ const stations=[
 ];
 
 const sceneArt=[
- {src:'/guide/coast-weather-traveler-v5.webp',alt:'A traveler pauses by a coastal shelter on a rain-washed path.'},
- {src:'/guide/coast-explore-traveler-v5.webp',alt:'A traveler meets a café worker on a lively coastal street.'},
- {src:'/guide/coast-events-traveler-v5.webp',alt:'Three travelers pause by a night market and music stage.'},
- {src:'/guide/coast-trip-traveler-v5.webp',alt:'Three travelers check a map together at a harbour overlook.'},
- {src:'/guide/coast-currency-traveler-v5.webp',alt:'A traveler visits a currency exchange beside the ferry plaza.'},
+ {src:'/guide/coast-weather-traveler-v6.webp',alt:'A traveler pauses by a coastal shelter on a rain-washed path.'},
+ {src:'/guide/coast-explore-traveler-v6.webp',alt:'A traveler meets a café worker on a lively coastal street.'},
+ {src:'/guide/coast-events-traveler-v6.webp',alt:'Three travelers pause by a night market and music stage.'},
+ {src:'/guide/coast-trip-traveler-v6.webp',alt:'Three travelers check a map together at a harbour overlook.'},
+ {src:'/guide/coast-currency-traveler-v6.webp',alt:'A traveler visits a currency exchange beside the ferry plaza.'},
 ];
 function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
@@ -83,7 +83,7 @@ function walkingRoute(start: number,end: number): TrailPoint[] {
  return legs.slice(start,end).flatMap((leg,i)=>i?leg.slice(1):leg);
 }
 
-const MAP_TRAVELER='/guide/traveler-map-v5.webp';
+const MAP_TRAVELER='/guide/traveler-map-v6.webp';
 
 function WalkingTraveler({back}: {back: boolean}){
  return <svg className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} viewBox="0 0 1024 1536" aria-hidden="true" focusable="false">

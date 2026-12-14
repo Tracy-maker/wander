@@ -23,7 +23,7 @@ async function confirmScene(p,i){
  const art=trail.getByRole('figure',{name:label+' illustration'});
  const img=art.getByRole('img');
  await img.waitFor();
- assert.equal(await img.getAttribute('src'),'/guide/coast-'+key+'-traveler-v5.webp');
+ assert.equal(await img.getAttribute('src'),'/guide/coast-'+key+'-traveler-v6.webp');
  assert.deepEqual(await img.evaluate(async x=>{await x.decode();return [x.naturalWidth,x.naturalHeight];}),[960,640]);
  assert.equal(await art.locator('img').count(),1,'only the scene artwork is rendered');
  assert.equal(await trail.getByRole('group',{name:'Scene conversation'}).count(),0);
@@ -63,7 +63,7 @@ test('the new map traveler decodes with transparency and stays aligned with the 
  const p=await launch(t,390);
  const trail=p.getByRole('region',{name:'The island trail'});
  const sprite=trail.locator('.ww-map-hiker>img');
- const file='/guide/traveler-map-v5.webp';
+ const file='/guide/traveler-map-v6.webp';
  assert.equal(await sprite.getAttribute('src'),file);
  const chart=trail.locator('.ww-trail-landscape');
  assert.equal(await chart.getAttribute('src'),'/guide/archipelago.webp');

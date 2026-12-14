@@ -59,23 +59,20 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  const layout=await agenda.evaluate(node=>[...node.children].map(child=>child.textContent));
  assert.ok(layout.findIndex(text=>text.includes('No verified listings'))<layout.findIndex(text=>text.includes('Other things to do')));
  assert.equal(await agenda.getByRole('heading',{name:'Next listed dates'}).count(),0);
- assert.equal(await sights.getByRole('listitem').count(),2);
+ assert.equal(await sights.getByRole('listitem').count(),3);
  assert.equal(await sights.locator('img').count(),0);
  assert.equal(await sights.getByText('Unrelated city sight').count(),0);
  const pages=sights.getByRole('navigation',{name:'Attraction pages'});
- await pages.getByText('1–2 of 5').waitFor();
+ await pages.getByText('1–3 of 5').waitFor();
  await pages.getByRole('button',{name:'Next attractions'}).click();
- await pages.getByText('3–4 of 5').waitFor();
- await sights.getByRole('heading',{name:'Singapore sight fixture 3',exact:true}).waitFor();
- await pages.getByRole('button',{name:'Next attractions'}).click();
- await pages.getByText('5 of 5').waitFor();
- assert.equal(await sights.getByRole('listitem').count(),1);
+ await pages.getByText('4–5 of 5').waitFor();
+ await sights.getByRole('heading',{name:'Singapore sight fixture 4',exact:true}).waitFor();
+ assert.equal(await sights.getByRole('listitem').count(),2);
  assert.equal(await pages.getByRole('button',{name:'Next attractions'}).isDisabled(),true);
  const directions=new URL(await sights.getByRole('link',{name:'Directions to Singapore sight fixture 5'}).getAttribute('href'));
  assert.equal(directions.searchParams.get('destination'),'1.3521,103.8198');
  await pages.getByRole('button',{name:'Previous attractions'}).click();
- await pages.getByRole('button',{name:'Previous attractions'}).click();
- await pages.getByText('1–2 of 5').waitFor();
+ await pages.getByText('1–3 of 5').waitFor();
  const agendaBox=await agenda.boundingBox(),dateBox=await dates.boundingBox(),card=await agenda.getByRole('navigation',{name:'More Singapore events'}).boundingBox();
  assert.ok(card.height<=90&&card.y>=agendaBox.y&&card.y+card.height<=agendaBox.y+agendaBox.height+1);
  const calendarColumn=await page.locator('.ww-month-left').boundingBox();
@@ -90,6 +87,10 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  }
  const shotDir=process.env.REGIONAL_EVENTS_SCREENSHOTS;
  if(shotDir)await page.screenshot({path:shotDir+'/singapore-'+width+'.png',fullPage:true,animations:'disabled'});
+ await dates.getByRole('button',{name:/^2026-12-25 · .*Christmas Day/}).click();
+ await agenda.getByRole('heading',{name:'Christmas Day',exact:true}).waitFor();
+ await agenda.getByText('No verified listings for this date.',{exact:true}).waitFor();
+ assert.equal(await page.locator('.ww-calendar-nearby').count(),0);
  await dates.getByRole('button',{name:/^2026-12-19 · /}).click();
  const sg=agenda.getByRole('heading',{name:'Singapore gardens fixture'});
  await sg.waitFor();
@@ -246,7 +247,7 @@ test('a slow attraction response cannot appear after switching travel cities',as
 });
 
 
-for(const width of [390,1280])test('Bangkok and Auckland put a paged Nearby City beside the stacked calendar and agenda at '+width,async t=>{
+for(const width of [390,1280])test('Bangkok and Auckland place a five-card Nearby rail below the calendar and agenda at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:830},hasTouch:width===390,reducedMotion:'reduce'});
  await page.clock.setFixedTime(new Date('2026-12-14T03:00:00Z'));
@@ -287,37 +288,38 @@ for(const width of [390,1280])test('Bangkok and Auckland put a paged Nearby City
  assert.equal(await sights.locator('img').count(),0);
  const dateBox=await calendar.locator('.ww-month-picker').boundingBox(),sightBox=await sights.boundingBox();
  assert.ok(sightBox.height<320);
- assert.ok(sightBox.y>dateBox.y+dateBox.height);
+ if(width<851)assert.ok(sightBox.y>dateBox.y+dateBox.height);
+ else assert.ok(sightBox.x>=dateBox.x+dateBox.width,'the day stays next to the calendar');
  await sights.getByRole('button',{name:'Next attractions'}).click();
  await sights.getByRole('heading',{name:'Bangkok, Thailand sight fixture 3'}).waitFor();
  await nearby.getByRole('heading',{name:'Nearby City',exact:true}).waitFor();
  await nearby.getByRole('heading',{name:'Nonthaburi sight fixture 1',exact:true}).waitFor();
- const [nearBox,agendaBox,calendarPanel]=await Promise.all([nearby.boundingBox(),agenda.boundingBox(),calendar.locator('.ww-month-picker').boundingBox()]);
- if(width>850){
-  assert.ok(nearBox.x>calendarPanel.x+calendarPanel.width&&nearBox.y<=agendaBox.y);
-  const nearbyPanel=await nearby.locator('.ww-calendar-nearby-panel').boundingBox();
-  const nearbyHeading=await nearby.getByRole('heading',{name:'Nearby City',exact:true}).boundingBox();
-  const cityHeading=await calendar.getByRole('heading',{name:/^Bangkok, Thailand ·/}).boundingBox();
-  assert.ok(Math.abs(nearbyHeading.y-cityHeading.y)<2,'the two headings line up');
-  assert.ok(Math.abs(calendarPanel.y-nearbyPanel.y)<2,'the two panels line up');
- }
- else assert.ok(nearBox.y>=agendaBox.y+agendaBox.height-1);
- assert.ok(nearBox.height<720,'six places fit a compact panel');
- assert.equal(await nearby.locator('article').count(),6);
+ const [nearBox,agendaBox,calendarPanel,flow]=await Promise.all([nearby.boundingBox(),agenda.boundingBox(),calendar.locator('.ww-month-picker').boundingBox(),calendar.locator('.ww-calendar-flow').boundingBox()]);
+ if(width>850)assert.ok(agendaBox.x>calendarPanel.x+calendarPanel.width,'Today is to the right of the calendar');
+ else assert.ok(agendaBox.y>=calendarPanel.y+calendarPanel.height,'mobile keeps the day below the calendar');
+ assert.ok(nearBox.y>=flow.y+flow.height-1&&Math.abs(nearBox.width-flow.width)<2,'Nearby spans the full width below both columns');
+ const positions=await nearby.locator('article').evaluateAll(cards=>cards.map(el=>{const rect=el.getBoundingClientRect();return [rect.x,rect.y];}));
+ assert.ok(positions.every(([x,y],i)=>Math.abs(y-positions[0][1])<2&&(!i||x>positions[i-1][0])),'Nearby cards stay in a single row');
+ if(width<851)assert.ok(await nearby.getByRole('list',{name:'Nearby places'}).evaluate(el=>el.scrollWidth>el.clientWidth));
+ assert.equal(await nearby.locator('article').count(),5);
  assert.equal(await nearby.locator('img').count(),1);
+ assert.equal(await nearby.getByRole('img',{name:'Scenic illustration, not a site photo'}).count(),4);
  assert.equal(await nearby.getByText('Hours: Mo-Su 09:00-17:00',{exact:true}).count(),1);
- await nearby.getByRole('link',{name:'Photo credit: Test photographer · CC BY 4.0'}).waitFor();
  const firstCard=nearby.locator('article').first();
- const imgBox=await firstCard.locator('img').boundingBox(),copyBox=await firstCard.getByRole('heading').boundingBox();
- assert.ok(imgBox.width<=68&&imgBox.x>=copyBox.x+copyBox.width,'the small photo sits to the right');
+ assert.equal(await firstCard.getByText(/Photo credit/i).count(),0);
+ const credit=firstCard.getByRole('link',{name:'Test photographer'});
+ assert.equal(await credit.count(),0);
+ await firstCard.getByRole('button',{name:'Details',exact:true}).click();
+ await credit.waitFor();
+ await firstCard.getByRole('button',{name:'Details',exact:true}).click();
  const towns=nearby.getByRole('combobox',{name:'Nearby city'});
  await towns.selectOption(await towns.locator('option').filter({hasText:'Samut Prakan'}).getAttribute('value'));
  await nearby.getByRole('heading',{name:'Samut Prakan sight fixture 1',exact:true}).waitFor();
  assert.ok(cityCalls.some(call=>call.mode==='attractions'&&call.city==='Samut Prakan'));
  const pages=nearby.getByRole('navigation',{name:'Nearby places pages'});
  await pages.getByRole('button',{name:'Next nearby places'}).click();
- await nearby.getByRole('heading',{name:'Samut Prakan sight fixture 7',exact:true}).waitFor();
- assert.equal(await nearby.locator('article').count(),2);
+ await nearby.getByRole('heading',{name:'Samut Prakan sight fixture 6',exact:true}).waitFor();
+ assert.equal(await nearby.locator('article').count(),3);
  const afterPaging=await agenda.boundingBox();
  assert.ok(Math.abs(agendaBox.height-afterPaging.height)<2,'the right-side page does not stretch Today');
  await pages.getByRole('button',{name:'Previous nearby places'}).click();
