@@ -1,4 +1,4 @@
-import {forwardRef,useEffect,useId,useState} from 'react';
+import {forwardRef,useEffect,useId,useRef,useState} from 'react';
 import type {ComponentPropsWithoutRef} from 'react';
 import {countryCodeForName,EVENT_CITIES,normalizeEventCity,searchEventCities} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -17,6 +17,7 @@ export function citySuggestionLabel(city:EventCity){
 type Props=Omit<ComponentPropsWithoutRef<'input'>,'value'>&{value:string;onCityPick:(city:EventCity)=>void;hideSuggestions?:boolean};
 export const CitySearchInput=forwardRef<HTMLInputElement,Props>(function CitySearchInput({value,onCityPick,hideSuggestions,onFocus,onBlur,onKeyDown,onChange,...input},ref){
  const id=useId();
+ const touchStart=useRef<{id:number;x:number;y:number}|null>(null);
  const [focused,setFocused]=useState(false);
  const [dismissed,setDismissed]=useState(false);
  const [active,setActive]=useState(-1);
@@ -58,7 +59,17 @@ export const CitySearchInput=forwardRef<HTMLInputElement,Props>(function CitySea
    }}/>
   {open&&<ul role="listbox" aria-label="Suggested cities" id={id} className="ww-city-typeahead-list">
    {rows.map((city,index)=><li role="option" aria-selected={index===active} key={key(city)} id={id+'-'+index}
-    onPointerDown={event=>event.preventDefault()} onClick={()=>pick(city)}>
+    onPointerDown={event=>{
+     event.preventDefault();
+     if(event.pointerType==='touch')touchStart.current={id:event.pointerId,x:event.clientX,y:event.clientY};
+    }}
+    onPointerCancel={()=>{touchStart.current=null;}}
+    onPointerUp={event=>{
+     const start=touchStart.current;
+     touchStart.current=null;
+     if(event.pointerType==='touch'&&start?.id===event.pointerId&&Math.hypot(event.clientX-start.x,event.clientY-start.y)<12)pick(city);
+    }}
+    onClick={()=>pick(city)}>
     {citySuggestionLabel(city)}
    </li>)}
   </ul>}
