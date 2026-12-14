@@ -21,7 +21,13 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  await page.goto(base+'/trip');
  await tapOrClick(page.getByRole('button',{name:'Ask Pip to plan',exact:true}));
  const guide=page.getByRole('region',{name:'Plan a trip with Pip'});
- await tapOrClick(guide.getByRole('button',{name:'Skip departure',exact:true}));
+ const actions=guide.getByRole('group',{name:'Trip planning actions'});
+ const skip=actions.getByRole('button',{name:'Skip departure',exact:true});
+ const cancel=actions.getByRole('button',{name:'Cancel trip planning',exact:true});
+ await assertSideBySide(actions,skip,cancel);
+ await tapOrClick(skip);
+ await guide.getByRole('heading',{name:'Where would you like to go?',exact:true}).waitFor();
+ await assertSideBySide(actions,actions.getByRole('button',{name:'Back',exact:true}),cancel);
  await guide.getByLabel('Destination',{exact:true}).fill('Dalian');
  await tapOrClick(guide.getByRole('button',{name:'Next',exact:true}));
  await tapOrClick(guide.getByRole('button',{name:'Next',exact:true}));
@@ -36,5 +42,7 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  await guide.getByRole('heading',{name:'Review your trip'}).waitFor();
  await guide.getByText('Dalian, China · 2 days',{exact:true}).waitFor();
  await guide.getByText('Budget: Free / no spending planned',{exact:true}).waitFor();
+ await tapOrClick(cancel);
+ await guide.waitFor({state:'hidden'});
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
 });

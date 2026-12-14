@@ -76,7 +76,6 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
    <form onSubmit={e=>{e.preventDefault();if(!departureCity.trim())return;const full=tripCityLabel(departureCity);if(!full){setError(tripCityFormatHint);return;}setDepartureCity(full);go('destination');}}>
     <input aria-label="Departure city" maxLength={100} value={departureCity} placeholder="e.g. Melbourne, Australia" onChange={e=>setDepartureCity(e.target.value)}/><button disabled={!departureCity.trim()}>Next</button>
    </form>
-   <div className="pip-quick"><button type="button" onClick={()=>{setDepartureCity('');go('destination');}}>Skip departure</button></div>
   </>}
   {step==='destination'&&<form onSubmit={e=>{e.preventDefault();if(!city.trim()){setError('Enter a town or city.');return;}
    const destination=tripCityLabel(city);
@@ -130,8 +129,9 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
    <button type="button" onClick={save}>Save to My Trip</button>
   </>}
   {error&&<p role="alert">{typeof error==='string'?error:<>{pipTripLimitMessage(error,{draft:true})} <Link to="/trip#trip-plans" target="_blank" rel="noopener">Manage trips in My Trip (new tab)</Link></>}</p>}
-  <div className="pip-quick">
-   {step!=='departure'&&<button type="button" onClick={()=>go(({destination:'departure',start:'destination',days:'start',end:'days',budget:'days',currency:'budget',amount:'currency',favorite:mode==='amount'?'amount':'budget',review:favorites(mode).length?'favorite':mode==='amount'?'amount':'budget'} as Record<string,Step>)[step])}>Back</button>}
+  <div className="pip-quick pip-trip-choice-grid" role="group" aria-label="Trip planning actions">
+   {step==='departure'?<button type="button" onClick={()=>{setDepartureCity('');go('destination');}}>Skip departure</button>:
+    <button type="button" onClick={()=>go(({destination:'departure',start:'destination',days:'start',end:'days',budget:'days',currency:'budget',amount:'currency',favorite:mode==='amount'?'amount':'budget',review:favorites(mode).length?'favorite':mode==='amount'?'amount':'budget'} as Record<string,Step>)[step])}>Back</button>}
    <button type="button" onClick={onClose}>Cancel trip planning</button>
   </div>
  </section>;
