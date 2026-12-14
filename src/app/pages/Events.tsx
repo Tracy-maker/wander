@@ -174,6 +174,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const guide=isRome?{label:'Official Rome events calendar',url:'https://turismoroma.it/it/romalive'}:
   isTokyo?{label:'Official Tokyo calendar',url:'https://www.gotokyo.org/en/calendar/index.html'}:
   {label:'Explore more '+city.name+' events',url:eventSearchUrl(city,first,last)};
+ const timorIsland=(city.country==='ID'||city.country==='TL')&&/^timor(?:[,，]|$)/i.test(city.name.trim());
  const localCalendar=linkedLocalCalendar(city);
  const localCredits=agendaEventCredits.filter(credit=>state.events.some(event=>event.source===credit.name));
  const showLocalLinks=!state.loading&&(state.error||!daily.length||regional||state.limitedScope&&Boolean(localCalendar));
@@ -238,7 +239,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
      </article>)}
      <p className="ww-small">Check local opening hours before visiting.</p>
     </section>}
-    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="We couldn’t check the event sources." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'} message="Other sources may have more events."/>:
+    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="We couldn’t check the event sources." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'} message={timorIsland?'Timor is an island. Search Kupang for Indonesian West Timor, or Dili for Timor-Leste.':'Other sources may have more events.'}/>:
      <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
     {emptyDay&&<AgendaAttractions city={city}/>}
     {(showLocalLinks||localCredits.length>0)&&<div className="ww-agenda-resources">

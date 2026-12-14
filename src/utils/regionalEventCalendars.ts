@@ -119,5 +119,6 @@ export const agendaEventCredits:readonly EventCredit[]=[
  brisbaneCouncilCredit,
  {name:'Jakarta official calendar (curated snapshot)',source:'https://www.jakarta.go.id/natal/kegiatan/'},
  {name:'Bhutan Broadcasting Service (curated snapshot)',source:'https://www.bbs.bt/249484/' },
+ {name:'East Nusa Tenggara government (curated snapshot)',source:'https://nttprov.go.id/',useListingLink:true },
  {name:'Come Alone / Meet & Mint',source:'https://comealone.app/',license:'https://creativecommons.org/licenses/by/4.0/',useListingLink:true},
 ];

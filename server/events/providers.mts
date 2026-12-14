@@ -4,6 +4,7 @@ import type {ProviderId} from './regions.mts';
 import {brisbaneCouncilEvents,brisbaneCouncilName,isBrisbaneEventRange} from './brisbane.mts';
 import {isJakartaSnapshotRange,jakartaSnapshot,jakartaSnapshotName} from './jakarta.mts';
 import {isThimphuSnapshotRange,thimphuSnapshot,thimphuSnapshotName} from './thimphu.mts';
+import {isKupangSnapshotRange,kupangSnapshot,kupangSnapshotName} from './kupang.mts';
 import {createCatalogueCache} from '../catalogue-cache.mts';
 import {coordinate,safeLink} from '../../src/utils/mapData.mjs';
 import {distanceKm} from '../../src/utils/discovery.mjs';
@@ -298,6 +299,7 @@ const registry:Record<ProviderId,SourceDefinition>={
  'come-alone':{name:comeAloneSource,plan:range=>{const city=comeAloneCity(range);return city?()=>comeAloneEvents(range,city):null;}},
  'jakarta-snapshot':{name:jakartaSnapshotName,plan:range=>isJakartaSnapshotRange(range)?()=>jakartaSnapshot(range):null},
  'thimphu-snapshot':{name:thimphuSnapshotName,plan:range=>isThimphuSnapshotRange(range)?()=>thimphuSnapshot(range):null},
+ 'kupang-snapshot':{name:kupangSnapshotName,plan:range=>isKupangSnapshotRange(range)?()=>kupangSnapshot(range):null},
  'brisbane-council':{name:brisbaneCouncilName,plan:range=>isBrisbaneEventRange(range)?()=>brisbaneCouncilEvents(range):null},
  ticketmaster:{name:'Ticketmaster',plan:(range,env)=>{const key=env.TICKETMASTER_API_KEY?.trim();return key?()=>ticketmaster(range,key):null;}},
 };

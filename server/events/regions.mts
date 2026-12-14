@@ -1,6 +1,6 @@
 /** Five travel catalogues; routing only, not a political or geographic assertion. */
 export type EventRegion='asia'|'europe'|'africa'|'americas'|'oceania';
-export type ProviderId='ticket-fairy'|'headliner'|'live-music-locator'|'joino'|'come-alone'|'ticketmaster'|'brisbane-council'|'jakarta-snapshot'|'thimphu-snapshot';
+export type ProviderId='ticket-fairy'|'headliner'|'live-music-locator'|'joino'|'come-alone'|'ticketmaster'|'brisbane-council'|'jakarta-snapshot'|'thimphu-snapshot'|'kupang-snapshot';
 const countries:Record<EventRegion,string>={
  asia:'AF AM AZ BH BD BT BN KH CN CY GE HK IN ID IR IQ IL JP JO KZ KW KG LA LB MO MY MV MN MM NP KP OM PK PS PH QA SA SG KR LK SY TW TJ TH TL TR TM AE UZ VN YE',
  europe:'AL AD AT BY BE BA BG HR CZ DK EE FI FR DE GR HU IS IE IT XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO RU SM RS SK SI ES SE CH UA GB VA FO GG IM JE GI AX SJ',
@@ -15,7 +15,7 @@ export function eventRegion(country:string,zone=''):EventRegion|null{
  return zone==='Asia/Tokyo'?'asia':null;
 }
 const regionalFeeds:Record<EventRegion,readonly ProviderId[]>={
- asia:['joino','come-alone','jakarta-snapshot','thimphu-snapshot'],
+ asia:['joino','come-alone','jakarta-snapshot','thimphu-snapshot','kupang-snapshot'],
  europe:[],
  africa:['come-alone'],
  americas:[],
