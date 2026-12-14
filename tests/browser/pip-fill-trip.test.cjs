@@ -157,8 +157,8 @@ test('desktop: draft ten days in Make a trip before saving, with optional budget
  await page.getByRole('button',{name:'Save to My Trip'}).click();
  await page.waitForURL('**/trip/pip/*');
  const [plan]=await plans(page);
- assert.equal(plan.departureCity,'Melbourne');
- assert.equal(plan.destination,'大连');
+ assert.equal(plan.departureCity,'Melbourne, Australia');
+ assert.equal(plan.destination,'Dalian, China');
  assert.equal(plan.accommodation,'My own stay');
  assert.equal(plan.budget,0);
  assert.equal(plan.days.length,10);
@@ -211,7 +211,7 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  assert.ok(await primary.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight;}));
  await primary.tap();
  const firstDialog=page.getByRole('dialog',{name:'Plan the open time'});
- await firstDialog.getByText('MY TRIP · Melbourne',{exact:true}).waitFor();
+ await firstDialog.getByText('MY TRIP · Melbourne, Australia',{exact:true}).waitFor();
  await firstDialog.getByRole('button',{name:'Close Pip draft'}).tap();
  await firstDialog.waitFor({state:'hidden'});
  assert.deepEqual(await plans(page),first);
@@ -229,7 +229,7 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  await chooser.getByRole('button',{name:'Search',exact:true}).click();
  await chooser.getByRole('button',{name:'Dalian · CN',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
- await dialog.getByText('MY TRIP · Dalian',{exact:true}).waitFor();
+ await dialog.getByText('MY TRIP · Dalian, China',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Make a draft'}).click();
  await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
  assert.equal(await dialog.getByRole('region',{name:/Draft for Day/}).count(),2);
@@ -278,10 +278,10 @@ test('three saved trips keep their own city and stops through failure, retry, ca
  const unchanged=await plans(page);
  const button=page.getByRole('button',{name:'Draft with Pip',exact:true});
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
- await button.tap();await dialog.getByText('MY TRIP · Melbourne',{exact:true}).waitFor();
+ await button.tap();await dialog.getByText('MY TRIP · Melbourne, Australia',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Close Pip draft'}).tap();
  await page.getByRole('combobox',{name:'Switch trip',exact:true}).selectOption({label:'Trip Two'});
- await button.tap();await dialog.getByText('MY TRIP · Dalian',{exact:true}).waitFor();
+ await button.tap();await dialog.getByText('MY TRIP · Dalian, China',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Make a draft'}).tap();
  await dialog.getByRole('alert').filter({hasText:'Place listings are unavailable'}).waitFor();
  assert.deepEqual(await plans(page),unchanged);
@@ -297,7 +297,7 @@ test('three saved trips keep their own city and stops through failure, retry, ca
  assert.ok(saved.find(p=>p.id==='second').days[0].items.some(stop=>stop.title.includes('Dalian')));
  assert.deepEqual(saved.filter(p=>p.id!=='second'),unchanged.filter(p=>p.id!=='second'));
  await page.getByRole('combobox',{name:'Switch trip',exact:true}).selectOption({label:'Trip Three'});
- await button.tap();await dialog.getByText('MY TRIP · Tokyo',{exact:true}).waitFor();
+ await button.tap();await dialog.getByText('MY TRIP · Tokyo, Japan',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Make a draft'}).tap();
  await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
  assert.ok(await dialog.getByText('Tokyo example attractions',{exact:true}).count()>0);
@@ -335,7 +335,7 @@ test('new-trip Pip questions preview actual places; cancel saves nothing and con
  await page.waitForURL('**/trip/pip/*');
  const [saved,...others]=await plans(page);
  assert.deepEqual(others,[]);
- assert.equal(saved.destination,'Dalian');
+ assert.equal(saved.destination,'Dalian, China');
  assert.equal(saved.days.length,2);
  assert.ok(saved.days.every(day=>day.items.some(stop=>stop.title.includes('Dalian'))));
 });

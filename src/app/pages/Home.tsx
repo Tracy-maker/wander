@@ -29,17 +29,17 @@ export default function Home(){
   <section className="ww-home-trip" aria-labelledby="ww-home-trip-title">
    <div className="ww-home-trip-copy">
     <span className="ww-home-trip-label"><FiCalendar aria-hidden="true"/> My Trip</span>
-    <h2 id="ww-home-trip-title">See what fits in a day.</h2>
-    <p>Find two places you like, put them on the same day, then open that day’s map when you go.</p>
-    <Link to={hasTrips?"/trip#trip-plans":"/trip#trip-starter"} className="ww-home-trip-link">{hasTrips?"Open My Trip":"Plan your first day"} <FiArrowRight aria-hidden="true"/></Link>
+    <h2 id="ww-home-trip-title">Plan your trip, day by day.</h2>
+    <p>Save places you like, organise them across your trip, and open each day’s map when you go.</p>
+    <Link to={hasTrips?"/trip#trip-plans":"/trip#trip-starter"} className="ww-home-trip-link">{hasTrips?"Open My Trip":"Plan your first trip"} <FiArrowRight aria-hidden="true"/></Link>
     <small>No account needed to plan.</small>
    </div>
    <figure className="ww-home-trip-example">
-    <figcaption><span className="ww-kicker">EXAMPLE ITINERARY</span><strong>A day in Dalian</strong></figcaption>
+    <figcaption><span className="ww-kicker">EXAMPLE ITINERARY</span><strong>Plan a Melbourne trip</strong></figcaption>
     <ol>
-     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Find Zhongshan Square and Friendship Square in Explore.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>Add both places to Day 1.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>Track your trip</strong><span>Open Day 1’s map to see where to go next.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Find Federation Square and the National Gallery of Victoria in Explore.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>Group nearby places across your trip.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>Track your trip</strong><span>Open each day’s map to see where to go next.</span></div></li>
     </ol>
     <Link to="/trip/pip/preview" className="ww-home-example-link">See the sample plan <FiArrowRight aria-hidden="true"/></Link>
    </figure>

@@ -34,7 +34,7 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  await assertSideBySide(budget,free,later);
  await tapOrClick(free);
  await guide.getByRole('heading',{name:'Review your trip'}).waitFor();
- await guide.getByText('Dalian · 2 days',{exact:true}).waitFor();
+ await guide.getByText('Dalian, China · 2 days',{exact:true}).waitFor();
  await guide.getByText('Budget: Free / no spending planned',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
 });

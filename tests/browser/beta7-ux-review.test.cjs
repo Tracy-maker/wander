@@ -15,9 +15,9 @@ test('sample navigation and stop cancellation preserve keyboard focus; map pins 
  await page.goto(base);
  const sample=page.getByRole('link',{name:'See the sample plan',exact:true});
  await sample.focus();await page.keyboard.press('Enter');
- const tripHeading=page.getByRole('heading',{name:'Dalian, China',level:1,exact:true});
+ const tripHeading=page.getByRole('heading',{name:'Melbourne, Australia',level:1,exact:true});
  assert.equal(await tripHeading.evaluate(el=>el===document.activeElement),true);
- const pin=page.getByRole('button',{name:/^Stop 1: Zhongshan Square/});
+ const pin=page.getByRole('button',{name:/^Stop 1: Federation Square/});
  await pin.waitFor();
  const add=page.getByRole('button',{name:'Add stop',exact:true});
  await add.focus();await page.keyboard.press('Enter');
@@ -52,7 +52,7 @@ for(const [width,height] of [[320,568],[390,844]])test('mobile Pip stays square,
  assert.ok(box.y+box.height<=height+1,JSON.stringify(box));
  await draft.tap();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
- await dialog.getByText('MY TRIP · Tokyo',{exact:true}).waitFor();
+ await dialog.getByText('MY TRIP · Tokyo, Japan',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Close Pip draft'}).tap();
  const start=await launch.boundingBox();
  const client=await page.context().newCDPSession(page);

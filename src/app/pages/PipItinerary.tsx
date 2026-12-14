@@ -10,7 +10,7 @@ import {tripDiscoveryLink} from '../../utils/discoveryTrip';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import ItineraryDayMap from '../components/ItineraryDayMap';
 import {MoveStopsForm,StopForm,StayTransportForm} from '../components/ItineraryControls';
-import {destinationCountry,destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity} from '../../utils/itineraryDestination';
+import {destinationCountry,destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity,tripCityLabel} from '../../utils/itineraryDestination';
 import {normalizeEventCity} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
 import {canPlan,eventDatesLabel,eventOccursOn} from '../../utils/tripPlan.mjs';
@@ -36,21 +36,20 @@ import {applyTripFill} from '../../utils/pipFillTrip';
 import {dayReplanSnapshot} from '../../utils/pipDayReplan';
 import './trip-itinerary.css';
 
-// Static, illustrative stops; the pinned landmarks use OpenStreetMap locations.
-const demo={id:'preview',destination:'Dalian',currency:'CNY',budget:500,days:[
+// Illustrative stops. Map pins reuse the locations from the Melbourne visitor guide.
+const demo={id:'preview',destination:'Melbourne, Australia',currency:'AUD',budget:180,days:[
  {day:1,items:[
-  {time:'09:00',category:'Culture',title:'Zhongshan Square',estimate:null,place:{id:'sample-zhongshan',name:'Zhongshan Square',latitude:38.92075,longitude:121.63885}},
-  {time:'10:30',category:'Explore',title:'Friendship Square',estimate:null,place:{id:'sample-friendship',name:'Friendship Square',latitude:38.91942,longitude:121.63469}},
-  {time:'12:30',category:'Food',title:'Lunch in central Dalian',estimate:45},
+  {time:'09:30',category:'Culture',title:'Federation Square',estimate:null,place:{id:'sample-fed-square',name:'Federation Square',latitude:-37.8179,longitude:144.9691}},
+  {time:'11:00',category:'Culture',title:'National Gallery of Victoria',estimate:null,place:{id:'sample-ngv',name:'National Gallery of Victoria',latitude:-37.8226,longitude:144.9691}},
+  {time:'13:00',category:'Food',title:'Lunch in central Melbourne',estimate:25},
  ]},
  {day:2,items:[
-  {time:'09:30',category:'Explore',title:'Xinghai Square',estimate:null,place:{id:'sample-xinghai-square',name:'Xinghai Square',latitude:38.88124,longitude:121.583}},
-  {time:'11:00',category:'Nature',title:'Xinghai Park',estimate:null,place:{id:'sample-xinghai-park',name:'Xinghai Park',latitude:38.87689,longitude:121.56259}},
-  {time:'13:00',category:'Food',title:'Seafood lunch by Xinghai Bay',estimate:80},
+  {time:'10:00',category:'Nature',title:'Royal Botanic Gardens Melbourne',estimate:null,place:{id:'sample-rbg',name:'Royal Botanic Gardens Melbourne',latitude:-37.8304,longitude:144.9796}},
+  {time:'15:00',category:'Explore',title:'St Kilda Pier',estimate:null,place:{id:'sample-st-kilda',name:'St Kilda Pier',latitude:-37.8637,longitude:144.9696}},
  ]},
  {day:3,items:[
-  {time:'10:00',category:'Explore',title:'Laohutan Ocean Park',estimate:null,place:{id:'sample-laohutan',name:'Laohutan Ocean Park',latitude:38.87291,longitude:121.67328}},
-  {time:'15:00',category:'Explore',title:'Fisherman’s Wharf',estimate:null,place:{id:'sample-fishermans-wharf',name:'Fisherman’s Wharf',latitude:38.87535,longitude:121.67928}},
+  {time:'10:00',category:'Culture',title:'Melbourne Museum',estimate:null,place:{id:'sample-museum',name:'Melbourne Museum',latitude:-37.8033,longitude:144.9717}},
+  {time:'14:00',category:'Nature',title:'Melbourne Zoo',estimate:null,place:{id:'sample-zoo',name:'Melbourne Zoo',latitude:-37.7844,longitude:144.9515}},
  ]},
 ]};
 
@@ -109,7 +108,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const lifecycle=useTripLifecycle(id,!preview),archived=lifecycle.life?.stage==='finished';
  const {trip,setTrip,storageReadError}=useTrip();
  const [plans,setPlans]=useState<SavedItinerary[]>(()=>preview?[{
-  ...validateEditableItinerary({...demo,name:'Three days in Dalian',startDate:localDate(),accommodation:'Central Dalian (sample)',transport:'Walking and public transport (sample)'}),id:'preview',
+  ...validateEditableItinerary({...demo,name:'Melbourne trip example',startDate:localDate(),accommodation:'Central Melbourne (sample)',transport:'Walking and public transport (sample)'}),id:'preview',
  }]:readItineraries());
  const exploreDayKey='wander.trip.explore-day.v1.'+id;
  const requestedDate=new URLSearchParams(location.search).get('date');
@@ -348,9 +347,9 @@ function ItineraryWorkspace({id}: {id: string}){
   </div>}
   <header className="ww-heading ww-trip-detail-head"><div>
    <span className="ww-kicker">{preview?'SAMPLE ITINERARY':'PLANNED ITINERARY'}</span>
-   <h1 className={preview?'ww-trip-sample-title':undefined}>{preview?'Dalian, China':'Trip plan'}</h1>
-   {plan.departureCity&&<p><strong>From:</strong> {plan.departureCity}</p>}
-   {!preview&&<p><strong>Destination:</strong> {mapCity?.name||plan.destination}</p>}
+   <h1 className={preview?'ww-trip-sample-title':undefined}>{preview?demo.destination:'Trip plan'}</h1>
+   {plan.departureCity&&<p><strong>From:</strong> {tripCityLabel(plan.departureCity)||plan.departureCity}</p>}
+   {!preview&&<p><strong>Destination:</strong> {(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}</p>}
    <p>{preview?'Sample data only. Edits are not saved. Times and costs are examples.':plan.name+' · '+plan.days.length+(plan.days.length===1?' day':' days')+(travelerCount>1?' · '+travelerCount+' travelers':'')}</p>
    {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
    {!preview&&plans.length>1&&<label className="ww-mobile-trip-switch">Switch trip <select value={id} onChange={event=>navigate('/trip/pip/'+encodeURIComponent(event.target.value))}>

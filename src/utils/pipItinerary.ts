@@ -259,5 +259,5 @@ export function buildStarterItinerary({destination,departureCity,startDate,days,
  if(!validDate(startDate))throw Error('Choose a valid start date.');
  if(!Number.isInteger(days)||days<1||days>MAX_TRIP_DAYS)throw Error('Choose 1 to '+MAX_TRIP_DAYS+' days.');
  assertSmallTripParty(travelerCount);
- return validateEditableItinerary({source:'manual',destination:formatTripCity(destination),departureCity:typeof departureCity==='string'?formatTripCity(departureCity):undefined,startDate,currency,budget,travelerCount,budgetIntent,days:Array.from({length:days},()=>({items:[]}))});
+ return validateEditableItinerary({source:'manual',destination:formatTripCity(destination),name:formatTripCity(destination).split(',')[0]+' adventure',departureCity:typeof departureCity==='string'?formatTripCity(departureCity):undefined,startDate,currency,budget,travelerCount,budgetIntent,days:Array.from({length:days},()=>({items:[]}))});
 }

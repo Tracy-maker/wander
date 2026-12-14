@@ -53,7 +53,7 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await budgets.getByText('Budget saved: JPY 5,000.',{exact:true}).waitFor();
  const log=page.getByRole('form',{name:'Log an expense',exact:true});
  await log.getByLabel('Expense currency',{exact:true}).selectOption('JPY');
- await log.getByLabel('Expense itinerary',{exact:true}).selectOption({label:'Tokyo adventure · Tokyo'});
+ await log.getByLabel('Expense itinerary',{exact:true}).selectOption({label:'Tokyo adventure · Tokyo, Japan'});
  await log.getByLabel('Expense category',{exact:true}).selectOption('Tickets');
  await log.getByLabel('Expense type',{exact:true}).selectOption('Park admission');
  await log.getByLabel('Expense amount',{exact:true}).fill('150');

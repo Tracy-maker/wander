@@ -3,6 +3,7 @@ import {Link} from 'react-router-dom';
 import {FiArrowUpRight} from 'react-icons/fi';
 import PipMascot from './TravelBuddy/PipMascot';
 import {tripDate} from '../../utils/pipItinerary.mjs';
+import {tripCityLabel} from '../../utils/itineraryDestination';
 import {fetchGlobalPlaces} from '../../utils/discovery.mjs';
 import {fillSnapshot,fillTripDraft,paces,tripCandidates} from '../../utils/pipFillTrip';
 import type {TripDraftDay,TripPace,TripSlot} from '../../utils/pipFillTrip';
@@ -16,6 +17,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
  onApply:(snapshot:string,slots:TripSlot[])=>boolean;autoOpen?:boolean;onClose?:()=>void;
 }){
  const titleId=useId();
+ const displayCity=tripCityLabel(city.name,city.country)||city.name;
  const [pace,setPace]=useState<TripPace>('balanced'),[night,setNight]=useState(false),[fromHere,setFromHere]=useState(false);
  const [draft,setDraft]=useState<Draft|null>(null),[omitted,setOmitted]=useState<Set<string>>(new Set());
  const [loading,setLoading]=useState(false),[applyError,setApplyError]=useState(false),[draftError,setDraftError]=useState('');
@@ -57,10 +59,10 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
  }
  return <div className="ww-pip-fill">
   <div className="ww-pip-fill-copy"><PipMascot/><div><strong>Plan this trip with Pip</strong>
-  <p>Get a day-by-day draft for {city.name}. Your existing stops stay put.</p></div></div>
+  <p>Get a day-by-day draft for {displayCity}. Your existing stops stay put.</p></div></div>
   <button type="button" className="ww-pip-fill-primary" aria-haspopup="dialog" onClick={()=>panel.current?.showModal()}>Draft with Pip</button>
   <dialog ref={panel} className="ww-pip-fill-dialog" aria-labelledby={titleId} onClose={close}>
-   <header className="ww-pip-fill-head"><div><p className="ww-kicker">MY TRIP · {city.name}</p>
+   <header className="ww-pip-fill-head"><div><p className="ww-kicker">MY TRIP · {displayCity}</p>
    <h2 id={titleId}>Plan the open time</h2></div>
    <button type="button" className="ww-secondary" aria-label="Close Pip draft" onClick={()=>panel.current?.close()}>Close</button></header>
    <div className="ww-pip-fill-body">
@@ -74,7 +76,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
     </fieldset>
     {!hasUpcoming&&<p role="status">All dates in this trip are in the past. You can still edit the plan yourself, or change the start date in Plan settings before asking Pip for a draft.</p>}
     {draftError&&<p role="alert" tabIndex={-1} ref={el=>{heading.current=el;}}>{draftError}</p>}
-    {loading&&<p role="status">Looking for places around {city.name}…</p>}
+    {loading&&<p role="status">Looking for places around {displayCity}…</p>}
     {draft&&<>
      <h3 tabIndex={-1} ref={el=>{heading.current=el;}}>Review your draft</h3>
      <p>Uncheck anything you don’t want. Times are suggestions; check opening hours and prices before you go. The draft doesn’t book anything or estimate your total.</p>

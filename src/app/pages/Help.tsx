@@ -208,7 +208,7 @@ export default function Help(){
   </div></header>
   <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
    <h2 id="ww-first-trip-guide-title">How it works</h2>
-   <div className="ww-first-trip-actions"><Link to="/attractions">Start with Explore <span aria-hidden="true">→</span></Link><Link to="/trip#trip-starter">Make a trip instead</Link><Link to="/trip/pip/preview">Open the Dalian example</Link></div>
+   <div className="ww-first-trip-actions"><Link to="/attractions">Start with Explore <span aria-hidden="true">→</span></Link><Link to="/trip#trip-starter">Make a trip instead</Link><Link to="/trip/pip/preview">Open the Melbourne example</Link></div>
    <ol>
     <li><span aria-hidden="true">01</span><div><h3>Save places</h3><p>In Explore, choose Save to keep a place for later, or Add to trip to put it on a day.</p></div></li>
     <li><span aria-hidden="true">02</span><div><h3>Plan each day</h3><p>Start with a city and a date. Add your own stops or ask Pip for suggestions.</p></div></li>

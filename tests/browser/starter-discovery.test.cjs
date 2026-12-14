@@ -62,7 +62,7 @@ test('no favorites: discover pinned and attributed attractions only, then save o
  await page.waitForURL('**/trip/pip/*');
  await page.getByRole('region',{name:'Itinerary',exact:true}).getByRole('button',{name:'Add stop',exact:true}).waitFor();
  const persisted=await page.evaluate(k=>JSON.parse(localStorage.getItem(k))[0],key);
- assert.equal(persisted.destination,'Kyoto');
+ assert.equal(persisted.destination,'Kyoto, Japan');
  assert.deepEqual(persisted.days.map(day=>day.items.map(item=>item.place)),[[],[
   {id:'attraction:one',name:'Test Kyoto garden',latitude:35.01,longitude:135.77}
  ]]);
@@ -93,7 +93,7 @@ test('changing destination discards a late result; a provider outage does not bl
  await review(form);
  const preview=page.getByRole('region',{name:'Review your trip',exact:true});
  await preview.getByText(/Day 1 .*Open day/).waitFor();
- await preview.getByText('Kyoto · 2 days').waitFor();
+ await preview.getByText('Kyoto, Japan · 2 days').waitFor();
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
  await preview.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await page.waitForURL('**/trip/pip/*');

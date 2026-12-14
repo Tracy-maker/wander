@@ -3,7 +3,7 @@ import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,formatTripCity,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';
-import {destinationCountry,destinationSavedPlaces,exactDestinationCity} from '../../utils/itineraryDestination';
+import {destinationCountry,destinationSavedPlaces,exactDestinationCity,tripCityFormatHint,tripCityLabel} from '../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
 
 import {CURRENCIES,amountError,canPlan,eventDatesLabel} from '../../utils/tripPlan.mjs';
@@ -57,7 +57,7 @@ export default function StarterTrip({currency}: {currency: string}){
   const finish=(city?:EventCity|null)=>{
    if(!active())return;
    departureRequest.current=null;
-   if(city?.name){setDepartureCity(formatTripCity(city.name));setReview(null);setDepartureStatus('Departure city set. You can change it.');}
+   if(city?.name){setDepartureCity(tripCityLabel(city.name,city.country)||formatTripCity(city.name));setReview(null);setDepartureStatus('Departure city set. You can change it.');}
    else setDepartureStatus('Couldn’t find your city. You can enter it or leave it blank.');
   };
   requestDeviceLocation(navigator.geolocation,{enableHighAccuracy:false,timeout:6500,maximumAge:60000},position=>{
@@ -131,7 +131,7 @@ export default function StarterTrip({currency}: {currency: string}){
   }
  }
  function pickDiscoveryCity(choice:EventCity){
-  setConfirmedCity(choice);setDestination(formatTripCity(choice.name));setChosenCode('');setChosenDays({});setReview(null);setError('');
+  setConfirmedCity(choice);setDestination(tripCityLabel(choice.name,choice.country)||formatTripCity(choice.name));setChosenCode('');setChosenDays({});setReview(null);setError('');
   void discover(signal=>starterDiscoverPlaces(choice,signal),places=>({kind:'places',places}));
  }
 
@@ -161,8 +161,14 @@ export default function StarterTrip({currency}: {currency: string}){
     budget=Number(amount);
    }
    if(custom&&!pickedDays)throw Error('Choose an end date on or after the start date.');
+   const rawDestination=String(fields.get('destination')||'');
+   const fullDestination=tripCityLabel(rawDestination,city?.country||scopedSeed?.location.country);
+   if(!fullDestination)throw Error(tripCityFormatHint);
+   const rawDeparture=String(fields.get('departure-city')||'').trim();
+   const fullDeparture=tripCityLabel(rawDeparture);
+   if(rawDeparture&&!fullDeparture)throw Error('For your departure, '+tripCityFormatHint.toLowerCase());
    const blank=buildStarterItinerary({
-    destination:fields.get('destination'),departureCity:fields.get('departure-city'),startDate:fields.get('start-date'),
+    destination:fullDestination,departureCity:fullDeparture,startDate:fields.get('start-date'),
     days:pickedDays,currency:code,budget,travelerCount,budgetIntent:budgetChoice==='amount'?undefined:budgetChoice
    });
    const selected=places.filter(place=>chosenDays[place.id]);
@@ -240,10 +246,11 @@ export default function StarterTrip({currency}: {currency: string}){
   <p>{scopedSeed?'Pick your dates. Nothing is saved until you review and confirm.':scopedFavorites?'Choose which saved places to include. Pick a day yourself or choose Suggest a day, then review before saving.':'Pick a destination and dates, then review a plan in My Trip. No chat needed.'}</p>
   {scopedFavorites&&<p className="ww-small">For saved events, open the itinerary after saving and add the event to a date it’s listed for.</p>}
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
-   <label>Departure city (optional) <input name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne"/></label>
+   <label>Departure city (optional) <input name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne, Australia"/></label>
    <button type="button" className="ww-secondary" onClick={locateDeparture}>Use my current city</button>
    {departureStatus&&<p role="status" className="ww-small">{departureStatus}</p>}
-   <label>Destination <input name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{clearDiscovery();setDestination(event.target.value);setSeedDay('');setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo"/></label>
+   <label>Destination <input name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{clearDiscovery();setDestination(event.target.value);setSeedDay('');setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo, Japan"/></label>
+   <p className="ww-small">Use a city and country for each location.</p>
    <label>Start date <input name="start-date" type="date" required value={startDate} onChange={event=>{const value=event.target.value;setStartDate(value);if(custom&&endDate<value)setEndDate('');}}/></label>
    <div className="ww-trip-actions" aria-label="Quick duration choices">
     {[1,2,3,4,5,6,7].map(n=><button key={n} type="button" className="ww-secondary" aria-pressed={!custom&&days===String(n)} onClick={()=>chooseDays(n)}>{n===1?'1 day':n+' days'}</button>)}

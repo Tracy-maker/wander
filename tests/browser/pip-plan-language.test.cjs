@@ -57,8 +57,8 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
  await wizard.getByRole('button',{name:'Free / no spending planned',exact:true}).click();
  await wizard.getByRole('heading',{name:'Review your trip',exact:true}).waitFor();
- await wizard.getByText('From: New York',{exact:true}).waitFor();
- await wizard.getByText('Melbourne · 151 days',{exact:true}).waitFor();
+ await wizard.getByText('From: New York, United States',{exact:true}).waitFor();
+ await wizard.getByText('Melbourne, Australia · 151 days',{exact:true}).waitFor();
  assert.equal(await wizard.getByLabel('Budget currency').count(),0);
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')||'[]'));
  assert.equal((await read()).length,0);
@@ -67,8 +67,8 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
  const plans=await read();
  assert.equal(plans.length,1);
  assert.equal(plans[0].budget,0);
- assert.equal(plans[0].departureCity,'New York');
- assert.equal(plans[0].destination,'Melbourne');
+ assert.equal(plans[0].departureCity,'New York, United States');
+ assert.equal(plans[0].destination,'Melbourne, Australia');
  assert.equal(plans[0].days.length,151);
  assert.equal(providerCalls,0);
 });
@@ -103,7 +103,7 @@ test('Pip offers budget choices without making other preferences mandatory',asyn
  await wizard.getByLabel('Planned amount (JPY)',{exact:true}).fill('3000');
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
  await wizard.getByText('Budget: JPY 3000',{exact:true}).waitFor();
- await wizard.getByText('Tokyo · 2 days',{exact:true}).waitFor();
+ await wizard.getByText('Tokyo, Japan · 2 days',{exact:true}).waitFor();
  await wizard.getByRole('button',{name:'Cancel trip planning'}).click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
 });

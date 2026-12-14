@@ -3,6 +3,7 @@ import type {EventCity} from './eventCities.mjs';
 import {distanceKm} from './discovery.mjs';
 import {coordinate} from './mapData.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
+import {formatTripCity} from './pipItinerary.mjs';
 
 const cityRadiusKm=40;
 // Existing pins allow regional day trips, but a distant legacy pin must be rechecked.
@@ -12,7 +13,7 @@ export function isPinOutsideTripCity(city:{lat:number;lng:number}|null|undefined
 }
 const normalized=(value:unknown)=>String(value??'').normalize('NFKC').trim().toLowerCase();
 const first=(value:string)=>value.split(',')[0].trim();
-const extraCountries:Record<string,string>={'Asia/Kolkata':'IN','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Asia/Dubai':'AE','America/Sao_Paulo':'BR'};
+const extraCountries:Record<string,string>={'Asia/Kolkata':'IN','America/Toronto':'CA','America/Vancouver':'CA','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Asia/Dubai':'AE','America/Sao_Paulo':'BR'};
 const extraCities:EventCity[]=[{name:'Kuala Lumpur',country:'MY',zone:'Asia/Kuala_Lumpur',lat:3.139,lng:101.6869}];
 const cityCatalog:EventCity[]=[...EVENT_CITIES.flatMap(row=>{
  const c=normalizeEventCity(row);
@@ -32,6 +33,27 @@ export function exactDestinationCity(value:string):EventCity|null {
  if(!found.length)return null;
  const chosen=found[0];return found.every(c=>distanceKm(chosen,c)<2)?chosen:null;
 }
+const countryNames=new Intl.DisplayNames(['en'],{type:'region'});
+
+export function tripCityLabel(value:string, knownCountry?:string){
+ const text=value.trim().replace(/，/gu,',').replace(/\s+/gu,' ');
+ const parts=text.split(',').map(part=>part.trim()).filter(Boolean);
+ if(!parts.length||!/^\p{L}/u.test(parts[0])||/^(?:choose a city|current location|selected location|nearby(?: places)?|map area|coordinates|unknown|other)$/i.test(parts[0]))return '';
+ const cityOnlyCountry=countryCodeForName(parts[0]);
+ if(cityOnlyCountry&&cityOnlyCountry!=='SG')return '';
+ const known=knownCountry?countryCodeForName(knownCountry):null;
+ const supplied=parts.length>1?countryCodeForName(parts.at(-1)):null;
+ if(supplied&&known&&supplied!==known)return '';
+ const match=exactDestinationCity(text);
+ const country=supplied||known||match?.country;
+ if(!country)return '';
+ const city=formatTripCity(match?.name.split(',')[0]||parts[0]);
+ const qualifiers=parts.slice(1,supplied?-1:undefined);
+ const result=[city,...qualifiers.map(formatTripCity),countryNames.of(country)].join(', ');
+ return result.length<=100?result:'';
+}
+
+export const tripCityFormatHint='Enter a city and country, for example Melbourne, Australia.';
 export function destinationSavedPlaces(city:EventCity|null, saved:SavedPlace[]) {
  if(!city)return [];
  return saved.map(place=>({place,distance:distanceKm(city,place)}))

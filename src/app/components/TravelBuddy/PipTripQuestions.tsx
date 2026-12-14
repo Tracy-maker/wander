@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,DeviceTripLimitError,formatTripCity,localDate,MAX_TRIP_DAYS,pipTripLimitMessage,saveItinerary,tripDate,validDate,validateEditableItinerary} from '../../../utils/pipItinerary.mjs';
 import type {EditableItinerary} from '../../../utils/pipItinerary.mjs';
-import {destinationCountry,destinationSavedPlaces,exactDestinationCity} from '../../../utils/itineraryDestination';
+import {destinationCountry,destinationSavedPlaces,exactDestinationCity,tripCityFormatHint,tripCityLabel} from '../../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../../utils/tripCurrency.mjs';
 import {CURRENCIES,minorUnits} from '../../../utils/tripPlan.mjs';
 import {coordinate} from '../../../utils/mapData.mjs';
@@ -73,16 +73,17 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
  return <section className="ww-panel pip-trip-questions" aria-label="Plan a trip with Pip">
   <h3 ref={questionHeading} tabIndex={-1}>{questions[step]}</h3>
   {step==='departure'&&<>
-   <form onSubmit={e=>{e.preventDefault();if(!departureCity.trim())return;setDepartureCity(formatTripCity(departureCity));go('destination');}}>
-    <input aria-label="Departure city" maxLength={100} value={departureCity} placeholder="e.g. Melbourne" onChange={e=>setDepartureCity(e.target.value)}/><button disabled={!departureCity.trim()}>Next</button>
+   <form onSubmit={e=>{e.preventDefault();if(!departureCity.trim())return;const full=tripCityLabel(departureCity);if(!full){setError(tripCityFormatHint);return;}setDepartureCity(full);go('destination');}}>
+    <input aria-label="Departure city" maxLength={100} value={departureCity} placeholder="e.g. Melbourne, Australia" onChange={e=>setDepartureCity(e.target.value)}/><button disabled={!departureCity.trim()}>Next</button>
    </form>
    <div className="pip-quick"><button type="button" onClick={()=>{setDepartureCity('');go('destination');}}>Skip departure</button></div>
   </>}
   {step==='destination'&&<form onSubmit={e=>{e.preventDefault();if(!city.trim()){setError('Enter a town or city.');return;}
-   const destination=formatTripCity(city);
+   const destination=tripCityLabel(city);
+   if(!destination){setError(tripCityFormatHint);return;}
    if(confirmedCity.current!==destination){setCode('');setFavorite('');}
    confirmedCity.current=destination;setCity(destination);go('start');}}>
-   <input aria-label="Destination" maxLength={100} value={city} placeholder="e.g. Melbourne" onChange={e=>setCity(e.target.value)}/><button>Next</button>
+   <input aria-label="Destination" maxLength={100} value={city} placeholder="e.g. Melbourne, Australia" onChange={e=>setCity(e.target.value)}/><button>Next</button>
   </form>}
   {step==='start'&&<form onSubmit={e=>{e.preventDefault();if(!validDate(start)){setError('Choose a start date.');return;}go('days');}}>
    <input type="date" aria-label="Start date" value={start} onChange={e=>setStart(e.target.value)} required/><button>Next</button>

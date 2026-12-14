@@ -167,7 +167,7 @@ for(const width of [390,1440])test('home requests one small hero image at viewpo
 for(const width of [390,1280])test('My Trip is the main home feature and Quick Start explains the workflow at '+width,async t=>{
  const page=await openLocal(t,{width,height:900});
  await page.goto(base);
- const hero=page.locator('.ww-home-hero'),feature=page.getByRole('region',{name:'See what fits in a day.'});
+ const hero=page.locator('.ww-home-hero'),feature=page.getByRole('region',{name:'Plan your trip, day by day.'});
  assert.equal(await hero.getByRole('link').count(),2);
  assert.equal(await hero.getByText('My Trip',{exact:true}).count(),0);
  assert.equal(await hero.evaluate(el=>el.nextElementSibling?.className),'ww-home-trip');
@@ -182,7 +182,7 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  await page.getByText(/Sample data only. Edits are not saved./).waitFor();
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
  await page.goBack();
- await feature.getByRole('link',{name:'Plan your first day',exact:true}).click();
+ await feature.getByRole('link',{name:'Plan your first trip',exact:true}).click();
  await page.waitForURL('**/trip#trip-starter');
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  await page.getByRole('heading',{name:'My Trip',exact:true}).waitFor();
@@ -193,7 +193,7 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  assert.equal(await guide.getByRole('listitem').count(),3);
  const guideBox=await guide.boundingBox(),trailBox=await page.getByRole('region',{name:'The island trail',exact:true}).boundingBox();
  assert.ok(guideBox.y+guideBox.height<=trailBox.y);
- const sample=await guide.getByRole('link',{name:'Open the Dalian example',exact:true}).getAttribute('href');
+ const sample=await guide.getByRole('link',{name:'Open the Melbourne example',exact:true}).getAttribute('href');
  assert.equal(sample,'/trip/pip/preview');
  const exploreFirst=guide.getByRole('link',{name:'Start with Explore',exact:true});
  assert.equal(await guide.getByRole('link').first().textContent(),'Start with Explore →');
