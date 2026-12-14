@@ -1,4 +1,4 @@
-.ww-currency .ww-currency-shell{max-width:925px}
+.ww-currency .ww-currency-shell{max-width:1200px}
 .ww-currency .ww-heading{margin-bottom:20px}
 .ww-currency .ww-heading h1{margin:6px 0 0;font-size:clamp(1.75rem,8.7vw,3.25rem);letter-spacing:-.045em}
 .ww-currency .ww-currency-panel{padding:clamp(16px,3.6vw,30px)}
@@ -71,7 +71,7 @@
 .ww-currency-notes{margin:16px 2px 0;line-height:1.55}
 .ww-currency-notes p{margin:0 0 7px}
 .ww-currency-notes a{text-decoration:underline;color:var(--ww-teal);font-weight:650}
-@media(max-width:760px){
+@media(max-width:760px),(min-width:900px){
  .ww-currency-fields{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:9px}
  .ww-currency-fields label:first-child{grid-column:1/-1}
  .ww-currency-fields input{font-size:max(16px,1rem)}
@@ -82,4 +82,15 @@
  .ww-currency-fields .ww-currency-trigger{gap:3px;padding-inline:8px}
  .ww-currency-meta svg{display:none}
  .ww-currency-meta time{display:block}
+}
+
+.ww-currency-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.ww-currency-workspace>.ww-panel{min-width:0;margin:0;padding:clamp(16px,2.35vw,26px)}
+.ww-currency-converter-head{margin-bottom:16px}
+.ww-currency-converter-head h2{margin:4px 0 0;font-size:clamp(19px,4vw,24px);line-height:1.25}
+.ww-currency-workspace .ww-trend-head h2{margin-bottom:0}
+@media(min-width:900px){
+ .ww-currency-workspace{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:20px}
+ .ww-currency-workspace .ww-trend-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ww-currency-workspace .ww-trend-metrics div{padding:9px}
 }

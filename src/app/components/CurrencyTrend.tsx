@@ -64,6 +64,6 @@ export default function CurrencyTrend({from, to}: {from: string; to: string}) {
         <table><caption className="sr-only">{to} per 1 {from}</caption><thead><tr><th scope="col">Date</th><th scope="col">{to} per 1 {from}</th></tr></thead><tbody>{rows.map(row=><tr key={row.date}><th scope="row">{label(row.date)}</th><td>{format(row.rate)}</td></tr>)}</tbody></table>
       </details>
      </>}
-    <p className="ww-trend-source">Historical reference rates: <a href="https://frankfurter.dev/">Frankfurter</a>. Not a forecast or an exchange provider’s quote. Rates may differ from the converter above.</p>
+    <p className="ww-trend-source">Historical reference rates: <a href="https://frankfurter.dev/">Frankfurter</a>. Not a forecast or an exchange provider’s quote. Rates may differ from the converter.</p>
   </section>;
 }
