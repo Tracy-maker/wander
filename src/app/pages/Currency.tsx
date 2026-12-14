@@ -215,7 +215,8 @@ export default function Currency() {
   return <main className="ww-page ww-currency"><div className="ww-shell ww-currency-shell">
     <header className="ww-heading"><div>
       <span className="ww-kicker">TRAVEL MONEY</span>
-      <h1>Currency converter</h1>
+      <h1>Know what it’s worth.</h1>
+      <p>Convert amounts and compare recent exchange rates before you travel.</p>
     </div></header>
 
     <section className="ww-panel ww-currency-panel" aria-label="Currency conversion">
