@@ -49,8 +49,14 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  RU:[{names:['moscow','moskva','москва','莫斯科'],link:{label:'Moscow municipal venue calendar',url:'https://kdp.mos.ru/afisha'}},{names:['saint petersburg','st petersburg','st. petersburg','санкт-петербург','圣彼得堡'],link:{label:'Visit Petersburg events',url:'https://visit-petersburg.ru/en/event/'}}],
  GB:[{names:['london'],link:{label:'Visit London events',url:'https://www.visitlondon.com/things-to-do/whats-on'}}],
  DE:[{names:['berlin'],link:{label:'Visit Berlin events',url:'https://www.visitberlin.de/en/event-calendar-berlin'}}],
- JP:[{names:['osaka'],link:{label:'Osaka Info events',url:'https://osaka-info.jp/event/'}}],
- KR:[{names:['seoul'],link:{label:'Visit Seoul events',url:'https://english.visitseoul.net/events/'}}],
+ JP:[
+  {names:['tokyo'],link:{label:'Official Tokyo calendar',url:'https://www.gotokyo.org/en/calendar/index.html'}},
+  {names:['osaka'],link:{label:'Osaka Info events',url:'https://osaka-info.jp/event/'}},
+ ],
+ KR:[
+  {names:['seoul'],link:{label:'Visit Seoul events',url:'https://english.visitseoul.net/events/'}},
+  {names:['busan','pusan','부산','부산광역시','釜山'],link:{label:'City of Busan events',url:'https://www.busan.go.kr/eng/bsevents/'}},
+ ],
  HK:[{names:['hong kong'],link:{label:'Discover Hong Kong events',url:'https://www.discoverhongkong.com/eng/events.html'}}],
  TW:[{names:['taipei'],link:{label:'Taipei Travel events',url:'https://www.travel.taipei/en/event-calendar/'}}],
  CN:[
@@ -68,7 +74,11 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  MA:[{names:['marrakech','marrakesh'],link:{label:'Visit Marrakech events',summary:'Marrakech and regional calendar',url:'https://www.visitmarrakech.com/en/events'}}],
  NG:[{names:['lagos'],link:{label:'Terra Kulture events',summary:'Listings from this Lagos venue',url:'https://tickets.terrakulture.com/tickets/events/'}}],
  US:[{names:['new york','new york city'],link:{label:'New York City Parks events',summary:'Official parks events',url:'https://www.nycgovparks.org/events'}}],
- CA:[{names:['toronto'],link:{label:'City of Toronto events',url:'https://www.toronto.ca/explore-enjoy/festivals-events/'}}],
+ CA:[
+  {names:['toronto'],link:{label:'City of Toronto events',url:'https://www.toronto.ca/explore-enjoy/festivals-events/'}},
+  {names:['montréal','montreal'],link:{label:'City of Montréal events',url:'https://montreal.ca/en/events'}},
+ ],
+ BR:[{names:['são paulo','sao paulo'],link:{label:'São Paulo Tourism events resources',url:'https://prefeitura.sp.gov.br/web/turismo/home'}}],
  MX:[{names:['mexico city','ciudad de méxico','ciudad de mexico'],link:{label:'Mexico City culture calendar',url:'https://www.data.cultura.cdmx.gob.mx/'}}],
  CO:[{names:['bogotá','bogota'],link:{label:'Bogotá cultural calendar',url:'https://bogota.gov.co/que-hacer/agenda-cultural'}}],
  AR:[{names:['buenos aires'],link:{label:'Buenos Aires events',url:'https://turismo.buenosaires.gob.ar/es/eventos'}}],

@@ -7,8 +7,11 @@ type Year='2026'|'2027';
 type Profile={country:string;zones:string[];cities?:string[];scope:string;source:string|Record<Year,string>;years:Partial<Record<Year,HolidaySeed[]>>};
 const profiles:Profile[]=[
  {country:'DE',zones:['Europe/Berlin'],cities:['berlin'],scope:'Berlin, Germany',source:'https://www.berlin.de/tourismus/infos/1887651-1721039-feiertage-schulferien.html',years:{
-  '2026':[['03-08','International Women’s Day'],['10-03','German Unity Day']],
-  '2027':[['03-08','International Women’s Day'],['10-03','German Unity Day']]}},
+  '2026':[['01-01','New Year’s Day'],['03-08','International Women’s Day'],['04-03','Good Friday'],['04-06','Easter Monday'],['05-01','Labour Day'],['05-14','Ascension Day'],['05-25','Whit Monday'],['10-03','German Unity Day'],['12-25','Christmas Day'],['12-26','Second Day of Christmas']],
+  '2027':[['01-01','New Year’s Day'],['03-08','International Women’s Day'],['03-26','Good Friday'],['03-29','Easter Monday'],['05-01','Labour Day'],['05-06','Ascension Day'],['05-17','Whit Monday'],['10-03','German Unity Day'],['12-25','Christmas Day'],['12-26','Second Day of Christmas']]}},
+ {country:'IT',zones:['Europe/Rome'],scope:'Italy',source:'https://presidenza.governo.it/ufficio_cerimoniale/cerimoniale/giornate.html',years:{
+  '2026':[['01-01','New Year’s Day'],['01-06','Epiphany'],['04-06','Easter Monday'],['04-25','Liberation Day'],['05-01','Labour Day'],['06-02','Republic Day'],['08-15','Assumption Day'],['11-01','All Saints’ Day'],['12-08','Immaculate Conception'],['12-25','Christmas Day'],['12-26','Saint Stephen’s Day']],
+  '2027':[['01-01','New Year’s Day'],['01-06','Epiphany'],['03-29','Easter Monday'],['04-25','Liberation Day'],['05-01','Labour Day'],['06-02','Republic Day'],['08-15','Assumption Day'],['11-01','All Saints’ Day'],['12-08','Immaculate Conception'],['12-25','Christmas Day'],['12-26','Saint Stephen’s Day']]}},
  {country:'IT',zones:['Europe/Rome'],scope:'Italy',source:'https://www.gazzettaufficiale.it/eli/id/2025/10/10/25G00153/SG',years:{
   '2026':[['10-04','Saint Francis of Assisi']], '2027':[['10-04','Saint Francis of Assisi']]}},
  {country:'IT',zones:['Europe/Rome'],cities:['rome','roma'],scope:'Rome, Italy',source:'https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticoloDefault/originario?atto.codiceRedazionale=085U0792&atto.dataPubblicazioneGazzetta=1985-12-31&atto.tipoProvvedimento=DECRETO+DEL+PRESIDENTE+DELLA+REPUBBLICA',years:{
@@ -22,8 +25,8 @@ const profiles:Profile[]=[
   '2026':[['01-09','New Year holiday (transferred day)','observed'],['12-31','New Year holiday (transferred day)','observed']],
   '2027':[['02-22','Transferred day off','observed','The government moved the weekend rest day from 20 February to 22 February.'],['11-05','Transferred day off','observed'],['12-31','Transferred day off','observed']]}},
  {country:'ZA',zones:['Africa/Johannesburg'],scope:'South Africa',source:'https://www.gov.za/about-sa/public-holidays',years:{
-  '2026':[['08-09','National Women’s Day'],['08-10','National Women’s Day (observed)','observed'],['09-24','Heritage Day'],['12-16','Day of Reconciliation'],['12-25','Christmas Day'],['12-26','Day of Goodwill']],
-  '2027':[['03-21','Human Rights Day'],['03-22','Human Rights Day (observed)','observed'],['04-27','Freedom Day']]}},
+  '2026':[['01-01','New Year’s Day'],['03-21','Human Rights Day'],['04-03','Good Friday'],['04-06','Family Day'],['04-27','Freedom Day'],['05-01','Workers’ Day'],['06-16','Youth Day'],['08-09','National Women’s Day'],['08-10','National Women’s Day (observed)','observed'],['09-24','Heritage Day'],['12-16','Day of Reconciliation'],['12-25','Christmas Day'],['12-26','Day of Goodwill']],
+  '2027':[['01-01','New Year’s Day'],['03-21','Human Rights Day'],['03-22','Human Rights Day (observed)','observed'],['03-26','Good Friday'],['03-29','Family Day'],['04-27','Freedom Day'],['05-01','Workers’ Day'],['06-16','Youth Day'],['08-09','National Women’s Day'],['09-24','Heritage Day'],['12-16','Day of Reconciliation'],['12-25','Christmas Day'],['12-26','Day of Goodwill'],['12-27','Day of Goodwill (observed)','observed','A public holiday on Sunday also makes the following Monday a public holiday.']]}},
  {country:'EG',zones:['Africa/Cairo'],scope:'Egypt',source:'https://www.presidency.eg/en/مصر/العطلات-الرسمية',years:{
   '2026':[['01-29','January Revolution and Police Day (observed)','observed'],['07-02','June 30 Revolution (observed)','observed']]}},
  {country:'KE',zones:['Africa/Nairobi'],scope:'Kenya',source:'https://kenyalaw.org/akn/ke/act/1912/21/eng@2024-04-26',years:{
@@ -36,9 +39,13 @@ const profiles:Profile[]=[
   '2026':[['01-14','Amazigh New Year'],['10-31','Unity Day'],['11-18','Independence Day']],
   '2027':[['01-14','Amazigh New Year'],['10-31','Unity Day'],['11-18','Independence Day']]}},
  {country:'CA',zones:['America/Toronto','America/Montreal'],cities:['montreal','montréal'],scope:'Quebec, Canada',source:'https://www.cnesst.gouv.qc.ca/en/working-conditions/leave/statutory-holidays/statutory-holidays',years:{
-  '2026':[['06-24','Quebec National Holiday']], '2027':[['06-24','Quebec National Holiday']]}},
+  '2026':[['06-24','Quebec National Holiday'],['12-25','Christmas Day']], '2027':[['06-24','Quebec National Holiday'],['12-25','Christmas Day']]}},
+ {country:'CA',zones:['America/Toronto'],cities:['toronto'],scope:'Ontario, Canada',source:'https://www.ontario.ca/document/your-guide-employment-standards-act-0/public-holidays',years:{
+  '2026':[['12-25','Christmas Day'],['12-26','Boxing Day']], '2027':[['12-25','Christmas Day'],['12-26','Boxing Day']]}},
  {country:'CA',zones:['America/Toronto'],cities:['toronto'],scope:'City of Toronto offices',source:'https://www.toronto.ca/home/contact-us/statutory-holidays/',years:{
   '2026':[['08-03','Simcoe Day','limited','Listed for City of Toronto offices. Other schedules may differ.'],['12-28','Boxing Day (observed)','limited','Observed on this date by City of Toronto offices. Other schedules may differ.']]}},
+ {country:'BR',zones:['America/Sao_Paulo'],scope:'Brazil',source:'https://www.planalto.gov.br/ccivil_03/leis/2002/l10607.htm',years:{
+  '2026':[['12-25','Christmas Day']], '2027':[['12-25','Christmas Day']]}},
  {country:'BR',zones:['America/Sao_Paulo'],cities:['são paulo','sao paulo'],scope:'São Paulo city, Brazil',source:'https://legislacao.prefeitura.sp.gov.br/lei-20000-de-19-de-julho-de-2007/consolidado',years:{
   '2026':[['01-25','São Paulo Anniversary'],['06-04','Corpus Christi']], '2027':[['01-25','São Paulo Anniversary'],['05-27','Corpus Christi']]}},
  {country:'BR',zones:['America/Sao_Paulo'],cities:['são paulo','sao paulo'],scope:'São Paulo state, Brazil',source:'https://www.al.sp.gov.br/repositorio/legislacao/lei/1997/lei-9497-05.03.1997.html',years:{
@@ -56,8 +63,12 @@ const profiles:Profile[]=[
  {country:'MX',zones:['America/Mexico_City'],cities:['mexico city','ciudad de méxico','ciudad de mexico'],scope:'Mexico',source:'https://www.profedet.gob.mx/micrositio/index.php/dias-de-descanso',years:{
   '2026':[['01-01','New Year’s Day'],['02-02','Constitution Day (observed)','observed'],['03-16','Benito Juárez’s Birthday (observed)','observed'],['05-01','Labour Day'],['09-16','Independence Day'],['11-16','Revolution Day (observed)','observed'],['12-25','Christmas Day']],
   '2027':[['01-01','New Year’s Day'],['02-01','Constitution Day (observed)','observed'],['03-15','Benito Juárez’s Birthday (observed)','observed'],['05-01','Labour Day'],['09-16','Independence Day'],['11-15','Revolution Day (observed)','observed'],['12-25','Christmas Day']]}},
+ {country:'AR',zones:['America/Argentina/Buenos_Aires','America/Buenos_Aires'],scope:'Argentina',source:'https://www.argentina.gob.ar/normativa/nacional/ley-27399-281835/texto',years:{
+  '2026':[['12-25','Christmas Day']], '2027':[['12-25','Christmas Day']]}},
+ {country:'AR',zones:['America/Argentina/Buenos_Aires','America/Buenos_Aires'],scope:'Argentina',source:'https://www.boletinoficial.gob.ar/detalleAviso/primera/348022/20260928',years:{
+  '2026':[['11-09','Extraordinary national holiday']]}},
  {country:'AR',zones:['America/Argentina/Buenos_Aires','America/Buenos_Aires'],cities:['buenos aires'],scope:'Autonomous City of Buenos Aires (CABA)',source:'https://www.boletinoficial.gob.ar/detalleAviso/primera/348022/20260928',years:{
-  '2026':[['11-09','Extraordinary national holiday'],['11-10','Extraordinary CABA public holiday']]}},
+  '2026':[['11-10','Extraordinary CABA public holiday']]}},
 ];
 export function worldHolidays(city:HolidayCity,year:Year){
  const key=cityKey(city);

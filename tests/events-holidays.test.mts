@@ -76,3 +76,35 @@ test('existing Events endpoint returns holidays separately, never as event count
  assert.deepEqual(result.holidays.map(h=>[h.day,h.kind]),[['2027-04-25','public'],['2027-04-26','observed']]);
  assert.equal(result.total,0);
 });
+
+test('Berlin and Rome show their verified December holidays, without weekend substitutions',()=>{
+ const berlin=city('Berlin','Europe/Berlin','DE'),rome=city('Rome','Europe/Rome','IT'),florence=city('Florence','Europe/Rome','IT');
+ for(const year of ['2026','2027']){
+  const marks=(c:ReturnType<typeof city>)=>publicHolidays(c,year+'-12-24',year+'-12-28').map(x=>[x.day.slice(-2),x.name,x.kind]);
+  assert.deepEqual(marks(berlin),[['25','Christmas Day','public'],['26','Second Day of Christmas','public']]);
+  for(const c of [rome,florence])assert.deepEqual(marks(c),[['25','Christmas Day','public'],['26','Saint Stephen’s Day','public']]);
+ }
+ assert.equal(publicHolidays(berlin,'2027-01-01','2027-12-31').length,10);
+ assert.equal(day(rome,'2027-06-29')[0]?.scope,'Rome, Italy');
+ assert.deepEqual(day(florence,'2027-06-29'),[]);
+});
+
+test('South Africa uses the Saturday/Sunday distinction; selected Americas holiday gaps are filled with exact scope',()=>{
+ const cape=city('Cape Town','Africa/Johannesburg','ZA');
+ assert.equal(day(cape,'2026-04-03')[0]?.name,'Good Friday');
+ assert.equal(day(cape,'2027-12-25')[0]?.kind,'public');
+ assert.equal(day(cape,'2027-12-27')[0]?.kind,'observed');
+ assert.deepEqual(day(cape,'2027-04-26'),[]);
+ assert.deepEqual(day(cape,'2026-12-28'),[]);
+ const toronto=city('Toronto','America/Toronto','CA'),montreal=city('Montréal','America/Toronto','CA');
+ const brazil=city('São Paulo','America/Sao_Paulo','BR'),argentina=city('Buenos Aires','America/Argentina/Buenos_Aires','AR');
+ for(const year of ['2026','2027']){
+  for(const c of [toronto,montreal,brazil,argentina])assert.equal(day(c,year+'-12-25')[0]?.name,'Christmas Day');
+  assert.equal(day(toronto,year+'-12-26')[0]?.scope,'Ontario, Canada');
+  assert.deepEqual(day(montreal,year+'-12-26'),[]);
+  assert.deepEqual(day(brazil,year+'-12-27'),[]);
+ }
+ assert.equal(day(toronto,'2026-12-28')[0]?.kind,'limited');
+ assert.equal(day(argentina,'2026-11-09')[0]?.scope,'Argentina');
+ assert.equal(day(argentina,'2026-11-10')[0]?.scope,'Autonomous City of Buenos Aires (CABA)');
+});

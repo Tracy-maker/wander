@@ -33,3 +33,26 @@ Five independent reviews checked the same gateway by region. A city passes a cov
 | Americas | Mexico City: 5 December records, none on 14 December after retry. NYC Parks' keyless limited two-week snapshot returned 29 listings on 14 December during one unified-gateway run. The parks feed is not the entire city or month. Data passed a local query, but sampled individual links did not open reliably in the test environment and the source intermittently timed out, so it is not enabled. Montréal, Toronto and several South American samples stayed sparse; Bogotá also returned a source error. |
 
 New providers live in the same backend registry and never get their own public route. When a provider is down, other matching sources still run; the response distinguishes available but limited coverage from a temporary failure, and retains an eligible last-good snapshot. No paid provider was added. Counts are dated snapshots, not global coverage claims.
+
+## Agenda browser and live-gateway retest (14 December 2026)
+
+An independent layout reviewer switched Bangkok → Singapore → Bangkok at desktop
+and phone widths, including the 850/851px boundary. Singapore sends no Nearby
+request and uses the two-column desktop fallback. Bangkok's Nearby panel paginates
+two attractions and ignores candidate cities across the national boundary.
+
+Five additional independent reviews used Chromium interactions and separately
+sampled real providers. Australia covered all eight state/territory capitals and
+Auckland, including date-specific holidays, a real Perth listing and no false
+19 December badge. Singapore, Tokyo, Osaka, Seoul and Busan were explicit Asia
+cases. Offline city lookup and the official fallback now reach Busan; its
+connected event source did not return listings in the sampled window. Japan's
+Joino initially failed, then returned capped results on retry. Europe sampled
+London, Paris, Berlin, Rome and Russian cities with sparse connected coverage.
+Africa reproduced the four-city pilot and the remaining two-city gaps. In the
+Americas, Mexico City's 17 and 18 December listings opened from the local browser
+and were checked against their listing sources; several other cities remained
+single-source and empty. Sampled empty results are not absence of local events.
+
+These checks used a locally run Beta 7 candidate and emulated phone widths, not
+the protected Vercel preview or physical phones. No new service was enabled.

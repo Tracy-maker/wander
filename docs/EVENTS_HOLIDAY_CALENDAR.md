@@ -21,3 +21,14 @@ The eight capital cities use 2026 and 2027 jurisdiction calendars, checked again
 | Americas | Federal US dates labelled as federal, municipal and provincial examples for Toronto, Montréal and São Paulo, and selected official dates for Mexico City and Buenos Aires. Staff-only or agency-specific calendars do not imply city-wide closures. |
 
 Outside these scopes and the 2026–27 verified window, no badge is intentional; it is not proof of a normal trading day. Refresh snapshots from the official published dates and re-run tests before adding a date or region. Source URLs, scope and test fixtures are retained next to the facts; there is no runtime scrape, generic provider, key, or new service. The UK snapshot uses the Open Government Licence and the French snapshot uses Etalab Open Licence 2.0. Other compact lists record independently reviewed dates and original descriptions.
+
+## Agenda five-region follow-up (14 December 2026)
+
+A fresh regional pass found gaps even where local holidays already appeared. The
+2026–27 snapshots were expanded for Berlin, Italy and South Africa using their
+official calendars. Rome's patron day is still local; South Africa's following
+Monday is also a public holiday when the fixed date falls on Sunday. Christmas
+was added for the reviewed Ontario, Quebec, Brazil and Argentina scopes. Ontario
+Boxing Day remains distinct from Toronto municipal offices' 2026 observed date.
+Links continue to identify the relevant authority. These changes do not establish
+complete holiday coverage for every international city.

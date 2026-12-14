@@ -80,3 +80,22 @@ test('popular reviewed destinations do not need a live city search to reach Even
   assert.deepEqual(cities.map(x=>[x.name,x.country]),[[name,country]]);
  }
 });
+
+test('Busan is searchable offline without borrowing Seoul and offers its official event calendar',async()=>{
+ const {searchEventCities}=await import('../src/utils/eventCities.mjs');
+ const {linkedLocalCalendar}=await import('../src/utils/regionalEventCalendars.ts');
+ const noGeocoder=async()=>{throw new Error('No geocoder should be needed');};
+ for(const query of ['Busan','Pusan','부산','부산광역시','釜山, 韩国','Busan, South Korea']){
+  const cities=await searchEventCities(query,undefined,noGeocoder);
+  assert.deepEqual(cities.map(city=>[city.name,city.country,city.zone]),[['Busan','KR','Asia/Seoul']]);
+  assert.equal(linkedLocalCalendar(cities[0])?.url,'https://www.busan.go.kr/eng/bsevents/');
+ }
+ const [tokyo]=await searchEventCities('Tokyo, Japan',undefined,noGeocoder);
+ assert.equal(tokyo.country,'JP');
+ assert.equal(linkedLocalCalendar({...tokyo,name:'Tokyo, Japan'})?.url,'https://www.gotokyo.org/en/calendar/index.html');
+ const mistaken=await searchEventCities('Busan, Japan',undefined,async url=>{
+  assert.match(String(url),/countryCode=JP/);
+  return Response.json({results:[]});
+ });
+ assert.deepEqual(mistaken,[]);
+});
