@@ -187,16 +187,46 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 
 /* A painted island extension in the southeast, without moving the original stops. */
 .ww-coin-island-paint{position:absolute;left:63.8889%;top:42.1875%;width:36.1111%;height:57.8125%;pointer-events:none;mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%);-webkit-mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%)}
-.ww-scene-dialogue{
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-top:8px
+.ww-in-scene-conversation,.ww-face-motion{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ww-face-beat{opacity:0}
+.ww-scene-bubble{
+ position:absolute;z-index:2;transform:translateX(-50%);margin:0;max-width:25%;
+ padding:5px 8px;border:1px solid #adc7b9;border-radius:11px;background:#fffdf5;color:#21463b;
+ font-size:clamp(11px,1.1vw,14px);font-weight:650;line-height:1.23;text-wrap:balance;text-align:center;
+ box-shadow:0 2px 8px #18362f44
 }
-.ww-scene-dialogue p{
- margin:0;padding:8px 10px;min-width:0;border:1px solid #c9d9ce;border-radius:10px;
- background:#fbfcf6;color:#244940;line-height:1.35;overflow-wrap:break-word;font-size:.88rem
+.ww-speech-leader{fill:none;stroke-linecap:round}
+.ww-speech-leader-outline{stroke:#244940;stroke-width:2.2;opacity:.75}
+.ww-speech-leader-fill{stroke:#fffdf5;stroke-width:1.15}
+.ww-speech-leader-1 .ww-speech-leader-fill{stroke:#ebf4eb}
+.ww-scene-bubble-1{background:#ebf4eb}
+.ww-scene-bubble b{display:block;margin-bottom:2px;font-size:.75em;line-height:1.1}
+.ww-trail-mode{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;margin-top:5px}
+.ww-trail-mode button{
+ min-height:36px;padding:4px 9px;border:1px solid transparent;border-radius:8px;background:none;color:#244940;
+ font:inherit;font-size:.8rem;font-weight:650;cursor:pointer
 }
-.ww-scene-dialogue p:nth-child(2){background:#eaf1e7}
-.ww-scene-dialogue b{display:block;margin-bottom:2px;font-size:.76rem;line-height:1.25}
-@media(max-width:370px){.ww-scene-dialogue{grid-template-columns:1fr}}
+.ww-trail-mode button[aria-pressed=true]{background:#e6efe6;border-color:#b9cfc2}
+.ww-trail-mode button:focus-visible{outline:2px solid #b67834;outline-offset:2px}
+.ww-trail-mode .ww-trail-replay{margin-left:auto;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:600px){
+ .ww-scene-caption{left:6px;top:6px;padding:3px 6px;border-radius:6px;font-size:.71rem}
+ .ww-scene-bubble{padding:3px 5px;border-radius:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .ww-scene-bubble{animation:ww-talk-in .22s ease-out .18s both}
+ .ww-scene-bubble-1{animation-delay:1.2s}
+ .ww-speech-leader{animation:ww-leader-in .22s ease-out .18s both}
+ .ww-speech-leader-1{animation-delay:1.2s}
+ .ww-face-beat-0 image{animation:ww-speaking-nod .64s ease-in-out .22s 1}
+ .ww-face-beat-1 image{animation:ww-speaking-nod .64s ease-in-out 1.24s 1}
+ .ww-face-beat-0{animation:ww-face-local .7s ease-out .17s 1}
+ .ww-face-beat-1{animation:ww-face-local .7s ease-out 1.18s 1}
+}
+@keyframes ww-talk-in{from{opacity:0;transform:translate(-50%,3px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes ww-leader-in{from{opacity:0}to{opacity:1}}
+@keyframes ww-face-local{0%,100%{opacity:0}24%,78%{opacity:.72}}
+@keyframes ww-speaking-nod{0%,100%{transform:translateY(0)}32%{transform:translate(.45px,-1.1px)}66%{transform:translate(-.35px,.6px)}}
 .ww-scene-single{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ww-quick-start .ww-coin-cove{position:absolute;z-index:1;left:86.5%;top:80.4%;transform:translate(-50%,-50%);width:44px;height:44px;display:block;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#324a43;touch-action:manipulation;cursor:pointer}
 .ww-quick-start .ww-coin-cove span{position:absolute;right:85%;top:12%;padding:5px 8px;background:#fff6de;border:1px solid #9a8b63;border-radius:7px;box-shadow:0 2px 7px #30474040;font-size:12px;font-weight:750;white-space:nowrap;opacity:0;pointer-events:none}

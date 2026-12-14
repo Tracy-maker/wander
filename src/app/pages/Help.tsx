@@ -44,28 +44,68 @@ const stations=[
  {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Pick the currency you have and the one you need.','Check the estimate before exchanging money.']}
 ];
 
-const sceneArt=[
- {src:'/guide/coast-weather-conversation.webp',alt:'The traveller and a walker pause by the coastal shelter, with birds tucked out of the rain.',speaker:'Weather technician',ask:'The forecast says rain later.',reply:'I’ll bring a rain jacket.'},
- {src:'/guide/coast-explore-conversation.webp',alt:'The traveller stops to talk with a café worker on a lively coastal street.',speaker:'Café worker',ask:'Looking for a café, Rita?',reply:'Yes, I’ll see what’s nearby on Explore.'},
- {src:'/guide/coast-events-conversation.webp',alt:'The traveller and another visitor chat beside the night market and music stage.',speaker:'Market visitor',ask:'The night market’s on this weekend.',reply:'I’ll check the calendar for times.'},
- {src:'/guide/coast-trip-conversation.webp',alt:'Two travellers stop to compare their plans beside the harbour map board.',speaker:'Fellow traveller',ask:'When are you visiting the lookout?',reply:'I’ve put it on Day 2 in My Trip.'},
- {src:'/guide/coast-currency-conversation.webp',alt:'The traveller asks an exchange clerk about rates by the ferry plaza.',speaker:'Exchange clerk',ask:'Changing money for your trip?',reply:'I’ll compare rates and fees first.'},
+type SceneLine={speaker:string;text:string;x:number;y:number;face:[number,number]};
+type StoryScene={src:string;alt:string;lines:[SceneLine,SceneLine]};
+const sceneArt:StoryScene[]=[
+ {src:'/guide/coast-weather-traveler.webp',alt:'The traveler and a weather technician stop by the coastal shelter, with birds tucked out of the rain.',lines:[
+  {speaker:'Weather technician',text:'Rain later, says the forecast.',x:79,y:17,face:[690,275]},
+  {speaker:'Traveler',text:'I’ll pack a rain jacket.',x:51,y:22,face:[592,281]},
+ ]},
+ {src:'/guide/coast-explore-traveler.webp',alt:'The traveler stops to talk with a café worker on a lively coastal street.',lines:[
+  {speaker:'Café worker',text:'Looking for a café?',x:20,y:25,face:[221,213]},
+  {speaker:'Traveler',text:'Yes. I’ll check Explore.',x:46,y:20,face:[293,229]},
+ ]},
+ {src:'/guide/coast-events-traveler.webp',alt:'The traveler and another visitor chat beside the night market and music stage.',lines:[
+  {speaker:'Market visitor',text:'Night market this weekend.',x:75,y:23,face:[629,276]},
+  {speaker:'Traveler',text:'I’ll check when it starts.',x:45,y:28,face:[546,299]},
+ ]},
+ {src:'/guide/coast-trip-traveler.webp',alt:'Two travelers stop to compare their plans beside the harbour map board.',lines:[
+  {speaker:'Fellow traveler',text:'When’s the lookout?',x:84,y:18,face:[806,257]},
+  {speaker:'Traveler',text:'Day 2, in My Trip.',x:57,y:21,face:[721,265]},
+ ]},
+ {src:'/guide/coast-currency-traveler.webp',alt:'The traveler asks an exchange clerk about rates by the ferry plaza.',lines:[
+  {speaker:'Exchange clerk',text:'Exchanging money?',x:84,y:16,face:[771,245]},
+  {speaker:'Traveler',text:'I’ll compare rates and fees.',x:56,y:20,face:[708,269]},
+ ]},
 ];
-function JourneyScene({stop,label}: {stop: number; label: string}){
+function SceneConversation({art}:{art:StoryScene}){
+ const id=React.useId().replaceAll(':','');
+ return <div className="ww-in-scene-conversation" role="group" aria-label="Scene conversation">
+  <svg className="ww-face-motion" aria-hidden="true" focusable="false" viewBox="0 0 960 640" preserveAspectRatio="xMidYMid slice">
+   <defs>
+    <radialGradient id={id+'fade'}><stop offset="45%" stopColor="white"/><stop offset="100%" stopColor="black"/></radialGradient>
+    {art.lines.map(({face},index)=><mask key={index} id={id+index} maskUnits="userSpaceOnUse" x={face[0]-20} y={face[1]-24} width="40" height="48">
+     <ellipse cx={face[0]} cy={face[1]} rx="20" ry="24" fill={'url(#'+id+'fade)'}/>
+    </mask>)}
+   </defs>
+   {art.lines.map((line,index)=><g className={'ww-face-beat ww-face-beat-'+index} mask={'url(#'+id+index+')'} key={line.speaker}>
+    <image href={art.src} width="960" height="640"/>
+   </g>)}
+   {art.lines.map(({x,y,face,speaker},index)=>{
+    const boxX=x*9.6,boxY=y*6.4,dx=face[0]-boxX;
+    const anchor=boxX+Math.max(-62,Math.min(62,dx*.55)),targetY=face[1]-18;
+    const path='M '+anchor+' '+(boxY+14)+' Q '+anchor+' '+(targetY-9)+' '+face[0]+' '+targetY;
+    return <g className={'ww-speech-leader ww-speech-leader-'+index} key={speaker}>
+     <path d={path} className="ww-speech-leader-outline" vectorEffect="non-scaling-stroke"/>
+     <path d={path} className="ww-speech-leader-fill" vectorEffect="non-scaling-stroke"/>
+    </g>;
+   })}
+  </svg>
+  {art.lines.map((line,index)=><p key={line.speaker} className={'ww-scene-bubble ww-scene-bubble-'+index} style={{left:line.x+'%',top:line.y+'%'} as CSSProperties}>
+   {index===0?<span className="sr-only">{line.speaker}: </span>:<b>{line.speaker}</b>}
+   <span>{line.text}</span>
+  </p>)}
+ </div>;
+}
+function JourneyScene({stop,label,landed,replay}: {stop: number; label: string;landed:boolean;replay:number}){
  const art=sceneArt[stop];
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
   <div className="ww-scene-field" data-scene={stop+1}>
    <img className="ww-scene-single" src={art.src} width={960} height={640} alt={art.alt} decoding="async"/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
+   {landed&&<SceneConversation key={replay} art={art}/>}
   </div>
  </figure>;
-}
-function SceneDialogue({stop}: {stop: number}){
- const {speaker,ask,reply}=sceneArt[stop];
- return <section className="ww-scene-dialogue" aria-label="Scene conversation" aria-live="polite">
-  <p><b>{speaker}</b><span>{ask}</span></p>
-  <p><b>Traveller</b><span>{reply}</span></p>
- </section>;
 }
 
 const WALK_MS=3200, REVEAL_MS=780, FOLD_MS=660;
@@ -97,9 +137,9 @@ function WalkingTraveler({back}: {back: boolean}){
    <clipPath id="ww-hiker-front"><path d="M391 821L567 810 612 871 657 968 705 1111 775 1230 833 1314 975 1332 982 1536H624L590 1403 539 1305 473 1144 423 1014 373 895Z"/></clipPath>
   </defs>
   <g className="ww-hiker-bob">
-   <g className="ww-hiker-boot ww-hiker-boot-rear" clipPath="url(#ww-hiker-rear)"><image href="/guide/traveler.png" width="1024" height="1536"/></g>
-   <g className="ww-hiker-boot ww-hiker-boot-front" clipPath="url(#ww-hiker-front)"><image href="/guide/traveler.png" width="1024" height="1536"/></g>
-   <image href="/guide/traveler.png" width="1024" height="1536" clipPath="url(#ww-hiker-torso)"/>
+   <g className="ww-hiker-boot ww-hiker-boot-rear" clipPath="url(#ww-hiker-rear)"><image href="/guide/traveler-no-hat.webp" width="1024" height="1536"/></g>
+   <g className="ww-hiker-boot ww-hiker-boot-front" clipPath="url(#ww-hiker-front)"><image href="/guide/traveler-no-hat.webp" width="1024" height="1536"/></g>
+   <image href="/guide/traveler-no-hat.webp" width="1024" height="1536" clipPath="url(#ww-hiker-torso)"/>
   </g>
  </svg>;
 }
@@ -141,7 +181,7 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   </svg>
   <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={({'--from-x':from.x+'%','--from-y':from.y+'%'} as CSSProperties)}>
    <div className="ww-hiker-shadow"/>
-   {moving?<WalkingTraveler back={stage.to<stage.at}/>:<img src="/guide/traveler.png" alt="" draggable={false}/>}
+   {moving?<WalkingTraveler back={stage.to<stage.at}/>:<img src="/guide/traveler-no-hat.webp" alt="" draggable={false}/>}
   </div>
   {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Open the Currency stop" onClick={onCurrency}>
    <span aria-hidden="true">Currency</span>
@@ -166,7 +206,8 @@ export default function Help(){
    else setLocationStatus('City not found. You can search for your city in Weather.');
   },()=>setLocationStatus('Location unavailable. You can search for your city in Weather.'),{maximumAge:60000,timeout:8000});
  };
- const [stage,setStage]=useState<TrailStage>({at:-1,to:null,phase:'dock'}),[guided,setGuided]=useState(false);
+ const [stage,setStage]=useState<TrailStage>({at:-1,to:null,phase:'dock'}),[guided,setGuided]=useState(true);
+ const [sceneReplay,setSceneReplay]=useState(0);
  const stop=stage.at;
  const moving=stage.phase!=='landed'&&stage.phase!=='dock';
  const station=stations[stop],stationGuide=station&&guides.find(g=>g.id===station.tool);
@@ -182,7 +223,6 @@ export default function Help(){
  function goTo(index: number,animate=false){
   if(index<0||index>=stations.length||(landed&&index===stop)||(animate&&moving))return;
   setExpanded(false);
-  setGuided(animate);
   if(animate)setStage({at:stop,to:index,phase:landed?'folding':'walking'});
   else arrive(index);
  }
@@ -214,18 +254,22 @@ export default function Help(){
   <section className="ww-journey" aria-label="The island trail">
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
-     <TrailOverview stage={stage} visited={visited} onCurrency={()=>goTo(4)}/>
-     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label}/></div>}
+     <TrailOverview stage={stage} visited={visited} onCurrency={()=>goTo(4,guided)}/>
+     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label} landed={landed} replay={sceneReplay}/></div>}
     </div>
-    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
-    {landed&&<SceneDialogue stop={stop}/>}
+    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i,guided&&!moving)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
+    <div className="ww-trail-mode" aria-label="Trail playback">
+     <button type="button" aria-pressed={guided} onClick={()=>setGuided(true)}>Walk between stops</button>
+     <button type="button" aria-pressed={!guided} onClick={()=>setGuided(false)}>Jump to stops</button>
+     {landed&&<button type="button" className="ww-trail-replay" onClick={()=>setSceneReplay(n=>n+1)}>Replay conversation</button>}
+    </div>
    </div>
    <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
     {stage.phase==='dock'&&<div className="ww-dock-entry">
      <p className="ww-story-eyebrow">The island trail</p>
      <h2>Start at the dock</h2>
-     <p className="ww-story-intro">Pick any stop to open it right away, or start the trail for a short animated tour.</p>
-     <button className="ww-secondary" type="button" onClick={()=>goTo(0,true)}>Start the trail</button>
+     <p className="ww-story-intro">Start the walk at the dock or pick an island. Use Jump to stops if you’d rather go straight there.</p>
+     <button className="ww-secondary" type="button" onClick={()=>{setGuided(true);goTo(0,true);}}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
