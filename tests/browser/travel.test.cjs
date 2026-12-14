@@ -61,7 +61,7 @@ test('BR-10 Travel City events remain unchanged and nearby cities display attrac
  await page.getByRole('button',{name:'Find city'}).click();
  await page.getByRole('button',{name:'Set travel city'}).click();
  const primary=page.getByRole('region',{name:'Travel city monthly events calendar'});
- await primary.getByRole('heading',{name:/^Tokyo ·/}).waitFor();
+ await primary.getByRole('heading',{name:/^Tokyo, Japan ·/}).waitFor();
  const nearby=primary.getByRole('complementary',{name:'NEARBY CITY attractions'});
  await nearby.getByRole('heading',{name:'Nearby City',exact:true}).waitFor();
  const city=nearby.getByRole('combobox',{name:'Nearby city'});
@@ -262,7 +262,7 @@ test('the single calendar switches days and months without a second date picker'
  await region.getByRole('heading',{name:'First day gig 3',exact:true}).waitFor();
  await region.getByRole('button',{name:/ · 1 listed events/}).click();
  await region.getByRole('heading',{name:'Later arts festival'}).waitFor();
- const heading=region.getByRole('heading',{name:/^Melbourne ·/});const original=await heading.textContent();
+ const heading=region.getByRole('heading',{name:/^Melbourne, Australia ·/});const original=await heading.textContent();
  const monthControl=region.getByLabel('Event month',{exact:true});const oldMonth=await monthControl.inputValue();
  const next=new Date(oldMonth+'-01T12:00:00Z');next.setUTCMonth(next.getUTCMonth()+1);
  await monthControl.fill(next.toISOString().slice(0,7));
@@ -279,9 +279,9 @@ test('the single calendar switches days and months without a second date picker'
 test('calendar keeps a busy day compact, paginates and resets on date change',async()=>{for(const width of [320,390,1024,1280])await withPage(async page=>{
  await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:30},(_,i)=>({id:'day-'+i,title:'Daily gig '+i,start:from,end:from,category:'Live music',cost:i%2?'free':'paid',price:i%2?'':'AUD 10.95',venue:'Northcote Social Club',address:'301 High Street, Northcote VIC 3070, Melbourne, Australia',venueWebsite:'https://example.com/venue',caution:'Confirm the start time with the organiser.',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'last',title:'Last day festival',start:to,end:to,cost:'free',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Live Music Locator','Headliner'],partial:false}});});
  await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});
- const pickerPanel=cal.locator('.ww-month-picker'),monthHeading=cal.getByRole('heading',{name:/^Melbourne ·/});
+ const pickerPanel=cal.locator('.ww-month-picker'),monthHeading=cal.getByRole('heading',{name:/^Melbourne, Australia ·/});
  const before=await pickerPanel.boundingBox(),monthTop=await monthHeading.boundingBox();
- assert.equal(await pickerPanel.getByRole('heading',{name:/^Melbourne ·/}).count(),0,'month title is outside the bordered calendar');
+ assert.equal(await pickerPanel.getByRole('heading',{name:/^Melbourne, Australia ·/}).count(),0,'month title is outside the bordered calendar');
  assert.ok(before&&monthTop&&before.y-(monthTop.y+monthTop.height)>=17,'heading has more space before the calendar');
  const rowGap=await pickerPanel.locator('.ww-month-grid').evaluate(el=>parseFloat(getComputedStyle(el).rowGap));
  assert.ok(rowGap>=(width>850?12:10),'week rows have more breathing room');
@@ -347,7 +347,7 @@ test('monthly calendar ignores legacy favorite city and retains travel city and 
  await travel('Tokyo');assert.equal(await cal.getByText('Melbourne calendar event',{exact:true}).count(),0);assert.ok(requested.some(r=>r.city==='Tokyo'&&r.zone==='Asia/Tokyo'&&r.from.endsWith('-01')));await cal.getByRole('link',{name:'Official Tokyo calendar'}).waitFor();await cal.getByRole('button',{name:'Save Tokyo calendar event'}).click();await cal.getByRole('button',{name:'Unsave Tokyo calendar event'}).waitFor();
  assert.equal(await page.getByText('Your favorite city',{exact:true}).count(),0);
  await page.waitForFunction(()=>{const prefs=JSON.parse(localStorage.getItem('wanderwhiz.event.destination.v1')||'null');return prefs?.primary?.name==='Tokyo'&&prefs?.favorite?.name==='Dalian';});
- await page.reload();await cal.getByRole('heading',{name:/^Tokyo ·/}).waitFor();await cal.getByText('Tokyo calendar event',{exact:true}).waitFor();await cal.getByRole('button',{name:'Unsave Tokyo calendar event'}).waitFor();
+ await page.reload();await cal.getByRole('heading',{name:/^Tokyo, Japan ·/}).waitFor();await cal.getByText('Tokyo calendar event',{exact:true}).waitFor();await cal.getByRole('button',{name:'Unsave Tokyo calendar event'}).waitFor();
  },{denied:true}));
 
 test('Weather defaults to allowed location and lets the traveller pick another destination',async()=>withPage(async page=>{

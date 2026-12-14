@@ -44,7 +44,7 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  await set.waitFor();assert.equal(await set.count(),1);
  assert.equal(await page.getByRole('button',{name:'Add favorite city'}).count(),0);
  await set.click();
- await page.getByRole('heading',{name:'Singapore · December 2026'}).waitFor();
+ await page.getByRole('heading',{name:'Singapore, Singapore · December 2026'}).waitFor();
  await agenda.getByText('No verified listings for today.').waitFor();
  assert.match(await agenda.getByRole('link',{name:/Visit Singapore events/}).getAttribute('href'),/visitsingapore\.com/);
  assert.equal(await agenda.getByRole('link',{name:/Catch.sg/}).getAttribute('href'),'https://www.catch.sg/');
@@ -58,7 +58,7 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
 
  assert.equal(await page.getByLabel('Nearby city',{exact:true}).count(),0);
  await page.reload();
- await page.getByRole('heading',{name:'Singapore · December 2026'}).waitFor();
+ await page.getByRole('heading',{name:'Singapore, Singapore · December 2026'}).waitFor();
  assert.equal(await page.getByLabel('Nearby city',{exact:true}).count(),0);
  assert.equal(guideCalls.some(call=>call.mode==='nearby'),false);
  assert.equal(await page.getByText('Your favorite city',{exact:true}).count(),0);
@@ -68,7 +68,7 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  assert.ok(layout.findIndex(text=>text.includes('No verified listings'))<layout.findIndex(text=>text.includes('Other things to do')));
  assert.equal(await agenda.getByRole('heading',{name:'Next listed dates'}).count(),0);
  assert.equal(await sights.getByRole('listitem').count(),3);
- assert.ok(await sights.locator('ul').evaluate(el=>parseFloat(getComputedStyle(el).rowGap)>=9));
+ assert.ok(await sights.locator('ul').evaluate(el=>parseFloat(getComputedStyle(el).rowGap)>=12));
  assert.equal(await sights.locator('img').count(),0);
  assert.equal(await sights.getByText('Unrelated city sight').count(),0);
  const pages=sights.getByRole('navigation',{name:'Attraction pages'});
@@ -390,4 +390,28 @@ for(const width of [320,390,1280])test('Bangkok and Auckland show three aligned 
  await page.reload();
  await calendar.getByRole('heading',{name:'Auckland, New Zealand · December 2026',exact:true}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+test('Agenda identifies Dalian as being in China on mobile and desktop',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ for(const width of [390,1280]){
+  const page=await browser.newPage({viewport:{width,height:830},timezoneId:'Asia/Shanghai'});
+  await page.clock.setFixedTime(new Date('2026-12-15T03:00:00Z'));
+  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(_ok,err){err({code:1});}}}));
+  await page.route('**/*',route=>{
+   const u=new URL(route.request().url());
+   if(u.origin!==new URL(base).origin)return route.abort();
+   if(u.pathname==='/api/events')return route.fulfill({json:{events:[],sources:['Ticket Fairy']}});
+   if(u.pathname==='/api/city-guide')return route.fulfill({json:{cities:[],places:[]}});
+   if(u.pathname==='/api/discover')return route.fulfill({json:{places:[]}});
+   return route.continue();
+  });
+  await page.goto(base+'/events');
+  await page.getByLabel('Find event city').fill('Dalian');
+  await page.getByRole('button',{name:'Find city',exact:true}).click();
+  await page.getByRole('button',{name:'Set travel city',exact:true}).click();
+  await page.getByRole('heading',{name:'Dalian, China · December 2026',exact:true}).waitFor({timeout:8000});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.close();
+ }
 });

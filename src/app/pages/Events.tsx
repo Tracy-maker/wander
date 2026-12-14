@@ -8,7 +8,7 @@ import {distanceKm} from '../../utils/discovery.mjs';
 import {publicExploreDestination,publicExploreLink} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React,{useCallback,useEffect,useId,useLayoutEffect,useMemo,useState,useRef} from 'react';
-import {EVENT_STORAGE,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions,nearbyGuideAllowed} from '../../utils/eventCities.mjs';
+import {EVENT_STORAGE,countryCodeForName,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions,nearbyGuideAllowed} from '../../utils/eventCities.mjs';
 import {FiInfo,FiMapPin,FiGlobe,FiChevronLeft,FiChevronRight} from 'react-icons/fi';
 import {SavePlace} from '../components/TripContext';
 import {NearbyCityGuide} from '../components/CityAttractionGuide';
@@ -21,6 +21,7 @@ import {agendaEventCredits,linkedLocalCalendar,singaporeAgendaSources,kualaLumpu
 import type {AgendaLink} from '../../utils/regionalEventCalendars';
 import type { FormEvent, Ref } from 'react';
 import type { EventCity, EventFeed, EventListing, GuidePlace } from '../../utils/eventCities.mjs';
+const countryNames=new Intl.DisplayNames(['en'],{type:'region',fallback:'none'});
 const chooseLocation='Search for a city or use your current location.';
 type CalendarFeed=EventFeed & {range:string;loading:boolean;error:boolean;refreshing?:boolean;retryFailed?:boolean};
 const isSingaporeCity=(city: EventCity | null)=>city?.country==='SG'&&city.zone==='Asia/Singapore';
@@ -176,7 +177,10 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const links=singapore?singaporeAgendaSources:kualaLumpur?kualaLumpurAgendaSources:localCalendar?[localCalendar]:[guide];
  const dayCountLabel=(count:number)=>state.loading?'listings loading':state.error?'listings unavailable':incomplete&&!count?'coverage incomplete':count+(incomplete?' known':' listed')+' events';
  const format=(day: string,options: Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat('en-AU',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
- const calendarCity=city.country==='NZ'&&/^auckland$/i.test(city.name.trim())?'Auckland, New Zealand':city.name;
+ const countryName=city.country?countryNames.of(city.country):undefined;
+ const nameParts=city.name.split(/[,，]/u).map(part=>part.trim()).filter(Boolean);
+ const hasCountry=nameParts.length>1&&countryCodeForName(nameParts.at(-1))===city.country;
+ const calendarCity=countryName&&!hasCountry?city.name+', '+countryName:city.name;
  const calendarTitle=calendarCity+' · '+format(first,{month:'long',year:'numeric'});
  function choose(day: string){if(day.slice(0,7)!==month)setRetry(null);if(day!==selected)setEventFilter('all');setSelected(day);setPage(0);}
  function retryListings(){setRetry(previous=>({range:first,attempt:(previous?.attempt??0)+1}));}
