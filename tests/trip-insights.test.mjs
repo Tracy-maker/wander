@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {availableMonths,insightCurrencies,spendingInsights,tripHistory} from '../src/utils/tripInsights.ts';
+import {availableMonths,insightCurrencies,spendingInsights,tripHistory,tripReportSpending,tripReportSpendingText,tripReportVisitMap,tripReportDailyBars} from '../src/utils/tripInsights.ts';
 import {
  finishTrip,normalizeTripLifecycle,setStopVisited,setTripDayReviewed,startOrReopenTrip,
 } from '../src/utils/tripLifecycle.mjs';
@@ -64,4 +64,83 @@ test('the trend spans six calendar months, preserving no-entry months and separa
  ]);
  assert.deepEqual(categories,[['Tickets',3200],['Food',1500]]);
  assert.deepEqual(spendingInsights([],entries,'AUD','2026-13').months,[]);
+});
+
+
+test('archive report totals only linked expenses, keeps currencies separate, and reports missing amounts truthfully',()=>{
+ const plan={...osaka,id:'test-archive',currency:'JPY',budget:400};
+ const entry=(id,amount,currency,category,itineraryId='test-archive')=>({id,amount,currency,category,itineraryId,day:'2026-11-01'});
+ const rows=[entry('1',300,'JPY','Food'),entry('2',200,'JPY','Food'),entry('3',355,'AUD','Tickets'),entry('4',900,'JPY','Food','OTHER'),entry('5',800,'JPY','Food',''),entry('6',-1,'JPY','Food')];
+ const report=tripReportSpending(plan,rows);
+ assert.deepEqual(report.budget,{currency:'JPY',planned:400,recorded:500,balance:-100});
+ assert.deepEqual(report.currencies.map(row=>[row.currency,row.total,row.categories]),[['AUD',355,[['Tickets',355]]],['JPY',500,[['Food',500]]]]);
+ assert.match(tripReportSpendingText(report),/Over budget in JPY: .*100 JPY/);
+ assert.doesNotMatch(tripReportSpendingText(report),/900 JPY|800 JPY/);
+ assert.deepEqual(tripReportSpending(plan,[]),{budget:{currency:'JPY',planned:400},currencies:[]});
+ assert.deepEqual(tripReportSpending({...plan,budget:0},[]),{currencies:[]});
+});
+
+test('archive daily spending uses actual payment dates and separates currencies, including advance purchases',()=>{
+ const plan={...osaka,id:'daily'};
+ const report=tripReportSpending(plan,[
+  expense('late',245,'JPY','2026-01-04','Tickets','daily'),
+  expense('advance',100,'JPY','2025-12-30','Tickets','daily'),
+  expense('advance-aud',1550,'AUD','2025-12-30','Food','daily'),
+  expense('same-currency-day',200,'JPY','2025-12-30','Food','daily'),
+  expense('unlinked',200,'JPY','2026-01-05'),
+  expense('invalid',200,'JPY','2026-02-30','Food','daily'),
+ ]);
+ assert.deepEqual(report.currencies.map(row=>[row.currency,row.days]),[
+  ['AUD',[['2025-12-30',1550]]],['JPY',[['2025-12-30',300],['2026-01-04',245]]],
+ ]);
+ const exported=tripReportSpendingText(report);
+ assert.match(exported,/2025-12-30: .*15\.50 AUD/);
+ assert.match(exported,/2025-12-30: .*300 JPY/);
+ assert.doesNotMatch(exported,/2026-01-03|2026-01-05|2026-02-30/);
+});
+
+test('mixed currency reporting never labels the same-currency difference as the entire trip balance',()=>{
+ const plan={...melbourne,id:'mixed',budget:100};
+ const rows=[
+  expense('aud',8000,'AUD',dates[0],'Food','mixed'),
+  expense('yen',5000,'JPY',dates[0],'Tickets','mixed'),
+ ];
+ const text=tripReportSpendingText(tripReportSpending(plan,rows));
+ assert.match(text,/Difference before other currencies: .*20\.00 AUD/);
+ assert.match(text,/not a total trip balance/);
+ assert.doesNotMatch(text,/Remaining|Over budget/);
+ const over=tripReportSpendingText(tripReportSpending(plan,[...rows,expense('extra',3000,'AUD',dates[1],'Food','mixed')]));
+ assert.match(over,/Over budget in AUD: .*10\.00 AUD/);
+});
+
+
+test('archived visit overview requires a recorded stop with a matching, valid saved pin',()=>{
+ const pin={id:'park-ref',name:'Park',latitude:34.69,longitude:135.49};
+ const stops=[
+  {id:'park',title:'Park',place:pin},
+  {id:'unchecked',title:'Planned park',place:pin},
+  {id:'legacy',title:'Old check-in',place:pin},
+  {id:'changed',title:'Replaced stop',place:{...pin,id:'new-pin'}},
+  {id:'distant',title:'Wrong-city pin',place:{...pin,latitude:-37.8,longitude:144.9}},
+  {id:'invalid',title:'Invalid pin',place:{...pin,latitude:140}},
+ ];
+ const plan={...osaka,days:[{items:stops}]};
+ let trip=startOrReopenTrip(normalizeTripLifecycle(null));
+ for(const stop of stops.filter(s=>s.id!=='unchecked')){
+  trip=setStopVisited(trip,{id:stop.id,title:stop.title,date:dates[0],...stop.id==='legacy'?{}:{placeId:pin.id}},true);
+ }
+ trip=setStopVisited(trip,{id:'removed',title:'Removed stop',date:dates[0],placeId:pin.id},true);
+ assert.deepEqual(tripReportVisitMap(plan,trip),{points:[],unmapped:0});
+ const archived=finishTrip(trip,dates[1],dates,stops.map(s=>s.id));
+ assert.deepEqual(tripReportVisitMap(plan,archived),{points:[{id:'park',title:'Park',date:dates[0],n:1,lat:34.69,lng:135.49}],unmapped:5});
+});
+
+test('daily chart compares within a single original currency and does not invent missing days',()=>{
+ const [yen,aud]=[
+  [['2025-12-30',300],['2026-01-04',75]],
+  [['2026-01-03',5000]],
+ ];
+ assert.deepEqual(tripReportDailyBars(yen),[{date:'2025-12-30',amount:300,percent:100},{date:'2026-01-04',amount:75,percent:25}]);
+ assert.deepEqual(tripReportDailyBars(aud),[{date:'2026-01-03',amount:5000,percent:100}]);
+ assert.deepEqual(tripReportDailyBars([]),[]);
 });

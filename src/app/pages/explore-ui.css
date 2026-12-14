@@ -1,0 +1,26 @@
+/* Keep the existing disclosure and action styles readable without enlarging the map UI. */
+.ww-explore .ww-explore-map-credits {
+ margin-top: .5rem;
+ color: var(--ww-muted);
+ font-size: .8125rem;
+ line-height: 1.5;
+}
+.ww-explore .ww-explore-map-credits summary {
+ display: list-item;
+ min-height: 44px;
+ width: fit-content;
+ box-sizing: border-box;
+ padding: .6875rem .375rem;
+ border-radius: .375rem;
+ color: var(--ww-dark);
+ cursor: pointer;
+}
+.ww-explore .ww-explore-map-credits summary:focus-visible {
+ outline: 2px solid var(--ww-teal);
+ outline-offset: 2px;
+}
+.ww-explore .ww-explore-map-credits p {margin: 0 .375rem .5rem}
+.ww-explore .ww-place-list article .ww-card-action-row > :is(a,button) {font-size: .75rem}
+.ww-explore .ww-place-detail .ww-detail-close,
+.ww-explore .ww-place-detail .ww-detail-actions > :is(a,button) {min-height: 44px}
+.ww-explore .ww-place-detail .ww-detail-close {min-width: 44px}

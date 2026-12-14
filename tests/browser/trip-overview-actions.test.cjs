@@ -53,6 +53,9 @@ test('My Trip opens Plans by default and keeps plans, favorites and money indepe
  await form.getByLabel('Destination',{exact:true}).fill('new york');
  await starters.getByRole('button',{name:'Ask Pip to plan',exact:true}).click();
  const pip=p.getByRole('complementary',{name:'Pip travel assistant'});
+ await pip.getByRole('heading',{name:'Where are you leaving from?',exact:true}).waitFor();
+ assert.equal(await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).count(),0);
+ await pip.getByRole('button',{name:'Open chat while planning',exact:true}).click();
  await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
  await pip.getByRole('button',{name:'Minimise Pip'}).click();
  await spending.click();
@@ -60,7 +63,7 @@ test('My Trip opens Plans by default and keeps plans, favorites and money indepe
  assert.equal(await spending.getAttribute('aria-current'),'page');
  assert.equal(await starters.count(),0);
  assert.equal(await favorites.count(),0);
- await p.getByRole('link',{name:'Open Daily log',exact:true}).click();
+ await p.getByRole('link',{name:'Log an expense',exact:true}).click();
  await p.waitForURL('**/trip#trip-log');
  await p.getByRole('form',{name:'Log an expense'}).waitFor();
  await p.goBack();await p.waitForURL('**/trip#trip-spending');
@@ -135,7 +138,7 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('link',{name:'Favorites',exact:true}).click();
  await p.getByRole('region',{name:'Saved places'}).getByRole('heading',{name:'Ottawa café',exact:true}).waitFor();
  await p.getByRole('link',{name:'Spending',exact:true}).click();
- await p.getByRole('link',{name:'Open Daily log',exact:true}).click();
+ await p.getByRole('link',{name:'Log an expense',exact:true}).click();
  const entry=p.getByRole('form',{name:'Log an expense',exact:true});
  await entry.getByLabel('Purchase name',{exact:true}).fill('A coffee');
  await entry.getByLabel('Expense amount',{exact:true}).fill('6');
@@ -146,14 +149,14 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('link',{name:'Trips',exact:true}).click();
  await p.getByRole('link',{name:'Make a trip',exact:true}).click();
  const form=p.getByRole('form',{name:'Create a starter itinerary',exact:true});
- await form.getByLabel('Departure city (optional)',{exact:true}).fill('ho chi minh city');
+ await form.getByLabel('Departure city (optional)',{exact:true}).fill('ho chi minh city, vietnam');
  await form.getByLabel('Destination',{exact:true}).fill('tokyo');
  assert.equal(await form.getByLabel('Plan currency',{exact:true}).count(),0);
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL('**/trip/pip/*');
  const firstUrl=p.url();
- await p.getByText('From: Ho Chi Minh City',{exact:true}).waitFor();
+ await p.getByText('From: Ho Chi Minh City, Vietnam',{exact:true}).waitFor();
  const savedNotice=p.getByRole('status').filter({hasText:'Trip saved'});
  await savedNotice.getByText(/Find it any time in My Trip → Trips.*Choose a day and use Add stop/).waitFor();
  const backToTrips=p.getByRole('link',{name:'Go to My Trip',exact:true});
@@ -175,14 +178,22 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('heading',{name:/Day 2 ·/}).waitFor();
  await newTrip.click();
  await form.getByLabel('Destination',{exact:true}).fill('Seoul');
+ const previous=await p.evaluate(k=>JSON.parse(localStorage.getItem(k))[0],tripKey);
+ assert.equal(previous.days.length,2);
+ const nextDate=new Date(Date.parse(previous.startDate)+2*86400000).toISOString().slice(0,10);
+ await form.getByRole('button',{name:'Arrive the next day'}).click();
+ await form.getByRole('button',{name:'Use arrival date'}).click();
+ assert.equal(await form.getByLabel('Start date',{exact:true}).inputValue(),nextDate);
+ await form.getByLabel('Arrival day',{exact:true}).selectOption('open');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL(url=>url.pathname.startsWith('/trip/pip/')&&url.href!==firstUrl);
  const records=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),tripKey);
- assert.deepEqual(records.map(r=>r.destination),['Seoul','Tokyo','Melbourne','Paris']);
+ assert.deepEqual(records.map(r=>r.destination),['Seoul, South Korea','Tokyo, Japan','Melbourne','Paris']);
+ assert.equal(records[0].startDate,nextDate);assert.deepEqual(records[1],previous);
  assert.equal(records[0].budget,0);assert.equal(records[1].budget,0);assert.equal(records[0].currency,'KRW');assert.equal(records[1].currency,'JPY');
  await p.getByRole('link',{name:/All trips/}).click();
- await p.getByRole('region',{name:'Saved itineraries'}).getByRole('link',{name:/^Tokyo ·/}).click();
+ await p.getByRole('region',{name:'Saved itineraries'}).getByRole('link',{name:/^Tokyo, Japan ·/}).click();
  await p.waitForURL(firstUrl);
  await p.getByRole('heading',{name:/Day 2 ·/}).waitFor();
 });
@@ -214,9 +225,8 @@ test('Guided trip review works without a model, permits a free trip and saves on
 });
 
 
-test('Trips use consistent headings, insets and a normal-sized Open plan action on phone and desktop',async t=>{
+for(const width of [390,1280])test('Trips use consistent headings, insets and a normal-sized Open plan action at '+width,async t=>{
  const b=await chromium.launch();t.after(()=>b.close());
- for(const width of [390,1280]){
   const p=await b.newPage({viewport:{width,height:820}});
   await p.addInitScript(()=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'layout-osaka',destination:'Osaka',name:'Osaka adventure',currency:'JPY',budget:0,startDate:'2028-04-12',days:[{items:[]}]}])));
   await p.goto(base+'/trip');
@@ -233,7 +243,6 @@ test('Trips use consistent headings, insets and a normal-sized Open plan action 
   assert.equal(values.title,values.history);assert.equal(values.cardInset,values.historyInset);
   assert.ok(values.action<parseFloat(values.title));assert.ok(values.actionHeight>=44);assert.equal(values.overflow,false);
   await p.close();
- }
 });
 
 

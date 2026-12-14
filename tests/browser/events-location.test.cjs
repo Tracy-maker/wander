@@ -39,7 +39,7 @@ async function chooseParis(page){
  await page.getByLabel('Find event city').fill('Paris');
  await page.getByRole('button',{name:'Find city',exact:true}).click();
  await page.getByRole('button',{name:'Set travel city'}).click();
- await calendar(page).getByRole('heading',{name:/Paris events/}).waitFor();
+ await calendar(page).getByRole('heading',{name:/Paris ·/}).waitFor();
 }
 test('Events denies browser location without querying the timezone city or a stale automatic city',async()=>withPage({geo:'deny',legacy:true},async(page,calls)=>{
  await page.getByText('Couldn’t find your location. Search for a city instead.').waitFor();
@@ -50,14 +50,14 @@ test('Events denies browser location without querying the timezone city or a sta
  assert.equal(calls.filter(c=>c.type==='events').at(-1)?.params.get('city'),'Paris');
 }));
 test('Events starts in the actual resolved city, not the browser timezone example',async()=>withPage({geo:'allow'},async(page,calls)=>{
- await calendar(page).getByText(/No listings returned for this date/).waitFor();
+ await calendar(page).getByText(/No verified listings for (?:today|this date)/).waitFor();
  const local=calls.find(c=>c.type==='local');
  assert.equal(local?.params.get('lat'),'61.50');
  assert.equal(local?.params.get('lng'),'23.76');
  const events=calls.filter(c=>c.type==='events');
  assert.ok(events.length>0);
  assert.ok(events.every(c=>c.params.get('city')==='Tampere'&&c.params.get('zone')==='Europe/Helsinki'));
- assert.equal(await calendar(page).getByRole('heading',{name:/Tampere events/}).count(),1);
+ assert.equal(await calendar(page).getByRole('heading',{name:/Tampere ·/}).count(),1);
 }));
 test('Events only asks for manual city when the consented location lookup fails',async()=>withPage({geo:'allow',fail:true},async(page,calls)=>{
  await page.getByText('Couldn’t find your location. Search for a city instead.').waitFor();
@@ -65,7 +65,7 @@ test('Events only asks for manual city when the consented location lookup fails'
  assert.deepEqual(calls.map(c=>c.type),['local']);
 }));
 test('Events saved manual city wins without prompting for location',async()=>withPage({geo:'allow',manual:true},async(page,calls)=>{
- await calendar(page).getByText(/No listings returned for this date/).waitFor();
+ await calendar(page).getByText(/No verified listings for (?:today|this date)/).waitFor();
  assert.equal(await page.evaluate(()=>window.geoCalls||0),0);
  assert.equal(calls.find(c=>c.type==='events')?.params.get('city'),'Paris');
 }));
@@ -73,7 +73,7 @@ test('Events ignores a delayed browser position after intentional city search',a
  await page.waitForFunction(()=>typeof window.releasePosition==='function');
  await chooseParis(page);
  await page.evaluate(()=>window.releasePosition());
- await calendar(page).getByText(/No listings returned for this date/).waitFor();
+ await calendar(page).getByText(/No verified listings for (?:today|this date)/).waitFor();
  assert.ok(calls.every(c=>c.type!=='local'));
  assert.ok(calls.filter(c=>c.type==='events').every(c=>c.params.get('city')==='Paris'));
 }));

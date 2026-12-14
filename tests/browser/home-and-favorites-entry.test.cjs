@@ -17,7 +17,7 @@ async function openLocal(t,viewport){
  return page;
 }
 
-test('home keeps just its two cover links and original line, without exposing saved trip names',async t=>{
+test('home keeps just its two cover links and a single introductory sentence, without exposing saved trip names',async t=>{
  const page=await openLocal(t,{width:320,height:790});
  const hero=page.locator('.ww-home-hero');
  await page.goto(base);
@@ -25,7 +25,7 @@ test('home keeps just its two cover links and original line, without exposing sa
   assert.deepEqual(await hero.getByRole('link').allTextContents(),['Start Exploring →','Quick Start']);
   assert.equal(await hero.getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');
   assert.equal(await hero.getByRole('link',{name:'Quick Start',exact:true}).getAttribute('href'),'/help');
-  await hero.getByText('A slow morning, a side street, a view worth the detour. See where your curiosity takes you.',{exact:true}).waitFor();
+  await hero.getByText('Take the side street and see where your curiosity leads.',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  };
  await checkHero();
@@ -145,16 +145,21 @@ test('suggested days group only explicitly picked Favorites and honor a fixed da
 
 for(const width of [390,1440])test('home requests one small hero image at viewport '+width,async t=>{
  const page=await openLocal(t,{width,height:880});
+ const isHeroAsset=url=>/\/Home(?:\.[\da-f]+)?\.(?:jpe?g|webp)(?:\?|$)/i.test(url);
+ const requests=[];
+ page.on('request',request=>{if(isHeroAsset(request.url()))requests.push(request.url());});
+ const responsePromise=page.waitForResponse(response=>isHeroAsset(response.url()));
  await page.goto(base,{waitUntil:'load'});
  const hero=page.locator('.ww-home-hero');
- await hero.waitFor();
- await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>/\/Home(?:\.[\da-f]+)?\.webp(?:\?|$)/i.test(r.name)));
- const assets=await page.evaluate(()=>performance.getEntriesByType('resource')
-  .filter(r=>/\/Home(?:\.[\da-f]+)?\.(?:jpg|webp)(?:\?|$)/i.test(r.name))
-  .map(r=>({name:r.name,bytes:r.encodedBodySize})));
- assert.equal(assets.length,1);
- assert.match(assets[0].name,/\.webp(?:\?|$)/);
- assert.ok(assets[0].bytes>0&&assets[0].bytes<350000,'homepage hero fits the asset budget');
+ const art=hero.locator('img.ww-home-hero-art');
+ const response=await responsePromise;
+ assert.ok(response.ok(),'homepage hero was served successfully');
+ assert.match(response.url(),/\.webp(?:\?|$)/);
+ await art.evaluate(image=>image.decode());
+ assert.ok(await art.evaluate(image=>image.complete&&image.naturalWidth>0),'homepage hero actually decoded');
+ assert.equal(requests.length,1);
+ const bytes=(await response.body()).length;
+ assert.ok(bytes>0&&bytes<350000,'homepage hero fits the asset budget');
  assert.equal(await hero.getByRole('link').count(),2);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
@@ -162,7 +167,7 @@ for(const width of [390,1440])test('home requests one small hero image at viewpo
 for(const width of [390,1280])test('My Trip is the main home feature and Quick Start explains the workflow at '+width,async t=>{
  const page=await openLocal(t,{width,height:900});
  await page.goto(base);
- const hero=page.locator('.ww-home-hero'),feature=page.getByRole('region',{name:'See what fits in a day.'});
+ const hero=page.locator('.ww-home-hero'),feature=page.getByRole('region',{name:'Plan your trip.'});
  assert.equal(await hero.getByRole('link').count(),2);
  assert.equal(await hero.getByText('My Trip',{exact:true}).count(),0);
  assert.equal(await hero.evaluate(el=>el.nextElementSibling?.className),'ww-home-trip');
@@ -177,7 +182,7 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  await page.getByText(/Sample data only. Edits are not saved./).waitFor();
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
  await page.goBack();
- await feature.getByRole('link',{name:'Plan your first day',exact:true}).click();
+ await feature.getByRole('link',{name:'Plan your first trip',exact:true}).click();
  await page.waitForURL('**/trip#trip-starter');
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  await page.getByRole('heading',{name:'My Trip',exact:true}).waitFor();
@@ -188,9 +193,14 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  assert.equal(await guide.getByRole('listitem').count(),3);
  const guideBox=await guide.boundingBox(),trailBox=await page.getByRole('region',{name:'The island trail',exact:true}).boundingBox();
  assert.ok(guideBox.y+guideBox.height<=trailBox.y);
- const sample=await guide.getByRole('link',{name:'Open the Sydney example',exact:true}).getAttribute('href');
+ const sample=await guide.getByRole('link',{name:'Open the Melbourne example',exact:true}).getAttribute('href');
  assert.equal(sample,'/trip/pip/preview');
- await guide.getByRole('link',{name:'Make a trip',exact:true}).click();
+ const exploreFirst=guide.getByRole('link',{name:'Start with Explore',exact:true});
+ assert.equal(await guide.getByRole('link').first().textContent(),'Start with Explore →');
+ await exploreFirst.click();
+ await page.waitForURL('**/attractions');
+ await page.goBack();
+ await guide.getByRole('link',{name:'Make a trip instead',exact:true}).click();
  await page.waitForURL('**/trip#trip-starter');
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);

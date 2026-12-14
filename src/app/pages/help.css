@@ -57,33 +57,22 @@
 .ww-journey{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:clamp(14px,3vw,34px)}
 .ww-big-scene{margin:0}
 .ww-scene-field{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:3/2;background:#dce9d4;border-radius:18px;animation:ww-scene-arrive .32s ease-out}
-.ww-scene-atlas{display:block;width:200%;height:200%;max-width:none;object-fit:cover;object-position:var(--scene-position);position:absolute;inset:0;clip-path:inset(0)}
-.ww-scene-field[data-scene="2"] .ww-scene-atlas,.ww-scene-field[data-scene="4"] .ww-scene-atlas{left:-100%}
-.ww-scene-field[data-scene="3"] .ww-scene-atlas,.ww-scene-field[data-scene="4"] .ww-scene-atlas{top:-100%}
 .ww-scene-caption{position:absolute;top:12px;left:12px;background:#fffaf0f0;color:#244940;padding:7px 11px;border-radius:10px;line-height:1.2;box-shadow:0 2px 9px #1b2d2629}
 .ww-scene-caption b{display:block}
-.ww-scene-traveler{position:absolute;width:clamp(25px,7%,52px);left:27%;bottom:8%;filter:drop-shadow(0 1px 1px #233e3755);animation:ww-scene-walk 1.05s ease-out both}
 @keyframes ww-scene-arrive{from{opacity:.55}to{opacity:1}}
-@keyframes ww-scene-walk{from{transform:translateX(-165%) translateY(12%)}to{transform:translateX(0) translateY(0)}}
 @media(max-width:680px){.ww-journey{grid-template-columns:minmax(0,1fr)}.ww-scene-field{border-radius:13px}}
-@media(prefers-reduced-motion:reduce){.ww-scene-field,.ww-scene-traveler{animation:none}}
+@media(prefers-reduced-motion:reduce){.ww-scene-field{animation:none}}
 
 .ww-journey-stops button{font-weight:700}.ww-journey-stops button:focus-visible,.ww-journey-pager button:focus-visible{outline:2px solid #bd8b46;outline-offset:3px}
 
 .ww-journey{grid-template-columns:minmax(0,1fr);max-width:690px;margin-inline:auto;gap:12px}
 .ww-journey-story{max-width:64ch;margin-inline:auto;width:100%}
-.ww-scene-traveler{animation-duration:3.2s}
-@media(prefers-reduced-motion:reduce){.ww-scene-traveler{animation:none}}
 
-.ww-scene-traveler{display:block;width:clamp(38px,10.5%,76px);bottom:7%}
-.ww-scene-traveler-art{display:block;width:100%;height:auto;animation:ww-hike-step .46s ease-in-out 6}
-@keyframes ww-hike-step{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-2px) rotate(1deg)}}
-@media(prefers-reduced-motion:reduce){.ww-scene-traveler-art{animation:none}}
 
 .ww-trail-stage{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:3/2;border-radius:18px;background:#c8e0dd}
 .ww-trail-overview,.ww-trail-chart,.ww-scene-layer,.ww-scene-layer .ww-big-scene,.ww-scene-layer .ww-scene-field{position:absolute;inset:0;width:100%;height:100%;margin:0}
-.ww-scene-layer .ww-scene-field,.ww-scene-still .ww-scene-traveler,.ww-scene-still .ww-scene-traveler-art{animation:none}
-.ww-map-hiker{position:absolute;left:var(--from-x);top:var(--from-y);width:clamp(26px,6.5%,54px);transform:translate(-50%,-96%);filter:drop-shadow(0 1px 2px #395d4f44)}
+.ww-scene-layer .ww-scene-field{animation:none}
+.ww-map-hiker{position:absolute;left:var(--from-x);top:var(--from-y);width:clamp(26px,6.5%,54px);transform:translate(-50%,-98%);filter:drop-shadow(0 1px 2px #395d4f44)}
 .ww-map-hiker-walk{animation:ww-map-travel var(--walk-ms) ease-in-out both}
 @keyframes ww-map-travel{to{left:var(--to-x);top:var(--to-y)}}
 .ww-scene-revealing{animation:ww-island-open var(--reveal-ms) cubic-bezier(.32,.62,.3,1) both}
@@ -103,19 +92,15 @@
 .ww-quick-start .ww-journey-story{margin:0;max-width:none;align-self:center}
 @media(max-width:760px){.ww-quick-start .ww-journey{grid-template-columns:minmax(0,1fr);gap:14px}}
 
-/* Keep the foot cycle separate from movement along the route. */
-.ww-map-hiker{aspect-ratio:2/3;pointer-events:none;isolation:isolate;filter:none}
-.ww-map-hiker>img,.ww-map-hiker>svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 2px #162b2aaa)}
+/* The atlas uses a planted idle pose followed by alternating left/right steps. */
+.ww-map-hiker{aspect-ratio:32/45;pointer-events:none;isolation:isolate;filter:none}
+.ww-hiker-stride,.ww-hiker-pose{position:absolute;inset:0;display:block}
+.ww-hiker-pose{background:url('/guide/traveler-walk-cycle.webp') 0 0/700% 100% no-repeat;filter:drop-shadow(0 1px 2px #162b2aaa)}
 .ww-hiker-shadow{position:absolute;z-index:-1;left:20%;right:20%;height:6%;bottom:0;border-radius:50%;background:#253d3d60;filter:blur(1.3px)}
 .ww-hiker-back{transform:scaleX(-1)}
-.ww-hiker-bob{animation:ww-hiker-step-bob .43s ease-in-out infinite}
-.ww-hiker-boot{transform-box:view-box}
-.ww-hiker-boot-rear{transform-origin:407px 858px;animation:ww-hiker-stride-rear .86s ease-in-out infinite}
-.ww-hiker-boot-front{transform-origin:490px 851px;animation:ww-hiker-stride-front .86s ease-in-out infinite}
-@keyframes ww-hiker-step-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-18px)}}
-@keyframes ww-hiker-stride-rear{0%,100%{transform:rotate(1deg)}25%{transform:translateY(-50px) rotate(-22deg)}50%{transform:rotate(-43deg)}75%{transform:rotate(-20deg)}}
-@keyframes ww-hiker-stride-front{0%,100%{transform:rotate(0deg)}25%{transform:rotate(22deg)}50%{transform:rotate(43deg)}75%{transform:translateY(-49px) rotate(20deg)}}
-@media(prefers-reduced-motion:reduce){.ww-hiker-bob,.ww-hiker-boot{animation:none}}
+.ww-hiker-pose[data-walking=true]{animation:ww-hiker-cycle var(--stride-ms,800ms) steps(6,end) infinite}
+@keyframes ww-hiker-cycle{from{background-position:calc(100% / 6) 0}to{background-position:calc(700% / 6) 0}}
+@media(prefers-reduced-motion:reduce){.ww-hiker-pose[data-walking=true]{animation:none}}
 
 /* An editorial guide panel, with one quiet color accent per destination. */
 .ww-quick-start .ww-journey-story{--story-ink:#28616a;--story-paper:#f4f9f7;--story-stroke:#d8e8e3;position:relative;align-self:start;min-width:0;box-sizing:border-box;padding:clamp(18px,2.5vw,30px);border:1px solid var(--story-stroke);border-radius:18px;background:linear-gradient(145deg,var(--story-paper),#fff 88%);color:#263b36}
@@ -192,13 +177,14 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-journey-story .ww-dock-entry h2{font-size:clamp(1.45rem,2.45vw,1.9rem);font-weight:720;margin:0 0 9px}
 .ww-journey-story .ww-dock-entry .ww-story-intro{font-size:.94rem;line-height:1.5}
 .ww-journey-story .ww-dock-entry .ww-secondary{width:auto;min-height:42px;margin-top:14px;padding-inline:15px;align-self:flex-start}
-.ww-scene-layer .ww-scene-traveler{width:clamp(46px,15%,104px);transform:scale(1.4);transform-origin:center bottom}
 @media(min-width:900px){
  .ww-quick-start .ww-journey-story[data-phase=dock]{justify-content:center;padding-inline:clamp(22px,3.1vw,44px)}
 }
 
-/* A painted island extension in the southeast, without moving the original stops. */
 .ww-coin-island-paint{position:absolute;left:63.8889%;top:42.1875%;width:36.1111%;height:57.8125%;pointer-events:none;mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%);-webkit-mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%)}
+@media(max-width:600px){
+ .ww-scene-caption{left:6px;top:6px;padding:3px 6px;border-radius:6px;font-size:.71rem}
+}
 .ww-scene-single{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ww-quick-start .ww-coin-cove{position:absolute;z-index:1;left:86.5%;top:80.4%;transform:translate(-50%,-50%);width:44px;height:44px;display:block;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#324a43;touch-action:manipulation;cursor:pointer}
 .ww-quick-start .ww-coin-cove span{position:absolute;right:85%;top:12%;padding:5px 8px;background:#fff6de;border:1px solid #9a8b63;border-radius:7px;box-shadow:0 2px 7px #30474040;font-size:12px;font-weight:750;white-space:nowrap;opacity:0;pointer-events:none}
@@ -220,7 +206,7 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-first-trip-guide li>span{color:#45665d;font-size:.73rem;font-weight:750;padding-top:.16rem;flex:none}
 .ww-first-trip-guide h3{margin:0 0 .3rem;font-size:1rem;line-height:1.35;font-weight:730}
 .ww-first-trip-guide li p{margin:0;color:#456258;font-size:.9rem;line-height:1.55}
-.ww-first-trip-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem 1rem;margin-top:.85rem}
+.ww-first-trip-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem 1rem;margin:0 0 .85rem}
 .ww-first-trip-actions a{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;color:#245c53;font-size:.9rem;font-weight:730;text-decoration:underline;text-underline-offset:.18em}
 .ww-first-trip-actions a:first-child{padding:.5rem .85rem;background:#246763;color:#fff;border-radius:999px;text-decoration:none}
 .ww-first-trip-actions a:first-child:hover{background:#184c49}

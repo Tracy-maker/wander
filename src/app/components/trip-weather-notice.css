@@ -1,0 +1,15 @@
+.ww-trip-weather-notice {
+ border: 1px solid #e5aaa2;
+ border-inline-start: 4px solid #a93639;
+ border-radius: 12px;
+ padding: 12px 14px;
+ margin-block: 10px;
+ background: #fff3f1;
+ color: #6a2225;
+ line-height: 1.4;
+ overflow-wrap: anywhere;
+}
+.ww-trip-weather-notice p { margin: 0; }
+.ww-trip-weather-notice p + p,.ww-trip-weather-notice .ww-trip-actions,.ww-trip-weather-notice [role=group] { margin-block-start: 8px; }
+.ww-trip-weather-notice .ww-trip-actions { display:flex; flex-wrap:wrap; gap: 7px; }
+.ww-trip-weather-notice button { min-height: 44px; padding: 8px 11px; }

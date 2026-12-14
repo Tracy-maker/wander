@@ -48,7 +48,7 @@ for(const mobile of [false,true]) test('Osaka rain can prompt a reviewed replace
  await page.reload();
  await page.getByRole('heading',{name:'Day 2 · 2026-12-18',exact:true}).waitFor();
  const dayLinks=page.getByRole('region',{name:'Itinerary',exact:true});
- for(const label of ['Weather for this day','Events for this day']){
+ for(const label of ['Weather for this day','Agenda for this day']){
   assert.match(await dayLinks.getByRole('link',{name:label,exact:true}).getAttribute('href'),/date=2026-12-18/);
  }
  await page.getByRole('combobox',{name:'Itinerary day',exact:true}).selectOption('osaka-today');

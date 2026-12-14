@@ -12,7 +12,7 @@ export const lockedForReplan=(stop:EditableActivity,life:TripLifecycle)=>
   life.visits.some(visit=>visit.id===stop.id));
 
 export function dayReplanSnapshot(plan:SavedItinerary,day:EditableDay,life:TripLifecycle){
- return JSON.stringify([plan.id,plan.destination,plan.startDate,plan.days.findIndex(d=>d.id===day.id),day,
+ return JSON.stringify([plan.id,plan.destination,plan.startDate,plan.budgetIntent,plan.arrival,plan.days.findIndex(d=>d.id===day.id),day,
   life.stage,life.visits.filter(v=>day.items.some(stop=>stop.id===v.id)).map(v=>v.id).sort()]);
 }
 export function parseReplanOrder(answer:unknown,size:number):number[]|null{

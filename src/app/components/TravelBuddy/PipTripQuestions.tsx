@@ -1,88 +1,156 @@
+import OptionalTripArrival from '../OptionalTripArrival';
+import type {OptionalArrivalChoice} from '../OptionalTripArrival';
+import TripTransferDates from '../TripTransferDates';
 import React,{useEffect,useRef,useState} from 'react';
-import {Link,useNavigate} from 'react-router-dom';
-import {buildStarterItinerary,DeviceTripLimitError,formatTripCity,localDate,MAX_TRIP_DAYS,pipTripLimitMessage,saveItinerary,tripDate,validDate,validateEditableItinerary} from '../../../utils/pipItinerary.mjs';
-import type {EditableItinerary} from '../../../utils/pipItinerary.mjs';
-import {destinationCountry,destinationSavedPlaces,exactDestinationCity} from '../../../utils/itineraryDestination';
+import {useNavigate} from 'react-router-dom';
+import {buildStarterItinerary,formatTripCity,localDate,MAX_TRIP_DAYS,tripDate,validDate,validateEditableItinerary} from '../../../utils/pipItinerary.mjs';
+import type {TripArrival} from '../../../utils/pipItinerary.mjs';
+import {destinationCountry,destinationSavedPlaces,exactDestinationCity,tripCityFormatHint,tripCityLabel} from '../../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../../utils/tripCurrency.mjs';
 import {CURRENCIES,minorUnits} from '../../../utils/tripPlan.mjs';
 import {coordinate} from '../../../utils/mapData.mjs';
-import {countUsage} from '../../../utils/localUsage';
 import {useTrip} from '../TripContext';
+import TripPartyPicker from '../TripPartyPicker';
+import {foodPreferences,sightPreferences} from '../../../utils/pipFillTrip';
+import type {TripPreferences} from '../../../utils/pipFillTrip';
+import {mayTransferFromSavedTrip,sharedTripStart,validArrivalTime} from '../../../utils/tripArrival';
+import {keepPipDraft,pipDraftUrl} from '../../../utils/pipDraftReview';
 import './pip-trip-questions.css';
 
-type Step='departure'|'destination'|'start'|'days'|'end'|'budget'|'currency'|'amount'|'favorite'|'review';
+type Step='departure'|'destination'|'start'|'overlap'|'transfer-dates'|'arrival'|'arrival-day'|'days'|'end'|'budget'|'currency'|'amount'|'favorite';
 type Budget='later'|'free'|'amount';
-export default function PipTripQuestions({initialCity='',initialDays,onClose,onSave}:{
- initialCity?:string;initialDays?:number;onClose:()=>void;onSave:()=>void;
+export default function PipTripQuestions({initialCity='',initialDays,initialStart,fromCityChat=false,replaceDraftId,initialDepartureCity='',initialTravelerCount=1,initialPreferences,onClose,onSave}:{
+ initialCity?:string;initialDays?:number;initialStart?:string;fromCityChat?:boolean;replaceDraftId?:string;initialDepartureCity?:string;initialTravelerCount?:number;initialPreferences?:TripPreferences;onClose:()=>void;onSave:(draftId:string)=>void;
 }){
  const {trip}=useTrip(), navigate=useNavigate();
- const [step,setStep]=useState<Step>('departure');
- const [departureCity,setDepartureCity]=useState('');
- const [city,setCity]=useState(()=>formatTripCity(initialCity)),[start,setStart]=useState(localDate),[end,setEnd]=useState('');
+ const [step,setStep]=useState<Step>(()=>fromCityChat&&initialCity?'start':'departure');
+ const [optionalArrival,setOptionalArrival]=useState<OptionalArrivalChoice>({mode:'',time:''});
+ const [departureCity,setDepartureCity]=useState(initialDepartureCity);
+ const [city,setCity]=useState(()=>formatTripCity(initialCity)),[start,setStart]=useState(()=>validDate(initialStart)?initialStart:localDate()),[end,setEnd]=useState('');
+ const confirmedCity=useRef(formatTripCity(initialCity));
  const [days,setDays]=useState(initialDays||0),[mode,setMode]=useState<Budget>('later');
+ const [customDates,setCustomDates]=useState(false);
  const [code,setCode]=useState(''),[amount,setAmount]=useState(''),[favorite,setFavorite]=useState('');
- const [error,setError]=useState<string | DeviceTripLimitError>(''),[review,setReview]=useState<EditableItinerary|null>(null);
+ const [error,setError]=useState('');
  const questionHeading=useRef<HTMLHeadingElement>(null);
+ const handingOff=useRef(false);
+ const [arrival,setArrival]=useState<TripArrival|undefined>();
+ const [arrivalTime,setArrivalTime]=useState('');
+ const [shared,setShared]=useState<ReturnType<typeof sharedTripStart>>({cities:[],currencies:[],lastDeparture:''});
+ const [transferFloor,setTransferFloor]=useState('');
+ const [departureDate,setDepartureDate]=useState('');
+ const [dateCorrected,setDateCorrected]=useState(false);
+ const overlaps=shared.cities;
+ const [preferences,setPreferences]=useState<TripPreferences>(initialPreferences??{food:'',sight:''});
+ const [travelerCount,setTravelerCount]=useState(initialTravelerCount);
  useEffect(()=>{questionHeading.current?.focus({preventScroll:true});questionHeading.current?.scrollIntoView({block:'nearest'});},[step]);
  const cityMatch=exactDestinationCity(city);
- const currency=code||currencyForCountry(cityMatch?.country||destinationCountry(city))||trip.currency||'USD';
+ const defaultCurrency=currencyForCountry(cityMatch?.country||destinationCountry(city))||trip.currency||'USD';
+ const currency=code||defaultCurrency;
  function favorites(choice:Budget){
-  return destinationSavedPlaces(cityMatch,trip.saved).flatMap(p=>{
+  return destinationSavedPlaces(cityMatch,trip.saved).filter(p=>p.kind==='food'?preferences.food!=='skip':p.kind==='attraction'&&preferences.sight!=='skip').flatMap(p=>{
    const pin=coordinate(p.latitude,p.longitude);
    return pin&&(choice!=='free'||p.admission==='free')?[{...p,...pin}]:[];
   }).slice(0,20);
  }
  function go(next:Step){setError('');setStep(next);}
  function prepare(choice:Budget,budget:number,placeId=''){
+  const planningCurrency=choice==='amount'?currency:defaultCurrency;
+  if(handingOff.current)return;
+  handingOff.current=true;
   try{
-   const plan=buildStarterItinerary({destination:city,departureCity,startDate:start,days,currency,budget});
-   const place=favorites(choice).find(p=>p.id===placeId);
-   setReview(place?validateEditableItinerary({...plan,days:plan.days.map((day,i)=>i?day:{...day,items:[{
+   const plan=buildStarterItinerary({destination:city,departureCity,startDate:start,days,currency:planningCurrency,budget,travelerCount,budgetIntent:choice==='amount'?undefined:choice});
+   const usableArrival=arrival?.date===start?arrival:undefined;
+   const withArrival={...plan,...(usableArrival?{arrival:usableArrival}:{})};
+   const place=usableArrival?undefined:favorites(choice).find(p=>p.id===placeId);
+   const review=place?validateEditableItinerary({...withArrival,days:plan.days.map((day,i)=>i?day:{...day,items:[{
     title:place.name,time:'',category:place.kind==='food'?'Food':place.kind==='event'?'Event':'Sightseeing',
     estimate:null,place:{id:place.id,name:place.name,latitude:place.lat,longitude:place.lng}
-   }]})}):plan);
-   go('review');
-  }catch(e){setError(e instanceof Error?e.message:'That draft could not be prepared.');}
+   }]})}):withArrival;
+   const kept=keepPipDraft(review,'guided',preferences,replaceDraftId);
+   onSave(kept.id);
+   if(!replaceDraftId)navigate(pipDraftUrl(kept.id));
+  }catch(e){handingOff.current=false;setError(e instanceof Error?e.message:'That draft could not be prepared.');}
  }
  function advance(choice:Budget,budget=0){
-  if(favorites(choice).length){setFavorite('');go('favorite');}
+  if(!arrival&&favorites(choice).length){setFavorite('');go('favorite');}
   else prepare(choice,budget);
- }
- function save(){
-  if(!review)return;
-  let saved;
-  try{saved=saveItinerary(window.localStorage,review,{allowConfirmedPlaces:true});}
-  catch(e){setError(e instanceof DeviceTripLimitError?e:e instanceof Error?e.message:'That draft could not be saved.');return;}
-  countUsage('pip_plan_saved');
-  onSave();navigate('/trip/pip/'+encodeURIComponent(saved.id));
  }
  const questions:Record<Step,string>={
   departure:'Where are you leaving from?',destination:'Where would you like to go?',start:'When do you want to start?',days:'How long is your trip?',
+  overlap:mayTransferFromSavedTrip(window.localStorage,city,start)?'Are you travelling between these cities that day?':'These trip dates overlap','transfer-dates':'Confirm your travel dates',arrival:'About what time will you arrive?', 'arrival-day':'Would you like plans on arrival day?',
   end:'When does your trip end?',budget:'What’s your budget?',currency:'Which currency should we use?',
-  amount:'How much would you like to budget?',favorite:'Add a place from Favorites?',review:'Review your trip'
+  amount:'How much would you like to budget?',favorite:'Add a place from Favorites?'
  };
  return <section className="ww-panel pip-trip-questions" aria-label="Plan a trip with Pip">
   <h3 ref={questionHeading} tabIndex={-1}>{questions[step]}</h3>
   {step==='departure'&&<>
-   <form onSubmit={e=>{e.preventDefault();if(!departureCity.trim())return;setDepartureCity(formatTripCity(departureCity));go(city?'start':'destination');}}>
-    <input aria-label="Departure city" maxLength={100} value={departureCity} placeholder="e.g. Melbourne" onChange={e=>setDepartureCity(e.target.value)}/><button disabled={!departureCity.trim()}>Next</button>
+   <form onSubmit={e=>{e.preventDefault();if(!departureCity.trim())return;const full=tripCityLabel(departureCity);if(!full){setError(tripCityFormatHint);return;}setDepartureCity(full);go('destination');}}>
+    <input aria-label="Departure city" maxLength={100} value={departureCity} placeholder="e.g. Melbourne, Australia" onChange={e=>setDepartureCity(e.target.value)}/><button disabled={!departureCity.trim()}>Next</button>
    </form>
-   <div className="pip-quick"><button type="button" onClick={()=>{setDepartureCity('');go(city?'start':'destination');}}>Skip departure</button></div>
   </>}
-  {step==='destination'&&<form onSubmit={e=>{e.preventDefault();if(city.trim()){setCity(formatTripCity(city));go('start');}else setError('Enter a town or city.');}}>
-   <input aria-label="Destination" maxLength={100} value={city} placeholder="e.g. Melbourne" onChange={e=>setCity(e.target.value)}/><button>Next</button>
+  {step==='destination'&&<form onSubmit={e=>{e.preventDefault();if(!city.trim()){setError('Enter a town or city.');return;}
+   const destination=tripCityLabel(city);
+   if(!destination){setError(tripCityFormatHint);return;}
+   if(confirmedCity.current!==destination){setCode('');setFavorite('');}
+   confirmedCity.current=destination;setCity(destination);go('start');}}>
+   <input aria-label="Destination" maxLength={100} value={city} placeholder="e.g. Melbourne, Australia" onChange={e=>setCity(e.target.value)}/><button>Next</button>
   </form>}
-  {step==='start'&&<form onSubmit={e=>{e.preventDefault();if(!validDate(start)){setError('Choose a start date.');return;}if(initialDays&&days===initialDays&&validDate(tripDate(start,days-1)))go('budget');else go('days');}}>
-   <input type="date" aria-label="Start date" value={start} onChange={e=>setStart(e.target.value)} required/><button>Next</button>
-  </form>}
-  {step==='days'&&<div className="pip-quick">{[1,2,3,4,5,6,7].map(n=><button type="button" key={n} onClick={()=>{if(!validDate(tripDate(start,n-1))){setError('Choose an earlier start date.');return;}setDays(n);go('budget');}}>{n===1?'1 day':n+' days'}</button>)}
-   <button type="button" onClick={()=>go('end')}>Custom dates</button>
+  {step==='start'&&<>
+   {replaceDraftId&&<p className="ww-small">Your current draft stays as it is until you finish reviewing the new dates.</p>}
+   <fieldset className="pip-city-preferences"><legend>{cityMatch?'Plan with Pip in '+cityMatch.name.split(',')[0]:'Plan with Pip'}</legend>
+    <div className="pip-city-preference-grid">
+     <label>What would you like to eat?<select value={preferences.food} onChange={event=>setPreferences(p=>({...p,food:event.target.value as TripPreferences['food']}))}>
+      {Object.entries(foodPreferences).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+     <label>What would you like to see?<select value={preferences.sight} onChange={event=>setPreferences(p=>({...p,sight:event.target.value as TripPreferences['sight']}))}>
+      {Object.entries(sightPreferences).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+    </div>
+    <TripPartyPicker count={travelerCount} onChange={setTravelerCount} label="How many travelers?"/>
+    <small className="ww-small">Pick what sounds good, or leave the suggestions open.</small>
+   </fieldset>
+   <form onSubmit={e=>{e.preventDefault();if(!validDate(start)){setError('Choose a start date.');return;}
+    if(preferences.food==='skip'&&preferences.sight==='skip'){setError('Pick food or sights, or leave a choice as Anything.');return;}
+    const match=sharedTripStart(window.localStorage,city,start);
+    if(!match.cities.length&&optionalArrival.mode==='after'&&!validArrivalTime(optionalArrival.time)){setError('Enter your local arrival time or leave the first day open.');return;}
+    setShared(match);setTransferFloor(match.lastDeparture);
+    setArrival(!match.cities.length&&optionalArrival.mode?{date:start,planThatDay:optionalArrival.mode==='after',...(optionalArrival.mode==='after'?{time:optionalArrival.time}:{})}:undefined);
+    setArrivalTime('');setDepartureDate('');setDateCorrected(false);
+    go(match.cities.length?(mayTransferFromSavedTrip(window.localStorage,city,start)?'overlap':'transfer-dates'):'days');}}>
+   <label>Start date <input type="date" aria-label="Start date" value={start} onChange={e=>setStart(e.target.value)} required/></label><button>Next</button>
+   {!sharedTripStart(window.localStorage,city,start).cities.length&&<OptionalTripArrival choice={optionalArrival} onChange={setOptionalArrival}/>}
+
+  </form></>}
+  {step==='overlap'&&<>
+   <p>{start} is already part of a saved trip in {overlaps.join(', ')}. That trip won’t change.</p>
+   {shared.currencies.length>1&&<p className="ww-small">Currencies for this date: {shared.currencies.join(', ')}. Record each expense in the currency you paid.</p>}
+   <div className="pip-quick pip-trip-choice-grid">
+    <button type="button" onClick={()=>{setDepartureDate(start);go('arrival');}}>Yes, it’s a travel day</button>
+    <button type="button" onClick={()=>go('transfer-dates')}>Arrive another day</button>
+    <button type="button" onClick={()=>{setArrival(undefined);go('days');}}>No, plan separately</button>
+   </div>
+  </>}
+  {step==='transfer-dates'&&<TripTransferDates key={city+':'+transferFloor} lastDate={transferFloor} initialDeparture={departureDate} initialArrival={dateCorrected?start:undefined}
+   onChoose={dates=>{setDepartureDate(dates.departure);setStart(dates.arrival);setEnd('');setDateCorrected(true);setArrivalTime('');setShared(sharedTripStart(window.localStorage,city,dates.arrival));go('arrival');}}/>}
+  {step==='arrival'&&<>
+   <p>Arriving {start}. Use local time in {city.split(',')[0]}.</p>
+   <form onSubmit={e=>{e.preventDefault();if(!validArrivalTime(arrivalTime)){setError('Enter a local arrival time.');return;}go('arrival-day');}}>
+    <input type="time" aria-label="Arrival time" value={arrivalTime} onChange={e=>setArrivalTime(e.target.value)} required/><button>Next</button>
+   </form>
+   <button type="button" onClick={()=>{setArrival({date:start,...(departureDate?{departureDate}:{}),planThatDay:false});go('days');}}>Not sure · leave that day open</button>
+  </>}
+  {step==='arrival-day'&&<div className="pip-quick pip-trip-choice-grid">
+   <button type="button" onClick={()=>{setArrival({date:start,...(departureDate?{departureDate}:{}),time:arrivalTime,planThatDay:true});go('days');}}>Plan after I arrive</button>
+   <button type="button" onClick={()=>{setArrival({date:start,...(departureDate?{departureDate}:{}),time:arrivalTime,planThatDay:false});go('days');}}>Leave arrival day open</button>
   </div>}
+  {step==='days'&&<>{initialDays&&<p className="ww-small">You asked for {initialDays} {initialDays===1?'day':'days'}. Keep it or choose a different length.</p>}
+   <div className="pip-quick pip-trip-choice-grid" role="group" aria-label="Trip length choices">{[1,2,3,4,5,6,7,...(initialDays&&initialDays>7?[initialDays]:[])].map(n=><button type="button" key={n} onClick={()=>{if(!validDate(tripDate(start,n-1))){setError('Choose an earlier start date.');return;}setDays(n);setCustomDates(false);go('budget');}}>{n===1?'1 day':n+' days'}</button>)}
+   <button type="button" onClick={()=>go('end')}>Custom dates</button>
+  </div></>}
   {step==='end'&&<form onSubmit={e=>{e.preventDefault();const n=validDate(end)?(Date.parse(end)-Date.parse(start))/86400000+1:0;
-   if(!Number.isInteger(n)||n<1||n>MAX_TRIP_DAYS){setError('Choose an end date within '+MAX_TRIP_DAYS+' days of your start date.');return;}setDays(n);go('budget');}}>
+   if(!Number.isInteger(n)||n<1||n>MAX_TRIP_DAYS){setError('Choose an end date within '+MAX_TRIP_DAYS+' days of your start date.');return;}setDays(n);setCustomDates(true);go('budget');}}>
    <input type="date" aria-label="End date" min={start} value={end} onChange={e=>setEnd(e.target.value)} required/><button>Next</button>
   </form>}
-  {step==='budget'&&<div className="pip-quick">
+  {step==='budget'&&<div className="pip-quick pip-trip-choice-grid" role="group" aria-label="Budget choices">
    <button type="button" onClick={()=>{setMode('free');advance('free');}}>Free / no spending planned</button>
    <button type="button" onClick={()=>{setMode('later');advance('later');}}>Decide later</button>
    <button type="button" onClick={()=>{setMode('amount');go('currency');}}>Set an amount</button>
@@ -90,23 +158,16 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
   {step==='currency'&&<form onSubmit={e=>{e.preventDefault();go('amount');}}>
    <select aria-label="Budget currency" value={currency} onChange={e=>setCode(e.target.value)}>{Array.from(new Set([currency,...CURRENCIES])).map(c=><option key={c}>{c}</option>)}</select><button>Next</button>
   </form>}
-  {step==='amount'&&<form onSubmit={e=>{e.preventDefault();const n=minorUnits(amount,currency);if(n==null||n<=0){setError('Enter an amount above zero in '+currency+'.');return;}advance('amount',n/10**currencyDecimals(currency));}}>
+  {step==='amount'&&<form onSubmit={e=>{e.preventDefault();const decimals=currencyDecimals(currency),n=minorUnits(amount,currency);if(n==null||n<=0){setError(decimals===0?'Enter a whole number above zero in '+currency+'.':'Enter an amount above zero in '+currency+' with up to '+decimals+' decimal places.');return;}advance('amount',n/10**decimals);}}>
    <input aria-label={'Planned amount ('+currency+')'} value={amount} onChange={e=>setAmount(e.target.value)} inputMode="decimal"/><button>Next</button>
   </form>}
   {step==='favorite'&&<form onSubmit={e=>{e.preventDefault();prepare(mode,mode==='amount'?Number(amount):0,favorite);}}>
    <select aria-label="Place from Favorites" value={favorite} onChange={e=>setFavorite(e.target.value)}><option value="">Skip for now</option>{favorites(mode).map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select><button>Review trip</button>
   </form>}
-  {step==='review'&&review&&<>
-   <p>{review.destination} · {review.days.length} {review.days.length===1?'day':'days'}</p>
-   <p>{review.startDate}{review.days.length>1?' to '+tripDate(review.startDate,review.days.length-1):''}</p>
-   {review.departureCity&&<p>From: {review.departureCity}</p>}
-   <p>Budget: {mode==='free'?'Free / no spending planned':mode==='later'?'Decide later':currency+' '+review.budget}</p>
-   {review.days[0].items.length?<p>Day 1: {review.days[0].items[0].title}{review.days.length>1?' · Add more stops in My Trip.':''}</p>:<p>These days are open. You can add stops in My Trip.</p>}
-   <button type="button" onClick={save}>Save to My Trip</button>
-  </>}
-  {error&&<p role="alert">{typeof error==='string'?error:<>{pipTripLimitMessage(error,{draft:true})} <Link to="/trip#trip-plans" target="_blank" rel="noopener">Manage trips in My Trip (new tab)</Link></>}</p>}
-  <div className="pip-quick">
-   {step!=='departure'&&<button type="button" onClick={()=>go(({destination:'departure',start:initialCity?'departure':'destination',days:'start',end:'days',budget:'days',currency:'budget',amount:'currency',favorite:mode==='amount'?'amount':'budget',review:favorites(mode).length?'favorite':mode==='amount'?'amount':'budget'} as Record<string,Step>)[step])}>Back</button>}
+  {error&&<p role="alert">{error}</p>}
+  <div className="pip-quick pip-trip-choice-grid" role="group" aria-label="Trip planning actions">
+   {step==='departure'?<button type="button" onClick={()=>{setDepartureCity('');go('destination');}}>Skip departure</button>:
+    <button type="button" onClick={()=>go(({destination:'departure',start:'destination',overlap:'start',arrival:dateCorrected?'transfer-dates':'overlap','transfer-dates':'start','arrival-day':'arrival',days:!overlaps.length&&!dateCorrected?'start':arrival?.time?'arrival-day':arrival?'arrival':'overlap',end:'days',budget:customDates?'end':'days',currency:'budget',amount:'currency',favorite:mode==='amount'?'amount':'budget'} as Record<string,Step>)[step])}>Back</button>}
    <button type="button" onClick={onClose}>Cancel trip planning</button>
   </div>
  </section>;

@@ -3,6 +3,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {doc,getDocFromServer,getFirestore,runTransaction,serverTimestamp} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
 import {copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../../utils/deviceBackup.mjs';
+import {downloadDeviceBackup} from './downloadDeviceBackup';
 type BackupRecord={schema:1; revision:number; payload:string; updatedAt:{toDate:()=>Date}};
 type Mode='upload'|'restore'|'copy-trips'|'delete'|'import';
 type Props={uid:string; disabled:boolean};
@@ -50,12 +51,7 @@ export default function DeviceBackup({uid,disabled}:Props){
  }
  function exportLocal(){
   try{
-   const raw=encodeDeviceBackup(readDeviceBackup(localStorage));
-   const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
-   const link=document.createElement('a');
-   link.href=url;link.download='wanderwhiz-device-copy.json';link.click();
-   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
-   setExported(raw);setNotice('Device copy downloaded. It includes private travel data, so keep it somewhere safe.');
+   setExported(downloadDeviceBackup());setNotice('Device copy downloaded. It includes private travel data, so keep it somewhere safe.');
   }catch(e){setNotice(e instanceof Error?e.message:'Could not download your device copy.');}
  }
  async function apply(){

@@ -110,7 +110,7 @@ export function setTripDayReviewed(current:TripLifecycle,day:string,reviewed:boo
  if(current.stage!=='traveling'||!date(day))return current;
  return normalizeTripLifecycle({...current,reviewedDates:reviewed?[...current.reviewedDates,day]:current.reviewedDates.filter(value=>value!==day)});
 }
-export function buildTripReport(name:string,destination:string,life:TripLifecycle):string{
+export function buildTripReport(name:string,destination:string,life:TripLifecycle,{includeNotes=false}:{includeNotes?:boolean}={}):string{
  if(!life.report)return '';
  const {from,to,days,planned,unconfirmed}=life.report;
  const visits=[...life.visits].sort((a,b)=>a.date.localeCompare(b.date));
@@ -119,6 +119,6 @@ export function buildTripReport(name:string,destination:string,life:TripLifecycl
   name,'Trip summary · '+destination,from+' to '+to,'Finished on: '+life.finishedOn,'',
   'Planned days: '+days,'Dates reviewed: '+life.reviewedDates.length,'Planned stops: '+planned,'Visits recorded: '+visits.length,'Planned stops not marked visited: '+unconfirmed,'',
   'Recorded visits:',...(visits.length?visits.map(item=>item.date+' · '+item.title):['No visits recorded.']),'',
-  'Daily notes:',...(notes.length?notes.map(item=>[item.date,item.title,item.text].filter(Boolean).join(' · ')):['No notes recorded.']),
+  ...(includeNotes?['Daily notes:',...(notes.length?notes.map(item=>[item.date,item.title,item.text].filter(Boolean).join(' · ')):['No notes recorded.'])]:[]),
  ].join('\n');
 }

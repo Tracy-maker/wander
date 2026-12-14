@@ -37,7 +37,8 @@ test('Pip keeps a self-reported city for nearby follow-ups and shares its city l
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage();
-  const posted=[];
+  page.setDefaultTimeout(8000);
+  const posted=[],eventCities=[];
   await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:()=>{window.geoCalls=(window.geoCalls||0)+1;}}}));
   await page.route('**/*',route=>{
    const u=new URL(route.request().url());
@@ -47,7 +48,10 @@ test('Pip keeps a self-reported city for nearby follow-ups and shares its city l
    }
    if(u.hostname==='api.open-meteo.com')return route.fulfill({status:503,body:'fixture'});
    if(u.pathname==='/api/city-guide'&&u.searchParams.get('mode')==='local')return route.fulfill({json:{city:{name:'Singapore',country:'SG',zone:'Asia/Singapore',lat:1.35,lng:103.82}}});
-   if(u.pathname==='/api/events')return route.fulfill({json:{events:[],sources:[]}});
+   if(u.pathname==='/api/events'){
+    eventCities.push(u.searchParams.get('city'));
+    return route.fulfill({json:{events:[],sources:[]}});
+   }
    return u.origin===new URL(base).origin?route.continue():route.abort();
   });
   await page.goto(base);
@@ -62,7 +66,12 @@ test('Pip keeps a self-reported city for nearby follow-ups and shares its city l
   await chat.getByRole('link',{name:/Check weather/}).click();
   await page.getByRole('heading',{name:'Singapore',exact:true}).waitFor();
   await chat.getByRole('link',{name:/Find events/}).click();
-  await page.getByRole('heading',{name:/^Singapore events/}).waitFor();
+  await page.waitForURL(url=>url.pathname==='/events'&&url.searchParams.get('destination')==='Singapore');
+  const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
+  await calendar.getByRole('heading',{name:/^Singapore ·/}).waitFor();
+  await calendar.getByText(/No verified listings for today/).waitFor();
+  assert.deepEqual([...new Set(eventCities)],['Singapore']);
+  assert.equal(await calendar.getByRole('complementary',{name:'NEARBY CITY attractions'}).count(),0);
   assert.equal(await page.evaluate(()=>window.geoCalls||0),0);
  }finally{await browser.close();}
 });

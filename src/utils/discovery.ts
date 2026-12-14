@@ -47,7 +47,12 @@ export function rankPlaces(places: unknown,center: MapPoint,{cuisine='',rating='
   return a.distance-b.distance||a.name.localeCompare(b.name);
  });
 }
-export async function fetchGlobalPlaces(type: string,center: MapPoint,cuisine: string,signal: AbortSignal,radius=10,city='',category=''){const params=new URLSearchParams({type,lat:String(center.lat),lng:String(center.lng),cuisine:cuisine||''});if(type==='attractions'){params.set('radius',String(radius));if(category)params.set('category',category);if(city&&city!=='Current location')params.set('city',city.split(',')[0]);}const res=await fetch('/api/discover?'+params,{signal});if(!res.ok)throw Error('Global discovery service unavailable.');const data=await res.json();if(!Array.isArray(data.places))throw Error('Invalid global discovery response.');return normalizePlaces(data.places);}
+export async function fetchGlobalPlaceFeed(type: string,center: MapPoint,cuisine: string,signal: AbortSignal,radius=10,city='',category=''){const params=new URLSearchParams({type,lat:String(center.lat),lng:String(center.lng),cuisine:cuisine||''});if(type==='attractions'){params.set('radius',String(radius));if(category)params.set('category',category);if(city&&city!=='Current location')params.set('city',city.split(',')[0]);}const res=await fetch('/api/discover?'+params,{signal});if(!res.ok)throw Error('Global discovery service unavailable.');const data=await res.json();if(!Array.isArray(data.places))throw Error('Invalid global discovery response.');return {places:normalizePlaces(data.places),stale:data.stale===true};}
+export async function fetchGlobalPlaces(...args:Parameters<typeof fetchGlobalPlaceFeed>){
+ const result=await fetchGlobalPlaceFeed(...args);
+ if(result.stale)throw Error('Fresh discovery results unavailable.');
+ return result.places;
+}
 export const mapsSearchLink=(center: MapPoint,category: string,cuisine='')=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((cuisine?cuisine+' restaurants':category==='attractions'?'tourist attractions':'restaurants')+' near '+center.lat+','+center.lng);
 
 export function placePhotoCandidates(place: MappedPlace){

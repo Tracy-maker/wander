@@ -57,6 +57,7 @@ export default function Footer(){
     </div>
     <span className="ww-site-footer-version">v{releaseVersion}</span>
    </div>
+   <div className="mt-2"><p><small>Free data sources may have gaps. If results don’t load, try again later.</small></p></div>
   </div>
  </footer>
  <dialog ref={dialog} id="ww-about-dialog" className="ww-about-dialog" aria-labelledby="ww-about-title" onClose={onAboutClose}
@@ -67,6 +68,7 @@ export default function Footer(){
    <button ref={closeButton} type="button" className="ww-about-close" aria-label="Close About WanderWhiz" onClick={()=>dialog.current?.close()}>×</button>
    <p>WanderWhiz started with a familiar problem: places worth visiting were scattered across maps, listings and notes. Figuring out what would fit into one day took longer than it should.</p>
    <p>Save the places you like, make a plan and track what you spend. No account needed to start.</p>
+   <p>More features are in the works. Stay tuned.</p>
    <a className="ww-about-case-study" href="https://yix-projects-collection.vercel.app/projects#project-wander" aria-label="RZ portfolio: WanderWhiz case study">
     <span className="ww-about-rz" aria-hidden="true">RZ</span>
     <span><strong>RZ portfolio</strong><span>WanderWhiz case study</span></span>

@@ -1,6 +1,8 @@
 import {coordinate} from './mapData.mjs';
 import {eventDates,eventDatesLabel,eventOccursOn} from './tripPlan.mjs';
 import type {EventDates} from './tripPlan.mjs';
+import {assertSmallTripParty,tripTravelerCount} from './tripParty.ts';
+import {dayTimeSlot} from './tripClockTime.ts';
 
 export interface ConfirmedPlace {
  id: string;
@@ -32,15 +34,28 @@ export interface ItineraryDraft {
 }
 export type EditableActivity = ItineraryActivity & {id: string};
 export type EditableDay = {id: string; day: number; items: EditableActivity[]};
+export type TripArrival = {date:string; planThatDay:boolean; time?:string; departureDate?:string};
+function readTripArrival(value:unknown,startDate:string):TripArrival|undefined{
+ const a=value as Partial<TripArrival>|null;
+ if(!a||!validDate(a.date)||a.date!==startDate||typeof a.planThatDay!=='boolean')return;
+ const time=typeof a.time==='string'&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(a.time)?a.time:undefined;
+ if(a.planThatDay&&!time)return;
+ const departureDate=validDate(a.departureDate)&&a.departureDate<=a.date?a.departureDate:undefined;
+ return {date:a.date,planThatDay:a.planThatDay,...(time?{time}:{}),...(departureDate?{departureDate}:{})};
+}
+export type TripBudgetIntent = 'free' | 'later';
 export type EditableItinerary = Omit<ItineraryDraft, 'days' | 'conversation'> & {
  days: EditableDay[];
+ travelerCount?: number;
+ budgetIntent?: TripBudgetIntent;
+ arrival?: TripArrival;
  conversation?: ItineraryDraft['conversation'];
 };
 export type PortableItinerary = Omit<EditableItinerary, 'conversation'> & {id: string; createdAt: string};
 export type SavedItinerary = EditableItinerary & {id: string; createdAt?: unknown};
 export type ItineraryPatch = Partial<EditableItinerary> | ((current: SavedItinerary) => Partial<EditableItinerary>);
 
-type StarterOptions = {destination: unknown; departureCity?: unknown; startDate: unknown; days: number; currency: string; budget: number};
+type StarterOptions = {destination: unknown; departureCity?: unknown; startDate: unknown; days: number; currency: string; budget: number; travelerCount?: number; budgetIntent?: TripBudgetIntent};
 type ReadStorage = Pick<Storage, 'getItem'>;
 type WriteStorage = Pick<Storage, 'getItem' | 'setItem'>;
 type RawActivity = Partial<Record<keyof EditableActivity, unknown>>;
@@ -137,8 +152,14 @@ export function validateItinerary(value: unknown,{allowConfirmedPlaces=false}={}
 // Read/edit/sync/export accept an empty day and longer itineraries.
 export function validateEditableItinerary(value: unknown,{allowConfirmedPlaces=true}={}): EditableItinerary {
  const {days,...trip}=normalize(value,{editable:true,allowConfirmedPlaces});
+ const saved=value as {travelerCount?:unknown;budgetIntent?:unknown;arrival?:unknown};
+ const travelerCount=tripTravelerCount(saved.travelerCount);
+ // Old zero budgets did not distinguish these choices. Do not guess for them,
+ // and clear a zero-budget choice if the traveler later sets a positive amount.
+ const budgetIntent=trip.budget===0&&(saved.budgetIntent==='free'||saved.budgetIntent==='later')?saved.budgetIntent:undefined;
+ const arrival=readTripArrival(saved.arrival,trip.startDate);
  const usedDays=new Set<string>(),usedStops=new Set<string>();
- return {...trip,days:days.map(({rawId,day,items},i)=>({id:identity(rawId,'day-'+i,usedDays),day,
+ return {...trip,...(arrival?{arrival}:{}),...(travelerCount>1?{travelerCount}:{}),...(budgetIntent?{budgetIntent}:{}),days:days.map(({rawId,day,items},i)=>({id:identity(rawId,'day-'+i,usedDays),day,
   items:items.map(({rawId: itemId,...item},j)=>({id:identity(itemId,'stop-'+i+'-'+j,usedStops),...item}))}))};
 }
 
@@ -162,8 +183,15 @@ function readableRows(rows: unknown[]){
  });
  return plans;
 }
+export function inspectSavedItineraries(storage?: ReadStorage): {plans:SavedItinerary[]; unreadable:boolean}{
+ try{
+  const rows=storedRows(storage??window.localStorage);
+  const plans=readableRows(rows).map(row=>row.plan);
+  return {plans,unreadable:plans.length!==rows.length};
+ }catch{return {plans:[],unreadable:true};}
+}
 export function readItineraries(storage?: ReadStorage): SavedItinerary[]{
- try{return readableRows(storedRows(storage??window.localStorage)).map(row=>row.plan);}catch{return [];}
+ return inspectSavedItineraries(storage).plans;
 }
 function writeItineraries(storage: WriteStorage,rows: unknown[]){
  storage.setItem(itineraryKey,JSON.stringify(rows));
@@ -174,7 +202,10 @@ export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | Edit
  const count=readableRows(rows).length;
  if(count>=DEVICE_TRIP_LIMIT)throw new DeviceTripLimitError(count);
  const strictDraft=draft.source==='manual'?draft:validateItinerary(draft,{allowConfirmedPlaces});
+ assertSmallTripParty((strictDraft as Partial<EditableItinerary>).travelerCount);
  const {conversation: _privateConversation,...clean}=validateEditableItinerary(strictDraft,{allowConfirmedPlaces});
+ if((strictDraft as Partial<EditableItinerary>).arrival&&!clean.arrival)throw Error('Confirm arrival details before saving this trip.');
+ assertArrivalChanges(undefined,clean);
  const plan={...clean,id:newItineraryItemId(),createdAt:new Date().toISOString()};
  writeItineraries(storage,[plan,...rows]);
  return plan;
@@ -209,13 +240,42 @@ export function assertScheduledEventChanges(previous:EditableItinerary,next:Edit
   }
  }
 }
+
+// Recheck the actual arrival day at the storage boundary for every editor
+// (manual, bulk move, Pip draft and adjustment). Legacy stops are not
+// rewritten or blocked if their day and time were not touched.
+export function assertArrivalChanges(previous:EditableItinerary|undefined,next:EditableItinerary){
+ const arrival=next.arrival;
+ if(previous?.arrival&&previous.startDate!==next.startDate&&!arrival)
+  throw Error('Confirm the arrival details for the new start date. No changes were saved.');
+ if(previous?.arrival&&!arrival)throw Error('Arrival details could not be confirmed. No changes were saved.');
+ if(!arrival)return;
+ const day=next.days[0];
+ const oldDay=previous?.startDate===next.startDate&&previous.days[0].id===day.id?previous.days[0]:undefined;
+ const sameWindow=Boolean(oldDay&&previous?.arrival?.planThatDay===arrival.planThatDay&&previous?.arrival?.time===arrival.time);
+ const arrivalMinute=arrival.time?dayTimeSlot(arrival.time)?.from:undefined;
+ for(const stop of day.items){
+  if(sameWindow&&oldDay?.items.some(item=>item.id===stop.id&&item.time===stop.time))continue;
+  if(!arrival.planThatDay)throw Error('Arrival day is left open. Move “'+stop.title+'” to a later day before saving.');
+  const time=stop.time.trim();
+  if(!time)continue; // Keep it on the list, but do not schedule it.
+  const slot=dayTimeSlot(time);
+  if(!slot)throw Error('Enter an exact local time for “'+stop.title+'” on arrival day, or leave its time blank.');
+  if(arrivalMinute!==undefined&&slot.from<arrivalMinute)
+   throw Error('“'+stop.title+'” starts before arrival at '+arrival.time+'. Choose a later time.');
+ }
+}
+
 export function updateItinerary(storage: WriteStorage,id: string,patch: ItineraryPatch): SavedItinerary {
  const rows=storedRows(storage),entry=readableRows(rows).find(({plan})=>plan.id===id);
  if(!entry)throw Error('Trip not found');
  const old=entry.plan;
- const {conversation: _conversation, ...clean}=validateEditableItinerary({...old,...(typeof patch==='function'?patch(old):patch)});
+ const changes=typeof patch==='function'?patch(old):patch;
+ if(Object.hasOwn(changes,'travelerCount')&&changes.travelerCount!==old.travelerCount)assertSmallTripParty(changes.travelerCount);
+ const {conversation: _conversation, ...clean}=validateEditableItinerary({...old,...changes});
  const next={...clean,id:old.id,createdAt:old.createdAt};
  assertScheduledEventChanges(old,next);
+ assertArrivalChanges(old,next);
  // Do not write new chat history, purge old chat, or rewrite unrelated records.
  rows[entry.index]={...next,...(Object.prototype.hasOwnProperty.call(entry.raw,'conversation')?{conversation:entry.raw.conversation}:{})};
  writeItineraries(storage,rows);
@@ -235,9 +295,10 @@ export function formatTripCity(value:string){
  return value.trim().replace(/\s+/g,' ').replace(/(^|[\s,.'’\-])(\p{Ll})/gu,(_,separator:string,letter:string)=>separator+letter.toUpperCase());
 }
 
-export function buildStarterItinerary({destination,departureCity,startDate,days,currency,budget}: StarterOptions){
+export function buildStarterItinerary({destination,departureCity,startDate,days,currency,budget,travelerCount,budgetIntent}: StarterOptions){
  if(typeof destination!=='string'||!destination.trim())throw Error('Enter a destination.');
  if(!validDate(startDate))throw Error('Choose a valid start date.');
  if(!Number.isInteger(days)||days<1||days>MAX_TRIP_DAYS)throw Error('Choose 1 to '+MAX_TRIP_DAYS+' days.');
- return validateEditableItinerary({source:'manual',destination:formatTripCity(destination),departureCity:typeof departureCity==='string'?formatTripCity(departureCity):undefined,startDate,currency,budget,days:Array.from({length:days},()=>({items:[]}))});
+ assertSmallTripParty(travelerCount);
+ return validateEditableItinerary({source:'manual',destination:formatTripCity(destination),name:formatTripCity(destination).split(',')[0]+' adventure',departureCity:typeof departureCity==='string'?formatTripCity(departureCity):undefined,startDate,currency,budget,travelerCount,budgetIntent,days:Array.from({length:days},()=>({items:[]}))});
 }

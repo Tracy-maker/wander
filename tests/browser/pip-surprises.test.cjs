@@ -16,7 +16,7 @@ test('pressing Surprise me repeatedly gets different ideas in the same conversat
  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
  const chat=page.getByRole('complementary',{name:'Pip travel assistant'});
  const links=chat.getByRole('navigation',{name:'Pip shortcuts'}).getByRole('link');
- assert.deepEqual(await links.allTextContents(),['Explore','Events','My Trip']);
+ assert.deepEqual(await links.allTextContents(),['Explore','Agenda','My Trip']);
  assert.deepEqual(await links.evaluateAll(a=>a.map(x=>x.getAttribute('href'))),['/attractions','/events','/trip']);
  const surprise=chat.getByRole('button',{name:'Surprise me!',exact:true});
  await surprise.click();await chat.getByRole('link',{name:'Find a park',exact:false}).waitFor();

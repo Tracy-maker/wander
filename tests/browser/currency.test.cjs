@@ -8,6 +8,28 @@ const fixture = () => ({ result: 'success', base_code: 'USD', time_last_update_u
   rates: { USD: 1, RUB: 80, AUD: 1.6, JPY: 160, CNY: 7.2, KRW: 1600, INR: 80, EUR: .92 } });
 const headers = { 'access-control-allow-origin': '*' };
 
+for (const width of [390, 1280]) test('keeps the estimate, total and unit rate on one visual axis at '+width, async t => {
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width, height: 850 } });
+  await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
+  await page.goto(base + '/currency');
+  await page.getByRole('button', { name: 'USD to EUR' }).click();
+  const total = page.getByTestId('currency-total');
+  await total.waitFor();
+  const offsets = await total.evaluate(el => {
+    const card = el.closest('.ww-currency-quote').getBoundingClientRect();
+    return Array.from(el.parentElement.children, line => {
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const text = range.getBoundingClientRect();
+      return Math.abs(text.left + text.width / 2 - card.left - card.width / 2);
+    });
+  });
+  assert.equal(offsets.length, 3);
+  assert.ok(offsets.every(value => value < 2), JSON.stringify(offsets));
+});
+
 test('mobile converter handles the RUB to AUD example, swaps, and keeps amounts out of the request URL', async () => {
   const browser = await chromium.launch({ headless: true });
   try {
@@ -242,11 +264,39 @@ for (const width of [390, 1280]) {
     await recovery.getByRole('button', {name: 'Retry location'}).click();
     await page.getByRole('button', {name: /^From AUD/}).waitFor();
     await page.getByRole('button', {name: /^To USD/}).waitFor();
-    await page.getByText('From is set to your local currency. You can change either currency.').waitFor();
+    await page.getByText('Local', {exact: true}).waitFor();
+    const from=page.getByRole('button',{name:/^From AUD/});
+    assert.equal(await from.evaluate(el=>document.getElementById(el.getAttribute('aria-describedby'))?.textContent),'Local');
     await page.getByTestId('currency-total').waitFor();
     assert.equal(lookups, 2);
   });
 }
+
+test('narrow estimates keep long totals, stale rates and amount errors distinct', async t => {
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:800}});
+  const data=fixture();
+  data.time_last_update_unix-=72*3600;
+  await page.route(rateUrl,r=>r.fulfill({json:data,headers}));
+  await page.goto(base+'/currency');
+  await page.getByRole('button',{name:'AUD to JPY',exact:true}).click();
+  await page.getByText(/Older rate/).waitFor();
+  const amount=page.getByRole('textbox',{name:'Amount'});
+  const total=page.getByTestId('currency-total');
+  await amount.fill('1000000000000');
+  assert.match(await total.innerText(),/JPY\s*100,000,000,000,000/);
+  assert.ok(await total.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth));
+  for(const [value,message] of [['1000000000001',/maximum/],['-1',/positive/],['0.1234567',/decimal/]]){
+    await amount.fill(value);
+    assert.match(await page.locator('#ww-currency-amount-error').innerText(),message);
+    assert.equal(await total.count(),0);
+    assert.equal(await page.getByText('Enter an amount to see the estimate.').count(),0);
+  }
+  await amount.fill('0');
+  assert.match(await total.innerText(),/JPY\s*0/);
+  assert.equal(await page.locator('#ww-currency-amount-error').count(),0);
+});
 
 test('a browser that never replies to location times out and leaves manual selection available', async t => {
   const browser = await chromium.launch();
@@ -268,4 +318,51 @@ test('a browser that never replies to location times out and leaves manual selec
   await page.getByRole('button', {name: /JPY.*Yen/i}).click();
   await page.getByRole('button', {name: /^From JPY/}).waitFor();
   await page.getByTestId('currency-total').waitFor();
+});
+
+// At 860px the old wrapping row left USD → EUR by itself on a second line.
+for (const width of [320,390,768,860,1280]) test('compact Quick picks select and highlight pairs at '+width, async () => {
+  const browser=await chromium.launch({headless:true});
+  try {
+    const page=await browser.newPage({viewport:{width,height:870},hasTouch:width<650});
+    const data=fixture();data.rates.CAD=1.4;
+    await page.route(rateUrl, route=>route.fulfill({json:data,headers}));
+    await page.goto(base+'/currency');
+    const picks=page.getByRole('group',{name:'Quick picks'});
+    const buttons=picks.getByRole('button');
+    await buttons.last().waitFor();
+    assert.equal(await buttons.count(),8);
+    const amounts=page.getByRole('textbox',{name:'Amount'});
+    await amounts.fill('250');
+    const euro=picks.getByRole('button',{name:'USD to EUR',exact:true});
+    if(width<650)await euro.tap();else {await euro.focus();await page.keyboard.press('Enter');}
+    assert.equal(await euro.getAttribute('aria-pressed'),'true');
+    assert.equal(await picks.locator('[aria-pressed=true]').count(),1);
+    await page.waitForFunction(()=>/EUR\s*230[.,]00/.test(document.querySelector('[data-testid="currency-total"]')?.textContent??''));
+    const jpy=picks.getByRole('button',{name:'AUD to JPY',exact:true});
+    await jpy.click();
+    assert.equal(await jpy.getAttribute('aria-pressed'),'true');
+    assert.equal(await euro.getAttribute('aria-pressed'),'false');
+    await page.waitForFunction(()=>/JPY\s*25[, ]?000/.test(document.querySelector('[data-testid="currency-total"]')?.textContent??''));
+    assert.equal(await amounts.inputValue(),'250');
+    await page.getByRole('button',{name:'Swap currencies'}).click();
+    assert.equal(await picks.locator('[aria-pressed=true]').count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    const layout=await buttons.evaluateAll(els=>els.map(el=>{
+      const {x,y,width,height}=el.getBoundingClientRect();
+      return {x,y,width,height,size:parseFloat(getComputedStyle(el).fontSize),fits:el.scrollWidth<=el.clientWidth+1};
+    }));
+    const columns=width<=560?2:4;
+    assert.ok(layout.every(item=>item.size<=13&&item.height>=44&&item.fits));
+    assert.equal(new Set(layout.map(item=>item.y)).size,8/columns);
+    for(const [i,item] of layout.entries()){
+      assert.ok(Math.abs(item.width-layout[0].width)<1);
+      assert.ok(Math.abs(item.x-layout[i%columns].x)<1);
+      assert.equal(item.y,layout[i-i%columns].y);
+    }
+    if(process.env.CURRENCY_PICK_SCREENSHOTS){
+      await picks.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+      await picks.screenshot({path:process.env.CURRENCY_PICK_SCREENSHOTS+'/'+width+'.png'});
+    }
+  } finally {await browser.close();}
 });

@@ -1,9 +1,10 @@
+import {AGENDA_LABEL,AGENDA_PATH} from '../../../utils/agendaNavigation';
 import React, {useLayoutEffect, useRef, useState} from 'react';
 import {Link, NavLink, useLocation} from 'react-router-dom';
 import '../../../wander.css';
 import './navigation.css';
 
-const items = [['/','Home'], ['/attractions','Explore'], ['/events','Events'], ['/weather','Weather'], ['/time','World clock'], ['/currency','Currency'], ['/trip','My trip']];
+const items = [['/','Home'], ['/attractions','Explore'], [AGENDA_PATH,AGENDA_LABEL], ['/weather','Weather'], ['/time','World clock'], ['/currency','Currency'], ['/trip','My trip']];
 const mainId = 'ww-main-content';
 const navigationId = 'ww-primary-navigation';
 

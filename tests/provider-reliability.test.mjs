@@ -77,3 +77,17 @@ test('an earlier success cannot clear a later opening, and failed half-open prob
   clock = 40;
   assert.equal(await run('source',async () => true),true);
 });
+
+test('opted-in event GET retries a connection failure just once, never for an aborted caller',async()=>{
+ let count=0;
+ const stub=async()=>{if(++count===1)throw new TypeError('network unavailable',{cause:{code:'ECONNRESET'}});return Response.json({available:true});};
+ assert.deepEqual(await providerJson('https://events-a.example.invalid/',{}, {fetchImpl:stub,retryGet:true,retryNetwork:true}),{available:true});
+ assert.equal(count,2);
+ count=0;
+ const mixed=async()=>{if(++count===1)throw new TypeError('network unavailable',{cause:{code:'ECONNRESET'}});return new Response(null,{status:503});};
+ await assert.rejects(providerJson('https://events-b.example.invalid/',{}, {fetchImpl:mixed,retryGet:true,retryNetwork:true}),/Provider unavailable/);
+ assert.equal(count,2);
+ const controller=new AbortController();
+ const aborted=async()=>{controller.abort();throw controller.signal.reason;};
+ await assert.rejects(providerJson('https://events-c.example.invalid/',{signal:controller.signal}, {fetchImpl:aborted,retryGet:true,retryNetwork:true}),{name:'AbortError'});
+});

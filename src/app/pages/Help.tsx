@@ -1,3 +1,4 @@
+import {AGENDA_LABEL,AGENDA_PATH} from '../../utils/agendaNavigation';
 import React,{useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {cityNearPoint} from '../../utils/eventCities.mjs';
@@ -12,7 +13,7 @@ type TrailStage = {at: number; to: number; phase: 'walking' | 'folding'} | {at: 
 const tripSyncEnabled=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true';
 const guides=[
  {id:'sights',label:'Explore',title:'Find places near you',to:'/attractions',action:'Open Explore',example:'Example: find a place to stay, eat or shop',steps:['Search any city, or choose Current Location. On your phone, tap Filters to see the categories.','Choose Sightseeing, Travel essentials, Transport or Food & drink. Find Accommodation or Supermarkets under Travel essentials.','In Food & drink, pick a cuisine. Under Filters, sort by Recommended or Nearest first.','Open a result for directions, or save it to My Trip → Favorites. A favorite doesn’t have a date yet.']},
- {id:'events',label:'Events',title:'See what’s on that day',to:'/events',action:'Open Events',example:'Example: see what’s on near you on the 14th',steps:['Find a city and choose Set travel city.','Pick a date in the calendar. The activity list follows that date.','Open Details to check the organiser’s time and price. Save an event to Favorites. To schedule it, open your plan in My Trip, choose a listed date, then select Add to day under Saved events.']},
+ {id:'events',label:AGENDA_LABEL,title:'See local events and holidays',to:AGENDA_PATH,action:'Open '+AGENDA_LABEL,example:'Example: see what’s on near you on the 14th',steps:['Find a city and choose Set travel city.','Pick a date in the calendar. The activity list follows that date.','Open Details to check the organiser’s time and price. Save an event to Favorites. To schedule it, open your plan in My Trip, choose a listed date, then select Add to day under Saved events.']},
  {id:'weather',label:'Weather',title:'Check what to wear',to:'/weather',action:'Open Weather',example:'Example: check whether you’ll need a rain jacket',steps:['Search for your city, or choose Current location.','Look at today or the next seven days.','Scroll to Dress and pack for suggestions.']},
  {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Example: compare your local time with another city',steps:['Add a city in My city clocks.','Pick a city to see its time and whether it’s day or night.','Keep your own clock favourites. They don’t change your trip city.']},
  {id:'currency',label:'Currency',title:'Compare exchange rates',to:'/currency',action:'Open Currency converter',example:'Example: see what 1,000 Russian rubles (RUB) is worth in Australian dollars (AUD)',steps:['Enter the amount you want to convert.','Open From or To and search by country, currency name or code. Choose a currency from each list.','Check the estimate and when the rate was updated. Your bank or exchange counter may charge fees.'],tip:'The currency converter gives you an estimate. It does not exchange money or change your My Trip budget.'},
@@ -39,29 +40,27 @@ function GuideIllustration({id}: {id: string}){
 const stations=[
  {tool:'weather',name:'Check the weather',story:'Check the forecast for your area before heading out.',quickSteps:['Search a city or use your location.','See today or the next seven days.','Open Dress and pack for suggestions.']},
  {tool:'sights',name:'Explore what’s nearby',story:'Find places to eat and stay, sights to visit, supermarkets and transport on one map.',quickSteps:['Search a city or use your location.','Pick a category. For food, choose a cuisine.','Get directions or save a place to Favorites.']},
- {tool:'events',name:'Find an event',story:'Pick a date to see what’s on.',quickSteps:['Set your travel city.','Choose a day on the calendar.','Open Details for times and tickets. Save to Favorites.']},
+ {tool:'events',name:'Check the agenda',story:'Pick a date to see local events and holidays.',quickSteps:['Set your travel city.','Choose a day on the calendar.','Open Details for times and tickets. Save to Favorites.']},
  {tool:'budget',name:'Plan in My Trip',story:'Make a trip yourself or let Pip ask one question at a time.',quickSteps:['Review your dates, then save your plan to Trips.','Keep places in Favorites and record payments in Spending.','Finish the trip to keep it in your travel history.']},
- {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Pick the currency you have and the one you need.','Check the estimate before exchanging money.']}
+ {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Choose the currencies to convert.','Check the conversion estimate.']}
 ];
 
-const sceneArt: {position: string; alt: string; src?: string}[]=[
- {position:'left top',alt:'A windy island lookout, clouds, birds and a weather station'},
- {position:'center',src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop'},
- {position:'left bottom',alt:'Lanterns and a music stage at an evening market'},
- {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'},
- {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
+const sceneArt=[
+ {src:'/guide/coast-weather-traveler-v7.webp',alt:'A traveler pauses by a coastal shelter on a rain-washed path.'},
+ {src:'/guide/coast-explore-traveler-v7.webp',alt:'A traveler meets a café worker on a lively coastal street.'},
+ {src:'/guide/coast-events-traveler-v6.webp',alt:'Three travelers pause by a night market and music stage.'},
+ {src:'/guide/coast-trip-traveler-v6.webp',alt:'Three travelers check a map together at a harbour overlook.'},
+ {src:'/guide/coast-currency-traveler-v6.webp',alt:'A traveler visits a currency exchange beside the ferry plaza.'},
 ];
 function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
-  <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1} style={({'--scene-position':art.position} as CSSProperties)}>
-   <img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>
+  <div className="ww-scene-field" data-scene={stop+1}>
+   <img className="ww-scene-single" src={art.src} width={960} height={640} alt={art.alt} decoding="async"/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
-   <span className="ww-scene-traveler" aria-hidden="true"><img className="ww-scene-traveler-art" src="/guide/traveler.png" alt="" draggable={false}/></span>
   </div>
  </figure>;
 }
-
 
 const WALK_MS=3200, REVEAL_MS=780, FOLD_MS=660;
 const points=[{x:10,y:70},{x:24,y:52},{x:49,y:37},{x:64,y:57},{x:86,y:36},{x:86.5,y:80.4}];
@@ -84,36 +83,43 @@ function walkingRoute(start: number,end: number): TrailPoint[] {
  return legs.slice(start,end).flatMap((leg,i)=>i?leg.slice(1):leg);
 }
 
-function WalkingTraveler({back}: {back: boolean}){
- return <svg className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} viewBox="0 0 1024 1536" aria-hidden="true" focusable="false">
-  <defs>
-   <clipPath id="ww-hiker-torso"><path d="M0 0H1024V955H668L631 904 599 834 509 857 342 872 299 949H0Z"/></clipPath>
-   <clipPath id="ww-hiker-rear"><path d="M331 830L484 850 485 958 441 1060 403 1143 324 1224 275 1320 327 1420 325 1536H50V1271L139 1171 236 1031 293 921Z"/></clipPath>
-   <clipPath id="ww-hiker-front"><path d="M391 821L567 810 612 871 657 968 705 1111 775 1230 833 1314 975 1332 982 1536H624L590 1403 539 1305 473 1144 423 1014 373 895Z"/></clipPath>
-  </defs>
-  <g className="ww-hiker-bob">
-   <g className="ww-hiker-boot ww-hiker-boot-rear" clipPath="url(#ww-hiker-rear)"><image href="/guide/traveler.png" width="1024" height="1536"/></g>
-   <g className="ww-hiker-boot ww-hiker-boot-front" clipPath="url(#ww-hiker-front)"><image href="/guide/traveler.png" width="1024" height="1536"/></g>
-   <image href="/guide/traveler.png" width="1024" height="1536" clipPath="url(#ww-hiker-torso)"/>
-  </g>
- </svg>;
+function WalkingTraveler({moving,back}: {moving: boolean; back: boolean}){
+ return <div className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} aria-hidden="true">
+  <span className="ww-hiker-pose" data-walking={moving?'true':undefined}/>
+ </div>;
 }
 
-function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: number[]; onCurrency: () => void}){
+function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: number[]; onCurrency: (keyboard: boolean) => void}){
  const from=points[stage.at+1];
  const moving=stage.phase==='walking';
+ const routeForStage=moving&&stage.to!==null?walkingRoute(stage.at+1,stage.to+1):null;
+ const firstHorizontal=routeForStage?.slice(1).find(p=>Math.abs(p.x-from.x)>0.01);
+ const back=Boolean(firstHorizontal&&firstHorizontal.x<from.x);
  const traveler=React.useRef<HTMLDivElement>(null);
  useEffect(()=>{
   const node=traveler.current;
   if(!moving||!node||typeof node.animate!=='function'||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
   const legsToTravel=walkingRoute(stage.at+1,stage.to+1);
-  const distances=legsToTravel.map((p,i)=>i?Math.hypot((p.x-legsToTravel[i-1].x)*1.5,p.y-legsToTravel[i-1].y):0);
+  const map=node.parentElement;
+  const width=map?.clientWidth||600,height=map?.clientHeight||400;
+  const distances=legsToTravel.map((p,i)=>i?Math.hypot((p.x-legsToTravel[i-1].x)*width/100,(p.y-legsToTravel[i-1].y)*height/100):0);
   const length=distances.reduce((a,b)=>a+b,0);
+  // Fit a whole number of strides to each route so the feet match its pace.
+  const cycles=Math.max(3,Math.min(6,Math.round(length/(node.clientWidth*1.2))));
+  node.style.setProperty('--stride-ms',(WALK_MS/cycles)+'ms');
   let progress=0;
   const frames=legsToTravel.map((p,i)=>({left:p.x+'%',top:p.y+'%',offset:length?(progress+=distances[i])/length:0}));
-  const animation=node.animate(frames,{duration:WALK_MS,easing:'ease-in-out',fill:'both'});
-  return ()=>animation.cancel();
- },[moving,stage.at,stage.to]);
+  const timing={duration:WALK_MS,easing:'linear',fill:'both' as const};
+  const animation=node.animate(frames,timing);
+  let direction=back?-1:1;
+  const facing=frames.map(({offset},i)=>{
+   const dx=(legsToTravel[i+1]?.x??legsToTravel[i].x)-legsToTravel[i].x;
+   if(Math.abs(dx)>.01)direction=dx<0?-1:1;
+   return {offset,transform:'scaleX('+direction+')',easing:'steps(1, end)'};
+  });
+  const turn=node.querySelector('.ww-hiker-stride')?.animate(facing,timing);
+  return ()=>{animation.cancel();turn?.cancel();};
+ },[moving,stage.at,stage.to,back]);
  return <div className="ww-trail-overview" aria-label="Route map">
   <img className="ww-trail-landscape" src="/guide/archipelago.webp" alt="" {...{fetchPriority:"high"}} draggable={false}/>
   <img className="ww-coin-island-paint" src="/guide/coin-cove-island.webp" alt="" draggable={false}/>
@@ -136,9 +142,9 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   </svg>
   <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={({'--from-x':from.x+'%','--from-y':from.y+'%'} as CSSProperties)}>
    <div className="ww-hiker-shadow"/>
-   {moving?<WalkingTraveler back={stage.to<stage.at}/>:<img src="/guide/traveler.png" alt="" draggable={false}/>}
+   <WalkingTraveler moving={moving} back={back}/>
   </div>
-  {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Open the Currency stop" onClick={onCurrency}>
+  {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Open the Currency stop" onClick={e=>onCurrency(e.detail===0)}>
    <span aria-hidden="true">Currency</span>
   </button>}
  </div>;
@@ -148,6 +154,7 @@ export default function Help(){
  const [active,setActive]=useState<string | null>(null),[expanded,setExpanded]=useState(false);
  const [visited,setVisited]=useState<number[]>([]),[directGuide,setDirectGuide]=useState(false);
  const guideSummary=useRef<HTMLElement>(null);
+ const stopNavigation=useRef<HTMLElement>(null);
  useEffect(()=>{if(directGuide)guideSummary.current?.focus();},[directGuide]);
  function openToolGuide(tool='weather'){setDirectGuide(true);setActive(tool);setExpanded(true);if(directGuide)guideSummary.current?.focus();}
  const [localCity,setLocalCity]=useState<string | null>(null),[locationStatus,setLocationStatus]=useState('');
@@ -169,10 +176,18 @@ export default function Help(){
  const landed=stage.phase==='landed';
  const visibleGuides=directGuide?guides:guides.filter(g=>g.id==='currency'||visited.some(i=>stations[i].tool===g.id)||(visited.includes(3)&&['sights','clock','pip'].includes(g.id)));
  const guide=visibleGuides.find(g=>g.id===active)||stationGuide||visibleGuides[0];
- function goTo(index: number){
-  if(moving||index<0||index>=stations.length||index===stop)return;
+ function arrive(index: number){
+  setVisited(old=>old.includes(index)?old:[...old,index]);
+  setActive(stations[index].tool);
+  setStage({at:index,to:null,phase:'landed'});
+ }
+ function goTo(index: number,animate=true,keyboard=false){
+  if(index<0||index>=stations.length||(landed&&index===stop)||(animate&&moving))return;
+  // Keep keyboard focus on a persistent control before the dock or pager unmounts.
+  if(keyboard)stopNavigation.current?.querySelectorAll('button')[index]?.focus({preventScroll:true});
   setExpanded(false);
-  setStage({at:stop,to:index,phase:landed?'folding':'walking'});
+  if(animate)setStage({at:stop,to:index,phase:landed?'folding':'walking'});
+  else arrive(index);
  }
  useEffect(()=>{
   const {at,to,phase}=stage;
@@ -182,7 +197,7 @@ export default function Help(){
   const timer=setTimeout(()=>{
    if(phase==='folding')setStage({at,to,phase:'walking'});
    else if(phase==='walking')setStage({at:to,to:null,phase:'revealing'});
-   else {setVisited(old=>old.includes(at)?old:[...old,at]);setActive(stations[at].tool);setStage({at,to:null,phase:'landed'});}
+   else arrive(at);
   },reduce?0:delay);
   return ()=>clearTimeout(timer);
  },[stage]);
@@ -192,27 +207,27 @@ export default function Help(){
   </div></header>
   <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
    <h2 id="ww-first-trip-guide-title">How it works</h2>
+   <div className="ww-first-trip-actions"><Link to="/attractions">Start with Explore <span aria-hidden="true">→</span></Link><Link to="/trip#trip-starter">Make a trip instead</Link><Link to="/trip/pip/preview">Open the Melbourne example</Link></div>
    <ol>
     <li><span aria-hidden="true">01</span><div><h3>Save places</h3><p>In Explore, choose Save to keep a place for later, or Add to trip to put it on a day.</p></div></li>
     <li><span aria-hidden="true">02</span><div><h3>Plan each day</h3><p>Start with a city and a date. Add your own stops or ask Pip for suggestions.</p></div></li>
-    <li><span aria-hidden="true">03</span><div><h3>Track your trip</h3><p>Open your daily map. Add expenses and notes as you go.</p></div></li>
+    <li><span aria-hidden="true">03</span><div><h3>Track your trip</h3><p>Open your daily map. Record expenses as you go.</p></div></li>
    </ol>
-   <div className="ww-first-trip-actions"><Link to="/trip#trip-starter">Make a trip <span aria-hidden="true">→</span></Link><Link to="/trip/pip/preview">Open the Sydney example</Link></div>
   </section>
   <section className="ww-journey" aria-label="The island trail">
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
-     <TrailOverview stage={stage} visited={visited} onCurrency={()=>goTo(4)}/>
-     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene stop={stop} label={stationGuide!.label}/></div>}
+     <TrailOverview stage={stage} visited={visited} onCurrency={keyboard=>goTo(4,true,keyboard)}/>
+     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label}/></div>}
     </div>
-    <nav className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} disabled={moving||(landed&&stop===i)} onClick={()=>goTo(i)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
+    <nav ref={stopNavigation} className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i,!moving)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
    </div>
    <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
     {stage.phase==='dock'&&<div className="ww-dock-entry">
      <p className="ww-story-eyebrow">The island trail</p>
      <h2>Start at the dock</h2>
-     <p className="ww-story-intro">Follow the traveler for a short tour, or choose a tool to jump straight to it. Currency is optional.</p>
-     <button className="ww-secondary" type="button" onClick={()=>goTo(0)}>Start the trail</button>
+     <p className="ww-story-intro">Start at the dock or choose an island.</p>
+     <button className="ww-secondary" type="button" onClick={e=>goTo(0,true,e.detail===0)}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
@@ -220,13 +235,13 @@ export default function Help(){
      <div className="ww-story-content">
      <p className="ww-story-eyebrow">{stationGuide!.label}</p>
      <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
+     <div className="ww-journey-links"><Link to={stationGuide!.to}>{stationGuide!.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      {station.tool==='weather'&&!localCity&&<div className="ww-story-locate"><button type="button" onClick={lookUpLocalCity} disabled={locationStatus==='Finding your city…'}>Use my location</button>{locationStatus&&<p role="status">{locationStatus}</p>}</div>}
      <ol className="ww-landing-steps">{(tripSyncEnabled&&station.tool==='budget'?station.quickSteps.slice(0,2):station.quickSteps).map(step=><li key={step}>{step}</li>)}
       {tripSyncEnabled&&station.tool==='budget'&&<li><span><Link to="/trip#trip-sync">Back up or copy trips</Link> (optional).</span></li>}
      </ol>
-     <div className="ww-journey-links"><Link to={stationGuide!.to}>{stationGuide!.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      </div>
-     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={()=>goTo(stop-1)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={()=>goTo(stop+1)}>{stop===3?'Go to Currency':'Next stop'}</button></div>
+     <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={e=>goTo(stop-1,true,e.detail===0)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={e=>goTo(stop+1,true,e.detail===0)}>{stop===3?'Go to Currency':'Next stop'}</button></div>
     </>}
    </div></div>
   </section>

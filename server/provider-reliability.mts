@@ -138,8 +138,8 @@ function retryAfter(value: string | null): number | null {
 }
 
 export async function providerJson<T>(url: string, options: RequestInit = {}, {
-  fetchImpl = fetch, timeoutMs = 6500, retryGet = false,
-}: {fetchImpl?: typeof fetch; timeoutMs?: number; retryGet?: boolean} = {}): Promise<T> {
+  fetchImpl = fetch, timeoutMs = 6500, retryGet = false, retryNetwork = false,
+}: {fetchImpl?: typeof fetch; timeoutMs?: number; retryGet?: boolean; retryNetwork?: boolean} = {}): Promise<T> {
   return circuitFor(fetchImpl).run(new URL(url).origin, async () => {
     const start = performance.now();
     const get = (options.method || 'GET').toUpperCase() === 'GET';
@@ -148,12 +148,22 @@ export async function providerJson<T>(url: string, options: RequestInit = {}, {
       const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
       return fetchImpl(url, {...options, signal});
     };
-    let response = await attempt(get && retryGet ? Math.min(4500, timeoutMs) : timeoutMs);
-    // One retry only for a transient GET and never against a Retry-After hint.
-    if (get && retryGet && retryableStatuses.has(response.status)
-        && !response.headers.has('Retry-After') && performance.now() - start < timeoutMs - 500) {
+    const remaining = () => timeoutMs - (performance.now() - start);
+    let response: Response, retried = false;
+    try {
+      response = await attempt(get && retryGet ? Math.min(4500, timeoutMs) : timeoutMs);
+    } catch (error) {
+      // Retry only opted-in event GETs, inside the same overall deadline.
+      // A caller cancellation or non-transient failure must never retry.
+      if (!get || !retryGet || !retryNetwork || options.signal?.aborted || !transient(error) || remaining() <= 500) throw error;
+      retried = true;
+      response = await attempt(remaining());
+    }
+    // One retry total, and never against a Retry-After hint.
+    if (get && retryGet && !retried && !options.signal?.aborted &&
+        retryableStatuses.has(response.status) && !response.headers.has('Retry-After') && remaining() > 500) {
       void response.body?.cancel().catch(() => {});
-      response = await attempt(timeoutMs - (performance.now() - start));
+      response = await attempt(remaining());
     }
     if (!response.ok) {
       void response.body?.cancel().catch(() => {});

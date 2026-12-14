@@ -65,7 +65,7 @@ test('currency uses position only after an explicit spending action and not whil
  });
  const count=()=>page.evaluate(()=>(window as typeof window&{tripGeoProbes:number}).tripGeoProbes);
  await page.goto(base);
- await page.getByRole('link',{name:'Plan your first day',exact:true}).click();
+ await page.getByRole('link',{name:'Plan your first trip',exact:true}).click();
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  assert.equal(await count(),0);
  await page.getByRole('link',{name:'Spending',exact:true}).click();

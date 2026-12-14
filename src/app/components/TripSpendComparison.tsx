@@ -1,7 +1,9 @@
+import {Link} from 'react-router-dom';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
-import {money} from '../../utils/tripPlan.mjs';
+import {localDay,money} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
+import {isRecordedExpense} from '../../utils/tripInsights';
 
 export function spendRows(entries:Expense[],field:'day'|'category'){
  const bins=new Map<string,number>();
@@ -25,13 +27,17 @@ function Bars({rows,label,currency}: {rows:[string,number][];label:string;curren
  </section>;
 }
 export default function TripSpendComparison({plan,expenses}: {plan:SavedItinerary;expenses:Expense[]}){
- const linked=expenses.filter(e=>e.itineraryId===plan.id);
+ const today=localDay(),tripEntries=expenses.filter(e=>e.itineraryId===plan.id);
+ const linked=tripEntries.filter(e=>isRecordedExpense(e,today));
+ const futureCount=tripEntries.filter(e=>e.day>today).length;
  const matching=linked.filter(e=>e.currency===plan.currency),other=linked.filter(e=>e.currency!==plan.currency);
  const otherTotals=Array.from(new Set(other.map(e=>e.currency))).map(currency=>[currency,other.filter(e=>e.currency===currency).reduce((sum,e)=>sum+e.amount,0)] as const);
  const spent=matching.reduce((sum,e)=>sum+e.amount,0),target=Math.round(plan.budget*10**currencyDecimals(plan.currency)),remaining=target-spent;
+ const logTo='/trip?'+new URLSearchParams({plan:plan.id,expenseTrip:plan.id,spendingDate:today})+'#trip-log';
  return <section className="ww-trip-spend-comparison" aria-label="Budget compared with linked expenses">
   <h3>Actual spending for this trip</h3>
-  {!linked.length?<p className="ww-small">No expenses linked yet. When logging a payment, you can choose to link it to this itinerary.</p>:<>
+  {futureCount>0&&<p className="ww-small">{futureCount===1?'One future-dated entry is':futureCount+' future-dated entries are'} excluded from actual spending and export. Correct the date in the spending calendar.</p>}
+  {!linked.length?<p className="ww-small">{futureCount?'No actual expenses linked yet.':'No expenses linked yet. When logging a payment, you can choose to link it to this itinerary.'}</p>:<>
    {matching.length>0?<p>Linked spending in {plan.currency}: <strong>{money(spent,plan.currency)}</strong>. {target>0&&<>{remaining<0?'Over the planned budget by':'Remaining against linked spending'}: <strong>{money(Math.abs(remaining),plan.currency)}</strong>. </>}</p>:
     <p className="ww-small">No linked spending in {plan.currency} yet.</p>}
    {otherTotals.length>0&&<p className="ww-small">Also logged: {otherTotals.map(([code,n])=>money(n,code)+' '+code).join(' · ')}. Different currencies are not converted or counted against this budget.</p>}
@@ -39,7 +45,9 @@ export default function TripSpendComparison({plan,expenses}: {plan:SavedItinerar
     <Bars rows={spendRows(matching,'category')} label="By category" currency={plan.currency}/>
     <Bars rows={spendRows(matching,'day')} label="By date" currency={plan.currency}/>
    </details>}
-   <button type="button" className="ww-secondary" onClick={()=>saveCSV(linked)}>Download linked expenses CSV</button>
   </>}
+  <div className="ww-trip-actions"><Link className="ww-link-button" to={logTo} aria-label={'Log an expense for this trip: '+plan.name}>Log an expense for this trip</Link>
+   {linked.length>0&&<button type="button" className="ww-secondary" onClick={()=>saveCSV(linked)}>Download linked expenses CSV</button>}
+  </div>
  </section>;
 }

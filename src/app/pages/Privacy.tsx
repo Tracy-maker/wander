@@ -2,12 +2,20 @@ import React,{useState} from 'react';
 import {Link} from 'react-router-dom';
 import ClearDeviceTravel from '../components/ClearDeviceTravel';
 import LocalUsagePreferences from '../components/LocalUsagePreferences';
+import {downloadDeviceBackup} from '../components/downloadDeviceBackup';
 import './privacy.css';
 
 const NOTICE_READ='wander.privacy.notice-read.v1';
+const cloudBackups=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true';
 
 export default function Privacy(){
  const [read,setRead]=useState(()=>{try{return localStorage.getItem(NOTICE_READ)==='yes';}catch{return false;}});
+ const [backupNotice,setBackupNotice]=useState(''),[backupFailed,setBackupFailed]=useState(false);
+ function saveDeviceCopy(){
+  setBackupFailed(false);
+  try{downloadDeviceBackup();setBackupNotice('Device copy downloaded. Keep this file somewhere private.');}
+  catch(e){setBackupFailed(true);const m=e instanceof Error?e.message:'';setBackupNotice(/^(A saved record|This backup is too large)/.test(m)?m:'Could not download a device copy. Your saved data is unchanged.');}
+ }
  function acknowledge(){
   if(read)return;
   try{localStorage.setItem(NOTICE_READ,'yes');}catch{/* The acknowledgement is still shown for this visit. */}
@@ -22,20 +30,24 @@ export default function Privacy(){
   <div className="ww-privacy-card">
    <section aria-labelledby="ww-private-copy">
     <h2 id="ww-private-copy">What stays on this device?</h2>
-    <p>Plans, favorites, budgets, spending and notes stay in this browser by default. On a shared device, signing out leaves those copies in the browser.</p>
+    <p>Plans, favorites, budgets, spending and any previously saved notes stay in this browser by default. On a shared device, signing out leaves those copies in the browser.</p>
    </section>
    <section aria-labelledby="ww-private-access">
     <h2 id="ww-private-access">What goes online?</h2>
     <p><strong>Backups.</strong> If you choose to back up, we save a private online copy in your verified account. Other WanderWhiz users can’t see it. We don’t include Pip chats, passwords, your live location or other browser data in backups.</p>
     <details className="ww-privacy-details"><summary>Where is my backup stored?</summary><p>Private online backups are hosted by Google Firebase.</p></details>
-    <p><strong>Messages to Pip.</strong> We may send your message and recent conversation to the AI service that answers. Leave passport, booking and payment details out of chats and trip notes.</p>
+    <p><strong>Messages to Pip.</strong> We may send your message and recent conversation to the AI service that answers. Leave passport, booking and payment details out of chats.</p>
     {process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<p>The private cloud workspace is optional. Live updates are off until you turn them on. They pause if changes conflict or a deletion needs review.</p>}
    </section>
    <section aria-labelledby="ww-private-control">
     <h2 id="ww-private-control">How do I remove a copy?</h2>
-    <p>Choose <strong>Delete cloud backup</strong> in My Trip to remove your online device backup. Separately backed-up trips stay in your account. Use the button below to clear this browser without deleting online copies.</p>
+    <p>Before clearing this browser, you can download your trips, favorites, spending and any saved notes. This file stays with you and does not require an account.</p>
+    <button type="button" className="ww-secondary ww-privacy-download" onClick={saveDeviceCopy}>Download device copy</button>
+    {backupNotice&&<p role={backupFailed?'alert':'status'}>{backupNotice}</p>}
+    <p>{cloudBackups?'To import a file, sign in to a verified account.':'File import is not available in this version.'}</p>
+    {cloudBackups&&<p>Choose <strong>Delete cloud backup</strong> in My Trip to remove your online device backup. Separately backed-up trips stay in your account. Use the button below to clear this browser without deleting online copies.</p>}
     {process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<p>In Manage account data, you can delete WanderWhiz cloud copies or remove your account after confirming with your password. This does not erase travel files on devices you used.</p>}
-    <div className="ww-privacy-actions"><Link className="ww-link-button" to="/trip#trip-sync">Open My Trip</Link>
+    <div className="ww-privacy-actions">{cloudBackups&&<Link className="ww-link-button" to="/trip#trip-sync">Open My Trip</Link>}
      <ClearDeviceTravel/>
     </div>
    </section>

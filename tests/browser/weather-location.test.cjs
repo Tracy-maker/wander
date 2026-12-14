@@ -4,10 +4,10 @@ const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Tests must run against a local server.');
 const forecast={timezone:'Asia/Tokyo',current:{time:'2026-12-06T09:00',temperature_2m:19,apparent_temperature:18,relative_humidity_2m:60,weather_code:61,wind_speed_10m:20,is_day:1},daily:{time:['2026-12-06'],temperature_2m_max:[22],temperature_2m_min:[14],precipitation_probability_max:[80],weather_code:[61]}};
-async function openWeather(t,{localCityStatus=200,delayCityName=false,degradedCity=false}={}){
+async function openWeather(t,{localCityStatus=200,delayCityName=false,degradedCity=false,viewport,forecastResponse=forecast}={}){
  const browser=await chromium.launch();
  t.after(()=>browser.close());
- const page=await browser.newPage();
+ const page=await browser.newPage({viewport});
  page.setDefaultTimeout(12000);
  const coordinates=[],lookup=[],cityRequests=[];
  let finishCityName;
@@ -20,7 +20,7 @@ async function openWeather(t,{localCityStatus=200,delayCityName=false,degradedCi
   const url=new URL(route.request().url());
   if(url.hostname==='api.open-meteo.com'){
    coordinates.push([url.searchParams.get('latitude'),url.searchParams.get('longitude')]);
-   return route.fulfill({json:forecast});
+   return route.fulfill({json:forecastResponse});
   }
   if(url.pathname==='/api/city-guide'){
    cityRequests.push([url.searchParams.get('lat'),url.searchParams.get('lng')]);
@@ -37,6 +37,32 @@ async function openWeather(t,{localCityStatus=200,delayCityName=false,degradedCi
  await page.getByText('Finding your location…',{exact:true}).waitFor();
  return {page,coordinates,lookup,cityRequests,finishCityName};
 }
+for(const [width,dayCount] of [[320,7],[390,7],[1280,7],[1280,3]])test('Weather panels align headings and fill every row at '+width+' with '+dayCount+' days',async t=>{
+ const repeat=v=>Array.from({length:dayCount},()=>v);
+ const forecastResponse={...forecast,daily:{time:Array.from({length:dayCount},(_,n)=>'2026-12-'+String(n+6).padStart(2,'0')),temperature_2m_max:repeat(22),temperature_2m_min:repeat(14),precipitation_probability_max:repeat(80),weather_code:repeat(61)}};
+ const {page}=await openWeather(t,{viewport:{width,height:850},forecastResponse});
+ await page.evaluate(()=>window.testWeatherGeo.allow());
+ await page.getByRole('heading',{name:'Dress and pack for your day'}).waitFor();
+ assert.equal(await page.locator('.ww-forecast-grid article').count(),dayCount);
+ for(const selector of ['.ww-forecast-grid','.ww-advice-grid']){
+  const layout=await page.locator(selector).evaluate(el=>{
+   const edge=el.getBoundingClientRect(),rows={};
+   for(const card of el.querySelectorAll('article')){
+    const rect=card.getBoundingClientRect(), key=Math.round(rect.top);
+    (rows[key]??=[]).push(rect.right);
+   }
+   return {
+    errors:Object.values(rows).map(row=>Math.abs(Math.max(...row)-edge.right)),
+    cards:[...el.querySelectorAll('article')].map(card=>getComputedStyle(card.querySelector('h3')||card).textAlign),
+    heading:getComputedStyle(el.parentElement.querySelector('h2')).textAlign
+   };
+  });
+  assert.equal(layout.heading,'start');
+  assert.ok(layout.cards.length>0&&layout.cards.every(value=>value==='center'));
+  assert.ok(layout.errors.every(distance=>distance<2),JSON.stringify(layout));
+ }
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
 test('Weather waits for permission and only loads the granted location',async t=>{
  const {page,coordinates,cityRequests}=await openWeather(t);
  assert.deepEqual(coordinates,[]);

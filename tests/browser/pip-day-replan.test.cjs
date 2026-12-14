@@ -16,17 +16,20 @@ for(const width of [390,1280])test('Pip replans only the chosen day after consen
   }
   return route.continue();
  });
- await page.addInitScript(()=>{
+ await page.addInitScript(explicitFree=>{
   const key='wander.pip.itineraries.v1';
   if(localStorage.getItem(key))return;
   const stop=(id,title,latitude,time='')=>({id,title,time,category:'Sightseeing',estimate:null,place:{id,name:title,latitude,longitude:135.50}});
   const fixture={id:'replan-osaka',name:'Private reference not shared',destination:'Osaka',startDate:'2026-12-19',
-   budget:0,currency:'JPY',source:'manual',accommodation:'PRIVATE HOTEL DETAIL',transport:'Private info',
+   budget:0,...(explicitFree?{budgetIntent:'free'}:{}),currency:'JPY',source:'manual',accommodation:'PRIVATE HOTEL DETAIL',transport:'Private info',
    days:[{id:'one',day:1,items:[stop('museum','Science Museum',34.67),stop('time','Dinner booking',34.68,'18:00'),stop('garden','City Garden',34.70)]},
     {id:'two',day:2,items:[stop('aquarium','Aquarium',34.66)]}]};
   localStorage.setItem(key,JSON.stringify([fixture]));
-  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'JPY',saved:[{id:'library',name:'Osaka Library',kind:'attraction',latitude:34.69,longitude:135.50,address:'Osaka',admission:'unknown'}]}));
- });
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'JPY',saved:[
+   {id:'library',name:'Osaka Library',kind:'attraction',latitude:34.69,longitude:135.50,address:'Osaka',admission:explicitFree?'free':'unknown'},
+   {id:'paid-tower',name:'Osaka Paid Tower',kind:'attraction',latitude:34.69,longitude:135.51,address:'Osaka',admission:'paid'}
+  ]}));
+ },width===1280);
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0]);
  await page.goto(base+'/trip/pip/replan-osaka');
  const original=await read();
@@ -36,6 +39,7 @@ for(const width of [390,1280])test('Pip replans only the chosen day after consen
  await page.getByText('Replan this day with Pip',{exact:true}).click();
  const control=page.locator('details.ww-pip-day-replan');
  assert.equal(await control.getByRole('checkbox',{name:/Dinner booking/}).count(),0,'timed stop stays fixed');
+ assert.equal(await control.getByRole('checkbox',{name:'Add Osaka Paid Tower'}).count(),width===1280?0:1,'only the explicitly free trip excludes the paid Favorite');
  await control.getByRole('checkbox',{name:'Keep City Garden'}).uncheck();
  await control.getByRole('checkbox',{name:'Add Osaka Library'}).check();
  await control.getByRole('button',{name:'Review new day plan'}).click();

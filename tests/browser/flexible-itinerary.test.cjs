@@ -137,7 +137,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.equal(await stops(p).count(),11);
  const download=p.waitForEvent('download');
- await button(p,'Download offline itinerary').click();
+ await button(p,'Download trip plan').click();
  const out=await download;
  const html=await readFile(await out.path(),'utf8');
  assert.match(html,/No stops planned/);assert.match(html,/Day 11/);assert.match(html,/Offline stop overview/);
@@ -164,8 +164,8 @@ test('compact 390px mobile uses List and Map and edits old manual plans',async t
  assert.equal(await p.locator('.ww-itinerary-map').count(),0,'list-only phone does not mount map tiles');
  const last=options(p,'New mobile stop'),pip=button(p,'Ask Pip');
  await last.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
- const [target,launcher]=await Promise.all([last.boundingBox(),pip.boundingBox()]);
- assert.ok(target.y+target.height<launcher.y,'the final action scrolls above the floating launcher');
+ assert.equal(await pip.evaluate(el=>getComputedStyle(el).position),'fixed');
+ assert.ok(await last.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'the final action can be scrolled clear of the launcher');
  await last.tap();
  await button(p,'Edit stop').tap();
  await p.getByLabel('Stop name',{exact:true}).waitFor();
@@ -272,7 +272,7 @@ test('local favorites and confirmed map pins follow the trip destination, not th
  let saved=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),itineraryKey);
  assert.equal(saved[0].days[0].items[0].place.name,'Sensō-ji Temple');
  await p.reload();
- await p.getByRole('button',{name:'Show on map',exact:true}).waitFor();
+ await p.getByRole('button',{name:/^Show on map: /}).waitFor();
  for(const [i,place] of [[1,'Louvre'],[2,'Forbidden City']]){
   await p.goto(base+'/trip/pip/destination-'+i);
   await options(p,'Morning outing').click();
@@ -312,7 +312,7 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await p.getByLabel('Transport (optional)',{exact:true}).fill('Flight to Tokyo, then metro');
  await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
  await p.reload();
- await button(p,'Trip notes').click();await button(p,'Edit notes').click();
+ await button(p,'Stay & transport').click();await button(p,'Edit stay & transport').click();
  assert.equal(await p.getByLabel('Transport (optional)',{exact:true}).inputValue(),'Flight to Tokyo, then metro');
  await p.getByLabel('Transport (optional)',{exact:true}).fill('');
  await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
@@ -337,7 +337,7 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await heading(p,'Tokyo Test Park').waitFor();
  await button(p,'Tokyo Test Park already on this day').waitFor();
  assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
- await button(p,'Show on map').waitFor();
+ await p.getByRole('button',{name:/^Show on map: /}).waitFor();
 });
 
 for(const width of [390,1280])test('change a single place without changing its time or other stops at '+width,async t=>{

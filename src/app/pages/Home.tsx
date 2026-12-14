@@ -1,3 +1,4 @@
+import {AGENDA_LABEL,AGENDA_PATH} from '../../utils/agendaNavigation';
 import {Link} from 'react-router-dom';
 import {readItineraries} from '../../utils/pipItinerary.mjs';
 import {FiArrowRight,FiBookmark,FiCalendar,FiMapPin,FiBookOpen,FiSun,FiCompass,FiClock,FiRepeat} from 'react-icons/fi';
@@ -9,36 +10,37 @@ const features=[
  {to:'/weather',Icon:FiSun,label:'01',title:'Weather',text:'Forecasts & packing',tone:'weather'},
  {to:'/attractions',Icon:FiCompass,label:'02',title:'Explore',text:'Food, sights & places to stay',tone:'explore'},
  {to:'/time',Icon:FiClock,label:'03',title:'World clock',text:'Your favorite cities',tone:'clock'},
- {to:'/events',Icon:FiCalendar,label:'04',title:'Events',text:'See what’s on',tone:'events'},
+ {to:AGENDA_PATH,Icon:FiCalendar,label:'04',title:AGENDA_LABEL,text:'Find events and holidays',tone:'events'},
  {to:'/currency',Icon:FiRepeat,label:'05',title:'Currency',text:'Check exchange rates',tone:'currency'}
 ];
 
 export default function Home(){
  const hasTrips=readItineraries().length>0;
  return <main className="ww-page ww-home"><div className="ww-shell">
-  <section className="ww-home-hero" style={{backgroundImage:'linear-gradient(90deg,rgba(14,54,56,.91) 0%,rgba(14,54,56,.55) 55%,rgba(14,54,56,.1)),url('+home+')'}}>
+  <section className="ww-home-hero">
    <div><span className="ww-kicker">YOUR LITTLE TRAVEL COMPANION</span><h1>Go a little<br/>further.</h1>
-    <p>A slow morning, a side street, a view worth the detour. See where your curiosity takes you.</p>
+    <p>Take the side street and see where your curiosity leads.</p>
     <div className="ww-home-actions">
      <Link className="ww-hero-button" to="/attractions">Start Exploring <span aria-hidden="true">→</span></Link>
      <Link className="ww-home-quick-start" to="/help">Quick Start</Link>
     </div>
    </div><div className="ww-hero-tag"><span>✦</span> Made for curious minds.</div>
+   <img className="ww-home-hero-art" src={home} alt="" aria-hidden="true" loading="eager"/>
   </section>
   <section className="ww-home-trip" aria-labelledby="ww-home-trip-title">
    <div className="ww-home-trip-copy">
     <span className="ww-home-trip-label"><FiCalendar aria-hidden="true"/> My Trip</span>
-    <h2 id="ww-home-trip-title">See what fits in a day.</h2>
-    <p>Find two places you like, put them on the same day, then open that day’s map when you go.</p>
-    <Link to={hasTrips?"/trip#trip-plans":"/trip#trip-starter"} className="ww-home-trip-link">{hasTrips?"Open My Trip":"Plan your first day"} <FiArrowRight aria-hidden="true"/></Link>
+    <h2 id="ww-home-trip-title">Plan your trip.</h2>
+    <p>Save places you like, organise them across your trip, and open each day’s map when you go.</p>
+    <Link to={hasTrips?"/trip#trip-plans":"/trip#trip-starter"} className="ww-home-trip-link">{hasTrips?"Open My Trip":"Plan your first trip"} <FiArrowRight aria-hidden="true"/></Link>
     <small>No account needed to plan.</small>
    </div>
    <figure className="ww-home-trip-example">
-    <figcaption><span className="ww-kicker">EXAMPLE ITINERARY</span><strong>A day in Sydney</strong></figcaption>
+    <figcaption><span className="ww-kicker">EXAMPLE ITINERARY</span><strong>Plan a Melbourne trip</strong></figcaption>
     <ol>
-     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Find Circular Quay and the Botanic Garden in Explore.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>Add both places to Day 1.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>Track your trip</strong><span>Open Day 1’s map to see where to go next.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Find Federation Square and the National Gallery of Victoria in Explore.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>Group nearby places across your trip.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>Track your trip</strong><span>Open each day’s map to see where to go next.</span></div></li>
     </ol>
     <Link to="/trip/pip/preview" className="ww-home-example-link">See the sample plan <FiArrowRight aria-hidden="true"/></Link>
    </figure>

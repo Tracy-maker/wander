@@ -72,9 +72,10 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  // Losing the network after loading the planner must not block a local
  // expense or change older rows. Check it in the UI and after reload.
  await page.context().setOffline(true);
- await page.getByRole('link',{name:'Open Daily log',exact:true}).click();
+ await page.getByRole('link',{name:'Log an expense',exact:true}).click();
  const form=page.getByRole('form',{name:'Log an expense'});
  await form.getByLabel('Expense currency').selectOption('AUD');
+ await form.getByLabel('Expense itinerary').selectOption('');
  await form.getByLabel('Purchase name').fill('Offline fixture snack');
  await form.getByLabel('Expense amount').fill('12.34');
  await form.evaluate(element=>{element.requestSubmit();element.requestSubmit();});

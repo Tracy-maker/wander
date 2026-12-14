@@ -4,10 +4,9 @@ const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Tests must run against a local server.');
 
-test('both itinerary saves give nearby feedback, survive reload, and report storage failure without changing values',async t=>{
+for(const width of [390,1280])test('both itinerary saves give nearby feedback, survive reload, and report storage failure without changing values at '+width,async t=>{
  const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
  const tripKey='wander.pip.itineraries.v1', ledgerKey='wanderwhiz.trip.v1';
- for(const width of [390,1280]){
   const p=await browser.newPage({viewport:{width,height:900}});p.setDefaultTimeout(8000);
   await p.addInitScript(({tripKey,ledgerKey})=>{
    if(sessionStorage.getItem('settings-fixture'))return;
@@ -18,23 +17,25 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   await p.goto(base+'/trip/pip/osaka');
   const settings=p.getByText('Plan settings',{exact:true});
   const moneyLink=p.getByRole('link',{name:'View trip budget',exact:true});
+  const [downloadBox,budgetBox]=await Promise.all([p.getByRole('button',{name:'Download trip plan',exact:true}).boundingBox(),moneyLink.boundingBox()]);
+  assert.ok(downloadBox.x<budgetBox.x&&Math.abs(downloadBox.y-budgetBox.y)<1&&Math.abs(downloadBox.height-budgetBox.height)<1);
   await moneyLink.getByText('Planned budget',{exact:true}).waitFor();
   await moneyLink.getByText('JPY 50,000',{exact:true}).waitFor();
   const returnPlan=p.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open plan',exact:true});
   await moneyLink.click();
-  const budget=p.getByRole('form',{name:'Edit planned budget',exact:true}),notes=p.getByRole('form',{name:'Travel notes',exact:true});
+  const budget=p.getByRole('form',{name:'Edit planned budget',exact:true}),notes=p.getByRole('form',{name:'Stay and transport',exact:true});
   const budgetInput=budget.getByLabel('Planned budget (JPY)',{exact:true}),near=notes.getByLabel('Staying near (optional)',{exact:true}),transport=notes.getByLabel('Transport (optional)',{exact:true});
   await budgetInput.fill('200000');await budget.getByRole('button',{name:'Save planned budget',exact:true}).click();
   await budget.getByRole('status').filter({hasText:'Budget saved: JPY 200,000.'}).waitFor();
   await returnPlan.click();
   await moneyLink.getByText('JPY 200,000',{exact:true}).waitFor();
   const summary=p.getByRole('dialog',{name:'Stay & transport',exact:true});
-  const trigger=p.getByRole('button',{name:'Trip notes',exact:true});
+  const trigger=p.getByRole('button',{name:'Stay & transport',exact:true});
   await p.getByRole('button',{name:'Add stay & transport',exact:true}).click();
   await near.fill('Near Namba Station');
   await transport.fill('Flight and train');
   await notes.getByRole('button',{name:'Save stay & transport',exact:true}).click();
-  await notes.getByRole('status').filter({hasText:'Travel notes saved.'}).waitFor();
+  await notes.getByRole('status').filter({hasText:'Stay and transport saved.'}).waitFor();
   await summary.getByRole('button',{name:'Close',exact:true}).click();
   assert.equal(await summary.count(),0);
   await trigger.click();
@@ -42,9 +43,9 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   await summary.getByText('Near Namba Station',{exact:true}).waitFor();
   await summary.getByText('Flight and train',{exact:true}).waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await summary.getByRole('button',{name:'Edit notes',exact:true}).click();
+  await summary.getByRole('button',{name:'Edit stay & transport',exact:true}).click();
   await near.waitFor();
-  await p.reload();await trigger.click();await summary.getByRole('button',{name:'Edit notes',exact:true}).click();
+  await p.reload();await trigger.click();await summary.getByRole('button',{name:'Edit stay & transport',exact:true}).click();
   assert.equal(await near.inputValue(),'Near Namba Station');
   assert.equal(await transport.inputValue(),'Flight and train');
   await p.evaluate(key=>{
@@ -53,7 +54,7 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   },tripKey);
   await near.fill('Different area');
    await notes.getByRole('button',{name:'Save stay & transport',exact:true}).click();
-  await notes.getByRole('alert').filter({hasText:'Could not save the travel notes'}).waitFor();
+  await notes.getByRole('alert').filter({hasText:'Could not save stay and transport'}).waitFor();
   await summary.getByRole('button',{name:'Close',exact:true}).click();
   await trigger.click();
   await summary.getByText('Near Namba Station',{exact:true}).waitFor();
@@ -77,7 +78,6 @@ test('both itinerary saves give nearby feedback, survive reload, and report stor
   assert.equal(data.plan.accommodation,'Near Namba Station');
   assert.equal(data.expense.amount,3900);
   await p.close();
- }
 });
 
 test('planning Osaka from Melbourne uses the selected trip currency and the calendar opens the correct itinerary day',async t=>{

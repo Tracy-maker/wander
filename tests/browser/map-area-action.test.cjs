@@ -50,3 +50,57 @@ for(const width of [390,1280])test('area search is in the map toolbar and runs o
   assert.notDeepEqual(calls[0],calls.at(-1));
  }finally{await b.close();}
 });
+
+for(const width of [390,1280])test('a distant map search cannot save a place under the previously selected city at '+width,async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+  page.setDefaultTimeout(8000);
+  const calls=[];
+  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_,fail)=>fail({code:1})}}));
+  await page.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(url.origin!==new URL(base).origin)return route.abort();
+   if(url.pathname!=='/api/discover')return route.continue();
+   const [latitude,longitude]=['lat','lng'].map(k=>Number(url.searchParams.get(k)));
+   calls.push({latitude,longitude,city:url.searchParams.get('city')});
+   return route.fulfill({json:{places:[{id:'garden-'+calls.length,name:calls.length===1?'City garden fixture':'Map garden fixture',latitude,longitude,kind:'park'}]}});
+  });
+  await page.goto(base+'/attractions');
+  await page.getByLabel('City or coordinates').fill('Melbourne');
+  await page.getByRole('button',{name:'Search',exact:true}).click();
+  await page.getByRole('heading',{name:'City garden fixture',exact:true}).waitFor();
+  assert.equal(calls[0].city,'Melbourne');
+  await page.getByRole('button',{name:'Save City garden fixture',exact:true}).click();
+
+  await page.getByRole('button',{name:'Move map',exact:true}).click();
+  const canvas=page.locator('.leaflet-container');
+  await canvas.scrollIntoViewIfNeeded();
+  for(let i=0;i<6;i++){
+   await page.locator('.leaflet-control-zoom-out').click();
+   await page.waitForTimeout(300);
+  }
+  const box=await canvas.boundingBox();
+  await page.mouse.move(box.x+box.width*.70,box.y+box.height*.36);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width*.29,box.y+box.height*.36,{steps:12});
+  await page.mouse.up();
+  await page.getByRole('button',{name:'Search this area',exact:true}).click();
+  await page.getByRole('heading',{name:'Map garden fixture',exact:true}).waitFor();
+
+  assert.ok(Math.abs(calls[1].longitude-calls[0].longitude)>.5);
+  assert.equal(calls[1].city,null);
+  assert.match(await page.locator('.ww-discovery-area-name').textContent(),/Selected map area/);
+  assert.doesNotMatch(await page.locator('.ww-discovery-area-name').textContent(),/Melbourne/);
+  await page.getByRole('button',{name:'Explore Map garden fixture',exact:true}).click();
+  const details=page.getByRole('dialog',{name:'Map garden fixture'});
+  await details.getByRole('button',{name:'Save Map garden fixture',exact:true}).click();
+  await details.getByRole('button',{name:'Add Map garden fixture to a trip',exact:true}).click();
+  const add=page.getByRole('dialog',{name:'Add to a trip'});
+  await add.getByText(/Search for a named city in Explore first/).waitFor();
+  assert.equal(await add.getByRole('link',{name:/Create a trip/}).count(),0);
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).saved);
+  assert.equal(saved.find(place=>place.name==='City garden fixture').city.name,'Melbourne');
+  assert.equal(saved.find(place=>place.name==='Map garden fixture').city,undefined);
+ }finally{await browser.close();}
+});

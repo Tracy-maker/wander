@@ -29,7 +29,7 @@ function clean(key:string,raw:string):string{
 }
 export function encodeDeviceBackup(backup:DeviceBackup){
  const payload=JSON.stringify(backup);
- if(new TextEncoder().encode(payload).length>MAX_BYTES)throw Error('This backup is too large to save in one cloud copy. Your device data is unchanged.');
+ if(new TextEncoder().encode(payload).length>MAX_BYTES)throw Error('This backup is too large to save in one file. Your device data is unchanged.');
  return payload;
 }
 export function parseDeviceBackup(payload:string):DeviceBackup{
