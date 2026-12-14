@@ -92,14 +92,14 @@
 .ww-quick-start .ww-journey-story{margin:0;max-width:none;align-self:center}
 @media(max-width:760px){.ww-quick-start .ww-journey{grid-template-columns:minmax(0,1fr);gap:14px}}
 
-/* The atlas uses a planted idle pose followed by alternating left/right steps. */
+/* Both the route and the paintings use the archived straw-hat traveler. */
 .ww-map-hiker{aspect-ratio:32/45;pointer-events:none;isolation:isolate;filter:none}
 .ww-hiker-stride,.ww-hiker-pose{position:absolute;inset:0;display:block}
-.ww-hiker-pose{background:url('/guide/traveler-walk-cycle.webp') 0 0/700% 100% no-repeat;filter:drop-shadow(0 1px 2px #162b2aaa)}
+.ww-hiker-pose{background:url('/guide/traveler-straw-original.webp') center bottom/contain no-repeat;filter:drop-shadow(0 1px 2px #162b2aaa)}
 .ww-hiker-shadow{position:absolute;z-index:-1;left:20%;right:20%;height:6%;bottom:0;border-radius:50%;background:#253d3d60;filter:blur(1.3px)}
 .ww-hiker-back{transform:scaleX(-1)}
-.ww-hiker-pose[data-walking=true]{animation:ww-hiker-cycle var(--stride-ms,800ms) steps(6,end) infinite}
-@keyframes ww-hiker-cycle{from{background-position:calc(100% / 6) 0}to{background-position:calc(700% / 6) 0}}
+.ww-hiker-pose[data-walking=true]{animation:ww-hiker-step var(--stride-ms,800ms) ease-in-out infinite}
+@keyframes ww-hiker-step{0%,50%,100%{transform:translateY(0)}25%,75%{transform:translateY(-4%)}}
 @media(prefers-reduced-motion:reduce){.ww-hiker-pose[data-walking=true]{animation:none}}
 
 /* An editorial guide panel, with one quiet color accent per destination. */

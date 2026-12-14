@@ -40,8 +40,8 @@ async function confirmScene(p,i){
   return {background:style.backgroundImage,size:style.backgroundSize};
  });
  assert.deepEqual({background:actual.background,size:actual.size},map,'the map and painting use the same traveler artwork');
- assert.match(actual.position,/^0(?:px|%) 0(?:px|%)$/,'the painting uses the first pose of the shared sprite sheet');
- assert.match(actual.background,/traveler-walk-cycle\.webp/);
+ assert.match(actual.position,/^50% 100%$/,'the painting plants the original character on its baseline');
+ assert.match(actual.background,/traveler-straw-original\.webp/);
  assert.ok(actual.width>0&&actual.height>0&&Math.abs(actual.width/actual.height-32/45)<.025);
  assert.equal(actual.motion,0);
  assert.equal(await trail.getByRole('group',{name:'Scene conversation'}).count(),0);
@@ -77,14 +77,14 @@ test('clicking a station walks along the map without extra playback controls',as
  assert.equal(await status.count(),0);
 });
 
-test('the new map traveler decodes with transparency and stays aligned with the island path in both directions',async t=>{
+test('the original straw-hat map traveler decodes with transparency and stays aligned with the island path in both directions',async t=>{
  const p=await launch(t,390);
  const trail=p.getByRole('region',{name:'The island trail'});
  const sprite=trail.locator('.ww-hiker-pose');
- const file='/guide/traveler-walk-cycle.webp';
+ const file='/guide/traveler-straw-original.webp';
  assert.ok((await sprite.evaluate(el=>getComputedStyle(el).backgroundImage)).includes(file));
  assert.equal(await sprite.getAttribute('data-walking'),null);
- assert.match(await sprite.evaluate(el=>getComputedStyle(el).backgroundPosition),/^0(?:px|%) 0(?:px|%)$/,'the resting map traveler starts with the same pose as the painting');
+ assert.match(await sprite.evaluate(el=>getComputedStyle(el).backgroundPosition),/^50% 100%$/,'the resting map traveler starts with the same pose as the painting');
  const chart=trail.locator('.ww-trail-landscape');
  assert.equal(await chart.getAttribute('src'),'/guide/archipelago.webp');
  const dimensions=await chart.evaluate(async img=>{
@@ -100,30 +100,30 @@ test('the new map traveler decodes with transparency and stays aligned with the 
   const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
   const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
   const clear=[[0,0],[canvas.width-1,0],[0,canvas.height-1],[canvas.width-1,canvas.height-1]].map(([x,y])=>ctx.getImageData(x,y,1,1).data[3]);
-  const soles=Array.from({length:7},(_,frame)=>{
-   for(let y=224;y>=0;y--) if(ctx.getImageData(frame*160,y,160,1).data.some((a,i)=>i%4===3&&a>=128))return y;
-   return -1;
-  });
-  return {clear,soles,size:[img.naturalWidth,img.naturalHeight]};
+  let feet=-1;
+  for(let y=canvas.height-1;y>=0;y--)if(ctx.getImageData(0,y,canvas.width,1).data.some((a,i)=>i%4===3&&a>=128)){feet=y;break;}
+  return {clear,feet,size:[img.naturalWidth,img.naturalHeight]};
  },file);
  assert.deepEqual(alpha.clear,[0,0,0,0]);
- assert.deepEqual(alpha.size,[1120,225]);
- assert.ok(alpha.soles.every(y=>y>=220)&&Math.max(...alpha.soles)-Math.min(...alpha.soles)<=1,'all seven frames share one ground line');
+ assert.deepEqual(alpha.size,[512,768]);
+ assert.ok(alpha.feet>=740,'the original traveler remains planted near its baseline');
  const nav=trail.getByRole('navigation',{name:'Journey stops'});
  const walking=trail.getByText('Walking to the next island…',{exact:true});
  await nav.getByRole('button',{name:'Explore',exact:true}).click();
  await walking.waitFor();
  assert.equal(await sprite.getAttribute('data-walking'),'true');
- const frames=await sprite.evaluate(el=>{
+ const step=await sprite.evaluate(el=>{
   const cycle=el.getAnimations()[0];cycle.pause();
   const period=cycle.effect.getTiming().duration;
-  const result=Array.from({length:6},(_,i)=>{
-   cycle.currentTime=(i+.5)*period/6;
-   return parseFloat(getComputedStyle(el).backgroundPositionX);
+  const result=[0,.25,.5,.75].map(phase=>{
+   cycle.currentTime=phase*period;
+   const style=getComputedStyle(el);
+   return [new DOMMatrixReadOnly(style.transform).m42,style.backgroundImage];
   });
   cycle.play();return result;
  });
- assert.ok(frames.every((x,i)=>Math.abs(x-(i+1)*100/6)<.02),'advances through all six alternating heel, lift and passing poses');
+ assert.ok(step.every(([,src])=>src.includes(file)),'the moving traveler does not switch back to the hatless artwork');
+ assert.ok(step[1][0]<step[0][0]&&step[3][0]<step[2][0],'each travel stride includes two gentle lifts');
  const aligned=await trail.evaluate(el=>{
   const walker=el.querySelector('.ww-map-hiker');
   const frames=walker.getAnimations()[0]?.effect.getKeyframes()??[];

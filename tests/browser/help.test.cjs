@@ -43,10 +43,10 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await journey.getByText('Walking to the next island…',{exact:true}).waitFor();
   const stepping=journey.locator('.ww-hiker-pose[data-walking=true]');
   assert.equal(await stepping.count(),1);
-  const beforeStep=await stepping.evaluate(el=>getComputedStyle(el).backgroundPositionX);
+  const beforeStep=await stepping.evaluate(el=>getComputedStyle(el).transform);
   await page.waitForFunction(previous=>{
    const el=document.querySelector('.ww-hiker-pose[data-walking=true]');
-   return el&&getComputedStyle(el).backgroundPositionX!==previous;
+   return el&&getComputedStyle(el).transform!==previous;
   },beforeStep);
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   await journey.getByRole('heading',{name:'Check the weather',exact:true}).waitFor();
