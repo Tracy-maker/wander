@@ -1,3 +1,4 @@
+import {CitySearchInput,citySuggestionLabel} from './CitySearchInput';
 import OptionalTripArrival from './OptionalTripArrival';
 import type {OptionalArrivalChoice} from './OptionalTripArrival';
 import TripTransferDates from './TripTransferDates';
@@ -301,10 +302,10 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
   <p>{scopedSeed?'Pick your dates. Nothing is saved until you review and confirm.':scopedFavorites?'Choose which saved places to include. Pick a day yourself or choose Suggest a day, then review before saving.':'Pick a destination and dates, then review a plan in My Trip. No chat needed.'}</p>
   {scopedFavorites&&<p className="ww-small">For saved events, open the itinerary after saving and add the event to a date it’s listed for.</p>}
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
-   <label>Departure city (optional) <input name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne, Australia"/></label>
+   <label htmlFor="starter-departure-city">Departure city (optional)</label><CitySearchInput id="starter-departure-city" onCityPick={item=>{cancelDeparture();setDepartureCity(citySuggestionLabel(item));setReview(null);setError('');}} name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne, Australia"/>
    <button type="button" className="ww-secondary" onClick={locateDeparture}>Use my current city</button>
    {departureStatus&&<p role="status" className="ww-small">{departureStatus}</p>}
-   <label>Destination <input name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{clearDiscovery();setDestination(event.target.value);setSeedDay('');setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo, Japan"/></label>
+   <label htmlFor="starter-destination">Destination</label><CitySearchInput id="starter-destination" onCityPick={item=>{clearDiscovery();setDestination(citySuggestionLabel(item));setSeedDay('');setChosenDays({});setChosenCode('');setReview(null);setError('');}} name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{clearDiscovery();setDestination(event.target.value);setSeedDay('');setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo, Japan"/>
    <p className="ww-small">Use a city and country for each location.</p>
    <label>Start date <input name="start-date" type="date" required value={startDate} onChange={event=>{const value=event.target.value;setStartDate(value);if(custom&&endDate<value)setEndDate('');}}/></label>
    {shared.cities.length>0&&!revised&&<TripTransferDates key={transferKey} lastDate={shared.lastDeparture} onChoose={dates=>{

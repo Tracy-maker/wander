@@ -1,3 +1,4 @@
+import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import {holidayLabel,publicHolidays} from '../../utils/publicHolidays';
 import CompactPager,{pageWindow} from '../components/CompactPager';
 import ServiceNotice from '../components/ServiceNotice';
@@ -363,7 +364,7 @@ export default function Events(){
   <header className="ww-heading"><div><span className="ww-kicker">YOUR TRAVEL CALENDAR</span><h1>Make a day of it.</h1><p>Find local events and check public holidays at your destination.</p></div></header>
   <section className="ww-panel ww-search">
    <form noValidate onSubmit={search}>
-    <input aria-label="Find event city" value={query} onChange={e=>editQuery(e.target.value)} aria-invalid={searchFailed} aria-describedby={status?'location-search-status':undefined} placeholder="Search city or country" required maxLength={100}/>
+    <CitySearchInput onCityPick={choose} hideSuggestions={searching||choices.length>0} aria-label="Find event city" value={query} onChange={e=>editQuery(e.target.value)} aria-invalid={searchFailed} aria-describedby={status?'location-search-status':undefined} placeholder="Search city or country" required maxLength={100}/>
     <button disabled={searching}>{searching?'Searching…':'Find city'}</button>
     <button type="button" className="ww-secondary" onClick={locate} disabled={locating}>◎ {locating?'Finding location…':'Current location'}</button>
    </form>
@@ -371,7 +372,7 @@ export default function Events(){
    {choices.length>0&&<div className={choices.length>4?'ww-events-city-options ww-events-city-options-scroll':'ww-events-city-options'} aria-label="Matching cities" role="region" tabIndex={choices.length>4?0:undefined}>{choices.map((city,index)=>{
     const descriptionId=cityChoiceId+'-'+index;
     return <div className="ww-city-result" key={city.name+city.zone}>
-     <div id={descriptionId}><b>{city.name}</b><small>{city.zone}</small></div>
+     <div id={descriptionId}><b>{citySuggestionLabel(city)}</b><small>{city.zone}</small></div>
      <button type="button" aria-describedby={descriptionId} onClick={()=>choose(city)}>Set travel city</button>
     </div>;
    })}</div>}
