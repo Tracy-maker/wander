@@ -7,6 +7,9 @@ on:
     paths:
       - '.github/workflows/holiday-coverage.yml'
       - 'scripts/holiday-coverage/**'
+      - 'scripts/audit-event-source-coverage.mts'
+      - 'server/events/**'
+      - 'src/utils/regionalEventCalendars.ts'
       - 'src/utils/publicHolidays.ts'
       - 'src/utils/holidays/**'
 permissions:
@@ -38,6 +41,20 @@ jobs:
           next=$((year+1))
           node scripts/holiday-coverage/export-baseline.mjs "$year" "$next" > holiday-audit-output/app-baseline.json
           python scripts/holiday-coverage/audit_holiday_coverage.py --baseline holiday-audit-output/app-baseline.json --years "$year" "$next" --output holiday-audit-output/coverage-report.json
+      - name: Report configured event source coverage
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p holiday-audit-output
+          if test -f scripts/audit-event-source-coverage.mts; then
+            node scripts/audit-event-source-coverage.mts --format json > holiday-audit-output/events-source-coverage.json
+            printf '\n## Event source audit\n\nSee the events-source-coverage.json artifact. This checks configured source availability, not completeness of all real-world events.\n' >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '%s\n' '{"status":"unavailable","reason":"Events audit tool is not present in this revision."}' > holiday-audit-output/events-source-coverage.json
+            printf '\n## Event source audit unavailable\n\nThis revision does not contain the events audit tool. Event coverage was not checked.\n' >> "$GITHUB_STEP_SUMMARY"
+            echo '::warning::Events audit tool unavailable in this revision'
+          fi
       - name: Show coverage triage summary
         if: always()
         shell: bash
