@@ -1,8 +1,9 @@
-import {forwardRef,useEffect,useId,useRef,useState} from 'react';
+import {forwardRef,lazy,Suspense,useEffect,useId,useState} from 'react';
 import type {ComponentPropsWithoutRef} from 'react';
 import {countryCodeForName,EVENT_CITIES,normalizeEventCity,searchEventCities} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
 import './city-search-input.css';
+const CitySuggestionList=lazy(()=>import('./CitySuggestionList'));
 
 const countries=new Intl.DisplayNames(['en'],{type:'region',fallback:'none'});
 const normalize=(value:string)=>value.normalize('NFKD').replace(/\p{M}/gu,'').trim().toLowerCase();
@@ -18,7 +19,6 @@ export function citySuggestionLabel(city:EventCity){
 type Props=Omit<ComponentPropsWithoutRef<'input'>,'value'>&{value:string;onCityPick:(city:EventCity)=>void;hideSuggestions?:boolean};
 export const CitySearchInput=forwardRef<HTMLInputElement,Props>(function CitySearchInput({value,onCityPick,hideSuggestions,onFocus,onBlur,onKeyDown,onChange,...input},ref){
  const id=useId();
- const touchStart=useRef<{id:number;x:number;y:number}|null>(null);
  const [focused,setFocused]=useState(false);
  const [dismissed,setDismissed]=useState(false);
  const [active,setActive]=useState(-1);
@@ -60,22 +60,9 @@ export const CitySearchInput=forwardRef<HTMLInputElement,Props>(function CitySea
     if(event.key==='Enter')setDismissed(true);
     onKeyDown?.(event);
    }}/>
-  {open&&<ul role="listbox" aria-label="Suggested cities" id={id} className="ww-city-typeahead-list">
-   {rows.map((city,index)=><li role="option" aria-selected={index===active} key={key(city)} id={id+'-'+index}
-    onPointerDown={event=>{
-     event.preventDefault();
-     if(event.pointerType==='touch')touchStart.current={id:event.pointerId,x:event.clientX,y:event.clientY};
-    }}
-    onPointerCancel={()=>{touchStart.current=null;}}
-    onPointerUp={event=>{
-     const start=touchStart.current;
-     touchStart.current=null;
-     if(event.pointerType==='touch'&&start?.id===event.pointerId&&Math.hypot(event.clientX-start.x,event.clientY-start.y)<12)pick(city);
-    }}
-    onClick={()=>pick(city)}>
-    {citySuggestionLabel(city)}
-   </li>)}
-  </ul>}
+  {open&&<Suspense fallback={null}><CitySuggestionList id={id} active={active}
+   options={rows.map(city=>({key:key(city),label:citySuggestionLabel(city)}))}
+   onPick={index=>pick(rows[index])}/></Suspense>}
   </div>
   <small id={id+'-hint'} className="ww-city-typeahead-hint">Type at least 3 characters for city suggestions.</small>
  </div>;
