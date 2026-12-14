@@ -1,7 +1,7 @@
 import {coordinate} from './mapData.mjs';
 import {eventDates,eventDatesLabel,eventOccursOn} from './tripPlan.mjs';
 import type {EventDates} from './tripPlan.mjs';
-import {tripTravelerCount} from './tripParty.ts';
+import {assertSmallTripParty,tripTravelerCount} from './tripParty.ts';
 
 export interface ConfirmedPlace {
  id: string;
@@ -184,6 +184,7 @@ export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | Edit
  const count=readableRows(rows).length;
  if(count>=DEVICE_TRIP_LIMIT)throw new DeviceTripLimitError(count);
  const strictDraft=draft.source==='manual'?draft:validateItinerary(draft,{allowConfirmedPlaces});
+ assertSmallTripParty((strictDraft as Partial<EditableItinerary>).travelerCount);
  const {conversation: _privateConversation,...clean}=validateEditableItinerary(strictDraft,{allowConfirmedPlaces});
  const plan={...clean,id:newItineraryItemId(),createdAt:new Date().toISOString()};
  writeItineraries(storage,[plan,...rows]);
@@ -223,7 +224,9 @@ export function updateItinerary(storage: WriteStorage,id: string,patch: Itinerar
  const rows=storedRows(storage),entry=readableRows(rows).find(({plan})=>plan.id===id);
  if(!entry)throw Error('Trip not found');
  const old=entry.plan;
- const {conversation: _conversation, ...clean}=validateEditableItinerary({...old,...(typeof patch==='function'?patch(old):patch)});
+ const changes=typeof patch==='function'?patch(old):patch;
+ if(Object.hasOwn(changes,'travelerCount')&&changes.travelerCount!==old.travelerCount)assertSmallTripParty(changes.travelerCount);
+ const {conversation: _conversation, ...clean}=validateEditableItinerary({...old,...changes});
  const next={...clean,id:old.id,createdAt:old.createdAt};
  assertScheduledEventChanges(old,next);
  // Do not write new chat history, purge old chat, or rewrite unrelated records.
@@ -249,5 +252,6 @@ export function buildStarterItinerary({destination,departureCity,startDate,days,
  if(typeof destination!=='string'||!destination.trim())throw Error('Enter a destination.');
  if(!validDate(startDate))throw Error('Choose a valid start date.');
  if(!Number.isInteger(days)||days<1||days>MAX_TRIP_DAYS)throw Error('Choose 1 to '+MAX_TRIP_DAYS+' days.');
+ assertSmallTripParty(travelerCount);
  return validateEditableItinerary({source:'manual',destination:formatTripCity(destination),departureCity:typeof departureCity==='string'?formatTripCity(departureCity):undefined,startDate,currency,budget,travelerCount,days:Array.from({length:days},()=>({items:[]}))});
 }

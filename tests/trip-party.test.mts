@@ -38,3 +38,26 @@ test('per-person figure uses matching currency precision and does not represent 
  const ai={...legacy,travelerCount:8,days:[{items:[{title:'Walk',time:'Morning'}]}]};
  assert.ok(!('travelerCount' in validateItinerary(ai)));
 });
+
+test('new parties stop at six while earlier larger groups survive edits and portability',()=>{
+ const storage=local();
+ const large={...legacy,id:'large',createdAt:'2026-12-10T12:00:00Z',travelerCount:30};
+ storage.setItem(itineraryKey,JSON.stringify([large]));
+ const opts={destination:'Dalian',startDate:'2027-05-28',days:2,budget:1000,currency:'CNY'};
+ const small=buildStarterItinerary({...opts,travelerCount:6});
+ assert.equal(small.travelerCount,6);
+ const before=storage.getItem(itineraryKey);
+ assert.throws(()=>buildStarterItinerary({...opts,travelerCount:7}),/1 to 6 travelers/);
+ assert.throws(()=>saveItinerary(storage,{...small,travelerCount:30}),/1 to 6 travelers/);
+ assert.throws(()=>updateItinerary(storage,'large',{travelerCount:7}),/1 to 6 travelers/);
+ assert.equal(storage.getItem(itineraryKey),before);
+ assert.equal(readItineraries(storage)[0].travelerCount,30);
+ assert.equal(toPortableTrip(large).travelerCount,30);
+ assert.equal(perPersonBudget(large),null);
+ const updated=updateItinerary(storage,'large',{budget:600});
+ assert.equal(updated.travelerCount,30);
+ assert.equal(updated.budget,600);
+ const converted=updateItinerary(storage,'large',{travelerCount:6});
+ assert.equal(converted.travelerCount,6);
+ assert.equal(converted.budget,600);
+});

@@ -10,14 +10,16 @@ for(const width of [390,1280]){
    page.setDefaultTimeout(7000);
    const storageKey='wander.pip.itineraries.v1';
    const legacy={id:'old-trip',destination:'Rome',name:'Earlier trip',startDate:'2027-05-20',days:[{items:[]}],currency:'EUR',budget:500};
-   await page.addInitScript(({storageKey,legacy})=>{
-    if(!localStorage.getItem(storageKey))localStorage.setItem(storageKey,JSON.stringify([legacy]));
-   },{storageKey,legacy});
+   const large={...legacy,id:'large-group',name:'Earlier large group',travelerCount:30};
+   await page.addInitScript(({storageKey,legacy,large})=>{
+    if(!localStorage.getItem(storageKey))localStorage.setItem(storageKey,JSON.stringify([legacy,large]));
+   },{storageKey,legacy,large});
    await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
    await page.goto(base+'/trip#trip-starter');
    const form=page.getByRole('form',{name:'Create a starter itinerary'});
    const travelers=form.getByRole('combobox',{name:'Travelers (optional)'});
    assert.equal(await travelers.inputValue(),'1');
+   assert.deepEqual(await travelers.locator('option').evaluateAll(o=>o.map(opt=>opt.value)),['1','2','3','4','5','6']);
    await form.getByLabel('Destination',{exact:true}).fill('Dalian');
    await form.getByLabel('Start date',{exact:true}).fill('2027-05-29');
    await travelers.selectOption('3');
@@ -38,10 +40,21 @@ for(const width of [390,1280]){
    await page.getByRole('link',{name:'View trip budget',exact:true}).click();
    await page.getByText(/Group budget for 4 travelers: CNY 1,000 · Estimated per person: CNY 250.00/).waitFor();
    const rows=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
-   assert.equal(rows[0].budget,1000);assert.equal(rows[0].travelerCount,4);assert.deepEqual(rows[1],legacy);
+   assert.equal(rows[0].budget,1000);assert.equal(rows[0].travelerCount,4);assert.deepEqual(rows[1],legacy);assert.deepEqual(rows[2],large);
    await page.goto(base+'/trip/pip/old-trip');
    await page.getByText('Plan settings',{exact:true}).click();
    assert.equal(await page.getByRole('combobox',{name:'Travelers',exact:true}).inputValue(),'1');
+   await page.goto(base+'/trip/pip/large-group');
+   await page.getByText('Earlier large group · 1 day · 30 travelers',{exact:true}).waitFor();
+   await page.getByText('Plan settings',{exact:true}).click();
+   const saved=page.getByRole('combobox',{name:'Travelers',exact:true});
+   assert.equal(await saved.inputValue(),'30');
+   assert.equal(await saved.locator('option[value="30"]').evaluate(option=>option.disabled),true);
+   await page.getByText('Saved headcount kept. Changes are limited to 1–6 travelers.',{exact:true}).waitFor();
+   await saved.selectOption('6');
+   await page.getByText('Earlier large group · 1 day · 6 travelers',{exact:true}).waitFor();
+   const updated=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
+   assert.equal(updated[2].budget,500);assert.equal(updated[2].travelerCount,6);
    await page.goto(groupURL);await page.getByText('Dalian adventure · 2 days · 4 travelers',{exact:true}).waitFor();
   }finally{await browser.close();}
  });
@@ -75,6 +88,7 @@ test('Pip guided review offers optional group size without introducing a new ste
   await pip.getByRole('heading',{name:'Review your trip'}).waitFor();
   const count=pip.getByRole('combobox',{name:'Travelers (optional)'});
   assert.equal(await count.inputValue(),'1');
+  assert.deepEqual(await count.locator('option').evaluateAll(o=>o.map(opt=>opt.value)),['1','2','3','4','5','6']);
   await count.selectOption('3');
   await pip.getByText('Group budget: JPY 1000',{exact:true}).waitFor();
   await pip.getByText('Estimated per person: JPY 333',{exact:true}).waitFor();
