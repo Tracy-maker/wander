@@ -41,7 +41,7 @@ for(const engine of (process.env.P2_BROWSER_ENGINES||'chromium').split(',')){
    await page.getByLabel('Find event city').fill(city);
    await page.getByRole('button',{name:'Find city',exact:true}).click();
    await page.getByRole('button',{name:'Set travel city',exact:true}).click();
-   await calendar(page).getByRole('heading',{name:new RegExp(city+' events')}).waitFor();
+   await calendar(page).getByRole('heading',{name:new RegExp(city+' ·')}).waitFor();
   }
   await choose('Rome');
   const list=calendar(page);

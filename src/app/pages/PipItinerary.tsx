@@ -1,3 +1,4 @@
+import {AGENDA_LABEL} from '../../utils/agendaNavigation';
 import {useEffect,useRef,useState} from 'react';
 import type {MouseEvent} from 'react';
 import {Link,useLocation,useParams,Navigate,useNavigate} from 'react-router-dom';
@@ -407,7 +408,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">DAY PLAN · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
      <h2 tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
-     {mapCity&&!preview&&<div className="ww-trip-associated-guides ww-small"><Link to={tripDiscoveryLink('/weather',mapCity,date,id)}>Weather for this day</Link> · <Link to={tripDiscoveryLink('/events',mapCity,date,id)}>Events for this day</Link></div>}
+     {mapCity&&!preview&&<div className="ww-trip-associated-guides ww-small"><Link to={tripDiscoveryLink('/weather',mapCity,date,id)}>Weather for this day</Link> · <Link to={tripDiscoveryLink('/events',mapCity,date,id)}>{AGENDA_LABEL} for this day</Link></div>}
      <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'}{active.items[0]&&!archived&&<> · <strong>First on the list:</strong> {active.items[0].title}</>}</p>
     </div>
     {!archived&&<div className="ww-trip-actions">

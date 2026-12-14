@@ -93,7 +93,7 @@ test('home tools, weather and Events all fit at four widths while keeping the ex
  await page.goto(base+'/events');
  const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
  const eventGrid=calendar.locator('.ww-month-picker');
- await calendar.getByRole('heading',{name:'Melbourne events · December 2026'}).waitFor();
+ await calendar.getByRole('heading',{name:'Melbourne · December 2026'}).waitFor();
  assert.equal(await eventGrid.getByRole('heading').count(),0);
  assert.ok((await calendar.getByLabel('Event month',{exact:true}).boundingBox()).width>=125);
  await calendar.getByRole('button',{name:'Next daily events'}).waitFor();

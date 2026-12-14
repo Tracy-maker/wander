@@ -1,3 +1,4 @@
+import {AGENDA_LABEL,AGENDA_PATH} from '../../utils/agendaNavigation';
 import {Link} from 'react-router-dom';
 import {readItineraries} from '../../utils/pipItinerary.mjs';
 import {FiArrowRight,FiBookmark,FiCalendar,FiMapPin,FiBookOpen,FiSun,FiCompass,FiClock,FiRepeat} from 'react-icons/fi';
@@ -9,7 +10,7 @@ const features=[
  {to:'/weather',Icon:FiSun,label:'01',title:'Weather',text:'Forecasts & packing',tone:'weather'},
  {to:'/attractions',Icon:FiCompass,label:'02',title:'Explore',text:'Food, sights & places to stay',tone:'explore'},
  {to:'/time',Icon:FiClock,label:'03',title:'World clock',text:'Your favorite cities',tone:'clock'},
- {to:'/events',Icon:FiCalendar,label:'04',title:'Events',text:'See what’s on',tone:'events'},
+ {to:AGENDA_PATH,Icon:FiCalendar,label:'04',title:AGENDA_LABEL,text:'Find events and holidays',tone:'events'},
  {to:'/currency',Icon:FiRepeat,label:'05',title:'Currency',text:'Check exchange rates',tone:'currency'}
 ];
 

@@ -1,3 +1,4 @@
+import {AGENDA_LABEL} from '../../utils/agendaNavigation';
 import {holidayLabel,publicHolidays} from '../../utils/publicHolidays';
 import CompactPager,{pageWindow} from '../components/CompactPager';
 import ServiceNotice from '../components/ServiceNotice';
@@ -11,7 +12,7 @@ import React,{useCallback,useEffect,useId,useLayoutEffect,useMemo,useState,useRe
 import {EVENT_STORAGE,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions} from '../../utils/eventCities.mjs';
 import {FiInfo,FiMapPin,FiGlobe,FiChevronLeft,FiChevronRight} from 'react-icons/fi';
 import {SavePlace} from '../components/TripContext';
-import {NearbyCityGuide,FavoriteCityGuide} from '../components/CityAttractionGuide';
+import {NearbyCityGuide} from '../components/CityAttractionGuide';
 import {eventDatesLabel,eventItem,eventOccursOn,monthCells,validDay,shiftMonth} from '../../utils/tripPlan.mjs';
 import {coordinate,safeLink} from '../../utils/mapData.mjs';
 import {curatedAttractions,mergeRecommendations} from '../../utils/curatedCityGuide.mjs';
@@ -78,8 +79,8 @@ function loadPrefs(){
  try{
   const p=JSON.parse(localStorage.getItem(EVENT_STORAGE)!);
   const primary=p?.manual?normalizeEventCity(p.primary):null;
-  return {primary,favorite:normalizeEventCity(p?.favorite),manual:Boolean(primary)};
- }catch{return {primary:null,favorite:null,manual:false};}
+  return {primary,manual:Boolean(primary)};
+ }catch{return {primary:null,manual:false};}
 }
 function EventCard({event,city,date}: {event: EventListing; city: EventCity; date: string}){
  const detailsId=useId(),[detailsOpen,setDetailsOpen]=useState(false);
@@ -182,8 +183,9 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  function selectMonth(value: string){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)||!validDay(value+'-01'))return;choose(value===today.slice(0,7)?today:value+'-01');}
  return <section className="ww-panel ww-month-panel" aria-label="Travel city monthly events calendar">
   <div className="ww-month-layout">
+   <div className="ww-calendar-flow">
    <div className="ww-month-left">
-    <header className="ww-month-heading"><h2 ref={headingRef} tabIndex={-1} title={`${city.name} events · ${format(first,{month:'long',year:'numeric'})}`}>{city.name} events · {format(first,{month:'long',year:'numeric'})}</h2></header>
+    <header className="ww-month-heading"><h2 ref={headingRef} tabIndex={-1} title={`${city.name} · ${format(first,{month:'long',year:'numeric'})}`}>{city.name} · {format(first,{month:'long',year:'numeric'})}</h2></header>
     <div className="ww-month-picker">
     <div className="ww-calendar-controls">
      <div className="ww-event-month-jump">
@@ -227,6 +229,8 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     {agendaEventCredits.filter(credit=>state.events.some(event=>event.source===credit.name)).map(credit=><p key={credit.name} className="ww-small ww-agenda-local-attribution">Events by <a href={credit.source} target="_blank" rel="noreferrer">{credit.name}</a>{credit.license&&<> · <a href={credit.license} target="_blank" rel="noreferrer">CC BY 4.0</a></>}</p>)}
     {showLocalLinks&&<AgendaDiscoveryLinks city={city} links={links}/>}
    </div>
+   </div>
+   <NearbyCityGuide primary={city}/>
   </div>
  </section>;
 }
@@ -235,8 +239,8 @@ export default function Events(){
  const linkedParams=new URLSearchParams(linkedSearch);
  const linked=publicExploreDestination(linkedParams),requestedDate=linkedParams.get('date'),tripReturn=linked&&discoveryTripReturn(linkedParams);
  const [prefs,setPrefs]=useState(loadPrefs),[query,setQuery]=useState(''),[choices,setChoices]=useState<EventCity[]>([]),[searching,setSearching]=useState(false),[status,setStatus]=useState(''),[locating,setLocating]=useState(false);
- const cityChoiceId=useId(),cityField=useRef<HTMLInputElement>(null),calendarHeading=useRef<HTMLHeadingElement>(null);
- const afterChoice=useRef<'primary'|'favorite'|null>(null);
+ const cityChoiceId=useId(),calendarHeading=useRef<HTMLHeadingElement>(null);
+ const afterChoice=useRef(false);
  const [visit,setVisit]=useState<{search:string;city:EventCity|null}|null>(null);
  const activeTripCity=visit?.search===linkedSearch?visit.city:null;
  const shownCity=activeTripCity||(linked&&visit?.search!==linkedSearch?null:prefs.primary);
@@ -296,11 +300,18 @@ export default function Events(){
   }else if(autoLocate)locate();
   return()=>{clearTimeout(timer);lifecycle.active=false;cancelLocation();lifecycle.search?.abort();};
  },[autoLocate,cancelLocation,lifecycle,linkedSearch,locate,setPrimary]);
- useEffect(()=>{try{localStorage.setItem(EVENT_STORAGE,JSON.stringify({...prefs,primary:prefs.manual?prefs.primary:null}));}catch{}},[prefs]);
+ useEffect(()=>{
+  try{
+   // Retire the old shortcut without reading it into active state or erasing
+   // an existing device's stored preferences.
+   let stored={};
+   try{const old=JSON.parse(localStorage.getItem(EVENT_STORAGE)||'null');if(old&&typeof old==='object'&&!Array.isArray(old))stored=old;}catch{}
+   localStorage.setItem(EVENT_STORAGE,JSON.stringify({...stored,...prefs,primary:prefs.manual?prefs.primary:null}));
+  }catch{}
+ },[prefs]);
  useLayoutEffect(()=>{
-  if(afterChoice.current==='primary')calendarHeading.current?.focus();
-  if(afterChoice.current==='favorite')cityField.current?.focus();
-  afterChoice.current=null;
+  if(afterChoice.current)calendarHeading.current?.focus();
+  afterChoice.current=false;
  });
  function editQuery(value: string){
   // A result is only actionable while it belongs to the current field value.
@@ -324,25 +335,18 @@ export default function Events(){
    if(isCurrent()){lifecycle.search=null;setSearching(false);}
   }
  }
- function choose(city: EventCity,kind: 'primary'|'favorite'){
-  afterChoice.current=kind;
-  if(kind==='primary'){
-   setVisit({search:linkedSearch,city:null});cancelLocation();setLocating(false);setPrimary(city);
-   setStatus('Showing events for '+city.name+'.');
-  }else{
-   setPrefs(p=>({...p,favorite:city}));
-   setStatus('Added '+city.name+' as your favorite city.');
-  }
+ function choose(city:EventCity){
+  afterChoice.current=true;
+  setVisit({search:linkedSearch,city:null});cancelLocation();setLocating(false);setPrimary(city);
+  setStatus('Showing events for '+city.name+'.');
   cancelSearch();setQuery('');
  }
  const searchFailed=/^(Enter|No |We couldn|City search)/.test(status);
- const singleCityState=isSingaporeCity(shownCity);
- const compactCityGuides=singleCityState||isKualaLumpurCity(shownCity)||Boolean(shownCity&&linkedLocalCalendar(shownCity));
  return <main className="ww-page ww-events"><div className="ww-shell">
-  <header className="ww-heading"><div><span className="ww-kicker">YOUR TRAVEL CALENDAR</span><h1>What’s happening nearby?</h1><p>See events near you when you allow location, or choose any travel city.</p></div></header>
+  <header className="ww-heading"><div><h1>{AGENDA_LABEL}</h1><p>Find local events and holidays.</p></div></header>
   <section className="ww-panel ww-search">
    <form noValidate onSubmit={search}>
-    <input ref={cityField} aria-label="Find event city" value={query} onChange={e=>editQuery(e.target.value)} aria-invalid={searchFailed} aria-describedby={status?'location-search-status':undefined} placeholder="Search city or country" required maxLength={100}/>
+    <input aria-label="Find event city" value={query} onChange={e=>editQuery(e.target.value)} aria-invalid={searchFailed} aria-describedby={status?'location-search-status':undefined} placeholder="Search city or country" required maxLength={100}/>
     <button disabled={searching}>{searching?'Searching…':'Find city'}</button>
     <button type="button" className="ww-secondary" onClick={locate} disabled={locating}>◎ {locating?'Finding location…':'Current location'}</button>
    </form>
@@ -351,18 +355,13 @@ export default function Events(){
     const descriptionId=cityChoiceId+'-'+index;
     return <div className="ww-city-result" key={city.name+city.zone}>
      <div id={descriptionId}><b>{city.name}</b><small>{city.zone}</small></div>
-     <button type="button" aria-describedby={descriptionId} onClick={()=>choose(city,'primary')}>Set travel city</button>
-     <button type="button" aria-describedby={descriptionId} className="ww-secondary" onClick={()=>choose(city,'favorite')}>Add favorite city</button>
+     <button type="button" aria-describedby={descriptionId} onClick={()=>choose(city)}>Set travel city</button>
     </div>;
    })}</div>}
    {!prefs.primary&&!status&&!choices.length&&!searching&&<p>{chooseLocation}</p>}
   </section>
   {tripReturn&&<p className="ww-small"><Link to={tripReturn}>Back to this trip day</Link></p>}
   {shownCity&&<TravelCityCalendar key={JSON.stringify([shownCity.name,shownCity.zone,shownCity.country,shownCity.lat,shownCity.lng,activeTripCity?linkedSearch:''])} city={shownCity} initialDate={activeTripCity&&validDay(requestedDate)?requestedDate:undefined} headingRef={calendarHeading}/>}
-  <div className="ww-events-grid ww-events-guides">
-   {shownCity&&!singleCityState&&<NearbyCityGuide key={JSON.stringify([shownCity.name,shownCity.country,shownCity.zone,shownCity.lat,shownCity.lng])} primary={shownCity} compact={compactCityGuides}/>}
-   <FavoriteCityGuide city={prefs.favorite} compact={compactCityGuides} findCity={()=>cityField.current?.focus()} remove={()=>setPrefs(p=>({...p,favorite:null}))}/>
-  </div>
   <p className="ww-small mt-4">Event dates and prices can change. Check the organizer’s website before heading out.</p>
  </div></main>;
 }

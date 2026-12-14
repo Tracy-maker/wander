@@ -39,7 +39,7 @@ async function chooseParis(page){
  await page.getByLabel('Find event city').fill('Paris');
  await page.getByRole('button',{name:'Find city',exact:true}).click();
  await page.getByRole('button',{name:'Set travel city'}).click();
- await calendar(page).getByRole('heading',{name:/Paris events/}).waitFor();
+ await calendar(page).getByRole('heading',{name:/Paris ·/}).waitFor();
 }
 test('Events denies browser location without querying the timezone city or a stale automatic city',async()=>withPage({geo:'deny',legacy:true},async(page,calls)=>{
  await page.getByText('Couldn’t find your location. Search for a city instead.').waitFor();
@@ -57,7 +57,7 @@ test('Events starts in the actual resolved city, not the browser timezone exampl
  const events=calls.filter(c=>c.type==='events');
  assert.ok(events.length>0);
  assert.ok(events.every(c=>c.params.get('city')==='Tampere'&&c.params.get('zone')==='Europe/Helsinki'));
- assert.equal(await calendar(page).getByRole('heading',{name:/Tampere events/}).count(),1);
+ assert.equal(await calendar(page).getByRole('heading',{name:/Tampere ·/}).count(),1);
 }));
 test('Events only asks for manual city when the consented location lookup fails',async()=>withPage({geo:'allow',fail:true},async(page,calls)=>{
  await page.getByText('Couldn’t find your location. Search for a city instead.').waitFor();

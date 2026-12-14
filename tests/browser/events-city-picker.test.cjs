@@ -52,18 +52,20 @@ for(const width of [320,1280]){
   await picker(page).press('Enter');
   const setTokyo=results(page).filter({hasText:'Tokyo'}).getByRole('button',{name:'Set travel city',exact:true});
   if(narrow)await setTokyo.tap();else{await setTokyo.focus();await page.keyboard.press('Enter');}
-  const title=calendar(page).getByRole('heading',{name:/^Tokyo events/});
+  const title=calendar(page).getByRole('heading',{name:/^Tokyo ·/});
   await title.waitFor();
   assert.equal(await title.evaluate(el=>el===document.activeElement),true);
   await page.keyboard.press('Tab');
   assert.equal(await calendar(page).getByLabel('Previous event month').evaluate(el=>el===document.activeElement),true);
 
   await picker(page).fill('Paris');await picker(page).press('Enter');
-  const addParis=results(page).filter({hasText:'Paris'}).getByRole('button',{name:'Add favorite city',exact:true});
-  if(narrow)await addParis.tap();else{await addParis.focus();await page.keyboard.press('Enter');}
-  await page.getByText('Added Paris as your favorite city.',{exact:true}).waitFor();
-  assert.equal(await picker(page).evaluate(el=>el===document.activeElement),true);
-  assert.equal(await title.count(),1,'A favorite city does not replace the current travel city.');
+  assert.equal(await results(page).getByRole('button',{name:'Add favorite city'}).count(),0);
+  const selectParis=results(page).filter({hasText:'Paris'}).getByRole('button',{name:'Set travel city',exact:true});
+  if(narrow)await selectParis.tap();else{await selectParis.focus();await page.keyboard.press('Enter');}
+  const parisHeading=calendar(page).getByRole('heading',{name:/^Paris ·/});
+  await parisHeading.waitFor();
+  assert.equal(await parisHeading.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await title.count(),0);
  }));
 }
 

@@ -11,7 +11,7 @@ type WikiPage = {ns: number; pageid: number; title?: string; description?: strin
 type WikiResponse = {query?: {pages?: Record<string,WikiPage>; redirects?: {from: string; to: string}[]; normalized?: {from: string; to: string}[]}};
 type OsmElement = {lat?: number; lon?: number; center?: {lat: number; lon: number}; tags?: Record<string,string>};
 type OsmResponse = {remark?: unknown; elements: OsmElement[]};
-type NearResult = {cities: (MapPoint & {name: string; zone: string})[]};
+type NearResult = {cities: (MapPoint & {name: string; zone: string; country?: string})[]};
 type GuideResult = {places: GuidePlace[]; ranking: string};
 type LocalResult = {city: EventCity | null; degraded?: true};
 type GuideResponse = NearResult | GuideResult | LocalResult;
@@ -39,8 +39,8 @@ export function rankCityAttractions<T extends GuidePlace>(rows: T[],point: MapPo
 export function normalizeWikiAttractions(data: WikiResponse | null | undefined,point: MapPoint){
  return normalizePlaces(Object.values(data?.query?.pages||{}).filter(p=>p.ns===0&&!p.pageprops!?.disambiguation&&!nonPlace.test(p.title||'')&&!nonPlaceDescription.test(p.description||'')&&!(p.categories||[]).some(c=>/\b(?:destroyed|demolished|defunct|former churches|former palaces)\b/i.test(c.title||''))&&(tourist.test(p.title||'')||tourist.test(p.description||'')||(p.categories||[]).some(c=>attractionCategories.test(c.title||'')))).map(p=>({id:'wiki:'+p.pageid,name:clean(p.title),source:'Wikipedia',latitude:p.coordinates?.[0]?.lat,longitude:p.coordinates?.[0]?.lon,website:safeLink(p.fullurl),wikidata:/^Q\d+$/.test(p.pageprops!?.wikibase_item||'')?p.pageprops!.wikibase_item:undefined,summary:clean(p.description),recentViews:recentViews(p),kind:'attraction',landmark:true,admission:'unknown'}))).filter(p=>distanceKm(point,p)<=25);
 }
-export function normalizeNearbyTowns(data: OsmResponse | null | undefined,point: MapPoint,zone: string){
- const rows=(data?.elements||[]).flatMap(e=>{const p=coordinate(e.lat??e.center?.lat,e.lon??e.center?.lon);const name=clean(e.tags?.['name:en']||e.tags?.name);if(!p||!name||!['city','town'].includes(e.tags?.place!))return [];return [{...p,name,zone}];});
+export function normalizeNearbyTowns(data: OsmResponse | null | undefined,point: MapPoint,zone: string,country?: string){
+ const rows=(data?.elements||[]).flatMap(e=>{const p=coordinate(e.lat??e.center?.lat,e.lon??e.center?.lon);const name=clean(e.tags?.['name:en']||e.tags?.name);if(!p||!name||!['city','town'].includes(e.tags?.place!))return [];return [{...p,name,zone,...(country?{country}:{})}];});
  return rows.filter(c=>distanceKm(point,c)>8&&distanceKm(point,c)<=180).sort((a,b)=>distanceKm(point,a)-distanceKm(point,b)).slice(0,40);
 }
 async function overpass(query: string,fetchImpl: typeof fetch){const data=await json<OsmResponse>('https://overpass-api.de/api/interpreter',fetchImpl,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({data:query})});if(data.remark||!Array.isArray(data.elements))throw fail('City data unavailable');return data;}
@@ -81,9 +81,14 @@ export async function cityGuide(q: Record<string,unknown>,{fetchImpl=fetch,enric
  if((q.mode as string)==='local')return localGuide(point,fetchImpl);
  if((q.mode as string)==='nearby'){
   const primary=normalizeEventCity({...point,name:'Selected city',zone:q.zone});if(!primary)throw fail('Invalid city time zone',400);
-  return cached('near:'+point.lat.toFixed(2)+':'+point.lng.toFixed(2)+':'+primary.zone,async()=>{
-   const data=await overpass('[out:json][timeout:6];node["place"~"^(city|town)$"]["name"](around:180000,'+point.lat+','+point.lng+');out 180;',fetchImpl);
-   return {cities:normalizeNearbyTowns(data,point,primary.zone)};
+  const country=q.country;
+  if(country!==undefined&&(typeof country!=='string'||!/^[A-Z]{2}$/.test(country)))throw fail('Invalid city country',400);
+  if(country&&['SG','HK','MO','MC','VA'].includes(country))return {cities:[]};
+  return cached('near:'+point.lat.toFixed(2)+':'+point.lng.toFixed(2)+':'+primary.zone+':'+(country??''),async()=>{
+   const area=country?'area["ISO3166-1"="'+country+'"]["admin_level"="2"]->.nation;':'';
+   const boundary=country?'(area.nation)':'';
+   const data=await overpass('[out:json][timeout:6];'+area+'node["place"~"^(city|town)$"]["name"]'+boundary+'(around:180000,'+point.lat+','+point.lng+');out 180;',fetchImpl);
+   return {cities:normalizeNearbyTowns(data,point,primary.zone,country)};
   });
  }
  return cached('guide:'+point.lat.toFixed(3)+':'+point.lng.toFixed(3),async()=>{

@@ -26,6 +26,9 @@ const extraCityRows: [string,string,number,number][]=[
  ['Christchurch','Pacific/Auckland',-43.5333,172.6333],['Dunedin','Pacific/Auckland',-45.8742,170.5036],['Queenstown','Pacific/Auckland',-45.0302,168.6627],['Hamilton','Pacific/Auckland',-37.7833,175.2833],['Tauranga','Pacific/Auckland',-37.6861,176.1667],['Rotorua','Pacific/Auckland',-38.1387,176.2452],['Nelson','Pacific/Auckland',-41.2708,173.2840],['Napier','Pacific/Auckland',-39.4926,176.9123],['Invercargill','Pacific/Auckland',-46.4000,168.3500],['Whangarei','Pacific/Auckland',-35.7317,174.3239],['Gisborne','Pacific/Auckland',-38.6533,178.0042],['Palmerston North','Pacific/Auckland',-40.3564,175.6111],['New Plymouth','Pacific/Auckland',-39.0667,174.0833],
  ['Mumbai','Asia/Kolkata',19.076,72.8777],['Bengaluru','Asia/Kolkata',12.9716,77.5946],['Panaji','Asia/Kolkata',15.4909,73.8278],['Kolkata','Asia/Kolkata',22.5726,88.3639],['Chennai','Asia/Kolkata',13.0827,80.2707],
  ['Hong Kong','Asia/Hong_Kong',22.3193,114.1694],['Johannesburg','Africa/Johannesburg',-26.2041,28.0473],['Nairobi','Africa/Nairobi',-1.2921,36.8219],['Lagos','Africa/Lagos',6.5244,3.3792],
+ ['Stellenbosch','Africa/Johannesburg',-33.9321,18.8602],['Paarl','Africa/Johannesburg',-33.7342,18.9621],
+ ['Pretoria','Africa/Johannesburg',-25.7479,28.2293],['Newark','America/New_York',40.7357,-74.1724],
+ ['Toluca','America/Mexico_City',19.2826,-99.6557],['Nonthaburi','Asia/Bangkok',13.8591,100.5217],
  ['Madrid','Europe/Madrid',40.4168,-3.7038],['Moscow','Europe/Moscow',55.7558,37.6176],['Saint Petersburg','Europe/Moscow',59.9343,30.3351]
 ];
 const extra=extraCityRows.map(([name,zone,lat,lng])=>({name,zone,lat,lng}));
@@ -35,7 +38,7 @@ export const EVENT_STORAGE='wanderwhiz.event.destination.v1';
 // take precedence, particularly for territories that use somebody else's time zone.
 const catalogZoneCountry:Record<string,string>={
  'Asia/Tokyo':'JP','Europe/Berlin':'DE','Europe/Rome':'IT','Europe/London':'GB','Europe/Paris':'FR','Europe/Moscow':'RU','Europe/Madrid':'ES',
- 'Asia/Hong_Kong':'HK','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
+ 'Asia/Hong_Kong':'HK','Asia/Bangkok':'TH','America/Mexico_City':'MX','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
  'Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Dubai':'AE','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Africa/Nairobi':'KE','Africa/Lagos':'NG','America/Sao_Paulo':'BR',
  'America/Toronto':'CA','America/Vancouver':'CA','America/New_York':'US','America/Chicago':'US','America/Los_Angeles':'US','Pacific/Honolulu':'US',
 };
@@ -77,9 +80,35 @@ export function addDays(date: string,days: number){const d=new Date(date+'T12:00
 export const eventSearchUrl=(city: EventCity,from: string,to: string)=>'https://www.google.com/search?q='+encodeURIComponent(city.name+' events '+from+' to '+to);
 export async function fetchEvents(city: EventCity,from: string,to: string,signal: AbortSignal,refresh=false): Promise<EventFeed> {const params=new URLSearchParams({city:city.name,lat:String(city.lat),lng:String(city.lng),zone:city.zone,country:city.country||countryForZone(city.zone),from,to});if(refresh)params.set('refresh','1');const r=await fetch('/api/events?'+params,{signal});if(!r.ok)throw Error('Event listings could not be loaded. Try again.');const d=await r.json();if(!Array.isArray(d.events))throw Error('Invalid event data.');return d;}
 
-// Regional names are suggestions, not the visitor's current position.
-export function mergeNearbyCities(city: EventCity | null,remote: unknown[]=[]){if(!city)return [];const known=nearbyCities(city),seen=new Set(known.map(c=>c.name.split(',')[0].toLowerCase()));const other=remote.map(normalizeEventCity).filter((c): c is EventCity =>{if(!c||distanceKm(city,c)<=8||distanceKm(city,c)>180||seen.has(c.name.split(',')[0].toLowerCase()))return false;seen.add(c.name.split(',')[0].toLowerCase());return true;}).sort((a,b)=>distanceKm(city,a)-distanceKm(city,b));return [...known,...other].slice(0,16);}
-export async function fetchNearbyCities(city: EventCity,signal: AbortSignal): Promise<unknown[]> {const p=new URLSearchParams({mode:'nearby',lat:String(city.lat),lng:String(city.lng),zone:city.zone});const r=await fetch('/api/city-guide?'+p,{signal});if(!r.ok)throw Error('City suggestions unavailable');const data=await r.json();return Array.isArray(data.cities)?data.cities:[];}
+// Only surface verified same-country destinations. The near endpoint uses an
+// explicit national boundary; a timezone inferred from a raw place is not proof.
+const omitNearby=new Set(['SG','HK','MO','MC','VA']);
+export function nearbyGuideAllowed(city:EventCity|null){
+ const country=city&&(city.country||countryForZone(city.zone));
+ return Boolean(country&&!omitNearby.has(country));
+}
+const nearbyName=(name:string)=>name.split(',')[0].trim().normalize('NFKC').toLowerCase();
+export function mergeNearbyCities(city:EventCity|null,remote:unknown[]=[]){
+ if(!city||!nearbyGuideAllowed(city))return [];
+ const country=city.country||countryForZone(city.zone),known=nearbyCities(city);
+ const seen=new Set([nearbyName(city.name),...known.map(c=>nearbyName(c.name))]);
+ const other=remote.flatMap(value=>{
+  if(!value||typeof value!=='object'||!('country' in value)||value.country!==country)return [];
+  const c=normalizeEventCity(value);
+  if(!c||distanceKm(city,c)<=8||distanceKm(city,c)>180||seen.has(nearbyName(c.name)))return [];
+  seen.add(nearbyName(c.name));
+  return [c];
+ }).sort((a,b)=>distanceKm(city,a)-distanceKm(city,b));
+ return [...known,...other].slice(0,16);
+}
+export async function fetchNearbyCities(city:EventCity,signal:AbortSignal):Promise<unknown[]>{
+ if(!nearbyGuideAllowed(city))return [];
+ const p=new URLSearchParams({mode:'nearby',lat:String(city.lat),lng:String(city.lng),zone:city.zone,country:city.country||countryForZone(city.zone)});
+ const r=await fetch('/api/city-guide?'+p,{signal});
+ if(!r.ok)throw Error('City suggestions unavailable');
+ const data=await r.json();
+ return Array.isArray(data.cities)?data.cities:[];
+}
 export async function fetchCityAttractions(city: EventCity,signal: AbortSignal): Promise<GuidePlace[]> {const p=new URLSearchParams({mode:'attractions',lat:String(city.lat),lng:String(city.lng),city:city.name});const r=await fetch('/api/city-guide?'+p,{signal});if(!r.ok)throw Error('Attractions unavailable');const data=await r.json();if(!Array.isArray(data.places))throw Error('Invalid attraction data');return data.places;}
 
 export async function fetchLocalEventCity(position: {latitude: number; longitude: number} | null | undefined,signal?: AbortSignal,fetchImpl=fetch){

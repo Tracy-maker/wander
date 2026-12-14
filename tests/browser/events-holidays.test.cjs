@@ -26,7 +26,7 @@ for(const width of [320,390,1280])test('local holiday markers and holiday detail
   await p.getByLabel('Find event city').fill(name);
   await p.getByRole('button',{name:'Find city',exact:true}).click();
   await p.getByRole('button',{name:'Set travel city',exact:true}).click();
-  await p.getByRole('heading',{name:new RegExp('^'+name+' events')}).waitFor();
+  await p.getByRole('heading',{name:new RegExp('^'+name+' ·')}).waitFor();
  };
  const agenda=p.getByRole('region',{name:'Holiday information'});
  const date=d=>p.getByRole('button',{name:new RegExp('^2027-04-'+d+' · ')});
@@ -39,13 +39,13 @@ for(const width of [320,390,1280])test('local holiday markers and holiday detail
  assert.match(await date('25').getAttribute('aria-label'),/1 listed events · Public holiday: Anzac Day/);
  assert.doesNotMatch(await date('26').getAttribute('aria-label'),/holiday/i);
  assert.equal(await p.getByText('Next listed dates',{exact:true}).count(),0);
- assert.equal(await main.getByRole('combobox').count(),1);
+ assert.equal(await main.locator('.ww-month-agenda').getByRole('combobox').count(),1);
  await find('Brisbane');
  assert.match(await date('25').getAttribute('aria-label'),/Commemoration: Anzac Day/);
  await date('26').click();
  await agenda.getByText(/Observed holiday · Queensland/).waitFor();
  await main.getByText('No verified listings for this date.').waitFor();
- assert.equal(await main.getByRole('combobox').count(),0);
+ assert.equal(await main.locator('.ww-month-agenda').getByRole('combobox').count(),0);
  await find('Perth');
  await date('26').click();
  await agenda.getByText(/Observed holiday · Western Australia/).waitFor();

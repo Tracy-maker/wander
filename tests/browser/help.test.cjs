@@ -29,8 +29,8 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   const journey=page.getByRole('region',{name:'The island trail'}),stops=journey.getByRole('navigation',{name:'Journey stops'});
   await journey.getByRole('heading',{name:'Start at the dock',exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
-  assert.equal(await journey.getByRole('heading',{name:'Find an event',exact:true}).count(),0);
-  assert.deepEqual(await stops.getByRole('button').allTextContents(),['Weather','Explore','Events','My Trip','Currency']);
+  assert.equal(await journey.getByRole('heading',{name:'Check the agenda',exact:true}).count(),0);
+  assert.deepEqual(await stops.getByRole('button').allTextContents(),['Weather','Explore','Agenda','My Trip','Currency']);
   assert.doesNotMatch(await journey.innerText(),/Cloudwatch Isle|Willowmere|Lantern Bay|Wisteria Cove|Coin Cove/);
   await page.waitForFunction(()=>document.querySelector('.ww-trail-landscape')?.naturalWidth>=1000);
   await journey.locator('.ww-trail-stage').screenshot({path:'test-reports/screenshots/quick-start-map-desktop.png',animations:'disabled'});
@@ -64,17 +64,17 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
   await page.getByRole('heading',{name:'Find places near you',exact:true}).waitFor();
   const topics=page.getByRole('navigation',{name:'Guide topics'});
-  assert.equal(await topics.getByRole('button',{name:'Events',exact:true}).count(),0);
+  assert.equal(await topics.getByRole('button',{name:'Agenda',exact:true}).count(),0);
   await journey.getByText(/restaurants|places to eat and stay/).waitFor();
   assert.equal(await journey.getByRole('link',{name:'Open Explore',exact:true}).getAttribute('href'),'/attractions');
   assert.equal(await topics.getByRole('button',{name:'Food',exact:true}).count(),0);
   await journey.getByRole('button',{name:'Next stop'}).click();
-  await journey.getByRole('heading',{name:'Find an event',exact:true}).waitFor();
+  await journey.getByRole('heading',{name:'Check the agenda',exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelector('.ww-scene-single')?.naturalWidth>0);
   assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   await page.setViewportSize({width:1120,height:940});
   const desktopScene=await journey.locator('.ww-journey-visual').boundingBox(), desktopStory=await journey.locator('.ww-journey-story').boundingBox();
-  const title=journey.getByRole('heading',{name:'Find an event',exact:true});
+  const title=journey.getByRole('heading',{name:'Check the agenda',exact:true});
   assert.equal(await title.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length;}),1);
   assert.ok(desktopStory.x>desktopScene.x+desktopScene.width);
   assert.ok(Math.abs(desktopStory.y-desktopScene.y)<.5&&Math.abs(desktopStory.height-desktopScene.height)<.5,'Story and artwork line up top and bottom');
@@ -82,7 +82,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await stops.getByRole('button',{name:'My Trip',exact:true}).click();
   await journey.getByRole('heading',{name:'Plan in My Trip',exact:true}).waitFor();
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
-  assert.deepEqual(await topics.getByRole('button').allTextContents(),['Explore','Events','Weather','World clock','Currency','My Trip','Pip']);
+  assert.deepEqual(await topics.getByRole('button').allTextContents(),['Explore','Agenda','Weather','World clock','Currency','My Trip','Pip']);
   await topics.getByRole('button',{name:'Pip',exact:true}).click();
   await page.getByRole('link',{name:'See a sample plan',exact:true}).click();
   await page.getByText(/Sample data only/).waitFor();
@@ -146,7 +146,7 @@ test('All four right-side guides fit without a scrollbar at normal desktop sizes
   await page.goto(base+'/help');
   const journey=page.getByRole('region',{name:'The island trail'});
   const guide=journey.locator('.ww-story-content');
-  for (const [isle,title] of [['Weather','Check the weather'],['Explore','Explore what’s nearby'],['Events','Find an event'],['My Trip','Plan in My Trip'],['Currency','Check exchange rates']]){
+  for (const [isle,title] of [['Weather','Check the weather'],['Explore','Explore what’s nearby'],['Agenda','Check the agenda'],['My Trip','Plan in My Trip'],['Currency','Check exchange rates']]){
    await journey.getByRole('button',{name:isle,exact:true}).click();
    await journey.getByRole('heading',{name:title,exact:true}).waitFor();
    for(const width of [900,1024,1120]){
@@ -167,7 +167,7 @@ test('Dock call to action is compact and five station scenes use complete, corre
   const start=journey.getByRole('button',{name:'Start the trail'});await start.waitFor();
   const [cta,panel]=await Promise.all([start.boundingBox(),journey.locator('.ww-journey-story').boundingBox()]);
   assert.ok(cta.width<panel.width*.65,'start does not span the panel');
-  for (const [isle,title] of [['Weather','Check the weather'],['Explore','Explore what’s nearby'],['Events','Find an event'],['My Trip','Plan in My Trip']]){
+  for (const [isle,title] of [['Weather','Check the weather'],['Explore','Explore what’s nearby'],['Agenda','Check the agenda'],['My Trip','Plan in My Trip']]){
    await journey.getByRole('button',{name:isle,exact:true}).click();
    await journey.getByRole('heading',{name:title,exact:true}).waitFor();
    const scene=journey.locator('.ww-scene-field'),art=scene.getByRole('img');
@@ -400,7 +400,7 @@ test('Currency is the optional fifth stop with its own scene and tool link',asyn
   const trail=page.getByRole('region',{name:'The island trail'});
   const cove=trail.getByRole('button',{name:'Open the Currency stop'});
   const stops=trail.getByRole('navigation',{name:'Journey stops'}).getByRole('button');
-  assert.deepEqual(await stops.locator('.ww-stop-name').allTextContents(),['Weather','Explore','Events','My Trip','Currency']);
+  assert.deepEqual(await stops.locator('.ww-stop-name').allTextContents(),['Weather','Explore','Agenda','My Trip','Currency']);
   await page.waitForFunction(()=>document.querySelector('.ww-coin-island-paint')?.naturalWidth>0);
   for(const width of [1120,390,320]){
    await page.setViewportSize({width,height:900});
@@ -424,7 +424,7 @@ test('Quick Start explains the current trip workflow and local data without prom
  const page=await browser.newPage({viewport:{width:320,height:850},reducedMotion:'reduce'});
  await page.goto(base+'/help');
  const trail=page.getByRole('region',{name:'The island trail'});
- assert.deepEqual(await trail.locator('.ww-journey-stops .ww-stop-name').allTextContents(),['Weather','Explore','Events','My Trip','Currency']);
+ assert.deepEqual(await trail.locator('.ww-journey-stops .ww-stop-name').allTextContents(),['Weather','Explore','Agenda','My Trip','Currency']);
  await trail.getByRole('button',{name:'Skip to the tool guide',exact:true}).click();
  const nav=page.getByRole('navigation',{name:'Guide topics'});
  const panel=page.locator('#guide-panel');
