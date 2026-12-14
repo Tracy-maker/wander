@@ -1,8 +1,15 @@
 .pip-trip-questions {min-width:0; padding:.75rem; text-align:left;}
-.pip-trip-questions h3 {margin:0 0 .6rem; font-size:1em;}
+.pip-trip-questions>h3 {margin:0 0 .6rem;font-size:1.06rem;line-height:1.3;text-align:center;text-wrap:balance;}
 .pip-trip-questions form {display:flex; align-items:center; flex-wrap:wrap; gap:.5rem;}
 .pip-trip-questions form :is(input,select) {flex:1 1 8rem; min-width:0; max-width:100%;}
 .pip-trip-questions .pip-quick {flex-wrap:wrap; margin-block:.45rem;}
 .pip-trip-questions [role=alert] {overflow-wrap:anywhere;}
 .pip-trip-questions .pip-trip-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;}
 .pip-trip-questions .pip-trip-choice-grid button{min-width:0;min-height:44px;padding:.5rem .35rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere;}
+.pip-trip-review-info{text-align:left}
+.pip-trip-review-note{text-align:center;text-wrap:balance}
+.pip-trip-questions .pip-trip-review-actions .pip-trip-save{grid-column:1/-1;background:var(--ww-teal,#246763);color:#fff;font-weight:700}
+@media(min-width:700px){
+ .pip-trip-questions .pip-trip-review-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .pip-trip-questions .pip-trip-review-actions .pip-trip-save{grid-column:auto}
+}

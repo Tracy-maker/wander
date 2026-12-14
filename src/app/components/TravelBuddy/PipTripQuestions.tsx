@@ -110,29 +110,29 @@ export default function PipTripQuestions({initialCity='',initialDays,onClose,onS
    <select aria-label="Place from Favorites" value={favorite} onChange={e=>setFavorite(e.target.value)}><option value="">Skip for now</option>{favorites(mode).map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select><button>Review trip</button>
   </form>}
   {step==='review'&&review&&<>
-   <p>{review.destination} · {review.days.length} {review.days.length===1?'day':'days'}</p>
+   <div className="pip-trip-review-info"><p>{review.destination} · {review.days.length} {review.days.length===1?'day':'days'}</p>
    <p>{review.startDate}{review.days.length>1?' to '+tripDate(review.startDate,review.days.length-1):''}</p>
    {review.departureCity&&<p>From: {review.departureCity}</p>}
    <TripPartyPicker count={travelerCount} onChange={value=>{setTravelerCount(value);setError('');}}/>
    <p>{perPerson?'Group budget':'Budget'}: {mode==='free'?'Free / no spending planned':mode==='later'?'Decide later':currency+' '+review.budget}</p>
-   {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}
+   {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}</div>
    {review.days.some(day=>day.items.length>0)?<details><summary>Review proposed stops</summary><ol>{review.days.map(day=><li key={day.id}>Day {day.day}: {day.items.map(stop=>stop.title).join(', ')||'Open'}</li>)}</ol></details>:
-    <p>These days are open. Draft suggestions now, or save and add stops yourself.</p>}
+    <p className="pip-trip-review-note">These days are open. Draft suggestions now, or save and add stops yourself.</p>}
    {cityMatch?<PipFillTrip plan={{...review,id:'new-pip-draft'}} city={cityMatch} places={destinationSavedPlaces(cityMatch,trip.saved)}
      notBefore={localDate()} explore={null} dayIndex={0}
      onApply={(snapshot,slots)=>{
       try{setReview({...review,days:applyTripFill({...review,id:'new-pip-draft'},snapshot,slots)});setDraftStatus('Stops added to the draft. Nothing is saved until you choose Save to My Trip.');return true;}
       catch(e){setError(e instanceof Error?e.message:'The draft changed. Try again.');return false;}
      }}/>:
-    <p className="ww-small">Pip needs a recognized destination city to suggest nearby stops. You can save open days and confirm a city in My Trip.</p>}
-   {draftStatus&&<p role="status">{draftStatus}</p>}
-   <button type="button" onClick={save}>Save to My Trip</button>
+    <p className="ww-small pip-trip-review-note">Pip needs a recognized destination city to suggest nearby stops. You can save open days and confirm a city in My Trip.</p>}
+   {draftStatus&&<p role="status" className="pip-trip-review-note">{draftStatus}</p>}
   </>}
   {error&&<p role="alert">{typeof error==='string'?error:<>{pipTripLimitMessage(error,{draft:true})} <Link to="/trip#trip-plans" target="_blank" rel="noopener">Manage trips in My Trip (new tab)</Link></>}</p>}
-  <div className="pip-quick pip-trip-choice-grid" role="group" aria-label="Trip planning actions">
+  <div className={'pip-quick pip-trip-choice-grid'+(step==='review'&&review?' pip-trip-review-actions':'')} role="group" aria-label="Trip planning actions">
    {step==='departure'?<button type="button" onClick={()=>{setDepartureCity('');go('destination');}}>Skip departure</button>:
     <button type="button" onClick={()=>go(({destination:'departure',start:'destination',days:'start',end:'days',budget:'days',currency:'budget',amount:'currency',favorite:mode==='amount'?'amount':'budget',review:favorites(mode).length?'favorite':mode==='amount'?'amount':'budget'} as Record<string,Step>)[step])}>Back</button>}
    <button type="button" onClick={onClose}>Cancel trip planning</button>
+   {step==='review'&&review&&<button className="pip-trip-save" type="button" onClick={save}>Save to My Trip</button>}
   </div>
  </section>;
 }

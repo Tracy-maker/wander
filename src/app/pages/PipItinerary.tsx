@@ -308,8 +308,8 @@ function ItineraryWorkspace({id}: {id: string}){
      return applyTripFill(current,snapshot,slots);
     },
      slots.length===1?'1 stop added to your trip.':slots.length+' stops added to your trip.')}/>:
-   <div className="ww-pip-fill"><div className="ww-pip-fill-copy"><PipMascot/><div><strong>Plan this trip with Pip</strong>
-    <p>Confirm a destination city to draft stops for this trip.</p></div></div>
+   <div className="ww-pip-fill"><div className="ww-pip-fill-copy"><div className="ww-pip-fill-title"><PipMascot/><strong>Plan with Pip</strong></div>
+    <p>Confirm a destination city to draft stops for this trip.</p></div>
     <button type="button" className="ww-pip-fill-primary" aria-expanded={editor?.kind==='pipCity'} onClick={()=>showEditor({kind:'pipCity'})}>Draft with Pip</button>
    </div>));
  const savedPlaces=(!preview&&!archived&&<section className="ww-trip-inline ww-trip-day-favorites" aria-label="Saved places for this city">

@@ -58,8 +58,8 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
   }
  }
  return <div className="ww-pip-fill">
-  <div className="ww-pip-fill-copy"><PipMascot/><div><strong>Plan this trip with Pip</strong>
-  <p>Get a day-by-day draft for {displayCity}. Your existing stops stay put.</p></div></div>
+  <div className="ww-pip-fill-copy"><div className="ww-pip-fill-title"><PipMascot/><strong>Plan with Pip</strong></div>
+  <p>Draft stops for {displayCity} without changing your existing stops.</p></div>
   <button type="button" className="ww-pip-fill-primary" aria-haspopup="dialog" onClick={()=>panel.current?.showModal()}>Draft with Pip</button>
   <dialog ref={panel} className="ww-pip-fill-dialog" aria-labelledby={titleId} onClose={close}>
    <header className="ww-pip-fill-head"><div><p className="ww-kicker">MY TRIP · {displayCity}</p>
@@ -78,8 +78,8 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
     {draftError&&<p role="alert" tabIndex={-1} ref={el=>{heading.current=el;}}>{draftError}</p>}
     {loading&&<p role="status">Looking for places around {displayCity}…</p>}
     {draft&&<>
-     <h3 tabIndex={-1} ref={el=>{heading.current=el;}}>Review your draft</h3>
-     <p>Uncheck anything you don’t want. Times are suggestions; check opening hours and prices before you go. The draft doesn’t book anything or estimate your total.</p>
+     <div className="ww-pip-draft-intro"><h3 tabIndex={-1} ref={el=>{heading.current=el;}}>Review your draft</h3>
+     <p>Uncheck anything you don’t want. Times are suggestions; check opening hours and prices before you go. The draft doesn’t book anything or estimate your total.</p></div>
      {applyError&&<p role="alert">Couldn’t save the draft. Check your trip and try again.</p>}
      {draft.partial&&<p role="status">Some place listings couldn’t load. Unverified slots are left open.</p>}
      {draft.snapshot!==currentSnapshot&&<p role="alert">The trip changed. Make a new draft before adding stops.</p>}
