@@ -24,7 +24,11 @@ for(const width of [390,1280])test('centered currency trend shows date gaps and 
   const graph=await trend.getByRole('img').boundingBox(),card=await trend.boundingBox();
   assert.ok(graph&&card);
   assert.ok(Math.abs((graph.x+graph.width/2)-(card.x+card.width/2))<=2);
-  assert.ok(graph.width<=card.width && (width<600 || graph.width>=600));
+  const available=await trend.evaluate(el=>{
+   const style=getComputedStyle(el);
+   return el.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+  });
+  assert.ok(graph.width<=available+2 && graph.width>=Math.min(available,632)-2,'chart fills usable card width without overflow');
   await trend.getByText('View daily rates').click();
   assert.equal(await trend.getByRole('row').count(),8);
   await page.getByTestId('currency-total').waitFor();

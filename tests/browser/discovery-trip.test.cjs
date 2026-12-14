@@ -193,8 +193,11 @@ test('Events only saves favorites, which My Trip can add on the correct date and
 test('Weather leads with the trip city and date, or says forecast unavailable outside seven days',async t=>{
  const {page,probes}=await setup(t,true);
  await page.goto(base+runWithTrip('/weather','2026-12-17'));
- const trip=page.getByRole('region',{name:'Trip-day forecast'});
- await trip.getByText('Rain or showers · High 8°C · Low 2°C · Rain 80%').waitFor();
+ const trip=page.getByRole('region',{name:/^Tokyo.*December 2026/});
+ await trip.getByText('Rain or showers',{exact:true}).waitFor();
+ for(const [label,value] of [['High','8°C'],['Low','2°C'],['Chance of rain','80%']]){
+  await trip.locator('dl div').filter({has:trip.getByText(label,{exact:true})}).getByText(value,{exact:true}).waitFor();
+ }
  await trip.getByText('Pack a rain layer or keep an indoor option.').waitFor();
  assert.equal(await trip.getByRole('link',{name:'Back to this trip day'}).getAttribute('href'),'/trip/pip/fixture-tokyo?date=2026-12-17');
  assert.deepEqual(probes.weather,['35.68']);
@@ -227,8 +230,11 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  const inTokyo=({lat,lng})=>Math.abs(lat-35.68)<.02&&Math.abs(lng-139.77)<.13;
  assert.ok(probes.weatherPlaces.every(inTokyo),'the itinerary only requests Tokyo weather');
  await page.getByRole('link',{name:'Weather for this day',exact:true}).click();
- const forecast=page.getByRole('region',{name:'Trip-day forecast'});
- await forecast.getByText('Rain or showers · High 8°C · Low 2°C · Rain 80%').waitFor();
+ const forecast=page.getByRole('region',{name:/^Tokyo.*December 2026/});
+ await forecast.getByText('Rain or showers',{exact:true}).waitFor();
+ for(const [label,value] of [['High','8°C'],['Low','2°C'],['Chance of rain','80%']]){
+  await forecast.locator('dl div').filter({has:forecast.getByText(label,{exact:true})}).getByText(value,{exact:true}).waitFor();
+ }
  const weatherPageCalls=probes.weatherPlaces.slice(priorWeatherCalls);
  assert.equal(weatherPageCalls.length,1,'the Weather page makes one new request independently of the itinerary warning');
  assert.ok(weatherPageCalls.every(inTokyo),'the Weather page uses the trip city, not the device city');
@@ -238,7 +244,7 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  await page.getByRole('combobox',{name:'Itinerary day',exact:true}).selectOption('tokyo-2');
  await page.getByRole('link',{name:'Weather for this day',exact:true}).click();
  await forecast.getByText(/No forecast for this date/).waitFor();
- assert.equal(await forecast.getByText(/Rain 80%/).count(),0,'another day must not inherit the previous forecast');
+ assert.equal(await forecast.getByText('80%',{exact:true}).count(),0,'another day must not inherit the previous forecast');
  assert.ok(probes.weatherPlaces.every(inTokyo),'returning to the trip and another day never requests Melbourne weather');
  await forecast.getByRole('link',{name:'Back to this trip day',exact:true}).click();
  await page.getByRole('heading',{name:'Day 2 · 2026-12-18',exact:true}).waitFor();
