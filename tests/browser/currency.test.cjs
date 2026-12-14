@@ -8,6 +8,29 @@ const fixture = () => ({ result: 'success', base_code: 'USD', time_last_update_u
   rates: { USD: 1, RUB: 80, AUD: 1.6, JPY: 160, CNY: 7.2, KRW: 1600, INR: 80, EUR: .92 } });
 const headers = { 'access-control-allow-origin': '*' };
 
+for (const width of [390, 1280]) test('centers the large conversion total only at '+width, async t => {
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width, height: 850 } });
+  await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
+  await page.goto(base + '/currency');
+  await page.getByRole('button', { name: 'USD to EUR' }).click();
+  const total = page.getByTestId('currency-total');
+  await total.waitFor();
+  const alignment = await total.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const text = range.getBoundingClientRect(), card = el.parentElement.getBoundingClientRect();
+    return {
+      centerError: Math.abs(text.left + text.width / 2 - card.left - card.width / 2),
+      supportingText: Array.from(el.parentElement.querySelectorAll('span'), span => getComputedStyle(span).textAlign)
+    };
+  });
+  assert.ok(alignment.centerError < 2);
+  assert.equal(alignment.supportingText.length, 2);
+  assert.ok(alignment.supportingText.every(value => value === 'start' || value === 'left'));
+});
+
 test('mobile converter handles the RUB to AUD example, swaps, and keeps amounts out of the request URL', async () => {
   const browser = await chromium.launch({ headless: true });
   try {
