@@ -8,6 +8,7 @@ const countries=new Intl.DisplayNames(['en'],{type:'region',fallback:'none'});
 const normalize=(value:string)=>value.normalize('NFKD').replace(/\p{M}/gu,'').trim().toLowerCase();
 const key=(city:EventCity)=>[city.country,normalize(city.name.split(',')[0]),city.lat.toFixed(2),city.lng.toFixed(2)].join(':');
 const limit=6;
+const MIN_QUERY_LENGTH=3;
 export function citySuggestionLabel(city:EventCity){
  const country=city.country?countries.of(city.country):undefined;
  const parts=city.name.split(',').map(part=>part.trim());
@@ -23,13 +24,14 @@ export const CitySearchInput=forwardRef<HTMLInputElement,Props>(function CitySea
  const [active,setActive]=useState(-1);
  const [remote,setRemote]=useState<{query:string;cities:EventCity[]}|null>(null);
  const query=normalize(value);
- const available=focused&&!hideSuggestions&&!input.disabled&&query.length>0&&query.length<=100&&/^\p{L}/u.test(query);
+ const longEnough=Array.from(query).length>=MIN_QUERY_LENGTH;
+ const available=focused&&!hideSuggestions&&!input.disabled&&longEnough&&query.length<=100&&/^\p{L}/u.test(query);
  const enabled=available&&!dismissed;
  const local=available?EVENT_CITIES.filter(city=>normalize(city.name).startsWith(query)).map(normalizeEventCity).filter((city):city is EventCity=>!!city):[];
  const rows=[...new Map([...(remote?.query===query?remote.cities:[]),...local].map(city=>[key(city),city])).values()].slice(0,limit);
  const open=enabled&&rows.length>0;
  useEffect(()=>{
-  if(!enabled||query.length<3||local.length>=limit)return;
+  if(!enabled||local.length>=limit)return;
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),4500);
   const delay=setTimeout(()=>{
@@ -41,7 +43,8 @@ export const CitySearchInput=forwardRef<HTMLInputElement,Props>(function CitySea
  },[enabled,query,value,local.length]);
  function pick(city:EventCity){setDismissed(true);setActive(-1);onCityPick(city);}
  return <div className="ww-city-typeahead">
-  <input {...input} ref={ref} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={open?id:undefined}
+  <div className="ww-city-typeahead-field">
+  <input {...input} aria-describedby={[input['aria-describedby'],id+'-hint'].filter(Boolean).join(' ')} ref={ref} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={open?id:undefined}
    aria-activedescendant={open&&active>=0&&active<rows.length?id+'-'+active:undefined} value={value}
    onFocus={event=>{setFocused(true);setDismissed(false);onFocus?.(event);}}
    onBlur={event=>{setFocused(false);setActive(-1);onBlur?.(event);}}
@@ -73,5 +76,7 @@ export const CitySearchInput=forwardRef<HTMLInputElement,Props>(function CitySea
     {citySuggestionLabel(city)}
    </li>)}
   </ul>}
+  </div>
+  <small id={id+'-hint'} className="ww-city-typeahead-hint">Type at least 3 characters for city suggestions.</small>
  </div>;
 });
