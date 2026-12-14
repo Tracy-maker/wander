@@ -17,7 +17,7 @@ async function openLocal(t,viewport){
  return page;
 }
 
-test('home keeps just its two cover links and original line, without exposing saved trip names',async t=>{
+test('home keeps just its two cover links and a single introductory sentence, without exposing saved trip names',async t=>{
  const page=await openLocal(t,{width:320,height:790});
  const hero=page.locator('.ww-home-hero');
  await page.goto(base);
@@ -25,7 +25,7 @@ test('home keeps just its two cover links and original line, without exposing sa
   assert.deepEqual(await hero.getByRole('link').allTextContents(),['Start Exploring →','Quick Start']);
   assert.equal(await hero.getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');
   assert.equal(await hero.getByRole('link',{name:'Quick Start',exact:true}).getAttribute('href'),'/help');
-  await hero.getByText('A slow morning, a side street, a view worth the detour. See where your curiosity takes you.',{exact:true}).waitFor();
+  await hero.getByText('Take the side street and see where your curiosity leads.',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  };
  await checkHero();

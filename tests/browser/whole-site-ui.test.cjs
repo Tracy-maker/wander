@@ -77,7 +77,7 @@ test('home tools, weather and Events all fit at four widths while keeping the ex
  await page.goto(base);
  const hero=page.locator('.ww-home-hero');
  assert.deepEqual((await hero.getByRole('link').allTextContents()).map(x=>x.trim()),['Start Exploring →','Quick Start']);
- assert.match(await hero.innerText(),/A slow morning, a side street/);
+ assert.match(await hero.innerText(),/Take the side street and see where your curiosity leads\./);
  assert.equal(await page.getByRole('link',{name:'Open My Trip'}).isVisible(),true);
  const tiles=page.locator('.ww-feature-strip .ww-feature');
  assert.equal(await tiles.count(),5);

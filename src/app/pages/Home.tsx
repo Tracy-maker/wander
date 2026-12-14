@@ -19,7 +19,7 @@ export default function Home(){
  return <main className="ww-page ww-home"><div className="ww-shell">
   <section className="ww-home-hero">
    <div><span className="ww-kicker">YOUR LITTLE TRAVEL COMPANION</span><h1>Go a little<br/>further.</h1>
-    <p>A slow morning, a side street, a view worth the detour. See where your curiosity takes you.</p>
+    <p>Take the side street and see where your curiosity leads.</p>
     <div className="ww-home-actions">
      <Link className="ww-hero-button" to="/attractions">Start Exploring <span aria-hidden="true">→</span></Link>
      <Link className="ww-home-quick-start" to="/help">Quick Start</Link>
