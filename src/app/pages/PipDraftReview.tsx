@@ -29,6 +29,9 @@ function Review({id}:{id:string}){
  const reviewContext=useRef<{basis:string;signature:string}|null>(null);
  const [needsTravelReview,setNeedsTravelReview]=useState(false);
  const [draft,setDraft]=useState(()=>readPipDraft(id)),[country,setCountry]=useState('');
+ // Keep this field mounted after it saves on blur. Otherwise it shifts the Save
+ // button between pointer-down and click, and the first click can be lost.
+ const [unqualifiedDestination,setUnqualifiedDestination]=useState(()=>draft&&!tripCityLabel(draft.plan.destination)?draft.plan.destination:'');
  const [error,setError]=useState(''),[status,setStatus]=useState(''),[adjustDates,setAdjustDates]=useState(false),[discard,setDiscard]=useState(false);
  const weatherCity=exactDestinationCity(draft?.plan.destination||'');
  const draftDates=draft?.plan.days.map((_,i)=>tripDate(draft.plan.startDate,i))||[];
@@ -42,7 +45,7 @@ function Review({id}:{id:string}){
  useEffect(()=>{heading.current?.focus({preventScroll:true});},[]);
  if(!draft)return <main className="ww-page"><div className="ww-shell"><h1 ref={heading} tabIndex={-1}>Trip draft unavailable</h1><p>This draft may have been saved or discarded, or stored in another browser. Your saved trips are separate.</p><Link to="/trip#trip-plans">Back to My Trip</Link></div></main>;
  const plan=draft.plan,kind=draft.kind,preferences=draft.preferences;
- const destination=tripCityLabel(plan.destination)||tripCityLabel(plan.destination+', '+country);
+ const destination=unqualifiedDestination?tripCityLabel(unqualifiedDestination+', '+country):tripCityLabel(plan.destination);
  const city=exactDestinationCity(destination||plan.destination);
  const places=destinationSavedPlaces(city,trip.saved);
  const itinerary={...plan,destination:destination||plan.destination};
@@ -94,8 +97,8 @@ function Review({id}:{id:string}){
    {plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}</p>}
    {plan.arrival&&<p>{plan.arrival.planThatDay?'Arrival at '+plan.arrival.time+' local time. Pip will suggest one meal and one sight, starting at least one hour later.':'Day 1 is left open for travel.'}</p>}
    {plan.arrival&&overlaps.length>0&&<p>Keep spending in its original currency. Choose the currency when logging an expense on the shared date.</p>}
-   {!tripCityLabel(plan.destination)&&<label>Destination country <input value={country} placeholder="e.g. Australia" onChange={e=>setCountry(e.target.value)}
-    onBlur={()=>{if(destination)update({...plan,destination});}} onKeyDown={e=>{if(e.key==='Enter'&&destination)e.currentTarget.blur();}}/><small>{tripCityFormatHint}</small></label>}
+   {unqualifiedDestination&&<label>Destination country <input value={country} placeholder="e.g. Australia" onChange={e=>setCountry(e.target.value)}
+    onBlur={()=>{if(destination&&destination!==plan.destination)update({...plan,destination});}} onKeyDown={e=>{if(e.key==='Enter'&&destination)e.currentTarget.blur();}}/><small>{tripCityFormatHint}</small></label>}
    <TripDateOverlapNotice review overlaps={overlaps}/>
    {needsTravelReview&&!dateConflict&&<button type="button" className="ww-secondary" onClick={()=>{
     try{reviewContext.current={basis:reviewBasis,signature:reviewedTripOverlapKey(window.localStorage,itinerary)};setNeedsTravelReview(false);setError('');}
@@ -104,7 +107,7 @@ function Review({id}:{id:string}){
    {destination&&<button type="button" className="ww-secondary" onClick={()=>setAdjustDates(true)}>{dateConflict?'Review travel day':'Change dates'}</button>}
    {adjustDates&&<div className="ww-pip-review-date-form">
     <p>Changing dates prepares a fresh draft. The current stops are not carried into a different set of dates.</p>
-    <PipTripQuestions initialCity={destination} initialStart={plan.startDate} initialDays={plan.days.length} fromCityChat replaceDraftId={id} initialDepartureCity={plan.departureCity} initialTravelerCount={tripTravelerCount(plan.travelerCount)} initialPreferences={preferences} onClose={()=>setAdjustDates(false)} onSave={()=>{reviewContext.current=null;setNeedsTravelReview(false);setAdjustDates(false);setStatus('Draft dates updated.');}}/>
+    <PipTripQuestions initialCity={destination} initialStart={plan.startDate} initialDays={plan.days.length} fromCityChat replaceDraftId={id} initialDepartureCity={plan.departureCity} initialTravelerCount={tripTravelerCount(plan.travelerCount)} initialPreferences={preferences} onClose={()=>setAdjustDates(false)} onSave={()=>{reviewContext.current=null;setUnqualifiedDestination('');setCountry('');setNeedsTravelReview(false);setAdjustDates(false);setStatus('Draft dates updated.');}}/>
    </div>}
    {kind==='guided'&&<TripPartyPicker count={tripTravelerCount(plan.travelerCount)} onChange={travelerCount=>update({...plan,travelerCount})}/>}
    <p>{perPerson?'Group budget':'Budget'}: {plan.budgetIntent==='free'?'Free / no spending planned':plan.budgetIntent==='later'?'Decide later':plan.currency+' '+plan.budget}{kind==='chat'?' planned budget':''}</p>

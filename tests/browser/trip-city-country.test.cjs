@@ -61,7 +61,13 @@ test('Pip chat holds an AI draft until its missing country is supplied',async t=
  assert.equal(await p.getByRole('button',{name:'Save to My Trip',exact:true}).isEnabled(),false);
  await country.fill('Ireland');
  await p.getByRole('heading',{name:'Ballina, Ireland',exact:true}).waitFor();
- await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ const save=p.getByRole('button',{name:'Save to My Trip',exact:true});
+ await save.scrollIntoViewIfNeeded();
+ const box=await save.boundingBox();assert.ok(box);
+ await p.mouse.move(box.x+box.width/2,box.y+box.height/2);
+ await p.mouse.down();
+ assert.equal(await country.inputValue(),'Ireland','saving the country on blur must keep the field and action in place');
+ await p.mouse.up();
  await p.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
  assert.equal((await saved(p))[0].destination,'Ballina, Ireland');
 });
