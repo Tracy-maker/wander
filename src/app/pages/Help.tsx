@@ -57,7 +57,7 @@ function JourneyScene({stop,label}: {stop: number; label: string}){
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
   <div className={'ww-scene-field ww-scene-still'+(waveReady&&liftReady&&replyReady?' ww-scene-greeting-ready':'')} data-scene={stop+1} style={{'--greeting-duration':art.beat+'ms'} as CSSProperties}>
    <img className="ww-scene-single" src={art.src} alt={art.alt} decoding="async"/>
-   <img className="ww-scene-responder" src={art.src.replace('.webp','-natural.webp')} alt="" aria-hidden="true" decoding="async"
+   <img className="ww-scene-responder" src={art.src.replace('.webp','-eyelevel.webp')} alt="" aria-hidden="true" decoding="async"
     style={{left:art.patchX/960*100+'%',top:art.patchY/640*100+'%'}} onLoad={()=>setReplyReady(true)}/>
    <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
    <span className="ww-scene-traveler" aria-hidden="true">

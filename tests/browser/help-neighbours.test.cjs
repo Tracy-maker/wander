@@ -7,7 +7,7 @@ const stations=[
  ['Weather','weather','/weather'],['Explore','explore','/attractions'],['Events','events','/events'],
  ['My Trip','trip','/trip'],['Currency','currency','/currency']
 ];
-for(const width of [320,390,1280])test('all Quick Start stops keep the modern art and respect reduced motion at '+width,async t=>{
+for(const width of [320,390,768,1280])test('all Quick Start stops keep the modern art and respect reduced motion at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce',isMobile:width<700,hasTouch:width<700});
  page.setDefaultTimeout(8000);
@@ -33,7 +33,19 @@ for(const width of [320,390,1280])test('all Quick Start stops keep the modern ar
   assert.equal(await art.locator('.ww-scene-person,.ww-scene-neighbours,.ww-scene-people').count(),0);
   assert.equal(await girl.getAttribute('src'),'/guide/traveler.png');
   await girl.evaluate(img=>img.decode());
-  const size=await girl.evaluate(img=>{const {width,height}=img.getBoundingClientRect();return {width,height};});
+  const size=await girl.evaluate(img=>{
+   const {width,height,bottom}=img.getBoundingClientRect(),field=img.closest('.ww-scene-field').getBoundingClientRect();
+   return {width,height,share:height/field.height,ground:(field.bottom-bottom)/field.height};
+  });
+  if(width<=640)assert.ok(size.share>=.37&&size.share<=.43,'phone figure does not dominate the scene');
+  if(width>=1280)assert.ok(size.share>=.45&&size.share<=.52,'desktop figure keeps its previous proportion');
+  const ground=(width<=640?[.23,.29,.17,.23,.26]:[.18,.22,.12,.17,.19])[i];
+  assert.ok(Math.abs(size.ground-ground)<.007,'poses stay on the selected paved ground line');
+  if(width<=640||width>=1280){
+   const conversationalEyeLine=[.405,.323,.445,.397,.366][i];
+   const heroEyes=1-size.ground-size.share*.88;
+   assert.ok(Math.abs(conversationalEyeLine-heroEyes)<.065,'the traveler meets the other person’s eye line');
+  }
   if(originalGirlSize)assert.ok(Math.abs(size.width-originalGirlSize.width)<.1&&Math.abs(size.height-originalGirlSize.height)<.1);else originalGirlSize=size;
   assert.equal(await button.getAttribute('aria-current'),'step');
   assert.ok(await trail.getByRole('link',{name:'Show me how',exact:true}).isVisible());
@@ -66,6 +78,11 @@ test('each scene has a one-shot two-line exchange and visible response',async t=
   },i,{timeout:11000});
   await page.waitForFunction(index=>{
    const f=document.querySelector('.ww-scene-landed .ww-scene-greeting-ready');
+   if(f?.dataset.scene!==String(index+1))return false;
+   return ['.ww-scene-ask','.ww-scene-answer'].every(sel=>Number(getComputedStyle(f.querySelector(sel)).opacity)===0)&&Number(getComputedStyle(f.querySelector('.ww-scene-responder')).opacity)>.95;
+  },i,{timeout:11000});
+  await page.waitForFunction(index=>{
+   const f=document.querySelector('.ww-scene-landed .ww-scene-greeting-ready');
    return f?.dataset.scene===String(index+1)&&Number(getComputedStyle(f.querySelector('.ww-scene-traveler-art')).opacity)>.95&&Number(getComputedStyle(f.querySelector('.ww-scene-wave-art')).opacity)===0&&Number(getComputedStyle(f.querySelector('.ww-scene-answer')).opacity)>.85&&Number(getComputedStyle(f.querySelector('.ww-scene-responder')).opacity)>.85;
   },i,{timeout:11000});
   const scene=page.locator('.ww-scene-landed .ww-scene-field');
@@ -73,7 +90,7 @@ test('each scene has a one-shot two-line exchange and visible response',async t=
   assert.equal(await reply.textContent(),replies[i]);
   assert.equal((await scene.locator('.ww-scene-ask').textContent()).includes('Rita'),theme==='explore');
   const response=scene.locator('.ww-scene-responder');
-  assert.equal(await response.getAttribute('src'),'/guide/coast-'+theme+'-natural.webp');
+  assert.equal(await response.getAttribute('src'),'/guide/coast-'+theme+'-eyelevel.webp');
   assert.equal(await response.evaluate(img=>img.naturalWidth>0&&getComputedStyle(img).pointerEvents==='none'),true);
   assert.equal(await wave.evaluate(img=>img.naturalWidth>0),true);
   assert.equal(await reply.evaluate(el=>getComputedStyle(el).animationIterationCount),'1');
