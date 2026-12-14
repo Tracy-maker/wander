@@ -1,15 +1,22 @@
-/* The small forecast cards are a reading surface, not a carousel on touch screens. */
+/* Each incomplete forecast row expands rather than leaving empty slots. */
+.ww-weather .ww-forecast>h2,.ww-weather .ww-packing>h2,.ww-weather .ww-packing>p,
+.ww-weather .ww-forecast-grid article,.ww-weather .ww-advice-grid article{text-align:center}
+.ww-weather .ww-forecast-grid{display:flex;flex-wrap:wrap;overflow:visible;padding-bottom:0}
+.ww-weather .ww-forecast-grid article{flex:1 0 calc((100% - 54px)/7);min-width:0}
+.ww-weather .ww-advice-grid{display:flex;flex-wrap:wrap}
+.ww-weather .ww-advice-grid article{flex:1 0 calc((100% - 36px)/4);align-content:start}
+@media (max-width: 1040px) {
+ .ww-weather .ww-advice-grid article{flex-basis:calc((100% - 12px)/2)}
+}
 @media (max-width: 850px) {
- .ww-weather .ww-forecast-grid {
-  grid-template-columns: repeat(4,minmax(0,1fr));
-  overflow: visible;
-  padding-bottom: 0;
- }
- .ww-weather .ww-forecast-grid article {min-width: 0; padding-inline: 4px;}
+ .ww-weather .ww-forecast-grid article{flex-basis:calc((100% - 27px)/4);padding-inline:4px}
+}
+@media (max-width: 600px) {
+ .ww-weather .ww-advice-grid article{flex-basis:100%}
 }
 @media (max-width: 550px) {
- .ww-weather .ww-forecast-grid {grid-template-columns: repeat(3,minmax(0,1fr)); gap:7px;}
- .ww-weather .ww-forecast-grid article {padding-block:10px;}
+ .ww-weather .ww-forecast-grid {gap:7px;}
+ .ww-weather .ww-forecast-grid article {flex-basis:calc((100% - 14px)/3);padding-block:10px;}
  .ww-weather .ww-forecast-grid strong {font-size:18px; white-space:nowrap;}
 }
 .ww-world .ww-saved-top > button {
