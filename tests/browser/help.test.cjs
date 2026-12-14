@@ -422,7 +422,10 @@ test('Currency is the optional fifth stop with its own scene and tool link',asyn
   assert.equal(await cove.locator('span').evaluate(el=>getComputedStyle(el).opacity),'0');
   await cove.click();
   await trail.getByRole('heading',{name:'Check exchange rates'}).waitFor();
-  await trail.getByRole('img',{name:/ferry plaza/}).waitFor();
+  const painting=trail.getByRole('img',{name:/island exchange house/});
+  await painting.waitFor();
+  assert.equal(await painting.getAttribute('src'),'/guide/coin-cove-arrival.webp');
+  await painting.evaluate(img=>img.decode());
   assert.equal(await stops.count(),5);
   await page.getByRole('link',{name:'Open Currency converter'}).click();
   await page.waitForURL('**/currency');
