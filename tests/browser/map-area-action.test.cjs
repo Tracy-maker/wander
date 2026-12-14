@@ -80,10 +80,18 @@ for(const width of [390,1280])test('a distant map search cannot save a place und
    await page.locator('.leaflet-control-zoom-out').click();
    await page.waitForTimeout(300);
   }
+  // Zoom controls can scroll the map against the fixed mobile header. Recenter
+  // after zoom, then let Playwright verify the drag start actually hits the map.
+  await page.locator('.leaflet-zoom-anim').waitFor({state:'detached'});
+  await canvas.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+  const initialBox=await canvas.boundingBox();
+  assert.ok(initialBox,'the map must have a visible drag surface');
+  const position={x:Math.floor(initialBox.width*.70),y:Math.floor(initialBox.height*.55)};
+  await canvas.hover({position});
   const box=await canvas.boundingBox();
-  await page.mouse.move(box.x+box.width*.70,box.y+box.height*.36);
+  assert.ok(box,'the map must remain visible while starting a drag');
   await page.mouse.down();
-  await page.mouse.move(box.x+box.width*.29,box.y+box.height*.36,{steps:12});
+  await page.mouse.move(box.x+Math.floor(box.width*.29),box.y+position.y,{steps:12});
   await page.mouse.up();
   await page.getByRole('button',{name:'Search this area',exact:true}).click();
   await page.getByRole('heading',{name:'Map garden fixture',exact:true}).waitFor();
