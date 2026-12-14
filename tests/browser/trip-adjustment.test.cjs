@@ -36,13 +36,13 @@ for(const mobile of [false,true]) test('Osaka rain can prompt a reviewed replace
  const weatherPanel=page.getByRole('region',{name:/^Osaka.*December 2026/});
  const reviewLink=page.getByRole('link',{name:'Review alternatives for this trip day'});
  await page.goto(today.href);
- await weatherPanel.locator('dl div').filter({has:weatherPanel.getByText('Chance of rain',{exact:true})}).getByText('80%',{exact:true}).waitFor();
+ await weatherPanel.locator('dl > div').filter({has:page.getByText('Chance of rain',{exact:true})}).getByText('80%',{exact:true}).waitFor();
  assert.equal(await reviewLink.count(),0,'planning trip should not promise an unavailable replacement');
  await page.getByText('Today’s weather and other forecast days',{exact:true}).click();
  await page.getByRole('button',{name:/Use my location/i}).first().click();
  await page.getByText('Location unavailable. Search for a city instead.',{exact:true}).waitFor();
  assert.equal(await weatherPanel.getByRole('link',{name:'Back to this trip day',exact:true}).count(),1);
- await weatherPanel.locator('dl div').filter({has:weatherPanel.getByText('Chance of rain',{exact:true})}).getByText('80%',{exact:true}).waitFor();
+ await weatherPanel.locator('dl > div').filter({has:page.getByText('Chance of rain',{exact:true})}).getByText('80%',{exact:true}).waitFor();
  await weatherPanel.getByRole('link',{name:'Back to this trip day',exact:true}).click();
  await page.getByRole('button',{name:'Next day',exact:true}).click();
  await page.waitForURL(/date=2026-12-18/);
@@ -57,7 +57,7 @@ for(const mobile of [false,true]) test('Osaka rain can prompt a reviewed replace
  await page.getByRole('button',{name:'Start trip'}).click();
  const original=await read();
  await page.goto(tomorrow.href);
- await weatherPanel.locator('dl div').filter({has:weatherPanel.getByText('Chance of rain',{exact:true})}).getByText('80%',{exact:true}).waitFor();
+ await weatherPanel.locator('dl > div').filter({has:page.getByText('Chance of rain',{exact:true})}).getByText('80%',{exact:true}).waitFor();
  assert.equal(await reviewLink.count(),0,'tomorrow weather should leave a way back but not promise a replacement today');
  assert.equal(await weatherPanel.getByRole('link',{name:'Back to this trip day',exact:true}).count(),1);
  await page.goto(today.href);
