@@ -155,12 +155,19 @@ try{
  assert.equal(await read(phone),once);
  assert.equal(await read(desktop),original);
  console.log('Verified old-trip copy across two separate browsers: no duplicate, no overwrite, IDs preserved.');
- const receiving=await profile({width:390,height:820},[trip('other','Only on this device'),trip('shared','Older shared copy')]);
+ const localEdited=trip('shared','Desktop version');
+ localEdited.days[0].items[0].title='Local gallery visit';
+ const receiving=await profile({width:390,height:820},[trip('other','Only on this device'),localEdited]);
  await receiving.getByRole('button',{name:'Review trip updates',exact:true}).click();
  await receiving.getByText('1 to add, 1 to update.',{exact:true}).waitFor();
+ await receiving.getByText(/Replace from backup: Desktop version/).click();
+ await receiving.getByText(/Local gallery visit/).waitFor();
+ await receiving.getByText(/Fixture museum/).first().waitFor();
  await receiving.getByRole('button',{name:'Apply trip updates',exact:true}).click();
+ await receiving.getByRole('status').filter({hasText:'2 trip changes applied'}).waitFor();
  await receiving.getByRole('heading',{name:'Desktop version',exact:true}).waitFor();
  assert.deepEqual(JSON.parse(await read(receiving)).map(t=>t.name),['Only on this device','Desktop version','Legacy Osaka']);
+ assert.equal(JSON.parse(await read(receiving)).find(t=>t.id==='shared').days[0].items[0].title,'Fixture museum');
  assert.equal(await read(desktop),original);
  const openWorkspace=async page=>{
   const view=page.getByRole('region',{name:'Travel workspace',exact:true});

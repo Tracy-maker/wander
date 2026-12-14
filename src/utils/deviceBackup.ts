@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import {DEVICE_TRIP_LIMIT,itinerariesChanged,itineraryKey,validateEditableItinerary} from './pipItinerary.mjs';
+import type {PortableItinerary} from './pipItinerary.mjs';
 import {STORAGE,sanitizeTrip,parseStoredTrip} from './tripPlan.mjs';
 import {lifecycleKeyPrefix,normalizeTripLifecycle,unlinkedNotesId} from './tripLifecycle.mjs';
 const MAX_BYTES=700_000;
@@ -116,10 +117,23 @@ function compareRows(label:string,local:Identified[],incoming:Identified[]):Chan
 export function reviewBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'>,source:string){
  const backup=parseDeviceBackup(source);
  const raw=storage.getItem(itineraryKey);
- const local:Identified[]=JSON.parse(raw===null?'[]':clean(itineraryKey,raw));
- const incoming:Identified[]=JSON.parse(backup.entries[itineraryKey]??'[]');
+ const local:PortableItinerary[]=JSON.parse(raw===null?'[]':clean(itineraryKey,raw));
+ const incoming:PortableItinerary[]=JSON.parse(backup.entries[itineraryKey]??'[]');
  const row=compareRows('Trips',local,incoming);
- return {added:row.added,changed:row.changed,changes:row.changes.filter(item=>item.action!=='Remove from this device'),
+ const planSummary=(plan:PortableItinerary)=>{
+  const stops=plan.days.flatMap(day=>day.items.map(item=>({id:item.id,text:['Day '+day.day,item.time,item.title,item.place?.name].filter(Boolean).join(' · ')})));
+  return {stops,overview:[plan.destination,plan.startDate,plan.transport,plan.accommodation,plan.budgetIntent??(plan.currency+' '+plan.budget)].filter(Boolean).join(' · ')};
+ };
+ const changes=row.changes.filter(item=>item.action!=='Remove from this device').map(item=>{
+  if(item.action!=='Replace')return item;
+  const before=planSummary(local.find(plan=>plan.id===item.id)!);
+  const after=planSummary(incoming.find(plan=>plan.id===item.id)!);
+  return {...item,difference:{currentCount:before.stops.length,backupCount:after.stops.length,
+   before:before.stops.filter(stop=>!after.stops.some(other=>other.id===stop.id&&other.text===stop.text)).map(stop=>stop.text),
+   after:after.stops.filter(stop=>!before.stops.some(other=>other.id===stop.id&&other.text===stop.text)).map(stop=>stop.text),
+   ...(before.overview!==after.overview?{currentDetails:before.overview,backupDetails:after.overview}:{})}};
+ });
+ return {added:row.added,changed:row.changed,changes,
   fits:local.length+row.added<=DEVICE_TRIP_LIMIT,snapshot:JSON.stringify([source,raw])};
 }
 export function applyBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'|'setItem'>,source:string,snapshot:string){

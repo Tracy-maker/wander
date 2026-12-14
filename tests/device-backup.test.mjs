@@ -119,3 +119,14 @@ test('preview then apply only itinerary changes from a backup, preserving privat
  assert.equal(again.changes.length,0);
  assert.equal(applyBackupTripUpdates(local,incoming,again.snapshot),0);
 });
+
+test('review reveals an edited stop even when the local and backup trip have the same name',()=>{
+ const cloud={id:'shared',name:'Tokyo trip',destination:'Tokyo',startDate:'2026-12-12',currency:'JPY',budget:0,days:[{id:'day-1',items:[{id:'stop-1',title:'Backup museum',time:'10:00'}]}]};
+ const localPlan={...cloud,days:[{id:'day-1',items:[{id:'stop-1',title:'Locally edited gallery',time:'12:30'}]}]};
+ const phone=storage({[tripKey]:JSON.stringify([localPlan])});
+ const source=encodeDeviceBackup(readDeviceBackup(storage({[tripKey]:JSON.stringify([cloud])})));
+ const review=reviewBackupTripUpdates(phone,source);
+ assert.equal(review.changes[0].label,'Tokyo trip');
+ assert.deepEqual(review.changes[0].difference,{currentCount:1,backupCount:1,before:['Day 1 · 12:30 · Locally edited gallery'],after:['Day 1 · 10:00 · Backup museum']});
+ assert.equal(JSON.parse(phone.getItem(tripKey))[0].days[0].items[0].title,'Locally edited gallery');
+});
