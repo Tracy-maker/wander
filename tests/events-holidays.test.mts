@@ -108,3 +108,30 @@ test('South Africa uses the Saturday/Sunday distinction; selected Americas holid
  assert.equal(day(argentina,'2026-11-09')[0]?.scope,'Argentina');
  assert.equal(day(argentina,'2026-11-10')[0]?.scope,'Autonomous City of Buenos Aires (CABA)');
 });
+
+test('Indonesia inherits the full national decree without depending on city names or time zones',()=>{
+ const jakarta=city('Jakarta, Jakarta Special Capital Region, Indonesia','Asia/Jakarta','ID');
+ const other=[city('Surabaya','Asia/Jakarta','ID'),city('Denpasar','Asia/Makassar','ID'),city('Jayapura','Asia/Jayapura','ID'),city('Indonesian city with no resolved zone','','ID')];
+ const singapore=city('Singapore','Asia/Singapore','SG');
+ const wrongCountry=city('Jakarta','Asia/Jakarta','SG');
+ for(const [year,confirmed,provisional] of [['2026',17,0],['2027',15,3]] as const){
+  const full=(c:ReturnType<typeof city>)=>publicHolidays(c,year+'-01-01',year+'-12-31');
+  const results=full(jakarta);
+  assert.equal(results.length,confirmed+provisional+8);
+  assert.equal(new Set(results.map(h=>h.day)).size,results.length);
+  assert.equal(results.filter(h=>h.kind==='public').length,confirmed);
+  assert.equal(results.filter(h=>h.kind==='provisional-public').length,provisional);
+  assert.equal(results.filter(h=>h.kind==='collective-leave').length,8);
+  assert.ok(results.every(h=>h.scope==='Indonesia'&&h.source.includes('setneg.go.id')));
+  for(const c of other)assert.deepEqual(full(c),results,c.name);
+  const december=results.filter(h=>h.day.startsWith(year+'-12'));
+  assert.deepEqual(december.map(h=>[h.day.slice(-2),h.kind]),year==='2026'?
+   [['24','collective-leave'],['25','public']]:[['24','collective-leave'],['25','public'],['26','public']]);
+  assert.match(december[0].detail,/not a public holiday/);
+  for(const c of [singapore,wrongCountry])assert.ok(full(c).every(h=>h.scope!=='Indonesia'));
+ }
+ assert.equal(day(jakarta,'2026-03-21')[0]?.kind,'public');
+ assert.equal(day(jakarta,'2026-05-27')[0]?.kind,'public');
+ assert.match(day(jakarta,'2027-03-10')[0]?.detail,/subject to confirmation/);
+ assert.equal(day(jakarta,'2027-05-17')[0]?.kind,'provisional-public');
+});
