@@ -113,7 +113,7 @@ test('suggest a faster stop order without moving a fixed stop or writing without
  }
 });
 
-test('seven pinned stops expose six legs, including an added restroom, without drawing unchecked legs',async t=>{
+test('seven pinned stops show one whole-day route including the added restroom',async t=>{
  const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -136,32 +136,19 @@ test('seven pinned stops expose six legs, including an added restroom, without d
  await page.getByText('1 → 2 → 3 → 4 → 5 → 6 → 7',{exact:true}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Check whole day',exact:true}).isVisible(),true);
  assert.equal(await page.getByLabel('Leave at',{exact:true}).isVisible(),false);
- assert.equal(await page.getByRole('combobox',{name:'Route stops'}).isVisible(),false);
- await page.getByText('Check one section',{exact:true}).click();
- const picker=page.getByRole('combobox',{name:'Route stops'});
- assert.equal(await picker.locator('option').count(),6);
- await page.getByText('Leg 1 of 6',{exact:true}).waitFor();
- const nav=page.getByRole('group',{name:'Move between route legs'});
- await nav.getByRole('button',{name:'Next leg',exact:true}).click();
- await page.getByText('Leg 2 of 6',{exact:true}).waitFor();
- await nav.getByRole('button',{name:'Previous',exact:true}).click();
- await page.getByText('Leg 1 of 6',{exact:true}).waitFor();
- await picker.selectOption('5');
- await page.getByText('Leg 6 of 6',{exact:true}).waitFor();
- assert.match(await picker.locator('option:checked').textContent(),/Public restroom/);
+ assert.equal(await page.getByRole('combobox',{name:'Route stops'}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Check route',exact:true}).count(),0);
  assert.equal(requests.length,0);
  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
  await page.getByRole('button',{name:'Walk',exact:true}).click();
- await page.getByRole('button',{name:'Check route',exact:true}).click();
- await page.getByText('About 6 min',{exact:true}).waitFor();
- assert.equal(requests.length,1);
- assert.ok(Math.abs(requests[0].origin[0]-35.65)<.0001);
- assert.ok(Math.abs(requests[0].destination[0]-35.652)<.0001);
- assert.equal(await page.locator('path.ww-route-line-walk').count(),1);
- await page.getByText('Check one section',{exact:true}).click();
  await page.getByRole('button',{name:'Check whole day',exact:true}).click();
- await page.getByText('Day route: 6 of 6 legs checked',{exact:true}).waitFor();
- assert.equal(requests.length,7,'one whole-day action checks all six sections');
+ await page.getByText('Route for all 7 stops',{exact:true}).waitFor();
+ assert.equal(requests.length,6,'one whole-day action checks all six sections');
+ assert.ok(Math.abs(requests[5].destination[0]-35.652)<.0001);
+ assert.equal(await page.locator('path.ww-route-line-walk').count(),6);
+ await page.getByText('Directions and transfers',{exact:true}).click();
+ await page.getByText('6. Test place 6 → 7. Public restroom',{exact:true}).waitFor();
+ assert.equal(requests.length,6,'viewing directions does not request or replace the full route');
  assert.equal(await page.locator('path.ww-route-line-walk').count(),6);
 });
 
@@ -188,7 +175,8 @@ test('international stops expose per-mode external directions without inventing 
   await page.goto(base+'/trip/pip/travel-link');
   await page.getByRole('button',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Show a route'}).click();
-  await page.getByText('WanderWhiz can’t verify this route yet.',{exact:false}).waitFor();
+  await page.getByText('WanderWhiz can’t verify the full route here.',{exact:false}).waitFor();
+  await page.getByText('Open in a maps app',{exact:true}).click();
   const google=page.getByRole('link',{name:'Open directions in Google Maps'});
   assert.equal(new URL(await google.getAttribute('href')).searchParams.get('travelmode'),'transit');
   if(official)await page.getByRole('link',{name:official,exact:true}).waitFor();
@@ -239,25 +227,22 @@ test('appending a stop recalculates both the old and new legs; inserting one rec
  await page.getByText('About 10 min',{exact:true}).waitFor();
  assert.equal(calls.length,1);
  await edit(2,'appended',35.64);
- await page.getByText('Day route: 2 of 2 legs checked',{exact:true}).waitFor();
+ await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
  await page.getByText('About 4 min total travel, not counting stops.',{exact:true}).waitFor();
  assert.equal(calls.length,3);
  assert.deepEqual(calls.slice(1).map(r=>[r.origin[0],r.destination[0]]).sort(),[[35.65,35.64],[35.66,35.65]]);
  assert.ok(calls.slice(1).every(r=>r.mode==='car'&&r.time==='10:15'));
  assert.equal(await page.locator('path.ww-route-line-drive').count(),2);
  await edit(1,'inserted',35.658);
- await page.getByText('Day route: 3 of 3 legs checked',{exact:true}).waitFor();
+ await page.getByText('Route for all 4 stops',{exact:true}).waitFor();
  assert.equal(calls.length,6);
  assert.deepEqual(calls.slice(3).map(r=>[r.origin[0],r.destination[0]]).sort(),[[35.65,35.64],[35.658,35.65],[35.66,35.658]]);
  assert.equal(await page.getByRole('button',{name:'Drive',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('path.ww-route-line-drive').count(),3);
- await page.getByText('Check one section',{exact:true}).click();
- await page.getByRole('button',{name:'Next leg',exact:true}).click();
- assert.equal(calls.length,6,'inspecting a cached section does not request the route again');
- assert.equal(await page.locator('path.ww-route-line-drive').count(),3,'keep the full route drawn while inspecting a section');
- await page.getByRole('group',{name:'Move between route legs'}).getByRole('button',{name:'Previous',exact:true}).click();
- const picker=page.getByRole('combobox',{name:'Route stops'});
- assert.match(await picker.locator('option:checked').textContent(),/New restroom inserted/);
+ await page.getByText('Directions and transfers',{exact:true}).click();
+ await page.getByText('1. First pinned stop → 2. New restroom inserted',{exact:true}).waitFor();
+ assert.equal(calls.length,6,'inspecting directions does not re-request the route');
+ assert.equal(await page.locator('path.ww-route-line-drive').count(),3,'keep the full route drawn while inspecting directions');
  const ids=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(x=>x.id));
  assert.deepEqual(ids,['a','inserted','b','appended']);
 });

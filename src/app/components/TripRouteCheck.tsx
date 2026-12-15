@@ -107,15 +107,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,o
  if(!pair)return null;
  const selectLeg=(next:number)=>{
   if(next<0||next>=candidates.length||next===selectedIndex)return;
-  const nextPair=candidates[next],shouldCheck=canEstimate&&Boolean(requested.current);
-  setPick(next);
-  if(dayEstimate){
-   const row=dayResults[next];
-   setResult(row?{leg:routeLegKey(nextPair.from,nextPair.to),estimate:row.route}:null);
-   setMissingShape(Boolean(row?.incomplete));
-   return;
-  }
-  if(shouldCheck)void check(nextPair.from,nextPair.to);else reset();
+  setPick(next);reset();
  };
  const confirm=cityCheck(city,pair);
  const outside=routeLink(pair.from,pair.to,mode);
@@ -147,10 +139,10 @@ export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,o
   if(!next)return;
   requested.current={fromId:next.from.id,leg:routeLegKey(next.from,next.to)};
   if(totalStops!==stops.length||candidates.length!==totalStops-1){
-   setDayNote('Pin every stop before checking the whole day. You can still check individual legs.');return;
+   setDayNote('Confirm each stop’s map location before checking the whole day.');return;
   }
   if(candidates.length>maxDayLegs){
-   setDayNote('Whole-day checks support up to 10 legs. Check the legs of this longer day individually.');return;
+   setDayNote('Whole-day checks currently support up to 11 stops.');return;
   }
   setDayBusy(true);
   const c=new AbortController();pending.current=c;
@@ -219,7 +211,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,o
   finally{window.clearTimeout(timer);if(pending.current===c){setOrderBusy(false);pending.current=null;}}
  }
 
- const wholeDayFirst=canEstimate&&candidates.length>1;
+ const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
  return <section className="ww-trip-route-check" aria-label="Travel estimate">
   <button type="button" ref={trigger} className={expanded?'ww-secondary':'ww-route-open'} aria-expanded={expanded} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>{!expanded&&<FiNavigation aria-hidden="true"/>}{expanded?'Close route planner':'Show a route'}</button>
@@ -231,22 +223,22 @@ export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,o
    </header>
    <form className="ww-route-fields" onSubmit={e=>{
     e.preventDefault();if(!canEstimate)return;
-    const submitter=(e.nativeEvent as SubmitEvent).submitter as HTMLElement|null;
-    if(wholeDayFirst&&submitter?.dataset.leg!=='true')void checkDay();else void check(pair.from,pair.to);
+    if(wholeDayFirst)void checkDay();else void check(pair.from,pair.to);
    }}>
     <div className="ww-route-modes" role="group" aria-label="Travel mode">
      {([['walk','Walk'],['transit','Public transport'],['car','Drive']] as const).map(([value,label])=><button key={value} type="button" className="ww-secondary" aria-pressed={mode===value} onClick={()=>{if(value!==mode){reset();setMode(value);}}}>{label}</button>)}
     </div>
-    {canEstimate&&<>
-     <p className="ww-route-stop-order" aria-label="Stop order">{wholeDayFirst?Array.from({length:totalStops},(_,i)=>i+1).join(' → '):[pair.from.index+1,pair.to.index+1].join(' → ')}</p>
-     <button type="submit" ref={details} className="ww-route-primary" disabled={loading||orderBusy||dayBusy}>{wholeDayFirst?'Check whole day':'Check route'}</button>
-    </>}
+    <p className="ww-route-stop-order" aria-label="Stop order">{wholeDayFirst?Array.from({length:totalStops},(_,i)=>i+1).join(' → '):[pair.from.index+1,pair.to.index+1].join(' → ')}</p>
+    {canEstimate&&<button type="submit" ref={details} className="ww-route-primary" disabled={loading||orderBusy||dayBusy}>{wholeDayFirst?'Check whole day':'Check route'}</button>}
     {canEstimate&&<details className="ww-route-options" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
      <summary>{mode==='transit'?'Departure time · '+time:'Route options'}</summary>
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
     </details>}
-    {(wholeDayFirst||!canEstimate)&&<details className="ww-route-options" open={!canEstimate||undefined}>
-     <summary>{wholeDayFirst?'Check one section':'Stop details'}</summary>
+    {!canEstimate&&<div className="ww-route-external"><p>WanderWhiz can’t verify the full route here. Check directions outside WanderWhiz.</p>
+     {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
+    </div>}
+    {!canEstimate&&<details className="ww-route-options">
+     <summary>Open in a maps app</summary>
      <div className="ww-route-leg-details">
     <label className="ww-route-leg-field">From → to
      <select aria-label="Route stops" value={selectedIndex} onChange={e=>selectLeg(Number(e.target.value))}>
@@ -261,24 +253,35 @@ export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,o
       <button type="button" className="ww-secondary" disabled={selectedIndex===candidates.length-1} onClick={()=>selectLeg(selectedIndex+1)}>Next leg</button>
      </div>
     </div>}
-     {canEstimate?<button type="submit" data-leg="true" className="ww-secondary" disabled={loading||orderBusy||dayBusy}>Check route</button>:<div className="ww-route-external">
-     <p>WanderWhiz can’t verify this route yet. Check directions outside WanderWhiz.</p>
-     {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
      <a href={outside} target="_blank" rel="noopener noreferrer">Open directions in Google Maps</a>
-    </div>}
      </div>
     </details>}
     {hiddenStops&&<p className="ww-route-caption">Confirm each stop's map location to check the whole day.</p>}
    </form>
-   {dayBusy&&<p role="status">Rechecking every leg in today’s stop order…</p>}
+   {dayBusy&&<p role="status">Checking the whole day in your stop order…</p>}
    {dayNote&&<p role="status">{dayNote}</p>}
    {dayEstimate&&<div className="ww-route-estimate-card" role="status">
-    <strong>Day route: {dayEstimate.checked} of {dayEstimate.expected} legs checked</strong>
+    <strong>{dayEstimate.checked===dayEstimate.expected?'Route for all '+totalStops+' stops':'Only part of the day could be verified'}</strong>
     {dayEstimate.checked===dayEstimate.expected&&mode!=='transit'&&<p>About {Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min total travel, not counting stops.</p>}
-    {mode==='transit'&&<p>Each leg uses the selected time as a reference. Check actual connections with the operator.</p>}
-    {dayEstimate.checked<dayEstimate.expected&&<p>Some legs could not be verified. No full-day travel time is shown.</p>}
+    {mode==='transit'&&<p>Timetable estimates use a reference time, not a connected schedule. Check before leaving.</p>}
+    {dayEstimate.checked<dayEstimate.expected&&<p>A full-day travel time isn’t available.</p>}
     {dayEstimate.drawn<dayEstimate.expected&&<p>Only confirmed paths are drawn. Gaps are not straight-line routes.</p>}
    </div>}
+   {dayEstimate&&<details className="ww-route-options">
+    <summary>Directions and transfers</summary>
+    <ol className="ww-route-day-details">
+     {candidates.map(({from,to},i)=>{
+      const row=dayResults[i];
+      return <li key={routeLegKey(from,to)}>
+       <strong>{from.index+1}. {from.title} → {to.index+1}. {to.title}</strong>
+       {row?<><p>About {Math.max(1,Math.round(row.route.totalSeconds/60))} min</p>
+        <ul>{row.route.legs.map((leg,j)=><li key={j}>{[leg.mode==='WALK'?'Walk':leg.mode==='CAR'?'Drive':leg.mode,leg.route?.shortName||leg.route?.longName].filter(Boolean).join(' ')}{leg.route?': '+leg.from.name+' → '+leg.to.name:''}</li>)}</ul>
+       </>:<p>Couldn’t verify. <a href={routeLink(from,to,mode)} target="_blank" rel="noopener noreferrer">Check in Google Maps</a></p>}
+      </li>;
+     })}
+    </ol>
+    {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
+   </details>}
    {proposed&&<button type="button" className="ww-secondary" disabled={orderBusy||loading||dayBusy} onClick={()=>void checkOrder(proposed)}>Suggest stop order</button>}
    {orderBusy&&<p role="status">Comparing travel time…</p>}
    {orderNote&&<p role="status">{orderNote}</p>}
@@ -291,7 +294,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,o
    {canEstimate&&!checked&&!loading&&<p className="ww-route-caption">Planning estimates only. Routes and conditions can change.</p>}
    <div aria-live="polite">
     {loading&&<p className="ww-route-caption">{refreshing?'Stops changed. Rechecking this leg…':'Checking route… This can take a moment.'}</p>}
-    {checked&&estimate&&<details className="ww-route-options" open={!dayEstimate||undefined}><summary>{dayEstimate?'Details for this section':'Route details'}</summary><div className="ww-route-estimate-card">
+    {checked&&estimate&&!dayEstimate&&<details className="ww-route-options" open><summary>Route details</summary><div className="ww-route-estimate-card">
      <div className="ww-route-result-top">
       <strong>About {Math.max(1,Math.round(estimate.totalSeconds/60))} min</strong>
       {arrivalLabel&&(!dayEstimate||mode!=='transit')&&<span>Arrive around {arrivalLabel}</span>}
@@ -303,7 +306,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,o
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>
     </div></details>}
     {checked&&!estimate&&!dayEstimate&&<p className="ww-route-no-result">No verified route for this check.</p>}
-    {checked&&<button type="button" className="ww-secondary ww-route-verify" onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</button>}
+    {checked&&!dayEstimate&&<button type="button" className="ww-secondary ww-route-verify" onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</button>}
    </div>
   </>}
   <dialog ref={dialog} className="ww-route-dialog" aria-labelledby="ww-route-dialog-heading" onClose={()=>{setWarning(null);(details.current??trigger.current)?.focus();}}>

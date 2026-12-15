@@ -99,3 +99,6 @@ html:has(.ww-trip-route-check .ww-route-fields) .pip-greeting{display:none}
 .ww-route-leg-details {display:grid;gap:7px;min-width:0;}
 .ww-route-leg-details select {width:100%;text-overflow:ellipsis;}
 .ww-route-leg-details > button {justify-self:start;}
+.ww-route-day-details{display:grid;gap:10px;padding:0;list-style:none;margin:0 0 6px;}
+.ww-route-day-details>li{padding:7px 0;border-top:1px solid var(--ww-line);overflow-wrap:anywhere;}
+.ww-route-day-details ul{padding-inline-start:1.5rem;}
