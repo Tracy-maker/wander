@@ -1,14 +1,19 @@
 import {useEffect,useRef,useState} from 'react';
+import {FiNavigation} from 'react-icons/fi';
 import type {LatLngTuple} from 'leaflet';
 import './trip-route-check.css';
 
 export type RoutePath={mode:string;points:LatLngTuple[]};
-import {compareStopOrder,orderCandidate,type OrderStop} from '../../utils/routeOrder';
+export type RouteLayer={leg:string;paths:RoutePath[]};
+import {compareStopOrder,orderCandidate,routeLegKey,type OrderStop} from '../../utils/routeOrder';
 type Stop=OrderStop;
 type Mode='walk'|'car'|'transit';
 type Leg={mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
 type Estimate={totalSeconds:number;arriveAt:string;legs:Leg[]};
 type Warning='unverified'|'partial';
+type Pair={from:Stop;to:Stop};
+type DaySummary={signature:string;checked:number;expected:number;travelSeconds:number};
+const maxDayLegs=10;
 const officialJapan='https://www.kotsu.metro.tokyo.jp/eng/';
 const officialVictoria='https://transport.vic.gov.au/journey';
 
@@ -17,6 +22,9 @@ function routeLink(a:Stop,b:Stop,mode:Mode){
  return 'https://www.google.com/maps/dir/?'+params;
 }
 function cityCheck(city:string,pair:{from:Stop;to:Stop}){
+ if(/\bHelsinki\b/i.test(city))return {label:'HSL journey planner',href:'https://www.hsl.fi/en/hsl/journey-planner'};
+ if(/\bAuckland\b/i.test(city))return {label:'Auckland Transport journey planner',href:'https://at.govt.nz/journeyplanner'};
+ if(/\bSingapore\b|新加坡/i.test(city))return {label:'Singapore LTA journey planner',href:'https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/plan_your_journey.html'};
  if(/\btokyo\b|東京/i.test(city)){
   if(pair.from.point[1]<139.697 && pair.to.point[1]<139.697 && Math.abs(pair.from.point[0]-35.65)<.035 && Math.abs(pair.to.point[0]-35.65)<.035){
    return {label:'Check Odakyu Bus timetables',href:'https://www.odakyubus.co.jp/'};
@@ -51,25 +59,57 @@ function decode(line:string):LatLngTuple[]{
 function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);return m?Number(m[1])*60+Number(m[2]):null;}
 function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
 
-export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{stops:Stop[];date:string;city:string;onApplyOrder?: (ids:string[])=>void;onPath:(index:number|null,paths:RoutePath[])=>void}){
+export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,onPaths,onApplyOrder}:{stops:Stop[];date:string;city:string;totalStops:number;canEstimate:boolean;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState('09:00');
  const [loading,setLoading]=useState(false),[checked,setChecked]=useState(false);
- const [estimate,setEstimate]=useState<Estimate|null>(null),[warning,setWarning]=useState<Warning|null>(null),[missingShape,setMissingShape]=useState(false);
+ const [result,setResult]=useState<{leg:string;estimate:Estimate}|null>(null),[warning,setWarning]=useState<Warning|null>(null),[missingShape,setMissingShape]=useState(false);
+ const [day,setDay]=useState<DaySummary|null>(null),[dayBusy,setDayBusy]=useState(false),[dayNote,setDayNote]=useState('');
  const [order,setOrder]=useState<{ids:string[];names:string[];minutes:number}|null>(null);
  const [orderNote,setOrderNote]=useState(''),[orderBusy,setOrderBusy]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null), pending=useRef<AbortController|null>(null);
  const trigger=useRef<HTMLButtonElement>(null),details=useRef<HTMLButtonElement>(null);
  const candidates=stops.slice(1).flatMap((to,i)=>to.index===stops[i].index+1?[{from:stops[i],to}]:[]);
- const pair=candidates[pick]??candidates[0];
- const proposed=onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
+ const selectedIndex=Math.min(pick,Math.max(0,candidates.length-1));
+ const pair=candidates[selectedIndex];
+ const currentLeg=pair?routeLegKey(pair.from,pair.to):null;
+ const estimate=result?.leg===currentLeg?result?.estimate??null:null;
+ const requested=useRef<{fromId:string;leg:string}|null>(null);
+ const stopsKey=JSON.stringify([totalStops,stops.map(({id,point,index})=>({id,point,index}))]);
+ const dayEstimate=day?.signature===stopsKey?day:null;
+ const previousStops=useRef(stopsKey);
+ const [refreshing,setRefreshing]=useState(false);
+ const proposed=canEstimate&&onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
  useEffect(()=>()=>pending.current?.abort(),[]);
  useEffect(()=>{
   if(warning&&!dialog.current?.open)dialog.current?.showModal();
  },[warning]);
 
- const reset=()=>{pending.current?.abort();pending.current=null;setLoading(false);setChecked(false);setOrder(null);setOrderNote('');setOrderBusy(false);setEstimate(null);setMissingShape(false);onPath(null,[]);};
+ const reset=()=>{
+  pending.current?.abort();pending.current=null;requested.current=null;
+  if(dialog.current?.open)dialog.current.close();
+  setWarning(null);setRefreshing(false);setLoading(false);setChecked(false);setOrder(null);
+  setOrderNote('');setOrderBusy(false);setResult(null);setMissingShape(false);setDay(null);setDayBusy(false);setDayNote('');onPaths([]);
+ };
+ useEffect(()=>{
+  if(previousStops.current===stopsKey)return;
+  previousStops.current=stopsKey;
+  const active=requested.current;
+  setOrder(null);setOrderNote('');
+  if(orderBusy)reset();
+  if(!active||!expanded||!canEstimate){if(selectedIndex!==pick)setPick(selectedIndex);return;}
+  const anchored=candidates.findIndex(p=>p.from.id===active.fromId);
+  const next=anchored>=0?anchored:selectedIndex;
+  setPick(next);
+  void checkDay(next);
+ },[stopsKey]);
  if(!pair)return null;
+ const selectLeg=(next:number)=>{
+  if(next<0||next>=candidates.length||next===selectedIndex)return;
+  const nextPair=candidates[next],shouldCheck=canEstimate&&Boolean(requested.current);
+  setPick(next);
+  if(shouldCheck)void check(nextPair.from,nextPair.to);else reset();
+ };
  const confirm=cityCheck(city,pair);
  const outside=routeLink(pair.from,pair.to,mode);
  const start=nextStart(pair.to.time),arrival=estimate?minutes(estimate.arriveAt):null;
@@ -78,19 +118,12 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
  const dateLabel=Number.isFinite(+utcDate)?new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(utcDate):'Trip day';
  const arrivalLabel=estimate?.arriveAt.match(/T(\d{2}:\d{2})/)?.[1];
 
- async function check(from:Stop,to:Stop){
-  reset();
-  const c=new AbortController();pending.current=c;setLoading(true);
-  const timer=window.setTimeout(()=>c.abort('timeout'),28000);
-  try{
-   const response=await fetch('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:from.point,destination:to.point,date,time,mode}),signal:c.signal});
+ async function requestLeg({from,to}:Pair,signal:AbortSignal){
+   const response=await fetch('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:from.point,destination:to.point,date,time,mode}),signal});
    if(!response.ok)throw Error('Route unavailable');
    const data=await response.json();
-   if(pending.current!==c)return;
    const route:Estimate|undefined=data.routes?.[0];
-   if(data.status!=='ok'||!route||!Array.isArray(route.legs)||!Number.isFinite(route.totalSeconds)||route.totalSeconds<=0){
-    setWarning('unverified');return;
-   }
+   if(data.status!=='ok'||!route||!Array.isArray(route.legs)||!Number.isFinite(route.totalSeconds)||route.totalSeconds<=0)return null;
    const paths=route.legs.flatMap(leg=>{
     if(!['street_network','operator_shape'].includes(leg.geometrySource??'')||!leg.legGeometry?.points)return [];
     try{
@@ -98,11 +131,57 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
      return points.length>=2?[{mode:leg.mode,points}]:[];
     }catch{return [];}
    });
-   const incomplete=paths.length!==route.legs.length;
-   setMissingShape(incomplete);setEstimate(route);
-   // Draw only the route segments backed by confirmed geometry.
-   if(paths.length)onPath(from.index,paths);
-   if(mode==='transit'&&(data.coverage!=='complete'||incomplete))setWarning('partial');
+   return {route,paths,incomplete:paths.length!==route.legs.length,partial:data.coverage!=='complete'};
+ }
+
+ async function checkDay(nextIndex=selectedIndex){
+  reset();
+  const next=candidates[nextIndex]??candidates[0];
+  if(!next)return;
+  requested.current={fromId:next.from.id,leg:routeLegKey(next.from,next.to)};
+  if(totalStops!==stops.length||candidates.length!==totalStops-1){
+   setDayNote('Pin every stop before checking the whole day. You can still check individual legs.');return;
+  }
+  if(candidates.length>maxDayLegs){
+   setDayNote('Whole-day checks support up to 10 legs. Check the legs of this longer day individually.');return;
+  }
+  setDayBusy(true);
+  const c=new AbortController();pending.current=c;
+  const timer=window.setTimeout(()=>c.abort('timeout'),65000);
+  const inputs=[...candidates];
+  const records:Array<Awaited<ReturnType<typeof requestLeg>>>=Array.from({length:inputs.length},()=>null);
+  let cursor=0;
+  const worker=async()=>{
+   while(!c.signal.aborted&&cursor<inputs.length){
+    const i=cursor++;
+    try{records[i]=await requestLeg(inputs[i],c.signal);}catch{/* Leave unavailable legs explicit. */}
+   }
+  };
+  try{
+   await Promise.all([worker(),worker()]);
+   if(pending.current!==c)return;
+   const checked=records.filter(Boolean).length;
+   setDay({signature:stopsKey,checked,expected:inputs.length,travelSeconds:records.reduce((sum,row)=>sum+(row?.route.totalSeconds??0),0)});
+   onPaths(records.flatMap((row,i)=>row?.paths.length?[{leg:routeLegKey(inputs[i].from,inputs[i].to),paths:row.paths}]:[]));
+   const current=records[nextIndex];
+   if(current){setResult({leg:routeLegKey(next.from,next.to),estimate:current.route});setMissingShape(current.incomplete);}
+   setChecked(true);
+  }finally{window.clearTimeout(timer);if(pending.current===c){setDayBusy(false);pending.current=null;}}
+ }
+
+ async function check(from:Stop,to:Stop,updated=false){
+  reset();
+  const leg=routeLegKey(from,to);requested.current={fromId:from.id,leg};
+  setRefreshing(updated);
+  const c=new AbortController();pending.current=c;setLoading(true);
+  const timer=window.setTimeout(()=>c.abort('timeout'),28000);
+  try{
+   const entry=await requestLeg({from,to},c.signal);
+   if(pending.current!==c)return;
+   if(!entry){setWarning('unverified');return;}
+   setMissingShape(entry.incomplete);setResult({leg,estimate:entry.route});
+   if(entry.paths.length)onPaths([{leg,paths:entry.paths}]);
+   if(mode==='transit'&&(entry.partial||entry.incomplete))setWarning('partial');
   }catch{
    if(pending.current===c&&(!c.signal.aborted||c.signal.reason==='timeout'))setWarning('unverified');
   }finally{
@@ -133,28 +212,50 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
  }
 
  return <section className="ww-trip-route-check" aria-label="Travel estimate">
-  <button type="button" ref={trigger} className="ww-secondary" aria-expanded={expanded} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>{expanded?'Close route planner':'Check travel between stops'}</button>
+  <button type="button" ref={trigger} className={expanded?'ww-secondary':'ww-route-open'} aria-expanded={expanded} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>{!expanded&&<FiNavigation aria-hidden="true"/>}{expanded?'Close route planner':'Show a route'}</button>
+  {!expanded&&<p className="ww-route-open-hint">Choose two stops and how you want to travel.</p>}
   {expanded&&<>
    <header className="ww-route-side-heading">
     <h4>Travel between stops</h4>
     <p>{dateLabel} · {city} local time</p>
    </header>
-   <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();void check(pair.from,pair.to);}}>
+   <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();if(canEstimate)void check(pair.from,pair.to);}}>
     <label className="ww-route-leg-field">From → to
-     <select aria-label="Route stops" value={pick} onChange={e=>{reset();setPick(Number(e.target.value));}}>
+     <select aria-label="Route stops" value={selectedIndex} onChange={e=>selectLeg(Number(e.target.value))}>
       {candidates.map(({from,to},i)=><option key={from.index} value={i}>{from.index+1}. {from.title} → {to.index+1}. {to.title}</option>)}
      </select>
     </label>
     <p className="ww-route-leg-mobile">{pair.from.title} → {pair.to.title}</p>
+    {candidates.length>1&&<div className="ww-route-leg-navigation" role="group" aria-label="Move between route legs">
+     <span aria-live="polite">Leg {selectedIndex+1} of {candidates.length}</span>
+     <div>
+      <button type="button" className="ww-secondary" disabled={selectedIndex===0} onClick={()=>selectLeg(selectedIndex-1)}>Previous</button>
+      <button type="button" className="ww-secondary" disabled={selectedIndex===candidates.length-1} onClick={()=>selectLeg(selectedIndex+1)}>Next leg</button>
+     </div>
+    </div>}
+    {candidates.length>1&&<p className="ww-route-caption">Check one leg, or check the whole day below.</p>}
     <div className="ww-route-modes" role="group" aria-label="Travel mode">
      {([['walk','Walk'],['transit','Public transport'],['car','Drive']] as const).map(([value,label])=><button key={value} type="button" className="ww-secondary" aria-pressed={mode===value} onClick={()=>{if(value!==mode){reset();setMode(value);}}}>{label}</button>)}
     </div>
-    <div className="ww-route-submit-row">
+    {canEstimate?<div className="ww-route-submit-row">
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
-     <button type="submit" ref={details} className="ww-route-primary" disabled={loading||orderBusy}>Check route</button>
-    </div>
+     <button type="submit" ref={details} className="ww-route-primary" disabled={loading||orderBusy||dayBusy}>Check route</button>
+    </div>:<div className="ww-route-external">
+     <p>WanderWhiz can’t verify this route yet. Check directions outside WanderWhiz.</p>
+     {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
+     <a href={outside} target="_blank" rel="noopener noreferrer">Open directions in Google Maps</a>
+    </div>}
    </form>
-   {proposed&&<button type="button" className="ww-secondary" disabled={orderBusy||loading} onClick={()=>void checkOrder(proposed)}>Suggest stop order</button>}
+   {canEstimate&&candidates.length>1&&<button type="button" className="ww-secondary" disabled={dayBusy||loading||orderBusy} onClick={()=>void checkDay()}>Check whole day</button>}
+   {dayBusy&&<p role="status">Rechecking every leg in today’s stop order…</p>}
+   {dayNote&&<p role="status">{dayNote}</p>}
+   {dayEstimate&&<div className="ww-route-estimate-card" role="status">
+    <strong>Day route: {dayEstimate.checked} of {dayEstimate.expected} legs checked</strong>
+    {dayEstimate.checked===dayEstimate.expected&&mode!=='transit'&&<p>About {Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min total travel, not counting stops.</p>}
+    {mode==='transit'&&<p>Each leg uses the selected time as a reference. Check actual connections with the operator.</p>}
+    {dayEstimate.checked<dayEstimate.expected&&<p>Some legs could not be verified. No full-day travel time is shown.</p>}
+   </div>}
+   {proposed&&<button type="button" className="ww-secondary" disabled={orderBusy||loading||dayBusy} onClick={()=>void checkOrder(proposed)}>Suggest stop order</button>}
    {orderBusy&&<p role="status">Comparing travel time…</p>}
    {orderNote&&<p role="status">{orderNote}</p>}
    {order&&<div className="ww-route-estimate-card">
@@ -163,13 +264,13 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
     <p>Travel time only. Check opening hours and time at each stop before applying.</p>
     <button type="button" className="ww-secondary" onClick={()=>{onApplyOrder?.(order.ids);reset();}}>Apply suggested order</button>
    </div>}
-   {!checked&&!loading&&<p className="ww-route-caption">Planning estimates only. Routes and conditions can change.</p>}
+   {canEstimate&&!checked&&!loading&&<p className="ww-route-caption">Planning estimates only. Routes and conditions can change.</p>}
    <div aria-live="polite">
-    {loading&&<p className="ww-route-caption">Checking route… This can take a moment.</p>}
+    {loading&&<p className="ww-route-caption">{refreshing?'Stops changed. Rechecking this leg…':'Checking route… This can take a moment.'}</p>}
     {checked&&estimate&&<div className="ww-route-estimate-card">
      <div className="ww-route-result-top">
       <strong>About {Math.max(1,Math.round(estimate.totalSeconds/60))} min</strong>
-      {arrivalLabel&&<span>Arrive around {arrivalLabel}</span>}
+      {arrivalLabel&&(!dayEstimate||mode!=='transit')&&<span>Arrive around {arrivalLabel}</span>}
      </div>
      <p className="ww-route-caption">{mode==='transit'?'Timetable estimate · not live':mode==='car'?'Road estimate · no live traffic or taxi pickup':'Walking estimate · not live navigation'}</p>
      {conflict&&<p className="ww-route-conflict"><strong>This estimate arrives after the next planned stop.</strong></p>}
@@ -177,7 +278,7 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
      {mode==='transit'&&<p className="ww-small">Timetable: {/\bMelbourne\b/i.test(city)?<a href={officialVictoria} target="_blank" rel="noopener noreferrer">Transport Victoria</a>:<><a href={officialJapan} target="_blank" rel="noopener noreferrer">Bureau of Transportation, Tokyo Metropolitan Government</a> / <a href="https://www.odpt.org/en/" target="_blank" rel="noopener noreferrer">Association for Open Data of Public Transportation</a></>}. Other operators may be missing.</p>}
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>
     </div>}
-    {checked&&!estimate&&<p className="ww-route-no-result">No verified route for this check.</p>}
+    {checked&&!estimate&&!dayEstimate&&<p className="ww-route-no-result">No verified route for this check.</p>}
     {checked&&<button type="button" className="ww-secondary ww-route-verify" onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</button>}
    </div>
   </>}

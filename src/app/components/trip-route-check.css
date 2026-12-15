@@ -67,3 +67,26 @@ html:has(.ww-trip-route-check .ww-route-fields) .pip-greeting{display:none}
  .ww-route-submit-row{grid-template-columns:minmax(110px,1fr) minmax(0,1.05fr)}
  .ww-route-submit-row input{font-size:.8rem;padding-inline:5px}
 }
+
+/* High contrast over the street map; the action reads as an action, not a label. */
+.ww-route-open{display:inline-flex;align-items:center;justify-content:center;gap:.56rem;min-height:44px;padding:8px 16px;border:1px solid #124943;border-radius:9px;background:#185650;color:white;font:inherit;font-weight:750;cursor:pointer}
+.ww-route-open:hover{background:#124943}
+.ww-route-open:focus-visible{outline:2px solid #064fa1;outline-offset:3px}
+.ww-trip-route-check .ww-route-open-hint{margin:6px 0 0;color:#344c46;font-size:.84rem}
+.ww-map-route-legend,.ww-map-route-note{margin:0;padding:9px 12px;background:white;color:#253e37;border-top:1px solid var(--ww-line);font-size:.81rem}
+.ww-map-route-legend{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.ww-map-route-legend span{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.ww-map-route-legend i{width:18px;height:5px;border-radius:6px}
+.ww-map-route-legend p{margin:0;color:#405951}
+@media(max-width:430px){.ww-route-open{width:100%}}
+
+.ww-route-leg-navigation,.ww-route-leg-navigation>div{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.ww-route-leg-navigation{flex-wrap:wrap;font-size:.79rem;color:#253e37}
+.ww-route-leg-navigation .ww-secondary{min-height:36px;padding:4px 7px;font-size:.76rem}
+.ww-route-leg-navigation .ww-secondary:disabled{opacity:.55;cursor:default}
+.ww-trip-route-check .ww-route-fields>.ww-route-caption{margin:0}
+
+.ww-route-external{display:grid;gap:8px;padding:9px 10px;border:1px solid #ccdcd5;border-radius:8px;background:#f0f6f2;color:#29443c;font-size:.84rem}
+.ww-route-external p{margin:0}
+.ww-route-external a{color:#15544f;text-decoration:underline;font-weight:650;min-height:26px}
+.ww-route-external a:focus-visible{outline:2px solid #064fa1;outline-offset:2px}

@@ -2,6 +2,7 @@
 // Only like-for-like flexible time labels can trade places. Distance is not used as
 // a journey estimate; we ask the route service for every leg in both orders.
 export type OrderStop = {id:string;index:number;title:string;time?:string;locked?:boolean;point:[number,number]};
+export const routeLegKey=(from:Pick<OrderStop,'id'|'point'>,to:Pick<OrderStop,'id'|'point'>)=>JSON.stringify([from.id,from.point,to.id,to.point]);
 const flexibleSlot=(time?:string)=>(time??'').trim().toLowerCase();
 const flexibleLabels=new Set(['','flexible','any time','anytime','morning','afternoon','evening','night']);
 export function orderCandidate(stops:readonly OrderStop[]){
