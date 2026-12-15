@@ -356,8 +356,9 @@ function ItineraryWorkspace({id}: {id: string}){
   const targetDate=dates[plan.days.findIndex(d=>d.id===option.id)];
   return selectedMoves.every(stop=>!stop.eventListing||eventOccursOn(stop.eventListing,targetDate));
  }):selectOptions;
+ const emptyTrip=!plan.days.some(day=>day.items.length);
  const fillGaps=(!preview&&!archived&&(mapCity?<PipFillTrip key={plan.destination+':'+mapCity.lat+':'+mapCity.lng} plan={plan} city={mapCity}
-    places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex} autoOpen={openPipAfterCity} onClose={()=>setOpenPipAfterCity(false)}
+    places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex} autoOpen={openPipAfterCity} autoDraftOnOpen={emptyTrip&&Boolean(plan.arrival&&!plan.arrival.planThatDay)} onClose={()=>setOpenPipAfterCity(false)}
     onApply={(snapshot,slots)=>changeDays((_,current)=>{
      if(readTripLifecycle(current.id).stage==='finished')throw Error('This trip was archived.');
      return applyTripFill(current,snapshot,slots);
@@ -396,6 +397,7 @@ function ItineraryWorkspace({id}: {id: string}){
    {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
   </div>
   </header>
+  {fillGaps}
   <section className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">DAY PLAN · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
@@ -589,7 +591,6 @@ function ItineraryWorkspace({id}: {id: string}){
     {plans.map(item=><option key={item.id} value={item.id}>{item.name||item.destination}</option>)}
    </select></label>}
 
-  {fillGaps}
   {!preview&&<div className="ww-trip-utility-actions">
    <button type="button" className="ww-link-button ww-trip-utility-control" aria-label="Download trip plan" aria-describedby="trip-download-help" onClick={saveOffline}>
     <strong>Download trip plan</strong><small id="trip-download-help">Open it offline</small>
