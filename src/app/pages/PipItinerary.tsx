@@ -397,7 +397,6 @@ function ItineraryWorkspace({id}: {id: string}){
    {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
   </div>
   </header>
-  {fillGaps}
   <section className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">DAY PLAN · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
@@ -417,6 +416,7 @@ function ItineraryWorkspace({id}: {id: string}){
    </div>
 
 
+   {!preview&&!archived&&emptyTrip&&<p className="ww-small"><a href="#trip-pip-actions">Find suggested stops with Pip</a></p>}
    {!preview&&mapCity?.zone&&lifecycle.life?.stage==='traveling'&&<TripAdjustment
     key={active.id+':'+date+':'+location.key} plan={plan} day={active} date={date} life={lifecycle.life}
     zone={mapCity.zone} places={places} opened={requestedDate===date&&new URLSearchParams(location.search).get('review')==='weather'}
@@ -591,6 +591,7 @@ function ItineraryWorkspace({id}: {id: string}){
     {plans.map(item=><option key={item.id} value={item.id}>{item.name||item.destination}</option>)}
    </select></label>}
 
+  {fillGaps&&<div id="trip-pip-actions">{fillGaps}</div>}
   {!preview&&<div className="ww-trip-utility-actions">
    <button type="button" className="ww-link-button ww-trip-utility-control" aria-label="Download trip plan" aria-describedby="trip-download-help" onClick={saveOffline}>
     <strong>Download trip plan</strong><small id="trip-download-help">Open it offline</small>
