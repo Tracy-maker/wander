@@ -11,6 +11,7 @@ test('browser build defines only exact reviewed public settings, without mutatin
     MAP_RAPIDAPI_KEY: 'server-only-marker',
     VITE_FUTURE_API_SECRET: 'vite-forbidden-marker',
     REACT_APP_MAP_RAPIDAPI_KEY: 'forbidden-browser-marker',
+    REACT_APP_GOOGLE_MAPS_API_KEY: 'retired-browser-marker',
     react_app_future_api_secret: 'forbidden-browser-marker',
     REACT_APP_AGENT_URL_PRIVATE: 'public-prefix-is-not-an-exact-match',
     REACT_APP_FIREBASE_PROJECT_ID: 'public-demo-project',
@@ -22,6 +23,7 @@ test('browser build defines only exact reviewed public settings, without mutatin
   assert.equal(definitions['process.env.REACT_APP_WEATHER_URL'], 'undefined');
   assert.doesNotMatch(JSON.stringify(definitions), /MARKER|secret|forbidden|PRIVATE|API_KEY.*server-only/i);
   assert.equal(Object.hasOwn(definitions, 'process.env'), false);
+  assert.equal(Object.hasOwn(definitions, 'process.env.REACT_APP_GOOGLE_MAPS_API_KEY'), false);
   assert.equal(env.MAP_RAPIDAPI_KEY, 'server-only-marker');
 });
 
