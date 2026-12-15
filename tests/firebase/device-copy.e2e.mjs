@@ -127,7 +127,7 @@ try{
  assert.equal(phoneSteps.length,2);
  assert.ok(Math.abs(phoneSteps[0].width-phoneSteps[1].width)<=1);
  assert.ok(Math.abs(phoneSteps[0].x-phoneSteps[1].x)<=1);
- assert.ok(phoneSteps[1].y>phoneSteps[0].y);
+assert.ok(phoneSteps[1].y>phoneSteps[0].y);
  assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  assert.equal(await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).count(),0);
  const management=phoneBackup.getByText('More backup options',{exact:true});
@@ -179,7 +179,7 @@ try{
  const deskWorkspace=await openWorkspace(desktop);
  await deskWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
  await deskWorkspace.getByText(/Workspace saved\. Other connected devices/).waitFor();
- await deskWorkspace.getByRole('checkbox',{name:/Keep compatible changes/}).check();
+ await deskWorkspace.getByRole('checkbox',{name:/Sync new records/}).check();
  const phoneWorkspace=await openWorkspace(phone);
  const conflict=phoneWorkspace.getByLabel(/Choose a version for trip plan/);
  await conflict.selectOption('cloud');
@@ -189,9 +189,37 @@ try{
  await conflict.selectOption('local');
  await phoneWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
  await phoneWorkspace.getByText(/Workspace saved\. Other connected devices/).waitFor();
+ await deskWorkspace.getByText(/Sync paused. Review updates/).waitFor();
+ const desktopBeforeReview=await read(desktop);
+ assert.equal(JSON.parse(desktopBeforeReview).some(row=>row.id==='phone'),false,'mixed incoming replacement and additions must await review');
+ assert.equal(JSON.parse(desktopBeforeReview).find(row=>row.id==='shared').name,'Desktop version');
+ await deskWorkspace.getByRole('list',{name:'Updates to existing records'}).getByText(/Desktop version.*Phone edit/).waitFor();
+ await deskWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
+ await deskWorkspace.getByText(/Download a fresh device copy first/).waitFor();
+ assert.equal(await read(desktop),desktopBeforeReview);
+ await deskWorkspace.getByRole('button',{name:'Download a device copy',exact:true}).click();
+ await deskWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
  await desktop.getByRole('heading',{name:'Phone original',exact:true}).waitFor();
  await desktop.getByRole('heading',{name:'Phone edit',exact:true}).waitFor();
- await deskWorkspace.getByRole('checkbox',{name:/Keep compatible changes/}).uncheck();
+ assert.equal(JSON.parse(await read(desktop)).find(row=>row.id==='shared').name,'Phone edit');
+ await deskWorkspace.getByRole('checkbox',{name:/Sync new records/}).check();
+ // New records alone still sync automatically, including spending. Update
+ // through the app's local data-change event rather than writing Firestore.
+ const ledgerKey='wanderwhiz.trip.v1';
+ const readSpending=p=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)??'{}').expenses??[],ledgerKey);
+ const beforeExpenses=await readSpending(desktop);
+ const fixtureExpense={id:'synthetic-spending',name:'Osaka transit fixture',amount:550,day,category:'Transport',currency:'JPY'};
+ await phone.evaluate(({key,expense})=>{
+  const ledger=JSON.parse(localStorage.getItem(key)??'{}');
+  localStorage.setItem(key,JSON.stringify({...ledger,expenses:[...(ledger.expenses??[]),expense]}));
+  window.dispatchEvent(new Event('wander-device-travel-data-changed'));
+ },{key:ledgerKey,expense:fixtureExpense});
+ await phoneWorkspace.getByRole('button',{name:'Review device and cloud',exact:true}).click();
+ await phoneWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
+ await desktop.waitForFunction(({key,id})=>JSON.parse(localStorage.getItem(key)??'{}').expenses?.some(row=>row.id===id),{key:ledgerKey,id:fixtureExpense.id});
+ assert.deepEqual(await readSpending(desktop),[...beforeExpenses,fixtureExpense]);
+ console.log('Verified that replacing an existing trip requires a review and fresh recoverable copy.');
+ await deskWorkspace.getByRole('checkbox',{name:/Sync new records/}).uncheck();
  // Reload drops the previous merge base, as on a newly connected browser session.
  // A differing phone record then needs review. Choosing all cloud versions is a
  // no-op in Firestore, but still attempts to copy the snapshot onto the phone.
