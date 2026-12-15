@@ -1,0 +1,7 @@
+{
+  "tokyo": {"origin": [35.6580, 139.7016], "destination": [35.6659, 139.7598], "anchors": "Shibuya Station to Shinbashi Station"},
+  "perth": {"origin": [-31.9507, 115.8603], "destination": [-31.9559, 115.8574], "anchors": "Perth Station to Elizabeth Quay"},
+  "singapore": {"origin": [1.2831, 103.8607], "destination": [1.2886, 103.8467], "anchors": "Bayfront MRT to Clarke Quay MRT"},
+  "porto": {"origin": [41.1455, -8.6108], "destination": [41.1579, -8.6286], "anchors": "São Bento Station to Casa da Música"},
+  "quebec": {"origin": [46.8192, -71.2142], "destination": [46.8072, -71.2075], "anchors": "Gare du Palais to Parliament Building"}
+}
