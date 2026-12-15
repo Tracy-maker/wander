@@ -318,7 +318,14 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-trip-detail-page .ww-myplan-toolbar>.ww-trip-actions{margin:0 0 0 auto}
 .ww-trip-detail-page .ww-myplan-toolbar :is(button,select,summary){min-height:44px}
 @media(max-width:700px){
- .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav{flex-basis:100%;grid-template-columns:auto minmax(0,1fr) auto}
- .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav select{grid-row:auto;grid-column:auto;font-size:.88rem}
+ .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav{flex-basis:100%}
+
+}
+@media(max-width:850px){
+ .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav{grid-template-columns:44px minmax(0,1fr) 44px;gap:4px}
+ .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav select{grid-row:auto;grid-column:auto;font-size:.88rem;padding-inline:6px}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav button span{display:none}
+}
+@media(max-width:360px){
+ .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav select{padding-inline:6px}
 }

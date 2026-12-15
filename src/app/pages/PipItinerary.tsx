@@ -77,6 +77,13 @@ export default function PipItinerary(){
 function ItineraryWorkspace({id}: {id: string}){
  const preview=id==='preview',navigate=useNavigate(),location=useLocation();
  const workspace=itineraryWorkspaceView(location.search,location.hash);
+ const [compactDate,setCompactDate]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:360px)').matches);
+ useEffect(()=>{
+  const media=window.matchMedia('(max-width:360px)');
+  const update=()=>setCompactDate(media.matches);
+  media.addEventListener('change',update);
+  return()=>media.removeEventListener('change',update);
+ },[]);
  const previousWorkspace=useRef(workspace);
  useEffect(()=>{
   if(previousWorkspace.current===workspace)return;
@@ -400,7 +407,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <div className="ww-trip-day-nav" aria-label="Choose itinerary day">
     <button type="button" className="ww-secondary" aria-label="Previous day" disabled={dayIndex===0} onClick={()=>selectDay(dayIndex-1)}><FiChevronLeft aria-hidden="true"/> <span>Previous</span></button>
     <select aria-label="Itinerary day" value={active.id} onChange={event=>openDay(event.target.value)}>
-     {plan.days.map((d,index)=><option key={d.id} value={d.id}>Day {index+1} of {plan.days.length} · {dates[index]}</option>)}
+     {plan.days.map((d,index)=><option key={d.id} value={d.id}>{compactDate?dates[index]:'Day '+(index+1)+' of '+plan.days.length+' · '+dates[index]}</option>)}
     </select>
     <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
    </div>
