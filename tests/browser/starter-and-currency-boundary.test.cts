@@ -28,10 +28,10 @@ for (const width of [390, 1280]) test('shortening a trip requires an explicit ne
  await page.getByRole('button',{name:'Add Tokyo Trial Garden to a trip',exact:true}).click();
  await page.getByRole('link',{name:'Create a trip with this place',exact:true}).click();
  const form=page.getByRole('form',{name:'Create a starter itinerary'});
- await form.getByRole('button',{name:'5 days',exact:true}).click();
+ await form.getByLabel('Days',{exact:true}).fill('5');
  const day=form.getByLabel('Day for Tokyo Trial Garden');
  await day.selectOption('3');
- await form.getByRole('button',{name:'2 days',exact:true}).click();
+ await form.getByLabel('Days',{exact:true}).fill('2');
  assert.equal(await day.inputValue(),'unavailable');
  assert.equal(await day.getAttribute('aria-invalid'),'true');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();

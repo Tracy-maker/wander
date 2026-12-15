@@ -304,7 +304,7 @@ for(const mobile of [true,false])test('first Explore stop carries its city and e
  await page.goto(base+runWithTrip('/attractions','2026-12-18'));
  await (await openTokyoStop(page)).getByRole('link',{name:'Create a trip with this place'}).click();
  await form.getByLabel('Start date',{exact:true}).fill('2026-12-18');
- await form.getByRole('button',{name:'2 days',exact:true}).click();
+ await form.getByLabel('Days',{exact:true}).fill('2');
  await form.getByLabel('Day for Tokyo Trip Garden').selectOption('2');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await page.getByText(/Day 2 · 2026-12-19: Tokyo Trip Garden/).waitFor();

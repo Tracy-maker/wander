@@ -28,8 +28,9 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  const entry=page.getByRole('link',{name:'Email sign-in & sync',exact:true});
  await entry.waitFor();
  assert.equal(await entry.getAttribute('href'),'/trip#trip-sync');
- assert.ok((await entry.boundingBox()).y<600);
- await page.getByRole('heading',{name:'Offline fixture trip'}).waitFor();
+ const saved=page.getByRole('heading',{name:'Offline fixture trip'});
+ await saved.waitFor();
+ assert.ok((await saved.boundingBox()).y<(await entry.boundingBox()).y,'saved trips come before optional sync');
  await entry.click();
  await page.waitForURL('**/trip#trip-sync');
  await sync.getByLabel('Email',{exact:true}).waitFor();

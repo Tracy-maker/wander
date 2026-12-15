@@ -19,7 +19,7 @@ async function openFromMyTrip(page) {
  return page.getByRole('form',{name:'Create a starter itinerary'});
 }
 const review=(form)=>form.getByRole('button',{name:'Review trip',exact:true}).click();
-const find=(form)=>form.getByRole('button',{name:'Find nearby places',exact:true}).click();
+const find=async(form)=>{const button=form.getByRole('button',{name:'Find nearby places',exact:true});if(!await button.isVisible())await form.getByText('Add places or draft with Pip',{exact:true}).click();await button.click();};
 
 test('no favorites: discover pinned and attributed attractions only, then save only the chosen stop and day',async t=>{
  const page=await browserPage(t),queries=[];

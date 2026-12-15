@@ -1,6 +1,7 @@
 import {countUsage} from '../../utils/localUsage';
 import React,{lazy,Suspense,useEffect,useRef,useState} from 'react';
 import './trip-overview.css';
+import './my-trip-clarity.css';
 import {FiBookmark,FiCompass,FiCreditCard,FiCalendar} from 'react-icons/fi';
 import {Link,useLocation} from 'react-router-dom';
 import {useTrip} from '../components/TripContext';
@@ -199,21 +200,22 @@ export default function TripPlanner(){
   countUsage('expense_logged');setMessage('Expense added.');
  }
 
- return <main className="ww-page ww-trip-overview"><div className="ww-shell"><header className="ww-heading"><div><span className="ww-kicker">YOUR LITTLE TRAVEL NOTEBOOK</span><h1>My Trip</h1><p>{tripSyncEnabled?'Plan without an account. To move saved trips to another device, sign in and choose what to copy.':'Save your favorite places and track spending in the local currency. No account needed.'}</p>{tripSyncEnabled&&<Link to="/trip#trip-sync" className="ww-trip-sync-link">Email sign-in &amp; sync</Link>}</div></header>
+ return <main className="ww-page ww-trip-overview"><div className="ww-shell"><header className="ww-heading ww-my-trip-intro"><div><h1>My Trip</h1><p>Open a trip, find a saved place, or record what you paid.</p></div></header>
  <nav className="ww-trip-section-nav" aria-label="My Trip sections">
   {sections.map(({id,label,to,Icon})=><Link key={id} to={to} aria-current={active===id?'page':undefined}><Icon aria-hidden="true"/><strong>{label}</strong></Link>)}
  </nav>
 
  <section id="trip-plans" aria-labelledby="trip-plans-title" tabIndex={-1} hidden={active!=='plans'}>
   <section className="ww-trip-start" aria-label="Ways to plan your trip">
-   <div className="ww-trip-start-copy"><h2 id="trip-plans-title">{storedPlans.unreadable?'Saved trips':itineraries.length?'Where are you headed?':'Plan your first trip'}</h2><p>{storedPlans.unreadable?'Some plans could not be loaded.':itineraries.length?'Pick a saved plan below, or start something new.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
+   <div className="ww-trip-start-copy"><h2 id="trip-plans-title">{storedPlans.unreadable?'Saved trips':itineraries.length?'Your trips':'Plan your first trip'}</h2><p>{storedPlans.unreadable?'Some plans could not be loaded.':itineraries.length?'Open the trip you want to work on.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
    <div className="ww-trip-start-actions"><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip',trigger:event.currentTarget}}))}>Ask Pip to plan</button></div>
   </section>
   {storedPlans.unreadable&&<p role="alert">This browser couldn’t read all saved trips. Nothing was deleted. Check the original browser and website address before clearing or restoring any data.</p>}
   <StarterTrip key={(discoveryStart?route.key:'manual')+':'+starterVersion} currency={currencyReady?currency:''} onCancel={()=>setStarterVersion(value=>value+1)}/>
-  <PipDraftList/>
   {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate}/>}
+  <PipDraftList/>
   <TripHistoryInsights plans={itineraries}/>
+ {tripSyncEnabled&&<div className="ww-my-trip-sync-quick"><Link to="/trip#trip-sync" className="ww-trip-sync-link">Email sign-in &amp; sync</Link></div>}
  {tripSyncEnabled&&<div ref={syncSection} id="trip-sync" className="ww-trip-sync-anchor" tabIndex={-1} aria-label="Email sign-in and trip sync"><Suspense fallback={<p className="ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense></div>}
  </section>
  <div className="ww-trip-favorites-view" hidden={active!=='favorites'}>
@@ -221,11 +223,6 @@ export default function TripPlanner(){
  </div>
  <section id="trip-spending" aria-labelledby="trip-spending-title" tabIndex={-1} hidden={active!=='spending'}>
   <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title">Budget &amp; spending</h2><p className="ww-small">Keep trip estimates separate from actual spending.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button">Log an expense</Link></div></div>
- <SpendingInsights plans={itineraries} expenses={trip.expenses} preferredCurrency={trackerCurrency}/>
- <SpendingReports plans={itineraries} expenses={trip.expenses} selectedDay={day}/>
- <TripBudget plans={itineraries} requestedPlan={requestedPlan} expenses={trip.expenses} comparisonCurrency={trackerCurrency}/>
- <div className="ww-trip-calendar-column"><SpendingCalendar trip={trip} itineraries={itineraries} selectedDay={day} onSelectDay={selectDay} onUpdateExpense={next=>setTrip(t=>({...t,expenses:t.expenses.map(e=>e.id===next.id?next:e)}))} onDeleteExpense={id=>setTrip(t=>({...t,expenses:t.expenses.filter(e=>e.id!==id)}))}/><TripDayLinks plans={itineraries} selectedDate={day}/>
- </div>
  <section className="ww-panel ww-trip-panel ww-daily-log" aria-label="Daily log">
  {canChooseExpenseCurrency&&<dialog className="ww-panel ww-spending-currency-reminder" ref={currencyDialog} aria-label="Travel-day currency reminder" onClose={dismissCurrencyReminder}>
   <h3>More than one currency on {day}</h3>
@@ -288,6 +285,11 @@ export default function TripPlanner(){
    <Link to="/currency" className="ww-small ww-spending-exchange">Check exchange rates</Link>
   </section>
  </section>
+ <div className="ww-trip-calendar-column"><SpendingCalendar trip={trip} itineraries={itineraries} selectedDay={day} onSelectDay={selectDay} onUpdateExpense={next=>setTrip(t=>({...t,expenses:t.expenses.map(e=>e.id===next.id?next:e)}))} onDeleteExpense={id=>setTrip(t=>({...t,expenses:t.expenses.filter(e=>e.id!==id)}))}/><TripDayLinks plans={itineraries} selectedDate={day}/>
+ </div>
+ <SpendingInsights plans={itineraries} expenses={trip.expenses} preferredCurrency={trackerCurrency}/>
+ <SpendingReports plans={itineraries} expenses={trip.expenses} selectedDay={day}/>
+ <TripBudget plans={itineraries} requestedPlan={requestedPlan} expenses={trip.expenses} comparisonCurrency={trackerCurrency}/>
  </section>
  {storageError&&<p role="alert">{storageReadError?'This browser could not read the saved favorites and spending data. The original copy has been kept; saving these changes is paused.':'Your browser could not save changes. Keep this page open or allow browser storage.'}</p>}</div></main>;
 }

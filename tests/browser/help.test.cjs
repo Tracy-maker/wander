@@ -211,13 +211,13 @@ test('My Trip recovers valid records and reflects an explicitly saved Pip draft 
   const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],itineraryKey);
   assert.equal(Object.hasOwn(saved,'conversation'),false,'freshly saved itineraries must not contain chat');
   await page.locator('a[href="/trip/pip/'+saved.id+'"]').click();
-  await page.getByRole('heading',{name:'Trip plan',exact:true}).waitFor();
+  await page.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
   assert.equal(await page.getByText('View conversation with Pip',{exact:true}).count(),0);
   const previous=await page.getByRole('combobox',{name:'Itinerary day'}).locator('option').count();
   assert.equal(previous,1);
   await page.goto(base+'/trip/pip/does-not-exist');
   await page.waitForURL('**/trip');
-  assert.equal(await page.getByRole('heading',{name:'Trip plan'}).count(),0,'unknown link never opens an unrelated plan');
+  assert.equal(await page.getByRole('region',{name:'Itinerary',exact:true}).count(),0,'unknown link never opens an unrelated plan');
  }finally{await browser.close()}
 });
 
@@ -258,7 +258,7 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
   await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
   await page.waitForURL('**/trip/pip/*');
-  await page.getByRole('heading',{name:'Trip plan',exact:true}).waitFor();
+  await page.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
   await page.getByText('Plan settings',{exact:true}).click();
  assert.equal(await page.getByLabel('Planned budget (JPY)',{exact:true}).count(),0);
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();

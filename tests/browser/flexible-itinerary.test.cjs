@@ -53,13 +53,11 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await p.getByRole('link',{name:'Melbourne · 2 days'}).click();
  await heading(p,'Day 1 · 2027-04-26').waitFor();
  const calendar=p.getByLabel('Trip calendar',{exact:true}),plans=p.getByRole('region',{name:'Your plans',exact:true});
- await calendar.getByRole('button',{name:'27 Day 2'}).waitFor();
- const sideBoxes=await Promise.all([calendar.boundingBox(),plans.boundingBox()]);
- assert.ok(sideBoxes.every(Boolean));
- const width=await p.evaluate(()=>innerWidth);
- if(width>760){assert.ok(sideBoxes[1].x>sideBoxes[0].x);assert.ok(Math.abs(sideBoxes[1].y-sideBoxes[0].y)<2);}
- else assert.ok(sideBoxes[1].y>sideBoxes[0].y);
- await p.getByRole('button',{name:'27 Day 2'}).click();
+ assert.equal(await calendar.isVisible(),false,'calendar opens only when requested');
+ assert.ok((await heading(p,'Day 1 · 2027-04-26').boundingBox()).y<(await plans.boundingBox()).y);
+ await p.getByText('Choose from calendar',{exact:true}).click();
+ await calendar.getByRole('button',{name:'27 Day 2'}).click();
+ assert.equal(await calendar.isVisible(),false,'a calendar selection directly returns to the itinerary');
  await heading(p,'Day 2 · 2027-04-27').waitFor();
 
  await button(p,'Add day').click();
@@ -149,7 +147,7 @@ test('compact 390px mobile uses List and Map and edits old manual plans',async t
  const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});p.setDefaultTimeout(7000);
  await seed(p);
  await p.goto(base+'/trip/pip/manual');
- await heading(p,'Trip plan').waitFor();
+ await p.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
  assert.equal(await button(p,'Next day').isDisabled(),true);
  await dayOptions(p).click();
  assert.equal(await button(p,'Remove day').isDisabled(),true);

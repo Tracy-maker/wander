@@ -116,6 +116,7 @@ for(const [width,arrival,meal,sight] of [[390,'07:30','09:00 · Breakfast','10:3
   await form.getByLabel('Travel day',{exact:true}).selectOption('transfer');
   await form.getByLabel('Arrival time (local, if known)',{exact:true}).fill(arrival);
   await form.getByLabel('Arrival day',{exact:true}).selectOption('plan');
+  await form.getByText('Add places or draft with Pip',{exact:true}).click();
   await form.getByRole('button',{name:'Draft with Pip',exact:true}).click();
   const dialog=p.getByRole('dialog',{name:'Plan the open time'});
   await dialog.getByRole('button',{name:'Make a draft'}).click();
@@ -218,7 +219,7 @@ test('manual review blocks overlap in the middle of a new trip even when its fir
  const form=page.getByRole('form',{name:'Create a starter itinerary'});
  await form.getByLabel('Destination',{exact:true}).fill('Dalian');
  await form.getByLabel('Start date',{exact:true}).fill('2031-02-14');
- await form.getByRole('button',{name:'4 days',exact:true}).click();
+ await form.getByLabel('Days',{exact:true}).fill('4');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await form.getByRole('alert').filter({hasText:'These dates overlap another city.'}).waitFor();
  assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),storage),[later]);
@@ -243,6 +244,7 @@ for(const mode of ['manual','guided'])test('first trip can optionally leave arri
  await panel.getByLabel('Start date',{exact:true}).fill('2031-03-16');
  const firstDay=panel.getByLabel('First day',{exact:true});
  assert.equal(await firstDay.isVisible(),false);
+ if(mode==='manual')await panel.getByText('Optional trip details',{exact:true}).click();
  await panel.getByText('Arrival day (optional)',{exact:true}).click();
  await firstDay.selectOption('open');
  if(mode==='guided'){

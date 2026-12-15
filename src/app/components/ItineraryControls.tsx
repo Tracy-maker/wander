@@ -113,6 +113,11 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
    place:verified||(!placeId&&invalidOriginalPin?stop?.place:undefined),
   },place);
  }
+ const stopDetails=<div className="ww-trip-edit-grid">
+   <label>Time (optional) <input name="time" aria-label="Time (optional)" readOnly={swapPlace} list={timeChoices} defaultValue={stop?.time??''} maxLength={30} placeholder="e.g. 19:30 or 19:30–21:00"/><datalist id={timeChoices}>{Array.from({length:24},(_,hour)=><option key={hour} value={String(hour).padStart(2,'0')+':00'}/>)}</datalist><small>Destination local time, or leave blank.</small></label>
+   <label>Category (optional) <input name="category" value={category} onChange={e=>setCategory(e.target.value)} maxLength={40} placeholder="e.g. Food"/></label>
+   {showEstimate&&<label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>}
+  </div>;
  return <form className="ww-trip-inline ww-trip-form" aria-label={label} onSubmit={submit}>
   <h3>{label}</h3>
   {locationOnly&&<p className="ww-small">Choose a saved place or a search result for {title}. This changes the map pin, not your itinerary.</p>}
@@ -156,11 +161,10 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
    </details>
   </div>}
   {!locationOnly&&!cityOnly&&<><label>Stop name <input ref={nameInput} value={title} onChange={event=>setTitle(event.target.value)} required maxLength={180} placeholder="e.g. Visit the botanic garden"/></label>
-  <div className="ww-trip-edit-grid">
-   <label>Time (optional) <input name="time" aria-label="Time (optional)" readOnly={swapPlace} list={timeChoices} defaultValue={stop?.time??''} maxLength={30} placeholder="e.g. 19:30 or 19:30–21:00"/><datalist id={timeChoices}>{Array.from({length:24},(_,hour)=><option key={hour} value={String(hour).padStart(2,'0')+':00'}/>)}</datalist><small>Destination local time, or leave blank.</small></label>
-   <label>Category (optional) <input name="category" value={category} onChange={e=>setCategory(e.target.value)} maxLength={40} placeholder="e.g. Food"/></label>
-   {showEstimate&&<label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} defaultValue={stop?.estimate??''}/></label>}
-  </div></>}
+  {stop?stopDetails:<details className="ww-trip-lookup">
+   <summary>Add time or details (optional)</summary>
+   {stopDetails}
+  </details>}</>}
   {error&&<p role="alert">{error}</p>}
   <div className="ww-trip-actions">{!cityOnly&&<button type="submit" disabled={(locationOnly&&!choices.some(item=>item.id===placeId))||(swapPlace&&!candidate)}>{locationOnly?'Confirm location':swapPlace?'Save replacement':'Save stop'}</button>}<button type="button" className="ww-secondary" onClick={onCancel}>{locationOnly?'Keep stop as-is':'Cancel'}</button></div>
  </form>;

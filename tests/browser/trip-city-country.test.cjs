@@ -16,9 +16,10 @@ test('manual planning asks for an unknown city’s country and preserves a separ
  const p=await setup(t,1280);await p.goto(base+'/trip#trip-starter');
  const f=p.getByRole('form',{name:'Create a starter itinerary'});
  const input=f.getByLabel('Destination',{exact:true});
+ await f.getByText('Optional trip details',{exact:true}).click();
  await f.getByLabel('Departure city (optional)',{exact:true}).fill('adelaide');
  await input.fill('Ballina');
- await f.getByRole('button',{name:'3 days',exact:true}).click();
+ await f.getByLabel('Days',{exact:true}).fill('3');
  await f.getByRole('button',{name:'Review trip',exact:true}).click();
  await p.getByText(/Enter a city and country, for example/).waitFor();
  assert.deepEqual(await saved(p),[]);
@@ -27,7 +28,7 @@ test('manual planning asks for an unknown city’s country and preserves a separ
  await review.getByText(/Ballina, Ireland/).waitFor();
  await review.getByRole('button',{name:/^Save/}).click();
  await p.waitForURL('**/trip/pip/*');
- await p.getByText(/Destination: Ballina, Ireland/).waitFor();
+ await p.getByRole('main').getByText('Ballina, Ireland',{exact:true}).first().waitFor();
  const [row]=await saved(p);assert.equal(row.destination,'Ballina, Ireland');assert.equal(row.departureCity,'Adelaide, Australia');assert.equal(row.days.length,3);
 });
 test('mobile Pip does not accept a country alone, then reviews and saves Melbourne with its country',async t=>{

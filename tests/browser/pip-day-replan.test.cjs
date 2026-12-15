@@ -33,8 +33,9 @@ for(const width of [390,1280])test('Pip replans only the chosen day after consen
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0]);
  await page.goto(base+'/trip/pip/replan-osaka');
  const original=await read();
- await page.getByRole('button',{name:'Edit this day myself'}).click();
- assert.equal(await page.getByRole('group',{name:'Edit or reorder day stops'}).evaluate(el=>document.activeElement===el),true);
+ await page.getByLabel('Options for Science Museum',{exact:true}).click();
+ await page.getByRole('button',{name:'Edit stop',exact:true}).click();
+ await page.getByRole('form',{name:'Edit stop',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();
  assert.equal(sent.length,0);
  await page.getByText('Replan this day with Pip',{exact:true}).click();
  const control=page.locator('details.ww-pip-day-replan');

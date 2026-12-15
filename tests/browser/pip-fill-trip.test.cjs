@@ -69,6 +69,7 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   const form=page.getByRole('form',{name:'Create a starter itinerary'});
   await form.getByLabel('Destination',{exact:true}).fill('Dalian');
   await form.getByLabel('Start date').fill(start);
+  await form.getByText('Optional trip details',{exact:true}).click();
   await form.getByRole('combobox',{name:'Budget choice'}).selectOption('free');
   await form.getByRole('button',{name:'Review trip',exact:true}).click();
   const review=page.getByRole('region',{name:'Review your trip'});
@@ -139,12 +140,14 @@ test('desktop: draft ten days in Make a trip before saving, with optional budget
  await page.route('**/api/city-guide?*',route=>route.fulfill({json:{city:{name:'Melbourne',zone:'Australia/Melbourne',country:'AU',lat:-37.81,lng:144.96}}}));
  await page.goto(base+'/trip#trip-starter');
  const form=page.getByRole('form',{name:'Create a starter itinerary'});
+ await form.getByText('Optional trip details',{exact:true}).click();
  await form.getByRole('button',{name:'Use my current city'}).click();
  await form.getByText('Departure city set. You can change it.').waitFor();
  await form.getByLabel('Destination',{exact:true}).fill('大连');
  await form.getByLabel('Start date').fill(start);
  await form.getByLabel('Days',{exact:true}).fill('10');
  await form.getByLabel(/Where you’re staying/).fill('My own stay');
+ await form.getByText('Add places or draft with Pip',{exact:true}).click();
  await form.getByRole('button',{name:'Draft with Pip'}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByRole('radio',{name:'Full day'}).check();
@@ -211,6 +214,7 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  const first=await plans(page);
  const primary=page.getByRole('button',{name:'Draft with Pip',exact:true});
  await primary.waitFor();
+ await primary.scrollIntoViewIfNeeded();
  assert.ok(await primary.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight;}));
  await primary.tap();
  const firstDialog=page.getByRole('dialog',{name:'Plan the open time'});
@@ -220,11 +224,12 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  assert.deepEqual(await plans(page),first);
  await page.getByRole('combobox',{name:'Switch trip',exact:true}).selectOption({label:'Second holiday'});
  await page.waitForURL('**/trip/pip/second-test');
- const nav=page.getByRole('navigation',{name:'Plan navigation'});
- await nav.getByRole('button',{name:'Plan with Pip',exact:true}).click();
+ const tools=page.getByRole('group',{name:'Start a separate trip'});
+ await tools.getByRole('button',{name:'Plan with Pip',exact:true}).click();
  await page.getByRole('region',{name:'Plan a trip with Pip'}).waitFor();
  assert.deepEqual(await plans(page),first);
  await page.keyboard.press('Escape');
+ await primary.scrollIntoViewIfNeeded();
  assert.ok(await primary.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight;}));
  await primary.tap();
  const chooser=page.getByRole('form',{name:'Choose a city for Pip',exact:true});

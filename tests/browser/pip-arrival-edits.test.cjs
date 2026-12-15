@@ -51,6 +51,7 @@ test('saved date edits confirm local arrival; the actual editor blocks earlier s
  await p.getByText(/Use Draft with Pip for arrival day/).waitFor();
  await button('Add stop').click();
  await p.getByLabel('Stop name',{exact:true}).fill('Early gallery');
+ await p.getByText('Add time or details (optional)',{exact:true}).click();
  await p.getByLabel('Time (optional)',{exact:true}).fill('14:00');
  await button('Save stop').click();
  await p.getByText(/Early gallery.*before arrival at 18:00/).waitFor();
