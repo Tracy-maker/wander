@@ -412,7 +412,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <h1 className={preview?'ww-trip-sample-title':undefined}>{preview?demo.destination:plan.name||plan.destination}</h1>
    {plan.departureCity&&<p><strong>From:</strong> {tripCityLabel(plan.departureCity)||plan.departureCity}</p>}
    {plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time+' local time':''}</p>}
-   {!preview&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}</p>}
+   {!preview&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}{travelerCount>1?' · '+travelerCount+' travelers':''}</p>}
    {preview&&<p>Sample data only. Edits are not saved. Times and costs are examples.</p>}
    {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
   </div>

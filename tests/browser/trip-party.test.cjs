@@ -33,11 +33,11 @@ for(const width of [390,1280]){
    await review.getByText('Estimated per person: CNY 333.33',{exact:true}).waitFor();
    await review.getByRole('button',{name:'Save to My Trip'}).click();
    await page.waitForURL(url=>url.pathname.startsWith('/trip/pip/')&&!url.pathname.endsWith('old-trip'));
-   await page.getByText(/Dalian adventure · 2 days · 3 travelers/).waitFor();
+   await page.getByText(/Dalian, China · 3 travelers/).waitFor();
    const groupURL=page.url();
    await page.getByText('Plan settings',{exact:true}).click();
    await page.getByRole('combobox',{name:'Travelers',exact:true}).selectOption('4');
-   await page.getByText(/Dalian adventure · 2 days · 4 travelers/).waitFor();
+   await page.getByText(/Dalian, China · 4 travelers/).waitFor();
    await page.getByRole('link',{name:'View trip budget',exact:true}).click();
    await page.getByText(/Group budget for 4 travelers: CNY 1,000 · Estimated per person: CNY 250.00/).waitFor();
    const rows=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
@@ -46,17 +46,17 @@ for(const width of [390,1280]){
    await page.getByText('Plan settings',{exact:true}).click();
    assert.equal(await page.getByRole('combobox',{name:'Travelers',exact:true}).inputValue(),'1');
    await page.goto(base+'/trip/pip/large-group');
-   await page.getByText('Earlier large group · 1 day · 30 travelers',{exact:true}).waitFor();
+   await page.getByText(/Rome.* · 30 travelers/).waitFor();
    await page.getByText('Plan settings',{exact:true}).click();
    const saved=page.getByRole('combobox',{name:'Travelers',exact:true});
    assert.equal(await saved.inputValue(),'30');
    assert.equal(await saved.locator('option[value="30"]').evaluate(option=>option.disabled),true);
    await page.getByText('Saved headcount kept. Changes are limited to 1–6 travelers.',{exact:true}).waitFor();
    await saved.selectOption('6');
-   await page.getByText('Earlier large group · 1 day · 6 travelers',{exact:true}).waitFor();
+   await page.getByText(/Rome.* · 6 travelers/).waitFor();
    const updated=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
    assert.equal(updated[2].budget,500);assert.equal(updated[2].travelerCount,6);
-   await page.goto(groupURL);await page.getByText('Dalian adventure · 2 days · 4 travelers',{exact:true}).waitFor();
+   await page.goto(groupURL);await page.getByText('Dalian, China · 4 travelers',{exact:true}).waitFor();
   }finally{await browser.close();}
  });
 }
