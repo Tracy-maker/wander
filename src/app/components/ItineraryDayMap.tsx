@@ -9,7 +9,7 @@ import {FiArrowDown,FiArrowUp,FiMapPin} from 'react-icons/fi';
 import { coordinate } from '../../utils/mapData.mjs';
 import 'leaflet/dist/leaflet.css';
 import './itineraryDayMap.css';
-import type {RoutePath} from './TripRouteCheck';
+import type {RouteLayer} from './TripRouteCheck';
 import {routeLegKey} from '../../utils/routeOrder';
 const TripRouteCheck=lazy(()=>import('./TripRouteCheck'));
 
@@ -95,18 +95,19 @@ const routeStyles={
 const routeKind=(mode:string):keyof typeof routeStyles=>mode==='WALK'?'walk':mode==='CAR'?'drive':'transit';
 const routeStroke=(mode:string)=>routeStyles[routeKind(mode)].color;
 
-function MapPanel({ stops, selected, onSelect, view, center, routeDate, cityName, onApplyOrder }: {onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
+function MapPanel({ stops, selected, onSelect, view, center, routeDate, cityName, totalStops, onApplyOrder }: {totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
   const [tileError, setTileError] = useState(false);
-  const [route,setRoute]=useState<{key:string;leg:string;paths:RoutePath[]}|null>(null);
+  const [route,setRoute]=useState<{key:string;layers:RouteLayer[]}|null>(null);
   const key=JSON.stringify([routeDate,cityName]);
-  const onPath=useCallback((leg:string|null,paths:RoutePath[])=>setRoute(leg?{key,leg,paths}:null),[key]);
-  const currentLeg=route?.key===key&&stops.some((to,i)=>i>0&&stops[i-1].index+1===to.index&&routeLegKey(stops[i-1],to)===route.leg);
-  const paths=currentLeg&&route?route.paths:[];
+  const topology=JSON.stringify([key,totalStops,stops.map(({id,index,point})=>[id,index,point])]);
+  const onPaths=useCallback((layers:RouteLayer[])=>setRoute(layers.length?{key:topology,layers}:null),[topology]);
+  const validLegs=new Set(stops.flatMap((to,i)=>i>0&&stops[i-1].index+1===to.index?[routeLegKey(stops[i-1],to)]:[]));
+  const paths=route?.key===topology?route.layers.flatMap(layer=>validLegs.has(layer.leg)?layer.paths:[]):[];
   const visibleKinds=[...new Set(paths.map(leg=>routeKind(leg.mode)))];
   const routePilot=/(\bTokyo\b|東京|\bMelbourne\b)/i.test(cityName);
   const canCheck=Boolean(routeDate)&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);
   return <div className={'ww-route-map-layout'+(canCheck?' ww-route-map-layout-controls':'')}>
-    {canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} canEstimate={routePilot} onPath={onPath} onApplyOrder={onApplyOrder}/></Suspense>}
+    {canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} totalStops={totalStops} canEstimate={routePilot} onPaths={onPaths} onApplyOrder={onApplyOrder}/></Suspense>}
     <div className="ww-route-map-canvas">
     {tileError && <p className="ww-small" role="status">The basemap could not load. Your stops are still listed.</p>}
     <MapContainer className="ww-itinerary-map" center={center} zoom={stops.length?14:12} scrollWheelZoom={false}>
@@ -234,7 +235,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,onR
    </section>
    <section className="ww-itinerary-map-pane ww-route-map-pane" aria-label="Map of this day's confirmed stops">
     <div className="ww-itinerary-pane-title"><h3>Map</h3><span>{stops.length} pinned</span></div>
-    {(!mobile||view==='map')&&(center?<><MapPanel onApplyOrder={stops.length===items.length?onApplyOrder:undefined} routeDate={routeDate} cityName={destinationName?.trim()||city?.name||''} center={center} stops={stops} selected={selected} onSelect={selectStop} view={view}/>
+    {(!mobile||view==='map')&&(center?<><MapPanel totalStops={items.length} onApplyOrder={stops.length===items.length?onApplyOrder:undefined} routeDate={routeDate} cityName={destinationName?.trim()||city?.name||''} center={center} stops={stops} selected={selected} onSelect={selectStop} view={view}/>
      {!stops.length&&<div className="ww-itinerary-unpinned-note"><h4>No stops pinned yet</h4><p>Showing the {city?.name} city map. Your unpinned stops stay in the schedule.</p></div>}
     </>:<div className="ww-itinerary-map-empty"><FiMapPin aria-hidden="true"/><h3>No stops pinned yet</h3>
      <p>Choose a destination city to see its map. Unpinned stops stay in your schedule.</p></div>)}

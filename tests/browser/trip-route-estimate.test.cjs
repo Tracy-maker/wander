@@ -190,7 +190,7 @@ test('international stops expose per-mode external directions without inventing 
  }
 });
 
-test('editing stops invalidates the affected route and rechecks it using the selected mode and departure time',async t=>{
+test('appending a stop recalculates both the old and new legs; inserting one recalculates every leg again',async t=>{
  const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -203,7 +203,7 @@ test('editing stops invalidates the affected route and rechecks it using the sel
  await page.addInitScript(()=>{
   const key='wander.pip.itineraries.v1';
   const stop=(id,title,latitude)=>({id,title,estimate:null,time:'Morning',place:{id,name:title,latitude,longitude:139.67}});
-  const items=[stop('a','First pinned stop',35.66),stop('b','Second pinned stop',35.65),stop('c','Third pinned stop',35.64)];
+  const items=[stop('a','First pinned stop',35.66),stop('b','Second pinned stop',35.65)];
   localStorage.setItem(key,JSON.stringify([{id:'refresh-route',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
  });
  const edit=(index,id,latitude)=>page.evaluate(({index,id,latitude})=>{
@@ -220,18 +220,21 @@ test('editing stops invalidates the affected route and rechecks it using the sel
  await page.getByRole('button',{name:'Check route',exact:true}).click();
  await page.getByText('About 10 min',{exact:true}).waitFor();
  assert.equal(calls.length,1);
+ await edit(2,'appended',35.64);
+ await page.getByText('Day route: 2 of 2 legs checked',{exact:true}).waitFor();
+ await page.getByText('About 4 min total travel, not counting stops.',{exact:true}).waitFor();
+ assert.equal(calls.length,3);
+ assert.deepEqual(calls.slice(1).map(r=>[r.origin[0],r.destination[0]]).sort(),[[35.65,35.64],[35.66,35.65]]);
+ assert.ok(calls.slice(1).every(r=>r.mode==='car'&&r.time==='10:15'));
+ assert.equal(await page.locator('path.ww-route-line-drive').count(),2);
  await edit(1,'inserted',35.658);
- await page.getByText('About 2 min',{exact:true}).waitFor();
- assert.equal(calls.length,2);
- assert.deepEqual(calls[1],{origin:[35.66,139.67],destination:[35.658,139.67],date:'2026-12-16',time:'10:15',mode:'car'});
+ await page.getByText('Day route: 3 of 3 legs checked',{exact:true}).waitFor();
+ assert.equal(calls.length,6);
+ assert.deepEqual(calls.slice(3).map(r=>[r.origin[0],r.destination[0]]).sort(),[[35.65,35.64],[35.658,35.65],[35.66,35.658]]);
  assert.equal(await page.getByRole('button',{name:'Drive',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('path.ww-route-line-drive').count(),3);
  const picker=page.getByRole('combobox',{name:'Route stops'});
  assert.match(await picker.locator('option:checked').textContent(),/New restroom inserted/);
- await edit(4,'end',35.635);
- await page.getByText('Leg 1 of 4',{exact:true}).waitFor();
- assert.equal(calls.length,2,'appending an unrelated stop keeps the checked route without making another request');
- assert.equal(await page.locator('path.ww-route-line-drive').count(),1);
- await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/route-estimate')),page.getByRole('button',{name:'Next leg',exact:true}).click()]);
- assert.equal(calls.length,3);
- assert.deepEqual(calls[2].origin,[35.658,139.67]);
+ const ids=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(x=>x.id));
+ assert.deepEqual(ids,['a','inserted','b','appended']);
 });
