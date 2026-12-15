@@ -20,7 +20,7 @@ import '../../wander.css';
 import './explore-ui.css';
 import { coordinate, safeLink } from '../../utils/mapData.mjs';
 import {favoriteCityFromSearch} from '../../utils/favoriteCities.mjs';
-import { CUISINES, rankPlaces, fetchGlobalPlaceFeed, ratingOptions, matchesCuisine, placePhotoCandidates, prioritizePlacePhotos, dedupeNearbyPlaces, distanceKm } from '../../utils/discovery.mjs';
+import { CUISINES, rankPlaces, fetchGlobalPlaceFeed, ratingOptions, matchesCuisine, placePhotoCandidates, prioritizePlacePhotos, dedupeNearbyPlaces, distanceKm, mapsSearchLink } from '../../utils/discovery.mjs';
 import {guidePlaces} from '../../utils/attractionGuide.mjs';
 import { searchCities, searchPlaces } from '../../utils/mapProviders.mjs';
 
@@ -89,10 +89,15 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const cuisine=attractions?'':selectedCuisine;
   const [sort,setSort]=useState('recommended');
   const [weather,setWeather]=useState<Awaited<ReturnType<typeof fetchWeather>> | null>(null);const [weatherAware,setWeatherAware]=useState(false);
-  const [sightRadius,setSightRadius]=useState(10);
+  const [sightScope,setSightScope]=useState<'city'|'map'>('map');
+  const [citySightRadius,setCitySightRadius]=useState(50);
+  const [mapSightRadius,setMapSightRadius]=useState(10);
+  const namedSightCity=!essentials&&attractions&&target&&locationLabel!=='Current location'&&/^\p{L}/u.test(locationLabel);
+  const citySights=Boolean(namedSightCity&&sightScope==='city');
+  const sightRadius=citySights?citySightRadius:mapSightRadius;
   const [essentialRadius,setEssentialRadius]=useState(3);
   const radius=essentials?essentialRadius:sightRadius;
-  const setRadius=essentials?setEssentialRadius:setSightRadius;
+  const setRadius=essentials?setEssentialRadius:citySights?setCitySightRadius:setMapSightRadius;
   const [rating,setRating]=useState('');
   const [places,setPlaces]=useState<MappedPlace[]>([]),[staleResults,setStaleResults]=useState(false);
   const [failedPhotos,setFailedPhotos]=useState<FailedPhotos>({});
@@ -127,7 +132,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     const controller=new AbortController(); placesRequest.current=controller;
     setBusy(true); setError(''); setPlaces([]);setStaleResults(false);setFailedPhotos({}); setSelected(null); setPageIndex(0); setHasSearched(true); setSearchedArea(point);
     const timer=setTimeout(()=>controller.abort('timeout'),35000);
-    try { let result: MappedPlace[] | undefined,stale=false;try{const feed=await fetchGlobalPlaceFeed(searchType,point,food,controller.signal,range,city,filter);result=feed.places;stale=feed.stale;}catch(e){if(controller.signal.aborted||filter)throw e;}if(!filter&&!result?.length){result=await searchPlaces(searchType,point,controller.signal);stale=false;}if(placesRequest.current===controller&&!controller.signal.aborted){setPlaces(result ?? []);setStaleResults(stale);} }
+    try { let result: MappedPlace[] | undefined,stale=false;try{const feed=await fetchGlobalPlaceFeed(searchType,point,food,controller.signal,range,city,filter);result=feed.places;stale=feed.stale;}catch(e){if(controller.signal.aborted||filter)throw e;}if(!filter&&(!result||(searchType!=='restaurants'&&!result.length))){result=await searchPlaces(searchType,point,controller.signal);stale=false;}if(placesRequest.current===controller&&!controller.signal.aborted){setPlaces(result ?? []);setStaleResults(stale);} }
     catch(err){if(placesRequest.current===controller && (!controller.signal.aborted || controller.signal.reason==='timeout')) setError('Search unavailable. Try again.');}
     finally {clearTimeout(timer);if(placesRequest.current===controller) setBusy(false);}
   },[]);
@@ -145,7 +150,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       setLocating(false);
       const p=coordinate(position.coords.latitude,position.coords.longitude);
       if(!p){setLocationStatus('Location unavailable. Search for a city to explore.');return;}
-      clearResults();setUserLocation(p);setTarget(p);setCenter(p);setLocationLabel('Current location');setLocalCity(null);setSearchOrigin(p);setLocationStatus('Location found.');
+      clearResults();setSightScope('map');setUserLocation(p);setTarget(p);setCenter(p);setLocationLabel('Current location');setLocalCity(null);setSearchOrigin(p);setLocationStatus('Location found.');
       const controller=new AbortController();
       locationNameRequest.current=controller;
       const timer=setTimeout(()=>controller.abort(),8000);
@@ -159,7 +164,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     },()=>mounted.current&&request===geoRequest.current);
   },[clearResults]);
   const chooseCity=useCallback((city: SearchLocation)=>{
-    ++geoRequest.current;locationNameRequest.current?.abort();clearResults();setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('');setCities([]);
+    ++geoRequest.current;locationNameRequest.current?.abort();clearResults();setSightScope('city');setLocating(false);setTarget({lat:city.lat,lng:city.lng});setCenter({lat:city.lat,lng:city.lng});setLocationLabel(city.label);setSearchOrigin({lat:city.lat,lng:city.lng});setLocationStatus('');setCities([]);
   },[clearResults]);
   const resumed=route.state?.resumeExploreCity;
   const destLabel=explore?params.get('destination'):null;
@@ -230,7 +235,23 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     clearResults();setCuisine(value);
   }
   const cuisineInput=<select aria-label="Cuisine" className={field} value={cuisine} onChange={e=>changeCuisine(e.target.value)}>{CUISINES.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>;
-  function searchMapArea(){if(!searchOrigin||!center)return;setRating('');setSearchOrigin({...center});}
+  function searchMapArea(){
+    if(!searchOrigin||!center)return;
+    setSightScope('map');
+    setRating('');setSearchOrigin({...center});
+  }
+  function chooseSightScope(scope:'city'|'map'){
+    const point=scope==='city'?target:center||searchOrigin;
+    if(!point||scope===sightScope)return;
+    setSightScope(scope);
+    setSearchOrigin({...point});
+  }
+  const externalFoodPoint=searchedArea||searchOrigin;
+  const nearbyCuisine=cuisine?CUISINES.find(([value])=>value===cuisine)?.[1]:undefined;
+  const externalFood=type==='restaurants'&&externalFoodPoint?{
+    label:'Check food on Google Maps',
+    href:mapsSearchLink(externalFoodPoint,'restaurants',nearbyCuisine),
+  }:undefined;
   const moved=center && searchedArea && (Math.abs(center.lat-searchedArea.lat)>0.002 || Math.abs(center.lng-searchedArea.lng)>0.002);
   return <main className="ww-page ww-explore">
     <header className="ww-heading max-w-7xl mx-auto"><div><span className="ww-kicker">{explore?'EXPLORE THE WORLD':'FOOD & DINING'}</span><h1>{explore?'Find a little wonder.':'A taste of somewhere.'}</h1><p>{explore?'Find sights, food, places to stay and transport near you.':'Find your favorite food nearby. Choose a cuisine and find your next bite.'}</p></div></header>
@@ -259,13 +280,22 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       <div className="ww-discovery-filter-row"><div className="ww-discovery-filters">{explore?null:<span className="ww-discovery-filter-icon" aria-hidden="true"><FiSliders/></span>}{!explore&&<label className="text-sm">Cuisine<span className="block mt-1">{cuisineInput}</span></label>}{explore&&attractions&&<><label className="text-sm">Distance<select aria-label="Distance radius" className={field+' block mt-1'} value={radius} onChange={e=>{setRadius(Number(e.target.value));setRating('');setSelected(null);}}>{(essentials?[1,3,5,10]:[10,20,30,40,50]).map(km=><option key={km} value={km}>Within {km} km</option>)}</select></label></>}<label className="text-sm">Sort by<select aria-label="Sort by" className={field+' block mt-1'} value={effectiveSort} onChange={e=>{setSort(e.target.value);changePage(0);}}>{!essentials&&<option value="recommended">Recommended</option>}{ratings.hasRatings&&<option value="rating">Highest rated</option>}<option value="distance">Nearest first</option></select></label>{ratings.hasRatings&&<label className="text-sm">Rating<select aria-label="Rating" className={field+' block mt-1'} value={effectiveRating} onChange={e=>{setRating(e.target.value);changePage(0);}}><option value="">All ratings</option>{ratings.thresholds.map(n=><option key={n} value={String(n)}>{n.toFixed(1)} and above</option>)}</select></label>}</div>
       {attractions&&!essentials&&<div className="ww-weather-discovery ww-discovery-weather"><FiSun aria-hidden="true"/><div><label><input type="checkbox" checked={weatherAware} onChange={e=>{setWeatherAware(e.target.checked);changePage(0);}}/> Match today's weather</label><p>{weather?describeWeather(weather.current.code).label+' · '+Math.round(weather.current.temperature)+'°C. '+(preference==='indoor'?'Indoor places get priority.':preference==='outdoor'?'Outdoor places get priority.':'Explore at your own pace.'):'Weather is not available yet. You can still explore.'}</p></div></div>}</div></div>
     </section>
+    {attractions&&!essentials&&searchOrigin&&<div className="ww-sight-scope max-w-7xl mx-auto">
+      {namedSightCity&&<div className="ww-sight-scope-controls" role="group" aria-label="Sights search area">
+        <button type="button" aria-pressed={citySights} onClick={()=>chooseSightScope('city')}>City &amp; surrounds</button>
+        <button type="button" aria-pressed={!citySights} onClick={()=>chooseSightScope('map')}>Near map center</button>
+      </div>}
+      <p className="ww-small">{citySights?
+        <>Searching within {radius} km of the selected city center, including beyond the visible map. Listings depend on available sources.</>:
+        <>Searching within {radius} km of the last search point. Move the map, then choose Search this area to update.</>}</p>
+    </div>}
     {explore&&searchOrigin&&<div className="ww-results-jump max-w-7xl mx-auto"><a href="#explore-results" onClick={event=>{event.preventDefault();const result=document.getElementById('explore-results');result?.focus({preventScroll:true});result?.scrollIntoView({block:'start'});}}>Jump to place results</a></div>}
     {!searchOrigin?<div className="max-w-7xl mx-auto">{searching?<p className="ww-small" role="status">Searching for a city…</p>:<LocationRecovery blocked={locationStatus.startsWith('Location permission denied')} locating={locating} purpose="Use your location to see places nearby, or search any city." onLocate={locate} onManual={()=>cityInput.current?.focus()}/>}</div>:<div className={`ww-explore-layout max-w-7xl mx-auto${explore?" ww-explore-paged":""}`}><div className="ww-explore-map"><Map target={target??searchOrigin} onMove={onMove} userLocation={userLocation} places={displayed} selectedId={selected} onSelect={selectMarker} onSearchArea={moved?searchMapArea:undefined} searchingArea={busy}/></div><section id="explore-results" tabIndex={-1} aria-label="Nearby places" className="bg-white ww-place-list p-4"><div className="ww-nearby-heading">
       <h2 className="text-xl font-semibold">{category?EXPLORE_LABELS[category]:attractions?'Things to do nearby':'Nearby places'}</h2>
       {!busy&&!error&&visible.length>0&&<p className="ww-nearby-count">{visible.length} {visible.length===1?'matching place':'matching places'}</p>}
     </div>
     {explore&&!busy&&!error&&displayed.length>0&&<p className="ww-small"><strong>Save</strong> keeps a place in My Trip → Favorites. To put it on your schedule, open <strong>Details</strong> and choose <strong>Add to trip</strong>.</p>}
-    {staleResults&&!busy&&!error&&<p className="ww-small" role="status">Live listings are unavailable. Showing previously checked places; confirm details before you go.</p>}{!busy&&!error&&displayed.length>0&&<p className="ww-small">Distances are straight-line. Use Directions for travel routes.</p>}{busy&&<p role="status">Loading places…</p>}{error&&<ServiceNotice kind="unavailable" title="Nearby places are temporarily unavailable." message="Your search area and filters are still selected. Try the same search again, or pick another city." retryLabel="Retry search" onRetry={()=>load(searchedArea||searchOrigin,type,cuisine,radius,providerCity,category)}/>}{!busy&&!error&&hasSearched&&!visible.length&&<ServiceNotice kind="empty" compact title={category?'None found in this area.':'No places found.'} message="Try a wider distance or choose another location."/>}{historical&&<p className="text-sm bg-amber-50 rounded-lg p-3 mb-3">2024 listings · Check opening status. <a className="underline" href="https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/" target="_blank" rel="noreferrer">Details</a></p>}{displayed.map((p,index)=><article key={p.id} ref={el=>{cards.current[p.id]=el;}} className={'ww-discovery-card border mb-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><div className="ww-nearby-summary"><div className="ww-nearby-text"><h3 aria-label={p.name} className="text-left font-bold text-lg text-black"><span className="ww-rank" aria-hidden="true">{pageOffset+index+1}</span><span className="sr-only"> </span>{p.name}</h3>{<p className="ww-food-address"><FiMapPin aria-hidden="true"/><span>{p.address||"Street address unavailable · use directions"}</span></p>}{explore?<p className="ww-nearby-meta">
+    {staleResults&&!busy&&!error&&<p className="ww-small" role="status">Live listings are unavailable. Showing previously checked places; confirm details before you go.</p>}{!busy&&!error&&displayed.length>0&&<p className="ww-small">Distances are straight-line. Use Directions for travel routes.</p>}{busy&&<p role="status">Loading places…</p>}{error&&<ServiceNotice kind="unavailable" title="Nearby places are temporarily unavailable." message="Your search area and filters are still selected. Try again or check another map." externalLink={externalFood} retryLabel="Retry search" onRetry={()=>load(searchedArea||searchOrigin,type,cuisine,radius,providerCity,category)}/>}{!busy&&!error&&hasSearched&&!visible.length&&<ServiceNotice kind="empty" compact title={type==='restaurants'?'No matching food listings found nearby.':category?'None found in this area.':'No places found.'} message={type==='restaurants'?'Try a different cuisine or search another area on the map.':'Try a wider distance or choose another location.'} externalLink={externalFood}/>}{historical&&<p className="text-sm bg-amber-50 rounded-lg p-3 mb-3">2024 listings · Check opening status. <a className="underline" href="https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/" target="_blank" rel="noreferrer">Details</a></p>}{displayed.map((p,index)=><article key={p.id} ref={el=>{cards.current[p.id]=el;}} className={'ww-discovery-card border mb-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><div className="ww-nearby-summary"><div className="ww-nearby-text"><h3 aria-label={p.name} className="text-left font-bold text-lg text-black"><span className="ww-rank" aria-hidden="true">{pageOffset+index+1}</span><span className="sr-only"> </span>{p.name}</h3>{<p className="ww-food-address"><FiMapPin aria-hidden="true"/><span>{p.address||"Street address unavailable · use directions"}</span></p>}{explore?<p className="ww-nearby-meta">
       {p.kind&&<span className="ww-nearby-kind">{p.kind.replaceAll('_',' ')}</span>}
       {Number.isFinite(p.distance)&&<span className="ww-nearby-distance">{p.distance.toFixed(1)} km</span>}
       {p.rating!==null&&<span>★ {p.rating} / 5{p.num_reviews?` · ${p.num_reviews} reviews`:''}</span>}
