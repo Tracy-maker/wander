@@ -104,7 +104,7 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-trip-overview .ww-saved-trip-meta{margin:4px 0 0;color:var(--ww-muted);font-size:.8125rem;line-height:1.45;overflow-wrap:anywhere}
 .ww-saved-trip-stage{padding:2px 8px;border-radius:999px;background:#edf4ee;color:var(--ww-dark);font-size:.75rem;font-weight:650}
 .ww-trip-overview .ww-saved-trip a.ww-saved-trip-open{
- display:inline-flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;
+ display:inline-flex;align-items:center;justify-content:center;min-height:46px;box-sizing:border-box;
  padding:8px 13px;border:1px solid var(--ww-line);border-radius:8px;background:#fff;
  color:var(--ww-dark);font-family:inherit;font-size:.875rem;font-weight:700;line-height:1.25;text-decoration:none;
 }

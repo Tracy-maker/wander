@@ -90,3 +90,15 @@ html:has(.ww-trip-route-check .ww-route-fields) .pip-greeting{display:none}
 .ww-route-external p{margin:0}
 .ww-route-external a{color:#15544f;text-decoration:underline;font-weight:650;min-height:26px}
 .ww-route-external a:focus-visible{outline:2px solid #064fa1;outline-offset:2px}
+
+.ww-trip-route-check .ww-route-fields {gap:8px;}
+.ww-route-stop-order {font-size:.875rem;font-weight:650;color:var(--ww-teal);overflow-wrap:anywhere;}
+.ww-route-options {min-width:0;font-size:.85rem;}
+.ww-route-options > summary {cursor:pointer;min-height:44px;align-content:center;color:var(--ww-teal);font-weight:650;}
+.ww-route-options[open] > summary {margin-bottom:5px;}
+.ww-route-leg-details {display:grid;gap:7px;min-width:0;}
+.ww-route-leg-details select {width:100%;text-overflow:ellipsis;}
+.ww-route-leg-details > button {justify-self:start;}
+.ww-route-day-details{display:grid;gap:10px;padding:0;list-style:none;margin:0 0 6px;}
+.ww-route-day-details>li{padding:7px 0;border-top:1px solid var(--ww-line);overflow-wrap:anywhere;}
+.ww-route-day-details ul{padding-inline-start:1.5rem;}
