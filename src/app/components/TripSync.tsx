@@ -4,7 +4,7 @@ import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
 import DeviceBackup from './DeviceBackup';
 import TravelWorkspacePanel from './TravelWorkspacePanel';
-import {readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
+import {inspectTripCopy,readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
 import './trip-sync.css';
 
 import type { FormEvent } from 'react';
@@ -13,7 +13,7 @@ import type { SavedItinerary } from '../../utils/pipItinerary.mjs';
 import type { CloudTrips } from '../../utils/tripSync.mjs';
 type SyncKind = 'upload' | 'download' | 'remove';
 type SyncMode = 'sign-in' | 'create' | 'reset';
-type SyncAction = { kind: SyncKind; id: string; revision: number };
+type SyncAction = {kind:'download';id:string;revision:number;localCopy:string|null}|{kind:'upload'|'remove';id:string;revision:number};
 type TripSyncProps = {itineraries: SavedItinerary[]; signInRequest: string};
 const accountDoc = (uid: string) => doc(getFirestore(app!),'wanderTripSync',uid);
 
@@ -92,7 +92,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    if(selected.kind==='download'){
     const trip=cloud.trips.find(t=>t.id===selected.id);
     if(!trip||cloud.revision!==selected.revision){setNotice('The cloud copy changed. Check it and try again.');return;}
-    saveTripToDevice(window.localStorage,trip);
+    saveTripToDevice(window.localStorage,trip,{localCopy:selected.localCopy});
     setNotice('Trip copied to this device. It will still be here after signing out.');
    }else{
     const local=itineraries.find(t=>t.id===selected.id);
@@ -118,7 +118,12 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
  }
  if(!auth||(!ready&&!user))return <section className="ww-panel ww-trip-panel ww-trip-backup-panel" aria-label="Trip sync"><h2>Back up and move trips</h2><p className="ww-small" role="status">{auth?'Opening email sign-in…':'Email sign-in is unavailable. You can still plan and save trips on this device.'}</p></section>;
  const mine=cloud?.uid===user?.uid?cloud:null;
- const discuss=(kind: SyncKind,id: string)=>setAction({kind,id,revision:mine!.revision});
+ const discuss=(kind: SyncKind,id: string)=>{
+  if(!mine)return;
+  if(kind!=='download'){setAction({kind,id,revision:mine.revision});return;}
+  try{setAction({kind,id,revision:mine.revision,localCopy:inspectTripCopy(window.localStorage,id)});}
+  catch{setNotice('Could not review the local copy of this trip. Nothing was changed.');}
+ };
  return <section className="ww-panel ww-trip-panel ww-trip-backup-panel" aria-label="Trip sync">
   <header className="ww-backup-account">
    <div>

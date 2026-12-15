@@ -1,4 +1,5 @@
-import {copyItineraryToDevice} from './pipItinerary.mjs';
+import {copyItineraryToDevice,inspectTripCopy} from './pipItinerary.mjs';
+export {inspectTripCopy};
 import type {PortableItinerary, SavedItinerary} from './pipItinerary.mjs';
 import {toPortableTrip} from './portableTrip.mjs';
 
@@ -18,8 +19,8 @@ export function readCloudTrips(data: unknown): CloudTrips {
  return {revision: revision!, trips};
 }
 
-export function saveTripToDevice(storage: Pick<Storage, 'getItem' | 'setItem'>, cloudTrip: PortableItinerary): void {
- copyItineraryToDevice(storage, toPortableTrip(cloudTrip));
+export function saveTripToDevice(storage: Pick<Storage, 'getItem' | 'setItem'>, cloudTrip: PortableItinerary,expected?:{localCopy:string|null}): void {
+ copyItineraryToDevice(storage, toPortableTrip(cloudTrip),undefined,expected);
 }
 
 export function setCloudTrip(current: CloudTrips, trip: SavedItinerary): PortableItinerary[] {
