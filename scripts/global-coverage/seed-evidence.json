@@ -1,0 +1,15 @@
+{
+  "scope": "Manually observed launch cohort; production read-only, not fixture or completeness evidence.",
+  "seed": "2026-W51",
+  "as_of": "2026-12-16",
+  "checked_at_utc": "2026-12-15T20:59:00Z",
+  "path": "/api/events",
+  "rows": [
+    {"id":"guadalajara","country":"MX","date":"2026-12-22","http":200,"partial":false,"sources":["Ticket Fairy"],"events":0,"holidays":0,"outcome":"source_empty"},
+    {"id":"kanazawa","country":"JP","date":"2026-12-16","http":200,"partial":false,"sources":["Ticket Fairy","joino"],"events":22,"holidays":0,"outcome":"returned_unverified"},
+    {"id":"montevideo","country":"UY","date":"2026-12-20","http":200,"partial":false,"sources":["Ticket Fairy"],"events":0,"holidays":0,"outcome":"known_missing","official_example":{"name":"Navidad en el MAM","url":"https://www.montevideo.gub.uy/noticias/el-mam-tendra-una-variada-agenda-de-actividades-en-diciembre"}},
+    {"id":"gold-coast","country":"AU","date":"2026-12-21","http":200,"partial":false,"sources":["Ticket Fairy"],"events":0,"holidays":0,"outcome":"source_empty"},
+    {"id":"porto","country":"PT","date":"2026-12-16","http":200,"partial":false,"sources":["Ticket Fairy"],"events":0,"holidays":0,"outcome":"known_missing","official_example":{"name":"Hora de Ponta | dezembro: Vinho","url":"https://fonoteca.cm-porto.pt/pt/atividades/hora-de-ponta-dezembro-20261216/"}},
+    {"id":"fes","country":"MA","date":"2026-12-22","http":200,"partial":false,"sources":["Ticket Fairy"],"events":0,"holidays":0,"outcome":"source_empty"}
+  ]
+}
