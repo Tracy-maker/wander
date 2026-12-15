@@ -1,6 +1,6 @@
 import {useEffect,useRef} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
-import {releaseVersion} from '../../release';
+import {releaseLabel} from '../../release';
 import './footer.css';
 
 export default function Footer(){
@@ -55,7 +55,7 @@ export default function Footer(){
      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather: Open-Meteo</a>
      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
     </div>
-    <span className="ww-site-footer-version">v{releaseVersion}</span>
+    <span className="ww-site-footer-version">{releaseLabel}</span>
    </div>
    <div className="mt-2"><p><small>Free data sources may have gaps. If results don’t load, try again later.</small></p></div>
   </div>

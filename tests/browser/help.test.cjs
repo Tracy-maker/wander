@@ -326,10 +326,13 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
    await tagline.waitFor();
    assert.equal(await tagline.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length;}),1,'the visible tagline fits one line');
    await footer.getByText(`© ${year} WanderWhiz. All rights reserved.`,{exact:true}).waitFor();
-   const version=footer.getByText(/^v\d+\.\d+\.\d+-beta\.\d+$/);
+   const {releaseVersion,releaseLabel}=require('../../src/app/release.ts');
+   const beta=/^(\d+\.\d+)\.\d+-beta\.(\d+)$/.exec(releaseVersion);
+   assert.equal(releaseLabel,beta?`v${beta[1]} · Beta ${beta[2]}`:`v${releaseVersion}`);
+   const version=footer.getByText(releaseLabel,{exact:true});
    await version.waitFor();
    const versionText=await version.textContent();
-   assert.equal(versionText,'v'+require('../../src/app/release.ts').releaseVersion);
+   assert.equal(versionText,releaseLabel);
    assert.equal(await footer.getByRole('link',{name:/RZ portfolio/}).count(),0);
    const currentURL=page.url();
    const opener=support.getByRole('button',{name:'About WanderWhiz',exact:true});

@@ -436,11 +436,12 @@ test('catalogue outage fallback stays visible and marked as previously checked',
  await places.getByText(/Showing previously checked places/).waitFor();
  await page.route('**/api/events?*',route=>{
   const from=new URL(route.request().url()).searchParams.get('from');
-  return route.fulfill({json:{stale:true,partial:true,retrievedAt:'2026-12-12T10:00:00Z',events:[{id:'fallback-event',title:'Fallback Event',start:from,end:from}]}});
+  return route.fulfill({json:{stale:true,partial:true,sources:['Ticket Fairy'],staleSources:['Joino'],retrievedAt:'2026-12-12T10:00:00Z',events:[{id:'fallback-event',title:'Fallback Event',start:from,end:from}]}});
  });
  await page.goto(base+'/events');
  const events=page.getByRole('region',{name:'Travel city monthly events calendar'});
- await events.getByText(/Showing previously checked events/).waitFor();
+ await events.getByText(/Showing previously checked events from Joino/).waitFor();
+ await events.getByText(/Checked sources: Ticket Fairy/).waitFor();
 }));
 
 test('a partial empty Events response does not claim zero events',async()=>withPage(async page=>{

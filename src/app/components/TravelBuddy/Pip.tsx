@@ -9,6 +9,7 @@ import PipGreetings,{useGreetingPreference} from './PipGreetings';
 import {greetingFor} from '../../../utils/pipGreetings.mjs';
 import {quickReplies,smallTalk,offlineMoodReply,smallTalkRotationKey} from '../../../utils/pipSmallTalk.mjs';
 import {directClock,directExchangeRate,globalClock,looksLikeToolCall} from '../../../utils/pipDirectTools.mjs';
+import {directAgenda,pipAgendaRequest} from '../../../utils/pipAgenda';
 import {clampPosition,readPipPreferences} from '../../../utils/pipPosition.mjs';
 import {searchCities} from '../../../utils/mapProviders.mjs';
 import {asksDeviceLocation,hasPipWeatherTime,readPipTripContext,refersToActiveTrip} from '../../../utils/pipTripContext';
@@ -18,7 +19,7 @@ import {isDirectWeather,pipPlaceIntent,wantsNearby,isNearbyDiscovery,publicExplo
 import type {CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode} from 'react';
 import type {PipPreferences} from '../../../utils/pipPosition.mjs';
 type Destination = {lat: number; lng: number; label: string};
-type Message = {role: 'You' | 'Pip'; text: string; planningStart?: boolean; cityChoices?: Destination; error?: boolean; to?: string; action?: string; weatherFollowUp?: string; weatherAnswer?: boolean; links?: {to: string; action: string}[]} & (
+type Message = {role: 'You' | 'Pip'; text: string; planningStart?: boolean; directData?: boolean; cityChoices?: Destination; error?: boolean; to?: string; action?: string; weatherFollowUp?: string; weatherAnswer?: boolean; links?: {to: string; action: string}[]} & (
  {options: Destination[]; followUp: string; intent: NonNullable<ReturnType<typeof pipPlaceIntent>>['kind']}
  | {options?: never; followUp?: never; intent?: never}
 );
@@ -144,7 +145,7 @@ export default function Pip({children}: {children: ReactNode}){
   const historyAtRequest=startIndex<0?conversation.current:conversation.current.slice(startIndex);
   const askedForForecastCity=historyAtRequest.at(-1)?.weatherFollowUp;
   let agentQuestion=q;
-  const prior=historyAtRequest.filter((m,i,all)=>!m.error&&!(m.role==='You'&&all[i+1]?.error)).slice(-6).map(m=>({role:m.role==='You'?'user':'assistant',content:m.text.slice(0,500)}));
+  const prior=historyAtRequest.filter((m,i,all)=>!m.error&&!m.directData&&!(m.role==='You'&&(all[i+1]?.error||all[i+1]?.directData))).slice(-6).map(m=>({role:m.role==='You'?'user':'assistant',content:m.text.slice(0,500)}));
   const controller=new AbortController(),turn: Message={role:'You',text:q};
   request.current={controller,turn};
   const timer=setTimeout(()=>controller.abort(new DOMException('Pip request deadline','TimeoutError')),30000);
@@ -162,6 +163,13 @@ export default function Pip({children}: {children: ReactNode}){
    const exchange=await directExchangeRate(q,{signal:controller.signal});
    checkRequest();
    if(exchange){setMessages(m=>[...m,{role:'Pip',...exchange}]);return;}
+   const agendaRequest=pipAgendaRequest(q);
+   if(agendaRequest){
+    const agenda=await directAgenda(q,{signal:controller.signal,selectedCity:location?.label,
+     trip:agendaRequest.trip?readPipTripContext(pathname,search,window.localStorage,window.sessionStorage):null});
+    checkRequest();
+    if(agenda){setMessages(m=>[...m,{role:'Pip',...agenda,directData:true}]);return;}
+   }
    const activeIntent=pipPlaceIntent(q);
    const shortCityReply=askedForForecastCity&&!activeIntent&&/^[\p{L}\p{M} .'’,-]{2,70}$/u.test(q)&&q.split(/\s+/).length<=5;
    const intent=activeIntent||(shortCityReply?{kind:'weather' as const,query:q}:null);
