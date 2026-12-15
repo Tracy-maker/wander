@@ -51,12 +51,12 @@ for(const width of [390,1280])test('Dalian city choices and overlapping Osaka ar
  assert.equal(await pip.isVisible(),false);
  await p.getByRole('button',{name:'Draft with Pip',exact:true}).click();
  const dialog=p.getByRole('dialog',{name:'Plan the open time'});
- await dialog.getByRole('button',{name:'Make a draft'}).click();
+ await dialog.getByRole('heading',{name:'Review your draft',exact:true}).waitFor();
  const day1=dialog.getByRole('region',{name:'Draft for Day 1'});
  const day2=dialog.getByRole('region',{name:'Draft for Day 2'});
  await day2.getByText(/Harbour Seafood|Burger House/).first().waitFor();
  await day2.getByText(/Waterfront Park|Harbour Viewpoint/).first().waitFor();
- if(width===390)await day1.getByText('No extra stops suggested for this day.').waitFor();
+ if(width===390)await day1.getByText('Arrival day kept open.').waitFor();
  else{
   await day1.getByText('21:15 · Evening',{exact:true}).waitFor();
   await day1.getByText('20:00 · Dinner',{exact:true}).waitFor();
@@ -265,7 +265,7 @@ for(const mode of ['manual','guided'])test('first trip can optionally leave arri
   if(!await panel.getByLabel('Departure city',{exact:true}).inputValue())await panel.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
   await panel.getByRole('button',{name:'Review trip',exact:true}).click();
  }
- await page.getByText('Day 1 is left open for travel.',{exact:true}).waitFor();
+ await page.getByText(mode==='guided'?'Your arrival day is left open. Pip can suggest stops for the other days.':'Day 1 is left open for travel.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await page.getByText('Trip saved',{exact:true}).waitFor();
  const [trip]=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storage);

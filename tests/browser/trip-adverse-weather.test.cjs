@@ -119,7 +119,7 @@ test('an already prepared Pip chat draft shows weather without dropping its stop
  await warnings.getByText('Thunderstorms forecast').waitFor();
  await warnings.getByText(/Stops already in your draft have not changed/).waitFor();
  const review=page.getByRole('region',{name:'Draft itinerary'});
- await review.getByText('Day 2 · 1 stops',{exact:true}).click();
+ await review.getByText('Day 2 · 1 stop',{exact:true}).click();
  await review.getByText('14:00 · Pier visit',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
 });

@@ -356,8 +356,9 @@ function ItineraryWorkspace({id}: {id: string}){
   const targetDate=dates[plan.days.findIndex(d=>d.id===option.id)];
   return selectedMoves.every(stop=>!stop.eventListing||eventOccursOn(stop.eventListing,targetDate));
  }):selectOptions;
+ const emptyTrip=!plan.days.some(day=>day.items.length);
  const fillGaps=(!preview&&!archived&&(mapCity?<PipFillTrip key={plan.destination+':'+mapCity.lat+':'+mapCity.lng} plan={plan} city={mapCity}
-    places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex} autoOpen={openPipAfterCity} onClose={()=>setOpenPipAfterCity(false)}
+    places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex} autoOpen={openPipAfterCity} autoDraftOnOpen={emptyTrip&&Boolean(plan.arrival&&!plan.arrival.planThatDay)} onClose={()=>setOpenPipAfterCity(false)}
     onApply={(snapshot,slots)=>changeDays((_,current)=>{
      if(readTripLifecycle(current.id).stage==='finished')throw Error('This trip was archived.');
      return applyTripFill(current,snapshot,slots);
@@ -415,6 +416,7 @@ function ItineraryWorkspace({id}: {id: string}){
    </div>
 
 
+   {!preview&&!archived&&emptyTrip&&<p className="ww-small"><a href="#trip-pip-actions">Find suggested stops with Pip</a></p>}
    {!preview&&mapCity?.zone&&lifecycle.life?.stage==='traveling'&&<TripAdjustment
     key={active.id+':'+date+':'+location.key} plan={plan} day={active} date={date} life={lifecycle.life}
     zone={mapCity.zone} places={places} opened={requestedDate===date&&new URLSearchParams(location.search).get('review')==='weather'}
@@ -589,7 +591,7 @@ function ItineraryWorkspace({id}: {id: string}){
     {plans.map(item=><option key={item.id} value={item.id}>{item.name||item.destination}</option>)}
    </select></label>}
 
-  {fillGaps}
+  {fillGaps&&<div id="trip-pip-actions">{fillGaps}</div>}
   {!preview&&<div className="ww-trip-utility-actions">
    <button type="button" className="ww-link-button ww-trip-utility-control" aria-label="Download trip plan" aria-describedby="trip-download-help" onClick={saveOffline}>
     <strong>Download trip plan</strong><small id="trip-download-help">Open it offline</small>

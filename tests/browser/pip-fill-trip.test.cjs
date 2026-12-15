@@ -40,10 +40,10 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
  await page.addInitScript(({key,legacy})=>{
   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify([legacy]));
  },{key:storage,legacy});
- async function reviewDraft(scope,freeOnly){
+ async function reviewDraft(scope,freeOnly,opensWithDraft=false){
   await scope.getByRole('button',{name:'Draft with Pip',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Plan the open time'});
-  await dialog.getByRole('button',{name:'Make a draft'}).click();
+  if(!opensWithDraft)await dialog.getByRole('button',{name:'Make a draft'}).click();
   await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
   await dialog.getByText('Free museum',{exact:true}).waitFor();
   assert.equal(await dialog.getByText('Paid museum',{exact:true}).count(),freeOnly?0:1);
@@ -62,7 +62,7 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   await pip.getByRole('button',{name:'2 days',exact:true}).tap();
   await pip.getByRole('button',{name:'Free / no spending planned'}).tap();
   await page.waitForURL('**/trip/draft/*');
-  await reviewDraft(page,true);
+  await reviewDraft(page,true,true);
   assert.deepEqual(await plans(page),[legacy]);
   await page.getByRole('button',{name:'Save to My Trip'}).tap();
  }else{
@@ -333,7 +333,6 @@ for(const width of [390,1280])test('Pip shows the unsaved draft, then opens and 
   await page.waitForURL('**/trip/draft/*');
   await press(page.getByRole('button',{name:'Draft with Pip',exact:true}));
   const dialog=page.getByRole('dialog',{name:'Plan the open time'});
-  await press(dialog.getByRole('button',{name:'Make a draft'}));
   await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
   await press(dialog.getByRole('button',{name:/^Add [0-9]+ selected to draft$/}));
   const preview=page.getByRole('region',{name:'Draft itinerary'});
