@@ -221,7 +221,7 @@ export default function Currency() {
 
     <div className="ww-currency-workspace">
     <section className="ww-panel ww-currency-panel" aria-label="Currency conversion">
-      <div className="ww-currency-converter-head"><span className="ww-kicker">TODAY’S ESTIMATE</span><h2>Convert currencies</h2></div>
+      <h2 className="ww-currency-converter-title">Convert currencies</h2>
       <div className="ww-currency-fields">
         <label>Amount <input id="ww-currency-amount" value={amount} onChange={event => setAmount(event.target.value)}
           inputMode="decimal" maxLength={20} aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? 'ww-currency-amount-error' : undefined} /></label>

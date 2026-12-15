@@ -73,3 +73,19 @@
  .ww-myplan-map-surface{height:clamp(330px,49svh,460px)}
  .ww-itinerary-list-pane{max-height:none}
 }
+
+/* The schedule title and count stay together; wrap the action, not the count. */
+.ww-itinerary-list-pane .ww-itinerary-pane-title{flex-wrap:wrap;justify-content:flex-start;column-gap:8px;row-gap:4px}
+.ww-itinerary-list-pane .ww-itinerary-pane-title h3{flex:0 1 auto}
+.ww-itinerary-list-pane .ww-itinerary-pane-title span{white-space:nowrap}.ww-itinerary-list-pane .ww-itinerary-pane-title h3{font-size:1rem}
+.ww-itinerary-list-pane .ww-itinerary-pane-title .ww-order-toggle{margin-inline-start:auto;min-height:44px;font-size:.8125rem;padding-inline:.5rem}
+
+@media(max-width:700px){
+ /* Keep the stop menu away from Pip's default bottom-right floating position. */
+ .ww-itinerary-stops>li{grid-template-columns:28px minmax(0,1fr);row-gap:3px}
+ .ww-itinerary-stops>li>.ww-trip-overflow,
+ .ww-itinerary-stops>li>.ww-trip-overflow[open]{
+  grid-column:2;grid-row:auto;justify-self:start;text-align:start;max-width:100%;
+ }
+ .ww-itinerary-stops>li>.ww-trip-overflow>div{overflow-wrap:anywhere}
+}

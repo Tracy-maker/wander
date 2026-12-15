@@ -14,3 +14,13 @@ Use current shared brand tokens and components before inventing a new control. T
 | Accessible interaction | WCAG 2.2 AA test target, not a certification. Visible focus, native roles/labels, usable tab order and keyboard/focus restore, screen-reader status, contrast, 200% zoom, touch and safe-area handling; avoid Pip covering key actions. |
 
 Capture matched baseline/candidate browser evidence at 320, 390, 768, 1024, 1440 and 1920px as applicable, including empty, long-name, loading/failure and actual route states. Browser layout checking alone is not a complete assistive technology audit.
+
+## Visual proportion across routes
+
+Apply this audit to Home, Explore, Agenda, Weather, World Clock, Currency, and My Trip and its subpages, not just the named regression. Use existing shared roles for title, subhead, body, supporting labels, and numbers. Headline size/weight should follow content priority rather than route-specific overrides; lead with the action or result the traveler needs. Review actual columns and vertical rhythm, not equal-height cards that leave empty space. Keep large content (maps, calendars, charts) distinct from controls and don't turn every stat or footnote into a bordered card. Record isolated exceptions and why they improve the page. On narrow widths and zoom, prefer reflow to tiny text or hidden information.
+
+### Currency
+
+- Give Amount, From, To and Swap consistent control dimensions and visually aligned baselines. Use quiet typography, compact Quick picks with comfortable targets, intentional desktop column balance and predictable stacking as width shrinks.
+- Give trend its own useful plotting area. Lead with the latest valid market/reference rate, signed change versus the previous valid comparable quote when available, and dated history. Use readable date and value axes, visible data provenance and source timestamp/date, accurate number precision, and prevent mid-number wrapping without hiding digits. Support keyboard and a non-visual reading path to the values. A missing previous quote has no calculated change.
+- If today has no published quote, show the last valid applicable source quote and date in a compact note; distinguish expected publication gaps from a failed request. Never relabel a previous date as today. Do not interpolate invented points, silently backfill missing days, or bind a current-rate quote to a receipt's historical value. Days with no quote must remain absent; if the plot joins recorded observations visually, explicitly note that the line does not represent interpolated quotes.

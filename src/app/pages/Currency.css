@@ -1,15 +1,15 @@
 .ww-currency .ww-currency-shell{max-width:1200px}
-.ww-currency .ww-heading{margin-bottom:20px}
-.ww-currency .ww-heading h1{margin:6px 0 0;font-size:clamp(1.75rem,8.7vw,3.25rem);letter-spacing:-.045em}
-.ww-currency .ww-currency-panel{padding:clamp(16px,3.6vw,30px)}
-.ww-currency-fields{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) 44px minmax(0,1.2fr);gap:12px;align-items:end}
-.ww-currency-fields label,.ww-currency-picker{display:grid;gap:6px;font-size:.91rem;font-weight:700;min-width:0}
+.ww-currency .ww-heading{margin-bottom:clamp(.875rem,2vw,1.25rem)}
+.ww-currency .ww-heading h1{margin:.25rem 0 0;font-size:clamp(1.55rem,3.3vw,2.05rem);font-weight:720;line-height:1.2;letter-spacing:-.03em}
+.ww-currency-fields{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:8px;align-items:end}
+.ww-currency-fields label:first-child{grid-column:1/-1}
+.ww-currency-fields label,.ww-currency-picker{display:grid;gap:5px;font-size:.8125rem;font-weight:650;min-width:0}
 .ww-currency-picker{position:relative}
 .ww-currency-field-label{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px}
 .ww-currency-local{font-weight:600;font-size:.72rem;color:#276555;background:#e9f4ee;padding:1px 5px;border-radius:5px}
-.ww-currency-fields input,.ww-currency-trigger{width:100%;box-sizing:border-box;min-width:0;height:46px;padding:8px 11px;border:1px solid var(--ww-line);border-radius:10px;background:#f7faf8;color:var(--ww-ink);font-weight:500}
+.ww-currency-fields input,.ww-currency-trigger{width:100%;box-sizing:border-box;min-width:0;min-height:44px;padding:8px 11px;border:1px solid var(--ww-line);border-radius:10px;background:#f7faf8;color:var(--ww-ink);font-weight:500}
 .ww-currency-fields input{font-size:1rem;font-variant-numeric:tabular-nums}
-.ww-currency-fields #ww-currency-amount{font-size:1.125rem;font-weight:650}
+.ww-currency-fields #ww-currency-amount{font-size:1rem;font-weight:600}
 .ww-currency-fields .ww-currency-trigger{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;font-size:.94rem;font-weight:650;cursor:pointer}
 .ww-currency-trigger-name{font-weight:450;color:#496564}
 .ww-currency-trigger:hover,.ww-currency-fields input:hover{border-color:#7aa79d}
@@ -25,72 +25,65 @@
 .ww-currency-options button:focus-visible{outline-offset:-2px}
 .ww-currency-no-results{font-size:.87rem;font-weight:500;margin:10px 6px 5px;color:var(--ww-muted)}
 .ww-currency-fields input:focus-visible,.ww-currency-panel button:focus-visible,.ww-currency-notes a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
-.ww-currency-fields .ww-currency-swap{width:44px;height:44px;align-self:end;margin-bottom:1px;display:grid;place-items:center;padding:0;font-size:19px;color:var(--ww-teal);background:#edf5f1;border:1px solid #c5dbd3;border-radius:50%}
+.ww-currency-fields .ww-currency-swap{width:44px;min-height:44px;align-self:end;display:grid;place-items:center;padding:0;font-size:19px;color:var(--ww-teal);background:#edf5f1;border:1px solid #c5dbd3;border-radius:10px}
 .ww-currency-fields .ww-currency-swap:enabled:hover{background:#dceee6;border-color:#7aa79d}
 .ww-currency-quote{
- margin-top:20px;padding:clamp(16px,2.4vw,24px) 12px;background:#edf6f1;
- border-radius:16px;text-align:center;color:var(--ww-dark);font-variant-numeric:tabular-nums
+ margin-top:.875rem;padding:clamp(.625rem,1.5vw,.95rem);background:#edf6f1;
+ border-radius:10px;text-align:center;color:var(--ww-dark);font-variant-numeric:tabular-nums
 }
 .ww-currency-result{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-content:center;overflow-wrap:anywhere;container-type:inline-size}
 .ww-currency-result strong{
- font-size:clamp(1.875rem,5vw,3rem);
- font-size:clamp(1rem,calc(150cqi / var(--ww-quote-length)),clamp(1.875rem,5vw,3rem));
- font-weight:750;letter-spacing:-.04em;line-height:1.18
+ font-size:clamp(1.5rem,4.8vw,2.1rem);
+ font-size:clamp(1rem,calc(150cqi / var(--ww-quote-length)),clamp(1.5rem,4.8vw,2.1rem));
+ font-weight:690;letter-spacing:-.025em;line-height:1.18
 }
 .ww-currency-result span,.ww-currency-result p{margin:0;color:#395e59;font-size:.91rem}
-.ww-currency-meta{display:flex;justify-content:center;gap:5px;align-items:center;color:#506b66;font-size:.78rem;line-height:1.4;margin:10px auto 0;text-wrap:balance}
+.ww-currency-meta{display:flex;justify-content:center;gap:5px;align-items:center;color:#506b66;font-size:.78rem;line-height:1.4;margin:.4rem 0 0}
 .ww-currency-meta svg{flex:none}
 .ww-currency-meta[data-stale]{color:#89420b;font-weight:650}
 .ww-currency-notes{color:var(--ww-muted);font-size:.91rem}
 .ww-currency-error{color:#9a2525;margin:8px 0 0;font-size:.9rem}
 .ww-currency-fields input[aria-invalid=true]{border-color:#ab4039}
 .ww-currency-retry{margin-top:12px}
-.ww-currency-pairs{margin-top:20px}
-.ww-currency-pairs>p{margin:0 0 9px;font-size:.91rem;font-weight:700}
-.ww-currency-pairs-grid{display:flex;flex-wrap:wrap;gap:8px}
+.ww-currency-pairs{margin-top:.875rem}
+.ww-currency-pairs>p{margin:0 0 .375rem;font-size:.8125rem;font-weight:650}
+.ww-currency-pairs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:6px}
 .ww-currency-pairs-grid button{
- flex:1 0 calc((100% - 24px)/4);
- display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:7px 6px;
- border:1px solid #cfdfd8;border-radius:11px;background:#fff;color:#204c47;
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px;
+ border:1px solid #cfdfd8;border-radius:8px;background:#fff;color:#204c47;
  font-size:.8125rem;font-weight:650;line-height:1.2;white-space:nowrap;cursor:pointer
 }
 .ww-currency-pairs-grid svg{width:15px;height:15px;flex:none;color:var(--ww-teal)}
 .ww-currency-pairs-grid button:hover{background:#e7f1e9}
 .ww-currency-pairs-grid button[aria-pressed=true]{border-color:#216959;background:#216959;color:#fff}
 .ww-currency-pairs-grid button[aria-pressed=true] svg{color:inherit}
-@media(min-width:561px){
- .ww-currency-pairs-grid:has(>button:nth-last-child(5):first-child,>button:nth-last-child(6):first-child) button{flex-basis:calc((100% - 16px)/3)}
-}
 @media(max-width:560px){
- .ww-currency-pairs-grid button{flex-basis:calc((100% - 8px)/2)}
- .ww-currency-quote,.ww-currency-pairs{margin-top:16px}
- .ww-currency .ww-location-recovery{display:block;padding:14px}
+ .ww-currency .ww-location-recovery{display:block;padding:12px}
  .ww-currency .ww-location-recovery-icon,.ww-currency .ww-location-recovery-tag{display:none}
  .ww-currency .ww-location-recovery-actions button{flex:1 1 auto}
 }
 .ww-currency-notes{margin:16px 2px 0;line-height:1.55}
 .ww-currency-notes p{margin:0 0 7px}
 .ww-currency-notes a{text-decoration:underline;color:var(--ww-teal);font-weight:650}
-@media(max-width:760px),(min-width:900px){
- .ww-currency-fields{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:9px}
- .ww-currency-fields label:first-child{grid-column:1/-1}
- .ww-currency-fields input{font-size:max(16px,1rem)}
-}
-
 @media(max-width:560px){.ww-currency-trigger-name{display:none}.ww-currency-trigger>span{text-overflow:clip}.ww-currency-trigger-empty{font-size:.84rem}}
 @media(max-width:360px){
  .ww-currency-fields .ww-currency-trigger{gap:3px;padding-inline:8px}
  .ww-currency-meta svg{display:none}
- .ww-currency-meta time{display:block}
 }
-
-.ww-currency-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-.ww-currency-workspace>.ww-panel{min-width:0;margin:0;padding:clamp(16px,2.35vw,26px)}
-.ww-currency-converter-head{margin-bottom:16px}
-.ww-currency-converter-head h2{margin:4px 0 0;font-size:clamp(19px,4vw,24px);line-height:1.25}
-.ww-currency-workspace .ww-trend-head h2{margin-bottom:0}
-@media(min-width:900px){
- .ww-currency-workspace{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:20px}
- .ww-currency-workspace .ww-trend-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
- .ww-currency-workspace .ww-trend-metrics div{padding:9px}
+.ww-currency-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(.75rem,1.8vw,1rem);align-items:start}
+.ww-currency-workspace>.ww-panel{min-width:0;margin:0;padding:clamp(.875rem,2vw,1.25rem)}
+.ww-currency-panel{container-type:inline-size}
+.ww-currency-panel .ww-currency-converter-title{margin:0 0 .75rem;font-size:1.125rem;font-weight:650;line-height:1.25}
+@media(min-width:1024px){
+ .ww-currency-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@container(min-width:31rem){
+ .ww-currency-fields{grid-template-columns:minmax(0,.7fr) minmax(0,1.2fr) 44px minmax(0,1.2fr)}
+ .ww-currency-fields label:first-child{grid-column:auto}
+}
+@media(min-width:561px) {
+ .ww-currency-pairs-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+ .ww-currency-pairs-grid:has(>button:only-child) {grid-template-columns:minmax(0,1fr)}
+ .ww-currency-pairs-grid:has(>button:nth-child(2):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ww-currency-pairs-grid:has(>button:is(:nth-child(3),:nth-child(5),:nth-child(6)):last-child) {grid-template-columns:repeat(3,minmax(0,1fr))}
 }

@@ -33,8 +33,22 @@ for(const width of [320,390,1280]){
   const first=page.getByRole('list',{name:'Stops for this day'}).getByRole('heading',{name:day1,exact:true});
   assert.ok((await add.boundingBox()).height>=43.9,'primary action must be easy to tap');
   const firstY=(await first.boundingBox()).y;
-  assert.ok(firstY<780||width>=700,'first stop belongs in the initial phone viewport');
+  assert.ok(firstY<780||width>=700,'first stop belongs in the initial phone viewport: '+firstY);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  if(width<700){
+   const menu=page.locator('summary[aria-label="Options for Town Hall"]');
+   const pip=page.getByRole('button',{name:'Ask Pip',exact:true});
+   const y=(await pip.boundingBox()).y;
+   await menu.evaluate((el,desired)=>window.scrollBy({top:el.getBoundingClientRect().top-desired,behavior:'instant'}),y);
+   const m=await menu.boundingBox(),p=await pip.boundingBox();
+   assert.ok(m&&p&&m.x+m.width<=p.x,'the stop action must stay to the left of the default Pip dock');
+   await menu.click();
+   await page.getByRole('button',{name:'Edit stop',exact:true}).waitFor();
+   await menu.focus();
+   await page.keyboard.press('Enter');
+   assert.equal(await page.getByRole('button',{name:'Edit stop',exact:true}).isVisible(),false);
+   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  }
   const calendar=page.getByRole('region',{name:'Trip calendar'});
   assert.equal(await calendar.isVisible(),false);
   await details.getByText('Choose from calendar',{exact:true}).click();

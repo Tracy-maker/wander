@@ -4,7 +4,7 @@ const assert:typeof import('node:assert/strict')=require('node:assert/strict');
 const {chromium}=require('playwright') as {chromium:BrowserType};
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname)) throw Error('Local test server required');
-for(const width of [390,1280])test('centered currency trend shows date gaps and follows the pair at '+width,async()=>{
+for(const width of [320,390,768,1024,1440,1920])test('centered currency trend shows date gaps and follows the pair at '+width,async()=>{
  const browser=await chromium.launch();try{
   const page=await browser.newPage({viewport:{width,height:820}});
   await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_ok:PositionCallback,fail:PositionErrorCallback)=>fail({code:1} as GeolocationPositionError)}}));
@@ -13,13 +13,22 @@ for(const width of [390,1280])test('centered currency trend shows date gaps and 
   await page.route('https://api.frankfurter.dev/**',r=>{
    const u=new URL(r.request().url());urls.push(u);
    const from=u.searchParams.get('base'), to=u.searchParams.get('quotes'), today=u.searchParams.get('to');
-   const prior=new Date(new Date(today+'T00:00:00Z').valueOf()-86400000).toISOString().slice(0,10);
-   return r.fulfill({headers:{'access-control-allow-origin':'*'},json:from==='AUD'?[{date:prior,base:from,quote:to,rate:.647}]:[]});
+   const dayAgo=(days:number)=>new Date(new Date(today+'T00:00:00Z').valueOf()-days*86400000).toISOString().slice(0,10);
+   return r.fulfill({headers:{'access-control-allow-origin':'*'},json:from==='AUD'?[
+    {date:dayAgo(5),base:from,quote:to,rate:.66},{date:dayAgo(4),base:from,quote:to,rate:.65},
+    {date:dayAgo(1),base:from,quote:to,rate:.647},
+   ]:[]});
   });
   await page.goto(base+'/currency');
   await page.getByRole('button',{name:'AUD to USD',exact:true}).click();
   const trend=page.getByRole('region',{name:'7-day exchange rate trend'});
-  await trend.locator('dd').filter({hasText:'No quote'}).waitFor();
+  await trend.getByText(/No quote published yet for/).waitFor();
+  await trend.getByText(/0\.46%/).waitFor();
+  assert.equal(await trend.locator('circle.ww-trend-point').count(),3);
+  assert.equal(await trend.locator('line.ww-trend-line').count(),1,'Only adjacent real quotes are connected');
+  assert.equal(await trend.locator('svg text').count(),6,'Both axes have labelled ticks');
+  assert.equal(await trend.locator('svg text').filter({hasText:'0.66'}).count(),1);
+  await trend.getByRole('link',{name:'Frankfurter'}).waitFor();
   await trend.getByText('1 AUD = 0.647 USD').waitFor();
   const graph=await trend.getByRole('img').boundingBox(),card=await trend.boundingBox();
   assert.ok(graph&&card);
@@ -31,6 +40,13 @@ for(const width of [390,1280])test('centered currency trend shows date gaps and 
   assert.ok(graph.width<=available+2 && graph.width>=Math.min(available,632)-2,'chart fills usable card width without overflow');
   await trend.getByText('View daily rates').click();
   assert.equal(await trend.getByRole('row').count(),8);
+  assert.equal(await trend.getByRole('cell',{name:'No quote',exact:true}).count(),4);
+  const [amount,from,swap,to]=await page.locator('.ww-currency-fields :is(input[inputmode=decimal],.ww-currency-trigger,.ww-currency-swap)').evaluateAll(elements=>elements.map(el=>{
+   const box=el.getBoundingClientRect();return {y:box.y,height:box.height};
+  }));
+  assert.ok([amount,from,swap,to].every(box=>box.height>=44&&Math.abs(box.height-from.height)<=1));
+  assert.ok([swap,to].every(box=>Math.abs(box.y-from.y)<=1));
+  assert.ok(amount.y<=from.y);
   await page.getByTestId('currency-total').waitFor();
   await page.getByRole('button',{name:'CNY to USD',exact:true}).click();
   await trend.getByText(/No recent reference quotes/).waitFor();

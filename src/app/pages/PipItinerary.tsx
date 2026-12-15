@@ -424,7 +424,6 @@ function ItineraryWorkspace({id}: {id: string}){
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">DAY PLAN · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
      <h2 data-workspace-heading tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
-     <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'}{active.items[0]&&!archived&&<> · <strong>First on the list:</strong> {active.items[0].title}</>}</p>
     </div>
    </header>
    <div className="ww-myplan-toolbar">
