@@ -34,12 +34,32 @@ def verified_bus_geometry():
             return frozenset(r['trip_id'] for r in csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig'))
                              if r.get('shape_id') in shape_ids)
 
+@lru_cache(maxsize=2)
+def publisher_windows():
+    files=list((Path(__file__).parent/'data').glob('*-gtfs.zip'))
+    windows=[]
+    for path in files:
+        with zipfile.ZipFile(path) as archive:
+            if 'feed_info.txt' not in archive.namelist(): continue
+            with archive.open('feed_info.txt') as f:
+                windows.extend((row.get('feed_start_date') or '',row.get('feed_end_date') or '')
+                               for row in csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig')))
+    return tuple(windows)
+
+def date_is_published(day,windows):
+    key=day.strftime('%Y%m%d')
+    # The engine can plan beyond the feed publisher's reliability guarantee.
+    # Calendar records alone do not authorize displaying such a time.
+    return all((not start or start<=key) and (not end or key<=end) for start,end in windows)
+
 def plan(start, end, departure, mode='transit'):
     if departure.tzinfo is None or departure.utcoffset() is None:
         raise ValueError('Departure needs an explicit timezone')
     departure = departure.astimezone(LOCAL)
     if mode not in ('transit','walk','car'):
         raise ValueError('Unsupported transport mode')
+    if mode=='transit' and not date_is_published(departure.date(),publisher_windows()):
+        return {'status':'no_verified_route','reason':'outside_publisher_date_window','routes':[]}
     for lat, lon in (start, end):
         if not (min_lat <= lat <= max_lat and min_lon <= lon <= max_lon):
             return {'status':'not_covered','reason':PROFILE+' pilot only','routes':[]}

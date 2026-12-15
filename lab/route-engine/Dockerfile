@@ -18,6 +18,7 @@ COPY --from=builder /pilot/otp.jar /pilot/otp.jar
 COPY --from=builder /pilot/feed-checked-at /pilot/feed-checked-at
 COPY --from=builder /pilot/graph/graph.obj /pilot/graph/graph.obj
 COPY --from=builder /pilot/data/toei-bus-gtfs.zip /pilot/data/toei-bus-gtfs.zip
+COPY --from=builder /pilot/graph/toei-train-gtfs.zip /pilot/data/toei-train-gtfs.zip
 COPY otp-config.json /pilot/graph/otp-config.json
 COPY backend.py route.py start.sh /pilot/
 EXPOSE 3000
