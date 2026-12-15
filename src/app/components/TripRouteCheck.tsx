@@ -18,6 +18,9 @@ function routeLink(a:Stop,b:Stop,mode:Mode){
  return 'https://www.google.com/maps/dir/?'+params;
 }
 function cityCheck(city:string,pair:{from:Stop;to:Stop}){
+ if(/\bHelsinki\b/i.test(city))return {label:'HSL journey planner',href:'https://www.hsl.fi/en/hsl/journey-planner'};
+ if(/\bAuckland\b/i.test(city))return {label:'Auckland Transport journey planner',href:'https://at.govt.nz/journeyplanner'};
+ if(/\bSingapore\b|新加坡/i.test(city))return {label:'Singapore LTA journey planner',href:'https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/plan_your_journey.html'};
  if(/\btokyo\b|東京/i.test(city)){
   if(pair.from.point[1]<139.697 && pair.to.point[1]<139.697 && Math.abs(pair.from.point[0]-35.65)<.035 && Math.abs(pair.to.point[0]-35.65)<.035){
    return {label:'Check Odakyu Bus timetables',href:'https://www.odakyubus.co.jp/'};
@@ -52,7 +55,7 @@ function decode(line:string):LatLngTuple[]{
 function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);return m?Number(m[1])*60+Number(m[2]):null;}
 function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
 
-export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{stops:Stop[];date:string;city:string;onApplyOrder?: (ids:string[])=>void;onPath:(index:number|null,paths:RoutePath[])=>void}){
+export default function TripRouteCheck({stops,date,city,canEstimate,onPath,onApplyOrder}:{stops:Stop[];date:string;city:string;canEstimate:boolean;onApplyOrder?: (ids:string[])=>void;onPath:(index:number|null,paths:RoutePath[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState('09:00');
  const [loading,setLoading]=useState(false),[checked,setChecked]=useState(false);
@@ -63,7 +66,7 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
  const trigger=useRef<HTMLButtonElement>(null),details=useRef<HTMLButtonElement>(null);
  const candidates=stops.slice(1).flatMap((to,i)=>to.index===stops[i].index+1?[{from:stops[i],to}]:[]);
  const pair=candidates[pick]??candidates[0];
- const proposed=onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
+ const proposed=canEstimate&&onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
  useEffect(()=>()=>pending.current?.abort(),[]);
  useEffect(()=>{
   if(warning&&!dialog.current?.open)dialog.current?.showModal();
@@ -142,7 +145,7 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
     <h4>Travel between stops</h4>
     <p>{dateLabel} · {city} local time</p>
    </header>
-   <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();void check(pair.from,pair.to);}}>
+   <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();if(canEstimate)void check(pair.from,pair.to);}}>
     <label className="ww-route-leg-field">From → to
      <select aria-label="Route stops" value={pick} onChange={e=>selectLeg(Number(e.target.value))}>
       {candidates.map(({from,to},i)=><option key={from.index} value={i}>{from.index+1}. {from.title} → {to.index+1}. {to.title}</option>)}
@@ -160,10 +163,14 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
     <div className="ww-route-modes" role="group" aria-label="Travel mode">
      {([['walk','Walk'],['transit','Public transport'],['car','Drive']] as const).map(([value,label])=><button key={value} type="button" className="ww-secondary" aria-pressed={mode===value} onClick={()=>{if(value!==mode){reset();setMode(value);}}}>{label}</button>)}
     </div>
-    <div className="ww-route-submit-row">
+    {canEstimate?<div className="ww-route-submit-row">
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
      <button type="submit" ref={details} className="ww-route-primary" disabled={loading||orderBusy}>Check route</button>
-    </div>
+    </div>:<div className="ww-route-external">
+     <p>WanderWhiz can’t verify this route yet. Check directions outside WanderWhiz.</p>
+     {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
+     <a href={outside} target="_blank" rel="noopener noreferrer">Open directions in Google Maps</a>
+    </div>}
    </form>
    {proposed&&<button type="button" className="ww-secondary" disabled={orderBusy||loading} onClick={()=>void checkOrder(proposed)}>Suggest stop order</button>}
    {orderBusy&&<p role="status">Comparing travel time…</p>}
@@ -174,7 +181,7 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
     <p>Travel time only. Check opening hours and time at each stop before applying.</p>
     <button type="button" className="ww-secondary" onClick={()=>{onApplyOrder?.(order.ids);reset();}}>Apply suggested order</button>
    </div>}
-   {!checked&&!loading&&<p className="ww-route-caption">Planning estimates only. Routes and conditions can change.</p>}
+   {canEstimate&&!checked&&!loading&&<p className="ww-route-caption">Planning estimates only. Routes and conditions can change.</p>}
    <div aria-live="polite">
     {loading&&<p className="ww-route-caption">Checking route… This can take a moment.</p>}
     {checked&&estimate&&<div className="ww-route-estimate-card">

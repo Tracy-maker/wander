@@ -85,3 +85,8 @@ html:has(.ww-trip-route-check .ww-route-fields) .pip-greeting{display:none}
 .ww-route-leg-navigation .ww-secondary{min-height:36px;padding:4px 7px;font-size:.76rem}
 .ww-route-leg-navigation .ww-secondary:disabled{opacity:.55;cursor:default}
 .ww-trip-route-check .ww-route-fields>.ww-route-caption{margin:0}
+
+.ww-route-external{display:grid;gap:8px;padding:9px 10px;border:1px solid #ccdcd5;border-radius:8px;background:#f0f6f2;color:#29443c;font-size:.84rem}
+.ww-route-external p{margin:0}
+.ww-route-external a{color:#15544f;text-decoration:underline;font-weight:650;min-height:26px}
+.ww-route-external a:focus-visible{outline:2px solid #064fa1;outline-offset:2px}

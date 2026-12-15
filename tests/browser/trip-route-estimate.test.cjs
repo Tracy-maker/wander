@@ -150,3 +150,40 @@ test('seven pinned stops expose six legs, including an added restroom, without d
  assert.ok(Math.abs(requests[0].destination[0]-35.652)<.0001);
  assert.equal(await page.locator('path.ww-route-line-walk').count(),1);
 });
+
+test('international stops expose per-mode external directions without inventing route lines or times',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
+ for(const [city,lat,lng,official] of [
+  ['Helsinki, Finland',60.17,24.94,'HSL journey planner'],
+  ['Auckland, New Zealand',-36.85,174.77,'Auckland Transport journey planner'],
+  ['Singapore',1.29,103.85,'Singapore LTA journey planner'],
+  ['Buenos Aires, Argentina',-34.60,-58.38,null],
+ ]){
+  const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());
+  let requests=0;
+  await page.route('**/api/route-estimate',r=>{requests++;return r.abort();});
+  await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+  await page.addInitScript(({city,lat,lng})=>{
+   const items=[0,1,2].map(i=>({id:'p'+i,title:'Test place '+i,time:'Morning',estimate:null,place:{id:'p'+i,name:'Test place '+i,latitude:lat+.002*i,longitude:lng+.002*i}}));
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'travel-link',destination:city,currency:'AUD',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
+  },{city,lat,lng});
+  await page.goto(base+'/trip/pip/travel-link');
+  await page.getByRole('button',{name:'Map',exact:true}).click();
+  await page.getByRole('button',{name:'Show a route'}).click();
+  await page.getByText('WanderWhiz can’t verify this route yet.',{exact:false}).waitFor();
+  const google=page.getByRole('link',{name:'Open directions in Google Maps'});
+  assert.equal(new URL(await google.getAttribute('href')).searchParams.get('travelmode'),'transit');
+  if(official)await page.getByRole('link',{name:official,exact:true}).waitFor();
+  await page.getByRole('button',{name:'Next leg',exact:true}).click();
+  await page.getByText('Leg 2 of 2',{exact:true}).waitFor();
+  for(const [label,mode] of [['Walk','walking'],['Drive','driving']]){
+    await page.getByRole('button',{name:label,exact:true}).click();
+    const url=new URL(await google.getAttribute('href'));
+    assert.equal(url.searchParams.get('travelmode'),mode);
+    assert.ok(Math.abs(Number(url.searchParams.get('origin').split(',')[0])-(lat+.002))<.00001);
+  }
+  assert.equal(requests,0);
+  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
+  assert.equal(await page.getByRole('button',{name:'Check route',exact:true}).count(),0);
+ }
+});

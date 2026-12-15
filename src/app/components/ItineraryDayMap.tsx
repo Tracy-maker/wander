@@ -102,9 +102,9 @@ function MapPanel({ stops, selected, onSelect, view, center, routeDate, cityName
   const paths=route?.key===key?route.paths:[];
   const visibleKinds=[...new Set(paths.map(leg=>routeKind(leg.mode)))];
   const routePilot=/(\bTokyo\b|東京|\bMelbourne\b)/i.test(cityName);
-  const canCheck=routePilot&&routeDate&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);
+  const canCheck=Boolean(routeDate)&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);
   return <div className={'ww-route-map-layout'+(canCheck?' ww-route-map-layout-controls':'')}>
-    {canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} onPath={onPath} onApplyOrder={onApplyOrder}/></Suspense>}
+    {canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} canEstimate={routePilot} onPath={onPath} onApplyOrder={onApplyOrder}/></Suspense>}
     <div className="ww-route-map-canvas">
     {tileError && <p className="ww-small" role="status">The basemap could not load. Your stops are still listed.</p>}
     <MapContainer className="ww-itinerary-map" center={center} zoom={stops.length?14:12} scrollWheelZoom={false}>
@@ -125,9 +125,10 @@ function MapPanel({ stops, selected, onSelect, view, center, routeDate, cityName
   </div>;
 }
 
-export default function ItineraryDayMap({items,children,city,onReorder,onApplyOrder,lockedStopIds,routeDate,initialView='list'}: {
+export default function ItineraryDayMap({items,children,city,destinationName,onReorder,onApplyOrder,lockedStopIds,routeDate,initialView='list'}: {
  items: EditableActivity[];
  city?: {name:string;lat:number;lng:number}|null;
+ destinationName?: string;
  children: (item: EditableActivity, showOnMap: () => void) => ReactNode;
  initialView?:View;
  routeDate?:string;
@@ -231,7 +232,7 @@ export default function ItineraryDayMap({items,children,city,onReorder,onApplyOr
    </section>
    <section className="ww-itinerary-map-pane ww-route-map-pane" aria-label="Map of this day's confirmed stops">
     <div className="ww-itinerary-pane-title"><h3>Map</h3><span>{stops.length} pinned</span></div>
-    {(!mobile||view==='map')&&(center?<><MapPanel onApplyOrder={stops.length===items.length?onApplyOrder:undefined} routeDate={routeDate} cityName={city?.name??''} center={center} stops={stops} selected={selected} onSelect={selectStop} view={view}/>
+    {(!mobile||view==='map')&&(center?<><MapPanel onApplyOrder={stops.length===items.length?onApplyOrder:undefined} routeDate={routeDate} cityName={destinationName?.trim()||city?.name||''} center={center} stops={stops} selected={selected} onSelect={selectStop} view={view}/>
      {!stops.length&&<div className="ww-itinerary-unpinned-note"><h4>No stops pinned yet</h4><p>Showing the {city?.name} city map. Your unpinned stops stay in the schedule.</p></div>}
     </>:<div className="ww-itinerary-map-empty"><FiMapPin aria-hidden="true"/><h3>No stops pinned yet</h3>
      <p>Choose a destination city to see its map. Unpinned stops stay in your schedule.</p></div>)}
