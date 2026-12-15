@@ -10,6 +10,7 @@ import { coordinate } from '../../utils/mapData.mjs';
 import 'leaflet/dist/leaflet.css';
 import './itineraryDayMap.css';
 import type {RoutePath} from './TripRouteCheck';
+import {routeLegKey} from '../../utils/routeOrder';
 const TripRouteCheck=lazy(()=>import('./TripRouteCheck'));
 
 type Stop = {id: string; index: number; point: [number,number]; title: string; time?:string;locked?:boolean};
@@ -96,10 +97,11 @@ const routeStroke=(mode:string)=>routeStyles[routeKind(mode)].color;
 
 function MapPanel({ stops, selected, onSelect, view, center, routeDate, cityName, onApplyOrder }: {onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
   const [tileError, setTileError] = useState(false);
-  const [route,setRoute]=useState<{key:string;index:number|null;paths:RoutePath[]}|null>(null);
-  const key=JSON.stringify([routeDate,cityName,stops]);
-  const onPath=useCallback((index:number|null,paths:RoutePath[])=>setRoute({key,index,paths}),[key]);
-  const paths=route?.key===key?route.paths:[];
+  const [route,setRoute]=useState<{key:string;leg:string;paths:RoutePath[]}|null>(null);
+  const key=JSON.stringify([routeDate,cityName]);
+  const onPath=useCallback((leg:string|null,paths:RoutePath[])=>setRoute(leg?{key,leg,paths}:null),[key]);
+  const currentLeg=route?.key===key&&stops.some((to,i)=>i>0&&stops[i-1].index+1===to.index&&routeLegKey(stops[i-1],to)===route.leg);
+  const paths=currentLeg&&route?route.paths:[];
   const visibleKinds=[...new Set(paths.map(leg=>routeKind(leg.mode)))];
   const routePilot=/(\bTokyo\b|東京|\bMelbourne\b)/i.test(cityName);
   const canCheck=Boolean(routeDate)&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);

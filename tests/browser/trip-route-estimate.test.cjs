@@ -158,6 +158,8 @@ test('international stops expose per-mode external directions without inventing 
   ['Auckland, New Zealand',-36.85,174.77,'Auckland Transport journey planner'],
   ['Singapore',1.29,103.85,'Singapore LTA journey planner'],
   ['Buenos Aires, Argentina',-34.60,-58.38,null],
+  ['Cape Town, South Africa',-33.925,18.425,null],
+  ['Toronto, Canada',43.65,-79.38,null],
  ]){
   const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());
   let requests=0;
@@ -186,4 +188,50 @@ test('international stops expose per-mode external directions without inventing 
   assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
   assert.equal(await page.getByRole('button',{name:'Check route',exact:true}).count(),0);
  }
+});
+
+test('editing stops invalidates the affected route and rechecks it using the selected mode and departure time',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const calls=[];
+ await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+ await page.route('**/api/route-estimate',r=>{
+  calls.push(r.request().postDataJSON());
+  return r.fulfill({json:{status:'ok',routes:[{totalSeconds:calls.length===1?600:120,arriveAt:'2026-12-16T10:17:00+09:00',legs:[{mode:'CAR',geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}]}]}});
+ });
+ await page.addInitScript(()=>{
+  const key='wander.pip.itineraries.v1';
+  const stop=(id,title,latitude)=>({id,title,estimate:null,time:'Morning',place:{id,name:title,latitude,longitude:139.67}});
+  const items=[stop('a','First pinned stop',35.66),stop('b','Second pinned stop',35.65),stop('c','Third pinned stop',35.64)];
+  localStorage.setItem(key,JSON.stringify([{id:'refresh-route',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
+ });
+ const edit=(index,id,latitude)=>page.evaluate(({index,id,latitude})=>{
+   const key='wander.pip.itineraries.v1',trips=JSON.parse(localStorage.getItem(key));
+   trips[0].days[0].items.splice(index,0,{id,title:'New restroom '+id,estimate:null,time:'Morning',place:{id,name:'New restroom '+id,latitude,longitude:139.67}});
+   localStorage.setItem(key,JSON.stringify(trips));
+   window.dispatchEvent(new StorageEvent('storage',{key}));
+ },{index,id,latitude});
+ await page.goto(base+'/trip/pip/refresh-route');
+ await page.getByRole('button',{name:'Map',exact:true}).click();
+ await page.getByRole('button',{name:'Show a route'}).click();
+ await page.getByRole('button',{name:'Drive',exact:true}).click();
+ await page.getByLabel('Leave at').fill('10:15');
+ await page.getByRole('button',{name:'Check route',exact:true}).click();
+ await page.getByText('About 10 min',{exact:true}).waitFor();
+ assert.equal(calls.length,1);
+ await edit(1,'inserted',35.658);
+ await page.getByText('About 2 min',{exact:true}).waitFor();
+ assert.equal(calls.length,2);
+ assert.deepEqual(calls[1],{origin:[35.66,139.67],destination:[35.658,139.67],date:'2026-12-16',time:'10:15',mode:'car'});
+ assert.equal(await page.getByRole('button',{name:'Drive',exact:true}).getAttribute('aria-pressed'),'true');
+ const picker=page.getByRole('combobox',{name:'Route stops'});
+ assert.match(await picker.locator('option:checked').textContent(),/New restroom inserted/);
+ await edit(4,'end',35.635);
+ await page.getByText('Leg 1 of 4',{exact:true}).waitFor();
+ assert.equal(calls.length,2,'appending an unrelated stop keeps the checked route without making another request');
+ assert.equal(await page.locator('path.ww-route-line-drive').count(),1);
+ await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/route-estimate')),page.getByRole('button',{name:'Next leg',exact:true}).click()]);
+ assert.equal(calls.length,3);
+ assert.deepEqual(calls[2].origin,[35.658,139.67]);
 });

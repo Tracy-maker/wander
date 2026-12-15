@@ -4,7 +4,7 @@ import type {LatLngTuple} from 'leaflet';
 import './trip-route-check.css';
 
 export type RoutePath={mode:string;points:LatLngTuple[]};
-import {compareStopOrder,orderCandidate,type OrderStop} from '../../utils/routeOrder';
+import {compareStopOrder,orderCandidate,routeLegKey,type OrderStop} from '../../utils/routeOrder';
 type Stop=OrderStop;
 type Mode='walk'|'car'|'transit';
 type Leg={mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
@@ -55,26 +55,59 @@ function decode(line:string):LatLngTuple[]{
 function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);return m?Number(m[1])*60+Number(m[2]):null;}
 function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
 
-export default function TripRouteCheck({stops,date,city,canEstimate,onPath,onApplyOrder}:{stops:Stop[];date:string;city:string;canEstimate:boolean;onApplyOrder?: (ids:string[])=>void;onPath:(index:number|null,paths:RoutePath[])=>void}){
+export default function TripRouteCheck({stops,date,city,canEstimate,onPath,onApplyOrder}:{stops:Stop[];date:string;city:string;canEstimate:boolean;onApplyOrder?: (ids:string[])=>void;onPath:(leg:string|null,paths:RoutePath[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState('09:00');
  const [loading,setLoading]=useState(false),[checked,setChecked]=useState(false);
- const [estimate,setEstimate]=useState<Estimate|null>(null),[warning,setWarning]=useState<Warning|null>(null),[missingShape,setMissingShape]=useState(false);
+ const [result,setResult]=useState<{leg:string;estimate:Estimate}|null>(null),[warning,setWarning]=useState<Warning|null>(null),[missingShape,setMissingShape]=useState(false);
  const [order,setOrder]=useState<{ids:string[];names:string[];minutes:number}|null>(null);
  const [orderNote,setOrderNote]=useState(''),[orderBusy,setOrderBusy]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null), pending=useRef<AbortController|null>(null);
  const trigger=useRef<HTMLButtonElement>(null),details=useRef<HTMLButtonElement>(null);
  const candidates=stops.slice(1).flatMap((to,i)=>to.index===stops[i].index+1?[{from:stops[i],to}]:[]);
- const pair=candidates[pick]??candidates[0];
+ const selectedIndex=Math.min(pick,Math.max(0,candidates.length-1));
+ const pair=candidates[selectedIndex];
+ const currentLeg=pair?routeLegKey(pair.from,pair.to):null;
+ const estimate=result?.leg===currentLeg?result?.estimate??null:null;
+ const requested=useRef<{fromId:string;leg:string}|null>(null);
+ const stopsKey=JSON.stringify(stops);
+ const previousStops=useRef(stopsKey);
+ const [refreshing,setRefreshing]=useState(false);
  const proposed=canEstimate&&onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
  useEffect(()=>()=>pending.current?.abort(),[]);
  useEffect(()=>{
   if(warning&&!dialog.current?.open)dialog.current?.showModal();
  },[warning]);
 
- const reset=()=>{pending.current?.abort();pending.current=null;setLoading(false);setChecked(false);setOrder(null);setOrderNote('');setOrderBusy(false);setEstimate(null);setMissingShape(false);onPath(null,[]);};
+ const reset=()=>{
+  pending.current?.abort();pending.current=null;requested.current=null;
+  if(dialog.current?.open)dialog.current.close();
+  setWarning(null);setRefreshing(false);setLoading(false);setChecked(false);setOrder(null);
+  setOrderNote('');setOrderBusy(false);setResult(null);setMissingShape(false);onPath(null,[]);
+ };
+ useEffect(()=>{
+  if(previousStops.current===stopsKey)return;
+  previousStops.current=stopsKey;
+  const active=requested.current;
+  setOrder(null);setOrderNote('');
+  if(orderBusy)reset();
+  if(!active||!expanded||!canEstimate){if(selectedIndex!==pick)setPick(selectedIndex);return;}
+  const still=candidates.findIndex(p=>routeLegKey(p.from,p.to)===active.leg);
+  if(still>=0){if(still!==pick)setPick(still);return;}
+  const anchored=candidates.findIndex(p=>p.from.id===active.fromId);
+  const next=anchored>=0?anchored:selectedIndex;
+  const newPair=candidates[next];
+  if(!newPair){reset();return;}
+  setPick(next);
+  void check(newPair.from,newPair.to,true);
+ },[stopsKey]);
  if(!pair)return null;
- const selectLeg=(next:number)=>{if(next<0||next>=candidates.length||next===pick)return;reset();setPick(next);};
+ const selectLeg=(next:number)=>{
+  if(next<0||next>=candidates.length||next===selectedIndex)return;
+  const nextPair=candidates[next],shouldCheck=canEstimate&&Boolean(requested.current);
+  setPick(next);
+  if(shouldCheck)void check(nextPair.from,nextPair.to);else reset();
+ };
  const confirm=cityCheck(city,pair);
  const outside=routeLink(pair.from,pair.to,mode);
  const start=nextStart(pair.to.time),arrival=estimate?minutes(estimate.arriveAt):null;
@@ -83,8 +116,10 @@ export default function TripRouteCheck({stops,date,city,canEstimate,onPath,onApp
  const dateLabel=Number.isFinite(+utcDate)?new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(utcDate):'Trip day';
  const arrivalLabel=estimate?.arriveAt.match(/T(\d{2}:\d{2})/)?.[1];
 
- async function check(from:Stop,to:Stop){
+ async function check(from:Stop,to:Stop,updated=false){
   reset();
+  const leg=routeLegKey(from,to);requested.current={fromId:from.id,leg};
+  setRefreshing(updated);
   const c=new AbortController();pending.current=c;setLoading(true);
   const timer=window.setTimeout(()=>c.abort('timeout'),28000);
   try{
@@ -104,9 +139,9 @@ export default function TripRouteCheck({stops,date,city,canEstimate,onPath,onApp
     }catch{return [];}
    });
    const incomplete=paths.length!==route.legs.length;
-   setMissingShape(incomplete);setEstimate(route);
+   setMissingShape(incomplete);setResult({leg,estimate:route});
    // Draw only the route segments backed by confirmed geometry.
-   if(paths.length)onPath(from.index,paths);
+   if(paths.length)onPath(leg,paths);
    if(mode==='transit'&&(data.coverage!=='complete'||incomplete))setWarning('partial');
   }catch{
    if(pending.current===c&&(!c.signal.aborted||c.signal.reason==='timeout'))setWarning('unverified');
@@ -147,16 +182,16 @@ export default function TripRouteCheck({stops,date,city,canEstimate,onPath,onApp
    </header>
    <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();if(canEstimate)void check(pair.from,pair.to);}}>
     <label className="ww-route-leg-field">From → to
-     <select aria-label="Route stops" value={pick} onChange={e=>selectLeg(Number(e.target.value))}>
+     <select aria-label="Route stops" value={selectedIndex} onChange={e=>selectLeg(Number(e.target.value))}>
       {candidates.map(({from,to},i)=><option key={from.index} value={i}>{from.index+1}. {from.title} → {to.index+1}. {to.title}</option>)}
      </select>
     </label>
     <p className="ww-route-leg-mobile">{pair.from.title} → {pair.to.title}</p>
     {candidates.length>1&&<div className="ww-route-leg-navigation" role="group" aria-label="Move between route legs">
-     <span aria-live="polite">Leg {pick+1} of {candidates.length}</span>
+     <span aria-live="polite">Leg {selectedIndex+1} of {candidates.length}</span>
      <div>
-      <button type="button" className="ww-secondary" disabled={pick===0} onClick={()=>selectLeg(pick-1)}>Previous</button>
-      <button type="button" className="ww-secondary" disabled={pick===candidates.length-1} onClick={()=>selectLeg(pick+1)}>Next leg</button>
+      <button type="button" className="ww-secondary" disabled={selectedIndex===0} onClick={()=>selectLeg(selectedIndex-1)}>Previous</button>
+      <button type="button" className="ww-secondary" disabled={selectedIndex===candidates.length-1} onClick={()=>selectLeg(selectedIndex+1)}>Next leg</button>
      </div>
     </div>}
     {candidates.length>1&&<p className="ww-route-caption">The map shows only the leg you check.</p>}
@@ -183,7 +218,7 @@ export default function TripRouteCheck({stops,date,city,canEstimate,onPath,onApp
    </div>}
    {canEstimate&&!checked&&!loading&&<p className="ww-route-caption">Planning estimates only. Routes and conditions can change.</p>}
    <div aria-live="polite">
-    {loading&&<p className="ww-route-caption">Checking route… This can take a moment.</p>}
+    {loading&&<p className="ww-route-caption">{refreshing?'Stops changed. Rechecking this leg…':'Checking route… This can take a moment.'}</p>}
     {checked&&estimate&&<div className="ww-route-estimate-card">
      <div className="ww-route-result-top">
       <strong>About {Math.max(1,Math.round(estimate.totalSeconds/60))} min</strong>
