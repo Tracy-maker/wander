@@ -1,9 +1,28 @@
-import {openRouterCompletion,reportedUsage,recordProviderAttempt} from './free-ai.mjs';
+import {openRouterCompletion,reportedUsage,recordProviderAttempt,retryAfterMs} from './free-ai.mjs';
 import type {AgentMessage,CompletionMessage,ProviderAttempt,TokenUsage} from './free-ai.mjs';
 
 const MODEL='@cf/openai/gpt-oss-20b';
-type Options={env?:NodeJS.ProcessEnv; fetchImpl?:typeof fetch; primaryMs?:number; backupMs?:number; onAttempt?:(attempt:ProviderAttempt)=>void};
+type Options={env?:NodeJS.ProcessEnv; fetchImpl?:typeof fetch; primaryMs?:number; backupMs?:number; onAttempt?:(attempt:ProviderAttempt)=>void; now?:()=>number};
 const transient=new Set([404,408,429,500,502,503,504]);
+type Provider='openrouter'|'cloudflare';
+type Pause={until:number;rateLimited:boolean};
+const cooldowns=new WeakMap<typeof fetch,Partial<Record<Provider,Pause>>>();
+function coolingDown(fetchImpl:typeof fetch,provider:Provider,now:number){
+ const pause=cooldowns.get(fetchImpl)?.[provider];
+ if(pause&&pause.until>now)throw Object.assign(Error('Free provider is cooling down.'),{
+  status:pause.rateLimited?429:502,upstreamStatus:pause.rateLimited?429:undefined,name:pause.rateLimited?'Error':'TimeoutError',
+ });
+}
+function pauseProvider(fetchImpl:typeof fetch,provider:Provider,now:number,error:unknown){
+ const e=error as {name?:string;status?:number;retryAfterMs?:number};
+ if(e?.status!==429&&e?.name!=='TimeoutError')return;
+ const rateLimited=e.status===429;
+ // A stated retry window may cover a daily quota. Only guessed waits are short.
+ const wait=rateLimited?Math.max(2_000,e.retryAfterMs??15_000):8_000;
+ const state=cooldowns.get(fetchImpl)??{};
+ if(!state[provider]||state[provider].until<now+wait)state[provider]={until:now+wait,rateLimited};
+ cooldowns.set(fetchImpl,state);
+}
 const unavailable=()=>Object.assign(Error('Free backup unavailable.'),{status:502});
 const backupConfigured=(env:NodeJS.ProcessEnv)=>env.PIP_CLOUDFLARE_FREE_BACKUP==='true'
  && /^[a-f\d]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID||'') && Boolean(env.CLOUDFLARE_API_TOKEN);
@@ -25,15 +44,20 @@ function backupInput(messages:AgentMessage[]){
  return normalized;
 }
 export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=[],signal?:AbortSignal,
- {env=process.env,fetchImpl=fetch,primaryMs=6500,backupMs=11000,onAttempt}:Options={}):Promise<CompletionMessage|undefined>{
+ {env=process.env,fetchImpl=fetch,primaryMs=6500,backupMs=11000,onAttempt,now=Date.now}:Options={}):Promise<CompletionMessage|undefined>{
  const eligible=backupConfigured(env)&&!tools.length&&messages.every(m=>['system','user','assistant'].includes(m.role)&&!m.tool_calls);
  const input=eligible?backupInput(messages):null;
- if(!input)return openRouterCompletion(messages,tools,signal,{env,fetchImpl,onAttempt});
- try{return await openRouterCompletion(messages,tools,signal,{env,fetchImpl,maxAttempts:1,attemptTimeoutMs:primaryMs,onAttempt});}
- catch(error){
+ try{
   signal?.throwIfAborted();
+  coolingDown(fetchImpl,'openrouter',now());
+  try{return await openRouterCompletion(messages,tools,signal,{env,fetchImpl,onAttempt,...(input?{maxAttempts:1,attemptTimeoutMs:primaryMs}:{})});}
+  catch(error){signal?.throwIfAborted();pauseProvider(fetchImpl,'openrouter',now(),error);throw error;}
+ }catch(error){
+  signal?.throwIfAborted();
+  if(!input)throw error;
   const e=error as {name?:string;status?:number;upstreamStatus?:number};
   if(e.upstreamStatus!==undefined?!transient.has(e.upstreamStatus):e.name!=='TimeoutError'&&e.status!==502)throw error;
+  coolingDown(fetchImpl,'cloudflare',now());
   const timeout=AbortSignal.timeout(backupMs);
   const deadline=signal?(AbortSignal as typeof AbortSignal & {any(signals:AbortSignal[]):AbortSignal}).any([signal,timeout]):timeout;
   let usage:TokenUsage={};
@@ -42,8 +66,11 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
     method:'POST',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},
     body:JSON.stringify({messages:input,max_tokens:input.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程/i.test(m.content))?2400:650,reasoning_effort:'low'}),signal:deadline
    });
-   if(response.status===429)throw Object.assign(unavailable(),{status:429});
-   if(!response.ok)throw unavailable();
+   if(!response.ok){
+    void response.body?.cancel().catch(()=>{});
+    if(response.status===429)throw Object.assign(unavailable(),{status:429,retryAfterMs:retryAfterMs(response.headers.get('Retry-After'))});
+    throw unavailable();
+   }
    const data=await response.json();
    deadline.throwIfAborted();
    if(data?.success===false)throw unavailable();
@@ -55,7 +82,8 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
    return {content};
   }catch(backupError){
    signal?.throwIfAborted();
-   if(timeout.aborted)throw timeout.reason;
+   if(timeout.aborted){pauseProvider(fetchImpl,'cloudflare',now(),timeout.reason);throw timeout.reason;}
+   pauseProvider(fetchImpl,'cloudflare',now(),backupError);
    if((backupError as {status?:number})?.status===429)throw Object.assign(unavailable(),{status:429});
    throw unavailable();
   }finally{recordProviderAttempt(onAttempt,{provider:'cloudflare',usage});}

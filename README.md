@@ -4,6 +4,8 @@ WanderWhiz is a travel-planning beta for independent travellers. It brings nearb
 
 [Live site](https://wander-liard.vercel.app/) · [Explore](https://wander-liard.vercel.app/attractions) · [My Trip](https://wander-liard.vercel.app/trip) · [Quick Start](https://wander-liard.vercel.app/help)
 
+The footer shows the public product series and its beta milestone (for example, **v0.1 · Beta 7**). [The release module](src/app/release.ts) keeps the exact product version used to derive that label. The private npm package has its own version, and old branch evidence in `docs/` describes historical candidates, not the live release.
+
 [Where your trip data is kept and how to remove copies](docs/DATA_PRIVACY.md)
 
 ## Product rules

@@ -27,3 +27,52 @@ The weekly job also writes `holiday-official-review.json`, separate from Events/
 For a missing or conflicting date, check an actual national authority publication. Put one reviewed JSON snapshot per country/year in `scripts/holiday-coverage/official-snapshots`, using the Bhutan example. Add explicitly reviewed official domains in `national-authorities.json` before adding a new country. Record the source URL, exact page or table, check date and confirmed type. This stage verifies schema, the approved host, scope and record consistency; it does not fetch the site or prove a manual review happened. A provisional date, city-specific date or unauthorised source cannot pass the national gate. Confirmed collective leave remains a separate type, not a public holiday.
 
 Review the staged rows and deliberately add the official data to the TypeScript calendar with tests for matching and mismatched locations. A green weekly audit does not merge, update, or deploy anything. Live events and tourist festivals follow a separate source path, not these holiday snapshots.
+
+### Country and region source inventory
+
+The same workflow artifact now also contains `country-region-inventory.json`.
+Read it as a **triage list**, not a claim that all holidays, events or transit are
+covered in any country.
+
+- Holidays: each ISO country/territory and checked year is queried directly
+  without a city or timezone; an existing representative-location sample is
+  shown separately where the app uses local profiles. This does not promote
+  candidate dates or prove a national calendar is complete.
+- Events: summarize only identified, already sampled cities. A provider planned
+  for those samples is not a country-wide feed or an observed event. Link-only
+  directories and global-only fallback remain visible.
+- Transit: an optional offline `route-capability-evidence.json` can combine
+  an observed public capability manifest with explicit sourced ISO country or
+  subdivision assignments. The report does not infer countries from IDs,
+  geography or provider names. A region is not a province-wide service. No
+  current mapped observation means unknown, not a coverage gap. A dated source
+  can be marked stale only after its cited end date.
+
+The report is stdlib-only and introduces no data store, live requests, new
+schedule or publishing action. Missing input artifacts become unknown rather
+than zero coverage. For local use, run the existing baseline and event exports
+and pass their JSON paths to
+`python scripts/holiday-coverage/country_inventory.py --help`.
+
+Optional routing input format (illustrative only, not a live observation):
+
+```json
+{
+  "schema": 1,
+  "observed_on": "2026-12-15",
+  "manifest": {"version": 1, "regions": [{"id": "example", "modes": ["transit"]}]},
+  "mappings": [
+    {
+      "region_id": "example",
+      "country": "AU",
+      "region_code": "AU-VIC",
+      "source": "https://example.invalid/explicit-jurisdiction"
+    }
+  ]
+}
+```
+
+Capture the public manifest unchanged, with its date. `region_code` is optional;
+a region can have multiple explicit jurisdictions. When available add
+`valid_through` (ISO date) and `validity_evidence` (HTTPS source URL) to a mapping.
+No credentials, user coordinates or private trip data belong in the optional file.

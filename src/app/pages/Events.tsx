@@ -19,12 +19,14 @@ import {curatedAttractions,mergeRecommendations} from '../../utils/curatedCityGu
 import '../../wander.css';
 import './events-calendar.css';
 import {agendaEventCredits,linkedLocalCalendar,singaporeAgendaSources,kualaLumpurAgendaSources} from '../../utils/regionalEventCalendars';
+import {agendaFeedForMonth,failAgendaFeed,normalizeAgendaFeed,startAgendaFeed} from '../../utils/agendaMonthFeed';
+import type {AgendaMonthFeed} from '../../utils/agendaMonthFeed';
 import type {AgendaLink} from '../../utils/regionalEventCalendars';
 import type { FormEvent, Ref } from 'react';
-import type { EventCity, EventFeed, EventListing, GuidePlace } from '../../utils/eventCities.mjs';
+import type { EventCity, EventListing, GuidePlace } from '../../utils/eventCities.mjs';
 const countryNames=new Intl.DisplayNames(['en'],{type:'region',fallback:'none'});
 const chooseLocation='Search for a city or use your current location.';
-type CalendarFeed=EventFeed & {range:string;loading:boolean;error:boolean;refreshing?:boolean;retryFailed?:boolean};
+
 const isSingaporeCity=(city: EventCity | null)=>city?.country==='SG'&&city.zone==='Asia/Singapore';
 const isKualaLumpurCity=(city: EventCity | null)=>city?.country==='MY'&&city.zone==='Asia/Kuala_Lumpur'&&/^kuala lumpur(?:,|$)/i.test(city.name);
 function AgendaDiscoveryLinks({city,links}: {city:EventCity;links:AgendaLink[]}){
@@ -120,7 +122,7 @@ function EventCard({event,city,date}: {event: EventListing; city: EventCity; dat
 function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; initialDate?: string; headingRef: Ref<HTMLHeadingElement>}){
  const today=localDate(city.zone);
  const agendaId=useId(),agendaHeading=useRef<HTMLHeadingElement>(null);
- const [selected,setSelected]=useState(initialDate||today),[feed,setState]=useState<CalendarFeed>({range:'',loading:true,events:[],error:false}),[retry,setRetry]=useState<{range:string;attempt:number}|null>(null),[page,setPage]=useState(0),[eventFilter,setEventFilter]=useState('all');
+ const [selected,setSelected]=useState(initialDate||today),[feed,setState]=useState<AgendaMonthFeed>({range:'',loading:true,events:[],error:false}),[retry,setRetry]=useState<{range:string;attempt:number}|null>(null),[page,setPage]=useState(0),[eventFilter,setEventFilter]=useState('all');
  const month=selected.slice(0,7),cells=monthCells(month),days=cells.filter((day): day is string => day !== null);
  const first=days[0],last=days.at(-1)!,pageSize=3;
  const monthHolidays=useMemo(()=>publicHolidays(city,first,last),[city,first,last]);
@@ -133,30 +135,18 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  }
  const selectedHolidays=holidaysByDay.get(selected)??[];
 
- const state:CalendarFeed=feed.range===first?feed:{range:first,loading:true,events:[],error:false};
+ const state=agendaFeedForMonth(feed,first);
  useEffect(()=>{
   const controller=new AbortController();
   let active=true;
   const timer=setTimeout(()=>controller.abort('timeout'),25000);
-  // A retry of a partial month can keep that month's evidence. A new month must never inherit it.
-  const sameSnapshot=(old:CalendarFeed)=>old.range===first && (old.events.length>0||old.partial===true||old.stale===true||old.coverage==='single-source');
-  setState(old=>sameSnapshot(old)?{...old,refreshing:true,retryFailed:false}:{range:first,loading:true,events:[],error:false});
+  setState(old=>startAgendaFeed(old,first));
   fetchEvents(city,first,last,controller.signal,retry?.range===first).then(data=>{
    if(!active||controller.signal.aborted)return;
-   const seen=new Set<string>();
-   const listings=data.events.filter(e=>{
-    if(!e||typeof e.id!=='string'||!e.id.trim()||!validDay(e.start)||typeof e.title!=='string'||!e.title.trim())return false;
-    const end=e.end??e.start,key=JSON.stringify([e.id,e.start,end]);
-    if(!validDay(end)||end<e.start||end<first||e.start>last||seen.has(key))return false;
-    seen.add(key);
-    return true;
-   });
-   const sources=Array.isArray(data.sources)?data.sources.filter(s=>typeof s==='string'&&s.trim()):[];
-   setState({range:first,loading:false,events:listings,partial:data.partial===true||listings.length!==data.events.length,
-    stale:data.stale===true,truncated:data.truncated,limitedScope:data.limitedScope===true,coverage:data.coverage==='single-source'?data.coverage:undefined,sources,retrievedAt:data.retrievedAt,error:false});
+   setState(normalizeAgendaFeed(data,first,last));
   }).catch(()=>{
    if(!active||(controller.signal.aborted&&controller.signal.reason!=='timeout'))return;
-   setState(old=>sameSnapshot(old)?{...old,refreshing:false,retryFailed:true}:{range:first,loading:false,events:[],error:true});
+   setState(old=>failAgendaFeed(old,first));
   }).finally(()=>clearTimeout(timer));
   return()=>{active=false;clearTimeout(timer);controller.abort();};
  },[city,first,last,retry]);
@@ -222,7 +212,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     <button type="button" className="ww-secondary ww-mobile-agenda-jump" aria-controls={agendaId} onClick={jumpToAgenda}>View selected day’s events <span aria-hidden="true">↓</span></button>
     </div>
     {(state.sources?.includes('Live Music Locator')||state.sources?.includes('Headliner'))&&<p className="ww-small ww-calendar-credits" aria-label="Event data sources">{state.sources?.includes('Live Music Locator')&&<span>Data courtesy of <a href="https://lml.live/" target="_blank" rel="noreferrer">Live Music Locator</a></span>}{state.sources?.includes('Live Music Locator')&&state.sources?.includes('Headliner')&&<span aria-hidden="true">·</span>}{state.sources?.includes('Headliner')&&<a href="https://headliner.guide/melbourne" target="_blank" rel="noreferrer">Events provided by Headliner.guide</a>}</p>}
-    <p className="ww-month-note">{state.sources?.length?'Checked sources: '+state.sources.map(source=>source==='joino'?'Joino':source).join(', ')+'.':''} {state.retrievedAt&&Number.isFinite(Date.parse(state.retrievedAt))?<time dateTime={state.retrievedAt}>Listings checked {new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:city.zone}).format(new Date(state.retrievedAt))} ({city.zone}). </time>:null}{state.loading?'Finding '+city.name+' events…':state.error?'Listings unavailable.':regionalOnlyTicketFairy&&!state.events.length?'Ticket Fairy had no listings this month. Other sources may have more.':singleSource&&!state.events.length?'No listings from the one connected source. This does not mean the city has no events.':incomplete&&!state.events.length?'Coverage incomplete. No listings were verified in this check.':state.events.length+(incomplete?' known':'')+(state.events.length===1?' listing':' listings')+' this month · Select a date to explore.'}{state.stale?' Live listings are unavailable. Showing previously checked events; confirm details before you go.':state.partial?' Some sources or dates unavailable.':''}{state.truncated?' Results limited.':''}{state.limitedScope?' Local sources cover selected listings only.':''}{singleSource&&state.events.length?' Only one event source is connected for this search.':''}</p>
+    <p className="ww-month-note">{state.sources?.length?'Checked sources: '+state.sources.map(source=>source==='joino'?'Joino':source).join(', ')+'.':''} {state.retrievedAt&&Number.isFinite(Date.parse(state.retrievedAt))?<time dateTime={state.retrievedAt}>Listings checked {new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:city.zone}).format(new Date(state.retrievedAt))} ({city.zone}). </time>:null}{state.loading?'Finding '+city.name+' events…':state.error?'Listings unavailable.':regionalOnlyTicketFairy&&!state.events.length?'Ticket Fairy had no listings this month. Other sources may have more.':singleSource&&!state.events.length?'No listings from the one connected source. This does not mean the city has no events.':incomplete&&!state.events.length?'Coverage incomplete. No listings were verified in this check.':state.events.length+(incomplete?' known':'')+(state.events.length===1?' listing':' listings')+' this month · Select a date to explore.'}{state.stale?' Showing previously checked events'+(state.staleSources?.length?' from '+state.staleSources.map(source=>source==='joino'?'Joino':source).join(', '):'')+' alongside any new results. Confirm details before you go.':state.partial?' Some sources or dates unavailable.':''}{state.truncated?' Results limited.':''}{state.limitedScope?' Local sources cover selected listings only.':''}{singleSource&&state.events.length?' Only one event source is connected for this search.':''}</p>
     {(state.partial||state.stale||singleSource&&!state.events.length)&&!state.loading&&!state.error&&<div className="ww-event-refresh">
      <button type="button" className="ww-secondary" disabled={state.refreshing} onClick={retryListings}>{state.refreshing?'Checking listings…':'Retry event listings'}</button>
      <p className="ww-small" role="status">{state.refreshing?'Keeping this month’s available listings while checking again.':state.retryFailed?'Couldn’t refresh. The last check is still shown.':''}</p>

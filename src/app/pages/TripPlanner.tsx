@@ -11,6 +11,7 @@ import PipDraftList from '../components/PipDraftList';
 import SpendingCalendar from '../components/SpendingCalendar';
 import SpendingReports from '../components/SpendingReports';
 import {expenseAttribution} from '../../utils/spendingReports';
+import {resolveSpendingCurrencies} from '../../utils/spendingCurrencies';
 import TripFavorites from '../components/TripFavorites';
 import {TripPlanList} from '../components/TripLifecycle';
 import {SpendingInsights,TripHistoryInsights} from '../components/TripInsights';
@@ -69,24 +70,21 @@ export default function TripPlanner(){
   try{const days=JSON.parse(sessionStorage.getItem('wander.fx-reminder.days')||'[]');return Array.isArray(days)?days.filter(x=>typeof x==='string'):[];}catch{return [];}
  });
  const currencyDialog=useRef<HTMLDialogElement>(null);
- const suggestions=expenseDayCurrencies(itineraries,day),multipleCurrencies=suggestions.length>1;
+ const suggestions=expenseDayCurrencies(itineraries,day);
  const [budgetInputError,setBudgetInputError]=useState(""),[expenseInputError,setExpenseInputError]=useState("");const [attemptBudget,setAttemptBudget]=useState(false),[attemptExpense,setAttemptExpense]=useState(false);
  const [trackerChoices,setTrackerChoices]=useState<Record<string,string>>(()=>{
   try{const raw=JSON.parse(localStorage.getItem('wander.tracker-currency-by-day.v1')||'{}');
    return Object.fromEntries(Object.entries(raw||{}).filter(([date,code])=>validDay(date)&&typeof code==='string'&&CURRENCIES.includes(code))) as Record<string,string>;
   }catch{return {};}
  });
- const currency=trip.currency,priorDate=validDay(day)?shiftDay(day,-1):'',priorChoice=trackerChoices[priorDate],priorSuggestions=expenseDayCurrencies(itineraries,priorDate);
- const priorLocalCode=priorSuggestions.length===1?priorSuggestions[0].code:'';
- const sameTripCurrency=suggestions.length===1&&[priorLocalCode,priorChoice].includes(suggestions[0].code);
- const noPlannedCurrency=suggestions.length===0&&priorSuggestions.length===0;
- const carryCurrency=priorChoice&&(sameTripCurrency||noPlannedCurrency)?priorChoice:'';
- const trackerCurrency=trackerChoices[day]||carryCurrency||(currencyReady?currency:'');
+ const currency=trip.currency,priorDate=validDay(day)?shiftDay(day,-1):'';
+ const {trackerCurrency,paidCurrency,multipleCurrencies}=resolveSpendingCurrencies({
+  day,priorDate,suggestions,priorSuggestions:expenseDayCurrencies(itineraries,priorDate),
+  trackerChoices,paymentChoice:currencyChoice,expenses:trip.expenses,defaultCurrency:currencyReady?currency:'',
+ });
  const trackerReady=Boolean(trackerCurrency),limit=trackerReady?budgetFor(trip,trackerCurrency):0;
  const budget=trackerReady?(drafts[trackerCurrency]??(limit?amountText(limit,trackerCurrency):'')):'';
  const spent=trackerReady?totalSpent(trip,trackerCurrency):0,remaining=limit-spent;
- const recentReceiptCurrency=trip.expenses.reduce((last,receipt)=>receipt.day===day&&CURRENCIES.includes(receipt.currency)?receipt.currency:last,'');
- const paidCurrency=(currencyChoice?.date===day?currencyChoice.code:'')||(multipleCurrencies?'':recentReceiptCurrency||(suggestions.length===1?suggestions[0].code:currencyReady?currency:''));
  function rememberTracker(code:string){
   const next={...trackerChoices};
   if(code)next[day]=code;else delete next[day];

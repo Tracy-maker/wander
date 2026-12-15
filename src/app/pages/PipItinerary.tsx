@@ -8,15 +8,16 @@ import {AGENDA_LABEL} from '../../utils/agendaNavigation';
 import {useEffect,useRef,useState} from 'react';
 import type {MouseEvent} from 'react';
 import {Link,useLocation,useParams,Navigate,useNavigate} from 'react-router-dom';
-import {FiCalendar,FiChevronLeft,FiChevronRight,FiFileText,FiMoreHorizontal,FiPlus} from 'react-icons/fi';
+import {FiCalendar,FiChevronLeft,FiChevronRight,FiMoreHorizontal,FiPlus} from 'react-icons/fi';
 import {readItineraries,tripDate,localDate,validDate,scheduledEvent,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged,fullDeviceTripStorage,pipTripLimitMessage} from '../../utils/pipItinerary.mjs';
 import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary,TripArrival} from '../../utils/pipItinerary.mjs';
 import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTripStops,reorderTripStop} from '../../utils/itineraryEditor.mjs';
 import {useTrip} from '../components/TripContext';
 import {tripDiscoveryLink} from '../../utils/discoveryTrip';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
+import ItineraryCalendar from '../components/ItineraryCalendar';
 import ItineraryDayMap from '../components/ItineraryDayMap';
-import {MoveStopsForm,StopForm,StayTransportForm} from '../components/ItineraryControls';
+import {MoveStopsForm,StopForm} from '../components/ItineraryControls';
 import {destinationCountry,destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity,tripCityLabel} from '../../utils/itineraryDestination';
 import {normalizeEventCity} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -67,48 +68,6 @@ function closeMenu(event: MouseEvent<HTMLButtonElement>){
  const menu=event.currentTarget.closest('details');
  if(menu){menu.open=false;menu.querySelector('summary')?.focus();}
 }
-function Calendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean}){
- const logisticsDialog=useRef<HTMLDialogElement>(null);
- const calendarDisclosure=useRef<HTMLDetailsElement>(null);
- const [browsingMonth,setBrowsingMonth]=useState<string|null>(null);
- const [editingLogistics,setEditingLogistics]=useState(false);
- const hasLogistics=Boolean(accommodation||transport);
- const date=dates[active],displayMonth=browsingMonth??date.slice(0,7),[year,month]=displayMonth.split('-').map(Number);
- const first=new Date(displayMonth+'-01T12:00:00Z');
- const last=new Date(first);last.setUTCFullYear(year,month,0);
- const offset=(first.getUTCDay()+6)%7,count=last.getUTCDate();
- const months=Array.from(new Set(dates.map(day=>day.slice(0,7))));
- return <>
-  <details className="ww-trip-date-picker" ref={calendarDisclosure} onToggle={event=>{if(!event.currentTarget.open)setBrowsingMonth(null);}}>
-   <summary><FiCalendar aria-hidden="true"/> Choose from calendar</summary>
-   <section className="ww-panel ww-trip-panel ww-trip-calendar-panel" aria-label="Trip calendar">
-  <div className="ww-trip-section-heading"><div><span className="ww-kicker">TRIP CALENDAR</span><h2>{first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</h2></div>
-   <span className="ww-trip-calendar-dates"><FiCalendar aria-hidden="true"/> {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</span>
-  </div>
-  {months.length>1&&<label className="ww-small">Calendar month <select aria-label="Calendar month" value={displayMonth} onChange={event=>setBrowsingMonth(event.target.value)}>{months.map(key=><option key={key} value={key}>{new Date(key+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</option>)}</select></label>}
-   <div className="ww-pip-calendar">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small key={d}>{d}</small>)}{Array.from({length:offset},(_,i)=><span key={'blank'+i}/>)}{Array.from({length:count},(_,i)=>{
-    const d=displayMonth+'-'+String(i+1).padStart(2,'0'),index=dates.indexOf(d);
-    return <button type="button" key={d} disabled={index<0} aria-pressed={d===date} onClick={()=>{onSelect(index);if(calendarDisclosure.current)calendarDisclosure.current.open=false;onDayPicked();}}>{i+1}{index>=0&&<small>Day {index+1}</small>}</button>;
-   })}</div>
-   </section></details>
-  {(hasLogistics||onSaveLogistics)&&<div className="ww-trip-notes-indicator">
-   <button type="button" className="ww-secondary" onClick={()=>{setEditingLogistics(!hasLogistics&&Boolean(onSaveLogistics));logisticsDialog.current?.showModal();}} aria-haspopup="dialog">
-    {hasLogistics?<><FiFileText aria-hidden="true"/> Stay &amp; transport</>:'Add stay & transport'}
-   </button>
-   <dialog className="ww-panel ww-trip-note-summary ww-trip-notes-dialog" ref={logisticsDialog} aria-labelledby="trip-travel-notes" onClose={()=>setEditingLogistics(false)}>
-    <div><h3 id="trip-travel-notes">Stay &amp; transport</h3><p className="ww-small">For the whole trip</p></div>
-    {!editingLogistics&&<dl>{accommodation&&<div><dt>Staying near</dt><dd>{accommodation}</dd></div>}
-     {transport&&<div><dt>Getting around</dt><dd>{transport}</dd></div>}</dl>}
-    {editingLogistics&&onSaveLogistics&&<StayTransportForm accommodation={accommodation} transport={transport} preview={preview} onSave={onSaveLogistics}/>}
-    <div className="ww-trip-actions">
-     {!editingLogistics&&onSaveLogistics&&<button type="button" className="ww-secondary" onClick={()=>setEditingLogistics(true)}>Edit stay &amp; transport</button>}
-     <button type="button" className="ww-secondary" onClick={()=>logisticsDialog.current?.close()}>Close</button>
-    </div>
-   </dialog>
-  </div>}
- </>;
-}
-
 export default function PipItinerary(){
  const {id}=useParams();
  return id?<ItineraryWorkspace key={id} id={id}/>:<Navigate to="/trip" replace/>;
@@ -541,7 +500,7 @@ function ItineraryWorkspace({id}: {id: string}){
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
    {!preview&&!archived&&isArrivalDay&&<p className="ww-small">{plan.arrival?.planThatDay?'Use Draft with Pip for arrival day so suggested stops have times after you arrive.':'Arrival day is left open.'}</p>}
    <div className="ww-trip-day-secondary">
-   <div className="ww-trip-calendar-controls"><Calendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
+   <div className="ww-trip-calendar-controls"><ItineraryCalendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
    onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}/></div>
 
      {mapCity&&!preview&&<div className="ww-trip-associated-guides">
