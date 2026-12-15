@@ -1,0 +1,54 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Tests must run against a local server.');
+
+const key='wander.pip.itineraries.v1';
+const previous={id:'osaka',name:'Osaka visit',destination:'Osaka, Japan',startDate:'2031-03-15',currency:'JPY',budget:0,days:[{day:1,items:[]}]};
+const ambiguous={...previous,id:'ambiguous',name:'Old city',destination:'Springfield'};
+const formName={name:'Create a starter itinerary',exact:true};
+
+for(const width of [390,1280])test('a new journey needs two cities; only explicit continuation proposes its origin at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:840},isMobile:width===390,hasTouch:width===390});
+ page.setDefaultTimeout(7500);
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.addInitScript(({key,previous,ambiguous})=>{
+  if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify([previous,ambiguous]));
+  window.locationReads=0;
+  Object.defineProperty(navigator.geolocation,'getCurrentPosition',{value:()=>window.locationReads++});
+ },{key,previous,ambiguous});
+ await page.goto(base+'/trip');
+ const continueNext=page.getByRole('link',{name:'Continue from here: Osaka, Japan',exact:true});
+ await continueNext.waitFor();
+ assert.equal(await page.getByRole('article').filter({hasText:'Old city'}).getByRole('link',{name:/Continue from here/}).count(),0);
+ await page.getByRole('link',{name:'Make a trip',exact:true}).click();
+ const form=page.getByRole('form',formName);
+ const origin=form.getByLabel('Departure city',{exact:true}),destination=form.getByLabel('Destination',{exact:true});
+ const review=form.getByRole('button',{name:'Review trip',exact:true});
+ assert.equal(await origin.inputValue(),'');
+ await destination.fill('Tokyo, Japan');
+ await review.click();
+ assert.equal(await origin.evaluate(el=>el.validity.valueMissing),true);
+ assert.equal(await page.getByRole('region',{name:'Review your trip'}).count(),0);
+ assert.equal(await page.evaluate(()=>window.locationReads),0);
+ await continueNext.click();
+ assert.equal(await origin.inputValue(),'Osaka, Japan');
+ assert.equal(await destination.inputValue(),'');
+ await review.click();
+ assert.equal(await destination.evaluate(el=>el.validity.valueMissing),true);
+ await destination.fill('Tokyo, Japan');
+ await form.getByLabel('Start date',{exact:true}).fill('2031-03-17');
+ await review.click();
+ const check=page.getByRole('region',{name:'Review your trip'});
+ await check.getByText('From: Osaka, Japan',{exact:true}).waitFor();
+ await check.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await page.waitForURL('**/trip/pip/*');
+ const [newTrip,unchanged,old]=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+ assert.equal(newTrip.departureCity,'Osaka, Japan');
+ assert.equal(newTrip.destination,'Tokyo, Japan');
+ assert.deepEqual(unchanged,previous);
+ assert.deepEqual(old,ambiguous);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});

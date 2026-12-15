@@ -6,6 +6,7 @@ import {
  setTripDayReviewed,tripStageName,writeTripLifecycle,
 } from '../../utils/tripLifecycle.mjs';
 import type {TripLifecycle as Lifecycle} from '../../utils/tripLifecycle.mjs';
+import {destinationCountry,tripCityLabel} from '../../utils/itineraryDestination';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import {money} from '../../utils/tripPlan.mjs';
 import {mixedTripCurrencyNote,plannedBudgetIntentLabel,tripReportBalanceLabel,tripReportHasOtherCurrencies,tripReportSpending,tripReportSpendingText,tripReportVisitMap,type TripReportSpending} from '../../utils/tripInsights';
@@ -163,11 +164,16 @@ export function TripPlanList({plans,dateAt}:{
  const lifeById=new Map(selections),archived=plans.filter(plan=>lifeById.get(plan.id)?.stage==='finished');
  const active=plans.filter(plan=>lifeById.get(plan.id)?.stage!=='finished');
  const card=(plan:SavedItinerary)=>{
+  const headingId='saved-trip-'+encodeURIComponent(plan.id);
+  const continuation=destinationCountry(plan.destination)?tripCityLabel(plan.destination):'';
   const life=lifeById.get(plan.id),stage=life?.stage||'planning';
   return <article key={plan.id} className="ww-panel ww-saved-trip">
-   <div className="ww-saved-trip-copy"><div className="ww-saved-trip-head"><h3>{plan.name}</h3><span className="ww-saved-trip-stage">{tripStageName[stage]}</span></div>
+   <div className="ww-saved-trip-copy"><div className="ww-saved-trip-head"><h3 id={headingId}>{plan.name}</h3><span className="ww-saved-trip-stage">{tripStageName[stage]}</span></div>
     <p className="ww-small ww-saved-trip-meta">{plan.destination} · {plan.startDate} to {dateAt(plan.startDate,plan.days.length-1)}</p></div>
+   <div className="ww-trip-actions">
    <Link className="ww-secondary ww-saved-trip-open" aria-label={plan.destination+' · '+plan.days.length+' days · '+plan.name} to={'/trip/pip/'+encodeURIComponent(plan.id)}>Open plan</Link>
+   {continuation&&<Link className="ww-secondary ww-saved-trip-open" aria-label={'Continue from here: '+continuation} aria-describedby={headingId} to="/trip#trip-starter" state={{continueFrom:plan.id}}>Continue from here</Link>}
+   </div>
   </article>;
  };
  return <>

@@ -26,6 +26,7 @@ for(const width of [390,1280]){
    await travelers.selectOption('3');
    await form.getByRole('combobox',{name:'Budget choice'}).selectOption('amount');
    await form.getByLabel('Planned group amount').fill('1000');
+   if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
    await form.getByRole('button',{name:'Review trip'}).click();
    const review=page.getByRole('region',{name:'Review your trip'});
    await review.getByText('3 travelers',{exact:true}).waitFor();
@@ -75,7 +76,8 @@ test('Pip guided review offers optional group size without introducing a new ste
   await page.goto(base+'/trip');
   await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).tap();
   const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
-  await pip.getByRole('button',{name:'Skip departure'}).tap();
+  await pip.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+  await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByRole('combobox',{name:'Destination'}).fill('Tokyo');
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByLabel('Start date',{exact:true}).fill('2027-05-29');

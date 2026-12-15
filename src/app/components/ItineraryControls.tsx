@@ -7,9 +7,9 @@ import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import {amountError,minorUnits} from '../../utils/tripPlan.mjs';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
-import {searchEventCities} from '../../utils/eventCities.mjs';
+import {countryCodeForName,searchEventCities} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
-import {destinationCountry,exactDestinationCity,isPinOutsideTripCity,searchDestinationGuidePlaces,searchDestinationPlaces} from '../../utils/itineraryDestination';
+import {destinationCountry,exactDestinationCity,isPinOutsideTripCity,isPlaceNearTripCity,isSavedTripCity,searchDestinationGuidePlaces,searchDestinationPlaces} from '../../utils/itineraryDestination';
 import {publicExploreLink} from '../../utils/pipDestination.mjs';
 
 export function StopForm({stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,swapPlace=false,cityOnly=false,showEstimate=true,onExplore,onCity,onSave,onCancel}: {
@@ -44,6 +44,7 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
  const request=useRef<AbortController|null>(null),autoSearched=useRef(false);
  useEffect(()=>()=>request.current?.abort(),[]);
  const country=destinationCountry(destination);
+ const countryOnly=!destination.includes(',')&&Boolean(countryCodeForName(destination));
  const search=useCallback(async()=>{
   const q=lookup.trim();if(q.length<2){setLookupNote('Enter at least two characters.');return;}
   request.current?.abort();const controller=new AbortController();request.current=controller;
@@ -61,13 +62,13 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
    }else{
     const cityQuery=country&&!q.includes(',')?q+', '+country:q;
     const known=exactDestinationCity(cityQuery);
-    const matches=(known?[known]:await searchEventCities(cityQuery,controller.signal)).filter(c=>!country||c.country===country);
+    const matches=(known?[known]:await searchEventCities(cityQuery,controller.signal)).filter(c=>isSavedTripCity(destination,c,true));
     if(controller.signal.aborted)return;
     setCities(matches);setLookupNote(matches.length?'':'No matching city found for this destination.');
    }
   }catch{if(!controller.signal.aborted||controller.signal.reason==='timeout')setLookupNote(swapPlace?'Search is temporarily unavailable. Choose a favorite or keep this stop.':'Search is temporarily unavailable. You can still save without a map pin.');}
   finally{clearTimeout(timer);if(request.current===controller&&(!controller.signal.aborted||controller.signal.reason==='timeout'))setLoading(false);}
- },[city,country,locationOnly,lookup,swapPlace]);
+ },[city,country,destination,locationOnly,lookup,swapPlace]);
  useEffect(()=>{
   if(!locationOnly||!city||lookup.trim().length<2||autoSearched.current)return;
   autoSearched.current=true;
@@ -81,7 +82,12 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
   }
   (exploreFirst||locationOnly?cityInput:nameInput).current?.focus();
  },[exploreFirst,locationOnly,swapPlace]);
- const choices=found&&!places.some(p=>p.id===found.id)?[...places,found]:places;
+ const nearbyPlaces=places.filter(place=>isPlaceNearTripCity(city,place));
+ const choices=found&&isPlaceNearTripCity(city,found)&&!nearbyPlaces.some(p=>p.id===found.id)?[...nearbyPlaces,found]:nearbyPlaces;
+ function chooseDestination(item:EventCity){
+  if(!isSavedTripCity(destination,item,true)){setLookupNote('Choose a match for '+destination+'. This trip’s destination won’t change.');return;}
+  onCity(item);setCities([]);setLookup(locationOnly?title:'');setLookupNote('');
+ }
  const pinned=invalidOriginalPin?undefined:stop?.place;
  const pinnedOutsideSaved=pinned&&!places.some(p=>p.id===pinned.id);
  const label=cityOnly?'Choose a city for Pip':locationOnly?'Confirm map location':swapPlace?'Change place':stop?'Edit stop':'Add a stop';
@@ -136,23 +142,21 @@ export function StopForm({stop,places,currency,destination,city,showLookup,explo
   {showLookup&&<div className="ww-trip-lookup">
    {city?<><p className="ww-small">{places.length?'Saved places near ':'No saved places near '}{city.name}{places.length?'.':'. You can search below or save a place in Explore.'}</p>
     {!locationOnly&&!swapPlace&&<p className="ww-small"><Link className="ww-trip-explore-link" to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name}</Link> · Save a place there, then return here. Save this stop first to keep any edits.</p>}</>:
-    <p className="ww-small">{cityOnly?<>Choose a city for {destination} so Pip can find nearby places.</>:<>Choose a city in {destination} before adding a map location.</>} Your current location is not used.</p>}
+    <p className="ww-small">{cityOnly?<>Choose a city for {destination} so Pip can find nearby places.</>:countryOnly?<>Choose a city in {destination} before adding a map location.</>:<>Confirm the map location for {destination} before adding a pin.</>} Your current location is not used.</p>}
    <details open={locationOnly||(swapPlace&&!places.length)||(exploreFirst&&!city)||cityOnly?true:undefined}>
-    <summary ref={lookupSummary}>{city?'Search places near '+city.name:'Choose destination city'}</summary>
+    <summary ref={lookupSummary}>{city?'Search places near '+city.name:countryOnly?'Choose destination city':'Confirm saved destination'}</summary>
     {city?<label>Place name
      <input ref={cityInput} value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={120} onKeyDown={e=>{
       if(e.key==='Enter'){e.preventDefault();if(!loading)void search();}
      }} placeholder="e.g. Sensō-ji Temple" />
     </label>:<CitySearchInput aria-label="City name" ref={cityInput} value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={120}
-     hideSuggestions={loading||cities.length>0} onCityPick={item=>{onCity(item);setCities([]);setLookup(locationOnly?title:'');setLookupNote('');}}
+     hideSuggestions={loading||cities.length>0} onCityPick={chooseDestination}
      onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(!loading)void search();}}} placeholder="e.g. Tokyo" />}
     <button type="button" className="ww-secondary" onClick={()=>void search()} disabled={loading}>{loading?'Searching…':'Search'}</button>
     {lookupNote&&<p role="status" className="ww-small">{locationOnly&&!results.length?'No confirmed match right now. Your stop is already saved in the itinerary.':cityOnly&&lookupNote.startsWith('Search is temporarily unavailable.')?'City search is temporarily unavailable. Try again or edit the trip yourself.':lookupNote}</p>}
     {locationOnly&&city&&lookupNote&&!results.length&&<Link to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name} instead</Link>}
-    {cities.map((item,index)=><button type="button" className="ww-secondary" key={item.name+index} onClick={()=>{
-     onCity(item);setCities([]);setLookup(locationOnly?title:'');setLookupNote('');
-    }}>{item.name}{item.country?' · '+item.country:''}</button>)}
-    {results.map(item=><div key={item.id}>
+    {cities.map((item,index)=><button type="button" className="ww-secondary" key={item.name+index} onClick={()=>chooseDestination(item)}>{item.name}{item.country?' · '+item.country:''}</button>)}
+    {results.filter(item=>isPlaceNearTripCity(city,item)).map(item=><div key={item.id}>
      <button type="button" className="ww-secondary" onClick={()=>{
       setFound(item);if(swapPlace)chooseReplacement(item);else{setPlaceId(item.id);if(!title.trim())setTitle(item.name);}setLookupNote('Selected '+item.name+' for this stop.');
      }}>Use {item.name}</button>{item.address&&<span className="ww-small"> {item.address}</span>}

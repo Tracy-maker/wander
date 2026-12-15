@@ -22,10 +22,12 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  await tapOrClick(page.getByRole('button',{name:'Ask Pip to plan',exact:true}));
  const guide=page.getByRole('region',{name:'Plan a trip with Pip'});
  const actions=guide.getByRole('group',{name:'Trip planning actions'});
- const skip=actions.getByRole('button',{name:'Skip departure',exact:true});
  const cancel=actions.getByRole('button',{name:'Cancel trip planning',exact:true});
- await assertSideBySide(actions,skip,cancel);
- await tapOrClick(skip);
+ await cancel.waitFor();
+ assert.equal(await actions.getByRole('button',{name:'Skip departure',exact:true}).count(),0);
+ assert.equal(await guide.getByRole('button',{name:'Next',exact:true}).isDisabled(),true);
+ await guide.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+ await tapOrClick(guide.getByRole('button',{name:'Next',exact:true}));
  await guide.getByRole('heading',{name:'Where would you like to go?',exact:true}).waitFor();
  await assertSideBySide(actions,actions.getByRole('button',{name:'Back',exact:true}),cancel);
  await guide.getByLabel('Destination',{exact:true}).fill('Dalian');

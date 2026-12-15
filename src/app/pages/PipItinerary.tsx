@@ -18,7 +18,7 @@ import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import ItineraryCalendar from '../components/ItineraryCalendar';
 import ItineraryDayMap from '../components/ItineraryDayMap';
 import {MoveStopsForm,StopForm} from '../components/ItineraryControls';
-import {destinationCountry,destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity,tripCityLabel} from '../../utils/itineraryDestination';
+import {destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity,isSavedTripCity,resolveSavedTripCity,tripCityLabel} from '../../utils/itineraryDestination';
 import {normalizeEventCity} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
 import {canPlan,eventDatesLabel,eventOccursOn} from '../../utils/tripPlan.mjs';
@@ -90,7 +90,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const [choice,setChoice]=useState<{destination:string;city:EventCity|null}|null>(()=>{
   if(preview)return null;
   try{
-   const saved=JSON.parse(sessionStorage.getItem(cityKey)||'null');
+   const saved=JSON.parse(localStorage.getItem(cityKey)||sessionStorage.getItem(cityKey)||'null');
    return typeof saved?.destination==='string'?{destination:saved.destination,city:normalizeEventCity(saved.city)}:null;
   }catch{return null;}
  });
@@ -125,9 +125,28 @@ function ItineraryWorkspace({id}: {id: string}){
  },[preview]);
 
  const plan=requestedPlan;
- const scopedCountry=plan?destinationCountry(plan.destination):undefined;
- const chosenCity=plan&&choice?.destination===plan.destination&&(!scopedCountry||choice.city?.country===scopedCountry)?choice.city:null;
- const mapCity=plan?(exactDestinationCity(plan.destination)||chosenCity):null;
+ const destination=plan?.destination??'';
+ const knownCity=exactDestinationCity(destination);
+ const cachedCity=choice?.destination===destination?choice.city:null;
+ const mapCity=cachedCity&&isSavedTripCity(destination,cachedCity,true)?cachedCity:
+  knownCity&&isSavedTripCity(destination,knownCity)?knownCity:null;
+ const [lookupFinished,setLookupFinished]=useState<string|null>(null);
+ useEffect(()=>{
+  if(!destination||mapCity)return;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>{controller.abort();setLookupFinished(destination);},8000);
+  void resolveSavedTripCity(destination,controller.signal).then(city=>{
+   if(!city||controller.signal.aborted)return;
+   const selected={destination,city};
+   setChoice(selected);
+   if(!preview)try{localStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* Still available for this visit. */}
+  }).catch(()=>{}).finally(()=>{
+   clearTimeout(timeout);
+   if(!controller.signal.aborted)setLookupFinished(destination);
+  });
+  return()=>{clearTimeout(timeout);controller.abort();};
+ },[cityKey,destination,mapCity,preview]);
+ const resolvingDestination=Boolean(destination&&!mapCity&&lookupFinished!==destination);
  const weather=useTripForecast(preview||archived?null:mapCity,plan?.startDate??'',plan?tripDate(plan.startDate,plan.days.length-1):'');
  if(!plan)return <Navigate to="/trip" replace/>;
  const dateOverlaps=preview?[]:tripDateOverlaps(plan,plans,true);
@@ -171,8 +190,9 @@ function ItineraryWorkspace({id}: {id: string}){
   <Link to={exploreLink} onClick={rememberExploreDay} className="ww-trip-explore-link">{label}</Link>:
   <button type="button" onClick={()=>showEditor({kind:'explore'})}>{label}</button>;
  const placePicker={places,showEstimate:false,city:mapCity,destination:plan.destination,showLookup:!preview,onExplore:rememberExploreDay,onCity:(city:EventCity)=>{
+  if(!isSavedTripCity(plan.destination,city,true))return;
   const selected={destination:plan.destination,city};setChoice(selected);
-  try{sessionStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* In-memory selection remains usable. */}
+  try{if(!preview)localStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* In-memory selection remains usable. */}
  }};
 
  function keepSelectedDate(current:SavedItinerary,dayId:string){
@@ -309,7 +329,7 @@ function ItineraryWorkspace({id}: {id: string}){
   try{
    if(preview){navigate('/trip');return;}
    deleteItinerary(window.localStorage,id);
-   try{localStorage.removeItem(exploreDayKey);}catch{/* Do not block removal over navigation metadata. */}
+   try{localStorage.removeItem(exploreDayKey);localStorage.removeItem(cityKey);sessionStorage.removeItem(cityKey);}catch{/* Do not block removal over navigation metadata. */}
    try{removeTripLifecycle(id);}catch{/* Do not block removal over local trip status. */}
    const other=readItineraries()[0];
    navigate(other?'/trip/pip/'+encodeURIComponent(other.id):'/trip',{replace:true});
@@ -352,7 +372,7 @@ function ItineraryWorkspace({id}: {id: string}){
     {places.length?<><p className="ww-small">Add a saved place to this day. You can change the time later.</p>
      <ul>{shownPlaces.slice(0,4).map(renderSavedPlace)}</ul>
      {places.length>4&&<details><summary>Show all {places.length} saved places</summary><ul>{shownPlaces.slice(4).map(renderSavedPlace)}</ul></details>}
-    </>:!events.length&&<><p>{mapCity?'No saved places near '+mapCity.name+'. Browse Explore and save a place to see it here.':'Choose the city you want to visit. Your current location won’t change this itinerary.'}</p>
+    </>:!events.length&&<><p>{mapCity?'No saved places near '+mapCity.name+'. Browse Explore and save a place to see it here.':resolvingDestination?'Finding the saved destination…':'Map location for the saved destination isn’t verified yet. You can still add stops without map pins.'}</p>
      {editor?.kind!=='explore'&&exploreAction(mapCity?'Explore '+mapCity.name:'Choose city to explore')}
     </>}
     {events.length>0&&<><h4>Saved events</h4><p className="ww-small">Choose a day when the event is listed.</p>
@@ -453,7 +473,7 @@ function ItineraryWorkspace({id}: {id: string}){
     </div>
    </div>}
    <div className="ww-trip-manual-focus" role="group" aria-label="Edit or reorder day stops">
-   <ItineraryDayMap routeDate={date} key={active.id} initialView={location.state?.openDiscoveryMapDate===date?'map':'list'} items={active.items} city={mapCity} destinationName={plan.destination}
+   <ItineraryDayMap routeDate={date} key={active.id} initialView={location.state?.openDiscoveryMapDate===date?'map':'list'} items={active.items} city={mapCity} destinationName={plan.destination} resolvingDestination={resolvingDestination}
     lockedStopIds={new Set(lifecycle.life?.visits.map(v=>v.id))}
     onApplyOrder={archived||preview||lifecycle.life?.stage==='traveling'?undefined:(ids)=>{
      const snapshot=JSON.stringify(active.items);
