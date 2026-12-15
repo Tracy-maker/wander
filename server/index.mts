@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {runTravelAgent,validateRequest} from './travel-agent.mjs';
 import {pipFreeCompletion} from './pip-free-failover.mjs';
 import {localRoutes} from './api-handlers/local-routes.mts';
-import {resolveRoute, validRouteRequest, unavailable} from './route-estimate.mjs';
+import {resolveRoute, validRouteRequest, unavailable, routeCoverage} from './route-estimate.mjs';
 import type {PublicRequest, PublicResponse} from './public-api.mjs';
 
 function localApiRequest(req: IncomingMessage): PublicRequest {
@@ -39,6 +39,7 @@ const server=createServer(async(req,res)=>{
  const localRoute = localRoutes.get(path);
  if(localRoute)return localRoute(localApiRequest(req), localApiResponse(res));
  if(path==='/api/route-estimate'){
+  if(req.method==='GET')return respond(res,200,routeCoverage());
   if(req.method!=='POST')return respond(res,405,unavailable());
   try{
    const origin=req.headers.origin;

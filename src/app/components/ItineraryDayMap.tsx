@@ -104,10 +104,9 @@ function MapPanel({ stops, selected, onSelect, view, center, routeDate, cityName
   const validLegs=new Set(stops.flatMap((to,i)=>i>0&&stops[i-1].index+1===to.index?[routeLegKey(stops[i-1],to)]:[]));
   const paths=route?.key===topology?route.layers.flatMap(layer=>validLegs.has(layer.leg)?layer.paths:[]):[];
   const visibleKinds=[...new Set(paths.map(leg=>routeKind(leg.mode)))];
-  const routePilot=/(\bTokyo\b|東京|\bMelbourne\b)/i.test(cityName);
   const canCheck=Boolean(routeDate)&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);
   return <div className={'ww-route-map-layout'+(canCheck?' ww-route-map-layout-controls':'')}>
-    {canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} totalStops={totalStops} canEstimate={routePilot} onPaths={onPaths} onApplyOrder={onApplyOrder}/></Suspense>}
+    {canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/></Suspense>}
     <div className="ww-route-map-canvas">
     {tileError && <p className="ww-small" role="status">The basemap could not load. Your stops are still listed.</p>}
     <MapContainer className="ww-itinerary-map" center={center} zoom={stops.length?14:12} scrollWheelZoom={false}>

@@ -9,7 +9,14 @@ from zoneinfo import ZoneInfo
 OPENER = build_opener(ProxyHandler({}))
 PROFILE = os.environ.get('WANDER_ROUTE_REGION', 'tokyo')
 REGIONS = {'tokyo': ('Asia/Tokyo', (35.55,35.79,139.57,139.85)), 'melbourne': ('Australia/Melbourne', (-38.00,-37.72,144.82,145.11))}
+if PROFILE not in REGIONS:
+    region_bounds = tuple(json.loads(os.environ['WANDER_ROUTE_BOUNDS']))
+    if (len(region_bounds)!=4 or not all(isinstance(v,(float,int)) for v in region_bounds)
+        or not (-90<=region_bounds[0]<region_bounds[1]<=90 and -180<=region_bounds[2]<region_bounds[3]<=180)):
+        raise ValueError('Invalid routing bounds')
+    REGIONS[PROFILE]=(os.environ['WANDER_ROUTE_TIMEZONE'],region_bounds)
 timezone, bounds = REGIONS[PROFILE]
+OTP_PORT=int(os.environ.get('WANDER_OTP_PORT','18083'))
 LOCAL = ZoneInfo(timezone)
 min_lat,max_lat,min_lon,max_lon=bounds
 QUERY = """query Pilot($from:InputCoordinates!,$to:InputCoordinates!,$date:String!,$time:String!,$modes:[TransportMode!]) {
@@ -28,8 +35,12 @@ def verified_transit_geometry():
     data=Path(__file__).parent/'data'
     inputs={'BUS': data/'toei-bus-gtfs.zip'} if PROFILE=='tokyo' else {
         'BUS':data/'bus-gtfs.zip','TRAM':data/'tram-gtfs.zip','RAIL':data/'train-gtfs.zip'}
+    if PROFILE not in ('melbourne','tokyo'):
+        sources=[(None,path) for path in data.glob('*-gtfs.zip')]
+    else:
+        sources=list(inputs.items())
     supported=set()
-    for mode,path in inputs.items():
+    for mode,path in sources:
         if not path.exists(): continue
         with zipfile.ZipFile(path) as bundle:
             if 'shapes.txt' not in bundle.namelist(): continue
@@ -85,7 +96,7 @@ def plan(start, end, departure, mode='transit'):
     variables={'from':dict(zip(('lat','lon'),start)), 'to':dict(zip(('lat','lon'),end)),
                'date':departure.strftime('%Y-%m-%d'),'time':departure.strftime('%H:%M:%S'),
                'modes':[{'mode':m} for m in {'transit':['WALK','TRANSIT'],'walk':['WALK'],'car':['CAR']}[mode]]}
-    request=Request('http://127.0.0.1:18083/otp/gtfs/v1',data=json.dumps({'query':QUERY,'variables':variables}).encode(),
+    request=Request(f'http://127.0.0.1:{OTP_PORT}/otp/gtfs/v1',data=json.dumps({'query':QUERY,'variables':variables}).encode(),
                     headers={'Content-Type':'application/json'})
     with OPENER.open(request,timeout=6) as res:
         result=json.load(res)
@@ -108,7 +119,7 @@ def plan(start, end, departure, mode='transit'):
             for leg in legs:
                 id_=(leg.get('trip') or {}).get('gtfsId','').partition(':')[2]
                 leg['geometrySource']='street_network' if leg['mode'] in ('WALK','CAR') else (
-                    'operator_shape' if (leg['mode'],id_) in verified_transit_geometry() else 'stop_sequence_only')
+                    'operator_shape' if (leg['mode'],id_) in verified_transit_geometry() or (None,id_) in verified_transit_geometry() else 'stop_sequence_only')
         routes.append({'leaveAt':i['start'],'arriveAt':i['end'],'totalSeconds':int(elapsed),
                        'waitBeforeDepartureSeconds':int((start_at-departure).total_seconds()),
                        'transferCount':i['numberOfTransfers'], 'legs':legs})

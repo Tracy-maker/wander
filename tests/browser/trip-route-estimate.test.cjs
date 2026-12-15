@@ -7,6 +7,11 @@ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Loca
 const isolateForecast=page=>page.route('**/v1/forecast*',r=>r.fulfill({status:503,json:{error:'Unneeded live forecast in route fixture'}}));
 const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
 
+const pilotManifest={version:1,regions:[
+ {id:'test-tokyo',bounds:[35.55,35.79,139.57,139.85],modes:['walk','car','transit']},
+ {id:'test-mel',bounds:[-38,-37.72,144.82,145.11],modes:['walk','car','transit']}
+]};
+
 test('three route buttons, official timetable dialog, fallback, and no itinerary changes on desktop and phone',async t=>{
  const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
  t.after(()=>browser.close());
@@ -16,6 +21,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   const seen=[];
   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
   await page.route('**/api/route-estimate',r=>{
+  if(r.request().method()==='GET')return r.fulfill({json:pilotManifest});
    const sent=r.request().postDataJSON();seen.push(sent.mode);
    return r.fulfill({json:sent.mode==='transit'?{status:'no_verified_route',routes:[]}:{status:'ok',routes:[{totalSeconds:900,arriveAt:'2026-12-16T09:15:00+09:00',
     legs:[{mode:'WALK',from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'},start:{scheduledTime:'2026-12-16T09:00:00+09:00'},end:{scheduledTime:'2026-12-16T09:15:00+09:00'}}]}]}});
@@ -90,6 +96,7 @@ test('suggest a faster stop order without moving a fixed stop or writing without
   await isolateForecast(page);
   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
   await page.route('**/api/route-estimate',r=>{
+  if(r.request().method()==='GET')return r.fulfill({json:pilotManifest});
    const {origin,destination,mode}=r.request().postDataJSON();
    assert.equal(mode,'walk');
    const length=Math.abs(origin[0]-destination[0]);
@@ -120,6 +127,7 @@ test('seven pinned stops show one whole-day route including the added restroom',
  await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
  const requests=[];
  await page.route('**/api/route-estimate',r=>{
+  if(r.request().method()==='GET')return r.fulfill({json:pilotManifest});
   requests.push(r.request().postDataJSON());
   return r.fulfill({json:{status:'ok',routes:[{totalSeconds:365,arriveAt:'2026-12-16T09:07:00+09:00',legs:[{mode:'WALK',geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}]}]}});
  });
@@ -166,7 +174,7 @@ test('international stops expose per-mode external directions without inventing 
   const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());
   await isolateForecast(page);
   let requests=0;
-  await page.route('**/api/route-estimate',r=>{requests++;return r.abort();});
+  await page.route('**/api/route-estimate',r=>{if(r.request().method()==='GET')return r.fulfill({json:{version:1,regions:[]}});requests++;return r.abort();});
   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
   await page.addInitScript(({city,lat,lng})=>{
    const items=[0,1,2].map(i=>({id:'p'+i,title:'Test place '+i,time:'Morning',estimate:null,place:{id:'p'+i,name:'Test place '+i,latitude:lat+.002*i,longitude:lng+.002*i}}));
@@ -202,6 +210,7 @@ test('appending a stop recalculates both the old and new legs; inserting one rec
  const calls=[];
  await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
  await page.route('**/api/route-estimate',r=>{
+  if(r.request().method()==='GET')return r.fulfill({json:pilotManifest});
   calls.push(r.request().postDataJSON());
   return r.fulfill({json:{status:'ok',routes:[{totalSeconds:calls.length===1?600:120,arriveAt:'2026-12-16T10:17:00+09:00',legs:[{mode:'CAR',geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}]}]}});
  });
@@ -245,4 +254,33 @@ test('appending a stop recalculates both the old and new legs; inserting one rec
  assert.equal(await page.locator('path.ww-route-line-drive').count(),3,'keep the full route drawn while inspecting directions');
  const ids=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(x=>x.id));
  assert.deepEqual(ids,['a','inserted','b','appended']);
+});
+
+test('Perth gains whole-day routes from configured coverage, without a client-side city enrolment',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
+ for(const width of [390,1260]){
+  const page=await browser.newPage({viewport:{width,height:880}});t.after(()=>page.close());
+  await isolateForecast(page);
+  await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+  const requests=[];
+  await page.route('**/api/route-estimate',r=>{
+   if(r.request().method()==='GET')return r.fulfill({json:{version:1,regions:[{id:'perth',bounds:[-32.43,-31.60,115.61,116.10],modes:['walk','car','transit']}]}});
+   const {mode,origin,destination}=r.request().postDataJSON();requests.push({mode,origin,destination});
+   return r.fulfill({json:{status:'ok',coverage:'network',routes:[{totalSeconds:300,arriveAt:'2026-12-16T09:05:00+08:00',legs:[{mode:'WALK',from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}]}]}});
+  });
+  await page.addInitScript(()=>{
+   const items=[0,1,2,3,4].map(i=>({id:'p'+i,title:'Perth stop '+(i+1),time:'Morning',place:{id:'p'+i,name:'Perth stop '+(i+1),latitude:-31.95-.001*i,longitude:115.86+.001*i}}));
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'perth-coverage',destination:'Perth, Australia',currency:'AUD',budget:500,startDate:'2026-12-16',days:[{items}]}]));
+  });
+  await page.goto(base+'/trip/pip/perth-coverage');
+  if(width<700)await page.getByRole('button',{name:'Map',exact:true}).click();
+  await page.getByRole('button',{name:'Show a route'}).click();
+  await page.getByRole('button',{name:'Walk',exact:true}).click();
+  await page.getByRole('button',{name:'Check whole day',exact:true}).click();
+  await page.getByText('Route for all 5 stops',{exact:true}).waitFor();
+  await page.waitForFunction(()=>document.querySelectorAll('path.ww-route-line-walk').length===4);
+  assert.equal(requests.length,4);
+  assert.ok(requests.every(x=>x.mode==='walk'));
+  assert.equal(await page.getByRole('combobox',{name:'Route stops'}).count(),0);
+ }
 });

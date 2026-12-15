@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveRoute,validRouteRequest} from '../server/route-estimate.mjs';
+import {resolveRoute,validRouteRequest,routeCoverage} from '../server/route-estimate.mjs';
 const sample={origin:[35.66,139.68],destination:[35.65,139.71],date:'2026-12-16',time:'09:00',mode:'walk'};
-const config={ROUTE_ESTIMATE_TOKYO_URL:'https://route-engine.example.org',ROUTE_ESTIMATE_TOKEN:'synthetic'};
+const tokyo={id:'tokyo',bounds:[35.55,35.79,139.57,139.85],modes:['walk','car','transit'],urlEnv:'ROUTE_ESTIMATE_TOKYO_URL'};
+const melbourne={id:'melbourne',bounds:[-38,-37.72,144.82,145.11],modes:['walk','car','transit'],urlEnv:'ROUTE_ESTIMATE_MELBOURNE_URL'};
+const config={ROUTE_ESTIMATE_REGIONS:JSON.stringify([tokyo]),ROUTE_ESTIMATE_TOKYO_URL:'https://route-engine.example.org',ROUTE_ESTIMATE_TOKEN:'synthetic'};
 test('route requests require valid coordinates, mode, date and clock',()=>{
  assert.ok(validRouteRequest(sample));
  for(const v of [null,{...sample,mode:'cycling'},{...sample,time:'25:11'},{...sample,date:'2026-02-30'},{...sample,origin:[35,181]},{...sample,origin:['35',139]}])assert.equal(validRouteRequest(v),false);
 });
 test('coverage and configuration cannot invent a route or call an arbitrary provider',async()=>{
  const unexpected=()=>assert.fail('must not fetch');
- assert.deepEqual(await resolveRoute(sample,'a',{},unexpected),{status:'unavailable',routes:[]});
+ assert.deepEqual(await resolveRoute(sample,'a',{},unexpected),{status:'not_covered',routes:[]});
  assert.deepEqual(await resolveRoute({...sample,origin:[-37.8,144.9]},'b',config,unexpected),{status:'not_covered',routes:[]});
 });
 test('router proxy sends only coordinates, local departure and mode',async()=>{
@@ -27,11 +29,38 @@ test('router proxy sends only coordinates, local departure and mode',async()=>{
 
 test('Melbourne uses its own host and parks unknown regions on verification fallback',async()=>{
  const body={...sample,origin:[-37.80708,144.95681],destination:[-37.92632,144.98640],mode:'transit'};
- const local={...config,ROUTE_ESTIMATE_MELBOURNE_URL:'https://melbourne-router.example.org'};
+ const local={...config,ROUTE_ESTIMATE_REGIONS:JSON.stringify([tokyo,melbourne]),ROUTE_ESTIMATE_MELBOURNE_URL:'https://melbourne-router.example.org'};
  const result=await resolveRoute(body,'mel-test',local,async(url,init)=>{
   assert.equal(url.origin,'https://melbourne-router.example.org');
   assert.deepEqual(JSON.parse(init.body),body);
   return Response.json({status:'ok',routes:[]});
  });
  assert.equal(result.region,'melbourne');
+});
+
+test('Perth and added regions are configured centrally, using coordinates rather than city names',async()=>{
+ const env={...config,ROUTE_ESTIMATE_PERTH_URL:'https://perth-router.example.org',ROUTE_ESTIMATE_PERTH_TOKEN:'region-only',ROUTE_ESTIMATE_TEST_ZONE_URL:'https://new-region.example.org',ROUTE_ESTIMATE_REGIONS:JSON.stringify([{id:'perth',bounds:[-32.43,-31.60,115.61,116.10],modes:['walk','car','transit'],urlEnv:'ROUTE_ESTIMATE_PERTH_URL',tokenEnv:'ROUTE_ESTIMATE_PERTH_TOKEN'},{id:'test-zone',bounds:[1,2,103,104],modes:['transit'],urlEnv:'ROUTE_ESTIMATE_TEST_ZONE_URL'}])};
+ const perth={...sample,origin:[-31.9489,115.8611],destination:[-31.9505,115.8601],mode:'walk'};
+ const fetchAt=(host,token='synthetic')=>async (url,opts)=>{assert.equal(opts.headers.Authorization,'Bearer '+token);assert.equal(url.hostname,host);return Response.json({status:'ok',routes:[{legs:[]}]});};
+ assert.equal((await resolveRoute(perth,'perth-ok',env,fetchAt('perth-router.example.org','region-only'))).region,'perth');
+ assert.equal((await resolveRoute({...perth,origin:[55,11]},'perth-cross',env,()=>assert.fail('must not guess coverage'))).status,'not_covered');
+ const newCity={...sample,origin:[1.3,103.7],destination:[1.35,103.72],mode:'transit'};
+ assert.equal((await resolveRoute(newCity,'test-zone',env,fetchAt('new-region.example.org'))).region,'test-zone');
+ assert.equal((await resolveRoute({...newCity,mode:'car'},'test-zone-road',env,()=>assert.fail('transit mode only'))).status,'not_covered');
+});
+
+test('optional global roads never answer transit and do not replace verified pilot engines',async()=>{
+ const env={...config,ROUTE_ESTIMATE_TOKEN:'test-private',ROUTE_ESTIMATE_WORLD_ROAD_URL:'https://world-road.example.org'};
+ const cape={...sample,origin:[-33.93,18.42],destination:[-33.95,18.44]};
+ const countries=[cape,{...sample,origin:[-31.95,115.86],destination:[-31.96,115.87]},{...sample,origin:[48.85,2.35],destination:[48.86,2.36]}];
+ for(const [i,body] of countries.entries())for(const mode of ['walk','car']){
+  assert.equal((await resolveRoute({...body,mode},'world-'+i+'-'+mode,env,async url=>{assert.equal(url.hostname,'world-road.example.org');return Response.json({status:'ok',routes:[{legs:[]}]});})).region,'global-road');
+ }
+ assert.equal((await resolveRoute({...cape,mode:'transit'},'transit-no-global',env,()=>assert.fail('never send transit to streets'))).status,'not_covered');
+ assert.equal((await resolveRoute(sample,'tokyo-priority',env,async url=>{assert.equal(url.hostname,'route-engine.example.org');return Response.json({status:'ok',routes:[]});})).region,'tokyo');
+ const json=JSON.stringify(routeCoverage(env));
+ assert.ok(json.includes('global-road'));assert.ok(json.includes('tokyo'));
+ assert.ok(!json.includes('test-private')&&!json.includes('example.org')&&!json.includes('perth'));
+ assert.equal(routeCoverage({...env,ROUTE_ESTIMATE_REGIONS:'[]'}).regions.some(r=>r.id==='tokyo'),false,'even the original routes are configuration-driven');
+ assert.deepEqual(routeCoverage({ROUTE_ESTIMATE_WORLD_ROAD_URL:'https://world-road.example.org'}),{version:1,regions:[]});
 });
