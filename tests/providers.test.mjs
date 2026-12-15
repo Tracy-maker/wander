@@ -22,3 +22,13 @@ test('a small Melbourne typo suggests the Australian city before unrelated match
  assert.equal(result[0].suggestion,true);
  assert.match(result[1].label,/United States/);
 });
+
+test('an empty city response does not pin later retries to the empty cache',async t=>{
+ const f=t.mock.method(globalThis,'fetch',async()=>Response.json({results:[]}));
+ const signal=new AbortController().signal;
+ assert.deepEqual(await searchCities('Quelimane',signal),[]);
+ f.mock.mockImplementation(async()=>Response.json({results:[{name:'Quelimane',country:'Mozambique',latitude:-17.88,longitude:36.89}]}));
+ assert.equal((await searchCities('Quelimane',signal))[0].label,'Quelimane, Mozambique');
+ assert.equal((await searchCities('Quelimane',signal))[0].label,'Quelimane, Mozambique');
+ assert.equal(f.mock.callCount(),2);
+});

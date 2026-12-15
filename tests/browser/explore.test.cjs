@@ -110,7 +110,8 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   await type.selectOption('toilets');
   await list.getByText('None found in this area.',{exact:false}).waitFor();
   await type.selectOption('pharmacies');
-  await list.getByRole('alert').getByRole('button',{name:'Retry search'}).waitFor();
+  await list.getByRole('alert').waitFor();
+  await list.getByRole('button',{name:'Retry search'}).waitFor();
   await page.getByRole('button',{name:'Sightseeing'}).click();
   await heading('Example park').waitFor();assert.equal(chosen.has('category'),false);
   await filters.click();

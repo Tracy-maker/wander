@@ -1,2 +1,2 @@
-export {SYNC_LIMIT, readCloudTrips, saveTripToDevice, setCloudTrip} from './tripSync';
+export {SYNC_LIMIT, inspectTripCopy, readCloudTrips, saveTripToDevice, setCloudTrip} from './tripSync';
 export type {CloudTrips} from './tripSync';

@@ -66,8 +66,14 @@ def matches(claim,payload):
     _,kind,day,title,_=claim
     if kind=="holiday":
         return any(row.get("day")==day and normalized(row.get("name",""))==normalized(title) for row in payload["holidays"])
-    return any(str(row.get("start") or "")[:10]<=day<=str(row.get("end") or row.get("start") or "")[:10]
-               and normalized(row.get("title",""))==normalized(title) for row in payload["events"])
+    def on_day(row):
+        start = str(row.get("start") or "")[:10]
+        end = str(row.get("end") or start)[:10]
+        dates = row.get("listedDates")
+        return start <= day <= end and (day in dates if isinstance(dates, list) and dates else True)
+
+    return any(on_day(row) and normalized(row.get("title",""))==normalized(title)
+               for row in payload["events"])
 
 def probe(row,first,last,claims):
     city,country,lat,lng,zone,region=row
