@@ -42,3 +42,11 @@
  .ww-trip-overview .ww-my-trip-intro{padding-block:5px 2px}
  .ww-trip-overview .ww-trip-start-actions :is(a,button){flex:0 1 auto;white-space:normal}
 }
+
+.ww-trip-overview #trip-starter .ww-starter-optional > summary {
+ cursor:pointer; min-height:44px; align-content:center; font-weight:650;
+}
+.ww-trip-overview #trip-starter .ww-starter-optional-fields {
+ display:grid; gap:.6rem; padding:.4rem 0 .75rem;
+}
+.ww-trip-overview #trip-starter .ww-starter-duration-switch {justify-self:start;}

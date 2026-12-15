@@ -149,6 +149,7 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('link',{name:'Trips',exact:true}).click();
  await p.getByRole('link',{name:'Make a trip',exact:true}).click();
  const form=p.getByRole('form',{name:'Create a starter itinerary',exact:true});
+ await form.getByText('Optional trip details',{exact:true}).click();
  await form.getByLabel('Departure city (optional)',{exact:true}).fill('ho chi minh city, vietnam');
  await form.getByLabel('Destination',{exact:true}).fill('tokyo');
  assert.equal(await form.getByLabel('Plan currency',{exact:true}).count(),0);
@@ -158,7 +159,7 @@ test('first-time and returning planners can move between journeys without replac
  const firstUrl=p.url();
  await p.getByText('From: Ho Chi Minh City, Vietnam',{exact:true}).waitFor();
  const savedNotice=p.getByRole('status').filter({hasText:'Trip saved'});
- await savedNotice.getByText(/Find it any time in My Trip → Trips.*Choose a day and use Add stop/).waitFor();
+ await savedNotice.getByText('Trip saved',{exact:true}).waitFor();
  const backToTrips=p.getByRole('link',{name:'Go to My Trip',exact:true});
  assert.equal(await backToTrips.getAttribute('href'),'/trip#trip-plans');
  await p.emulateMedia({reducedMotion:'reduce'});
@@ -208,7 +209,8 @@ test('Guided trip review works without a model, permits a free trip and saves on
  await p.goto(base+'/trip#trip-starter');
  const form=p.getByRole('form',{name:'Create a starter itinerary'});
  await form.getByLabel('Destination',{exact:true}).fill('Melbourne, Australia');
- await form.getByRole('button',{name:'3 days',exact:true}).click();
+ await form.getByLabel('Days',{exact:true}).fill('3');
+ await form.getByText('Optional trip details',{exact:true}).click();
  await form.getByRole('combobox',{name:'Budget choice'}).selectOption('free');
  assert.equal(await form.getByLabel('Budget currency').count(),0);
  await form.getByRole('button',{name:'Review trip',exact:true}).click();

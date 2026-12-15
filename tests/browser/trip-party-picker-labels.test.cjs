@@ -10,6 +10,7 @@ for(const width of [390,1280]){
   await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
   await page.goto(base+'/trip#trip-starter');
   const form=page.getByRole('form',{name:'Create a starter itinerary'});
+  await form.getByText('Optional trip details',{exact:true}).click();
   const select=form.getByRole('combobox',{name:'Travelers (optional)'});
   await select.waitFor();
   assert.deepEqual(await select.getByRole('option').allTextContents(),['1','2','3','4','5','6']);

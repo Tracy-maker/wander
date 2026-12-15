@@ -170,9 +170,6 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    {dayOptions.length>0&&<option value="auto">Suggest a day</option>}
    {dayOptions.map(day=><option key={day} value={day}>Day {day}</option>)}</>;
  }
- function chooseDays(n:number){
-  setCustom(false);setDays(String(n));setReview(null);setError('');
- }
  function chooseCustom(){
   if(!custom){
    setEndDate(validDate(startDate)?tripDate(startDate,Math.max(0,Math.min(MAX_TRIP_DAYS,Math.floor(Number(days))||1)-1)):'');
@@ -299,14 +296,9 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  const perPerson=review?perPersonBudget(review.plan):null;
  return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" hidden={!isOpen} className="ww-panel ww-trip-panel">
   <h3 id="trip-starter-title" ref={title} tabIndex={-1}>{scopedSeed?'Plan your trip to '+scopedSeed.destination:'Trip details'}</h3>
-  <p>{scopedSeed?'Pick your dates. Nothing is saved until you review and confirm.':scopedFavorites?'Choose which saved places to include. Pick a day yourself or choose Suggest a day, then review before saving.':'Pick a destination and dates, then review a plan in My Trip. No chat needed.'}</p>
-  {scopedFavorites&&<p className="ww-small">For saved events, open the itinerary after saving and add the event to a date it’s listed for.</p>}
+  {scopedFavorites&&<p className="ww-small">Choose which saved places to include before reviewing.</p>}
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
-   <label htmlFor="starter-departure-city">Departure city (optional)</label><CitySearchInput id="starter-departure-city" onCityPick={item=>{cancelDeparture();setDepartureCity(citySuggestionLabel(item));setReview(null);setError('');}} name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne, Australia"/>
-   <button type="button" className="ww-secondary" onClick={locateDeparture}>Use my current city</button>
-   {departureStatus&&<p role="status" className="ww-small">{departureStatus}</p>}
    <label htmlFor="starter-destination">Destination</label><CitySearchInput id="starter-destination" onCityPick={item=>{clearDiscovery();setDestination(citySuggestionLabel(item));setSeedDay('');setChosenDays({});setChosenCode('');setReview(null);setError('');}} name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{clearDiscovery();setDestination(event.target.value);setSeedDay('');setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo, Japan"/>
-   <p className="ww-small">Use a city and country for each location.</p>
    <label>Start date <input name="start-date" type="date" required value={startDate} onChange={event=>{const value=event.target.value;setStartDate(value);if(custom&&endDate<value)setEndDate('');}}/></label>
    {shared.cities.length>0&&!revised&&<TripTransferDates key={transferKey} lastDate={shared.lastDeparture} onChoose={dates=>{
     if(custom&&pickedDays&&validDate(tripDate(dates.arrival,pickedDays-1)))setEndDate(tripDate(dates.arrival,pickedDays-1));
@@ -328,16 +320,12 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
      </select></label>
     </>}
    </fieldset>}
-   {!shared.cities.length&&!revised&&<OptionalTripArrival choice={optionalArrival} onChange={setOptionalArrival}/>}
-   <div className="ww-trip-actions" aria-label="Quick duration choices">
-    {[1,2,3,4,5,6,7].map(n=><button key={n} type="button" className="ww-secondary" aria-pressed={!custom&&days===String(n)} onClick={()=>chooseDays(n)}>{n===1?'1 day':n+' days'}</button>)}
-    <button type="button" className="ww-secondary" aria-pressed={custom} onClick={chooseCustom}>Custom dates</button>
-   </div>
    {custom?<><label>End date <input name="end-date" type="date" required value={endDate} min={validDate(startDate)?startDate:undefined}
     max={validDate(startDate)&&validDate(tripDate(startDate,MAX_TRIP_DAYS-1))?tripDate(startDate,MAX_TRIP_DAYS-1):undefined}
     onChange={event=>setEndDate(event.target.value)}/></label>
     <p className="ww-small">{pickedDays>0&&pickedDays<=MAX_TRIP_DAYS?pickedDays+(pickedDays===1?' day':' days')+' · ':''}Up to {MAX_TRIP_DAYS} days, including the start and end dates.</p></>:
    <label>Days <input name="duration" type="number" min={1} max={MAX_TRIP_DAYS} step={1} value={days} onChange={event=>setDays(event.target.value)} required/></label>}
+   <button type="button" className="ww-secondary ww-starter-duration-switch" onClick={()=>{if(custom){if(pickedDays>0&&pickedDays<=MAX_TRIP_DAYS)setDays(String(pickedDays));setCustom(false);setReview(null);setError('');}else chooseCustom();}}>{custom?'Use number of days':'Custom dates'}</button>
    {scopedSeed&&<fieldset>
     <legend>{scopedSeed.item.kind==='event'?'Event you chose':'Place you chose'}</legend>
     <label>{scopedSeed.item.name}<select aria-label={'Day for '+scopedSeed.item.name} aria-invalid={seedDayInvalid||undefined} aria-describedby={seedDayInvalid?'ww-starter-seed-day-message':undefined} value={activeSeedDay??(seedDay?'unavailable':'')} onChange={event=>setSeedDay(event.target.value)}>
@@ -347,6 +335,15 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
     {seedDayInvalid&&<p id="ww-starter-seed-day-message" className="ww-small" role="status">Your previous day is no longer available. Choose another day, or select Don’t add.</p>}
     {scopedSeed.item.kind==='event'&&<p className="ww-small">Listed dates: {eventDatesLabel(scopedSeed.item)}. Adding this event does not buy a ticket.</p>}
    </fieldset>}
+   {error&&<p id="starter-error" role="alert">{error}</p>}
+   <div className="ww-trip-actions ww-starter-form-actions"><button type="submit">Review trip</button><Link className="ww-secondary" to={origin} replace={Boolean(seed)} state={seed?{resumeExploreCity:{label:seed.destination,lat:seed.location.lat,lng:seed.location.lng}}:undefined} onClick={onCancel}>Cancel</Link></div>
+   <details className="ww-starter-optional" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
+    <summary>Optional trip details</summary>
+    <div className="ww-starter-optional-fields">
+   <label htmlFor="starter-departure-city">Departure city (optional)</label><CitySearchInput id="starter-departure-city" onCityPick={item=>{cancelDeparture();setDepartureCity(citySuggestionLabel(item));setReview(null);setError('');}} name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne, Australia"/>
+   <button type="button" className="ww-secondary" onClick={locateDeparture}>Use my current city</button>
+   {departureStatus&&<p role="status" className="ww-small">{departureStatus}</p>}
+   {!shared.cities.length&&!revised&&<OptionalTripArrival choice={optionalArrival} onChange={setOptionalArrival}/>}
    <TripPartyPicker count={travelerCount} onChange={setTravelerCount}/>
    <label>Budget <select aria-label="Budget choice" value={budgetChoice} onChange={event=>setBudgetChoice(event.target.value as BudgetChoice)}>
     <option value="later">Decide later</option><option value="free">Free / no spending planned</option><option value="amount">Set an amount</option>
@@ -356,6 +353,11 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
     <label>{travelerCount>1?'Planned group amount':'Planned amount'} <input name="planned-budget" type="number" min={10**(-currencyDecimals(code))} step={10**(-currencyDecimals(code))} inputMode="decimal" required/></label>
    </>}
    <label>Where you’re staying (optional) <input name="accommodation" maxLength={200} placeholder="Add a hotel or area, or decide later"/></label>
+    </div>
+   </details>
+   <details className="ww-starter-optional" open={Boolean(scopedFavorites)||undefined}>
+    <summary>Add places or draft with Pip</summary>
+    <div className="ww-starter-optional-fields">
    {favoritePlaces.length>0&&<fieldset><legend>Add places from Favorites (optional)</legend>
     {favoritePlaces.map(place=><label key={place.id}>{place.name}<select aria-label={'Day for '+place.name} aria-invalid={invalidPlaceDay(place.id)||undefined} value={chosenDays[place.id]||''} onChange={event=>setChosenDays(old=>({...old,[place.id]:event.target.value}))}>
      {placeDayOptions(place.id)}
@@ -380,16 +382,17 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
      </div>)}
     </>:<p role="status">No nearby place listings with a map pin were found. You can still plan open days.</p>)}
    </fieldset>}
-   {error&&<p id="starter-error" role="alert">{error}</p>}
    {!city&&<p id="ww-starter-pip-help" className="ww-small">Find nearby places and confirm a city to draft with Pip. You can review and save a manual trip without this step.</p>}
-   <div className="ww-trip-actions ww-starter-form-actions"><button type="submit">Review trip</button><button type="submit" className="ww-secondary" data-pip="true" disabled={!city} aria-describedby={!city?'ww-starter-pip-help':undefined}>Draft with Pip</button><Link className="ww-secondary" to={origin} replace={Boolean(seed)} state={seed?{resumeExploreCity:{label:seed.destination,lat:seed.location.lat,lng:seed.location.lng}}:undefined} onClick={onCancel}>Cancel</Link></div>
+   <button type="submit" className="ww-secondary" data-pip="true" disabled={!city} aria-describedby={!city?'ww-starter-pip-help':undefined}>Draft with Pip</button>
+    </div>
+   </details>
   </form>
   {review&&<section className="ww-panel ww-trip-panel" aria-labelledby="starter-review">
    <h3 id="starter-review" tabIndex={-1} ref={reviewTitle}>Review your trip</h3>
    <p>{review.plan.destination} · {review.plan.days.length} {review.plan.days.length===1?'day':'days'}</p>
    {review.plan.departureCity&&<p>From: {review.plan.departureCity}</p>}
-   {review.plan.travelerCount&&<p>{tripTravelerCount(review.plan.travelerCount)} travelers</p>}
-   <p>{perPerson?'Group budget':'Budget'}: {review.budgetChoice==='free'?'Free / no spending planned':review.budgetChoice==='later'?'Decide later':review.plan.currency+' '+review.plan.budget}</p>
+   {tripTravelerCount(review.plan.travelerCount)>1&&<p>{tripTravelerCount(review.plan.travelerCount)} travelers</p>}
+   {review.budgetChoice!=='later'&&<p>{perPerson?'Group budget':'Budget'}: {review.budgetChoice==='free'?'Free / no spending planned':review.plan.currency+' '+review.plan.budget}</p>}
    {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}
    {Object.values(chosenDays).includes('auto')&&<p className="ww-small">Suggested days use only the places you picked, grouped by map distance. You can change a day above before saving.</p>}
    <p>{review.plan.startDate}{review.plan.days.length>1?' to '+tripDate(review.plan.startDate,review.plan.days.length-1):''}</p>

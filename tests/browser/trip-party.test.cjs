@@ -17,12 +17,14 @@ for(const width of [390,1280]){
    await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
    await page.goto(base+'/trip#trip-starter');
    const form=page.getByRole('form',{name:'Create a starter itinerary'});
+   await form.getByText('Optional trip details',{exact:true}).click();
    const travelers=form.getByRole('combobox',{name:'Travelers (optional)'});
    assert.equal(await travelers.inputValue(),'1');
    assert.deepEqual(await travelers.locator('option').evaluateAll(o=>o.map(opt=>opt.value)),['1','2','3','4','5','6']);
    await form.getByLabel('Destination',{exact:true}).fill('Dalian');
    await form.getByLabel('Start date',{exact:true}).fill('2027-05-29');
    await travelers.selectOption('3');
+   await form.getByText('Optional trip details',{exact:true}).click();
    await form.getByRole('combobox',{name:'Budget choice'}).selectOption('amount');
    await form.getByLabel('Planned group amount').fill('1000');
    await form.getByRole('button',{name:'Review trip'}).click();

@@ -146,7 +146,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const [newPipOpen,setNewPipOpen]=useState(false);
  const newPipDialog=useRef<HTMLDialogElement>(null);
  const [unfavorite,setUnfavorite]=useState(false);
- const actionHead=useRef<HTMLHeadingElement>(null),favoriteFocus=useRef<HTMLLIElement>(null),dayStopEditor=useRef<HTMLDivElement>(null);
+ const actionHead=useRef<HTMLHeadingElement>(null),favoriteFocus=useRef<HTMLLIElement>(null);
  const editorTrigger=useRef<HTMLElement|null>(null);
  const handoffFavorite=typeof location.state?.favoriteId==='string'?location.state.favoriteId:'';
  useEffect(()=>{
@@ -404,7 +404,7 @@ function ItineraryWorkspace({id}: {id: string}){
   <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link></nav>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
-   <div role="status"><strong>Trip saved</strong><p>Find it any time in My Trip → Trips. Choose a day and use Add stop whenever you find somewhere else you’d like to go.</p></div>
+   <div role="status"><strong>Trip saved</strong></div>
    <Link to="/trip#trip-plans">Go to My Trip</Link>
   </div>}
   <header className="ww-heading ww-trip-detail-head"><div>
@@ -413,7 +413,7 @@ function ItineraryWorkspace({id}: {id: string}){
    {plan.departureCity&&<p><strong>From:</strong> {tripCityLabel(plan.departureCity)||plan.departureCity}</p>}
    {plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time+' local time':''}</p>}
    {!preview&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}</p>}
-   {preview&&<p>Sample only. Changes are not saved.</p>}
+   {preview&&<p>Sample data only. Edits are not saved. Times and costs are examples.</p>}
    {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
   </div>
   </header>
@@ -493,7 +493,7 @@ function ItineraryWorkspace({id}: {id: string}){
      <button type="button" className="ww-secondary" onClick={cancelEditor}>Cancel</button>
     </div>
    </div>}
-   <div className="ww-trip-manual-focus" tabIndex={-1} ref={dayStopEditor} role="group" aria-label="Edit or reorder day stops">
+   <div className="ww-trip-manual-focus" role="group" aria-label="Edit or reorder day stops">
    <ItineraryDayMap routeDate={date} key={active.id} initialView={location.state?.openDiscoveryMapDate===date?'map':'list'} items={active.items} city={mapCity} destinationName={plan.destination}
     lockedStopIds={new Set(lifecycle.life?.visits.map(v=>v.id))}
     onApplyOrder={archived||preview||lifecycle.life?.stage==='traveling'?undefined:(ids)=>{
@@ -564,17 +564,6 @@ function ItineraryWorkspace({id}: {id: string}){
     soon onView={()=>{selectDay(tomorrowIndex);requestAnimationFrame(()=>actionHead.current?.focus());}}/>}
 
    <TripTimeConflicts items={active.items}/>
-   {!preview&&!archived&&<div className="ww-trip-manual-edit">
-    <button type="button" className="ww-secondary" onClick={event=>{
-     if(!active.items.length){showEditor({kind:'add'},event.currentTarget);return;}
-     dayStopEditor.current?.focus();
-     dayStopEditor.current?.scrollIntoView({block:'start'});
-    }}>Edit this day myself</button>
-    <span className="ww-small">Use Reorder stops to move a stop up or down. Pip is optional.</span>
-   </div>}
-
-
-
     {!archived&&<div className="ww-trip-actions">
      <button type="button" className="ww-secondary" onClick={addDay} disabled={plan.days.length>=MAX_TRIP_DAYS}><FiPlus aria-hidden="true"/> Add day</button>
      <details className="ww-trip-overflow ww-trip-day-actions">

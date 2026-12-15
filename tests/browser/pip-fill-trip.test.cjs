@@ -69,6 +69,7 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   const form=page.getByRole('form',{name:'Create a starter itinerary'});
   await form.getByLabel('Destination',{exact:true}).fill('Dalian');
   await form.getByLabel('Start date').fill(start);
+  await form.getByText('Optional trip details',{exact:true}).click();
   await form.getByRole('combobox',{name:'Budget choice'}).selectOption('free');
   await form.getByRole('button',{name:'Review trip',exact:true}).click();
   const review=page.getByRole('region',{name:'Review your trip'});
@@ -139,12 +140,14 @@ test('desktop: draft ten days in Make a trip before saving, with optional budget
  await page.route('**/api/city-guide?*',route=>route.fulfill({json:{city:{name:'Melbourne',zone:'Australia/Melbourne',country:'AU',lat:-37.81,lng:144.96}}}));
  await page.goto(base+'/trip#trip-starter');
  const form=page.getByRole('form',{name:'Create a starter itinerary'});
+ await form.getByText('Optional trip details',{exact:true}).click();
  await form.getByRole('button',{name:'Use my current city'}).click();
  await form.getByText('Departure city set. You can change it.').waitFor();
  await form.getByLabel('Destination',{exact:true}).fill('大连');
  await form.getByLabel('Start date').fill(start);
  await form.getByLabel('Days',{exact:true}).fill('10');
  await form.getByLabel(/Where you’re staying/).fill('My own stay');
+ await form.getByText('Add places or draft with Pip',{exact:true}).click();
  await form.getByRole('button',{name:'Draft with Pip'}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByRole('radio',{name:'Full day'}).check();

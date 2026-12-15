@@ -47,7 +47,11 @@ for(const width of [320,390,1280]){
    await page.getByRole('button',{name:'Show a route',exact:true}).waitFor();
    await page.getByRole('button',{name:'List',exact:true}).click();
   }
-  await add.click();await page.getByLabel('Stop name',{exact:true}).fill('Temporary place');
+  await add.click();
+  assert.equal(await page.getByLabel('Time (optional)',{exact:true}).isVisible(),false);
+  await page.getByText('Add time or details (optional)',{exact:true}).click();
+  assert.equal(await page.getByLabel('Time (optional)',{exact:true}).isVisible(),true);
+  await page.getByLabel('Stop name',{exact:true}).fill('Temporary place');
   await page.getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal(await page.getByRole('heading',{name:'Temporary place',exact:true}).count(),0);
   await page.getByRole('button',{name:'Reorder stops',exact:true}).click();
