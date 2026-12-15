@@ -31,6 +31,8 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   });
   const greeting=page.locator('#synthetic-route-greeting');
   assert.equal(await greeting.isVisible(),true);
+  await page.getByText('Numbered pins show your stop order.',{exact:false}).waitFor();
+  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0,'default map must not draw straight stop connectors');
   await page.getByRole('button',{name:'Check travel between stops'}).click();
   assert.equal(await greeting.isVisible(),false);
 
@@ -69,5 +71,34 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.equal(await page.getByRole('group',{name:'Travel mode',exact:true}).count(),0);
   if(!mobile)await page.getByRole('list',{name:'Stops for this day'}).waitFor();
   await page.close();
+ }
+});
+
+test('suggest a faster stop order without moving a fixed stop or writing without approval',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
+ for(const viewport of [{width:1260,height:900},{width:390,height:844}]){
+  const page=await browser.newPage({viewport});t.after(()=>page.close());
+  await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+  await page.route('**/api/route-estimate',r=>{
+   const {origin,destination,mode}=r.request().postDataJSON();
+   assert.equal(mode,'walk');
+   const length=Math.abs(origin[0]-destination[0]);
+   return r.fulfill({json:{status:'ok',routes:[{totalSeconds:Math.round(120+length*60000),legs:[{geometrySource:'street_network',legGeometry:{points:'fixture'}}]}]}});
+  });
+  await page.addInitScript(()=>{
+   const key='wander.pip.itineraries.v1';if(localStorage.getItem(key))return;
+   const items=[['Start',35.65,'08:45'],['Far',35.69,'Morning'],['Near',35.66,'Morning'],['Fixed time',35.70,'12:00']].map(([name,latitude,time],i)=>({id:'r'+i,title:name,time,estimate:null,place:{id:'r'+i,name,latitude,longitude:139.68}}));
+   localStorage.setItem(key,JSON.stringify([{id:'route-order-check',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
+  });
+  const getOrder=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(x=>[x.id,x.time]));
+  await page.goto(base+'/trip/pip/route-order-check');
+  if(viewport.width<700)await page.getByRole('button',{name:'Map',exact:true}).click();
+  await page.getByRole('button',{name:'Check travel between stops'}).click();
+  await page.getByRole('button',{name:'Walk',exact:true}).click();
+  await page.getByRole('button',{name:'Suggest stop order'}).click();
+  await page.getByText(/Suggested order.*min less travel/).waitFor();
+  assert.deepEqual(await getOrder(),[['r0','08:45'],['r1','Morning'],['r2','Morning'],['r3','12:00']]);
+  await page.getByRole('button',{name:'Apply suggested order'}).click();
+  assert.deepEqual(await getOrder(),[['r0','08:45'],['r2','Morning'],['r1','Morning'],['r3','12:00']]);
  }
 });

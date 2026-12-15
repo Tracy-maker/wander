@@ -59,6 +59,18 @@ def date_is_published(day,windows):
     # Calendar records alone do not authorize displaying such a time.
     return all((not start or start<=key) and (not end or key<=end) for start,end in windows)
 
+def recommendation_key(route, mode):
+    # Compare the candidates actually found on the walkable street network.
+    # Transit includes waiting and transfers; driving uses estimated journey time.
+    seconds = route['totalSeconds']
+    if mode != 'walk':
+        return (seconds,)
+    distances = [leg.get('distance') for leg in route['legs']]
+    metres = sum(distances) if distances and all(
+        isinstance(value, (int, float)) and 0 <= value < float('inf') for value in distances
+    ) else float('inf')
+    return (metres, seconds)
+
 def plan(start, end, departure, mode='transit'):
     if departure.tzinfo is None or departure.utcoffset() is None:
         raise ValueError('Departure needs an explicit timezone')
@@ -100,7 +112,7 @@ def plan(start, end, departure, mode='transit'):
         routes.append({'leaveAt':i['start'],'arriveAt':i['end'],'totalSeconds':int(elapsed),
                        'waitBeforeDepartureSeconds':int((start_at-departure).total_seconds()),
                        'transferCount':i['numberOfTransfers'], 'legs':legs})
-    routes.sort(key=lambda r:r['totalSeconds'])
+    routes.sort(key=lambda r: recommendation_key(r, mode))
     return {'status':'ok' if routes else 'no_verified_route','scheduleBased':mode=='transit',
             'realtime':False,'routes':routes,'routingErrors':[e['code'] for e in p['routingErrors']]}
 if __name__=='__main__':

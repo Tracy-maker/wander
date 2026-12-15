@@ -3,7 +3,8 @@ import type {LatLngTuple} from 'leaflet';
 import './trip-route-check.css';
 
 export type RoutePath={mode:string;points:LatLngTuple[]};
-type Stop={index:number;point:LatLngTuple;title:string;time?:string};
+import {compareStopOrder,orderCandidate,type OrderStop} from '../../utils/routeOrder';
+type Stop=OrderStop;
 type Mode='walk'|'car'|'transit';
 type Leg={mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
 type Estimate={totalSeconds:number;arriveAt:string;legs:Leg[]};
@@ -50,21 +51,24 @@ function decode(line:string):LatLngTuple[]{
 function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);return m?Number(m[1])*60+Number(m[2]):null;}
 function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
 
-export default function TripRouteCheck({stops,date,city,onPath}:{stops:Stop[];date:string;city:string;onPath:(index:number|null,paths:RoutePath[])=>void}){
+export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{stops:Stop[];date:string;city:string;onApplyOrder?: (ids:string[])=>void;onPath:(index:number|null,paths:RoutePath[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState('09:00');
  const [loading,setLoading]=useState(false),[checked,setChecked]=useState(false);
  const [estimate,setEstimate]=useState<Estimate|null>(null),[warning,setWarning]=useState<Warning|null>(null),[missingShape,setMissingShape]=useState(false);
+ const [order,setOrder]=useState<{ids:string[];names:string[];minutes:number}|null>(null);
+ const [orderNote,setOrderNote]=useState(''),[orderBusy,setOrderBusy]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null), pending=useRef<AbortController|null>(null);
  const trigger=useRef<HTMLButtonElement>(null),details=useRef<HTMLButtonElement>(null);
  const candidates=stops.slice(1).flatMap((to,i)=>to.index===stops[i].index+1?[{from:stops[i],to}]:[]);
  const pair=candidates[pick]??candidates[0];
+ const proposed=onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
  useEffect(()=>()=>pending.current?.abort(),[]);
  useEffect(()=>{
   if(warning&&!dialog.current?.open)dialog.current?.showModal();
  },[warning]);
 
- const reset=()=>{pending.current?.abort();pending.current=null;setLoading(false);setChecked(false);setEstimate(null);setMissingShape(false);onPath(null,[]);};
+ const reset=()=>{pending.current?.abort();pending.current=null;setLoading(false);setChecked(false);setOrder(null);setOrderNote('');setOrderBusy(false);setEstimate(null);setMissingShape(false);onPath(null,[]);};
  if(!pair)return null;
  const confirm=cityCheck(city,pair);
  const outside=routeLink(pair.from,pair.to,mode);
@@ -96,7 +100,7 @@ export default function TripRouteCheck({stops,date,city,onPath}:{stops:Stop[];da
    });
    const incomplete=paths.length!==route.legs.length;
    setMissingShape(incomplete);setEstimate(route);
-   // A routed segment replaces its dotted stop-order line; unverified track geometry is never drawn.
+   // Draw only the route segments backed by confirmed geometry.
    if(paths.length)onPath(from.index,paths);
    if(mode==='transit'&&(data.coverage!=='complete'||incomplete))setWarning('partial');
   }catch{
@@ -105,6 +109,27 @@ export default function TripRouteCheck({stops,date,city,onPath}:{stops:Stop[];da
    window.clearTimeout(timer);
    if(pending.current===c){setChecked(true);setLoading(false);pending.current=null;}
   }
+ }
+
+ async function checkOrder(candidate:Stop[]){
+  reset();
+  const c=new AbortController();pending.current=c;setOrderBusy(true);
+  const timer=window.setTimeout(()=>c.abort('timeout'),50000);
+  try{
+   const checkedOrder=await compareStopOrder(stops,candidate,async(from,to)=>{
+    const response=await fetch('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({origin:from.point,destination:to.point,date,time,mode}),signal:c.signal});
+    if(!response.ok)return null;
+    const payload=await response.json(),item:Estimate|undefined=payload.routes?.[0];
+    return payload.status==='ok'&&item?.legs?.length&&item.legs.every(l=>l.geometrySource==='street_network'&&l.legGeometry?.points)
+     ?item.totalSeconds:null;
+   });
+   if(pending.current!==c)return;
+   if(checkedOrder.status==='improvement')setOrder({ids:candidate.map(s=>s.id),names:candidate.map(s=>s.title),
+    minutes:Math.floor((checkedOrder.original-checkedOrder.suggested)/60)});
+   else setOrderNote(checkedOrder.status==='no_improvement'?'This alternative did not save travel time. Your order stays as it is.':'Could not verify every leg. Your order stays as it is.');
+  }catch{if(pending.current===c)setOrderNote('Could not verify every leg. Your order stays as it is.');}
+  finally{window.clearTimeout(timer);if(pending.current===c){setOrderBusy(false);pending.current=null;}}
  }
 
  return <section className="ww-trip-route-check" aria-label="Travel estimate">
@@ -126,9 +151,18 @@ export default function TripRouteCheck({stops,date,city,onPath}:{stops:Stop[];da
     </div>
     <div className="ww-route-submit-row">
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
-     <button type="submit" ref={details} className="ww-route-primary" disabled={loading}>Check route</button>
+     <button type="submit" ref={details} className="ww-route-primary" disabled={loading||orderBusy}>Check route</button>
     </div>
    </form>
+   {proposed&&<button type="button" className="ww-secondary" disabled={orderBusy||loading} onClick={()=>void checkOrder(proposed)}>Suggest stop order</button>}
+   {orderBusy&&<p role="status">Comparing travel time…</p>}
+   {orderNote&&<p role="status">{orderNote}</p>}
+   {order&&<div className="ww-route-estimate-card">
+    <strong>Suggested order · about {order.minutes} min less travel</strong>
+    <ol>{order.names.map((name,i)=><li key={order.ids[i]}>{name}</li>)}</ol>
+    <p>Travel time only. Check opening hours and time at each stop before applying.</p>
+    <button type="button" className="ww-secondary" onClick={()=>{onApplyOrder?.(order.ids);reset();}}>Apply suggested order</button>
+   </div>}
    {!checked&&!loading&&<p className="ww-route-caption">Planning estimates only. Routes and conditions can change.</p>}
    <div aria-live="polite">
     {loading&&<p className="ww-route-caption">Checking route… This can take a moment.</p>}
