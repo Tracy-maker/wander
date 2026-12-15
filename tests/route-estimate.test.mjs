@@ -24,3 +24,14 @@ test('router proxy sends only coordinates, local departure and mode',async()=>{
  assert.equal(result.status,'no_verified_route');
  assert.deepEqual(result.routes,[]);
 });
+
+test('Melbourne uses its own host and parks unknown regions on verification fallback',async()=>{
+ const body={...sample,origin:[-37.80708,144.95681],destination:[-37.92632,144.98640],mode:'transit'};
+ const local={...config,ROUTE_ESTIMATE_MELBOURNE_URL:'https://melbourne-router.example.org'};
+ const result=await resolveRoute(body,'mel-test',local,async(url,init)=>{
+  assert.equal(url.origin,'https://melbourne-router.example.org');
+  assert.deepEqual(JSON.parse(init.body),body);
+  return Response.json({status:'ok',routes:[]});
+ });
+ assert.equal(result.region,'melbourne');
+});

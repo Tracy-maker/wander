@@ -1,0 +1,88 @@
+"""Loopback-only WanderWhiz transit pilot client (no production writes)."""
+import csv, io, json, os, sys, zipfile
+from functools import lru_cache
+from pathlib import Path
+from datetime import datetime
+from urllib.request import Request, build_opener, ProxyHandler
+from zoneinfo import ZoneInfo
+
+OPENER = build_opener(ProxyHandler({}))
+PROFILE = os.environ.get('WANDER_ROUTE_REGION', 'tokyo')
+REGIONS = {'tokyo': ('Asia/Tokyo', (35.55,35.79,139.57,139.85)), 'melbourne': ('Australia/Melbourne', (-38.00,-37.72,144.82,145.11))}
+timezone, bounds = REGIONS[PROFILE]
+LOCAL = ZoneInfo(timezone)
+min_lat,max_lat,min_lon,max_lon=bounds
+QUERY = """query Pilot($from:InputCoordinates!,$to:InputCoordinates!,$date:String!,$time:String!,$modes:[TransportMode!]) {
+  plan(from:$from,to:$to,date:$date,time:$time,transportModes:$modes,numItineraries:5,ignoreRealtimeUpdates:true) {
+    routingErrors { code }
+    itineraries { start end numberOfTransfers walkDistance
+      legs { mode start { scheduledTime } end { scheduledTime } distance
+        from { name lat lon } to { name lat lon }
+        route { shortName longName } trip { gtfsId } legGeometry { points }
+      }
+    }
+  }
+}"""
+@lru_cache(maxsize=1)
+def verified_transit_geometry():
+    data=Path(__file__).parent/'data'
+    inputs={'BUS': data/'toei-bus-gtfs.zip'} if PROFILE=='tokyo' else {
+        'BUS':data/'bus-gtfs.zip','TRAM':data/'tram-gtfs.zip','RAIL':data/'train-gtfs.zip'}
+    supported=set()
+    for mode,path in inputs.items():
+        if not path.exists(): continue
+        with zipfile.ZipFile(path) as bundle:
+            if 'shapes.txt' not in bundle.namelist(): continue
+            with bundle.open('shapes.txt') as f:
+                shape_ids={r['shape_id'] for r in csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig'))}
+            with bundle.open('trips.txt') as f:
+                supported.update((mode,r['trip_id']) for r in csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig'))
+                                 if r.get('shape_id') in shape_ids)
+    return frozenset(supported)
+
+
+def plan(start, end, departure, mode='transit'):
+    if departure.tzinfo is None or departure.utcoffset() is None:
+        raise ValueError('Departure needs an explicit timezone')
+    departure = departure.astimezone(LOCAL)
+    if mode not in ('transit','walk','car'):
+        raise ValueError('Unsupported transport mode')
+    for lat, lon in (start, end):
+        if not (min_lat <= lat <= max_lat and min_lon <= lon <= max_lon):
+            return {'status':'not_covered','reason':PROFILE+' pilot only','routes':[]}
+    variables={'from':dict(zip(('lat','lon'),start)), 'to':dict(zip(('lat','lon'),end)),
+               'date':departure.strftime('%Y-%m-%d'),'time':departure.strftime('%H:%M:%S'),
+               'modes':[{'mode':m} for m in {'transit':['WALK','TRANSIT'],'walk':['WALK'],'car':['CAR']}[mode]]}
+    request=Request('http://127.0.0.1:18083/otp/gtfs/v1',data=json.dumps({'query':QUERY,'variables':variables}).encode(),
+                    headers={'Content-Type':'application/json'})
+    with OPENER.open(request,timeout=30) as res:
+        result=json.load(res)
+    if result.get('errors'):
+        raise RuntimeError(result['errors'])
+    p=result['data']['plan']
+    routes=[]
+    for i in p['itineraries']:
+        legs=i['legs']
+        modes={leg['mode'] for leg in legs}
+        if (mode=='transit' and not modes.intersection({'TRAM','SUBWAY','RAIL','BUS','FERRY','COACH'})) or (mode=='car' and 'CAR' not in modes):
+            continue
+        start_at,end_at=(datetime.fromisoformat(i[key]) for key in ('start','end'))
+        if start_at < departure:
+            continue
+        elapsed=(end_at-departure).total_seconds()
+        if elapsed<=0 or any(not (v.get('legGeometry') or {}).get('points') for v in legs):
+            continue
+        if PROFILE in REGIONS:
+            for leg in legs:
+                id_=(leg.get('trip') or {}).get('gtfsId','').partition(':')[2]
+                leg['geometrySource']='street_network' if leg['mode'] in ('WALK','CAR') else (
+                    'operator_shape' if (leg['mode'],id_) in verified_transit_geometry() else 'stop_sequence_only')
+        routes.append({'leaveAt':i['start'],'arriveAt':i['end'],'totalSeconds':int(elapsed),
+                       'waitBeforeDepartureSeconds':int((start_at-departure).total_seconds()),
+                       'transferCount':i['numberOfTransfers'], 'legs':legs})
+    routes.sort(key=lambda r:r['totalSeconds'])
+    return {'status':'ok' if routes else 'no_verified_route','scheduleBased':mode=='transit',
+            'realtime':False,'routes':routes,'routingErrors':[e['code'] for e in p['routingErrors']]}
+if __name__=='__main__':
+    mode, when, a, b=sys.argv[1:]
+    print(json.dumps(plan(tuple(map(float,a.split(','))),tuple(map(float,b.split(','))),datetime.fromisoformat(when),mode),ensure_ascii=False,indent=2))

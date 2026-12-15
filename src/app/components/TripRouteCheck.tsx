@@ -124,7 +124,7 @@ export default function TripRouteCheck({stops,date,city,onPath}:{stops:Stop[];da
      <p><strong>About {Math.max(1,Math.round(estimate.totalSeconds/60))} min</strong>{mode==='transit'?' · published timetable, not live':mode==='car'?' · excludes live traffic and taxi pickup':''}</p>
      {conflict&&<p><strong>This estimate arrives after the next planned stop.</strong></p>}
      {missingShape&&<p>Some sections aren’t drawn because their exact path couldn’t be verified.</p>}
-     {mode==='transit'&&<p className="ww-small">Timetable: <a href={officialJapan} target="_blank" rel="noopener noreferrer">Bureau of Transportation, Tokyo Metropolitan Government</a> / <a href="https://www.odpt.org/en/" target="_blank" rel="noopener noreferrer">Association for Open Data of Public Transportation</a>. Other operators may be missing.</p>}
+     {mode==='transit'&&<p className="ww-small">Timetable: {/\bMelbourne\b/i.test(city)?<a href={officialVictoria} target="_blank" rel="noopener noreferrer">Transport Victoria</a>:<><a href={officialJapan} target="_blank" rel="noopener noreferrer">Bureau of Transportation, Tokyo Metropolitan Government</a> / <a href="https://www.odpt.org/en/" target="_blank" rel="noopener noreferrer">Association for Open Data of Public Transportation</a></>}. Other operators may be missing.</p>}
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>
     </>}
     {checked&&!estimate&&<p>No verified route or travel time for this check.</p>}

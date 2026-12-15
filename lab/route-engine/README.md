@@ -30,3 +30,11 @@ OpenStreetMap street data © [OpenStreetMap contributors](https://www.openstreet
 The Dockerfile documents the inputs and regional extraction needed to
 reproduce the road graph. Transit geometry is only displayed for verified
 operator shapes; schedule-only rail legs remain text.
+
+The second profile under `melbourne/` is for the inner-Melbourne pilot and uses
+Transport Victoria's [GTFS Schedule](https://opendata.transport.vic.gov.au/dataset/gtfs-schedule),
+with scheduled days clipped to a rolling short window at build time. Configure
+its separate server-only `ROUTE_ESTIMATE_MELBOURNE_URL` and the same authorized
+routing bearer credential. The Vercel build must not expose incompatible
+regions as working. Existing users outside Tokyo and Melbourne don't see the
+pilot controls.

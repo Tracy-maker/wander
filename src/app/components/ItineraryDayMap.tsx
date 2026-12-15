@@ -92,11 +92,12 @@ function MapPanel({ stops, selected, onSelect, view, center, routeDate, cityName
   const key=JSON.stringify([routeDate,cityName,stops]);
   const onPath=useCallback((index:number|null,paths:RoutePath[])=>setRoute({key,index,paths}),[key]);
   const paths=route?.key===key?route.paths:[];
+  const routePilot=/(\bTokyo\b|東京|\bMelbourne\b)/i.test(cityName);
   const segments = stops.slice(1).flatMap((stop, n) => stops[n].index + 1 === stop.index && !(paths.length&&route?.index===stops[n].index)
     ? [[stops[n].point, stop.point]] : []);
   return <>
     {tileError && <p className="ww-small" role="status">The basemap could not load. Your stops are still listed.</p>}
-    {routeDate&&stops.length>1&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} onPath={onPath}/></Suspense>}
+    {routePilot&&routeDate&&stops.length>1&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} onPath={onPath}/></Suspense>}
     <MapContainer className="ww-itinerary-map" center={center} zoom={stops.length?14:12} scrollWheelZoom={false}>
       <DayViewport center={center} stops={stops} selectedPoint={stops.find(stop => stop.id === selected)?.point} view={view} />
       <TileLayer url={process.env.REACT_APP_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'}
