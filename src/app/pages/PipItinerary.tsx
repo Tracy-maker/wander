@@ -500,7 +500,7 @@ function ItineraryWorkspace({id}: {id: string}){
       <TripWeatherDialog key={active.id+':'+date+':'+mapCity.lat+':'+mapCity.lng}
        tripId={id} dayId={active.id} city={plan.destination} date={date} risk={weatherRisk}
        forecastDay={weather?reliableCityForecastDay(mapCity,date,weather.forecast,weather.seen)??undefined:undefined}
-       allowAuto={!archived&&!editor&&new URLSearchParams(location.search).get('review')!=='weather'}
+       allowAuto={!archived&&!editor&&location.state?.justSavedTrip!==id&&new URLSearchParams(location.search).get('review')!=='weather'}
        onClear={!archived&&!hasVisitedStops&&active.items.length?()=>changeDays((days,current)=>{
         const sameDay=days.find(day=>day.id===active.id);
         const life=readTripLifecycleForWrite(current.id);

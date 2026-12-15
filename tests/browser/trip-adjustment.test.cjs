@@ -44,16 +44,15 @@ for(const mobile of [false,true]) test('Osaka rain can prompt a reviewed replace
  assert.equal(await weatherPanel.getByRole('link',{name:'Back to this trip day',exact:true}).count(),1);
  await weatherPanel.getByText('80%',{exact:true}).waitFor();
  await weatherPanel.getByRole('link',{name:'Back to this trip day',exact:true}).click();
- await page.getByRole('dialog',{name:'Weather may affect this day'}).getByRole('button',{name:'Close weather forecast'}).click();
  await page.getByRole('button',{name:'Next day',exact:true}).click();
  await page.waitForURL(/date=2026-12-18/);
  await page.reload();
  await page.getByRole('heading',{name:'Day 2 · 2026-12-18',exact:true}).waitFor();
  const dayLinks=page.getByRole('region',{name:'Itinerary',exact:true});
  assert.match(await dayLinks.getByRole('link',{name:'Agenda for this day',exact:true}).getAttribute('href'),/date=2026-12-18/);
- await page.getByRole('dialog',{name:'Weather may affect this day'}).getByText(/2026-12-18/).waitFor({timeout:1500}).catch(async()=>{
-  await dayLinks.getByRole('button',{name:'Weather for this day',exact:true}).click();
- });
+ const weather=dayLinks.getByRole('button',{name:'Weather for this day',exact:true});
+ await weather.locator('.ww-trip-weather-dot').waitFor();
+ await weather.click();
  const modal=page.getByRole('dialog',{name:'Weather may affect this day'});
  await modal.getByText(/2026-12-18/).waitFor();
  await modal.getByRole('button',{name:'Close weather forecast'}).click();

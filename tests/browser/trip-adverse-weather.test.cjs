@@ -35,6 +35,10 @@ async function setup(t,source,weatherCode=[61,95,2]){
 test('manual itinerary warns for today and tomorrow; cancelling leave-open never changes stops',async t=>{
  const {page,initial,stored}=await setup(t,'manual');
  const notice=page.getByRole('dialog',{name:'Weather may affect this day'});
+ const weatherButton=page.getByRole('button',{name:'Weather for this day'});
+ await weatherButton.locator('.ww-trip-weather-dot').waitFor();
+ assert.equal(await notice.count(),0);
+ await weatherButton.click();
  await notice.getByText('Rain or showers forecast').waitFor();
  await notice.getByRole('button',{name:'Keep current plan'}).click();
  await notice.waitFor({state:'hidden'});
@@ -60,7 +64,8 @@ test('manual itinerary warns for today and tomorrow; cancelling leave-open never
 
 test('Pip preview offers only three meals in rain and no new stops on a storm day',async t=>{
  const {page,initial,stored}=await setup(t,'pip');
- await page.getByRole('dialog',{name:'Weather may affect this day'}).getByRole('button',{name:'Keep current plan'}).click();
+ await page.getByRole('button',{name:'Weather for this day'}).locator('.ww-trip-weather-dot').waitFor();
+ assert.equal(await page.getByRole('dialog',{name:'Weather may affect this day'}).count(),0);
  await page.getByRole('button',{name:'Draft with Pip',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByRole('button',{name:'Make a draft'}).click();
@@ -80,6 +85,9 @@ test('Pip preview offers only three meals in rain and no new stops on a storm da
 test('reschedule moves stops only after choosing a different day and confirming',async t=>{
  const {page,initial,stored}=await setup(t,'manual');
  const notice=page.getByRole('dialog',{name:'Weather may affect this day'});
+ const weatherButton=page.getByRole('button',{name:'Weather for this day'});
+ await weatherButton.locator('.ww-trip-weather-dot').waitFor();
+ await weatherButton.click();
  await notice.getByRole('button',{name:'Reschedule stops'}).click();
  const move=page.getByRole('form',{name:'Move all stops'});
  await move.getByLabel('Move to').selectOption({label:'Day 3 · 2026-12-16'});

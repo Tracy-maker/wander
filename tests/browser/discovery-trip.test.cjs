@@ -220,6 +220,10 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  await page.getByRole('combobox',{name:'Itinerary day',exact:true}).selectOption('tokyo-1');
  await page.getByRole('heading',{name:'Day 1 · 2026-12-17',exact:true}).waitFor();
  const warning=page.getByRole('dialog',{name:'Weather may affect this day',exact:true});
+ const weatherButton=page.getByRole('button',{name:'Weather for this day',exact:true});
+ await weatherButton.locator('.ww-trip-weather-dot').waitFor();
+ assert.equal(await warning.count(),0,'ordinary rain does not interrupt planning');
+ await weatherButton.click();
  await warning.getByText('Rain or showers forecast',{exact:true}).waitFor();
  assert.match(await warning.textContent(),/Tokyo, Japan · 2026-12-17/);
  assert.equal(await warning.getByText('80%',{exact:true}).count(),1);
@@ -232,7 +236,6 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  await warning.waitFor({state:'hidden'});
  assert.equal(page.url(),routeBefore);
  assert.deepEqual(await snapshot(),beforeClose);
- const weatherButton=page.getByRole('button',{name:'Weather for this day',exact:true});
  await weatherButton.click();
  await warning.getByText('80%',{exact:true}).waitFor();
  assert.equal(probes.weatherPlaces.length,priorWeatherCalls,'dialog reuses the saved itinerary forecast');

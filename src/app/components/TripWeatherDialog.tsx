@@ -17,7 +17,8 @@ export default function TripWeatherDialog({tripId,dayId,city,date,risk,forecastD
  const autoSeen=useRef(new Set<string>());
  const title=useId(),description=useId();
  // Weather refreshes do not reopen the same notice. A changed risk may merit a fresh notice.
- const hasRisk=Boolean(risk);
+ // Don’t interrupt routine planning for ordinary rain or fog. The Weather button still shows those forecasts.
+ const autoRisk=risk?.level==='severe'||risk?.label==='Snow';
  const key='wanderwhiz.trip-weather-viewed.v1:'+JSON.stringify([tripId,dayId,date,risk?.label]);
  function markSeen(){
   if(!risk)return;
@@ -26,13 +27,13 @@ export default function TripWeatherDialog({tripId,dayId,city,date,risk,forecastD
  }
  useEffect(()=>{
   const panel=dialog.current;
-  if(!hasRisk||!allowAuto||!panel||autoSeen.current.has(key))return;
+  if(!autoRisk||!allowAuto||!panel||autoSeen.current.has(key))return;
   try{if(sessionStorage.getItem(key)==='1')return;}catch{/* Storage is optional. */}
   if(document.querySelector('dialog[open]:not(.ww-trip-weather-dialog)'))return;
   if(!panel.open)panel.showModal();
   autoSeen.current.add(key);
   try{sessionStorage.setItem(key,'1');}catch{/* Storage is optional. */}
- },[allowAuto,key,hasRisk]);
+ },[allowAuto,key,autoRisk]);
  const close=()=>dialog.current?.close();
  const condition=describeWeather(forecastDay?.code);
  return <>
