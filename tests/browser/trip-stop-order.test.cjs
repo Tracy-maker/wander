@@ -25,15 +25,14 @@ async function seed(page){
  await schedule(page).getByRole('heading',{name:names[2],exact:true}).waitFor();
 }
 
-test('desktop handle drags stop 3 to position 1 and updates stable map markers and dotted order',async t=>{
+test('desktop handle drags stop 3 to position 1 and updates numbered pins without drawing straight routes',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:1280,height:980}});
  await seed(page);
  const marker=page.locator('.ww-itinerary-pin');
  const lines=page.locator('.leaflet-overlay-pane path');
  await marker.filter({hasText:'3'}).waitFor();
- assert.equal(await lines.count(),2);
- const before=await lines.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('d')));
+ assert.equal(await lines.count(),0,'the map must not imply a route before one is checked');
  const source=button(page,'Drag '+names[2]+' to reorder');
  // Bring both the source grip and destination row into view before the pointer goes down.
  await schedule(page).evaluate(list=>list.scrollIntoView({block:'center',behavior:'instant'}));
@@ -53,8 +52,7 @@ test('desktop handle drags stop 3 to position 1 and updates stable map markers a
  assert.match(await row(page,names[2]).innerText(),/Evening/);
  const [pin]=await marker.evaluateAll((elements,name)=>elements.filter(el=>el.title.endsWith(name)).map(el=>({name:el.title,number:el.textContent})),names[2]);
  assert.deepEqual(pin,{name:'1 · '+names[2],number:'1'});
- await page.waitForFunction(paths=>Array.from(document.querySelectorAll('.leaflet-overlay-pane path')).some((el,i)=>el.getAttribute('d')!==paths[i]),before);
- assert.equal(await lines.count(),2);
+ assert.equal(await lines.count(),0,'reordering must not draw a straight route');
  await page.reload();
  await schedule(page).getByRole('heading',{name:names[2]}).waitFor();
  assert.deepEqual(await order(page),laterOrder);
