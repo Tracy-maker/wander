@@ -617,7 +617,18 @@ function ItineraryWorkspace({id}: {id: string}){
     </div>
    </div>}
    <div className="ww-trip-manual-focus" tabIndex={-1} ref={dayStopEditor} role="group" aria-label="Edit or reorder day stops">
-   <ItineraryDayMap key={active.id} initialView={location.state?.openDiscoveryMapDate===date?'map':'list'} items={active.items} city={mapCity} onReorder={archived?undefined:(itemId,anchorId,side)=>{
+   <ItineraryDayMap routeDate={date} key={active.id} initialView={location.state?.openDiscoveryMapDate===date?'map':'list'} items={active.items} city={mapCity}
+    lockedStopIds={new Set(lifecycle.life?.visits.map(v=>v.id))}
+    onApplyOrder={archived||preview||lifecycle.life?.stage==='traveling'?undefined:(ids)=>{
+     const snapshot=JSON.stringify(active.items);
+     update(current=>({days:current.days.map(day=>{
+      if(day.id!==active.id)return day;
+      if(JSON.stringify(day.items)!==snapshot||ids.length!==day.items.length||new Set(ids).size!==ids.length)throw Error('This day changed. Compare routes again before applying.');
+      const byId=new Map(day.items.map(stop=>[stop.id,stop]));
+      return {...day,items:ids.map(id=>{const stop=byId.get(id);if(!stop)throw Error('This day changed.');return stop;})};
+     })}),'Suggested stop order applied.');
+    }}
+    onReorder={archived?undefined:(itemId,anchorId,side)=>{
     const next=update(old=>({days:reorderTripStop(old.days,active.id,itemId,anchorId,side)}));
     const reordered=next?.days.find(day=>day.id===active.id)?.items;
     const position=reordered?.findIndex(item=>item.id===itemId)??-1;

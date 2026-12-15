@@ -49,3 +49,8 @@
 @media(min-width:701px) and (hover:hover) and (pointer:fine){
  .ww-trip-detail-page .ww-itinerary-stops button.ww-itinerary-grip{display:grid}
 }
+
+/* Both sides remain on the itinerary page; no route owns the basemap height. */
+.ww-route-map-layout{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0}
+.ww-route-map-canvas{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0}
+.ww-route-map-canvas>.ww-small{margin:0;padding:5px 10px;font-size:12px}
