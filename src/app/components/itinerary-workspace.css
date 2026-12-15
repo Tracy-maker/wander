@@ -16,8 +16,8 @@
 .ww-workspace-card p{margin:0;color:var(--ww-muted)}
 .ww-workspace-what-if{background:#f4efe5}
 .ww-workspace-card .ww-workspace-kicker{margin:0 0 3px;color:#415d54;font-size:.75rem;font-weight:750}
-.ww-workspace-spending{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ww-workspace-spending>div{min-width:0;background:#f4f7ef;border-radius:10px;padding:10px 12px}
+.ww-workspace-spending{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.375rem),1fr));gap:10px;margin-block:12px}
+.ww-workspace-spending>div{min-width:0;overflow-wrap:anywhere;background:#f4f7ef;border-radius:10px;padding:10px 12px}
 .ww-workspace-spending h3,.ww-workspace-receipts h3{margin:0 0 2px;font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4}
 .ww-workspace-spending ul{padding:0;margin:0;list-style:none;overflow-wrap:anywhere}
 .ww-workspace-spending small{color:var(--ww-muted);white-space:normal}
@@ -28,7 +28,6 @@
 .ww-workspace-memories{margin:14px 0}
 .ww-workspace-memories>h2{margin-bottom:7px}
 .ww-workspace-date-tools{margin-top:8px}
-@media(max-width:360px){.ww-workspace-spending{grid-template-columns:minmax(0,1fr)}}
 .ww-workspace-breakdown summary:before{content:"";width:.42rem;height:.42rem;margin-inline:2px 9px;border-inline-end:2px solid currentColor;border-block-end:2px solid currentColor;transform:rotate(-45deg)}
 .ww-workspace-breakdown[open] summary:before{transform:rotate(45deg)}
 .ww-workspace-nav a[aria-current=page]{background:var(--ww-dark);border-color:var(--ww-dark);color:#fff}
@@ -42,7 +41,6 @@
  .ww-workspace-nav a svg{display:none}
  .ww-trip-detail-page .ww-workspace-date-tools{margin:3px 0 5px}
 }
-.ww-workspace-spending{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin-block:12px}
 .ww-workspace-receipts{margin-block:12px}
 .ww-workspace-receipts ul{margin:0;padding:0;list-style:none}
 .ww-workspace-receipts li{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;padding:10px 0;border-block-end:1px solid var(--ww-line);overflow-wrap:anywhere}
@@ -65,3 +63,11 @@
 .ww-workspace-overview-facts>div{padding:9px 10px;background:#f4f7ef;border-radius:9px;min-width:0;overflow-wrap:anywhere}
 .ww-workspace-overview-facts dt{font-size:var(--ww-control-size,.875rem);color:var(--ww-muted)}
 .ww-workspace-overview-facts dd{margin:2px 0 0;font-weight:650}
+
+
+/* At larger text sizes, the receipt list keeps ordinary page scrolling. */
+.ww-workspace-receipts{container:trip-receipts / inline-size}
+@container trip-receipts (max-width:50rem){
+ .ww-workspace-receipts .ww-scroll-panel-viewport{max-block-size:none;overflow:visible;overscroll-behavior-y:auto}
+ .ww-workspace-receipts .ww-scroll-panel-hint{display:none}
+}

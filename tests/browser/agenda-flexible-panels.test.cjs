@@ -77,9 +77,9 @@ for(const width of [320,390,768,1024,1440,1920])test('Agenda reflows and keeps d
  assert.equal(await first.getAttribute('aria-expanded'),'false');
  const nearbyScroller=nearby.getByRole('region',{name:'Sightseeing in Kamakura',exact:true});
  const links=nearby.getByRole('navigation',{name:'More in Kamakura'});
- assert.match(await links.getByRole('link',{name:'Agenda'}).getAttribute('href'),new RegExp('date='+fewDay));
- assert.match(await links.getByRole('link',{name:'Food & Drink'}).getAttribute('href'),/view=food/);
- assert.match(await links.getByRole('link',{name:'Stays'}).getAttribute('href'),/category=lodging/);
+ assert.match(await links.getByRole('link',{name:'City calendar'}).getAttribute('href'),new RegExp('date='+fewDay));
+ assert.match(await links.getByRole('link',{name:'All food listings'}).getAttribute('href'),/view=food/);
+ assert.match(await links.getByRole('link',{name:'All stays'}).getAttribute('href'),/category=lodging/);
  if(width>=851){
   await nearbyScroller.focus();await nearbyScroller.press('End');
   await page.waitForFunction(()=>document.activeElement.scrollTop>0);
@@ -114,4 +114,77 @@ test('Agenda keeps the Pip launcher without showing an automatic greeting over e
  assert.equal(await page.getByRole('complementary',{name:"Pip's little hello"}).count(),0);
  await launcher.click();
  await page.getByRole('complementary',{name:'Pip travel assistant'}).waitFor();
+});
+
+for(const width of [390,1440])test('Nearby City loads and caches only the selected city and category at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:930},isMobile:width===390,hasTouch:width===390,timezoneId:'Asia/Tokyo'});
+ await page.clock.setFixedTime(new Date(day+'T02:00:00Z'));
+ page.setDefaultTimeout(6000);
+ const requests=[];
+ let failedLodging=true;
+ await page.route('**/*',async route=>{
+  const u=new URL(route.request().url()),q=u.searchParams;
+  if(u.origin!==base.origin)return route.abort();
+  if(u.pathname==='/api/city-guide')return route.fulfill({json:{[q.get('mode')==='nearby'?'cities':'places']:[]}});
+  if(u.pathname==='/api/discover'){
+   const lodging=q.get('category')==='lodging';
+   requests.push({category:lodging?'lodging':'food',city:q.get('city'),lat:Number(q.get('lat')),lng:Number(q.get('lng')),radius:q.get('radius')});
+   if(lodging&&failedLodging){failedLodging=false;return route.fulfill({status:503,json:{}});}
+   const latitude=Number(q.get('lat')),longitude=Number(q.get('lng'));
+   const places=Array.from({length:4},(_,i)=>({id:'pl'+i,name:(lodging?'Verified hotel ':'Verified café ')+i,latitude,longitude,kind:lodging?'hotel':'cafe',source:'Fixture'}));
+   return route.fulfill({json:{places:[...places,{...places[0],id:'out-of-area',name:'Far away place',latitude:51}]}});
+  }
+  if(u.pathname==='/api/events'){
+   if(q.get('city')!=='Kamakura')return route.fulfill({json:{events:[]}});
+   const from=q.get('from');
+   requests.push({category:'events',from,to:q.get('to')});
+   const draft={id:'event',title:'Current date verified event',start:day,end:day,venue:'Kamakura Hall',latitude:35.320,longitude:139.550,url:'https://example.test/event',source:'Fixture organiser'};
+   return route.fulfill({json:{events:[draft,{...draft,id:'far',title:'Out of area event',latitude:51,url:'https://example.test/far'},{...draft,id:'unknown',title:'Unverified event',source:''}],coverage:'single-source'}});
+  }
+  if(u.pathname.startsWith('/api/'))return route.fulfill({json:{}});
+  return route.continue();
+ });
+ await page.goto(base.origin+'/events?destination=Tokyo%2C+Japan&lat=35.6762&lng=139.6503&date='+day);
+ const nearby=page.getByRole('complementary',{name:'NEARBY CITY attractions'});
+ await nearby.getByRole('button',{name:/^Kamakura/}).click();
+ const tabs=nearby.getByRole('tablist',{name:'Discover near Kamakura'});
+ const tab=(name)=>tabs.getByRole('tab',{name,exact:true});
+ await tab('Sightseeing').focus();
+ await tab('Sightseeing').press('ArrowRight');
+ assert.equal(await tab('Food & Drink').evaluate(el=>document.activeElement===el),true);
+ assert.equal(requests.length,0,'merely focusing an optional category does not search');
+ await tab('Food & Drink').press('Enter');
+ const panel=nearby.getByRole('tabpanel',{name:'Food & Drink'});
+ await panel.getByRole('heading',{name:'Verified café 0',exact:true}).waitFor();
+ assert.equal(await panel.getByRole('heading',{name:'Far away place'}).count(),0);
+ const scroll=panel.getByRole('region',{name:'Food & Drink in Kamakura'});
+ assert.equal(await scroll.evaluate(el=>getComputedStyle(el).overflowY),width===390?'visible':'auto');
+ await tab('Events').click();
+ const localEvents=nearby.getByRole('tabpanel',{name:'Events'});
+ await localEvents.getByRole('heading',{name:'Current date verified event'}).waitFor();
+ assert.equal(await localEvents.getByRole('heading').count(),1);
+ assert.deepEqual(requests[1],{category:'events',from:day,to:day});
+ await tab('Stays').click();
+ const stays=nearby.getByRole('tabpanel',{name:'Stays'});
+ await stays.getByText('Stays listings are temporarily unavailable.').waitFor();
+ await stays.getByRole('button',{name:'Retry'}).click();
+ await stays.getByRole('heading',{name:'Verified hotel 0',exact:true}).waitFor();
+ assert.ok(requests.slice(2).every(q=>q.city==='Kamakura'&&q.radius==='3'));
+ await tab('Food & Drink').click();
+ await panel.getByRole('heading',{name:'Verified café 0',exact:true}).waitFor();
+ assert.equal(requests.filter(q=>q.category==='food').length,1);
+ await tab('Events').click();
+ await localEvents.getByRole('heading',{name:'Current date verified event'}).waitFor();
+ await page.getByRole('button',{name:new RegExp('^'+fewDay+' ·')}).click();
+ await localEvents.getByText('No verified events found for this date in the sources checked.').waitFor();
+ assert.deepEqual(requests.at(-1),{category:'events',from:fewDay,to:fewDay});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ if(process.env.AGENDA_PANEL_SCREENSHOTS){
+  await tab('Food & Drink').click();
+  await panel.getByRole('heading',{name:'Verified café 0',exact:true}).waitFor();
+  await tabs.evaluate(node=>node.scrollIntoView({block:'start'}));
+  await page.evaluate(()=>{window.scrollBy(0,-160);document.activeElement?.blur();});
+  await page.screenshot({path:process.env.AGENDA_PANEL_SCREENSHOTS+'/agenda-nearby-tabs-'+width+'.png',animations:'disabled'});
+ }
 });

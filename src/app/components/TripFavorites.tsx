@@ -75,7 +75,10 @@ export default function TripFavorites({places,onRemove}: {places:SavedPlace[]; o
      {entry&&entry.places.length>0&&<Link className="ww-secondary ww-favorite-plan-link" to="/trip#trip-starter" state={{favoriteCityGroup:group.key}} aria-label={'Plan from Favorites in '+entry.destination}>Plan from Favorites</Link>}
     </div>
     {group.key===OTHER_CITY&&<p className="ww-small">Saved places without a clear city.</p>}
-    {group.places.map(p=><FavoriteCard key={p.id} place={p} onRemove={onRemove}/>)}
+    {group.places.length>3?<details className="ww-favorite-city-disclosure" key={cityFilter+':'+kind} open={cityFilter===group.key||kind!=='all'}>
+     <summary>{group.places.length} saved places in {group.name}</summary>
+     <div className="ww-favorite-city-items">{group.places.map(p=><FavoriteCard key={p.id} place={p} onRemove={onRemove}/>)}</div>
+    </details>:group.places.map(p=><FavoriteCard key={p.id} place={p} onRemove={onRemove}/>)}
    </section>;})}
   </section>)}
  </section>;

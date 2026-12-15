@@ -4,10 +4,12 @@
 @media(min-width:851px) {
  .ww-scroll-panel {display:flex;flex-direction:column;min-height:0}
  .ww-scroll-panel-viewport {
-  min-height:0;max-block-size:var(--ww-scroll-item-edge,none);overflow:auto;
+  min-height:0;max-block-size:var(--ww-scroll-cap,var(--ww-scroll-item-edge,none));overflow:auto;
   scrollbar-width:none;overscroll-behavior-y:contain;
  }
  .ww-scroll-panel-viewport::-webkit-scrollbar {display:none}
  .ww-scroll-panel-viewport:focus-visible {outline:2px solid var(--ww-teal);outline-offset:2px;border-radius:6px}
  .ww-scroll-panel-hint {display:block;flex:none;margin:.35rem 0 0;color:var(--ww-muted);font-size:.8125rem;line-height:1.35}
 }
+
+.ww-scroll-panel-hint-reserved {visibility:hidden}

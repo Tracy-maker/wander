@@ -6,6 +6,8 @@ interface ScrollablePanelProps {
  label:string;
  initialItems:number;
  resetKey?: string;
+ className?:string;
+ reserveHint?:boolean;
  children:ReactNode;
 }
 
@@ -14,7 +16,7 @@ interface ScrollablePanelProps {
  * the first N measured items determine the initial viewport, subject to the
  * host's available height. Never crop, paginate or virtualize the items.
  */
-export default function ScrollablePanel({label,initialItems,resetKey,children}:ScrollablePanelProps){
+export default function ScrollablePanel({label,initialItems,resetKey,className,reserveHint=false,children}:ScrollablePanelProps){
  const viewport=useRef<HTMLDivElement>(null),content=useRef<HTMLDivElement>(null),hintId=useId();
  const [overflow,setOverflow]=useState(false);
  useLayoutEffect(()=>{
@@ -30,7 +32,7 @@ export default function ScrollablePanel({label,initialItems,resetKey,children}:S
      const edge=items[initialItems-1].getBoundingClientRect().bottom-node.getBoundingClientRect().top;
      view.style.setProperty('--ww-scroll-item-edge',Math.ceil(edge)+'px');
     }else view.style.removeProperty('--ww-scroll-item-edge');
-    setOverflow(media.matches&&view.scrollHeight>view.clientHeight+1);
+    setOverflow(media.matches&&getComputedStyle(view).overflowY!=='visible'&&view.scrollHeight>view.clientHeight+1);
    });
   };
   const resize=new ResizeObserver(schedule);
@@ -43,11 +45,11 @@ export default function ScrollablePanel({label,initialItems,resetKey,children}:S
   return()=>{window.cancelAnimationFrame(frame);resize.disconnect();changes.disconnect();media.removeEventListener('change',schedule);};
  },[initialItems]);
  useLayoutEffect(()=>{if(viewport.current)viewport.current.scrollTop=0;},[resetKey]);
- return <div className="ww-scroll-panel">
+ return <div className={'ww-scroll-panel'+(className?' '+className:'')}>
   <div className="ww-scroll-panel-viewport" ref={viewport} role="region" aria-label={label} tabIndex={overflow?0:undefined}
    aria-describedby={overflow?hintId:undefined}>
    <div ref={content} className="ww-scroll-panel-content">{children}</div>
   </div>
-  {overflow&&<p id={hintId} className="ww-scroll-panel-hint">Scroll to see more <span aria-hidden="true">↓</span></p>}
+  {(overflow||reserveHint)&&<p id={hintId} aria-hidden={!overflow} className={'ww-scroll-panel-hint'+(!overflow?' ww-scroll-panel-hint-reserved':'')}>Scroll to see more <span aria-hidden="true">↓</span></p>}
  </div>;
 }

@@ -263,6 +263,14 @@ for(const width of [320,390,768,1024,1440,1920])test('computed My Trip type role
   const zoom=await Promise.all([h1,h2,h3].map(values));
   assert.ok(zoom.every((v,i)=>v.size>=1.85*normal[i].size),JSON.stringify({view,normal,zoom}));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),view+' fits the viewport at 200%');
+  if(view==='spending'){
+   const cards=page.locator('.ww-workspace-spending > div');
+   assert.equal(await cards.count(),3);
+   assert.ok(await cards.evaluateAll(items=>items.every(card=>{
+    const content=card.querySelectorAll('h3,p,small');
+    return card.scrollWidth<=card.clientWidth+1&&[...content].every(el=>el.scrollWidth<=el.clientWidth+1||el.clientWidth===0);
+   })),'budget, estimate, and payment summaries fit in their cards at 200%');
+  }
  }
 });
 

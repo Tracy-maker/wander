@@ -94,15 +94,6 @@ export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen
   {feedback&&<p className="ww-small" role="status">{feedback}</p>}
   {error&&<p className="ww-small ww-trip-error" role="alert">{error}</p>}
   <p className="ww-small">Trip status and visits stay in this browser. They aren’t synced with your itinerary.</p>
-  <details className="ww-trip-inline">
-   <summary>Compare the saved plan with recorded visits</summary>
-   <p className="ww-small">Only confirmed visits count. A stop not marked visited is unconfirmed, not canceled. Cancellation history is not recorded.</p>
-   {memories.rows.length>0?<ul>{memories.rows.map(row=><li key={row.id}>
-    <strong>{row.title}</strong> · planned <time dateTime={row.plannedDate}>{row.plannedDate}</time>{row.plannedTime?' at '+row.plannedTime:''}
-    {row.actualVisit?<> · visited <time dateTime={row.actualVisit.date}>{row.actualVisit.date}</time></>:' · not marked visited'}
-   </li>)}</ul>:<p>No stops on the saved plan.</p>}
-   {memories.offPlanVisits.length>0&&<><h3>Recorded visits not on the saved plan</h3><ul>{memories.offPlanVisits.map(visit=><li key={visit.id}><time dateTime={visit.date}>{visit.date}</time> · {visit.title}</li>)}</ul></>}
-  </details>
   {!archived&&<section className="ww-trip-inline" aria-label="Recorded visits">
    <h3>Recorded visits</h3>
    {memories.visits.length>0?<ul>{memories.visits.map(visit=><li key={visit.id}><time dateTime={visit.date}>{visit.date}</time> · {visit.title}</li>)}</ul>:<p>No visits recorded. Use the day review to mark the stops you visited.</p>}
@@ -125,6 +116,15 @@ export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen
     <Link to={'/trip?plan='+encodeURIComponent(plan.id)+'#trip-budget'}>See linked trip spending</Link></div>
    {downloadError&&<p role="alert">{downloadError}</p>}
   </section>}
+  <details className="ww-trip-inline">
+   <summary>Compare the saved plan with recorded visits</summary>
+   <p className="ww-small">Only confirmed visits count. A stop not marked visited is unconfirmed, not canceled. Cancellation history is not recorded.</p>
+   {memories.rows.length>0?<ul>{memories.rows.map(row=><li key={row.id}>
+    <strong>{row.title}</strong> · planned <time dateTime={row.plannedDate}>{row.plannedDate}</time>{row.plannedTime?' at '+row.plannedTime:''}
+    {row.actualVisit?<> · visited <time dateTime={row.actualVisit.date}>{row.actualVisit.date}</time></>:' · not marked visited'}
+   </li>)}</ul>:<p>No stops on the saved plan.</p>}
+   {memories.offPlanVisits.length>0&&<><h3>Recorded visits not on the saved plan</h3><ul>{memories.offPlanVisits.map(visit=><li key={visit.id}><time dateTime={visit.date}>{visit.date}</time> · {visit.title}</li>)}</ul></>}
+  </details>
  </section>;
 }
 

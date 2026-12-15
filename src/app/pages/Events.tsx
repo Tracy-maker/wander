@@ -11,10 +11,10 @@ import {publicAccommodationLink,publicExploreDestination} from '../../utils/pipD
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React,{useCallback,useEffect,useId,useLayoutEffect,useMemo,useState,useRef} from 'react';
 import {EVENT_STORAGE,countryCodeForName,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions,nearbyGuideAllowed} from '../../utils/eventCities.mjs';
-import {FiInfo,FiMapPin,FiGlobe,FiChevronLeft,FiChevronRight} from 'react-icons/fi';
-import {SavePlace} from '../components/TripContext';
+import {FiMapPin,FiChevronLeft,FiChevronRight} from 'react-icons/fi';
+import EventCard from '../components/AgendaEventCard';
 import {NearbyCityGuide} from '../components/CityAttractionGuide';
-import {eventDatesLabel,eventItem,eventOccursOn,monthCells,validDay,shiftMonth} from '../../utils/tripPlan.mjs';
+import {eventOccursOn,monthCells,validDay,shiftMonth} from '../../utils/tripPlan.mjs';
 import {coordinate,safeLink} from '../../utils/mapData.mjs';
 import {curatedAttractions,mergeRecommendations} from '../../utils/curatedCityGuide.mjs';
 import '../../wander.css';
@@ -24,7 +24,7 @@ import {agendaFeedForMonth,failAgendaFeed,normalizeAgendaFeed,startAgendaFeed} f
 import type {AgendaMonthFeed} from '../../utils/agendaMonthFeed';
 import type {AgendaLink} from '../../utils/regionalEventCalendars';
 import type { FormEvent, Ref } from 'react';
-import type { EventCity, EventListing, GuidePlace } from '../../utils/eventCities.mjs';
+import type { EventCity, GuidePlace } from '../../utils/eventCities.mjs';
 const countryNames=new Intl.DisplayNames(['en'],{type:'region',fallback:'none'});
 const chooseLocation='Search for a city or use your current location.';
 
@@ -83,39 +83,6 @@ function loadPrefs(){
   const primary=p?.manual?normalizeEventCity(p.primary):null;
   return {primary,manual:Boolean(primary)};
  }catch{return {primary:null,manual:false};}
-}
-function EventCard({event,city,date}: {event: EventListing; city: EventCity; date: string}){
- const detailsId=useId(),[detailsOpen,setDetailsOpen]=useState(false);
- const item=eventItem(event,city),detailsUrl=safeLink(event.url),regionalProvider=agendaEventCredits.some(source=>source.name===event.source&&source.useListingLink),
-  website=regionalProvider?detailsUrl:safeLink(event.venueWebsite),dates=eventDatesLabel(event);
- const venue=event.venue||city.name;
- const address=event.address&&event.address!==event.venue&&!String(event.venue||'').includes(event.address)?event.address:'';
- const directions='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(
-  Number.isFinite(event.latitude)&&Number.isFinite(event.longitude)?event.latitude+','+event.longitude:
-   [event.venue||event.title,event.address,city.name].filter(Boolean).join(' '));
- return <article className="ww-event-card ww-agenda-card">
-  <h3>{event.title}</h3>
-  <div className="ww-agenda-meta">
-   <div className="ww-agenda-place">
-    <p className="ww-event-location"><FiMapPin aria-hidden="true"/><span>{venue}{address?' · '+address:''}</span></p>
-    {dates&&<p className="ww-event-listed-dates"><strong>Listed dates:</strong> {dates}</p>}
-   </div>
-   <div className="ww-event-tags"><span>{event.category||'Event'}</span>{event.cost==='paid'?<span className="ww-paid" aria-label="Paid admission">🎟 Paid{event.price?' · '+event.price:''}</span>:event.cost==='free'?<span>Free</span>:<span>Check admission</span>}</div>
-  </div>
-  <div className="ww-event-actions ww-card-action-row" role="group" aria-label="Event actions">
-   <button type="button" aria-label={'Details for '+event.title} aria-expanded={detailsOpen} aria-controls={detailsId}
-    onClick={()=>setDetailsOpen(open=>!open)}><FiInfo aria-hidden="true"/><span>Details</span></button>
-   {website?<a href={website} target="_blank" rel="noreferrer" aria-label={regionalProvider?"Organiser website":"Visit website"}><FiGlobe aria-hidden="true"/><span>{regionalProvider?"Organiser":"Website"}</span></a>
-    :<button type="button" aria-label="Website unavailable" title="No website listed" disabled><FiGlobe aria-hidden="true"/><span>Website</span></button>}
-   <a href={directions} target="_blank" rel="noreferrer"><FiMapPin aria-hidden="true"/><span>Directions</span></a>
-   <SavePlace item={item}/>
-  </div>
-  <div id={detailsId} className="ww-agenda-details" hidden={!detailsOpen}>
-   {detailsOpen&&event.caution&&<p className="ww-event-caution">{event.caution}</p>}
-   {detailsOpen&&typeof event.source==='string'&&event.source.trim()&&<p className="ww-small">Listing source: {event.source}</p>}
-   {detailsOpen&&<a className="ww-agenda-details-link" href={detailsUrl||eventSearchUrl(city,date,date)} target="_blank" rel="noreferrer" aria-label={detailsUrl?'View event details':'Search for event'}>{detailsUrl?'View the listing':'Look up this event'} <span aria-hidden="true">↗</span></a>}
-  </div>
- </article>;
 }
 function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; initialDate?: string; headingRef: Ref<HTMLHeadingElement>}){
  const today=localDate(city.zone);

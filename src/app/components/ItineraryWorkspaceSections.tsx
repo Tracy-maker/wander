@@ -1,3 +1,4 @@
+import ScrollablePanel from './ScrollablePanel';
 import {TripSpendingFx} from './TripSpendingFx';
 import {useState} from 'react';
 import {ExpenseEditor,type ExpenseFormDraft} from './SpendingCalendar';
@@ -131,9 +132,12 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
    <ExpenseEditor key={editing.record.id} creating={editing.creating} draft={editing.draft} fixedTrip expense={editing.record} defaultCurrency={plan.currency} itineraries={[]} onSave={saveExpense} onCancel={()=>setEditing(null)}/>
   </div>}
   {feedback&&<p role="status">{feedback}</p>}
+  {sample?<p>This sample doesn’t record any spending.</p>:<Link className="ww-link-button ww-workspace-log" to={log}>Log an expense for this trip</Link>}
+  <p className="ww-small">Payments retain their original currency. <Link to="/currency">Estimate a currency conversion</Link> without changing a payment.</p>
   {recorded.length>0&&<div className="ww-workspace-receipts">
    <h3>Recorded payments</h3>
-   <ul aria-label="Payment records for this trip">{recorded.map(item=><li key={item.id}>
+   <ScrollablePanel label="Scrollable trip payments" initialItems={3} resetKey={plan.id}>
+   <ul aria-label="Payment records for this trip">{recorded.map(item=><li key={item.id} data-scroll-item>
     <div><strong>{item.name}</strong><small><time dateTime={item.day}>{item.day}</time> · {item.category}</small></div>
     <span>{money(item.amount,item.currency)} {item.currency}</span>
     {!sample&&expenses!==null&&<div className="ww-workspace-receipt-actions">
@@ -141,8 +145,7 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
      <button type="button" className="ww-secondary" disabled={!!editing} aria-label={'Delete payment '+item.name} onClick={()=>deleteExpense(item)}>Delete</button>
     </div>}
    </li>)}</ul>
+   </ScrollablePanel>
   </div>}
-  <p className="ww-small">Payments retain their original currency. <Link to="/currency">Estimate a currency conversion</Link> without changing a payment.</p>
-  {sample?<p>This sample doesn’t record any spending.</p>:<Link className="ww-link-button ww-workspace-log" to={log}>Log an expense for this trip</Link>}
  </section>;
 }

@@ -225,3 +225,15 @@
  }
  .ww-events .ww-month-layout .ww-month-left .ww-month-picker {padding:0;border:0;background:transparent}
 }
+
+.ww-events .ww-nearby-tabs {display:flex;flex-wrap:wrap;gap:.35rem;margin:0 0 .55rem}
+.ww-events .ww-nearby-tabs button {
+ min-height:44px;max-width:100%;padding:.35rem .65rem;border:1px solid var(--ww-line);
+ border-radius:8px;background:#fff;color:var(--ww-teal);overflow-wrap:anywhere;
+}
+.ww-events .ww-nearby-tabs [aria-selected=true] {background:var(--ww-teal);color:#fff;border-color:var(--ww-teal)}
+.ww-events .ww-nearby-tabs :focus-visible,
+.ww-events .ww-nearby-city-body [role=tabpanel]:focus-visible {outline:2px solid var(--ww-teal);outline-offset:2px}
+@media(max-width:600px) {
+ .ww-events .ww-nearby-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
