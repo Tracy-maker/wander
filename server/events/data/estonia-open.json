@@ -1,0 +1,48 @@
+{
+  "source": "https://andmed.eesti.ee/datasets/turismitoodete-ja-teenuste-andmed-puhkaeestis.ee-ja-visitestonia.com-eesti-riiklikus-turismiinfosusteemis",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "sourceRows": 542,
+  "candidateCities": {
+    "Tallinn": 93,
+    "Tartu": 32
+  },
+  "events": [
+    {
+      "city": "Tallinn",
+      "event": {
+        "id": "estonia-open:tallinn-christmas-market-2026",
+        "title": "Tallinna Jõuluturg",
+        "start": "2026-11-20",
+        "end": "2027-01-06",
+        "venue": "Raekoja plats, Tallinn",
+        "category": "Market",
+        "url": "https://christmasmarket.ee/en/",
+        "source": "Visit Estonia (open-data snapshot)",
+        "cost": "unknown",
+        "price": "",
+        "image": null,
+        "imageCredit": "",
+        "caution": "Visit Estonia monthly open-data snapshot (CC BY 4.0), selected and normalised. Check current hours and admission on the organiser’s site."
+      }
+    },
+    {
+      "city": "Tartu",
+      "event": {
+        "id": "estonia-open:tartu-christmas-city-2026",
+        "title": "Tartu jõululinn",
+        "start": "2026-11-29",
+        "end": "2027-01-10",
+        "venue": "Raekoja plats, Tartu",
+        "category": "Festival",
+        "url": "https://tartukorraldab.ee/joululinn/uldinfo/",
+        "source": "Visit Estonia (open-data snapshot)",
+        "cost": "unknown",
+        "price": "",
+        "image": null,
+        "imageCredit": "",
+        "caution": "Visit Estonia monthly open-data snapshot (CC BY 4.0), selected and normalised. Check current hours and admission on the organiser’s site."
+      }
+    }
+  ],
+  "checkedOn": "2026-12-15"
+}

@@ -85,7 +85,7 @@ for(const width of [320,390,1280])test('local holiday markers and holiday detail
  if(process.env.HOLIDAY_SHOTS)await main.screenshot({path:process.env.HOLIDAY_SHOTS+'/events-holidays-'+width+'.png'});
  await p.getByLabel('Event month',{exact:true}).fill('2028-04');
  await main.getByRole('heading',{name:'Perth, Australia · April 2028'}).waitFor();
- await main.getByText('Unmarked dates may still be holidays.',{exact:true}).waitFor();
+ await main.getByText('Holiday dates are not verified for this location and year.',{exact:true}).waitFor();
  assert.equal(await main.locator('.ww-month-day .ww-holiday-dot').count(),0);
 });
 

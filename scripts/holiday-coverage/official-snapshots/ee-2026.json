@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "country": "EE",
+  "year": 2026,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2026-01-01",
+      "name": "New Year's Day",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-02-24",
+      "name": "Independence Day",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-03",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-05",
+      "name": "Easter Sunday",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-05-01",
+      "name": "Spring Day",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-05-24",
+      "name": "Pentecost",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-06-23",
+      "name": "Victory Day",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-06-24",
+      "name": "Midsummer Day",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-08-20",
+      "name": "Restoration of Independence Day",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-24",
+      "name": "Christmas Eve",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-26",
+      "name": "Boxing Day",
+      "kind": "public",
+      "source_url": "https://www.eesti.ee/en/artikkel/republic-of-estonia/republic-of-estonia/national-public-and-school-holidays",
+      "source_locator": "Public holidays and days off 2026",
+      "checked_on": "2026-12-15",
+      "review_status": "official_verified"
+    }
+  ]
+}

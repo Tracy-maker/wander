@@ -25,7 +25,8 @@ for (const year of years) {
  for (const {name,country,zone} of samples) {
   const entries = publicHolidays({name,country,zone}, year+'-01-01', year+'-12-31');
   const days = [...new Set(entries.filter(h => ['public','observed','period'].includes(h.kind)).map(h => h.day))].sort();
-  rows.push({country,year:Number(year),sample:name,zone,days});
+  const observations = entries.map(({day,name,kind,scope,source}) => ({date:day,name,kind,scope,source}));
+  rows.push({country,year:Number(year),sample:name,zone,days,observations});
  }
 }
 console.log(JSON.stringify({schema:1,years:years.map(Number),sampleMethod:'IANA zone.tab + app city catalog + explicit probes',rows}));

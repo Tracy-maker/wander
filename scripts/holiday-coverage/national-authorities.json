@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "authorities": [
+    {
+      "country": "BT",
+      "host": "www.moha.gov.bt",
+      "name": "Bhutan Ministry of Home Affairs",
+      "authority_url": "https://www.moha.gov.bt/"
+    },
+    {
+      "country": "EE",
+      "host": "www.eesti.ee",
+      "name": "Estonian Information System Authority",
+      "authority_url": "https://www.eesti.ee/"
+    },
+    {
+      "country": "GH",
+      "host": "mint.gov.gh",
+      "name": "Ghana Ministry of the Interior",
+      "authority_url": "https://mint.gov.gh/"
+    },
+    {
+      "country": "GH",
+      "host": "www.mint.gov.gh",
+      "name": "Ghana Ministry of the Interior",
+      "authority_url": "https://www.mint.gov.gh/"
+    }
+  ]
+}

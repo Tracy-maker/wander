@@ -20,6 +20,9 @@ export interface GuidePlace {
 type NearbyPoint = {lat: number; lng: number};
 type SearchResult = {name?: string; admin1?: string; country?: string; latitude?: number; longitude?: number; timezone?: string; country_code?: string};
 const extraCityRows: [string,string,number,number][]=[
+ ['Tallinn','Europe/Tallinn',59.4370,24.7536],['Tartu','Europe/Tallinn',58.3780,26.7290],
+ ['Thimphu','Asia/Thimphu',27.4728,89.6393],
+ ['Kupang','Asia/Makassar',-10.1772,123.6070],['Dili','Asia/Dili',-8.5569,125.5603],
  ['Yokohama','Asia/Tokyo',35.4437,139.6380],['Kamakura','Asia/Tokyo',35.3192,139.5467],['Osaka','Asia/Tokyo',34.6937,135.5023],['Kyoto','Asia/Tokyo',35.0116,135.7681],['Nara','Asia/Tokyo',34.6851,135.8048],['Kobe','Asia/Tokyo',34.6901,135.1956],['Nagoya','Asia/Tokyo',35.1815,136.9066],['Fukuoka','Asia/Tokyo',33.5904,130.4017],['Sapporo','Asia/Tokyo',43.0618,141.3545],
  ['Geelong','Australia/Melbourne',-38.1499,144.3617],['Bendigo','Australia/Melbourne',-36.757,144.279],['Torquay','Australia/Melbourne',-38.333,144.322],['Daylesford','Australia/Melbourne',-37.341,144.142],['Mornington','Australia/Melbourne',-38.217,145.038],['Healesville','Australia/Melbourne',-37.654,145.514],['Castlemaine','Australia/Melbourne',-37.065,144.218],['Ballarat','Australia/Melbourne',-37.5622,143.8503],['Wollongong','Australia/Sydney',-34.4278,150.8931],['Newcastle','Australia/Sydney',-32.9283,151.7817],['Brisbane','Australia/Brisbane',-27.4698,153.0251],['Gold Coast','Australia/Brisbane',-28.0167,153.4000],['Perth','Australia/Perth',-31.9523,115.8613],['Fremantle','Australia/Perth',-32.0569,115.7439],['Adelaide','Australia/Adelaide',-34.9285,138.6007],['Hobart','Australia/Hobart',-42.8821,147.3272],['Darwin','Australia/Darwin',-12.4634,130.8456],['Canberra','Australia/Sydney',-35.2809,149.1300],
  ['Berlin','Europe/Berlin',52.5200,13.4050],['Potsdam','Europe/Berlin',52.3906,13.0645],['Munich','Europe/Berlin',48.1351,11.5820],['Hamburg','Europe/Berlin',53.5511,9.9937],['Rome','Europe/Rome',41.9028,12.4964],['Tivoli','Europe/Rome',41.9609,12.7988],['Florence','Europe/Rome',43.7696,11.2558],['Milan','Europe/Rome',45.4642,9.1900],['Monza','Europe/Rome',45.5845,9.2744],['Venice','Europe/Rome',45.4408,12.3155],['Oxford','Europe/London',51.752, -1.2577],['Windsor','Europe/London',51.4816,-.6130],['Versailles','Europe/Paris',48.8049,2.1204],['Jersey City','America/New_York',40.7178,-74.0431],['Boston','America/New_York',42.3601,-71.0589],['Washington DC','America/New_York',38.9072,-77.0369],['San Francisco','America/Los_Angeles',37.7749,-122.4194],['Oakland','America/Los_Angeles',37.8044,-122.2712],['Long Beach','America/Los_Angeles',33.7701,-118.1937],['Chicago','America/Chicago',41.8781,-87.6298],['Evanston','America/Chicago',42.0451,-87.6877],['Seattle','America/Los_Angeles',47.6062,-122.3321],['Bellevue','America/Los_Angeles',47.6101,-122.2015],['Toronto','America/Toronto',43.6532,-79.3832],['Vancouver','America/Vancouver',49.2827,-123.1207],['Shenzhen','Asia/Shanghai',22.5431,114.0579],['Guangzhou','Asia/Shanghai',23.1291,113.2644],['Hangzhou','Asia/Shanghai',30.2741,120.1551],['Suzhou','Asia/Shanghai',31.2989,120.5853],['Beijing','Asia/Shanghai',39.9042,116.4074],['Tianjin','Asia/Shanghai',39.3434,117.3616],['Dalian','Asia/Shanghai',38.914,121.6147],['Seoul','Asia/Seoul',37.5665,126.978],['Incheon','Asia/Seoul',37.4563,126.7052],['Busan','Asia/Seoul',35.1028,129.0403],['Wellington','Pacific/Auckland',-41.2866,174.7756],
@@ -31,12 +34,14 @@ const extraCityRows: [string,string,number,number][]=[
  ['Toluca','America/Mexico_City',19.2826,-99.6557],['Nonthaburi','Asia/Bangkok',13.8591,100.5217],
  ['Madrid','Europe/Madrid',40.4168,-3.7038],['Moscow','Europe/Moscow',55.7558,37.6176],['Saint Petersburg','Europe/Moscow',59.9343,30.3351]
 ];
-const extra=extraCityRows.map(([name,zone,lat,lng])=>({name,zone,lat,lng}));
+const extra=extraCityRows.map(([name,zone,lat,lng])=>({name,zone,lat,lng,...(name==='Kupang'?{country:'ID'}:name==='Dili'?{country:'TL'}:{})}));
 export const EVENT_CITIES=[...WORLD_CITIES,...extra];
 export const EVENT_STORAGE='wanderwhiz.event.destination.v1';
 // Country metadata for the built-in catalog only. Explicit geocoder country codes
 // take precedence, particularly for territories that use somebody else's time zone.
 const catalogZoneCountry:Record<string,string>={
+ 'Europe/Tallinn':'EE',
+ 'Asia/Thimphu':'BT','Asia/Dili':'TL','Asia/Makassar':'ID',
  'Asia/Tokyo':'JP','Europe/Berlin':'DE','Europe/Rome':'IT','Europe/London':'GB','Europe/Paris':'FR','Europe/Moscow':'RU','Europe/Madrid':'ES',
  'Asia/Hong_Kong':'HK','Asia/Bangkok':'TH','America/Mexico_City':'MX','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
  'Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Dubai':'AE','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Africa/Nairobi':'KE','Africa/Lagos':'NG','America/Sao_Paulo':'BR',
@@ -56,17 +61,33 @@ function distinctCityLabel(label:string){
   seen.add(key);return true;
  }).join(', ');
 }
-export function normalizeEventCity(city: unknown): EventCity | null {const c=validCity(city);if(!c)return null;const fields: {country?: unknown} = city && typeof city==='object' ? city : {};const country=fields.country;const name=distinctCityLabel(c.name);if(!name)return null;return {...c,name,country:typeof country==='string'&&/^[A-Z]{2}$/.test(country)?country:countryForZone(c.zone)};}
+export function normalizeEventCity(city: unknown): EventCity | null {const c=validCity(city);if(!c)return null;const fields: {country?: unknown} = city && typeof city==='object' ? city : {};const country=fields.country;const name=distinctCityLabel(c.name);if(!name)return null;const explicitCountry=typeof country==='string'&&/^[A-Z]{2}$/.test(country)?country:'';
+ // The island crosses a national/timezone boundary. Correct only Indonesian
+ // Timor entries; never infer the country of an ambiguous island from Asia/Dili.
+ const indonesianTimor=explicitCountry==='ID'&&/^(?:Timor|West Timor|Timor Barat|Kupang|Kota Kupang)(?:,|$)/iu.test(name);
+ const zone=indonesianTimor&&c.zone==='Asia/Dili'?'Asia/Makassar':c.zone;
+ return {...c,name,zone,country:explicitCountry||countryForZone(zone)};}
 const regionNames=['en','zh'].map(language=>new Intl.DisplayNames([language],{type:'region'}));
 export function countryCodeForName(name: unknown){const q=String(name||'').trim().toLowerCase();if(['turkey','türkiye','土耳其'].includes(q))return 'TR';if(q==='usa'||q==='united states of america')return 'US';if(q==='uk'||q==='great britain')return 'GB';return COUNTRY_CODES.find(c=>c.toLowerCase()===q||regionNames.some(n=>n.of(c)!.toLowerCase()===q))||null;}
 export async function searchEventCities(query: string,signal: AbortSignal | undefined,fetchImpl: typeof fetch=fetch): Promise<EventCity[]> {
  const typed=query.trim();
  const raw=typed.replace(/^香港(?=,|$)/u,'Hong Kong').replace(/^Nukualofa(?=,|$)/i,"Nuku'alofa").replace(/^Bangalore(?=,|$)/i,'Bengaluru')
   .replace(/^(?:Pusan|부산(?:광역시)?|釜山)(?=,|$)/iu,'Busan')
+  .replace(/^塔林(?=,|$)/u,"Tallinn").replace(/^塔尔图(?=,|$)/u,"Tartu")
+  .replace(/^(?:古邦)(?=,|$)/u,'Kupang').replace(/^帝力(?=,|$)/u,'Dili')
+  .replace(/^(?:廷布|ཐིམ་ཕུག)(?=,|$)/u,'Thimphu')
   .replace(/^(?:Moskva|Москва|莫斯科)(?=,|$)/iu,'Moscow')
   .replace(/^(?:St[.]? Petersburg|Санкт-Петербург|Санкт‑Петербург|圣彼得堡|聖彼得堡)(?=,|$)/iu,'Saint Petersburg');
  const key=(s:string)=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
  const q=key(raw);if(!q)return [];
+ const timorQuery=q.replace(/[–—]/g,'-').replace(/\s*,\s*/g,',');
+ const timorChoices=timorQuery==='timor'?['Kupang','Dili']:
+  /^(?:west timor|timor barat|timor,indonesia|timor,east nusa tenggara,indonesia)$/.test(timorQuery)?['Kupang']:
+  /^(?:east timor|timor[- ]leste|timor,timor[- ]leste)$/.test(timorQuery)?['Dili']:[];
+ if(timorChoices.length)return timorChoices.flatMap(name=>{
+  const c=normalizeEventCity(EVENT_CITIES.find(city=>city.name===name));
+  return c?[{...c,name:name==='Kupang'?'Kupang, West Timor, Indonesia':'Dili, Timor-Leste'}]:[];
+ });
  const country=countryCodeForName(raw);
  const local=EVENT_CITIES.filter(c=>country?countryForZone(c.zone)===country:key(c.name).includes(q));
  if(local.length)return local.map(normalizeEventCity).filter((c): c is EventCity => c !== null);
