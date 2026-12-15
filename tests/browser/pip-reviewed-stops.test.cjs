@@ -37,7 +37,7 @@ test('confirmed Pip places save to favorites and removal can leave them there',a
  assert.equal(records.trips[0].days[0].items[0].place.id,'tokyo-temple');
  assert.equal(records.trips[0].days[0].items[1].place,undefined);
  const savedId=records.trips[0].id;
- await p.getByRole('heading',{name:'Trip plan',exact:true}).waitFor();
+ await p.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
  if(await b(pip,'Close Pip panel').count())await b(pip,'Close Pip panel').click();
  else await p.goto(base+'/trip/pip/'+savedId);
  await p.getByLabel('Options for Sensō-ji',{exact:true}).click();

@@ -26,8 +26,11 @@ for(const width of [320,390,768,1280])test('saved trip controls and their labels
  const download=action('button','Download trip plan'),budget=action('link','View trip budget');
  await download.waitFor();
  await p.evaluate(()=>document.fonts.ready);
- await alignedPair(download,budget);
- for(const child of ['strong','small']){
+ if(width===320){
+  const [a,b]=await Promise.all([download.boundingBox(),budget.boundingBox()]);
+  assert.ok(a&&b&&a.height>=44&&b.height>=44&&b.y>=a.y+a.height, 'secondary actions stack without losing tap area on narrow phones');
+ }else await alignedPair(download,budget);
+ for(const child of width===320?[]:['strong','small']){
   const [a,b]=await Promise.all([download.locator(child).boundingBox(),budget.locator(child).boundingBox()]);
   assert.ok(a&&b&&Math.abs(a.y-b.y)<1,'wrapping the budget must not move either label');
  }

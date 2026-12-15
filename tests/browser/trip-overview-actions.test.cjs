@@ -171,7 +171,7 @@ test('first-time and returning planners can move between journeys without replac
   const current=JSON.parse(localStorage.getItem(k));
   localStorage.setItem(k,JSON.stringify([...current,...['Melbourne','Paris'].map(city=>({id:'legacy-'+city,destination:city,budget:400,currency:'AUD',startDate:'2024-01-01',days:[{items:[]}]}))]));
  },tripKey);
- const newTrip=p.getByRole('navigation',{name:'Plan navigation',exact:true}).getByRole('link',{name:'Make a trip',exact:true});
+ const newTrip=p.getByRole('group',{name:'Start a separate trip',exact:true}).getByRole('link',{name:'Make a trip',exact:true});
  await newTrip.click();
  await form.getByRole('link',{name:'Cancel',exact:true}).click();
  await p.waitForURL(firstUrl);
@@ -264,6 +264,7 @@ test('Custom dates save a five-month trip and open later calendar months on a ph
  await review.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL('**/trip/pip/*');
  await p.reload();
+ await p.getByText('Choose from calendar',{exact:true}).click();
  const months=p.getByRole('combobox',{name:'Calendar month',exact:true});
  await months.selectOption('2027-06');
  await p.getByRole('heading',{name:'June 2027',exact:true}).waitFor();

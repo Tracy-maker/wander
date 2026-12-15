@@ -42,6 +42,7 @@ import {applyTripTimeRepair} from '../../utils/tripTimeRepair';
 import {applyTripFill} from '../../utils/pipFillTrip';
 import {dayReplanSnapshot} from '../../utils/pipDayReplan';
 import './trip-itinerary.css';
+import './my-trip-clarity.css';
 
 // Illustrative stops. Map pins reuse the locations from the Melbourne visitor guide.
 const demo={id:'preview',destination:'Melbourne, Australia',currency:'AUD',budget:180,days:[
@@ -66,27 +67,30 @@ function closeMenu(event: MouseEvent<HTMLButtonElement>){
  const menu=event.currentTarget.closest('details');
  if(menu){menu.open=false;menu.querySelector('summary')?.focus();}
 }
-function Calendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onViewDay,preview}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onViewDay:()=>void; preview:boolean}){
+function Calendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean}){
  const logisticsDialog=useRef<HTMLDialogElement>(null);
+ const calendarDisclosure=useRef<HTMLDetailsElement>(null);
+ const [browsingMonth,setBrowsingMonth]=useState<string|null>(null);
  const [editingLogistics,setEditingLogistics]=useState(false);
  const hasLogistics=Boolean(accommodation||transport);
- const date=dates[active],[year,month]=date.split('-').map(Number);
- const first=new Date(date.slice(0,7)+'-01T12:00:00Z');
+ const date=dates[active],displayMonth=browsingMonth??date.slice(0,7),[year,month]=displayMonth.split('-').map(Number);
+ const first=new Date(displayMonth+'-01T12:00:00Z');
  const last=new Date(first);last.setUTCFullYear(year,month,0);
  const offset=(first.getUTCDay()+6)%7,count=last.getUTCDate();
  const months=Array.from(new Set(dates.map(day=>day.slice(0,7))));
- return <section className="ww-panel ww-trip-panel ww-trip-calendar-panel" aria-label="Trip calendar">
+ return <>
+  <details className="ww-trip-date-picker" ref={calendarDisclosure} onToggle={event=>{if(!event.currentTarget.open)setBrowsingMonth(null);}}>
+   <summary><FiCalendar aria-hidden="true"/> Choose from calendar</summary>
+   <section className="ww-panel ww-trip-panel ww-trip-calendar-panel" aria-label="Trip calendar">
   <div className="ww-trip-section-heading"><div><span className="ww-kicker">TRIP CALENDAR</span><h2>{first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</h2></div>
    <span className="ww-trip-calendar-dates"><FiCalendar aria-hidden="true"/> {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</span>
   </div>
-  {months.length>1&&<label className="ww-small">Calendar month <select aria-label="Calendar month" value={date.slice(0,7)} onChange={event=>{
-   const index=dates.findIndex(day=>day.startsWith(event.target.value+'-'));if(index>=0)onSelect(index);
-  }}>{months.map(key=><option key={key} value={key}>{new Date(key+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</option>)}</select></label>}
+  {months.length>1&&<label className="ww-small">Calendar month <select aria-label="Calendar month" value={displayMonth} onChange={event=>setBrowsingMonth(event.target.value)}>{months.map(key=><option key={key} value={key}>{new Date(key+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</option>)}</select></label>}
    <div className="ww-pip-calendar">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small key={d}>{d}</small>)}{Array.from({length:offset},(_,i)=><span key={'blank'+i}/>)}{Array.from({length:count},(_,i)=>{
-    const d=date.slice(0,7)+'-'+String(i+1).padStart(2,'0'),index=dates.indexOf(d);
-    return <button type="button" key={d} disabled={index<0} aria-pressed={d===date} onClick={()=>onSelect(index)}>{i+1}{index>=0&&<small>Day {index+1}</small>}</button>;
+    const d=displayMonth+'-'+String(i+1).padStart(2,'0'),index=dates.indexOf(d);
+    return <button type="button" key={d} disabled={index<0} aria-pressed={d===date} onClick={()=>{onSelect(index);if(calendarDisclosure.current)calendarDisclosure.current.open=false;onDayPicked();}}>{i+1}{index>=0&&<small>Day {index+1}</small>}</button>;
    })}</div>
-  <div className="ww-trip-calendar-selection"><span role="status">Day {active+1} selected</span><button type="button" className="ww-secondary" onClick={onViewDay}>View Day {active+1}</button></div>
+   </section></details>
   {(hasLogistics||onSaveLogistics)&&<div className="ww-trip-notes-indicator">
    <button type="button" className="ww-secondary" onClick={()=>{setEditingLogistics(!hasLogistics&&Boolean(onSaveLogistics));logisticsDialog.current?.showModal();}} aria-haspopup="dialog">
     {hasLogistics?<><FiFileText aria-hidden="true"/> Stay &amp; transport</>:'Add stay & transport'}
@@ -102,7 +106,7 @@ function Calendar({dates,active,onSelect,accommodation,transport,onSaveLogistics
     </div>
    </dialog>
   </div>}
- </section>;
+ </>;
 }
 
 export default function PipItinerary(){
@@ -397,135 +401,30 @@ function ItineraryWorkspace({id}: {id: string}){
      {events.length>4&&<details><summary>Show all {events.length} saved events</summary><ul>{shownEvents.slice(4).map(renderSavedPlace)}</ul></details>}</>}
    </section>);
  return <main className="ww-page ww-trip-detail-page"><div className="ww-shell">
-  <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link>{!preview&&<div className="ww-itinerary-new-trip" role="group" aria-label="Start a separate trip">
-   <span className="ww-itinerary-new-label">Start a new trip</span>
-   <Link to="/trip#trip-starter" state={{fromPlan:id}} className="ww-link-button ww-itinerary-new-control">Make a trip</Link>
-   <button type="button" className="ww-itinerary-new-control ww-itinerary-pip-control" aria-haspopup="dialog" onClick={()=>{
-    newPipDialog.current?.showModal();setNewPipOpen(true);
-   }}>Plan with Pip</button>
-  </div>}</nav>
-  {!preview&&<dialog ref={newPipDialog} className="ww-pip-fill-dialog" aria-labelledby="new-trip-pip-title" onClose={()=>setNewPipOpen(false)}>
-   <header className="ww-pip-fill-head"><h2 id="new-trip-pip-title">Plan a new trip</h2>
-    <button type="button" className="ww-secondary" onClick={()=>newPipDialog.current?.close()}>Close</button>
-   </header>
-   <div className="ww-pip-fill-body">{newPipOpen&&(()=>{
-    const limit=fullDeviceTripStorage();
-    return limit?<p role="alert">{pipTripLimitMessage(limit)} <Link to="/trip#trip-plans">See saved trips</Link></p>:
-     <PipTripQuestions onClose={()=>newPipDialog.current?.close()} onSave={()=>newPipDialog.current?.close()}/>;
-   })()}</div>
-  </dialog>}
+  <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link></nav>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
    <div role="status"><strong>Trip saved</strong><p>Find it any time in My Trip → Trips. Choose a day and use Add stop whenever you find somewhere else you’d like to go.</p></div>
    <Link to="/trip#trip-plans">Go to My Trip</Link>
   </div>}
   <header className="ww-heading ww-trip-detail-head"><div>
-   <span className="ww-kicker">{preview?'SAMPLE PLAN':'MY TRIP'}</span>
-   <h1 className={preview?'ww-trip-sample-title':undefined}>{preview?demo.destination:'Trip plan'}</h1>
+   {preview&&<span className="ww-kicker">SAMPLE PLAN</span>}
+   <h1 className={preview?'ww-trip-sample-title':undefined}>{preview?demo.destination:plan.name||plan.destination}</h1>
    {plan.departureCity&&<p><strong>From:</strong> {tripCityLabel(plan.departureCity)||plan.departureCity}</p>}
    {plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time+' local time':''}</p>}
-   {!preview&&<p><strong>Destination:</strong> {(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}</p>}
-   <p>{preview?'Sample data only. Edits are not saved. Times and costs are examples.':plan.name+' · '+plan.days.length+(plan.days.length===1?' day':' days')+(travelerCount>1?' · '+travelerCount+' travelers':'')}</p>
+   {!preview&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}</p>}
+   {preview&&<p>Sample only. Changes are not saved.</p>}
    {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
-   {!preview&&plans.length>1&&<label className="ww-mobile-trip-switch">Switch trip <select value={id} onChange={event=>navigate('/trip/pip/'+encodeURIComponent(event.target.value))}>
-    {plans.map(item=><option key={item.id} value={item.id}>{item.name||item.destination}</option>)}
-   </select></label>}
   </div>
   </header>
-  {fillGaps}
-  {!preview&&<div className="ww-trip-utility-actions">
-   <button type="button" className="ww-link-button ww-trip-utility-control" aria-label="Download trip plan" aria-describedby="trip-download-help" onClick={saveOffline}>
-    <strong>Download trip plan</strong><small id="trip-download-help">Open it offline</small>
-   </button>
-   <Link className="ww-link-button ww-trip-utility-control" to={budgetLink} aria-label="View trip budget" aria-describedby="trip-budget-glance-amount">
-    <strong>View trip budget</strong><small id="trip-budget-glance-amount">{showBudget?<><span>{travelerCount>1?'Group budget':'Planned budget'}</span>: <span>{plan.currency} {plan.budget.toLocaleString(undefined,{maximumFractionDigits:currencyDecimals(plan.currency)})}</span></>:'See or edit your budget'}</small>
-   </Link>
-   {downloadNote&&<p role="status" className="ww-small">{downloadNote}</p>}
-  </div>}
-  {editor?.kind==='pipCity'&&<StopForm key="pip-city" cityOnly exploreFirst {...placePicker} currency={plan.currency}
-   onCity={city=>{setOpenPipAfterCity(true);placePicker.onCity(city);cancelEditor();}} onCancel={cancelEditor} onSave={()=>{}}/>}
-  {lifecycle.life&&<TripLifecyclePanel plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
-   onStart={()=>startWithoutDoubleTravel()}
-   onFinish={()=>{
-    const saved=lifecycle.change(life=>finishTrip(life,today,dates,plan.days.flatMap(day=>day.items.map(stop=>stop.id))),'Trip moved to Archived trips.');
-    if(saved)cancelEditor();
-    return saved;
-   }}
-   onReopen={()=>startWithoutDoubleTravel(true)}/>}
-  {startConflict&&<p role="alert" className="ww-trip-inline ww-trip-error">{startConflict}</p>}
-  <TripDateOverlapNotice overlaps={dateOverlaps}/>
-  <div className="ww-trip-calendar-layout">
-  <Calendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onViewDay={()=>{actionHead.current?.focus({preventScroll:true});actionHead.current?.scrollIntoView({block:'start'});}}
-   onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}/>
-  <section className="ww-panel ww-trip-panel ww-trip-plan-sidebar" aria-labelledby="trip-your-plans">
-   <h2 id="trip-your-plans"><span className="ww-all-trip-label">Your plans</span><span className="ww-mobile-settings-label">This trip</span></h2>
-   <div className="ww-chips">{plans.map(p=><button type="button" key={p.id} aria-pressed={p.id===id} onClick={()=>navigate('/trip/pip/'+encodeURIComponent(p.id))}>{p.name||p.destination}</button>)}</div>
-  <details className="ww-itinerary-plan-detail">
-
-   <summary>Plan settings</summary>
-   <div className="ww-trip-settings-fields"><label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>Display name only.</small></label>
-   <label>Start date <input type="date" value={arrivalEdit?.date??plan.startDate} readOnly={archived} onChange={event=>editStartDate(event.target.value)}
-    aria-invalid={Boolean(dateError)} aria-describedby={dateError?'trip-start-date-error':undefined}/></label>
-   {!preview&&<TripPartyPicker count={travelerCount} label="Travelers" disabled={archived} onChange={value=>{update({travelerCount:value},'Travelers updated.');}}/>}</div>
-   {!archived&&!arrivalEdit&&(plan.arrival||dateOverlaps.some(row=>!row.sameCity&&row.canShareBoundary&&!row.transfer&&row.first===plan.startDate))&&<button type="button" className="ww-secondary" onClick={()=>editStartDate(plan.startDate)}>Edit arrival details</button>}
-   {!archived&&arrivalEdit&&<fieldset className="ww-trip-inline">
-    <legend>Confirm arrival on {arrivalEdit.date}</legend>
-    <p className="ww-small">Your current dates and arrival details stay unchanged until you confirm. Times are local to your destination.</p>
-    {plan.arrival&&<p className="ww-small">Previously saved: {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time:''}{plan.arrival.departureDate?' · Departure '+plan.arrival.departureDate:''}.</p>}
-    <div className="ww-trip-settings-fields">
-     <label>Departure date (optional) <input type="date" max={arrivalEdit.date} value={arrivalEdit.departureDate} onChange={e=>setArrivalEdit({...arrivalEdit,departureDate:e.target.value})}/></label>
-     <label>Arrival time (local) <input type="time" value={arrivalEdit.time} onChange={e=>setArrivalEdit({...arrivalEdit,time:e.target.value})}/></label>
-     <label>Arrival day <select aria-label="Arrival day" value={arrivalEdit.mode} onChange={e=>setArrivalEdit({...arrivalEdit,mode:e.target.value as typeof arrivalEdit.mode})}>
-      <option value="">Choose one</option><option value="plan">Plan after arrival</option><option value="open">Leave arrival day open</option>
-     </select></label>
-    </div>
-    <div className="ww-trip-actions"><button type="button" onClick={confirmArrivalEdit}>Confirm arrival details</button>
-     <button type="button" className="ww-secondary" onClick={()=>{setArrivalEdit(null);setDateError('');}}>Cancel date change</button></div>
-   </fieldset>}
-   {dateError&&<p role="alert" className="ww-small ww-trip-error" id="trip-start-date-error">{dateError}</p>}
-   {archived&&<p>Reopen this trip to change the plan.</p>}
-   {!preview&&<div className="ww-trip-settings-actions">
-    <button type="button" className="ww-secondary ww-trip-delete-link" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
-    <span id="delete-trip-warning" className="ww-trip-settings-warning">Deletes this device’s copy. Can’t be undone.</span>
-   </div>}
-  </details>
-  </section>
-  </div>
   <section className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">DAY PLAN · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
      <h2 tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
      <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'}{active.items[0]&&!archived&&<> · <strong>First on the list:</strong> {active.items[0].title}</>}</p>
-     {mapCity&&!preview&&<div className="ww-trip-associated-guides">
-      <TripWeatherDialog key={active.id+':'+date+':'+mapCity.lat+':'+mapCity.lng}
-       tripId={id} dayId={active.id} city={plan.destination} date={date} risk={weatherRisk}
-       forecastDay={weather?reliableCityForecastDay(mapCity,date,weather.forecast,weather.seen)??undefined:undefined}
-       allowAuto={!archived&&!editor&&location.state?.justSavedTrip!==id&&new URLSearchParams(location.search).get('review')!=='weather'}
-       onClear={!archived&&!hasVisitedStops&&active.items.length?()=>changeDays((days,current)=>{
-        const sameDay=days.find(day=>day.id===active.id);
-        const life=readTripLifecycleForWrite(current.id);
-        if(current.startDate!==plan.startDate||current.destination!==plan.destination||life.stage==='finished'||JSON.stringify(sameDay?.items)!==JSON.stringify(active.items)||
-         active.items.some(item=>life.visits.some(visit=>visit.id===item.id)))throw Error('This day changed. Review it again before removing any stops.');
-        return days.map(day=>day.id===active.id?{...day,items:[]}:day);
-       },'This day is open. The trip dates are unchanged.'):undefined}
-       onReschedule={!archived&&!hasVisitedStops&&active.items.length&&selectOptions.length?trigger=>showEditor({kind:'moveDay'},trigger):undefined}/>
-      <Link to={tripDiscoveryLink('/events',mapCity,date,id)} aria-label={AGENDA_LABEL+' for this day'}><FiCalendar aria-hidden="true"/> {AGENDA_LABEL}</Link>
-     </div>}
     </div>
     {!archived&&<div className="ww-trip-actions">
-     <button type="button" className="ww-secondary" onClick={event=>showEditor({kind:'add'},event.currentTarget)}><FiPlus aria-hidden="true"/> Add stop</button>
-     <button type="button" className="ww-secondary" onClick={addDay} disabled={plan.days.length>=MAX_TRIP_DAYS}><FiPlus aria-hidden="true"/> Add day</button>
-     <details className="ww-trip-overflow ww-trip-day-actions">
-      <summary aria-label="Day options"><FiMoreHorizontal aria-hidden="true"/></summary>
-      <div>
-       <button type="button" disabled={!active.items.length||!selectOptions.length} onClick={event=>{closeMenu(event);showEditor({kind:'moveDay'});}}>Move all stops</button>
-       <button type="button" disabled={plan.days.length===1} onClick={event=>{
-        closeMenu(event);
-        if(active.items.length)showEditor({kind:'removeDay',day:active});
-        else removeDay(active);
-       }}>Remove day</button>
-      </div>
-     </details>
+     <button type="button" className="ww-trip-primary" onClick={event=>showEditor({kind:'add'},event.currentTarget)}><FiPlus aria-hidden="true"/> Add stop</button>
     </div>}
    </header>
    <div className="ww-trip-day-nav" aria-label="Choose itinerary day">
@@ -535,28 +434,6 @@ function ItineraryWorkspace({id}: {id: string}){
     </select>
     <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
    </div>
-
-   {mapCity&&tomorrowRisk&&<TripWeatherNotice key={'tomorrow:'+tomorrow} city={plan.destination} date={tomorrow} risk={tomorrowRisk}
-    soon onView={()=>{selectDay(tomorrowIndex);requestAnimationFrame(()=>actionHead.current?.focus());}}/>}
-
-   <TripTimeConflicts items={active.items}/>
-   {!preview&&!archived&&(active.items.length>0||showBudget)&&<TripDecisionReview
-    key={JSON.stringify([id,active.id,date,mapCity])} plan={{...plan,days:withLegacyEventDates(plan,plan.days,events)}} day={datedActive} date={date} city={mapCity} expenses={storageReadError?null:trip.expenses} budgetLink={budgetLink}
-    timeRepair={mapCity?.zone&&lifecycle.life?{
-     life:lifecycle.life,getClock:()=>destinationClock(mapCity.zone!),
-     onApply:review=>changeDays((_,fresh)=>{
-      if(fresh.destination!==plan.destination||review.scope.dayId!==active.id||review.scope.date!==date)throw Error('The destination or day changed. Reopen this trip day before adjusting it.');
-      return applyTripTimeRepair({...fresh,days:withLegacyEventDates(fresh,fresh.days,events)},readTripLifecycleForWrite(fresh.id),destinationClock(mapCity.zone!),review);
-     },'Time change saved.'),
-    }:undefined}/>}
-   {!preview&&!archived&&<div className="ww-trip-manual-edit">
-    <button type="button" className="ww-secondary" onClick={event=>{
-     if(!active.items.length){showEditor({kind:'add'},event.currentTarget);return;}
-     dayStopEditor.current?.focus();
-     dayStopEditor.current?.scrollIntoView({block:'start'});
-    }}>Edit this day myself</button>
-    <span className="ww-small">Edit stops or drag to reorder. Pip is optional.</span>
-   </div>}
 
 
    {!preview&&mapCity?.zone&&lifecycle.life?.stage==='traveling'&&<TripAdjustment
@@ -650,7 +527,7 @@ function ItineraryWorkspace({id}: {id: string}){
       </div>
      </div>
      {!archived&&<details className="ww-trip-overflow">
-      <summary aria-label={'Options for '+stop.title}><FiMoreHorizontal aria-hidden="true"/></summary>
+      <summary aria-label={'Options for '+stop.title}>Options</summary>
       <div>
        <button type="button" onClick={event=>{closeMenu(event);showEditor({kind:'edit',stop});}}>Edit stop</button>
        <button type="button" disabled={!selectOptions.length} onClick={event=>{closeMenu(event);showEditor({kind:'moveStop',stop});}}>Move to another day</button>
@@ -663,6 +540,66 @@ function ItineraryWorkspace({id}: {id: string}){
    {lifecycle.life?.stage==='traveling'&&<TripDayReview key={active.id+':'+date} active={active} date={date} allowReview={date<=today}
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
    {!preview&&!archived&&isArrivalDay&&<p className="ww-small">{plan.arrival?.planThatDay?'Use Draft with Pip for arrival day so suggested stops have times after you arrive.':'Arrival day is left open.'}</p>}
+   <div className="ww-trip-day-secondary">
+   <div className="ww-trip-calendar-controls"><Calendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
+   onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}/></div>
+
+     {mapCity&&!preview&&<div className="ww-trip-associated-guides">
+      <TripWeatherDialog key={active.id+':'+date+':'+mapCity.lat+':'+mapCity.lng}
+       tripId={id} dayId={active.id} city={plan.destination} date={date} risk={weatherRisk}
+       forecastDay={weather?reliableCityForecastDay(mapCity,date,weather.forecast,weather.seen)??undefined:undefined}
+       allowAuto={!archived&&!editor&&location.state?.justSavedTrip!==id&&new URLSearchParams(location.search).get('review')!=='weather'}
+       onClear={!archived&&!hasVisitedStops&&active.items.length?()=>changeDays((days,current)=>{
+        const sameDay=days.find(day=>day.id===active.id);
+        const life=readTripLifecycleForWrite(current.id);
+        if(current.startDate!==plan.startDate||current.destination!==plan.destination||life.stage==='finished'||JSON.stringify(sameDay?.items)!==JSON.stringify(active.items)||
+         active.items.some(item=>life.visits.some(visit=>visit.id===item.id)))throw Error('This day changed. Review it again before removing any stops.');
+        return days.map(day=>day.id===active.id?{...day,items:[]}:day);
+       },'This day is open. The trip dates are unchanged.'):undefined}
+       onReschedule={!archived&&!hasVisitedStops&&active.items.length&&selectOptions.length?trigger=>showEditor({kind:'moveDay'},trigger):undefined}/>
+      <Link to={tripDiscoveryLink('/events',mapCity,date,id)} aria-label={AGENDA_LABEL+' for this day'}><FiCalendar aria-hidden="true"/> {AGENDA_LABEL}</Link>
+     </div>}
+
+   {mapCity&&tomorrowRisk&&<TripWeatherNotice key={'tomorrow:'+tomorrow} city={plan.destination} date={tomorrow} risk={tomorrowRisk}
+    soon onView={()=>{selectDay(tomorrowIndex);requestAnimationFrame(()=>actionHead.current?.focus());}}/>}
+
+   <TripTimeConflicts items={active.items}/>
+   {!preview&&!archived&&<div className="ww-trip-manual-edit">
+    <button type="button" className="ww-secondary" onClick={event=>{
+     if(!active.items.length){showEditor({kind:'add'},event.currentTarget);return;}
+     dayStopEditor.current?.focus();
+     dayStopEditor.current?.scrollIntoView({block:'start'});
+    }}>Edit this day myself</button>
+    <span className="ww-small">Use Reorder stops to move a stop up or down. Pip is optional.</span>
+   </div>}
+
+
+
+    {!archived&&<div className="ww-trip-actions">
+     <button type="button" className="ww-secondary" onClick={addDay} disabled={plan.days.length>=MAX_TRIP_DAYS}><FiPlus aria-hidden="true"/> Add day</button>
+     <details className="ww-trip-overflow ww-trip-day-actions">
+      <summary aria-label="Day options">Day options</summary>
+      <div>
+       <button type="button" disabled={!active.items.length||!selectOptions.length} onClick={event=>{closeMenu(event);showEditor({kind:'moveDay'});}}>Move all stops</button>
+       <button type="button" disabled={plan.days.length===1} onClick={event=>{
+        closeMenu(event);
+        if(active.items.length)showEditor({kind:'removeDay',day:active});
+        else removeDay(active);
+       }}>Remove day</button>
+      </div>
+     </details>
+
+    </div>}
+   </div>
+   {!preview&&!archived&&(active.items.length>0||showBudget)&&<TripDecisionReview
+    key={JSON.stringify([id,active.id,date,mapCity])} plan={{...plan,days:withLegacyEventDates(plan,plan.days,events)}} day={datedActive} date={date} city={mapCity} expenses={storageReadError?null:trip.expenses} budgetLink={budgetLink}
+    timeRepair={mapCity?.zone&&lifecycle.life?{
+     life:lifecycle.life,getClock:()=>destinationClock(mapCity.zone!),
+     onApply:review=>changeDays((_,fresh)=>{
+      if(fresh.destination!==plan.destination||review.scope.dayId!==active.id||review.scope.date!==date)throw Error('The destination or day changed. Reopen this trip day before adjusting it.');
+      return applyTripTimeRepair({...fresh,days:withLegacyEventDates(fresh,fresh.days,events)},readTripLifecycleForWrite(fresh.id),destinationClock(mapCity.zone!),review);
+     },'Time change saved.'),
+    }:undefined}/>}
    {!preview&&!archived&&!weatherRisk&&!isArrivalDay&&lifecycle.life&&mapCity&&<PipDayReplan key={active.id+':'+date+':'+plan.destination+':'+JSON.stringify(active.items.map(item=>item.id))}
     plan={plan} day={active} life={lifecycle.life} city={mapCity} places={places}
     onApply={review=>changeDays((days,current)=>{
@@ -678,6 +615,85 @@ function ItineraryWorkspace({id}: {id: string}){
     },'Day plan updated.')}/>}
    {active.items.length>0&&savedPlaces}
   </section>
+
+  <div className="ww-trip-detail-extras" aria-label="Trip details and settings">
+   {!preview&&plans.length>1&&<label className="ww-mobile-trip-switch">Switch trip <select value={id} onChange={event=>navigate('/trip/pip/'+encodeURIComponent(event.target.value))}>
+    {plans.map(item=><option key={item.id} value={item.id}>{item.name||item.destination}</option>)}
+   </select></label>}
+
+  {fillGaps}
+  {!preview&&<div className="ww-trip-utility-actions">
+   <button type="button" className="ww-link-button ww-trip-utility-control" aria-label="Download trip plan" aria-describedby="trip-download-help" onClick={saveOffline}>
+    <strong>Download trip plan</strong><small id="trip-download-help">Open it offline</small>
+   </button>
+   <Link className="ww-link-button ww-trip-utility-control" to={budgetLink} aria-label="View trip budget" aria-describedby="trip-budget-glance-amount">
+    <strong>View trip budget</strong><small id="trip-budget-glance-amount">{showBudget?<><span>{travelerCount>1?'Group budget':'Planned budget'}</span>: <span>{plan.currency} {plan.budget.toLocaleString(undefined,{maximumFractionDigits:currencyDecimals(plan.currency)})}</span></>:'See or edit your budget'}</small>
+   </Link>
+   {downloadNote&&<p role="status" className="ww-small">{downloadNote}</p>}
+  </div>}
+  {editor?.kind==='pipCity'&&<StopForm key="pip-city" cityOnly exploreFirst {...placePicker} currency={plan.currency}
+   onCity={city=>{setOpenPipAfterCity(true);placePicker.onCity(city);cancelEditor();}} onCancel={cancelEditor} onSave={()=>{}}/>}
+  {lifecycle.life&&<TripLifecyclePanel plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
+   onStart={()=>startWithoutDoubleTravel()}
+   onFinish={()=>{
+    const saved=lifecycle.change(life=>finishTrip(life,today,dates,plan.days.flatMap(day=>day.items.map(stop=>stop.id))),'Trip moved to Archived trips.');
+    if(saved)cancelEditor();
+    return saved;
+   }}
+   onReopen={()=>startWithoutDoubleTravel(true)}/>}
+  {startConflict&&<p role="alert" className="ww-trip-inline ww-trip-error">{startConflict}</p>}
+  <TripDateOverlapNotice overlaps={dateOverlaps}/>
+  <section className="ww-panel ww-trip-panel ww-trip-plan-sidebar" aria-labelledby="trip-your-plans">
+   <h2 id="trip-your-plans"><span className="ww-all-trip-label">Your plans</span><span className="ww-mobile-settings-label">This trip</span></h2>
+   <div className="ww-chips">{plans.map(p=><button type="button" key={p.id} aria-pressed={p.id===id} onClick={()=>navigate('/trip/pip/'+encodeURIComponent(p.id))}>{p.name||p.destination}</button>)}</div>
+  <details className="ww-itinerary-plan-detail">
+
+   <summary>Plan settings</summary>
+   <div className="ww-trip-settings-fields"><label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>Display name only.</small></label>
+   <label>Start date <input type="date" value={arrivalEdit?.date??plan.startDate} readOnly={archived} onChange={event=>editStartDate(event.target.value)}
+    aria-invalid={Boolean(dateError)} aria-describedby={dateError?'trip-start-date-error':undefined}/></label>
+   {!preview&&<TripPartyPicker count={travelerCount} label="Travelers" disabled={archived} onChange={value=>{update({travelerCount:value},'Travelers updated.');}}/>}</div>
+   {!archived&&!arrivalEdit&&(plan.arrival||dateOverlaps.some(row=>!row.sameCity&&row.canShareBoundary&&!row.transfer&&row.first===plan.startDate))&&<button type="button" className="ww-secondary" onClick={()=>editStartDate(plan.startDate)}>Edit arrival details</button>}
+   {!archived&&arrivalEdit&&<fieldset className="ww-trip-inline">
+    <legend>Confirm arrival on {arrivalEdit.date}</legend>
+    <p className="ww-small">Your current dates and arrival details stay unchanged until you confirm. Times are local to your destination.</p>
+    {plan.arrival&&<p className="ww-small">Previously saved: {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time:''}{plan.arrival.departureDate?' · Departure '+plan.arrival.departureDate:''}.</p>}
+    <div className="ww-trip-settings-fields">
+     <label>Departure date (optional) <input type="date" max={arrivalEdit.date} value={arrivalEdit.departureDate} onChange={e=>setArrivalEdit({...arrivalEdit,departureDate:e.target.value})}/></label>
+     <label>Arrival time (local) <input type="time" value={arrivalEdit.time} onChange={e=>setArrivalEdit({...arrivalEdit,time:e.target.value})}/></label>
+     <label>Arrival day <select aria-label="Arrival day" value={arrivalEdit.mode} onChange={e=>setArrivalEdit({...arrivalEdit,mode:e.target.value as typeof arrivalEdit.mode})}>
+      <option value="">Choose one</option><option value="plan">Plan after arrival</option><option value="open">Leave arrival day open</option>
+     </select></label>
+    </div>
+    <div className="ww-trip-actions"><button type="button" onClick={confirmArrivalEdit}>Confirm arrival details</button>
+     <button type="button" className="ww-secondary" onClick={()=>{setArrivalEdit(null);setDateError('');}}>Cancel date change</button></div>
+   </fieldset>}
+   {dateError&&<p role="alert" className="ww-small ww-trip-error" id="trip-start-date-error">{dateError}</p>}
+   {archived&&<p>Reopen this trip to change the plan.</p>}
+   {!preview&&<div className="ww-trip-settings-actions">
+    <button type="button" className="ww-secondary ww-trip-delete-link" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
+    <span id="delete-trip-warning" className="ww-trip-settings-warning">Deletes this device’s copy. Can’t be undone.</span>
+   </div>}
+  </details>
+  </section>
+{!preview&&<div className="ww-itinerary-new-trip" role="group" aria-label="Start a separate trip">
+   <span className="ww-itinerary-new-label">Start a new trip</span>
+   <Link to="/trip#trip-starter" state={{fromPlan:id}} className="ww-link-button ww-itinerary-new-control">Make a trip</Link>
+   <button type="button" className="ww-itinerary-new-control ww-itinerary-pip-control" aria-haspopup="dialog" onClick={()=>{
+    newPipDialog.current?.showModal();setNewPipOpen(true);
+   }}>Plan with Pip</button>
+  </div>}
+  {!preview&&<dialog ref={newPipDialog} className="ww-pip-fill-dialog" aria-labelledby="new-trip-pip-title" onClose={()=>setNewPipOpen(false)}>
+   <header className="ww-pip-fill-head"><h2 id="new-trip-pip-title">Plan a new trip</h2>
+    <button type="button" className="ww-secondary" onClick={()=>newPipDialog.current?.close()}>Close</button>
+   </header>
+   <div className="ww-pip-fill-body">{newPipOpen&&(()=>{
+    const limit=fullDeviceTripStorage();
+    return limit?<p role="alert">{pipTripLimitMessage(limit)} <Link to="/trip#trip-plans">See saved trips</Link></p>:
+     <PipTripQuestions onClose={()=>newPipDialog.current?.close()} onSave={()=>newPipDialog.current?.close()}/>;
+   })()}</div>
+  </dialog>}
+  </div>
 
  </div></main>;
 }

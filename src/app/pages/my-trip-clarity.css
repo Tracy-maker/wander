@@ -1,0 +1,44 @@
+/* These selectors intentionally apply only to the My Trip overview and detail. */
+:is(.ww-trip-overview,.ww-trip-detail-page){
+ --ww-trip-action:var(--ww-teal,#16564e);
+ --ww-trip-text:#253e37;
+ --ww-trip-focus:#075cab;
+ --ww-trip-border:#b9cfc6;
+ font-size:1rem;
+ line-height:1.5;
+}
+:is(.ww-trip-overview,.ww-trip-detail-page) .ww-heading h1{
+ font-size:clamp(1.7rem,3.4vw,2.5rem);line-height:1.14;letter-spacing:-.02em;
+}
+.ww-trip-overview .ww-my-trip-intro{margin-block-end:12px;padding-block:12px 5px}
+.ww-trip-overview .ww-my-trip-intro p,.ww-trip-overview .ww-trip-start-copy p{font-size:1rem;line-height:1.5;color:var(--ww-trip-text)}
+.ww-trip-overview .ww-trip-section-nav a{font-size:1rem;line-height:1.2;min-height:48px}
+.ww-trip-overview .ww-trip-section-nav a[aria-current="page"],
+:is(.ww-trip-overview,.ww-trip-detail-page) .ww-trip-primary,
+.ww-trip-overview .ww-trip-start-actions>a,
+.ww-trip-overview .ww-trip-spending-heading .ww-link-button{
+ background:var(--ww-trip-action);color:#fff;border:1px solid var(--ww-trip-action);
+ border-radius:8px;font-size:1rem;min-height:46px;font-weight:700;
+}
+:is(.ww-trip-overview,.ww-trip-detail-page) :is(.ww-secondary,.ww-trip-primary,.ww-trip-utility-control,.ww-saved-trip-open,.ww-route-open,.ww-route-primary){
+ min-height:44px;font-size:1rem;line-height:1.25;
+}
+:is(.ww-trip-overview,.ww-trip-detail-page) .ww-secondary{
+ color:var(--ww-trip-text);border-color:var(--ww-trip-border);
+}
+:is(.ww-trip-overview,.ww-trip-detail-page) :is(a,button,input,select,summary):focus-visible{
+ outline:2px solid var(--ww-trip-focus);outline-offset:3px;
+}
+.ww-trip-overview .ww-trip-start-actions button{font-size:.95rem}
+.ww-trip-overview .ww-saved-trip-meta{font-size:.95rem}
+.ww-trip-overview .ww-my-trip-sync-quick{margin-top:8px}
+.ww-trip-overview :is(#trip-plans,#trip-spending) :is(h2,h3),
+.ww-trip-detail-page .ww-trip-section-heading h2{color:var(--ww-trip-text)}
+.ww-trip-overview .ww-daily-log{align-self:start}
+.ww-trip-overview :is(.ww-daily-log,.ww-trip-calendar-column,.ww-spending-limit-panel) label{font-size:1rem}
+.ww-trip-overview .ww-trip-form :is(input,select){min-height:44px;font-size:1rem}
+@media(max-width:520px){
+ .ww-trip-overview .ww-trip-section-nav a{font-size:.95rem;padding:8px 4px}
+ .ww-trip-overview .ww-my-trip-intro{padding-block:5px 2px}
+ .ww-trip-overview .ww-trip-start-actions :is(a,button){flex:0 1 auto;white-space:normal}
+}

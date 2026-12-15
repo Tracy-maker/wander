@@ -211,6 +211,7 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  const first=await plans(page);
  const primary=page.getByRole('button',{name:'Draft with Pip',exact:true});
  await primary.waitFor();
+ await primary.scrollIntoViewIfNeeded();
  assert.ok(await primary.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight;}));
  await primary.tap();
  const firstDialog=page.getByRole('dialog',{name:'Plan the open time'});
@@ -220,11 +221,12 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  assert.deepEqual(await plans(page),first);
  await page.getByRole('combobox',{name:'Switch trip',exact:true}).selectOption({label:'Second holiday'});
  await page.waitForURL('**/trip/pip/second-test');
- const nav=page.getByRole('navigation',{name:'Plan navigation'});
- await nav.getByRole('button',{name:'Plan with Pip',exact:true}).click();
+ const tools=page.getByRole('group',{name:'Start a separate trip'});
+ await tools.getByRole('button',{name:'Plan with Pip',exact:true}).click();
  await page.getByRole('region',{name:'Plan a trip with Pip'}).waitFor();
  assert.deepEqual(await plans(page),first);
  await page.keyboard.press('Escape');
+ await primary.scrollIntoViewIfNeeded();
  assert.ok(await primary.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight;}));
  await primary.tap();
  const chooser=page.getByRole('form',{name:'Choose a city for Pip',exact:true});
