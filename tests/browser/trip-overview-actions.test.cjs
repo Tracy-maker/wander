@@ -150,9 +150,10 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('link',{name:'Make a trip',exact:true}).click();
  const form=p.getByRole('form',{name:'Create a starter itinerary',exact:true});
  await form.getByText('Optional trip details',{exact:true}).click();
- await form.getByLabel('Departure city (optional)',{exact:true}).fill('ho chi minh city, vietnam');
+ await form.getByLabel('Departure city',{exact:true}).fill('ho chi minh city, vietnam');
  await form.getByLabel('Destination',{exact:true}).fill('tokyo');
  assert.equal(await form.getByLabel('Plan currency',{exact:true}).count(),0);
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL('**/trip/pip/*');
@@ -186,6 +187,7 @@ test('first-time and returning planners can move between journeys without replac
  await form.getByRole('button',{name:'Use arrival date'}).click();
  assert.equal(await form.getByLabel('Start date',{exact:true}).inputValue(),nextDate);
  await form.getByLabel('Arrival day',{exact:true}).selectOption('open');
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL(url=>url.pathname.startsWith('/trip/pip/')&&url.href!==firstUrl);
@@ -213,6 +215,7 @@ test('Guided trip review works without a model, permits a free trip and saves on
  await form.getByText('Optional trip details',{exact:true}).click();
  await form.getByRole('combobox',{name:'Budget choice'}).selectOption('free');
  assert.equal(await form.getByLabel('Budget currency').count(),0);
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  const review=p.getByRole('region',{name:'Review your trip'});
  await review.getByText('Budget: Free / no spending planned',{exact:true}).waitFor();
@@ -259,6 +262,7 @@ test('Custom dates save a five-month trip and open later calendar months on a ph
  await form.getByRole('button',{name:'Custom dates',exact:true}).click();
  await form.getByLabel('End date',{exact:true}).fill('2027-06-10');
  await form.getByText(/152 days/).waitFor();
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  const review=p.getByRole('region',{name:'Review your trip'});
  await review.getByText('2027-01-10 to 2027-06-10',{exact:true}).waitFor();

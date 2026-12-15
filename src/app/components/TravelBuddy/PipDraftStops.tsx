@@ -5,15 +5,16 @@ import {destinationSavedPlaces,exactDestinationCity} from '../../../utils/itiner
 import type {EventCity} from '../../../utils/eventCities.mjs';
 import type {ItineraryActivity,ItineraryDraft} from '../../../utils/pipItinerary.mjs';
 
-export default function PipDraftStops({draft,onConfirm}:{draft:ItineraryDraft;onConfirm:(dayIndex:number,stopIndex:number,stop:ItineraryActivity)=>void}){
+export default function PipDraftStops({draft,onConfirm,destinationCity}:{draft:ItineraryDraft;destinationCity?:EventCity|null;onConfirm:(dayIndex:number,stopIndex:number,stop:ItineraryActivity)=>void}){
  const {trip}=useTrip(),[choice,setChoice]=useState<EventCity|null>(null),[editing,setEditing]=useState<{day:number;stop:number}|null>(null);
- const city=exactDestinationCity(draft.destination)||choice;
+ const city=destinationCity||exactDestinationCity(draft.destination)||choice;
  const places=destinationSavedPlaces(city,trip.saved);
+ const scheduled=draft.days.flatMap((day,index)=>day.items.length?[{day,index}]:[]);
+ const unplanned=draft.days.flatMap((day,index)=>day.items.length?[]:[index+1]);
  return <section aria-label="Review suggested stops" className="pip-draft-locations">
-  <h4>Review suggested stops</h4>
-  <p className="ww-small">Edit map locations only if you want to. You can save the draft without checking every stop.</p>
-  {draft.days.map((day,dayIndex)=><details key={dayIndex} open={dayIndex===0?true:undefined}>
-   <summary>Day {dayIndex+1} · {day.items.length} stops</summary>
+  {scheduled.length?<p className="ww-small">Check or edit map locations if you like.</p>:<p>No stops planned yet. You can add them after saving.</p>}
+  {scheduled.map(({day,index:dayIndex},position)=><details key={dayIndex} open={position===0?true:undefined}>
+   <summary>Day {dayIndex+1} · {day.items.length} {day.items.length===1?'stop':'stops'}</summary>
    <ul>{day.items.map((stop,stopIndex)=><li key={stopIndex}>
     <span>{[stop.time,stop.title].filter(Boolean).join(' · ')}</span>
     {stop.place?<small> · Location confirmed</small>:<button type="button" className="ww-secondary" aria-label={'Confirm map location for '+stop.title} onClick={()=>setEditing({day:dayIndex,stop:stopIndex})}>Find on map</button>}
@@ -22,5 +23,9 @@ export default function PipDraftStops({draft,onConfirm}:{draft:ItineraryDraft;on
       onExplore={()=>{}} onCity={setChoice} onCancel={()=>setEditing(null)} onSave={value=>{onConfirm(dayIndex,stopIndex,value);setEditing(null);}}/>}
    </li>)}</ul>
   </details>)}
+  {unplanned.length>0&&<details className="ww-pip-unplanned-days">
+   <summary>{unplanned.length} {unplanned.length===1?'day':'days'} without stops</summary>
+   <ul>{unplanned.map(day=><li key={day}>Day {day}</li>)}</ul>
+  </details>}
  </section>;
 }

@@ -22,17 +22,28 @@ export default function Navbar() {
   const {pathname} = useLocation();
 
   useLayoutEffect(() => {
-    // Each route already owns its own <main>. Set the skip target on the
-    // actual landmark, without adding another landmark around the outlet.
-    const main = document.querySelector('main');
-    if (main) {
+    const outlet = document.querySelector('.ww-route-enter');
+    if (!outlet) return;
+    const resolved = (immediate = false) => {
+      const main = outlet.querySelector('main');
+      if (!main) return false;
       main.id = mainId;
       main.tabIndex = -1;
-    }
-    if (focusNewPage.current) {
-      focusNewPage.current = false;
-      focusMain();
-    }
+      if (main.hasAttribute('data-ww-route-loading')) {
+        if (focusNewPage.current) focusMain();
+        return false;
+      }
+      if (focusNewPage.current) {
+        focusNewPage.current = false;
+        // Don't steal focus if the visitor moved to another control while loading.
+        if (immediate || document.activeElement === document.body || !document.activeElement?.isConnected) focusMain();
+      }
+      return true;
+    };
+    if (resolved(true)) return;
+    const observer = new MutationObserver(() => { if (resolved()) observer.disconnect(); });
+    observer.observe(outlet, {childList:true,subtree:true});
+    return () => observer.disconnect();
   }, [pathname]);
 
   function activateLink(event: React.MouseEvent<HTMLAnchorElement>) {
@@ -59,6 +70,7 @@ export default function Navbar() {
     <div className="ww-nav-inner">
       <a className="ww-skip-link" href={`#${mainId}`} onClick={(event) => {
         event.preventDefault();
+        if (document.getElementById(mainId)?.hasAttribute('data-ww-route-loading')) focusNewPage.current = true;
         focusMain(true);
       }}>Skip to main content</a>
       <Link className="ww-brand" to="/" onClick={activateLink}>

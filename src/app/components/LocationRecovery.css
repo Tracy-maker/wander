@@ -11,3 +11,14 @@
 .ww-page .ww-location-recovery details p{margin-top:7px;max-width:54ch}
 .ww-weather .ww-location-recovery,.ww-currency .ww-location-recovery{margin-top:14px}
 @media(max-width:380px){.ww-page .ww-location-recovery{gap:10px}.ww-location-recovery-icon{width:34px;height:34px}}
+
+/* Contextual recovery stays beside its own controls, not in a separate hero. */
+.ww-page .ww-location-recovery-compact{gap:var(--ww-space-local);padding:var(--ww-space-local);background:#f4f7f2;border-color:var(--ww-line);border-radius:var(--ww-control-radius)}
+.ww-location-recovery-compact .ww-location-recovery-icon{width:1.85rem;height:1.85rem;font-size:1rem;border-radius:var(--ww-control-radius)}
+.ww-page .ww-location-recovery-compact h3{margin:0 0 .25rem;font-size:1rem;overflow-wrap:anywhere}
+.ww-page .ww-location-recovery-compact p{font-size:var(--ww-support-text)}
+.ww-location-recovery-compact .ww-location-recovery-actions{gap:.375rem;margin-top:.5rem}
+.ww-page .ww-location-recovery-compact .ww-location-recovery-actions button{font-size:var(--ww-support-text);min-height:var(--ww-control-touch);max-width:100%;padding:.375rem .625rem;border-radius:var(--ww-control-radius)}
+.ww-location-recovery-compact details{margin-top:.375rem;font-size:var(--ww-support-text)}
+.ww-location-recovery-compact summary{min-height:var(--ww-control-touch);align-content:center}
+@media(max-width:365px){.ww-page .ww-location-recovery-compact{grid-template-columns:minmax(0,1fr)}.ww-location-recovery-compact .ww-location-recovery-icon{display:none}}

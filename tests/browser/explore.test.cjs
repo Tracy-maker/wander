@@ -45,37 +45,26 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   assert.equal(chosen.has('category'),false);
   const type=page.getByLabel('Place type',{exact:true});
   const filters=page.getByRole('button',{name:'Filters',exact:true});
-  const supermarket=page.getByRole('button',{name:'Supermarkets',exact:true});
-  await supermarket.click();await heading('Example supermarket').waitFor();
-  assert.equal(chosen.get('category'),'groceries');
-  if(width<651){
-   assert.equal(await type.isVisible(),false);
-  }
-  assert.equal(await page.getByLabel('Distance radius').isVisible(),false);
+  const categoryNav=page.getByRole('group',{name:'What are you looking for?'});
+  assert.deepEqual(await categoryNav.getByRole('button').allTextContents(),['Sightseeing','Food & Drink','Stays','Transport','Travel Essentials']);
+  assert.equal(await categoryNav.getByRole('button',{name:'Supermarkets',exact:true}).count(),0);
+  const boxes=await categoryNav.getByRole('button').evaluateAll(buttons=>buttons.map(b=>[b.offsetWidth,b.offsetHeight]));
+  assert.ok(boxes.every(([w,h])=>Math.abs(w-boxes[0][0])<=1&&Math.abs(h-boxes[0][1])<=1&&h>=44));
+  assert.equal(await type.isVisible(),true);
+  assert.equal(await page.getByLabel('Distance radius').isVisible(),true);
+  assert.equal(await type.locator('option[value=groceries]').count(),0);
   await filters.click();
   assert.equal(await filters.getAttribute('aria-expanded'),'true');
-  assert.equal(await type.locator('option:checked').textContent(),'Supermarkets');
-  assert.equal(await type.evaluate(e=>getComputedStyle(e).borderRadius),await filters.evaluate(e=>getComputedStyle(e).borderRadius));
-  if(width>760)assert.ok(Math.abs((await type.boundingBox()).height-(await filters.boundingBox()).height)<=1);
-  if(width<651){
-   const firstCategory=page.getByRole('button',{name:'Sightseeing',exact:true});
-   assert.equal(await firstCategory.evaluate(el=>document.activeElement===el),true);
-   await page.keyboard.press('Escape');
-   assert.equal(await filters.getAttribute('aria-expanded'),'false');
-   assert.equal(await filters.evaluate(el=>document.activeElement===el),true);
-   await page.keyboard.press('Enter');
-   assert.equal(await firstCategory.evaluate(el=>document.activeElement===el),true);
-  }
-
-  await page.getByRole('button',{name:'Sightseeing',exact:true}).click();
+  await page.getByLabel('Sort by').waitFor();
+  await filters.click();
+  assert.equal(await page.getByLabel('Sort by').isVisible(),false);
   await type.selectOption('culture');
   await heading('Example gallery').waitFor();assert.equal(chosen.get('category'),'culture');
   await page.getByRole('button',{name:'Travel essentials'}).click();
   await heading('Example supermarket').waitFor();assert.equal(chosen.get('category'),'groceries');
   assert.equal(chosen.get('radius'),'3');assert.equal(await heading('Example gallery').count(),0);
   assert.equal(await list.getByText('Opening hours not confirmed.').count(),1);
-  assert.equal(await page.getByLabel('Sort by').inputValue(),'distance');
-  assert.equal(await page.getByLabel('Sort by').locator('option[value=rating]').count(),0);
+  assert.equal(await filters.isVisible(),false);
   await page.getByLabel('City or coordinates').fill('35.6762, 139.6503');
   await page.getByRole('button',{name:'Search',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.ww-discovery-area-name')?.textContent.includes('139.6503'));
@@ -90,17 +79,19 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   await type.selectOption('bus');
   await heading('Example bus stop').waitFor();assert.equal(chosen.get('category'),'bus');
   assert.equal(await heading('Example train station').count(),0);
-  await page.getByRole('button',{name:'Travel essentials'}).click();
-  await type.selectOption('lodging');
+  await page.getByRole('button',{name:'Stays',exact:true}).click();
+  await page.getByLabel('Accommodation type').waitFor();
+  assert.equal(await type.isVisible(),false);
   await heading('Example guesthouse').waitFor();
   assert.equal(chosen.get('type'),'attractions');assert.equal(chosen.get('category'),'lodging');
-  await page.getByRole('button',{name:'Food & drink',exact:true}).click();
+  await page.getByRole('button',{name:'Food & Drink',exact:true}).click();
   await heading('Example restaurant').waitFor();
   assert.equal(chosen.get('type'),'restaurants');assert.equal(chosen.has('category'),false);
   assert.equal(chosen.get('lat'),'35.6762');assert.equal(await heading('Example guesthouse').count(),0);
   await page.getByLabel('Cuisine',{exact:true}).selectOption('italian');
   await page.waitForFunction(()=>new URLSearchParams(location.search).get('view')==='food');
   await heading('Example restaurant').waitFor();assert.equal(chosen.get('cuisine'),'italian');
+  await filters.click();
   await page.getByLabel('Sort by').selectOption('distance');
   await page.getByRole('button',{name:'Travel essentials'}).click();
   await heading('Example supermarket').waitFor();
@@ -110,12 +101,13 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   await type.selectOption('toilets');
   await list.getByText('None found in this area.',{exact:false}).waitFor();
   await type.selectOption('pharmacies');
-  await list.getByRole('alert').getByRole('button',{name:'Retry search'}).waitFor();
+  await list.getByRole('alert').waitFor();
+  await list.getByRole('button',{name:'Retry search'}).waitFor();
   await page.getByRole('button',{name:'Sightseeing'}).click();
   await heading('Example park').waitFor();assert.equal(chosen.has('category'),false);
   await filters.click();
-  assert.equal(await page.getByLabel('Distance radius').isVisible(),false);
-  if(width<651)assert.equal(await type.isVisible(),false);
+  assert.equal(await page.getByLabel('Distance radius').isVisible(),true);
+  assert.equal(await type.isVisible(),true);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   chosen=undefined;
   await page.goto(base+'/attractions?view=food');
@@ -185,7 +177,7 @@ for(const width of [390,1280])test('Explore pages are compact and update only fo
   await page.getByLabel('City or coordinates').fill('48.8566, 2.3522');
   await page.getByRole('button',{name:'Search',exact:true}).click();
   await page.getByText('5 matching places',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'Supermarkets',exact:true}).click();
+  await page.getByRole('button',{name:'Travel Essentials',exact:true}).click();
   const results=page.getByRole('region',{name:'Nearby places'});
   const nav=results.getByRole('navigation',{name:'Place results pages'});
   const next=nav.getByRole('button',{name:'Next',exact:true}),previous=nav.getByRole('button',{name:'Previous',exact:true});
@@ -197,7 +189,8 @@ for(const width of [390,1280])test('Explore pages are compact and update only fo
   if(width>1023){
    const frame=await map.locator('.ww-map-frame').boundingBox(),list=await results.boundingBox();
    assert.ok(Math.abs(frame.y-list.y)<2);
-   assert.ok(Math.abs(frame.y+frame.height-list.y-list.height)<2);
+   assert.ok(list.height<=frame.height+8);
+   assert.equal(await results.evaluate(element=>getComputedStyle(element).overflowY),'auto');
    assert.ok(frame.width>1.55*list.width);
   }
   assert.ok((await nav.boundingBox()).y>(await results.locator('article').last().boundingBox()).y);
@@ -216,7 +209,6 @@ for(const width of [390,1280])test('Explore pages are compact and update only fo
   assert.equal(searches,2);
   await previous.click();
   await nav.getByText('Page 6 of 7',{exact:true}).waitFor();
-  if(width<651)await page.getByRole('button',{name:'Filters',exact:true}).click();
   await page.getByRole('button',{name:'Sightseeing',exact:true}).click();
   await results.getByRole('heading',{name:'Sight 01',exact:true}).waitFor();
   await nav.getByText('Page 1 of 2',{exact:true}).waitFor();

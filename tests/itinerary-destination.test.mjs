@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {destinationCountry,destinationPlaceResults,destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,searchDestinationPlaces} from '../src/utils/itineraryDestination.ts';
+import {destinationCountry,destinationPlaceResults,destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isSavedTripCity,readRememberedTripCity,savedTripCityKey,resolveSavedTripCity,searchDestinationPlaces} from '../src/utils/itineraryDestination.ts';
 import {eventItem} from '../src/utils/tripPlan.mjs';
 const tokyo={id:'tokyo',name:'Sensō-ji',latitude:35.7148,longitude:139.7967};
 const paris={id:'paris',name:'Louvre',latitude:48.8606,longitude:2.3376};
@@ -45,4 +45,34 @@ test('named place results must be near the selected city and country, and search
   return Response.json(body);
  });
  assert.deepEqual(results.map(p=>p.id),['itinerary-photon:N:2']);
+});
+
+test('resolving a saved city ignores closer or same-country false matches and will not guess between exact names',async()=>{
+ const name='Fictional City';
+ const intended={name,admin1:'Region A',country:'Indonesia',country_code:'ID',timezone:'Asia/Jakarta',latitude:-6.1754,longitude:106.8272};
+ const wrongName={...intended,name:'Another City'};
+ const otherRegion={...intended,admin1:'Region B',latitude:-7.15};
+ const wrongCountry={...intended,country:'Australia',country_code:'AU',timezone:'Australia/Melbourne',latitude:-37.8};
+ const mock=async url=>{
+  assert.equal(new URL(url).searchParams.get('name'),name);
+  return new Response(JSON.stringify({results:[wrongName,otherRegion,wrongCountry,intended]}));
+ };
+ const signal=new AbortController().signal;
+ const resolved=await resolveSavedTripCity(name+', Region A, Indonesia',signal,mock);
+ assert.equal(resolved?.lat,intended.latitude);
+ assert.equal(await resolveSavedTripCity(name+', Indonesia',signal,mock),null);
+ assert.equal(await resolveSavedTripCity('Indonesia',signal,()=>assert.fail('country-only resolution must not geocode')),null);
+ assert.equal(isSavedTripCity('Indonesia',resolved,true),true,'legacy trip may deliberately confirm a city in its saved country');
+ assert.equal(isSavedTripCity('Australia',resolved,true),false);
+});
+
+test('remembered city survives the device cache, rejects wrong-country entries and uses the scoped session fallback',()=>{
+ const id='trip-a',key=savedTripCityKey(id),destination='Indonesia';
+ const jakarta={name:'Jakarta, Indonesia',country:'ID',zone:'Asia/Jakarta',lat:-6.17,lng:106.83};
+ const item=(city)=>({getItem(k){return k===key?JSON.stringify({destination,city}):null;}});
+ const wrong=item({name:'Melbourne, Australia',country:'AU',zone:'Australia/Melbourne',lat:-37.8,lng:145});
+ assert.equal(readRememberedTripCity(id,destination,item(jakarta))?.country,'ID');
+ assert.equal(readRememberedTripCity(id,destination,wrong,item(jakarta))?.country,'ID');
+ assert.equal(readRememberedTripCity(id,'Australia',item(jakarta)),null);
+ assert.equal(readRememberedTripCity('different-trip',destination,item(jakarta)),null);
 });

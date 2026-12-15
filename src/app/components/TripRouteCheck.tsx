@@ -14,6 +14,14 @@ type Leg={mode:string;from:{name:string};to:{name:string};route:{shortName?:stri
 type Estimate={totalSeconds:number;arriveAt:string;legs:Leg[]};
 type Warning='unverified'|'partial';
 type Pair={from:Stop;to:Stop};
+type RouteFailure='not_covered'|'no_verified_route'|'unavailable'|'timed_out';
+type RouteRecord={ok:true;route:Estimate;paths:RoutePath[];incomplete:boolean;partial:boolean}|{ok:false;reason:RouteFailure};
+const failureText:Record<RouteFailure,string>={
+ not_covered:'This leg is outside the connected routing coverage.',
+ no_verified_route:'The routing service could not confirm a path. Check whether both map pins are at reachable entrances.',
+ unavailable:'The routing service did not return a usable answer for this leg.',
+ timed_out:'The check ran out of time before this leg was verified.',
+};
 type DaySummary={signature:string;checked:number;expected:number;travelSeconds:number;drawn:number};
 const maxDayLegs=10;
 const officialJapan='https://www.kotsu.metro.tokyo.jp/eng/';
@@ -71,21 +79,21 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState('09:00');
  const [coverage,setCoverage]=useState<Coverage|null>(null);
- const [loadingCoverage,setLoadingCoverage]=useState(false);
+ const [loadingCoverage,setLoadingCoverage]=useState(false),[coverageAttempt,setCoverageAttempt]=useState(0);
  const match=(from:Stop,to:Stop)=>coverage?.regions.find(r=>r.modes.includes(mode)&&[from.point,to.point].every(([lat,lon])=>!r.bounds||(lat>=r.bounds[0]&&lat<=r.bounds[1]&&lon>=r.bounds[2]&&lon<=r.bounds[3])));
  const canEstimate=stops.some((to,i)=>i>0&&stops[i-1].index+1===to.index&&match(stops[i-1],to));
  useEffect(()=>{
   if(!expanded||coverage)return;
   const control=new AbortController();
   setLoadingCoverage(true);
-  fetch('/api/route-estimate',{signal:control.signal}).then(r=>r.ok?r.json():null).then((data:Coverage|null)=>{
+  fetch('/api/route-estimate',{signal:AbortSignal.any([control.signal,AbortSignal.timeout(9000)])}).then(r=>r.ok?r.json():null).then((data:Coverage|null)=>{
    if(!control.signal.aborted&&data?.version===1&&Array.isArray(data.regions)&&data.regions.every(r=>Array.isArray(r?.modes)&&(r?.bounds===null||(Array.isArray(r?.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite))))){setLoadingCoverage(false);setCoverage(data);}
   }).catch(()=>{}).finally(()=>{if(!control.signal.aborted)setLoadingCoverage(false);});
   return ()=>control.abort();
- },[expanded,coverage]);
+ },[expanded,coverage,coverageAttempt]);
  const [loading,setLoading]=useState(false),[checked,setChecked]=useState(false);
  const [result,setResult]=useState<{leg:string;estimate:Estimate}|null>(null),[warning,setWarning]=useState<Warning|null>(null),[missingShape,setMissingShape]=useState(false);
- const [dayResults,setDayResults]=useState<Array<Awaited<ReturnType<typeof requestLeg>>>>([]);
+ const [dayResults,setDayResults]=useState<RouteRecord[]>([]);
  const [day,setDay]=useState<DaySummary|null>(null),[dayBusy,setDayBusy]=useState(false),[dayNote,setDayNote]=useState('');
  const [order,setOrder]=useState<{ids:string[];names:string[];minutes:number}|null>(null);
  const [orderNote,setOrderNote]=useState(''),[orderBusy,setOrderBusy]=useState(false);
@@ -141,12 +149,13 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
  const dateLabel=Number.isFinite(+utcDate)?new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(utcDate):'Trip day';
  const arrivalLabel=estimate?.arriveAt.match(/T(\d{2}:\d{2})/)?.[1];
 
- async function requestLeg({from,to}:Pair,signal:AbortSignal){
+ async function requestLeg({from,to}:Pair,signal:AbortSignal):Promise<RouteRecord>{
    const response=await fetch('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:from.point,destination:to.point,date,time,mode}),signal});
-   if(!response.ok)throw Error('Route unavailable');
+   if(!response.ok)return {ok:false,reason:'unavailable'};
    const data=await response.json();
+   if(data.status==='no_verified_route'||data.status==='not_covered')return {ok:false,reason:data.status};
    const route:Estimate|undefined=data.routes?.[0];
-   if(data.status!=='ok'||!route||!Array.isArray(route.legs)||!Number.isFinite(route.totalSeconds)||route.totalSeconds<=0)return null;
+   if(data.status!=='ok'||!route||!Array.isArray(route.legs)||!route.legs.length||!Number.isFinite(route.totalSeconds)||route.totalSeconds<=0)return {ok:false,reason:'unavailable'};
    const paths=route.legs.flatMap(leg=>{
     if(!['street_network','operator_shape'].includes(leg.geometrySource??'')||!leg.legGeometry?.points)return [];
     try{
@@ -154,7 +163,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
      return points.length>=2?[{mode:leg.mode,points}]:[];
     }catch{return [];}
    });
-   return {route,paths,incomplete:paths.length!==route.legs.length,partial:data.coverage!=='complete'};
+   return {ok:true,route,paths,incomplete:paths.length!==route.legs.length,partial:data.coverage!=='complete'};
  }
 
  async function checkDay(nextIndex=selectedIndex){
@@ -172,23 +181,24 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   const c=new AbortController();pending.current=c;
   const timer=window.setTimeout(()=>c.abort('timeout'),65000);
   const inputs=[...candidates];
-  const records:Array<Awaited<ReturnType<typeof requestLeg>>>=Array.from({length:inputs.length},()=>null);
+  const records:RouteRecord[]=inputs.map(({from,to})=>({ok:false,reason:match(from,to)?'timed_out':'not_covered'}));
   let cursor=0;
   const worker=async()=>{
    while(!c.signal.aborted&&cursor<inputs.length){
     const i=cursor++;
-    try{records[i]=await requestLeg(inputs[i],c.signal);}catch{/* Leave unavailable legs explicit. */}
+    if(!match(inputs[i].from,inputs[i].to))continue;
+    try{records[i]=await requestLeg(inputs[i],c.signal);}catch{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};}
    }
   };
   try{
    await Promise.all([worker(),worker()]);
    if(pending.current!==c)return;
-   const checked=records.filter(Boolean).length;
+   const checked=records.filter(row=>row.ok).length;
    setDayResults(records);
-   setDay({signature:stopsKey,checked,expected:inputs.length,drawn:records.filter(row=>row&&!row.incomplete&&row.paths.length).length,travelSeconds:records.reduce((sum,row)=>sum+(row?.route.totalSeconds??0),0)});
-   onPaths(records.flatMap((row,i)=>row?.paths.length?[{leg:routeLegKey(inputs[i].from,inputs[i].to),paths:row.paths}]:[]));
+   setDay({signature:stopsKey,checked,expected:inputs.length,drawn:records.filter(row=>row.ok&&!row.incomplete&&row.paths.length).length,travelSeconds:records.reduce((sum,row)=>sum+(row.ok?row.route.totalSeconds:0),0)});
+   onPaths(records.flatMap((row,i)=>row.ok&&row.paths.length?[{leg:routeLegKey(inputs[i].from,inputs[i].to),paths:row.paths}]:[]));
    const current=records[nextIndex];
-   if(current){setResult({leg:routeLegKey(next.from,next.to),estimate:current.route});setMissingShape(current.incomplete);}
+   if(current?.ok){setResult({leg:routeLegKey(next.from,next.to),estimate:current.route});setMissingShape(current.incomplete);}
    setChecked(true);
   }finally{window.clearTimeout(timer);if(pending.current===c){setDayBusy(false);pending.current=null;}}
  }
@@ -202,7 +212,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   try{
    const entry=await requestLeg({from,to},c.signal);
    if(pending.current!==c)return;
-   if(!entry){setWarning('unverified');return;}
+   if(!entry.ok){setWarning('unverified');return;}
    setMissingShape(entry.incomplete);setResult({leg,estimate:entry.route});
    if(entry.paths.length)onPaths([{leg,paths:entry.paths}]);
    if(mode==='transit'&&(entry.partial||entry.incomplete))setWarning('partial');
@@ -259,9 +269,11 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
     </details>}
     {loadingCoverage&&!canEstimate&&<p role="status">Checking route coverage…</p>}
-    {!canEstimate&&!loadingCoverage&&<div className="ww-route-external"><p>WanderWhiz can’t verify the full route here. Check directions outside WanderWhiz.</p>
+    {!canEstimate&&!loadingCoverage&&<div className="ww-route-external">{coverage?<p>{coverage.regions.length===0?'WanderWhiz can’t verify the full route here.':'WanderWhiz can’t verify the full route here. '+(mode==='car'?'Driving':mode==='walk'?'Walking':'Public transport')+' estimates aren’t available for these stops. Check each leg in a maps app.'}</p>:<>
+     <p>Couldn’t load route coverage. Retry or check directions in a maps app.</p>
+     <button type="button" className="ww-secondary" onClick={()=>setCoverageAttempt(a=>a+1)}>Retry coverage</button>
+    </>}
      {coverage?.regions.length===0&&<p>Real route services aren’t connected to this build.</p>}
-     {coverage===null&&<p>Route coverage could not be checked. Reopen the route planner to retry.</p>}
      {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
     </div>}
     {!canEstimate&&!loadingCoverage&&<details className="ww-route-options">
@@ -292,19 +304,20 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
     {dayEstimate.checked===dayEstimate.expected&&mode!=='transit'&&<p>About {Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min total travel, not counting stops.</p>}
     {mode==='transit'&&<p>Timetable estimates use a reference time, not a connected schedule. Check before leaving.</p>}
     {mode==='transit'&&source&&<RouteSource source={source}/>}
-    {dayEstimate.checked<dayEstimate.expected&&<p>A full-day travel time isn’t available.</p>}
+    {dayEstimate.checked<dayEstimate.expected&&<p>{dayEstimate.checked} of {dayEstimate.expected} legs verified. A full-day travel time isn’t available.</p>}
     {dayEstimate.drawn<dayEstimate.expected&&<p>Only confirmed paths are drawn. Gaps are not straight-line routes.</p>}
    </div>}
-   {dayEstimate&&<details className="ww-route-options">
+   {dayEstimate&&<details className="ww-route-options" open={dayEstimate.drawn<dayEstimate.expected?true:undefined}>
     <summary>Directions and transfers</summary>
     <ol className="ww-route-day-details">
      {candidates.map(({from,to},i)=>{
       const row=dayResults[i];
       return <li key={routeLegKey(from,to)}>
        <strong>{from.index+1}. {from.title} → {to.index+1}. {to.title}</strong>
-       {row?<><p>About {Math.max(1,Math.round(row.route.totalSeconds/60))} min</p>
+       {row?.ok?<><p>About {Math.max(1,Math.round(row.route.totalSeconds/60))} min</p>
         <ul>{row.route.legs.map((leg,j)=><li key={j}>{[leg.mode==='WALK'?'Walk':leg.mode==='CAR'?'Drive':leg.mode,leg.route?.shortName||leg.route?.longName].filter(Boolean).join(' ')}{leg.route?': '+leg.from.name+' → '+leg.to.name:''}</li>)}</ul>
-       </>:<p>Couldn’t verify. <a href={routeLink(from,to,mode)} target="_blank" rel="noopener noreferrer">Check in Google Maps</a></p>}
+        {row.incomplete&&<p>Some of this leg’s path could not be drawn.</p>}
+       </>:<p>{failureText[row?.reason??'unavailable']} <a href={routeLink(from,to,mode)} target="_blank" rel="noopener noreferrer">Check in Google Maps</a></p>}
       </li>;
      })}
     </ol>

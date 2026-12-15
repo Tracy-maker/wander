@@ -1,3 +1,4 @@
+import type {AccommodationFacilityEvidence} from './accommodationFacilities';
 import {coordinate,normalizePlaces,filterPlaces,safeLink} from './mapData.mjs';
 export type MapPoint = {lat: number; lng: number};
 export type PlacePhotoCredit = {url?: string; source?: string; author?: string; license?: string; licenseUrl?: string};
@@ -9,6 +10,7 @@ export interface MappedPlace {
   rating: number | null;
   address?: string;
   kind?: string;
+  accommodationFacilities?: AccommodationFacilityEvidence;
   summary?: string;
   description?: string;
   hours?: string;

@@ -1,4 +1,6 @@
+import {spanishHolidays} from './holidays/spain.ts';
 import {australianHolidays} from './holidays/australia.ts';
+import {taiwanHolidays} from './holidays/taiwan.ts';
 import {indonesianHolidays} from './holidays/indonesia.ts';
 import {verifiedSnapshotHolidays} from './holidays/verifiedSnapshots.ts';
 import {reviewedNationalIndex} from './holidays/reviewedNationalIndex.ts';
@@ -9,12 +11,20 @@ const isDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(
 // No inference from event counts, browsers' locale or system date. The curated
 // snapshot is shared by app and API so holidays survive provider outages.
 const countryLabels=new Intl.DisplayNames(['en'],{type:'region'});
+type AgendaYear='2026'|'2027';
+const countryCalendars:Partial<Record<string,(city:HolidayCity,year:AgendaYear)=>Holiday[]>>={
+ AU:australianHolidays,
+ ID:(_city,year)=>indonesianHolidays(year),
+ TW:(_city,year)=>taiwanHolidays(year),
+ // Madrid's existing source independently lists two city-only holidays.
+ ES:(city,year)=>[...spanishHolidays(city,year),...worldHolidays(city,year).filter(row=>row.day.endsWith('-05-15')||row.day.endsWith('-11-09'))],
+};
 export function publicHolidays(city:HolidayCity,from:string,to:string):Holiday[]{
  if(!isDate(from)||!isDate(to)||from>to)return [];
  const seen=new Set<string>(),result:Holiday[]=[];
  for(const year of ['2026','2027'] as const){
   if(year<from.slice(0,4)||year>to.slice(0,4))continue;
-  const rows=city.country==='AU'?australianHolidays(city,year):city.country==='ID'?indonesianHolidays(year):verifiedSnapshotHolidays(city,year)??worldHolidays(city,year);
+  const rows=countryCalendars[city.country]?.(city,year)??verifiedSnapshotHolidays(city,year)??worldHolidays(city,year);
   const published=reviewedNationalIndex[city.country]?.[year]??[];
   const scope=published.length?countryLabels.of(city.country)??city.country:'';
   const official=published.map(([day,name,kind,source])=>({day,name,kind,source,scope,detail:'Local opening hours may differ.'}));

@@ -40,10 +40,10 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
  await page.addInitScript(({key,legacy})=>{
   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify([legacy]));
  },{key:storage,legacy});
- async function reviewDraft(scope,freeOnly){
+ async function reviewDraft(scope,freeOnly,opensWithDraft=false){
   await scope.getByRole('button',{name:'Draft with Pip',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Plan the open time'});
-  await dialog.getByRole('button',{name:'Make a draft'}).click();
+  if(!opensWithDraft)await dialog.getByRole('button',{name:'Make a draft'}).click();
   await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
   await dialog.getByText('Free museum',{exact:true}).waitFor();
   assert.equal(await dialog.getByText('Paid museum',{exact:true}).count(),freeOnly?0:1);
@@ -53,7 +53,8 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   await page.goto(base+'/trip');
   await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).click();
   const pip=page.getByRole('region',{name:'Plan a trip with Pip'});
-  await pip.getByRole('button',{name:'Skip departure'}).tap();
+  await pip.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+  await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByLabel('Destination',{exact:true}).fill('Dalian');
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByLabel('Start date').fill(start);
@@ -61,7 +62,7 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   await pip.getByRole('button',{name:'2 days',exact:true}).tap();
   await pip.getByRole('button',{name:'Free / no spending planned'}).tap();
   await page.waitForURL('**/trip/draft/*');
-  await reviewDraft(page,true);
+  await reviewDraft(page,true,true);
   assert.deepEqual(await plans(page),[legacy]);
   await page.getByRole('button',{name:'Save to My Trip'}).tap();
  }else{
@@ -71,6 +72,7 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   await form.getByLabel('Start date').fill(start);
   await form.getByText('Optional trip details',{exact:true}).click();
   await form.getByRole('combobox',{name:'Budget choice'}).selectOption('free');
+  if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
   await form.getByRole('button',{name:'Review trip',exact:true}).click();
   const review=page.getByRole('region',{name:'Review your trip'});
   await reviewDraft(review,true);
@@ -320,7 +322,8 @@ for(const width of [390,1280])test('Pip shows the unsaved draft, then opens and 
  async function prepare(){
   await page.goto(base+'/trip#trip-plans');
   await press(page.getByRole('button',{name:'Ask Pip to plan',exact:true}));
-  await press(wizard.getByRole('button',{name:'Skip departure'}));
+  await wizard.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+  await press(wizard.getByRole('button',{name:'Next',exact:true}));
   await wizard.getByLabel('Destination',{exact:true}).fill('Dalian');
   await press(wizard.getByRole('button',{name:'Next',exact:true}));
   await wizard.getByLabel('Start date',{exact:true}).fill(start);
@@ -330,7 +333,6 @@ for(const width of [390,1280])test('Pip shows the unsaved draft, then opens and 
   await page.waitForURL('**/trip/draft/*');
   await press(page.getByRole('button',{name:'Draft with Pip',exact:true}));
   const dialog=page.getByRole('dialog',{name:'Plan the open time'});
-  await press(dialog.getByRole('button',{name:'Make a draft'}));
   await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
   await press(dialog.getByRole('button',{name:/^Add [0-9]+ selected to draft$/}));
   const preview=page.getByRole('region',{name:'Draft itinerary'});
@@ -356,7 +358,7 @@ for(const width of [390,1280])test('Pip shows the unsaved draft, then opens and 
  assert.ok(saved.days.every(day=>day.items.some(stop=>stop.title.includes('Dalian'))));
  await press(page.getByRole('link',{name:'Go to My Trip',exact:true}));
  const list=page.getByRole('region',{name:'Saved itineraries',exact:true});
- const savedLink=list.getByRole('link',{name:new RegExp(saved.name)});
+ const savedLink=list.getByRole('link',{name:saved.destination+' · '+saved.days.length+' days · '+saved.name,exact:true});
  await savedLink.waitFor();
  assert.equal(await savedLink.getAttribute('href'),'/trip/pip/'+encodeURIComponent(saved.id));
  await page.reload();

@@ -203,6 +203,7 @@ test('My Trip recovers valid records and reflects an explicitly saved Pip draft 
   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[2].id,itineraryKey),'existing','draft is not saved without confirmation');
   await page.getByRole('link',{name:'Back to My Trip',exact:true}).click();
   await page.getByRole('link',{name:/Continue .* draft/}).click();
+ await page.getByRole('region',{name:'Trip draft',exact:true}).getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
   await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
   await page.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
   await page.getByRole('link',{name:'Go to My Trip',exact:true}).click();
@@ -255,6 +256,7 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
   await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
   await form.getByLabel('Start date',{exact:true}).fill('2027-04-10');
   await form.getByLabel('Days',{exact:true}).fill('11');
+  if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
   await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
   await page.waitForURL('**/trip/pip/*');

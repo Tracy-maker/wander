@@ -1,12 +1,13 @@
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import {holidayLabel,publicHolidays} from '../../utils/publicHolidays';
 import CompactPager,{pageWindow} from '../components/CompactPager';
+import NearbyAgendaEvents from '../components/NearbyAgendaEvents';
 import ServiceNotice from '../components/ServiceNotice';
-import {Link,useLocation} from 'react-router-dom';
+import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {discoveryTripReturn} from '../../utils/discoveryTrip';
 import {exactDestinationCity} from '../../utils/itineraryDestination';
 import {distanceKm} from '../../utils/discovery.mjs';
-import {publicExploreDestination,publicExploreLink} from '../../utils/pipDestination.mjs';
+import {publicAccommodationLink,publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React,{useCallback,useEffect,useId,useLayoutEffect,useMemo,useState,useRef} from 'react';
 import {EVENT_STORAGE,countryCodeForName,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions,nearbyGuideAllowed} from '../../utils/eventCities.mjs';
@@ -122,7 +123,14 @@ function EventCard({event,city,date}: {event: EventListing; city: EventCity; dat
 function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; initialDate?: string; headingRef: Ref<HTMLHeadingElement>}){
  const today=localDate(city.zone);
  const agendaId=useId(),agendaHeading=useRef<HTMLHeadingElement>(null);
- const [selected,setSelected]=useState(initialDate||today),[feed,setState]=useState<AgendaMonthFeed>({range:'',loading:true,events:[],error:false}),[retry,setRetry]=useState<{range:string;attempt:number}|null>(null),[page,setPage]=useState(0),[eventFilter,setEventFilter]=useState('all');
+ const location=useLocation(),navigate=useNavigate();
+ const dateContext=JSON.stringify([city.name,city.country,city.zone]);
+ const restored=location.state?.agendaStayDate;
+ const resumeDate=restored?.context===dateContext&&validDay(restored?.day)?restored.day:undefined;
+ const country=/^[A-Z]{2}$/.test(city.country)?countryNames.of(city.country):undefined;
+ const stayLabel=country&&!city.name.toLowerCase().includes(country.toLowerCase())?city.name+', '+country:city.name;
+ const stayLink=publicAccommodationLink({label:stayLabel,lat:city.lat,lng:city.lng});
+ const [selected,setSelected]=useState(resumeDate||initialDate||today),[feed,setState]=useState<AgendaMonthFeed>({range:'',loading:true,events:[],error:false}),[retry,setRetry]=useState<{range:string;attempt:number}|null>(null),[page,setPage]=useState(0),[eventFilter,setEventFilter]=useState('all');
  const month=selected.slice(0,7),cells=monthCells(month),days=cells.filter((day): day is string => day !== null);
  const first=days[0],last=days.at(-1)!,pageSize=3;
  const monthHolidays=useMemo(()=>publicHolidays(city,first,last),[city,first,last]);
@@ -176,7 +184,10 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const hasCountry=nameParts.length>1&&countryCodeForName(nameParts.at(-1))===city.country;
  const calendarCity=countryName&&!hasCountry?city.name+', '+countryName:city.name;
  const calendarTitle=calendarCity+' · '+format(first,{month:'long',year:'numeric'});
- function choose(day: string){if(day.slice(0,7)!==month)setRetry(null);if(day!==selected)setEventFilter('all');setSelected(day);setPage(0);}
+ function choose(day: string){if(day.slice(0,7)!==month)setRetry(null);if(day!==selected)setEventFilter('all');setSelected(day);setPage(0);
+  if(day!==selected)navigate({pathname:location.pathname,search:location.search,hash:location.hash},
+   {replace:true,preventScrollReset:true,state:{...location.state,agendaStayDate:{context:dateContext,day}}});
+ }
  function retryListings(){setRetry(previous=>({range:first,attempt:(previous?.attempt??0)+1}));}
  function jumpToAgenda(){
   agendaHeading.current?.focus({preventScroll:true});
@@ -229,8 +240,9 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
      </article>)}
      <p className="ww-small">Check local opening hours before visiting.</p>
     </section>}
-    {state.loading?<p role="status">Loading {city.name} events…</p>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="We couldn’t check the event sources." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'} message={timorIsland?'Timor is an island. Search Kupang for Indonesian West Timor, or Dili for Timor-Leste.':'Other sources may have more events.'}/>:
+    {state.loading?<ServiceNotice kind="loading" title={'Loading '+city.name+' events…'}/>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="We couldn’t check the event sources." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<><p className="ww-agenda-instructions">Save keeps an event in Favorites. To schedule it, choose a listed day in My Trip.</p><ul className="ww-month-agenda-list">{filtered.slice(start,end).map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul><CompactPager page={page} pageSize={pageSize} total={filtered.length} label="Daily event pages" previousLabel="Previous daily events" nextLabel="Next daily events" onPageChange={setPage}/></>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'} message={timorIsland?'Timor is an island. Search Kupang for Indonesian West Timor, or Dili for Timor-Leste.':'Other sources may have more events.'}/>:
      <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
+    {!state.loading&&(state.error||emptyDay)&&nearbyGuideAllowed(city)&&<NearbyAgendaEvents key={selected} city={city} day={selected}/>}
     {emptyDay&&<AgendaAttractions city={city}/>}
     {(showLocalLinks||localCredits.length>0)&&<div className="ww-agenda-resources">
      {showLocalLinks&&<AgendaDiscoveryLinks city={city} links={links}/>}
@@ -241,6 +253,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     </div>}
    </div>
    </div>
+   {stayLink&&<p className="ww-small"><Link to={stayLink}>Find a stay near {city.name}</Link></p>}
    <NearbyCityGuide primary={city}/>
   </div>
  </section>;

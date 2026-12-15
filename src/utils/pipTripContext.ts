@@ -1,7 +1,5 @@
-import {normalizeEventCity} from './eventCities.mjs';
-import {destinationCountry,exactDestinationCity} from './itineraryDestination.ts';
+import {exactDestinationCity,readRememberedTripCity} from './itineraryDestination.ts';
 import {readItineraries,tripDate,validDate} from './pipItinerary.mjs';
-import type {EventCity} from './eventCities.mjs';
 
 type ReadStorage=Pick<Storage,'getItem'>;
 export function readPipTripContext(pathname:string,search:string,storage:ReadStorage,session?:ReadStorage){
@@ -15,15 +13,11 @@ export function readPipTripContext(pathname:string,search:string,storage:ReadSto
  const dateFromLink=new URLSearchParams(search).get('date');
  const dates=plan.days.map((_,i)=>tripDate(plan.startDate,i));
  const key='wander.trip.explore-day.v1.'+plan.id;
- let selectedDay:string|null=null, selectedCity:EventCity|null=null;
+ let selectedDay:string|null=null;
  try{selectedDay=storage.getItem(key)||session?.getItem(key)||null;}catch{/* Ignore unreadable day preference. */}
- try{
-  const choice=JSON.parse(session?.getItem('wander.trip.map-city.v1.'+plan.id)||'null');
-  const city=normalizeEventCity(choice?.city),country=destinationCountry(plan.destination);
-  if(choice?.destination===plan.destination&&city&&(!country||city.country===country))selectedCity=city;
- }catch{/* An invalid remembered city cannot override the trip. */}
+ const selectedCity=readRememberedTripCity(plan.id,plan.destination,storage,session);
  const index=plan.days.findIndex(day=>day.id===selectedDay);
- const city=exactDestinationCity(plan.destination)||selectedCity;
+ const city=selectedCity??exactDestinationCity(plan.destination);
  return {city,date:index>=0?dates[index]:validDate(dateFromLink)&&dates.includes(dateFromLink)?dateFromLink:dates[0],tripId:plan.id};
 }
 

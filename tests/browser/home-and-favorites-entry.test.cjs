@@ -84,6 +84,7 @@ test('Plan from Favorites stays in the chosen city and country and only adds pla
  await form.getByRole('link',{name:'Cancel',exact:true}).click();
  await canadaLink.click();
  await day.selectOption('1');
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await page.getByText(/Day 1 · .*Riverwalk Ontario/).waitFor();
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
@@ -110,6 +111,7 @@ test('optional route suggestion orders only the selected favorites and only with
  const form=page.getByRole('form',{name:'Create a starter itinerary'});
  for(const name of ['A Garden','B Museum','C Gallery'])await form.getByRole('combobox',{name:'Day for '+name,exact:true}).selectOption('1');
  await form.getByRole('combobox',{name:'Day for D Park',exact:true}).selectOption('2');
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await page.getByText(/Day 1 · .*A Garden, B Museum, C Gallery/).waitFor();
  await page.getByRole('button',{name:'Suggest a closer stop order'}).click();
@@ -135,6 +137,7 @@ test('suggested days group only explicitly picked Favorites and honor a fixed da
  await form.getByRole('combobox',{name:'Day for A Garden'}).selectOption('auto');
  await form.getByRole('combobox',{name:'Day for B Park'}).selectOption('auto');
  await form.getByRole('combobox',{name:'Day for C Museum'}).selectOption('2');
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  const review=page.getByRole('region',{name:'Review your trip'});
  await review.getByText(/Day 1 · .*A Garden, B Park/).waitFor();

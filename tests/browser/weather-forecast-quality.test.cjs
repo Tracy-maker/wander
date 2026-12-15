@@ -75,7 +75,7 @@ for(const width of [390,1280])test('Weather keeps section headings left, forecas
    return {first:cells[0].left,last:cells.at(-1).right};
   };
   return {
-   headings:align('.ww-forecast>h2,.ww-forecast>p,.ww-packing>h2,.ww-packing>p'),
+   headings:align('.ww-forecast>h2,.ww-forecast [data-service-state=partial] .ww-service-title,.ww-packing>h2,.ww-packing>p'),
    forecast:align('.ww-forecast-grid article'),
    cardHeadings:align('.ww-advice-grid h3'),
    paragraphs:align('.ww-advice-grid p'),

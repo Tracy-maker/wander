@@ -17,7 +17,7 @@ test('manual planning asks for an unknown city’s country and preserves a separ
  const f=p.getByRole('form',{name:'Create a starter itinerary'});
  const input=f.getByLabel('Destination',{exact:true});
  await f.getByText('Optional trip details',{exact:true}).click();
- await f.getByLabel('Departure city (optional)',{exact:true}).fill('adelaide');
+ await f.getByLabel('Departure city',{exact:true}).fill('adelaide');
  await input.fill('Ballina');
  await f.getByLabel('Days',{exact:true}).fill('3');
  await f.getByRole('button',{name:'Review trip',exact:true}).click();
@@ -35,7 +35,8 @@ test('mobile Pip does not accept a country alone, then reviews and saves Melbour
  const p=await setup(t,390);await p.goto(base+'/trip#trip-plans');
  await p.getByRole('button',{name:'Ask Pip to plan',exact:true}).click();
  const g=p.getByRole('region',{name:'Plan a trip with Pip'});
- await g.getByRole('button',{name:'Skip departure',exact:true}).click();
+ await g.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+ await g.getByRole('button',{name:'Next',exact:true}).click();
  const input=g.getByLabel('Destination',{exact:true});
  await input.fill('Australia');await g.getByRole('button',{name:'Next',exact:true}).click();
  await g.getByText(/Enter a city and country/).waitFor();
@@ -59,6 +60,7 @@ test('Pip chat holds an AI draft until its missing country is supplied',async t=
  await g.getByRole('button',{name:'Send',exact:true}).click();
  await p.waitForURL('**/trip/draft/*');
  const country=p.getByLabel('Destination country',{exact:false});await country.waitFor();
+ await p.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  assert.equal(await p.getByRole('button',{name:'Save to My Trip',exact:true}).isEnabled(),false);
  await country.fill('Ireland');
  await p.getByRole('heading',{name:'Ballina, Ireland',exact:true}).waitFor();
