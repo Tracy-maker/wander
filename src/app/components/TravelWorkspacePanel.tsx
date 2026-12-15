@@ -14,6 +14,15 @@ type Review={cloud:CloudWorkspace;local:WorkspaceRow[];merged:WorkspaceRow[];con
 const noun={trip:'trip plan',favorite:'favorite',expense:'expense',budget:'budget',day:'day',progress:'trip progress'};
 const read=()=>workspaceFromBackup(readDeviceBackup(window.localStorage));
 const clear=()=>({revision:0,rows:[]});
+const lookup=(rows:WorkspaceRow[])=>new Map(rows.map(row=>[row.id,row]));
+const replacesExisting=(before:WorkspaceRow[],after:Map<string,WorkspaceRow>)=>
+ before.some(old=>!equalRows(old,after.get(old.id)));
+function describedReplacements(before:WorkspaceRow[],after:Map<string,WorkspaceRow>){
+ return before.flatMap(old=>{
+  const next=after.get(old.id);
+  return equalRows(old,next)?[]:[{id:old.id,label:noun[old.kind],before:brief(old),after:next?brief(next):null}];
+ });
+}
 function download(data:string,name:string){
  const href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
  const a=document.createElement('a');a.href=href;a.download=name;a.click();
@@ -22,8 +31,8 @@ function download(data:string,name:string){
 function brief(row:WorkspaceRow|undefined){
  if(!row)return 'No record';
  const value=row.value;
- if(row.kind==='expense')return [value.name,value.day].filter(v=>typeof v==='string').join(' · ');
- if(row.kind==='budget'&&typeof value.amount==='number'&&typeof value.currency==='string')return value.currency+' budget';
+ if(row.kind==='expense')return [value.name,value.day,typeof value.amount==='number'?String(value.currency??'')+' '+value.amount:null].filter(v=>typeof v==='string').join(' · ');
+ if(row.kind==='budget'&&typeof value.amount==='number'&&typeof value.currency==='string')return value.currency+' '+value.amount;
  if(row.kind==='trip')return [value.name,value.startDate].filter(v=>typeof v==='string').join(' · ');
  if(row.kind==='favorite'&&typeof value.name==='string')return value.name;
  if(row.kind==='progress'&&typeof value.stage==='string')return 'Status: '+value.stage;
@@ -87,11 +96,10 @@ export default function TravelWorkspacePanel({uid,disabled}:Props){
     const plan=await prepare();
     if(!eligible()||!isOwner())return;
     if(plan.cloud.revision===0&&base.current!.revision>0){setActive(false);setReview(null);base.current=null;setNotice('The cloud workspace was removed. Your device records were kept. Review before creating another copy.');return;}
-    const nextIds=new Set(plan.merged.map(row=>row.id));
-    // This automatic lane only combines safe additions/updates. A deletion
-    // arriving from another device always gets a user review first.
-    if(plan.conflicts.length||plan.local.some(r=>!nextIds.has(r.id))){
-     setActive(false);setChoices({});setReview(plan);setNotice('The devices made conflicting changes or one removed a record. Nothing else was applied. Review before continuing.');return;
+    const next=lookup(plan.merged);
+    // Existing records on either side require review before replacement or removal.
+    if(plan.conflicts.length||replacesExisting(plan.local,next)||replacesExisting(plan.cloud.rows,next)){
+     setActive(false);setChoices({});setReview(plan);setNotice('Sync paused. Review updates to existing records before continuing. Nothing was applied.');return;
     }
     await persist(plan,plan.merged,eligible);
    }catch(error){if(!dead){setActive(false);setNotice(human(error));}}
@@ -109,7 +117,6 @@ export default function TravelWorkspacePanel({uid,disabled}:Props){
   try{await task();}catch(error){status(human(error));}
   finally{running.current=false;if(mounted.current)setBusy(false);}
  }
- const lookup=(r:WorkspaceRow[])=>new Map(r.map(row=>[row.id,row]));
  function resolved(plan:Review){
   const l=lookup(plan.local),r=lookup(plan.cloud.rows);
   return [...plan.merged,...plan.conflicts.flatMap(c=>{const item=(choices[c.id]==='local'?l:r).get(c.id);return item?[item]:[];})];
@@ -119,7 +126,7 @@ export default function TravelWorkspacePanel({uid,disabled}:Props){
   void run(async()=>{
    const next=resolved(review);
    const incoming=lookup(next);
-   if(review.local.some(old=>!equalRows(old,incoming.get(old.id)))&&exported!==localBackup()){
+   if(replacesExisting(review.local,incoming)&&exported!==localBackup()){
     status('Download a fresh device copy first so you can recover any earlier version. Nothing has changed.');return;
    }
    await persist(review,next);setReview(null);setExported('');
@@ -142,16 +149,23 @@ export default function TravelWorkspacePanel({uid,disabled}:Props){
   });
  }
  const off=disabled||busy||!!erase;
+ const changes=review?[
+  ...describedReplacements(review.local.filter(row=>!review.conflicts.some(c=>c.id===row.id)),lookup(review.merged)).map(item=>({...item,scope:'This device'})),
+  ...describedReplacements(review.cloud.rows.filter(row=>!review.conflicts.some(c=>c.id===row.id)),lookup(review.merged)).map(item=>({...item,scope:'Cloud'})),
+ ]:[];
  return <section className="ww-trip-panel" aria-label="Travel workspace">
   <h3>Private cloud workspace</h3>
   <p className="ww-small">Optional. Keep separate plans, spending, budgets, favorites and trip progress in your verified account. Live location, chats and sign-in information aren’t uploaded. Your other cloud backups remain separate.</p>
   {!opened?<button type="button" className="ww-secondary" disabled={disabled} onClick={()=>setOpened(true)}>Open workspace</button>:<>
    {remoteRevision!==null&&<p className="ww-small" role="status">{remoteRevision?('Account workspace version '+remoteRevision):'No travel records have been saved to this workspace yet.'}</p>}
    <button type="button" className="ww-secondary" disabled={off} onClick={()=>void run(async()=>{setActive(false);setChoices({});setReview(await prepare());})}>Review device and cloud</button>{' '}
-   {base.current&&<label><input type="checkbox" checked={active} disabled={off||!!review} onChange={e=>setActive(e.target.checked)}/> Keep compatible changes in sync while this panel is open</label>}
+   {base.current&&<label><input type="checkbox" checked={active} disabled={off||!!review} onChange={e=>setActive(e.target.checked)}/> Sync new records while this panel is open</label>}
    {review&&<div className="ww-panel" role="group" aria-label="Review workspace changes">
     <h4>Review this device and the cloud</h4>
     <p>This device: {review.local.length} records. Cloud: {review.cloud.rows.length} records. Nothing changes until you confirm.</p>
+    {changes.length>0&&<ul aria-label="Updates to existing records">{changes.map(change=><li key={change.scope+':'+change.id}>
+     {change.scope}: {change.after===null?'Remove':'Replace'} {change.label} ({change.before}){change.after!==null&&' with '+change.after}.
+    </li>)}</ul>}
     {review.conflicts.map((c,i)=><label key={c.id}>Choose a version for {noun[c.kind]} {i+1}<small>This device: {brief(review.local.find(r=>r.id===c.id))} · Cloud: {brief(review.cloud.rows.find(r=>r.id===c.id))}</small><select value={choices[c.id]??''} disabled={off} onChange={e=>{const v=e.target.value;if(v==='local'||v==='cloud')setChoices(old=>({...old,[c.id]:v}));}}>
       <option value="" disabled>Choose a version</option>
       <option value="local">Keep this device’s version{review.local.some(r=>r.id===c.id)?'':' (remove record)'}</option>
