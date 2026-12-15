@@ -51,3 +51,34 @@ test('metrics are disabled by default and logging failures cannot suppress a val
     assert.equal(reports,Number(enabled));
   }
 });
+
+test('route response policy retains safe error visibility and retry copy for every public route', async () => {
+  const known = 'Invalid city time zone.';
+  const cases = [
+    ['city-guide', 'City guide unavailable. Try again shortly.', false, 'Too many requests. Try again shortly.'],
+    ['discover', 'Provider unavailable.', true, 'Too many requests. Try again shortly.'],
+    ['events', 'Provider unavailable.', true, 'Too many requests. Try again shortly.'],
+    ['trip-location', 'Location lookup unavailable.', false, 'Too many requests.'],
+  ];
+  for (const [route, fallback, canShowKnown, throttled] of cases) {
+    for (const [message, status, expectedStatus, expectedMessage] of [
+      [known, 400, 400, canShowKnown ? known : fallback],
+      ['private upstream details', 403, 503, fallback],
+    ]) {
+      const handler = createPublicHandler(route, {
+        env:{}, rateLimited:()=>false,
+        run:async()=>{throw Object.assign(Error(message), {status});},
+      });
+      const result = await handler(request,response());
+      assert.equal(result.statusCode,expectedStatus,route);
+      assert.deepEqual(result.value,{message:expectedMessage},route);
+    }
+    const handler = createPublicHandler(route, {
+      env:{}, rateLimited:()=>true, run:async()=>assert.fail('A throttled request must not call upstream.'),
+    });
+    const limited = await handler(request,response());
+    assert.equal(limited.statusCode,429,route);
+    assert.equal(limited.headers['Retry-After'],'60',route);
+    assert.deepEqual(limited.value,{message:throttled},route);
+  }
+});

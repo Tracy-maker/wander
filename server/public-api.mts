@@ -10,7 +10,15 @@ export interface PublicResponse {
   setHeader(name: string, value: string): unknown;
   status(code: number): {json(value: unknown): unknown};
 }
-export type PublicRoute = 'city-guide' | 'discover' | 'events' | 'trip-location';
+// Route-specific response copy and safe upstream-error visibility belong together.
+const routePolicy = {
+  'city-guide': { unavailable: 'City guide unavailable. Try again shortly.' },
+  discover: { unavailable: 'Provider unavailable.', showKnownError: true },
+  events: { unavailable: 'Provider unavailable.', showKnownError: true },
+  'trip-location': { unavailable: 'Location lookup unavailable.', throttled: 'Too many requests.' },
+} satisfies Record<string, {unavailable: string; throttled?: string; showKnownError?: boolean}>;
+export type PublicRoute = keyof typeof routePolicy;
+const defaultThrottleMessage = 'Too many requests. Try again shortly.';
 const hits = new Map<string, {count: number; until: number}>();
 function limited(address: string, route: PublicRoute) {
   const now = Date.now();
@@ -29,13 +37,6 @@ const knownErrors = new Set([
   'This map category is temporarily unavailable. Try again shortly.',
   'Connected event sources are temporarily unavailable.',
 ]);
-
-const errorText: Record<PublicRoute, string> = {
-  'city-guide': 'City guide unavailable. Try again shortly.',
-  discover: 'Provider unavailable.',
-  events: 'Provider unavailable.',
-  'trip-location': 'Location lookup unavailable.',
-};
 
 type Counter = {
   requests: number; ok: number; degraded: number; invalid: number; throttled: number; failed: number;
@@ -87,6 +88,7 @@ export function createPublicHandler(route: PublicRoute, {
   run, rateLimited = limited, env = process.env, metrics = apiMetrics,
   now = () => performance.now(),
 }: RouteOptions) {
+  const policy = routePolicy[route];
   return async (request: PublicRequest, response: PublicResponse) => {
     const start = now();
     versionHeaders(response);
@@ -108,16 +110,16 @@ export function createPublicHandler(route: PublicRoute, {
       || request.socket?.remoteAddress || 'unknown').split(',')[0].trim().slice(0, 100);
     if (rateLimited(address, route)) {
       response.setHeader('Retry-After', '60');
-      return send(429, {message: route === 'trip-location' ? 'Too many requests.' : 'Too many requests. Try again shortly.'});
+      return send(429, {message: 'throttled' in policy ? policy.throttled : defaultThrottleMessage});
     }
     try {
       return send(200, await run(request));
     } catch (error) {
       const e = error as {status?: number; message?: string} | null;
       const status = e?.status === 400 ? 400 : 503;
-      const message = (route === 'discover' || route === 'events') && e?.message && knownErrors.has(e.message)
+      const message = 'showKnownError' in policy && policy.showKnownError && e?.message && knownErrors.has(e.message)
         ? e.message
-        : errorText[route];
+        : policy.unavailable;
       return send(status, {message});
     }
   };
