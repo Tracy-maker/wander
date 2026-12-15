@@ -21,6 +21,39 @@ export const publicClientKeys = Object.freeze([
   'REACT_APP_WEATHER_URL',
 ] as const);
 
+const firebaseKeys = [
+  'API_KEY', 'APP_ID', 'AUTH_DOMAIN', 'PROJECT_ID', 'STORAGE_BUCKET', 'MESSAGING_SENDER_ID',
+] as const;
+const requiredFirebaseKeys = ['API_KEY', 'APP_ID', 'AUTH_DOMAIN', 'PROJECT_ID'] as const;
+export const previewFirebaseEnvPrefix = 'REACT_APP_PREVIEW_FIREBASE_';
+
+type BuildEnv = Readonly<Record<string, string | undefined>>;
+
+// A hosted preview must not fall back to the default (often production) Firebase project,
+// even when a preview inherits a true sync flag. Never mix staging and default settings.
+export function resolveBrowserEnv(env: BuildEnv, platform: BuildEnv): BuildEnv {
+  const vercelEnv = platform.VERCEL_ENV;
+  const target = platform.VERCEL_TARGET_ENV;
+  const hostedPreview = vercelEnv === 'preview' ||
+    (Boolean(target) && target !== 'production' && target !== 'development') ||
+    (platform.VERCEL === '1' && !vercelEnv && !target);
+  if (!hostedPreview) return env;
+  const isolated = (key: typeof firebaseKeys[number]) => env[previewFirebaseEnvPrefix + key]?.trim() || undefined;
+  const defaultProject = env.REACT_APP_FIREBASE_PROJECT_ID?.trim().toLowerCase();
+  const defaultDomain = env.REACT_APP_FIREBASE_AUTH_DOMAIN?.trim().toLowerCase().replace(/\.$/, '');
+  const sandboxProject = isolated('PROJECT_ID')?.toLowerCase();
+  const sandboxDomain = isolated('AUTH_DOMAIN')?.toLowerCase().replace(/\.$/, '');
+  const distinct = Boolean(defaultProject && defaultDomain && sandboxProject !== defaultProject && sandboxDomain !== defaultDomain);
+  const ready = distinct && requiredFirebaseKeys.every(key => isolated(key));
+  return {
+    ...env,
+    ...Object.fromEntries(firebaseKeys.map(key => ['REACT_APP_FIREBASE_' + key, ready ? isolated(key) : undefined])),
+    REACT_APP_TRIP_SYNC_ENABLED: ready && env.REACT_APP_TRIP_SYNC_ENABLED === 'true' ? 'true' : undefined,
+    REACT_APP_TRIP_WORKSPACE_ENABLED: ready && env.REACT_APP_TRIP_SYNC_ENABLED === 'true' &&
+      env.REACT_APP_TRIP_WORKSPACE_ENABLED === 'true' ? 'true' : undefined,
+  };
+}
+
 // A prefix alone is not enough; e.g. REACT_APP_AGENT_URL_PRIVATE is not approved.
 // Do not mutate the Node process or serialize process.env as a whole.
 export function clientEnvDefines(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
