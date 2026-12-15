@@ -74,7 +74,7 @@ export default function TripRouteCheck({stops,date,city,onPath}:{stops:Stop[];da
  async function check(from:Stop,to:Stop){
   reset();
   const c=new AbortController();pending.current=c;setLoading(true);
-  const timer=window.setTimeout(()=>c.abort('timeout'),16000);
+  const timer=window.setTimeout(()=>c.abort('timeout'),28000);
   try{
    const response=await fetch('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:from.point,destination:to.point,date,time,mode}),signal:c.signal});
    if(!response.ok)throw Error('Route unavailable');
@@ -117,23 +117,24 @@ export default function TripRouteCheck({stops,date,city,onPath}:{stops:Stop[];da
     <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
     <button type="submit" ref={details} className="ww-secondary" disabled={loading}>Check route</button>
    </form>
-   <p className="ww-small">Destination local time · planning estimate only, not live navigation.</p>
+   <p className="ww-route-caption">Destination local time · estimates are for planning only.</p>
    <div aria-live="polite">
-    {loading&&<p>Checking route…</p>}
-    {checked&&estimate&&<>
+    {loading&&<p className="ww-route-caption">Checking route… This can take a moment.</p>}
+    {checked&&estimate&&<div className="ww-route-estimate-card">
      <p><strong>About {Math.max(1,Math.round(estimate.totalSeconds/60))} min</strong>{mode==='transit'?' · published timetable, not live':mode==='car'?' · excludes live traffic and taxi pickup':''}</p>
-     {conflict&&<p><strong>This estimate arrives after the next planned stop.</strong></p>}
+     {conflict&&<p className="ww-route-conflict"><strong>This estimate arrives after the next planned stop.</strong></p>}
      {missingShape&&<p>Some sections aren’t drawn because their exact path couldn’t be verified.</p>}
      {mode==='transit'&&<p className="ww-small">Timetable: {/\bMelbourne\b/i.test(city)?<a href={officialVictoria} target="_blank" rel="noopener noreferrer">Transport Victoria</a>:<><a href={officialJapan} target="_blank" rel="noopener noreferrer">Bureau of Transportation, Tokyo Metropolitan Government</a> / <a href="https://www.odpt.org/en/" target="_blank" rel="noopener noreferrer">Association for Open Data of Public Transportation</a></>}. Other operators may be missing.</p>}
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>
-    </>}
+    </div>}
     {checked&&!estimate&&<p>No verified route or travel time for this check.</p>}
     {checked&&<button type="button" className="ww-secondary" onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</button>}
    </div>
   </>}
   <dialog ref={dialog} className="ww-route-dialog" aria-labelledby="ww-route-dialog-heading" onClose={()=>{setWarning(null);(details.current??trigger.current)?.focus();}}>
+   <span className="ww-route-dialog-tag">Travel estimate</span>
    <h3 id="ww-route-dialog-heading">{warning==='unverified'?'Route could not be confirmed':'Check before you leave'}</h3>
-   <p>{pair.from.title} → {pair.to.title}</p>
+   <p className="ww-route-dialog-leg">{pair.from.title} → {pair.to.title}</p>
    <p>{warning==='unverified'?'WanderWhiz couldn’t verify a route or travel time for this leg. That doesn’t mean there is no service.':'Times are rough planning estimates, not live directions. Some operators, connections or route shapes may be missing.'}</p>
    <p>{mode==='transit'?'Check the operator’s official timetable for your travel date before leaving.':'Check up-to-date directions and local road restrictions before leaving.'}</p>
    <div className="ww-route-links">

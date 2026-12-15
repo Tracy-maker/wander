@@ -48,7 +48,7 @@ def plan(start, end, departure, mode='transit'):
                'modes':[{'mode':m} for m in {'transit':['WALK','TRANSIT'],'walk':['WALK'],'car':['CAR']}[mode]]}
     request=Request('http://127.0.0.1:18083/otp/gtfs/v1',data=json.dumps({'query':QUERY,'variables':variables}).encode(),
                     headers={'Content-Type':'application/json'})
-    with OPENER.open(request,timeout=30) as res:
+    with OPENER.open(request,timeout=6) as res:
         result=json.load(res)
     if result.get('errors'):
         raise RuntimeError(result['errors'])

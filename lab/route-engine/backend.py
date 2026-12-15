@@ -1,10 +1,18 @@
-import hmac,json,os,threading,time
+import hmac,json,os,socket,threading,time
 from pathlib import Path
 from datetime import datetime
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from route import plan, LOCAL
 LIMIT=threading.BoundedSemaphore(3)
 SECRET=os.environ.get('WANDER_ROUTER_BEARER','')
+def wait_for_engine():
+    end=time.monotonic()+18
+    while time.monotonic()<end:
+        try:
+            with socket.create_connection(('127.0.0.1',18083),timeout=.35):return True
+        except OSError:
+            time.sleep(.35)
+    return False
 class Handler(BaseHTTPRequestHandler):
     def respond(self, code, body):
         data=json.dumps(body,separators=(',',':')).encode()
@@ -38,6 +46,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(400,{'status':'invalid_request'})
         if not LIMIT.acquire(blocking=False):return self.respond(503,{'status':'unavailable','routes':[]})
         try:
+            if not wait_for_engine():return self.respond(503,{'status':'unavailable','routes':[]})
             output=plan(*points,when,d['mode'])
             output['routes']=output['routes'][:1]
             output['coverage']='partial' if d['mode']=='transit' else 'network'

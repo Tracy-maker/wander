@@ -24,7 +24,7 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch){
   const target=new URL('/v1/check',url);
   if(target.protocol!=='https:'&&!(env.NODE_ENV!=='production'&&['127.0.0.1','localhost'].includes(target.hostname)))return unavailable();
   const {origin,destination,date,time,mode}=body;
-  const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(13000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({origin,destination,date,time,mode})});
+  const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25500),headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({origin,destination,date,time,mode})});
   if(!res.ok||Number(res.headers.get('Content-Length'))>450000)return unavailable();
   const text=await res.text();
   if(text.length>450000)return unavailable();

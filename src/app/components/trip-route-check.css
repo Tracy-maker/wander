@@ -15,3 +15,16 @@
 .ww-route-modes{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:5px;flex-basis:100%;max-width:100%;order:-1}
 .ww-route-modes button{min-width:0;min-height:44px;padding:6px 4px;font-size:.85rem;white-space:normal;text-align:center}
 .ww-route-modes button[aria-pressed="true"]{background:#216360;color:white;border-color:#216360}
+.ww-trip-route-check{padding:10px 12px}
+.ww-trip-route-check .ww-route-fields{gap:8px;margin-top:10px}
+.ww-route-fields select,.ww-route-fields input{border:1px solid var(--ww-line);border-radius:8px;color:var(--ww-dark);background:white}
+.ww-route-modes button{border:1px solid var(--ww-line);border-radius:9px;background:#f4f7f2;font-weight:650}
+.ww-route-modes button:focus-visible,.ww-route-dialog a:focus-visible{outline:2px solid #246e67;outline-offset:2px}
+.ww-route-caption{font-size:.81rem;color:#43635d}
+.ww-route-estimate-card{margin:8px 0 6px;padding:8px 10px;border:1px solid #dce8de;border-radius:10px;background:#f1f6f0}
+.ww-route-estimate-card>p:first-child{margin-top:0}
+.ww-route-estimate-card .ww-route-conflict{color:#754319;font-size:.86rem}
+.ww-route-estimate-card summary{cursor:pointer;color:#21564f}
+.ww-route-dialog-tag{display:block;margin-bottom:6px;color:#24605a;font-size:.77rem;font-weight:650;letter-spacing:.04em}
+.ww-route-dialog-leg{font-weight:650}
+.ww-route-dialog .ww-route-links{padding:9px 0;border-block:1px solid var(--ww-line)}
