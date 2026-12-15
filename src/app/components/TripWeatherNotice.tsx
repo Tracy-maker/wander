@@ -37,17 +37,17 @@ export function useTripForecast(city:EventCity|null,start:string,end:string){
  return ready&&data?.key===key&&Date.now()-data.seen.getTime()<=DAY_FORECAST_TTL_MS+5000?data:null;
 }
 
-export default function TripWeatherNotice({city,date,risk,draft=false,soon=false,onView,onClear,onReschedule}:{
- city:string;date:string;risk:TripWeatherRisk;draft?:boolean;soon?:boolean;onView?:()=>void;
+export default function TripWeatherNotice({city,date,risk,draft=false,soon=false,compact=false,onView,onClear,onReschedule,onKeep}:{
+ city:string;date:string;risk:TripWeatherRisk;draft?:boolean;soon?:boolean;compact?:boolean;onView?:()=>void;onKeep?:()=>void;
  onClear?:()=>boolean;onReschedule?:(trigger:HTMLButtonElement)=>void;
 }){
  const [choice,setChoice]=useState<'keep'|'clear'|null>(null);
  return <aside className="ww-trip-weather-notice" aria-label={soon?'Tomorrow’s weather forecast':'Trip weather forecast'}>
-  <p><strong>{soon?'Tomorrow · ':''}{risk.label} forecast</strong><span> · {city} · <time dateTime={date}>{date}</time> (local)</span></p>
+  <p><strong>{soon?'Tomorrow · ':''}{risk.label} forecast</strong>{!compact&&<span> · {city} · <time dateTime={date}>{date}</time> (local)</span>}</p>
   {risk.level==='severe'&&<p>Check local official warnings and travel updates before going out. This is a forecast, not an official warning.</p>}
   {draft?<p>{risk.level==='severe'?'This draft adds no outings or meal venues for this day. Keep it open and decide later.':'Pip has left sightseeing open and suggested only meal options where listed hours match. Check indoor seating and conditions before going.'}</p>:
    soon?<div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={onView}>View tomorrow’s plan</button></div>:
-   (onClear||onReschedule)&&<>
+   (onClear||onReschedule||onKeep)&&<>
     {choice==='clear'?<div role="group" aria-label="Confirm leaving day open">
      <p>Remove the stops from this date? The day stays in your trip. This won’t cancel bookings or remove Favorites.</p>
      <div className="ww-trip-actions">
@@ -55,7 +55,7 @@ export default function TripWeatherNotice({city,date,risk,draft=false,soon=false
       <button type="button" className="ww-secondary" onClick={()=>setChoice(null)}>Cancel</button>
      </div>
     </div>:<div className="ww-trip-actions">
-     <button type="button" className="ww-secondary" onClick={()=>setChoice('keep')}>Keep current plan</button>
+     <button type="button" className="ww-secondary" onClick={onKeep??(()=>setChoice('keep'))}>Keep current plan</button>
      {onClear&&<button type="button" className="ww-secondary" onClick={()=>setChoice('clear')}>Leave day open</button>}
      {onReschedule&&<button type="button" className="ww-secondary" onClick={event=>onReschedule(event.currentTarget)}>Reschedule stops</button>}
     </div>}

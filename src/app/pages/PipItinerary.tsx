@@ -1,4 +1,6 @@
 import TripWeatherNotice,{useTripForecast} from '../components/TripWeatherNotice';
+import TripWeatherDialog from '../components/TripWeatherDialog';
+import {reliableCityForecastDay} from '../../utils/tripDecisionEvidence';
 import {tripWeatherForDate} from '../../utils/tripWeather';
 import {tripDateOverlaps,validArrivalTime} from '../../utils/tripArrival';
 import TripDateOverlapNotice from '../components/TripDateOverlapNotice';
@@ -6,7 +8,7 @@ import {AGENDA_LABEL} from '../../utils/agendaNavigation';
 import {useEffect,useRef,useState} from 'react';
 import type {MouseEvent} from 'react';
 import {Link,useLocation,useParams,Navigate,useNavigate} from 'react-router-dom';
-import {FiCalendar,FiChevronLeft,FiChevronRight,FiCloud,FiFileText,FiMoreHorizontal,FiPlus} from 'react-icons/fi';
+import {FiCalendar,FiChevronLeft,FiChevronRight,FiFileText,FiMoreHorizontal,FiPlus} from 'react-icons/fi';
 import {readItineraries,tripDate,localDate,validDate,scheduledEvent,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged,fullDeviceTripStorage,pipTripLimitMessage} from '../../utils/pipItinerary.mjs';
 import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary,TripArrival} from '../../utils/pipItinerary.mjs';
 import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTripStops,reorderTripStop} from '../../utils/itineraryEditor.mjs';
@@ -495,7 +497,18 @@ function ItineraryWorkspace({id}: {id: string}){
      <h2 tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
      <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'}{active.items[0]&&!archived&&<> · <strong>First on the list:</strong> {active.items[0].title}</>}</p>
      {mapCity&&!preview&&<div className="ww-trip-associated-guides">
-      <Link to={tripDiscoveryLink('/weather',mapCity,date,id)} aria-label="Weather for this day"><FiCloud aria-hidden="true"/> Weather</Link>
+      <TripWeatherDialog key={active.id+':'+date+':'+mapCity.lat+':'+mapCity.lng}
+       tripId={id} dayId={active.id} city={plan.destination} date={date} risk={weatherRisk}
+       forecastDay={weather?reliableCityForecastDay(mapCity,date,weather.forecast,weather.seen)??undefined:undefined}
+       allowAuto={!archived&&!editor&&new URLSearchParams(location.search).get('review')!=='weather'}
+       onClear={!archived&&!hasVisitedStops&&active.items.length?()=>changeDays((days,current)=>{
+        const sameDay=days.find(day=>day.id===active.id);
+        const life=readTripLifecycleForWrite(current.id);
+        if(current.startDate!==plan.startDate||current.destination!==plan.destination||life.stage==='finished'||JSON.stringify(sameDay?.items)!==JSON.stringify(active.items)||
+         active.items.some(item=>life.visits.some(visit=>visit.id===item.id)))throw Error('This day changed. Review it again before removing any stops.');
+        return days.map(day=>day.id===active.id?{...day,items:[]}:day);
+       },'This day is open. The trip dates are unchanged.'):undefined}
+       onReschedule={!archived&&!hasVisitedStops&&active.items.length&&selectOptions.length?trigger=>showEditor({kind:'moveDay'},trigger):undefined}/>
       <Link to={tripDiscoveryLink('/events',mapCity,date,id)} aria-label={AGENDA_LABEL+' for this day'}><FiCalendar aria-hidden="true"/> {AGENDA_LABEL}</Link>
      </div>}
     </div>
@@ -523,15 +536,6 @@ function ItineraryWorkspace({id}: {id: string}){
     <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
    </div>
 
-   {mapCity&&weatherRisk&&<TripWeatherNotice key={active.id+':'+date+':'+weatherRisk.label} city={plan.destination} date={date} risk={weatherRisk}
-    onClear={!archived&&!hasVisitedStops&&active.items.length?()=>changeDays((days,current)=>{
-     const sameDay=days.find(day=>day.id===active.id);
-     const life=readTripLifecycleForWrite(current.id);
-     if(current.startDate!==plan.startDate||current.destination!==plan.destination||life.stage==='finished'||JSON.stringify(sameDay?.items)!==JSON.stringify(active.items)||
-      active.items.some(item=>life.visits.some(visit=>visit.id===item.id)))throw Error('This day changed. Review it again before removing any stops.');
-     return days.map(day=>day.id===active.id?{...day,items:[]}:day);
-    },'This day is open. The trip dates are unchanged.'):undefined}
-    onReschedule={!archived&&!hasVisitedStops&&active.items.length&&selectOptions.length?trigger=>showEditor({kind:'moveDay'},trigger):undefined}/>}
    {mapCity&&tomorrowRisk&&<TripWeatherNotice key={'tomorrow:'+tomorrow} city={plan.destination} date={tomorrow} risk={tomorrowRisk}
     soon onView={()=>{selectDay(tomorrowIndex);requestAnimationFrame(()=>actionHead.current?.focus());}}/>}
 
