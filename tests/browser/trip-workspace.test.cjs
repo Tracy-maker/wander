@@ -6,7 +6,7 @@ const origin=new URL(base).origin;
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test server required');
 const day='2026-12-12';
 const fixtureKeys=['wander.pip.itineraries.v1','wanderwhiz.trip.v1','wander.trip.lifecycle.v1.pip-fixture'];
-for(const width of [320,390,1280]){
+for(const width of [320,390,768,1280]){
  test('per-trip workspace preserves day, ledger, stage and isolation at '+width,async t=>{
   const browser=await chromium.launch();t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width,height:820},isMobile:width<500,hasTouch:width<500,reducedMotion:'reduce'});
@@ -16,7 +16,7 @@ for(const width of [320,390,1280]){
    if(sessionStorage.getItem('workspace-control-seed'))return;
    sessionStorage.setItem('workspace-control-seed','yes');
    const make=(id,name,city,currency,extras)=>({id,name,destination:city,currency,budget:200,startDate:day,days:[{id:'d1',day:1,items:[]},{id:'d2',day:2,items:[]}],...extras});
-   localStorage.setItem(fixtureKeys[0],JSON.stringify([make('manual-fixture','Melbourne manual','Melbourne','AUD',{source:'manual'}),make('pip-fixture','Tokyo with Pip','Tokyo','JPY',{})]));
+   localStorage.setItem(fixtureKeys[0],JSON.stringify([make('manual-fixture','Melbourne manual','Melbourne','AUD',{source:'manual',days:[{id:'d1',day:1,items:[{id:'known',title:'Gallery ticket',time:'10:00',category:'Tickets',estimate:12.5},{id:'unknown',title:'Late lunch',time:'13:00',category:'Food',estimate:null}]},{id:'d2',day:2,items:[]}]}),make('pip-fixture','Tokyo with Pip','Tokyo','JPY',{})]));
    const pay=(id,amount,currency,itineraryId)=>({id,amount,currency,itineraryId,category:'Food',name:id,day});
    localStorage.setItem(fixtureKeys[1],JSON.stringify({currency:'AUD',expenses:[pay('manual-payment',4321,'AUD','manual-fixture'),pay('pip-payment',985,'JPY','pip-fixture'),pay('unlinked',8831,'AUD',undefined)]}));
    localStorage.setItem(fixtureKeys[2],JSON.stringify({stage:'finished',finishedOn:day,report:{from:day,to:day,days:1,planned:0,unconfirmed:0}}));
@@ -25,7 +25,11 @@ for(const width of [320,390,1280]){
   await page.goto(base+'/trip/pip/manual-fixture?date='+day);
   const baseline=await read();
   const nav=page.getByRole('navigation',{name:'Trip workspace'});
-  assert.deepEqual(await nav.locator('a[href^="#"]').allTextContents(),['My Plan','What If','My Spending','My Memories']);
+  assert.deepEqual(await nav.locator('[data-workspace-view]').evaluateAll(links=>links.map(link=>link.getAttribute('aria-label'))),['Overview','My Plan','What If','My Spending','My Memories']);
+  await nav.getByRole('link',{name:'Overview',exact:true}).click();
+  await page.waitForURL(/view=overview/);
+  await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Add stop',exact:true}).count(),0);
   await nav.getByRole('link',{name:'What If'}).click();
   await page.waitForFunction(()=>document.activeElement?.textContent==='What If');
   await page.getByText('Simulation is not available here yet.',{exact:false}).waitFor();
@@ -33,12 +37,32 @@ for(const width of [320,390,1280]){
   const spending=page.getByRole('region',{name:'My Spending',exact:true});
   await spending.getByRole('list',{name:'Actual spending for this trip'}).getByText(/43\.21/).waitFor();
   assert.doesNotMatch(await spending.innerText(),/985|88\.31/);
+  await spending.getByText('AUD 12.50 · partial estimate').waitFor();
+  await spending.getByRole('list',{name:'Payment records for this trip'}).getByText('manual-payment',{exact:true}).waitFor();
+  assert.equal(await spending.getByText('unlinked',{exact:true}).count(),0);
+  assert.equal(await spending.getByRole('link',{name:'Estimate a currency conversion'}).getAttribute('href'),'/currency');
   await spending.getByText('Spending by category').click();
   await spending.locator('dt').getByText('Food',{exact:true}).waitFor();
   await nav.getByRole('link',{name:'My Plan'}).click();
   assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).inputValue(),'d1');
   await page.getByText('Choose from calendar',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Add stop',exact:true}).waitFor();
+  await page.getByRole('combobox',{name:'Itinerary day'}).selectOption('d2');
+  await page.getByRole('button',{name:'Add stop',exact:true}).click();
+  const form=page.getByRole('form',{name:'Add a stop',exact:true});
+  await form.getByRole('textbox',{name:'Stop name'}).fill('Unsaved stop on day two');
+  await form.getByText('Add time or details (optional)',{exact:true}).click();
+  await form.getByLabel('Time (optional)',{exact:true}).fill('15:30');
+  await form.getByRole('textbox',{name:'Category (optional)',exact:true}).fill('Museum');
+  await nav.getByRole('link',{name:'What If',exact:true}).click();
+  assert.equal(await form.count(),0,'only the selected workspace panel is mounted');
+  await nav.getByRole('link',{name:'My Plan',exact:true}).click();
+  assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).inputValue(),'d2');
+  await form.waitFor();
+  assert.equal(await form.getByRole('textbox',{name:'Stop name'}).inputValue(),'Unsaved stop on day two');
+  assert.equal(await form.getByLabel('Time (optional)',{exact:true}).inputValue(),'15:30');
+  assert.equal(await form.getByRole('textbox',{name:'Category (optional)',exact:true}).inputValue(),'Museum');
+  await form.getByRole('button',{name:'Cancel',exact:true}).click();
   await nav.getByRole('link',{name:'My Memories'}).click();
   await page.getByRole('region',{name:'My Memories'}).getByRole('button',{name:'Start trip'}).waitFor();
   assert.deepEqual(await read(),baseline);
@@ -53,6 +77,7 @@ for(const width of [320,390,1280]){
   await other.getByRole('list',{name:'Actual spending for this trip'}).getByText(/985/).waitFor();
   assert.doesNotMatch(await other.innerText(),/43\.21|88\.31/);
   assert.equal(await page.getByRole('button',{name:'Add stop',exact:true}).count(),0);
+  await nav.getByRole('link',{name:'My Memories'}).click();
   await page.getByRole('region',{name:'My Memories'}).getByRole('region',{name:'Trip summary'}).waitFor();
   assert.deepEqual(await read(),baseline);
  });

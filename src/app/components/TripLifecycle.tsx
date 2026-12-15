@@ -91,6 +91,11 @@ export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen
   {feedback&&<p className="ww-small" role="status">{feedback}</p>}
   {error&&<p className="ww-small ww-trip-error" role="alert">{error}</p>}
   <p className="ww-small">Trip status and visits stay in this browser. They aren’t synced with your itinerary.</p>
+  {!archived&&<div className="ww-trip-lifecycle-report">
+   <h3>Recorded visits</h3>
+   {life.visits.length>0?<ul>{[...life.visits].sort((a,b)=>a.date.localeCompare(b.date)).map(visit=><li key={visit.id}><time dateTime={visit.date}>{visit.date}</time> · {visit.title}</li>)}</ul>:<p>No visits recorded. Mark stops you visited from the day’s review in My Plan.</p>}
+   <p className="ww-small">Finish the trip to download its report.</p>
+  </div>}
   {archived&&life.report&&<section className="ww-trip-lifecycle-report" aria-label="Trip summary">
    <h3>Trip summary</h3><p>{life.report.from} to {life.report.to} · {life.report.days} planned {life.report.days===1?'day':'days'} · {life.reviewedDates.length} {life.reviewedDates.length===1?'date':'dates'} reviewed</p>
    <p>{life.visits.length} {life.visits.length===1?'visit':'visits'} recorded · {life.report.unconfirmed} planned {life.report.unconfirmed===1?'stop':'stops'} not marked visited</p>

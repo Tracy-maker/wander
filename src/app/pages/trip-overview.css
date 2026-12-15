@@ -1,4 +1,4 @@
-.ww-trip-section-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 18px}
+.ww-trip-section-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 18px}
 .ww-trip-section-nav a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;min-width:0;padding:8px 10px;border:1px solid var(--ww-line);border-radius:12px;background:#fff;color:var(--ww-ink);font-size:.94rem;text-decoration:none}
 .ww-trip-section-nav a:hover{border-color:var(--ww-teal);background:#f0f6ef}
 .ww-trip-section-nav a[aria-current="page"]{background:var(--ww-dark);border-color:var(--ww-dark);color:#fff}

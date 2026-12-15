@@ -1,5 +1,5 @@
 .ww-workspace-nav{
- display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;
  margin:0 0 16px;padding:8px;background:#efece2;border:1px solid var(--ww-line);border-radius:16px;
 }
 .ww-workspace-nav a{
@@ -7,7 +7,6 @@
  padding:5px 8px;border:1px solid #d5e0d6;border-radius:9px;background:#fffdf7;
  color:var(--ww-dark);text-decoration:none;font-size:.875rem;font-weight:700;text-align:center;
 }
-.ww-workspace-nav a.ww-workspace-back{display:none}
 .ww-workspace-nav a svg{flex:none;width:1rem;height:1rem}
 .ww-workspace-nav a:is(:hover,:focus-visible){border-color:var(--ww-teal);background:#e5f0e8}
 .ww-workspace-nav a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
@@ -30,8 +29,6 @@
 .ww-workspace-memories>h2{margin-bottom:7px}
 .ww-workspace-date-tools{margin-top:8px}
 @media(max-width:560px){
- .ww-trip-detail-page .ww-itinerary-backbar{display:none}
- .ww-workspace-nav a.ww-workspace-back{display:flex}
  .ww-workspace-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:4px;margin-bottom:10px;border-radius:12px}
  .ww-workspace-nav a{flex-direction:column;gap:3px;line-height:1.1;font-size:.75rem;padding:4px 2px;min-height:51px}
  .ww-workspace-nav a svg{width:.875rem;height:.875rem}
@@ -40,3 +37,23 @@
 @media(max-width:360px){.ww-workspace-spending{grid-template-columns:minmax(0,1fr)}}
 .ww-workspace-breakdown summary:before{content:"";width:.42rem;height:.42rem;margin-inline:2px 9px;border-inline-end:2px solid currentColor;border-block-end:2px solid currentColor;transform:rotate(-45deg)}
 .ww-workspace-breakdown[open] summary:before{transform:rotate(45deg)}
+.ww-workspace-nav a[aria-current=page]{background:var(--ww-dark);border-color:var(--ww-dark);color:#fff}
+@media(max-width:560px){.ww-trip-detail-page .ww-itinerary-backbar{margin-bottom:2px}.ww-workspace-nav a{font-size:.7rem;overflow-wrap:anywhere}}
+
+.ww-workspace-nav a.ww-workspace-back,.ww-workspace-short-label{display:none}
+@media(max-width:560px){
+ .ww-trip-detail-page .ww-itinerary-backbar{display:none}
+ .ww-workspace-nav a.ww-workspace-back{display:flex}
+ .ww-workspace-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .ww-workspace-nav a{white-space:nowrap;overflow-wrap:normal}
+ .ww-workspace-full-label{display:none}
+ .ww-workspace-short-label{display:inline}
+}
+
+@media(max-width:360px){.ww-workspace-nav a{font-size:.64rem}}
+
+.ww-workspace-spending{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin-block:12px}
+.ww-workspace-receipts{margin-block:12px}
+.ww-workspace-receipts ul{margin:0;padding:0;list-style:none}
+.ww-workspace-receipts li{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;padding:10px 0;border-block-end:1px solid var(--ww-line);overflow-wrap:anywhere}
+.ww-workspace-receipts small{display:block;color:var(--ww-muted)}

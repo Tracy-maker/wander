@@ -38,7 +38,7 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  await history.getByRole('list',{name:'Completed trip totals'}).getByText('1 of 2 planned stops marked visited').waitFor();
  assert.match(await history.getByRole('link',{name:'Osaka weekend'}).getAttribute('href'),/\/trip\/pip\/osaka$/);
 
- await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
+ await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Daily Spending',exact:true}).click();
  const spending=page.getByRole('region',{name:'Spending insights',exact:true});
  await spending.getByRole('heading',{name:'Spent this month'}).waitFor();
  assert.equal(await spending.locator('details[open]').count(),0);

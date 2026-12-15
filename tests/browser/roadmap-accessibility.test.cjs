@@ -96,18 +96,19 @@ test('short tablet viewport can keyboard scroll the open navigation without trap
 });
 
 for (const [name, width, height] of [['phone', 360, 800], ['tablet', 768, 1024], ['desktop', 1280, 900]]) {
-  test(`My Trip's three independent routes have visible section labels and no page overflow on ${name} (${width} × ${height})`, async t => {
+  test(`My Trip's four independent routes have visible section labels and no page overflow on ${name} (${width} × ${height})`, async t => {
     const page = await openPage(t, {width, height});
     for (const [hash, label, heading] of [
-      ['', 'Trips', 'My Trip'],
+      ['', 'My Journeys', 'My Trip'],
       ['#trip-favorites', 'Favorites', 'Places you’ve saved'],
-      ['#trip-spending', 'Spending', 'My spending calendar'],
+      ['#trip-spending', 'Daily Spending', 'Budget & spending'],
+      ['#trip-sync', 'My Account / Sync', 'My Account / Sync'],
     ]) {
       await page.goto(base + '/trip' + hash);
       const main = page.getByRole('main');
       const sections = main.getByRole('navigation', {name: 'My Trip sections'});
       await main.getByRole('heading', {name: heading, exact: true}).waitFor();
-      for (const section of ['Trips', 'Favorites', 'Spending']) {
+      for (const section of ['My Journeys', 'Favorites', 'Daily Spending', 'My Account / Sync']) {
         const link = sections.getByRole('link', {name: section, exact: true});
         await link.waitFor();
         assert.equal(await link.textContent().then(text => text.trim()), section);

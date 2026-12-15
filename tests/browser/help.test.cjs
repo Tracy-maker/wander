@@ -137,7 +137,7 @@ test('My Trip keeps saved places, budget and Pip without the intro panel',async(
   const sections=page.getByRole('navigation',{name:'My Trip sections'});
   await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Favorites',exact:true}).click();
   await page.getByRole('region',{name:'Saved places'}).waitFor();
-  await sections.getByRole('link',{name:'Spending',exact:true}).click();
+  await sections.getByRole('link',{name:'Daily Spending',exact:true}).click();
   await page.getByRole('region',{name:'Daily log'}).waitFor();
   await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
   await page.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
@@ -399,7 +399,7 @@ test('My Trip opens Pip directly into planning without an extra send',async()=>{
   assert.ok(request.postDataJSON().history.some(turn=>turn.content==='Plan a trip'));
   await pip.getByText('I can help with that Brisbane trip plan.').waitFor();
   await pip.getByRole('button',{name:'Minimise Pip'}).click();
-  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Daily Spending',exact:true}).click();
   const log=page.getByRole('region',{name:'Daily log'});
   await log.getByRole('form',{name:'Log an expense',exact:true}).getByLabel('Expense currency',{exact:true}).waitFor();
   await log.getByText('Recorded as everyday spending.',{exact:true}).waitFor();
