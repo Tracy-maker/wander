@@ -190,10 +190,15 @@ for(const width of [390,1280])test('Explore pages are compact and update only fo
    const frame=await map.locator('.ww-map-frame').boundingBox(),list=await results.boundingBox();
    assert.ok(Math.abs(frame.y-list.y)<2);
    assert.ok(list.height<=frame.height+8);
-   assert.equal(await results.evaluate(element=>getComputedStyle(element).overflowY),'auto');
+   const cards=results.getByRole('region',{name:'Place result cards'}), footer=await nav.boundingBox();
+   assert.equal(await cards.evaluate(element=>getComputedStyle(element).overflowY),'auto');
+   assert.ok(footer.y+footer.height<=list.y+list.height+1);
    assert.ok(frame.width>1.55*list.width);
   }
-  assert.ok((await nav.boundingBox()).y>(await results.locator('article').last().boundingBox()).y);
+  if(width<1024){
+   assert.equal(await results.getByRole('region',{name:'Place result cards'}).evaluate(el=>getComputedStyle(el).overflowY),'visible');
+   assert.ok((await nav.boundingBox()).y>(await results.locator('article').last().boundingBox()).y);
+  }
   const meta=results.locator('article').first().locator('.ww-nearby-meta');
   const kind=await meta.locator('.ww-nearby-kind').boundingBox(),distance=await meta.locator('.ww-nearby-distance').boundingBox();
   assert.ok(Math.abs(kind.y-distance.y)<2&&distance.x>kind.x);
@@ -229,4 +234,35 @@ test('Explore suggests Melbourne, Australia for melborne even when location is d
  await australia.waitFor();
  await australia.click();
  await page.getByText(/Map area: Melbourne, Australia/).waitFor();
+});
+
+test('Explore desktop places scroll by keyboard and new pages reset the list, not the map',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1440,height:820}});
+ await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_ok,fail)=>fail({code:1})},configurable:true}));
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.pathname==='/api/discover')return route.fulfill({json:{places:Array.from({length:24},(_,i)=>({id:'test-'+i,name:(i+1)+' Long-named local market, museum, and garden in a historic suburb',latitude:48.8566+(i%6)*.0005,longitude:2.3522+Math.floor(i/6)*.0005,kind:'park',rating:null}))}});
+  return url.origin===new URL(base).origin?route.continue():route.abort();
+ });
+ await page.goto(base+'/attractions');
+ await page.getByLabel('City or coordinates').fill('48.8566, 2.3522');
+ await page.getByRole('button',{name:'Search',exact:true}).click();
+ const cards=page.getByRole('region',{name:'Place result cards'}), nav=page.getByRole('navigation',{name:'Place results pages'});
+ const map=page.locator('.ww-explore-map .ww-map-canvas'), mapSize=()=>map.evaluate(el=>[el.clientWidth,el.clientHeight]);
+ await cards.getByRole('article').first().waitFor();
+ const originalSize=await mapSize();
+ await cards.focus();
+ await page.keyboard.press('End');
+ await page.waitForFunction(()=>{
+  const list=document.querySelector('.ww-explore-result-scroll');
+  return list.scrollHeight>list.clientHeight&&Math.abs(list.scrollHeight-list.clientHeight-list.scrollTop)<=2;
+ });
+ const next=nav.getByRole('button',{name:'Next',exact:true});
+ await next.focus();
+ await page.keyboard.press('Enter');
+ await nav.getByText(/^Page 2 of /).waitFor();
+ assert.equal(await cards.evaluate(el=>el.scrollTop),0);
+ assert.ok(await next.evaluate(el=>el===document.activeElement));
+ assert.deepEqual(await mapSize(),originalSize);
 });

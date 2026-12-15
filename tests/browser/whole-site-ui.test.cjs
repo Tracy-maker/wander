@@ -97,10 +97,11 @@ test('home tools, weather and Events all fit at four widths while keeping the ex
  await calendar.getByRole('heading',{name:'Melbourne, Australia · December 2026'}).waitFor();
  assert.equal(await eventGrid.getByRole('heading').count(),0);
  assert.ok((await calendar.getByLabel('Event month',{exact:true}).boundingBox()).width>=125);
- await calendar.getByRole('button',{name:'Next daily events'}).waitFor();
- assert.equal(await calendar.locator('.ww-month-agenda-list > li').count(),3);
- await calendar.getByRole('button',{name:'Next daily events'}).click();
- assert.equal(await calendar.locator('.ww-month-agenda-list > li').count(),1);
+ const events=calendar.getByRole('region',{name:'Calendar day listings'});
+ await events.locator('li').first().waitFor();
+ assert.equal(await calendar.getByRole('button',{name:'Next daily events'}).count(),0);
+ assert.equal(await events.locator('.ww-month-agenda-list > li').count(),4);
+ await events.locator('.ww-month-agenda-list > li').last().scrollIntoViewIfNeeded();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 }));
 

@@ -360,3 +360,13 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
   position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
  }
 }
+
+/* Personalized labels must not set the intrinsic width of the plan's secondary grid. */
+.ww-trip-detail-page .ww-trip-day-secondary {
+ grid-template-columns:minmax(0,1fr);
+}
+.ww-trip-detail-page .ww-trip-day-secondary .ww-trip-inline,
+.ww-trip-detail-page .ww-workspace-memories .ww-trip-lifecycle {
+ min-width:0;
+ overflow-wrap:anywhere;
+}

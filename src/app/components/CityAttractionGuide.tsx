@@ -7,10 +7,12 @@ import {curatedAttractions,mergeRecommendations} from '../../utils/curatedCityGu
 import {safeLink} from '../../utils/mapData.mjs';
 import {placeItem} from '../../utils/tripPlan.mjs';
 import {SavePlace} from './TripContext';
-import CompactPager,{pageWindow} from './CompactPager';
+import ScrollablePanel from './ScrollablePanel';
+import {Link} from 'react-router-dom';
+import {publicAccommodationLink} from '../../utils/pipDestination';
+import {FiChevronDown} from 'react-icons/fi';
 
 const key=(c:EventCity)=>[c.country,c.name,c.lat.toFixed(4),c.lng.toFixed(4)].join(':');
-const pageSize=3;
 
 function NearbyPlaceCard({place,city}: {place:GuidePlace;city:EventCity}){
  const [failed,setFailed]=useState(false),[expanded,setExpanded]=useState(false),detailsId=useId(),titleId=useId();
@@ -52,7 +54,7 @@ function NearbyPlaceCard({place,city}: {place:GuidePlace;city:EventCity}){
 function NearbyPlaces({city}: {city:EventCity}){
  const fallback=useMemo(()=>curatedAttractions(city),[city]);
  const [state,setState]=useState<{loading:boolean;places:GuidePlace[];error:boolean}>(()=>({loading:true,places:fallback,error:false}));
- const [page,setPage]=useState(0),[attempt,retry]=useState(0);
+ const [attempt,retry]=useState(0);
  useEffect(()=>{
   const controller=new AbortController();
   let active=true;
@@ -64,18 +66,20 @@ function NearbyPlaces({city}: {city:EventCity}){
   }).finally(()=>clearTimeout(timer));
   return()=>{active=false;clearTimeout(timer);controller.abort();};
  },[city,fallback,attempt]);
- const {places,loading,error}=state,{start,end}=pageWindow(page,pageSize,places.length);
+ const {places,loading,error}=state;
  return <div className="ww-nearby-guide-places">
   {loading&&!places.length&&<p className="ww-small" role="status">Finding places to visit…</p>}
   {!loading&&!places.length&&(error?<div role="status"><p className="ww-small">Places are temporarily unavailable.</p>
    <button type="button" className="ww-secondary" onClick={()=>{setState({loading:true,places:fallback,error:false});retry(attempt+1);}}>Retry</button></div>:<p className="ww-small">No places listed for this city yet.</p>)}
-  {places.length>0&&<ul aria-label="Nearby places">{places.slice(start,end).map(place=><li key={place.id}><NearbyPlaceCard key={place.guidePhoto?.url} place={place} city={city}/></li>)}</ul>}
-  <CompactPager page={page} pageSize={pageSize} total={places.length} label="Nearby places pages" previousLabel="Previous nearby places" nextLabel="Next nearby places" onPageChange={setPage}/>
+  {places.length>0&&<ScrollablePanel label={'Sightseeing in '+city.name} initialItems={2}>
+   <ul aria-label="Nearby places">{places.map(place=><li data-scroll-item key={place.id}><NearbyPlaceCard key={place.guidePhoto?.url} place={place} city={city}/></li>)}</ul>
+  </ScrollablePanel>}
  </div>;
 }
 
-export function NearbyCityGuide({primary}: {primary:EventCity}){
- const [remote,setRemote]=useState<unknown[]>([]),[selected,setSelected]=useState('');
+export function NearbyCityGuide({primary,day}: {primary:EventCity;day:string}){
+ const [remote,setRemote]=useState<unknown[]>([]),[selected,setSelected]=useState<string|null>('');
+ const groupId=useId();
  useEffect(()=>{
   if(!nearbyGuideAllowed(primary))return;
   const controller=new AbortController();
@@ -90,16 +94,34 @@ export function NearbyCityGuide({primary}: {primary:EventCity}){
   const rank=(name:string)=>priority.includes(name)?priority.indexOf(name):99;
   return [...rows].sort((a,b)=>rank(a.name)-rank(b.name));
  },[primary,remote]);
- const city=choices.find(c=>key(c)===selected)||choices[0];
- if(!city)return null;
+ if(!choices.length)return null;
+ const active=selected===''?key(choices[0]):selected;
  return <aside className="ww-calendar-nearby" aria-label="NEARBY CITY attractions">
   <header className="ww-month-heading"><h2>Nearby City</h2></header>
   <div className="ww-calendar-nearby-panel">
-  {choices.length>1&&<label className="ww-event-filter"><span className="sr-only">Nearby city</span><select aria-label="Nearby city" value={key(city)} onChange={e=>setSelected(e.target.value)}>
-   {choices.map(c=><option key={key(c)} value={key(c)}>{c.name} · {Math.round(distanceKm(primary,c))} km</option>)}
-  </select></label>}
-  {choices.length===1&&<h3 className="ww-nearby-town">{city.name}</h3>}
-  <NearbyPlaces city={city} key={key(city)}/>
+   {choices.map((city,index)=>{
+    const cityId=key(city),open=active===cityId,trigger=groupId+'-city-'+index,panel=trigger+'-panel';
+    const selectedCity={label:city.name,lat:city.lat,lng:city.lng},stay=publicAccommodationLink(selectedCity);
+    const context=new URLSearchParams({destination:city.name,lat:String(city.lat),lng:String(city.lng)});
+    const food=new URLSearchParams(context);food.set('view','food');
+    const agenda=new URLSearchParams(context);agenda.set('date',day);
+    return <section key={cityId} className="ww-nearby-city-group">
+     <h3 className="ww-nearby-town"><button type="button" id={trigger} aria-expanded={open} aria-controls={panel}
+      onClick={()=>setSelected(open?null:cityId)}>
+      <span>{city.name}</span><span className="ww-small">{Math.round(distanceKm(primary,city))} km</span><FiChevronDown aria-hidden="true"/>
+     </button></h3>
+     <div id={panel} className="ww-nearby-city-body" role="region" aria-labelledby={trigger} hidden={!open}>
+      {open&&<>
+       <NearbyPlaces city={city}/>
+       <nav className="ww-nearby-city-links" aria-label={'More in '+city.name}>
+        <Link to={'/attractions?'+food}>Food &amp; Drink</Link>
+        <Link to={'/events?'+agenda}>Agenda</Link>
+        {stay&&<Link to={stay}>Stays</Link>}
+       </nav>
+      </>}
+     </div>
+    </section>;
+   })}
   </div>
  </aside>;
 }

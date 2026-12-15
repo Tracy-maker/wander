@@ -129,7 +129,18 @@ try{
  const desktopBackup=desktop.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
  const desktopBackUp=desktopBackup.getByRole('button',{name:'Back up this device',exact:true});
  const desktopCopy=desktopBackup.getByRole('button',{name:'Review trip updates',exact:true});
- await desktopBackup.getByText('No cloud backup yet',{exact:true}).waitFor();
+ const desktopEmpty=desktopBackup.getByText('No cloud backup yet',{exact:true});
+ const desktopLoadError=desktopBackup.getByText('Cloud backup is not available.',{exact:true});
+ await desktopEmpty.or(desktopLoadError).waitFor().catch(()=>{
+  console.log('firebase-e2e-stage: desktop-backup-read-pending');
+  throw Error('Backup lookup did not reach a visible terminal state.');
+ });
+ if(await desktopLoadError.isVisible()){
+  console.log('firebase-e2e-stage: desktop-backup-read-unavailable');
+  throw Error('Backup lookup entered the visible error state.');
+ }
+ console.log('firebase-e2e-stage: desktop-backup-wait-enabled');
+ await desktopCopy.and(desktop.locator('button:enabled')).waitFor();
  assert.equal(await desktopCopy.isEnabled(),true);
  console.log('firebase-e2e-stage: desktop-backup-review-empty');
  await desktopCopy.click();

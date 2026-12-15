@@ -64,11 +64,11 @@ test('BR-10 Travel City events remain unchanged and nearby cities display attrac
  await primary.getByRole('heading',{name:/^Tokyo, Japan ·/}).waitFor();
  const nearby=primary.getByRole('complementary',{name:'NEARBY CITY attractions'});
  await nearby.getByRole('heading',{name:'Nearby City',exact:true}).waitFor();
- const city=nearby.getByRole('combobox',{name:'Nearby city'});
- assert.match(await city.locator('option:checked').textContent(),/^Yokohama ·/);
+ const yokohama=nearby.getByRole('button',{name:/^Yokohama/});
+ assert.equal(await yokohama.getAttribute('aria-expanded'),'true');
  await nearby.getByRole('heading',{name:/^QA Attraction 35\.4437$/}).waitFor();
- await city.selectOption({label:await city.getByRole('option',{name:/^Kamakura ·/}).textContent()});
- assert.match(await city.locator('option:checked').textContent(),/^Kamakura ·/);
+ await nearby.getByRole('button',{name:/^Kamakura/}).click();
+ assert.equal(await yokohama.getAttribute('aria-expanded'),'false');
  await nearby.getByRole('heading',{name:/^QA Attraction 35\.3192$/}).waitFor();
  await primary.getByText('Tokyo Paid Exhibition').waitFor();
  assert.equal(await primary.locator('.ww-paid').count(),1);
@@ -167,15 +167,13 @@ test('QA city recommendations stay useful during a complete live API outage',asy
  await page.getByRole('button',{name:'Find city'}).click();
  await page.getByRole('button',{name:'Set travel city'}).click();
  const nearby=page.getByRole('complementary',{name:'NEARBY CITY attractions'});
- const city=nearby.getByRole('combobox',{name:'Nearby city'});
- assert.match(await city.locator('option:checked').textContent(),/^Geelong ·/);
+ const geelong=nearby.getByRole('button',{name:/^Geelong/});
+ assert.equal(await geelong.getAttribute('aria-expanded'),'true');
  await nearby.getByRole('heading',{name:'Eastern Beach Reserve',exact:true}).waitFor();
- assert.equal(await nearby.getByRole('article').count(),3);
- await nearby.getByRole('button',{name:'Next nearby places'}).click();
- await nearby.getByRole('heading',{name:'Carousel Geelong',exact:true}).waitFor();
- await city.selectOption({label:await city.getByRole('option',{name:/^Ballarat ·/}).textContent()});
+ await nearby.getByRole('heading',{name:'Carousel Geelong',exact:true}).scrollIntoViewIfNeeded();
+ await nearby.getByRole('button',{name:/^Ballarat/}).click();
  await nearby.getByRole('heading',{name:'Sovereign Hill',exact:true}).waitFor();
- assert.equal(await nearby.getByRole('article').count(),3);
+ assert.equal(await geelong.getAttribute('aria-expanded'),'false');
  assert.ok(failed.some(([mode,lat])=>mode==='nearby'&&lat<0));
  assert.ok(failed.some(([mode,lat])=>mode==='attractions'&&lat===-38.1499));
  assert.equal(await page.getByText('Your favorite city',{exact:true}).count(),0);
@@ -258,8 +256,8 @@ test('the single calendar switches days and months without a second date picker'
  await region.getByLabel('Filter events').selectOption('free');
  await region.getByText('Showing 35 of 35 events',{exact:true}).waitFor();
  await region.getByLabel('Filter events').selectOption('all');
- await region.getByRole('button',{name:'Next daily events'}).click();
- await region.getByRole('heading',{name:'First day gig 3',exact:true}).waitFor();
+ await region.getByRole('heading',{name:'First day gig 34',exact:true}).scrollIntoViewIfNeeded();
+ assert.equal(await region.getByRole('button',{name:'Next daily events'}).count(),0);
  await region.getByRole('button',{name:/ · 1 listed events/}).click();
  await region.getByRole('heading',{name:'Later arts festival'}).waitFor();
  const heading=region.getByRole('heading',{name:/^Melbourne, Australia ·/});const original=await heading.textContent();
@@ -276,7 +274,7 @@ test('the single calendar switches days and months without a second date picker'
  assert.equal(await heading.textContent(),original);
 }));
 
-test('calendar keeps a busy day compact, paginates and resets on date change',async()=>{for(const width of [320,390,1024,1280])await withPage(async page=>{
+test('calendar keeps a busy day reachable without pagination and changes dates cleanly',async()=>{for(const width of [320,390,1024,1280])await withPage(async page=>{
  await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:30},(_,i)=>({id:'day-'+i,title:'Daily gig '+i,start:from,end:from,category:'Live music',cost:i%2?'free':'paid',price:i%2?'':'AUD 10.95',venue:'Northcote Social Club',address:'301 High Street, Northcote VIC 3070, Melbourne, Australia',venueWebsite:'https://example.com/venue',caution:'Confirm the start time with the organiser.',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'last',title:'Last day festival',start:to,end:to,cost:'free',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Live Music Locator','Headliner'],partial:false}});});
  await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});
  const pickerPanel=cal.locator('.ww-month-picker'),monthHeading=cal.getByRole('heading',{name:/^Melbourne, Australia ·/});
@@ -289,7 +287,7 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  if(width>850){
  const month=await monthHeading.evaluate(el=>({top:el.getBoundingClientRect().top,width:el.clientWidth,content:el.scrollWidth,height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight)}));
  assert.ok(month.content<=month.width+1&&month.height<=month.line+1,'the full Melbourne calendar title fits on one line');
- }await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),3);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 3',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),3);
+ }await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),30);assert.equal(await cal.getByRole('button',{name:'Next daily events'}).count(),0);await cal.getByText('Daily gig 29',{exact:true}).scrollIntoViewIfNeeded();
  const actions=await list.locator('.ww-card-action-row').first().locator('a,button').evaluateAll(nodes=>nodes.map(node=>{const {width,height}=node.getBoundingClientRect();return {width,height}}));
  assert.ok(actions.length>=3&&actions.every(({height:h})=>width>850?h>=38&&h<44:h>=44),'compact on desktop without shrinking mobile tap targets');
  if(width>850)assert.ok(Math.max(...actions.map(a=>a.width))-Math.min(...actions.map(a=>a.width))<=1,'desktop actions keep equal widths');
@@ -310,11 +308,11 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  else assert.ok(tags.y>=address.y+address.height,'tags naturally wrap beneath the metadata on narrow screens');
  const gig=list.locator('article').first();
  assert.equal(await gig.getByText('Confirm the start time with the organiser.').count(),0);
- await gig.getByRole('button',{name:'Details for Daily gig 3'}).click();
+ await gig.getByRole('button',{name:'Details for Daily gig 0'}).click();
  await gig.getByText('Confirm the start time with the organiser.').waitFor();
- await gig.getByRole('button',{name:'Details for Daily gig 3'}).click();
- await gig.getByRole('button',{name:'Save Daily gig 3'}).click();
- await gig.getByRole('button',{name:'Unsave Daily gig 3'}).waitFor();
+ await gig.getByRole('button',{name:'Details for Daily gig 0'}).click();
+ await gig.getByRole('button',{name:'Save Daily gig 0'}).click();
+ await gig.getByRole('button',{name:'Unsave Daily gig 0'}).waitFor();
  assert.match(await gig.getByRole('link',{name:'Directions'}).getAttribute('href'),/google.com\/maps\/dir/);
 
  if(width>850){
@@ -325,14 +323,14 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  assert.ok(Math.abs(before.height-picker.height)<=1,'a long agenda must not change the calendar height');
  const leftColumn=await cal.locator('.ww-month-left').boundingBox();
  assert.ok(agenda.x>=leftColumn.x+leftColumn.width-1&&Math.abs(leftColumn.y-agenda.y)<=1&&Math.abs(leftColumn.width-agenda.width)<=1,'calendar and agenda align side by side at equal widths on desktop');
- const credits=cal.locator('.ww-month-left .ww-calendar-credits');
+ const credits=cal.locator('.ww-calendar-source-footer .ww-calendar-credits');
  const music=credits.getByRole('link',{name:'Live Music Locator'}),headliner=credits.getByRole('link',{name:'Events provided by Headliner.guide'});
  const [creditBox,musicBox,headlinerBox]=await Promise.all([credits.boundingBox(),music.boundingBox(),headliner.boundingBox()]);
- assert.ok(creditBox.y>=picker.y+picker.height&&creditBox.y-(picker.y+picker.height)<=12,'credits sit just below the calendar');
+ assert.ok(creditBox.y>=picker.y+picker.height&&creditBox.y-(picker.y+picker.height)<=32,'credits sit just below the calendar');
  assert.ok(headlinerBox.x>musicBox.x&&Math.abs(headlinerBox.y-musicBox.y)<=2,'credits are side by side on desktop');
  assert.equal(await cal.getByText(/Listings reflect available sources/).count(),0);
  assert.ok(note.y>=creditBox.y+creditBox.height-1,'monthly count follows the credits');
- assert.ok(note.x>=leftColumn.x-1&&note.x+note.width<=leftColumn.x+leftColumn.width+1,'source note stays under the calendar, within the left column');
+ assert.ok(note.x>=leftColumn.x-1&&note.x+note.width<=agenda.x+agenda.width+1,'source note stays below the paired layout and inside its bounds');
  }await capture(page,'calendar-busy-'+width);await cal.getByLabel('Filter events').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();assert.ok(Math.abs(right.width-left.width)<=1);if(width>850)assert.ok(right.x>=left.x+left.width-1&&Math.abs(right.y-left.y)<=1);else assert.ok(right.y>=left.y+left.height-1&&Math.abs(right.x-left.x)<=1);await capture(page,'calendar-compact-'+width);
  },{width});});
 
