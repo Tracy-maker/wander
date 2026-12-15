@@ -49,5 +49,3 @@
  display:grid; gap:.6rem; padding:.4rem 0 .75rem;
 }
 .ww-trip-overview #trip-starter .ww-starter-duration-switch {justify-self:start;}
-
-.ww-trip-overview .ww-saved-trip a.ww-saved-trip-open {min-height:46px;}
