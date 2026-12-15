@@ -15,7 +15,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   await page.route('**/api/route-estimate',r=>{
    const sent=r.request().postDataJSON();seen.push(sent.mode);
    return r.fulfill({json:sent.mode==='transit'?{status:'no_verified_route',routes:[]}:{status:'ok',routes:[{totalSeconds:900,arriveAt:'2026-12-16T09:15:00+09:00',
-    legs:[{mode:'WALK',from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYjo@fDrXkM~c@}L'},start:{scheduledTime:'2026-12-16T09:00:00+09:00'},end:{scheduledTime:'2026-12-16T09:15:00+09:00'}}]}]}});
+    legs:[{mode:'WALK',from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'},start:{scheduledTime:'2026-12-16T09:00:00+09:00'},end:{scheduledTime:'2026-12-16T09:15:00+09:00'}}]}]}});
   });
   // New context; use known pins near the reported west Tokyo corridor, not user data.
   await page.addInitScript(()=>{
@@ -33,7 +33,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.equal(await greeting.isVisible(),true);
   await page.getByText('Numbered pins show your stop order.',{exact:false}).waitFor();
   assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0,'default map must not draw straight stop connectors');
-  await page.getByRole('button',{name:'Check travel between stops'}).click();
+  await page.getByRole('button',{name:'Show a route'}).click();
   assert.equal(await greeting.isVisible(),false);
 
   const group=page.getByRole('group',{name:'Travel mode',exact:true});
@@ -52,6 +52,12 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   await page.getByRole('button',{name:'Check route',exact:true}).click();
   await page.getByText('About 15 min',{exact:true}).waitFor();
   await page.getByText('This estimate arrives after the next planned stop.').waitFor();
+  const line=page.locator('path.ww-route-line-walk');
+  const outline=page.locator('path.ww-route-line-outline');
+  assert.equal(await line.getAttribute('stroke'),'#9a3200');
+  assert.equal(await outline.getAttribute('stroke'),'#fff');
+  assert.ok(Number(await outline.getAttribute('stroke-width'))>Number(await line.getAttribute('stroke-width')));
+  await page.getByRole('group',{name:'Route legend'}).getByText('Walk',{exact:true}).waitFor();
   assert.deepEqual(seen,['transit','walk']);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const times=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(s=>s.time));
@@ -93,7 +99,7 @@ test('suggest a faster stop order without moving a fixed stop or writing without
   const getOrder=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(x=>[x.id,x.time]));
   await page.goto(base+'/trip/pip/route-order-check');
   if(viewport.width<700)await page.getByRole('button',{name:'Map',exact:true}).click();
-  await page.getByRole('button',{name:'Check travel between stops'}).click();
+  await page.getByRole('button',{name:'Show a route'}).click();
   await page.getByRole('button',{name:'Walk',exact:true}).click();
   await page.getByRole('button',{name:'Suggest stop order'}).click();
   await page.getByText(/Suggested order.*min less travel/).waitFor();

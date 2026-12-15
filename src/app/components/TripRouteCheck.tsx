@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {FiNavigation} from 'react-icons/fi';
 import type {LatLngTuple} from 'leaflet';
 import './trip-route-check.css';
 
@@ -133,7 +134,8 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
  }
 
  return <section className="ww-trip-route-check" aria-label="Travel estimate">
-  <button type="button" ref={trigger} className="ww-secondary" aria-expanded={expanded} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>{expanded?'Close route planner':'Check travel between stops'}</button>
+  <button type="button" ref={trigger} className={expanded?'ww-secondary':'ww-route-open'} aria-expanded={expanded} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>{!expanded&&<FiNavigation aria-hidden="true"/>}{expanded?'Close route planner':'Show a route'}</button>
+  {!expanded&&<p className="ww-route-open-hint">Choose two stops and how you want to travel.</p>}
   {expanded&&<>
    <header className="ww-route-side-heading">
     <h4>Travel between stops</h4>

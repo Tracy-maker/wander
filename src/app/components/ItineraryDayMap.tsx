@@ -86,12 +86,21 @@ function StopMarkers({stops,selected,onSelect}: {stops:Stop[];selected:string|nu
  })}</>;
 }
 
+const routeStyles={
+ walk:{label:'Walk',color:'#9a3200'},
+ transit:{label:'Public transport',color:'#6d28a8'},
+ drive:{label:'Drive',color:'#064fa1'},
+};
+const routeKind=(mode:string):keyof typeof routeStyles=>mode==='WALK'?'walk':mode==='CAR'?'drive':'transit';
+const routeStroke=(mode:string)=>routeStyles[routeKind(mode)].color;
+
 function MapPanel({ stops, selected, onSelect, view, center, routeDate, cityName, onApplyOrder }: {onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
   const [tileError, setTileError] = useState(false);
   const [route,setRoute]=useState<{key:string;index:number|null;paths:RoutePath[]}|null>(null);
   const key=JSON.stringify([routeDate,cityName,stops]);
   const onPath=useCallback((index:number|null,paths:RoutePath[])=>setRoute({key,index,paths}),[key]);
   const paths=route?.key===key?route.paths:[];
+  const visibleKinds=[...new Set(paths.map(leg=>routeKind(leg.mode)))];
   const routePilot=/(\bTokyo\b|東京|\bMelbourne\b)/i.test(cityName);
   const canCheck=routePilot&&routeDate&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);
   return <div className={'ww-route-map-layout'+(canCheck?' ww-route-map-layout-controls':'')}>
@@ -103,11 +112,15 @@ function MapPanel({ stops, selected, onSelect, view, center, routeDate, cityName
       <TileLayer url={process.env.REACT_APP_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'}
         attribution={process.env.REACT_APP_MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}
         eventHandlers={{ tileerror: () => setTileError(true), tileload: () => setTileError(false) }} maxZoom={19} />
-      {paths.map((leg,i)=><Polyline key={'route-'+i} positions={leg.points} pathOptions={{color:leg.mode==='WALK'?'#226865':'#4235a6',weight:5,interactive:false}}/>)}
+      {paths.map((leg,i)=><Polyline key={'route-outline-'+i} positions={leg.points} className="ww-route-line-outline" pathOptions={{color:'#fff',opacity:1,weight:11,interactive:false}}/>)}
+      {paths.map((leg,i)=><Polyline key={'route-'+i} positions={leg.points} className={'ww-route-line-'+routeKind(leg.mode)} pathOptions={{color:routeStroke(leg.mode),opacity:1,weight:6,interactive:false}}/>)}
       <StopMarkers stops={stops} selected={selected} onSelect={onSelect}/>
     </MapContainer>
-    {!!paths.length&&<p className="ww-small">Solid lines show the sections with a known route shape.</p>}
-    {!paths.length && stops.length>1 && <p className="ww-small">Numbered pins show your stop order. {canCheck?'Check travel between stops to see a route.':'No route is shown.'}</p>}
+    {visibleKinds.length>0&&<div className="ww-map-route-legend" role="group" aria-label="Route legend">
+     {visibleKinds.map(kind=><span key={kind}><i aria-hidden="true" style={{background:routeStyles[kind].color}}/>{routeStyles[kind].label}</span>)}
+     <p>Only sections with a known route shape are drawn.</p>
+    </div>}
+    {!paths.length && stops.length>1 && <p className="ww-map-route-note"><strong>No route drawn.</strong> Numbered pins show your stop order.</p>}
     </div>
   </div>;
 }

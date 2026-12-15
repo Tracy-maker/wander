@@ -67,3 +67,15 @@ html:has(.ww-trip-route-check .ww-route-fields) .pip-greeting{display:none}
  .ww-route-submit-row{grid-template-columns:minmax(110px,1fr) minmax(0,1.05fr)}
  .ww-route-submit-row input{font-size:.8rem;padding-inline:5px}
 }
+
+/* High contrast over the street map; the action reads as an action, not a label. */
+.ww-route-open{display:inline-flex;align-items:center;justify-content:center;gap:.56rem;min-height:44px;padding:8px 16px;border:1px solid #124943;border-radius:9px;background:#185650;color:white;font:inherit;font-weight:750;cursor:pointer}
+.ww-route-open:hover{background:#124943}
+.ww-route-open:focus-visible{outline:2px solid #064fa1;outline-offset:3px}
+.ww-trip-route-check .ww-route-open-hint{margin:6px 0 0;color:#344c46;font-size:.84rem}
+.ww-map-route-legend,.ww-map-route-note{margin:0;padding:9px 12px;background:white;color:#253e37;border-top:1px solid var(--ww-line);font-size:.81rem}
+.ww-map-route-legend{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.ww-map-route-legend span{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.ww-map-route-legend i{width:18px;height:5px;border-radius:6px}
+.ww-map-route-legend p{margin:0;color:#405951}
+@media(max-width:430px){.ww-route-open{width:100%}}
