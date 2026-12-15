@@ -109,7 +109,9 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
 
  const list=await p.getByRole('region',{name:'Schedule'}).boundingBox();
  const map=await p.getByRole('region',{name:"Map of this day's confirmed stops"}).boundingBox();
- assert.ok(Math.abs(list.height-map.height)<2&&Math.abs(list.width-map.width)<2&&Math.abs(list.y-map.y)<2);
+ const canvas=await p.locator('.ww-myplan-map-surface').boundingBox();
+ assert.ok(Math.abs(list.y-map.y)<2&&map.width>list.width);
+ assert.ok(canvas.height>=420&&canvas.height<=560,'a 420–560px basemap remains the primary surface');
  assert.ok(await p.getByRole('list',{name:'Stops for this day'}).evaluate(el=>el.scrollHeight>el.clientHeight));
 
  await p.getByText('Plan settings',{exact:true}).click();
@@ -159,7 +161,10 @@ test('compact 390px mobile uses List and Map and edits old manual plans',async t
  await addStop(p,'New mobile stop');
  await heading(p,'New mobile stop').waitFor();
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- assert.equal(await p.locator('.ww-itinerary-map').count(),0,'list-only phone does not mount map tiles');
+ const phoneSchedule=await p.getByRole('region',{name:'Schedule',exact:true}).boundingBox();
+ const phoneCanvas=await p.locator('.ww-myplan-map-surface').boundingBox();
+ assert.ok(phoneSchedule&&phoneCanvas&&phoneCanvas.y>=phoneSchedule.y+phoneSchedule.height-2,
+  'on a phone the map stays available directly below the schedule');
  const last=options(p,'New mobile stop'),pip=button(p,'Ask Pip');
  await last.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
  assert.equal(await pip.evaluate(el=>getComputedStyle(el).position),'fixed');
