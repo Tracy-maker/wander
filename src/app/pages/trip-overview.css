@@ -245,3 +245,9 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
  font-weight:650;color:var(--ww-dark);padding:.4rem .5rem;
 }
 .ww-favorite-city-items{display:grid;gap:7px}
+
+.ww-sync-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.55rem;margin:0 0 .75rem}
+.ww-sync-summary>div{min-width:0;padding:.65rem .75rem;border:1px solid var(--ww-line);border-radius:10px;background:#f4f8f3;overflow-wrap:anywhere}
+.ww-sync-summary dt{font-size:var(--ww-note-size,.8125rem);color:var(--ww-muted)}
+.ww-sync-summary dd{margin:.2rem 0 0;font-size:var(--ww-control-size,.875rem);font-weight:650;line-height:1.35}
+.ww-sync-summary small{display:block;margin-top:.3rem;color:var(--ww-muted)}

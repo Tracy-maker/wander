@@ -173,6 +173,13 @@ try{
  await desktopBackUp.click();
  await desktop.getByRole('button',{name:'Confirm backup',exact:true}).click();
  await desktop.getByRole('status').filter({hasText:'Cloud backup saved'}).waitFor();
+ const syncStatus=desktop.getByRole('group',{name:'Account and storage status'});
+ // A server acknowledgement is not the same as an automatic sync timestamp.
+ await syncStatus.getByText('Last account check:',{exact:false}).waitFor();
+ await desktop.context().setOffline(true);
+ await syncStatus.getByText('Offline',{exact:true}).waitFor();
+ await desktop.context().setOffline(false);
+ await syncStatus.getByText('Account checked',{exact:true}).waitFor();
  assert.equal(await inspectJourneys(phone,page=>page.getByRole('heading',{name:'Legacy Osaka',exact:true}).count()),0);
  const firstPhoneCopy=await read(phone);
  await phoneBackup.getByRole('button',{name:'Review trip updates',exact:true}).click();

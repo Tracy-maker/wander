@@ -230,7 +230,10 @@ export default function TripPlanner(){
   <p><Link to="/privacy">Download a local device copy</Link></p>
   <div ref={syncSection} id="trip-sync" className="ww-trip-sync-anchor" tabIndex={-1} aria-label="Email sign-in and trip sync">
    {tripSyncEnabled?<Suspense fallback={<p className="ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense>:
-    <p className="ww-small">Email sign-in and cloud sync are unavailable in this build. You can still use your local trips and download an offline plan from My Plan.</p>}
+    <div className="ww-sync-unavailable" aria-label="Cloud status">
+     <dl className="ww-sync-summary"><div><dt>Account</dt><dd>Not connected in this build</dd></div><div><dt>Data location</dt><dd>This device</dd></div><div><dt>Cloud connection</dt><dd>Unavailable</dd></div></dl>
+     <p className="ww-small">Email sign-in and cloud sync are unavailable in this build. You can still use your local trips and download an offline plan from My Plan.</p>
+    </div>}
   </div>
  </section>}
  <div className="ww-trip-favorites-view" hidden={active!=='favorites'}>
@@ -275,6 +278,7 @@ export default function TripPlanner(){
      {tripCandidates.length>0&&<optgroup label="Trips on this date">{tripCandidates.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.destination}</option>)}</optgroup>}
      {otherTrips.length>0&&<optgroup label="Other trips · e.g. advance payments">{otherTrips.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.destination}</option>)}</optgroup>}
     </select><small id="expense-trip-help" role={expenseTripError?"alert":undefined}>{expenseTripError||(autoTrip?'The trip on this date is selected by default.':needsTripChoice?(storedPlans.unreadable?'Not all saved trips could be checked. Choose where this payment belongs.':'More than one trip falls on this date. Choose where this payment belongs.'):tripCandidates.length?'Choose Everyday spending for purchases outside your trips.':'No trip is planned for this date.')}</small></label>}
+    {itineraries.length===0&&<p className="ww-small ww-daily-field-wide">Recorded as everyday spending.</p>}
     <label className="ww-daily-field-wide">What did you buy? (optional) <input aria-label="Purchase name" value={purchaseName} maxLength={100} placeholder="e.g. Walking shoes" onChange={e=>{setPurchaseName(e.target.value);setMessage('');}}/></label>
     <label>Category <select aria-label="Expense category" value={category} onChange={e=>{setCategory((e.target.value as ExpenseCategory));setDetail('');setMessage('');}}>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></label>
     <label>Expense type (optional) <select aria-label="Expense type" value={detail} onChange={e=>{setDetail((e.target.value as ExpenseCategory));setMessage('');}}><option value="">Default · {expenseTypeName(category,'')}</option>{EXPENSE_TYPES[category].map(t=><option key={t}>{t}</option>)}</select><small>Used as the name if you leave it blank.</small></label>

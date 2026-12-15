@@ -22,13 +22,20 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[action,setAction]=useState<SyncAction | null>(null);
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[mode,setMode]=useState<SyncMode | null>(()=>signInRequest?'sign-in':null);
  const [verified,setVerified]=useState(false);
+ const [online,setOnline]=useState(()=>navigator.onLine!==false);
+ const [check,setCheck]=useState<{uid:string;time?:number;failed?:true}|null>(null);
+ useEffect(()=>{
+  const update=()=>setOnline(navigator.onLine!==false);
+  window.addEventListener('offline',update);window.addEventListener('online',update);
+  return()=>{window.removeEventListener('offline',update);window.removeEventListener('online',update);};
+ },[]);
  useEffect(()=>{if(signInRequest)setMode(current=>current||'sign-in');},[signInRequest]);
  useEffect(()=>{
   if(!auth)return;
   return onIdTokenChanged(auth,value=>{
    const current=value?.providerData?.some(p=>p.providerId==='password')?value:null;
    setUser(current);setVerified(Boolean(current?.emailVerified));
-   setCloud(old=>old?.uid===current?.uid?old:null);setAction(null);setReady(true);
+   setCloud(old=>old?.uid===current?.uid?old:null);setCheck(old=>old?.uid===current?.uid?old:null);setAction(null);setReady(true);
   },()=>{setReady(true);setNotice('Sign-in is unavailable. Your trips are still on this device.');});
  },[]);
  useEffect(()=>{
@@ -36,9 +43,9 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
   const uid=user.uid;
   return onSnapshot(accountDoc(uid),{includeMetadataChanges:true},snapshot=>{
    if(snapshot.metadata.fromCache)return;
-   try{setCloud({...readCloudTrips(snapshot.data()),uid});}
-   catch{setCloud(null);setNotice('Could not read your cloud trips. Your local trips haven’t changed.');}
-  },()=>{setCloud(null);setNotice('Could not connect to trip sync. Your local trips haven’t changed.');});
+   try{setCloud({...readCloudTrips(snapshot.data()),uid});if(!snapshot.metadata.hasPendingWrites)setCheck({uid,time:Date.now()});}
+   catch{setCloud(null);setCheck(old=>({uid,time:old?.uid===uid?old.time:undefined,failed:true}));setNotice('Could not read your cloud trips. Your local trips haven’t changed.');}
+  },()=>{setCloud(null);setCheck(old=>({uid,time:old?.uid===uid?old.time:undefined,failed:true}));setNotice('Could not connect to trip sync. Your local trips haven’t changed.');});
  },[user,verified]);
  async function login(e: FormEvent<HTMLFormElement>){
   e.preventDefault();
@@ -118,6 +125,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
  }
  if(!auth||(!ready&&!user))return <section className="ww-panel ww-trip-panel ww-trip-backup-panel" aria-label="Trip sync"><h2>Back up and move trips</h2><p className="ww-small" role="status">{auth?'Opening email sign-in…':'Email sign-in is unavailable. You can still plan and save trips on this device.'}</p></section>;
  const mine=cloud?.uid===user?.uid?cloud:null;
+ const accountCheck=user&&verified&&check?.uid===user.uid?check:null;
  const discuss=(kind: SyncKind,id: string)=>{
   if(!mine)return;
   if(kind!=='download'){setAction({kind,id,revision:mine.revision});return;}
@@ -132,6 +140,14 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    </div>
    {user&&<button className="ww-secondary" type="button" disabled={busy} onClick={logout}>Sign out</button>}
   </header>
+  <dl className="ww-sync-summary" role="group" aria-label="Account and storage status">
+   <div><dt>Account</dt><dd>{!user?'Signed out':verified?'Signed in · email verified':'Email verification needed'}</dd></div>
+   <div><dt>Data location</dt><dd>This device{user&&verified?' · cloud tools below':''}</dd></div>
+   <div><dt>Cloud connection</dt><dd>{!online?'Offline':!user?'Sign in to check':!verified?'Verify your email to check':accountCheck?.failed?'Could not connect':accountCheck?.time?'Account checked':'Checking account…'}</dd>
+    {accountCheck?.time&&<small>Last account check: <time dateTime={new Date(accountCheck.time).toISOString()}>{new Date(accountCheck.time).toLocaleString()}</time></small>}
+   </div>
+  </dl>
+  {!online&&<p className="ww-small" role="status">You’re offline. You can still use the trips on this device. Reconnect before moving cloud copies.</p>}
   {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} onClick={()=>setMode('sign-in')}>Sign in to manage backups</button>:
    <form className="ww-trip-form" onSubmit={login}>
     <label>Email <input type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>

@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {simulateWalkLess,confirmWalkLess,undoWalkLess,type WalkLookup,type WalkQuery} from '../src/utils/walkLessSimulation.ts';
+import {walkingNetworkEvidence,walkNetworkLookup} from '../src/utils/walkingNetworkEvidence.ts';
+import type {SavedItinerary,EditableActivity} from '../src/utils/pipItinerary.ts';
+import type {TripLifecycle} from '../src/utils/tripLifecycle.ts';
+
+const date='2027-02-02';
+const item=(id:string,time:string,idx:number):EditableActivity=>({
+ id,time,title:id,category:'Museum',estimate:null,place:{id,name:id,latitude:-32+idx/100,longitude:115},
+});
+function specimen(){
+ const plan:SavedItinerary={id:'trip',name:'Trip',destination:'Perth',startDate:date,accommodation:'',transport:'',
+  budget:150,currency:'AUD',days:[{id:'day',day:1,items:Array.from('abcde',(id,i)=>item(id,`0${i+5}:00–0${i+5}:30`,i))},
+  {id:'other',day:2,items:[item('x','10:00',0)]}]};
+ const life:TripLifecycle={stage:'planning',reviewedDates:[],visits:[],notes:[],finishedOn:'',report:null};
+ return {plan,life,context:{dayId:'day',localToday:'2027-02-01',lockedIds:['a','e'],movableIds:['b','c','d']}};
+}
+function weights(inputs:WalkQuery[],m:Record<string,number>={},seconds=300):WalkLookup{
+ return async query=>{
+  inputs.push(query);
+  const letter=(point:readonly [number,number])=>'abcde'[Math.round((point[0]+32)*100)];
+  const key=letter(query.origin)+letter(query.destination);
+  return {metres:m[key]??1000,seconds,source:'perth'};
+ };
+}
+const measure=async (inputs:WalkQuery[]=[],m:Record<string,number>={},seconds=300)=>{
+ const state=specimen(),before=structuredClone(state.plan);
+ const out=await simulateWalkLess(state.plan,state.life,state.context,weights(inputs,m,seconds),new AbortController().signal);
+ assert.deepEqual(state.plan,before);
+ return {out,before,...state};
+};
+
+test('Walk Less compares original, simple and bounded real-distance candidates without writing',async()=>{
+ const inputs:WalkQuery[]=[];
+ const {out,plan,before,context,life}=await measure(inputs,{ac:800,cb:800,bd:600,dc:400,ce:500});
+ assert.equal(out.status,'ready');
+ if(out.status!=='ready')return;
+ assert.equal(out.checked,3);
+ assert.equal(out.original.metres,4000);
+ assert.equal(out.simple.metres,3200);
+ assert.equal(out.proposed.metres,2500);
+ assert.equal(out.proposed.seconds,1200);
+ assert.deepEqual(out.order,['a','b','d','c','e']);
+ assert.deepEqual(out.changes.map(row=>[row.title,row.from,row.to]),[['d',4,3],['c',3,4]]);
+ assert.equal(inputs.length,9);
+ assert.equal(new Set(inputs.map(x=>JSON.stringify(x))).size,inputs.length);
+ assert.ok(inputs.every(x=>x.date===date&&x.time==='09:00'));
+ assert.equal(confirmWalkLess(plan,life,context,out,false),null);
+ assert.equal(confirmWalkLess(plan,life,context,{...out},true),null);
+ assert.equal(confirmWalkLess({...plan,budget:111},life,context,out,true),null);
+ assert.equal(confirmWalkLess(plan,life,{...context,lockedIds:['a','d','e']},out,true),null);
+ const applied=confirmWalkLess(plan,life,context,out,true);
+ assert.ok(applied);
+ const next={...plan,days:applied.days};
+ assert.deepEqual(next.days[0].items[0],before.days[0].items[0]);
+ assert.deepEqual(next.days[0].items[4],before.days[0].items[4]);
+ assert.deepEqual(next.days[1],before.days[1]);
+ assert.deepEqual(next.days[0].items.map(x=>x.time),before.days[0].items.map(x=>x.time));
+ assert.equal(undoWalkLess(next,life,context,applied.undo,false),null);
+ assert.deepEqual(undoWalkLess(next,life,context,applied.undo,true),{days:before.days});
+ assert.equal(undoWalkLess({...next,budget:162},life,context,applied.undo,true),null);
+});
+test('No authorized swap between locked stops, conflicting time gaps, or missing evidence',async()=>{
+ const state=specimen();
+ const c={...state.context,lockedIds:['a','c','e']};
+ let requests=0;
+ const noLookup=async()=>{requests++;return null;};
+ const signal=new AbortController().signal;
+ assert.deepEqual(await simulateWalkLess(state.plan,state.life,c,noLookup,signal),{status:'unavailable',reason:'select-stops'});
+ assert.equal(requests,0);
+ assert.deepEqual(await simulateWalkLess(state.plan,state.life,state.context,noLookup,signal),{status:'unavailable',reason:'coverage'});
+ assert.equal(requests,1);
+ assert.deepEqual((await measure([],{ac:100},1801)).out,{status:'unchanged',reason:'original-time-conflict'});
+ state.plan.days[0].items[1].time='6:00';
+ assert.deepEqual(await simulateWalkLess(state.plan,state.life,state.context,noLookup,signal),{status:'unavailable',reason:'uncertain-times'});
+ assert.equal(requests,1);
+});
+test('A shorter alternative with a transfer that exceeds its slot is not selected',async()=>{
+ const {context,life,plan}=specimen(),signal=new AbortController().signal;
+ const out=await simulateWalkLess(plan,life,context,async q=>{
+  const isAC=Math.round((q.origin[0]+32)*100)===0&&Math.round((q.destination[0]+32)*100)===2;
+  return {metres:isAC?10:1000,seconds:isAC?1810:300,source:'perth'};
+ },signal);
+ assert.deepEqual(out,{status:'unchanged',reason:'no-shorter-option'});
+});
+const query={origin:[-32,115],destination:[-31,115],date,time:'09:00'} as const;
+const response={status:'ok',coverage:'network',region:'perth',routes:[{
+ totalSeconds:300,arriveAt:date+'T09:05:00+08:00',
+ legs:[{mode:'WALK',distance:420,geometrySource:'street_network',legGeometry:{points:'??AA'}}],
+}]};
+test('Gateway evidence rejects unverifiable geometry, partial data and mismatched walking modes/dates',()=>{
+ assert.deepEqual(walkingNetworkEvidence(response,query),{seconds:300,metres:420,source:'perth'});
+ for(const tweak of [
+  {...response,coverage:'partial'},
+  {...response,routes:[{...response.routes[0],arriveAt:'2027-02-03T09:05:00+08:00'}]},
+  {...response,routes:[{...response.routes[0],legs:[{...response.routes[0].legs[0],mode:'BUS'}]}]},
+  {...response,routes:[{...response.routes[0],legs:[{...response.routes[0].legs[0],legGeometry:{points:'?'}}]}]},
+  {...response,routes:[{...response.routes[0],legs:[{...response.routes[0].legs[0],distance:NaN}]}]},
+ ])assert.equal(walkingNetworkEvidence(tweak,query),null);
+});
+test('Walking lookups reuse verified exact legs within the local memory cache',async()=>{
+ let calls=0;
+ const get=walkNetworkLookup(async (_url,init)=>{
+  calls++;
+  assert.equal(JSON.parse(String(init?.body)).mode,'walk');
+  return new Response(JSON.stringify(response));
+ });
+ const signal=new AbortController().signal;
+ assert.equal((await get(query,signal))?.metres,420);
+ assert.equal((await get(query,signal))?.metres,420);
+ assert.equal(calls,1);
+});

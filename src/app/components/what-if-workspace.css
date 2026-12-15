@@ -16,3 +16,8 @@
 .ww-what-if-comparison{padding:10px;background:#fffdf7;border:1px solid var(--ww-line);border-radius:10px}
 .ww-what-if-comparison ul{list-style:none;margin:8px 0;padding:0}
 .ww-what-if-comparison li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding-block:6px;border-block-end:1px solid var(--ww-line);overflow-wrap:anywhere}
+
+.ww-walk-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px;margin:.55rem 0}
+.ww-walk-metrics section{min-width:0;border:1px solid var(--ww-line);border-radius:10px;padding:.65rem;overflow-wrap:anywhere;background:#f3f7ef}
+.ww-walk-metrics h4{font-size:var(--ww-card-title-size,1rem);font-weight:650;margin:0 0 .3rem}
+.ww-walk-metrics p{margin:0}

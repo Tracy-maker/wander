@@ -8,6 +8,7 @@ test('large trip lists keep primary actions ahead and scroll receipts only when 
  const browser=await chromium.launch();t.after(()=>browser.close());
  const day='2026-12-16';
  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+ await page.clock.setFixedTime(new Date('2026-12-17T12:00:00Z'));
  page.setDefaultTimeout(6000);
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());

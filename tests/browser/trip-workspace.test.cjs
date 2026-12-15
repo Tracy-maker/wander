@@ -165,7 +165,7 @@ test('What If previews, applies only clock changes, undoes, and rejects stale tr
  assert.equal(await panel.getByRole('checkbox').count(),6);
  await panel.getByRole('checkbox',{name:'Walk Less'}).check();
  await panel.getByRole('button',{name:'Compare this day'}).click();
- await panel.getByText(/Still needed: verified walking routes/).waitFor();
+ await panel.getByText(/supports four or five stops/).waitFor();
  assert.deepEqual(await snapshot(),start);
  await panel.getByRole('checkbox',{name:'Walk Less'}).uncheck();
  await panel.getByRole('checkbox',{name:'Sleep More'}).check();
