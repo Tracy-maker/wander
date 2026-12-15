@@ -233,3 +233,52 @@ for(const width of [320,390,768,1024,1440,1920])test('My Plan keeps controls ali
  await page.getByRole('form',{name:'Add a stop',exact:true}).waitFor();
  assert.ok(await noOverflow(),'stop editor remains inside viewport');
 });
+
+for(const width of [320,390,768,1024,1440,1920])test('computed My Trip type roles scale at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+ await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue());
+ await page.addInitScript(()=>{
+  const key='wander.pip.itineraries.v1';
+  if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify([{id:'type-fixture',name:'Melbourne manual',destination:'Melbourne, Australia',currency:'AUD',budget:50,startDate:'2026-12-16',days:[{id:'d1',items:[{id:'ticket',title:'Gallery ticket',time:'10:00',category:'Tickets',estimate:12.5}]}]}]));
+ });
+ const values=loc=>loc.evaluate(el=>{const s=getComputedStyle(el);return {size:parseFloat(s.fontSize),weight:Number(s.fontWeight),line:parseFloat(s.lineHeight)}});
+ for(const [view,section,card] of [
+  ['plan',/^Day 1 ·/,/^Gallery ticket$/],
+  ['spending',/^My Spending$/,/^Planned budget$/],
+  ['memories',/^My Memories$/,/^Recorded visits$/],
+ ]){
+  await page.goto(base+'/trip/pip/type-fixture?view='+view);
+  const h1=page.getByRole('heading',{name:'Melbourne manual',exact:true});
+  const h2=page.getByRole('heading',{level:2,name:section});
+  const h3=page.getByRole('heading',{level:3,name:card});
+  await h3.waitFor();
+  const normal=await Promise.all([h1,h2,h3].map(values));
+  assert.ok(normal[0].size>=26&&normal[0].size<=28,JSON.stringify({view,normal}));
+  assert.ok(normal[1].size>=18&&normal[1].size<=20,JSON.stringify({view,normal}));
+  assert.equal(normal[2].size,16,JSON.stringify({view,normal}));
+  assert.equal(normal[2].weight,650);
+  assert.ok(normal.every(value=>value.line>=value.size));
+  await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+  const zoom=await Promise.all([h1,h2,h3].map(values));
+  assert.ok(zoom.every((v,i)=>v.size>=1.85*normal[i].size),JSON.stringify({view,normal,zoom}));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),view+' fits the viewport at 200%');
+ }
+});
+
+test('global My Trip labels reflow without clipping at 200% text size on a 320px phone',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:320,height:850}});
+ await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue());
+ for(const fragment of ['','#trip-favorites','#trip-spending','#trip-sync']){
+  await page.goto(base+'/trip'+fragment);
+  const nav=page.getByRole('navigation',{name:'My Trip sections'});
+  await nav.getByRole('link',{name:'My Account / Sync',exact:true}).waitFor();
+  await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+  assert.equal(await nav.locator('a').evaluateAll(links=>links.every(link=>{
+   const text=link.querySelector('strong')?.getBoundingClientRect(),control=link.getBoundingClientRect();
+   return text&&text.left>=control.left&&text.right<=control.right+1;
+  })),true,fragment);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),fragment);
+ }
+});

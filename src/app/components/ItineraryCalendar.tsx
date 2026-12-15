@@ -15,9 +15,9 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
  const months=Array.from(new Set(dates.map(day=>day.slice(0,7))));
  return <>
   {surface!=='logistics'&&<details className="ww-trip-date-picker" ref={calendarDisclosure} onToggle={event=>{if(!event.currentTarget.open)setBrowsingMonth(null);}}>
-   <summary><FiCalendar aria-hidden="true"/><span>Choose from calendar</span></summary>
+   <summary><FiCalendar aria-hidden="true"/><span className="ww-calendar-copy"><span className="ww-calendar-prefix">Choose from </span>calendar</span></summary>
    <section className="ww-panel ww-trip-panel ww-trip-calendar-panel" aria-label="Trip calendar">
-  <div className="ww-trip-section-heading"><div><span className="ww-kicker">TRIP CALENDAR</span><h2>{first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</h2></div>
+  <div className="ww-trip-section-heading"><div><span className="ww-kicker">TRIP CALENDAR</span><h2 className="ww-section-title">{first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</h2></div>
    <span className="ww-trip-calendar-dates"><FiCalendar aria-hidden="true"/> {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</span>
   </div>
   {months.length>1&&<label className="ww-small">Calendar month <select aria-label="Calendar month" value={displayMonth} onChange={event=>setBrowsingMonth(event.target.value)}>{months.map(key=><option key={key} value={key}>{new Date(key+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</option>)}</select></label>}

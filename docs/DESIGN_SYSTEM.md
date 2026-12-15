@@ -32,3 +32,17 @@ For working tool pages use the shared 26–28px responsive title token at normal
 The shared ActionButton defines primary, secondary, icon, tab and filter appearances with accessible names and about 44px interaction height at normal scale. Preserve native form submit/disabled behavior, use links for route navigation with the current state announced, and keep visible focus. Check equal control heights, alignment and wrapping inside a group, including with long labels and error states. Visual button consistency still needs per-surface evidence, not just existence of the primitive.
 
 On My Plan, put days, Previous/Next, Calendar and Add stop next to one another at the top of the itinerary. Do not duplicate the first stop label above the list. Keep the map and schedule independently useful as the available width changes; do not shrink the map to make room for an error or active transport query. Position contextual failures where they happen, keep unaffected content, support fullscreen/fit/reflow, and flag any unpinned stop. Keep the default launcher clear of important tap targets.
+
+## Images and illustrations
+
+Prioritize a correctly matched photo with permission to display it (provider terms or a stated reuse license, source and credit retained as required). Next use an approved, relevant original editorial illustration only where the page benefits from it. A well-spaced text-only state is the default when those checks cannot pass or a linked image fails. Do not put a generic landscape or crude geometric thumbnail into an actual place/event photo slot. Do not invent the location, creator, license, or image coverage. Do not repeat the same fallbacks across every listing.
+
+A reviewed illustration library should distinguish eight editorial types: park/nature, museum/gallery, restaurant/café, lodging, coast/beach, city/landmark, market/festival and transit. Use the established warm travel-storybook palette, thoughtful composition and detailed subject cues. Pip and existing Quick Start original illustrations are intentional, not stock scenery. Store reusable approved assets ahead of time; no live generated imagery, subscription or paid request. In content that identifies a location, visibly label editorial art “Illustration” and keep its accessible description distinct from a photo of the place. Decorative flourishes stay decorative.
+
+Use a shared crop/rounded geometry for comparable surfaces, reserve reasonable space only when an eligible image exists, and preserve the focal subject. Use the card's title/link even if imagery is blocked. Do not upscale poor assets or stretch aspect ratios. Use intrinsic dimensions and lazy decoding/loading below the fold as appropriate; keep loading and missing states from causing jumps. Legal source, image type and human quality review are required before adding an asset to the library.
+
+## Runtime typography acceptance
+
+Use DevTools or `getComputedStyle` on the rendered global My Trip areas and the five per-trip views, not just token names in a stylesheet. Record route, screen width, zoom, selector or accessible name, actual font size/weight/line-height, and expected design role. Fix cascade/selector collisions, including mobile and legacy overrides, rather than adding hard-coded sizes. Inspect title proportion and compare same-role section headings, card names, bodies, notes and action labels. Repeat for text zoom and long content, including any exception recorded in the audit.
+
+Editorial review assets: [storybook category library](visual-assets/README.md).

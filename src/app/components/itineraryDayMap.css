@@ -11,7 +11,7 @@
 .ww-itinerary-index{width:26px;height:26px;margin-top:6px;display:grid;place-items:center;border-radius:50%;background:#e4f1eb;color:#174f4d;font-weight:800;font-size:12px}
 .ww-itinerary-stops:focus-visible{outline:2px solid var(--ww-teal);outline-offset:-2px}
 .ww-trip-stop-copy{padding-top:4px}
-.ww-trip-stop-copy h3{margin:0 0 3px;overflow-wrap:anywhere;line-height:1.35}
+.ww-trip-stop-copy h3{margin:0 0 3px;overflow-wrap:anywhere;font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4}
 .ww-trip-stop-copy p,.ww-itinerary-empty{margin:0;color:var(--ww-muted);font-size:13px}
 .ww-itinerary-empty{padding:14px}
 .ww-itinerary-map,.ww-itinerary-map-empty{flex:1 1 auto;min-height:0;width:100%}
@@ -77,7 +77,7 @@
 /* The schedule title and count stay together; wrap the action, not the count. */
 .ww-itinerary-list-pane .ww-itinerary-pane-title{flex-wrap:wrap;justify-content:flex-start;column-gap:8px;row-gap:4px}
 .ww-itinerary-list-pane .ww-itinerary-pane-title h3{flex:0 1 auto}
-.ww-itinerary-list-pane .ww-itinerary-pane-title span{white-space:nowrap}.ww-itinerary-list-pane .ww-itinerary-pane-title h3{font-size:1rem}
+.ww-itinerary-list-pane .ww-itinerary-pane-title span{white-space:nowrap}.ww-itinerary-list-pane .ww-itinerary-pane-title h3{font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4}
 .ww-itinerary-list-pane .ww-itinerary-pane-title .ww-order-toggle{margin-inline-start:auto;min-height:44px;font-size:.8125rem;padding-inline:.5rem}
 
 @media(max-width:700px){
@@ -88,4 +88,8 @@
   grid-column:2;grid-row:auto;justify-self:start;text-align:start;max-width:100%;
  }
  .ww-itinerary-stops>li>.ww-trip-overflow>div{overflow-wrap:anywhere}
+}
+.ww-trip-detail-page .ww-itinerary-map-pane h3,
+.ww-trip-detail-page .ww-trip-day-favorites h3 {
+ font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4;
 }

@@ -57,13 +57,22 @@ export async function fetchGlobalPlaces(...args:Parameters<typeof fetchGlobalPla
 }
 export const mapsSearchLink=(center: MapPoint,category: string,cuisine='')=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((cuisine?cuisine+' restaurants':category==='attractions'?'tourist attractions':'restaurants')+' near '+center.lat+','+center.lng);
 
+// A credit line alone does not grant permission. Use explicit, supported reuse metadata.
+const reusableGuideLicense=/^(?:CC BY(?:-SA)?(?:\s+\d+\.\d+)?(?:\s+(?:International|Unported))?|CC0(?:\s+1\.0)?|Public domain)$/i;
+export function reusableGuidePhoto(photo: Pick<PlacePhotoCredit,'url'|'source'|'author'|'license'> | undefined): boolean {
+ return Boolean(safeLink(photo?.url)?.startsWith('https://')&&safeLink(photo?.source)?.startsWith('https://')&&
+  typeof photo?.author==='string'&&photo.author.trim()&&typeof photo.license==='string'&&reusableGuideLicense.test(photo.license.trim()));
+}
+
 export function placePhotoCandidates(place: MappedPlace){
  const images=(place.photo as {images?: Record<string,PhotoValue>} | undefined)?.images||{},seen=new Set();
  const photoUrl=(p: PhotoValue | undefined)=>typeof p==='string'?p:p?.url;
  const nested=['large','original','medium','small','thumbnail'].map(size=>({url:photoUrl(images[size]),credit:null}));
  const direct=[place.photo,place.image,place.image_url,place.photo_url,place.imageUrl,place.photoUrl].map(p=>({url:photoUrl(p),credit:null}));
  const gallery=Array.isArray(place.photos)?place.photos.flatMap(p=>[...['large','original','medium','small','thumbnail'].map(size=>({url:photoUrl((p as {images?: Record<string,PhotoValue>} | undefined)?.images?.[size]),credit:null})),{url:photoUrl((p as {images?: Record<string,PhotoValue>} | undefined)),credit:null}]):[];
- return [...nested,...direct,...gallery,{url:place.guidePhoto?.url,credit:place.guidePhoto}].flatMap(candidate=>{const url=safeLink(candidate.url);if(!url||!url.startsWith('https://')||seen.has(url))return [];seen.add(url);return [{url,credit:candidate.credit}];});
+ const guide={url:place.guidePhoto?.url,credit:place.guidePhoto};
+ const provider=[...nested,...direct,...gallery];
+ return (reusableGuidePhoto(place.guidePhoto)?[guide,...provider]:provider).flatMap(candidate=>{const url=safeLink(candidate.url);if(!url||!url.startsWith('https://')||seen.has(url))return [];seen.add(url);return [{url,credit:candidate.credit}];});
 }
 // Only prioritize photos within the recommended list; explicit rating/distance and admission ordering stay intact.
 export function prioritizePlacePhotos<T extends MappedPlace>(rows: T[],{sort='recommended',failed={}}: {sort?: string; failed?: FailedPhotos}={}){

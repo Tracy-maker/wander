@@ -65,7 +65,7 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-trip-overview #trip-plans{
  --ww-plans-inset:16px;
  --ww-plans-gutter:12px;
- --ww-plans-heading:1.0625rem;
+ --ww-plans-heading:var(--ww-card-title-size);
  --ww-plans-title-weight:700;
 }
 .ww-trip-overview #trip-plans>.ww-trip-start,
@@ -76,7 +76,6 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
  padding:var(--ww-plans-inset);
  border-radius:14px;
 }
-.ww-trip-overview #trip-plans .ww-trip-start-copy h2,
 .ww-trip-overview #trip-plans .ww-saved-trip-head h3,
 .ww-trip-overview #trip-plans .ww-trip-history-insights summary,
 .ww-trip-overview #trip-plans>.ww-trip-archive>summary,
@@ -110,7 +109,7 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 }
 .ww-trip-overview .ww-saved-trip a.ww-saved-trip-open:hover{background:#eef5ee;border-color:var(--ww-teal)}
 .ww-trip-overview .ww-saved-trip a.ww-saved-trip-open:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
-@media(max-width:520px){.ww-trip-overview #trip-plans{--ww-plans-inset:14px;--ww-plans-gutter:10px;--ww-plans-heading:1rem}}
+@media(max-width:520px){.ww-trip-overview #trip-plans{--ww-plans-inset:14px;--ww-plans-gutter:10px}}
 
 .ww-trip-overview .ww-trip-budget-top{
  display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,320px);
@@ -185,3 +184,9 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 @media(max-width:520px){
  .ww-starter-review-actions > button{width:100%}
 }
+
+/* At larger text sizes let the four main sections form more than one row. */
+@media(max-width:520px){
+ .ww-trip-section-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,4.2rem),1fr))}
+}
+.ww-trip-section-nav a>strong{min-width:0;max-width:100%;overflow-wrap:anywhere}

@@ -207,7 +207,7 @@ export default function TripPlanner(){
 
  <section id="trip-plans" aria-labelledby="trip-plans-title" tabIndex={-1} hidden={active!=='plans'}>
   <section className="ww-trip-start" aria-label="Ways to plan your trip">
-   <div className="ww-trip-start-copy"><h2 id="trip-plans-title">{storedPlans.unreadable?'Saved trips':itineraries.length?'Your trips':'Plan your first trip'}</h2><p>{storedPlans.unreadable?'Some plans could not be loaded.':itineraries.length?'Open the trip you want to work on.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
+   <div className="ww-trip-start-copy"><h2 id="trip-plans-title" className="ww-section-title">{storedPlans.unreadable?'Saved trips':itineraries.length?'Your trips':'Plan your first trip'}</h2><p>{storedPlans.unreadable?'Some plans could not be loaded.':itineraries.length?'Open the trip you want to work on.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
    <div className="ww-trip-start-actions"><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip',trigger:event.currentTarget}}))}>Ask Pip to plan</button></div>
   </section>
   {storedPlans.unreadable&&<p role="alert">This browser couldn’t read all saved trips. Nothing was deleted. Check the original browser and website address before clearing or restoring any data.</p>}
@@ -217,7 +217,7 @@ export default function TripPlanner(){
   <TripHistoryInsights plans={itineraries}/>
  </section>
  {active==='account'&&<section className="ww-panel ww-trip-panel" aria-labelledby="trip-account-title">
-  <h2 id="trip-account-title">My Account / Sync</h2>
+  <h2 id="trip-account-title" className="ww-section-title">My Account / Sync</h2>
   <p>Trips and spending stay on this device unless you explicitly copy or back them up.</p>
   <p><Link to="/privacy">Download a local device copy</Link></p>
   <div ref={syncSection} id="trip-sync" className="ww-trip-sync-anchor" tabIndex={-1} aria-label="Email sign-in and trip sync">
@@ -229,7 +229,7 @@ export default function TripPlanner(){
   <TripFavorites places={trip.saved} onRemove={id=>setTrip(t=>removeSaved(t,id))}/>
  </div>
  <section id="trip-spending" aria-labelledby="trip-spending-title" tabIndex={-1} hidden={active!=='spending'}>
-  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title">Budget &amp; spending</h2><p className="ww-small">Daily Spending includes purchases across all trips and unassigned purchases. A trip’s My Spending shows only payments linked to that trip.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button">Log an expense</Link></div></div>
+  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title" className="ww-section-title">Budget &amp; spending</h2><p className="ww-small">Daily Spending includes purchases across all trips and unassigned purchases. A trip’s My Spending shows only payments linked to that trip.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button">Log an expense</Link></div></div>
  <section className="ww-panel ww-trip-panel ww-daily-log" aria-label="Daily log">
  {canChooseExpenseCurrency&&<dialog className="ww-panel ww-spending-currency-reminder" ref={currencyDialog} aria-label="Travel-day currency reminder" onClose={dismissCurrencyReminder}>
   <h3>More than one currency on {day}</h3>
@@ -247,7 +247,7 @@ export default function TripPlanner(){
 
   <div className="ww-daily-log-expenses" aria-labelledby="ww-daily-log-expenses-title">
    <div className="ww-daily-log-expense-heading">
-    <h3 id="ww-daily-log-expenses-title">Log spending</h3>
+    <h3 id="ww-daily-log-expenses-title" className="ww-card-title">Log spending</h3>
     <button type="button" className="ww-secondary" onClick={useLocalCurrency}>◎ Use local currency</button>
    </div>
    {locationNote&&<p className="ww-small" role="status">{locationNote}</p>}

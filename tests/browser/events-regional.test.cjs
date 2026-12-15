@@ -282,7 +282,7 @@ for(const width of [320,390,1280])test('Bangkok and Auckland show three aligned 
   const lat=Number(params.get('lat')),lng=Number(params.get('lng'));
   return route.fulfill({json:{places:Array.from({length:8},(_,i)=>({id:'sight-'+i,name:i===2&&city==='Nonthaburi'?longTitle:city+' sight fixture '+(i+1),
    kind:'garden',latitude:lat,longitude:lng,source:'Public test fixture',
-   ...(i===0?{officialWebsite:'https://example.invalid/official',hours:'Mo-Su 09:00-17:00',guidePhoto:{url:'https://example.invalid/credited-photo.png',source:'https://example.invalid/credit',author:'Test photographer',license:'CC BY 4.0'}}:i===1?{hours:'unknown',guidePhoto:{url:'https://example.invalid/uncredited.png'}}:i===2?{address:longAddress,officialWebsite:'https://example.invalid/museum'}:{})}))}});
+   ...(i===0?{officialWebsite:'https://example.invalid/official',hours:'Mo-Su 09:00-17:00',guidePhoto:{url:'https://example.invalid/credited-photo.png',source:'https://example.invalid/credit',author:'Test photographer',license:'CC BY 4.0'}}:i===1?{hours:'unknown',guidePhoto:{url:'https://example.invalid/uncredited.png'}}:i===2?{address:longAddress,officialWebsite:'https://example.invalid/museum',guidePhoto:{url:'https://example.invalid/failed-photo.png',source:'https://example.invalid/credit',author:'Test photographer',license:'CC BY-SA 4.0'}}:{})}))}});
  });
  await page.goto(base+'/events');
  const search=page.getByLabel('Find event city'),find=page.getByRole('button',{name:'Find city',exact:true});
@@ -309,20 +309,29 @@ for(const width of [320,390,1280])test('Bangkok and Auckland show three aligned 
  if(width>850)assert.ok(agendaBox.x>calendarPanel.x+calendarPanel.width,'Today is to the right of the calendar');
  else assert.ok(agendaBox.y>=calendarPanel.y+calendarPanel.height,'mobile keeps the day below the calendar');
  assert.ok(nearBox.y>=flow.y+flow.height-1&&Math.abs(nearBox.width-flow.width)<2,'Nearby spans the full width below both columns');
+ await nearby.getByRole('img',{name:'Nonthaburi sight fixture 1'}).waitFor();
+ await nearby.getByRole('article',{name:longTitle,exact:true}).locator('.ww-nearby-image').waitFor({state:'detached'});
  const positions=await nearby.locator('article').evaluateAll(cards=>cards.map(el=>{
-  const card=el.getBoundingClientRect(),photo=el.querySelector('.ww-nearby-image').getBoundingClientRect();
+  const card=el.getBoundingClientRect(),photo=el.querySelector('.ww-nearby-image')?.getBoundingClientRect();
   const copy=el.querySelector('.ww-nearby-sight-copy').getBoundingClientRect();
   const action=el.querySelector('.ww-card-action-row').getBoundingClientRect();
   const buttons=Array.from(el.querySelectorAll('.ww-card-action-row > :is(a,button)')).map(button=>{
    const rect=button.getBoundingClientRect();
    return {x:rect.x,y:rect.y-card.y,height:rect.height,width:rect.width};
   });
-  return {x:card.x,y:card.y,width:card.width,height:card.height,photoX:photo.x,copyRight:copy.right,buttonY:action.y-card.y,buttons};
+  return {x:card.x,y:card.y,width:card.width,height:card.height,photoX:photo?.x,photoRatio:photo&&(photo.width/photo.height),copyRight:copy.right,buttonY:action.y-card.y,buttons};
  }));
  assert.equal(positions.length,3);
  for(const [index,card] of positions.entries()){
   assert.equal(card.x,positions[0].x);
-  assert.ok(card.width>nearBox.width-34&&card.photoX>=card.copyRight,'full-width row, with the thumbnail to the right of the copy');
+  assert.ok(card.width>nearBox.width-34,'full-width row');
+  if(index===0){
+   assert.ok(card.photoX>=card.copyRight,'a credited photo is displayed beside the copy');
+   assert.ok(Math.abs(card.photoRatio-16/9)<.02);
+  }else{
+   assert.equal(card.photoX,undefined,'missing, uncredited and failed media reserve no image column');
+   assert.ok(card.copyRight>=card.x+card.width-14,'text uses the reclaimed width');
+  }
   assert.ok(Math.abs(card.height-positions[0].height)<1&&Math.abs(card.buttonY-positions[0].buttonY)<1,'short and long titles reserve the same button and card positions');
   assert.ok(index===0||card.y>positions[index-1].y+positions[index-1].height);
  }
@@ -336,7 +345,7 @@ for(const width of [320,390,1280])test('Bangkok and Auckland show three aligned 
  assert.equal(await noSite.getByRole('button',{name:'Website unavailable'}).isDisabled(),true);
  assert.equal(await nearby.locator('article').count(),3);
  assert.equal(await nearby.locator('img').count(),1);
- assert.equal(await nearby.getByRole('img',{name:'Scenic illustration, not a site photo'}).count(),2);
+ assert.equal(await nearby.getByRole('img',{name:'Scenic illustration, not a site photo'}).count(),0);
  const firstCard=nearby.locator('article').first();
  const longCard=nearby.getByRole('article',{name:longTitle,exact:true});
  const longHeading=longCard.getByRole('heading',{name:longTitle,exact:true});

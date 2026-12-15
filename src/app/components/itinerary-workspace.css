@@ -12,13 +12,13 @@
 .ww-workspace-nav a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
 .ww-trip-detail-page :is(#trip-workspace-plan,#trip-workspace-what-if,#trip-workspace-spending,#trip-workspace-memories){scroll-margin-top:88px}
 .ww-workspace-card{margin:14px 0;padding:clamp(15px,3vw,22px);min-width:0}
-.ww-workspace-card h2,.ww-workspace-memories>h2{margin:0 0 5px;font-size:clamp(1.25rem,3vw,1.45rem);line-height:1.3}
+.ww-workspace-card>h2,.ww-workspace-memories>h2{margin:0 0 5px;font-size:var(--ww-section-title-size);font-weight:680;line-height:1.3}
 .ww-workspace-card p{margin:0;color:var(--ww-muted)}
 .ww-workspace-what-if{background:#f4efe5}
 .ww-workspace-card .ww-workspace-kicker{margin:0 0 3px;color:#415d54;font-size:.75rem;font-weight:750}
 .ww-workspace-spending{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .ww-workspace-spending>div{min-width:0;background:#f4f7ef;border-radius:10px;padding:10px 12px}
-.ww-workspace-spending h3{margin:0 0 2px;font-size:.9rem}
+.ww-workspace-spending h3,.ww-workspace-receipts h3{margin:0 0 2px;font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4}
 .ww-workspace-spending ul{padding:0;margin:0;list-style:none;overflow-wrap:anywhere}
 .ww-workspace-spending small{color:var(--ww-muted);white-space:normal}
 .ww-workspace-breakdown summary{min-height:var(--ww-target-min,44px);display:flex;align-items:center;text-decoration:underline;font-weight:650}

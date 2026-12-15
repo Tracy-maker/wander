@@ -426,7 +426,7 @@ function ItineraryWorkspace({id}: {id: string}){
   <section id="trip-workspace-plan" className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">DAY PLAN · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
-     <h2 data-workspace-heading tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
+     <h2 className="ww-section-title" data-workspace-heading tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
     </div>
    </header>
    <div className="ww-myplan-toolbar">
@@ -636,7 +636,7 @@ function ItineraryWorkspace({id}: {id: string}){
    onCity={city=>{setOpenPipAfterCity(true);placePicker.onCity(city);cancelEditor();}} onCancel={cancelEditor} onSave={()=>{}}/>}
   <TripDateOverlapNotice overlaps={dateOverlaps}/>
   <section className="ww-panel ww-trip-panel ww-trip-plan-sidebar" aria-labelledby="trip-your-plans">
-   <h2 id="trip-your-plans"><span className="ww-all-trip-label">Your plans</span><span className="ww-mobile-settings-label">This trip</span></h2>
+   <h2 id="trip-your-plans" className="ww-section-title"><span className="ww-all-trip-label">Your plans</span><span className="ww-mobile-settings-label">This trip</span></h2>
    <div className="ww-chips">{plans.map(p=><button type="button" key={p.id} aria-pressed={p.id===id} onClick={()=>navigate('/trip/pip/'+encodeURIComponent(p.id))}>{p.name||p.destination}</button>)}</div>
   <details className="ww-itinerary-plan-detail">
 
