@@ -281,8 +281,21 @@ export function updateItinerary(storage: WriteStorage,id: string,patch: Itinerar
  writeItineraries(storage,rows);
  return {...next,conversation:old.conversation};
 }
-export function copyItineraryToDevice(storage: WriteStorage,trip: PortableItinerary,limit=DEVICE_TRIP_LIMIT){
- const rows=storedRows(storage),readable=readableRows(rows);
+function tripCopySnapshot(rows: unknown[],id: string): string|null{
+ const matches=rows.filter(row=>row&&typeof row==='object'&&(row as RawTrip).id===id);
+ if(matches.length>1||(matches.length===1&&!readableRows(matches).length))throw Error('This device already has an unreadable copy of this trip. No changes were made.');
+ return matches.length?JSON.stringify(matches[0]):null;
+}
+
+export function inspectTripCopy(storage: ReadStorage,id: string){
+ return tripCopySnapshot(storedRows(storage),id);
+}
+
+export function copyItineraryToDevice(storage: WriteStorage,trip: PortableItinerary,limit=DEVICE_TRIP_LIMIT,expected?:{localCopy:string|null}){
+ const rows=storedRows(storage);
+ if(expected&&tripCopySnapshot(rows,trip.id)!==expected.localCopy)
+  throw Error('This device already has a changed copy of this trip. Check your local trip before trying again. No changes were made.');
+ const readable=readableRows(rows);
  const old=readable.find(({plan})=>plan.id===trip.id);
  if(!old&&readable.length>=limit)throw Error('This device has reached its '+limit+' saved-trip limit. Your existing trips are unchanged.');
  if(old){

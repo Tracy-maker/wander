@@ -75,6 +75,7 @@ for(const width of [390,1280])test('future-dated legacy receipt stays editable b
  const {page}=await setup(t,width);
  const read=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).expenses,ownerKeys[1]);
  await page.goto(base+'/trip/pip/tokyo');
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  const report=page.getByRole('region',{name:'Trip summary',exact:true});
  await report.getByText('Planned budget: Free / no spending planned',{exact:true}).waitFor();
  const [summary]=await Promise.all([page.waitForEvent('download'),report.getByRole('button',{name:'Download trip summary',exact:true}).click()]);
@@ -103,7 +104,7 @@ for(const width of [390,1280])test('future-dated legacy receipt stays editable b
  assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'osaka');
  await page.getByRole('link',{name:'Log an expense',exact:true}).click();
  assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'@choose');
- await page.getByRole('navigation',{name:'My Trip sections',exact:true}).getByRole('link',{name:'Spending',exact:true}).click();
+ await page.getByRole('navigation',{name:'My Trip sections',exact:true}).getByRole('link',{name:'Daily Spending',exact:true}).click();
  assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'@choose');
  const calendar=page.getByRole('region',{name:'Monthly spending calendar',exact:true});
  await calendar.getByRole('button',{name:'Spending on '+tomorrow,exact:true}).click();

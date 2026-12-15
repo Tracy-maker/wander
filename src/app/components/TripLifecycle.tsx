@@ -1,3 +1,4 @@
+import {tripMemories} from '../../utils/tripMemories';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import type {EditableDay,SavedItinerary} from '../../utils/pipItinerary.mjs';
@@ -49,6 +50,7 @@ export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen
  plan:SavedItinerary;life:Lifecycle;expenses:Expense[];onStart:()=>boolean;onFinish:()=>boolean;onReopen:()=>boolean;feedback:string;error:string;
 }){
  const [confirm,setConfirm]=useState<'finish'|'reopen'|null>(null),[downloadError,setDownloadError]=useState('');
+ const memories=tripMemories(plan,life);
  const archived=life.stage==='finished';
  const spending=archived?tripReportSpending(plan,expenses):null;
  const mapped=archived?tripReportVisitMap(plan,life):null;
@@ -91,12 +93,28 @@ export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen
   {feedback&&<p className="ww-small" role="status">{feedback}</p>}
   {error&&<p className="ww-small ww-trip-error" role="alert">{error}</p>}
   <p className="ww-small">Trip status and visits stay in this browser. They aren’t synced with your itinerary.</p>
+  <details className="ww-trip-inline">
+   <summary>Compare the saved plan with recorded visits</summary>
+   <p className="ww-small">Only confirmed visits count. A stop not marked visited is unconfirmed, not canceled. Cancellation history is not recorded.</p>
+   {memories.rows.length>0?<ul>{memories.rows.map(row=><li key={row.id}>
+    <strong>{row.title}</strong> · planned <time dateTime={row.plannedDate}>{row.plannedDate}</time>{row.plannedTime?' at '+row.plannedTime:''}
+    {row.actualVisit?<> · visited <time dateTime={row.actualVisit.date}>{row.actualVisit.date}</time></>:' · not marked visited'}
+   </li>)}</ul>:<p>No stops on the saved plan.</p>}
+   {memories.offPlanVisits.length>0&&<><h3>Recorded visits not on the saved plan</h3><ul>{memories.offPlanVisits.map(visit=><li key={visit.id}><time dateTime={visit.date}>{visit.date}</time> · {visit.title}</li>)}</ul></>}
+  </details>
+  {!archived&&<section className="ww-trip-inline" aria-label="Recorded visits">
+   <h3>Recorded visits</h3>
+   {memories.visits.length>0?<ul>{memories.visits.map(visit=><li key={visit.id}><time dateTime={visit.date}>{visit.date}</time> · {visit.title}</li>)}</ul>:<p>No visits recorded. Use the day review to mark the stops you visited.</p>}
+  </section>}
+  {memories.notes.length>0&&<details className="ww-trip-inline"><summary>Trip notes</summary>
+   <ul>{memories.notes.map(note=><li key={note.date}><time dateTime={note.date}>{note.date}</time>{note.title&&<> · <strong>{note.title}</strong></>}<p>{note.text}</p></li>)}</ul>
+  </details>}
   {archived&&life.report&&<section className="ww-trip-lifecycle-report" aria-label="Trip summary">
    <h3>Trip summary</h3><p>{life.report.from} to {life.report.to} · {life.report.days} planned {life.report.days===1?'day':'days'} · {life.reviewedDates.length} {life.reviewedDates.length===1?'date':'dates'} reviewed</p>
    <p>{life.visits.length} {life.visits.length===1?'visit':'visits'} recorded · {life.report.unconfirmed} planned {life.report.unconfirmed===1?'stop':'stops'} not marked visited</p>
    <details><summary>See recorded visits</summary>
     <h4>Recorded visits</h4>
-    {life.visits.length>0?<ul>{[...life.visits].sort((a,b)=>a.date.localeCompare(b.date)).map(visit=><li key={visit.id}><time>{visit.date}</time> · {visit.title}</li>)}</ul>:<p>No visits recorded.</p>}
+    {life.visits.length>0?<ul>{memories.visits.map(visit=><li key={visit.id}><time>{visit.date}</time> · {visit.title}</li>)}</ul>:<p>No visits recorded.</p>}
    </details>
    {mapped&&life.visits.length>0&&<details><summary>Visited places map</summary><VisitedPlacesOverview report={mapped}/></details>}
    {spending&&<ArchiveSpending report={spending}/>}

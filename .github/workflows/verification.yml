@@ -49,6 +49,28 @@ jobs:
           npx playwright install --with-deps chromium firefox webkit
       - name: Check TypeScript browser tests
         run: npm run typecheck:browser
+      - name: Set up Java for the isolated Firebase emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify email, backup and cross-device recovery in local emulators
+        shell: bash
+        env:
+          GCLOUD_PROJECT: demo-wander-cross-device
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$PWD/tests/browser/node_modules"
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          if ! npx --yes firebase-tools@14.27.0 emulators:exec --config firebase.device-emulator.json \
+            --project demo-wander-cross-device --only auth,firestore 'node tests/firebase/device-copy.e2e.mjs' > "$log" 2>&1; then
+            stage=$(grep -Ex 'firebase-e2e-stage: (entry|loopback-guard|build|chromium|signup|stale-individual|desktop-backup|phone-review|conflict-receiving|workspace|erasure)' "$log" | tail -n 1 || true)
+            printf 'Last synthetic browser test stage: %s\n' "${stage:-emulator-bootstrap}"
+            echo 'Isolated Firebase browser test failed; reproduce with the command in docs/RELEASE-DATA-CHECKLIST.md.'
+            exit 1
+          fi
+          echo 'Synthetic Auth/Firestore browser verification passed. No external mail or cloud records.'
       - name: Start built application and run browser regression
         shell: bash
         env:

@@ -75,8 +75,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   const canvas=await page.locator('.ww-route-map-canvas').boundingBox();
   const panel=await page.getByRole('region',{name:'Travel estimate',exact:true}).boundingBox();
   assert.ok(canvas&&panel&&canvas.height>=280);
-  if(mobile)assert.ok(canvas.y>=panel.y+panel.height-2);
-  else assert.ok(canvas.x>=panel.x+panel.width-2);
+  assert.ok(panel.y>=canvas.y+canvas.height-2,'route controls stay below without shrinking the map');
   const modeBoxes=await Promise.all((await group.getByRole('button').all()).map(button=>button.boundingBox()));
   assert.ok(modeBoxes.every(box=>Math.abs(box.y-modeBoxes[0].y)<=1));
   if(process.env.ROUTE_UI_EVIDENCE_DIR){
@@ -184,6 +183,7 @@ test('international stops expose per-mode external directions without inventing 
   await page.getByRole('button',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Show a route'}).click();
   await page.getByText('WanderWhiz can’t verify the full route here.',{exact:false}).waitFor();
+  await page.getByText('Real route services aren’t connected to this build.',{exact:true}).waitFor();
   await page.getByText('Open in a maps app',{exact:true}).click();
   const google=page.getByRole('link',{name:'Open directions in Google Maps'});
   assert.equal(new URL(await google.getAttribute('href')).searchParams.get('travelmode'),'transit');

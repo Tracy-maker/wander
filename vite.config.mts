@@ -3,20 +3,20 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import autoprefixer from 'autoprefixer';
 import tailwindcss from 'tailwindcss';
-import { clientEnvDefines, publicClientKeys } from './scripts/client-scripts.mts';
+import { clientEnvDefines, previewFirebaseEnvPrefix, publicClientKeys, resolveBrowserEnv } from './scripts/client-scripts.mts';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig(({ mode }) => {
   // Vite's default VITE_ exposure is disabled. Only the exact approved legacy
   // names below travel into the browser. Existing .env settings still work.
-  const publicEnv = loadEnv(mode, root, [...publicClientKeys]);
+  const publicEnv = loadEnv(mode, root, [...publicClientKeys, previewFirebaseEnvPrefix]);
   return {
     root,
     plugins: [react()],
     envDir: false,
     envPrefix: [],
-    define: clientEnvDefines(publicEnv),
+    define: clientEnvDefines(resolveBrowserEnv(publicEnv, process.env)),
     css: { postcss: { plugins: [tailwindcss(), autoprefixer()] } },
     server: {
       host: '127.0.0.1',
