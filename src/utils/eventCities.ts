@@ -20,6 +20,7 @@ export interface GuidePlace {
 type NearbyPoint = {lat: number; lng: number};
 type SearchResult = {name?: string; admin1?: string; country?: string; latitude?: number; longitude?: number; timezone?: string; country_code?: string};
 const extraCityRows: [string,string,number,number][]=[
+ ['Tallinn','Europe/Tallinn',59.4370,24.7536],['Tartu','Europe/Tallinn',58.3780,26.7290],
  ['Thimphu','Asia/Thimphu',27.4728,89.6393],
  ['Kupang','Asia/Makassar',-10.1772,123.6070],['Dili','Asia/Dili',-8.5569,125.5603],
  ['Yokohama','Asia/Tokyo',35.4437,139.6380],['Kamakura','Asia/Tokyo',35.3192,139.5467],['Osaka','Asia/Tokyo',34.6937,135.5023],['Kyoto','Asia/Tokyo',35.0116,135.7681],['Nara','Asia/Tokyo',34.6851,135.8048],['Kobe','Asia/Tokyo',34.6901,135.1956],['Nagoya','Asia/Tokyo',35.1815,136.9066],['Fukuoka','Asia/Tokyo',33.5904,130.4017],['Sapporo','Asia/Tokyo',43.0618,141.3545],
@@ -39,6 +40,7 @@ export const EVENT_STORAGE='wanderwhiz.event.destination.v1';
 // Country metadata for the built-in catalog only. Explicit geocoder country codes
 // take precedence, particularly for territories that use somebody else's time zone.
 const catalogZoneCountry:Record<string,string>={
+ 'Europe/Tallinn':'EE',
  'Asia/Thimphu':'BT','Asia/Dili':'TL','Asia/Makassar':'ID',
  'Asia/Tokyo':'JP','Europe/Berlin':'DE','Europe/Rome':'IT','Europe/London':'GB','Europe/Paris':'FR','Europe/Moscow':'RU','Europe/Madrid':'ES',
  'Asia/Hong_Kong':'HK','Asia/Bangkok':'TH','America/Mexico_City':'MX','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
@@ -71,6 +73,7 @@ export async function searchEventCities(query: string,signal: AbortSignal | unde
  const typed=query.trim();
  const raw=typed.replace(/^香港(?=,|$)/u,'Hong Kong').replace(/^Nukualofa(?=,|$)/i,"Nuku'alofa").replace(/^Bangalore(?=,|$)/i,'Bengaluru')
   .replace(/^(?:Pusan|부산(?:광역시)?|釜山)(?=,|$)/iu,'Busan')
+  .replace(/^塔林(?=,|$)/u,"Tallinn").replace(/^塔尔图(?=,|$)/u,"Tartu")
   .replace(/^(?:古邦)(?=,|$)/u,'Kupang').replace(/^帝力(?=,|$)/u,'Dili')
   .replace(/^(?:廷布|ཐིམ་ཕུག)(?=,|$)/u,'Thimphu')
   .replace(/^(?:Moskva|Москва|莫斯科)(?=,|$)/iu,'Moscow')

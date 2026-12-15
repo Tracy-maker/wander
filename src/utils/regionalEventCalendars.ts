@@ -90,6 +90,7 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  PG:[{names:['port moresby'],link:{label:'Port Moresby city events',url:'https://www.ncdc.gov.pg/events/'}}],
 };
 const regionalDirectories:Record<string,AgendaLink>={
+ EE:{label:'Visit Estonia events',summary:'National visitor event directory; selected open-data events may appear in Agenda',url:'https://visitestonia.com/en/events'},
  BT:{label:'Bhutan Tourism festival calendar',summary:'Official festival dates and updates throughout Bhutan',url:'https://bhutan.travel/travel-trade'},
  RU:{label:'Discover Russia regional calendar',summary:'Search the tourism calendar by region and dates',url:'https://discoverrussia.travel/things-to-do/events'},
  IN:{label:'Incredible India festivals and events',summary:'Official India-wide calendar with state and month filters',url:'https://www.incredibleindia.gov.in/en/festivals-and-events'},
@@ -116,6 +117,7 @@ export const brisbaneCouncilCredit={
 
 type EventCredit={name:string;source:string;license?:string;useListingLink?:boolean};
 export const agendaEventCredits:readonly EventCredit[]=[
+ {name:'Visit Estonia (open-data snapshot)',source:'https://andmed.eesti.ee/datasets/turismitoodete-ja-teenuste-andmed-puhkaeestis.ee-ja-visitestonia.com-eesti-riiklikus-turismiinfosusteemis',license:'https://creativecommons.org/licenses/by/4.0/' },
  brisbaneCouncilCredit,
  {name:'Jakarta official calendar (curated snapshot)',source:'https://www.jakarta.go.id/natal/kegiatan/'},
  {name:'Bhutan Broadcasting Service (curated snapshot)',source:'https://www.bbs.bt/249484/' },

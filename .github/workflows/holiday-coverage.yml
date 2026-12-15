@@ -8,6 +8,7 @@ on:
       - '.github/workflows/holiday-coverage.yml'
       - 'scripts/holiday-coverage/**'
       - 'scripts/audit-event-source-coverage.mts'
+      - 'scripts/stage-estonia-open-events.mts'
       - 'server/events/**'
       - 'src/utils/regionalEventCalendars.ts'
       - 'src/utils/publicHolidays.ts'
@@ -18,6 +19,7 @@ on:
       - '.github/workflows/holiday-coverage.yml'
       - 'scripts/holiday-coverage/**'
       - 'scripts/audit-event-source-coverage.mts'
+      - 'scripts/stage-estonia-open-events.mts'
       - 'server/events/**'
       - 'src/utils/regionalEventCalendars.ts'
       - 'src/utils/publicHolidays.ts'
@@ -41,7 +43,9 @@ jobs:
           npm ci --ignore-scripts
           python -m pip install --disable-pip-version-check -r scripts/holiday-coverage/requirements.txt
       - name: Test report logic
-        run: python -m unittest discover -s scripts/holiday-coverage -p 'test_*.py'
+        run: |
+          python -m unittest discover -s scripts/holiday-coverage -p 'test_*.py'
+          python scripts/holiday-coverage/generate_reviewed_national_index.py --check
       - name: Compare candidate dates and app samples
         shell: bash
         run: |
@@ -77,6 +81,28 @@ jobs:
             printf '\n## Event source audit unavailable\n\nThis revision does not contain the events audit tool. Event coverage was not checked.\n' >> "$GITHUB_STEP_SUMMARY"
             echo '::warning::Events audit tool unavailable in this revision'
           fi
+      - name: Stage the current Estonia open events export
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p holiday-audit-output
+          if node scripts/stage-estonia-open-events.mts > holiday-audit-output/estonia-staged.tmp; then
+            mv holiday-audit-output/estonia-staged.tmp holiday-audit-output/estonia-staged.json
+          else
+            rm -f holiday-audit-output/estonia-staged.tmp
+            printf '%s\n' '{"status":"source_unavailable_or_changed","action":"keep_last_reviewed_snapshot"}' > holiday-audit-output/estonia-staged.json
+            echo '::warning::Estonia source unavailable or changed; last reviewed snapshot was not modified.'
+          fi
+      - name: Rotating spot-check on the live Agenda
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p holiday-audit-output
+          python scripts/holiday-coverage/sample_live_agenda.py --output holiday-audit-output/agenda-live-spot-check.json
+          printf '\n## Agenda production spot-check (rotating sample, not completeness)\n\n' >> "$GITHUB_STEP_SUMMARY"
+          python -c 'import json; print(json.load(open("holiday-audit-output/agenda-live-spot-check.json"))["summary"])' >> "$GITHUB_STEP_SUMMARY"
       - name: Show coverage triage summary
         if: always()
         shell: bash
