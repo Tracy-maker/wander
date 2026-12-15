@@ -5,7 +5,7 @@
  --ww-body-size: .9375rem;
  --ww-control-size: .875rem;
  --ww-note-size: .8125rem;
- --ww-target-min: max(44px, 2.75rem);
+ --ww-target-min: 44px;
  --ww-control-radius: 9px;
 }
 .ww-page .ww-section-title {font-size:var(--ww-section-title-size);line-height:1.3;font-weight:680;letter-spacing:-.015em}
