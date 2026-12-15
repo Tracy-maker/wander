@@ -125,14 +125,17 @@ try{
  await individualCopies.click();
  console.log('Verified stale individual cloud download cannot overwrite a newer same-ID device edit.');
  console.log('firebase-e2e-stage: desktop-backup');
+ console.log('firebase-e2e-stage: desktop-backup-entry');
  const desktopBackup=desktop.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
  const desktopBackUp=desktopBackup.getByRole('button',{name:'Back up this device',exact:true});
  const desktopCopy=desktopBackup.getByRole('button',{name:'Review trip updates',exact:true});
  await desktopBackup.getByText('No cloud backup yet',{exact:true}).waitFor();
  assert.equal(await desktopCopy.isEnabled(),true);
+ console.log('firebase-e2e-stage: desktop-backup-review-empty');
  await desktopCopy.click();
  await desktopBackup.getByText('No cloud backup yet. Back up the device with your latest trips first.',{exact:true}).waitFor();
  assert.equal(await desktopBackup.getByRole('button',{name:'Download device copy',exact:true}).count(),0);
+ console.log('firebase-e2e-stage: desktop-backup-layout');
  const desktopSteps=await desktopBackup.locator('.ww-backup-step').evaluateAll(cards=>cards.map(c=>{
   const {width,x,y}=c.getBoundingClientRect();return {width,x,y};
  }));
@@ -140,11 +143,14 @@ try{
  assert.ok(Math.abs(desktopSteps[0].width-desktopSteps[1].width)<=1);
  assert.ok(Math.abs(desktopSteps[0].y-desktopSteps[1].y)<=1);
  assert.ok(desktopSteps[1].x>desktopSteps[0].x);
+ console.log('firebase-e2e-stage: desktop-backup-open');
  await desktopBackUp.click();
  const confirmation=desktopBackup.getByRole('group',{name:'Confirm device backup action',exact:true});
  await confirmation.getByRole('heading',{name:'Back up this device',exact:true}).waitFor();
+ console.log('firebase-e2e-stage: desktop-backup-focus-title');
  await desktop.waitForFunction(()=>document.activeElement?.textContent==='Back up this device'&&document.activeElement.tagName==='H4');
  await confirmation.getByRole('button',{name:'Cancel',exact:true}).click();
+ console.log('firebase-e2e-stage: desktop-backup-focus-return');
  await desktop.waitForFunction(()=>document.activeElement?.textContent==='Back up this device'&&document.activeElement.tagName==='BUTTON');
  assert.equal(await desktopCopy.isEnabled(),true);
  assert.equal(await read(desktop),original);
