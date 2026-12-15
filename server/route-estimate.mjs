@@ -5,24 +5,51 @@ export function validRouteRequest(v){
  return ['origin','destination'].every(k=>Array.isArray(v[k])&&v[k].length===2&&v[k].every(Number.isFinite)&&Math.abs(v[k][0])<=90&&Math.abs(v[k][1])<=180);
 }
 export const unavailable=()=>({status:'unavailable',routes:[]});
+const modes=['walk','car','transit'];
+const inside=([lat,lon],[south,north,west,east])=>lat>=south&&lat<=north&&lon>=west&&lon<=east;
+function safeUrl(v){
+ try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}
+}
+function providers(env){
+ let rows=[];
+ try{
+  const raw=env.ROUTE_ESTIMATE_REGIONS??'[]';
+  if(raw.length<=24000){const data=JSON.parse(raw);if(Array.isArray(data))rows=data.slice(0,80);}
+ }catch{/* Invalid optional configuration does not allow arbitrary routing. */}
+ if(env.ROUTE_ESTIMATE_WORLD_ROAD_URL)rows.push({id:'global-road',bounds:null,modes:['walk','car'],urlEnv:'ROUTE_ESTIMATE_WORLD_ROAD_URL'});
+ const seen=new Set();
+ return rows.flatMap(entry=>{
+  if(!entry||typeof entry.id!=='string'||!/^[a-z][a-z0-9-]{0,31}$/.test(entry.id)||seen.has(entry.id))return [];
+  const {id,bounds,modes:entryModes,urlEnv,tokenEnv='ROUTE_ESTIMATE_TOKEN',officialUrl,attributionUrl}=entry;
+  if(!Array.isArray(entryModes)||!entryModes.length||!entryModes.every(mode=>modes.includes(mode)))return [];
+  if(bounds===null){if(entryModes.includes('transit'))return [];}
+  else if(!Array.isArray(bounds)||bounds.length!==4||!bounds.every(Number.isFinite)||bounds[0]<-90||bounds[1]>90||bounds[2]<-180||bounds[3]>180||bounds[0]>=bounds[1]||bounds[2]>=bounds[3])return [];
+  if(typeof urlEnv!=='string'||!/^ROUTE_ESTIMATE_[A-Z0-9_]{1,48}_URL$/.test(urlEnv)||!Object.hasOwn(env,urlEnv))return [];
+  if(typeof tokenEnv!=='string'||!/^ROUTE_ESTIMATE(?:_[A-Z0-9_]{1,48})?_TOKEN$/.test(tokenEnv)||!Object.hasOwn(env,tokenEnv)||!env[tokenEnv])return [];
+  try{
+   const target=new URL('/v1/check',env[urlEnv]);
+   if(target.protocol!=='https:'&&!(env.NODE_ENV!=='production'&&['127.0.0.1','localhost'].includes(target.hostname)&&target.protocol==='http:'))return [];
+   if(target.username||target.password)return [];
+   seen.add(id);
+   return [{id,bounds,modes:[...new Set(entryModes)],officialUrl:safeUrl(officialUrl),attributionUrl:safeUrl(attributionUrl),target,token:env[tokenEnv]}];
+  }catch{return [];}
+ }).sort((a,b)=>Number(a.bounds===null)-Number(b.bounds===null));
+}
+export function routeCoverage(env=process.env){
+ return {version:1,regions:providers(env).map(({id,bounds,modes,officialUrl,attributionUrl})=>({id,bounds,modes,officialUrl,attributionUrl}))};
+}
 const hits=new Map();
 export async function resolveRoute(body,ip,env=process.env,fetcher=fetch){
- const inTokyo=([lat,lon])=>lat>=35.55&&lat<=35.79&&lon>=139.57&&lon<=139.85;
- const inMelbourne=([lat,lon])=>lat>=-38.00&&lat<=-37.72&&lon>=144.82&&lon<=145.11;
  const ends=[body.origin,body.destination];
- const region=ends.every(inTokyo)?'tokyo':ends.every(inMelbourne)?'melbourne':null;
- if(!region)return {status:'not_covered',routes:[]};
- const url=region==='tokyo'?env.ROUTE_ESTIMATE_TOKYO_URL:env.ROUTE_ESTIMATE_MELBOURNE_URL;
- const token=env.ROUTE_ESTIMATE_TOKEN;
- if(!url||!token)return unavailable();
+ const selected=providers(env).find(p=>p.modes.includes(body.mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));
+ if(!selected)return {status:'not_covered',routes:[]};
+ const {id:region,target,token}=selected;
  const now=Date.now();
  for(const [k,t] of hits)if(t.until<now)hits.delete(k);
  if(!hits.has(ip)&&hits.size>=1000)return unavailable();
  const bucket=hits.get(ip)||{count:0,until:now+60000};hits.set(ip,bucket);
  if(++bucket.count>12)return unavailable();
  try{
-  const target=new URL('/v1/check',url);
-  if(target.protocol!=='https:'&&!(env.NODE_ENV!=='production'&&['127.0.0.1','localhost'].includes(target.hostname)))return unavailable();
   const {origin,destination,date,time,mode}=body;
   const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25500),headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({origin,destination,date,time,mode})});
   if(!res.ok||Number(res.headers.get('Content-Length'))>450000)return unavailable();

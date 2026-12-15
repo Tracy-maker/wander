@@ -8,6 +8,8 @@ export type RouteLayer={leg:string;paths:RoutePath[]};
 import {compareStopOrder,orderCandidate,routeLegKey,type OrderStop} from '../../utils/routeOrder';
 type Stop=OrderStop;
 type Mode='walk'|'car'|'transit';
+type Coverage={version:1;regions:{bounds:[number,number,number,number]|null;modes:Mode[];officialUrl?:string|null;attributionUrl?:string|null}[]};
+
 type Leg={mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
 type Estimate={totalSeconds:number;arriveAt:string;legs:Leg[]};
 type Warning='unverified'|'partial';
@@ -17,6 +19,12 @@ const maxDayLegs=10;
 const officialJapan='https://www.kotsu.metro.tokyo.jp/eng/';
 const officialVictoria='https://transport.vic.gov.au/journey';
 
+function safeSource(url?:string|null){
+ try{const u=new URL(url??'');return u.protocol==='https:'&&!u.username&&!u.password?u:null;}catch{return null;}
+}
+function RouteSource({source}:{source: URL}){
+ return <p className="ww-small">Timetable and route data is available free of charge from <a href={source.href} target="_blank" rel="noopener noreferrer">{source.hostname}</a>.</p>;
+}
 function routeLink(a:Stop,b:Stop,mode:Mode){
  const params=new URLSearchParams({api:'1',origin:a.point.join(','),destination:b.point.join(','),travelmode:{walk:'walking',car:'driving',transit:'transit'}[mode]});
  return 'https://www.google.com/maps/dir/?'+params;
@@ -59,9 +67,22 @@ function decode(line:string):LatLngTuple[]{
 function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);return m?Number(m[1])*60+Number(m[2]):null;}
 function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
 
-export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,onPaths,onApplyOrder}:{stops:Stop[];date:string;city:string;totalStops:number;canEstimate:boolean;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
+export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApplyOrder}:{stops:Stop[];date:string;city:string;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState('09:00');
+ const [coverage,setCoverage]=useState<Coverage|null>(null);
+ const [loadingCoverage,setLoadingCoverage]=useState(false);
+ const match=(from:Stop,to:Stop)=>coverage?.regions.find(r=>r.modes.includes(mode)&&[from.point,to.point].every(([lat,lon])=>!r.bounds||(lat>=r.bounds[0]&&lat<=r.bounds[1]&&lon>=r.bounds[2]&&lon<=r.bounds[3])));
+ const canEstimate=stops.some((to,i)=>i>0&&stops[i-1].index+1===to.index&&match(stops[i-1],to));
+ useEffect(()=>{
+  if(!expanded||coverage)return;
+  const control=new AbortController();
+  setLoadingCoverage(true);
+  fetch('/api/route-estimate',{signal:control.signal}).then(r=>r.ok?r.json():null).then((data:Coverage|null)=>{
+   if(!control.signal.aborted&&data?.version===1&&Array.isArray(data.regions)&&data.regions.every(r=>Array.isArray(r?.modes)&&(r?.bounds===null||(Array.isArray(r?.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite))))){setLoadingCoverage(false);setCoverage(data);}
+  }).catch(()=>{}).finally(()=>{if(!control.signal.aborted)setLoadingCoverage(false);});
+  return ()=>control.abort();
+ },[expanded,coverage]);
  const [loading,setLoading]=useState(false),[checked,setChecked]=useState(false);
  const [result,setResult]=useState<{leg:string;estimate:Estimate}|null>(null),[warning,setWarning]=useState<Warning|null>(null),[missingShape,setMissingShape]=useState(false);
  const [dayResults,setDayResults]=useState<Array<Awaited<ReturnType<typeof requestLeg>>>>([]);
@@ -109,7 +130,10 @@ export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,o
   if(next<0||next>=candidates.length||next===selectedIndex)return;
   setPick(next);reset();
  };
- const confirm=cityCheck(city,pair);
+ const region=match(pair.from,pair.to);
+ const official=safeSource(region?.officialUrl);
+ const source=safeSource(region?.attributionUrl);
+ const confirm=cityCheck(city,pair)??(official?{label:'Check the official journey planner',href:official.href}:null);
  const outside=routeLink(pair.from,pair.to,mode);
  const start=nextStart(pair.to.time),arrival=estimate?minutes(estimate.arriveAt):null;
  const conflict=!!estimate&&start!==null&&arrival!==null&&(estimate.arriveAt.slice(0,10)>date||arrival>start);
@@ -234,10 +258,11 @@ export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,o
      <summary>{mode==='transit'?'Departure time · '+time:'Route options'}</summary>
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
     </details>}
-    {!canEstimate&&<div className="ww-route-external"><p>WanderWhiz can’t verify the full route here. Check directions outside WanderWhiz.</p>
+    {loadingCoverage&&!canEstimate&&<p role="status">Checking route coverage…</p>}
+    {!canEstimate&&!loadingCoverage&&<div className="ww-route-external"><p>WanderWhiz can’t verify the full route here. Check directions outside WanderWhiz.</p>
      {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
     </div>}
-    {!canEstimate&&<details className="ww-route-options">
+    {!canEstimate&&!loadingCoverage&&<details className="ww-route-options">
      <summary>Open in a maps app</summary>
      <div className="ww-route-leg-details">
     <label className="ww-route-leg-field">From → to
@@ -261,9 +286,10 @@ export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,o
    {dayBusy&&<p role="status">Checking the whole day in your stop order…</p>}
    {dayNote&&<p role="status">{dayNote}</p>}
    {dayEstimate&&<div className="ww-route-estimate-card" role="status">
-    <strong>{dayEstimate.checked===dayEstimate.expected?'Route for all '+totalStops+' stops':'Only part of the day could be verified'}</strong>
+    <strong>{dayEstimate.checked===dayEstimate.expected?'Route for all '+totalStops+' stops':dayEstimate.checked>0?'Only part of the day could be verified':'No route could be verified for the day'}</strong>
     {dayEstimate.checked===dayEstimate.expected&&mode!=='transit'&&<p>About {Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min total travel, not counting stops.</p>}
     {mode==='transit'&&<p>Timetable estimates use a reference time, not a connected schedule. Check before leaving.</p>}
+    {mode==='transit'&&source&&<RouteSource source={source}/>}
     {dayEstimate.checked<dayEstimate.expected&&<p>A full-day travel time isn’t available.</p>}
     {dayEstimate.drawn<dayEstimate.expected&&<p>Only confirmed paths are drawn. Gaps are not straight-line routes.</p>}
    </div>}
@@ -302,7 +328,8 @@ export default function TripRouteCheck({stops,date,city,totalStops,canEstimate,o
      <p className="ww-route-caption">{mode==='transit'?'Timetable estimate · not live':mode==='car'?'Road estimate · no live traffic or taxi pickup':'Walking estimate · not live navigation'}</p>
      {conflict&&<p className="ww-route-conflict"><strong>This estimate arrives after the next planned stop.</strong></p>}
      {missingShape&&<p>Some sections aren’t drawn because their exact path couldn’t be verified.</p>}
-     {mode==='transit'&&<p className="ww-small">Timetable: {/\bMelbourne\b/i.test(city)?<a href={officialVictoria} target="_blank" rel="noopener noreferrer">Transport Victoria</a>:<><a href={officialJapan} target="_blank" rel="noopener noreferrer">Bureau of Transportation, Tokyo Metropolitan Government</a> / <a href="https://www.odpt.org/en/" target="_blank" rel="noopener noreferrer">Association for Open Data of Public Transportation</a></>}. Other operators may be missing.</p>}
+     {mode==='transit'&&<p className="ww-small">Timetable: {/\bMelbourne\b/i.test(city)?<a href={officialVictoria} target="_blank" rel="noopener noreferrer">Transport Victoria</a>:/\bTokyo\b|東京/i.test(city)?<><a href={officialJapan} target="_blank" rel="noopener noreferrer">Bureau of Transportation, Tokyo Metropolitan Government</a> / <a href="https://www.odpt.org/en/" target="_blank" rel="noopener noreferrer">Association for Open Data of Public Transportation</a></>:confirm?<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>:'Local timetable data'}. Other operators may be missing.</p>}
+     {mode==='transit'&&source&&<RouteSource source={source}/>}
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>
     </div></details>}
     {checked&&!estimate&&!dayEstimate&&<p className="ww-route-no-result">No verified route for this check.</p>}

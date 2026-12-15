@@ -2,14 +2,14 @@ import hmac,json,os,socket,threading,time
 from pathlib import Path
 from datetime import datetime
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from route import plan, LOCAL, PROFILE
+from route import plan, LOCAL, PROFILE, OTP_PORT
 LIMIT=threading.BoundedSemaphore(3)
 SECRET=os.environ.get('WANDER_ROUTER_BEARER','')
 def wait_for_engine():
     end=time.monotonic()+18
     while time.monotonic()<end:
         try:
-            with socket.create_connection(('127.0.0.1',18083),timeout=.35):return True
+            with socket.create_connection(('127.0.0.1',OTP_PORT),timeout=.35):return True
         except OSError:
             time.sleep(.35)
     return False
@@ -58,4 +58,4 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             LIMIT.release()
 if __name__=='__main__':
-    ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','3000'))),Handler).serve_forever()
+    ThreadingHTTPServer((os.environ.get('WANDER_ROUTER_BIND','0.0.0.0'),int(os.environ.get('PORT','3000'))),Handler).serve_forever()
