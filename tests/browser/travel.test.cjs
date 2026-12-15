@@ -326,7 +326,7 @@ test('calendar keeps a busy day reachable without pagination and changes dates c
  const credits=cal.locator('.ww-calendar-source-footer .ww-calendar-credits');
  const music=credits.getByRole('link',{name:'Live Music Locator'}),headliner=credits.getByRole('link',{name:'Events provided by Headliner.guide'});
  const [creditBox,musicBox,headlinerBox]=await Promise.all([credits.boundingBox(),music.boundingBox(),headliner.boundingBox()]);
- assert.ok(creditBox.y>=picker.y+picker.height&&creditBox.y-(picker.y+picker.height)<=32,'credits sit just below the calendar');
+ assert.ok(creditBox.y>=leftColumn.y+leftColumn.height&&creditBox.y-(leftColumn.y+leftColumn.height)<=32,'credits sit just below the outer calendar surface');
  assert.ok(headlinerBox.x>musicBox.x&&Math.abs(headlinerBox.y-musicBox.y)<=2,'credits are side by side on desktop');
  assert.equal(await cal.getByText(/Listings reflect available sources/).count(),0);
  assert.ok(note.y>=creditBox.y+creditBox.height-1,'monthly count follows the credits');
