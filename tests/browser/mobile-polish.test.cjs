@@ -44,7 +44,7 @@ test('mobile currency shows full codes and My Trip leads with creation',async()=
   await page.goto(base+'/trip');
   const create=page.getByRole('link',{name:'Make a trip',exact:true});
   const nav=page.getByRole('navigation',{name:'My Trip sections'});
-  assert.equal(await nav.getByRole('link',{name:'Trips',exact:true}).getAttribute('aria-current'),'page');
+  assert.equal(await nav.getByRole('link',{name:'My Journeys',exact:true}).getAttribute('aria-current'),'page');
   assert.ok((await create.boundingBox()).y < page.viewportSize().height);
   await create.click();
   await page.waitForURL('**/trip#trip-starter');

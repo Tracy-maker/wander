@@ -1,0 +1,199 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+const origin=new URL(base).origin;
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test server required');
+const day='2026-12-12';
+const fixtureKeys=['wander.pip.itineraries.v1','wanderwhiz.trip.v1','wander.trip.lifecycle.v1.pip-fixture'];
+for(const width of [320,390,768,1280]){
+ test('per-trip workspace preserves day, ledger, stage and isolation at '+width,async t=>{
+  const browser=await chromium.launch();t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:820},isMobile:width<500,hasTouch:width<500,reducedMotion:'reduce'});
+  await page.clock.setFixedTime(new Date('2026-12-16T02:00:00Z'));
+  await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue());
+  await page.addInitScript(({day,fixtureKeys})=>{
+   if(sessionStorage.getItem('workspace-control-seed'))return;
+   sessionStorage.setItem('workspace-control-seed','yes');
+   const make=(id,name,city,currency,extras)=>({id,name,destination:city,currency,budget:200,startDate:day,days:[{id:'d1',day:1,items:[]},{id:'d2',day:2,items:[]}],...extras});
+   localStorage.setItem(fixtureKeys[0],JSON.stringify([make('manual-fixture','Melbourne manual','Melbourne','AUD',{source:'manual',days:[{id:'d1',day:1,items:[{id:'known',title:'Gallery ticket',time:'10:00',category:'Tickets',estimate:12.5},{id:'unknown',title:'Late lunch',time:'13:00',category:'Food',estimate:null}]},{id:'d2',day:2,items:[]}]}),make('pip-fixture','Tokyo with Pip','Tokyo','JPY',{})]));
+   const pay=(id,amount,currency,itineraryId)=>({id,amount,currency,itineraryId,category:'Food',name:id,day});
+   localStorage.setItem(fixtureKeys[1],JSON.stringify({currency:'AUD',expenses:[pay('manual-payment',4321,'AUD','manual-fixture'),pay('pip-payment',985,'JPY','pip-fixture'),pay('unlinked',8831,'AUD',undefined)]}));
+   localStorage.setItem(fixtureKeys[2],JSON.stringify({stage:'finished',finishedOn:day,report:{from:day,to:day,days:1,planned:0,unconfirmed:0}}));
+  },{day,fixtureKeys});
+  const read=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),fixtureKeys);
+  await page.goto(base+'/trip/pip/manual-fixture?date='+day);
+  const baseline=await read();
+  const nav=page.getByRole('navigation',{name:'Trip workspace'});
+  assert.deepEqual(await nav.locator('[data-workspace-view]').evaluateAll(links=>links.map(link=>link.textContent?.trim())),['Overview','My Plan','What If','My Spending','My Memories']);
+  await nav.getByRole('link',{name:'Overview',exact:true}).click();
+  await page.waitForURL(/view=overview/);
+  await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+  const overview=page.getByRole('region',{name:'Overview',exact:true});
+  await overview.getByText('Melbourne',{exact:true}).waitFor();
+  await overview.getByText('1 traveler',{exact:true}).waitFor();
+  await overview.getByText('Planning',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Add stop',exact:true}).count(),0);
+  await nav.getByRole('link',{name:'What If'}).click();
+  await page.waitForFunction(()=>document.activeElement?.textContent==='What If');
+  await page.getByText('Compare a different version of one day.',{exact:false}).waitFor();
+  await nav.getByRole('link',{name:'My Spending'}).click();
+  const spending=page.getByRole('region',{name:'My Spending',exact:true});
+  await spending.getByRole('list',{name:'Actual spending for this trip'}).getByText(/43\.21/).waitFor();
+  assert.doesNotMatch(await spending.innerText(),/985|88\.31/);
+  await spending.getByText('AUD 12.50 · partial estimate').waitFor();
+  await spending.getByRole('list',{name:'Payment records for this trip'}).getByText('manual-payment',{exact:true}).waitFor();
+  assert.equal(await spending.getByText('unlinked',{exact:true}).count(),0);
+  assert.equal(await spending.getByRole('link',{name:'Estimate a currency conversion'}).getAttribute('href'),'/currency');
+  await spending.getByText('Spending by category').click();
+  await spending.locator('dt').getByText('Food',{exact:true}).waitFor();
+  await nav.getByRole('link',{name:'My Plan'}).click();
+  assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).inputValue(),'d1');
+  await page.getByText('Choose from calendar',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Add stop',exact:true}).waitFor();
+  await page.getByRole('combobox',{name:'Itinerary day'}).selectOption('d2');
+  await page.getByRole('button',{name:'Add stop',exact:true}).click();
+  const form=page.getByRole('form',{name:'Add a stop',exact:true});
+  await form.getByRole('textbox',{name:'Stop name'}).fill('Unsaved stop on day two');
+  await form.getByText('Add time or details (optional)',{exact:true}).click();
+  await form.getByLabel('Time (optional)',{exact:true}).fill('15:30');
+  await form.getByRole('textbox',{name:'Category (optional)',exact:true}).fill('Museum');
+  await nav.getByRole('link',{name:'What If',exact:true}).click();
+  assert.equal(await form.count(),0,'only the selected workspace panel is mounted');
+  await nav.getByRole('link',{name:'My Plan',exact:true}).click();
+  assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).inputValue(),'d2');
+  await form.waitFor();
+  assert.equal(await form.getByRole('textbox',{name:'Stop name'}).inputValue(),'Unsaved stop on day two');
+  assert.equal(await form.getByLabel('Time (optional)',{exact:true}).inputValue(),'15:30');
+  assert.equal(await form.getByRole('textbox',{name:'Category (optional)',exact:true}).inputValue(),'Museum');
+  await form.getByRole('button',{name:'Cancel',exact:true}).click();
+  await nav.getByRole('link',{name:'My Memories'}).click();
+  await page.getByRole('region',{name:'My Memories'}).getByRole('button',{name:'Start trip'}).waitFor();
+  assert.deepEqual(await read(),baseline);
+  assert.ok(await page.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1));
+  await nav.getByRole('link',{name:'My Spending'}).click();
+  await spending.getByRole('link',{name:'Log an expense for this trip'}).click();
+  assert.ok(page.url().includes('expenseTrip=manual-fixture'));
+  assert.equal(await page.getByRole('combobox',{name:'Expense itinerary'}).inputValue(),'manual-fixture');
+  await page.goto(base+'/trip/pip/pip-fixture');
+  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Spending'}).click();
+  const other=page.getByRole('region',{name:'My Spending',exact:true});
+  await other.getByRole('list',{name:'Actual spending for this trip'}).getByText(/985/).waitFor();
+  assert.doesNotMatch(await other.innerText(),/43\.21|88\.31/);
+  assert.equal(await page.getByRole('button',{name:'Add stop',exact:true}).count(),0);
+  await nav.getByRole('link',{name:'My Memories'}).click();
+  await page.getByRole('region',{name:'My Memories'}).getByRole('region',{name:'Trip summary'}).waitFor();
+  assert.deepEqual(await read(),baseline);
+ });
+}
+
+test('layout preview can be opened without a trip and contains no payment action',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:820},isMobile:true,hasTouch:true});
+ await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await page.goto(base+'/trip/pip/preview');
+ const nav=page.getByRole('navigation',{name:'Trip workspace'});
+ await nav.getByRole('link',{name:'My Spending'}).click();
+ const panel=page.getByRole('region',{name:'My Spending'});
+ await panel.getByText('This sample doesn’t record any spending.',{exact:true}).waitFor();
+ assert.equal(await panel.getByRole('link',{name:'Log an expense for this trip'}).count(),0);
+ await nav.getByRole('link',{name:'What If'}).click();
+ await page.getByText('Compare a different version of one day.',{exact:false}).waitFor();
+ assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
+});
+
+test('workspace link labels reflow inside their controls with enlarged text on a narrow phone',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:320,height:820},reducedMotion:'reduce'});
+ await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await page.goto(base+'/trip/pip/preview');
+ const nav=page.getByRole('navigation',{name:'Trip workspace'});
+ const labels=['All trips','Overview','My Plan','What If','My Spending','My Memories'];
+ for(const scale of [100,200]){
+  await page.evaluate(scale=>{document.documentElement.style.fontSize=scale+'%';},scale);
+  for(const label of labels){
+   const link=nav.getByRole('link',{name:label,exact:true});
+   assert.equal(await link.innerText(),label);
+   const fits=await link.evaluate(a=>{
+    const frame=a.getBoundingClientRect();const range=document.createRange();range.selectNodeContents(a.querySelector('span'));
+    return frame.height>=43.9&&[...range.getClientRects()].every(r=>r.left>=frame.left-.5&&r.right<=frame.right+.5&&r.top>=frame.top-.5&&r.bottom<=frame.bottom+.5);
+   });
+   assert.ok(fits,label+' label fits at '+scale+'%');
+  }
+ }
+ const spending=nav.getByRole('link',{name:'My Spending',exact:true});
+ await spending.focus();
+ await page.keyboard.press('Enter');
+ await page.waitForFunction(()=>document.activeElement?.textContent==='My Spending');
+ await page.goBack();
+ await nav.getByRole('link',{name:'My Plan',exact:true}).waitFor();
+ assert.equal(await nav.getByRole('link',{name:'My Plan',exact:true}).getAttribute('aria-current'),'page');
+ await nav.getByRole('link',{name:'All trips',exact:true}).click();
+ await page.getByRole('heading',{name:'My Trip',exact:true}).waitFor();
+});
+
+test('What If previews, applies only clock changes, undoes, and rejects stale trip copies',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:820},isMobile:true,hasTouch:true});
+ const requests=[];
+ await page.clock.setFixedTime(new Date('2026-12-16T02:00:00Z'));
+ await page.route('**/*',r=>{
+  const url=new URL(r.request().url());
+  if(url.origin!==origin)return r.abort();
+  if(url.pathname.startsWith('/api/')){requests.push(url.pathname);return r.fulfill({status:503,json:{}});}
+  return r.continue();
+ });
+ await page.addInitScript(()=>{
+  if(sessionStorage.getItem('what-if-seed'))return;
+  sessionStorage.setItem('what-if-seed','yes');
+  const p=(id,title,time,category='Activity')=>({id,title,time,category,estimate:null,place:{id:'place-'+id,name:title,latitude:-37.8,longitude:144.95}});
+  const name='What If fixture',startDate='2026-12-28';
+  const saved={id:'what-if',name,startDate,destination:'Melbourne, Australia',currency:'AUD',budget:120,
+   days:[{id:'test-day',day:1,items:[p('gallery','Garden walk','09:00–09:45'),p('ticket','Fixed museum ticket','13:00','Tickets')]}]};
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([saved,{...saved,id:'other',name:'Other trip'}]));
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({expenses:[{id:'coffee',name:'Coffee',amount:500,currency:'AUD',day:startDate,category:'Food',itineraryId:'what-if'}]}));
+ });
+ const snapshot=()=>page.evaluate(()=>({
+  trips:JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')),
+  ledger:localStorage.getItem('wanderwhiz.trip.v1'),
+  life:localStorage.getItem('wander.trip.lifecycle.v1.what-if'),
+ }));
+ await page.goto(base+'/trip/pip/what-if?view=what-if');
+ const panel=page.getByRole('region',{name:'What If'});
+ await panel.getByRole('heading',{name:'What If',exact:true}).waitFor();
+ const start=await snapshot();
+ assert.equal(await panel.getByRole('checkbox').count(),6);
+ await panel.getByRole('checkbox',{name:'Walk Less'}).check();
+ await panel.getByRole('button',{name:'Compare this day'}).click();
+ await panel.getByText(/Still needed: verified walking routes/).waitFor();
+ assert.deepEqual(await snapshot(),start);
+ await panel.getByRole('checkbox',{name:'Walk Less'}).uncheck();
+ await panel.getByRole('checkbox',{name:'Sleep More'}).check();
+ assert.equal(await panel.getByRole('checkbox',{name:/Fixed museum ticket/}).count(),0);
+ await panel.getByRole('checkbox',{name:/Garden walk/}).check();
+ await panel.getByRole('button',{name:'Compare this day'}).click();
+ await panel.getByText('Proposed: 10:00–10:45',{exact:true}).waitFor();
+ assert.deepEqual(await snapshot(),start);
+ await panel.getByRole('button',{name:'Apply these times'}).click();
+ await panel.getByRole('status').getByText(/Times updated/).waitFor();
+ const after=await snapshot();
+ assert.equal(after.trips[0].days[0].items[0].time,'10:00–10:45');
+ assert.equal(after.trips[0].days[0].items[1].time,'13:00');
+ assert.deepEqual(after.trips[1],start.trips[1]);
+ assert.equal(after.ledger,start.ledger);
+ assert.equal(after.life,start.life);
+ await panel.getByRole('button',{name:'Undo last change'}).click();
+ await panel.getByRole('status').getByText('Original times restored.').waitFor();
+ assert.deepEqual((await snapshot()).trips[0].days[0].items,start.trips[0].days[0].items);
+ await panel.getByRole('button',{name:'Compare this day'}).click();
+ await panel.getByText('Proposed: 10:00–10:45',{exact:true}).waitFor();
+ await page.evaluate(()=>{
+  const key='wander.pip.itineraries.v1',trips=JSON.parse(localStorage.getItem(key));
+  trips[0].name='Changed in another tab';localStorage.setItem(key,JSON.stringify(trips));
+ });
+ await panel.getByRole('button',{name:'Apply these times'}).click();
+ await panel.getByRole('alert').getByText(/trip or its locks changed/).waitFor();
+ assert.equal((await snapshot()).trips[0].days[0].items[0].time,'09:00–09:45');
+ assert.ok(!requests.some(name=>/route|pip|weather|events|nearby/i.test(name)),requests.join(','));
+ assert.ok(await page.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1));
+});

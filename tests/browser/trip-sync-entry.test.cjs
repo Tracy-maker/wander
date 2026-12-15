@@ -25,14 +25,15 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  });
  await page.goto(base+'/trip');
  const sync=page.getByRole('region',{name:'Trip sync',exact:true});
- const entry=page.getByRole('link',{name:'Email sign-in & sync',exact:true});
+ const entry=page.getByRole('link',{name:'My Account / Sync',exact:true});
  await entry.waitFor();
  assert.equal(await entry.getAttribute('href'),'/trip#trip-sync');
  const saved=page.getByRole('heading',{name:'Offline fixture trip'});
  await saved.waitFor();
- assert.ok((await saved.boundingBox()).y<(await entry.boundingBox()).y,'saved trips come before optional sync');
+
  await entry.click();
  await page.waitForURL('**/trip#trip-sync');
+ assert.equal(await saved.isVisible(),false);
  await sync.getByLabel('Email',{exact:true}).waitFor();
  assert.equal(await sync.count(),1);
  await sync.getByText('Trips stay on this device. Sign in to back them up or bring them to another device.',{exact:true}).waitFor();

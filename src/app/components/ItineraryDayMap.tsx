@@ -119,11 +119,11 @@ export default function ItineraryDayMap({items,children,city,destinationName,onR
     </ol>
    </section>
    <section className="ww-itinerary-map-pane ww-route-map-pane" aria-label="Map of this day's confirmed stops">
-    <div className="ww-itinerary-pane-title"><h3>Map</h3><span>{stops.length} pinned</span></div>
-    {(!mobile||view==='map')&&(center?<><ItineraryMapCanvas totalStops={items.length} onApplyOrder={stops.length===items.length?onApplyOrder:undefined} routeDate={routeDate} cityName={destinationName?.trim()||city?.name||''} center={center} stops={stops} selected={selected} onSelect={selectStop} view={view}/>
+    <div className="ww-itinerary-pane-title"><h3>Map</h3><span>{stops.length} pinned{items.length>stops.length?' · '+(items.length-stops.length)+' without a map pin':''}</span></div>
+    {center?<><ItineraryMapCanvas totalStops={items.length} onApplyOrder={stops.length===items.length?onApplyOrder:undefined} routeDate={routeDate} cityName={destinationName?.trim()||city?.name||''} center={center} stops={stops} selected={selected} onSelect={selectStop} view={view}/>
      {!stops.length&&<div className="ww-itinerary-unpinned-note"><h4>No stops pinned yet</h4><p>Showing the {city?.name} city map. Your unpinned stops stay in the schedule.</p></div>}
     </>:<div className="ww-itinerary-map-empty"><FiMapPin aria-hidden="true"/><h3>No stops pinned yet</h3>
-     <p>Choose a destination city to see its map. Unpinned stops stay in your schedule.</p></div>)}
+     <p>Choose a destination city to see its map. Unpinned stops stay in your schedule.</p></div>}
     {selectedStop&&<p className="ww-small ww-itinerary-selected-stop" role="status">Stop {selectedStop.index+1}: {selectedStop.title}</p>}
    </section>
   </div>

@@ -24,7 +24,7 @@ for(const width of [320,390,1280]){
    ]));
   },{key,day1});
   await page.goto(base+'/trip');
-  assert.deepEqual(await page.getByRole('navigation',{name:'My Trip sections'}).locator('strong').allTextContents(),['Trips','Favorites','Spending']);
+  assert.deepEqual(await page.getByRole('navigation',{name:'My Trip sections'}).locator('strong').allTextContents(),['My Journeys','My Favorites','Daily Spending','My Account / Sync']);
   await page.getByRole('link',{name:/Our family trip/}).click();
   const details=page.getByRole('region',{name:'Itinerary',exact:true});
   await page.getByRole('heading',{name:'Our family trip',exact:true}).waitFor();

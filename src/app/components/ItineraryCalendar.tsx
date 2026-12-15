@@ -2,7 +2,7 @@ import {useRef,useState} from 'react';
 import {FiCalendar,FiFileText} from 'react-icons/fi';
 import {StayTransportForm} from './ItineraryControls';
 
-export default function ItineraryCalendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean}){
+export default function ItineraryCalendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview,surface='all'}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean;surface?:'all'|'calendar'|'logistics'}){
  const logisticsDialog=useRef<HTMLDialogElement>(null);
  const calendarDisclosure=useRef<HTMLDetailsElement>(null);
  const [browsingMonth,setBrowsingMonth]=useState<string|null>(null);
@@ -14,7 +14,7 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
  const offset=(first.getUTCDay()+6)%7,count=last.getUTCDate();
  const months=Array.from(new Set(dates.map(day=>day.slice(0,7))));
  return <>
-  <details className="ww-trip-date-picker" ref={calendarDisclosure} onToggle={event=>{if(!event.currentTarget.open)setBrowsingMonth(null);}}>
+  {surface!=='logistics'&&<details className="ww-trip-date-picker" ref={calendarDisclosure} onToggle={event=>{if(!event.currentTarget.open)setBrowsingMonth(null);}}>
    <summary><FiCalendar aria-hidden="true"/> Choose from calendar</summary>
    <section className="ww-panel ww-trip-panel ww-trip-calendar-panel" aria-label="Trip calendar">
   <div className="ww-trip-section-heading"><div><span className="ww-kicker">TRIP CALENDAR</span><h2>{first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</h2></div>
@@ -25,8 +25,8 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
     const d=displayMonth+'-'+String(i+1).padStart(2,'0'),index=dates.indexOf(d);
     return <button type="button" key={d} disabled={index<0} aria-pressed={d===date} onClick={()=>{onSelect(index);if(calendarDisclosure.current)calendarDisclosure.current.open=false;onDayPicked();}}>{i+1}{index>=0&&<small>Day {index+1}</small>}</button>;
    })}</div>
-   </section></details>
-  {(hasLogistics||onSaveLogistics)&&<div className="ww-trip-notes-indicator">
+   </section></details>}
+  {surface!=='calendar'&&(hasLogistics||onSaveLogistics)&&<div className="ww-trip-notes-indicator">
    <button type="button" className="ww-secondary" onClick={()=>{setEditingLogistics(!hasLogistics&&Boolean(onSaveLogistics));logisticsDialog.current?.showModal();}} aria-haspopup="dialog">
     {hasLogistics?<><FiFileText aria-hidden="true"/> Stay &amp; transport</>:'Add stay & transport'}
    </button>

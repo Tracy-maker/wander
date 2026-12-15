@@ -1,0 +1,88 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+const origin=new URL(base).origin;
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test server required');
+const day='2026-12-12';
+const itineraryKey='wander.pip.itineraries.v1',ledgerKey='wanderwhiz.trip.v1';
+for(const width of [320,390,768,1280]){
+ test('a trip edits its own payments in the shared ledger at '+width,async t=>{
+  const browser=await chromium.launch();t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:840},isMobile:width<500,hasTouch:width<500});
+  await page.clock.setFixedTime(new Date('2026-12-12T02:00:00Z'));
+  await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue());
+  await page.addInitScript(({day,itineraryKey,ledgerKey})=>{
+   if(sessionStorage.getItem('inline-payment-fixture'))return;
+   sessionStorage.setItem('inline-payment-fixture','true');
+   const plan=(id,name)=>({id,name,destination:'Melbourne',currency:'AUD',budget:300,startDate:id==='second'?'2026-12-13':day,days:[{id:'d1',day:1,items:[]}]});
+   const record=(id,itineraryId)=>({id,itineraryId,name:id,day,currency:'AUD',category:'Food',amount:500});
+   localStorage.setItem(itineraryKey,JSON.stringify([plan('first','First trip'),plan('second','Second trip')]));
+   localStorage.setItem(ledgerKey,JSON.stringify({currency:'AUD',expenses:[record('Unassigned receipt'),record('Second receipt','second')]}));
+  },{day,itineraryKey,ledgerKey});
+  await page.goto(base+'/trip/pip/first?view=spending&date='+day);
+  const panel=page.getByRole('region',{name:'My Spending',exact:true});
+  await panel.getByRole('button',{name:'Add a payment'}).click();
+  const add=panel.getByRole('form',{name:'Add expense',exact:true});
+  await add.getByLabel('Expense name').fill('First receipt');
+  await add.getByLabel('Currency',{exact:true}).selectOption('JPY');
+  await add.getByLabel('Amount',{exact:true}).fill('1200');
+  await add.getByLabel('Category',{exact:true}).selectOption('Tickets');
+  await add.getByLabel('Expense date').fill('2026-12-11');
+  const nav=page.getByRole('navigation',{name:'Trip workspace'});
+  await nav.getByRole('link',{name:'My Plan',exact:true}).click();
+  assert.equal(await add.count(),0);
+  await nav.getByRole('link',{name:'My Spending',exact:true}).click();
+  assert.deepEqual(await Promise.all(['Expense name','Currency','Amount','Category','Expense date'].map(name=>add.getByLabel(name,{exact:true}).inputValue())),['First receipt','JPY','1200','Tickets','2026-12-11']);
+  await add.getByRole('button',{name:'Add expense',exact:true}).click();
+  await panel.getByText('Payment added.',{exact:true}).waitFor();
+  const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).expenses,ledgerKey);
+  const added=(await read()).find(x=>x.name==='First receipt');
+  assert.deepEqual([added.itineraryId,added.amount,added.currency],['first',1200,'JPY']);
+  assert.equal(await panel.getByText('Unassigned receipt',{exact:true}).count(),0);
+  assert.equal(await panel.getByText('Second receipt',{exact:true}).count(),0);
+  await panel.getByRole('button',{name:'Edit payment First receipt'}).click();
+  const edit=panel.getByRole('form',{name:'Edit expense',exact:true});
+  await edit.getByLabel('Amount',{exact:true}).fill('1400');
+  await nav.getByRole('link',{name:'My Memories',exact:true}).click();
+  await nav.getByRole('link',{name:'My Spending',exact:true}).click();
+  assert.equal(await edit.getByLabel('Amount',{exact:true}).inputValue(),'1400');
+  await edit.getByRole('button',{name:'Save changes',exact:true}).click();
+  await panel.getByText('Payment updated.',{exact:true}).waitFor();
+  assert.equal((await read()).find(x=>x.id===added.id).amount,1400);
+  assert.equal(page.url().includes('/trip/pip/first'),true);
+  page.once('dialog',dialog=>dialog.accept());
+  await panel.getByRole('button',{name:'Delete payment First receipt'}).click();
+  await panel.getByText('Payment deleted.',{exact:true}).waitFor();
+  assert.deepEqual((await read()).map(x=>[x.name,x.amount]),[['Unassigned receipt',500],['Second receipt',500]]);
+  if(width===390){
+   await page.goto(base+'/trip?spendingDate='+day+'#trip-log');
+   const global=page.getByRole('form',{name:'Log an expense'});
+   const target=global.getByLabel('Expense itinerary');
+   assert.equal(await target.inputValue(),'first');
+   await target.selectOption({label:'Everyday spending'});
+   await global.getByLabel('Expense currency').selectOption('AUD');
+   await global.getByLabel('Expense amount').fill('13');
+   await global.getByRole('button',{name:'Add expense',exact:true}).click();
+   await page.getByText('Expense added.',{exact:true}).waitFor();
+   const everyday=(await read()).find(x=>x.amount===1300);
+   assert.equal(everyday.itineraryId,undefined);
+  }
+ });
+}
+test('Daily Spending logs an independent payment without a trip',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:840}});
+ await page.clock.setFixedTime(new Date('2026-12-16T02:00:00Z'));
+ await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue());
+ await page.goto(base+'/trip#trip-log');
+ const form=page.getByRole('form',{name:'Log an expense',exact:true});
+ await form.getByLabel('Expense currency').selectOption('AUD');
+ assert.equal(await form.getByLabel('Expense itinerary').count(),0);
+ await form.getByLabel('Expense amount').fill('12.34');
+ await form.getByRole('button',{name:'Add expense',exact:true}).click();
+ await page.getByText('Expense added.',{exact:true}).waitFor();
+ const rows=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).expenses,ledgerKey);
+ assert.equal(rows.length,1);
+ assert.deepEqual([rows[0].amount,rows[0].currency,rows[0].itineraryId],[1234,'AUD',undefined]);
+});

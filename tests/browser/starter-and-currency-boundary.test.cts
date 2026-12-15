@@ -68,7 +68,7 @@ test('currency uses position only after an explicit spending action and not whil
  await page.getByRole('link',{name:'Plan your first trip',exact:true}).click();
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  assert.equal(await count(),0);
- await page.getByRole('link',{name:'Spending',exact:true}).click();
+ await page.getByRole('link',{name:'Daily Spending',exact:true}).click();
  await page.getByRole('heading',{name:'Log spending',exact:true}).waitFor();
  assert.equal(await count(),0);
  assert.deepEqual(requests,[]);

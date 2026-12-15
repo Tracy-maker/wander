@@ -1,0 +1,18 @@
+.ww-what-if{display:grid;gap:12px}
+.ww-what-if h2,.ww-what-if h3{margin:0}
+.ww-what-if h3{font-size:1rem}
+.ww-what-if fieldset{min-width:0;margin:0;padding:10px;border:1px solid var(--ww-line);border-radius:10px}
+.ww-what-if fieldset>legend{padding:0 4px;font-weight:700}
+.ww-what-if-day{display:grid;gap:3px;justify-self:start;max-width:100%}
+.ww-what-if-day select{max-width:100%;min-height:44px}
+.ww-what-if-options,.ww-what-if-stops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:7px}
+.ww-what-if-stops{margin-top:8px}
+.ww-what-if :is(.ww-what-if-options,.ww-what-if-stops) label{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 8px;background:#fffdf7;border:1px solid var(--ww-line);border-radius:8px;overflow-wrap:anywhere}
+.ww-what-if label input[type=checkbox]{flex:none;width:1rem;height:1rem;min-height:0;accent-color:var(--ww-teal)}
+.ww-what-if small{display:block;color:var(--ww-muted)}
+.ww-what-if-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ww-what-if-actions button{min-height:44px}
+.ww-what-if :is(button,input,select):focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
+.ww-what-if-comparison{padding:10px;background:#fffdf7;border:1px solid var(--ww-line);border-radius:10px}
+.ww-what-if-comparison ul{list-style:none;margin:8px 0;padding:0}
+.ww-what-if-comparison li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding-block:6px;border-block-end:1px solid var(--ww-line);overflow-wrap:anywhere}

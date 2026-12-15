@@ -1,0 +1,67 @@
+.ww-workspace-nav{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;
+ margin:0 0 16px;padding:8px;background:#efece2;border:1px solid var(--ww-line);border-radius:16px;
+}
+.ww-workspace-nav a{
+ display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:44px;
+ padding:5px 8px;border:1px solid #d5e0d6;border-radius:9px;background:#fffdf7;
+ color:var(--ww-dark);text-decoration:none;font-size:.875rem;font-weight:700;text-align:center;
+}
+.ww-workspace-nav a svg{flex:none;width:1rem;height:1rem}
+.ww-workspace-nav a:is(:hover,:focus-visible){border-color:var(--ww-teal);background:#e5f0e8}
+.ww-workspace-nav a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
+.ww-trip-detail-page :is(#trip-workspace-plan,#trip-workspace-what-if,#trip-workspace-spending,#trip-workspace-memories){scroll-margin-top:88px}
+.ww-workspace-card{margin:14px 0;padding:clamp(15px,3vw,22px);min-width:0}
+.ww-workspace-card h2,.ww-workspace-memories>h2{margin:0 0 5px;font-size:clamp(1.25rem,3vw,1.45rem);line-height:1.3}
+.ww-workspace-card p{margin:0;color:var(--ww-muted)}
+.ww-workspace-what-if{background:#f4efe5}
+.ww-workspace-card .ww-workspace-kicker{margin:0 0 3px;color:#415d54;font-size:.75rem;font-weight:750}
+.ww-workspace-spending{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ww-workspace-spending>div{min-width:0;background:#f4f7ef;border-radius:10px;padding:10px 12px}
+.ww-workspace-spending h3{margin:0 0 2px;font-size:.9rem}
+.ww-workspace-spending ul{padding:0;margin:0;list-style:none;overflow-wrap:anywhere}
+.ww-workspace-spending small{color:var(--ww-muted);white-space:normal}
+.ww-workspace-breakdown summary{min-height:44px;display:flex;align-items:center;text-decoration:underline;font-weight:650}
+.ww-workspace-breakdown dl{padding:7px 10px;background:#f4f7ef;border-radius:8px}
+.ww-workspace-breakdown dl>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}
+.ww-workspace-log{display:inline-flex;align-items:center;min-height:44px;margin-top:10px}
+.ww-workspace-memories{margin:14px 0}
+.ww-workspace-memories>h2{margin-bottom:7px}
+.ww-workspace-date-tools{margin-top:8px}
+@media(max-width:360px){.ww-workspace-spending{grid-template-columns:minmax(0,1fr)}}
+.ww-workspace-breakdown summary:before{content:"";width:.42rem;height:.42rem;margin-inline:2px 9px;border-inline-end:2px solid currentColor;border-block-end:2px solid currentColor;transform:rotate(-45deg)}
+.ww-workspace-breakdown[open] summary:before{transform:rotate(45deg)}
+.ww-workspace-nav a[aria-current=page]{background:var(--ww-dark);border-color:var(--ww-dark);color:#fff}
+.ww-workspace-nav a.ww-workspace-back{display:none}
+.ww-workspace-nav a > span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:560px){
+ .ww-trip-detail-page .ww-itinerary-backbar{display:none}
+ .ww-workspace-nav a.ww-workspace-back{display:flex}
+ .ww-workspace-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(88px,6rem)),1fr));gap:4px;padding:4px;margin-bottom:10px;border-radius:12px}
+ .ww-workspace-nav a{font-size:.875rem;line-height:1.15;padding:4px;min-height:44px}
+ .ww-workspace-nav a svg{display:none}
+ .ww-trip-detail-page .ww-workspace-date-tools{margin:3px 0 5px}
+}
+.ww-workspace-spending{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin-block:12px}
+.ww-workspace-receipts{margin-block:12px}
+.ww-workspace-receipts ul{margin:0;padding:0;list-style:none}
+.ww-workspace-receipts li{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;padding:10px 0;border-block-end:1px solid var(--ww-line);overflow-wrap:anywhere}
+.ww-workspace-receipts small{display:block;color:var(--ww-muted)}
+.ww-workspace-expense-form{margin-block:12px;padding:12px;background:#f4f7ef;border-radius:10px}
+.ww-workspace-expense-form form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:8px 12px}
+.ww-workspace-expense-form label{display:grid;gap:4px;min-width:0}
+.ww-workspace-expense-form :is(input,select){width:100%;min-width:0;min-height:44px}
+.ww-workspace-expense-form :is(.ww-expense-editor-title,.ww-expense-field-wide,.ww-expense-editor-footer){grid-column:1/-1}
+.ww-workspace-expense-form .ww-expense-editor-footer,.ww-workspace-receipt-actions{display:flex;flex-wrap:wrap;gap:6px}
+.ww-workspace-receipt-actions button,.ww-workspace-expense-form button{min-height:44px}
+@media(max-width:360px){
+ .ww-trip-detail-page .ww-trip-detail-head{padding-block:0;margin-block:0 4px}
+ .ww-trip-detail-page .ww-trip-detail-head h1{margin-block:3px 4px}
+ .ww-trip-detail-page .ww-myplan-toolbar{margin-block:4px 8px;gap:4px}
+ .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav{padding:4px}
+}
+
+.ww-workspace-overview-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin:10px 0}
+.ww-workspace-overview-facts>div{padding:9px 10px;background:#f4f7ef;border-radius:9px;min-width:0;overflow-wrap:anywhere}
+.ww-workspace-overview-facts dt{font-size:.875rem;color:var(--ww-muted)}
+.ww-workspace-overview-facts dd{margin:2px 0 0;font-weight:650}

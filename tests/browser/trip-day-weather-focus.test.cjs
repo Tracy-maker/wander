@@ -57,5 +57,7 @@ test('Pip saves three rain-day meal times even with no venues and does not add m
  const slots=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items);
  assert.deepEqual(slots.map(s=>s.time),['09:00','12:30','18:30']);
  assert.ok(slots.every(s=>!s.place&&s.category==='Food'));
- await page.getByRole('region',{name:"Map of this day's confirmed stops"}).getByText('0 pinned',{exact:true}).waitFor();
+ const map=page.getByRole('region',{name:"Map of this day's confirmed stops"});
+ await map.getByText('0 pinned · 3 without a map pin',{exact:true}).waitFor();
+ assert.equal(await map.locator('.ww-itinerary-pin').count(),0);
 });

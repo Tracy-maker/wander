@@ -2,7 +2,7 @@ import {countUsage} from '../../utils/localUsage';
 import React,{lazy,Suspense,useEffect,useRef,useState} from 'react';
 import './trip-overview.css';
 import './my-trip-clarity.css';
-import {FiBookmark,FiCompass,FiCreditCard,FiCalendar} from 'react-icons/fi';
+import {FiBookmark,FiCompass,FiCreditCard,FiCalendar,FiUser} from 'react-icons/fi';
 import {Link,useLocation} from 'react-router-dom';
 import {useTrip} from '../components/TripContext';
 import {itineraryKey,itinerariesChanged,inspectSavedItineraries,tripDate} from '../../utils/pipItinerary.mjs';
@@ -24,9 +24,10 @@ import type {ExpenseCategory} from '../../utils/tripPlan.mjs';
 const TripSync=lazy(()=>import('../components/TripSync'));
 const tripSyncEnabled=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true';
 const sections=[
- {id:'plans',label:'Trips',to:'/trip',Icon:FiCompass},
- {id:'favorites',label:'Favorites',to:'/trip#trip-favorites',Icon:FiBookmark},
- {id:'spending',label:'Spending',to:'/trip#trip-spending',Icon:FiCreditCard},
+ {id:'plans',label:'My Journeys',to:'/trip',Icon:FiCompass},
+ {id:'favorites',label:'My Favorites',to:'/trip#trip-favorites',Icon:FiBookmark},
+ {id:'spending',label:'Daily Spending',to:'/trip#trip-spending',Icon:FiCreditCard},
+ {id:'account',label:'My Account / Sync',to:'/trip#trip-sync',Icon:FiUser},
 ] as const;
 export default function TripPlanner(){
  const route=useLocation(),params=new URLSearchParams(route.search),requested=params.get('spendingDate'),requestedPlan=params.get('plan')||'';
@@ -34,8 +35,9 @@ export default function TripPlanner(){
  const discoveryStart=route.hash==='#trip-starter'&&Boolean(route.state?.discoveryStarter);
  const [starterVersion,setStarterVersion]=useState(0);
  const linkedDay=validDay(requested)?requested:null;
- const active=route.hash==='#trip-favorites'?'favorites':
-  route.hash==='#trip-spending'||route.hash==='#trip-budget'||route.hash==='#trip-log'||(!route.hash&&linkedDay)?'spending':'plans';
+ const view=params.get('view');
+ const active=route.hash==='#trip-sync'?'account':route.hash==='#trip-favorites'?'favorites':
+  route.hash==='#trip-spending'||route.hash==='#trip-budget'||route.hash==='#trip-log'||(!route.hash&&linkedDay)?'spending':!route.hash&&(view==='account'||view==='favorites'||view==='spending')?view:'plans';
  const {trip,setTrip,persistTrip,storageError,storageReadError}=useTrip(),[day,setDay]=useState(()=>linkedDay||localDay()),[purchaseName,setPurchaseName]=useState(''),[drafts,setDrafts]=useState<Record<string,string>>({}),[detail,setDetail]=useState(''),[amount,setAmount]=useState(''),[category,setCategory]=useState<ExpenseCategory>('Food'),[message,setMessage]=useState(''),[currencyReady,setCurrencyReady]=useState(Boolean(trip.currencyManual)),[locationNote,setLocationNote]=useState('');
  const [limitOpen,setLimitOpen]=useState(false),[limitMessage,setLimitMessage]=useState('');
  const logDateInput=useRef<HTMLInputElement>(null),paidInput=useRef<HTMLSelectElement>(null),expenseTripInput=useRef<HTMLSelectElement>(null),expenseAmountInput=useRef<HTMLInputElement>(null);
@@ -213,14 +215,21 @@ export default function TripPlanner(){
   {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate}/>}
   <PipDraftList/>
   <TripHistoryInsights plans={itineraries}/>
- {tripSyncEnabled&&<div className="ww-my-trip-sync-quick"><Link to="/trip#trip-sync" className="ww-trip-sync-link">Email sign-in &amp; sync</Link></div>}
- {tripSyncEnabled&&<div ref={syncSection} id="trip-sync" className="ww-trip-sync-anchor" tabIndex={-1} aria-label="Email sign-in and trip sync"><Suspense fallback={<p className="ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense></div>}
  </section>
+ {active==='account'&&<section className="ww-panel ww-trip-panel" aria-labelledby="trip-account-title">
+  <h2 id="trip-account-title">My Account / Sync</h2>
+  <p>Trips and spending stay on this device unless you explicitly copy or back them up.</p>
+  <p><Link to="/privacy">Download a local device copy</Link></p>
+  <div ref={syncSection} id="trip-sync" className="ww-trip-sync-anchor" tabIndex={-1} aria-label="Email sign-in and trip sync">
+   {tripSyncEnabled?<Suspense fallback={<p className="ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense>:
+    <p className="ww-small">Email sign-in and cloud sync are unavailable in this build. You can still use your local trips and download an offline plan from My Plan.</p>}
+  </div>
+ </section>}
  <div className="ww-trip-favorites-view" hidden={active!=='favorites'}>
   <TripFavorites places={trip.saved} onRemove={id=>setTrip(t=>removeSaved(t,id))}/>
  </div>
  <section id="trip-spending" aria-labelledby="trip-spending-title" tabIndex={-1} hidden={active!=='spending'}>
-  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title">Budget &amp; spending</h2><p className="ww-small">Keep trip estimates separate from actual spending.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button">Log an expense</Link></div></div>
+  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title">Budget &amp; spending</h2><p className="ww-small">Daily Spending includes purchases across all trips and unassigned purchases. A trip’s My Spending shows only payments linked to that trip.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button">Log an expense</Link></div></div>
  <section className="ww-panel ww-trip-panel ww-daily-log" aria-label="Daily log">
  {canChooseExpenseCurrency&&<dialog className="ww-panel ww-spending-currency-reminder" ref={currencyDialog} aria-label="Travel-day currency reminder" onClose={dismissCurrencyReminder}>
   <h3>More than one currency on {day}</h3>

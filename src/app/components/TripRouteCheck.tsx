@@ -260,6 +260,8 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
     </details>}
     {loadingCoverage&&!canEstimate&&<p role="status">Checking route coverage…</p>}
     {!canEstimate&&!loadingCoverage&&<div className="ww-route-external"><p>WanderWhiz can’t verify the full route here. Check directions outside WanderWhiz.</p>
+     {coverage?.regions.length===0&&<p>Real route services aren’t connected to this build.</p>}
+     {coverage===null&&<p>Route coverage could not be checked. Reopen the route planner to retry.</p>}
      {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
     </div>}
     {!canEstimate&&!loadingCoverage&&<details className="ww-route-options">

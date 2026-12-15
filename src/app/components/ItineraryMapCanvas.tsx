@@ -1,5 +1,6 @@
-import {lazy,Suspense,useCallback,useEffect,useMemo,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import L from 'leaflet';
+import {FiMaximize2,FiMinimize2} from 'react-icons/fi';
 import type {LatLngTuple} from 'leaflet';
 import {MapContainer,Marker,Polyline,TileLayer,Tooltip,useMap} from 'react-leaflet';
 import type {RouteLayer} from './TripRouteCheck';
@@ -10,7 +11,7 @@ const TripRouteCheck=lazy(()=>import('./TripRouteCheck'));
 export type Stop = {id: string; index: number; point: [number,number]; title: string; time?:string;locked?:boolean};
 export type View = 'list' | 'map';
 
-function DayViewport({ stops, selectedPoint, view, center }: {stops: Stop[]; selectedPoint?: LatLngTuple; view: View; center: LatLngTuple}) {
+function DayViewport({ stops, selectedPoint, view, center, routePoints }: {stops: Stop[]; selectedPoint?: LatLngTuple; view: View; center: LatLngTuple; routePoints:LatLngTuple[]}) {
   const map = useMap();
   useEffect(() => {
     const container = map.getContainer();
@@ -22,9 +23,9 @@ function DayViewport({ stops, selectedPoint, view, center }: {stops: Stop[]; sel
   useEffect(() => {
     map.invalidateSize({ pan: false });
     if (!stops.length) map.setView(center, 12, { animate: false });
-    else if (stops.length === 1) map.setView(stops[0].point, 15, { animate: false });
-    else map.fitBounds(stops.map(stop => stop.point), { padding: [58, 58], maxZoom: 16, animate: false });
-  }, [map, stops, view, center]);
+    else if (stops.length === 1 && !routePoints.length) map.setView(stops[0].point, 15, { animate: false });
+    else map.fitBounds([...stops.map(stop => stop.point),...routePoints], { padding: [38, 38], maxZoom: 16, animate: false });
+  }, [map, stops, view, center, routePoints]);
   useEffect(() => {
     if (selectedPoint && map.getSize().x && !map.getBounds().pad(-.12).contains(selectedPoint)) {
       map.panTo(selectedPoint, { animate: false });
@@ -89,20 +90,23 @@ const routeStroke=(mode:string)=>routeStyles[routeKind(mode)].color;
 
 export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, totalStops, onApplyOrder }: {totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
   const [tileError, setTileError] = useState(false);
+  const [expandedMap,setExpandedMap]=useState(false);
+  const fullDialog=useRef<HTMLDialogElement>(null);
+  const expandButton=useRef<HTMLButtonElement>(null);
   const [route,setRoute]=useState<{key:string;layers:RouteLayer[]}|null>(null);
   const key=JSON.stringify([routeDate,cityName]);
   const topology=JSON.stringify([key,totalStops,stops.map(({id,index,point})=>[id,index,point])]);
   const onPaths=useCallback((layers:RouteLayer[])=>setRoute(layers.length?{key:topology,layers}:null),[topology]);
-  const validLegs=new Set(stops.flatMap((to,i)=>i>0&&stops[i-1].index+1===to.index?[routeLegKey(stops[i-1],to)]:[]));
-  const paths=route?.key===topology?route.layers.flatMap(layer=>validLegs.has(layer.leg)?layer.paths:[]):[];
+  const paths=useMemo(()=>{
+   const validLegs=new Set(stops.flatMap((to,i)=>i>0&&stops[i-1].index+1===to.index?[routeLegKey(stops[i-1],to)]:[]));
+   return route?.key===topology?route.layers.flatMap(layer=>validLegs.has(layer.leg)?layer.paths:[]):[];
+  },[route,stops,topology]);
+  const routePoints=useMemo(()=>paths.flatMap(path=>path.points),[paths]);
   const visibleKinds=[...new Set(paths.map(leg=>routeKind(leg.mode)))];
   const canCheck=Boolean(routeDate)&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);
-  return <div className={'ww-route-map-layout'+(canCheck?' ww-route-map-layout-controls':'')}>
-    {canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/></Suspense>}
-    <div className="ww-route-map-canvas">
-    {tileError && <p className="ww-small" role="status">The basemap could not load. Your stops are still listed.</p>}
+  const mapSurface=()=>(
     <MapContainer className="ww-itinerary-map" center={center} zoom={stops.length?14:12} scrollWheelZoom={false}>
-      <DayViewport center={center} stops={stops} selectedPoint={stops.find(stop => stop.id === selected)?.point} view={view} />
+      <DayViewport center={center} stops={stops} selectedPoint={stops.find(stop => stop.id === selected)?.point} view={view} routePoints={routePoints}/>
       <TileLayer url={process.env.REACT_APP_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'}
         attribution={process.env.REACT_APP_MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}
         eventHandlers={{ tileerror: () => setTileError(true), tileload: () => setTileError(false) }} maxZoom={19} />
@@ -110,11 +114,28 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
       {paths.map((leg,i)=><Polyline key={'route-'+i} positions={leg.points} className={'ww-route-line-'+routeKind(leg.mode)} pathOptions={{color:routeStroke(leg.mode),opacity:1,weight:6,interactive:false}}/>)}
       <StopMarkers stops={stops} selected={selected} onSelect={onSelect}/>
     </MapContainer>
+  );
+  return <div className="ww-route-map-layout">
+    <div className="ww-route-map-canvas">
+     <div className="ww-myplan-map-surface">
+      {!expandedMap&&mapSurface()}
+      <button type="button" className="ww-secondary ww-map-expand" ref={expandButton} aria-haspopup="dialog" onClick={()=>{
+       fullDialog.current?.showModal();setExpandedMap(true);
+      }}><FiMaximize2 aria-hidden="true"/> Full screen</button>
+     </div>
+     {tileError&&<p className="ww-small" role="status">The basemap could not load. Your stops are still listed.</p>}
+     <dialog ref={fullDialog} className="ww-myplan-full-map" aria-label="Full-screen itinerary map" onClose={()=>{
+      setExpandedMap(false);window.requestAnimationFrame(()=>expandButton.current?.focus());
+     }}>
+      <div className="ww-full-map-bar"><h3>Map</h3><button type="button" className="ww-secondary" autoFocus onClick={()=>fullDialog.current?.close()}><FiMinimize2 aria-hidden="true"/> Close full screen</button></div>
+      {expandedMap&&mapSurface()}
+     </dialog>
     {visibleKinds.length>0&&<div className="ww-map-route-legend" role="group" aria-label="Route legend">
      {visibleKinds.map(kind=><span key={kind}><i aria-hidden="true" style={{background:routeStyles[kind].color}}/>{routeStyles[kind].label}</span>)}
      <p>Only sections with a known route shape are drawn.</p>
     </div>}
     {!paths.length && stops.length>1 && <p className="ww-map-route-note"><strong>No route drawn.</strong> Numbered pins show your stop order.</p>}
     </div>
+    {canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/></Suspense>}
   </div>;
 }
