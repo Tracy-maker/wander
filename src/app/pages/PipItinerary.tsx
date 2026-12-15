@@ -15,7 +15,7 @@ import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTri
 import {useTrip} from '../components/TripContext';
 import {tripDiscoveryLink} from '../../utils/discoveryTrip';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
-import ItineraryCalendar from '../components/ItineraryCalendar';
+import ItineraryCalendar,{ItineraryStayTransport} from '../components/ItineraryCalendar';
 import ItineraryDayMap from '../components/ItineraryDayMap';
 import {MoveStopsForm,StopForm} from '../components/ItineraryControls';
 import {destinationCountry,destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity,tripCityLabel} from '../../utils/itineraryDestination';
@@ -105,6 +105,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const [newPipOpen,setNewPipOpen]=useState(false);
  const newPipDialog=useRef<HTMLDialogElement>(null);
  const [unfavorite,setUnfavorite]=useState(false);
+ const [dayView,setDayView]=useState<{dayId:string;view:'list'|'map'}|null>(null);
  const actionHead=useRef<HTMLHeadingElement>(null),favoriteFocus=useRef<HTMLLIElement>(null);
  const editorTrigger=useRef<HTMLElement|null>(null);
  const handoffFavorite=typeof location.state?.favoriteId==='string'?location.state.favoriteId:'';
@@ -146,6 +147,9 @@ function ItineraryWorkspace({id}: {id: string}){
  const destinationBeforeEdit=plan.destination;
  const dayIndex=Math.max(0,plan.days.findIndex(d=>d.id===selectedDay));
  const active=plan.days[dayIndex],dates=plan.days.map((_,index)=>tripDate(plan.startDate,index)),date=dates[dayIndex];
+ const itineraryView=dayView?.dayId===active.id?dayView.view:
+  location.state?.openDiscoveryMapDate===date?'map':'list';
+ function showDayView(view:'list'|'map'){setDayView({dayId:active.id,view});}
  const isArrivalDay=plan.arrival?.date===date;
  const budgetLink='/trip?plan='+encodeURIComponent(id)+'&spendingDate='+encodeURIComponent(date)+'#trip-budget';
  const showBudget=!preview&&plan.budget>0;
@@ -386,14 +390,18 @@ function ItineraryWorkspace({id}: {id: string}){
      <button type="button" className="ww-trip-primary" onClick={event=>showEditor({kind:'add'},event.currentTarget)}><FiPlus aria-hidden="true"/> Add stop</button>
     </div>}
    </header>
-   <div className="ww-trip-day-nav" aria-label="Choose itinerary day">
+   <div className="ww-trip-day-nav ww-trip-day-nav-mapped" aria-label="Choose itinerary day">
     <button type="button" className="ww-secondary" aria-label="Previous day" disabled={dayIndex===0} onClick={()=>selectDay(dayIndex-1)}><FiChevronLeft aria-hidden="true"/> <span>Previous</span></button>
     <select aria-label="Itinerary day" value={active.id} onChange={event=>openDay(event.target.value)}>
      {plan.days.map((d,index)=><option key={d.id} value={d.id}>Day {index+1} of {plan.days.length} · {dates[index]}</option>)}
     </select>
+    <ItineraryCalendar dates={dates} active={dayIndex} onSelect={selectDay} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}/>
     <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
+    <div className="ww-itinerary-view-toggle" role="group" aria-label="Day view">
+     <button type="button" aria-pressed={itineraryView==='list'} onClick={()=>showDayView('list')}>List</button>
+     <button type="button" aria-pressed={itineraryView==='map'} onClick={()=>showDayView('map')}>Map</button>
+    </div>
    </div>
-
 
    {!preview&&mapCity?.zone&&lifecycle.life?.stage==='traveling'&&<TripAdjustment
     key={active.id+':'+date+':'+location.key} plan={plan} day={active} date={date} life={lifecycle.life}
@@ -453,7 +461,7 @@ function ItineraryWorkspace({id}: {id: string}){
     </div>
    </div>}
    <div className="ww-trip-manual-focus" role="group" aria-label="Edit or reorder day stops">
-   <ItineraryDayMap routeDate={date} key={active.id} initialView={location.state?.openDiscoveryMapDate===date?'map':'list'} items={active.items} city={mapCity} destinationName={plan.destination}
+   <ItineraryDayMap routeDate={date} key={active.id} view={itineraryView} onViewChange={showDayView} items={active.items} city={mapCity} destinationName={plan.destination}
     lockedStopIds={new Set(lifecycle.life?.visits.map(v=>v.id))}
     onApplyOrder={archived||preview||lifecycle.life?.stage==='traveling'?undefined:(ids)=>{
      const snapshot=JSON.stringify(active.items);
@@ -500,8 +508,6 @@ function ItineraryWorkspace({id}: {id: string}){
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
    {!preview&&!archived&&isArrivalDay&&<p className="ww-small">{plan.arrival?.planThatDay?'Use Draft with Pip for arrival day so suggested stops have times after you arrive.':'Arrival day is left open.'}</p>}
    <div className="ww-trip-day-secondary">
-   <div className="ww-trip-calendar-controls"><ItineraryCalendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
-   onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}/></div>
 
      {mapCity&&!preview&&<div className="ww-trip-associated-guides">
       <TripWeatherDialog key={active.id+':'+date+':'+mapCity.lat+':'+mapCity.lng}
@@ -597,6 +603,7 @@ function ItineraryWorkspace({id}: {id: string}){
   <details className="ww-itinerary-plan-detail">
 
    <summary>Plan settings</summary>
+   <ItineraryStayTransport accommodation={plan.accommodation} transport={plan.transport} preview={preview} onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}/>
    <div className="ww-trip-settings-fields"><label>Plan name <input value={plan.name} maxLength={100} readOnly={archived} onChange={event=>update({name:event.target.value})}/><small>Display name only.</small></label>
    <label>Start date <input type="date" value={arrivalEdit?.date??plan.startDate} readOnly={archived} onChange={event=>editStartDate(event.target.value)}
     aria-invalid={Boolean(dateError)} aria-describedby={dateError?'trip-start-date-error':undefined}/></label>

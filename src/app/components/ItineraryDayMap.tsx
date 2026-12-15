@@ -13,19 +13,19 @@ import type {Stop,View} from './ItineraryMapCanvas';
 type Side = 'before'|'after';
 const dropSide=(event: DragEvent<HTMLElement>): Side=>{const box=event.currentTarget.getBoundingClientRect();return event.clientY<box.y+box.height/2?'before':'after';};
 
-export default function ItineraryDayMap({items,children,city,destinationName,onReorder,onApplyOrder,lockedStopIds,routeDate,initialView='list'}: {
+export default function ItineraryDayMap({items,children,city,destinationName,onReorder,onApplyOrder,lockedStopIds,routeDate,view,onViewChange}: {
  items: EditableActivity[];
  city?: {name:string;lat:number;lng:number}|null;
  destinationName?: string;
  children: (item: EditableActivity, showOnMap: () => void) => ReactNode;
- initialView?:View;
+ view:View;
+ onViewChange:(view:View)=>void;
  routeDate?:string;
  onApplyOrder?: (ids:string[])=>void;
  lockedStopIds?: ReadonlySet<string>;
  onReorder?: (stopId: string,anchorId: string,side: Side)=>void;
 }){
  const [selected,setSelected]=useState<string|null>(null);
- const [view,setView]=useState<View>(initialView);
  const [showOrder,setShowOrder]=useState(false);
  const dragging=useRef<string|null>(null);
  const [drop,setDrop]=useState<{id:string;side:Side}|null>(null);
@@ -86,10 +86,6 @@ export default function ItineraryDayMap({items,children,city,destinationName,onR
   }
  }
  return <>
-  <div className="ww-itinerary-view-toggle" aria-label="Day view">
-   <button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>List</button>
-   <button type="button" aria-pressed={view==='map'} onClick={()=>setView('map')}>Map</button>
-  </div>
   <div className={'ww-itinerary-workspace ww-itinerary-show-'+view}>
    <section className="ww-itinerary-list-pane" aria-label="Schedule">
     <div className="ww-itinerary-pane-title"><h3>Schedule</h3><span>{items.length} {items.length===1?'stop':'stops'}</span>
@@ -110,7 +106,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,onR
         <span aria-hidden="true">⠿</span>
        </button>}
       </div>
-      {children(item,()=>{selectStop(item.id);setView('map');})}
+      {children(item,()=>{selectStop(item.id);onViewChange('map');})}
       {showOrder&&canReorder&&<div className="ww-itinerary-order-controls" role="group" aria-label={'Reorder '+item.title}>
        <button type="button" className="ww-secondary" aria-label={'Move '+item.title+' up'} aria-disabled={index===0} onClick={event=>step(index,-1,event.currentTarget)}><FiArrowUp aria-hidden="true"/> Move up</button>
        <button type="button" className="ww-secondary" aria-label={'Move '+item.title+' down'} aria-disabled={index===items.length-1} onClick={event=>step(index,1,event.currentTarget)}><FiArrowDown aria-hidden="true"/> Move down</button>

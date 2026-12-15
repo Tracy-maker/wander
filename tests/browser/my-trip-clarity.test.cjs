@@ -37,15 +37,27 @@ for(const width of [320,390,1280]){
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const calendar=page.getByRole('region',{name:'Trip calendar'});
   assert.equal(await calendar.isVisible(),false);
-  await details.getByText('Choose from calendar',{exact:true}).click();
+  const dateNav=details.locator('.ww-trip-day-nav');
+  await dateNav.getByText('Choose from calendar',{exact:true}).click();
   await calendar.getByRole('button',{name:/16.*Day 2/}).click();
   await page.getByRole('heading',{name:'Day 2 · 2027-04-16',exact:true}).waitFor();
   assert.equal(await calendar.isVisible(),false,'choosing a day must not require View Day');
   await page.getByRole('heading',{name:'State Library',exact:true}).waitFor();
   if(width<700){
-   await page.getByRole('button',{name:'Map',exact:true}).click();
-   await page.getByRole('button',{name:'Show a route',exact:true}).waitFor();
+   const mapButton=dateNav.getByRole('button',{name:'Map',exact:true});
+   assert.ok((await mapButton.boundingBox()).height>=43.9);
+   await mapButton.click();
+   const pane=page.getByRole('region',{name:"Map of this day's confirmed stops"});
+   const canvas=pane.locator('.leaflet-container');
+   await canvas.waitFor();
+   assert.ok((await canvas.boundingBox()).height>=240,'map usable without opening route planner');
+   await pane.getByText('No route drawn.',{exact:true}).waitFor();
+   await pane.getByRole('button',{name:'Show a route',exact:true}).waitFor();
    await page.getByRole('button',{name:'List',exact:true}).click();
+  }else{
+   const map=await page.getByRole('region',{name:"Map of this day's confirmed stops"}).boundingBox();
+   const schedule=await page.getByRole('region',{name:'Schedule',exact:true}).boundingBox();
+   assert.ok(map.width>schedule.width && Math.abs(map.y-schedule.y)<2);
   }
   await add.click();
   assert.equal(await page.getByLabel('Time (optional)',{exact:true}).isVisible(),false);
