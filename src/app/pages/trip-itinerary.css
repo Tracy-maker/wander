@@ -311,3 +311,25 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 @media(max-width:360px){
  .ww-trip-detail-page .ww-trip-utility-actions{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Keep date and view controls together without adding a third row on phones. */
+.ww-trip-detail-page .ww-trip-day-nav-mapped{position:relative;grid-template-columns:auto minmax(0,1fr) auto auto}
+.ww-trip-detail-page .ww-trip-day-nav-mapped .ww-trip-date-picker{align-self:stretch}
+.ww-trip-detail-page .ww-trip-day-nav-mapped .ww-trip-date-picker>summary{width:100%;justify-content:center;background:#fff}
+.ww-trip-detail-page .ww-trip-day-nav-mapped .ww-trip-calendar-panel{position:absolute;inset-inline:0;top:100%;z-index:20;width:min(100%,530px);box-shadow:0 10px 30px #173a272e}
+.ww-trip-detail-page .ww-itinerary-plan-detail .ww-trip-notes-indicator{margin-block:8px 12px}
+@media(min-width:701px){
+ .ww-trip-detail-page .ww-itinerary-workspace{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+ .ww-trip-detail-page :is(.ww-itinerary-list-pane,.ww-itinerary-map-pane){height:clamp(405px,64vh,620px)}
+}
+@media(max-width:700px){
+ .ww-trip-detail-page .ww-trip-day-nav-mapped{grid-template-columns:44px minmax(0,1fr) auto 44px;gap:5px}
+ .ww-trip-detail-page .ww-trip-day-nav-mapped select{grid-column:1/3;grid-row:1;min-width:0;text-overflow:ellipsis;font-size:.875rem}
+ .ww-trip-detail-page .ww-trip-day-nav-mapped .ww-itinerary-view-toggle{grid-column:3/-1;grid-row:1;gap:3px}
+ .ww-trip-detail-page .ww-trip-day-nav-mapped button[aria-label="Previous day"]{grid-column:1;grid-row:2}
+ .ww-trip-detail-page .ww-trip-day-nav-mapped button[aria-label="Next day"]{grid-column:4;grid-row:2}
+ .ww-trip-detail-page .ww-trip-day-nav-mapped .ww-trip-date-picker{grid-column:2/4;grid-row:2}
+ .ww-trip-detail-page .ww-trip-day-nav-mapped>button span{display:none}
+ .ww-trip-detail-page .ww-trip-day-nav-mapped button{min-width:44px;padding-inline:6px}
+ .ww-trip-detail-page .ww-itinerary-map-pane{height:clamp(365px,58dvh,550px)}
+}

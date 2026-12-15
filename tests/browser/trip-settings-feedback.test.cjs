@@ -31,7 +31,8 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
   await moneyLink.getByText('JPY 200,000',{exact:true}).waitFor();
   const summary=p.getByRole('dialog',{name:'Stay & transport',exact:true});
   const trigger=p.getByRole('button',{name:'Stay & transport',exact:true});
-  await p.getByRole('button',{name:'Add stay & transport',exact:true}).click();
+  await settings.click();
+  await trigger.click();
   await near.fill('Near Namba Station');
   await transport.fill('Flight and train');
   await notes.getByRole('button',{name:'Save stay & transport',exact:true}).click();
@@ -45,7 +46,7 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await summary.getByRole('button',{name:'Edit stay & transport',exact:true}).click();
   await near.waitFor();
-  await p.reload();await trigger.click();await summary.getByRole('button',{name:'Edit stay & transport',exact:true}).click();
+  await p.reload();await settings.click();await trigger.click();await summary.getByRole('button',{name:'Edit stay & transport',exact:true}).click();
   assert.equal(await near.inputValue(),'Near Namba Station');
   assert.equal(await transport.inputValue(),'Flight and train');
   await p.evaluate(key=>{
@@ -59,7 +60,6 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
   await trigger.click();
   await summary.getByText('Near Namba Station',{exact:true}).waitFor();
   await summary.getByRole('button',{name:'Close',exact:true}).click();
-  await settings.click();
   const settingsBounds=await p.evaluate(()=>{
    const field=document.querySelector('.ww-itinerary-plan-detail input[type="date"]').getBoundingClientRect();
    const card=document.querySelector('.ww-trip-plan-sidebar').getBoundingClientRect();

@@ -109,7 +109,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
 
  const list=await p.getByRole('region',{name:'Schedule'}).boundingBox();
  const map=await p.getByRole('region',{name:"Map of this day's confirmed stops"}).boundingBox();
- assert.ok(Math.abs(list.height-map.height)<2&&Math.abs(list.width-map.width)<2&&Math.abs(list.y-map.y)<2);
+ assert.ok(Math.abs(list.height-map.height)<2&&map.width>list.width&&Math.abs(list.y-map.y)<2);
  assert.ok(await p.getByRole('list',{name:'Stops for this day'}).evaluate(el=>el.scrollHeight>el.clientHeight));
 
  await p.getByText('Plan settings',{exact:true}).click();
@@ -306,10 +306,12 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await heading(p,'Day 2 · 2027-06-21').waitFor();
  assert.equal(await p.getByRole('link',{name:'Log spending for this day',exact:true}).count(),0);
  assert.equal(await p.getByText('Not estimated yet',{exact:true}).count(),0);
- await button(p,'Add stay & transport').click();
+ await p.getByText('Plan settings',{exact:true}).click();
+ await button(p,'Stay & transport').click();
  await p.getByLabel('Transport (optional)',{exact:true}).fill('Flight to Tokyo, then metro');
  await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
  await p.reload();
+ await p.getByText('Plan settings',{exact:true}).click();
  await button(p,'Stay & transport').click();await button(p,'Edit stay & transport').click();
  assert.equal(await p.getByLabel('Transport (optional)',{exact:true}).inputValue(),'Flight to Tokyo, then metro');
  await p.getByLabel('Transport (optional)',{exact:true}).fill('');
