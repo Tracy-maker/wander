@@ -231,7 +231,7 @@ export default function Currency() {
         </button>
         <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => setPair(previous => ({ ...previous, to: code }))} />
       </div>
-      {locationState !== 'idle' && locationState !== 'local' && <LocationRecovery
+      {locationState !== 'idle' && locationState !== 'local' && <LocationRecovery compact
         blocked={locationState === 'blocked'} locating={locationState === 'device' || locationState === 'country'}
         failureTitle={locationState === 'device-unavailable' ? 'Couldn’t get your device location'
           : locationState === 'country-unavailable' ? 'Couldn’t find your local currency' : undefined}
@@ -249,7 +249,7 @@ export default function Currency() {
           : 'Enter zero or a positive number without commas.'}
       </p>}
 
-      {failed?<ServiceNotice kind="unavailable" title="Exchange rates are temporarily unavailable."
+      {failed?<ServiceNotice kind="unavailable" compact title="Exchange rates are temporarily unavailable."
         message="Your amount and currencies are still selected." onRetry={()=>{
           setState({snapshot:null,failed:false});setAttempt(value=>value+1);
         }}/>:!invalidAmount && <div className="ww-currency-quote">
