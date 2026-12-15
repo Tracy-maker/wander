@@ -93,11 +93,13 @@ function MapPanel({ stops, selected, onSelect, view, center, routeDate, cityName
   const onPath=useCallback((index:number|null,paths:RoutePath[])=>setRoute({key,index,paths}),[key]);
   const paths=route?.key===key?route.paths:[];
   const routePilot=/(\bTokyo\b|東京|\bMelbourne\b)/i.test(cityName);
+  const canCheck=routePilot&&routeDate&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);
   const segments = stops.slice(1).flatMap((stop, n) => stops[n].index + 1 === stop.index && !(paths.length&&route?.index===stops[n].index)
     ? [[stops[n].point, stop.point]] : []);
-  return <>
+  return <div className={'ww-route-map-layout'+(canCheck?' ww-route-map-layout-controls':'')}>
+    {canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} onPath={onPath}/></Suspense>}
+    <div className="ww-route-map-canvas">
     {tileError && <p className="ww-small" role="status">The basemap could not load. Your stops are still listed.</p>}
-    {routePilot&&routeDate&&stops.length>1&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} onPath={onPath}/></Suspense>}
     <MapContainer className="ww-itinerary-map" center={center} zoom={stops.length?14:12} scrollWheelZoom={false}>
       <DayViewport center={center} stops={stops} selectedPoint={stops.find(stop => stop.id === selected)?.point} view={view} />
       <TileLayer url={process.env.REACT_APP_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'}
@@ -109,7 +111,8 @@ function MapPanel({ stops, selected, onSelect, view, center, routeDate, cityName
     </MapContainer>
     {!!paths.length&&<p className="ww-small">Solid lines show the sections with a known route shape.</p>}
     {segments.length > 0 && <p className="ww-small">Dotted lines show stop order, not walking routes.</p>}
-  </>;
+    </div>
+  </div>;
 }
 
 export default function ItineraryDayMap({items,children,city,onReorder,routeDate,initialView='list'}: {

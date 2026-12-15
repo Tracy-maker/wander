@@ -15,7 +15,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   await page.route('**/api/route-estimate',r=>{
    const sent=r.request().postDataJSON();seen.push(sent.mode);
    return r.fulfill({json:sent.mode==='transit'?{status:'no_verified_route',routes:[]}:{status:'ok',routes:[{totalSeconds:900,arriveAt:'2026-12-16T09:15:00+09:00',
-    legs:[{mode:'WALK',from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'_p~iF~ps|U_ulLnnqC_mqNvxq`@'},start:{scheduledTime:'2026-12-16T09:00:00+09:00'},end:{scheduledTime:'2026-12-16T09:15:00+09:00'}}]}]}});
+    legs:[{mode:'WALK',from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYjo@fDrXkM~c@}L'},start:{scheduledTime:'2026-12-16T09:00:00+09:00'},end:{scheduledTime:'2026-12-16T09:15:00+09:00'}}]}]}});
   });
   // New context; use known pins near the reported west Tokyo corridor, not user data.
   await page.addInitScript(()=>{
@@ -54,6 +54,20 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const times=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(s=>s.time));
   assert.deepEqual(times,['09:00','09:10']);
+  const mobile=viewport.width<700;
+  const canvas=await page.locator('.ww-route-map-canvas').boundingBox();
+  const panel=await page.getByRole('region',{name:'Travel estimate',exact:true}).boundingBox();
+  assert.ok(canvas&&panel&&canvas.height>=280);
+  if(mobile)assert.ok(canvas.y>=panel.y+panel.height-2);
+  else assert.ok(canvas.x>=panel.x+panel.width-2);
+  const modeBoxes=await Promise.all((await group.getByRole('button').all()).map(button=>button.boundingBox()));
+  assert.ok(modeBoxes.every(box=>Math.abs(box.y-modeBoxes[0].y)<=1));
+  if(process.env.ROUTE_UI_EVIDENCE_DIR){
+   await page.locator('.ww-route-map-layout').screenshot({path:process.env.ROUTE_UI_EVIDENCE_DIR+'/route-layout-'+viewport.width+'.png'});
+  }
+  await page.getByRole('button',{name:'Close route planner',exact:true}).click();
+  assert.equal(await page.getByRole('group',{name:'Travel mode',exact:true}).count(),0);
+  if(!mobile)await page.getByRole('list',{name:'Stops for this day'}).waitFor();
   await page.close();
  }
 });

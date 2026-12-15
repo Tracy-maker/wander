@@ -70,6 +70,9 @@ export default function TripRouteCheck({stops,date,city,onPath}:{stops:Stop[];da
  const outside=routeLink(pair.from,pair.to,mode);
  const start=nextStart(pair.to.time),arrival=estimate?minutes(estimate.arriveAt):null;
  const conflict=!!estimate&&start!==null&&arrival!==null&&(estimate.arriveAt.slice(0,10)>date||arrival>start);
+ const utcDate=new Date(date+'T00:00:00Z');
+ const dateLabel=Number.isFinite(+utcDate)?new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(utcDate):'Trip day';
+ const arrivalLabel=estimate?.arriveAt.match(/T(\d{2}:\d{2})/)?.[1];
 
  async function check(from:Stop,to:Stop){
   reset();
@@ -105,30 +108,43 @@ export default function TripRouteCheck({stops,date,city,onPath}:{stops:Stop[];da
  }
 
  return <section className="ww-trip-route-check" aria-label="Travel estimate">
-  <button type="button" ref={trigger} className="ww-secondary" aria-expanded={expanded} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>Check travel between stops</button>
+  <button type="button" ref={trigger} className="ww-secondary" aria-expanded={expanded} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>{expanded?'Close route planner':'Check travel between stops'}</button>
   {expanded&&<>
+   <header className="ww-route-side-heading">
+    <h4>Travel between stops</h4>
+    <p>{dateLabel} · {city} local time</p>
+   </header>
    <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();void check(pair.from,pair.to);}}>
-    <label>Stops <select aria-label="Route stops" value={pick} onChange={e=>{reset();setPick(Number(e.target.value));}}>
-     {candidates.map(({from,to},i)=><option key={from.index} value={i}>{from.index+1} → {to.index+1}</option>)}
-    </select></label>
+    <label className="ww-route-leg-field">From → to
+     <select aria-label="Route stops" value={pick} onChange={e=>{reset();setPick(Number(e.target.value));}}>
+      {candidates.map(({from,to},i)=><option key={from.index} value={i}>{from.index+1}. {from.title} → {to.index+1}. {to.title}</option>)}
+     </select>
+    </label>
+    <p className="ww-route-leg-mobile">{pair.from.title} → {pair.to.title}</p>
     <div className="ww-route-modes" role="group" aria-label="Travel mode">
      {([['walk','Walk'],['transit','Public transport'],['car','Drive']] as const).map(([value,label])=><button key={value} type="button" className="ww-secondary" aria-pressed={mode===value} onClick={()=>{if(value!==mode){reset();setMode(value);}}}>{label}</button>)}
     </div>
-    <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
-    <button type="submit" ref={details} className="ww-secondary" disabled={loading}>Check route</button>
+    <div className="ww-route-submit-row">
+     <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
+     <button type="submit" ref={details} className="ww-route-primary" disabled={loading}>Check route</button>
+    </div>
    </form>
-   <p className="ww-route-caption">Destination local time · estimates are for planning only.</p>
+   {!checked&&!loading&&<p className="ww-route-caption">Planning estimates only. Routes and conditions can change.</p>}
    <div aria-live="polite">
     {loading&&<p className="ww-route-caption">Checking route… This can take a moment.</p>}
     {checked&&estimate&&<div className="ww-route-estimate-card">
-     <p><strong>About {Math.max(1,Math.round(estimate.totalSeconds/60))} min</strong>{mode==='transit'?' · published timetable, not live':mode==='car'?' · excludes live traffic and taxi pickup':''}</p>
+     <div className="ww-route-result-top">
+      <strong>About {Math.max(1,Math.round(estimate.totalSeconds/60))} min</strong>
+      {arrivalLabel&&<span>Arrive around {arrivalLabel}</span>}
+     </div>
+     <p className="ww-route-caption">{mode==='transit'?'Timetable estimate · not live':mode==='car'?'Road estimate · no live traffic or taxi pickup':'Walking estimate · not live navigation'}</p>
      {conflict&&<p className="ww-route-conflict"><strong>This estimate arrives after the next planned stop.</strong></p>}
      {missingShape&&<p>Some sections aren’t drawn because their exact path couldn’t be verified.</p>}
      {mode==='transit'&&<p className="ww-small">Timetable: {/\bMelbourne\b/i.test(city)?<a href={officialVictoria} target="_blank" rel="noopener noreferrer">Transport Victoria</a>:<><a href={officialJapan} target="_blank" rel="noopener noreferrer">Bureau of Transportation, Tokyo Metropolitan Government</a> / <a href="https://www.odpt.org/en/" target="_blank" rel="noopener noreferrer">Association for Open Data of Public Transportation</a></>}. Other operators may be missing.</p>}
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>
     </div>}
-    {checked&&!estimate&&<p>No verified route or travel time for this check.</p>}
-    {checked&&<button type="button" className="ww-secondary" onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</button>}
+    {checked&&!estimate&&<p className="ww-route-no-result">No verified route for this check.</p>}
+    {checked&&<button type="button" className="ww-secondary ww-route-verify" onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</button>}
    </div>
   </>}
   <dialog ref={dialog} className="ww-route-dialog" aria-labelledby="ww-route-dialog-heading" onClose={()=>{setWarning(null);(details.current??trigger.current)?.focus();}}>

@@ -32,3 +32,38 @@
    The Pip launcher and any chat the traveler opened stay available. */
 html:has(.ww-trip-route-check .ww-route-fields) .pip-greeting{display:none}
 @media(max-width:430px){.ww-route-modes{grid-template-columns:.9fr 1.7fr .9fr}}
+.ww-trip-route-check{box-sizing:border-box;min-width:0;padding:10px 12px}
+.ww-trip-route-check:has(.ww-route-fields){padding:14px;background:#fbfcf9}
+.ww-route-side-heading{margin:12px 0 9px}
+.ww-route-side-heading h4{margin:0;font-size:1rem;font-weight:700;color:#214b44}
+.ww-route-side-heading p{margin:3px 0 0;font-size:.78rem;color:#49665e}
+.ww-trip-route-check .ww-route-fields{display:grid;gap:10px}
+.ww-route-fields .ww-route-leg-field select{width:100%;text-overflow:ellipsis;white-space:nowrap}
+.ww-route-fields .ww-route-leg-field{min-width:0}
+.ww-route-modes{order:0}
+.ww-route-submit-row{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:end;gap:8px}
+.ww-route-submit-row label input{width:100%;box-sizing:border-box}
+.ww-route-primary{box-sizing:border-box;min-width:0;min-height:39px;border:1px solid #205851;border-radius:8px;padding:7px 8px;background:#216360;color:white;font-size:.84rem;font-weight:700;cursor:pointer}
+.ww-route-primary:disabled{opacity:.65;cursor:default}
+.ww-route-primary:focus-visible{outline:2px solid #246e67;outline-offset:2px}
+.ww-route-result-top{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:0}
+.ww-route-result-top strong{font-size:1.24rem;line-height:1.28;color:#194a40}
+.ww-route-result-top span{font-size:.8rem;color:#375a51}
+.ww-route-no-result{padding:9px 10px;border-left:3px solid #baa26e;background:#f8f5eb;color:#60472b}
+.ww-route-verify{margin-top:3px}
+.ww-route-map-pane:has(.ww-route-fields) .ww-route-map-canvas{min-height:292px}
+@media(min-width:760px){
+ /* Expanded route planning is an explicit view: the itinerary comes back on Close. */
+ .ww-itinerary-workspace:has(.ww-route-fields)>.ww-itinerary-list-pane{display:none}
+ .ww-itinerary-workspace:has(.ww-route-fields)>.ww-route-map-pane{grid-column:1/-1}
+ .ww-route-map-layout-controls:has(.ww-route-fields){display:grid;grid-template-columns:minmax(258px,.78fr) minmax(0,1.65fr);align-items:stretch}
+ .ww-route-map-layout-controls:has(.ww-route-fields)>.ww-trip-route-check{border-bottom:0;border-right:1px solid var(--ww-line);padding:16px}
+ .ww-route-map-layout-controls:has(.ww-route-fields)>.ww-route-map-canvas{min-height:410px}
+}
+.ww-route-leg-mobile{display:none}
+.ww-route-map-layout{scroll-margin-top:90px}
+@media(max-width:430px){
+ .ww-trip-route-check .ww-route-leg-mobile{display:block;margin:-5px 0 0;color:#49665e;font-size:.78rem;overflow-wrap:anywhere}
+ .ww-route-submit-row{grid-template-columns:minmax(110px,1fr) minmax(0,1.05fr)}
+ .ww-route-submit-row input{font-size:.8rem;padding-inline:5px}
+}
