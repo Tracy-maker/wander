@@ -7,6 +7,7 @@ import {resolve,sep,extname} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {build} from 'vite';
 import {createRequire} from 'node:module';
+console.log('firebase-e2e-stage: entry');
 const {chromium}=createRequire(import.meta.url)('playwright');
 const project='demo-wander-cross-device';
 const authHost=process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -32,9 +33,11 @@ async function auth(action,data){
  assert.equal(r.status,200,'Local Auth emulator rejected '+action);
  return r.json();
 }
+console.log('firebase-e2e-stage: loopback-guard');
 const out=await mkdtemp(resolve(tmpdir(),'wander-device-copy-'));
 let server,browser;
 try{
+ console.log('firebase-e2e-stage: build');
  await build({build:{outDir:out,emptyOutDir:true},plugins:[{
   name:'local-firebase-test-only',enforce:'pre',
   transform(code,id){
@@ -57,6 +60,7 @@ try{
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const origin='http://127.0.0.1:'+server.address().port;
+ console.log('firebase-e2e-stage: chromium');
  browser=await chromium.launch(process.env.WANDER_TEST_CHROMIUM?{executablePath:process.env.WANDER_TEST_CHROMIUM}:{});
  async function profile(viewport,trips,create=false){
   const ctx=await browser.newContext({viewport});
@@ -83,6 +87,7 @@ try{
   await page.getByRole('heading',{name:'Move trips with a backup',exact:true}).waitFor();
   return page;
  }
+ console.log('firebase-e2e-stage: signup');
  const desktop=await profile({width:1280,height:900},[trip('desktop','Legacy Osaka'),trip('shared','Desktop version')],true);
  const read=p=>p.evaluate(key=>localStorage.getItem(key),key);
  // In the two-level My Trip layout, account and journey lists deliberately
@@ -98,6 +103,7 @@ try{
   }finally{await journeys.close();}
  };
  const original=await read(desktop);
+ console.log('firebase-e2e-stage: stale-individual');
  const individualCopies=desktop.getByText('Manage individual trip copies',{exact:true});
  await individualCopies.click();
  const localCopies=desktop.getByRole('region',{name:'Trips on this device',exact:true});
@@ -118,6 +124,7 @@ try{
  await desktop.evaluate(({key,original})=>localStorage.setItem(key,original),{key,original});
  await individualCopies.click();
  console.log('Verified stale individual cloud download cannot overwrite a newer same-ID device edit.');
+ console.log('firebase-e2e-stage: desktop-backup');
  const desktopBackup=desktop.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
  const desktopBackUp=desktopBackup.getByRole('button',{name:'Back up this device',exact:true});
  const desktopCopy=desktopBackup.getByRole('button',{name:'Review trip updates',exact:true});
@@ -142,6 +149,7 @@ try{
  assert.equal(await desktopCopy.isEnabled(),true);
  assert.equal(await read(desktop),original);
  // Leave the phone open before the desktop creates its first cloud copy.
+ console.log('firebase-e2e-stage: phone-review');
  const phone=await profile({width:390,height:820},[trip('phone','Phone original'),trip('shared','Phone edit')]);
  const phoneBackup=phone.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
  await phoneBackup.getByText('No cloud backup yet',{exact:true}).waitFor();
@@ -194,6 +202,7 @@ assert.ok(phoneSteps[1].y>phoneSteps[0].y);
  console.log('Verified old-trip copy across two separate browsers: no duplicate, no overwrite, IDs preserved.');
  const localEdited=trip('shared','Desktop version');
  localEdited.days[0].items[0].title='Local gallery visit';
+ console.log('firebase-e2e-stage: conflict-receiving');
  const receiving=await profile({width:390,height:820},[trip('other','Only on this device'),localEdited]);
  await receiving.getByRole('button',{name:'Review trip updates',exact:true}).click();
  await receiving.getByText('1 to add, 1 to update.',{exact:true}).waitFor();
@@ -206,6 +215,7 @@ assert.ok(phoneSteps[1].y>phoneSteps[0].y);
  assert.deepEqual(JSON.parse(await read(receiving)).map(t=>t.name),['Only on this device','Desktop version','Legacy Osaka']);
  assert.equal(JSON.parse(await read(receiving)).find(t=>t.id==='shared').days[0].items[0].title,'Fixture museum');
  assert.equal(await read(desktop),original);
+ console.log('firebase-e2e-stage: workspace');
  const openWorkspace=async page=>{
   const view=page.getByRole('region',{name:'Travel workspace',exact:true});
   await view.getByRole('button',{name:'Open workspace',exact:true}).click();
@@ -281,6 +291,7 @@ assert.ok(phoneSteps[1].y>phoneSteps[0].y);
  assert.equal(await read(phone),beforeStale,'a stale cloud selection must not change this device');
  await staleWorkspace.getByRole('button',{name:'Cancel',exact:true}).click();
  console.log('Verified stale cloud-only confirmation cannot overwrite unsynced browser edits.');
+ console.log('firebase-e2e-stage: erasure');
  await staleWorkspace.getByText('Manage account data',{exact:true}).click();
  await staleWorkspace.getByRole('button',{name:'Delete account and cloud copies',exact:true}).click();
  await staleWorkspace.getByLabel('Type DELETE ACCOUNT',{exact:true}).fill('DELETE ACCOUNT');
