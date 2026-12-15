@@ -173,3 +173,9 @@
 .ww-events .ww-holiday-info h4{margin:0 0 2px;font-size:15px;font-weight:700;color:var(--ww-dark)}
 .ww-events .ww-holiday-kind{display:flex;align-items:center;gap:5px;margin:0 0 3px;color:#75502e;font-size:12px}
 .ww-events .ww-holiday-info a{color:#654222;text-decoration:underline;text-underline-offset:2px}
+.ww-events .ww-nearby-events{display:grid;gap:8px;padding:12px;border:1px solid var(--ww-line);border-radius:12px;min-width:0}
+.ww-events .ww-nearby-events :is(h4,p,ul){margin:0}
+.ww-events .ww-nearby-events button{justify-self:start;min-height:44px}
+.ww-events .ww-nearby-events ul{display:grid;gap:8px;list-style:none;padding:0}
+.ww-events .ww-nearby-events li{display:grid;gap:4px;padding:8px 0;border-top:1px solid var(--ww-line);overflow-wrap:anywhere}
+.ww-events .ww-nearby-events li a{font-weight:650}

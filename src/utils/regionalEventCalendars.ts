@@ -58,7 +58,13 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
   {names:['busan','pusan','부산','부산광역시','釜山'],link:{label:'City of Busan events',url:'https://www.busan.go.kr/eng/bsevents/'}},
  ],
  HK:[{names:['hong kong'],link:{label:'Discover Hong Kong events',url:'https://www.discoverhongkong.com/eng/events.html'}}],
- TW:[{names:['taipei'],link:{label:'Taipei Travel events',url:'https://www.travel.taipei/en/event-calendar/'}}],
+ TW:[
+  {names:['taipei'],link:{label:'Taipei Travel events',url:'https://www.travel.taipei/en/event-calendar/'}},
+  {names:['hanbao','hanbao village','漢寶','漢寶村','汉宝','汉宝村','fangyuan','fangyuan township','芳苑','芳苑鄉','芳苑乡'],
+   link:{label:'Fangyuan Township notices',summary:'Official township notices. Check the venue: some notices cover events elsewhere.',url:'https://www.chcg.gov.tw/TSO/fangyuan/00home/index01.aspx'}},
+  {names:['changhua','changhua city','changhua county','彰化','彰化市','彰化縣','彰化县'],
+   link:{label:'Changhua County tourism calendar',summary:'Official county-wide calendar. Check each listing for its town and venue.',url:'https://tourism.chcg.gov.tw/Calendarl.aspx?l=EN'}},
+ ],
  CN:[
   {names:['beijing'],link:{label:'Beijing official events',url:'https://english.beijing.gov.cn/whatson/events/'}},
   {names:['shanghai'],link:{label:'Shanghai official events',url:'https://english.shanghai.gov.cn/en-EventsCalendar/'}},
@@ -84,7 +90,11 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  AR:[{names:['buenos aires'],link:{label:'Buenos Aires events',url:'https://turismo.buenosaires.gob.ar/es/eventos'}}],
  CL:[{names:['santiago'],link:{label:'Santiago Turismo events',url:'https://www.santiagoturismo.cl/es/agenda/'}}],
 
- ES:[{names:['madrid'],link:{label:'Madrid Tourism events',url:'https://www.esmadrid.com/agenda'}}],
+ ES:[
+  {names:['madrid'],link:{label:'Madrid Tourism events',url:'https://www.esmadrid.com/agenda'}},
+  {names:['polán','polan'],link:{label:'Polán municipal agenda',summary:'Official local notices; event dates are not imported automatically',url:'https://aytopolan.es/ayuntamiento/agenda-municipal'}},
+  {names:['toledo'],link:{label:'Toledo city agenda',summary:'Official events in Toledo city',url:'https://www.toledo.es/agenda/'}},
+ ],
  FR:[{names:['paris'],link:{label:'City of Paris events',url:'https://www.paris.fr/quefaire'}}],
  NC:[{names:['noumea','nouméa'],link:{label:'Nouméa city calendar',url:'https://www.noumea.nc/noumea-dynamique/webzine/agenda'}}],
  PG:[{names:['port moresby'],link:{label:'Port Moresby city events',url:'https://www.ncdc.gov.pg/events/'}}],
@@ -103,7 +113,7 @@ const regionalDirectories:Record<string,AgendaLink>={
  CK:{label:'Cook Islands Tourism events',summary:'Official Cook Islands calendar',url:'https://cookislands.travel/experiences/events'},
  BN:{label:'Brunei Tourism events',summary:'Official Brunei-wide calendar',url:'https://www.bruneitourism.com/events/'},
 };
-export function linkedLocalCalendar(city:EventCity){
+export function linkedLocalCalendar(city:Pick<EventCity,'name'|'country'>){
  const name=city.name.split(',')[0].normalize('NFKC').trim().toLowerCase();
  return localAgendaCalendars[city.country]?.find(option=>option.names.includes(name))?.link||regionalDirectories[city.country];
 }
