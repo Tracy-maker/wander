@@ -16,6 +16,7 @@ import {useTrip} from '../components/TripContext';
 import {tripDiscoveryLink} from '../../utils/discoveryTrip';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import ItineraryCalendar from '../components/ItineraryCalendar';
+import {ItineraryWorkspaceNav,ItineraryWhatIf,ItinerarySpendingSummary} from '../components/ItineraryWorkspaceSections';
 import ItineraryDayMap from '../components/ItineraryDayMap';
 import {MoveStopsForm,StopForm} from '../components/ItineraryControls';
 import {destinationCountry,destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity,tripCityLabel} from '../../utils/itineraryDestination';
@@ -376,10 +377,11 @@ function ItineraryWorkspace({id}: {id: string}){
    {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
   </div>
   </header>
-  <section className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
+  <ItineraryWorkspaceNav/>
+  <section id="trip-workspace-plan" className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">DAY PLAN · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
-     <h2 tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
+     <h2 data-workspace-heading tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
      <p className="ww-small">{active.items.length} {active.items.length===1?'stop':'stops'}{active.items[0]&&!archived&&<> · <strong>First on the list:</strong> {active.items[0].title}</>}</p>
     </div>
     {!archived&&<div className="ww-trip-actions">
@@ -394,6 +396,9 @@ function ItineraryWorkspace({id}: {id: string}){
     <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
    </div>
 
+
+   <div className="ww-trip-calendar-controls ww-workspace-date-tools"><ItineraryCalendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
+   onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}/></div>
 
    {!preview&&mapCity?.zone&&lifecycle.life?.stage==='traveling'&&<TripAdjustment
     key={active.id+':'+date+':'+location.key} plan={plan} day={active} date={date} life={lifecycle.life}
@@ -500,8 +505,7 @@ function ItineraryWorkspace({id}: {id: string}){
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
    {!preview&&!archived&&isArrivalDay&&<p className="ww-small">{plan.arrival?.planThatDay?'Use Draft with Pip for arrival day so suggested stops have times after you arrive.':'Arrival day is left open.'}</p>}
    <div className="ww-trip-day-secondary">
-   <div className="ww-trip-calendar-controls"><ItineraryCalendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
-   onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}/></div>
+
 
      {mapCity&&!preview&&<div className="ww-trip-associated-guides">
       <TripWeatherDialog key={active.id+':'+date+':'+mapCity.lat+':'+mapCity.lng}
@@ -564,6 +568,8 @@ function ItineraryWorkspace({id}: {id: string}){
    {active.items.length>0&&savedPlaces}
   </section>
 
+  <ItineraryWhatIf/>
+  <ItinerarySpendingSummary plan={plan} day={date} expenses={preview?[]:storageReadError?null:trip.expenses} sample={preview}/>
   <div className="ww-trip-detail-extras" aria-label="Trip details and settings">
    {!preview&&plans.length>1&&<label className="ww-mobile-trip-switch">Switch trip <select value={id} onChange={event=>navigate('/trip/pip/'+encodeURIComponent(event.target.value))}>
     {plans.map(item=><option key={item.id} value={item.id}>{item.name||item.destination}</option>)}
@@ -581,7 +587,9 @@ function ItineraryWorkspace({id}: {id: string}){
   </div>}
   {editor?.kind==='pipCity'&&<StopForm key="pip-city" cityOnly exploreFirst {...placePicker} currency={plan.currency}
    onCity={city=>{setOpenPipAfterCity(true);placePicker.onCity(city);cancelEditor();}} onCancel={cancelEditor} onSave={()=>{}}/>}
-  {lifecycle.life&&<TripLifecyclePanel plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
+  <section id="trip-workspace-memories" className="ww-workspace-memories" aria-labelledby="trip-workspace-memories-heading">
+   <h2 id="trip-workspace-memories-heading" data-workspace-heading tabIndex={-1}>My Memories</h2>
+   {lifecycle.life&&<TripLifecyclePanel plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
    onStart={()=>startWithoutDoubleTravel()}
    onFinish={()=>{
     const saved=lifecycle.change(life=>finishTrip(life,today,dates,plan.days.flatMap(day=>day.items.map(stop=>stop.id))),'Trip moved to Archived trips.');
@@ -589,6 +597,8 @@ function ItineraryWorkspace({id}: {id: string}){
     return saved;
    }}
    onReopen={()=>startWithoutDoubleTravel(true)}/>}
+   {!lifecycle.life&&<p className="ww-small">{preview?'Visited places and trip reports will appear here for your saved trips.':'Trip records are unavailable on this device right now.'}</p>}
+  </section>
   {startConflict&&<p role="alert" className="ww-trip-inline ww-trip-error">{startConflict}</p>}
   <TripDateOverlapNotice overlaps={dateOverlaps}/>
   <section className="ww-panel ww-trip-panel ww-trip-plan-sidebar" aria-labelledby="trip-your-plans">
