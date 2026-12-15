@@ -79,3 +79,9 @@ html:has(.ww-trip-route-check .ww-route-fields) .pip-greeting{display:none}
 .ww-map-route-legend i{width:18px;height:5px;border-radius:6px}
 .ww-map-route-legend p{margin:0;color:#405951}
 @media(max-width:430px){.ww-route-open{width:100%}}
+
+.ww-route-leg-navigation,.ww-route-leg-navigation>div{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.ww-route-leg-navigation{flex-wrap:wrap;font-size:.79rem;color:#253e37}
+.ww-route-leg-navigation .ww-secondary{min-height:36px;padding:4px 7px;font-size:.76rem}
+.ww-route-leg-navigation .ww-secondary:disabled{opacity:.55;cursor:default}
+.ww-trip-route-check .ww-route-fields>.ww-route-caption{margin:0}

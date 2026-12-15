@@ -108,3 +108,45 @@ test('suggest a faster stop order without moving a fixed stop or writing without
   assert.deepEqual(await getOrder(),[['r0','08:45'],['r2','Morning'],['r1','Morning'],['r3','12:00']]);
  }
 });
+
+test('seven pinned stops expose six legs, including an added restroom, without drawing unchecked legs',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+ const requests=[];
+ await page.route('**/api/route-estimate',r=>{
+  requests.push(r.request().postDataJSON());
+  return r.fulfill({json:{status:'ok',routes:[{totalSeconds:365,arriveAt:'2026-12-16T09:07:00+09:00',legs:[{mode:'WALK',geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}]}]}});
+ });
+ await page.addInitScript(()=>{
+  const items=Array.from({length:7},(_,i)=>{
+   const title=i===6?'Public restroom':'Test place '+(i+1),id='r'+i;
+   return {id,title,time:'Morning',category:i===6?'Restroom':'Sightseeing',estimate:null,place:{id,name:title,latitude:35.64+i*.002,longitude:139.68+i*.002}};
+  });
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'seven-pin-route',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
+ });
+ await page.goto(base+'/trip/pip/seven-pin-route');
+ await page.getByRole('button',{name:'Map',exact:true}).click();
+ await page.getByRole('button',{name:'Show a route'}).click();
+ const picker=page.getByRole('combobox',{name:'Route stops'});
+ assert.equal(await picker.locator('option').count(),6);
+ await page.getByText('Leg 1 of 6',{exact:true}).waitFor();
+ const nav=page.getByRole('group',{name:'Move between route legs'});
+ await nav.getByRole('button',{name:'Next leg',exact:true}).click();
+ await page.getByText('Leg 2 of 6',{exact:true}).waitFor();
+ await nav.getByRole('button',{name:'Previous',exact:true}).click();
+ await page.getByText('Leg 1 of 6',{exact:true}).waitFor();
+ await picker.selectOption('5');
+ await page.getByText('Leg 6 of 6',{exact:true}).waitFor();
+ assert.match(await picker.locator('option:checked').textContent(),/Public restroom/);
+ assert.equal(requests.length,0);
+ assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
+ await page.getByRole('button',{name:'Walk',exact:true}).click();
+ await page.getByRole('button',{name:'Check route',exact:true}).click();
+ await page.getByText('About 6 min',{exact:true}).waitFor();
+ assert.equal(requests.length,1);
+ assert.ok(Math.abs(requests[0].origin[0]-35.65)<.0001);
+ assert.ok(Math.abs(requests[0].destination[0]-35.652)<.0001);
+ assert.equal(await page.locator('path.ww-route-line-walk').count(),1);
+});

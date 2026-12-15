@@ -71,6 +71,7 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
 
  const reset=()=>{pending.current?.abort();pending.current=null;setLoading(false);setChecked(false);setOrder(null);setOrderNote('');setOrderBusy(false);setEstimate(null);setMissingShape(false);onPath(null,[]);};
  if(!pair)return null;
+ const selectLeg=(next:number)=>{if(next<0||next>=candidates.length||next===pick)return;reset();setPick(next);};
  const confirm=cityCheck(city,pair);
  const outside=routeLink(pair.from,pair.to,mode);
  const start=nextStart(pair.to.time),arrival=estimate?minutes(estimate.arriveAt):null;
@@ -143,11 +144,19 @@ export default function TripRouteCheck({stops,date,city,onPath,onApplyOrder}:{st
    </header>
    <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();void check(pair.from,pair.to);}}>
     <label className="ww-route-leg-field">From → to
-     <select aria-label="Route stops" value={pick} onChange={e=>{reset();setPick(Number(e.target.value));}}>
+     <select aria-label="Route stops" value={pick} onChange={e=>selectLeg(Number(e.target.value))}>
       {candidates.map(({from,to},i)=><option key={from.index} value={i}>{from.index+1}. {from.title} → {to.index+1}. {to.title}</option>)}
      </select>
     </label>
     <p className="ww-route-leg-mobile">{pair.from.title} → {pair.to.title}</p>
+    {candidates.length>1&&<div className="ww-route-leg-navigation" role="group" aria-label="Move between route legs">
+     <span aria-live="polite">Leg {pick+1} of {candidates.length}</span>
+     <div>
+      <button type="button" className="ww-secondary" disabled={pick===0} onClick={()=>selectLeg(pick-1)}>Previous</button>
+      <button type="button" className="ww-secondary" disabled={pick===candidates.length-1} onClick={()=>selectLeg(pick+1)}>Next leg</button>
+     </div>
+    </div>}
+    {candidates.length>1&&<p className="ww-route-caption">The map shows only the leg you check.</p>}
     <div className="ww-route-modes" role="group" aria-label="Travel mode">
      {([['walk','Walk'],['transit','Public transport'],['car','Drive']] as const).map(([value,label])=><button key={value} type="button" className="ww-secondary" aria-pressed={mode===value} onClick={()=>{if(value!==mode){reset();setMode(value);}}}>{label}</button>)}
     </div>
