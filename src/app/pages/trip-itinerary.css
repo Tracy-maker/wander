@@ -4,10 +4,10 @@
 .ww-trip-detail-page .ww-trip-section-heading p{margin:0}
 .ww-trip-day-panel .ww-trip-section-heading>div:first-child{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .ww-trip-associated-guides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.55rem;width:min(100%,18rem)}
-.ww-trip-detail-page .ww-trip-associated-guides a{display:flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:.4rem;border:1px solid var(--ww-line);border-radius:9px;background:var(--ww-mint,#edf5f0);color:var(--ww-dark);text-decoration:none;font-size:.875rem;font-weight:650}
+.ww-trip-detail-page .ww-trip-associated-guides>:is(a,button){display:flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:.4rem;border:1px solid var(--ww-line);border-radius:9px;background:var(--ww-mint,#edf5f0);color:var(--ww-dark);text-decoration:none;font-size:.875rem;font-weight:650}
 .ww-trip-associated-guides svg{flex:none;width:1rem;height:1rem}
-.ww-trip-detail-page .ww-trip-associated-guides a:is(:hover,:focus-visible){border-color:var(--ww-teal)}
-.ww-trip-associated-guides a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
+.ww-trip-detail-page .ww-trip-associated-guides>:is(a,button):is(:hover,:focus-visible){border-color:var(--ww-teal)}
+.ww-trip-associated-guides>:is(a,button):focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
 .ww-trip-calendar-dates{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--ww-muted)}
 .ww-trip-detail-page summary{cursor:pointer}
 .ww-trip-day-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:stretch;gap:8px;padding:9px;border:1px solid var(--ww-line);background:#f4f7f2;border-radius:12px}

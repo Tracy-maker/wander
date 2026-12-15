@@ -13,3 +13,26 @@
 .ww-trip-weather-notice p + p,.ww-trip-weather-notice .ww-trip-actions,.ww-trip-weather-notice [role=group] { margin-block-start: 8px; }
 .ww-trip-weather-notice .ww-trip-actions { display:flex; flex-wrap:wrap; gap: 7px; }
 .ww-trip-weather-notice button { min-height: 44px; padding: 8px 11px; }
+
+.ww-trip-weather-dot { width: .45rem; height: .45rem; flex: none; border-radius: 50%; background: #a93639; }
+.ww-trip-weather-dialog {
+ border: 1px solid var(--ww-line,#cadbd4);
+ border-radius: 16px;
+ width: min(31rem,calc(100vw - 24px));
+ max-height: 85vh;
+ max-height: 85dvh;
+ box-sizing: border-box;
+ padding: clamp(14px,4vw,24px);
+ overflow: auto;
+ background: var(--ww-paper,#fffdf8);
+ color: var(--ww-dark,#162f2c);
+ box-shadow: 0 16px 55px #162f2c38;
+}
+.ww-trip-weather-dialog::backdrop { background: #152b2ac2; }
+.ww-trip-weather-dialog-head {display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+.ww-trip-weather-dialog-head h3 {margin:0;font-size:1.2rem;font-weight:700;}
+.ww-trip-weather-dialog-head p {margin:.35rem 0 0;font-size:.875rem;}
+.ww-trip-weather-dialog-head button {flex:none;min-width:44px;min-height:44px;}
+.ww-trip-weather-facts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:1rem 0;}
+.ww-trip-weather-facts dt {font-size:.8rem;}
+.ww-trip-weather-facts dd {font-weight:650;margin:0;overflow-wrap:anywhere;}

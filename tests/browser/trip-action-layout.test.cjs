@@ -33,11 +33,15 @@ for(const width of [320,390,768,1280])test('saved trip controls and their labels
  }
  const amount=budget.getByText('JPY 50,000',{exact:true});
  assert.ok(await amount.evaluate(el=>el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1));
- const weather=action('link','Weather for this day'),agenda=action('link','Agenda for this day');
+ const weather=action('button','Weather for this day'),agenda=action('link','Agenda for this day');
  await alignedPair(weather,agenda);
  const day=action('combobox','Itinerary day');
  await day.selectOption({index:10});
- for(const link of [weather,agenda])assert.match(await link.getAttribute('href'),/date=2031-02-24/);
+ assert.match(await agenda.getAttribute('href'),/date=2031-02-24/);
+ await weather.click();
+ const forecast=action('dialog','Weather for this day');
+ await forecast.getByText(/2031-02-24/).waitFor();
+ await forecast.getByRole('button',{name:'Close weather forecast'}).click();
  assert.ok(await day.evaluate(el=>{
   const s=getComputedStyle(el),c=document.createElement('canvas').getContext('2d');
   c.font=s.fontSize+' '+s.fontFamily;

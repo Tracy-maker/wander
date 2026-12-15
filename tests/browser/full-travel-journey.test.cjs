@@ -29,7 +29,7 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await page.waitForURL('**/trip/pip/*');
  const tripUrl=page.url();
  await page.getByRole('heading',{name:'Day 1 · 2027-04-12',exact:true}).waitFor();
- await page.getByRole('link',{name:'Weather for this day',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Weather for this day',exact:true}).waitFor();
  await page.getByRole('link',{name:'Explore Tokyo',exact:true}).click();
  await page.getByRole('button',{name:'Explore Tokyo Pocket Garden',exact:true}).click();
  await page.getByRole('dialog',{name:'Tokyo Pocket Garden',exact:true}).getByRole('button',{name:'Add Tokyo Pocket Garden to a trip',exact:true}).click();
