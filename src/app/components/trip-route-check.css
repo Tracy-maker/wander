@@ -28,3 +28,7 @@
 .ww-route-dialog-tag{display:block;margin-bottom:6px;color:#24605a;font-size:.77rem;font-weight:650;letter-spacing:.04em}
 .ww-route-dialog-leg{font-weight:650}
 .ww-route-dialog .ww-route-links{padding:9px 0;border-block:1px solid var(--ww-line)}
+/* Keep the nonessential greeting from covering the picker or its estimate.
+   The Pip launcher and any chat the traveler opened stay available. */
+html:has(.ww-trip-route-check .ww-route-fields) .pip-greeting{display:none}
+@media(max-width:430px){.ww-route-modes{grid-template-columns:.9fr 1.7fr .9fr}}
