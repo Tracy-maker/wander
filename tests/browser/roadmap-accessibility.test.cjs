@@ -100,7 +100,7 @@ for (const [name, width, height] of [['phone', 360, 800], ['tablet', 768, 1024],
     const page = await openPage(t, {width, height});
     for (const [hash, label, heading] of [
       ['', 'My Journeys', 'My Trip'],
-      ['#trip-favorites', 'Favorites', 'Places you’ve saved'],
+      ['#trip-favorites', 'My Favorites', 'Places you’ve saved'],
       ['#trip-spending', 'Daily Spending', 'Budget & spending'],
       ['#trip-sync', 'My Account / Sync', 'My Account / Sync'],
     ]) {
@@ -108,7 +108,7 @@ for (const [name, width, height] of [['phone', 360, 800], ['tablet', 768, 1024],
       const main = page.getByRole('main');
       const sections = main.getByRole('navigation', {name: 'My Trip sections'});
       await main.getByRole('heading', {name: heading, exact: true}).waitFor();
-      for (const section of ['My Journeys', 'Favorites', 'Daily Spending', 'My Account / Sync']) {
+      for (const section of ['My Journeys', 'My Favorites', 'Daily Spending', 'My Account / Sync']) {
         const link = sections.getByRole('link', {name: section, exact: true});
         await link.waitFor();
         assert.equal(await link.textContent().then(text => text.trim()), section);
