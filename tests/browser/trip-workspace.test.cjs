@@ -197,3 +197,35 @@ test('What If previews, applies only clock changes, undoes, and rejects stale tr
  assert.ok(!requests.some(name=>/route|pip|weather|events|nearby/i.test(name)),requests.join(','));
  assert.ok(await page.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1));
 });
+
+for(const width of [320,390,768,1024,1440,1920])test('My Plan keeps controls aligned and stays within the screen with enlarged text at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
+ await page.route('**/*',r=>new URL(r.request().url()).origin===origin&&!new URL(r.request().url()).pathname.startsWith('/api/')?r.continue():r.abort());
+ await page.goto(base+'/trip/pip/preview');
+ const toolbar=page.locator('.ww-myplan-toolbar');
+ const date=toolbar.getByRole('combobox',{name:'Itinerary day'});
+ const calendar=toolbar.getByText('Choose from calendar',{exact:true});
+ const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
+ await date.waitFor();
+ const height=async el=>(await el.boundingBox()).height;
+ if(width>=1024) {
+  const row=await Promise.all([date,calendar.locator('..'),add].map(el=>el.boundingBox()));
+  assert.ok(row.every(box=>Math.abs(box.y-row[0].y)<=1 && Math.abs(box.height-row[0].height)<=1));
+  const schedule=await page.getByRole('region',{name:'Schedule',exact:true}).boundingBox();
+  const map=await page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true}).boundingBox();
+  assert.ok(schedule && map && Math.abs(schedule.y-map.y)<=2);
+  assert.ok(Math.abs(map.width/(schedule.width+map.width)-.6)<.025);
+ }
+ assert.ok(await height(date)>=44);
+ await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+ const noOverflow=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
+ assert.ok(await noOverflow(),'closed controls and map reflow');
+ await calendar.click();
+ await page.getByRole('region',{name:'Trip calendar',exact:true}).waitFor();
+ assert.ok(await noOverflow(),'open calendar does not widen My Plan');
+ await calendar.click();
+ await add.click();
+ await page.getByRole('form',{name:'Add a stop',exact:true}).waitFor();
+ assert.ok(await noOverflow(),'stop editor remains inside viewport');
+});

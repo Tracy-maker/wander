@@ -7,7 +7,7 @@
  line-height:1.45;
 }
 :is(.ww-trip-overview,.ww-trip-detail-page) .ww-heading h1:not(.ww-trip-sample-title){
- font-size:clamp(1.7rem,3.4vw,2.5rem);line-height:1.14;letter-spacing:-.02em;
+ font-size:var(--ww-page-title-size,clamp(1.65rem,calc(1.2rem + 1.4vw),2.25rem));line-height:1.14;letter-spacing:-.02em;overflow-wrap:anywhere;
 }
 .ww-trip-overview .ww-my-trip-intro{margin-block-end:12px;padding-block:12px 5px}
 .ww-trip-overview .ww-my-trip-intro p,.ww-trip-overview .ww-trip-start-copy p{font-size:.9rem;line-height:1.45;color:var(--ww-trip-text)}

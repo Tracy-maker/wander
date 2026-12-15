@@ -32,7 +32,6 @@
 .ww-explore .ww-sight-scope-controls button[aria-pressed=true]{background:#16564e;color:#fff;border-color:#16564e}
 
 /* Explore is a single directory: location, category, refinements, then the results. */
-.ww-explore-directory .ww-heading h1 {font-size:clamp(1.75rem,3vw,2.35rem)}
 .ww-explore-directory .ww-heading p {margin-top:.35rem}
 .ww-explore-directory .ww-discovery-toolbar {gap:.75rem;padding:clamp(.75rem,2vw,1rem)}
 .ww-explore-directory .ww-discovery-search-row {

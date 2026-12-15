@@ -127,7 +127,12 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   const active=requested.current;
   setOrder(null);setOrderNote('');
   if(orderBusy)reset();
-  if(!active||!expanded||!canEstimate){if(selectedIndex!==pick)setPick(selectedIndex);return;}
+  if(!expanded||!canEstimate){
+   if(!orderBusy&&(active||pending.current))reset();
+   if(selectedIndex!==pick)setPick(selectedIndex);
+   return;
+  }
+  if(!active){if(selectedIndex!==pick)setPick(selectedIndex);return;}
   const anchored=candidates.findIndex(p=>p.from.id===active.fromId);
   const next=anchored>=0?anchored:selectedIndex;
   setPick(next);

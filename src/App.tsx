@@ -14,6 +14,7 @@ import Help from './app/pages/Help';
 import Privacy from './app/pages/Privacy';
 import TravelPageMetadata from './app/components/TravelPageMetadata';
 import './wander.css';
+import './app/design/primitives.css';
 import './app/pages/service-notice.css';
 import './app/pages/travel-tool-layout.css';
 import PageServiceBoundary from './app/components/PageServiceBoundary';

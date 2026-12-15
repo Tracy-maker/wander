@@ -312,16 +312,43 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
  .ww-trip-detail-page .ww-trip-utility-actions{grid-template-columns:minmax(0,1fr)}
 }
 
-.ww-trip-detail-page .ww-myplan-toolbar{display:flex;align-items:start;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
-.ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav{margin:0;flex:1 1 300px;min-width:0}
-.ww-trip-detail-page .ww-myplan-toolbar .ww-workspace-date-tools{margin:0}
-.ww-trip-detail-page .ww-myplan-toolbar>.ww-trip-actions{margin:0 0 0 auto}
-.ww-trip-detail-page .ww-myplan-toolbar :is(button,select,summary){min-height:44px}
-@media(max-width:850px){
- .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav{flex-basis:100%;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px}
- .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav select{grid-row:auto;grid-column:auto;font-size:.88rem;padding-inline:6px}
- .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav button span{display:none}
+/* The day controls share a row, and the opened calendar gets its own width.
+   Explicit tracks prevent a long calendar label from widening the itinerary at text zoom. */
+.ww-trip-detail-page .ww-trip-day-panel {min-width:0;grid-template-columns:minmax(0,1fr)}
+.ww-trip-detail-page .ww-trip-day-panel > * {min-width:0;max-width:100%}
+.ww-trip-detail-page .ww-myplan-toolbar {
+ display:grid;grid-template-columns:minmax(0,1fr) fit-content(16rem) fit-content(9rem);
+ align-items:start;gap:8px;margin:8px 0 12px;
 }
-@media(max-width:360px){
- .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav select{padding-inline:6px}
+.ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav {
+ margin:0;padding:0;border:0;background:transparent;min-width:0;
+}
+.ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav select {min-width:0}
+.ww-trip-detail-page .ww-myplan-toolbar .ww-workspace-date-tools {display:block;min-width:0;margin:0}
+.ww-trip-detail-page .ww-myplan-toolbar .ww-workspace-date-tools:has([open]) {grid-row:2;grid-column:1/-1}
+.ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker > summary {
+ justify-content:center;width:100%;min-width:0;padding-inline:.65rem;text-align:center;font-size:.875rem;line-height:1.25;
+}
+.ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker:not([open]) > summary {height:100%}
+.ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker[open] > summary {width:max-content;max-width:100%}
+.ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker > summary span {min-width:0;overflow-wrap:anywhere}
+.ww-trip-detail-page .ww-myplan-toolbar :is(summary,button) svg {flex:none}
+.ww-trip-detail-page .ww-myplan-toolbar > .ww-trip-actions {margin:0;min-width:0;grid-column:3}
+.ww-trip-detail-page .ww-myplan-toolbar > .ww-trip-actions > button,
+.ww-trip-detail-page .ww-trip-day-secondary > .ww-trip-actions > button {
+ display:inline-flex;align-items:center;justify-content:center;gap:.3rem;
+}
+.ww-trip-detail-page .ww-myplan-toolbar > .ww-trip-actions > button {width:100%;padding-inline:.65rem;white-space:normal}
+.ww-trip-detail-page .ww-myplan-toolbar :is(button,select,summary) {min-height:44px}
+.ww-trip-detail-page .ww-trip-date-picker .ww-pip-calendar button {min-width:0;padding-inline:0;line-height:1.15;overflow-wrap:anywhere}
+.ww-trip-detail-page .ww-trip-date-picker .ww-pip-calendar small {min-width:0;overflow-wrap:anywhere}
+.ww-trip-detail-page .ww-pip-fill-title strong {white-space:normal;overflow-wrap:anywhere}
+@media(max-width:850px) {
+ .ww-trip-detail-page .ww-myplan-toolbar {grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+ .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav {grid-column:1/-1;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px}
+ .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav select {grid-row:auto;grid-column:auto;font-size:.88rem;padding-inline:6px}
+ .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav button span {display:none}
+ .ww-trip-detail-page .ww-myplan-toolbar > .ww-trip-actions {grid-column:2}
+ .ww-trip-detail-page .ww-myplan-toolbar > .ww-trip-actions > button {height:100%}
+ .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker:not([open]) {height:100%}
 }

@@ -15,7 +15,7 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
  const months=Array.from(new Set(dates.map(day=>day.slice(0,7))));
  return <>
   {surface!=='logistics'&&<details className="ww-trip-date-picker" ref={calendarDisclosure} onToggle={event=>{if(!event.currentTarget.open)setBrowsingMonth(null);}}>
-   <summary><FiCalendar aria-hidden="true"/> Choose from calendar</summary>
+   <summary><FiCalendar aria-hidden="true"/><span>Choose from calendar</span></summary>
    <section className="ww-panel ww-trip-panel ww-trip-calendar-panel" aria-label="Trip calendar">
   <div className="ww-trip-section-heading"><div><span className="ww-kicker">TRIP CALENDAR</span><h2>{first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</h2></div>
    <span className="ww-trip-calendar-dates"><FiCalendar aria-hidden="true"/> {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</span>

@@ -30,6 +30,11 @@ for(const width of [320,390,768,1024,1440,1920])test('centered currency trend sh
   assert.equal(await trend.locator('svg text').filter({hasText:'0.66'}).count(),1);
   await trend.getByRole('link',{name:'Frankfurter'}).waitFor();
   await trend.getByText('1 AUD = 0.647 USD').waitFor();
+  const badge=trend.locator('.ww-trend-pair');
+  const flags=badge.locator('[data-flag]');
+  assert.deepEqual(await flags.evaluateAll(nodes=>nodes.map(node=>[node.getAttribute('data-flag'),node.textContent])),[['AU','🇦🇺'],['US','🇺🇸']]);
+  assert.match(await badge.innerText(),/AUD.*→.*USD/s);
+  assert.ok(await flags.evaluateAll(nodes=>nodes.every(node=>node.getAttribute('aria-hidden')==='true')));
   const graph=await trend.getByRole('img').boundingBox(),card=await trend.boundingBox();
   assert.ok(graph&&card);
   assert.ok(Math.abs((graph.x+graph.width/2)-(card.x+card.width/2))<=2);
@@ -50,6 +55,7 @@ for(const width of [320,390,768,1024,1440,1920])test('centered currency trend sh
   await page.getByTestId('currency-total').waitFor();
   await page.getByRole('button',{name:'CNY to USD',exact:true}).click();
   await trend.getByText(/No recent reference quotes/).waitFor();
+  assert.deepEqual(await flags.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-flag'))),['CN','US']);
   await page.getByTestId('currency-total').waitFor();
   assert.ok(urls.every(u=>!u.searchParams.has('amount')));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));

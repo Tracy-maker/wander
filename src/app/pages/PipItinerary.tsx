@@ -1,3 +1,4 @@
+import {ActionButton} from '../design/ActionButton';
 import TripWeatherNotice,{useTripForecast} from '../components/TripWeatherNotice';
 import TripWeatherDialog from '../components/TripWeatherDialog';
 import {reliableCityForecastDay} from '../../utils/tripDecisionEvidence';
@@ -69,6 +70,8 @@ function closeMenu(event: MouseEvent<HTMLButtonElement>){
  const menu=event.currentTarget.closest('details');
  if(menu){menu.open=false;menu.querySelector('summary')?.focus();}
 }
+const itineraryShortDate=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',timeZone:'UTC'});
+
 export default function PipItinerary(){
  const {id}=useParams();
  return id?<ItineraryWorkspace key={id} id={id}/>:<Navigate to="/trip" replace/>;
@@ -77,9 +80,9 @@ export default function PipItinerary(){
 function ItineraryWorkspace({id}: {id: string}){
  const preview=id==='preview',navigate=useNavigate(),location=useLocation();
  const workspace=itineraryWorkspaceView(location.search,location.hash);
- const [compactDate,setCompactDate]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:360px)').matches);
+ const [compactDate,setCompactDate]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:520px)').matches);
  useEffect(()=>{
-  const media=window.matchMedia('(max-width:360px)');
+  const media=window.matchMedia('(max-width:520px)');
   const update=()=>setCompactDate(media.matches);
   media.addEventListener('change',update);
   return()=>media.removeEventListener('change',update);
@@ -428,18 +431,18 @@ function ItineraryWorkspace({id}: {id: string}){
    </header>
    <div className="ww-myplan-toolbar">
    <div className="ww-trip-day-nav" aria-label="Choose itinerary day">
-    <button type="button" className="ww-secondary" aria-label="Previous day" disabled={dayIndex===0} onClick={()=>selectDay(dayIndex-1)}><FiChevronLeft aria-hidden="true"/> <span>Previous</span></button>
+    <ActionButton className="ww-secondary" aria-label="Previous day" disabled={dayIndex===0} onClick={()=>selectDay(dayIndex-1)}><FiChevronLeft aria-hidden="true"/> <span>Previous</span></ActionButton>
     <select aria-label="Itinerary day" value={active.id} onChange={event=>openDay(event.target.value)}>
-     {plan.days.map((d,index)=><option key={d.id} value={d.id}>{compactDate?dates[index]:'Day '+(index+1)+' of '+plan.days.length+' · '+dates[index]}</option>)}
+     {plan.days.map((d,index)=><option key={d.id} value={d.id} aria-label={compactDate?'Day '+(index+1)+' · '+dates[index]:undefined}>{compactDate?itineraryShortDate.format(new Date(dates[index]+'T12:00:00Z')):'Day '+(index+1)+' of '+plan.days.length+' · '+dates[index]}</option>)}
     </select>
-    <button type="button" className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></button>
+    <ActionButton className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><span>Next</span> <FiChevronRight aria-hidden="true"/></ActionButton>
    </div>
 
 
    <div className="ww-trip-calendar-controls ww-workspace-date-tools"><ItineraryCalendar surface="calendar" dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}/></div>
 
     {!archived&&<div className="ww-trip-actions">
-     <button type="button" className="ww-trip-primary" onClick={event=>showEditor({kind:'add'},event.currentTarget)}><FiPlus aria-hidden="true"/> Add stop</button>
+     <ActionButton variant="primary" className="ww-trip-primary" onClick={event=>showEditor({kind:'add'},event.currentTarget)}><FiPlus aria-hidden="true"/> Add stop</ActionButton>
     </div>}
    </div>
    {!preview&&!archived&&emptyTrip&&<p className="ww-small"><a href="#trip-pip-actions">Find suggested stops with Pip</a></p>}

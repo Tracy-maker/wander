@@ -284,3 +284,46 @@ test('Perth gains whole-day routes from configured coverage, without a client-si
   assert.equal(await page.getByRole('combobox',{name:'Route stops'}).count(),0);
  }
 });
+
+test('an in-flight route cannot finish drawing after its stops leave provider coverage',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1280,height:900}});
+ const baseKey='wander.pip.itineraries.v1';
+ let release,seen;
+ const awaiting=new Promise(resolve=>{seen=resolve;});
+ const delayed=new Promise(resolve=>{release=resolve;});
+ t.after(()=>release());
+ const origin=new URL(base).origin;
+ await page.route('**/*',async r=>{
+  const request=r.request(),u=new URL(request.url());
+  if(u.hostname.endsWith('tile.openstreetmap.org'))return r.fulfill({status:200,contentType:'image/png',body:tile});
+  if(u.origin!==origin)return r.abort();
+  if(u.pathname!=='/api/route-estimate')return r.continue();
+  if(request.method()==='GET')return r.fulfill({json:{version:1,regions:[{id:'tiny-tokyo',bounds:[35.645,35.665,139.66,139.68],modes:['car']}]}});
+  seen(request);await delayed;
+  try{return await r.fulfill({json:{status:'ok',coverage:'network',routes:[{totalSeconds:300,arriveAt:'2026-12-16T09:05:00+09:00',legs:[{mode:'CAR',geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}]}]}});}catch{/* canceled by the view */}
+ });
+ await page.addInitScript(key=>{
+  if(localStorage.getItem(key))return;
+  const s=(id,latitude)=>({id,title:id,time:'Morning',place:{id,name:id,latitude,longitude:139.67}});
+  localStorage.setItem(key,JSON.stringify([{id:'stale-route',destination:'Tokyo, Japan',currency:'JPY',budget:0,startDate:'2026-12-16',days:[{items:[s('First stop',35.656),s('Second stop',35.65)]}]}]));
+ },baseKey);
+ await page.goto(base+'/trip/pip/stale-route');
+ await page.getByRole('button',{name:'Show a route'}).click();
+ await page.getByRole('button',{name:'Drive',exact:true}).click();
+ await page.getByRole('button',{name:'Check route',exact:true}).click();
+ const request=await awaiting;
+ await page.evaluate(key=>{
+  const trips=JSON.parse(localStorage.getItem(key));
+  trips[0].days[0].items[1].place.latitude=35.681;
+  localStorage.setItem(key,JSON.stringify(trips));
+  window.dispatchEvent(new StorageEvent('storage',{key}));
+ },baseKey);
+ await page.getByText(/Driving estimates aren’t available/).waitFor();
+ const planner=page.getByRole('region',{name:'Travel estimate'});
+ assert.equal(await planner.getByText(/Checking route…/).count(),0,'old query must not leave a loading status');
+ release();
+ await request.response().catch(()=>null);
+ assert.equal(await page.locator('path.ww-route-line-drive').count(),0);
+ assert.equal(await planner.getByText(/About 5 min/).count(),0);
+});

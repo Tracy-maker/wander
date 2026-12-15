@@ -1,6 +1,6 @@
 .ww-currency .ww-currency-shell{max-width:1200px}
 .ww-currency .ww-heading{margin-bottom:clamp(.875rem,2vw,1.25rem)}
-.ww-currency .ww-heading h1{margin:.25rem 0 0;font-size:clamp(1.55rem,3.3vw,2.05rem);font-weight:720;line-height:1.2;letter-spacing:-.03em}
+.ww-currency .ww-heading h1{margin:.25rem 0 0;font-size:var(--ww-page-title-size);font-weight:720;line-height:1.2;letter-spacing:-.03em}
 .ww-currency-fields{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:8px;align-items:end}
 .ww-currency-fields label:first-child{grid-column:1/-1}
 .ww-currency-fields label,.ww-currency-picker{display:grid;gap:5px;font-size:.8125rem;font-weight:650;min-width:0}

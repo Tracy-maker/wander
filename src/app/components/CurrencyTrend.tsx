@@ -1,3 +1,5 @@
+import {FiGlobe} from 'react-icons/fi';
+import {currencyForCountry} from '../../utils/tripCurrency.mjs';
 import ServiceNotice from './ServiceNotice';
 import React, {useEffect, useId, useState} from 'react';
 import {loadWeeklyQuotes, trendSummary, weekDates} from '../../utils/exchangeTrend.mjs';
@@ -9,6 +11,19 @@ const rateFormat = new Intl.NumberFormat('en-AU',{maximumSignificantDigits:7});
 const label = (date: string) => dayLabel.format(new Date(date+'T00:00:00Z'));
 const format = (rate: number | null) => rate === null ? 'No quote' : rateFormat.format(rate);
 const pct = new Intl.NumberFormat('en-AU',{maximumFractionDigits:2,signDisplay:'exceptZero'});
+
+function CurrencyPairSide({code}: {code: string}) {
+  const region = code.slice(0, 2);
+  // Only show a flag for the currency's established region prefix. Shared
+  // currencies without a corresponding region use a neutral mark.
+  const flag = /^[A-Z]{2}$/.test(region) && currencyForCountry(region) === code
+    ? String.fromCodePoint(...Array.from(region, letter => letter.charCodeAt(0) + 0x1f1a5))
+    : null;
+  return <span className="ww-trend-pair-side">
+    <span className="ww-trend-pair-flag" aria-hidden="true" data-flag={flag ? region : 'neutral'}>{flag ?? <FiGlobe/>}</span>
+    {code}
+  </span>;
+}
 
 function TrendChart({rows, low, high}: {rows: DailyQuote[]; low: number; high: number}) {
   const title = useId();
@@ -62,7 +77,7 @@ export default function CurrencyTrend({from, to}: {from: string; to: string}) {
   const rows=current?.rows;
   const summary=rows?trendSummary(rows):null;
   return <section className="ww-panel ww-currency-trend" aria-labelledby={title}>
-    <div className="ww-trend-head"><div><h2 id={title}>7-day exchange rate trend</h2></div>{key&&<span className="ww-trend-pair">{from} → {to}</span>}</div>
+    <div className="ww-trend-head"><div><h2 id={title}>7-day exchange rate trend</h2></div>{key&&<span className="ww-trend-pair"><CurrencyPairSide code={from}/> → <CurrencyPairSide code={to}/></span>}</div>
     {!key ? <p>Choose two different currencies to see their recent rates.</p>
      : !current ? <p role="status">Loading recent rates…</p>
      : current.failed ? <ServiceNotice kind="unavailable" compact title="Rate history couldn’t load." message="You can still use the converter if its rates are available." retryLabel="Retry rate history" onRetry={()=>setAttempt(x=>x+1)}/>
