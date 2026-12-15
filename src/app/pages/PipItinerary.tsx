@@ -369,7 +369,7 @@ function ItineraryWorkspace({id}: {id: string}){
   </div>}
   <header className="ww-heading ww-trip-detail-head"><div>
    {preview&&<span className="ww-kicker">SAMPLE PLAN</span>}
-   <h1 className={preview?'ww-trip-sample-title':undefined}>{preview?demo.destination:plan.name||plan.destination}</h1>
+   <h1>{preview?demo.destination:plan.name||plan.destination}</h1>
    {plan.departureCity&&<p><strong>From:</strong> {tripCityLabel(plan.departureCity)||plan.departureCity}</p>}
    {plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time+' local time':''}</p>}
    {!preview&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}{travelerCount>1?' · '+travelerCount+' travelers':''}</p>}
@@ -397,8 +397,7 @@ function ItineraryWorkspace({id}: {id: string}){
    </div>
 
 
-   <div className="ww-trip-calendar-controls ww-workspace-date-tools"><ItineraryCalendar dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
-   onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}/></div>
+   <div className="ww-trip-calendar-controls ww-workspace-date-tools"><ItineraryCalendar surface="calendar" dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}/></div>
 
    {!preview&&mapCity?.zone&&lifecycle.life?.stage==='traveling'&&<TripAdjustment
     key={active.id+':'+date+':'+location.key} plan={plan} day={active} date={date} life={lifecycle.life}
@@ -505,6 +504,8 @@ function ItineraryWorkspace({id}: {id: string}){
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
    {!preview&&!archived&&isArrivalDay&&<p className="ww-small">{plan.arrival?.planThatDay?'Use Draft with Pip for arrival day so suggested stops have times after you arrive.':'Arrival day is left open.'}</p>}
    <div className="ww-trip-day-secondary">
+   <div className="ww-trip-calendar-controls"><ItineraryCalendar surface="logistics" dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
+   onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}/></div>
 
 
      {mapCity&&!preview&&<div className="ww-trip-associated-guides">

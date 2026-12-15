@@ -7,6 +7,7 @@
  padding:5px 8px;border:1px solid #d5e0d6;border-radius:9px;background:#fffdf7;
  color:var(--ww-dark);text-decoration:none;font-size:.875rem;font-weight:700;text-align:center;
 }
+.ww-workspace-nav a.ww-workspace-back{display:none}
 .ww-workspace-nav a svg{flex:none;width:1rem;height:1rem}
 .ww-workspace-nav a:is(:hover,:focus-visible){border-color:var(--ww-teal);background:#e5f0e8}
 .ww-workspace-nav a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
@@ -28,7 +29,14 @@
 .ww-workspace-memories{margin:14px 0}
 .ww-workspace-memories>h2{margin-bottom:7px}
 .ww-workspace-date-tools{margin-top:8px}
-@media(max-width:560px){.ww-workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){
+ .ww-trip-detail-page .ww-itinerary-backbar{display:none}
+ .ww-workspace-nav a.ww-workspace-back{display:flex}
+ .ww-workspace-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:4px;margin-bottom:10px;border-radius:12px}
+ .ww-workspace-nav a{flex-direction:column;gap:3px;line-height:1.1;font-size:.75rem;padding:4px 2px;min-height:51px}
+ .ww-workspace-nav a svg{width:.875rem;height:.875rem}
+ .ww-trip-detail-page .ww-workspace-date-tools{margin:3px 0 5px}
+}
 @media(max-width:360px){.ww-workspace-spending{grid-template-columns:minmax(0,1fr)}}
 .ww-workspace-breakdown summary:before{content:"";width:.42rem;height:.42rem;margin-inline:2px 9px;border-inline-end:2px solid currentColor;border-block-end:2px solid currentColor;transform:rotate(-45deg)}
 .ww-workspace-breakdown[open] summary:before{transform:rotate(45deg)}

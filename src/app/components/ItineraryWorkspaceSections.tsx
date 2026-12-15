@@ -1,4 +1,4 @@
-import {FiBookOpen,FiCalendar,FiCompass,FiCreditCard} from 'react-icons/fi';
+import {FiArrowLeft,FiBookOpen,FiCalendar,FiCompass,FiCreditCard} from 'react-icons/fi';
 import {Link} from 'react-router-dom';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {money} from '../../utils/tripPlan.mjs';
@@ -15,6 +15,7 @@ const workspaceSections=[
 
 export function ItineraryWorkspaceNav(){
  return <nav className="ww-workspace-nav" aria-label="Trip workspace">
+  <Link className="ww-workspace-back" to="/trip#trip-plans"><FiArrowLeft aria-hidden="true"/>All trips</Link>
   {workspaceSections.map(({id,label,Icon})=><a key={id} href={'#'+id} onClick={event=>{
    if(event.defaultPrevented||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
    const section=document.getElementById(id);

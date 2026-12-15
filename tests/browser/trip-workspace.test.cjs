@@ -25,7 +25,7 @@ for(const width of [320,390,1280]){
   await page.goto(base+'/trip/pip/manual-fixture?date='+day);
   const baseline=await read();
   const nav=page.getByRole('navigation',{name:'Trip workspace'});
-  assert.deepEqual(await nav.getByRole('link').allTextContents(),['My Plan','What If','My Spending','My Memories']);
+  assert.deepEqual(await nav.locator('a[href^="#"]').allTextContents(),['My Plan','What If','My Spending','My Memories']);
   await nav.getByRole('link',{name:'What If'}).click();
   await page.waitForFunction(()=>document.activeElement?.textContent==='What If');
   await page.getByText('Simulation is not available here yet.',{exact:false}).waitFor();
