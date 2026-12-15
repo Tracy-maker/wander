@@ -24,3 +24,9 @@
 .ww-explore .ww-place-detail .ww-detail-close,
 .ww-explore .ww-place-detail .ww-detail-actions > :is(a,button) {min-height: 44px}
 .ww-explore .ww-place-detail .ww-detail-close {min-width: 44px}
+
+.ww-explore .ww-sight-scope{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-block:0 12px}
+.ww-explore .ww-sight-scope p{margin:0}
+.ww-explore .ww-sight-scope-controls{display:flex;flex-wrap:wrap;gap:6px}
+.ww-explore .ww-sight-scope-controls button{min-height:44px;padding:7px 12px;background:#fff;color:#15574f;border:1px solid #c0d4ce;border-radius:9px;font-weight:650}
+.ww-explore .ww-sight-scope-controls button[aria-pressed=true]{background:#16564e;color:#fff;border-color:#16564e}

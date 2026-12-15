@@ -1,3 +1,4 @@
+import {openFoodSnapshot} from './open-food-snapshot.mts';
 import {providerJson} from './provider-reliability.mjs';
 import {createCatalogueCache} from './catalogue-cache.mts';
 import {isExploreCategory} from '../src/utils/exploreCategories.mjs';
@@ -25,7 +26,7 @@ const fail=(message: string,status=400)=>Object.assign(Error(message),{status});
 async function cached<T extends DiscoveryResult>(key: string,freshMs: number,fn: () => Promise<T>,refreshDegraded=false): Promise<T> {
  return await cache.get(key,{
   freshMs,staleMs:freshMs+300_000,degradedMs:30_000,refreshDegradedCooldownMs:refreshDegraded?5_000:undefined,
-  canStore:value=>value.places.length>0,
+  canStore:value=>!value.stale&&value.places.length>0,
   fallback:value=>({...value,stale:true}),
  },async()=>{
   const value=await fn();
@@ -39,14 +40,67 @@ const json=discoveryProviderJson;
 export function validatePlaces(q: Query){const point=coordinate(q.lat,q.lng),type=q.type,cuisine=q.cuisine||'';if(!point||(type!=='restaurants'&&type!=='attractions')||typeof cuisine!=='string'||!allowed.has(cuisine)||(type==='attractions'&&cuisine))throw fail('Invalid place search.');const radius=q.radius==null||q.radius===''?10:Number(q.radius);if(type==='attractions'&&(!Number.isInteger(radius)||radius<1||radius>50))throw fail('Invalid search distance.');return {point,type,cuisine,radius:type==='attractions'?radius:10};}
 const tags: Record<string,string>={korean:'korean|korean_bbq',pizza:'pizza',italian:'italian',japanese:'japanese|sushi|ramen|udon|yakitori',chinese:'chinese|dim_sum|sichuan|cantonese|hot_pot',thai:'thai',indian:'indian',vietnamese:'vietnamese|pho|banh_mi',mexican:'mexican',french:'french',mediterranean:'mediterranean|greek|lebanese|turkish|middle_eastern',burger:'burger',coffee:'coffee_shop|coffee|cafe',vegetarian:'vegetarian|vegan'};
 export function foodQuery(type: string,area: SearchArea,cuisine: string){const q=osmQuery(type,area);if(type==='restaurants'&&cuisine==='coffee')return q.replace('["amenity"~"^(restaurant|cafe|fast_food|food_court)$"]','["amenity"="cafe"]');return cuisine&&tags[cuisine]?q.replace('["name"]','["name"]["cuisine"~"'+tags[cuisine]+'",i]'):q;}
-async function rapidPlaces(point: MapPoint,type: string,cuisine: string){const key=process.env.MAP_RAPIDAPI_KEY;if(!key)return null;const a=areaFor(point),host=process.env.MAP_RAPIDAPI_HOST||'travel-advisor.p.rapidapi.com';if(host!=='travel-advisor.p.rapidapi.com')return null;const p=new URLSearchParams({bl_latitude:String(a.sw.lat),bl_longitude:String(a.sw.lng),tr_latitude:String(a.ne.lat),tr_longitude:String(a.ne.lng),limit:'30'});const d=await json<{data?: unknown[]}>('https://travel-advisor.p.rapidapi.com/'+type+'/list-in-boundary?'+p,{headers:{'x-rapidapi-key':key,'x-rapidapi-host':host}});return normalizePlaces(d.data||[]).map(p=>({...p,source:'Tripadvisor'})).filter(p=>matchesCuisine(p,cuisine));}
+async function rapidPlaces(point: MapPoint,type: string,cuisine: string,deadline?:AbortSignal){const key=process.env.MAP_RAPIDAPI_KEY;if(!key)return null;const a=areaFor(point),host=process.env.MAP_RAPIDAPI_HOST||'travel-advisor.p.rapidapi.com';if(host!=='travel-advisor.p.rapidapi.com')return null;const p=new URLSearchParams({bl_latitude:String(a.sw.lat),bl_longitude:String(a.sw.lng),tr_latitude:String(a.ne.lat),tr_longitude:String(a.ne.lng),limit:'30'});const d=await json<{data?: unknown[]}>('https://travel-advisor.p.rapidapi.com/'+type+'/list-in-boundary?'+p,{headers:{'x-rapidapi-key':key,'x-rapidapi-host':host},signal:deadline});return normalizePlaces(d.data||[]).map(p=>({...p,source:'Tripadvisor'})).filter(p=>matchesCuisine(p,cuisine));}
 export function attractionRadiusQuery(point: MapPoint,radius: number){if(!coordinate(point?.lat,point?.lng)||!Number.isInteger(radius)||radius<1||radius>50)throw fail('Invalid search distance.');const near='(around:'+radius*1000+','+point.lat+','+point.lng+');',named='["name"]["access"!="private"]["disused"!="yes"]["abandoned"!="yes"]';return '[out:json][timeout:8];('+ 'nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|theme_park|aquarium)$"]'+named+near+'nwr["historic"~"^(castle|fort|palace|monument|archaeological_site)$"]'+named+near+'nwr["leisure"~"^(park|garden|nature_reserve)$"]["wikidata"]'+named+near+');out center 150;';}
 export function radiusCandidates(rows: unknown,point: MapPoint,radius: number){const valid=dedupeNearbyPlaces(rows).filter(p=>distanceKm(point,p)<=radius);const ordered=valid.sort((a,b)=>Number(Boolean(b.landmark))-Number(Boolean(a.landmark))||distanceKm(point,a)-distanceKm(point,b));if(radius<=10)return ordered.slice(0,30);const buckets: MappedPlace[][]=[[],[],[],[],[]];for(const p of ordered)buckets[Math.min(4,Math.floor(distanceKm(point,p)/(radius/5)))].push(p);const picked: MappedPlace[]=[];while(picked.length<30&&buckets.some(b=>b.length)){for(const b of buckets)if(b.length&&picked.length<30)picked.push(b.shift()!);}return picked;}
 export function combineRadiusResults(near: unknown[],extra: unknown[],point: MapPoint,radius: number){return dedupeNearbyPlaces([...near,...extra]).filter(p=>distanceKm(point,p)<=radius).slice(0,45);}
 async function openPlaces(point: MapPoint,type: string,cuisine: string,radius=10,endpointLimit=2){const area=areaFor(point),query=type==='attractions'?attractionRadiusQuery(point,radius):foodQuery(type,area,cuisine).replace('[timeout:15]','[timeout:8]');const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];for(const url of endpoints.slice(0,endpointLimit)){try{const d=await json<{remark?: unknown; elements?: unknown[]}>(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','User-Agent':'WanderWhiz/1.0 (https://wander-liard.vercel.app)'},body:new URLSearchParams({data:query})});if(d.remark)continue;const places=normalizeOsm(d);if(places.length)return places;}catch{}}return [];}
 export function normalizePhoton(input: unknown,point: MapPoint,type: string,cuisine='',deferCuisine=false){const data=input as {features?: PhotonFeature[]} | null | undefined;const features=data?.features;if(!Array.isArray(features))throw Error('Invalid Photon response');return normalizePlaces(features.flatMap(f=>{const p=f.properties||{},g=f.geometry;if(g?.type!=='Point'||!Array.isArray(g.coordinates)||!p.name)return [];if(type==='restaurants'&&(p.osm_key!=='amenity'||!['restaurant','cafe','fast_food','food_court'].includes(p.osm_value??'')))return [];if(type==='attractions'&&!((p.osm_key==='tourism'&&['museum','gallery','attraction','viewpoint','zoo','theme_park'].includes(p.osm_value??''))||(p.osm_key==='leisure'&&['park','garden'].includes(p.osm_value??''))||(p.osm_key==='historic'&&['monument','memorial','castle'].includes(p.osm_value??''))))return [];const path=({N:'node',W:'way',R:'relation'} as Partial<Record<string,string>>)[p.osm_type??''];return [{id:'photon:'+p.osm_type+':'+p.osm_id,name:p.name,latitude:g.coordinates[1],longitude:g.coordinates[0],rating:null,address:[p.housenumber,p.street,p.city,p.country].filter(Boolean).join(' '),kind:p.osm_value,cuisine:typeof p.cuisine==='string'?p.cuisine.split(';').filter(Boolean).map(name=>({name})):undefined,source:'OpenStreetMap · Photon search',website:path&&p.osm_id?'https://www.openstreetmap.org/'+path+'/'+p.osm_id:undefined}];})).filter(p=>distanceKm(point,p)<=12&&(deferCuisine||matchesCuisine(p,cuisine)));}
 let photonAt=0;
-async function photonPlaces(point: MapPoint,type: string,cuisine: string,category='museum'){if(process.env.PHOTON_DISABLED==='true')return [];const now=Date.now();if(now-photonAt<1000)return [];photonAt=now;const a=areaFor(point,0.055),q=type==='attractions'?category:cuisine==='coffee'?'cafe':cuisine||'restaurant';const params=new URLSearchParams({q,lat:String(point.lat),lon:String(point.lng),bbox:[a.sw.lng,a.sw.lat,a.ne.lng,a.ne.lat].join(','),limit:'50',osm_tag:type==='attractions'?(({park:'leisure:park',museum:'tourism:museum',monument:'historic:monument'} as Partial<Record<string,string>>)[category]||'tourism:museum'):cuisine==='coffee'?'amenity:cafe':'amenity:restaurant'});return normalizePhoton(await json('https://photon.komoot.io/api/?'+params,{headers:{'User-Agent':'WanderWhiz/1.0 (low-volume travel search; https://wander-liard.vercel.app)'}}),point,type,cuisine,true);}
+async function photonPlaces(point: MapPoint,type: string,cuisine: string,category='museum',signal?:AbortSignal){if(process.env.PHOTON_DISABLED==='true')return [];const now=Date.now();if(now-photonAt<1000)return [];photonAt=now;const a=areaFor(point,0.055),q=type==='attractions'?category:cuisine==='coffee'?'cafe':cuisine||'restaurant';const params=new URLSearchParams({q,lat:String(point.lat),lon:String(point.lng),bbox:[a.sw.lng,a.sw.lat,a.ne.lng,a.ne.lat].join(','),limit:'50',osm_tag:type==='attractions'?(({park:'leisure:park',museum:'tourism:museum',monument:'historic:monument'} as Partial<Record<string,string>>)[category]||'tourism:museum'):cuisine==='coffee'?'amenity:cafe':'amenity:restaurant'});return normalizePhoton(await json('https://photon.komoot.io/api/?'+params,{headers:{'User-Agent':'WanderWhiz/1.0 (low-volume travel search; https://wander-liard.vercel.app)'},signal}),point,type,cuisine,true);}
+const FOOD_RADIUS_KM=6;
+export function nearbyFoodQuery(point:MapPoint,cuisine:string){
+ if(!coordinate(point.lat,point.lng))throw fail('Invalid place search.');
+ const selector=cuisine==='coffee'?'["amenity"="cafe"]':'["amenity"~"^(restaurant|cafe|fast_food|food_court)$"]';
+ const tagged=cuisine&&cuisine!=='coffee'&&Object.hasOwn(tags,cuisine)?'["cuisine"~"'+tags[cuisine]+'",i]':'';
+ return '[out:json][timeout:8];nwr'+selector+'["name"]'+tagged+'(around:'+FOOD_RADIUS_KM*1000+','+point.lat+','+point.lng+');out center 60;';
+}
+const FOOD_OVERPASS='https://overpass.private.coffee/api/interpreter';
+async function openFood(point:MapPoint,cuisine:string,fetchImpl:typeof fetch,signal:AbortSignal){
+ const request=FOOD_OVERPASS+'?'+new URLSearchParams({data:nearbyFoodQuery(point,cuisine)});
+ const data=await providerJson<Parameters<typeof normalizeOsm>[0]&{remark?:unknown}>(request,{
+  signal,headers:{'User-Agent':'WanderWhiz/1.0 (low-volume travel search; https://wander-liard.vercel.app)'},
+ },{fetchImpl,timeoutMs:11500});
+ if(data?.remark)throw Error('Incomplete map response');
+ return normalizeOsm(data);
+}
+export async function findNearbyFood(point:MapPoint,cuisine:string,{
+ rapid=(signal:AbortSignal)=>rapidPlaces(point,'restaurants',cuisine,signal),
+ photon=(signal:AbortSignal)=>photonPlaces(point,'restaurants',cuisine,'museum',signal),
+ open=(signal:AbortSignal)=>openFood(point,cuisine,fetch,signal),
+ snapshot=()=>openFoodSnapshot(point,cuisine,FOOD_RADIUS_KM),
+}: {rapid?:(signal:AbortSignal)=>Promise<MappedPlace[]|null>;photon?:(signal:AbortSignal)=>Promise<MappedPlace[]>;open?:(signal:AbortSignal)=>Promise<MappedPlace[]>;snapshot?:()=>ReturnType<typeof openFoodSnapshot>}={}):Promise<DiscoveryResult>{
+ const refine=(places:MappedPlace[]|null)=>dedupeNearbyPlaces(places??[]).filter(p=>distanceKm(point,p)<=FOOD_RADIUS_KM&&matchesCuisine(p,cuisine)).slice(0,30);
+ const feed=(places:MappedPlace[],source?:string)=>({places,source:places[0]?.source??source});
+ try{
+  const preferred=refine(await rapid(AbortSignal.timeout(3000)));
+  if(preferred.length)return feed(preferred);
+ }catch{/* Progress to the existing public sources. */}
+ // A name search is useful in cities; a bounded map-area query covers names
+ // such as local warungs which a text search for restaurant can miss.
+ const photonControl=new AbortController(),openControl=new AbortController();
+ let verifiedArea=false;
+ try {
+  return await Promise.any([
+   Promise.resolve().then(()=>photon(photonControl.signal)).then(rows=>{
+    const places=refine(rows);
+    if(!places.length)throw Error('No nearby name matches');
+    return feed(places);
+   }),
+   Promise.resolve().then(()=>open(openControl.signal)).then(rows=>{
+    verifiedArea=true;
+    const places=refine(rows);
+    if(!places.length)throw Error('No nearby mapped matches');
+    return feed(places);
+   }),
+  ]);
+ }catch(error){
+  if(verifiedArea)return feed([],'OpenStreetMap');
+  const prior=snapshot();
+  if(prior)return prior;
+  throw fail('No usable place results from the connected providers. Use the external map or try another area.',503);
+ }finally{photonControl.abort();openControl.abort();}
+}
 export function radiusSamplePoints(point: MapPoint,radius: number){const rad=Math.PI/180,lat=point.lat*rad,lng=point.lng*rad,arc=radius*.72/6371;return [point,...[0,90,180,270].map(deg=>{const bearing=deg*rad,phi=Math.asin(Math.sin(lat)*Math.cos(arc)+Math.cos(lat)*Math.sin(arc)*Math.cos(bearing));const lambda=lng+Math.atan2(Math.sin(bearing)*Math.sin(arc)*Math.cos(lat),Math.cos(arc)-Math.sin(lat)*Math.sin(phi));return {lat:phi/rad,lng:((lambda/rad+540)%360)-180};})];}
 async function wikiPlaces(point: MapPoint,queryRadius=5000){const p=new URLSearchParams({action:'query',format:'json',generator:'geosearch',ggscoord:point.lat+'|'+point.lng,ggsradius:String(queryRadius),ggslimit:'35',prop:'coordinates|categories|description|info|pageprops|pageviews',cllimit:'max',inprop:'url',ppprop:'wikibase_item|disambiguation',pvipdays:'30'});const d=await json<Parameters<typeof normalizeWikiAttractions>[0]>('https://en.wikipedia.org/w/api.php?'+p,{headers:{'User-Agent':'WanderWhiz/1.0 (travel discovery; low-volume public articles)'}});return normalizeWikiAttractions(d,point).filter(row=>!/^(?:parks and gardens of|parks in|gardens in|list of|tourist attractions in|tourism in|museums in)\b/i.test(row.name)).map(row=>({...row,source:'Wikipedia · nearby landmark article'}));}
 async function wideAttractions(point: MapPoint,radius: number){const found=await Promise.allSettled([openPlaces(point,'attractions','',radius),...radiusSamplePoints(point,radius).map(p=>wikiPlaces(p,10000))]);return radiusCandidates(found.flatMap(r=>r.status==='fulfilled'?r.value:[]),point,radius);}
@@ -116,7 +170,7 @@ export async function discoverPlaces(q: Query): Promise<DiscoveryResult> {const 
   let enriched: FoundPlace[]=rows.slice(0,30);try{enriched=await enrichAttractions(enriched);}catch{}
   return {places:mergeTourismResults([...enriched,...rows.slice(30,90)],point,radius),source:'Tourism guide and map discovery'};
  }
- }else{for(const provider of (cuisine?[rapidPlaces,openPlaces,photonPlaces]:[rapidPlaces,photonPlaces,openPlaces])){try{const places=await provider(point,type,cuisine);if(places?.length){const enriched: FoundPlace[]=provider===photonPlaces||provider===openPlaces?await enrichAttractions(places):places;const matching=enriched.filter(p=>matchesCuisine(p,cuisine));if(matching.length)return {places:matching,source:matching[0]?.source};}}catch{}}}throw fail('No usable place results from the connected providers. Use the external map or try another area.',503);});}
+ }else return findNearbyFood(point,cuisine);throw fail('No usable place results from the connected providers. Use the external map or try another area.',503);});}
 // Compatibility exports for existing importers and tests.
 export {discoverEvents} from './events/index.mts';
 export {validateEvents,normalizeJoino,normalizeTicketFairy,eventProviderCapped,normalizeComeAloneEvents,
