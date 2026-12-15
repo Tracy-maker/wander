@@ -232,7 +232,7 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-trip-utility-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.18rem .55rem;width:min(100%,32rem);margin:.7rem auto 1rem;}
 /* Both controls share their title and subtitle rows even when a budget wraps. */
 .ww-trip-detail-page .ww-trip-utility-control{display:grid;grid-row:span 2;grid-template-rows:subgrid;align-items:start;gap:.18rem;min-width:0;min-height:60px;margin:0;padding:.6rem .45rem;font:inherit;text-align:center;line-height:1.25;background:#f8fcf9;border:1px solid var(--ww-line);border-radius:.7rem;color:var(--ww-dark);text-decoration:none;box-sizing:border-box;overflow-wrap:anywhere;}
-.ww-trip-utility-control strong{align-self:end;text-wrap:balance}
+.ww-trip-utility-control strong{align-self:start;text-wrap:balance}
 .ww-trip-utility-control small{color:var(--ww-muted);font-size:.75rem;}
 .ww-trip-utility-control small span{display:inline-block;max-width:100%}
 @media(max-width:410px){

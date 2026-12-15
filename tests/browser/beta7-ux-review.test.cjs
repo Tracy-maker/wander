@@ -43,10 +43,14 @@ async function openSwitchedTrip(t,width,height){
  assert.equal(await selector.inputValue(),'tokyo');
  return page;
 }
-for(const [width,height] of [[320,568],[390,844]])test('the saved-trip Pip action fits above the fold and is tappable at '+width,async t=>{
+for(const [width,height] of [[320,568],[390,844]])test('the saved-trip Pip action remains easy to reach and tap below the day plan at '+width,async t=>{
  const page=await openSwitchedTrip(t,width,height);
  const draft=page.getByRole('button',{name:'Draft with Pip',exact:true});
  await draft.waitFor();
+ const addStop=page.getByRole('button',{name:'Add stop',exact:true});
+ const [primary,secondary]=await Promise.all([addStop.boundingBox(),draft.boundingBox()]);
+ assert.ok(primary&&secondary&&primary.y<secondary.y,'add a stop comes before optional Pip');
+ await draft.evaluate(el=>el.scrollIntoView({block:'center'}));
  const box=await draft.boundingBox();
  assert.ok(box&&box.height>=44&&box.y>=0&&box.y+box.height<=height+1,JSON.stringify(box));
  const unobstructed=await draft.evaluate(el=>{
