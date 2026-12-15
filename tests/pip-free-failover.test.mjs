@@ -52,3 +52,58 @@ test('backup exhaustion fails cleanly rather than using another paid route',asyn
  await assert.rejects(pipFreeCompletion(messages,[],undefined,{env,fetchImpl:async()=>{calls++;return new Response(null,{status:429});}}),e=>e.status===429);
  assert.equal(calls,2);
 });
+
+test('warm primary honors a rate limit without retrying; eligible chat uses only its existing free backup',async()=>{
+ let time=1000, limited=true;
+ const calls=[];
+ const fetchImpl=async(url)=>{const primary=url.includes('openrouter.ai');calls.push(primary?'primary':'backup');
+  if(primary&&limited)return new Response(null,{status:429,headers:{'Retry-After':'120'}});
+  return primary?primaryAnswer():answer();
+ };
+ const opts={env,fetchImpl,now:()=>time};
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Backup response');
+ time+=119_999;
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Backup response');
+ await assert.rejects(pipFreeCompletion([{role:'user',content:'My email is user@example.com'}],[],undefined,opts),e=>e.status===429);
+ limited=false;
+ time++;
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Primary response');
+ assert.deepEqual(calls,['primary','backup','backup','primary']);
+});
+
+test('both cooled providers skip the network and recover without losing privacy gates',async()=>{
+ let time=1000, failures=true;
+ const calls=[];
+ const fetchImpl=async(url)=>{const primary=url.includes('openrouter.ai');calls.push(primary?'primary':'backup');
+  return failures?new Response(null,{status:429,headers:{'Retry-After':'10'}}):primaryAnswer();
+ };
+ const opts={env,fetchImpl,now:()=>time};
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,opts),e=>e.status===429);
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,opts),e=>e.status===429);
+ assert.deepEqual(calls,['primary','backup']);
+ failures=false; time+=10_000;
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Primary response');
+ assert.deepEqual(calls,['primary','backup','primary']);
+});
+
+test('a provider timeout pauses only that provider; no timeout pause for caller abort',async()=>{
+ const keepAlive=setInterval(()=>{},1000);
+ try{
+  let time=1000,count=0;
+  const fetchImpl=async(url,opts)=>{if(!url.includes('openrouter.ai'))return answer();
+   if(++count===1)return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true}));
+   return primaryAnswer();
+  };
+  const opts={env,fetchImpl,primaryMs:10,now:()=>time};
+  assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Backup response');
+  assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Backup response');
+  assert.equal(count,1);
+  time+=8000;
+  assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Primary response');
+  const controller=new AbortController();let calls=0;
+  const canceledFetch=async()=>{if(++calls===1)controller.abort();return primaryAnswer();};
+  await assert.rejects(pipFreeCompletion(messages,[],controller.signal,{...opts,fetchImpl:canceledFetch}),{name:'AbortError'});
+  assert.equal((await pipFreeCompletion(messages,[],undefined,{...opts,fetchImpl:canceledFetch})).content,'Primary response');
+  assert.equal(calls,2);
+ }finally{clearInterval(keepAlive);}
+});

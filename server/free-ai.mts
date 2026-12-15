@@ -21,6 +21,11 @@ export function recordProviderAttempt(onAttempt:CompletionOptions['onAttempt'],a
  try{onAttempt?.(attempt);}catch{/* Optional telemetry never changes the response. */}
 }
 const preferredByRequest=new WeakMap<AbortSignal, string>();
+export function retryAfterMs(value:string|null|undefined,now=Date.now()){
+ if(!value?.trim())return undefined;
+ const v=value.trim(), ms=/^\d+$/.test(v)?Number(v)*1000:Date.parse(v)-now;
+ return Number.isFinite(ms)?Math.max(0,ms):undefined;
+}
 const retryable=new Set([404,408,500,502,503,504]);
 export function isAgentConfigured(env=process.env){
  return Boolean(env.OPENROUTER_API_KEY&&[FREE_MODEL,FREE_ROUTER,LEGACY_FREE_MODEL].includes(env.OPENROUTER_MODEL!));
@@ -57,9 +62,10 @@ export async function openRouterCompletion(messages: AgentMessage[],tools: unkno
    throw Object.assign(Error('Free AI service unavailable.'),{status:502});
   }finally{recordProviderAttempt(onAttempt,{provider:'openrouter',usage});}
   if(!response.ok){
+   void response.body?.cancel().catch(()=>{});
    console.warn('Pip free provider status',{model,status:response.status});
    if(i+1<Math.min(maxAttempts,candidates.length)&&retryable.has(response.status))continue;
-   throw Object.assign(Error('Free AI service unavailable.'),{status:response.status===429?429:502,upstreamStatus:response.status});
+   throw Object.assign(Error('Free AI service unavailable.'),{status:response.status===429?429:502,upstreamStatus:response.status,retryAfterMs:retryAfterMs(response.headers?.get('Retry-After'))});
   }
   if(signal)preferredByRequest.set(signal,model);
   return message;

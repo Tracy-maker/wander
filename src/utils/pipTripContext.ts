@@ -1,5 +1,5 @@
 import {normalizeEventCity} from './eventCities.mjs';
-import {destinationCountry,exactDestinationCity} from './itineraryDestination';
+import {destinationCountry,exactDestinationCity} from './itineraryDestination.ts';
 import {readItineraries,tripDate,validDate} from './pipItinerary.mjs';
 import type {EventCity} from './eventCities.mjs';
 

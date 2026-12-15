@@ -80,14 +80,14 @@ test('Pip uses the open itinerary day without forwarding its title, notes or dev
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:850}});
  page.setDefaultTimeout(8000);
- const calls=[];
+ const calls=[],agendaCalls=[];
  await page.addInitScript(()=>{
   Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:ok=>{
    window.geoCalls=(window.geoCalls||0)+1;ok({coords:{latitude:-37.81,longitude:144.96}});
   }}});
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'open-osaka',
    name:'PRIVATE TRIP NAME',destination:'Osaka',startDate:'2026-12-19',budget:100,currency:'JPY',source:'manual',
-   accommodation:'PRIVATE HOTEL',days:[{id:'one',day:1,items:[{id:'stop',title:'PRIVATE STOP',time:'',category:'Sightseeing',estimate:null}]},{id:'two',day:2,items:[]}]}]));
+   accommodation:'PRIVATE HOTEL',notes:'PRIVATE NOTES',days:[{id:'one',day:1,items:[{id:'stop',title:'PRIVATE STOP',time:'',category:'Sightseeing',estimate:null}]},{id:'two',day:2,items:[]}]}]));
  });
  await page.route('**/*',route=>{
   const u=new URL(route.request().url());
@@ -95,6 +95,10 @@ test('Pip uses the open itinerary day without forwarding its title, notes or dev
   if(u.pathname==='/api/travel-agent'){
    calls.push(route.request().postDataJSON());
    return route.fulfill({json:{answer:'Got the forecast for this check.'}});
+  }
+  if(u.pathname==='/api/events'){
+   agendaCalls.push({method:route.request().method(),params:Object.fromEntries(u.searchParams)});
+   return route.fulfill({json:{events:[{id:'osaka-fixture',title:'Public Osaka museum exhibition',start:'2026-12-19',source:'Museum calendar'}],sources:['Museum calendar'],coverage:'single-source'}});
   }
   return route.continue();
  });
@@ -126,9 +130,22 @@ test('Pip uses the open itinerary day without forwarding its title, notes or dev
  assert.match(calls[2].location.label,/Tokyo/);
  assert.equal(calls[2].tripDate,undefined);
  await ask('Events for this day');
- const listing=chat.getByRole('link',{name:/Find events/});
+ await chat.getByText(/Public Osaka museum exhibition/).waitFor();
+ const listing=chat.getByRole('link',{name:/Open Agenda/});
  const href=await listing.getAttribute('href');
- assert.match(href,/date=2026-12-19/);
- assert.match(href,/destination=Osaka/);
- assert.equal(calls.length,3,'Pip routes dated event discovery without asking a model for listings');
+ assert.ok(href);
+ const listingUrl=new URL(href,base);
+ assert.equal(listingUrl.pathname,'/events');
+ assert.equal(listingUrl.searchParams.get('date'),'2026-12-19');
+ assert.equal(listingUrl.searchParams.get('destination'),'Osaka, Japan');
+ assert.deepEqual([...listingUrl.searchParams.keys()].sort(),['date','destination','lat','lng']);
+ assert.deepEqual(agendaCalls,[{method:'GET',params:{
+  city:'Osaka',country:'JP',zone:'Asia/Tokyo',lat:'34.6937',lng:'135.5023',from:'2026-12-19',to:'2026-12-19'
+ }}]);
+ assert.equal(calls.length,3,'Agenda results must not use the model');
+ await ask('How can I avoid jet lag on a long flight?');
+ await chat.getByText('Got the forecast for this check.',{exact:false}).nth(3).waitFor();
+ assert.equal(calls.length,4);
+ assert.doesNotMatch(JSON.stringify(calls),/PRIVATE|open-osaka|JPY|Events for this day|Public Osaka museum exhibition/);
+ assert.equal(await page.evaluate(()=>window.geoCalls||0),0);
 });

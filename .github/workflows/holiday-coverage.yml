@@ -10,6 +10,8 @@ on:
       - 'scripts/audit-event-source-coverage.mts'
       - 'scripts/stage-estonia-open-events.mts'
       - 'server/events/**'
+      - 'server/route-estimate.mjs'
+      - 'lab/route-engine/**'
       - 'src/utils/regionalEventCalendars.ts'
       - 'src/utils/publicHolidays.ts'
       - 'src/utils/holidays/**'
@@ -21,6 +23,8 @@ on:
       - 'scripts/audit-event-source-coverage.mts'
       - 'scripts/stage-estonia-open-events.mts'
       - 'server/events/**'
+      - 'server/route-estimate.mjs'
+      - 'lab/route-engine/**'
       - 'src/utils/regionalEventCalendars.ts'
       - 'src/utils/publicHolidays.ts'
       - 'src/utils/holidays/**'
@@ -81,6 +85,18 @@ jobs:
             printf '\n## Event source audit unavailable\n\nThis revision does not contain the events audit tool. Event coverage was not checked.\n' >> "$GITHUB_STEP_SUMMARY"
             echo '::warning::Events audit tool unavailable in this revision'
           fi
+      - name: Aggregate country and region source inventory
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p holiday-audit-output
+          printf '\n## Country and region source inventory (not completeness)\n\n' >> "$GITHUB_STEP_SUMMARY"
+          python scripts/holiday-coverage/country_inventory.py \
+            --baseline holiday-audit-output/app-baseline.json \
+            --events holiday-audit-output/events-source-coverage.json \
+            --routing scripts/holiday-coverage/route-capability-evidence.json \
+            --output holiday-audit-output/country-region-inventory.json >> "$GITHUB_STEP_SUMMARY"
       - name: Stage the current Estonia open events export
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         shell: bash

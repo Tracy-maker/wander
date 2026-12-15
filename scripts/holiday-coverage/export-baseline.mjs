@@ -29,4 +29,15 @@ for (const year of years) {
   rows.push({country,year:Number(year),sample:name,zone,days,observations});
  }
 }
-console.log(JSON.stringify({schema:1,years:years.map(Number),sampleMethod:'IANA zone.tab + app city catalog + explicit probes',rows}));
+// Probe the real selector without city or timezone hints: it proves only
+// country-only app output, not complete national or subdivision coverage.
+const codes = readFileSync(process.env.HOLIDAY_ISO_TAB || '/usr/share/zoneinfo/iso3166.tab','utf8').split('\n')
+ .filter(line => line && !line.startsWith('#')).map(line => line.split('\t')[0])
+ .filter(code => /^[A-Z]{2}$/.test(code)).sort();
+if (!codes.length) throw Error('IANA iso3166.tab contains no ISO country codes.');
+const countryRows = years.flatMap(year => codes.map(country => ({
+ country,year:Number(year),
+ observations:publicHolidays({name:'',country,zone:''},year+'-01-01',year+'-12-31')
+  .map(({day,name,kind,scope,source})=>({date:day,name,kind,scope,source})),
+})));
+console.log(JSON.stringify({schema:1,years:years.map(Number),sampleMethod:'IANA zone.tab + app city catalog + explicit probes',rows,countryRows}));
