@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {runTravelAgent,validateRequest} from './travel-agent.mjs';
 import {pipFreeCompletion} from './pip-free-failover.mjs';
 import {localRoutes} from './api-handlers/local-routes.mts';
+import {resolveRoute, validRouteRequest, unavailable} from './route-estimate.mjs';
 import type {PublicRequest, PublicResponse} from './public-api.mjs';
 
 function localApiRequest(req: IncomingMessage): PublicRequest {
@@ -37,6 +38,16 @@ const server=createServer(async(req,res)=>{
  let path;try{path=decodeURIComponent(new URL(req.url!,'http://localhost').pathname);}catch{return respond(res,400,{message:'Invalid URL.'});}
  const localRoute = localRoutes.get(path);
  if(localRoute)return localRoute(localApiRequest(req), localApiResponse(res));
+ if(path==='/api/route-estimate'){
+  if(req.method!=='POST')return respond(res,405,unavailable());
+  try{
+   const origin=req.headers.origin;
+   if(origin&&new URL(origin).host!==req.headers.host)return respond(res,403,unavailable());
+   const body=await readBody(req);
+   if(!validRouteRequest(body))return respond(res,400,unavailable());
+   return respond(res,200,await resolveRoute(body,req.socket.remoteAddress||'local'));
+  }catch(error){return respond(res,(error as HttpError).status||400,unavailable());}
+ }
  if(path==='/api/travel-agent'){
   if(req.method!=='POST')return respond(res,405,{message:'POST required.'});
   if(process.env.AGENT_ENABLED!=='true')return respond(res,503,{message:'Optional AI service disabled. Offline travel tips are available.'});

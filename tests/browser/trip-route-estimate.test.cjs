@@ -1,0 +1,52 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test server required.');
+const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
+
+test('three route buttons, official timetable dialog, fallback, and no itinerary changes on desktop and phone',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
+ t.after(()=>browser.close());
+ for(const viewport of [{width:1260,height:900},{width:390,height:844}]){
+  const page=await browser.newPage({viewport});t.after(()=>page.close());
+  const seen=[];
+  await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+  await page.route('**/api/route-estimate',r=>{
+   const sent=r.request().postDataJSON();seen.push(sent.mode);
+   return r.fulfill({json:sent.mode==='transit'?{status:'no_verified_route',routes:[]}:{status:'ok',routes:[{totalSeconds:900,arriveAt:'2026-12-16T09:15:00+09:00',
+    legs:[{mode:'WALK',from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'_p~iF~ps|U_ulLnnqC_mqNvxq`@'},start:{scheduledTime:'2026-12-16T09:00:00+09:00'},end:{scheduledTime:'2026-12-16T09:15:00+09:00'}}]}]}});
+  });
+  // New context; use known pins near the reported west Tokyo corridor, not user data.
+  await page.addInitScript(()=>{
+   if(localStorage.getItem('route-fixture'))return;
+   localStorage.setItem('route-fixture','yes');
+   const items=[['Shimokitazawa',35.66164,139.66684],['Sangenjaya',35.64388,139.67053]].map(([name,latitude,longitude],i)=>({id:'r'+i,title:name,time:i?'09:10':'09:00',estimate:null,place:{id:'r'+i,name,latitude,longitude}}));
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'route-check',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
+  });
+  await page.goto(base+'/trip/pip/route-check');
+  if(viewport.width<700)await page.getByRole('button',{name:'Map',exact:true}).click();
+  await page.getByRole('button',{name:'Check travel between stops'}).click();
+  const group=page.getByRole('group',{name:'Travel mode',exact:true});
+  assert.deepEqual(await group.getByRole('button').allTextContents(),['Walk','Public transport','Drive']);
+  assert.equal(await group.getByRole('button',{name:'Public transport'}).getAttribute('aria-pressed'),'true');
+  await page.getByRole('button',{name:'Check route',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Route could not be confirmed'});
+  await dialog.waitFor();
+  assert.equal(await dialog.getByRole('link',{name:'Check Odakyu Bus timetables'}).getAttribute('href'),'https://www.odakyubus.co.jp/');
+  assert.match(await dialog.getByRole('link',{name:'Check directions in Google Maps'}).getAttribute('href'),/travelmode=transit/);
+  await page.keyboard.press('Escape');assert.equal(await dialog.isVisible(),false);
+  assert.equal(await page.getByRole('button',{name:'Check route',exact:true}).evaluate(e=>document.activeElement===e),true);
+  await group.getByRole('button',{name:'Drive',exact:true}).click();
+  assert.equal(await group.getByRole('button',{name:'Drive',exact:true}).getAttribute('aria-pressed'),'true');
+  await group.getByRole('button',{name:'Walk',exact:true}).click();
+  await page.getByRole('button',{name:'Check route',exact:true}).click();
+  await page.getByText('About 15 min',{exact:true}).waitFor();
+  await page.getByText('This estimate arrives after the next planned stop.').waitFor();
+  assert.deepEqual(seen,['transit','walk']);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  const times=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(s=>s.time));
+  assert.deepEqual(times,['09:00','09:10']);
+  await page.close();
+ }
+});

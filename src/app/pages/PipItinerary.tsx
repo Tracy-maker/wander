@@ -617,7 +617,7 @@ function ItineraryWorkspace({id}: {id: string}){
     </div>
    </div>}
    <div className="ww-trip-manual-focus" tabIndex={-1} ref={dayStopEditor} role="group" aria-label="Edit or reorder day stops">
-   <ItineraryDayMap key={active.id} initialView={location.state?.openDiscoveryMapDate===date?'map':'list'} items={active.items} city={mapCity} onReorder={archived?undefined:(itemId,anchorId,side)=>{
+   <ItineraryDayMap routeDate={date} key={active.id} initialView={location.state?.openDiscoveryMapDate===date?'map':'list'} items={active.items} city={mapCity} onReorder={archived?undefined:(itemId,anchorId,side)=>{
     const next=update(old=>({days:reorderTripStop(old.days,active.id,itemId,anchorId,side)}));
     const reordered=next?.days.find(day=>day.id===active.id)?.items;
     const position=reordered?.findIndex(item=>item.id===itemId)??-1;

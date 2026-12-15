@@ -1,0 +1,146 @@
+import {useEffect,useRef,useState} from 'react';
+import type {LatLngTuple} from 'leaflet';
+import './trip-route-check.css';
+
+export type RoutePath={mode:string;points:LatLngTuple[]};
+type Stop={index:number;point:LatLngTuple;title:string;time?:string};
+type Mode='walk'|'car'|'transit';
+type Leg={mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
+type Estimate={totalSeconds:number;arriveAt:string;legs:Leg[]};
+type Warning='unverified'|'partial';
+const officialJapan='https://www.kotsu.metro.tokyo.jp/eng/';
+const officialVictoria='https://transport.vic.gov.au/journey';
+
+function routeLink(a:Stop,b:Stop,mode:Mode){
+ const params=new URLSearchParams({api:'1',origin:a.point.join(','),destination:b.point.join(','),travelmode:{walk:'walking',car:'driving',transit:'transit'}[mode]});
+ return 'https://www.google.com/maps/dir/?'+params;
+}
+function cityCheck(city:string,pair:{from:Stop;to:Stop}){
+ if(/\btokyo\b|東京/i.test(city)){
+  if(pair.from.point[1]<139.697 && pair.to.point[1]<139.697 && Math.abs(pair.from.point[0]-35.65)<.035 && Math.abs(pair.to.point[0]-35.65)<.035){
+   return {label:'Check Odakyu Bus timetables',href:'https://www.odakyubus.co.jp/'};
+  }
+  return {label:'Check official Toei timetables',href:officialJapan};
+ }
+ if(/\bmelbourne\b/i.test(city))return {label:'Check Transport Victoria journey planner',href:officialVictoria};
+ return null;
+}
+function decode(line:string):LatLngTuple[]{
+ const points:LatLngTuple[]=[];
+ let i=0,lat=0,lng=0;
+ function n(){
+  let v=0,shift=0;
+  while(i<line.length&&shift<=30){
+   const b=line.charCodeAt(i++)-63;
+   if(b<0||b>63)break;
+   v|=(b&31)<<shift;
+   if(b<32)return (v&1)?~(v>>>1):v>>>1;
+   shift+=5;
+  }
+  throw Error('Invalid route geometry');
+ }
+ if(line.length>250_000)throw Error('Route geometry too large');
+ while(i<line.length){
+  lat+=n();lng+=n();
+  if(Math.abs(lat)>9e6||Math.abs(lng)>18e6)throw Error('Invalid route coordinates');
+  points.push([lat/1e5,lng/1e5]);
+ }
+ return points;
+}
+function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);return m?Number(m[1])*60+Number(m[2]):null;}
+function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
+
+export default function TripRouteCheck({stops,date,city,onPath}:{stops:Stop[];date:string;city:string;onPath:(index:number|null,paths:RoutePath[])=>void}){
+ const [expanded,setExpanded]=useState(false);
+ const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState('09:00');
+ const [loading,setLoading]=useState(false),[checked,setChecked]=useState(false);
+ const [estimate,setEstimate]=useState<Estimate|null>(null),[warning,setWarning]=useState<Warning|null>(null),[missingShape,setMissingShape]=useState(false);
+ const dialog=useRef<HTMLDialogElement>(null), pending=useRef<AbortController|null>(null);
+ const trigger=useRef<HTMLButtonElement>(null),details=useRef<HTMLButtonElement>(null);
+ const candidates=stops.slice(1).flatMap((to,i)=>to.index===stops[i].index+1?[{from:stops[i],to}]:[]);
+ const pair=candidates[pick]??candidates[0];
+ useEffect(()=>()=>pending.current?.abort(),[]);
+ useEffect(()=>{
+  if(warning&&!dialog.current?.open)dialog.current?.showModal();
+ },[warning]);
+
+ const reset=()=>{pending.current?.abort();pending.current=null;setLoading(false);setChecked(false);setEstimate(null);setMissingShape(false);onPath(null,[]);};
+ if(!pair)return null;
+ const confirm=cityCheck(city,pair);
+ const outside=routeLink(pair.from,pair.to,mode);
+ const start=nextStart(pair.to.time),arrival=estimate?minutes(estimate.arriveAt):null;
+ const conflict=!!estimate&&start!==null&&arrival!==null&&(estimate.arriveAt.slice(0,10)>date||arrival>start);
+
+ async function check(from:Stop,to:Stop){
+  reset();
+  const c=new AbortController();pending.current=c;setLoading(true);
+  const timer=window.setTimeout(()=>c.abort('timeout'),16000);
+  try{
+   const response=await fetch('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:from.point,destination:to.point,date,time,mode}),signal:c.signal});
+   if(!response.ok)throw Error('Route unavailable');
+   const data=await response.json();
+   if(pending.current!==c)return;
+   const route:Estimate|undefined=data.routes?.[0];
+   if(data.status!=='ok'||!route||!Array.isArray(route.legs)||!Number.isFinite(route.totalSeconds)||route.totalSeconds<=0){
+    setWarning('unverified');return;
+   }
+   const paths=route.legs.flatMap(leg=>{
+    if(!['street_network','operator_shape'].includes(leg.geometrySource??'')||!leg.legGeometry?.points)return [];
+    try{
+     const points=decode(leg.legGeometry.points);
+     return points.length>=2?[{mode:leg.mode,points}]:[];
+    }catch{return [];}
+   });
+   const incomplete=paths.length!==route.legs.length;
+   setMissingShape(incomplete);setEstimate(route);
+   // A routed segment replaces its dotted stop-order line; unverified track geometry is never drawn.
+   if(paths.length)onPath(from.index,paths);
+   if(mode==='transit'&&(data.coverage!=='complete'||incomplete))setWarning('partial');
+  }catch{
+   if(pending.current===c&&(!c.signal.aborted||c.signal.reason==='timeout'))setWarning('unverified');
+  }finally{
+   window.clearTimeout(timer);
+   if(pending.current===c){setChecked(true);setLoading(false);pending.current=null;}
+  }
+ }
+
+ return <section className="ww-trip-route-check" aria-label="Travel estimate">
+  <button type="button" ref={trigger} className="ww-secondary" aria-expanded={expanded} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>Check travel between stops</button>
+  {expanded&&<>
+   <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();void check(pair.from,pair.to);}}>
+    <label>Stops <select aria-label="Route stops" value={pick} onChange={e=>{reset();setPick(Number(e.target.value));}}>
+     {candidates.map(({from,to},i)=><option key={from.index} value={i}>{from.index+1} → {to.index+1}</option>)}
+    </select></label>
+    <div className="ww-route-modes" role="group" aria-label="Travel mode">
+     {([['walk','Walk'],['transit','Public transport'],['car','Drive']] as const).map(([value,label])=><button key={value} type="button" className="ww-secondary" aria-pressed={mode===value} onClick={()=>{if(value!==mode){reset();setMode(value);}}}>{label}</button>)}
+    </div>
+    <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
+    <button type="submit" ref={details} className="ww-secondary" disabled={loading}>Check route</button>
+   </form>
+   <p className="ww-small">Destination local time · planning estimate only, not live navigation.</p>
+   <div aria-live="polite">
+    {loading&&<p>Checking route…</p>}
+    {checked&&estimate&&<>
+     <p><strong>About {Math.max(1,Math.round(estimate.totalSeconds/60))} min</strong>{mode==='transit'?' · published timetable, not live':mode==='car'?' · excludes live traffic and taxi pickup':''}</p>
+     {conflict&&<p><strong>This estimate arrives after the next planned stop.</strong></p>}
+     {missingShape&&<p>Some sections aren’t drawn because their exact path couldn’t be verified.</p>}
+     {mode==='transit'&&<p className="ww-small">Timetable: <a href={officialJapan} target="_blank" rel="noopener noreferrer">Bureau of Transportation, Tokyo Metropolitan Government</a> / <a href="https://www.odpt.org/en/" target="_blank" rel="noopener noreferrer">Association for Open Data of Public Transportation</a>. Other operators may be missing.</p>}
+     <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>
+    </>}
+    {checked&&!estimate&&<p>No verified route or travel time for this check.</p>}
+    {checked&&<button type="button" className="ww-secondary" onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</button>}
+   </div>
+  </>}
+  <dialog ref={dialog} className="ww-route-dialog" aria-labelledby="ww-route-dialog-heading" onClose={()=>{setWarning(null);(details.current??trigger.current)?.focus();}}>
+   <h3 id="ww-route-dialog-heading">{warning==='unverified'?'Route could not be confirmed':'Check before you leave'}</h3>
+   <p>{pair.from.title} → {pair.to.title}</p>
+   <p>{warning==='unverified'?'WanderWhiz couldn’t verify a route or travel time for this leg. That doesn’t mean there is no service.':'Times are rough planning estimates, not live directions. Some operators, connections or route shapes may be missing.'}</p>
+   <p>{mode==='transit'?'Check the operator’s official timetable for your travel date before leaving.':'Check up-to-date directions and local road restrictions before leaving.'}</p>
+   <div className="ww-route-links">
+    {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
+    <a href={outside} target="_blank" rel="noopener noreferrer">Check directions in Google Maps</a>
+   </div>
+   <form method="dialog"><button type="submit" className="ww-secondary" autoFocus>Close</button></form>
+  </dialog>
+ </section>;
+}
