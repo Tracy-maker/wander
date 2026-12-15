@@ -17,3 +17,10 @@ class LiveSampleTests(unittest.TestCase):
         self.assertTrue(matches(("City","event","2026-12-20","Example Market",""),payload))
         self.assertFalse(matches(("City","event","2026-12-24","Christmas Eve",""),payload))
         self.assertFalse(matches(("City","holiday","2026-12-20","Example Market",""),payload))
+
+
+    def test_sparse_event_is_not_counted_on_unlisted_date(self):
+        payload={"holidays":[], "events":[{"title":"Example Market","start":"2026-12-17",
+                 "end":"2026-12-20","listedDates":["2026-12-17","2026-12-20"]}]}
+        self.assertFalse(matches(("City","event","2026-12-18","Example Market",""),payload))
+        self.assertTrue(matches(("City","event","2026-12-20","Example Market",""),payload))

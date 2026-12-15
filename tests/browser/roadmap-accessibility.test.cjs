@@ -142,3 +142,25 @@ test('shared supporting text and navigation focus colours remain readable on the
     assert.ok(ratio >= 4.5, `${foreground} on ${background}: ${ratio.toFixed(2)}`);
   }
 });
+
+for(const [label,segment,destination] of [['Currency','Currency','currency'],['Agenda','Events','events']]){
+  test('keyboard focus and Skip follow '+label+' after its first lazy load',async t=>{
+    const page=await openPage(t,{width:1280,height:900});
+    await page.route(new RegExp('/static/js/'+segment+'[.][a-z0-9]+[.]chunk[.]js$'),async route=>{
+      await new Promise(resolve=>setTimeout(resolve,150));
+      await route.continue();
+    });
+    await page.goto(base);
+    await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:label,exact:true}).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL('**/'+destination);
+    const main=page.locator('main:not([data-ww-route-loading])');
+    await main.getByRole('heading',{level:1}).waitFor();
+    await page.waitForFunction(()=>document.activeElement===document.querySelector('main:not([data-ww-route-loading])'));
+    const skip=page.getByRole('link',{name:'Skip to main content'});
+    await skip.focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await focused(main));
+    assert.equal(await page.getByRole('main').count(),1);
+  });
+}

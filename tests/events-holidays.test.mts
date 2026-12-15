@@ -135,3 +135,13 @@ test('Indonesia inherits the full national decree without depending on city name
  assert.match(day(jakarta,'2027-03-10')[0]?.detail,/subject to confirmation/);
  assert.equal(day(jakarta,'2027-05-17')[0]?.kind,'provisional-public');
 });
+
+test('reviewed Mexico national dates cover Oaxaca and Tijuana without leaking across borders or years',()=>{
+ const mxCities=[city('Oaxaca','America/Mexico_City','MX'),city('Tijuana','America/Tijuana','MX')];
+ for(const local of mxCities){
+  assert.equal(day(local,'2026-12-25').find(row=>row.scope==='Mexico')?.name,'Christmas Day');
+  assert.equal(day(local,'2027-09-16').find(row=>row.scope==='Mexico')?.name,'Independence Day');
+  assert.equal(day(local,'2028-12-25').some(row=>row.scope==='Mexico'),false);
+ }
+ assert.equal(day(city('Tijuana','America/Tijuana','US'),'2026-12-25').some(row=>row.scope==='Mexico'),false);
+});
