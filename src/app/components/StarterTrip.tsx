@@ -7,7 +7,7 @@ import {countUsage} from '../../utils/localUsage';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
-import {buildStarterItinerary,formatTripCity,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';
+import {buildStarterItinerary,formatTripCity,inspectSavedItineraries,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity,tripCityFormatHint,tripCityLabel} from '../../utils/itineraryDestination';
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
 
@@ -48,6 +48,13 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  },[location.hash,location.key]);
  const favoriteGroup=typeof location.state?.favoriteCityGroup==='string'?location.state.favoriteCityGroup:'';
  const seed=useMemo(()=>discoveryTripStarter(location.state?.discoveryStarter),[location.state]);
+ const continueFrom=typeof location.state?.continueFrom==='string'?location.state.continueFrom:'';
+ const continuation=useMemo(()=>{
+  if(!continueFrom||!isOpen)return '';
+  const saved=inspectSavedItineraries();
+  const previous=saved.plans.find(plan=>plan.id===continueFrom)?.destination||'';
+  return !saved.unreadable&&destinationCountry(previous)?tripCityLabel(previous):'';
+ },[continueFrom,isOpen,location.key]);
  const origin=seed?.returnTo||(favoriteGroup?'/trip#trip-favorites':typeof location.state?.fromPlan==='string'&&/^[a-zA-Z0-9:_-]{1,160}$/.test(location.state.fromPlan)?'/trip/pip/'+encodeURIComponent(location.state.fromPlan):'/trip#trip-plans');
  const {trip}=useTrip();
  const [departureCity,setDepartureCity]=useState('');
@@ -63,8 +70,9 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
   const finish=(city?:EventCity|null)=>{
    if(!active())return;
    departureRequest.current=null;
-   if(city?.name){setDepartureCity(tripCityLabel(city.name,city.country)||formatTripCity(city.name));setReview(null);setDepartureStatus('Departure city set. You can change it.');}
-   else setDepartureStatus('Couldn’t find your city. You can enter it or leave it blank.');
+   const cityLabel=tripCityLabel(city?.name||'',city?.country);
+   if(cityLabel){setDepartureCity(cityLabel);setReview(null);setDepartureStatus('Departure city set. You can change it.');}
+   else setDepartureStatus('Couldn’t find your city. Enter your departure city.');
   };
   requestDeviceLocation(navigator.geolocation,{enableHighAccuracy:false,timeout:6500,maximumAge:60000},position=>{
    const timer=setTimeout(()=>{finish();ctrl.abort();},7500);
@@ -101,14 +109,17 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
   reviewTitle.current?.scrollIntoView({block:'start'});
  },[review]);
  const favoritesEntry=useMemo(()=>favoriteGroup?favoriteTripEntry(groupFavoriteCities(trip.saved).find(group=>group.key===favoriteGroup)):null,[favoriteGroup,trip.saved]);
- const opened=useRef<{key:string;favorites:boolean}|null>(null);
+ const opened=useRef<{key:string;favorites:boolean;continuation:boolean}|null>(null);
  useLayoutEffect(()=>{
   if(!isOpen||opened.current?.key===location.key)return;
-  const wasFavorites=opened.current?.favorites;
-  opened.current={key:location.key,favorites:Boolean(favoriteGroup)};
-  if(!favoriteGroup&&!wasFavorites)return;
+  const wasFavorites=opened.current?.favorites,wasContinuation=opened.current?.continuation;
+  opened.current={key:location.key,favorites:Boolean(favoriteGroup),continuation:Boolean(continueFrom)};
+  if(continueFrom||wasContinuation){
+   cancelDeparture();setDepartureCity(continuation);setSeedDay('');
+  }
+  if(!favoriteGroup&&!wasFavorites&&!continueFrom&&!wasContinuation)return;
   clearDiscovery();setDestination(favoritesEntry?.destination||'');setReview(null);setChosenDays({});setChosenCode('');setError('');
- },[isOpen,location.key,favoriteGroup,favoritesEntry]);
+ },[isOpen,location.key,favoriteGroup,favoritesEntry,continueFrom,continuation]);
  const scopedSeed=seed&&formatTripCity(destination)===seed.destination?seed:null;
  const scopedFavorites=favoritesEntry&&formatTripCity(destination).toLowerCase()===favoritesEntry.destination.toLowerCase();
  const city=confirmedCity||exactDestinationCity(destination);
@@ -193,7 +204,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    if(!fullDestination)throw Error(tripCityFormatHint);
    const rawDeparture=String(fields.get('departure-city')||'').trim();
    const fullDeparture=tripCityLabel(rawDeparture);
-   if(rawDeparture&&!fullDeparture)throw Error('For your departure, '+tripCityFormatHint.toLowerCase());
+   if(!fullDeparture)throw Error('Departure city: '+tripCityFormatHint);
    const existing=sharedTripStart(window.localStorage,fullDestination,startDate);
    let arrival:TripArrival|undefined;
    if(conflictContinues)throw Error('The earlier trip continues after this date. Choose when you’ll reach your next city before reviewing.');
@@ -298,6 +309,11 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
   <h3 id="trip-starter-title" ref={title} tabIndex={-1}>{scopedSeed?'Plan your trip to '+scopedSeed.destination:'Trip details'}</h3>
   {scopedFavorites&&<p className="ww-small">Choose which saved places to include before reviewing.</p>}
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
+   <label htmlFor="starter-departure-city">Departure city</label><CitySearchInput id="starter-departure-city" onCityPick={item=>{cancelDeparture();setDepartureCity(citySuggestionLabel(item));setReview(null);setError('');}} name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} required maxLength={100} placeholder="e.g. Melbourne, Australia"/>
+   <button type="button" className="ww-secondary" onClick={locateDeparture}>Use my current city</button>
+   {departureStatus&&<p role="status" className="ww-small">{departureStatus}</p>}
+   {continuation&&<p className="ww-small">Continuing from {continuation}. You can change the departure city.</p>}
+   {continueFrom&&!continuation&&<p className="ww-small" role="status">The earlier destination couldn’t be confirmed. Enter your departure city.</p>}
    <label htmlFor="starter-destination">Destination</label><CitySearchInput id="starter-destination" onCityPick={item=>{clearDiscovery();setDestination(citySuggestionLabel(item));setSeedDay('');setChosenDays({});setChosenCode('');setReview(null);setError('');}} name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{clearDiscovery();setDestination(event.target.value);setSeedDay('');setChosenDays({});setChosenCode('');}} required maxLength={100} placeholder="e.g. Tokyo, Japan"/>
    <label>Start date <input name="start-date" type="date" required value={startDate} onChange={event=>{const value=event.target.value;setStartDate(value);if(custom&&endDate<value)setEndDate('');}}/></label>
    {shared.cities.length>0&&!revised&&<TripTransferDates key={transferKey} lastDate={shared.lastDeparture} onChoose={dates=>{
@@ -340,9 +356,6 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    <details className="ww-starter-optional" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
     <summary>Optional trip details</summary>
     <div className="ww-starter-optional-fields">
-   <label htmlFor="starter-departure-city">Departure city (optional)</label><CitySearchInput id="starter-departure-city" onCityPick={item=>{cancelDeparture();setDepartureCity(citySuggestionLabel(item));setReview(null);setError('');}} name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} maxLength={100} placeholder="e.g. Melbourne, Australia"/>
-   <button type="button" className="ww-secondary" onClick={locateDeparture}>Use my current city</button>
-   {departureStatus&&<p role="status" className="ww-small">{departureStatus}</p>}
    {!shared.cities.length&&!revised&&<OptionalTripArrival choice={optionalArrival} onChange={setOptionalArrival}/>}
    <TripPartyPicker count={travelerCount} onChange={setTravelerCount}/>
    <label>Budget <select aria-label="Budget choice" value={budgetChoice} onChange={event=>setBudgetChoice(event.target.value as BudgetChoice)}>

@@ -81,6 +81,7 @@ test('Pip preserves a reviewed draft when the last slot is taken before Save',as
  await button(page,'Save to My Trip').waitFor();
  const last=savedTrip(cap);
  await page.evaluate(({key,last})=>localStorage.setItem(key,JSON.stringify([...JSON.parse(localStorage.getItem(key)),last])),{key:itineraryKey,last});
+ await page.getByRole('region',{name:'Trip draft',exact:true}).getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await button(page,'Save to My Trip').click();
  await page.getByRole('alert').filter({hasText:'Your draft is still here.'}).waitFor();
  assert.deepEqual(await read(),[...rows,last]);

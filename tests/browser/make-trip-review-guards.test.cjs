@@ -25,10 +25,12 @@ for(const width of [390,1280])test('manual changes preserve invalid day selectio
  await form.getByLabel('Where you’re staying (optional)').fill('Cancelled hotel fixture');
  const select=form.getByRole('combobox',{name:'Day for Temple fixture'});
  await select.selectOption('2');
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await feedback.getByText(/Day 2 .*Temple fixture/).waitFor();
  await form.getByLabel('Days',{exact:true}).fill('1');
  assert.equal(await select.inputValue(),'2');
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await form.getByRole('alert').filter({hasText:'day outside these dates'}).waitFor();
  assert.deepEqual(await read(),[]);
@@ -39,6 +41,7 @@ for(const width of [390,1280])test('manual changes preserve invalid day selectio
  assert.equal(await feedback.count(),0);
  await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
  await form.getByLabel('Start date',{exact:true}).fill('2030-01-02');
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await feedback.getByRole('button',{name:'Save to My Trip',exact:true}).evaluate(el=>{el.click();el.click();});
  await page.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
@@ -50,6 +53,7 @@ test('a full device shelf shows the save error beside Save and leaves data uncha
  await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
  await form.getByLabel('Start date',{exact:true}).fill('2030-01-02');
  await form.getByLabel('Travel day',{exact:true}).selectOption('separate');
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await feedback.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  const alert=feedback.getByRole('alert');
@@ -61,6 +65,7 @@ test('a full device shelf shows the save error beside Save and leaves data uncha
 for(const width of [320,390,1280])test('manual trip actions stay discoverable without city lookup and the save action is above optional suggestions at '+width,async t=>{
  const rows=width===390?[{id:'kept',name:'Existing trip',destination:'Auckland, New Zealand',currency:'NZD',budget:0,startDate:'2029-12-05',days:[{items:[]}]}]:[];
  const {page,form,feedback,read}=await fixture(t,width,rows);
+ await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  const review=form.getByRole('button',{name:'Review trip',exact:true});
  const draft=form.getByRole('button',{name:'Draft with Pip',exact:true});
  assert.equal(await review.isVisible(),true);
@@ -69,7 +74,7 @@ for(const width of [320,390,1280])test('manual trip actions stay discoverable wi
  await form.getByLabel('Start date',{exact:true}).fill('2030-01-04');
  assert.equal(await draft.isVisible(),false);
  const required=await form.locator('input:required:visible').evaluateAll(rows=>rows.map(r=>r.name));
- assert.deepEqual(required,['destination','start-date','duration']);
+ assert.deepEqual(required,['departure-city','destination','start-date','duration']);
  await form.getByText('Add places or draft with Pip',{exact:true}).click();
  assert.equal(await draft.isDisabled(),true);
  await form.getByText('Add places or draft with Pip',{exact:true}).click();

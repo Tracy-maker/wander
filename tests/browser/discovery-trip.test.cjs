@@ -306,6 +306,7 @@ for(const mobile of [true,false])test('first Explore stop carries its city and e
  await form.getByLabel('Start date',{exact:true}).fill('2026-12-18');
  await form.getByLabel('Days',{exact:true}).fill('2');
  await form.getByLabel('Day for Tokyo Trip Garden').selectOption('2');
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await page.getByText(/Day 2 · 2026-12-19: Tokyo Trip Garden/).waitFor();
  assert.deepEqual(await snapshot(),{itineraries:[],saved:[]});
