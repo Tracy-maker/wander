@@ -3,10 +3,17 @@ on:
   schedule:
     - cron: '17 17 * * 1'  # Monday 17:17 UTC = Melbourne Tuesday 03:17 AEST / 04:17 AEDT
   workflow_dispatch:
+    inputs:
+      global_live:
+        type: boolean
+        default: false
+        description: Run the bounded cross-feature public smoke (main only)
   pull_request:
     paths:
       - '.github/workflows/holiday-coverage.yml'
       - 'scripts/holiday-coverage/**'
+      - 'scripts/global-coverage/**'
+      - 'scripts/data-quality-dashboard.mts'
       - 'scripts/audit-event-source-coverage.mts'
       - 'scripts/stage-estonia-open-events.mts'
       - 'server/events/**'
@@ -20,6 +27,8 @@ on:
     paths:
       - '.github/workflows/holiday-coverage.yml'
       - 'scripts/holiday-coverage/**'
+      - 'scripts/global-coverage/**'
+      - 'scripts/data-quality-dashboard.mts'
       - 'scripts/audit-event-source-coverage.mts'
       - 'scripts/stage-estonia-open-events.mts'
       - 'server/events/**'
@@ -135,3 +144,71 @@ jobs:
           path: holiday-audit-output/*.json
           if-no-files-found: warn
           retention-days: 14
+
+  global-city-sample:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: global-city-sample-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test deterministic sample selection and safe probe outcomes
+        run: python -B -m unittest discover -s scripts/global-coverage -p 'test_*.py'
+      - name: Restore prior default-branch sample ledger
+        if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          mkdir -p global-audit-output global-audit-previous
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow holiday-coverage.yml --branch "$DEFAULT_BRANCH" --status success --limit 25 --json databaseId,event --jq '.[] | select(.event == "schedule" or .event == "workflow_dispatch") | .databaseId')
+          for run in $runs; do
+            archive=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name == "global-city-coverage" and (.expired | not))] | length')
+            if [ "$archive" != "0" ]; then
+              gh run download "$run" --repo "$GITHUB_REPOSITORY" --name global-city-coverage --dir global-audit-previous
+              test -s global-audit-previous/history.json
+              cp global-audit-previous/history.json global-audit-output/selection-history.json
+              break
+            fi
+          done
+      - name: Draw, audit and record the cohort
+        env:
+          ENABLE_LIVE: ${{ github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch && inputs.global_live }}
+        run: |
+          set -euo pipefail
+          mkdir -p global-audit-output
+          cd global-audit-output
+          if [ ! -f selection-history.json ]; then printf '[]\n' > selection-history.json; fi
+          live=()
+          if [ "$ENABLE_LIVE" = "true" ]; then live=(--live); fi
+          date_utc=$(date -u +%F)
+          python -B ../scripts/global-coverage/sample.py --date "$date_utc" --history selection-history.json --output manifest.json
+          python -B ../scripts/global-coverage/probe.py --manifest manifest.json --output coverage.json "${live[@]}"
+          python -B ../scripts/global-coverage/history.py --previous selection-history.json --report coverage.json --output history.json
+          printf '' > empty-catalogue.jsonl
+          node ../scripts/data-quality-dashboard.mts "Rotating global sample" "$date_utc" empty-catalogue.jsonl empty-catalogue.jsonl coverage.json > quality.html
+          printf '\n## Global city sample (not worldwide coverage)\n\n' >> "$GITHUB_STEP_SUMMARY"
+          python -c 'import json; d=json.load(open("coverage.json")); print("Seed: {} | Cases: {} | Distinct live requests: {}".format(d["manifest"]["seed"], len(d["cases"]), d["requests_used"])); print("See the global-city-coverage artifact for city, feature, source, outcome, and replay inputs.")'  >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: global-city-coverage
+          path: |
+            global-audit-output/manifest.json
+            global-audit-output/coverage.json
+            global-audit-output/selection-history.json
+            global-audit-output/history.json
+            global-audit-output/quality.html
+            scripts/global-coverage/seed-evidence.json
+          if-no-files-found: error
+          retention-days: 90
