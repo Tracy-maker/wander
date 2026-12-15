@@ -3,6 +3,8 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test server required.');
+// Isolate routing tests from current forecasts; weather alerts have independent browser tests.
+const isolateForecast=page=>page.route('**/v1/forecast*',r=>r.fulfill({status:503,json:{error:'Unneeded live forecast in route fixture'}}));
 const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
 
 test('three route buttons, official timetable dialog, fallback, and no itinerary changes on desktop and phone',async t=>{
@@ -10,6 +12,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
  t.after(()=>browser.close());
  for(const viewport of [{width:1260,height:900},{width:390,height:844},{width:320,height:650}]){
   const page=await browser.newPage({viewport});t.after(()=>page.close());
+  await isolateForecast(page);
   const seen=[];
   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
   await page.route('**/api/route-estimate',r=>{
@@ -84,6 +87,7 @@ test('suggest a faster stop order without moving a fixed stop or writing without
  const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
  for(const viewport of [{width:1260,height:900},{width:390,height:844}]){
   const page=await browser.newPage({viewport});t.after(()=>page.close());
+  await isolateForecast(page);
   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
   await page.route('**/api/route-estimate',r=>{
    const {origin,destination,mode}=r.request().postDataJSON();
@@ -162,6 +166,7 @@ test('international stops expose per-mode external directions without inventing 
   ['Toronto, Canada',43.65,-79.38,null],
  ]){
   const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());
+  await isolateForecast(page);
   let requests=0;
   await page.route('**/api/route-estimate',r=>{requests++;return r.abort();});
   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
@@ -194,6 +199,7 @@ test('appending a stop recalculates both the old and new legs; inserting one rec
  const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:844}});
+ await isolateForecast(page);
  const calls=[];
  await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
  await page.route('**/api/route-estimate',r=>{
