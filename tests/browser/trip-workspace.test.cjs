@@ -224,6 +224,10 @@ for(const width of [320,390,768,1024,1440,1920])test('My Plan keeps controls ali
  await calendar.click();
  await page.getByRole('region',{name:'Trip calendar',exact:true}).waitFor();
  assert.ok(await noOverflow(),'open calendar does not widen My Plan');
+ if(width<=390){
+  assert.ok(await height(add)<110,'the Add stop button must not stretch to the height of an open calendar');
+  assert.ok(await height(calendar.locator('..'))<110,'a readable Calendar label must not be stacked letter by letter');
+ }
  await calendar.click();
  await add.click();
  await page.getByRole('form',{name:'Add a stop',exact:true}).waitFor();
