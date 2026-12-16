@@ -3,10 +3,19 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Use a local server.');
-for(const width of [390,1280])test('My Plan map stays usable and stable at '+width,async t=>{
+for(const width of [320,390,768,1024,1280])test('My Plan puts routes beside or above a stable map at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const p=await browser.newPage({viewport:{width,height:840},reducedMotion:'reduce'});
- await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ let routeComputations=0;
+ await p.route('**/*',r=>{
+  const url=new URL(r.request().url());
+  if(url.origin!==new URL(base).origin)return r.abort();
+  if(url.pathname==='/api/route-estimate'){
+   if(r.request().method()==='POST')routeComputations++;
+   return r.fulfill({json:{version:1,regions:[]}});
+  }
+  return r.continue();
+ });
  await p.goto(base+'/trip/pip/preview');
  const map=p.getByRole('region',{name:"Map of this day's confirmed stops"});
  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
@@ -16,15 +25,27 @@ for(const width of [390,1280])test('My Plan map stays usable and stable at '+wid
  assert.ok(initial.height>=(width<700?330:420));
  const schedule=p.getByRole('region',{name:'Schedule',exact:true});
  assert.equal(await schedule.isVisible(),false);
- const panel=await p.getByRole('region',{name:'Itinerary',exact:true}).boundingBox();
- const b=await map.boundingBox();
- assert.ok(b&&panel&&b.width>panel.width*.85);
- await map.getByRole('button',{name:'Show a route',exact:true}).click();
- await map.getByRole('group',{name:'Travel mode'}).waitFor();
+ const planner=map.getByRole('region',{name:'Travel estimate'});
+ const modes=planner.getByRole('group',{name:'Travel mode'});
+ await modes.waitFor();
+ const pane=await planner.boundingBox();
+ const desktop=width>=960;
+ assert.ok(initial&&pane);
+ if(desktop){
+  assert.ok(pane.x>=initial.x+initial.width-1&&Math.abs(pane.y-initial.y)<=2);
+  assert.ok(initial.width>pane.width*1.5);
+ }else{
+  assert.ok(pane.y+pane.height<=initial.y+2);
+  assert.ok(Math.abs(pane.width-initial.width)<=2);
+ }
+ assert.ok(pane.y<840,'route controls are initially in the viewport');
+ await modes.getByRole('button',{name:'Walk',exact:true}).click();
+ await planner.getByText(/Confirm each stop.s map location/).waitFor();
+ assert.equal(routeComputations,0,'opening or changing modes does not calculate a route');
  const after=await surface.boundingBox();
  assert.ok(Math.abs(after.height-initial.height)<1&&Math.abs(after.width-initial.width)<1,'opening route planner must not change map size');
- const modes=await map.getByRole('group',{name:'Travel mode'}).getByRole('button').all();
- const bounds=await Promise.all(modes.map(m=>m.boundingBox()));
+ const buttons=await modes.getByRole('button').all();
+ const bounds=await Promise.all(buttons.map(m=>m.boundingBox()));
  assert.ok(bounds.every(b=>Math.abs(b.width-bounds[0].width)<1&&b.height>=44));
  await map.getByRole('button',{name:'Full screen',exact:true}).click();
  const modal=p.getByRole('dialog',{name:'Full-screen itinerary map'});
@@ -33,6 +54,6 @@ for(const width of [390,1280])test('My Plan map stays usable and stable at '+wid
  await p.keyboard.press('Escape');
  assert.equal(await modal.isVisible(),false);
  await p.waitForFunction(()=>document.activeElement?.textContent?.trim()==='Full screen');
+ await p.evaluate(()=>{document.documentElement.style.fontSize='200%';});
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-
 });

@@ -58,7 +58,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.equal(await dialog.isVisible(),false,'an unverified route must not hide the map with an automatic dialog');
   await page.getByRole('button',{name:'Where to verify'}).click();
   await dialog.waitFor();
-  assert.equal(await dialog.getByRole('link',{name:'Check Odakyu Bus timetables'}).getAttribute('href'),'https://www.odakyubus.co.jp/');
+  assert.equal(await dialog.getByRole('link',{name:'Find Tokyo bus routes and timetables'}).getAttribute('href'),'https://live-ecs.tokyobus.or.jp/app/navi/navimap');
   assert.match(await dialog.getByRole('link',{name:'Check directions in Google Maps'}).getAttribute('href'),/travelmode=transit/);
   await page.keyboard.press('Escape');assert.equal(await dialog.isVisible(),false);
   await page.waitForFunction(()=>document.activeElement?.textContent?.trim()==='Check route');
@@ -89,7 +89,9 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   const canvas=await page.locator('.ww-route-map-canvas').boundingBox();
   const panel=await page.getByRole('region',{name:'Travel estimate',exact:true}).boundingBox();
   assert.ok(canvas&&panel&&canvas.height>=280);
-  assert.ok(panel.y>=canvas.y+canvas.height-2,'route controls stay below without shrinking the map');
+  assert.ok(viewport.width>=960
+   ?panel.x>=canvas.x+canvas.width-1&&Math.abs(panel.y-canvas.y)<=2
+   :panel.y+panel.height<=canvas.y+2,'route controls stay to the right on desktop and above on mobile');
   const modeBoxes=await Promise.all((await group.getByRole('button').all()).map(button=>button.boundingBox()));
   assert.ok(modeBoxes.every(box=>Math.abs(box.y-modeBoxes[0].y)<=1));
   if(process.env.ROUTE_UI_EVIDENCE_DIR){
@@ -103,7 +105,8 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   await line.waitFor();
   assert.deepEqual(seen,['transit','transit','walk'],'view changes reuse the verified route instead of calling the service again');
   await page.getByRole('button',{name:'Close route planner',exact:true}).click();
-  assert.equal(await page.getByRole('group',{name:'Travel mode',exact:true}).count(),0);
+  assert.equal(await page.getByRole('group',{name:'Travel mode',exact:true}).isVisible(),true);
+  assert.equal(await page.getByRole('button',{name:'Check route',exact:true}).count(),0);
   await page.close();
  }
 });

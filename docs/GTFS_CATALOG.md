@@ -74,3 +74,7 @@ operator geometry and no realtime claim. Before hosting a multi-feed graph,
 preserve its full `feed-id:trip-id` shape-proof namespace instead of comparing
 unqualified IDs across archives. See the
 [Australia acceptance evidence](data-audits/2026-12-17-australia-route-acceptance.json).
+
+### Tokyo: reviewed sources, not yet active
+
+[Keio and Kanto discovery evidence](../scripts/global-coverage/gtfs-discovery-tokyo.json) is deliberately not in the automatic download registry. The public catalogue's nominal date window is not proof of service on that date. Review the operator terms with an independently registered ODPT account, verify the actual service calendar and the four confirmed pins, then prove the shared Preview gateway before advertising coverage. The open Toei December 17 feed cannot prove this December 16 Suginami itinerary.

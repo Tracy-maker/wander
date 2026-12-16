@@ -51,7 +51,7 @@
  .ww-trip-detail-page .ww-itinerary-stops button.ww-itinerary-grip{display:grid}
 }
 
-/* Both sides remain on the itinerary page; no route owns the basemap height. */
+/* Draft review retains a stacked canvas and planner. */
 .ww-route-map-layout{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0}
 .ww-route-map-canvas{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0}
 .ww-route-map-canvas>.ww-small{margin:0;padding:5px 10px;font-size:12px}
@@ -103,4 +103,18 @@
 .ww-itinerary-split .ww-itinerary-map-pane .ww-myplan-map-surface{height:clamp(420px,65svh,680px)}
 @media(max-width:700px){
  .ww-itinerary-split .ww-itinerary-map-pane .ww-myplan-map-surface{height:clamp(320px,57svh,510px)}
+}
+
+
+/* The saved-trip Map puts the route planner next to the map, not below it.
+   Source order starts at the controls, including on narrow screens. */
+.ww-route-map-layout.ww-route-map-docked{display:grid;grid-template-areas:"route" "canvas";grid-template-columns:minmax(0,1fr);align-items:start}
+.ww-route-map-docked>.ww-route-map-canvas{grid-area:canvas}
+.ww-route-map-docked>.ww-route-dock{grid-area:route;min-width:0;border-bottom:1px solid var(--ww-line)}
+.ww-route-dock-empty{margin:0;padding:.85rem;color:var(--ww-muted);font-size:.875rem}
+.ww-route-dock-empty h4,.ww-route-dock-empty p{margin:0}
+.ww-route-dock-empty h4{color:var(--ww-dark);font-size:1rem;margin-bottom:.3rem}
+@media(min-width:60rem){
+ .ww-route-map-layout.ww-route-map-docked{grid-template-areas:"canvas route";grid-template-columns:minmax(0,1fr) clamp(17rem,29%,22rem)}
+ .ww-route-map-docked>.ww-route-dock{border-bottom:0;border-inline-start:1px solid var(--ww-line);max-height:clamp(420px,65svh,680px);overflow-y:auto;scroll-padding-block:.5rem}
 }

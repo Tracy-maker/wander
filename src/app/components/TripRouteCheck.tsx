@@ -45,23 +45,18 @@ function routeLink(a:Stop,b:Stop,mode:Mode){
  const params=new URLSearchParams({api:'1',origin:a.point.join(','),destination:b.point.join(','),travelmode:{walk:'walking',car:'driving',transit:'transit'}[mode]});
  return 'https://www.google.com/maps/dir/?'+params;
 }
-function cityCheck(city:string,pair:{from:Stop;to:Stop}){
+function cityCheck(city:string){
  if(/\bHelsinki\b/i.test(city))return {label:'HSL journey planner',href:'https://www.hsl.fi/en/hsl/journey-planner'};
  if(/\bAuckland\b/i.test(city))return {label:'Auckland Transport journey planner',href:'https://at.govt.nz/journeyplanner'};
  if(/\bSingapore\b|新加坡/i.test(city))return {label:'Singapore LTA journey planner',href:'https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/plan_your_journey.html'};
- if(/\btokyo\b|東京/i.test(city)){
-  if(pair.from.point[1]<139.697 && pair.to.point[1]<139.697 && Math.abs(pair.from.point[0]-35.65)<.035 && Math.abs(pair.to.point[0]-35.65)<.035){
-   return {label:'Check Odakyu Bus timetables',href:'https://www.odakyubus.co.jp/'};
-  }
-  return {label:'Check official Toei timetables',href:officialJapan};
- }
+ if(/\btokyo\b|東京/i.test(city))return {label:'Find Tokyo bus routes and timetables',href:'https://live-ecs.tokyobus.or.jp/app/navi/navimap'};
  if(/\bmelbourne\b/i.test(city))return {label:'Check Transport Victoria journey planner',href:officialVictoria};
  return null;
 }
 function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);return m?Number(m[1])*60+Number(m[2]):null;}
 function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
 
-export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApplyOrder,active:visible=true}:{active?:boolean;stops:Stop[];date:string;city:string;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
+export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApplyOrder,active:visible=true,dock=false}:{dock?:boolean;active?:boolean;stops:Stop[];date:string;city:string;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState(walkingReferenceTime);
  const [coverage,setCoverage]=useState<Coverage|null>(null);
@@ -133,7 +128,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
  const region=match(pair.from,pair.to);
  const official=safeSource(region?.officialUrl);
  const source=safeSource(region?.attributionUrl);
- const confirm=cityCheck(city,pair)??(official?{label:'Check the official journey planner',href:official.href}:null);
+ const confirm=cityCheck(city)??(official?{label:'Check the official journey planner',href:official.href}:null);
  const outside=routeLink(pair.from,pair.to,mode);
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
@@ -265,21 +260,32 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   finally{window.clearTimeout(timer);if(pending.current===c){setOrderBusy(false);pending.current=null;}}
  }
 
- return <section className="ww-trip-route-check" aria-label="Travel estimate">
-  <button type="button" ref={trigger} className={expanded?'ww-secondary':'ww-route-open'} aria-expanded={expanded} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>{!expanded&&<FiNavigation aria-hidden="true"/>}{expanded?'Close route planner':'Show a route'}</button>
-  {!expanded&&<p className="ww-route-open-hint">See the route in your stop order.</p>}
+ const toggle=<button type="button" ref={trigger} className={expanded?'ww-secondary':'ww-route-open'} aria-expanded={expanded}
+  aria-label={dock&&expanded?'Close route planner':undefined} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>
+  {!expanded&&<FiNavigation aria-hidden="true"/>}{expanded?(dock?'Hide details':'Close route planner'):'Show a route'}</button>;
+ const heading=<header className="ww-route-side-heading">
+  <h4>{wholeDayFirst?'Day route':'Travel between stops'}</h4>
+  <p>{dateLabel} · {city} local time</p>
+ </header>;
+ const modePicker=<div className="ww-route-modes" role="group" aria-label="Travel mode">
+  {([['walk','Walk'],['transit','Public transport'],['car','Drive']] as const).map(([value,label])=>
+   <button key={value} type="button" className="ww-secondary" aria-pressed={mode===value}
+    onClick={()=>{if(value!==mode){reset();setMode(value);}if(dock)setExpanded(true);}}>{label}</button>)}
+ </div>;
+ return <section className="ww-trip-route-check" data-route-visible={visible} aria-label="Travel estimate">
+  {dock?<>
+   <div className="ww-route-dock-header">{heading}{expanded&&toggle}</div>
+   {modePicker}
+   {!expanded&&toggle}
+  </>:toggle}
+  {!dock&&!expanded&&<p className="ww-route-open-hint">See the route in your stop order.</p>}
   {expanded&&<>
-   <header className="ww-route-side-heading">
-    <h4>{wholeDayFirst?'Day route':'Travel between stops'}</h4>
-    <p>{dateLabel} · {city} local time</p>
-   </header>
+   {!dock&&heading}
    <form className="ww-route-fields" onSubmit={e=>{
     e.preventDefault();if(!canEstimate)return;
     if(wholeDayFirst)void checkDay();else void check(pair.from,pair.to);
    }}>
-    <div className="ww-route-modes" role="group" aria-label="Travel mode">
-     {([['walk','Walk'],['transit','Public transport'],['car','Drive']] as const).map(([value,label])=><button key={value} type="button" className="ww-secondary" aria-pressed={mode===value} onClick={()=>{if(value!==mode){reset();setMode(value);}}}>{label}</button>)}
-    </div>
+    {!dock&&modePicker}
     <p className="ww-route-stop-order" aria-label="Stop order">{wholeDayFirst?Array.from({length:totalStops},(_,i)=>i+1).join(' → '):[pair.from.index+1,pair.to.index+1].join(' → ')}</p>
     {canEstimate&&!hiddenStops&&<button type="submit" ref={details} className="ww-route-primary" disabled={loading||orderBusy||dayBusy}>{wholeDayFirst?'Check whole day':'Check route'}</button>}
     {canEstimate&&!hiddenStops&&<details className="ww-route-options" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
