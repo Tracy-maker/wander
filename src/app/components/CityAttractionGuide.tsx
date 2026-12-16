@@ -7,10 +7,6 @@ import {curatedAttractions,mergeRecommendations} from '../../utils/curatedCityGu
 import {coordinate,safeLink} from '../../utils/mapData.mjs';
 import {placeItem} from '../../utils/tripPlan.mjs';
 import {SavePlace} from './TripContext';
-import ScrollablePanel from './ScrollablePanel';
-import {Link} from 'react-router-dom';
-import {publicAccommodationLink} from '../../utils/pipDestination';
-import {FiChevronDown} from 'react-icons/fi';
 import EventCard from './AgendaEventCard';
 import {loadNearbyCityListings,nearbyCityListingKey,nearbyCityTabs} from '../../utils/nearbyCityListings';
 import type {NearbyCityResult,NearbyCityTab} from '../../utils/nearbyCityListings';
@@ -88,7 +84,7 @@ function NearbyListings({city,day,tab,cache}: {city:EventCity;day:string;tab:Nea
  const places=tab==='sights'?mergeRecommendations(fallback,data.places):data.places;
  const caption=nearbyCityTabs.find(([id])=>id===tab)![1];
  const records=tab==='events'?data.events.length:places.length;
- return <div className="ww-nearby-guide-places">
+ return <div className="ww-nearby-guide-places" role="region" aria-label={caption+' in '+city.name}>
   {tab==='events'&&<p className="ww-small">Near {city.name} · <time dateTime={day}>{day}</time> (local date)</p>}
   {phase==='loading'&&!records&&<p className="ww-small" role="status">Checking nearby listings…</p>}
   {phase==='failed'&&<div><p className="ww-small" role="status">{caption} listings are temporarily unavailable.{records>0?' Showing known sightseeing suggestions.':''}</p>
@@ -96,39 +92,19 @@ function NearbyListings({city,day,tab,cache}: {city:EventCity;day:string;tab:Nea
   {phase==='ready'&&data.stale&&<p className="ww-small" role="status">Live listings unavailable. Check details before you go.</p>}
   {phase==='ready'&&!records&&<p className="ww-small" role="status">{data.stale?'No results in the cached listings.':tab==='events'?'No verified events found for this date in the sources checked.':'No matching listings found in the sources checked.'}</p>}
   {phase==='ready'&&data.partial&&<p className="ww-small">Event coverage is limited; other listings may be available.</p>}
-  {records>0&&<ScrollablePanel label={caption+' in '+city.name} initialItems={2}>
-   {tab==='events'?<ul aria-label="Nearby events">{data.events.map(event=><li data-scroll-item key={JSON.stringify([event.source,event.id,event.url])}>
+  {records>0&&(tab==='events'?<ul aria-label="Nearby events">{data.events.map(event=><li key={JSON.stringify([event.source,event.id,event.url])}>
     <EventCard event={event} city={city} date={day}/>
-   </li>)}</ul>:<ul aria-label="Nearby places">{places.map(place=><li data-scroll-item key={place.id}><NearbyPlaceCard key={place.guidePhoto?.url} place={place} city={city} tab={tab}/></li>)}</ul>}
-  </ScrollablePanel>}
+   </li>)}</ul>:<ul aria-label="Nearby places">{places.map(place=><li key={place.id}><NearbyPlaceCard key={place.guidePhoto?.url} place={place} city={city} tab={tab}/></li>)}</ul>)}
  </div>;
 }
 
-function NearbyCityTabs({city,day,cache}: {city:EventCity;day:string;cache:ListingCache}){
- const [tab,select]=useState<NearbyCityTab>('sights'),[focusTab,focus]=useState<NearbyCityTab>('sights'),id=useId();
- const buttons=useRef<Partial<Record<NearbyCityTab,HTMLButtonElement|null>>>({});
- return <>
-  <div className="ww-nearby-tabs" role="tablist" aria-label={'Discover near '+city.name}>
-   {nearbyCityTabs.map(([key,label],index)=><button key={key} ref={button=>{buttons.current[key]=button;}}
-    type="button" role="tab" id={id+'-'+key} aria-selected={tab===key} aria-controls={id+'-results-'+key} tabIndex={focusTab===key?0:-1} onFocus={()=>focus(key)}
-    onClick={()=>select(key)} onKeyDown={event=>{
-     const last=nearbyCityTabs.length-1;
-     const next=event.key==='ArrowRight'?(index===last?0:index+1):event.key==='ArrowLeft'?(index===0?last:index-1):event.key==='Home'?0:event.key==='End'?last:-1;
-     if(next<0)return;
-     event.preventDefault();
-     // Manual activation: arrowing across tabs must not fetch.
-     buttons.current[nearbyCityTabs[next][0]]?.focus();
-    }}>{label}</button>)}
-  </div>
-  {nearbyCityTabs.map(([key])=><div key={key} id={id+'-results-'+key} role="tabpanel" aria-labelledby={id+'-'+key} hidden={tab!==key} tabIndex={0}>
-   {tab===key&&<NearbyListings key={nearbyCityListingKey(city,tab,day)} city={city} day={day} tab={tab} cache={cache}/>}
-  </div>)}
- </>;
+export function NearbyCityGuide(props: {primary:EventCity;day:string}){
+ return <NearbyCityPicker key={key(props.primary)} {...props}/>;
 }
 
-export function NearbyCityGuide({primary,day}: {primary:EventCity;day:string}){
- const [remote,setRemote]=useState<unknown[]>([]),[selected,setSelected]=useState<string|null>('');
- const groupId=useId(),cache=useRef<ListingCache>(new Map());
+function NearbyCityPicker({primary,day}: {primary:EventCity;day:string}){
+ const [remote,setRemote]=useState<unknown[]>([]),[selected,setSelected]=useState(''),[tab,setTab]=useState<NearbyCityTab>('sights');
+ const cache=useRef<ListingCache>(new Map()),resultsId=useId();
  useEffect(()=>{
   if(!nearbyGuideAllowed(primary))return;
   const controller=new AbortController();
@@ -143,34 +119,29 @@ export function NearbyCityGuide({primary,day}: {primary:EventCity;day:string}){
   const rank=(name:string)=>priority.includes(name)?priority.indexOf(name):99;
   return [...rows].sort((a,b)=>rank(a.name)-rank(b.name));
  },[primary,remote]);
- if(!choices.length)return null;
- const active=selected===''?key(choices[0]):selected;
+ const city=choices.find(choice=>key(choice)===selected)??choices[0];
+ if(!city)return null;
  return <aside className="ww-calendar-nearby" aria-label="Nearby City attractions, food, events and stays">
   <header className="ww-month-heading"><h2>Nearby City</h2></header>
   <div className="ww-calendar-nearby-panel">
-   {choices.map((city,index)=>{
-    const cityId=key(city),open=active===cityId,trigger=groupId+'-city-'+index,panel=trigger+'-panel';
-    const selectedCity={label:city.name,lat:city.lat,lng:city.lng},stay=publicAccommodationLink(selectedCity);
-    const context=new URLSearchParams({destination:city.name,lat:String(city.lat),lng:String(city.lng)});
-    const food=new URLSearchParams(context);food.set('view','food');
-    const agenda=new URLSearchParams(context);agenda.set('date',day);
-    return <section key={cityId} className="ww-nearby-city-group">
-     <h3 className="ww-nearby-town"><button type="button" id={trigger} aria-expanded={open} aria-controls={panel}
-      onClick={()=>setSelected(open?null:cityId)}>
-      <span>{city.name}</span><span className="ww-small">{Math.round(distanceKm(primary,city))} km</span><FiChevronDown aria-hidden="true"/>
-     </button></h3>
-     <div id={panel} className="ww-nearby-city-body" role="region" aria-labelledby={trigger} hidden={!open}>
-      {open&&<>
-       <NearbyCityTabs city={city} day={day} cache={cache.current}/>
-       <nav className="ww-nearby-city-links" aria-label={'More in '+city.name}>
-        <Link to={'/attractions?'+food}>All food listings</Link>
-        <Link to={'/events?'+agenda}>City calendar</Link>
-        {stay&&<Link to={stay}>All stays</Link>}
-       </nav>
-      </>}
-     </div>
-    </section>;
-   })}
+   <div className="ww-nearby-filters">
+    <label>Nearby city
+     <select className="ww-map-input" value={key(city)} aria-controls={resultsId} onChange={event=>setSelected(event.target.value)}>
+      {choices.map(choice=><option key={key(choice)} value={key(choice)}>{choice.name} · {Math.round(distanceKm(primary,choice))} km</option>)}
+     </select>
+    </label>
+    <label>What to see
+     <select className="ww-map-input" value={tab} aria-controls={resultsId} onChange={event=>{
+      const next=nearbyCityTabs.find(([id])=>id===event.target.value)?.[0];
+      if(next)setTab(next);
+     }}>
+      {nearbyCityTabs.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+     </select>
+    </label>
+   </div>
+   <div id={resultsId}>
+    <NearbyListings key={nearbyCityListingKey(city,tab,day)} city={city} day={day} tab={tab} cache={cache.current}/>
+   </div>
   </div>
  </aside>;
 }

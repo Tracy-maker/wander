@@ -353,11 +353,11 @@ for(const width of [320,390,1280])test('Bangkok and Auckland show three aligned 
  await credit.waitFor();
  await firstCard.getByText('Hours: Mo-Su 09:00-17:00',{exact:true}).waitFor();
  await firstCard.getByRole('button',{name:'Details',exact:true}).click();
- const samut=nearby.getByRole('button',{name:/^Samut Prakan/});
- await samut.click();
+ const cityFilter=nearby.getByRole('combobox',{name:'Nearby city',exact:true});
+ await cityFilter.selectOption(await cityFilter.getByRole('option',{name:/^Samut Prakan/}).getAttribute('value'));
  await nearby.getByRole('heading',{name:'Samut Prakan sight fixture 8',exact:true}).waitFor();
  assert.ok(cityCalls.some(call=>call.mode==='attractions'&&call.city==='Samut Prakan'));
- assert.equal(await nearby.getByRole('button',{name:/^Nonthaburi/}).getAttribute('aria-expanded'),'false');
+ assert.equal(await nearby.getByRole('region',{name:'Sightseeing in Nonthaburi',exact:true}).count(),0);
  assert.equal(await nearby.getByRole('navigation',{name:'Nearby places pages'}).count(),0);
  const afterDisclosure=await agenda.boundingBox();
  assert.ok(Math.abs(agendaBox.height-afterDisclosure.height)<2,'switching nearby cities does not stretch Today');
@@ -365,8 +365,10 @@ for(const width of [320,390,1280])test('Bangkok and Auckland show three aligned 
  await search.fill('Auckland');await find.click();await set.click();
  await calendar.getByRole('heading',{name:'Auckland, New Zealand · December 2026',exact:true}).waitFor();
  await agenda.getByRole('link',{name:/Discover Auckland events/}).waitFor();
- await nearby.getByRole('button',{name:/^Hamilton/}).waitFor();
- await nearby.getByRole('button',{name:/^Whangarei/}).click();
+ const whangarei=await cityFilter.getByRole('option',{name:/^Whangarei/}).getAttribute('value');
+ assert.equal(await cityFilter.getByRole('option',{name:/^Hamilton/}).count(),1);
+ assert.equal(await cityFilter.getByRole('option',{name:/^Samut Prakan/}).count(),0);
+ await cityFilter.selectOption(whangarei);
  await nearby.getByRole('heading',{name:'Whangarei sight fixture 1',exact:true}).waitFor();
  assert.equal(await nearby.locator('article').count(),8);
  await nearby.getByRole('heading',{name:'Whangarei sight fixture 4',exact:true}).waitFor();
