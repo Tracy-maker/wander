@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
+import type {CSSProperties} from 'react';
 import {Link} from 'react-router-dom';
 import {lifecycleEvent,lifecycleKeyPrefix,readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
@@ -50,16 +51,31 @@ export function TripHistoryInsights({plans}:{plans:SavedItinerary[]}){
  </section>;
 }
 
-type BarRow={id:string;label:string;amount:number};
-function InsightBars({label,rows,currency}:{label:string;rows:BarRow[];currency:string}){
- const max=rows.reduce((top,row)=>Math.max(top,row.amount),1);
- return <section aria-label={label} className="ww-insight-bars">
-  <h4>{label==='Monthly recorded spending'?'Monthly Spending Trend':label}</h4>
-  {rows.length===0?<p className="ww-small">No spending for this selection.</p>:<ul>{rows.map(row=><li key={row.id}>
-   <span>{row.label}</span>
-   <span className="ww-insight-track" aria-hidden="true"><span style={{width:100*row.amount/max+'%'}}/></span>
-   <strong>{row.amount ? money(row.amount,currency) : 'None logged'}</strong>
-  </li>)}</ul>}
+function shareOfTotal(amount:number,total:number){
+ if(!amount||!total)return '0%';
+ if(amount===total)return '100%';
+ const percent=Math.round(amount/total*100);
+ return percent>=100?'>99%':percent<1?'<1%':percent+'%';
+}
+
+function MonthlySpendingColumns({rows,currency,category}:{rows:ReturnType<typeof spendingInsights>['months'];currency:string;category?:ExpenseCategory}){
+ const max=Math.max(1,...rows.map(row=>row.amount));
+ const total=rows.reduce((sum,row)=>sum+row.amount,0);
+ return <section aria-label="Monthly recorded spending" className="ww-month-trend">
+  <h4>Monthly Spending Trend</h4>
+  {total===0?<p className="ww-small">No spending for this selection.</p>:<>
+   <p className="ww-small">Share of the total shown{category?' · '+category:''}</p>
+   <ul className="ww-month-columns" aria-label="Monthly amounts and shares" style={{'--ww-month-count':rows.length} as CSSProperties}>
+    {rows.map(({month,amount},index)=><li key={month} data-current-month={index===rows.length-1}>
+     <span className="ww-month-well" aria-hidden="true">
+      {amount>0&&<span className="ww-month-column" style={{blockSize:100*amount/max+'%'}}/>}
+     </span>
+     <time dateTime={month}>{monthLabel(month)}</time>
+     <strong>{amount?money(amount,currency):'None logged'}</strong>
+     <span className="ww-month-share">{shareOfTotal(amount,total)}</span>
+    </li>)}
+   </ul>
+  </>}
  </section>;
 }
 export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:SavedItinerary[];expenses:Expense[];preferredCurrency:string}){
@@ -91,7 +107,7 @@ export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:Saved
      </>}
     </div>
     {end?<div className="ww-insight-charts">
-     <InsightBars label="Monthly recorded spending" currency={currency} rows={trend.map(row=>({id:row.month,label:monthLabel(row.month),amount:row.amount}))}/>
+     <MonthlySpendingColumns currency={currency} rows={trend} category={category}/>
      <CategoryTable month={end} currency={currency} rows={insights.categories}/>
     </div>:<p>No actual expenses recorded in {currency} yet.</p>}
    </>}
@@ -99,16 +115,12 @@ export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:Saved
 }
 function CategoryTable({month,currency,rows}:{month:string;currency:string;rows:[ExpenseCategory,number][]}) {
  const total=rows.reduce((sum,[,amount])=>sum+amount,0);
- const share=(amount:number)=>{
-  const percent=Math.round(amount/total*100);
-  return amount===total?'100%':percent>=100?'>99%':percent<1?'<1%':percent+'%';
- };
  return <section className="ww-insight-category" aria-label={'Spending by category · '+monthLabel(month)}>
   <h4>Spending by category</h4><p className="ww-small">{monthLabel(month)} · All categories</p>
   {rows.length===0?<p>No spending for this month.</p>:<table>
    <caption className="ww-insight-sr-only">Spending by category in {monthLabel(month)}, {currency}</caption>
    <thead><tr><th scope="col">Category</th><th scope="col">Spent</th><th scope="col">Share</th></tr></thead>
-   <tbody>{rows.map(([name,amount])=><tr key={name}><th scope="row">{name}</th><td>{money(amount,currency)}</td><td>{share(amount)}</td></tr>)}</tbody>
+   <tbody>{rows.map(([name,amount])=><tr key={name}><th scope="row">{name}</th><td>{money(amount,currency)}</td><td>{shareOfTotal(amount,total)}</td></tr>)}</tbody>
    <tfoot><tr><th scope="row">Total</th><td>{money(total,currency)}</td><td>100%</td></tr></tfoot>
   </table>}
  </section>;

@@ -329,3 +329,46 @@ for(const width of [320,1440])test('finance views are distinct and share My Plan
  assert.deepEqual(await style(myPlan),spendingStyle);
  if(process.env.SPENDING_VIEWS_SCREENSHOTS)await page.screenshot({path:process.env.SPENDING_VIEWS_SCREENSHOTS+'/plan-'+width+'.png'});
 });
+
+for(const width of [320,1440])test('monthly columns show exact original amounts and filtered shares at '+width,async t=>{
+ const b=await chromium.launch();t.after(()=>b.close());
+ const page=await b.newPage({viewport:{width,height:920},hasTouch:width<600});
+ await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.addInitScript(expenses=>{
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,expenses}));
+ },[
+  {...old,id:'jul',day:'2026-07-04',amount:10000},
+  {...old,id:'aug',day:'2026-08-05',amount:30000},
+  {...old,id:'oct',day:'2026-10-06',amount:10000,category:'Tickets'},
+  {...old,id:'dec',day:'2026-12-07',amount:50000},
+  {...old,id:'yen',day:'2026-12-08',amount:3324524,currency:'JPY'},
+ ]);
+ await page.goto(base+'/trip?spendingView=insights#trip-spending');
+ const graph=page.getByRole('region',{name:'Monthly recorded spending'});
+ const list=graph.getByRole('list',{name:'Monthly amounts and shares'});
+ const month=code=>list.locator('li').filter({has:page.locator('time[datetime="'+code+'"]')});
+ assert.equal(await list.getByRole('listitem').count(),6);
+ await month('2026-08').getByText(/300\.00/).waitFor();
+ await month('2026-08').getByText('30%',{exact:true}).waitFor();
+ await month('2026-09').getByText('None logged',{exact:true}).waitFor();
+ await month('2026-09').getByText('0%',{exact:true}).waitFor();
+ await month('2026-12').getByText('50%',{exact:true}).waitFor();
+ const heights=await list.locator('.ww-month-column').evaluateAll(columns=>columns.map(el=>el.getBoundingClientRect().height));
+ assert.ok(Math.abs(heights[1]/heights[3]-.6)<.015);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ if(process.env.MONTH_COLUMNS_SCREENSHOTS)await graph.screenshot({path:process.env.MONTH_COLUMNS_SCREENSHOTS+'/columns-'+width+'.png'});
+ await page.getByLabel('Trend category').selectOption('Tickets');
+ await month('2026-10').getByText('100%',{exact:true}).waitFor();
+ await month('2026-12').getByText('0%',{exact:true}).waitFor();
+ await page.getByLabel('Trend category').selectOption('Transport');
+ await graph.getByText('No spending for this selection.').waitFor();
+ assert.equal(await list.count(),0);
+ await page.getByLabel('Trend category').selectOption('');
+ await page.getByLabel('Insight currency').selectOption('JPY');
+ await month('2026-12').getByText(/3,324,524/).waitFor();
+ await month('2026-12').getByText('100%',{exact:true}).waitFor();
+ assert.equal(await list.getByRole('listitem').count(),1);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ if(process.env.MONTH_COLUMNS_SCREENSHOTS)await graph.screenshot({path:process.env.MONTH_COLUMNS_SCREENSHOTS+'/column-single-'+width+'.png'});
+});
