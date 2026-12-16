@@ -45,6 +45,7 @@ class GlobalCoverage(unittest.TestCase):
         report = execute(self.first, fetcher=fail)
         self.assertEqual(report["requests_used"], 0)
         self.assertTrue(all(row["attempted"] == 0 for row in report["per_feature"].values()))
+        self.assertEqual(report["per_feature"]["What If"]["status_counts"], {"not_attempted": 20})
         saved = append([], report)
         self.assertEqual(append(saved, report), saved)
 

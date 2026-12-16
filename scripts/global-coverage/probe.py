@@ -278,8 +278,8 @@ def execute(manifest, live=False, budget=CAP, fetcher=fetch_json, clock=time.tim
             detail = {"World Clock": "Requires app/browser verification of selected city and rendered time",
                       "Pip": "Use separate browser fixture or explicitly authorized limited real model run",
                       "My Trip": "Requires browser flow using a disposable trip; no production writes",
-                      "What If": "Not yet available for coverage tests"}.get(f)
-            record(row, f, "not_applicable" if f == "What If" else "not_attempted",
+                      "What If": "Requires the separate browser decision flow and verified route inputs"}.get(f)
+            record(row, f, "not_attempted",
                    detail or "No live check allocated to this city-feature pair")
         cases.append({**row, "checks": results[row["id"]]})
     summary = {}
