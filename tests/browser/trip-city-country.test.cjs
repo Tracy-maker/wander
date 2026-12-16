@@ -70,6 +70,10 @@ test('Pip chat holds an AI draft until its missing country is supplied',async t=
  await p.mouse.move(box.x+box.width/2,box.y+box.height/2);
  await p.mouse.down();
  assert.equal(await country.inputValue(),'Ireland','saving the country on blur must keep the field and action in place');
+ const persisted=await p.evaluate(()=>Array.from({length:localStorage.length},(_,i)=>localStorage.key(i))
+  .filter(k=>k?.startsWith('wander.pip.review-draft.v1.')).map(k=>JSON.parse(localStorage.getItem(k)).plan.destination));
+ assert.deepEqual(persisted,['Ballina, Ireland'],'blur persists the draft before explicit save');
+ assert.deepEqual(await saved(p),[],'blur is not approval to save the trip');
  await p.mouse.up();
  await p.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
  assert.equal((await saved(p))[0].destination,'Ballina, Ireland');

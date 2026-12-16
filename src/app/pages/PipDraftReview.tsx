@@ -79,8 +79,21 @@ function Review({id}:{id:string}){
  const dateConflict=overlaps.some(item=>!item.sameCity&&(kind==='chat'||!item.canShareBoundary));
  const perPerson=perPersonBudget(itinerary);
  function update(next:EditableItinerary,message=''){
-  try{setDraft(keepPipDraft(next,kind,preferences,id));setError('');setStatus(message);return true;}
+  try{setDraft(keepPipDraft({...next,destination:destination||next.destination},kind,preferences,id));setError('');setStatus(message);return true;}
   catch(e){setError(e instanceof Error?e.message:'Could not update this draft.');return false;}
+ }
+ function rememberCountry(){
+  if(!destination||!draft)return;
+  try{
+   // Country already renders from the field's state. Persist it without
+   // broadcasting a draft refresh during the click that blurred the input.
+   const current=readPipDraft(id);
+   if(!current||current.plan.destination===destination)return;
+   const stored=keepPipDraft({...current.plan,destination},current.kind,current.preferences,id,false);
+   if(!stored.persistent)setDraft(stored);
+  }catch{
+   // The draft is still in view and explicit Save handles storage errors.
+  }
  }
  function save(){
   if(saving.current||!destination||!departureCity)return;
@@ -122,7 +135,7 @@ function Review({id}:{id:string}){
    {plan.arrival&&<p>{plan.arrival.planThatDay?'Arrival at '+plan.arrival.time+' local time. Pip will suggest one meal and one sight, starting at least one hour later.':'Your arrival day is left open. Pip can suggest stops for the other days.'}</p>}
    {plan.arrival&&overlaps.length>0&&<p>Keep spending in its original currency. Choose the currency when logging an expense on the shared date.</p>}
    {unqualifiedDestination&&<label>Destination country <input value={country} placeholder="e.g. Australia" onChange={e=>setCountry(e.target.value)}
-    onBlur={()=>{if(destination&&destination!==plan.destination)update({...plan,destination});}} onKeyDown={e=>{if(e.key==='Enter'&&destination)e.currentTarget.blur();}}/><small>{tripCityFormatHint}</small></label>}
+    onBlur={rememberCountry} onKeyDown={e=>{if(e.key==='Enter'&&destination)e.currentTarget.blur();}}/><small>{tripCityFormatHint}</small></label>}
    <TripDateOverlapNotice review overlaps={overlaps}/>
    {needsTravelReview&&!dateConflict&&<button type="button" className="ww-secondary" onClick={()=>{
     try{reviewContext.current={basis:reviewBasis,signature:reviewedTripOverlapKey(window.localStorage,itinerary)};setNeedsTravelReview(false);setError('');}
