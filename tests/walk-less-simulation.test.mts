@@ -121,3 +121,18 @@ test('Walking lookups reuse verified exact legs within the local memory cache',a
  assert.equal((await get(query,signal))?.metres,420);
  assert.equal(calls,1);
 });
+test('Walking lookup allows the preview gateway to finish but honors cancellation',async t=>{
+ const deadlines:number[]=[];
+ t.mock.method(AbortSignal,'timeout',(ms:number)=>{
+  deadlines.push(ms);
+  return new AbortController().signal;
+ });
+ const controller=new AbortController();
+ const lookup=walkNetworkLookup(async (_url,init)=>{
+  controller.abort();
+  assert.equal(init?.signal?.aborted,true);
+  throw init?.signal?.reason;
+ });
+ await assert.rejects(lookup(query,controller.signal),{name:'AbortError'});
+ assert.deepEqual(deadlines,[40000]);
+});

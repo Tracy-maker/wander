@@ -9,7 +9,7 @@ export type RouteLayer={leg:string;paths:RoutePath[]};
 import {compareStopOrder,orderCandidate,routeLegKey,type OrderStop} from '../../utils/routeOrder';
 type Stop=OrderStop;
 type Mode='walk'|'car'|'transit';
-type Coverage={version:1;regions:{bounds:[number,number,number,number]|null;modes:Mode[];officialUrl?:string|null;attributionUrl?:string|null;coldTransit?:boolean}[]};
+type Coverage={version:1;regions:{bounds:[number,number,number,number]|null;modes:Mode[];officialUrl?:string|null;attributionUrl?:string|null;coldStart?:boolean}[]};
 
 type Leg={mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
 type Estimate={totalSeconds:number;arriveAt?:string;legs:Leg[]};
@@ -232,7 +232,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   const leg=routeLegKey(from,to);requested.current={fromId:from.id,leg};
   setRefreshing(updated);
   const c=new AbortController();pending.current=c;setLoading(true);
-  const timeout=mode==='transit'&&match(from,to)?.coldTransit===true?40000:28000;
+  const timeout=match(from,to)?.coldStart===true?40000:28000;
   const timer=window.setTimeout(()=>c.abort('timeout'),timeout);
   try{
    const entry=await requestLeg({from,to},c.signal);

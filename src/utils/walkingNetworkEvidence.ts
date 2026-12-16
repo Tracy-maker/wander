@@ -30,14 +30,15 @@ export function walkingNetworkEvidence(raw:unknown,query:WalkQuery):WalkLeg|null
  return Number.isFinite(metres)&&metres>0?Object.freeze({metres,seconds:route.totalSeconds!,source:d.region!}):null;
 }
 
-/** One click uses the existing same-origin route API, not a new data provider. */
+/** Use the same-origin route API and leave time for the scoped QA graph to load cold.
+ * Ordinary providers still stop at the shorter server deadline. */
 export function walkNetworkLookup(fetcher:typeof fetch=fetch):WalkLookup{
  const cache=new Map<string,{leg:WalkLeg;expires:number}>();
  return async (query,signal)=>{
   const key=JSON.stringify(query),cached=cache.get(key);
   if(cached&&cached.expires>Date.now())return cached.leg;
   const response=await fetcher('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...query,mode:'walk'}),signal:AbortSignal.any([signal,AbortSignal.timeout(27_000)])});
+   body:JSON.stringify({...query,mode:'walk'}),signal:AbortSignal.any([signal,AbortSignal.timeout(40_000)])});
   if(!response.ok)return null;
   const leg=walkingNetworkEvidence(await response.json(),query);
   if(leg){
