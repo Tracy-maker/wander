@@ -3,7 +3,6 @@ import {validCity} from './cityPreferences.mjs';
 import {distanceKm} from './discovery.mjs';
 import {COUNTRY_CODES} from './tripCurrency.mjs';
 import {coordinate} from './mapData.mjs';
-import {holidaySubdivisionForAdmin1} from './holidays/holidaySubdivision.ts';
 import type {ClockCity} from './cityPreferences.mjs';
 export type EventCity = ClockCity & {country: string; holidaySubdivision?: string};
 export interface EventListing {
@@ -111,7 +110,15 @@ export async function searchEventCities(query: string,signal: AbortSignal | unde
   }
  }
  const p=new URLSearchParams({name,count:'8',language:'en',format:'json'});if(countryCode)p.set('countryCode',countryCode);
- const res=await fetchImpl('https://geocoding-api.open-meteo.com/v1/search?'+p,{signal});if(!res.ok)throw Error('City lookup unavailable.');const d: {results?: SearchResult[]} = await res.json();return (d.results||[]).filter(r=>!countryCode||r.country_code===countryCode).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code,holidaySubdivision:holidaySubdivisionForAdmin1(r.country_code,r.admin1)})).filter((c): c is EventCity => c !== null);
+ const [res, subdivisions]=await Promise.all([
+  fetchImpl('https://geocoding-api.open-meteo.com/v1/search?'+p,{signal}),
+  // Administrative aliases are only needed for geocoder results, not at startup.
+  // Keep city lookup usable if the optional asset cannot load.
+  import('./holidays/holidaySubdivision.ts').catch(()=>undefined),
+ ]);
+ if(!res.ok)throw Error('City lookup unavailable.');
+ const d: {results?: SearchResult[]} = await res.json();
+ return (d.results||[]).filter(r=>!countryCode||r.country_code===countryCode).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code,holidaySubdivision:subdivisions?.holidaySubdivisionForAdmin1(r.country_code,r.admin1)})).filter((c): c is EventCity => c !== null);
 }
 export function localDate(zone: string,now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function addDays(date: string,days: number){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
