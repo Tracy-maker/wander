@@ -456,7 +456,7 @@ function ItineraryWorkspace({id}: {id: string}){
      <h2 className="ww-section-title" data-workspace-heading={showDay||showMap?true:undefined} tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
     </div>
    </header>
-   <div className="ww-myplan-toolbar">
+   <div className="ww-myplan-toolbar" data-plan-map={showMap||undefined}>
    <div className="ww-trip-day-nav" aria-label="Choose itinerary day">
     <ActionButton className="ww-secondary" aria-label="Previous day" disabled={dayIndex===0} onClick={()=>selectDay(dayIndex-1)}><FiChevronLeft aria-hidden="true"/> <span>Previous</span></ActionButton>
     <select aria-label="Itinerary day" value={active.id} onChange={event=>openDay(event.target.value)}>
@@ -466,7 +466,7 @@ function ItineraryWorkspace({id}: {id: string}){
    </div>
 
 
-   <div className="ww-trip-calendar-controls ww-workspace-date-tools"><ItineraryCalendar surface="calendar" dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}/></div>
+   {showDay&&<div className="ww-trip-calendar-controls ww-workspace-date-tools"><ItineraryCalendar surface="calendar" dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}/></div>}
 
     {showDay&&!archived&&<div className="ww-trip-actions">
      <ActionButton variant="primary" className="ww-trip-primary" onClick={event=>showEditor({kind:'add'},event.currentTarget)}><FiPlus aria-hidden="true"/> Add stop</ActionButton>

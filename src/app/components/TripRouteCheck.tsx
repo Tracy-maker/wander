@@ -7,6 +7,7 @@ import './trip-route-check.css';
 import {nextTransitDeparture} from '../../utils/transitDayTiming';
 import {mapsDirections,type RouteMode} from '../../utils/routeDirections';
 import ExternalTripDirections from './ExternalTripDirections';
+import {ActionButton} from '../design/ActionButton';
 
 export type RoutePath={mode:string;points:LatLngTuple[]};
 export type RouteLayer={leg:string;paths:RoutePath[]};
@@ -29,7 +30,7 @@ const failureText:Record<RouteFailure,string>={
  connection_unverified:'The previous leg did not confirm a usable same-day connection. This leg was not checked.',
 };
 function routeFailureText(reason:RouteFailure,mode:Mode){
- if(reason==='no_verified_route'&&mode==='transit')return 'No public transport route could be verified for these stops at this time. This doesn’t mean there’s no service. Try another departure time or check walking separately.';
+ if(reason==='no_verified_route'&&mode==='transit')return 'No public transport route could be verified for these stops at this time. Try another departure time.';
  return failureText[reason];
 }
 type DaySummary={signature:string;checked:number;expected:number;travelSeconds:number;distanceMetres:number|null;drawn:number};
@@ -54,22 +55,29 @@ function cityCheck(city:string){
 function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);return m?Number(m[1])*60+Number(m[2]):null;}
 function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
 
+async function loadCoverage(signal:AbortSignal):Promise<Coverage|null>{
+ const res=await fetch('/api/route-estimate',{signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])});
+ const data:Coverage|null=res.ok?await res.json():null;
+ return data?.version===1&&Array.isArray(data.regions)&&data.regions.every(r=>Array.isArray(r?.modes)&&
+  (r?.bounds===null||(Array.isArray(r?.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite))))?data:null;
+}
+
 export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApplyOrder,active:visible=true,dock=false}:{dock?:boolean;active?:boolean;stops:Stop[];date:string;city:string;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState(walkingReferenceTime);
  const [coverage,setCoverage]=useState<Coverage|null>(null);
  const [loadingCoverage,setLoadingCoverage]=useState(false),[coverageAttempt,setCoverageAttempt]=useState(0);
- const match=(from:Stop,to:Stop)=>coverage?.regions.find(r=>r.modes.includes(mode)&&[from.point,to.point].every(([lat,lon])=>!r.bounds||(lat>=r.bounds[0]&&lat<=r.bounds[1]&&lon>=r.bounds[2]&&lon<=r.bounds[3])));
- const canEstimate=stops.some((to,i)=>i>0&&stops[i-1].index+1===to.index&&match(stops[i-1],to));
+ const match=(from:Stop,to:Stop,manifest=coverage)=>manifest?.regions.find(r=>r.modes.includes(mode)&&[from.point,to.point].every(([lat,lon])=>!r.bounds||(lat>=r.bounds[0]&&lat<=r.bounds[1]&&lon>=r.bounds[2]&&lon<=r.bounds[3])));
+ const supports=(manifest:Coverage|null)=>stops.some((to,i)=>i>0&&stops[i-1].index+1===to.index&&match(stops[i-1],to,manifest));
+ const canEstimate=supports(coverage);
  useEffect(()=>{
-  if(!expanded||coverage)return;
+  if(dock||!expanded||coverage)return;
   const control=new AbortController();
   setLoadingCoverage(true);
-  fetch('/api/route-estimate',{signal:AbortSignal.any([control.signal,AbortSignal.timeout(9000)])}).then(r=>r.ok?r.json():null).then((data:Coverage|null)=>{
-   if(!control.signal.aborted&&data?.version===1&&Array.isArray(data.regions)&&data.regions.every(r=>Array.isArray(r?.modes)&&(r?.bounds===null||(Array.isArray(r?.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite))))){setLoadingCoverage(false);setCoverage(data);}
-  }).catch(()=>{}).finally(()=>{if(!control.signal.aborted)setLoadingCoverage(false);});
+  loadCoverage(control.signal).then(data=>{if(!control.signal.aborted&&data)setCoverage(data);})
+   .catch(()=>{}).finally(()=>{if(!control.signal.aborted)setLoadingCoverage(false);});
   return ()=>control.abort();
- },[expanded,coverage,coverageAttempt]);
+ },[dock,expanded,coverage,coverageAttempt]);
  const [loading,setLoading]=useState(false),[checked,setChecked]=useState(false);
  const [result,setResult]=useState<{leg:string;estimate:Estimate}|null>(null),[warning,setWarning]=useState<Warning|null>(null),[missingShape,setMissingShape]=useState(false);
  const [failure,setFailure]=useState<RouteFailure|null>(null);
@@ -98,7 +106,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
  const reset=()=>{
   pending.current?.abort();pending.current=null;requested.current=null;
   if(dialog.current?.open)dialog.current.close();
-  setWarning(null);setFailure(null);setRefreshing(false);setLoading(false);setChecked(false);setOrder(null);
+  setLoadingCoverage(false);setWarning(null);setFailure(null);setRefreshing(false);setLoading(false);setChecked(false);setOrder(null);
   setOrderNote('');setOrderBusy(false);setResult(null);setMissingShape(false);setDay(null);setDayResults([]);setDayBusy(false);setDayNote('');onPaths([]);
  };
  useEffect(()=>{
@@ -157,7 +165,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
    return {ok:true,route,paths,incomplete:paths.length!==route.legs.length,requestedTime};
  }
 
- async function checkDay(nextIndex=selectedIndex){
+ async function checkDay(nextIndex=selectedIndex,manifest=coverage){
   reset();
   const next=candidates[nextIndex]??candidates[0];
   if(!next)return;
@@ -172,12 +180,12 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   const c=new AbortController();pending.current=c;
   const timer=window.setTimeout(()=>c.abort('timeout'),65000);
   const inputs=[...candidates];
-  const records:RouteRecord[]=inputs.map(({from,to})=>({ok:false,reason:match(from,to)?'timed_out':'not_covered'}));
+  const records:RouteRecord[]=inputs.map(({from,to})=>({ok:false,reason:match(from,to,manifest)?'timed_out':'not_covered'}));
   let cursor=0;
   const worker=async()=>{
    while(!c.signal.aborted&&cursor<inputs.length){
     const i=cursor++;
-    if(!match(inputs[i].from,inputs[i].to))continue;
+    if(!match(inputs[i].from,inputs[i].to,manifest))continue;
     try{records[i]=await requestLeg(inputs[i],c.signal);}catch{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};}
    }
   };
@@ -187,13 +195,13 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
     for(let i=0;i<inputs.length&&!c.signal.aborted;i++){
      const {from,to}=inputs[i];
      if(departure===null){records[i]={ok:false,reason:'connection_unverified'};continue;}
-     if(!match(from,to)){departure=null;continue;}
+     if(!match(from,to,manifest)){departure=null;continue;}
      try{records[i]=await requestLeg(inputs[i],c.signal,departure);}
      catch{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};}
      const checked=records[i];
      departure=checked.ok?nextTransitDeparture(date,departure,checked.route.arriveAt,to.time):null;
     }
-   }else if(coverage?.regions.some(region=>region.bounds===null&&region.modes.includes(mode))){
+   }else if(manifest?.regions.some(region=>region.bounds===null&&region.modes.includes(mode))){
     // The global fallback shares a single native engine. Even a regional
     // leg can fall back to it, so don't race two distinct legs in this case.
     await worker();
@@ -212,12 +220,12 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   }finally{window.clearTimeout(timer);if(pending.current===c){setDayBusy(false);pending.current=null;}}
  }
 
- async function check(from:Stop,to:Stop,updated=false){
+ async function check(from:Stop,to:Stop,updated=false,manifest=coverage){
   reset();
   const leg=routeLegKey(from,to);requested.current={fromId:from.id,leg};
   setRefreshing(updated);
   const c=new AbortController();pending.current=c;setLoading(true);
-  const timeout=match(from,to)?.coldStart===true?40000:28000;
+  const timeout=match(from,to,manifest)?.coldStart===true?40000:28000;
   const timer=window.setTimeout(()=>c.abort('timeout'),timeout);
   try{
    const entry=await requestLeg({from,to},c.signal);
@@ -254,48 +262,61 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   finally{window.clearTimeout(timer);if(pending.current===c){setOrderBusy(false);pending.current=null;}}
  }
 
+ async function showRoute(){
+  if(!dock){
+   if(canEstimate){if(wholeDayFirst)void checkDay();else if(pair)void check(pair.from,pair.to);}
+   return;
+  }
+  reset();setExpanded(true);
+  if(hiddenStops||!pair)return;
+  if(candidates.length>maxDayLegs){setDayNote('Whole-day checks currently support up to 11 stops.');return;}
+  let manifest=coverage;
+  if(!manifest){
+   const control=new AbortController();pending.current=control;setLoadingCoverage(true);
+   manifest=await loadCoverage(control.signal).catch(()=>null);
+   if(pending.current!==control)return;
+   pending.current=null;setLoadingCoverage(false);
+   if(manifest)setCoverage(manifest);
+  }
+  if(!supports(manifest))return;
+  if(wholeDayFirst)void checkDay(selectedIndex,manifest);
+  else void check(pair.from,pair.to,false,manifest);
+ }
+
  const toggle=<button type="button" ref={trigger} className={expanded?'ww-secondary':'ww-route-open'} aria-expanded={expanded}
-  aria-label={dock&&expanded?'Close route planner':undefined} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>
-  {!expanded&&<FiNavigation aria-hidden="true"/>}{expanded?(dock?'Hide details':'Close route planner'):'Show a route'}</button>;
+  onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>
+  {!expanded&&<FiNavigation aria-hidden="true"/>}{expanded?'Close route planner':'Show a route'}</button>;
  const heading=<header className="ww-route-side-heading">
-  <h4>{wholeDayFirst?'Day route':'Travel between stops'}</h4>
-  <p>{dateLabel} · {city} local time</p>
+  <h4 className="ww-card-title">{dock||wholeDayFirst?'Day route':'Travel between stops'}</h4>
+  <p className="ww-reading-note">{dateLabel} · {city} local time</p>
  </header>;
- const modePicker=<div className="ww-route-modes" role="group" aria-label="Travel mode">
-  {([['walk','Walk'],['transit','Public transport'],['car','Drive']] as const).map(([value,label])=>
-   <button key={value} type="button" className="ww-secondary" aria-pressed={mode===value}
-    onClick={()=>{if(value!==mode){reset();setMode(value);}if(dock)setExpanded(true);}}>{label}</button>)}
+ const modePicker=<div className={dock?'ww-control-segments':'ww-route-modes'} role="group" aria-label="Travel mode">
+  {([['walk','Walk'],['transit',dock?'Transit':'Public transport'],['car','Drive']] as const).map(([value,label])=>
+   <ActionButton key={value} variant="filter" type="button" aria-pressed={mode===value}
+    onClick={()=>{if(value!==mode){reset();setMode(value);if(dock)setExpanded(false);}}}>{label}</ActionButton>)}
  </div>;
- return <section className="ww-trip-route-check" data-route-visible={visible} aria-label="Travel estimate">
-  {dock?<>
-   <div className="ww-route-dock-header">{heading}{expanded&&toggle}</div>
-   {modePicker}
-   {!expanded&&toggle}
-  </>:toggle}
+ const busy=loadingCoverage||loading||orderBusy||dayBusy;
+ return <section className="ww-trip-route-check" data-route-visible={visible} data-route-engaged={expanded} aria-label="Travel estimate">
+  {dock?<>{heading}{modePicker}</>:toggle}
   {!dock&&!expanded&&<p className="ww-route-open-hint">See the route in your stop order.</p>}
-  {expanded&&<>
+  {(expanded||dock)&&<>
    {!dock&&heading}
-   <form className="ww-route-fields" onSubmit={e=>{
-    e.preventDefault();if(!canEstimate)return;
-    if(wholeDayFirst)void checkDay();else void check(pair.from,pair.to);
-   }}>
+   <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();void showRoute();}}>
     {!dock&&modePicker}
-    <p className="ww-route-stop-order" aria-label="Stop order">{wholeDayFirst?Array.from({length:totalStops},(_,i)=>i+1).join(' → '):[pair.from.index+1,pair.to.index+1].join(' → ')}</p>
-    {canEstimate&&!hiddenStops&&<button type="submit" ref={details} className="ww-route-primary" disabled={loading||orderBusy||dayBusy}>{wholeDayFirst?'Check whole day':'Check route'}</button>}
-    {canEstimate&&!hiddenStops&&<details className="ww-route-options" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
+    {!dock&&<p className="ww-route-stop-order" aria-label="Stop order">{wholeDayFirst?Array.from({length:totalStops},(_,i)=>i+1).join(' → '):[pair.from.index+1,pair.to.index+1].join(' → ')}</p>}
+    {(dock||canEstimate&&!hiddenStops)&&<ActionButton type="submit" variant="primary" ref={details} disabled={busy||dock&&hiddenStops}>{dock?'Show route':wholeDayFirst?'Check whole day':'Check route'}</ActionButton>}
+    {(dock||canEstimate)&&!hiddenStops&&<details className="ww-route-options" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
      <summary>{mode==='transit'?'Departure time · '+time:'Route options'}</summary>
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
     </details>}
     {loadingCoverage&&!canEstimate&&<p role="status">Checking route coverage…</p>}
-    {!canEstimate&&!loadingCoverage&&!hiddenStops&&<div className="ww-route-external">{coverage
-     ?<p>{coverage.regions.length===0?'Real route services aren’t connected to this build.':modeName+' coverage doesn’t include these stops.'} No verified route is drawn.</p>
-     :<><p>Couldn’t load route coverage. Retry or check directions in a maps app.</p>
-      <button type="button" className="ww-secondary" onClick={()=>setCoverageAttempt(a=>a+1)}>Retry coverage</button></>}
+    {expanded&&!canEstimate&&!loadingCoverage&&!hiddenStops&&candidates.length<=maxDayLegs&&<div className="ww-route-external">{coverage
+     ?<p>{dock?modeName+' isn’t covered for these stops.':coverage.regions.length===0?'Real route services aren’t connected to this build.':modeName+' coverage doesn’t include these stops.'} No verified route is drawn.</p>
+     :<><p>Route service temporarily unavailable. Try again or use external directions.</p>
+      {!dock&&<ActionButton onClick={()=>setCoverageAttempt(a=>a+1)}>Retry coverage</ActionButton>}</>}
      {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
     </div>}
-    {(!loadingCoverage&&(!canEstimate||hiddenStops)||!!dayEstimate&&dayEstimate.drawn<dayEstimate.expected||!wholeDayFirst&&checked&&!estimate)&&
-     <ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
-    {wholeDayFirst&&!canEstimate&&!loadingCoverage&&<details className="ww-route-options">
+    {wholeDayFirst&&expanded&&!canEstimate&&!loadingCoverage&&<details className="ww-route-options">
      <summary>Directions for individual legs</summary>
      {wholeDayFirst&&mode==='transit'&&<p className="ww-small">Google Maps can’t open this public transport itinerary with all its stops in one link.</p>}
      <div className="ww-route-leg-details">
@@ -311,6 +332,8 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
     <a href={outside} target="_blank" rel="noopener noreferrer">Open directions in Google Maps</a>
      </div>
     </details>}
+    {(!dock||expanded||hiddenStops)&&(!loadingCoverage&&(!canEstimate||hiddenStops)||!!dayEstimate&&dayEstimate.drawn<dayEstimate.expected||!wholeDayFirst&&checked&&!estimate)&&
+     <ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
     {hiddenStops&&<p className="ww-route-caption">Confirm each stop's map location to check the whole day.</p>}
    </form>
    {dayBusy&&<p role="status">Checking the whole day in your stop order…</p>}
@@ -321,8 +344,10 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
     {mode==='transit'&&<p>Each leg starts no earlier than your previous arrival or planned stop time. Add stop times to allow time for visits. Check current timetables before leaving.</p>}
     {mode==='transit'&&source&&<RouteSource source={source}/>}
     {dayEstimate.checked<dayEstimate.expected&&<p>{dayEstimate.checked} of {dayEstimate.expected} legs verified. A full-day travel time isn’t available.</p>}
+    {dock&&dayResults.some(row=>!row.ok&&row.reason==='not_covered')&&<p>Some stops are outside {modeName.toLowerCase()} coverage.</p>}
+    {dock&&dayResults.some(row=>!row.ok&&(row.reason==='unavailable'||row.reason==='timed_out'))&&<p>The route service couldn’t finish this check. Try again or open external directions.</p>}
     {dayEstimate.drawn<dayEstimate.expected&&<p>{dayEstimate.drawn?'Only confirmed paths are drawn.':'No complete route line was verified.'} Gaps are not filled with straight lines.</p>}
-    {dayEstimate.checked<dayEstimate.expected&&dayResults.some(row=>!row.ok)&&<ul className="ww-route-day-details" aria-label="Unverified connections">{candidates.flatMap(({from,to},i)=>{
+    {!dock&&dayEstimate.checked<dayEstimate.expected&&dayResults.some(row=>!row.ok)&&<ul className="ww-route-day-details" aria-label="Unverified connections">{candidates.flatMap(({from,to},i)=>{
      const row=dayResults[i];return row&&!row.ok&&row.reason!=='connection_unverified'?[<li key={routeLegKey(from,to)}><strong>{from.title} → {to.title}:</strong> {routeFailureText(row.reason,mode)}</li>]:[];
     })}</ul>}
    </div>}
@@ -342,16 +367,16 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
     </ol>
     {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
    </details>}
-   {proposed&&<button type="button" className="ww-secondary" disabled={orderBusy||loading||dayBusy} onClick={()=>void checkOrder(proposed)}>Suggest stop order</button>}
+   {proposed&&<ActionButton disabled={busy} onClick={()=>void checkOrder(proposed)}>Suggest stop order</ActionButton>}
    {orderBusy&&<p role="status">Comparing travel time…</p>}
    {orderNote&&<p role="status">{orderNote}</p>}
    {order&&<div className="ww-route-estimate-card">
     <strong>Suggested order · about {order.minutes} min less travel</strong>
     <ol>{order.names.map((name,i)=><li key={order.ids[i]}>{name}</li>)}</ol>
     <p>Travel time only. Check opening hours and time at each stop before applying.</p>
-    <button type="button" className="ww-secondary" onClick={()=>{requested.current={fromId:pair.from.id,leg:routeLegKey(pair.from,pair.to)};onApplyOrder?.(order.ids);setOrder(null);}}>Apply suggested order</button>
+    <ActionButton onClick={()=>{requested.current={fromId:pair.from.id,leg:routeLegKey(pair.from,pair.to)};onApplyOrder?.(order.ids);setOrder(null);}}>Apply suggested order</ActionButton>
    </div>}
-   {canEstimate&&!checked&&!loading&&<p className="ww-route-caption">Planning estimates only. Routes and conditions can change.</p>}
+   {!dock&&canEstimate&&!checked&&!loading&&<p className="ww-route-caption">Planning estimates only. Routes and conditions can change.</p>}
    <div aria-live="polite">
     {loading&&<p className="ww-route-caption">{refreshing?'Stops changed. Rechecking this leg…':'Checking route… This can take a moment.'}</p>}
     {checked&&estimate&&!dayEstimate&&<details className="ww-route-options" open><summary>Route details</summary><div className="ww-route-estimate-card">
@@ -367,7 +392,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>
     </div></details>}
     {checked&&!estimate&&!dayEstimate&&<p className="ww-route-no-result">{routeFailureText(failure??'unavailable',mode)}</p>}
-    {checked&&!dayEstimate&&<button type="button" className="ww-secondary ww-route-verify" onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</button>}
+    {checked&&!dayEstimate&&<ActionButton onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</ActionButton>}
    </div>
   </>}
   <dialog ref={dialog} className="ww-route-dialog" aria-labelledby="ww-route-dialog-heading" onClose={()=>{setWarning(null);(details.current??trigger.current)?.focus();}}>
@@ -380,7 +405,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
     {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
     <a href={outside} target="_blank" rel="noopener noreferrer">Check directions in Google Maps</a>
    </div>
-   <form method="dialog"><button type="submit" className="ww-secondary" autoFocus>Close</button></form>
+   <form method="dialog"><ActionButton type="submit" autoFocus>Close</ActionButton></form>
   </dialog>
  </section>;
 }

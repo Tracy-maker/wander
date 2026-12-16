@@ -1,5 +1,7 @@
 import unittest
 import json
+from io import BytesIO
+import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
@@ -117,7 +119,26 @@ class TileConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'archive'):
                 local_engine_config(config)
             (root / 'tiles.tar').write_bytes(bytes(1024))
-            self.assertEqual(local_engine_config(config)['mjolnir']['tile_dir'], '')
+            with self.assertRaisesRegex(ValueError, 'archive'):
+                local_engine_config(config)
+            (root / 'tiles.tar').write_bytes(b'x' * 4096)
+            with self.assertRaisesRegex(ValueError, 'archive'):
+                local_engine_config(config)
+
+            def write_tar(tile_path):
+                with tarfile.open(root / 'tiles.tar', 'w') as archive:
+                    for name in ('index.bin', tile_path):
+                        entry = tarfile.TarInfo(name)
+                        entry.size = 512
+                        archive.addfile(entry, BytesIO(bytes(entry.size)))
+
+            write_tar('README.txt')
+            with self.assertRaisesRegex(ValueError, 'no local graph tile'):
+                local_engine_config(config)
+            write_tar('2/000/001/234.gph')
+            result = local_engine_config(config)['mjolnir']
+            self.assertEqual(result['tile_dir'], '')
+            self.assertEqual(result['tile_extract'], str(root / 'tiles.tar'))
 
 
 if __name__ == '__main__':

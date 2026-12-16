@@ -65,16 +65,33 @@ test('Pip chat holds an AI draft until its missing country is supplied',async t=
  await country.fill('Ireland');
  await p.getByRole('heading',{name:'Ballina, Ireland',exact:true}).waitFor();
  const save=p.getByRole('button',{name:'Save to My Trip',exact:true});
- await save.scrollIntoViewIfNeeded();
- const box=await save.boundingBox();assert.ok(box);
- await p.mouse.move(box.x+box.width/2,box.y+box.height/2);
- await p.mouse.down();
- assert.equal(await country.inputValue(),'Ireland','saving the country on blur must keep the field and action in place');
- const persisted=await p.evaluate(()=>Array.from({length:localStorage.length},(_,i)=>localStorage.key(i))
-  .filter(k=>k?.startsWith('wander.pip.review-draft.v1.')).map(k=>JSON.parse(localStorage.getItem(k)).plan.destination));
- assert.deepEqual(persisted,['Ballina, Ireland'],'blur persists the draft before explicit save');
- assert.deepEqual(await saved(p),[],'blur is not approval to save the trip');
- await p.mouse.up();
+ // Capture the real pointer sequence and persisted state on the actual Save
+ // button. Reusing a viewport box after scrolling can click empty space;
+ // a normal locator click still exercises mouse-down -> input blur -> click.
+ const evidence=await save.evaluate(el=>{
+  const control=document.querySelector('input[placeholder="e.g. Australia"]');
+  const priorFocus=document.activeElement===control;
+  const trace={priorFocus,pressed:0,blurred:0,clicked:0,savedBeforeClick:-1,country:'',destinations:[]};
+  control?.addEventListener('blur',()=>trace.blurred++,{once:true});
+  el.addEventListener('pointerdown',()=>trace.pressed++,{once:true});
+  el.addEventListener('click',()=>{
+   trace.clicked++;
+   trace.country=control?.value||'';
+   trace.savedBeforeClick=JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')||'[]').length;
+   trace.destinations=Array.from({length:localStorage.length},(_,i)=>localStorage.key(i))
+    .filter(k=>k?.startsWith('wander.pip.review-draft.v1.')).map(k=>JSON.parse(localStorage.getItem(k)).plan.destination);
+   // Preserve the snapshot even when the draft is removed during navigation.
+   sessionStorage.setItem('test:pip-activation',JSON.stringify(trace));
+  },{capture:true,once:true});
+  return priorFocus;
+ });
+ assert.equal(evidence,true,'country stays focused until the explicit Save press');
+ assert.deepEqual(await saved(p),[],'typing is not approval to save');
+ await save.click();
  await p.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
+ const trace=await p.evaluate(()=>JSON.parse(sessionStorage.getItem('test:pip-activation')));
+ assert.deepEqual(trace,{priorFocus:true,pressed:1,blurred:1,clicked:1,savedBeforeClick:0,country:'Ireland',destinations:['Ballina, Ireland']});
+ await p.reload();
+ await p.getByRole('region',{name:'Schedule',exact:true}).getByRole('heading',{name:'River walk',exact:true}).waitFor();
  assert.equal((await saved(p))[0].destination,'Ballina, Ireland');
 });

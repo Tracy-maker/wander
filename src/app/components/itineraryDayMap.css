@@ -115,8 +115,8 @@
 .ww-route-dock-empty h4,.ww-route-dock-empty p{margin:0}
 .ww-route-dock-empty h4{color:var(--ww-dark);font-size:1rem;margin-bottom:.3rem}
 @media(min-width:60rem){
- .ww-route-map-layout.ww-route-map-docked{grid-template-areas:"canvas route";grid-template-columns:minmax(0,1fr) clamp(17rem,29%,22rem)}
- .ww-route-map-docked>.ww-route-dock{border-bottom:0;border-inline-start:1px solid var(--ww-line);max-height:clamp(420px,65svh,680px);overflow-y:auto;scroll-padding-block:.5rem}
+ .ww-route-map-layout.ww-route-map-docked{grid-template-areas:"canvas route";grid-template-columns:minmax(0,1fr) clamp(16rem,26%,20rem)}
+ .ww-route-map-docked>.ww-route-dock{border-bottom:0;border-inline-start:1px solid var(--ww-line);max-height:clamp(420px,65svh,680px);overflow-y:auto;scrollbar-width:none;scroll-padding-block:.5rem}
 }
 
 .ww-route-external-trip{display:grid;justify-items:start;gap:.35rem;min-width:0}

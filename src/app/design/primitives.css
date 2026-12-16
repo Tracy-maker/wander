@@ -28,3 +28,9 @@
 .ww-page .ww-control[data-variant]:not(:disabled):hover {border-color:currentColor;text-decoration:underline;text-underline-offset:.16em}
 .ww-page .ww-control[data-variant]:focus-visible {outline:2px solid var(--ww-dark);outline-offset:2px}
 .ww-page .ww-control[data-variant]:disabled {opacity:.6;cursor:not-allowed}
+
+/* Equal sections for a single choice inside a shared control group. */
+.ww-control-segments {
+ display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+ align-items:stretch;gap:.25rem;min-inline-size:0;
+}

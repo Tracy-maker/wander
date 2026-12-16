@@ -347,6 +347,7 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
  display:grid;grid-template-columns:minmax(0,1fr) fit-content(16rem) fit-content(9rem);
  align-items:start;gap:8px;margin:8px 0 12px;
 }
+.ww-trip-detail-page .ww-myplan-toolbar[data-plan-map] .ww-trip-day-nav {grid-column:1/-1;}
 .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav {
  margin:0;padding:0;border:0;background:transparent;min-width:0;
 }

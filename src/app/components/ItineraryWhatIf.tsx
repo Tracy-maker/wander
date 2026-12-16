@@ -9,7 +9,7 @@ import {inspectTripCopy,readItineraries,tripDate,updateItinerary} from '../../ut
 import type {EditableActivity,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {parseStoredTrip,STORAGE} from '../../utils/tripPlan.mjs';
 import {lifecycleKey,readTripLifecycleForWrite} from '../../utils/tripLifecycle.mjs';
-import type {SimulationContext} from '../../utils/whatIfSimulation';
+import {simulateDay,type SimulationContext} from '../../utils/whatIfSimulation';
 import {destinationClock} from './TripAdjustment';
 import {simulateWalkLess,confirmWalkLess,undoWalkLess,flexibleWalkingStops} from '../../utils/walkLessSimulation';
 import type {WalkLessResult,WalkMetric} from '../../utils/walkLessSimulation';
@@ -43,6 +43,64 @@ function freshContext(plan:SavedItinerary,selection:Selection){
  const legacy=withLegacyEventDates(plan,plan.days,destinationSavedEvents(favoriteTripCity(plan),saved));
  const lockedIds=legacy.flatMap(d=>d.items.filter(i=>i.eventListing||/^(?:event|tickets?|reservation|booking|appointment)$/i.test(i.category.trim())).map(i=>i.id));
  return {life,context:{...selection,localToday:destinationClock(zone).date,lockedIds}};
+}
+
+const sleepConflict={
+ 'invalid-selection':'Choose a valid starting time and day.',
+ 'protected-day':'Choose a future day in a trip you haven’t started.',
+ 'uncertain-clock':'The saved schedule or arrival time is incomplete.',
+ 'existing-conflict':'The saved activity times already overlap or are out of order.',
+ 'protected-stop':'That starting time would move a fixed or unselected activity.',
+ 'out-of-day':'The proposed times would extend beyond the end of this day.',
+};
+
+function SleepMorePreview({plan,day,visible}:{plan:SavedItinerary;day:SavedItinerary['days'][number];visible:boolean}){
+ const [start,setStart]=useState('09:30'),[movable,setMovable]=useState<string[]>([]);
+ const [preview,setPreview]=useState<ReturnType<typeof simulateDay>|null>(null),[notice,setNotice]=useState('');
+ useEffect(()=>{setPreview(null);setMovable([]);setNotice('');},[day.id,visible]);
+ const available=useMemo(()=>{
+  if(!visible)return [];
+  try{
+   const {life,context}=freshContext(plan,{dayId:day.id,movableIds:[]});
+   return day.items.filter(item=>!item.eventListing&&coordinate(item.place?.latitude,item.place?.longitude)&&
+    !context.lockedIds.includes(item.id)&&!life.visits.some(visit=>visit.id===item.id));
+  }catch{return [];}
+ },[plan,day,visible]);
+ function compare(){
+  setPreview(null);setNotice('');
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)){setNotice('Enter a valid local start time.');return;}
+  try{
+   inspectTripCopy(window.localStorage,plan.id);
+   const latest=readItineraries().find(item=>item.id===plan.id);
+   if(!latest)throw Error('This trip is no longer available on this device.');
+   const [hours,minutes]=start.split(':').map(Number);
+   const {life,context}=freshContext(latest,{dayId:day.id,movableIds:movable});
+   setPreview(simulateDay(latest,life,context,{scenarios:['sleep-more'],startAtOrAfter:hours*60+minutes}));
+  }catch(e){setNotice(e instanceof Error?e.message:'Unable to compare this day.');}
+ }
+ return <details className="ww-walk-detail">
+  <summary>Sleep More · schedule preview</summary>
+  <p>See what a later start would do to your saved times. Travel times, opening hours, prices and weather aren’t checked. This preview can’t change My Plan.</p>
+  <label className="ww-what-if-day">Start no earlier than (local time)
+   <input type="time" required value={start} onChange={event=>{setStart(event.target.value);setPreview(null);setNotice('');}}/>
+  </label>
+  {available.length>0&&<fieldset className="ww-what-if-stops">
+   <legend>Activities whose times can move in this comparison</legend>
+   {available.map(item=><label key={item.id}><input type="checkbox" checked={movable.includes(item.id)} onChange={()=>{
+    setMovable(old=>old.includes(item.id)?old.filter(id=>id!==item.id):[...old,item.id]);setPreview(null);setNotice('');
+   }}/><span>{item.title} <small>{item.time}</small></span></label>)}
+  </fieldset>}
+  <div className="ww-what-if-actions"><ActionButton onClick={compare}>Preview a later start</ActionButton>
+   {preview&&<ActionButton onClick={()=>{setPreview(null);setNotice('Preview cleared. My Plan is unchanged.');}}>Clear timing preview</ActionButton>}</div>
+  {notice&&<p role="status">{notice}</p>}
+  {preview&&<section aria-label="Timing comparison" className="ww-walk-detail">
+   {preview.status==='ready'?<>
+    <h4>Compare saved and proposed times</h4>
+    <ol>{preview.changes.map(change=><li key={change.stopId}>{change.title}: {change.before} → {change.after}</li>)}</ol>
+    <p>Only changed times are listed. Stop order and all other details stay the same. Check travel time and opening hours before editing My Plan.</p>
+   </>:<p>{preview.status==='conflict'?sleepConflict[preview.reason]:preview.status==='unchanged'?'The saved start already meets your preference.':'There isn’t enough verified information for this comparison.'} My Plan is unchanged.</p>}
+  </section>}
+ </details>;
 }
 
 const dateLabel=new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
@@ -261,6 +319,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible}:
     <ActionButton onClick={()=>{clear();setStatus('Original plan kept.');}}>Keep original plan</ActionButton>
    </>}
   </div>}
+  {!sample&&<SleepMorePreview plan={plan} day={day} visible={visible}/>}
   {undo&&<div className="ww-what-if-actions"><ActionButton onClick={restore}>Undo last change</ActionButton></div>}
   {status&&<p role="status">{status}</p>}{error&&<p role="alert">{error}</p>}
  </section>;

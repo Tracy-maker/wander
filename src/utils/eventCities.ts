@@ -20,6 +20,7 @@ export interface GuidePlace {
 type NearbyPoint = {lat: number; lng: number};
 type SearchResult = {name?: string; admin1?: string; country?: string; latitude?: number; longitude?: number; timezone?: string; country_code?: string};
 const extraCityRows: [string,string,number,number][]=[
+ ['Taipei','Asia/Taipei',25.033,121.5654],['Taichung','Asia/Taipei',24.1477,120.6736],['Kaohsiung','Asia/Taipei',22.6273,120.3014],
  ['Geneva','Europe/Zurich',46.2044,6.1432],
  ['Bordeaux','Europe/Paris',44.8378,-0.5792],['Roubaix','Europe/Paris',50.6927,3.1746],['Orléans','Europe/Paris',47.9029,1.9093],['Châtellerault','Europe/Paris',46.817,0.546],
  ['Rennes','Europe/Paris',48.1147,-1.6794],['Pacé','Europe/Paris',48.148,-1.774],['Lanester','Europe/Paris',47.7649,-3.3426],
@@ -37,7 +38,7 @@ const extraCityRows: [string,string,number,number][]=[
  ['Toluca','America/Mexico_City',19.2826,-99.6557],['Nonthaburi','Asia/Bangkok',13.8591,100.5217],
  ['Madrid','Europe/Madrid',40.4168,-3.7038],['Moscow','Europe/Moscow',55.7558,37.6176],['Saint Petersburg','Europe/Moscow',59.9343,30.3351]
 ];
-const extra=extraCityRows.map(([name,zone,lat,lng])=>({name,zone,lat,lng,...(name==='Kupang'?{country:'ID'}:name==='Dili'?{country:'TL'}:name==='Geneva'?{country:'CH'}:{})}));
+const extra=extraCityRows.map(([name,zone,lat,lng])=>({name,zone,lat,lng,...(name==='Kupang'?{country:'ID'}:name==='Dili'?{country:'TL'}:name==='Geneva'?{country:'CH'}:zone==='Asia/Taipei'?{country:'TW'}:{})}));
 export const EVENT_CITIES=[...WORLD_CITIES,...extra];
 export const EVENT_STORAGE='wanderwhiz.event.destination.v1';
 // Country metadata for the built-in catalog only. Explicit geocoder country codes
@@ -47,7 +48,7 @@ const catalogZoneCountry:Record<string,string>={
  'Europe/Zurich':'CH',
  'Asia/Thimphu':'BT','Asia/Dili':'TL','Asia/Makassar':'ID',
  'Asia/Tokyo':'JP','Europe/Berlin':'DE','Europe/Rome':'IT','Europe/London':'GB','Europe/Paris':'FR','Europe/Moscow':'RU','Europe/Madrid':'ES',
- 'Asia/Hong_Kong':'HK','Asia/Bangkok':'TH','America/Mexico_City':'MX','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
+ 'Asia/Hong_Kong':'HK','Asia/Taipei':'TW','Asia/Bangkok':'TH','America/Mexico_City':'MX','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
  'Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Dubai':'AE','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Africa/Nairobi':'KE','Africa/Lagos':'NG','America/Sao_Paulo':'BR',
  'America/Toronto':'CA','America/Vancouver':'CA','America/New_York':'US','America/Chicago':'US','America/Los_Angeles':'US','Pacific/Honolulu':'US',
 };

@@ -82,3 +82,23 @@ runtime key, calls, or off-platform spend are added.
 
 Sample independent spot check:
 [Destination Nancy lists Rod Barthet & Guests on 22 January 2027](https://www.destination-nancy.com/tourisme/quoi-faire-a-nancy/agenda-et-grands-evenements/page/13/).
+
+### Taiwan Ministry of Culture snapshot
+
+A bounded batch from the Ministry of Culture's free
+[Arts and Culture Events JSON](https://data.gov.tw/en/datasets/6478)
+(Open Government Data License, version 1.0). Download the JSON linked there
+offline, and run:
+
+```sh
+python scripts/events/stage-taiwan-culture.py /path/to/taiwan-events.json --checked-on YYYY-MM-DD --out server/events/data/taiwan-culture-events.json
+```
+
+Only explicit future same-day physical sessions, valid coordinates, matching
+city/county keys and known cultural categories are retained; duplicates,
+online-only/ambiguous dates and indicated cancellations are discarded.
+No price, photos or descriptions are propagated. This first export contains
+25 listings in Taipei, Taichung and Kaohsiung, not a comprehensive regional
+calendar. It reuses the France snapshot's runtime adapter, expires after
+30 days, and adds no live API request. Keep the existing live providers and
+report their connection status separately.

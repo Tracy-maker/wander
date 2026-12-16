@@ -70,7 +70,13 @@ for(const width of [320,390,1280]){
   await page.getByRole('heading',{name:'State Library',exact:true}).waitFor();
   if(width<700){
    await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
-   await page.getByRole('button',{name:'Show a route',exact:true}).waitFor();
+   await page.getByRole('button',{name:'Show route',exact:true}).waitFor();
+   assert.equal(await page.getByText('Choose from calendar',{exact:true}).count(),0);
+   assert.equal(await calendar.count(),0);
+   await page.getByRole('button',{name:'Previous day',exact:true}).click();
+   await page.getByRole('heading',{name:'Day 1 · 2027-04-15',exact:true}).waitFor();
+   await page.getByRole('button',{name:'Next day',exact:true}).click();
+   await page.getByRole('heading',{name:'Day 2 · 2027-04-16',exact:true}).waitFor();
    await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
   }
   await add.click();

@@ -19,10 +19,10 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   const page=await browser.newPage({viewport});t.after(()=>page.close());
   await isolateForecast(page);
   const seen=[];
-  let verifiedTransit=false;
+  let verifiedTransit=false,coverageHits=0;
   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
   await page.route('**/api/route-estimate',r=>{
-  if(r.request().method()==='GET')return r.fulfill({json:pilotManifest});
+  if(r.request().method()==='GET'){coverageHits++;return r.fulfill({json:pilotManifest});}
    const sent=r.request().postDataJSON();seen.push(sent.mode);
    if(sent.mode==='transit'&&verifiedTransit)return r.fulfill({json:{status:'ok',coverage:'partial',routes:[{
     totalSeconds:2280,arriveAt:'2026-12-16T09:38:00+09:00',legs:[{mode:'RAIL',from:{name:'Start platform'},to:{name:'End platform'},route:{shortName:'Example Line'},geometrySource:'stop_sequence_only'}]
@@ -46,24 +46,27 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.equal(await greeting.isVisible(),true);
   await page.getByText('Numbered pins show your stop order.',{exact:false}).waitFor();
   assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0,'default map must not draw straight stop connectors');
-  await page.getByRole('button',{name:'Show a route'}).click();
-  assert.equal(await greeting.isVisible(),false);
 
   const group=page.getByRole('group',{name:'Travel mode',exact:true});
-  assert.deepEqual(await group.getByRole('button').allTextContents(),['Walk','Public transport','Drive']);
-  assert.equal(await group.getByRole('button',{name:'Public transport'}).getAttribute('aria-pressed'),'true');
-  await page.getByRole('button',{name:'Check route',exact:true}).click();
+  assert.deepEqual(await group.getByRole('button').allTextContents(),['Walk','Transit','Drive']);
+  assert.equal(await group.getByRole('button',{name:'Transit'}).getAttribute('aria-pressed'),'true');
+  await group.getByRole('button',{name:'Walk',exact:true}).click();
+  await group.getByRole('button',{name:'Transit',exact:true}).click();
+  assert.equal(coverageHits,0,'loading Map and switching modes make no coverage or route requests');
+  assert.equal(seen.length,0);
+  await page.getByRole('button',{name:'Show route',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Route could not be confirmed'});
   await page.getByText(/No public transport route could be verified for these stops at this time/).waitFor();
+  assert.equal(await greeting.isVisible(),false);
   assert.equal(await dialog.isVisible(),false,'an unverified route must not hide the map with an automatic dialog');
   await page.getByRole('button',{name:'Where to verify'}).click();
   await dialog.waitFor();
   assert.equal(await dialog.getByRole('link',{name:'Find Tokyo bus routes and timetables'}).getAttribute('href'),'https://live-ecs.tokyobus.or.jp/app/navi/navimap');
   assert.match(await dialog.getByRole('link',{name:'Check directions in Google Maps'}).getAttribute('href'),/travelmode=transit/);
   await page.keyboard.press('Escape');assert.equal(await dialog.isVisible(),false);
-  await page.waitForFunction(()=>document.activeElement?.textContent?.trim()==='Check route');
+  await page.waitForFunction(()=>document.activeElement?.textContent?.trim()==='Show route');
   verifiedTransit=true;
-  await page.getByRole('button',{name:'Check route',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();
   await page.getByText('About 38 min',{exact:true}).waitFor();
   assert.equal(await page.getByRole('dialog').count(),0,'a returned transit timetable should be immediately readable');
   await page.getByText('Some sections aren’t drawn because their exact path couldn’t be verified.',{exact:true}).waitFor();
@@ -73,7 +76,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   await group.getByRole('button',{name:'Drive',exact:true}).click();
   assert.equal(await group.getByRole('button',{name:'Drive',exact:true}).getAttribute('aria-pressed'),'true');
   await group.getByRole('button',{name:'Walk',exact:true}).click();
-  await page.getByRole('button',{name:'Check route',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();
   await page.getByText('About 15 min',{exact:true}).waitFor();
   await page.getByText('This estimate arrives after the next planned stop.').waitFor();
   const line=page.locator('path.ww-route-line-walk');
@@ -83,6 +86,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.ok(Number(await outline.getAttribute('stroke-width'))>Number(await line.getAttribute('stroke-width')));
   await page.getByRole('group',{name:'Route legend'}).getByText('Walk',{exact:true}).waitFor();
   assert.deepEqual(seen,['transit','transit','walk']);
+  assert.equal(coverageHits,1,'only the first explicit Show route needs the coverage manifest');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const times=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(s=>s.time));
   assert.deepEqual(times,['09:00','09:10']);
@@ -93,7 +97,11 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
    ?panel.x>=canvas.x+canvas.width-1&&Math.abs(panel.y-canvas.y)<=2
    :panel.y+panel.height<=canvas.y+2,'route controls stay to the right on desktop and above on mobile');
   const modeBoxes=await Promise.all((await group.getByRole('button').all()).map(button=>button.boundingBox()));
-  assert.ok(modeBoxes.every(box=>Math.abs(box.y-modeBoxes[0].y)<=1));
+  assert.ok(modeBoxes.every(box=>Math.abs(box.y-modeBoxes[0].y)<=1&&Math.abs(box.width-modeBoxes[0].width)<=1&&box.height>=44&&box.height===modeBoxes[0].height));
+  const styles=await group.getByRole('button').evaluateAll(buttons=>buttons.map(button=>{
+   const css=getComputedStyle(button);return [css.fontSize,css.fontWeight,css.borderRadius,css.padding];
+  }));
+  assert.ok(styles.every(style=>JSON.stringify(style)===JSON.stringify(styles[0])));
   if(process.env.ROUTE_UI_EVIDENCE_DIR){
    await page.locator('.ww-route-map-layout').screenshot({path:process.env.ROUTE_UI_EVIDENCE_DIR+'/route-layout-'+viewport.width+'.png'});
   }
@@ -104,9 +112,8 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   await bookmarks.getByRole('link',{name:'Map',exact:true}).click();
   await line.waitFor();
   assert.deepEqual(seen,['transit','transit','walk'],'view changes reuse the verified route instead of calling the service again');
-  await page.getByRole('button',{name:'Close route planner',exact:true}).click();
-  assert.equal(await page.getByRole('group',{name:'Travel mode',exact:true}).isVisible(),true);
-  assert.equal(await page.getByRole('button',{name:'Check route',exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:/Close route planner|Hide details/}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Show route',exact:true}).count(),1);
   await page.close();
  }
 });
@@ -132,8 +139,8 @@ test('suggest a faster stop order without moving a fixed stop or writing without
   const getOrder=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(x=>[x.id,x.time]));
   await page.goto(base+'/trip/pip/route-order-check');
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
-  await page.getByRole('button',{name:'Show a route'}).click();
   await page.getByRole('button',{name:'Walk',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();
   await page.getByRole('button',{name:'Suggest stop order'}).click();
   await page.getByText(/Suggested order.*min less travel/).waitFor();
   assert.deepEqual(await getOrder(),[['r0','08:45'],['r1','Morning'],['r2','Morning'],['r3','12:00']]);
@@ -162,16 +169,16 @@ test('seven pinned stops show one whole-day route including the added restroom',
  });
  await page.goto(base+'/trip/pip/seven-pin-route');
  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
- await page.getByRole('button',{name:'Show a route'}).click();
- await page.getByText('1 → 2 → 3 → 4 → 5 → 6 → 7',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Check whole day',exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Stop order',{exact:true}).count(),0);
+ await page.waitForFunction(()=>document.querySelectorAll('.leaflet-marker-pane [role=button]').length===7);
+ await page.getByRole('button',{name:'Show route',exact:true}).waitFor();
  assert.equal(await page.getByLabel('Leave at',{exact:true}).isVisible(),false);
  assert.equal(await page.getByRole('combobox',{name:'Route stops'}).count(),0);
- assert.equal(await page.getByRole('button',{name:'Check route',exact:true}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Show route',exact:true}).count(),1);
  assert.equal(requests.length,0);
  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
  await page.getByRole('button',{name:'Walk',exact:true}).click();
- await page.getByRole('button',{name:'Check whole day',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
  await page.getByText('Route for all 7 stops',{exact:true}).waitFor();
  assert.equal(requests.length,6,'one whole-day action checks all six sections');
  assert.ok(Math.abs(requests[5].destination[0]-35.652)<.0001);
@@ -204,8 +211,8 @@ test('international stops expose per-mode external directions without inventing 
   },{city,lat,lng});
   await page.goto(base+'/trip/pip/travel-link');
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
-  await page.getByRole('button',{name:'Show a route'}).click();
-  await page.getByText('Real route services aren’t connected to this build.',{exact:false}).waitFor();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();
+  await page.getByText('Public transport isn’t covered for these stops.',{exact:false}).waitFor();
   const startToFinish=page.getByRole('link',{name:'Open start to finish in Google Maps',exact:true});
   const external=new URL(await startToFinish.getAttribute('href'));
   const [startLat,startLng]=external.searchParams.get('origin').split(',').map(Number);
@@ -230,19 +237,21 @@ test('international stops expose per-mode external directions without inventing 
   }
   for(const [label,mode] of [['Walk','walking'],['Drive','driving']]){
     await page.getByRole('button',{name:label,exact:true}).click();
+    await page.getByRole('button',{name:'Show route',exact:true}).click();
     const whole=new URL(await page.getByRole('link',{name:'Open whole route in Google Maps'}).getAttribute('href'));
     const pins=k=>whole.searchParams.get(k).split('|').map(p=>p.split(',').map(Number));
     const near=(point,i)=>Math.abs(point[0]-(lat+i*.002))<.00001&&Math.abs(point[1]-(lng+i*.002))<.00001;
     assert.equal(whole.searchParams.get('travelmode'),mode);
     assert.ok(near(pins('origin')[0],0)&&near(pins('destination')[0],3));
     assert.ok(pins('waypoints').length===2&&pins('waypoints').every((point,i)=>near(point,i+1)));
+    await page.getByText('Directions for individual legs',{exact:true}).click();
     const url=new URL(await google.getAttribute('href'));
     assert.equal(url.searchParams.get('travelmode'),mode);
     assert.ok(Math.abs(Number(url.searchParams.get('origin').split(',')[0])-(lat+.002))<.00001);
   }
   assert.equal(requests,0);
   assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
-  assert.equal(await page.getByRole('button',{name:'Check route',exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Show route',exact:true}).count(),1);
  }
 });
 
@@ -272,11 +281,10 @@ test('appending a stop recalculates both the old and new legs; inserting one rec
  },{index,id,latitude});
  await page.goto(base+'/trip/pip/refresh-route');
  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
- await page.getByRole('button',{name:'Show a route'}).click();
  await page.getByRole('button',{name:'Drive',exact:true}).click();
  await page.getByText('Route options',{exact:true}).click();
  await page.getByLabel('Leave at').fill('10:15');
- await page.getByRole('button',{name:'Check route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
  await page.getByText('About 10 min',{exact:true}).waitFor();
  assert.equal(calls.length,1);
  await edit(2,'appended',35.64);
@@ -325,9 +333,8 @@ test('Perth gains whole-day routes and respects the shared road engine’s concu
   });
   await page.goto(base+'/trip/pip/perth-coverage');
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
-  await page.getByRole('button',{name:'Show a route'}).click();
   await page.getByRole('button',{name:'Walk',exact:true}).click();
-  await page.getByRole('button',{name:'Check whole day',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();
   await page.getByText('Route for all 5 stops',{exact:true}).waitFor();
   await page.getByText('About 20 min total travel, not counting stops · 1.40 km.',{exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('path.ww-route-line-walk').length===4);
@@ -363,9 +370,8 @@ test('an in-flight route cannot finish drawing after its stops leave provider co
  },baseKey);
  await page.goto(base+'/trip/pip/stale-route');
  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
- await page.getByRole('button',{name:'Show a route'}).click();
  await page.getByRole('button',{name:'Drive',exact:true}).click();
- await page.getByRole('button',{name:'Check route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
  const request=await awaiting;
  await page.evaluate(key=>{
   const trips=JSON.parse(localStorage.getItem(key));
@@ -373,7 +379,7 @@ test('an in-flight route cannot finish drawing after its stops leave provider co
   localStorage.setItem(key,JSON.stringify(trips));
   window.dispatchEvent(new StorageEvent('storage',{key}));
  },baseKey);
- await page.getByText(/Driving coverage doesn’t include/).waitFor();
+ await page.getByText(/Driving isn’t covered/).waitFor();
  const planner=page.getByRole('region',{name:'Travel estimate'});
  assert.equal(await planner.getByText(/Checking route…/).count(),0,'old query must not leave a loading status');
  release();
@@ -404,8 +410,7 @@ test('whole-day transit chains the actual arrival and skips impossible downstrea
   });
   await page.goto(base+'/trip/pip/transit-connection');
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
-  await page.getByRole('button',{name:'Show a route'}).click();
-  await page.getByRole('button',{name:'Check whole day',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();
   if(missingArrival){
    await page.getByText('Only part of the day could be verified',{exact:true}).waitFor();
    assert.equal(await page.getByText(/total travel, not counting stops/).count(),0);

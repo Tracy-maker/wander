@@ -4,9 +4,11 @@ import json
 import math
 import os
 import re
+import tarfile
 from concurrent.futures import Future
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import islice
 from pathlib import Path
 from threading import BoundedSemaphore, Lock
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -204,6 +206,26 @@ class BoundedHTTPServer(ThreadingHTTPServer):
             self.slots.release()
 
 
+def verify_tile_extract(path):
+    """Fast fail-closed header check, not a coverage or graph integrity proof."""
+    size = path.stat().st_size
+    if not path.is_file() or size < 1024:
+        raise ValueError('Valhalla tile archive is missing or empty')
+    try:
+        # Native Valhalla memory-maps an uncompressed archive. The builder
+        # writes its optional index followed by numeric *.gph tile paths.
+        # Read only a bounded prefix of tar headers, not the graph payloads.
+        with tarfile.open(path, 'r:') as archive:
+            for member in islice(archive, 32):
+                if (member.isreg() and
+                        re.fullmatch(r'(?:[0-2]/)(?:[0-9]{3}/)*[0-9]{3}\.gph', member.name)
+                        and 0 < member.size <= size - member.offset_data):
+                    return
+    except (tarfile.TarError, OSError) as error:
+        raise ValueError('Valhalla tile archive is not a readable uncompressed tar') from error
+    raise ValueError('Valhalla tile archive has no local graph tile in its header prefix')
+
+
 def local_engine_config(settings, cache_mib=128):
     """Mount a prebuilt graph and load only requested tiles using a bounded native cache."""
     if type(cache_mib) is not int or not 32 <= cache_mib <= 256:
@@ -218,8 +240,7 @@ def local_engine_config(settings, cache_mib=128):
     # fallback for an extract that does not contain the requested region.
     if graph.get('tile_extract'):
         extract = (settings.parent / graph['tile_extract']).resolve(strict=True)
-        if not extract.is_file() or extract.stat().st_size < 1024:
-            raise ValueError('Valhalla tile archive is missing or empty')
+        verify_tile_extract(extract)
         graph.update(tile_extract=str(extract), tile_dir='')
     elif graph.get('tile_dir'):
         directory = (settings.parent / graph['tile_dir']).resolve(strict=True)

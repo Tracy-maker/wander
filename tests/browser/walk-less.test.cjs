@@ -61,9 +61,8 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
   const nav=page.getByRole('navigation',{name:'Trip workspace'});
   await nav.getByRole('link',{name:'My Plan',exact:true}).click();
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
-  await page.getByRole('button',{name:'Show a route',exact:true}).click();
   await page.getByRole('button',{name:'Walk',exact:true}).click();
-  await page.getByRole('button',{name:'Check whole day',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.ww-route-estimate-card')?.textContent?.includes('4.0'));
   assert.equal(calls.length,4);
   await nav.getByRole('link',{name:'What If',exact:true}).click();
@@ -153,4 +152,48 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  await panel.getByText('Original stop order restored.').waitFor();
  assert.deepEqual((await read()).trips[0].days,before.trips[0].days);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+test('Sleep More compares a later start, protects fixed stops and never writes the trip',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Australia/Perth'});
+ await page.clock.setFixedTime(new Date('2026-12-16T01:00:00Z'));
+ let routeCalls=0;
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!==base.origin)return route.abort();
+  if(url.pathname==='/api/route-estimate')routeCalls++;
+  return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
+ });
+ await page.addInitScript(()=>{
+  const destination='Perth, Australia';
+  const items=[
+   {id:'morning',title:'Breakfast walk',time:'08:00–08:30',category:'Activity',place:{id:'a',name:'Breakfast walk',latitude:-31.95,longitude:115.86}},
+   {id:'museum',title:'Museum booking',time:'11:00–11:30',category:'Reservation',place:{id:'b',name:'Museum booking',latitude:-31.94,longitude:115.86}},
+  ];
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'sleep',name:'Perth weekend',destination,startDate:'2026-12-22',currency:'AUD',budget:80,source:'manual',days:[{id:'d',day:1,items}]}]));
+  localStorage.setItem('wander.trip.map-city.v1.sleep',JSON.stringify({destination,city:{name:destination,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'}}));
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',expenses:[]}));
+ });
+ const read=()=>page.evaluate(()=>['wander.pip.itineraries.v1','wanderwhiz.trip.v1'].map(key=>localStorage.getItem(key)));
+ await page.goto(base.origin+'/trip/pip/sleep?view=what-if');
+ const panel=page.getByRole('region',{name:'What If'});
+ await panel.getByText('Sleep More · schedule preview',{exact:true}).click();
+ const preview=panel.getByRole('button',{name:'Preview a later start'});
+ const comparison=panel.getByRole('region',{name:'Timing comparison'});
+ const before=await read();
+ await preview.click();
+ await comparison.getByText(/would move a fixed or unselected activity/).waitFor();
+ await panel.getByRole('checkbox',{name:/Breakfast walk/}).check();
+ assert.equal(await panel.getByRole('checkbox',{name:/Museum booking/}).count(),0);
+ await preview.click();
+ await comparison.getByText('Breakfast walk: 08:00–08:30 → 09:30–10:00',{exact:true}).waitFor();
+ assert.equal(await comparison.getByRole('button',{name:/Apply/}).count(),0);
+ await panel.getByLabel('Start no earlier than (local time)').fill('11:01');
+ await preview.click();
+ await comparison.getByText(/would move a fixed or unselected activity/).waitFor();
+ await panel.getByRole('button',{name:'Clear timing preview'}).click();
+ await panel.getByRole('status').filter({hasText:'My Plan is unchanged'}).waitFor();
+ assert.equal(routeCalls,0);
+ assert.deepEqual(await read(),before);
 });
