@@ -1,0 +1,16 @@
+[
+  {
+    "id": "fi-hsl-static",
+    "download": "https://infopalvelut.storage.hsldev.com/gtfs/hsl.zip",
+    "authority": "https://www.hsl.fi/en/opendata",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Helsinki Region Transport (HSL), static GTFS timetable, CC BY 4.0"
+  },
+  {
+    "id": "au-transperth-static",
+    "download": "https://www.transperth.wa.gov.au/TimetablePDFs/GoogleTransit/Production/google_transit.zip",
+    "authority": "https://www.transperth.wa.gov.au/About/Spatial-Data-Access",
+    "license": "https://www.transperth.wa.gov.au/About/Spatial-Data-Access",
+    "attribution": "Public Transport Authority data available free of charge from www.transperth.wa.gov.au; regional extract."
+  }
+]
