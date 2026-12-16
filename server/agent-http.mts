@@ -13,7 +13,7 @@ export interface ApiResponse {
  setHeader(name: string, value: string): unknown;
  status(code: number): {json(value: unknown): unknown};
 }
-type HttpError = {name?: string; status?: number; upstreamStatus?: number; message?: string};
+type HttpError = {name?: string; status?: number; upstreamStatus?: number; retryAfterMs?: number; message?: string};
 type HandlerOptions = {env?: NodeJS.ProcessEnv; run?: typeof runTravelAgent; complete?: typeof pipFreeCompletion; now?: () => number; requestTimeoutMs?: number};
 // Public model access is deliberately opt-in. In-memory throttling is not a global quota.
 export function createAgentHandler({env=process.env,run=runTravelAgent,complete=pipFreeCompletion,now=Date.now,requestTimeoutMs=24000}: HandlerOptions={}){
@@ -75,7 +75,8 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
    const e=(error||{}) as HttpError,timeout=controller.signal.aborted||e.name==='TimeoutError'||e.name==='AbortError';
    outcome=timeout?'timeout':e.status===429?'rate_limited':'unavailable';
    console.warn('Pip chat failure',{timeout,status:e.status??null,upstreamStatus:e.upstreamStatus??null});
-   return send(timeout?504:e.status===429?429:502,timeout?'Pip took too long to respond. Please try again.':'Pip is temporarily unavailable. Please try again.');
+   return send(timeout?504:e.status===429?429:502,timeout?'Pip took too long to respond. Please try again.':'Pip is temporarily unavailable. Please try again.',
+    e.status===429&&typeof e.retryAfterMs==='number'&&Number.isFinite(e.retryAfterMs)?Math.ceil(e.retryAfterMs/1000):60);
   }
   finally{
    done=true;clearTimeout(timer);active--;

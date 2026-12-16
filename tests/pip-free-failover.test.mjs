@@ -107,3 +107,20 @@ test('a provider timeout pauses only that provider; no timeout pause for caller 
   assert.equal(calls,2);
  }finally{clearInterval(keepAlive);}
 });
+
+test('Workers AI quota exhaustion suppresses calls until UTC midnight and preserves retry evidence',async()=>{
+ let time=Date.UTC(2026,11,16,23,58), cloudCalls=0;
+ const fetchImpl=async(url)=>{
+  if(url.includes('openrouter.ai'))return new Response(null,{status:429});
+  if(++cloudCalls===1)return Response.json({success:false,errors:[{code:3036}]},{status:429});
+  return answer();
+ };
+ const options={env,fetchImpl,now:()=>time};
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,options),e=>e.status===429&&e.retryAfterMs===120000);
+ time+=60_000;
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,options),e=>e.status===429&&e.retryAfterMs===60000);
+ assert.equal(cloudCalls,1);
+ time+=60_000;
+ assert.equal((await pipFreeCompletion(messages,[],undefined,options)).content,'Backup response');
+ assert.equal(cloudCalls,2);
+});

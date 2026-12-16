@@ -11,6 +11,7 @@ function coolingDown(fetchImpl:typeof fetch,provider:Provider,now:number){
  const pause=cooldowns.get(fetchImpl)?.[provider];
  if(pause&&pause.until>now)throw Object.assign(Error('Free provider is cooling down.'),{
   status:pause.rateLimited?429:502,upstreamStatus:pause.rateLimited?429:undefined,name:pause.rateLimited?'Error':'TimeoutError',
+  ...(pause.rateLimited?{retryAfterMs:pause.until-now}:{}),
  });
 }
 function pauseProvider(fetchImpl:typeof fetch,provider:Provider,now:number,error:unknown){
@@ -67,8 +68,17 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
     body:JSON.stringify({messages:input,max_tokens:input.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程/i.test(m.content))?2400:650,reasoning_effort:'low'}),signal:deadline
    });
    if(!response.ok){
+    if(response.status===429){
+     // Workers AI uses 429 for both temporary capacity and daily quota (3036).
+     // Do not burn repeated requests for an account that cannot run until UTC midnight.
+     const body=await response.json().catch(()=>null) as {errors?:{code?:number}[]}|null;
+     const timestamp=now();
+     const nextUtcDay=(Math.floor(timestamp/86_400_000)+1)*86_400_000;
+     const daily=Array.isArray(body?.errors)&&body.errors.some(entry=>entry?.code===3036);
+     const requestedWait=retryAfterMs(response.headers.get('Retry-After'),timestamp);
+     throw Object.assign(unavailable(),{status:429,retryAfterMs:daily?Math.max(nextUtcDay-timestamp,requestedWait??0):requestedWait});
+    }
     void response.body?.cancel().catch(()=>{});
-    if(response.status===429)throw Object.assign(unavailable(),{status:429,retryAfterMs:retryAfterMs(response.headers.get('Retry-After'))});
     throw unavailable();
    }
    const data=await response.json();
@@ -84,7 +94,7 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
    signal?.throwIfAborted();
    if(timeout.aborted){pauseProvider(fetchImpl,'cloudflare',now(),timeout.reason);throw timeout.reason;}
    pauseProvider(fetchImpl,'cloudflare',now(),backupError);
-   if((backupError as {status?:number})?.status===429)throw Object.assign(unavailable(),{status:429});
+   if((backupError as {status?:number})?.status===429)throw backupError;
    throw unavailable();
   }finally{recordProviderAttempt(onAttempt,{provider:'cloudflare',usage});}
  }
