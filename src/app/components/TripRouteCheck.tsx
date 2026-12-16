@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {FiNavigation} from 'react-icons/fi';
 import type {LatLngTuple} from 'leaflet';
 import './trip-route-check.css';
+import {nextTransitDeparture} from '../../utils/transitDayTiming';
 
 export type RoutePath={mode:string;points:LatLngTuple[]};
 export type RouteLayer={leg:string;paths:RoutePath[]};
@@ -14,13 +15,14 @@ type Leg={mode:string;from:{name:string};to:{name:string};route:{shortName?:stri
 type Estimate={totalSeconds:number;arriveAt?:string;legs:Leg[]};
 type Warning='unverified'|'partial';
 type Pair={from:Stop;to:Stop};
-type RouteFailure='not_covered'|'no_verified_route'|'unavailable'|'timed_out';
-type RouteRecord={ok:true;route:Estimate;paths:RoutePath[];incomplete:boolean}|{ok:false;reason:RouteFailure};
+type RouteFailure='not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified';
+type RouteRecord={ok:true;route:Estimate;paths:RoutePath[];incomplete:boolean;requestedTime:string}|{ok:false;reason:RouteFailure};
 const failureText:Record<RouteFailure,string>={
  not_covered:'This leg is outside the connected routing coverage.',
  no_verified_route:'The routing service could not confirm a path. Check whether both map pins are at reachable entrances.',
  unavailable:'The routing service did not return a usable answer for this leg.',
  timed_out:'The check ran out of time before this leg was verified.',
+ connection_unverified:'The previous leg did not confirm a usable same-day connection. This leg was not checked.',
 };
 function routeFailureText(reason:RouteFailure,mode:Mode){
  if(reason==='no_verified_route'&&mode==='transit')return 'No public transport route could be verified for these stops at this time. This doesn’t mean there’s no service. Try another departure time or check walking separately.';
@@ -160,8 +162,8 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
  const dateLabel=Number.isFinite(+utcDate)?new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(utcDate):'Trip day';
  const arrivalLabel=arrivalIso.match(/T(\d{2}:\d{2})/)?.[1];
 
- async function requestLeg({from,to}:Pair,signal:AbortSignal):Promise<RouteRecord>{
-   const response=await fetch('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:from.point,destination:to.point,date,time,mode}),signal});
+ async function requestLeg({from,to}:Pair,signal:AbortSignal,requestedTime=time):Promise<RouteRecord>{
+   const response=await fetch('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:from.point,destination:to.point,date,time:requestedTime,mode}),signal});
    if(!response.ok)return {ok:false,reason:'unavailable'};
    const data=await response.json();
    if(data.status==='no_verified_route'||data.status==='not_covered')return {ok:false,reason:data.status};
@@ -174,7 +176,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
      return points.length>=2?[{mode:leg.mode,points}]:[];
     }catch{return [];}
    });
-   return {ok:true,route,paths,incomplete:paths.length!==route.legs.length};
+   return {ok:true,route,paths,incomplete:paths.length!==route.legs.length,requestedTime};
  }
 
  async function checkDay(nextIndex=selectedIndex){
@@ -202,7 +204,18 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
    }
   };
   try{
-   await Promise.all([worker(),worker()]);
+   if(mode==='transit'){
+    let departure:string|null=time;
+    for(let i=0;i<inputs.length&&!c.signal.aborted;i++){
+     const {from,to}=inputs[i];
+     if(departure===null){records[i]={ok:false,reason:'connection_unverified'};continue;}
+     if(!match(from,to)){departure=null;continue;}
+     try{records[i]=await requestLeg(inputs[i],c.signal,departure);}
+     catch{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};}
+     const checked=records[i];
+     departure=checked.ok?nextTransitDeparture(date,departure,checked.route.arriveAt,to.time):null;
+    }
+   }else await Promise.all([worker(),worker()]);
    if(pending.current!==c)return;
    const checked=records.filter(row=>row.ok).length;
    setDayResults(records);
@@ -313,7 +326,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
    {dayEstimate&&<div className="ww-route-estimate-card" role="status">
     <strong>{dayEstimate.checked===dayEstimate.expected?'Route for all '+totalStops+' stops':dayEstimate.checked>0?'Only part of the day could be verified':'No route could be verified for the day'}</strong>
     {dayEstimate.checked===dayEstimate.expected&&mode!=='transit'&&<p>About {Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min total travel, not counting stops.</p>}
-    {mode==='transit'&&<p>Timetable estimates use a reference time, not a connected schedule. Check before leaving.</p>}
+    {mode==='transit'&&<p>Each leg starts no earlier than your previous arrival or planned stop time. Add stop times to allow time for visits. Check current timetables before leaving.</p>}
     {mode==='transit'&&source&&<RouteSource source={source}/>}
     {dayEstimate.checked<dayEstimate.expected&&<p>{dayEstimate.checked} of {dayEstimate.expected} legs verified. A full-day travel time isn’t available.</p>}
     {dayEstimate.drawn<dayEstimate.expected&&<p>Only confirmed paths are drawn. Gaps are not straight-line routes.</p>}
@@ -325,7 +338,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
       const row=dayResults[i];
       return <li key={routeLegKey(from,to)}>
        <strong>{from.index+1}. {from.title} → {to.index+1}. {to.title}</strong>
-       {row?.ok?<><p>About {Math.max(1,Math.round(row.route.totalSeconds/60))} min</p>
+       {row?.ok?<><p>{mode==='transit'?<>Search from {row.requestedTime} · </>:null}About {Math.max(1,Math.round(row.route.totalSeconds/60))} min</p>
         <ul>{row.route.legs.map((leg,j)=><li key={j}>{[leg.mode==='WALK'?'Walk':leg.mode==='CAR'?'Drive':leg.mode,leg.route?.shortName||leg.route?.longName].filter(Boolean).join(' ')}{leg.route?': '+leg.from.name+' → '+leg.to.name:''}</li>)}</ul>
         {row.incomplete&&<p>Some of this leg’s path could not be drawn.</p>}
        </>:<p>{routeFailureText(row?.reason??'unavailable',mode)} <a href={routeLink(from,to,mode)} target="_blank" rel="noopener noreferrer">Check in Google Maps</a></p>}

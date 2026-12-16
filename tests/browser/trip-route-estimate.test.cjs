@@ -156,7 +156,7 @@ test('seven pinned stops show one whole-day route including the added restroom',
  await page.getByRole('button',{name:'Map',exact:true}).click();
  await page.getByRole('button',{name:'Show a route'}).click();
  await page.getByText('1 → 2 → 3 → 4 → 5 → 6 → 7',{exact:true}).waitFor();
- assert.equal(await page.getByRole('button',{name:'Check whole day',exact:true}).isVisible(),true);
+ await page.getByRole('button',{name:'Check whole day',exact:true}).waitFor();
  assert.equal(await page.getByLabel('Leave at',{exact:true}).isVisible(),false);
  assert.equal(await page.getByRole('combobox',{name:'Route stops'}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Check route',exact:true}).count(),0);
@@ -341,4 +341,40 @@ test('an in-flight route cannot finish drawing after its stops leave provider co
  await request.response().catch(()=>null);
  assert.equal(await page.locator('path.ww-route-line-drive').count(),0);
  assert.equal(await planner.getByText(/About 5 min/).count(),0);
+});
+
+test('whole-day transit chains the actual arrival and skips impossible downstream legs',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
+ t.after(()=>browser.close());
+ for(const missingArrival of [false,true]){
+  const page=await browser.newPage({viewport:{width:1260,height:900}});t.after(()=>page.close());
+  const requests=[];
+  await page.route('**/*',r=>{
+   const req=r.request(),u=new URL(req.url());
+   if(u.hostname==='tile.openstreetmap.org')return r.fulfill({status:200,contentType:'image/png',body:tile});
+   if(u.origin!==new URL(base).origin)return r.abort();
+   if(u.pathname!=='/api/route-estimate')return r.continue();
+   if(req.method()==='GET')return r.fulfill({json:pilotManifest});
+   const request=req.postDataJSON();requests.push(request);
+   const arriveAt=requests.length===1?(missingArrival?undefined:'2026-12-16T09:25:07+09:00'):'2026-12-16T10:27:00+09:00';
+   return r.fulfill({json:{status:'ok',routes:[{arriveAt,totalSeconds:1507,legs:[{mode:'RAIL',from:{name:'A station'},to:{name:'B station'},route:{shortName:'Virtual Fixture Line'},geometrySource:'stop_sequence_only'}]}]}});
+  });
+  await page.addInitScript(()=>{
+   const items=[0,1,2].map(i=>({id:'s'+i,title:'Travel stop '+(i+1),time:i===1?'09:30–10:00':'',place:{id:'s'+i,name:'Travel stop '+(i+1),latitude:35.66+.004*i,longitude:139.67+.004*i}}));
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'transit-connection',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
+  });
+  await page.goto(base+'/trip/pip/transit-connection');
+  await page.getByRole('button',{name:'Show a route'}).click();
+  await page.getByRole('button',{name:'Check whole day',exact:true}).click();
+  if(missingArrival){
+   await page.getByText('Only part of the day could be verified',{exact:true}).waitFor();
+   await page.getByText(/previous leg did not confirm a usable same-day connection/).waitFor();
+   assert.deepEqual(requests.map(r=>r.time),['09:00']);
+  }else{
+   await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
+   await page.getByText(/Search from 10:00/).waitFor();
+   assert.deepEqual(requests.map(r=>r.time),['09:00','10:00']);
+   assert.deepEqual(requests[0].destination,requests[1].origin);
+  }
+ }
 });
