@@ -53,15 +53,25 @@ for(const configured of [false,true])test('Singapore seven-stop drive '+(configu
  assert.equal(await estimate.getByLabel('Stop order').count(),0);
  await estimate.getByRole('button',{name:'Show route',exact:true}).click();
  if(!configured){
-  await estimate.getByText('Driving isn’t covered for these stops.',{exact:false}).waitFor();
+  await estimate.getByText('No route could be verified for the day',{exact:true}).waitFor();
+  const missing=estimate.getByRole('list',{name:'Unverified connections'});
+  assert.equal(await missing.getByRole('listitem').count(),6);
+  await missing.getByText('Botanic Gardens → Central Catchment Nature Reserve',{exact:true}).waitFor();
   assert.equal(posts.length,0);
-  await estimate.getByText('Directions for individual legs',{exact:true}).click();
-  await estimate.getByRole('combobox',{name:'Route stops'}).selectOption('4');
-  assert.match(await estimate.getByRole('link',{name:'Open directions in Google Maps'}).getAttribute('href'),/destination=1.351%2C103.806.*travelmode=driving/);
+  assert.equal(await estimate.getByRole('combobox',{name:'Route stops'}).count(),0);
+  await estimate.getByText('Route details',{exact:true}).click();
+  const leg=estimate.getByRole('listitem').filter({hasText:'5. Botanic Gardens → 6. Central Catchment Nature Reserve'}).getByRole('link',{name:'Check in Google Maps',exact:true});
+  assert.match(await leg.getAttribute('href'),/destination=1.351%2C103.806.*travelmode=driving/);
   return;
  }
  await estimate.getByText('4 of 6 legs verified.',{exact:false}).waitFor();
- await estimate.getByText('Directions and transfers',{exact:true}).click();
+ const missing=estimate.getByRole('list',{name:'Unverified connections'});
+ assert.equal(await missing.getByRole('listitem').count(),2);
+ await missing.getByText('Botanic Gardens → Central Catchment Nature Reserve',{exact:true}).waitFor();
+ await missing.getByText('Service unavailable',{exact:true}).waitFor();
+ assert.equal(await estimate.getByRole('combobox',{name:'Route stops'}).count(),0);
+ assert.equal(await estimate.getByRole('link',{name:'Check in Google Maps'}).first().isVisible(),false);
+ await estimate.getByText('Route details',{exact:true}).click();
  await estimate.locator('ol.ww-route-day-details').getByText('The routing service could not confirm a path.',{exact:false}).waitFor();
  await estimate.locator('ol.ww-route-day-details').getByText('The routing service did not return a usable answer for this leg.',{exact:false}).waitFor();
  assert.equal(posts.length,6);

@@ -78,6 +78,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   await group.getByRole('button',{name:'Walk',exact:true}).click();
   await page.getByRole('button',{name:'Show route',exact:true}).click();
   await page.getByText('About 15 min',{exact:true}).waitFor();
+  await page.getByText('0.35 km',{exact:true}).waitFor();
   await page.getByText('This estimate arrives after the next planned stop.').waitFor();
   const line=page.locator('path.ww-route-line-walk');
   const outline=page.locator('path.ww-route-line-outline');
@@ -183,7 +184,7 @@ test('seven pinned stops show one whole-day route including the added restroom',
  assert.equal(requests.length,6,'one whole-day action checks all six sections');
  assert.ok(Math.abs(requests[5].destination[0]-35.652)<.0001);
  assert.equal(await page.locator('path.ww-route-line-walk').count(),6);
- await page.getByText('Directions and transfers',{exact:true}).click();
+ await page.getByText('Route details',{exact:true}).click();
  await page.getByText('6. Test place 6 → 7. Public restroom',{exact:true}).waitFor();
  assert.equal(requests.length,6,'viewing directions does not request or replace the full route');
  assert.equal(await page.locator('path.ww-route-line-walk').count(),6);
@@ -212,7 +213,14 @@ test('international stops expose per-mode external directions without inventing 
   await page.goto(base+'/trip/pip/travel-link');
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Show route',exact:true}).click();
-  await page.getByText('Public transport isn’t covered for these stops.',{exact:false}).waitFor();
+  await page.getByText('No route could be verified for the day',{exact:true}).waitFor();
+  const missing=page.getByRole('list',{name:'Unverified connections'});
+  assert.equal(await missing.getByRole('listitem').count(),3);
+  await missing.getByText('Test place 1 → Test place 2',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('combobox',{name:'Route stops',exact:true}).count(),0);
+  const details=page.getByText('Directions and transfers',{exact:true});
+  assert.equal(await page.getByRole('link',{name:'Check in Google Maps',exact:true}).first().isVisible(),false);
+  await details.click();
   const startToFinish=page.getByRole('link',{name:'Open start to finish in Google Maps',exact:true});
   const external=new URL(await startToFinish.getAttribute('href'));
   const [startLat,startLng]=external.searchParams.get('origin').split(',').map(Number);
@@ -223,28 +231,23 @@ test('international stops expose per-mode external directions without inventing 
   assert.equal(external.searchParams.has('waypoints'),false);
   assert.equal(await startToFinish.getAttribute('target'),'_blank');
   await page.getByText('This link skips intermediate stops. Your full itinerary stays in WanderWhiz.',{exact:true}).waitFor();
-  await page.getByText('Directions for individual legs',{exact:true}).click();
-  const google=page.getByRole('link',{name:'Open directions in Google Maps'});
-  assert.equal(new URL(await google.getAttribute('href')).searchParams.get('travelmode'),'transit');
+  const google=page.getByRole('listitem').filter({hasText:'2. Test place 1 → 3. Test place 2'}).getByRole('link',{name:'Check in Google Maps',exact:true});
+  const transitLeg=new URL(await google.getAttribute('href'));
+  assert.equal(transitLeg.searchParams.get('travelmode'),'transit');
+  assert.ok(Math.abs(Number(transitLeg.searchParams.get('origin').split(',')[0])-(lat+.002))<.00001);
+  assert.ok(Math.abs(Number(transitLeg.searchParams.get('destination').split(',')[0])-(lat+.004))<.00001);
   assert.equal(await page.getByRole('link',{name:'Open whole route in Google Maps'}).count(),0);
   if(official)await page.getByRole('link',{name:official,exact:true}).waitFor();
-  const legPicker=page.getByRole('combobox',{name:'Route stops',exact:true});
-  await legPicker.selectOption('1');
-  await expectLeg();
-  async function expectLeg(){
-   await page.getByText('From: Test place 1',{exact:true}).waitFor();
-   await page.getByText('To: Test place 2',{exact:true}).waitFor();
-  }
   for(const [label,mode] of [['Walk','walking'],['Drive','driving']]){
     await page.getByRole('button',{name:label,exact:true}).click();
     await page.getByRole('button',{name:'Show route',exact:true}).click();
+    await page.getByText('Route details',{exact:true}).click();
     const whole=new URL(await page.getByRole('link',{name:'Open whole route in Google Maps'}).getAttribute('href'));
     const pins=k=>whole.searchParams.get(k).split('|').map(p=>p.split(',').map(Number));
     const near=(point,i)=>Math.abs(point[0]-(lat+i*.002))<.00001&&Math.abs(point[1]-(lng+i*.002))<.00001;
     assert.equal(whole.searchParams.get('travelmode'),mode);
     assert.ok(near(pins('origin')[0],0)&&near(pins('destination')[0],3));
     assert.ok(pins('waypoints').length===2&&pins('waypoints').every((point,i)=>near(point,i+1)));
-    await page.getByText('Directions for individual legs',{exact:true}).click();
     const url=new URL(await google.getAttribute('href'));
     assert.equal(url.searchParams.get('travelmode'),mode);
     assert.ok(Math.abs(Number(url.searchParams.get('origin').split(',')[0])-(lat+.002))<.00001);
@@ -300,7 +303,7 @@ test('appending a stop recalculates both the old and new legs; inserting one rec
  assert.deepEqual(calls.slice(3).map(r=>[r.origin[0],r.destination[0]]).sort(),[[35.65,35.64],[35.658,35.65],[35.66,35.658]]);
  assert.equal(await page.getByRole('button',{name:'Drive',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('path.ww-route-line-drive').count(),3);
- await page.getByText('Directions and transfers',{exact:true}).click();
+ await page.getByText('Route details',{exact:true}).click();
  await page.getByText('1. First pinned stop → 2. New restroom inserted',{exact:true}).waitFor();
  assert.equal(calls.length,6,'inspecting directions does not re-request the route');
  assert.equal(await page.locator('path.ww-route-line-drive').count(),3,'keep the full route drawn while inspecting directions');
