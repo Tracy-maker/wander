@@ -17,8 +17,13 @@ test('sample navigation and stop cancellation preserve keyboard focus; map pins 
  await sample.focus();await page.keyboard.press('Enter');
  const tripHeading=page.getByRole('heading',{name:'Melbourne, Australia',level:1,exact:true});
  assert.equal(await tripHeading.evaluate(el=>el===document.activeElement),true);
+ const bookmarks=page.getByRole('navigation',{name:'My Plan bookmarks'});
+ const map=bookmarks.getByRole('link',{name:'Map',exact:true});
+ await map.focus();await page.keyboard.press('Enter');
  const pin=page.getByRole('button',{name:/^Stop 1: Federation Square/});
  await pin.waitFor();
+ const day=bookmarks.getByRole('link',{name:'Day',exact:true});
+ await day.focus();await page.keyboard.press('Enter');
  const add=page.getByRole('button',{name:'Add stop',exact:true});
  await add.focus();await page.keyboard.press('Enter');
  await page.getByRole('textbox',{name:'Stop name'}).waitFor();

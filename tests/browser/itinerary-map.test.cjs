@@ -41,7 +41,8 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
    await pins.nth(0).click();
    await page.getByRole('status').filter({hasText:'Stop 1: Royal Park'}).waitFor();
    const map=await page.locator('.ww-itinerary-map').boundingBox();
-   assert.ok(map&&map.width>850);
+   const dock=await page.getByRole('region',{name:'Travel estimate',exact:true}).boundingBox();
+   assert.ok(map&&dock&&map.width>dock.width*1.5&&dock.x>=map.x+map.width-1,'map is the primary canvas with route controls alongside');
    assert.equal(await page.getByRole('list',{name:'Stops for this day'}).isVisible(),false);
    await page.getByRole('button',{name:'Next day',exact:true}).click();
    await page.getByRole('heading',{name:'No stops pinned yet'}).waitFor();
