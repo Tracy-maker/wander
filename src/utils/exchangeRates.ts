@@ -3,7 +3,8 @@ const hour = 3_600_000;
 type CurrencyRates = Record<string, number>;
 export interface RateSnapshot {rates: CurrencyRates; updated: number; expires: number}
 type RateResponse = {result?: unknown; base_code?: unknown; rates?: Record<string, unknown>; time_last_update_unix?: number; time_next_update_unix?: number};
-let cached: RateSnapshot | undefined;
+type RateCache = {cached?: RateSnapshot; pending?: Promise<RateSnapshot>};
+const sources = new WeakMap<typeof fetch, RateCache>();
 
 const isRate = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
 
@@ -22,14 +23,41 @@ export function normalizeRates(value: unknown, now = Date.now()): RateSnapshot {
   return { rates, updated, expires: Number.isFinite(nextUpdate) && nextUpdate > now ? Math.min(nextUpdate, now + 25 * hour) : now + hour };
 }
 
+function waitForRates(pending: Promise<RateSnapshot>, signal?: AbortSignal) {
+  if (!signal) return pending;
+  return new Promise<RateSnapshot>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, {once:true});
+    pending.then(value => {
+      signal.removeEventListener('abort', abort);
+      resolve(value);
+    }, error => {
+      signal.removeEventListener('abort', abort);
+      reject(error);
+    });
+  });
+}
+
 export async function loadExchangeRates(signal?: AbortSignal, fetchImpl: typeof fetch = fetch) {
-  if (cached && cached.expires > Date.now()) return cached;
-  // This URL is fixed. No user-selected currency, amount, or app data is sent.
-  const response = await fetchImpl(ratesUrl, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
-  if (!response.ok) throw new Error('Exchange rates are unavailable');
-  const data = normalizeRates(await response.json());
-  cached = data;
-  return data;
+  signal?.throwIfAborted();
+  const state = sources.get(fetchImpl) ?? {};
+  sources.set(fetchImpl, state);
+  if (state.cached && state.cached.expires > Date.now()) return state.cached;
+  // Currency, Pip and Spending can open together. One bounded public request
+  // is shared, without disclosing an amount, destination or currencies.
+  if (!state.pending) {
+    state.pending = Promise.resolve().then(async () => {
+      const deadline = AbortSignal.timeout(8000);
+      const response = await fetchImpl(ratesUrl, {signal:deadline, credentials:'omit', referrerPolicy:'no-referrer'});
+      if (!response.ok) throw new Error('Exchange rates are unavailable');
+      const data = normalizeRates(await response.json());
+      deadline.throwIfAborted();
+      state.cached = data;
+      return data;
+    }).finally(() => { state.pending = undefined; });
+  }
+  // Closing a single consumer must not cancel other active readers.
+  return waitForRates(state.pending, signal);
 }
 
 export function readAmount(input: unknown) {

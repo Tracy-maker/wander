@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { convertAmount, normalizeRates, readAmount } from '../src/utils/exchangeRates.mjs';
+import { convertAmount, loadExchangeRates, normalizeRates, readAmount } from '../src/utils/exchangeRates.mjs';
 
 const now = Date.UTC(2026, 11, 10, 10);
 const fixture = { result: 'success', base_code: 'USD', time_last_update_unix: (now-1_000)/1000,
@@ -24,4 +24,43 @@ test('bad inputs and unavailable rates are not replaced with fabricated values',
   assert.equal(convertAmount(fixture.rates, '100', 'RUB', 'XYZ'), null);
   assert.throws(() => normalizeRates({ ...fixture, time_last_update_unix: 0 }, now));
   assert.throws(() => normalizeRates({ ...fixture, result: 'error' }, now));
+});
+
+
+test('concurrent quote consumers share one anonymous request; a single cancellation does not poison it', async()=>{
+  const first = new AbortController();
+  let calls=0, send;
+  const provider=async (url, options)=>{
+    calls++;
+    assert.equal(url,'https://open.er-api.com/v6/latest/USD');
+    assert.notEqual(options.signal,first.signal);
+    assert.equal(options.credentials,'omit');
+    assert.equal(options.referrerPolicy,'no-referrer');
+    return new Promise(resolve=>{send=resolve});
+  };
+  const closed=loadExchangeRates(first.signal,provider);
+  const kept=loadExchangeRates(undefined,provider);
+  await Promise.resolve();
+  const reason=new Error('Closed the converter');
+  first.abort(reason);
+  await assert.rejects(closed,reason);
+  const seconds=Math.floor(Date.now()/1000);
+  send(Response.json({...fixture,time_last_update_unix:seconds,time_next_update_unix:seconds+300}));
+  const next=await kept;
+  assert.deepEqual(await loadExchangeRates(undefined,provider),next);
+  assert.equal(calls,1);
+});
+
+test('a failed shared quote round allows one later retry instead of returning stale invented data',async()=>{
+  let calls=0;
+  const provider=async()=>{
+    calls++;
+    if(calls===1)return new Response(null,{status:429});
+    return Response.json({...fixture,time_last_update_unix:Math.floor(Date.now()/1000)});
+  };
+  const failed=await Promise.allSettled([loadExchangeRates(undefined,provider),loadExchangeRates(undefined,provider)]);
+  assert.deepEqual(failed.map(x=>x.status),['rejected','rejected']);
+  assert.equal(calls,1);
+  assert.ok((await loadExchangeRates(undefined,provider)).rates.USD===1);
+  assert.equal(calls,2);
 });

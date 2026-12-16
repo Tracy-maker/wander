@@ -43,6 +43,12 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-sync');
  await sync.getByLabel('Password',{exact:true}).waitFor();
  assert.equal(await sync.getByRole('button',{name:'Create an account'}).count(),1);
+ await sync.getByRole('button',{name:'Forgot password?',exact:true}).click();
+ await sync.getByRole('button',{name:'Send reset email',exact:true}).waitFor();
+ assert.ok(await sync.getByLabel('Email',{exact:true}).evaluate(el=>el===document.activeElement));
+ await sync.getByRole('button',{name:'Back',exact:true}).click();
+ await sync.getByLabel('Password',{exact:true}).waitFor();
+ assert.ok(await sync.getByLabel('Email',{exact:true}).evaluate(el=>el===document.activeElement));
  assert.equal(remoteAuthWrites,0);
  assert.equal(remoteSyncCalls,0);
  await page.goto(base+'/help');
