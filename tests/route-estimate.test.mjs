@@ -146,3 +146,36 @@ test('an outage shared by concurrent requests is never retained for the next att
  assert.equal((await resolveRoute(sample,'recovery-check',config,fetcher)).status,'ok');
  assert.equal(calls,2);
 });
+
+test('the shared road layer preserves the three historical regions in every existing mode',async()=>{
+ const perth={id:'perth',bounds:[-32.43,-31.60,115.61,116.10],modes:['walk','car','transit'],urlEnv:'ROUTE_ESTIMATE_PERTH_URL'};
+ const controls=[
+  [tokyo,[35.68124,139.76712],[35.68955,139.69171]],
+  [melbourne,[-37.815,144.966],[-37.822,144.973]],
+  [perth,[-31.95,115.86],[-31.955,115.855]],
+ ];
+ const env={ROUTE_ESTIMATE_REGIONS:JSON.stringify(controls.map(([region])=>region)),ROUTE_ESTIMATE_TOKEN:'simulated',
+  ROUTE_ESTIMATE_WORLD_ROAD_URL:'https://global-road.example.org',ROUTE_ESTIMATE_WORLD_ROAD_TOKEN:'simulated-world',
+  ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED:'true'};
+ for(const [region] of controls)env[region.urlEnv]='https://'+region.id+'.example.org';
+ for(const [region,origin,destination] of controls){
+  for(const mode of region.modes){
+   const visited=[];
+   const result=await resolveRoute({...sample,origin,destination,mode},'history-'+region.id+'-'+mode,env,async(url,options)=>{
+    visited.push(url.hostname);
+    assert.equal(JSON.parse(options.body).mode,mode);
+    return Response.json({status:'ok',routes:[{totalSeconds:200}]});
+   });
+   assert.equal(result.region,region.id);
+   assert.deepEqual(visited,[region.id+'.example.org']);
+  }
+  let calls=0;
+  const miss=await resolveRoute({...sample,origin,destination,mode:'transit'},'historical-transit-gap-'+region.id,env,async url=>{
+   calls++;
+   assert.equal(url.hostname,region.id+'.example.org');
+   return Response.json({status:'no_verified_route',routes:[]});
+  });
+  assert.equal(miss.status,'no_verified_route');
+  assert.equal(calls,1);
+ }
+});

@@ -2,6 +2,8 @@
 import {readFileSync} from 'node:fs';
 import {agendaHolidayEstimates} from '../../src/utils/agendaHolidayEstimates.ts';
 
+import {holidayRuleCalendar} from '../../src/utils/holidays/generatedRuleHolidayIndex.ts';
+
 const baseline=JSON.parse(readFileSync(0,'utf8'));
 if(baseline.schema!==1||!Array.isArray(baseline.rows)||!Array.isArray(baseline.countryRows))throw Error('Invalid baseline export');
 const stats=baseline.years.map(year=>{
@@ -22,8 +24,12 @@ const stats=baseline.years.map(year=>{
   if(agendaHolidayEstimates({name:'',country:row.country,zone:''},from,to).length)estimated.add(row.country);
  }
  const onlyEstimated=[...estimated].filter(country=>!reviewed.has(country)).length;
+ const availableRules=holidayRuleCalendar[year]??{};
+ const ruleCountries=[...eligible].filter(country=>Object.hasOwn(availableRules,country));
+ const unknown=[...eligible].filter(country=>!reviewed.has(country)&&!estimated.has(country)).sort();
+ const regionalRuleCount=Object.keys(availableRules).filter(key=>key.includes('-')).length;
  return {year,eligible:eligible.size,reviewedOrExistingScope:reviewed.size,estimatedInAnyScope:estimated.size,
          newlyUsableAsEstimate:onlyEstimated,anyRecords:reviewed.size+onlyEstimated,
-         noRecords:eligible.size-reviewed.size-onlyEstimated};
+         noRecords:unknown.length,noRecordsCountries:unknown,ruleSourceCountryProfiles:ruleCountries.length,regionalRuleCount};
 });
 console.log(JSON.stringify({schema:1,method:baseline.sampleMethod,claim:'At least one displayed date, not data completeness, accuracy or hosted availability.',stats},null,2));

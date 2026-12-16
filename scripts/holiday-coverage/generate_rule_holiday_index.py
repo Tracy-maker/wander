@@ -16,6 +16,7 @@ from audit_holiday_coverage import ISO_CODES, VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "src/utils/holidays/generatedRuleHolidayIndex.ts"
+ALIASES = ROOT / "src/utils/holidays/generatedHolidaySubdivisionAliases.ts"
 
 def rules_for(country, year, subdivision=None):
     # Adjacent years supply observed dates that cross 1 January/31 December.
@@ -102,11 +103,36 @@ def render(start, years, labels, by_year):
         f"{compact(by_year)};\n"
     )
 
+def render_subdivision_aliases(by_year, provider=holidays.country_holidays):
+    # Only provider-known named aliases with a supported canonical regional
+    # model. Do not guess from time zone or search label fragments.
+    canonical = {key for profiles in by_year.values() for key in profiles if "-" in key}
+    candidates = {}
+    for country in sorted({key[:2] for key in canonical}):
+        values = {}
+        for label, code in provider(country).subdivisions_aliases.items():
+            label = " ".join(unicodedata.normalize("NFKC", label).lower().split())
+            full = f"{country}-{code}"
+            if full in canonical and 3 <= len(label) <= 120:
+                values.setdefault(label, set()).add(full)
+        unambiguous = {label: next(iter(codes)) for label, codes in sorted(values.items()) if len(codes) == 1}
+        if unambiguous:
+            candidates[country] = unambiguous
+    compact = json.dumps(candidates, ensure_ascii=True, separators=(",", ":"))
+    if len(compact.encode()) > 100_000:
+        raise ValueError("subdivision aliases exceed their size budget")
+    return ("// Derived from python-holidays; see public/licenses/python-holidays.txt.\n"
+            f"// Pinned python-holidays {VERSION}; exact, country-scoped administrative labels.\n"
+            "export const holidaySubdivisionAliases:Readonly<Record<string,Readonly<Record<string,string>>>>="
+            f"{compact};\n")
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--start-year", type=int)
     parser.add_argument("--years", type=int)
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--aliases-output", type=Path, default=ALIASES)
     parser.add_argument("--check", action="store_true", help="regenerate the published horizon without writing")
     args = parser.parse_args()
     if args.check and args.start_year is None and args.years is None:
@@ -122,7 +148,10 @@ def main():
     payload = render(start, years, labels, by_year)
     if len(payload.encode()) > 2_000_000:
         raise SystemExit("compiled holiday catalogue exceeds the 2 MB deployment budget")
+    aliases = render_subdivision_aliases(by_year)
     if args.check:
+        if args.aliases_output.read_text() != aliases:
+            raise SystemExit("published holiday subdivision aliases do not reproduce")
         if args.output.read_text() != payload:
             raise SystemExit("published holiday rule index does not reproduce")
     else:
@@ -131,7 +160,12 @@ def main():
             stream.write(payload)
             temp = Path(stream.name)
         temp.replace(args.output)
-    print(json.dumps({"bytes": len(payload.encode()), "years": summary}, sort_keys=True))
+        args.aliases_output.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=args.aliases_output.parent, delete=False) as stream:
+            stream.write(aliases)
+            temp = Path(stream.name)
+        temp.replace(args.aliases_output)
+    print(json.dumps({"bytes": len(payload.encode()), "subdivision_alias_bytes": len(aliases.encode()), "years": summary}, sort_keys=True))
 
 if __name__ == "__main__":
     main()

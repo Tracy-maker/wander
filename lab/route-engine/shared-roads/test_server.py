@@ -1,7 +1,10 @@
 import unittest
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Event, Thread
 from unittest.mock import patch
-from server import RouteWork, request_input, road_geometry, route
+from server import RouteWork, local_engine_config, request_input, road_geometry, route
 
 REQUEST = {'origin': [37.743, -25.6573], 'destination': [37.7509, -25.6822],
            'mode': 'walk', 'date': '2026-12-17', 'time': '09:00'}
@@ -84,6 +87,37 @@ class SharedRoadGuardTests(unittest.TestCase):
         self.assertEqual(road_geometry('??gEoK'), ([0, 0], [.0001, .0002], '??Sg@'))
         with self.assertRaises(ValueError):
             road_geometry('??gEo')
+
+
+class TileConfigTests(unittest.TestCase):
+    def test_mount_and_native_cache_are_required(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / 'valhalla.json'
+            def write(**options):
+                config.write_text(json.dumps({'mjolnir': options,
+                                             'service_limits': {'auto': {}, 'pedestrian': {}}}))
+            write(tile_dir='tiles')
+            tiles = root / 'tiles' / '2'
+            tiles.mkdir(parents=True)
+            with self.assertRaisesRegex(ValueError, 'no local graph'):
+                local_engine_config(config)
+            (tiles / 'sample.gph').write_bytes(b'fixture')
+            result = local_engine_config(config)['mjolnir']
+            self.assertEqual(result['tile_dir'], str(tiles.parent))
+            self.assertEqual(result['max_cache_size'], 128 * 1024 * 1024)
+            self.assertTrue(result['lru_mem_cache_hard_control'])
+            with self.assertRaises(ValueError):
+                local_engine_config(config, 1024)
+            write(tile_dir='tiles', tile_url='https://example.invalid/{tilePath}')
+            with self.assertRaisesRegex(ValueError, 'Remote runtime routing tiles'):
+                local_engine_config(config)
+            write(tile_dir='tiles', tile_extract='tiles.tar')
+            (root / 'tiles.tar').touch()
+            with self.assertRaisesRegex(ValueError, 'archive'):
+                local_engine_config(config)
+            (root / 'tiles.tar').write_bytes(bytes(1024))
+            self.assertEqual(local_engine_config(config)['mjolnir']['tile_dir'], '')
 
 
 if __name__ == '__main__':

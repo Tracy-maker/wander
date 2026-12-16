@@ -54,3 +54,13 @@ may be an interim shared walk/car provider under a verified plan, but its
 is not a global guarantee and no key/calls are configured. Geoapify's general
 FAQ is insufficient for zero-overage because its [usage terms](https://www.geoapify.com/terms-and-conditions/)
 reserve additional charges. Preserve the separately governed [GTFS path](../../../docs/GTFS_CATALOG.md).
+
+The shared worker refuses to start without a local graph. Configure either a
+mounted tile directory or one local tile archive; an archive never silently
+falls back to a stale tile directory. Runtime tile URLs are disallowed. The
+pinned Valhalla native synchronized LRU evicts graph tiles under a configurable
+32–256 MiB tile cache budget (`WANDER_VALHALLA_CACHE_MIB`, default 128).
+This is not a process-memory budget and does not imply Australia's or the
+world's graph fits any free host. Transit still uses separate dated GTFS/OTP
+data. Tests of a new host must confirm provisioned storage, computation,
+network egress, rollback, no overage, and the regional Preview access policy.

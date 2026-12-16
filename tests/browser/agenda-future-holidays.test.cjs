@@ -50,3 +50,28 @@ for(const width of [390,1280])test('Agenda keeps official year coverage independ
  }
  } finally {await b.close();}
 });
+
+for(const width of [390,1280])test('Agenda city search applies the region without a second holiday request at '+width,async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{});
+ try{
+  const p=await b.newPage({viewport:{width,height:850},timezoneId:'Europe/Berlin'});
+  const day='2030-11-01', seen=[];
+  await p.clock.setFixedTime(new Date(day+'T10:00:00Z'));
+  await p.route('**/*',r=>{const u=new URL(r.request().url());
+   if(u.hostname==='geocoding-api.open-meteo.com')return r.fulfill({json:{results:[{name:'Augsburg',admin1:'Bayern',country:'Germany',country_code:'DE',timezone:'Europe/Berlin',latitude:48.371,longitude:10.898}]}});
+   if(u.origin!==origin)return r.abort();
+   if(u.pathname==='/api/city-guide')return r.fulfill({json:{places:[],cities:[]}});
+   if(u.pathname==='/api/events'){seen.push(u.searchParams.get('holidaySubdivision'));return r.fulfill({status:503,json:{error:'Fixture tests holiday data independently of Events'}});}
+   return r.continue();
+  });
+  await p.goto(origin+'/events');
+  const field=p.getByRole('combobox',{name:'Find event city'});
+  await field.fill('Augsburg');
+  await p.getByRole('option',{name:/Augsburg, Bayern, Germany/}).click();
+  const row=p.getByRole('button',{name:new RegExp('^'+day+' ·.*rule','i')});
+  await row.click();
+  await p.getByRole('link',{name:/^Rule source for /}).waitFor();
+  assert.equal(await p.getByRole('link',{name:/^Official source for /}).count(),0);
+  assert.deepEqual(seen,['DE-BY']);
+ } finally {await b.close();}
+});

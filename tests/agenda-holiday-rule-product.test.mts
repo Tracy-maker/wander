@@ -59,3 +59,21 @@ test('changing holiday subdivision uses the same fetched event batches',async()=
  assert.equal(regional.holidayEstimates.length,1);
  assert.equal(calls,2,'the subdivision affects the offline calculation, not reuse of each upstream Events batch');
 });
+
+test('Agenda uses only country-scoped named administrative metadata from city search',async()=>{
+ const {searchEventCities,normalizeEventCity}=await import('../src/utils/eventCities.ts');
+ const {holidaySubdivisionForAdmin1}=await import('../src/utils/holidays/holidaySubdivision.ts');
+ const fake=(async()=>Response.json({results:[{name:'Augsburg',admin1:'Bayern',country:'Germany',country_code:'DE',
+  latitude:48.371,longitude:10.898,timezone:'Europe/Berlin'}]})) as typeof fetch;
+ const [city]=await searchEventCities('Augsburg',undefined,fake);
+ assert.equal(city.holidaySubdivision,'DE-BY');
+ assert.equal(normalizeEventCity(JSON.parse(JSON.stringify(city)))?.holidaySubdivision,'DE-BY');
+ assert.equal(holidaySubdivisionForAdmin1('CA','Québec'),'CA-QC');
+ assert.equal(holidaySubdivisionForAdmin1('AU','Western Australia'),'AU-WA');
+ assert.equal(holidaySubdivisionForAdmin1('AU','Bayern'),undefined);
+ assert.equal(holidaySubdivisionForAdmin1('DE','Bayern, Germany'),undefined);
+ assert.equal(normalizeEventCity({...city,holidaySubdivision:'US-CA'})?.holidaySubdivision,undefined);
+ const from='2030-11-01';
+ assert.match(agendaHolidayEstimates(city,from,from)[0]?.scope??'',/DE-BY/);
+ assert.equal(agendaHolidayEstimates({...city,holidaySubdivision:undefined},from,from).length,0);
+});

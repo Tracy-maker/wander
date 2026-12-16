@@ -204,6 +204,42 @@ class BoundedHTTPServer(ThreadingHTTPServer):
             self.slots.release()
 
 
+def local_engine_config(settings, cache_mib=128):
+    """Mount a prebuilt graph and load only requested tiles using a bounded native cache."""
+    if type(cache_mib) is not int or not 32 <= cache_mib <= 256:
+        raise ValueError('Valhalla tile cache must be 32–256 MiB')
+    settings = Path(settings).resolve(strict=True)
+    config = json.loads(settings.read_text())
+    graph = config['mjolnir']
+    for key in ('tile_url', 'traffic_tile_url'):
+        if graph.get(key):
+            raise ValueError('Remote runtime routing tiles are disabled; mount a reviewed graph snapshot')
+    # Accept exactly one source. Never read an older directory as silent
+    # fallback for an extract that does not contain the requested region.
+    if graph.get('tile_extract'):
+        extract = (settings.parent / graph['tile_extract']).resolve(strict=True)
+        if not extract.is_file() or extract.stat().st_size < 1024:
+            raise ValueError('Valhalla tile archive is missing or empty')
+        graph.update(tile_extract=str(extract), tile_dir='')
+    elif graph.get('tile_dir'):
+        directory = (settings.parent / graph['tile_dir']).resolve(strict=True)
+        if not directory.is_dir() or not any(
+                tile.is_file() and tile.stat().st_size > 0
+                for pattern in ('*.gph', '*.gph.gz') for tile in directory.rglob(pattern)):
+            raise ValueError('Valhalla tile directory has no local graph')
+        graph['tile_dir'] = str(directory)
+    else:
+        raise ValueError('Local Valhalla graph is required')
+    graph.update(max_cache_size=cache_mib * 1024 * 1024, use_lru_mem_cache=True,
+                 lru_mem_cache_hard_control=True, global_synchronized_cache=True,
+                 max_concurrent_reader_users=1)
+    limits = config['service_limits']
+    for ours, (profile, _) in ROUTE_MODE.items():
+        limits[profile]['max_distance'] = LIMIT_METRES[ours]
+        limits[profile]['max_locations'] = 2
+    return config
+
+
 def serve():
     from valhalla import Actor
     from timezonefinder import TimezoneFinder
@@ -211,18 +247,8 @@ def serve():
     token = os.environ['WANDER_ROUTER_BEARER']
     if len(token) < 16:
         raise ValueError('Independent router credential required')
-    settings = Path(os.environ['WANDER_VALHALLA_CONFIG']).resolve(strict=True)
-    config = json.loads(settings.read_text())
-    for key in ('tile_dir', 'tile_extract'):
-        if config['mjolnir'].get(key):
-            config['mjolnir'][key] = str((settings.parent / config['mjolnir'][key]).resolve())
-    for key in ('tile_url', 'traffic_tile_url'):
-        if config['mjolnir'].get(key):
-            raise ValueError('Remote runtime routing tiles are disabled; mount a reviewed graph snapshot')
-    limits = config['service_limits']
-    for ours, (profile, _) in ROUTE_MODE.items():
-        limits[profile]['max_distance'] = LIMIT_METRES[ours]
-        limits[profile]['max_locations'] = 2
+    config = local_engine_config(os.environ['WANDER_VALHALLA_CONFIG'],
+                                 int(os.environ.get('WANDER_VALHALLA_CACHE_MIB', '128')))
     actor, tz = Actor(config), TimezoneFinder()
     work = RouteWork(lambda body: route(body, actor, tz.timezone_at))
 

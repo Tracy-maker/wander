@@ -1,3 +1,4 @@
+import {franceTourismBatch,franceTourismName} from './france-tourism.mts';
 import {localAgendaBatch,reviewedLocalAgendaName} from './reviewed-local-agendas.mts';
 import {providerJson} from '../provider-reliability.mjs';
 import {routeEventProviders} from './regions.mts';
@@ -20,7 +21,7 @@ export type EventRange = {point: MapPoint; city: string; country: string; zone: 
 export type FoundEvent = {
  id: string; title: string; start: string; end: string; venue: string; category: string;
  cost: 'free' | 'paid' | 'unknown'; price: string; listedDates?: string[]; url: string; source: string; image: string | null; imageCredit: string; caution: string;
- address?: string; latitude?: number; longitude?: number; venueWebsite?: string | null; venuePhoto?: ReturnType<typeof liveMusicVenuePhoto>;
+ address?: string; latitude?: number; longitude?: number; venueWebsite?: string | null; publisherWebsite?: string; venuePhoto?: ReturnType<typeof liveMusicVenuePhoto>;
 };
 export type EventBatch = {events: FoundEvent[]; partial: boolean; truncated?: boolean; limitedScope?: boolean};
 export type EventsResult = EventBatch & {total: number; truncated: boolean; sources: string[]; sourceCounts: Record<string,number>; retrievedAt: string; stale?: boolean; staleSources?: string[]; coverage?: 'single-source'};
@@ -340,6 +341,9 @@ const registry:Record<ProviderId,SourceDefinition>={
  'jakarta-snapshot':{name:jakartaSnapshotName,plan:range=>isJakartaSnapshotRange(range)?()=>jakartaSnapshot(range):null},
  'thimphu-snapshot':{name:thimphuSnapshotName,plan:range=>isThimphuSnapshotRange(range)?()=>thimphuSnapshot(range):null},
  'kupang-snapshot':{name:kupangSnapshotName,plan:range=>isKupangSnapshotRange(range)?()=>kupangSnapshot(range):null},
+ 'france-tourism':{name:franceTourismName,plan:range=>{
+  const batch=franceTourismBatch(range);return batch.events.length?async()=>batch:null;
+ }},
  'reviewed-local-agendas':{name:reviewedLocalAgendaName,plan:range=>{
   const batch=localAgendaBatch(range);return batch.events.length?async()=>batch:null;
  }},

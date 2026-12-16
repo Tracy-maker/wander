@@ -16,6 +16,7 @@ on:
       - 'scripts/data-quality-dashboard.mts'
       - 'scripts/audit-event-source-coverage.mts'
       - 'scripts/stage-estonia-open-events.mts'
+      - 'scripts/events/**'
       - 'server/events/**'
       - 'server/route-estimate.mjs'
       - 'lab/route-engine/**'
@@ -31,6 +32,7 @@ on:
       - 'scripts/data-quality-dashboard.mts'
       - 'scripts/audit-event-source-coverage.mts'
       - 'scripts/stage-estonia-open-events.mts'
+      - 'scripts/events/**'
       - 'server/events/**'
       - 'server/route-estimate.mjs'
       - 'lab/route-engine/**'
@@ -94,7 +96,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python scripts/holiday-coverage/generate_rule_holiday_index.py --output holiday-audit-output/generatedRuleHolidayIndex.ts > holiday-audit-output/rule-index-summary.json
+          python scripts/holiday-coverage/generate_rule_holiday_index.py --output holiday-audit-output/generatedRuleHolidayIndex.ts --aliases-output holiday-audit-output/generatedHolidaySubdivisionAliases.ts > holiday-audit-output/rule-index-summary.json
       - name: Report configured event source coverage
         if: always()
         shell: bash
@@ -121,6 +123,16 @@ jobs:
             --events holiday-audit-output/events-source-coverage.json \
             --routing scripts/holiday-coverage/route-capability-evidence.json \
             --output holiday-audit-output/country-region-inventory.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Join coverage evidence without emitting provider requests
+        shell: bash
+        run: |
+          python scripts/holiday-coverage/unified_coverage_report.py \
+            --holidays holiday-audit-output/runtime-rule-coverage.json \
+            --events holiday-audit-output/events-source-coverage.json \
+            --events-snapshot server/events/data/france-tourism-events.json \
+            --historical-routes docs/data-audits/2026-12-16-route-modes.json \
+            --historical-local docs/data-audits/2026-12-17-shared-road-utilization.json \
+            --output holiday-audit-output/unified-coverage.json
       - name: Stage the current Estonia open events export
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         shell: bash
@@ -159,6 +171,7 @@ jobs:
           path: |
             holiday-audit-output/*.json
             holiday-audit-output/generatedRuleHolidayIndex.ts
+            holiday-audit-output/generatedHolidaySubdivisionAliases.ts
           if-no-files-found: warn
           retention-days: 14
 

@@ -54,3 +54,31 @@ four nonempty gateway results from the dated snapshot; four first-party
 records reviewed, not an estimate of global accuracy. Runtime upstream
 request success is not applicable (offline); a staged snapshot is not a live
 connector or evidence of complete local coverage.
+
+### DATAtourisme compiled snapshot
+
+The France tourism adapter reads a bounded, expiring snapshot from the
+[DATAtourisme open export](https://www.data.gouv.fr/datasets/donnees-touristiques-de-la-base-datatourisme),
+[Licence Ouverte 2.0](https://data.cquest.org/datatourisme/Licence-Ouverte-v2.0.pdf).
+Download the published rich `evenements.json.gz` separately from the source
+page (HTTPS) and run:
+
+```sh
+python scripts/events/stage-datatourisme.py /path/to/evenements.json.gz --checked-on YYYY-MM-DD --out server/events/data/france-tourism-events.json
+```
+
+Do not use the simplified dated CSV until its source has date and location
+fields again. The 16 December 2026 CSV returned 60,830 rows with all date and
+coordinate values blank; the 60,830-row rich JSON-LD export retained them.
+The importer accepts selected, dated one-day events on mainland France with
+an explicit occurrence, French municipality reference, address, coordinates,
+attributed publisher, and recent source review. It skips known cancelled or
+postponed activity, avoids guessing recurrence, access and pricing, checks
+spatial proximity at runtime, and does not retain personal contacts, images
+or descriptions. The visible link can be the credited tourism office (not
+necessarily a ticket link). The snapshot is not a live cancellation feed and
+expires in 30 days. Rebuild when needed and review the resulting changes; no
+runtime key, calls, or off-platform spend are added.
+
+Sample independent spot check:
+[Destination Nancy lists Rod Barthet & Guests on 22 January 2027](https://www.destination-nancy.com/tourisme/quoi-faire-a-nancy/agenda-et-grands-evenements/page/13/).

@@ -3,12 +3,13 @@ import {validCity} from './cityPreferences.mjs';
 import {distanceKm} from './discovery.mjs';
 import {COUNTRY_CODES} from './tripCurrency.mjs';
 import {coordinate} from './mapData.mjs';
+import {holidaySubdivisionForAdmin1} from './holidays/holidaySubdivision.ts';
 import type {ClockCity} from './cityPreferences.mjs';
-export type EventCity = ClockCity & {country: string};
+export type EventCity = ClockCity & {country: string; holidaySubdivision?: string};
 export interface EventListing {
  id: string; title: string; start: string; end?: string; category?: string; cost?: string;
  venue?: string; address?: string; price?: string; latitude?: number; longitude?: number;
- url?: string; venueWebsite?: string; caution?: string; listedDates?: string[]; source?: string;
+ url?: string; venueWebsite?: string; publisherWebsite?: string; caution?: string; listedDates?: string[]; source?: string;
 }
 export interface EventFeed {events: EventListing[]; partial?: boolean; stale?: boolean; staleSources?: string[]; truncated?: boolean; limitedScope?: boolean; sources?: string[]; retrievedAt?: string; coverage?: 'single-source'}
 export interface GuidePlace {
@@ -65,12 +66,14 @@ function distinctCityLabel(label:string){
   seen.add(key);return true;
  }).join(', ');
 }
-export function normalizeEventCity(city: unknown): EventCity | null {const c=validCity(city);if(!c)return null;const fields: {country?: unknown} = city && typeof city==='object' ? city : {};const country=fields.country;const name=distinctCityLabel(c.name);if(!name)return null;const explicitCountry=typeof country==='string'&&/^[A-Z]{2}$/.test(country)?country:'';
+export function normalizeEventCity(city: unknown): EventCity | null {const c=validCity(city);if(!c)return null;const fields: {country?: unknown;holidaySubdivision?:unknown} = city && typeof city==='object' ? city : {};const country=fields.country;const name=distinctCityLabel(c.name);if(!name)return null;const explicitCountry=typeof country==='string'&&/^[A-Z]{2}$/.test(country)?country:'';
  // The island crosses a national/timezone boundary. Correct only Indonesian
  // Timor entries; never infer the country of an ambiguous island from Asia/Dili.
  const indonesianTimor=explicitCountry==='ID'&&/^(?:Timor|West Timor|Timor Barat|Kupang|Kota Kupang)(?:,|$)/iu.test(name);
  const zone=indonesianTimor&&c.zone==='Asia/Dili'?'Asia/Makassar':c.zone;
- return {...c,name,zone,country:explicitCountry||countryForZone(zone)};}
+ const subdivision=fields.holidaySubdivision;
+ const holidaySubdivision=explicitCountry&&typeof subdivision==='string'&&subdivision.startsWith(explicitCountry+'-')&&/^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(subdivision)?subdivision:undefined;
+ return {...c,name,zone,country:explicitCountry||countryForZone(zone),...(holidaySubdivision?{holidaySubdivision}:{})};}
 const regionNames=['en','zh'].map(language=>new Intl.DisplayNames([language],{type:'region'}));
 export function countryCodeForName(name: unknown){const q=String(name||'').trim().toLowerCase();if(['turkey','türkiye','土耳其'].includes(q))return 'TR';if(q==='usa'||q==='united states of america')return 'US';if(q==='uk'||q==='great britain')return 'GB';return COUNTRY_CODES.find(c=>c.toLowerCase()===q||regionNames.some(n=>n.of(c)!.toLowerCase()===q))||null;}
 export async function searchEventCities(query: string,signal: AbortSignal | undefined,fetchImpl: typeof fetch=fetch): Promise<EventCity[]> {
@@ -108,12 +111,12 @@ export async function searchEventCities(query: string,signal: AbortSignal | unde
   }
  }
  const p=new URLSearchParams({name,count:'8',language:'en',format:'json'});if(countryCode)p.set('countryCode',countryCode);
- const res=await fetchImpl('https://geocoding-api.open-meteo.com/v1/search?'+p,{signal});if(!res.ok)throw Error('City lookup unavailable.');const d: {results?: SearchResult[]} = await res.json();return (d.results||[]).filter(r=>!countryCode||r.country_code===countryCode).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code})).filter((c): c is EventCity => c !== null);
+ const res=await fetchImpl('https://geocoding-api.open-meteo.com/v1/search?'+p,{signal});if(!res.ok)throw Error('City lookup unavailable.');const d: {results?: SearchResult[]} = await res.json();return (d.results||[]).filter(r=>!countryCode||r.country_code===countryCode).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code,holidaySubdivision:holidaySubdivisionForAdmin1(r.country_code,r.admin1)})).filter((c): c is EventCity => c !== null);
 }
 export function localDate(zone: string,now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function addDays(date: string,days: number){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
 export const eventSearchUrl=(city: EventCity,from: string,to: string)=>'https://www.google.com/search?q='+encodeURIComponent(city.name+' events '+from+' to '+to);
-export async function fetchEvents(city: EventCity,from: string,to: string,signal: AbortSignal,refresh=false): Promise<EventFeed> {const params=new URLSearchParams({city:city.name,lat:String(city.lat),lng:String(city.lng),zone:city.zone,country:city.country||countryForZone(city.zone),from,to});if(refresh)params.set('refresh','1');const r=await fetch('/api/events?'+params,{signal});if(!r.ok)throw Error('Event listings could not be loaded. Try again.');const d=await r.json();if(!Array.isArray(d.events))throw Error('Invalid event data.');return d;}
+export async function fetchEvents(city: EventCity,from: string,to: string,signal: AbortSignal,refresh=false): Promise<EventFeed> {const params=new URLSearchParams({city:city.name,lat:String(city.lat),lng:String(city.lng),zone:city.zone,country:city.country||countryForZone(city.zone),from,to});if(city.holidaySubdivision)params.set('holidaySubdivision',city.holidaySubdivision);if(refresh)params.set('refresh','1');const r=await fetch('/api/events?'+params,{signal});if(!r.ok)throw Error('Event listings could not be loaded. Try again.');const d=await r.json();if(!Array.isArray(d.events))throw Error('Invalid event data.');return d;}
 
 // Only surface verified same-country destinations. The near endpoint uses an
 // explicit national boundary; a timezone inferred from a raw place is not proof.

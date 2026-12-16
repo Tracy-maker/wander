@@ -10,7 +10,9 @@ import {SavePlace} from './TripContext';
 export default function EventCard({event,city,date}: {event: EventListing; city: EventCity; date: string}){
  const detailsId=useId(),[detailsOpen,setDetailsOpen]=useState(false);
  const item=eventItem(event,city),detailsUrl=safeLink(event.url),regionalProvider=agendaEventCredits.some(source=>source.name===event.source&&source.useListingLink),
-  website=regionalProvider?detailsUrl:safeLink(event.venueWebsite),dates=eventDatesLabel(event);
+  publisher=safeLink(event.publisherWebsite),
+  venueWebsite=regionalProvider?detailsUrl:safeLink(event.venueWebsite),website=venueWebsite||publisher,dates=eventDatesLabel(event);
+ const websiteLabel=regionalProvider?'Organiser':!venueWebsite&&publisher?'Tourism office':'Website';
  const venue=event.venue||city.name;
  const address=event.address&&event.address!==event.venue&&!String(event.venue||'').includes(event.address)?event.address:'';
  const directions='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(
@@ -28,7 +30,7 @@ export default function EventCard({event,city,date}: {event: EventListing; city:
   <div className="ww-event-actions ww-card-action-row" role="group" aria-label="Event actions">
    <button type="button" aria-label={'Details for '+event.title} aria-expanded={detailsOpen} aria-controls={detailsId}
     onClick={()=>setDetailsOpen(open=>!open)}><FiInfo aria-hidden="true"/><span>Details</span></button>
-   {website?<a href={website} target="_blank" rel="noreferrer" aria-label={regionalProvider?"Organiser website":"Visit website"}><FiGlobe aria-hidden="true"/><span>{regionalProvider?"Organiser":"Website"}</span></a>
+   {website?<a href={website} target="_blank" rel="noreferrer" aria-label={websiteLabel==='Website'?'Visit website':websiteLabel+' website'}><FiGlobe aria-hidden="true"/><span>{websiteLabel}</span></a>
     :<button type="button" aria-label="Website unavailable" title="No website listed" disabled><FiGlobe aria-hidden="true"/><span>Website</span></button>}
    <a href={directions} target="_blank" rel="noreferrer"><FiMapPin aria-hidden="true"/><span>Directions</span></a>
    <SavePlace item={item}/>
