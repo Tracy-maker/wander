@@ -100,7 +100,7 @@ const response={status:'ok',coverage:'network',region:'perth',routes:[{
  legs:[{mode:'WALK',distance:420,geometrySource:'street_network',legGeometry:{points:'??AA'}}],
 }]};
 test('Gateway evidence rejects unverifiable geometry, partial data and mismatched walking modes/dates',()=>{
- assert.deepEqual(walkingNetworkEvidence(response,query),{seconds:300,metres:420,source:'perth'});
+ assert.deepEqual(walkingNetworkEvidence(response,query),{seconds:300,metres:420,source:'perth',paths:[[[0,0],[.00001,.00001]]]});
  for(const tweak of [
   {...response,coverage:'partial'},
   {...response,routes:[{...response.routes[0],arriveAt:'2027-02-03T09:05:00+08:00'}]},

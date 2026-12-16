@@ -1,23 +1,53 @@
-.ww-what-if{display:grid;gap:12px}
-.ww-what-if h2,.ww-what-if h3{margin:0}
-.ww-what-if h3{font-size:1rem}
-.ww-what-if fieldset{min-width:0;margin:0;padding:10px;border:1px solid var(--ww-line);border-radius:10px}
-.ww-what-if fieldset>legend{padding:0 4px;font-weight:700}
-.ww-what-if-day{display:grid;gap:3px;justify-self:start;max-width:100%}
+.ww-what-if{display:grid;gap:1rem;min-width:0;overflow-wrap:anywhere}
+.ww-what-if[hidden]{display:none}
+.ww-what-if :is(h2,h3,p){margin:0}
+.ww-what-if h3{font-size:var(--ww-card-title-size,1rem)}
+.ww-what-if-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
+.ww-what-if-head h2{margin-block-end:.25rem}
+.ww-what-if-day{display:grid;gap:.25rem;max-width:100%;font-size:.875rem}
 .ww-what-if-day select{max-width:100%;min-height:44px}
-.ww-what-if-options,.ww-what-if-stops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:7px}
-.ww-what-if-stops{margin-top:8px}
-.ww-what-if :is(.ww-what-if-options,.ww-what-if-stops) label{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 8px;background:#fffdf7;border:1px solid var(--ww-line);border-radius:8px;overflow-wrap:anywhere}
+.ww-what-if-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+.ww-what-if .ww-what-if-options .ww-scenario{
+ display:grid;align-content:start;justify-items:start;gap:.35rem;min-width:0;
+ padding:.8rem;border:1px solid var(--ww-line);border-radius:12px;text-align:left;background:#fffdf7;color:var(--ww-dark);
+ font-size:.875rem;line-height:1.4;min-height:44px
+}
+.ww-scenario svg{width:1.2rem;height:1.2rem;color:var(--ww-teal)}
+.ww-what-if .ww-scenario[aria-pressed=true]{background:#edf5ed;border-color:var(--ww-teal);box-shadow:inset 0 0 0 1px var(--ww-teal)}
+.ww-what-if .ww-scenario[aria-pressed]:not(:disabled):hover{border-color:var(--ww-teal)}
+.ww-what-if .ww-what-if-options .ww-scenario-soon{background:#f6f4ee}
+.ww-scenario small,.ww-scenario-status{font-size:.8125rem;color:var(--ww-muted);font-weight:450}
+.ww-scenario-status{margin-top:.15rem}
+.ww-walk-setup,.ww-what-if-comparison{display:grid;gap:.7rem}
+.ww-what-if-comparison{scroll-margin-top:calc(var(--ww-sticky-nav, 80px) + 12px)}
+.ww-what-if-comparison:focus{outline:none}
+.ww-walk-setup,.ww-what-if-note,.ww-what-if-comparison{padding:clamp(.65rem,1.5vw,1rem);border:1px solid var(--ww-line);border-radius:12px;background:#fffdf7}
+.ww-walk-detail summary{cursor:pointer;min-height:44px;align-content:center;color:var(--ww-dark);font-weight:600}
+.ww-walk-detail[open] > p{margin-block:.25rem .6rem}
+.ww-what-if-stops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.4rem;margin:.25rem 0}
+.ww-what-if-stops label{display:flex;align-items:center;gap:.5rem;min-height:44px;padding:.4rem .6rem;background:#fff;border:1px solid var(--ww-line);border-radius:8px;font-size:.875rem}
+.ww-what-if-stops small{display:block;color:var(--ww-muted)}
 .ww-what-if label input[type=checkbox]{flex:none;width:1rem;height:1rem;min-height:0;accent-color:var(--ww-teal)}
-.ww-what-if small{display:block;color:var(--ww-muted)}
-.ww-what-if-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ww-what-if-actions{display:flex;flex-wrap:wrap;gap:.5rem}
 .ww-what-if-actions button{min-height:44px}
-.ww-what-if :is(button,input,select):focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
-.ww-what-if-comparison{padding:10px;background:#fffdf7;border:1px solid var(--ww-line);border-radius:10px}
-.ww-what-if-comparison ul{list-style:none;margin:8px 0;padding:0}
-.ww-what-if-comparison li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding-block:6px;border-block-end:1px solid var(--ww-line);overflow-wrap:anywhere}
-
-.ww-walk-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px;margin:.55rem 0}
-.ww-walk-metrics section{min-width:0;border:1px solid var(--ww-line);border-radius:10px;padding:.65rem;overflow-wrap:anywhere;background:#f3f7ef}
-.ww-walk-metrics h4{font-size:var(--ww-card-title-size,1rem);font-weight:650;margin:0 0 .3rem}
-.ww-walk-metrics p{margin:0}
+.ww-what-if :is(button,input,select,summary):focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
+.ww-what-if-comparison ul{list-style:none;margin:0 0 .35rem;padding:0}
+.ww-what-if-comparison li{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .75rem;padding:.4rem 0;border-bottom:1px solid var(--ww-line);font-size:.875rem}
+.ww-walk-gain{display:flex;align-items:baseline;flex-wrap:wrap;gap:.3rem .75rem;color:var(--ww-dark);background:#e8f2ea;border-radius:8px;padding:.65rem .75rem}
+.ww-walk-gain strong{font-size:1.1rem}
+.ww-walk-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.ww-walk-card{min-width:0;border:1px solid var(--ww-line);border-radius:10px;padding:.75rem;background:#fbfaf6}
+.ww-walk-card[data-proposed=true]{background:#edf5ed;border-color:#a2b9ae}
+.ww-walk-card h4{font-size:var(--ww-card-title-size,1rem);font-weight:680;margin:0 0 .4rem}
+.ww-walk-card dl{display:grid;gap:.5rem;margin:0}
+.ww-walk-card dl>div{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.15rem .65rem}
+.ww-walk-card dt{color:var(--ww-muted);font-size:.8125rem}
+.ww-walk-card dd{font-size:.9375rem;font-weight:650;margin:0}
+.ww-walk-map .ww-route-map-layout{display:block}
+.ww-walk-map .ww-myplan-map-surface{height:clamp(15rem,36vw,22rem)}
+.ww-walk-map-switch{padding-bottom:.5rem;margin-bottom:.65rem}
+.ww-walk-map-switch button{min-height:44px;padding:.35rem .7rem;color:var(--ww-dark);background:none;border-bottom:2px solid transparent}
+.ww-walk-map-switch button[aria-pressed=true]{border-bottom-color:var(--ww-teal);font-weight:680}
+@media(max-width:620px){.ww-what-if-options{grid-template-columns:repeat(2,minmax(0,1fr))}.ww-walk-map-switch{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.ww-walk-metrics{grid-template-columns:minmax(0,1fr)}}
+@media(forced-colors:active){.ww-what-if .ww-scenario[aria-pressed=true]{border:2px solid Highlight}}

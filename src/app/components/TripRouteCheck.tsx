@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {FiNavigation} from 'react-icons/fi';
+import {decodeRoutePolyline} from '../../utils/routePolyline';
 import type {LatLngTuple} from 'leaflet';
 import './trip-route-check.css';
 import {nextTransitDeparture} from '../../utils/transitDayTiming';
@@ -55,28 +56,6 @@ function cityCheck(city:string,pair:{from:Stop;to:Stop}){
  }
  if(/\bmelbourne\b/i.test(city))return {label:'Check Transport Victoria journey planner',href:officialVictoria};
  return null;
-}
-function decode(line:string):LatLngTuple[]{
- const points:LatLngTuple[]=[];
- let i=0,lat=0,lng=0;
- function n(){
-  let v=0,shift=0;
-  while(i<line.length&&shift<=30){
-   const b=line.charCodeAt(i++)-63;
-   if(b<0||b>63)break;
-   v|=(b&31)<<shift;
-   if(b<32)return (v&1)?~(v>>>1):v>>>1;
-   shift+=5;
-  }
-  throw Error('Invalid route geometry');
- }
- if(line.length>250_000)throw Error('Route geometry too large');
- while(i<line.length){
-  lat+=n();lng+=n();
-  if(Math.abs(lat)>9e6||Math.abs(lng)>18e6)throw Error('Invalid route coordinates');
-  points.push([lat/1e5,lng/1e5]);
- }
- return points;
 }
 function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);return m?Number(m[1])*60+Number(m[2]):null;}
 function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
@@ -179,7 +158,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
    const paths=route.legs.flatMap(leg=>{
     if(!['street_network','operator_shape'].includes(leg.geometrySource??'')||!leg.legGeometry?.points)return [];
     try{
-     const points=decode(leg.legGeometry.points);
+     const points=decodeRoutePolyline(leg.legGeometry.points);
      return points.length>=2?[{mode:leg.mode,points}]:[];
     }catch{return [];}
    });

@@ -3,7 +3,7 @@ import L from 'leaflet';
 import {FiMaximize2,FiMinimize2} from 'react-icons/fi';
 import type {LatLngTuple} from 'leaflet';
 import {MapContainer,Marker,Polyline,TileLayer,Tooltip,useMap} from 'react-leaflet';
-import type {RouteLayer} from './TripRouteCheck';
+import type {RoutePath,RouteLayer} from './TripRouteCheck';
 import {routeLegKey} from '../../utils/routeOrder';
 
 const TripRouteCheck=lazy(()=>import('./TripRouteCheck'));
@@ -88,7 +88,7 @@ const routeStyles={
 const routeKind=(mode:string):keyof typeof routeStyles=>mode==='WALK'?'walk':mode==='CAR'?'drive':'transit';
 const routeStroke=(mode:string)=>routeStyles[routeKind(mode)].color;
 
-export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, totalStops, onApplyOrder }: {totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
+export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, totalStops, onApplyOrder, comparisonPaths }: {comparisonPaths?:RoutePath[];totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
   const [tileError, setTileError] = useState(false);
   const [expandedMap,setExpandedMap]=useState(false);
   const fullDialog=useRef<HTMLDialogElement>(null);
@@ -98,9 +98,10 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
   const topology=JSON.stringify([key,totalStops,stops.map(({id,index,point})=>[id,index,point])]);
   const onPaths=useCallback((layers:RouteLayer[])=>setRoute(layers.length?{key:topology,layers}:null),[topology]);
   const paths=useMemo(()=>{
+   if(comparisonPaths)return comparisonPaths;
    const validLegs=new Set(stops.flatMap((to,i)=>i>0&&stops[i-1].index+1===to.index?[routeLegKey(stops[i-1],to)]:[]));
    return route?.key===topology?route.layers.flatMap(layer=>validLegs.has(layer.leg)?layer.paths:[]):[];
-  },[route,stops,topology]);
+  },[comparisonPaths,route,stops,topology]);
   const routePoints=useMemo(()=>paths.flatMap(path=>path.points),[paths]);
   const visibleKinds=[...new Set(paths.map(leg=>routeKind(leg.mode)))];
   const canCheck=Boolean(routeDate)&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);
@@ -136,6 +137,6 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
     </div>}
     {!paths.length && stops.length>1 && <p className="ww-map-route-note">Numbered pins show your stop order. Verified paths appear here after a route check.</p>}
     </div>
-    {canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/></Suspense>}
+    {!comparisonPaths&&canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/></Suspense>}
   </div>;
 }

@@ -36,7 +36,7 @@ for(const width of [320,390,768,1280]){
   assert.equal(await page.getByRole('button',{name:'Add stop',exact:true}).count(),0);
   await nav.getByRole('link',{name:'What If'}).click();
   await page.waitForFunction(()=>document.activeElement?.textContent==='What If');
-  await page.getByText('Compare a different version of one day.',{exact:false}).waitFor();
+  await page.getByText('Try a different version of the day you’ve planned.',{exact:false}).waitFor();
   await nav.getByRole('link',{name:'My Spending'}).click();
   const spending=page.getByRole('region',{name:'My Spending',exact:true});
   await spending.getByRole('list',{name:'Actual spending for this trip'}).getByText(/43\.21/).waitFor();
@@ -98,7 +98,7 @@ test('layout preview can be opened without a trip and contains no payment action
  await panel.getByText('This sample doesn’t record any spending.',{exact:true}).waitFor();
  assert.equal(await panel.getByRole('link',{name:'Log an expense for this trip'}).count(),0);
  await nav.getByRole('link',{name:'What If'}).click();
- await page.getByText('Compare a different version of one day.',{exact:false}).waitFor();
+ await page.getByText('Try a different version of the day you’ve planned.',{exact:false}).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
 });
 
@@ -132,7 +132,7 @@ test('workspace link labels reflow inside their controls with enlarged text on a
  await page.getByRole('heading',{name:'My Trip',exact:true}).waitFor();
 });
 
-test('What If previews, applies only clock changes, undoes, and rejects stale trip copies',async t=>{
+test('What If makes unverified scenarios unavailable and leaves unsupported days untouched',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:820},isMobile:true,hasTouch:true});
  const requests=[];
@@ -162,38 +162,13 @@ test('What If previews, applies only clock changes, undoes, and rejects stale tr
  const panel=page.getByRole('region',{name:'What If'});
  await panel.getByRole('heading',{name:'What If',exact:true}).waitFor();
  const start=await snapshot();
- assert.equal(await panel.getByRole('checkbox').count(),6);
- await panel.getByRole('checkbox',{name:'Walk Less'}).check();
+ assert.equal(await panel.getByText('Not available yet',{exact:true}).count(),5);
+ assert.equal(await panel.getByRole('button',{name:'Sleep More'}).count(),0);
+ assert.equal(await panel.getByRole('button',{name:'Compare this day'}).count(),0);
+ await panel.getByRole('button',{name:'Walk Less'}).click();
  await panel.getByRole('button',{name:'Compare this day'}).click();
- await panel.getByText(/supports four or five stops/).waitFor();
+ await panel.getByText(/currently works with four or five stops/).waitFor();
  assert.deepEqual(await snapshot(),start);
- await panel.getByRole('checkbox',{name:'Walk Less'}).uncheck();
- await panel.getByRole('checkbox',{name:'Sleep More'}).check();
- assert.equal(await panel.getByRole('checkbox',{name:/Fixed museum ticket/}).count(),0);
- await panel.getByRole('checkbox',{name:/Garden walk/}).check();
- await panel.getByRole('button',{name:'Compare this day'}).click();
- await panel.getByText('Proposed: 10:00–10:45',{exact:true}).waitFor();
- assert.deepEqual(await snapshot(),start);
- await panel.getByRole('button',{name:'Apply these times'}).click();
- await panel.getByRole('status').getByText(/Times updated/).waitFor();
- const after=await snapshot();
- assert.equal(after.trips[0].days[0].items[0].time,'10:00–10:45');
- assert.equal(after.trips[0].days[0].items[1].time,'13:00');
- assert.deepEqual(after.trips[1],start.trips[1]);
- assert.equal(after.ledger,start.ledger);
- assert.equal(after.life,start.life);
- await panel.getByRole('button',{name:'Undo last change'}).click();
- await panel.getByRole('status').getByText('Original times restored.').waitFor();
- assert.deepEqual((await snapshot()).trips[0].days[0].items,start.trips[0].days[0].items);
- await panel.getByRole('button',{name:'Compare this day'}).click();
- await panel.getByText('Proposed: 10:00–10:45',{exact:true}).waitFor();
- await page.evaluate(()=>{
-  const key='wander.pip.itineraries.v1',trips=JSON.parse(localStorage.getItem(key));
-  trips[0].name='Changed in another tab';localStorage.setItem(key,JSON.stringify(trips));
- });
- await panel.getByRole('button',{name:'Apply these times'}).click();
- await panel.getByRole('alert').getByText(/trip or its locks changed/).waitFor();
- assert.equal((await snapshot()).trips[0].days[0].items[0].time,'09:00–09:45');
  assert.ok(!requests.some(name=>/route|pip|weather|events|nearby/i.test(name)),requests.join(','));
  assert.ok(await page.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1));
 });

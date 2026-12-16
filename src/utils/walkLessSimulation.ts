@@ -7,9 +7,9 @@ import type {SimulationContext} from './whatIfSimulation.ts';
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 export type WalkPoint=readonly [number,number];
 export type WalkQuery={origin:WalkPoint;destination:WalkPoint;date:string;time:string};
-export type WalkLeg=Readonly<{metres:number;seconds:number;source:string}>;
+export type WalkLeg=Readonly<{metres:number;seconds:number;source:string;paths?:readonly (readonly WalkPoint[])[]}>;
 export type WalkLookup=(query:WalkQuery,signal:AbortSignal)=>Promise<WalkLeg|null>;
-export type WalkMetric=Readonly<{metres:number;seconds:number;fits:boolean;sources:readonly string[]}>;
+export type WalkMetric=Readonly<{metres:number;seconds:number;fits:boolean;sources:readonly string[];paths?:readonly (readonly WalkPoint[])[]}>;
 type StopChange=Readonly<{title:string;before:string;after:string;from:number;to:number}>;
 type Ready=Readonly<{
  status:'ready';date:string;original:WalkMetric;simple:WalkMetric;proposed:WalkMetric;
@@ -32,14 +32,19 @@ const maxPairs=10;
 const routeTime='09:00'; // Both sequences use the same static-network reference.
 const blockedCategory=/^(?:event|tickets?|reservation|booking|appointment)$/i;
 
+/** Already booked, already visited and explicitly locked stops must not move. */
+function canMoveWalkStop(item:EditableActivity,life:Scope,lockedIds:readonly string[]){
+ return !lockedIds.includes(item.id)&&!item.eventListing&&!blockedCategory.test(item.category.trim())&&!life.visits.some(v=>v.id===item.id);
+}
+export function flexibleWalkingStops(items:readonly EditableActivity[],life:Scope,lockedIds:readonly string[]){
+ return items.filter((item,index)=>index>0&&index<items.length-1&&canMoveWalkStop(item,life,lockedIds));
+}
 function evidenceRows(items:readonly EditableActivity[],c:SimulationContext,life:Scope){
  return items.map(item=>({
   item, time:dayTimeSlot(item.time),point:coordinate(item.place?.latitude,item.place?.longitude),
-  movable:c.movableIds.includes(item.id)&&!c.lockedIds.includes(item.id)&&!item.eventListing&&
-    !blockedCategory.test(item.category.trim())&&!life.visits.some(v=>v.id===item.id),
+  movable:c.movableIds.includes(item.id)&&canMoveWalkStop(item,life,c.lockedIds),
  }));
 }
-
 /** Fixed end points and intervals; test only allowed swaps, not all possible tour orders.
  * Assumes the provider's walking duration is comparable on the same day's street
  * network. Compare the adjacent-swap baseline to all other allowed pair exchanges
@@ -104,14 +109,17 @@ export async function simulateWalkLess(
  const score=(order:number[]):WalkMetric=>{
   let metres=0,seconds=0,fits=true;
   const sources=new Set<string>();
+  const geometry:(readonly WalkPoint[])[]=[];
+  let complete=true;
   for(let i=0;i<order.length-1;i++){
    const p=points[order[i]],q=points[order[i+1]];
    const leg=resolved.get(keyOf(p,q))!;
    const available=(rows[i+1].time!.from-rows[i].time!.until)*60;
    if(leg.seconds>available)fits=false;
    metres+=leg.metres;seconds+=leg.seconds;sources.add(leg.source);
+   if(leg.paths?.length)geometry.push(...leg.paths);else complete=false;
   }
-  return Object.freeze({metres,seconds,fits,sources:Object.freeze([...sources].sort())});
+  return Object.freeze({metres,seconds,fits,sources:Object.freeze([...sources].sort()),...(complete?{paths:Object.freeze(geometry)}:{})});
  };
  const [original,simple,...more]=orders.map(score);
  const alternatives=[simple,...more].map((m,i)=>({m,order:orders[i+1]}))

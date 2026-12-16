@@ -1,23 +1,8 @@
+import {decodeRoutePolyline} from './routePolyline.ts';
 import type {WalkLeg,WalkLookup,WalkQuery} from './walkLessSimulation.ts';
 
 type RouteLeg={mode?:string;distance?:number;geometrySource?:string;legGeometry?:{points?:string}};
 type RoutedResponse={status?:string;coverage?:string;region?:string;routes?:{totalSeconds?:number;arriveAt?:string;legs?:RouteLeg[]}[]};
-function validPolyline(points:unknown){
- if(typeof points!=='string'||points.length>250_000)return false;
- let coords=0,count=0,value=0,lat=0,lon=0,shift=0;
- for(const char of points){
-  const v=char.charCodeAt(0)-63;
-  if(v<0||v>63||shift>30)return false;
-  value+=(v&31)*2**shift;
-  if(v>=32){shift+=5;continue;}
-  const delta=value%2?-(value+1)/2:value/2;
-  if(coords%2===0)lat+=delta;else lon+=delta;
-  if(Math.abs(lat)>9e6||Math.abs(lon)>18e6)return false;
-  if(++coords%2===0)count++;
-  shift=0;value=0;
- }
- return shift===0&&coords%2===0&&count>=2;
-}
 export function walkingNetworkEvidence(raw:unknown,query:WalkQuery):WalkLeg|null{
  const d=raw as RoutedResponse|null;
  if(!d||d.status!=='ok'||!['network','complete'].includes(d.coverage??'')||
@@ -25,9 +10,13 @@ export function walkingNetworkEvidence(raw:unknown,query:WalkQuery):WalkLeg|null
  const route=d.routes[0], legs=route?.legs;
  if(!route?.arriveAt?.startsWith(query.date+'T')||!Number.isFinite(route.totalSeconds)||route.totalSeconds!<=0||
   !Array.isArray(legs)||!legs.length||!legs.every(leg=>leg?.mode==='WALK'&&leg.geometrySource==='street_network'&&
-    Number.isFinite(leg.distance)&&leg.distance!>=0&&validPolyline(leg.legGeometry?.points)))return null;
+    Number.isFinite(leg.distance)&&leg.distance!>=0&&typeof leg.legGeometry?.points==='string'))return null;
  const metres=legs.reduce((n,leg)=>n+leg.distance!,0);
- return Number.isFinite(metres)&&metres>0?Object.freeze({metres,seconds:route.totalSeconds!,source:d.region!}):null;
+ try{
+  const paths=legs.map(leg=>decodeRoutePolyline(leg.legGeometry!.points!));
+  if(!Number.isFinite(metres)||metres<=0||paths.some(path=>path.length<2))return null;
+  return Object.freeze({metres,seconds:route.totalSeconds!,source:d.region!,paths});
+ }catch{return null;}
 }
 
 /** Use the same-origin route API and leave time for the scoped QA graph to load cold.

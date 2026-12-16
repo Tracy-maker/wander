@@ -4,9 +4,25 @@ const {chromium}=require('playwright');
 const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname));
 const date='2026-12-18';
-for(const [width,outcome] of [[390,'ready'],[1440,'ready'],[390,'unavailable'],[390,'unchanged']])test('Walk Less compares verified paths without writing before review at '+width+' ('+outcome+')',async t=>{
+function encodedShape(from,to){
+ let out='',previous=[0,0];
+ for(const point of [from,[(from[0]+to[0])/2,from[1]+.001],to])point.forEach((value,i)=>{
+  const next=Math.round(value*1e5),delta=next-previous[i];previous[i]=next;
+  let n=delta<0?-delta*2-1:delta*2;
+  while(n>=32){out+=String.fromCharCode(63+32+(n%32));n=Math.floor(n/32);}
+  out+=String.fromCharCode(63+n);
+ });
+ return out;
+}
+const cities={
+ perth:{destination:'Perth, Australia',country:'AU',region:'perth',lat:-32,lng:115,zone:'Australia/Perth'},
+ tokyo:{destination:'Tokyo, Japan',country:'JP',region:'tokyo',lat:35.65,lng:139.69,zone:'Asia/Tokyo'},
+ helsinki:{destination:'Helsinki, Finland',country:'FI',region:'helsinki',lat:60.15,lng:24.94,zone:'Europe/Helsinki'},
+ singapore:{destination:'Singapore, Singapore',country:'SG',region:'singapore',lat:1.25,lng:103.84,zone:'Asia/Singapore'},
+};
+for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',cities.tokyo],[390,'unavailable',cities.singapore],[390,'unchanged',cities.helsinki],[390,'locked',cities.tokyo],[390,'stale',cities.perth]])test('Walk Less compares verified paths without writing before review at '+width+' ('+outcome+')',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
- const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Australia/Perth'});
+ const page=await browser.newPage({viewport:{width,height:900},timezoneId:city.zone});
  await page.clock.setFixedTime(new Date('2026-12-16T01:00:00Z'));
  const calls=[];
  await page.route('**/*',route=>{
@@ -15,32 +31,42 @@ for(const [width,outcome] of [[390,'ready'],[1440,'ready'],[390,'unavailable'],[
   if(url.pathname==='/api/route-estimate'){
    const input=route.request().postDataJSON();calls.push(input);
    if(outcome==='unavailable')return route.fulfill({json:{status:'not_covered',routes:[]}});
-   const key=[input.origin,input.destination].map(p=>'abcde'[Math.round((p[0]+32)*100)]).join('');
+   const key=[input.origin,input.destination].map(p=>'abcde'[Math.round((p[0]-city.lat)*100)]).join('');
    const metres=outcome==='unchanged'?1000:({ac:800,cb:800,bd:600,dc:400,ce:500}[key]??1000);
-   return route.fulfill({json:{status:'ok',coverage:'network',region:'perth',routes:[{totalSeconds:300,arriveAt:date+'T09:05:00+08:00',legs:[{mode:'WALK',distance:metres,geometrySource:'street_network',legGeometry:{points:'??AA'}}]}]}});
+   return route.fulfill({json:{status:'ok',coverage:'network',region:city.region,routes:[{totalSeconds:300,arriveAt:date+'T09:05:00+08:00',legs:[{mode:'WALK',distance:metres,geometrySource:'street_network',legGeometry:{points:encodedShape(input.origin,input.destination)}}]}]}});
   }
   return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
  });
- await page.addInitScript(date=>{
+ await page.addInitScript(({date,city})=>{
+  if(sessionStorage.getItem('walk-fixture'))return;sessionStorage.setItem('walk-fixture','ok');
   const names=['Fixed first','Flexible B','Flexible C','Flexible D','Fixed last'];
-  const destination='Perth, Australia';
-  const items=names.map((title,i)=>({id:'p'+i,title,time:'0'+(i+5)+':00–0'+(i+5)+':30',category:i===0||i===4?'Reservation':'Activity',estimate:12,place:{id:'poi-'+i,name:title,latitude:-32+i/100,longitude:115}}));
+  const {destination,country,lat,lng,zone}=city;
+  const items=names.map((title,i)=>({id:'p'+i,title,time:'0'+(i+5)+':00–0'+(i+5)+':30',category:i===0||i===4?'Reservation':'Activity',estimate:12,place:{id:'poi-'+i,name:title,latitude:lat+i/100,longitude:lng}}));
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([
-   {id:'walk',name:'Perth walks',destination,startDate:date,currency:'AUD',budget:120,source:'manual',days:[{id:'d',day:1,items}]},
+   {id:'walk',name:'City walks',destination,startDate:date,currency:'AUD',budget:120,source:'manual',days:[{id:'d',day:1,items}]},
    {id:'other',name:'Other trip',destination,startDate:date,currency:'AUD',budget:22,source:'manual',days:[{id:'d',day:1,items:[]}]}
   ]));
-  localStorage.setItem('wander.trip.map-city.v1.walk',JSON.stringify({destination,city:{name:destination,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'}}));
+  localStorage.setItem('wander.trip.map-city.v1.walk',JSON.stringify({destination,city:{name:destination,country,lat,lng,zone}}));
   localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',expenses:[{id:'r',name:'Coffee',amount:500,currency:'AUD',day:date,itineraryId:'walk',category:'Food'}]}));
- },date);
+ },{date,city});
  const read=()=>page.evaluate(()=>({trips:JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')),ledger:localStorage.getItem('wanderwhiz.trip.v1')}));
  await page.goto(base.origin+'/trip/pip/walk?view=what-if');
  const panel=page.getByRole('region',{name:'What If'});
  const before=await read();
- await panel.getByRole('checkbox',{name:'Walk Less'}).check();
+ await panel.getByRole('button',{name:'Walk Less'}).click();
  assert.equal(await panel.getByRole('checkbox',{name:/Fixed (first|last)/}).count(),0);
- for(const stop of ['Flexible B','Flexible C','Flexible D'])await panel.getByRole('checkbox',{name:new RegExp(stop)}).check();
+ if(outcome==='locked'){
+  await panel.getByText('Keep other stops fixed',{exact:false}).click();
+  await panel.getByRole('checkbox',{name:/Flexible C/}).check();
+ }
  await panel.getByRole('button',{name:'Compare this day'}).click();
  const review=panel.getByRole('region',{name:'Walking comparison'});
+ if(outcome==='locked'){
+  await review.getByText(/currently works with four or five stops/).waitFor();
+  assert.equal(calls.length,0);
+  assert.deepEqual(await read(),before);
+  return;
+ }
  if(outcome==='unavailable'){
   await review.getByText(/could not verify all paths/).waitFor();
   assert.equal(calls.length,1);
@@ -48,7 +74,7 @@ for(const [width,outcome] of [[390,'ready'],[1440,'ready'],[390,'unavailable'],[
   assert.deepEqual(await read(),before);
   return;
  }
- await review.getByRole('heading',{name:'Compare walking routes'}).waitFor();
+ await review.getByRole('heading',{name:outcome==='unchanged'?'Keep your original plan':'Compare walking routes'}).waitFor();
  assert.equal(calls.length,9);
  assert.ok(calls.every(q=>q.mode==='walk'&&q.time==='09:00'&&q.date===date));
  if(outcome==='unchanged'){
@@ -60,10 +86,28 @@ for(const [width,outcome] of [[390,'ready'],[1440,'ready'],[390,'unavailable'],[
   return;
  }
  await review.getByText(/4\.00 km/).waitFor();
+ await review.getByText('What was checked?',{exact:true}).click();
  await review.getByText(/3\.20 km/).waitFor();
  await review.getByText(/2\.50 km/).waitFor();
  await review.getByText(/Opening hours and costs are unknown/).waitFor();
  assert.deepEqual(await read(),before);
+ if(outcome==='stale'){
+  await page.evaluate(()=>{
+   const key='wander.pip.itineraries.v1',trips=JSON.parse(localStorage.getItem(key));
+   trips[0].budget=200;localStorage.setItem(key,JSON.stringify(trips));
+  });
+  await review.getByRole('button',{name:'Apply this walking order'}).click();
+  await panel.getByRole('alert').filter({hasText:'trip changed'}).waitFor();
+  assert.deepEqual((await read()).trips[0].days,before.trips[0].days);
+  return;
+ }
+ if(process.env.WALK_LAB_SCREENSHOTS)await review.screenshot({path:process.env.WALK_LAB_SCREENSHOTS+'/compare-'+width+'.png'});
+ await review.getByText('Compare routes on the map',{exact:true}).click();
+ await review.locator('path.ww-route-line-walk').first().waitFor();
+ await review.getByRole('group',{name:'Map plan'}).getByRole('button',{name:'Proposed Plan'}).click();
+ await review.locator('path.ww-route-line-walk').first().waitFor();
+ assert.equal(calls.length,9,'map must reuse the checked geometry');
+ if(process.env.WALK_LAB_SCREENSHOTS)await review.screenshot({path:process.env.WALK_LAB_SCREENSHOTS+'/map-'+width+'.png'});
  await review.getByRole('button',{name:'Apply this walking order'}).click();
  const changed=await read();
  assert.deepEqual(changed.trips[0].days[0].items.map(i=>i.id),['p0','p1','p3','p2','p4']);
@@ -71,6 +115,11 @@ for(const [width,outcome] of [[390,'ready'],[1440,'ready'],[390,'unavailable'],[
  assert.deepEqual(changed.trips[0].days[0].items[4],before.trips[0].days[0].items[4]);
  assert.deepEqual(changed.trips[1],before.trips[1]);
  assert.equal(changed.ledger,before.ledger);
+ const nav=page.getByRole('navigation',{name:'Trip workspace'});
+ await nav.getByRole('link',{name:'My Plan',exact:true}).click();
+ await page.getByRole('region',{name:'Schedule',exact:true}).waitFor();
+ assert.match(await page.getByRole('region',{name:'Schedule',exact:true}).innerText(),/Flexible B[\s\S]*Flexible D[\s\S]*Flexible C/);
+ await nav.getByRole('link',{name:'What If',exact:true}).click();
  await panel.getByRole('button',{name:'Undo last change'}).click();
  await panel.getByText('Original stop order restored.').waitFor();
  assert.deepEqual((await read()).trips[0].days,before.trips[0].days);

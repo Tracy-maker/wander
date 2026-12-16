@@ -723,7 +723,7 @@ function ItineraryWorkspace({id}: {id: string}){
   </div>
 
   </>}
-  {workspace==='what-if'&&<ItineraryWhatIf key={plan.id} plan={plan} initialDayId={active.id} sample={preview}/>}
+  <ItineraryWhatIf key={plan.id} plan={plan} dayId={active.id} onDayChange={selectDay} sample={preview} visible={workspace==='what-if'}/>
   {workspace==='spending'&&<ItinerarySpendingSummary plan={plan} day={date} expenses={preview?[]:storageReadError?null:trip.expenses} sample={preview} editing={paymentEdit?.record.itineraryId===plan.id?paymentEdit:null} setEditing={setPaymentEdit}/>}
   {workspace==='memories'&&<>  <section id="trip-workspace-memories" className="ww-workspace-memories" aria-labelledby="trip-workspace-memories-heading">
    <h2 id="trip-workspace-memories-heading" data-workspace-heading tabIndex={-1}>My Memories</h2>
