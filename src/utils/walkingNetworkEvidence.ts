@@ -19,22 +19,43 @@ export function walkingNetworkEvidence(raw:unknown,query:WalkQuery):WalkLeg|null
  }catch{return null;}
 }
 
-/** Use the same-origin route API and leave time for the scoped QA graph to load cold.
- * Ordinary providers still stop at the shorter server deadline. */
+
+export const walkingReferenceTime='09:00';
+const cache=new Map<string,{payload:unknown;leg:WalkLeg;expires:number}>();
+const keyFor=({origin,destination,date,time}:WalkQuery)=>JSON.stringify([origin,destination,date,time]);
+function cached(query:WalkQuery){
+ const key=keyFor(query), entry=cache.get(key);
+ if(entry&&entry.expires>Date.now())return entry;
+ if(entry)cache.delete(key);
+}
+
+/** Same queried endpoints, date, time and mode only. Never cache failures. */
+export async function fetchWalkingRoute(query:WalkQuery,signal:AbortSignal,fetcher:typeof fetch=fetch):Promise<unknown>{
+ if(signal.aborted)throw signal.reason;
+ const hit=cached(query);
+ if(hit)return hit.payload;
+ const response=await fetcher('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({...query,mode:'walk'}),signal});
+ if(!response.ok)return null;
+ const payload:unknown=await response.json();
+ if(signal.aborted)throw signal.reason;
+ const leg=walkingNetworkEvidence(payload,query);
+ if(leg){
+  if(cache.size>=48)cache.delete(cache.keys().next().value!);
+  cache.set(keyFor(query),{payload,leg,expires:Date.now()+300_000});
+ }
+ return payload;
+}
+
+/** No network call on overview: summarize only a complete, matching cached day. */
+export function cachedWalkingDay(points:readonly (readonly [number,number])[],date:string){
+ if(points.length<2)return null;
+ const legs=points.slice(1).map((destination,i)=>cached({origin:points[i],destination,date,time:walkingReferenceTime})?.leg);
+ if(legs.some(leg=>!leg))return null;
+ return legs.reduce((sum,leg)=>({metres:sum.metres+leg!.metres,seconds:sum.seconds+leg!.seconds}),{metres:0,seconds:0});
+}
+
 export function walkNetworkLookup(fetcher:typeof fetch=fetch):WalkLookup{
- const cache=new Map<string,{leg:WalkLeg;expires:number}>();
- return async (query,signal)=>{
-  const key=JSON.stringify(query),cached=cache.get(key);
-  if(cached&&cached.expires>Date.now())return cached.leg;
-  const response=await fetcher('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...query,mode:'walk'}),signal:AbortSignal.any([signal,AbortSignal.timeout(40_000)])});
-  if(!response.ok)return null;
-  const leg=walkingNetworkEvidence(await response.json(),query);
-  if(leg){
-   cache.delete(key);
-   if(cache.size>=24)cache.delete(cache.keys().next().value!);
-   cache.set(key,{leg,expires:Date.now()+300_000});
-  }
-  return leg;
- };
+ return async (query,signal)=>walkingNetworkEvidence(await fetchWalkingRoute(query,
+  AbortSignal.any([signal,AbortSignal.timeout(40_000)]),fetcher),query);
 }

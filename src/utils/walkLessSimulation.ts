@@ -1,3 +1,4 @@
+import {walkingReferenceTime} from './walkingNetworkEvidence.ts';
 import {coordinate} from './mapData.mjs';
 import {dayTimeSlot} from './tripClockTime.ts';
 import {tripDate,validDate,type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
@@ -29,7 +30,7 @@ const isValidLeg=(leg:WalkLeg|null):leg is WalkLeg=>Boolean(leg&&Number.isFinite
  Number.isFinite(leg.seconds)&&leg.seconds>0&&typeof leg.source==='string'&&/^[a-z0-9-]{1,32}$/.test(leg.source));
 const keyOf=(from:WalkPoint,to:WalkPoint)=>JSON.stringify([from,to]);
 const maxPairs=10;
-const routeTime='09:00'; // Both sequences use the same static-network reference.
+const routeTime=walkingReferenceTime; // Compare both orders at the same reference time.
 const blockedCategory=/^(?:event|tickets?|reservation|booking|appointment)$/i;
 
 /** Already booked, already visited and explicitly locked stops must not move. */
@@ -58,7 +59,7 @@ export async function simulateWalkLess(
  const day=plan.days[index], date=tripDate(plan.startDate,index);
  if(life.stage!=='planning'||date<=c.localToday||life.reviewedDates.includes(date)||
   plan.arrival?.date===date&&!plan.arrival.planThatDay)return {status:'unavailable',reason:'protected-day'};
- if(day.items.length<4||day.items.length>5||new Set(plan.days.map(d=>d.id)).size!==plan.days.length||
+ if(day.items.length<4||day.items.length>8||new Set(plan.days.map(d=>d.id)).size!==plan.days.length||
   new Set(plan.days.flatMap(d=>d.items.map(stop=>stop.id))).size!==plan.days.reduce((n,d)=>n+d.items.length,0))
   return {status:'unavailable',reason:'select-stops'};
  const rows=evidenceRows(day.items,c,life);

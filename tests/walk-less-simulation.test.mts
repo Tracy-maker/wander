@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {simulateWalkLess,confirmWalkLess,undoWalkLess,type WalkLookup,type WalkQuery} from '../src/utils/walkLessSimulation.ts';
-import {walkingNetworkEvidence,walkNetworkLookup} from '../src/utils/walkingNetworkEvidence.ts';
+import {walkingNetworkEvidence,walkNetworkLookup,cachedWalkingDay,fetchWalkingRoute} from '../src/utils/walkingNetworkEvidence.ts';
 import type {SavedItinerary,EditableActivity} from '../src/utils/pipItinerary.ts';
 import type {TripLifecycle} from '../src/utils/tripLifecycle.ts';
 
@@ -117,8 +117,10 @@ test('Walking lookups reuse verified exact legs within the local memory cache',a
   return new Response(JSON.stringify(response));
  });
  const signal=new AbortController().signal;
+ await fetchWalkingRoute(query,signal,async ()=>{calls++;return new Response(JSON.stringify(response));});
  assert.equal((await get(query,signal))?.metres,420);
- assert.equal((await get(query,signal))?.metres,420);
+ assert.deepEqual(cachedWalkingDay([query.origin,query.destination],date),{metres:420,seconds:300});
+ assert.equal(cachedWalkingDay([query.destination,query.origin],date),null);
  assert.equal(calls,1);
 });
 test('Walking lookup allows the preview gateway to finish but honors cancellation',async t=>{
@@ -133,6 +135,21 @@ test('Walking lookup allows the preview gateway to finish but honors cancellatio
   assert.equal(init?.signal?.aborted,true);
   throw init?.signal?.reason;
  });
- await assert.rejects(lookup(query,controller.signal),{name:'AbortError'});
+ await assert.rejects(lookup({...query,time:'09:15'},controller.signal),{name:'AbortError'});
  assert.deepEqual(deadlines,[40000]);
+});
+
+test('An eight-stop day can compare a valid swap with no more than ten network lookups',async()=>{
+ const {plan,life,context}=specimen();
+ plan.days[0].items=Array.from('abcdefgh',(id,i)=>item(id,`${String(i+5).padStart(2,'0')}:00–${String(i+5).padStart(2,'0')}:30`,i));
+ const queries:WalkQuery[]=[];
+ const review=await simulateWalkLess(plan,life,{...context,lockedIds:['a','h'],movableIds:['b','c','d','e','f','g']},async q=>{
+  queries.push(q);
+  const at=(p:readonly [number,number])=>Math.round((p[0]+32)*100);
+  const cheaper=['02','21','13'].includes(String(at(q.origin))+at(q.destination));
+  return {metres:cheaper?400:1000,seconds:300,source:'regional-network'};
+ },new AbortController().signal);
+ assert.equal(queries.length,10);
+ assert.equal(review.status,'ready');
+ if(review.status==='ready')assert.deepEqual(review.order,['a','c','b','d','e','f','g','h']);
 });

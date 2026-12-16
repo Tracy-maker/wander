@@ -29,6 +29,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
   const url=new URL(route.request().url());
   if(url.origin!==base.origin)return route.abort();
   if(url.pathname==='/api/route-estimate'){
+   if(route.request().method()==='GET')return route.fulfill({json:{version:1,regions:[{bounds:null,modes:['walk']}]}});
    const input=route.request().postDataJSON();calls.push(input);
    if(outcome==='unavailable')return route.fulfill({json:{status:'not_covered',routes:[]}});
    const key=[input.origin,input.destination].map(p=>'abcde'[Math.round((p[0]-city.lat)*100)]).join('');
@@ -53,7 +54,21 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  await page.goto(base.origin+'/trip/pip/walk?view=what-if');
  const panel=page.getByRole('region',{name:'What If'});
  const before=await read();
- await panel.getByRole('button',{name:'Walk Less'}).click();
+ await panel.getByRole('heading',{name:'Original Plan'}).waitFor();
+ assert.equal(calls.length,0,'opening What If must not fetch walking legs');
+ assert.equal(await panel.getByRole('list',{name:'Original Plan activity order'}).getByRole('listitem').count(),5);
+ if(width===1440){
+  const nav=page.getByRole('navigation',{name:'Trip workspace'});
+  await nav.getByRole('link',{name:'My Plan',exact:true}).click();
+  await page.getByRole('button',{name:'Show a route',exact:true}).click();
+  await page.getByRole('button',{name:'Walk',exact:true}).click();
+  await page.getByRole('button',{name:'Check whole day',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.ww-route-estimate-card')?.textContent?.includes('4.0'));
+  assert.equal(calls.length,4);
+  await nav.getByRole('link',{name:'What If',exact:true}).click();
+  await panel.getByText('4.00 km',{exact:true}).waitFor();
+  assert.equal(calls.length,4,'opening What If reuses the complete route');
+ }
  assert.equal(await panel.getByRole('checkbox',{name:/Fixed (first|last)/}).count(),0);
  if(outcome==='locked'){
   await panel.getByText('Keep other stops fixed',{exact:false}).click();
@@ -62,7 +77,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  await panel.getByRole('button',{name:'Compare this day'}).click();
  const review=panel.getByRole('region',{name:'Walking comparison'});
  if(outcome==='locked'){
-  await review.getByText(/currently works with four or five stops/).waitFor();
+  await review.getByText(/currently works with four to eight stops/).waitFor();
   assert.equal(calls.length,0);
   assert.deepEqual(await read(),before);
   return;
@@ -79,8 +94,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  assert.ok(calls.every(q=>q.mode==='walk'&&q.time==='09:00'&&q.date===date));
  if(outcome==='unchanged'){
   await review.getByText(/None of the checked orders cut walking distance/).waitFor();
-  assert.equal(await review.getByText(/4\.00 km/).count(),2);
-  await review.getByRole('heading',{name:'Best checked alternative'}).waitFor();
+  assert.equal(await review.getByText(/4\.00 km/).count(),1);
   assert.equal(await review.getByRole('button',{name:'Apply this walking order'}).count(),0);
   assert.deepEqual(await read(),before);
   return;
@@ -89,7 +103,13 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  await review.getByText('What was checked?',{exact:true}).click();
  await review.getByText(/3\.20 km/).waitFor();
  await review.getByText(/2\.50 km/).waitFor();
- await review.getByText(/Opening hours and costs are unknown/).waitFor();
+ await review.getByText(/Opening hours and new prices are unverified/).waitFor();
+ const original=review.getByRole('list',{name:'Original Plan activity order'});
+ const proposed=review.getByRole('list',{name:'Proposed Plan activity order'});
+ assert.equal(await original.getByRole('listitem').count(),5);
+ assert.equal(await proposed.getByRole('listitem').count(),5);
+ assert.equal(await proposed.locator('[data-changed=true]').count(),2);
+ assert.match(await proposed.innerText(),/Flexible D[\s\S]*07:00–07:30 · was 08:00–08:30[\s\S]*Flexible C/);
  assert.deepEqual(await read(),before);
  if(outcome==='stale'){
   await page.evaluate(()=>{
@@ -102,12 +122,19 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
   return;
  }
  if(process.env.WALK_LAB_SCREENSHOTS)await review.screenshot({path:process.env.WALK_LAB_SCREENSHOTS+'/compare-'+width+'.png'});
- await review.getByText('Compare routes on the map',{exact:true}).click();
  await review.locator('path.ww-route-line-walk').first().waitFor();
  await review.getByRole('group',{name:'Map plan'}).getByRole('button',{name:'Proposed Plan'}).click();
  await review.locator('path.ww-route-line-walk').first().waitFor();
  assert.equal(calls.length,9,'map must reuse the checked geometry');
  if(process.env.WALK_LAB_SCREENSHOTS)await review.screenshot({path:process.env.WALK_LAB_SCREENSHOTS+'/map-'+width+'.png'});
+ if(width===320){
+  await review.getByRole('button',{name:'Keep original plan'}).click();
+  await panel.getByText('Original plan kept.',{exact:true}).waitFor();
+  assert.deepEqual(await read(),before);
+  await panel.getByRole('button',{name:'Compare this day'}).click();
+  await review.getByRole('heading',{name:'Compare walking routes'}).waitFor();
+  assert.equal(calls.length,9);
+ }
  await review.getByRole('button',{name:'Apply this walking order'}).click();
  const changed=await read();
  assert.deepEqual(changed.trips[0].days[0].items.map(i=>i.id),['p0','p1','p3','p2','p4']);

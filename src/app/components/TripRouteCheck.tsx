@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {FiNavigation} from 'react-icons/fi';
+import {fetchWalkingRoute,walkingReferenceTime} from '../../utils/walkingNetworkEvidence';
 import {decodeRoutePolyline} from '../../utils/routePolyline';
 import type {LatLngTuple} from 'leaflet';
 import './trip-route-check.css';
@@ -62,7 +63,7 @@ function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(
 
 export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApplyOrder}:{stops:Stop[];date:string;city:string;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
  const [expanded,setExpanded]=useState(false);
- const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState('09:00');
+ const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState(walkingReferenceTime);
  const [coverage,setCoverage]=useState<Coverage|null>(null);
  const [loadingCoverage,setLoadingCoverage]=useState(false),[coverageAttempt,setCoverageAttempt]=useState(0);
  const match=(from:Stop,to:Stop)=>coverage?.regions.find(r=>r.modes.includes(mode)&&[from.point,to.point].every(([lat,lon])=>!r.bounds||(lat>=r.bounds[0]&&lat<=r.bounds[1]&&lon>=r.bounds[2]&&lon<=r.bounds[3])));
@@ -149,9 +150,11 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
  const arrivalLabel=arrivalIso.match(/T(\d{2}:\d{2})/)?.[1];
 
  async function requestLeg({from,to}:Pair,signal:AbortSignal,requestedTime=time):Promise<RouteRecord>{
-   const response=await fetch('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:from.point,destination:to.point,date,time:requestedTime,mode}),signal});
-   if(!response.ok)return {ok:false,reason:'unavailable'};
-   const data=await response.json();
+   const query={origin:from.point,destination:to.point,date,time:requestedTime};
+   const data=mode==='walk'?await fetchWalkingRoute(query,signal):await fetch('/api/route-estimate',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...query,mode}),signal
+   }).then(response=>response.ok?response.json():null);
+   if(!data)return {ok:false,reason:'unavailable'};
    if(data.status==='no_verified_route'||data.status==='not_covered')return {ok:false,reason:data.status};
    const route:Estimate|undefined=data.routes?.[0];
    if(data.status!=='ok'||!route||!Array.isArray(route.legs)||!route.legs.length||!Number.isFinite(route.totalSeconds)||route.totalSeconds<=0)return {ok:false,reason:'unavailable'};

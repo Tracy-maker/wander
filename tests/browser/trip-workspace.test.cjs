@@ -36,7 +36,7 @@ for(const width of [320,390,768,1280]){
   assert.equal(await page.getByRole('button',{name:'Add stop',exact:true}).count(),0);
   await nav.getByRole('link',{name:'What If'}).click();
   await page.waitForFunction(()=>document.activeElement?.textContent==='What If');
-  await page.getByText('Try a different version of the day you’ve planned.',{exact:false}).waitFor();
+  await page.getByRole('region',{name:'What If',exact:true}).getByRole('heading',{name:'Original Plan',exact:true}).waitFor();
   await nav.getByRole('link',{name:'My Spending'}).click();
   const spending=page.getByRole('region',{name:'My Spending',exact:true});
   await spending.getByRole('list',{name:'Actual spending for this trip'}).getByText(/43\.21/).waitFor();
@@ -98,7 +98,7 @@ test('layout preview can be opened without a trip and contains no payment action
  await panel.getByText('This sample doesn’t record any spending.',{exact:true}).waitFor();
  assert.equal(await panel.getByRole('link',{name:'Log an expense for this trip'}).count(),0);
  await nav.getByRole('link',{name:'What If'}).click();
- await page.getByText('Try a different version of the day you’ve planned.',{exact:false}).waitFor();
+ await page.getByRole('region',{name:'What If',exact:true}).getByRole('heading',{name:'Original Plan',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
 });
 
@@ -162,12 +162,11 @@ test('What If makes unverified scenarios unavailable and leaves unsupported days
  const panel=page.getByRole('region',{name:'What If'});
  await panel.getByRole('heading',{name:'What If',exact:true}).waitFor();
  const start=await snapshot();
- assert.equal(await panel.getByText('Not available yet',{exact:true}).count(),5);
+ assert.equal(await panel.getByText('Not available yet',{exact:true}).count(),0);
  assert.equal(await panel.getByRole('button',{name:'Sleep More'}).count(),0);
- assert.equal(await panel.getByRole('button',{name:'Compare this day'}).count(),0);
- await panel.getByRole('button',{name:'Walk Less'}).click();
+ await panel.getByRole('heading',{name:'Original Plan'}).waitFor();
  await panel.getByRole('button',{name:'Compare this day'}).click();
- await panel.getByText(/currently works with four or five stops/).waitFor();
+ await panel.getByText(/currently works with four to eight stops/).waitFor();
  assert.deepEqual(await snapshot(),start);
  assert.ok(!requests.some(name=>/route|pip|weather|events|nearby/i.test(name)),requests.join(','));
  assert.ok(await page.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1));
