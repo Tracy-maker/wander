@@ -49,7 +49,6 @@ for(const width of [390,1280])test('Dalian city choices and overlapping Osaka ar
  await wizard.getByRole('button',{name:'Decide later',exact:true}).click();
  await p.waitForURL('**/trip/draft/*');
  assert.equal(await pip.isVisible(),false);
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await p.getByRole('button',{name:'Draft with Pip',exact:true}).click();
  const dialog=p.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByRole('heading',{name:'Review your draft',exact:true}).waitFor();

@@ -299,8 +299,8 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    clearDiscovery();setReview(null);setOptionalArrival({mode:'',time:''});setDepartureCity('');setDestination('');setChosenDays({});setChosenCode('');setBudgetChoice('later');setTravelerCount(1);setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
    const chosenDate=review?.discoveryDate;
    const pinned=Boolean(scopedSeed?.item.latitude!=null&&scopedSeed.item.longitude!=null);
-   navigate('/trip/pip/'+encodeURIComponent(saved.id)+(chosenDate?'?date='+encodeURIComponent(chosenDate):''),{
-    replace:Boolean(seed),state:{justSavedTrip:saved.id,openDiscoveryMapDate:pinned?chosenDate:undefined}
+   navigate('/trip/pip/'+encodeURIComponent(saved.id)+(chosenDate?'?date='+encodeURIComponent(chosenDate)+(pinned?'&page=map':''):''),{
+    replace:Boolean(seed),state:{justSavedTrip:saved.id}
    });
   }catch(e){saving.current=false;setSaveError((e as {message?: string}).message||'This plan could not be saved. Try again.');}
  }

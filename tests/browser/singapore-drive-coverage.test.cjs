@@ -47,7 +47,7 @@ for(const configured of [false,true])test('Singapore seven-stop drive '+(configu
   return r.fulfill({json:{status:'ok',routes:[{totalSeconds:220,arriveAt:'2027-03-20T09:03:40+08:00',legs:[{mode:'CAR',from:{},to:{},route:null,geometrySource:'street_network',legGeometry:{points:encode([leg.origin,leg.destination])}}]}]}});
  });
  await p.goto(base+'/trip/pip/sg-drive-fixture');
- await p.getByRole('button',{name:'Map',exact:true}).click();
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  await p.getByRole('button',{name:'Show a route'}).click();
  const estimate=p.getByRole('region',{name:'Travel estimate'});
  await estimate.getByRole('button',{name:'Drive',exact:true}).click();

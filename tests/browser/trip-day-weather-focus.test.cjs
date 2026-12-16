@@ -52,12 +52,14 @@ test('Pip saves three rain-day meal times even with no venues and does not add m
  await dialog.getByRole('button',{name:'Make a draft',exact:true}).click();
  await dialog.getByText('Meal times without a venue can be saved.',{exact:false}).waitFor({timeout:10000});
  await dialog.getByRole('button',{name:'Add 3 selected',exact:true}).click();
- await page.getByText('Breakfast · place to choose',{exact:true}).waitFor();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
+ await page.getByRole('region',{name:'Schedule'}).getByText('Breakfast · place to choose',{exact:true}).waitFor();
  await page.reload();
- for(const meal of ['Breakfast','Lunch','Dinner'])await page.getByText(meal+' · place to choose',{exact:true}).waitFor();
+ for(const meal of ['Breakfast','Lunch','Dinner'])await page.getByRole('region',{name:'Schedule'}).getByText(meal+' · place to choose',{exact:true}).waitFor();
  const slots=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items);
  assert.deepEqual(slots.map(s=>s.time),['09:00','12:30','18:30']);
  assert.ok(slots.every(s=>!s.place&&s.category==='Food'));
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  const map=page.getByRole('region',{name:"Map of this day's confirmed stops"});
  await map.getByText('0 pinned · 3 without a map pin',{exact:true}).waitFor();
  assert.equal(await map.locator('.ww-itinerary-pin').count(),0);

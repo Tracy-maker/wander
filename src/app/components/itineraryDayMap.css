@@ -93,3 +93,14 @@
 .ww-trip-detail-page .ww-trip-day-favorites h3 {
  font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4;
 }
+
+
+/* Saved trips have separate bookmarks. Keep the route state when switching,
+   but never give a hidden pane layout space or a keyboard stop. */
+.ww-itinerary-workspace.ww-itinerary-split{display:block}
+.ww-itinerary-split [hidden]{display:none!important}
+.ww-itinerary-split .ww-itinerary-pane-title h3:focus{outline-offset:3px;scroll-margin-top:5rem}
+.ww-itinerary-split .ww-itinerary-map-pane .ww-myplan-map-surface{height:clamp(420px,65svh,680px)}
+@media(max-width:700px){
+ .ww-itinerary-split .ww-itinerary-map-pane .ww-myplan-map-surface{height:clamp(320px,57svh,510px)}
+}

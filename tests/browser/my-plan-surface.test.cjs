@@ -9,14 +9,16 @@ for(const width of [390,1280])test('My Plan map stays usable and stable at '+wid
  await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
  await p.goto(base+'/trip/pip/preview');
  const map=p.getByRole('region',{name:"Map of this day's confirmed stops"});
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await map.waitFor();
  const surface=map.locator('.ww-myplan-map-surface');
  const initial=await surface.boundingBox();
  assert.ok(initial.height>=(width<700?330:420));
  const schedule=p.getByRole('region',{name:'Schedule',exact:true});
- if(width>700){
-  const a=await schedule.boundingBox(),b=await map.boundingBox();
-  assert.ok(b.x>a.x&&b.width>a.width);
- }
+ assert.equal(await schedule.isVisible(),false);
+ const panel=await p.getByRole('region',{name:'Itinerary',exact:true}).boundingBox();
+ const b=await map.boundingBox();
+ assert.ok(b&&panel&&b.width>panel.width*.85);
  await map.getByRole('button',{name:'Show a route',exact:true}).click();
  await map.getByRole('group',{name:'Travel mode'}).waitFor();
  const after=await surface.boundingBox();

@@ -69,9 +69,9 @@ for(const width of [320,390,1280]){
   assert.equal(await calendar.isVisible(),false,'choosing a day must not require View Day');
   await page.getByRole('heading',{name:'State Library',exact:true}).waitFor();
   if(width<700){
-   await page.getByRole('button',{name:'Map',exact:true}).click();
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
    await page.getByRole('button',{name:'Show a route',exact:true}).waitFor();
-   await page.getByRole('button',{name:'List',exact:true}).click();
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
   }
   await add.click();
   assert.equal(await page.getByLabel('Time (optional)',{exact:true}).isVisible(),false);

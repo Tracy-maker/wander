@@ -38,7 +38,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'route-check',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
   });
   await page.goto(base+'/trip/pip/route-check');
-  if(viewport.width<700)await page.getByRole('button',{name:'Map',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   await page.evaluate(()=>{
    const aside=document.createElement('aside');aside.className='pip-greeting';aside.id='synthetic-route-greeting';aside.textContent='A greeting that should not cover route controls';document.body.append(aside);
   });
@@ -86,7 +86,6 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const times=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(s=>s.time));
   assert.deepEqual(times,['09:00','09:10']);
-  const mobile=viewport.width<700;
   const canvas=await page.locator('.ww-route-map-canvas').boundingBox();
   const panel=await page.getByRole('region',{name:'Travel estimate',exact:true}).boundingBox();
   assert.ok(canvas&&panel&&canvas.height>=280);
@@ -96,9 +95,15 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   if(process.env.ROUTE_UI_EVIDENCE_DIR){
    await page.locator('.ww-route-map-layout').screenshot({path:process.env.ROUTE_UI_EVIDENCE_DIR+'/route-layout-'+viewport.width+'.png'});
   }
+  const bookmarks=page.getByRole('navigation',{name:'My Plan bookmarks'});
+  await bookmarks.getByRole('link',{name:'Day',exact:true}).click();
+  await page.getByRole('list',{name:'Stops for this day'}).waitFor();
+  assert.equal(await line.isVisible(),false);
+  await bookmarks.getByRole('link',{name:'Map',exact:true}).click();
+  await line.waitFor();
+  assert.deepEqual(seen,['transit','transit','walk'],'view changes reuse the verified route instead of calling the service again');
   await page.getByRole('button',{name:'Close route planner',exact:true}).click();
   assert.equal(await page.getByRole('group',{name:'Travel mode',exact:true}).count(),0);
-  if(!mobile)await page.getByRole('list',{name:'Stops for this day'}).waitFor();
   await page.close();
  }
 });
@@ -123,7 +128,7 @@ test('suggest a faster stop order without moving a fixed stop or writing without
   });
   const getOrder=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(x=>[x.id,x.time]));
   await page.goto(base+'/trip/pip/route-order-check');
-  if(viewport.width<700)await page.getByRole('button',{name:'Map',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Show a route'}).click();
   await page.getByRole('button',{name:'Walk',exact:true}).click();
   await page.getByRole('button',{name:'Suggest stop order'}).click();
@@ -153,7 +158,7 @@ test('seven pinned stops show one whole-day route including the added restroom',
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'seven-pin-route',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
  });
  await page.goto(base+'/trip/pip/seven-pin-route');
- await page.getByRole('button',{name:'Map',exact:true}).click();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  await page.getByRole('button',{name:'Show a route'}).click();
  await page.getByText('1 → 2 → 3 → 4 → 5 → 6 → 7',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Check whole day',exact:true}).waitFor();
@@ -195,7 +200,7 @@ test('international stops expose per-mode external directions without inventing 
    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'travel-link',destination:city,currency:'AUD',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
   },{city,lat,lng});
   await page.goto(base+'/trip/pip/travel-link');
-  await page.getByRole('button',{name:'Map',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Show a route'}).click();
   await page.getByText('Real route services aren’t connected to this build.',{exact:false}).waitFor();
   await page.getByText('Directions for individual legs',{exact:true}).click();
@@ -253,7 +258,7 @@ test('appending a stop recalculates both the old and new legs; inserting one rec
    window.dispatchEvent(new StorageEvent('storage',{key}));
  },{index,id,latitude});
  await page.goto(base+'/trip/pip/refresh-route');
- await page.getByRole('button',{name:'Map',exact:true}).click();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  await page.getByRole('button',{name:'Show a route'}).click();
  await page.getByRole('button',{name:'Drive',exact:true}).click();
  await page.getByText('Route options',{exact:true}).click();
@@ -306,7 +311,7 @@ test('Perth gains whole-day routes and respects the shared road engine’s concu
    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'perth-coverage',destination:'Perth, Australia',currency:'AUD',budget:500,startDate:'2026-12-16',days:[{items}]}]));
   });
   await page.goto(base+'/trip/pip/perth-coverage');
-  if(width<700)await page.getByRole('button',{name:'Map',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Show a route'}).click();
   await page.getByRole('button',{name:'Walk',exact:true}).click();
   await page.getByRole('button',{name:'Check whole day',exact:true}).click();
@@ -344,6 +349,7 @@ test('an in-flight route cannot finish drawing after its stops leave provider co
   localStorage.setItem(key,JSON.stringify([{id:'stale-route',destination:'Tokyo, Japan',currency:'JPY',budget:0,startDate:'2026-12-16',days:[{items:[s('First stop',35.656),s('Second stop',35.65)]}]}]));
  },baseKey);
  await page.goto(base+'/trip/pip/stale-route');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  await page.getByRole('button',{name:'Show a route'}).click();
  await page.getByRole('button',{name:'Drive',exact:true}).click();
  await page.getByRole('button',{name:'Check route',exact:true}).click();
@@ -384,6 +390,7 @@ test('whole-day transit chains the actual arrival and skips impossible downstrea
    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'transit-connection',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
   });
   await page.goto(base+'/trip/pip/transit-connection');
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Show a route'}).click();
   await page.getByRole('button',{name:'Check whole day',exact:true}).click();
   if(missingArrival){

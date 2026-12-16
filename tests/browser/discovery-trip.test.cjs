@@ -159,7 +159,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  await addOnDay.waitFor();
  assert.equal(await addOnDay.isEnabled(),true,'another listed date is eligible');
  await page.getByLabel('Add places to',{exact:true}).selectOption('tokyo-1');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day & Map',exact:true}).click();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
  await page.getByLabel('Options for Tokyo Trip Exhibition',{exact:true}).click();
  await page.getByRole('button',{name:'Move to another day',exact:true}).click();
  const move=page.getByRole('form',{name:'Move stop'});
@@ -181,7 +181,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  await dateInput.fill('2026-12-15');
  await page.getByText('Start date updated.',{exact:true}).waitFor();
  await page.reload();
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day & Map',exact:true}).click();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
  await page.getByRole('heading',{name:'Day 3 · 2026-12-17',exact:true}).waitFor();
  const itinerary=page.getByRole('region',{name:'Itinerary',exact:true});
  await itinerary.getByRole('heading',{name:'Tokyo Trip Exhibition',exact:true}).waitFor();
@@ -210,7 +210,7 @@ test('World Clock compares three named cities without deleting older favorites',
  const {page}=await setup(t);
  await page.goto(base+'/time');
  const clocks=page.getByRole('region',{name:'My city clocks'});
- await clocks.getByText('3/3 cities').waitFor();
+ await clocks.getByText('3/3 saved',{exact:true}).waitFor();
  assert.equal(await clocks.locator('.ww-saved-city').count(),3);
  await clocks.getByText('Previously saved favorites').click();
  await clocks.getByRole('button',{name:'Remove New York'}).waitFor();
@@ -316,12 +316,12 @@ for(const mobile of [true,false])test('first Explore stop carries its city and e
  await page.getByText(/Day 2 · 2026-12-19: Tokyo Trip Garden/).waitFor();
  assert.deepEqual(await snapshot(),{itineraries:[],saved:[]});
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
- await page.waitForURL('**/trip/pip/*?date=2026-12-19');
+ await page.waitForURL(url=>url.pathname.startsWith('/trip/pip/')&&url.searchParams.get('date')==='2026-12-19'&&url.searchParams.get('page')==='map');
  await page.getByRole('heading',{name:'Day 2 · 2026-12-19',exact:true}).waitFor();
  const map=page.getByRole('region',{name:"Map of this day's confirmed stops"});
  await map.getByText('1 pinned',{exact:true}).waitFor();
  await map.locator('.leaflet-container').waitFor();
- if(mobile)assert.equal(await page.getByRole('button',{name:'Map',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).getAttribute('aria-current'),'page');
  const after=await snapshot();
  assert.equal(after.itineraries.length,1);
  assert.equal(after.itineraries[0].days[0].items.length,0);

@@ -61,7 +61,7 @@ function cityCheck(city:string,pair:{from:Stop;to:Stop}){
 function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);return m?Number(m[1])*60+Number(m[2]):null;}
 function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
 
-export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApplyOrder}:{stops:Stop[];date:string;city:string;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
+export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApplyOrder,active:visible=true}:{active?:boolean;stops:Stop[];date:string;city:string;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState(walkingReferenceTime);
  const [coverage,setCoverage]=useState<Coverage|null>(null);
@@ -99,8 +99,8 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
  const proposed=canEstimate&&onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
  useEffect(()=>()=>pending.current?.abort(),[]);
  useEffect(()=>{
-  if(warning&&!dialog.current?.open)dialog.current?.showModal();
- },[warning]);
+  if(visible&&warning&&!dialog.current?.open)dialog.current?.showModal();
+ },[visible,warning]);
 
  const reset=()=>{
   pending.current?.abort();pending.current=null;requested.current=null;
@@ -109,7 +109,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   setOrderNote('');setOrderBusy(false);setResult(null);setMissingShape(false);setDay(null);setDayResults([]);setDayBusy(false);setDayNote('');onPaths([]);
  };
  useEffect(()=>{
-  if(previousStops.current===stopsKey)return;
+  if(!visible||previousStops.current===stopsKey)return;
   previousStops.current=stopsKey;
   const active=requested.current;
   setOrder(null);setOrderNote('');
@@ -124,7 +124,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   const next=anchored>=0?anchored:selectedIndex;
   setPick(next);
   void checkDay(next);
- },[stopsKey]);
+ },[stopsKey,visible]);
  if(!pair)return null;
  const selectLeg=(next:number)=>{
   if(next<0||next>=candidates.length||next===selectedIndex)return;

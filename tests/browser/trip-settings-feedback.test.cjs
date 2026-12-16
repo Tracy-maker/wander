@@ -33,7 +33,7 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
   await moneyLink.getByText('JPY 200,000',{exact:true}).waitFor();
   const summary=p.getByRole('dialog',{name:'Stay & transport',exact:true});
   const trigger=p.getByRole('button',{name:'Stay & transport',exact:true});
-  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day & Map',exact:true}).click();
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
   await p.getByRole('button',{name:'Add stay & transport',exact:true}).click();
   await near.fill('Near Namba Station');
   await transport.fill('Flight and train');

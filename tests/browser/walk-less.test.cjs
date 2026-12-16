@@ -60,6 +60,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  if(width===1440){
   const nav=page.getByRole('navigation',{name:'Trip workspace'});
   await nav.getByRole('link',{name:'My Plan',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Show a route',exact:true}).click();
   await page.getByRole('button',{name:'Walk',exact:true}).click();
   await page.getByRole('button',{name:'Check whole day',exact:true}).click();
@@ -144,6 +145,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  assert.equal(changed.ledger,before.ledger);
  const nav=page.getByRole('navigation',{name:'Trip workspace'});
  await nav.getByRole('link',{name:'My Plan',exact:true}).click();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
  await page.getByRole('region',{name:'Schedule',exact:true}).waitFor();
  assert.match(await page.getByRole('region',{name:'Schedule',exact:true}).innerText(),/Flexible B[\s\S]*Flexible D[\s\S]*Flexible C/);
  await nav.getByRole('link',{name:'What If',exact:true}).click();

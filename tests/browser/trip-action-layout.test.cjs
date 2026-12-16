@@ -37,7 +37,7 @@ for(const width of [320,390,768,1280])test('saved trip controls and their labels
  }
  const amount=budget.getByText('JPY 50,000',{exact:true});
  assert.ok(await amount.evaluate(el=>el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1));
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day & Map',exact:true}).click();
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
  const weather=action('button','Weather for this day'),agenda=action('link','Agenda for this day');
  await alignedPair(weather,agenda);
  const day=action('combobox','Itinerary day');

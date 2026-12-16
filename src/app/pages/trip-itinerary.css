@@ -403,3 +403,9 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-trip-day-favorites .ww-saved-places-heading h3{margin:0;min-width:0;overflow-wrap:anywhere}
 .ww-trip-day-favorites .ww-saved-places-action{margin-inline-start:auto;max-inline-size:100%;text-align:end}
 .ww-saved-places-action :is(a,button){display:inline-flex;align-items:center;min-height:44px}
+
+
+.ww-split-plan-day-tools:not([hidden]){display:grid;min-width:0;gap:.75rem}
+.ww-split-plan-day-tools:empty,.ww-split-plan-day-tools[hidden]{display:none!important}
+
+.ww-plan-bookmarks:has(>a:nth-child(4)){--ww-view-tab-count:4}

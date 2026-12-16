@@ -101,10 +101,11 @@ test('a dated spending link preselects calendar and log form without creating a 
  await form.getByLabel('Expense category',{exact:true}).selectOption('Other');
  await form.getByLabel('Expense amount',{exact:true}).fill('60');
  await form.getByRole('button',{name:'Add expense',exact:true}).click();
- await budget.getByText('Spending limit remaining',{exact:false}).waitFor();
- assert.equal(await calendar.getByText('Spending limit remaining',{exact:false}).count(),0);
- assert.equal(await budget.getByText(/Spending limit remaining/).count(),1);
- assert.match(await budget.locator('.ww-budget-total').innerText(),/140\.00/);
+ const totals=p.getByRole('region',{name:'Spending totals',exact:true});
+ const remaining=totals.locator('div[data-over-limit]').filter({hasText:'Remaining Budget'});
+ await remaining.getByText(/140\.00/).waitFor();
+ assert.equal(await calendar.getByText('Remaining Budget',{exact:true}).count(),0);
+ assert.equal(await remaining.count(),1);
  const edit=calendar.getByRole('button',{name:'Edit expense Trail shoes',exact:true});
  await edit.waitFor();
  assert.equal(await selected.locator('.ww-calendar-number').textContent(),'14');

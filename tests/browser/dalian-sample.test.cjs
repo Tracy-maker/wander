@@ -27,17 +27,16 @@ for(const [width,height] of [[390,844],[1280,900]])test('Melbourne sample walkth
  await page.getByRole('heading',{name:'Federation Square',exact:true}).waitFor();
  await page.getByRole('heading',{name:'National Gallery of Victoria',exact:true}).waitFor();
  await page.getByRole("heading",{name:"Lunch in central Melbourne",exact:true}).waitFor();
- const map=page.getByRole('button',{name:'Map',exact:true});
- if(width===390)await map.tap();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  for(const name of ['Federation Square','National Gallery of Victoria'])await page.getByRole('button',{name:new RegExp('^Stop [12]: '+name+'$')}).waitFor();
  const next=page.getByRole('button',{name:'Next day',exact:true});
  await next.click();
  await page.getByRole('heading',{name:/^Day 2 ·/}).waitFor();
- if(width===390)await map.tap();
+
  for(const name of ['Royal Botanic Gardens Melbourne','St Kilda Pier'])await page.getByRole('button',{name:new RegExp('^Stop [12]: '+name+'$')}).waitFor();
  await next.click();
  await page.getByRole('heading',{name:/^Day 3 ·/}).waitFor();
- if(width===390)await map.tap();
+
  await page.getByRole('button',{name:'Stop 1: Melbourne Museum',exact:true}).waitFor();
  await page.getByRole('button',{name:'Stop 2: Melbourne Zoo',exact:true}).waitFor();
  assert.equal(await saved(),null);
