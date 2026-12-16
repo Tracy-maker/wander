@@ -15,7 +15,8 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
    localStorage.setItem(ledgerKey,JSON.stringify({currency:'JPY',currencyManual:true,expenses:[{id:'shoes',name:'Shoes',amount:3900,day:'2028-04-12',category:'Other',currency:'JPY'}]}));
   },{tripKey,ledgerKey});
   await p.goto(base+'/trip/pip/osaka');
-  const settings=p.getByText('Plan settings',{exact:true});
+  const settings=p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true});
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
   const moneyLink=p.getByRole('link',{name:'View trip budget',exact:true});
   const [downloadBox,budgetBox]=await Promise.all([p.getByRole('button',{name:'Download trip plan',exact:true}).boundingBox(),moneyLink.boundingBox()]);
   assert.ok(downloadBox.x<budgetBox.x&&Math.abs(downloadBox.y-budgetBox.y)<1&&Math.abs(downloadBox.height-budgetBox.height)<1);
@@ -28,9 +29,11 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
   await budgetInput.fill('200000');await budget.getByRole('button',{name:'Save planned budget',exact:true}).click();
   await budget.getByRole('status').filter({hasText:'Budget saved: JPY 200,000.'}).waitFor();
   await returnPlan.click();
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
   await moneyLink.getByText('JPY 200,000',{exact:true}).waitFor();
   const summary=p.getByRole('dialog',{name:'Stay & transport',exact:true});
   const trigger=p.getByRole('button',{name:'Stay & transport',exact:true});
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day & Map',exact:true}).click();
   await p.getByRole('button',{name:'Add stay & transport',exact:true}).click();
   await near.fill('Near Namba Station');
   await transport.fill('Flight and train');
@@ -38,6 +41,7 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
   await notes.getByRole('status').filter({hasText:'Stay and transport saved.'}).waitFor();
   await summary.getByRole('button',{name:'Close',exact:true}).click();
   assert.equal(await summary.count(),0);
+
   await trigger.click();
   await summary.getByText('For the whole trip',{exact:true}).waitFor();
   await summary.getByText('Near Namba Station',{exact:true}).waitFor();
@@ -67,7 +71,8 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
   });
   assert.equal(settingsBounds.inside,true);assert.equal(settingsBounds.viewport,true);
   p.once('dialog',async dialog=>{assert.match(dialog.message(),/Permanently delete.* cannot be undone/i);await dialog.dismiss();});
-  await p.getByRole('button',{name:'Delete plan',exact:true}).click();
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await p.getByRole('button',{name:'Delete plan',exact:true}).click();
   await moneyLink.click();
   assert.equal(await budgetInput.inputValue(),'200000');
   await budgetInput.fill('123');
@@ -95,10 +100,13 @@ test('planning Osaka from Melbourne uses the selected trip currency and the cale
  });
  await p.goto(base+'/trip?plan=osaka&spendingDate=2028-04-12#trip-budget');
  const ledger=p.getByRole('region',{name:'Daily log',exact:true}),money=p.getByRole('region',{name:'Trip budgets',exact:true});
+ await p.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Record Spending'}).click();
  await ledger.getByRole('button',{name:/Use local currency/}).click();
  await ledger.getByText('Local currency: AUD.',{exact:true}).waitFor();
+ await p.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Insights & Reports'}).click();
  await money.getByText('JPY 15,000',{exact:true}).waitFor();
  await money.getByText('JPY 35,000',{exact:true}).waitFor();
+ await p.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Record Spending'}).click();
  assert.equal(await ledger.getByLabel('Budget currency',{exact:true}).inputValue(),'AUD');
  const calendar=p.getByRole('region',{name:'Monthly spending calendar'});
  await calendar.getByRole('button',{name:'Spending on 2028-04-13',exact:true}).click();
@@ -116,10 +124,11 @@ test('planning Osaka from Melbourne uses the selected trip currency and the cale
  await p.getByRole('heading',{name:'Day 2 · 2028-04-13',exact:true}).waitFor();
  await p.getByRole('heading',{name:'Osaka museum',exact:true}).waitFor();
  assert.equal(await p.getByRole('heading',{name:'Tokyo park',exact:true}).count(),0);
- await p.getByText('Plan settings',{exact:true}).click();
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  assert.equal(await p.getByRole('button',{name:'Save planned budget',exact:true}).count(),0);
  await p.getByRole('link',{name:'View trip budget',exact:true}).click();
  await money.getByLabel('Trip for budget',{exact:true}).selectOption('tokyo');
  await money.getByText('AUD 25',{exact:true}).waitFor();
+ await p.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Record Spending'}).click();
  assert.equal(await ledger.getByLabel('Budget currency',{exact:true}).inputValue(),'AUD');
 });

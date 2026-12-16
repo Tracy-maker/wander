@@ -48,7 +48,9 @@ test('confirmed Pip places save to favorites and removal can leave them there',a
  await b(p,'Confirm removal').click();
  assert.equal(await p.getByRole('heading',{name:'Sensō-ji',exact:true}).count(),0);
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).saved.length),1);
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await b(p,'Add Sensō-ji Temple to this day').click();
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day & Map',exact:true}).click();
  await p.getByLabel('Options for Sensō-ji Temple',{exact:true}).click();
  await b(p,'Edit stop').click();
  await p.getByLabel('Time (optional)',{exact:true}).fill('19:30–21:00');

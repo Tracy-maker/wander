@@ -66,6 +66,7 @@ test('Pip preview offers only three meals in rain and no new stops on a storm da
  const {page,initial,stored}=await setup(t,'pip');
  await page.getByRole('button',{name:'Weather for this day'}).locator('.ww-trip-weather-dot').waitFor();
  assert.equal(await page.getByRole('dialog',{name:'Weather may affect this day'}).count(),0);
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await page.getByRole('button',{name:'Draft with Pip',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByRole('button',{name:'Make a draft'}).click();

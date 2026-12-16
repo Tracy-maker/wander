@@ -26,12 +26,11 @@ function geometry(page){
   return {
    calendar:absolute('.ww-calendar-grid'),
    summary:absolute('.ww-calendar-summary'),
-   reports:absolute('.ww-spending-reports'),
    log:absolute('.ww-daily-log'),
   };
  });
 }
-test('Daily Spending keeps calendar and reports stable from zero to many and edits or deletes scrolled records',async t=>{
+test('Daily Spending keeps calendar and shared totals stable from zero to many and edits or deletes scrolled records',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  let baseline;
  for(const count of [0,1,3,12]){
@@ -40,7 +39,7 @@ test('Daily Spending keeps calendar and reports stable from zero to many and edi
   else await records.getByText('No expenses recorded.').waitFor();
   const measure=await geometry(page);
   if(!baseline)baseline=measure;
-  else for(const name of ['calendar','summary','reports','log']){
+  else for(const name of ['calendar','summary','log']){
    assert.ok(Math.abs(measure[name].y-baseline[name].y)<=2,`${name} y with ${count}: ${JSON.stringify([baseline,measure])}`);
    if(name==="calendar")assert.ok(Math.abs(measure[name].h-baseline[name].h)<=2,JSON.stringify([baseline,measure]));
   }
@@ -81,12 +80,13 @@ test('Daily Spending keeps calendar and reports stable from zero to many and edi
    await edited.waitFor({state:'detached'});
    assert.equal(await records.getByRole('article').count(),11);
    const after=await geometry(page);
-   assert.ok(Math.abs(after.reports.y-measure.reports.y)<=2);
+   assert.ok(Math.abs(after.summary.y-measure.summary.y)<=2);
    const totals=page.getByRole('region',{name:'Spending totals',exact:true});
    await calendar.getByRole('button',{name:'Previous month'}).click();
-   await totals.getByText('November 2026 spending',{exact:true}).waitFor();
+   await calendar.getByText('November 2026 spending',{exact:true}).waitFor();
+   await totals.getByText('This Month · December 2026',{exact:true}).waitFor();
    await calendar.getByRole('button',{name:'Today',exact:true}).click();
-   await totals.getByText('December 2026 spending',{exact:true}).waitFor();
+   await totals.getByText('This Month · December 2026',{exact:true}).waitFor();
   }
   await page.close();
  }

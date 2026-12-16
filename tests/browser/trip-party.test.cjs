@@ -36,7 +36,7 @@ for(const width of [390,1280]){
    await page.waitForURL(url=>url.pathname.startsWith('/trip/pip/')&&!url.pathname.endsWith('old-trip'));
    await page.getByText(/Dalian, China · 3 travelers/).waitFor();
    const groupURL=page.url();
-   await page.getByText('Plan settings',{exact:true}).click();
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
    await page.getByRole('combobox',{name:'Travelers',exact:true}).selectOption('4');
    await page.getByText(/Dalian, China · 4 travelers/).waitFor();
    await page.getByRole('link',{name:'View trip budget',exact:true}).click();
@@ -44,11 +44,11 @@ for(const width of [390,1280]){
    const rows=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
    assert.equal(rows[0].budget,1000);assert.equal(rows[0].travelerCount,4);assert.deepEqual(rows[1],legacy);assert.deepEqual(rows[2],large);
    await page.goto(base+'/trip/pip/old-trip');
-   await page.getByText('Plan settings',{exact:true}).click();
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
    assert.equal(await page.getByRole('combobox',{name:'Travelers',exact:true}).inputValue(),'1');
    await page.goto(base+'/trip/pip/large-group');
    await page.getByText(/Rome.* · 30 travelers/).waitFor();
-   await page.getByText('Plan settings',{exact:true}).click();
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
    const saved=page.getByRole('combobox',{name:'Travelers',exact:true});
    assert.equal(await saved.inputValue(),'30');
    assert.equal(await saved.locator('option[value="30"]').evaluate(option=>option.disabled),true);

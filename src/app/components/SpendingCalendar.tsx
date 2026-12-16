@@ -55,12 +55,15 @@ export function ExpenseEditor({expense,defaultCurrency,itineraries,onSave,onCanc
 const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 function Amounts({values}: {values?: Record<string, number>}){const rows=Object.entries(values||{});return rows.length?<>{rows.map(([currency,amount])=><span key={currency} className="ww-calendar-amount">{money(amount,currency)} <small>{currency}</small></span>)}</>:<span className="ww-calendar-none">—</span>;}
 function monthTitle(month:string){return new Intl.DateTimeFormat('en',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z'));}
-export function SpendingSummary({daily,trip,month,today}: {daily:ReturnType<typeof spendingByDay>;trip:TripState;month:string;today:string}){
+export function SpendingSummary({daily,trip,month,today,limitStatus}: {daily:ReturnType<typeof spendingByDay>;trip:TripState;month:string;today:string;limitStatus?:{currency:string;remaining:number}}){
  const monthly=useMemo(()=>spendingForMonth(trip,month,today),[trip,month,today]);
  return <section className="ww-calendar-summary ww-daily-summary" aria-label="Spending totals">
   <div><small>Today</small><Amounts values={daily[today]}/></div>
   <div><small>Yesterday</small><Amounts values={daily[shiftDay(today,-1)]}/></div>
-  <div><small>{monthTitle(month)} spending</small><Amounts values={monthly}/></div>
+  <div><small>This Month · {monthTitle(month)}</small><div role="group" aria-label="Recorded totals in original currencies"><Amounts values={monthly}/></div></div>
+  <div><small>{limitStatus?.remaining!==undefined&&limitStatus.remaining<0?'Over spending limit':'Remaining Budget'}</small>
+   {limitStatus?<Amounts values={{[limitStatus.currency]:Math.abs(limitStatus.remaining)}}/>:<span className="ww-calendar-none">Not set</span>}
+  </div>
  </section>;
 }
 export default function SpendingCalendar({trip,daily,today,month,onMonthChange,selectedDay,itineraries=[],onSelectDay,onUpdateExpense,onDeleteExpense}: {trip: TripState;daily:ReturnType<typeof spendingByDay>;today:string;month:string;onMonthChange:(month:string)=>void;selectedDay: string; itineraries?: {id:string;name:string}[]; onSelectDay: (day: string) => void; onUpdateExpense: (expense: Expense) => boolean; onDeleteExpense: (id: string) => boolean;}){
@@ -75,6 +78,7 @@ export default function SpendingCalendar({trip,daily,today,month,onMonthChange,s
 
  function select(day: string){setExpanded(null);setEditing(null);onSelectDay(day);}
  return <section className="ww-panel ww-spending-calendar" aria-label="Monthly spending calendar"><style>{expenseStyles}</style><div className="ww-calendar-heading"><div><h2>My spending calendar</h2></div><div className="ww-calendar-nav"><button type="button" className="ww-secondary" aria-label="Previous month" onClick={()=>onMonthChange(shiftMonth(month,-1))}>‹</button><strong>{title}</strong><button type="button" className="ww-secondary" aria-label="Next month" onClick={()=>onMonthChange(shiftMonth(month,1))}>›</button><button type="button" className="ww-secondary" onClick={()=>{onMonthChange(today.slice(0,7));select(today);}}>Today</button></div></div>
+ {month!==today.slice(0,7)&&<div className="ww-calendar-viewed-month"><small>{monthTitle(month)} spending</small> <Amounts values={spendingForMonth(trip,month,today)}/></div>}
  <div className="ww-calendar-grid">{weekdays.map(d=><div className="ww-calendar-weekday" key={d}>{d}</div>)}{cells.map((d,i)=>d?<button type="button" key={d} className={'ww-calendar-day'+(d===today?' ww-calendar-today':'')+(d===selected?' ww-calendar-selected':'')+(daily[d]?' ww-calendar-recorded':'')} aria-label={'Spending on '+d} aria-description={correctionDates.has(d)?'Saved entries need a date correction.':undefined} aria-pressed={d===selected} aria-current={d===today?'date':undefined} onClick={()=>select(d)}><span className="ww-calendar-number">{Number(d.slice(-2))}</span>{correctionDates.has(d)&&<span className="ww-calendar-correction" aria-hidden="true">!</span>}{categories[d]&&<span className="ww-calendar-icons">{[...new Set((categories[d]||[]).map(r=>r.category))].map(category=><span key={category} title={category} aria-label={category}>{CATEGORY_ICONS[category]}</span>)}</span>}</button>:<div key={'blank'+i} className="ww-calendar-blank"/>)}</div>
  <div className="ww-calendar-selected-day">
   <header className="ww-calendar-selected-heading"><span className="ww-kicker">Selected day</span><time dateTime={selected}>{dayTitle}</time></header>

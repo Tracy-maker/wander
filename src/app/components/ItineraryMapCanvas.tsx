@@ -134,7 +134,7 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
      {visibleKinds.map(kind=><span key={kind}><i aria-hidden="true" style={{background:routeStyles[kind].color}}/>{routeStyles[kind].label}</span>)}
      <p>Only sections with a known route shape are drawn.</p>
     </div>}
-    {!paths.length && stops.length>1 && <p className="ww-map-route-note"><strong>No route drawn.</strong> Numbered pins show your stop order.</p>}
+    {!paths.length && stops.length>1 && <p className="ww-map-route-note">Numbered pins show your stop order. Verified paths appear here after a route check.</p>}
     </div>
     {canCheck&&routeDate&&<Suspense fallback={null}><TripRouteCheck key={key} stops={stops} city={cityName} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/></Suspense>}
   </div>;

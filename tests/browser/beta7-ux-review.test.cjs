@@ -37,19 +37,21 @@ async function openSwitchedTrip(t,width,height){
   ]));
  });
  await page.goto(base+'/trip/pip/rome');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  const selector=page.getByRole('combobox',{name:'Switch trip',exact:true});
  await selector.selectOption({label:'Tokyo spring'});
  await page.waitForURL('**/trip/pip/tokyo');
- assert.equal(await selector.inputValue(),'tokyo');
+ assert.equal(await page.getByRole('heading',{name:/Tokyo spring/}).isVisible(),true);
  return page;
 }
-for(const [width,height] of [[320,568],[390,844]])test('the saved-trip Pip action remains easy to reach and tap below the day plan at '+width,async t=>{
+for(const [width,height] of [[320,568],[390,844]])test('the saved-trip Pip action remains easy to reach on the Find places bookmark at '+width,async t=>{
  const page=await openSwitchedTrip(t,width,height);
+ const addStop=page.getByRole('button',{name:'Add stop',exact:true});
+ await addStop.waitFor();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  const draft=page.getByRole('button',{name:'Draft with Pip',exact:true});
  await draft.waitFor();
- const addStop=page.getByRole('button',{name:'Add stop',exact:true});
- const [primary,secondary]=await Promise.all([addStop.boundingBox(),draft.boundingBox()]);
- assert.ok(primary&&secondary&&primary.y<secondary.y,'add a stop comes before optional Pip');
+ assert.equal(await addStop.isVisible(),false,'the discovery bookmark has no duplicate day tools');
  await draft.evaluate(el=>el.scrollIntoView({block:'center'}));
  const box=await draft.boundingBox();
  assert.ok(box&&box.height>=44&&box.y>=0&&box.y+box.height<=height+1,JSON.stringify(box));

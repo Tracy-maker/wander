@@ -1,0 +1,44 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+assert.ok(['localhost','127.0.0.1'].includes(new URL(base).hostname));
+
+for(const width of [390,1280])test('My Plan bookmarks keep the map and selected day, with a right-side Explore action at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<600});page.setDefaultTimeout(8500);
+ const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.request().url().includes('tile.openstreetmap.org')?r.fulfill({body:tile,contentType:'image/png'}):r.abort());
+ await page.addInitScript(()=>{
+  if(sessionStorage.getItem('bookmark-fixture'))return;
+  sessionStorage.setItem('bookmark-fixture','1');
+  const item={id:'museum',title:'Tokyo museum',time:'09:00',place:{id:'museum',name:'Tokyo museum',latitude:35.66,longitude:139.71}};
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'bookmarks',name:'Tokyo test trip',destination:'Tokyo',currency:'JPY',budget:0,startDate:'2026-12-16',days:[{items:[]},{items:[item]}]}]));
+ });
+ await page.goto(base+'/trip/pip/bookmarks');
+ const nav=page.getByRole('navigation',{name:'My Plan bookmarks'}), bookmark=n=>nav.getByRole('link',{name:n,exact:true});
+ assert.equal(await bookmark('Day & Map').getAttribute('aria-current'),'page');
+ await page.getByRole('button',{name:'Next day',exact:true}).click();
+ const day=page.getByRole('heading',{name:'Day 2 · 2026-12-17',exact:true});
+ await day.waitFor();
+ if(width<700)await page.getByRole('button',{name:'Map',exact:true}).click();
+ const map=page.getByRole('region',{name:"Map of this day's confirmed stops"});
+ await map.waitFor();
+ const places=page.getByRole('region',{name:'Saved places for this city'});
+ await bookmark('Find places').focus();await bookmark('Find places').press('Enter');
+ await places.waitFor();
+ assert.equal(await day.isVisible(),false);
+ assert.match(await page.getByRole('combobox',{name:'Add places to'}).locator('option:checked').innerText(),/Day 2/);
+ const action=places.getByRole('link',{name:'Explore Tokyo',exact:true});
+ const header=places.locator('header');
+ const [a,h]=await Promise.all([action.boundingBox(),header.boundingBox()]);
+ assert.ok(a&&h&&h.x+h.width-a.x-a.width<3);
+ await bookmark('Settings').click();
+ await page.getByRole('heading',{name:'Plan settings',exact:true}).waitFor();
+ assert.equal(await places.isVisible(),false);
+ await page.getByRole('button',{name:'Download trip plan',exact:true}).waitFor();
+ await page.goBack();
+ await places.waitFor();
+ await bookmark('Day & Map').click();await day.waitFor();await map.waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});

@@ -95,11 +95,13 @@ test('an old Tokyo stop pinned in Australia stays in the plan but never plots or
  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
  const original=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0].place);
  assert.equal(original.id,'wrong-melbourne');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  const saved=page.waitForEvent('download');
  await page.getByRole('button',{name:'Download trip plan',exact:true}).click();
  const file=await saved;
  const html=await require('node:fs/promises').readFile(await file.path(),'utf8');
  assert.match(html,/Sensō-ji Temple/);assert.doesNotMatch(html,/-37\.81360|144\.96310/);
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day & Map',exact:true}).click();
  await page.getByRole('button',{name:'Confirm map location for Sensō-ji Temple',exact:true}).click();
  const select=page.getByRole('combobox',{name:'Map location'});
  assert.equal(await select.inputValue(),'');
@@ -179,7 +181,8 @@ test('Osaka empty favorites link has readable text and both failed lookups leave
   await p.route('https://photon.komoot.io/**',r=>r.fulfill({status:503,json:{}}));
   await p.route('**/api/city-guide?*',r=>r.fulfill({status:503,json:{}}));
   await p.goto(base+'/trip/pip/osaka');
-  const link=p.getByRole('region',{name:'Saved places for this city'}).getByRole('link',{name:'Explore Osaka',exact:true});
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ const link=p.getByRole('region',{name:'Saved places for this city'}).getByRole('link',{name:'Explore Osaka',exact:true});
   await link.waitFor();
   const contrast=await link.evaluate(node=>{
    const style=getComputedStyle(node);
@@ -188,13 +191,15 @@ test('Osaka empty favorites link has readable text and both failed lookups leave
    return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
   });
   assert.ok(contrast>=4.5,'link must be readable at '+width+'px, actual ratio '+contrast);
-  await p.getByRole('button',{name:'Confirm map location for A riverside walk',exact:true}).click();
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day & Map',exact:true}).click();
+ await p.getByRole('button',{name:'Confirm map location for A riverside walk',exact:true}).click();
   await p.getByRole('status').filter({hasText:'Your stop is already saved'}).waitFor();
   await p.getByRole('link',{name:'Explore Osaka instead',exact:true}).waitFor();
   assert.equal(await p.getByRole('button',{name:'Confirm location',exact:true}).isDisabled(),true);
   await p.getByRole('button',{name:'Keep stop as-is',exact:true}).click();
   await p.getByRole('heading',{name:'A riverside walk',exact:true}).waitFor();
-  await link.click();
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ await link.click();
   await p.waitForURL(/attractions.*destination=Osaka/);
   await p.close();
  }

@@ -41,6 +41,7 @@ for(const width of [320,390,1280])test('empty Jakarta draft keeps the arrival da
  await discard.waitFor();
  await p.waitForFunction(()=>document.activeElement?.textContent==='Discard draft');
  assert.equal(await p.evaluate(k=>Boolean(localStorage.getItem(k)),draftKey),true);
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await p.getByRole('button',{name:'Draft with Pip',exact:true}).click();
  const modal=p.getByRole('dialog',{name:'Plan the open time'});
  await modal.getByRole('heading',{name:'Review your draft',exact:true}).waitFor();

@@ -123,7 +123,17 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-trip-detail-page .ww-trip-plan-sidebar .ww-chips{margin:0}
 .ww-trip-detail-page .ww-trip-plan-sidebar .ww-chips button{max-width:100%;overflow-wrap:anywhere;min-height:44px}
 .ww-trip-detail-page .ww-trip-plan-sidebar .ww-itinerary-plan-detail{border-top:1px solid var(--ww-line);padding-top:7px}
-.ww-trip-detail-page .ww-trip-plan-sidebar .ww-itinerary-plan-detail>summary{cursor:pointer;font-size:.9rem;font-weight:650;padding:8px 0;min-height:44px;box-sizing:border-box}
+.ww-trip-detail-page .ww-plan-bookmarks{display:flex;gap:.4rem;flex-wrap:wrap;border-bottom:1px solid var(--ww-line);margin:0 0 1rem;padding-inline:.15rem}
+.ww-trip-detail-page .ww-plan-bookmarks a{min-height:44px;display:inline-flex;align-items:center;padding:.4rem .65rem;color:var(--ww-dark);text-decoration:none;font-size:.875rem;border-radius:.55rem .55rem 0 0;border-bottom:2px solid transparent}
+.ww-trip-detail-page .ww-plan-bookmarks a[aria-current=page]{background:#edf4ee;border-bottom-color:var(--ww-teal);font-weight:700}
+.ww-trip-detail-page .ww-plan-bookmarks a:hover{background:#f1f6f2}
+.ww-trip-detail-page .ww-plan-bookmarks a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
+.ww-trip-detail-page :is(.ww-plan-bookmark-panel,#trip-workspace-plan)[hidden]{display:none}
+.ww-trip-detail-page .ww-plan-bookmark-panel>.ww-section-title{margin:0 0 .35rem}
+.ww-trip-detail-page #trip-workspace-places>.ww-trip-day-favorites{margin:.65rem 0}
+.ww-plan-places-date{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;font-size:.875rem;color:var(--ww-muted)}
+.ww-plan-places-date select{max-width:100%;min-height:44px}
+.ww-trip-detail-page #trip-workspace-places #trip-pip-actions{margin-top:.8rem}
 .ww-trip-plan-sidebar .ww-trip-settings-fields{grid-template-columns:minmax(0,1fr);gap:10px}
 @media(max-width:760px){
  .ww-trip-detail-page .ww-trip-calendar-layout{grid-template-columns:minmax(0,1fr)}
@@ -370,3 +380,8 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
  min-width:0;
  overflow-wrap:anywhere;
 }
+
+.ww-trip-day-favorites .ww-saved-places-heading{display:flex;gap:.375rem .75rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ww-trip-day-favorites .ww-saved-places-heading h3{margin:0;min-width:0;overflow-wrap:anywhere}
+.ww-trip-day-favorites .ww-saved-places-action{margin-inline-start:auto;max-inline-size:100%;text-align:end}
+.ww-saved-places-action :is(a,button){display:inline-flex;align-items:center;min-height:44px}

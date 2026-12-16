@@ -261,7 +261,7 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
   await page.waitForURL('**/trip/pip/*');
   await page.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
-  await page.getByText('Plan settings',{exact:true}).click();
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  assert.equal(await page.getByLabel('Planned budget (JPY)',{exact:true}).count(),0);
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
  await page.getByLabel('Planned budget (JPY)',{exact:true}).fill('25000');

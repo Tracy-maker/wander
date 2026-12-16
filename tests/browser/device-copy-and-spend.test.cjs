@@ -87,9 +87,6 @@ for(const width of [390,1280])test('future-dated legacy receipt stays editable b
  const compare=page.getByRole('region',{name:'Budget compared with linked expenses'});
  await compare.getByText(/One future-dated entry is excluded/).waitFor();
  assert.match(await compare.innerText(),/Linked spending in JPY: ¥200/);
- const spent=page.getByRole('region',{name:'Spending insights',exact:true}).getByRole('group',{name:'Recorded totals in original currencies'});
- assert.match(await spent.innerText(),/1,500 JPY/);
- assert.doesNotMatch(await spent.innerText(),/10,300/);
  const unmodified=(await read()).find(e=>e.id==='future');
  assert.equal(unmodified.day,tomorrow);
  const [csv]=await Promise.all([page.waitForEvent('download'),compare.getByRole('button',{name:'Download linked expenses CSV',exact:true}).click()]);
@@ -99,8 +96,13 @@ for(const width of [390,1280])test('future-dated legacy receipt stays editable b
  await compare.getByRole('link',{name:'Log an expense for this trip: Audit Tokyo',exact:true}).click();
  const log=page.getByRole('form',{name:'Log an expense',exact:true});
  assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'tokyo');
+ const spent=page.getByRole('group',{name:'Recorded totals in original currencies'});
+ assert.match(await spent.innerText(),/1,500 JPY/);
+ assert.doesNotMatch(await spent.innerText(),/10,300/);
+ const spendingViews=page.getByRole('navigation',{name:'Daily Spending views'});
+ await spendingViews.getByRole('link',{name:'Insights & Reports'}).click();
  await page.getByRole('combobox',{name:'Trip for budget',exact:true}).selectOption('osaka');
- await compare.getByRole('link',{name:'Log an expense for this trip: Unrelated Osaka',exact:true}).click();
+ await page.getByRole('link',{name:'Log an expense for this trip: Unrelated Osaka',exact:true}).click();
  assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'osaka');
  await page.getByRole('link',{name:'Log an expense',exact:true}).click();
  assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'@choose');

@@ -23,6 +23,7 @@ for(const width of [320,390,768,1280])test('saved trip controls and their labels
  }])));
  await p.goto(base.origin+'/trip/pip/test-osaka');
  const action=(role,name)=>p.getByRole(role,{name,exact:true});
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  const download=action('button','Download trip plan'),budget=action('link','View trip budget');
  await download.waitFor();
  await p.evaluate(()=>document.fonts.ready);
@@ -36,6 +37,7 @@ for(const width of [320,390,768,1280])test('saved trip controls and their labels
  }
  const amount=budget.getByText('JPY 50,000',{exact:true});
  assert.ok(await amount.evaluate(el=>el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1));
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day & Map',exact:true}).click();
  const weather=action('button','Weather for this day'),agenda=action('link','Agenda for this day');
  await alignedPair(weather,agenda);
  const day=action('combobox','Itinerary day');
@@ -50,6 +52,7 @@ for(const width of [320,390,768,1280])test('saved trip controls and their labels
   c.font=s.fontSize+' '+s.fontFamily;
   return c.measureText(el.selectedOptions[0].text).width+parseFloat(s.paddingLeft)+22<=el.clientWidth;
  }),'leave room for the full date and the dropdown arrow');
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  await alignedPair(action('link','Make a trip'),action('button','Plan with Pip'));
  await action('button','Plan with Pip').click();
  const dialog=action('dialog','Plan a new trip');

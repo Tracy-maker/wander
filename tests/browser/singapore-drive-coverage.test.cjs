@@ -53,19 +53,20 @@ for(const configured of [false,true])test('Singapore seven-stop drive '+(configu
  await estimate.getByRole('button',{name:'Drive',exact:true}).click();
  await estimate.getByLabel('Stop order').getByText('1 → 2 → 3 → 4 → 5 → 6 → 7').waitFor();
  if(!configured){
-  await estimate.getByText('Driving estimates aren’t available for these stops.',{exact:false}).waitFor();
+  await estimate.getByText('Driving coverage doesn’t include these stops.',{exact:false}).waitFor();
   assert.equal(posts.length,0);
-  await estimate.getByText('Open in a maps app',{exact:true}).click();
+  await estimate.getByText('Directions for individual legs',{exact:true}).click();
   await estimate.getByRole('combobox',{name:'Route stops'}).selectOption('4');
   assert.match(await estimate.getByRole('link',{name:'Open directions in Google Maps'}).getAttribute('href'),/destination=1.351%2C103.806.*travelmode=driving/);
   return;
  }
  await estimate.getByRole('button',{name:'Check whole day',exact:true}).click();
  await estimate.getByText('4 of 6 legs verified.',{exact:false}).waitFor();
- await estimate.getByText('The routing service could not confirm a path.',{exact:false}).waitFor();
- await estimate.getByText('The routing service did not return a usable answer for this leg.',{exact:false}).waitFor();
+ await estimate.getByRole('list',{name:'Unverified connections'}).getByText('The routing service could not confirm a path.',{exact:false}).waitFor();
+ await estimate.getByRole('list',{name:'Unverified connections'}).getByText('The routing service did not return a usable answer for this leg.',{exact:false}).waitFor();
  assert.equal(posts.length,6);
  assert.ok(posts.every(x=>x.mode==='car'&&x.date==='2027-03-20'));
+ await estimate.getByText('Directions and transfers',{exact:true}).click();
  assert.equal(await estimate.getByRole('link',{name:'Check in Google Maps'}).count(),2);
  assert.equal(await p.locator('path.ww-route-line-drive').count(),4);
 });

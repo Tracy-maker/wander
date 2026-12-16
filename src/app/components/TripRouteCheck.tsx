@@ -11,7 +11,7 @@ type Stop=OrderStop;
 type Mode='walk'|'car'|'transit';
 type Coverage={version:1;regions:{bounds:[number,number,number,number]|null;modes:Mode[];officialUrl?:string|null;attributionUrl?:string|null;coldStart?:boolean}[]};
 
-type Leg={mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
+type Leg={distance?:number;mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
 type Estimate={totalSeconds:number;arriveAt?:string;legs:Leg[]};
 type Warning='unverified'|'partial';
 type Pair={from:Stop;to:Stop};
@@ -28,7 +28,7 @@ function routeFailureText(reason:RouteFailure,mode:Mode){
  if(reason==='no_verified_route'&&mode==='transit')return 'No public transport route could be verified for these stops at this time. This doesn’t mean there’s no service. Try another departure time or check walking separately.';
  return failureText[reason];
 }
-type DaySummary={signature:string;checked:number;expected:number;travelSeconds:number;drawn:number};
+type DaySummary={signature:string;checked:number;expected:number;travelSeconds:number;distanceMetres:number|null;drawn:number};
 const maxDayLegs=10;
 const officialJapan='https://www.kotsu.metro.tokyo.jp/eng/';
 const officialVictoria='https://transport.vic.gov.au/journey';
@@ -155,6 +155,13 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
  const source=safeSource(region?.attributionUrl);
  const confirm=cityCheck(city,pair)??(official?{label:'Check the official journey planner',href:official.href}:null);
  const outside=routeLink(pair.from,pair.to,mode);
+ const wholeDayFirst=totalStops>2;
+ const hiddenStops=totalStops>stops.length;
+ const modeName={car:'Driving',walk:'Walking',transit:'Public transport'}[mode];
+ // Google Maps supports up to three waypoints in mobile browsers and none in transit mode.
+ const wholeMap=!hiddenStops&&wholeDayFirst&&stops.length<=5&&mode!=='transit'
+  ?routeLink(stops[0],stops[stops.length-1],mode)+'&'+new URLSearchParams({waypoints:stops.slice(1,-1).map(stop=>stop.point.join(',')).join('|')})
+  :null;
  const arrivalIso=typeof estimate?.arriveAt==='string'?estimate.arriveAt:'';
  const start=nextStart(pair.to.time),arrival=minutes(arrivalIso);
  const conflict=start!==null&&arrival!==null&&(arrivalIso.slice(0,10)>date||arrival>start);
@@ -219,7 +226,10 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
    if(pending.current!==c)return;
    const checked=records.filter(row=>row.ok).length;
    setDayResults(records);
-   setDay({signature:stopsKey,checked,expected:inputs.length,drawn:records.filter(row=>row.ok&&!row.incomplete&&row.paths.length).length,travelSeconds:records.reduce((sum,row)=>sum+(row.ok?row.route.totalSeconds:0),0)});
+   const distances=records.flatMap(row=>row.ok?row.route.legs.map(leg=>leg.distance):[]);
+   const distanceMetres=checked===inputs.length&&distances.length&&distances.every(d=>typeof d==='number'&&Number.isFinite(d)&&d>=0)
+    ?distances.reduce<number>((sum,d)=>sum+(d??0),0):null;
+   setDay({signature:stopsKey,checked,expected:inputs.length,distanceMetres,drawn:records.filter(row=>row.ok&&!row.incomplete&&row.paths.length).length,travelSeconds:records.reduce((sum,row)=>sum+(row.ok?row.route.totalSeconds:0),0)});
    onPaths(records.flatMap((row,i)=>row.ok&&row.paths.length?[{leg:routeLegKey(inputs[i].from,inputs[i].to),paths:row.paths}]:[]));
    const current=records[nextIndex];
    if(current?.ok){setResult({leg:routeLegKey(next.from,next.to),estimate:current.route});setMissingShape(current.incomplete);}
@@ -269,8 +279,6 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   finally{window.clearTimeout(timer);if(pending.current===c){setOrderBusy(false);pending.current=null;}}
  }
 
- const wholeDayFirst=totalStops>2;
- const hiddenStops=totalStops>stops.length;
  return <section className="ww-trip-route-check" aria-label="Travel estimate">
   <button type="button" ref={trigger} className={expanded?'ww-secondary':'ww-route-open'} aria-expanded={expanded} onClick={()=>{if(expanded)reset();setExpanded(!expanded);}}>{!expanded&&<FiNavigation aria-hidden="true"/>}{expanded?'Close route planner':'Show a route'}</button>
   {!expanded&&<p className="ww-route-open-hint">See the route in your stop order.</p>}
@@ -287,21 +295,23 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
      {([['walk','Walk'],['transit','Public transport'],['car','Drive']] as const).map(([value,label])=><button key={value} type="button" className="ww-secondary" aria-pressed={mode===value} onClick={()=>{if(value!==mode){reset();setMode(value);}}}>{label}</button>)}
     </div>
     <p className="ww-route-stop-order" aria-label="Stop order">{wholeDayFirst?Array.from({length:totalStops},(_,i)=>i+1).join(' → '):[pair.from.index+1,pair.to.index+1].join(' → ')}</p>
-    {canEstimate&&<button type="submit" ref={details} className="ww-route-primary" disabled={loading||orderBusy||dayBusy}>{wholeDayFirst?'Check whole day':'Check route'}</button>}
-    {canEstimate&&<details className="ww-route-options" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
+    {canEstimate&&!hiddenStops&&<button type="submit" ref={details} className="ww-route-primary" disabled={loading||orderBusy||dayBusy}>{wholeDayFirst?'Check whole day':'Check route'}</button>}
+    {canEstimate&&!hiddenStops&&<details className="ww-route-options" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
      <summary>{mode==='transit'?'Departure time · '+time:'Route options'}</summary>
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
     </details>}
     {loadingCoverage&&!canEstimate&&<p role="status">Checking route coverage…</p>}
-    {!canEstimate&&!loadingCoverage&&<div className="ww-route-external">{coverage?<p>{coverage.regions.length===0?'WanderWhiz can’t verify the full route here.':'WanderWhiz can’t verify the full route here. '+(mode==='car'?'Driving':mode==='walk'?'Walking':'Public transport')+' estimates aren’t available for these stops. Check each leg in a maps app.'}</p>:<>
-     <p>Couldn’t load route coverage. Retry or check directions in a maps app.</p>
-     <button type="button" className="ww-secondary" onClick={()=>setCoverageAttempt(a=>a+1)}>Retry coverage</button>
-    </>}
-     {coverage?.regions.length===0&&<p>Real route services aren’t connected to this build.</p>}
+    {!canEstimate&&!loadingCoverage&&!hiddenStops&&<div className="ww-route-external">{coverage
+     ?<p>{coverage.regions.length===0?'Real route services aren’t connected to this build.':modeName+' coverage doesn’t include these stops.'} No verified route is drawn.</p>
+     :<><p>Couldn’t load route coverage. Retry or check directions in a maps app.</p>
+      <button type="button" className="ww-secondary" onClick={()=>setCoverageAttempt(a=>a+1)}>Retry coverage</button></>}
      {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
     </div>}
+    {wholeMap&&(!canEstimate&&!loadingCoverage||!!dayEstimate&&dayEstimate.drawn<dayEstimate.expected)&&
+     <a className="ww-secondary" href={wholeMap} target="_blank" rel="noopener noreferrer">Open whole route in Google Maps</a>}
     {!canEstimate&&!loadingCoverage&&<details className="ww-route-options">
-     <summary>Open in a maps app</summary>
+     <summary>{wholeDayFirst?'Directions for individual legs':'Open in a maps app'}</summary>
+     {wholeDayFirst&&mode==='transit'&&<p className="ww-small">Google Maps can’t open this public transport itinerary with all its stops in one link.</p>}
      <div className="ww-route-leg-details">
     <label className="ww-route-leg-field">From → to
      <select aria-label="Route stops" value={selectedIndex} onChange={e=>selectLeg(Number(e.target.value))}>
@@ -325,13 +335,16 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
    {dayNote&&<p role="status">{dayNote}</p>}
    {dayEstimate&&<div className="ww-route-estimate-card" role="status">
     <strong>{dayEstimate.checked===dayEstimate.expected?'Route for all '+totalStops+' stops':dayEstimate.checked>0?'Only part of the day could be verified':'No route could be verified for the day'}</strong>
-    {dayEstimate.checked===dayEstimate.expected&&mode!=='transit'&&<p>About {Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min total travel, not counting stops.</p>}
+    {dayEstimate.checked===dayEstimate.expected&&<p>About {Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min total travel, not counting stops{dayEstimate.distanceMetres===null?null:` · ${(dayEstimate.distanceMetres/1000).toFixed(2)} km`}.</p>}
     {mode==='transit'&&<p>Each leg starts no earlier than your previous arrival or planned stop time. Add stop times to allow time for visits. Check current timetables before leaving.</p>}
     {mode==='transit'&&source&&<RouteSource source={source}/>}
     {dayEstimate.checked<dayEstimate.expected&&<p>{dayEstimate.checked} of {dayEstimate.expected} legs verified. A full-day travel time isn’t available.</p>}
-    {dayEstimate.drawn<dayEstimate.expected&&<p>Only confirmed paths are drawn. Gaps are not straight-line routes.</p>}
+    {dayEstimate.drawn<dayEstimate.expected&&<p>{dayEstimate.drawn?'Only confirmed paths are drawn.':'No complete route line was verified.'} Gaps are not filled with straight lines.</p>}
+    {dayEstimate.checked<dayEstimate.expected&&dayResults.some(row=>!row.ok)&&<ul className="ww-route-day-details" aria-label="Unverified connections">{candidates.flatMap(({from,to},i)=>{
+     const row=dayResults[i];return row&&!row.ok&&row.reason!=='connection_unverified'?[<li key={routeLegKey(from,to)}><strong>{from.title} → {to.title}:</strong> {routeFailureText(row.reason,mode)}</li>]:[];
+    })}</ul>}
    </div>}
-   {dayEstimate&&<details className="ww-route-options" open={dayEstimate.drawn<dayEstimate.expected?true:undefined}>
+   {dayEstimate&&<details className="ww-route-options">
     <summary>Directions and transfers</summary>
     <ol className="ww-route-day-details">
      {candidates.map(({from,to},i)=>{

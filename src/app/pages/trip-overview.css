@@ -5,15 +5,17 @@
 .ww-trip-section-nav a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
 .ww-trip-section-nav svg{flex:none}
 .ww-trip-overview :is(#trip-plans,#trip-favorites,#trip-spending){scroll-margin-top:110px;min-width:0}
-.ww-trip-overview :is(#trip-plans,#trip-spending,#trip-starter,.ww-trip-favorites-view)[hidden]{display:none}
-.ww-trip-overview #trip-spending{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px 14px;align-items:start}
+.ww-trip-overview :is(#trip-plans,#trip-spending,#trip-starter,.ww-trip-favorites-view,.ww-spending-record-view,.ww-spending-insights-view)[hidden]{display:none}
+.ww-trip-overview #trip-spending,.ww-trip-overview :is(.ww-spending-record-view,.ww-spending-insights-view){display:grid;gap:12px 14px;align-items:start}
+.ww-trip-overview .ww-spending-record-view{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.ww-trip-overview :is(#trip-spending,.ww-spending-record-view,.ww-spending-insights-view){min-width:0}
 .ww-trip-overview #trip-spending>*{min-width:0}
 .ww-trip-spending-heading,.ww-trip-spending-note{grid-column:1/-1;margin:0}
 .ww-trip-spending-heading{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:2px 0}
 .ww-trip-spending-heading h2{margin:0 0 2px;font-size:clamp(1.15rem,2.1vw,1.42rem);color:var(--ww-ink)}
 .ww-trip-spending-heading p{margin:0}
 .ww-trip-spending-heading .ww-link-button{font-size:.9rem;min-height:44px}
-@media(max-width:920px){.ww-trip-overview #trip-spending{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:920px){.ww-trip-overview .ww-spending-record-view{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:390px){.ww-trip-section-nav{gap:6px}.ww-trip-section-nav a{gap:5px;padding-inline:5px;font-size:.86rem}.ww-trip-section-nav svg{width:14px;height:14px}}
 
 .ww-trip-sync-anchor{scroll-margin-top:96px;margin-bottom:14px}
@@ -46,7 +48,8 @@
 .ww-favorite-country{display:grid;gap:7px;min-width:0;margin-top:4px}
 .ww-favorite-country-title{padding:6px 9px;border-radius:8px;background:#edf3ed;color:var(--ww-dark);overflow-wrap:anywhere}
 
-.ww-trip-overview .ww-calendar-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ww-trip-overview .ww-calendar-summary{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:620px){.ww-trip-overview .ww-calendar-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ww-trip-detail-page .ww-chips button[aria-pressed=false]{background:#fff;color:var(--ww-teal);border:1px solid var(--ww-line)}
 
 .ww-spending-currency{margin-bottom:12px}.ww-spending-limit-title{margin-top:20px}
@@ -213,9 +216,9 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 }
 .ww-spending-calendar .ww-ledger-records .ww-scroll-panel-hint {display:none}
 @media(min-width:921px) {
- .ww-trip-overview #trip-spending {grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
- .ww-trip-overview #trip-spending > .ww-daily-log {align-self:stretch;display:flex;flex-direction:column}
- .ww-trip-overview #trip-spending > .ww-daily-log .ww-spending-limit-panel {margin-block-start:auto}
+ .ww-trip-overview .ww-spending-record-view {grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+ .ww-trip-overview .ww-spending-record-view > .ww-daily-log {align-self:stretch;display:flex;flex-direction:column}
+ .ww-trip-overview .ww-spending-record-view > .ww-daily-log .ww-spending-limit-panel {margin-block-start:auto}
  .ww-trip-overview #trip-spending .ww-trip-calendar-column .ww-spending-calendar {margin-block-end:0}
  .ww-trip-overview #trip-spending .ww-spending-calendar :is(.ww-calendar-day,.ww-calendar-blank) {
   min-height:max(44px,3.5rem);padding:.28rem .35rem;
@@ -251,3 +254,10 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-sync-summary dt{font-size:var(--ww-note-size,.8125rem);color:var(--ww-muted)}
 .ww-sync-summary dd{margin:.2rem 0 0;font-size:var(--ww-control-size,.875rem);font-weight:650;line-height:1.35}
 .ww-sync-summary small{display:block;margin-top:.3rem;color:var(--ww-muted)}
+
+.ww-spending-view-nav{display:flex;flex-wrap:wrap;gap:8px}
+.ww-spending-view-nav a{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-align:center;padding:.5rem .9rem;border:1px solid var(--ww-line);border-radius:10px;color:var(--ww-dark);background:#fff;text-decoration:none;font-weight:650;font-size:.875rem}
+.ww-spending-view-nav a[aria-current="page"]{color:#fff;background:var(--ww-dark);border-color:var(--ww-dark)}
+.ww-spending-view-nav a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
+.ww-spending-record-view>*,.ww-spending-insights-view>*{min-width:0}
+@media(max-width:450px){.ww-spending-view-nav a{flex:1 1 8rem}}

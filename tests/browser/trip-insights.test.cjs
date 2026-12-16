@@ -40,13 +40,14 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
 
  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Daily Spending',exact:true}).click();
  const spending=page.getByRole('region',{name:'Spending insights',exact:true});
- await spending.getByRole('heading',{name:'Spent this month'}).waitFor();
- assert.equal(await spending.locator('details[open]').count(),0);
- assert.equal(await spending.getByRole('combobox',{name:'Insight currency'}).isVisible(),false);
- const position=await page.evaluate(()=>Array.from(document.querySelector('#trip-spending').children).map(el=>el.getAttribute('aria-label')||el.className));
- assert.ok(position.indexOf('Spending insights')>=0&&position.indexOf('Daily log')>=0&&position.indexOf('Daily log')<position.indexOf('Spending insights'));
- await spending.getByText('View spending breakdown',{exact:true}).click();
- await spending.locator('details[open]').waitFor();
+ const nav=page.getByRole('navigation',{name:'Daily Spending views'});
+ const insightsTab=nav.getByRole('link',{name:'Insights & Reports'});
+ assert.equal(await spending.isVisible(),false);
+ await insightsTab.focus();
+ await insightsTab.press('Enter');
+ await spending.getByRole('heading',{name:'Spending Breakdown',exact:true}).waitFor();
+ assert.equal(await insightsTab.getAttribute('aria-current'),'page');
+ assert.equal(await page.getByRole('region',{name:'Daily log',exact:true}).isVisible(),false);
  await spending.getByLabel('Insight currency',{exact:true}).selectOption('JPY');
  const comparison=spending.getByRole('region',{name:'Cross-trip budget comparison'});
  await comparison.getByText('Over budget',{exact:true}).waitFor();
@@ -80,7 +81,7 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  await form.getByLabel('Expense amount').fill('12.34');
  await form.evaluate(element=>{element.requestSubmit();element.requestSubmit();});
  await page.getByText('Expense added.',{exact:true}).waitFor();
- const totals=spending.getByRole('group',{name:'Recorded totals in original currencies'});
+ const totals=page.getByRole('group',{name:'Recorded totals in original currencies'});
  await totals.getByText('AUD',{exact:true}).waitFor();
  const readExpenses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses);
  const afterOffline=await readExpenses();

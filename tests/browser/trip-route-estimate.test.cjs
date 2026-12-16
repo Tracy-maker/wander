@@ -28,7 +28,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
     totalSeconds:2280,arriveAt:'2026-12-16T09:38:00+09:00',legs:[{mode:'RAIL',from:{name:'Start platform'},to:{name:'End platform'},route:{shortName:'Example Line'},geometrySource:'stop_sequence_only'}]
    }]}});
    return r.fulfill({json:sent.mode==='transit'?{status:'no_verified_route',routes:[]}:{status:'ok',routes:[{totalSeconds:900,arriveAt:'2026-12-16T09:15:00+09:00',
-    legs:[{mode:'WALK',from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'},start:{scheduledTime:'2026-12-16T09:00:00+09:00'},end:{scheduledTime:'2026-12-16T09:15:00+09:00'}}]}]}});
+    legs:[{mode:'WALK',distance:350,from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'},start:{scheduledTime:'2026-12-16T09:00:00+09:00'},end:{scheduledTime:'2026-12-16T09:15:00+09:00'}}]}]}});
   });
   // New context; use known pins near the reported west Tokyo corridor, not user data.
   await page.addInitScript(()=>{
@@ -191,22 +191,28 @@ test('international stops expose per-mode external directions without inventing 
   await page.route('**/api/route-estimate',r=>{if(r.request().method()==='GET')return r.fulfill({json:{version:1,regions:[]}});requests++;return r.abort();});
   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
   await page.addInitScript(({city,lat,lng})=>{
-   const items=[0,1,2].map(i=>({id:'p'+i,title:'Test place '+i,time:'Morning',estimate:null,place:{id:'p'+i,name:'Test place '+i,latitude:lat+.002*i,longitude:lng+.002*i}}));
+   const items=[0,1,2,3].map(i=>({id:'p'+i,title:'Test place '+i,time:'Morning',estimate:null,place:{id:'p'+i,name:'Test place '+i,latitude:lat+.002*i,longitude:lng+.002*i}}));
    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'travel-link',destination:city,currency:'AUD',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
   },{city,lat,lng});
   await page.goto(base+'/trip/pip/travel-link');
   await page.getByRole('button',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Show a route'}).click();
-  await page.getByText('WanderWhiz can’t verify the full route here.',{exact:false}).waitFor();
-  await page.getByText('Real route services aren’t connected to this build.',{exact:true}).waitFor();
-  await page.getByText('Open in a maps app',{exact:true}).click();
+  await page.getByText('Real route services aren’t connected to this build.',{exact:false}).waitFor();
+  await page.getByText('Directions for individual legs',{exact:true}).click();
   const google=page.getByRole('link',{name:'Open directions in Google Maps'});
   assert.equal(new URL(await google.getAttribute('href')).searchParams.get('travelmode'),'transit');
+  assert.equal(await page.getByRole('link',{name:'Open whole route in Google Maps'}).count(),0);
   if(official)await page.getByRole('link',{name:official,exact:true}).waitFor();
   await page.getByRole('button',{name:'Next leg',exact:true}).click();
-  await page.getByText('Leg 2 of 2',{exact:true}).waitFor();
+  await page.getByText('Leg 2 of 3',{exact:true}).waitFor();
   for(const [label,mode] of [['Walk','walking'],['Drive','driving']]){
     await page.getByRole('button',{name:label,exact:true}).click();
+    const whole=new URL(await page.getByRole('link',{name:'Open whole route in Google Maps'}).getAttribute('href'));
+    const pins=k=>whole.searchParams.get(k).split('|').map(p=>p.split(',').map(Number));
+    const near=(point,i)=>Math.abs(point[0]-(lat+i*.002))<.00001&&Math.abs(point[1]-(lng+i*.002))<.00001;
+    assert.equal(whole.searchParams.get('travelmode'),mode);
+    assert.ok(near(pins('origin')[0],0)&&near(pins('destination')[0],3));
+    assert.ok(pins('waypoints').length===2&&pins('waypoints').every((point,i)=>near(point,i+1)));
     const url=new URL(await google.getAttribute('href'));
     assert.equal(url.searchParams.get('travelmode'),mode);
     assert.ok(Math.abs(Number(url.searchParams.get('origin').split(',')[0])-(lat+.002))<.00001);
@@ -281,7 +287,7 @@ test('Perth gains whole-day routes from configured coverage, without a client-si
   await page.route('**/api/route-estimate',r=>{
    if(r.request().method()==='GET')return r.fulfill({json:{version:1,regions:[{id:'perth',bounds:[-32.43,-31.60,115.61,116.10],modes:['walk','car','transit']}]}});
    const {mode,origin,destination}=r.request().postDataJSON();requests.push({mode,origin,destination});
-   return r.fulfill({json:{status:'ok',coverage:'network',routes:[{totalSeconds:300,arriveAt:'2026-12-16T09:05:00+08:00',legs:[{mode:'WALK',from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}]}]}});
+   return r.fulfill({json:{status:'ok',coverage:'network',routes:[{totalSeconds:300,arriveAt:'2026-12-16T09:05:00+08:00',legs:[{mode:'WALK',distance:350,from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}]}]}});
   });
   await page.addInitScript(()=>{
    const items=[0,1,2,3,4].map(i=>({id:'p'+i,title:'Perth stop '+(i+1),time:'Morning',place:{id:'p'+i,name:'Perth stop '+(i+1),latitude:-31.95-.001*i,longitude:115.86+.001*i}}));
@@ -293,6 +299,7 @@ test('Perth gains whole-day routes from configured coverage, without a client-si
   await page.getByRole('button',{name:'Walk',exact:true}).click();
   await page.getByRole('button',{name:'Check whole day',exact:true}).click();
   await page.getByText('Route for all 5 stops',{exact:true}).waitFor();
+  await page.getByText('About 20 min total travel, not counting stops · 1.40 km.',{exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('path.ww-route-line-walk').length===4);
   assert.equal(requests.length,4);
   assert.ok(requests.every(x=>x.mode==='walk'));
@@ -334,7 +341,7 @@ test('an in-flight route cannot finish drawing after its stops leave provider co
   localStorage.setItem(key,JSON.stringify(trips));
   window.dispatchEvent(new StorageEvent('storage',{key}));
  },baseKey);
- await page.getByText(/Driving estimates aren’t available/).waitFor();
+ await page.getByText(/Driving coverage doesn’t include/).waitFor();
  const planner=page.getByRole('region',{name:'Travel estimate'});
  assert.equal(await planner.getByText(/Checking route…/).count(),0,'old query must not leave a loading status');
  release();
@@ -368,10 +375,13 @@ test('whole-day transit chains the actual arrival and skips impossible downstrea
   await page.getByRole('button',{name:'Check whole day',exact:true}).click();
   if(missingArrival){
    await page.getByText('Only part of the day could be verified',{exact:true}).waitFor();
+   assert.equal(await page.getByText(/total travel, not counting stops/).count(),0);
+   await page.getByText('Directions and transfers',{exact:true}).click();
    await page.getByText(/previous leg did not confirm a usable same-day connection/).waitFor();
    assert.deepEqual(requests.map(r=>r.time),['09:00']);
   }else{
    await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
+   await page.getByText('Directions and transfers',{exact:true}).click();
    await page.getByText(/Search from 10:00/).waitFor();
    assert.deepEqual(requests.map(r=>r.time),['09:00','10:00']);
    assert.deepEqual(requests[0].destination,requests[1].origin);

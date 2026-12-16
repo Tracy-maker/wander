@@ -46,6 +46,7 @@ test('Pip saves three rain-day meal times even with no venues and does not add m
   return route.continue();
  });
  await page.goto(base+'/trip/pip/tokyo-rain');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await page.getByRole('button',{name:'Draft with Pip',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByRole('button',{name:'Make a draft',exact:true}).click();
