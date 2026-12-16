@@ -297,22 +297,18 @@
 /* Explore keeps the active results and map together rather than a scrolling map rail. */
 .ww-nearby-heading{display:grid;gap:2px;margin-bottom:8px}
 .ww-nearby-count{margin:0;color:var(--ww-muted);font-size:13px}
-.ww-explore-paged .ww-explore-map{position:static}
-.ww-explore-paged .ww-place-list{display:flex;flex-direction:column;padding:12px}
-.ww-explore-paged .ww-place-list article.ww-discovery-card{gap:5px;padding:9px;margin:0 0 6px}
-.ww-explore-paged .ww-place-list article.ww-discovery-card:last-child{margin-bottom:0}
-.ww-explore-paged .ww-nearby-pagination{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px;margin-top:auto;padding-top:6px;border-top:1px solid var(--ww-line);font-size:13px;text-align:center}
-.ww-nearby-pagination button{min-height:44px;padding:4px 8px;border:1px solid var(--ww-line);border-radius:8px;background:#f8faf7;color:var(--ww-teal)}
-.ww-nearby-pagination button[aria-disabled=true]{opacity:.5;cursor:not-allowed}
-.ww-nearby-pagination button:not([aria-disabled=true]):hover{background:#e9f2ec}
-.ww-explore-paged .ww-nearby-summary{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;min-width:0}
-.ww-explore-paged .ww-nearby-text{display:grid;min-width:0;gap:2px}
-.ww-explore-paged .ww-nearby-kind{color:var(--ww-muted);font-size:12px;text-transform:capitalize}
-.ww-explore-paged .ww-nearby-text .ww-food-address{margin:0}
-.ww-explore-paged .ww-place-list article .ww-card-action-row{margin-top:0;gap:4px}
-.ww-explore-paged .ww-nearby-hours{text-transform:none}
+.ww-explore-aligned .ww-explore-map{position:static}
+.ww-explore-aligned .ww-place-list{display:flex;flex-direction:column;padding:12px}
+.ww-explore-aligned .ww-place-list article.ww-discovery-card{gap:5px;padding:9px;margin:0 auto 6px}
+.ww-explore-aligned .ww-place-list article.ww-discovery-card:last-child{margin-bottom:0}
+.ww-explore-aligned .ww-nearby-summary{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;min-width:0}
+.ww-explore-aligned .ww-nearby-text{display:grid;min-width:0;gap:2px}
+.ww-explore-aligned .ww-nearby-kind{color:var(--ww-muted);font-size:12px;text-transform:capitalize}
+.ww-explore-aligned .ww-nearby-text .ww-food-address{margin:0}
+.ww-explore-aligned .ww-place-list article .ww-card-action-row{margin-top:0;gap:4px}
+.ww-explore-aligned .ww-nearby-hours{text-transform:none}
 
-.ww-explore-paged .ww-nearby-meta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px;margin:0;color:var(--ww-muted);font-size:12px;line-height:1.35}
+.ww-explore-aligned .ww-nearby-meta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px;margin:0;color:var(--ww-muted);font-size:12px;line-height:1.35}
 .ww-nearby-distance{white-space:nowrap;font-variant-numeric:tabular-nums}
 .ww-nearby-kind + .ww-nearby-distance::before{content:"·";margin-right:8px;color:var(--ww-muted)}
 .ww-results-jump{display:none}

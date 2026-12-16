@@ -3,6 +3,7 @@ import {accommodationFacilityStatus, type AccommodationFacility} from '../../uti
 import AccommodationFacilityFilter from '../components/AccommodationFacilityFilter';
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import ServiceNotice from '../components/ServiceNotice';
+import ScrollablePanel from '../components/ScrollablePanel';
 import LocationRecovery from '../components/LocationRecovery';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
@@ -11,7 +12,7 @@ import type {ExploreGroup} from '../../utils/exploreCategories.mjs';
 import {useLocation,useNavigate,useSearchParams} from 'react-router-dom';
 import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {FiInfo,FiMapPin,FiSearch,FiNavigation,FiSliders,FiSun,FiCompass,FiCoffee,FiHome,FiBriefcase,FiTruck} from 'react-icons/fi';
 import {SavePlace} from '../components/TripContext';
 import AddDiscoveryTripStop from '../components/AddDiscoveryTripStop';
@@ -32,9 +33,11 @@ import type {FailedPhotos, MappedPlace, MapPoint, RankedPlace} from '../../utils
 import type {SearchLocation} from '../../utils/mapProviders.mjs';
 type SearchMode = 'restaurants' | 'attractions';
 const button='ww-map-btn disabled:opacity-50';
-const RESULTS_PER_PAGE=4;
 const field='ww-map-input';
 const groupIcons={sights:FiCompass,food:FiCoffee,stays:FiHome,transport:FiTruck,essentials:FiBriefcase};
+function ExploreResultCards({enabled,revision,children}: {enabled:boolean;revision:number;children:React.ReactNode}){
+ return enabled?<ScrollablePanel label="Place result cards" className="ww-explore-results-panel" resetKey={revision} reserveHint>{children}</ScrollablePanel>:<>{children}</>;
+}
 function directionsUrl(p: MappedPlace){const point=coordinate(p.latitude,p.longitude);return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(point?point.lat+','+point.lng:[p.name,p.address].filter(Boolean).join(' '));}
 function FoodDirections({place}: {place: MappedPlace}){return <a className="ww-food-directions" href={directionsUrl(place)} target="_blank" rel="noreferrer" aria-label={'Get directions to '+place.name}><FiMapPin aria-hidden="true"/><span>Directions</span></a>;}
 
@@ -115,14 +118,14 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const [places,setPlaces]=useState<MappedPlace[]>([]),[staleResults,setStaleResults]=useState(false);
   const [failedPhotos,setFailedPhotos]=useState<FailedPhotos>({});
   const reportPhotoError=useCallback((id: string,url: string)=>setFailedPhotos(old=>(old[id]||[]).includes(url)?old:{...old,[id]:[...(old[id]||[]),url]}),[]);
-  const [pageIndex,setPageIndex]=useState(0);
+  const [listRevision,setListRevision]=useState(0);
   const [selected,setSelected]=useState<string | null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [hasSearched,setHasSearched]=useState(false);
   const [searchedArea,setSearchedArea]=useState<MapPoint | null>(null);
   const placesRequest=useRef<AbortController | null>(null), cityRequest=useRef<AbortController | null>(null), locationNameRequest=useRef<AbortController | null>(null), geoRequest=useRef(0), cards=useRef<Record<string,HTMLElement | null>>({});
-  const mounted=useRef(false),cityInput=useRef<HTMLInputElement>(null),resultCards=useRef<HTMLDivElement>(null);
+  const mounted=useRef(false),cityInput=useRef<HTMLInputElement>(null);
   const initialised=useRef(false);
   const preference=weatherAware?weatherPreference(weather):'neutral';
   const available=useMemo(()=>essentials?places:dedupeNearbyPlaces(places),[essentials,places]);
@@ -138,26 +141,19 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     : prioritizePlacePhotos(ranked,{sort:effectiveSort,failed:failedPhotos}),
     [explore,category,accommodationType,accommodationFacility,staleResults,ranked,effectiveSort,failedPhotos]);
   useEffect(()=>{if(!attractions||essentials||!searchedArea)return;const c=new AbortController();setWeather(null);const timer=setTimeout(()=>c.abort(),10000);fetchWeather(searchedArea,c.signal).then(w=>{if(!c.signal.aborted)setWeather(w);}).catch(()=>{}).finally(()=>clearTimeout(timer));return()=>{clearTimeout(timer);c.abort();};},[attractions,essentials,searchedArea]);
-  const pageCount=Math.max(1,Math.ceil(visible.length/RESULTS_PER_PAGE));
-  const page=explore?Math.min(pageIndex,pageCount-1):0;
-  const pageOffset=page*RESULTS_PER_PAGE;
-  const displayed=explore?visible.slice(pageOffset,pageOffset+RESULTS_PER_PAGE):visible;
-  const historical=displayed.some(p=>p.historical);
-  useLayoutEffect(()=>{
-    if(explore)resultCards.current?.scrollTo({top:0,behavior:'instant'});
-  },[explore,page]);
-  function changePage(next: number){setPageIndex(next);setSelected(null);}
+  const historical=visible.some(p=>p.historical);
+  function resetList(){setListRevision(revision=>revision+1);setSelected(null);}
   const load=useCallback(async (point: MapPoint,searchType: SearchMode,food='',range=10,city='',filter='')=>{
     placesRequest.current?.abort();
     const controller=new AbortController(); placesRequest.current=controller;
-    setBusy(true); setError(''); setPlaces([]);setStaleResults(false);setFailedPhotos({}); setSelected(null); setPageIndex(0); setHasSearched(true); setSearchedArea(point);
+    setBusy(true); setError(''); setPlaces([]);setStaleResults(false);setFailedPhotos({}); setSelected(null); setListRevision(revision=>revision+1); setHasSearched(true); setSearchedArea(point);
     const timer=setTimeout(()=>controller.abort('timeout'),35000);
     try { let result: MappedPlace[] | undefined,stale=false;try{const feed=await fetchGlobalPlaceFeed(searchType,point,food,controller.signal,range,city,filter);result=feed.places;stale=feed.stale;}catch(e){if(controller.signal.aborted||filter)throw e;}if(!filter&&(!result||(searchType!=='restaurants'&&!result.length))){result=await searchPlaces(searchType,point,controller.signal);stale=false;}if(placesRequest.current===controller&&!controller.signal.aborted){setPlaces(result ?? []);setStaleResults(stale);} }
     catch(err){if(placesRequest.current===controller && (!controller.signal.aborted || controller.signal.reason==='timeout')) setError('Search unavailable. Try again.');}
     finally {clearTimeout(timer);if(placesRequest.current===controller) setBusy(false);}
   },[]);
   const clearResults=useCallback(()=>{
-    placesRequest.current?.abort(); placesRequest.current=null; setBusy(false);setPlaces([]);setStaleResults(false);setSelected(null);setPageIndex(0);setHasSearched(false);setSearchedArea(null);setError('');setRating('');
+    placesRequest.current?.abort(); placesRequest.current=null; setBusy(false);setPlaces([]);setStaleResults(false);setSelected(null);setListRevision(revision=>revision+1);setHasSearched(false);setSearchedArea(null);setError('');setRating('');
   },[]);
   const locate=useCallback(()=>{
     const request=++geoRequest.current;
@@ -227,7 +223,18 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     catch(e){if(cityRequest.current===c && (!c.signal.aborted || c.signal.reason==='timeout'))setCityError(c.signal.reason==='timeout'?'City search is taking longer than usual. Try again.':'We couldn’t find that city right now. Please try again.');}
     finally{clearTimeout(timer);if(cityRequest.current===c)setSearching(false);}
   }
-  function selectMarker(id: string){setSelected(id);if(!explore||window.matchMedia('(min-width:1024px)').matches)cards.current[id]?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:explore?'nearest':'center'});}
+  function selectMarker(id: string){
+    setSelected(id);
+    const card=cards.current[id];
+    if(!card)return;
+    if(!explore){card.scrollIntoView({block:'center'});return;}
+    const list=card.closest<HTMLElement>('.ww-scroll-panel-viewport');
+    if(!list||!window.matchMedia('(min-width:1024px)').matches)return;
+    const item=card.getBoundingClientRect(),view=list.getBoundingClientRect();
+    if(item.top<view.top||item.bottom>view.bottom){
+      list.scrollBy({top:item.top-view.top-4,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }
+  }
   function showDetails(place: RankedPlace){setDetailPlace(place);}
   useEffect(()=>{if(detailPlace&&!available.some(p=>p.id===detailPlace.id)&&detailDialog.current!?.open)detailDialog.current!.close();},[detailPlace,available]);
   useEffect(()=>{if(detailPlace&&detailDialog.current!&&!detailDialog.current!.open)detailDialog.current!.showModal();},[detailPlace]);
@@ -293,19 +300,19 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       </div>}
       <div className={explore?"ww-explore-refinements":undefined}>
       {explore&&<div className="ww-explore-primary-filters ww-discovery-filters" role="group" aria-label="Category filters">
-        {exploreFood?<label>Cuisine{cuisineInput}</label>:group==='stays'?<label>Accommodation type<select className={field} value={accommodationType} onChange={e=>{setAccommodationType(e.target.value);changePage(0);}}><option value="">All accommodation</option>{accommodationTypes.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>:<label>Place type<select aria-label="Place type" className={field} value={category} onChange={e=>chooseCategory(e.target.value)}>{EXPLORE_CATEGORIES[placeGroup].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>}
+        {exploreFood?<label>Cuisine{cuisineInput}</label>:group==='stays'?<label>Accommodation type<select className={field} value={accommodationType} onChange={e=>{setAccommodationType(e.target.value);resetList();}}><option value="">All accommodation</option>{accommodationTypes.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>:<label>Place type<select aria-label="Place type" className={field} value={category} onChange={e=>chooseCategory(e.target.value)}>{EXPLORE_CATEGORIES[placeGroup].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>}
         {attractions&&<label>Distance<select aria-label="Distance radius" className={field} value={radius} onChange={e=>{setRadius(Number(e.target.value));setRating('');setSelected(null);}}>{(essentials?[1,3,5,10]:[10,20,30,40,50]).map(km=><option key={km} value={km}>Within {km} km</option>)}</select></label>}
-        {group==='stays'&&<AccommodationFacilityFilter value={accommodationFacility} onChange={value=>{setAccommodationFacility(value);changePage(0);}} fieldClassName={field}/>}
+        {group==='stays'&&<AccommodationFacilityFilter value={accommodationFacility} onChange={value=>{setAccommodationFacility(value);resetList();}} fieldClassName={field}/>}
         {(!essentials||ratings.hasRatings)&&<button type="button" className="ww-explore-filter-toggle" aria-expanded={filtersOpen} aria-controls="explore-filters" onClick={()=>setFiltersOpen(open=>!open)}><FiSliders aria-hidden="true"/> Filters</button>}
       </div>}
       <div id={explore?'explore-filters':undefined} hidden={explore&&(!filtersOpen||(essentials&&!ratings.hasRatings))}>
         <div className="ww-discovery-filter-row">
           <div className="ww-discovery-filters">
             {!explore&&<><span className="ww-discovery-filter-icon" aria-hidden="true"><FiSliders/></span><label>Cuisine{cuisineInput}</label></>}
-            <label>Sort by<select aria-label="Sort by" className={field} value={effectiveSort} onChange={e=>{setSort(e.target.value);changePage(0);}}>{!essentials&&<option value="recommended">Recommended</option>}{ratings.hasRatings&&<option value="rating">Highest rated</option>}<option value="distance">Nearest first</option></select></label>
-            {ratings.hasRatings&&<label>Rating<select aria-label="Rating" className={field} value={effectiveRating} onChange={e=>{setRating(e.target.value);changePage(0);}}><option value="">All ratings</option>{ratings.thresholds.map(n=><option key={n} value={String(n)}>{n.toFixed(1)} and above</option>)}</select></label>}
+            <label>Sort by<select aria-label="Sort by" className={field} value={effectiveSort} onChange={e=>{setSort(e.target.value);resetList();}}>{!essentials&&<option value="recommended">Recommended</option>}{ratings.hasRatings&&<option value="rating">Highest rated</option>}<option value="distance">Nearest first</option></select></label>
+            {ratings.hasRatings&&<label>Rating<select aria-label="Rating" className={field} value={effectiveRating} onChange={e=>{setRating(e.target.value);resetList();}}><option value="">All ratings</option>{ratings.thresholds.map(n=><option key={n} value={String(n)}>{n.toFixed(1)} and above</option>)}</select></label>}
           </div>
-          {attractions&&!essentials&&<div className="ww-weather-discovery ww-discovery-weather"><FiSun aria-hidden="true"/><div><label><input type="checkbox" checked={weatherAware} onChange={e=>{setWeatherAware(e.target.checked);changePage(0);}}/> Match today's weather</label><p>{weather?describeWeather(weather.current.code).label+' · '+Math.round(weather.current.temperature)+'°C. '+(preference==='indoor'?'Indoor places get priority.':preference==='outdoor'?'Outdoor places get priority.':'Explore at your own pace.'):'Weather is not available yet. You can still explore.'}</p></div></div>}
+          {attractions&&!essentials&&<div className="ww-weather-discovery ww-discovery-weather"><FiSun aria-hidden="true"/><div><label><input type="checkbox" checked={weatherAware} onChange={e=>{setWeatherAware(e.target.checked);resetList();}}/> Match today's weather</label><p>{weather?describeWeather(weather.current.code).label+' · '+Math.round(weather.current.temperature)+'°C. '+(preference==='indoor'?'Indoor places get priority.':preference==='outdoor'?'Outdoor places get priority.':'Explore at your own pace.'):'Weather is not available yet. You can still explore.'}</p></div></div>}
         </div>
       </div>
       </div>
@@ -320,23 +327,18 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
         <>Within {radius} km of the last search point. Move the map to search another area.</>}</p>
     </div>}
     {explore&&searchOrigin&&<div className="ww-results-jump max-w-7xl mx-auto"><a href="#explore-results" onClick={event=>{event.preventDefault();const result=document.getElementById('explore-results');result?.focus({preventScroll:true});result?.scrollIntoView({block:'start'});}}>Jump to place results</a></div>}
-    {!searchOrigin?<div className="max-w-7xl mx-auto">{searching?<p className="ww-small" role="status">Searching for a city…</p>:<LocationRecovery compact blocked={locationStatus.startsWith('Location permission denied')} locating={locating} purpose="Use your location to see places nearby, or search any city." onLocate={locate} onManual={()=>cityInput.current?.focus()}/>}</div>:<div className={`ww-explore-layout max-w-7xl mx-auto${explore?" ww-explore-paged":""}`}><div className="ww-explore-map"><Map target={target??searchOrigin} onMove={onMove} userLocation={userLocation} places={displayed} selectedId={selected} onSelect={selectMarker} onSearchArea={moved?searchMapArea:undefined} searchingArea={busy}/></div><section id="explore-results" tabIndex={-1} aria-label="Nearby places" className="bg-white ww-place-list p-4"><div className="ww-nearby-heading">
+    {!searchOrigin?<div className="max-w-7xl mx-auto">{searching?<p className="ww-small" role="status">Searching for a city…</p>:<LocationRecovery compact blocked={locationStatus.startsWith('Location permission denied')} locating={locating} purpose="Use your location to see places nearby, or search any city." onLocate={locate} onManual={()=>cityInput.current?.focus()}/>}</div>:<div className={`ww-explore-layout max-w-7xl mx-auto${explore?" ww-explore-aligned":""}`}><div className="ww-explore-map"><Map target={target??searchOrigin} onMove={onMove} userLocation={userLocation} places={visible} selectedId={selected} onSelect={selectMarker} onSearchArea={moved?searchMapArea:undefined} searchingArea={busy}/></div><section id="explore-results" tabIndex={-1} aria-label="Nearby places" className="bg-white ww-place-list p-4"><div className="ww-nearby-heading">
       <h2 className="text-xl font-semibold">{category?EXPLORE_LABELS[category]:attractions?'Things to do nearby':'Nearby places'}</h2>
       {!busy&&!error&&visible.length>0&&<p className="ww-nearby-count">{visible.length} {visible.length===1?'matching place':'matching places'}</p>}
     </div>
-    <div ref={resultCards} className="ww-explore-result-scroll" tabIndex={explore&&!busy&&!error&&displayed.length>0?0:undefined} role={explore?'region':undefined} aria-label={explore?'Place result cards':undefined}>
-    {staleResults&&!busy&&!error&&<ServiceNotice kind="partial" title="Live listings are unavailable." message="Showing previously checked places; confirm details before you go."/>}{!busy&&!error&&displayed.length>0&&<p className="ww-small">Distances are straight-line. Use Directions for travel routes.</p>}{busy&&<ServiceNotice kind="loading" title="Loading places…"/>}{error&&<ServiceNotice kind="unavailable" title="Nearby places are temporarily unavailable." message="Your search area and filters are still selected. Try again or check another map." externalLink={externalFood} retryLabel="Retry search" onRetry={()=>load(searchedArea||searchOrigin,type,cuisine,radius,providerCity,category)}/>}{!busy&&!error&&hasSearched&&!visible.length&&<ServiceNotice kind="empty" compact title={type==='restaurants'?'No matching food listings found nearby.':category==='lodging'&&(accommodationType||accommodationFacility)?'No matching accommodation in these results.':category?'None found in this area.':'No places found.'} message={type==='restaurants'?'Try a different cuisine or search another area on the map.':category==='lodging'&&(accommodationType||accommodationFacility)?'Clear a filter or widen the distance. Unmapped or unverified facilities do not count as matches.':'Try a wider distance or choose another location.'} externalLink={externalFood}/>}{historical&&<p className="text-sm bg-amber-50 rounded-lg p-3 mb-3">2024 listings · Check opening status. <a className="underline" href="https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/" target="_blank" rel="noreferrer">Details</a></p>}{displayed.map((p,index)=><article key={p.id} ref={el=>{cards.current[p.id]=el;}} className={'ww-discovery-card border mb-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><div className="ww-nearby-summary"><div className="ww-nearby-text"><h3 aria-label={p.name} className="text-left font-bold text-lg text-black"><span className="ww-rank" aria-hidden="true">{pageOffset+index+1}</span><span className="sr-only"> </span>{p.name}</h3>{<p className="ww-food-address"><FiMapPin aria-hidden="true"/><span>{p.address||"Street address unavailable · use directions"}</span></p>}{explore?<p className="ww-nearby-meta">
+    <ExploreResultCards enabled={explore} revision={listRevision}>
+    {staleResults&&!busy&&!error&&<ServiceNotice kind="partial" title="Live listings are unavailable." message="Showing previously checked places; confirm details before you go."/>}{!busy&&!error&&visible.length>0&&<p className="ww-small">Distances are straight-line. Use Directions for travel routes.</p>}{busy&&<ServiceNotice kind="loading" title="Loading places…"/>}{error&&<ServiceNotice kind="unavailable" title="Nearby places are temporarily unavailable." message="Your search area and filters are still selected. Try again or check another map." externalLink={externalFood} retryLabel="Retry search" onRetry={()=>load(searchedArea||searchOrigin,type,cuisine,radius,providerCity,category)}/>}{!busy&&!error&&hasSearched&&!visible.length&&<ServiceNotice kind="empty" compact title={type==='restaurants'?'No matching food listings found nearby.':category==='lodging'&&(accommodationType||accommodationFacility)?'No matching accommodation in these results.':category?'None found in this area.':'No places found.'} message={type==='restaurants'?'Try a different cuisine or search another area on the map.':category==='lodging'&&(accommodationType||accommodationFacility)?'Clear a filter or widen the distance. Unmapped or unverified facilities do not count as matches.':'Try a wider distance or choose another location.'} externalLink={externalFood}/>}{historical&&<p className="text-sm bg-amber-50 rounded-lg p-3 mb-3">2024 listings · Check opening status. <a className="underline" href="https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/" target="_blank" rel="noreferrer">Details</a></p>}{visible.map((p,index)=><article key={p.id} ref={el=>{cards.current[p.id]=el;}} className={'ww-discovery-card border mb-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><div className="ww-nearby-summary"><div className="ww-nearby-text"><h3 aria-label={p.name} className="text-left font-bold text-lg text-black"><span className="ww-rank" aria-hidden="true">{index+1}</span><span className="sr-only"> </span>{p.name}</h3>{<p className="ww-food-address"><FiMapPin aria-hidden="true"/><span>{p.address||"Street address unavailable · use directions"}</span></p>}{explore?<p className="ww-nearby-meta">
       {category==='lodging'?<span className="ww-nearby-kind">{accommodationTypeLabel(p.kind)}</span>:p.kind&&<span className="ww-nearby-kind">{p.kind.replaceAll('_',' ')}</span>}
       {Number.isFinite(p.distance)&&<span className="ww-nearby-distance">{p.distance.toFixed(1)} km</span>}
       {p.rating!==null&&<span>★ {p.rating} / 5{p.num_reviews?` · ${p.num_reviews} reviews`:''}</span>}
     </p>:<p className="text-sm">{p.rating!==null?`★ ${p.rating} / 5 · `:''}{p.rating!==null&&p.num_reviews?`${p.num_reviews} reviews · `:''}{Number.isFinite(p.distance)?p.distance.toFixed(1)+' km':''}</p>}
     {essentials&&!p.hours&&<span className="ww-nearby-kind ww-nearby-hours">Opening hours not confirmed.</span>}</div>{!explore&&<PlacePhoto place={p} failedUrls={failedPhotos[p.id]} onPhotoError={reportPhotoError}/>}</div>{Array.isArray(p.cuisine)&&p.cuisine.length>0&&<p className="text-sm">{p.cuisine.map(c=>typeof c==='string'?c:c.name).filter(Boolean).join(', ')}</p>}{!explore&&!attractions&&typeof p.description==='string'&&p.description.trim()&&<p className="ww-food-description">{p.description.slice(0,240)}{p.description.length>240?'…':''}</p>}{!explore&&attractions&&(safeLink(p.web_url)!||(safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon'))||safeLink(p.guideUrl)!)&&<div className="ww-place-route-links">{safeLink(p.web_url)!&&<a href={safeLink(p.web_url)!} target="_blank" rel="noreferrer">Tripadvisor</a>}{safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon')&&<a href={safeLink(p.officialWebsite||p.website)!} target="_blank" rel="noreferrer">Website</a>}{attractions&&safeLink(p.guideUrl)!&&<a href={safeLink(p.guideUrl)!} target="_blank" rel="noreferrer">Visitor guide</a>}</div>}<div className="ww-food-actions ww-card-action-row"><button type="button" className="ww-place-details-link" aria-label={"Explore "+p.name} onClick={()=>showDetails(p)}><FiInfo aria-hidden="true"/><span>Details</span></button><FoodDirections place={p}/><SavePlace item={placeItem(p,attractions?'attraction':'food',favoriteCityFromSearch(activeLocationLabel,cityAnchor,p))}/></div></article>)}
-    </div>
-    {explore&&pageCount>1&&<nav className="ww-nearby-pagination" aria-label="Place results pages">
-      <button type="button" aria-disabled={page===0} onClick={()=>{if(page>0)changePage(page-1);}}>Previous</button>
-      <span role="status">Page {page+1} of {pageCount}</span>
-      <button type="button" aria-disabled={page+1>=pageCount} onClick={()=>{if(page+1<pageCount)changePage(page+1);}}>Next</button>
-    </nav>}
+    </ExploreResultCards>
     </section></div>}<details className="ww-explore-map-credits max-w-7xl mx-auto"><summary>Map credits & visiting tips</summary><p>© <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Some listings use Photon, Tripadvisor or city open data. Distances are straight-line estimates. Check reviews and opening hours before visiting.</p></details>
     <dialog ref={detailDialog} className="ww-place-detail" aria-labelledby="ww-place-title" onClose={()=>setDetailPlace(null)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close();}}>
       {detailPlace&&<div className="ww-place-detail-inner"><div className="ww-detail-heading"><div><span className="ww-kicker">{group==='transport'&&attractions?'TRANSPORT':group==='stays'?'STAYS':essentials?'TRAVEL ESSENTIALS':attractions?'A LITTLE ADVENTURE':'YOUR NEXT BITE'}</span><h2 id="ww-place-title">{detailPlace.name}</h2></div><button type="button" className="ww-detail-close" aria-label="Close place details" autoFocus onClick={()=>detailDialog.current!.close()}>×</button></div>

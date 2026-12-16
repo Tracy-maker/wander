@@ -4,8 +4,8 @@ import './scrollable-panel.css';
 
 interface ScrollablePanelProps {
  label:string;
- initialItems:number;
- resetKey?: string;
+ initialItems?:number;
+ resetKey?: string|number;
  className?:string;
  reserveHint?:boolean;
  children:ReactNode;
@@ -28,7 +28,7 @@ export default function ScrollablePanel({label,initialItems,resetKey,className,r
    window.cancelAnimationFrame(frame);
    frame=window.requestAnimationFrame(()=>{
     const items=node.querySelectorAll('[data-scroll-item]');
-    if(media.matches&&items.length>initialItems&&items[initialItems-1]){
+    if(media.matches&&initialItems!==undefined&&initialItems>0&&items.length>initialItems&&items[initialItems-1]){
      const edge=items[initialItems-1].getBoundingClientRect().bottom-node.getBoundingClientRect().top;
      view.style.setProperty('--ww-scroll-item-edge',Math.ceil(edge)+'px');
     }else view.style.removeProperty('--ww-scroll-item-edge');

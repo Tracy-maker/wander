@@ -54,7 +54,7 @@
 .ww-explore-options button[aria-pressed=true] {background:var(--ww-teal);border-color:var(--ww-teal);color:#fff}
 .ww-explore-filter-toggle {background:#f3f6f1;border-color:var(--ww-line);padding-inline:.75rem}
 .ww-explore-filter-toggle[aria-expanded=true] {box-shadow:inset 0 0 0 1px var(--ww-teal)}
-.ww-explore-directory :is(.ww-explore-options button,.ww-explore-filter-toggle,.ww-place-list,.ww-explore-result-scroll):focus-visible {
+.ww-explore-directory :is(.ww-explore-options button,.ww-explore-filter-toggle,.ww-place-list):focus-visible {
  outline:2px solid var(--ww-teal);outline-offset:2px;
 }
 .ww-explore-primary-filters > label {flex:0 1 13rem}
@@ -68,17 +68,24 @@
  .ww-explore-primary-filters {display:flex}
  .ww-explore-primary-filters > label {flex:1 1 7.5rem}
 }
-.ww-place-list:not(.ww-explore-paged .ww-place-list) > .ww-explore-result-scroll {display:contents}
-.ww-explore-paged .ww-nearby-pagination {font-size:.8125rem}
+.ww-explore-aligned .ww-place-list {text-align:left}
+.ww-explore-results-panel .ww-scroll-panel-content {padding:4px clamp(4px,1.2vw,14px)}
+.ww-explore-results-panel .ww-discovery-card {width:min(100%,34rem);margin-inline:auto}
+.ww-explore-results-panel .ww-scroll-panel-hint {padding-inline:4px}
+@media(851px <= width < 1024px) {
+ .ww-explore-results-panel .ww-scroll-panel-viewport {overflow:visible}
+ .ww-explore-results-panel .ww-scroll-panel-hint {display:none}
+}
 @media(min-width:1024px) {
- .ww-explore-paged {
+ .ww-explore-aligned {
   --explore-canvas-height:clamp(380px,calc(100svh - 340px),650px);
-  grid-template-columns:minmax(0,38fr) minmax(0,62fr);align-items:start;gap:12px;
+  grid-template-columns:minmax(0,38fr) minmax(0,62fr);align-items:stretch;gap:12px;
  }
- .ww-explore-paged .ww-place-list {max-height:calc(var(--explore-canvas-height) + 4rem);overflow:visible}
- .ww-explore-paged .ww-explore-result-scroll {min-block-size:0;overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;padding:2px}
- .ww-explore-paged .ww-nearby-pagination {flex:none;min-inline-size:0;margin-block-start:.5rem}
- .ww-explore-paged .ww-discovery-map-surface .ww-map-canvas {height:var(--explore-canvas-height)}
+ /* The map sets the row height; searches never resize it. */
+ .ww-explore-aligned .ww-place-list {contain:size}
+ .ww-explore-results-panel {flex:1}
+ .ww-explore-results-panel .ww-scroll-panel-viewport {flex:1;scroll-padding-block:4px}
+ .ww-explore-aligned .ww-discovery-map-surface .ww-map-canvas {height:var(--explore-canvas-height)}
 }
 .ww-explore-primary-filters {align-items:start}
 .ww-explore-primary-filters .ww-explore-filter-toggle {align-self:start;margin-top:1.25rem}
