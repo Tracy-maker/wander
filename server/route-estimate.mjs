@@ -10,6 +10,15 @@ const inside=([lat,lon],[south,north,west,east])=>lat>=south&&lat<=north&&lon>=w
 function safeUrl(v){
  try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}
 }
+// A platform token is only for the explicitly scoped QA deployment and never follows redirects.
+function isTrustedPreviewTarget(target,env){
+ try{
+  const allowed=new URL(env.ROUTE_ESTIMATE_PREVIEW_TRUSTED_URL);
+  return allowed.protocol==='https:'&&allowed.hostname.endsWith('.vercel.app')&&
+   !allowed.username&&!allowed.password&&!allowed.port&&allowed.origin===target.origin;
+ }catch{return false;}
+}
+const isUnifiedPreview=env=>env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF==='quality/unified-remediation';
 function providers(env){
  let rows=[];
  try{
@@ -30,8 +39,10 @@ function providers(env){
    const target=new URL('/v1/check',env[urlEnv]);
    if(target.protocol!=='https:'&&!(env.NODE_ENV!=='production'&&['127.0.0.1','localhost'].includes(target.hostname)&&target.protocol==='http:'))return [];
    if(target.username||target.password)return [];
+   const trustedPreview=isTrustedPreviewTarget(target,env);
+   if(trustedPreview&&!isUnifiedPreview(env))return [];
    seen.add(id);
-   return [{id,bounds,modes:[...new Set(entryModes)],officialUrl:safeUrl(officialUrl),attributionUrl:safeUrl(attributionUrl),target,token:env[tokenEnv]}];
+   return [{id,bounds,trustedPreview,modes:[...new Set(entryModes)],officialUrl:safeUrl(officialUrl),attributionUrl:safeUrl(attributionUrl),target,token:env[tokenEnv]}];
   }catch{return [];}
  }).sort((a,b)=>Number(a.bounds===null)-Number(b.bounds===null));
 }
@@ -39,7 +50,7 @@ export function routeCoverage(env=process.env){
  return {version:1,regions:providers(env).map(({id,bounds,modes,officialUrl,attributionUrl})=>({id,bounds,modes,officialUrl,attributionUrl}))};
 }
 const hits=new Map();
-export async function resolveRoute(body,ip,env=process.env,fetcher=fetch){
+export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidcToken){
  const ends=[body.origin,body.destination];
  const selected=providers(env).find(p=>p.modes.includes(body.mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));
  if(!selected)return {status:'not_covered',routes:[]};
@@ -51,7 +62,13 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch){
  if(++bucket.count>12)return unavailable();
  try{
   const {origin,destination,date,time,mode}=body;
-  const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25500),headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({origin,destination,date,time,mode})});
+  const headers={'Content-Type':'application/json',Authorization:'Bearer '+token};
+  if(selected.trustedPreview){
+   const oidc=await getOidcToken?.();
+   if(typeof oidc!=='string'||!oidc)return unavailable();
+   headers['x-vercel-trusted-oidc-idp-token']=oidc;
+  }
+  const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25500),headers,body:JSON.stringify({origin,destination,date,time,mode})});
   if(!res.ok||Number(res.headers.get('Content-Length'))>450000)return unavailable();
   const text=await res.text();
   if(text.length>450000)return unavailable();
