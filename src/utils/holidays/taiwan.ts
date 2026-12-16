@@ -62,9 +62,11 @@ const years={
    ['12-31','New Year’s Day 2028 (observed)','observed'],
   ],
  },
-} satisfies Record<'2026'|'2027',{source:string;days:HolidaySeed[]}>;
+} satisfies Record<string,{source:string;days:HolidaySeed[]}>;
 
-export function taiwanHolidays(year:keyof typeof years){
+export function taiwanHolidays(value:string){
+ if(!Object.hasOwn(years,value))return [];
+ const year=value as keyof typeof years;
  const {source,days}=years[year];
  return holidayRows(year,days,'Taiwan',source).map(row=>({...row,detail}));
 }

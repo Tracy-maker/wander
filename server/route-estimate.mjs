@@ -66,14 +66,29 @@ export function routeCoverage(env=process.env){
 const hits=new Map();
 export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidcToken){
  const ends=[body.origin,body.destination];
- const selected=providers(env).find(p=>p.modes.includes(body.mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));
+ const eligible=providers(env).filter(p=>p.modes.includes(body.mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));
+ const [selected]=eligible;
  if(!selected)return {status:'not_covered',routes:[]};
- const {id:region,target,token}=selected;
  const now=Date.now();
  for(const [k,t] of hits)if(t.until<now)hits.delete(k);
  if(!hits.has(ip)&&hits.size>=1000)return unavailable();
  const bucket=hits.get(ip)||{count:0,until:now+60000};hits.set(ip,bucket);
  if(++bucket.count>12)return unavailable();
+ const timeout=selected.trustedPreview?PREVIEW_COLD_QUERY_MS:25500;
+ const deadline=performance.now()+timeout;
+ const result=await queryProvider(selected,body,timeout,fetcher,getOidcToken);
+ // A regional bounding box is not a route guarantee. Only fall back on
+ // explicit data gaps, never on outages, timeouts, auth failures or quotas.
+ if(!selected.bounds||!['not_covered','no_verified_route'].includes(result.status))return result;
+ const fallback=eligible.find(p=>p.bounds===null&&p.target.origin!==selected.target.origin);
+ const remaining=Math.floor(deadline-performance.now());
+ if(!fallback||remaining<1500)return result;
+ const alternative=await queryProvider(fallback,body,Math.min(25500,remaining),fetcher,getOidcToken);
+ return alternative.status==='ok'&&alternative.routes.length?alternative:result;
+}
+
+async function queryProvider(selected,body,timeout,fetcher,getOidcToken){
+ const {id:region,target,token}=selected;
  try{
   const {origin,destination,date,time,mode}=body;
   const headers={'Content-Type':'application/json',Authorization:'Bearer '+token};
@@ -82,7 +97,7 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidc
    if(typeof oidc!=='string'||!oidc)return unavailable();
    headers['x-vercel-trusted-oidc-idp-token']=oidc;
   }
-  const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(selected.trustedPreview?PREVIEW_COLD_QUERY_MS:25500),headers,body:JSON.stringify({origin,destination,date,time,mode})});
+  const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(timeout),headers,body:JSON.stringify({origin,destination,date,time,mode})});
   if(!res.ok||Number(res.headers.get('Content-Length'))>450000)return unavailable();
   const text=await res.text();
   if(text.length>450000)return unavailable();

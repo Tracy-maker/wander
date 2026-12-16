@@ -49,7 +49,12 @@ for f in source.glob('*-gtfs.zip'):
         # Retain route definitions for ancillary fare/replacement metadata.
         opts.pop('routes.txt')
         with zipfile.ZipFile(target/f.name,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=3) as zout:
-            zout.writestr('feed_info.txt','feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date\n' + f'WanderWhiz (regional extract),https://wander-liard.vercel.app,en,{min(date_str)},{max(date_str)}\n')
+            # Derive the graph's feed namespace from the reviewed registry
+            # filename, not the operator's potentially reused trip/agency IDs.
+            feed_id=f.name.removesuffix('-gtfs.zip')
+            if not feed_id or not all(c.isascii() and (c.isalnum() or c in '-_') for c in feed_id):
+                raise ValueError('Invalid staged GTFS namespace')
+            zout.writestr('feed_info.txt','feed_id,feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date\n' + f'{feed_id},WanderWhiz (regional extract),https://wander-liard.vercel.app,en,{min(date_str)},{max(date_str)}\n')
             zout.writestr('calendar_dates.txt','service_id,date,exception_type\n'+''.join(f'{s},{d},1\n' for s,d in sorted(service) if s in kept_services))
             # Clean CSV headers before handing the archive to OTP, including tables
             # kept in full for ancillary definitions. Preserve unknown extensions.

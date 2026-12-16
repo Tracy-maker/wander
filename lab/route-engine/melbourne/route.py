@@ -40,14 +40,32 @@ def verified_transit_geometry():
     else:
         sources=list(inputs.items())
     supported=set()
+    # Legacy pilot images own their fixed bus/tram/rail inputs. Shared
+    # graphs must never treat trip IDs as globally unique.
+    shared=PROFILE not in ('melbourne','tokyo')
+    namespaces={}
+    if shared:
+        for _,path in sources:
+            with zipfile.ZipFile(path) as bundle:
+                ids=[]
+                if 'feed_info.txt' in bundle.namelist():
+                    with bundle.open('feed_info.txt') as f:
+                        ids=[r.get('feed_id') for r in csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig'))]
+                # OTP's legacy single-feed build generated ID "1".
+                # Do not guess generated IDs for any shared multi-feed graph.
+                if ids==[None] and len(sources)==1:
+                    ids=['1']
+                if len(ids)==1 and ids[0] and ':' not in ids[0]:
+                    namespaces[path]=ids[0]
     for mode,path in sources:
         if not path.exists(): continue
+        if shared and (path not in namespaces or list(namespaces.values()).count(namespaces[path])!=1): continue
         with zipfile.ZipFile(path) as bundle:
             if 'shapes.txt' not in bundle.namelist(): continue
             with bundle.open('shapes.txt') as f:
                 shape_ids={r['shape_id'] for r in csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig'))}
             with bundle.open('trips.txt') as f:
-                supported.update((mode,r['trip_id']) for r in csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig'))
+                supported.update((mode,namespaces[path]+':'+r['trip_id'] if shared else r['trip_id']) for r in csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig'))
                                  if r.get('shape_id') in shape_ids)
     return frozenset(supported)
 
@@ -117,7 +135,8 @@ def plan(start, end, departure, mode='transit', *, query_timeout=6):
             continue
         if PROFILE in REGIONS:
             for leg in legs:
-                id_=(leg.get('trip') or {}).get('gtfsId','').partition(':')[2]
+                full_id=(leg.get('trip') or {}).get('gtfsId') or ''
+                id_=full_id.partition(':')[2] if PROFILE in ('melbourne','tokyo') else full_id
                 leg['geometrySource']='street_network' if leg['mode'] in ('WALK','CAR') else (
                     'operator_shape' if (leg['mode'],id_) in verified_transit_geometry() or (None,id_) in verified_transit_geometry() else 'stop_sequence_only')
         routes.append({'leaveAt':i['start'],'arriveAt':i['end'],'totalSeconds':int(elapsed),

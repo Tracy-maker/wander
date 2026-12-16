@@ -73,3 +73,38 @@ test('optional global roads never answer transit and do not replace verified pil
  const wrongProvider={...env,ROUTE_ESTIMATE_WORLD_ROAD_URL:undefined,ROUTE_ESTIMATE_REGIONS:JSON.stringify([{...tokyo,bounds:null,modes:['walk']}])};
  assert.deepEqual(routeCoverage(wrongProvider).regions,[]);
 });
+
+test('one explicitly enabled shared-road fallback fills a regional data gap, never a failed request',async()=>{
+ const env={...config,ROUTE_ESTIMATE_WORLD_ROAD_URL:'https://world-road.example.org',ROUTE_ESTIMATE_WORLD_ROAD_TOKEN:'world-only',ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED:'true'};
+ for (const gap of ['not_covered','no_verified_route']) {
+  const calls=[];
+  const response=await resolveRoute(sample,'world-gap-'+gap,env,async(url,init)=>{
+   calls.push(url.hostname);
+   assert.deepEqual(JSON.parse(init.body),sample);
+   if(calls.length===1)return Response.json({status:gap,routes:[]});
+   assert.equal(init.headers.Authorization,'Bearer world-only');
+   assert.equal(init.headers['x-vercel-trusted-oidc-idp-token'],undefined);
+   return Response.json({status:'ok',routes:[{totalSeconds:100,legs:[{distance:132,geometrySource:'street_network'}]}]});
+  });
+  assert.equal(response.region,'global-road');
+  assert.deepEqual(calls,['route-engine.example.org','world-road.example.org']);
+ }
+ for (const [index,body,overrides,first] of [
+  [0,sample,{},()=>new Response(null,{status:429})],
+  [1,sample,{},()=>new Response(null,{status:503})],
+  [2,sample,{},()=>{throw new Error('network');}],
+  [3,{...sample,mode:'transit'},{},()=>Response.json({status:'no_verified_route',routes:[]})],
+  [4,sample,{ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED:'false'},()=>Response.json({status:'not_covered',routes:[]})],
+  [5,sample,{ROUTE_ESTIMATE_WORLD_ROAD_URL:env.ROUTE_ESTIMATE_TOKYO_URL},()=>Response.json({status:'not_covered',routes:[]})],
+ ]) {
+  let calls=0;
+  const checked=await resolveRoute(body,'no-extra-'+index,{...env,...overrides},async()=>{
+   assert.equal(++calls,1);
+   return first();
+  });
+  assert.notEqual(checked.status,'ok');
+  assert.equal(calls,1);
+ }
+ const nothing=await resolveRoute(sample,'no-fake-route',env,async url=>Response.json(url.hostname==='world-road.example.org'?{status:'ok',routes:[]}:{status:'no_verified_route',routes:[]}));
+ assert.deepEqual(nothing,{status:'no_verified_route',routes:[]});
+});

@@ -11,8 +11,7 @@ const isDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(
 // No inference from event counts, browsers' locale or system date. The curated
 // snapshot is shared by app and API so holidays survive provider outages.
 const countryLabels=new Intl.DisplayNames(['en'],{type:'region'});
-type AgendaYear='2026'|'2027';
-const countryCalendars:Partial<Record<string,(city:HolidayCity,year:AgendaYear)=>Holiday[]>>={
+const countryCalendars:Partial<Record<string,(city:HolidayCity,year:string)=>Holiday[]>>={
  AU:australianHolidays,
  ID:(_city,year)=>indonesianHolidays(year),
  TW:(_city,year)=>taiwanHolidays(year),
@@ -22,15 +21,16 @@ const countryCalendars:Partial<Record<string,(city:HolidayCity,year:AgendaYear)=
 export function publicHolidays(city:HolidayCity,from:string,to:string):Holiday[]{
  if(!isDate(from)||!isDate(to)||from>to)return [];
  const seen=new Set<string>(),result:Holiday[]=[];
- for(const year of ['2026','2027'] as const){
-  if(year<from.slice(0,4)||year>to.slice(0,4))continue;
+ // Select by requested local calendar years, not server time or a fixed release horizon.
+ for(let value=Number(from.slice(0,4));value<=Number(to.slice(0,4));value++){
+  const year=String(value).padStart(4,'0');
   const rows=countryCalendars[city.country]?.(city,year)??verifiedSnapshotHolidays(city,year)??worldHolidays(city,year);
   const published=reviewedNationalIndex[city.country]?.[year]??[];
   const scope=published.length?countryLabels.of(city.country)??city.country:'';
   const official=published.map(([day,name,kind,source])=>({day,name,kind,source,scope,detail:'Local opening hours may differ.'}));
   for(const row of [...rows,...official]){
    const id=row.day+'|'+row.name;
-   if(!isDate(row.day)||row.day<from||row.day>to||seen.has(id))continue;
+   if(!isDate(row.day)||!row.day.startsWith(year+'-')||row.day<from||row.day>to||seen.has(id))continue;
    result.push(row);seen.add(id);
   }
  }

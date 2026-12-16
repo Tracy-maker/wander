@@ -1,10 +1,9 @@
 import {cityKey,holidayRows} from './types.ts';
 import type {HolidayCity,HolidaySeed} from './types.ts';
 
-type Year='2026'|'2027';
 type DistrictSnapshot={scope:string;aliases:readonly string[];detail:string;rows:readonly HolidaySeed[]};
 type YearSnapshot={source:string;nationalRows:readonly HolidaySeed[];districts?:Readonly<Record<string,DistrictSnapshot>>};
-type CountrySnapshot={scope:string;years:Partial<Record<Year,YearSnapshot>>};
+type CountrySnapshot={scope:string;years:Partial<Record<string,YearSnapshot>>};
 
 // Only reviewed official material ships here; the data is not fetched per city.
 // The 2027 Ministry table prints the old year on Losar and Guru Rinpoche rows.
@@ -73,7 +72,7 @@ const snapshots:Readonly<Record<string,CountrySnapshot|undefined>>={
 };
 const key=(v:string)=>v.trim().normalize('NFKC').toLowerCase();
 
-export function verifiedSnapshotHolidays(city:HolidayCity,year:Year){
+export function verifiedSnapshotHolidays(city:HolidayCity,year:string){
  const country=snapshots[city.country];
  if(!country)return undefined;
  const snapshot=country.years[year];

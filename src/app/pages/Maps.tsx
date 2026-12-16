@@ -9,8 +9,8 @@ import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
 import {EXPLORE_GROUPS, EXPLORE_CATEGORIES, EXPLORE_LABELS} from '../../utils/exploreCategories.mjs';
 import type {ExploreGroup} from '../../utils/exploreCategories.mjs';
-import {useLocation,useNavigate,useSearchParams} from 'react-router-dom';
-import {publicExploreDestination} from '../../utils/pipDestination.mjs';
+import {Link,useLocation,useNavigate,useSearchParams} from 'react-router-dom';
+import {publicDestinationLink,publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {FiInfo,FiMapPin,FiSearch,FiNavigation,FiSliders,FiSun,FiCompass,FiCoffee,FiHome,FiBriefcase,FiTruck} from 'react-icons/fi';
@@ -193,6 +193,11 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     publicExploreDestination(new URLSearchParams({destination:resumedLabel,lat:resumedLat,lng:resumedLng}))||
     publicExploreDestination(new URLSearchParams({destination:destLabel||'',lat:destLat||'',lng:destLng||''})),
     [destLabel,destLat,destLng,resumedLabel,resumedLat,resumedLng]);
+  // Only carry the intentionally selected, named public destination. Never put
+  // device location, an arbitrary map centre or a private trip ID in this link.
+  const agendaDestination=linkedDestination&&target&&!outsideNamedArea&&linkedDestination.label===locationLabel&&
+    target.lat===linkedDestination.lat&&target.lng===linkedDestination.lng&&/^\p{L}/u.test(linkedDestination.label)
+      ?linkedDestination:null;
   function chooseManualCity(city: SearchLocation){
     // Only preserve a deliberately chosen public city on this history entry.
     // Device coordinates and manually entered coordinate pairs remain transient.
@@ -288,7 +293,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     <header className="ww-heading max-w-7xl mx-auto"><div><span className="ww-kicker">{explore?'EXPLORE THE WORLD':'FOOD & DINING'}</span><h1>{explore?'Find a little wonder.':'A taste of somewhere.'}</h1><p>{explore?'Find places to visit, eat and stay.':'Find your favorite food nearby. Choose a cuisine and find your next bite.'}</p></div></header>
     <section className={"max-w-7xl mx-auto ww-map-toolbar ww-discovery-toolbar mb-4"+(explore?" ww-explore-toolbar":"")} aria-label={explore?"Explore search and filters":"Food search and filters"}
     >
-      <div className="ww-discovery-search-row"><div className="ww-discovery-area"><span className="ww-discovery-location-icon"><FiMapPin aria-hidden="true"/></span><div><span className="ww-discovery-label">Exploring</span><p className="ww-discovery-area-name"> <span className="sr-only">Map area: </span>{!searchOrigin&&locating?'Finding your location…':activeLocationLabel==='Current location'?(localCityName||'Nearby places'):activeLocationLabel}<span className="sr-only">.</span></p>{locationStatus&&(!outsideNamedArea||locationStatus!=='Location found.')&&(searchOrigin||!locating)&&<p role="status" className="ww-discovery-location-status">{locationStatus}</p>}</div></div>
+      <div className="ww-discovery-search-row"><div className="ww-discovery-area"><span className="ww-discovery-location-icon"><FiMapPin aria-hidden="true"/></span><div><span className="ww-discovery-label">Exploring</span><p className="ww-discovery-area-name"> <span className="sr-only">Map area: </span>{!searchOrigin&&locating?'Finding your location…':activeLocationLabel==='Current location'?(localCityName||'Nearby places'):activeLocationLabel}<span className="sr-only">.</span></p>{agendaDestination&&<Link className="ww-small ww-explore-agenda-link" to={publicDestinationLink('/events',agendaDestination)}>Events &amp; holidays</Link>}{locationStatus&&(!outsideNamedArea||locationStatus!=='Location found.')&&(searchOrigin||!locating)&&<p role="status" className="ww-discovery-location-status">{locationStatus}</p>}</div></div>
       <form noValidate onSubmit={findCity} className="ww-discovery-search"><label className="sr-only" htmlFor="map-city">City or coordinates</label><div className="ww-discovery-search-field"><FiSearch aria-hidden="true"/><CitySearchInput onCityPick={city=>{cityRequest.current?.abort();cityRequest.current=null;setSearching(false);setCities([]);setCityError('');const label=citySuggestionLabel(city);setQuery(label);chooseManualCity({...city,label});}} hideSuggestions={searching||cities.length>0} id="map-city" ref={cityInput} className={field} value={query} onChange={e=>{cityRequest.current?.abort();cityRequest.current=null;setSearching(false);setCities([]);setQuery(e.target.value);setCityError('');}} aria-invalid={!!cityError} aria-describedby={cityError?"map-city-error":undefined} maxLength={100} placeholder={explore?"Search any city or coordinates":"Find a city or coordinates"} required/></div><button className={button+' ww-discovery-search-button'} disabled={searching}>{searching?'Searching…':'Search'}</button><button type="button" className={button+' ww-discovery-locate'} disabled={locating} onClick={locate}><FiNavigation aria-hidden="true"/>{locating?'Locating…':'Use my location'}</button></form></div>
       {cityError&&<p id="map-city-error" role="alert" className="text-red-700 text-sm">{cityError}</p>}
       {cities.length>0&&<ul className="border rounded-lg divide-y">{cities.map(c=><li key={c.label}><button className="w-full text-left p-3 hover:bg-blue-50" onClick={()=>chooseManualCity(c)}>{c.label}</button></li>)}</ul>}

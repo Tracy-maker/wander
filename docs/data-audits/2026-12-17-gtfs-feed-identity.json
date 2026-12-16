@@ -1,0 +1,388 @@
+{
+  "purpose": "Independently scoped GTFS shape namespace smoke, not hosted coverage",
+  "environment": "Loopback Java OpenTripPlanner and WanderWhiz Python route planner",
+  "data": "Cached official Transperth static GTFS and OSM",
+  "source": "https://www.transperth.wa.gov.au/About/Spatial-Data-Access",
+  "serviceDateLocal": "2026-12-17",
+  "requestedTimeLocal": "09:00",
+  "timeZone": "Australia/Perth",
+  "stagedTrips": 16619,
+  "origin": "Perth CBD",
+  "destination": "Subiaco",
+  "result": {
+    "status": "ok",
+    "scheduleBased": true,
+    "realtime": false,
+    "routes": [
+      {
+        "leaveAt": "2026-12-17T09:03:12+08:00",
+        "arriveAt": "2026-12-17T09:17:36+08:00",
+        "totalSeconds": 1056,
+        "waitBeforeDepartureSeconds": 192,
+        "transferCount": 0,
+        "legs": [
+          {
+            "mode": "WALK",
+            "start": {
+              "scheduledTime": "2026-12-17T09:03:12+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:07:00+08:00"
+            },
+            "distance": 222.66,
+            "from": {
+              "name": "Origin",
+              "lat": -31.952,
+              "lon": 115.8598
+            },
+            "to": {
+              "name": "Perth Stn Platform 7",
+              "lat": -31.9511678,
+              "lon": 115.8600817
+            },
+            "route": null,
+            "trip": null,
+            "legGeometry": {
+              "points": "~r_bEuzcbUCAEAOGQt@GCMGSI[QIEMG_@hAGEA?AB??A?WOA?@A@CA?CCf@sABG@?"
+            },
+            "geometrySource": "street_network"
+          },
+          {
+            "mode": "RAIL",
+            "start": {
+              "scheduledTime": "2026-12-17T09:07:00+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:12:00+08:00"
+            },
+            "distance": 3633.7,
+            "from": {
+              "name": "Perth Stn Platform 7",
+              "lat": -31.9511678,
+              "lon": 115.8600817
+            },
+            "to": {
+              "name": "Subiaco Stn Platform 2",
+              "lat": -31.9447078,
+              "lon": 115.8242339
+            },
+            "route": {
+              "shortName": null,
+              "longName": "Fremantle Line"
+            },
+            "trip": {
+              "gtfsId": "au-wa-transperth:7603567"
+            },
+            "legGeometry": {
+              "points": "|m_bEm|cbU_AxBSf@KVOb@c@lAUr@KXq@dCQp@Of@M^Sn@]|@]~@IHIDKDEBEDKTk@`BeA~Co@rBYx@Ob@_BzEe@tA]fASp@c@~Ay@rCUz@}A`EcChIcBtGK`@????qAfFsCrKQr@Qp@WpAO|@SjAObA]fCSnBOfBQpBEn@E`AGz@Ad@AF?XA`@Ch@?TAVAp@?`A?x@?v@@b@?b@@j@@f@Bn@FfC@n@????FdCFxABZBt@J`BZhD^pD^dDb@fCF\\J^Lb@Rn@Nh@`BrFn@nET`B"
+            },
+            "geometrySource": "operator_shape"
+          },
+          {
+            "mode": "WALK",
+            "start": {
+              "scheduledTime": "2026-12-17T09:12:00+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:17:36+08:00"
+            },
+            "distance": 374.22,
+            "from": {
+              "name": "Subiaco Stn Platform 2",
+              "lat": -31.9447078,
+              "lon": 115.8242339
+            },
+            "to": {
+              "name": "Destination",
+              "lat": -31.9465,
+              "lon": 115.8259
+            },
+            "route": null,
+            "trip": null,
+            "legGeometry": {
+              "points": "le~aEm||aU??FAFV@N@?D?J??KB?B?D?r@??K?eDAk@FAFA?oAN??KP?r@?fB@F??E?Ch@@"
+            },
+            "geometrySource": "street_network"
+          }
+        ]
+      },
+      {
+        "leaveAt": "2026-12-17T09:11:12+08:00",
+        "arriveAt": "2026-12-17T09:25:36+08:00",
+        "totalSeconds": 1536,
+        "waitBeforeDepartureSeconds": 672,
+        "transferCount": 0,
+        "legs": [
+          {
+            "mode": "WALK",
+            "start": {
+              "scheduledTime": "2026-12-17T09:11:12+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:15:00+08:00"
+            },
+            "distance": 222.66,
+            "from": {
+              "name": "Origin",
+              "lat": -31.952,
+              "lon": 115.8598
+            },
+            "to": {
+              "name": "Perth Stn Platform 7",
+              "lat": -31.9511678,
+              "lon": 115.8600817
+            },
+            "route": null,
+            "trip": null,
+            "legGeometry": {
+              "points": "~r_bEuzcbUCAEAOGQt@GCMGSI[QIEMG_@hAGEA?AB??A?WOA?@A@CA?CCf@sABG@?"
+            },
+            "geometrySource": "street_network"
+          },
+          {
+            "mode": "RAIL",
+            "start": {
+              "scheduledTime": "2026-12-17T09:15:00+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:20:00+08:00"
+            },
+            "distance": 3633.86,
+            "from": {
+              "name": "Perth Stn Platform 7",
+              "lat": -31.9511678,
+              "lon": 115.8600817
+            },
+            "to": {
+              "name": "Subiaco Stn Platform 2",
+              "lat": -31.9447078,
+              "lon": 115.8242339
+            },
+            "route": {
+              "shortName": null,
+              "longName": "Airport Line"
+            },
+            "trip": {
+              "gtfsId": "au-wa-transperth:7603094"
+            },
+            "legGeometry": {
+              "points": "|m_bEm|cbU_AxBSf@KVOb@c@lAUr@KXq@dCQp@Of@M^Sn@]|@]~@IHIDKDEBEDKTk@`BeA~Co@rBYx@Ob@_BzEe@tA]fASp@c@~Ay@rCUz@}A`Ek@~A]dAy@bDcBtGK`@????qAfFsCrKQr@Qp@WpAO|@SjAObA]fCSnBOfBQpBEn@E`AGz@Ad@AF?XA`@Ch@?TAVAp@?`A?x@?v@@b@?b@@j@@f@Bn@FfC@n@????FdCFxABZBt@J`BZhD^pD^dDb@fCF\\J^Lb@Rn@Nh@`BrFn@nET`B"
+            },
+            "geometrySource": "operator_shape"
+          },
+          {
+            "mode": "WALK",
+            "start": {
+              "scheduledTime": "2026-12-17T09:20:00+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:25:36+08:00"
+            },
+            "distance": 374.22,
+            "from": {
+              "name": "Subiaco Stn Platform 2",
+              "lat": -31.9447078,
+              "lon": 115.8242339
+            },
+            "to": {
+              "name": "Destination",
+              "lat": -31.9465,
+              "lon": 115.8259
+            },
+            "route": null,
+            "trip": null,
+            "legGeometry": {
+              "points": "le~aEm||aU??FAFV@N@?D?J??KB?B?D?r@??K?eDAk@FAFA?oAN??KP?r@?fB@F??E?Ch@@"
+            },
+            "geometrySource": "street_network"
+          }
+        ]
+      },
+      {
+        "leaveAt": "2026-12-17T09:15:12+08:00",
+        "arriveAt": "2026-12-17T09:29:36+08:00",
+        "totalSeconds": 1776,
+        "waitBeforeDepartureSeconds": 912,
+        "transferCount": 0,
+        "legs": [
+          {
+            "mode": "WALK",
+            "start": {
+              "scheduledTime": "2026-12-17T09:15:12+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:19:00+08:00"
+            },
+            "distance": 222.66,
+            "from": {
+              "name": "Origin",
+              "lat": -31.952,
+              "lon": 115.8598
+            },
+            "to": {
+              "name": "Perth Stn Platform 7",
+              "lat": -31.9511678,
+              "lon": 115.8600817
+            },
+            "route": null,
+            "trip": null,
+            "legGeometry": {
+              "points": "~r_bEuzcbUCAEAOGQt@GCMGSI[QIEMG_@hAGEA?AB??A?WOA?@A@CA?CCf@sABG@?"
+            },
+            "geometrySource": "street_network"
+          },
+          {
+            "mode": "RAIL",
+            "start": {
+              "scheduledTime": "2026-12-17T09:19:00+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:24:00+08:00"
+            },
+            "distance": 3633.7,
+            "from": {
+              "name": "Perth Stn Platform 7",
+              "lat": -31.9511678,
+              "lon": 115.8600817
+            },
+            "to": {
+              "name": "Subiaco Stn Platform 2",
+              "lat": -31.9447078,
+              "lon": 115.8242339
+            },
+            "route": {
+              "shortName": null,
+              "longName": "Fremantle Line"
+            },
+            "trip": {
+              "gtfsId": "au-wa-transperth:5213885"
+            },
+            "legGeometry": {
+              "points": "|m_bEm|cbU_AxBSf@KVOb@c@lAUr@KXq@dCQp@Of@M^Sn@]|@]~@IHIDKDEBEDKTk@`BeA~Co@rBYx@Ob@_BzEe@tA]fASp@c@~Ay@rCUz@}A`EcChIcBtGK`@????qAfFsCrKQr@Qp@WpAO|@SjAObA]fCSnBOfBQpBEn@E`AGz@Ad@AF?XA`@Ch@?TAVAp@?`A?x@?v@@b@?b@@j@@f@Bn@FfC@n@????FdCFxABZBt@J`BZhD^pD^dDb@fCF\\J^Lb@Rn@Nh@`BrFn@nET`B"
+            },
+            "geometrySource": "operator_shape"
+          },
+          {
+            "mode": "WALK",
+            "start": {
+              "scheduledTime": "2026-12-17T09:24:00+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:29:36+08:00"
+            },
+            "distance": 374.22,
+            "from": {
+              "name": "Subiaco Stn Platform 2",
+              "lat": -31.9447078,
+              "lon": 115.8242339
+            },
+            "to": {
+              "name": "Destination",
+              "lat": -31.9465,
+              "lon": 115.8259
+            },
+            "route": null,
+            "trip": null,
+            "legGeometry": {
+              "points": "le~aEm||aU??FAFV@N@?D?J??KB?B?D?r@??K?eDAk@FAFA?oAN??KP?r@?fB@F??E?Ch@@"
+            },
+            "geometrySource": "street_network"
+          }
+        ]
+      },
+      {
+        "leaveAt": "2026-12-17T09:23:12+08:00",
+        "arriveAt": "2026-12-17T09:37:36+08:00",
+        "totalSeconds": 2256,
+        "waitBeforeDepartureSeconds": 1392,
+        "transferCount": 0,
+        "legs": [
+          {
+            "mode": "WALK",
+            "start": {
+              "scheduledTime": "2026-12-17T09:23:12+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:27:00+08:00"
+            },
+            "distance": 222.66,
+            "from": {
+              "name": "Origin",
+              "lat": -31.952,
+              "lon": 115.8598
+            },
+            "to": {
+              "name": "Perth Stn Platform 7",
+              "lat": -31.9511678,
+              "lon": 115.8600817
+            },
+            "route": null,
+            "trip": null,
+            "legGeometry": {
+              "points": "~r_bEuzcbUCAEAOGQt@GCMGSI[QIEMG_@hAGEA?AB??A?WOA?@A@CA?CCf@sABG@?"
+            },
+            "geometrySource": "street_network"
+          },
+          {
+            "mode": "RAIL",
+            "start": {
+              "scheduledTime": "2026-12-17T09:27:00+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:32:00+08:00"
+            },
+            "distance": 3633.86,
+            "from": {
+              "name": "Perth Stn Platform 7",
+              "lat": -31.9511678,
+              "lon": 115.8600817
+            },
+            "to": {
+              "name": "Subiaco Stn Platform 2",
+              "lat": -31.9447078,
+              "lon": 115.8242339
+            },
+            "route": {
+              "shortName": null,
+              "longName": "Airport Line"
+            },
+            "trip": {
+              "gtfsId": "au-wa-transperth:7603240"
+            },
+            "legGeometry": {
+              "points": "|m_bEm|cbU_AxBSf@KVOb@c@lAUr@KXq@dCQp@Of@M^Sn@]|@]~@IHIDKDEBEDKTk@`BeA~Co@rBYx@Ob@_BzEe@tA]fASp@c@~Ay@rCUz@}A`Ek@~A]dAy@bDcBtGK`@????qAfFsCrKQr@Qp@WpAO|@SjAObA]fCSnBOfBQpBEn@E`AGz@Ad@AF?XA`@Ch@?TAVAp@?`A?x@?v@@b@?b@@j@@f@Bn@FfC@n@????FdCFxABZBt@J`BZhD^pD^dDb@fCF\\J^Lb@Rn@Nh@`BrFn@nET`B"
+            },
+            "geometrySource": "operator_shape"
+          },
+          {
+            "mode": "WALK",
+            "start": {
+              "scheduledTime": "2026-12-17T09:32:00+08:00"
+            },
+            "end": {
+              "scheduledTime": "2026-12-17T09:37:36+08:00"
+            },
+            "distance": 374.22,
+            "from": {
+              "name": "Subiaco Stn Platform 2",
+              "lat": -31.9447078,
+              "lon": 115.8242339
+            },
+            "to": {
+              "name": "Destination",
+              "lat": -31.9465,
+              "lon": 115.8259
+            },
+            "route": null,
+            "trip": null,
+            "legGeometry": {
+              "points": "le~aEm||aU??FAFV@N@?D?J??KB?B?D?r@??K?eDAk@FAFA?oAN??KP?r@?fB@F??E?Ch@@"
+            },
+            "geometrySource": "street_network"
+          }
+        ]
+      }
+    ],
+    "routingErrors": []
+  }
+}

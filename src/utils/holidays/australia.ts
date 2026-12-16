@@ -29,8 +29,8 @@ const regional:Record<string,{source?:string;scope:string;years:Partial<Record<Y
  geelong:{source:'https://business.vic.gov.au/business-information/public-holidays/victorian-non-metropolitan-public-holidays-2026',scope:'Greater Geelong, Victoria',years:{'2026':[['10-21','Geelong Cup Day','public','Greater Geelong observes this date instead of Melbourne Cup Day.']]}},
 
 };
-export function australianHolidays(city:HolidayCity,year:Year){
- if(city.country!=='AU'||!city.zone.startsWith('Australia/'))return [];
+export function australianHolidays(city:HolidayCity,year:string){
+ if((year!=='2026'&&year!=='2027')||city.country!=='AU'||!city.zone.startsWith('Australia/'))return [];
  const key=cityKey(city),match=Object.hasOwn(profiles,key)?profiles[key]:undefined,state=match?.[1]===city.zone?match[0]:undefined;
  const [good,sat,sun,mon]=easter[year],source=fwo(year);
  const rows=holidayRows(year,[['01-01','New Year’s Day'],['01-26','Australia Day'],[good,'Good Friday'],[mon,'Easter Monday'],['12-25','Christmas Day']],'Australia',source);

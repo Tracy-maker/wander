@@ -124,3 +124,5 @@
  .ww-explore-refinements .ww-explore-primary-filters {flex-wrap:nowrap}
  .ww-explore-refinements .ww-explore-primary-filters > label {flex:0 0 auto;width:clamp(7.75rem,12vw,11rem)}
 }
+
+.ww-explore-agenda-link { display: inline-flex; align-items: center; min-block-size: 2.75rem; text-decoration: underline; }

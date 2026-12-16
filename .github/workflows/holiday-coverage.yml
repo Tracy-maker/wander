@@ -80,6 +80,14 @@ jobs:
             --output holiday-audit-output/holiday-official-review.json
           printf '\n## Official holidays ready for manual review (not published)\n\n' >> "$GITHUB_STEP_SUMMARY"
           python -c 'import json; print(json.load(open("holiday-audit-output/holiday-official-review.json"))["summary"])' >> "$GITHUB_STEP_SUMMARY"
+      - name: Build rolling holiday review catalogue (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/holiday-coverage/rolling_holiday_catalogue.py --future-years 5 \
+            --output holiday-audit-output/holiday-rolling-review.json
+          printf '\n## Rolling national holiday catalogue (review only; never published by this job)\n\n' >> "$GITHUB_STEP_SUMMARY"
+          python -c 'import json; print(json.load(open("holiday-audit-output/holiday-rolling-review.json"))["summary"])' >> "$GITHUB_STEP_SUMMARY"
       - name: Report configured event source coverage
         if: always()
         shell: bash

@@ -31,7 +31,9 @@ const islands={
  'la graciosa':['Our Lady of the Volcanoes','09-15','09-15'],
  'tenerife':['Our Lady of Candelaria','02-02','02-02'],
 } as const;
-export function spanishHolidays(city:HolidayCity,year:Year){
+export function spanishHolidays(city:HolidayCity,value:string){
+ if(!Object.hasOwn(spainBoeRows,value))return [];
+ const year=value as Year;
  const parts=city.name.split(',').map(norm);
  const first=cityKey(city);
  const area=parts.slice(1);

@@ -43,3 +43,52 @@ test('local dates are gated in the actual source planner without removing genera
  assert.ok(!planEventSources(validateEvents(target({city:'Porto',country:'PT',zone:'Europe/Lisbon',lat:41.1579,lng:-8.6291})),{}).some(x=>x.name===reviewedLocalAgendaName));
  assert.deepEqual(planEventSources(validateEvents(target({from:'2027-02-01',to:'2027-02-05'})),{}).map(x=>x.name),['Ticket Fairy']);
 });
+
+test('six newly reviewed activity records reach the shared Agenda gateway in their actual city and local dates',async t=>{
+ t.mock.timers.enable({apis:['Date'],now});
+ const fetch=t.mock.method(globalThis,'fetch',()=>{throw Error('reviewed listings must never fetch at runtime');});
+ const discover=createEventsService({plan:range=>planEventSources(range,{}).filter(s=>s.name===reviewedLocalAgendaName)});
+ for(const [city,lat,lng,day,title,price] of [
+  ['Bordeaux',44.8378,-0.5792,'2026-12-17','Bordeaux et la Nuit des Lumières',''],
+  ['Roubaix',50.6927,3.1746,'2026-12-18','Exposition Hugo Laruelle - Anne Locmant',''],
+  ['Orleans',47.9029,1.9093,'2027-01-12','Les donacies de la région Centre – Val de Loire',''],
+  ['Paris',48.8566,2.3522,'2027-01-01','Récital d’orgue du Nouvel An',''],
+  ['Chatellerault',46.817,0.546,'2027-01-05','Bülbül','5 EUR'],
+  ['Genève',46.2044,6.1432,'2027-01-16','Suzane','52 CHF'],
+ ] as const){
+  const isGeneva=city==='Genève';
+  const data=await discover(target({city,lat,lng,from:day,to:day,...(isGeneva?{country:'CH',zone:'Europe/Zurich'}:{})}));
+  assert.equal(data.events.length,1);
+  assert.equal(data.events[0].title,title);
+  assert.equal(data.events[0].price,price);
+  assert.equal(data.events[0].image,null);
+  assert.equal(data.limitedScope,true);
+ }
+ assert.equal(fetch.mock.callCount(),0);
+ for(const q of [
+  target({city:'Roubaix',lat:50.6927,lng:3.1746,from:'2026-12-21',to:'2026-12-21'}),
+  target({city:'Lille',lat:50.6927,lng:3.1746,from:'2026-12-18',to:'2026-12-18'}),
+  target({city:'Roubaix',country:'BE',lat:50.6927,lng:3.1746,from:'2026-12-18',to:'2026-12-18'}),
+  target({city:'Roubaix',lat:0,lng:0,from:'2026-12-18',to:'2026-12-18'}),
+ ])assert.equal(localAgendaBatch(validateEvents(q),now).events.length,0);
+ assert.equal(localAgendaBatch(validateEvents(target({city:'Roubaix',lat:50.6927,lng:3.1746,from:'2026-12-18',to:'2026-12-18'})),new Date('2026-12-19T12:00Z')).events.length,0);
+});
+
+test('Pip agenda can show the same reviewed activity using the shared gateway without an AI call',async t=>{
+ t.mock.timers.enable({apis:['Date'],now});
+ const {directAgenda}=await import('../src/utils/pipAgenda.ts');
+ const discover=createEventsService({plan:range=>planEventSources(range,{}).filter(s=>s.name===reviewedLocalAgendaName)});
+ const fetch=t.mock.method(globalThis,'fetch',async(input: string)=>{
+  const parsed=new URL(input,'http://localhost');
+  assert.equal(parsed.origin,'http://localhost','no upstream requests');
+  assert.equal(parsed.pathname,'/api/events');
+  return Response.json(await discover(Object.fromEntries(parsed.searchParams)));
+ });
+ const response=await directAgenda('Events in Roubaix on 2026-12-18',{
+  now,signal:new AbortController().signal,
+ });
+ assert.match(response?.text||'',/Roubaix, France · 2026-12-18[\s\S]*Exposition Hugo Laruelle - Anne Locmant/);
+ assert.match(response?.text||'',/Coverage is limited/);
+ assert.match(response?.to||'',/date=2026-12-18/);
+ assert.equal(fetch.mock.callCount(),1);
+});

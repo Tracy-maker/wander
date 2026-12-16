@@ -90,3 +90,27 @@ Same baseline export before and after, across the 249 ISO entries (not all citie
 Reviewed additions: Bermuda, Isle of Man, Jersey, Luxembourg, Macao and Mauritius for both years; Cook Islands, Cayman Islands and Malta for 2026. The snapshots retain dates, names, source URLs and review dates, not copied articles. Macao includes the obligatory Article 44 dates only, not public-employee leave, and provisionally announced Eid dates were not promoted from the Mauritius notices. Unresolved substitutions or future dates are not inferred. Existing regional overlays still apply only in scope; a new national index entry does not imply a verified local calendar.
 
 Events measures remain distinct. The source inventory reports the number of sampled city/date windows with a planned additional provider, not how many have events. The separate live spot-check reports payload responses (including partial and stale), cities with structurally usable listings (with both sampled and responded denominators), and matched/assessed/applicable official-positive examples separately for holidays and events. Known-positive matches do not estimate the accuracy of unreviewed rows or imply complete event coverage. New offline snapshots neither consume provider calls nor constitute a live upstream success.
+
+### 2026-12-17 AEDT: second reviewed national batch (local acceptance)
+
+Reused the same national publisher, with dated official calendars and legal
+schedules for Austria, Czechia, Fiji, Gibraltar, Slovakia and Tonga in both
+years, plus Iceland and Zimbabwe’s annual gazetted schedule in 2026. These are
+172 reviewed rows, not a claim of 169 newly displayed holidays (Fiji previously
+had extra entries and matching overlaps). We retain short holiday facts with
+attribution, not copies of the source pages or documents.
+
+| App-output measure, same 249-entry inventory | 2026 | 2027 |
+|---|---:|---:|
+| At least one representative-location entry, any holiday kind | 42 → 49 | 34 → 39 |
+| At least one representative-location public, observed or period date | 41 → 48 | 33 → 38 |
+| At least one entry from country-only lookup | 16 → 24 | 11 → 17 |
+
+No subdivision completeness claim. Fiji gains real calendar dates without
+gaining a place in the first measure because it was already reported there.
+Slovakia’s two 2026 public-holiday working days are excluded and restored for
+2027 only. Gibraltar’s 2026 provisional June date, Iceland’s part-day December
+closures, and Tonga’s disputed 2027 Boxing Day dates are excluded. Zimbabwe’s
+annual schedule does not establish coverage of later special proclamations.
+The shared Agenda gateway test uses actual holiday records and a fixture only
+for the independent events provider, without outbound API calls.

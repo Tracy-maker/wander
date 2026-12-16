@@ -21,6 +21,7 @@ type NearbyPoint = {lat: number; lng: number};
 type SearchResult = {name?: string; admin1?: string; country?: string; latitude?: number; longitude?: number; timezone?: string; country_code?: string};
 const extraCityRows: [string,string,number,number][]=[
  ['Geneva','Europe/Zurich',46.2044,6.1432],
+ ['Bordeaux','Europe/Paris',44.8378,-0.5792],['Roubaix','Europe/Paris',50.6927,3.1746],['Orléans','Europe/Paris',47.9029,1.9093],['Châtellerault','Europe/Paris',46.817,0.546],
  ['Rennes','Europe/Paris',48.1147,-1.6794],['Pacé','Europe/Paris',48.148,-1.774],['Lanester','Europe/Paris',47.7649,-3.3426],
  ['Tallinn','Europe/Tallinn',59.4370,24.7536],['Tartu','Europe/Tallinn',58.3780,26.7290],
  ['Thimphu','Asia/Thimphu',27.4728,89.6393],
@@ -43,6 +44,7 @@ export const EVENT_STORAGE='wanderwhiz.event.destination.v1';
 // take precedence, particularly for territories that use somebody else's time zone.
 const catalogZoneCountry:Record<string,string>={
  'Europe/Tallinn':'EE',
+ 'Europe/Zurich':'CH',
  'Asia/Thimphu':'BT','Asia/Dili':'TL','Asia/Makassar':'ID',
  'Asia/Tokyo':'JP','Europe/Berlin':'DE','Europe/Rome':'IT','Europe/London':'GB','Europe/Paris':'FR','Europe/Moscow':'RU','Europe/Madrid':'ES',
  'Asia/Hong_Kong':'HK','Asia/Bangkok':'TH','America/Mexico_City':'MX','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
