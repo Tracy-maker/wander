@@ -2,6 +2,8 @@ import {ActionButton} from '../../design/ActionButton';
 import {CitySearchInput,citySuggestionLabel} from '../CitySearchInput';
 import ServiceNotice from '../ServiceNotice';
 import React,{useEffect,useState,useRef} from 'react';
+import {FiNavigation,FiX} from 'react-icons/fi';
+import './clock-board.css';
 import {cityKey,findClockCities,availableFavoriteClocks,MAX_FAVORITES,updatePreferences} from '../../../utils/cityPreferences.mjs';
 import {clock} from '../../../utils/worldTime.mjs';
 import {requestDeviceLocation} from '../../../utils/deviceLocation.mjs';
@@ -20,6 +22,14 @@ interface CityClockPreferencesProps {
  selectedKey: string|null;
  onSelect: (key: string | null) => void;
  cityDetail: (city: ClockCity) => string;
+}
+
+function ClockReadout({value}: {value:ReturnType<typeof clock>}){
+ const [hours,minutes,seconds]=value.time.split(':');
+ return <div className="ww-clock-readout">
+  <strong>{hours}:{minutes}{seconds!==undefined&&<span>:{seconds}</span>}</strong>
+  <small>{value.date} · {value.offset}</small>
+ </div>;
 }
 
 export default function CityClockPreferences({preferences,setPreferences,now,local,localCity,onLocalCity,selectedKey,onSelect,cityDetail}: CityClockPreferencesProps){
@@ -110,7 +120,39 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
  function renderCity(city: ClockCity,isHome: boolean){
   const time=clock(now,city.zone),weather=conditions[cityKey(city)],description=describeWeather(weather?.code);
   const key=cityKey(city),detail=cityDetail(city),label=[city.name,detail].filter(Boolean).join(', ');
-  return <article className={'ww-saved-city'+(isHome?' ww-saved-home':'')} key={key}><div className="ww-saved-top"><span className="ww-kicker">{isHome?'★ HOME CITY':'SAVED CITY'}</span>{!isHome&&<ActionButton variant="icon" aria-label={'Remove '+label} onClick={()=>{choose(city,'remove');form.current?.querySelector('input')?.focus();}}>×</ActionButton>}</div><button className="ww-city-name" type="button" aria-label={label} aria-pressed={selectedKey===key} onClick={()=>onSelect(key)}>{city.name}</button>{detail&&<small>{detail}</small>}<strong>{time.time}</strong><small>{time.date} · {time.offset}</small><p className="ww-saved-weather">{weather?description.icon+' '+Math.round(weather.temperature)+'°C · '+description.label:weather===null?'Weather unavailable':'Loading weather…'}</p>{weather?.time&&<small>Forecast updated {weather.time.replace('T',' ')}</small>}{isHome&&<ActionButton className="justify-self-start" onClick={resetToLocal}>Use local time</ActionButton>}</article>;
+  return <article className={'ww-saved-city'+(isHome?' ww-saved-home':'')+(selectedKey===key?' ww-clock-selected':'')} key={key}>
+   <div className="ww-saved-top">
+    <span className="ww-clock-badge">{isHome?'Home':'Saved'}</span>
+    {isHome?<ActionButton className="ww-clock-quiet" onClick={resetToLocal}>Use local time</ActionButton>:
+     <ActionButton variant="icon" className="ww-clock-quiet" aria-label={'Remove '+label} title={'Remove '+label} onClick={()=>{choose(city,'remove');form.current?.querySelector('input')?.focus();}}><FiX aria-hidden="true"/></ActionButton>}
+   </div>
+   <div className="ww-clock-identity"><button className="ww-city-name" type="button" aria-label={label} aria-pressed={selectedKey===key} onClick={()=>onSelect(key)}>{city.name}</button>{detail&&<small>{detail}</small>}</div>
+   <ClockReadout value={time}/>
+   <div className="ww-clock-weather">
+    <p className="ww-saved-weather">{weather?description.icon+' '+Math.round(weather.temperature)+'°C · '+description.label:weather===null?'Weather unavailable':'Loading weather…'}</p>
+    {weather?.time&&<small>Forecast updated {weather.time.replace('T',' ')}</small>}
+   </div>
+  </article>;
  }
- return <section className="ww-panel ww-clock-settings" aria-label="My city clocks"><div className="ww-section-head"><div><span className="ww-kicker">MAKE IT YOURS</span><h2 className="ww-section-title">My city clocks</h2><p>Compare up to {MAX_FAVORITES} cities, including your home city if you set one. Saved on this device.</p></div><span className="ww-pill">{Math.min(preferences.favorites.length,favoriteLimit)+(preferences.home?1:0)}/{MAX_FAVORITES} cities</span></div><div className="ww-saved-grid">{preferences.home?renderCity(preferences.home,true):<article className="ww-saved-city ww-saved-home" aria-label="Device local time">{localCity?<><span className="ww-kicker">LOCAL TIME</span><span className="ww-city-name">{localCity.name}</span></>:<span className="ww-city-name">Local time</span>}<strong>{local.time}</strong><small>{local.date} · {local.offset}</small><ActionButton className="justify-self-start" disabled={locating} onClick={useCurrentLocation}>{localCity?'Update location':'Use my location'}</ActionButton>{locationStatus&&<p className="ww-small" role="status">{locationStatus}</p>}</article>}{preferences.favorites.slice(0,favoriteLimit).map(c=>renderCity(c,false))}</div>{preferences.favorites.length>favoriteLimit&&<details><summary>Previously saved favorites</summary><p>These cities are still saved. Remove a favorite from the board to bring the next one onto it.</p><ul>{preferences.favorites.slice(favoriteLimit).map(c=><li key={cityKey(c)}>{c.name} <button className="ww-secondary" type="button" onClick={()=>choose(c,'remove')}>Remove {c.name}</button></li>)}</ul></details>}<div className="ww-search ww-clock-search"><form ref={form} onSubmit={search}><CitySearchInput onCityPick={city=>{locationInteracted.current=true;cancelLocation();request.current?.abort();request.current=null;setBusy(false);setMessage('');setSearchResult(null);setQuery(citySuggestionLabel(city));setResults([city]);}} hideSuggestions={busy||results.length>0} aria-label="Find a clock city" value={query} onChange={e=>{request.current?.abort();request.current=null;setBusy(false);setResults([]);setQuery(e.target.value);setSearchResult(null);}} placeholder="Find any city, e.g. Shenzhen" required maxLength={100}/><ActionButton type="submit" variant="primary" disabled={busy}>{busy?'Searching…':'Find city'}</ActionButton></form>{message&&<p role="status">{message}</p>}{searchResult==='error'&&<ServiceNotice kind="unavailable" compact title="City search is temporarily unavailable." message="Your saved clocks still work." onRetry={()=>form.current?.requestSubmit()}/>}{searchResult==='empty'&&<ServiceNotice kind="empty" compact title="No city found." message="Try a different name."/>}{results.map(city=><div className="ww-city-result" key={cityKey(city)}><div><b>{city.name}</b><small>{city.zone.replaceAll('_',' ')}</small></div><button type="button" className="ww-secondary" onClick={()=>choose(city,'home')}>Set as home</button><button type="button" disabled={preferences.favorites.length>=favoriteLimit||cityKey(preferences.home)===cityKey(city)||preferences.favorites.some(c=>cityKey(c)===cityKey(city))} onClick={()=>choose(city,'add')}>Add favorite</button></div>)}</div><small>Weather updates every 15 minutes while this page is open.</small></section>;
+ return <section className="ww-panel ww-clock-settings" aria-label="My city clocks">
+  <div className="ww-section-head">
+   <div><h2 className="ww-section-title">My city clocks</h2><p>Compare up to {MAX_FAVORITES} saved cities, including a home city. Saved on this device.</p></div>
+   <span className="ww-pill">{Math.min(preferences.favorites.length,favoriteLimit)+(preferences.home?1:0)}/{MAX_FAVORITES} saved</span>
+  </div>
+  <div className="ww-search ww-clock-search"><form ref={form} onSubmit={search}><CitySearchInput onCityPick={city=>{locationInteracted.current=true;cancelLocation();request.current?.abort();request.current=null;setBusy(false);setMessage('');setSearchResult(null);setQuery(citySuggestionLabel(city));setResults([city]);}} hideSuggestions={busy||results.length>0} aria-label="Find a clock city" value={query} onChange={e=>{request.current?.abort();request.current=null;setBusy(false);setResults([]);setQuery(e.target.value);setSearchResult(null);}} placeholder="Find any city, e.g. Shenzhen" required maxLength={100}/><ActionButton type="submit" variant="primary" disabled={busy}>{busy?'Searching…':'Find city'}</ActionButton></form>{message&&<p role="status">{message}</p>}{searchResult==='error'&&<ServiceNotice kind="unavailable" compact title="City search is temporarily unavailable." message="Your saved clocks still work." onRetry={()=>form.current?.requestSubmit()}/>}{searchResult==='empty'&&<ServiceNotice kind="empty" compact title="No city found." message="Try a different name."/>}{results.map(city=><div className="ww-city-result" key={cityKey(city)}><div><b>{city.name}</b><small>{city.zone.replaceAll('_',' ')}</small></div><button type="button" className="ww-secondary" onClick={()=>choose(city,'home')}>Set as home</button><button type="button" disabled={preferences.favorites.length>=favoriteLimit||cityKey(preferences.home)===cityKey(city)||preferences.favorites.some(c=>cityKey(c)===cityKey(city))} onClick={()=>choose(city,'add')}>Add favorite</button></div>)}</div>
+  <div className="ww-saved-grid">
+   {preferences.home?renderCity(preferences.home,true):<article className="ww-saved-city ww-device-clock" aria-label="Device local time">
+    <div className="ww-saved-top">
+     <span className="ww-clock-badge">Local time</span>
+     <ActionButton className="ww-clock-quiet ww-clock-location" disabled={locating} onClick={useCurrentLocation}><FiNavigation aria-hidden="true"/><span>{localCity?'Update location':'Use my location'}</span></ActionButton>
+    </div>
+    {localCity?<div className="ww-clock-identity"><span className="ww-city-name">{localCity.name}</span></div>:null}
+    <ClockReadout value={local}/>
+    {locationStatus&&<p className="ww-small" role="status">{locationStatus}</p>}
+   </article>}
+   {preferences.favorites.slice(0,favoriteLimit).map(c=>renderCity(c,false))}
+  </div>
+  {preferences.favorites.length>favoriteLimit&&<details><summary>Previously saved favorites</summary><p>These cities are still saved. Remove a favorite from the board to bring the next one onto it.</p><ul>{preferences.favorites.slice(favoriteLimit).map(c=><li key={cityKey(c)}>{c.name} <button className="ww-secondary" type="button" onClick={()=>choose(c,'remove')}>Remove {c.name}</button></li>)}</ul></details>}
+  <small>Weather updates every 15 minutes while this page is open.</small>
+ </section>;
 }

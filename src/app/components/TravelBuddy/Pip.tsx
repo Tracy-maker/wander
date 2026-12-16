@@ -46,7 +46,7 @@ export default function Pip({children}: {children: ReactNode}){
  const [view,setView]=useState(viewport),[open,setOpen]=useState(false),[settings,setSettings]=useState(false);
  const [greetings,setGreetings]=useGreetingPreference(),[dragging,setDragging]=useState(false);
  // Keep the time-based hello on lighter pages; it can cover Agenda’s day and card controls.
- const showGreeting=greetings&&pathname!=='/events';
+ const showGreeting=greetings&&pathname!=='/events'&&pathname!=='/time';
  const openNow=useRef(open),currentPath=useRef(pathname);
  openNow.current=open;currentPath.current=pathname;
  const [question,setQuestion]=useState(''),[messages,setMessages]=useState<Message[]>([]),[busy,setBusy]=useState(false),[destination,setDestination]=useState<Destination | null>(null);
