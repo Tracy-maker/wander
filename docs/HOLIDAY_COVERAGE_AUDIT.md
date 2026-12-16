@@ -114,3 +114,29 @@ closures, and Tonga’s disputed 2027 Boxing Day dates are excluded. Zimbabwe’
 annual schedule does not establish coverage of later special proclamations.
 The shared Agenda gateway test uses actual holiday records and a fixture only
 for the independent events provider, without outbound API calls.
+
+### Offline rules in the Agenda
+
+The existing pinned python-holidays package produces a bounded current-year plus
+five future years calendar. It runs at build/data-review time, not in the
+browser or at request time. Agenda presents these results as **Rule-based
+estimate** when the selected location and year have no existing reviewed
+records. Do not treat estimated days as official confirmations, use them to
+promise closures, or infer that unmarked dates are ordinary business days.
+Existing approved and provisional records, and their review labels, retain
+precedence for their full matching location/year to avoid inserting uncertain
+exceptions or translation duplicates.
+
+The Events API leaves its prior `holidays` field unchanged and separately
+returns `holidayEstimates`. The lookup can use a matching explicit provider
+subdivision code (for example `DE-BE`); it does not infer administrative
+jurisdiction from a name, coordinates, or time zone. Without this metadata the
+estimate is labelled national only. Estimates outside the bundled horizon,
+unavailable countries, warnings and invalid generator data are not emitted.
+
+Regenerate with `python scripts/holiday-coverage/generate_rule_holiday_index.py`
+from the pinned virtual environment, review the data diff and run the runtime
+tests. The read-only Actions workflow checks the committed index and produces
+a fresh rolling candidate artifact for review; it does not auto-promote it to
+either site. The generated names/rules are attributed to
+[python-holidays](https://github.com/vacanza/holidays) ([MIT notice](../public/licenses/python-holidays.txt)).

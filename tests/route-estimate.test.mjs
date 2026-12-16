@@ -108,3 +108,41 @@ test('one explicitly enabled shared-road fallback fills a regional data gap, nev
  const nothing=await resolveRoute(sample,'no-fake-route',env,async url=>Response.json(url.hostname==='world-road.example.org'?{status:'ok',routes:[]}:{status:'no_verified_route',routes:[]}));
  assert.deepEqual(nothing,{status:'no_verified_route',routes:[]});
 });
+
+test('concurrent identical public routes share one upstream request, settled responses do not',async()=>{
+ let calls=0,release;
+ const waiting=new Promise(resolve=>{release=resolve;});
+ const fetched=async()=>{
+  calls++;
+  await waiting;
+  return Response.json({status:'ok',routes:[{totalSeconds:222}]});
+ };
+ const a=resolveRoute(sample,'coalesced-a',config,fetched);
+ const b=resolveRoute({...sample,untrustedMetadata:'do not include this'},'coalesced-b',config,fetched);
+ assert.equal(calls,1);
+ const c=resolveRoute({...sample,time:'09:02'},'not-coalesced-time',config,fetched);
+ const d=resolveRoute({...sample,mode:'car'},'not-coalesced-mode',config,fetched);
+ const e=resolveRoute(sample,'not-coalesced-provider', {...config,ROUTE_ESTIMATE_TOKEN:'separate-scope'},fetched);
+ const f=resolveRoute({...sample,origin:sample.destination,destination:sample.origin},'not-coalesced-order',config,fetched);
+ assert.equal(calls,5);
+ release();
+ const results=await Promise.all([a,b,c,d,e,f]);
+ assert.ok(results.every(r=>r.region==='tokyo'));
+ assert.deepEqual(results[0],results[1]);
+ await resolveRoute(sample,'settled-result-is-not-a-cache-hit',config,fetched);
+ assert.equal(calls,6);
+});
+
+test('an outage shared by concurrent requests is never retained for the next attempt',async()=>{
+ let calls=0;
+ const fetcher=async()=>{
+  calls++;
+  return calls===1?new Response(null,{status:429}):Response.json({status:'ok',routes:[{totalSeconds:24}]});
+ };
+ const [a,b]=await Promise.all([resolveRoute(sample,'coalesced-outage-a',config,fetcher),resolveRoute(sample,'coalesced-outage-b',config,fetcher)]);
+ assert.equal(a.status,'unavailable');
+ assert.equal(b.status,'unavailable');
+ assert.equal(calls,1);
+ assert.equal((await resolveRoute(sample,'recovery-check',config,fetcher)).status,'ok');
+ assert.equal(calls,2);
+});

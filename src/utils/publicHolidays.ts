@@ -38,5 +38,5 @@ export function publicHolidays(city:HolidayCity,from:string,to:string):Holiday[]
 }
 export const holidayLabel:Record<HolidayKind,string>={
  public:'Public holiday',observed:'Observed holiday','part-day':'Part-day public holiday',commemoration:'Commemoration',limited:'Limited-scope holiday',period:'Holiday period',
- 'collective-leave':'Collective leave','provisional-public':'Provisional public holiday',
+ 'collective-leave':'Collective leave','provisional-public':'Provisional public holiday','rule-estimate':'Rule-based estimate',
 };

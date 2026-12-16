@@ -204,6 +204,10 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
      const checked=records[i];
      departure=checked.ok?nextTransitDeparture(date,departure,checked.route.arriveAt,to.time):null;
     }
+   }else if(coverage?.regions.some(region=>region.bounds===null&&region.modes.includes(mode))){
+    // The global fallback shares a single native engine. Even a regional
+    // leg can fall back to it, so don't race two distinct legs in this case.
+    await worker();
    }else await Promise.all([worker(),worker()]);
    if(pending.current!==c)return;
    const checked=records.filter(row=>row.ok).length;

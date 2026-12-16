@@ -1,3 +1,4 @@
+import type {Holiday} from '../../utils/holidays/types';
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import {holidayLabel,publicHolidays} from '../../utils/publicHolidays';
 import ScrollablePanel from '../components/ScrollablePanel';
@@ -100,8 +101,20 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const monthHolidays=useMemo(()=>publicHolidays(city,first,last),[city,first,last]);
  const holidayYear=month.slice(0,4);
  const yearHasHolidayData=useMemo(()=>publicHolidays(city,holidayYear+'-01-01',holidayYear+'-12-31').length>0,[city,holidayYear]);
+ const [ruleAvailability,setRuleAvailability]=useState<{year:string;rows:Holiday[]}>();
+ useEffect(()=>{
+  if(yearHasHolidayData)return;
+  let current=true;
+  // Reviewed destinations never download the offline rule catalogue.
+  import('../../utils/agendaHolidayEstimates').then(({agendaHolidayEstimates})=>{
+   if(current)setRuleAvailability({year:holidayYear,rows:agendaHolidayEstimates(city,holidayYear+'-01-01',holidayYear+'-12-31')});
+  }).catch(()=>{if(current)setRuleAvailability({year:holidayYear,rows:[]});});
+  return()=>{current=false;};
+ },[city,holidayYear,yearHasHolidayData]);
+ const monthEstimates=!yearHasHolidayData&&ruleAvailability&&ruleAvailability.year===holidayYear
+  ?ruleAvailability.rows.filter(row=>row.day>=first&&row.day<=last):[];
  const holidaysByDay=new Map<string,typeof monthHolidays>();
- for(const holiday of monthHolidays){
+ for(const holiday of [...monthHolidays,...monthEstimates]){
   const existing=holidaysByDay.get(holiday.day)??[];
   holidaysByDay.set(holiday.day,[...existing,holiday]);
  }
@@ -176,12 +189,12 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
      const count=onDay(d).length,holidays=holidaysByDay.get(d)??[];
      const suffix=holidays.map(h=>holidayLabel[h.kind]+': '+h.name).join('; ');
      return <button className="ww-month-day" key={d} type="button" aria-label={d+' · '+dayCountLabel(count)+(suffix?' · '+suffix:'')} aria-pressed={selected===d} aria-current={d===today?'date':undefined} onClick={()=>choose(d)}>
-      {holidays.length>0&&<span className="ww-holiday-dot" aria-hidden="true"/>}<span>{Number(d.slice(-2))}</span>{count>0&&<small>{count}<span className="sr-only"> events</span></small>}
+      {holidays.length>0&&<span className={holidays.every(h=>h.kind==='rule-estimate')?"ww-holiday-dot ww-holiday-estimate-dot":"ww-holiday-dot"} aria-hidden="true"/>}<span>{Number(d.slice(-2))}</span>{count>0&&<small>{count}<span className="sr-only"> events</span></small>}
      </button>;
     })}</div>
     <p className="ww-holiday-legend">
-     {monthHolidays.length>0&&<span className="ww-holiday-dot" aria-hidden="true"/>}
-     <span>{yearHasHolidayData?<>{monthHolidays.length>0&&<>Holidays &amp; observances. </>}Unmarked dates may still be holidays.</>:'Holiday dates are not verified for this location and year.'}</span>
+     {(monthHolidays.length>0||monthEstimates.length>0)&&<span className={monthEstimates.length?'ww-holiday-dot ww-holiday-estimate-dot':'ww-holiday-dot'} aria-hidden="true"/>}
+     <span>{yearHasHolidayData?<>{monthHolidays.length>0&&<>Holidays &amp; observances. </>}Unmarked dates may still be holidays.</>:monthEstimates.length?'Rule-based holiday estimates. Check official local dates before travel.':'Holiday dates are not verified for this location and year.'}</span>
     </p>
     <button type="button" className="ww-secondary ww-mobile-agenda-jump" aria-controls={agendaId} onClick={jumpToAgenda}>View selected day’s events <span aria-hidden="true">↓</span></button>
     </div>
@@ -193,7 +206,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
      {selectedHolidays.map(holiday=><article key={holiday.name}>
       <p className="ww-holiday-kind"><span className="ww-holiday-dot" aria-hidden="true"/> {holidayLabel[holiday.kind]} · {holiday.scope}</p>
       <h4>{holiday.name}</h4>
-      <p className="ww-small">{holiday.detail} <a href={holiday.source} target="_blank" rel="noreferrer" aria-label={'Official source for '+holiday.name}>Official source <span aria-hidden="true">↗</span></a></p>
+      <p className="ww-small">{holiday.detail} <a href={holiday.source} target="_blank" rel="noreferrer" aria-label={(holiday.kind==='rule-estimate'?'Rule source for ':'Official source for ')+holiday.name}>{holiday.kind==='rule-estimate'?'Rule source':'Official source'} <span aria-hidden="true">↗</span></a></p>
      </article>)}
      <p className="ww-small">Check local opening hours before visiting.</p>
     </section>}

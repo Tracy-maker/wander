@@ -9,11 +9,12 @@ const cases=[
  {city:{name:'London, United Kingdom',country:'GB',zone:'Europe/London',lat:51.508,lng:-0.128},day:'2028-01-03',name:'New Year’s Day',host:'www.gov.uk'},
  {city:{name:'Graz, Austria',country:'AT',zone:'Europe/Vienna',lat:47.07,lng:15.44},day:'2030-04-22',name:'Easter Monday',host:'www.edm.gv.at'},
  {city:{name:'Graz, Austria',country:'AT',zone:'Europe/Vienna',lat:47.07,lng:15.44},day:'2035-04-22'},
+ {city:{name:'Asunción, Paraguay',country:'PY',zone:'America/Asuncion',lat:-25.286,lng:-57.647},day:'2026-05-15',estimate:true},
 ];
 for(const width of [390,1280])test('Agenda keeps official year coverage independent of Events failure at '+width,async()=>{
  const b=await chromium.launch(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{});
  try{
- for(const {city,day,name,host} of cases){
+ for(const {city,day,name,host,estimate} of cases){
   const p=await b.newPage({viewport:{width,height:850},timezoneId:city.zone});
   p.setDefaultTimeout(7000);
   await p.clock.setFixedTime(new Date(day+'T10:00:00Z'));
@@ -27,7 +28,15 @@ for(const width of [390,1280])test('Agenda keeps official year coverage independ
   await p.goto(origin+'/events');
   const x=p.getByRole('button',{name:new RegExp('^'+day+' ·')});
   await x.waitFor();
-  if(name){
+  if(estimate){
+   await p.getByText('Rule-based holiday estimates. Check official local dates before travel.',{exact:true}).waitFor();
+   assert.match(await x.getAttribute('aria-label'),/rule/i);
+   await x.click();
+   const rule=p.getByRole('link',{name:/^Rule source for /});
+   await rule.waitFor();
+   assert.match(await rule.getAttribute('href'),/vacanza\/holidays/);
+   assert.equal(await p.getByRole('link',{name:/^Official source for /}).count(),0);
+  }else if(name){
    assert.match(await x.getAttribute('aria-label'),/holiday/i);
    await x.click();
    const link=p.getByRole('link',{name:'Official source for '+name});

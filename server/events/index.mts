@@ -1,22 +1,24 @@
+import {agendaHolidayEstimates} from '../../src/utils/agendaHolidayEstimates.ts';
 import {publicHolidays} from '../../src/utils/publicHolidays.ts';
+import {validHolidaySubdivision} from '../../src/utils/holidays/ruleEstimates.ts';
 import type {Holiday} from '../../src/utils/holidays/types.ts';
 import {createCatalogueCache} from '../catalogue-cache.mts';
 import {collectEvents,planEventSources,validateEvents} from './providers.mts';
 import type {EventBatch,EventsResult} from './providers.mts';
 
 // The site and every provider share this single read-only Events entry point.
-type EventCalendar=EventsResult & {holidays:Holiday[]};
+type EventCalendar=EventsResult & {holidays:Holiday[];holidayEstimates:Holiday[]};
 const freshMs=300_000, staleMs=600_000, degradedMs=30_000;
 const unavailable=()=>Object.assign(Error('Connected event sources are temporarily unavailable.'),{status:503});
 
 export function createEventsService({
  now=()=>Date.now(), plan=planEventSources, maxProviderSnapshots=200,
 }: {now?:()=>number;plan?:typeof planEventSources;maxProviderSnapshots?:number}={}){
- const cache=createCatalogueCache<EventCalendar>({now});
+ const cache=createCatalogueCache<EventsResult>({now});
  const good=new Map<string,{batch:EventBatch;at:number}>();
  return async function discover(q:Record<string,unknown>):Promise<EventCalendar>{
-  const r=validateEvents(q),key='events:v4:'+JSON.stringify([r.city,r.country,r.zone,r.point.lat.toFixed(2),r.point.lng.toFixed(2),r.from,r.to]);
-  return cache.get(key,{
+  const r=validateEvents(q),key='events:v5:'+JSON.stringify([r.city,r.country,r.zone,r.point.lat.toFixed(2),r.point.lng.toFixed(2),r.from,r.to]);
+  const result=await cache.get(key,{
    freshMs,staleMs:0,degradedMs,refreshDegradedCooldownMs:q.refresh==='1'?5000:undefined,
    canStore:value=>!value.partial&&!value.truncated&&!(value.coverage==='single-source'&&!value.events.length),
    fallback:value=>({...value,partial:true,stale:true}),
@@ -59,7 +61,7 @@ export function createEventsService({
    const oldest=showing.reduce((at,fallback)=>Math.min(at,fallback.at),timestamp);
    const sourceCounts:Record<string,number>={};
    for(const e of result.events)sourceCounts[e.source]=(sourceCounts[e.source]||0)+1;
-   return {...result,holidays:publicHolidays({name:r.city,country:r.country,zone:r.zone},r.from,r.to),
+   return {...result,
     truncated:result.truncated||current.some(batch=>batch.truncated===true),
     sources,sourceCounts,
     ...(all.some(batch=>batch.limitedScope===true)?{limitedScope:true}:{}),
@@ -68,6 +70,10 @@ export function createEventsService({
     partial:sources.length!==jobs.length||current.some(batch=>batch.partial===true),
    };
   });
+  // Holiday scope does not change upstream events. Derive it after cache lookup.
+  const city={name:r.city,country:r.country,zone:r.zone};
+  return {...result,holidays:publicHolidays(city,r.from,r.to),holidayEstimates:agendaHolidayEstimates({...city,
+   holidaySubdivision:validHolidaySubdivision(r.country,q.holidaySubdivision)},r.from,r.to)};
  };
 }
 

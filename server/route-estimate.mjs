@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+
 export function validRouteRequest(v){
  if(!v||typeof v!=='object'||!['walk','car','transit'].includes(v.mode))return false;
  if(typeof v.date!=='string'||!/^20\d\d-\d\d-\d\d$/.test(v.date)||typeof v.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.time))return false;
@@ -64,6 +66,14 @@ export function routeCoverage(env=process.env){
  return {version:1,regions:providers(env).map(({id,bounds,modes,officialUrl,attributionUrl,trustedPreview})=>({id,bounds,modes,officialUrl,attributionUrl,...(trustedPreview?{coldStart:true}:{})}))};
 }
 const hits=new Map();
+// Process-local coalescing only while the exact route is in flight. A settled
+// route, failure, and precise itinerary coordinates are not kept in this map.
+const inFlightRoutes=new Map();
+const MAX_IN_FLIGHT_ROUTES=64;
+function coalescingKey(body,selected,fallback){
+ const scope=p=>p&&[p.id,p.target.origin,p.token];
+ return createHash('sha256').update(JSON.stringify([body.mode,body.date,body.time,body.origin,body.destination,scope(selected),scope(fallback)])).digest('hex');
+}
 export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidcToken){
  const ends=[body.origin,body.destination];
  const eligible=providers(env).filter(p=>p.modes.includes(body.mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));
@@ -74,13 +84,24 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidc
  if(!hits.has(ip)&&hits.size>=1000)return unavailable();
  const bucket=hits.get(ip)||{count:0,until:now+60000};hits.set(ip,bucket);
  if(++bucket.count>12)return unavailable();
+ const fallback=selected.bounds&&eligible.find(p=>p.bounds===null&&p.target.origin!==selected.target.origin);
+ // Do not share an authenticated Vercel Preview request with another caller.
+ if(selected.trustedPreview||fallback?.trustedPreview)return planRoute(selected,fallback,body,fetcher,getOidcToken);
+ const key=coalescingKey(body,selected,fallback),pending=inFlightRoutes.get(key);
+ if(pending)return pending;
+ if(inFlightRoutes.size>=MAX_IN_FLIGHT_ROUTES)return unavailable();
+ const request=planRoute(selected,fallback,body,fetcher,getOidcToken);
+ inFlightRoutes.set(key,request);
+ try{return await request;}finally{inFlightRoutes.delete(key);}
+}
+
+async function planRoute(selected,fallback,body,fetcher,getOidcToken){
  const timeout=selected.trustedPreview?PREVIEW_COLD_QUERY_MS:25500;
  const deadline=performance.now()+timeout;
  const result=await queryProvider(selected,body,timeout,fetcher,getOidcToken);
  // A regional bounding box is not a route guarantee. Only fall back on
  // explicit data gaps, never on outages, timeouts, auth failures or quotas.
  if(!selected.bounds||!['not_covered','no_verified_route'].includes(result.status))return result;
- const fallback=eligible.find(p=>p.bounds===null&&p.target.origin!==selected.target.origin);
  const remaining=Math.floor(deadline-performance.now());
  if(!fallback||remaining<1500)return result;
  const alternative=await queryProvider(fallback,body,Math.min(25500,remaining),fetcher,getOidcToken);

@@ -27,7 +27,7 @@ export type EventsResult = EventBatch & {total: number; truncated: boolean; sour
 type EventVenue = {name?: string; address?: string; city?: string; country?: string; latitude?: unknown; longitude?: unknown; lat?: unknown; lng?: unknown; website?: string};
 type JoinoRow = {id?: unknown; start_date?: unknown; end_date?: unknown; joino_url_en?: unknown; official_url?: unknown; source_url?: unknown; title?: string; translations?: {en?: {title?: string; location_name?: string}}; event_dates?: unknown[]; caution?: unknown; has_source_link?: unknown; schedule_certainty?: string; location_name?: string; address?: string; category?: string; is_free?: boolean; price?: unknown; image_url?: unknown; image_source_type?: string; source_platform?: string};
 type FairyRow = {venue?: EventVenue; startDate?: unknown; endDate?: unknown; url?: unknown; displayName?: string; startingPrice?: {amount?: unknown; currency?: string}; image?: {url?: string} | string; imageUrl?: string};
-type TicketmasterRow = {id?: unknown; name?: string; url?: unknown; _embedded?: {venues?: EventVenue[]}; dates?: {start?: {localDate?: unknown}; status?: {code?: string}}; priceRanges?: {min?: number; currency?: string}[]; classifications?: {segment?: {name?: string}}[]; images?: {url?: string; width?: number; fallback?: boolean}[]};
+type TicketmasterRow = {id?: unknown; name?: string; url?: unknown; _embedded?: {venues?: {name?:string;location?:{latitude?:unknown;longitude?:unknown};country?:{countryCode?:string}}[]}; dates?: {start?: {localDate?: unknown}; status?: {code?: string}}; priceRanges?: {min?: number; currency?: string}[]; classifications?: {segment?: {name?: string}}[]; images?: {url?: string; width?: number; fallback?: boolean}[]};
 type HeadlinerRow = {id?: unknown; title?: string; starts_on?: unknown; ends_on?: unknown; url?: unknown; venue?: EventVenue; status?: string; price_text?: unknown; types?: string[]; genre?: string; image?: {url?: unknown; credit?: string}};
 type MusicRow = {id?: unknown; name?: string; status?: string; date?: unknown; venue?: EventVenue; short_url?: unknown; ticketing_url?: unknown; prices?: {amount?: unknown}[]; information_tags?: unknown[]; image_url?: unknown};
 
@@ -156,7 +156,45 @@ export function eventProviderUtcBounds(from:string,to:string){
  const lo=from==='0001-01-01'?from:addDays(from,-1),hi=to==='9999-12-31'?to:addDays(to,1);
  return {startDateTime:lo+'T00:00:00Z',endDateTime:hi+'T23:59:59Z'};
 }
-async function ticketmaster(r: EventRange,key:string): Promise<FoundEvent[]> {const p=new URLSearchParams({apikey:key,latlong:r.point.lat+','+r.point.lng,radius:'30',unit:'km',size:'40',sort:'date,asc',...eventProviderUtcBounds(r.from,r.to)});const d=await eventJson<{_embedded?: {events?: TicketmasterRow[]}}>('https://app.ticketmaster.com/discovery/v2/events.json?'+p);return (d._embedded?.events||[]).flatMap(e=>{const start=e.dates?.start?.localDate,url=safeLink(e.url),v=e._embedded?.venues?.[0],price=e.priceRanges?.[0];if(!dateOk(start)||start<r.from||start>r.to||!url||!e.name||['cancelled','postponed'].includes(e.dates?.status?.code??''))return [];const min=typeof price?.min==='number'?price.min:null;return [{id:'tm:'+e.id,title:short(e.name),start,end:start,venue:short(v?.name||''),category:short(e.classifications?.[0]?.segment?.name||'Event'),cost:min===null?'unknown':min>0?'paid':'free',price:min!==null&&min>0?String(min)+' '+(price?.currency||''):'',url,source:'Ticketmaster',image:eventImageUrl((e.images||[]).filter(i=>!i.fallback&&i.url).sort((a,b)=>Math.abs((a.width||0)-640)-Math.abs((b.width||0)-640))[0]?.url),imageCredit:'Ticketmaster',caution:'Confirm ticket availability and final price.'}];});}
+// Discovery v2 takes a geohash; latlong is deprecated. Precision seven keeps
+// the query centre within a single small cell without extra provider calls.
+function discoveryGeoPoint({lat,lng}:MapPoint){
+ const alphabet='0123456789bcdefghjkmnpqrstuvwxyz',bounds=[[-180,180],[-90,90]],values=[lng,lat];
+ let hash='',bits=0,n=0;
+ for(let i=0;i<35;i++){
+  const axis=i%2,range=bounds[axis],mid=(range[0]+range[1])/2,upper=values[axis]>=mid;
+  range[upper?0:1]=mid;n=n*2+Number(upper);
+  if(++bits===5){hash+=alphabet[n];bits=0;n=0;}
+ }
+ return hash;
+}
+async function ticketmaster(r:EventRange,key:string):Promise<EventBatch>{
+ const radius=30,limit=100,p=new URLSearchParams({apikey:key,geoPoint:discoveryGeoPoint(r.point),radius:String(radius),unit:'km',size:String(limit),sort:'date,asc',...eventProviderUtcBounds(r.from,r.to)});
+ if(r.country)p.set('countryCode',r.country);
+ // One page and no retries: request more rows within the existing call budget.
+ const d=await providerJson<{_embedded?:{events?:TicketmasterRow[]};page?:{totalElements?:number;totalPages?:number};_links?:{next?:unknown}}>(
+  'https://app.ticketmaster.com/discovery/v2/events.json?'+p,{}, {timeoutMs:7000,retryGet:false,retryNetwork:false});
+ const rows=d?._embedded?.events??[];
+ if(!Array.isArray(rows))throw Error('Invalid Ticketmaster event page');
+ const truncated=Boolean(d?._links?.next)||Number(d?.page?.totalPages)>1||
+  (Number.isFinite(d?.page?.totalElements)?d.page!.totalElements!>rows.length:rows.length>=limit);
+ const events=rows.slice(0,limit).flatMap<FoundEvent>(e=>{
+  if(!e||typeof e!=='object'||typeof e.id!=='string'||!e.id.trim())return [];
+  const start=e.dates?.start?.localDate,url=safeLink(e.url),v=e._embedded?.venues?.[0],price=e.priceRanges?.[0];
+  if(!dateOk(start)||start<r.from||start>r.to||!url||!e.name||['cancelled','canceled','postponed','rescheduled'].includes(e.dates?.status?.code??''))return [];
+  const country=v?.country?.countryCode;
+  const place=coordinate(v?.location?.latitude,v?.location?.longitude);
+  if((r.country&&country&&country!==r.country)||(place&&distanceKm(r.point,place)>radius+.25))return [];
+  const min=typeof price?.min==='number'&&Number.isFinite(price.min)&&price.min>=0?price.min:null;
+  const currency=/^[A-Z]{3}$/.test(price?.currency??'')?price!.currency:'';
+  return [{id:'tm:'+e.id,title:short(e.name),start,end:start,venue:short(v?.name||''),
+   ...(place?{latitude:place.lat,longitude:place.lng}:{}),category:short(e.classifications?.[0]?.segment?.name||'Event'),
+   cost:min===null?'unknown':min>0?'paid':'free',price:min!==null&&min>0&&currency?String(min)+' '+currency:'',
+   url,source:'Ticketmaster',image:eventImageUrl((e.images||[]).filter(i=>!i.fallback&&i.url).sort((a,b)=>Math.abs((a.width||0)-640)-Math.abs((b.width||0)-640))[0]?.url),
+   imageCredit:'Ticketmaster',caution:'Confirm ticket availability and final price.'}];
+ });
+ return {events,partial:false,...(truncated?{truncated:true}:{})};
+}
 export function normalizeHeadliner(input: unknown,range: EventRange): FoundEvent[] {
  const data=input as {events?: HeadlinerRow[]} | null | undefined;
  const events=data?.events;

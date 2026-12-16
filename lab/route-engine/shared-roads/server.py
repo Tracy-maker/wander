@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+from concurrent.futures import Future
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -138,6 +139,46 @@ def route(body, actor, tz_at):
                         'waitBeforeDepartureSeconds': 0, 'transferCount': 0, 'legs': [leg]}]}
 
 
+class RouteWork:
+    """One native calculation, with a short wait for identical requests only."""
+
+    def __init__(self, calculate, duplicate_wait=4):
+        self.calculate = calculate
+        self.duplicate_wait = duplicate_wait
+        self.guard = Lock()
+        self.active = None
+
+    def __call__(self, body):
+        mode, start, end, departure = request_input(body)
+        if mode == 'transit':
+            return 200, result('not_covered')
+        key = mode, tuple(start), tuple(end), departure
+        with self.guard:
+            leader = self.active is None
+            if leader:
+                completed = Future()
+                self.active = key, completed
+            elif self.active[0] == key:
+                completed = self.active[1]
+            else:
+                return 503, result('unavailable')
+        if not leader:
+            try:
+                return completed.result(timeout=self.duplicate_wait)
+            except TimeoutError:
+                return 503, result('unavailable')
+        response = 503, result('unavailable')
+        try:
+            response = 200, self.calculate(body)
+        except Exception:
+            pass
+        finally:
+            with self.guard:
+                self.active = None
+                completed.set_result(response)
+        return response
+
+
 class BoundedHTTPServer(ThreadingHTTPServer):
     # Refuse excess connections before allocating a thread.
     request_queue_size = 8
@@ -182,7 +223,8 @@ def serve():
     for ours, (profile, _) in ROUTE_MODE.items():
         limits[profile]['max_distance'] = LIMIT_METRES[ours]
         limits[profile]['max_locations'] = 2
-    actor, tz, lock = Actor(config), TimezoneFinder(), Lock()
+    actor, tz = Actor(config), TimezoneFinder()
+    work = RouteWork(lambda body: route(body, actor, tz.timezone_at))
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, payload):
@@ -214,15 +256,7 @@ def serve():
                 request_input(parsed)
             except (OSError, ValueError, UnicodeError):
                 return self.reply(400, result('unavailable'))
-            if not lock.acquire(blocking=False):
-                return self.reply(503, result('unavailable'))
-            try:
-                payload = route(parsed, actor, tz.timezone_at)
-            except Exception:
-                return self.reply(503, result('unavailable'))
-            finally:
-                lock.release()
-            return self.reply(200, payload)
+            return self.reply(*work(parsed))
 
     BoundedHTTPServer((os.environ.get('WANDER_ROUTER_BIND', '127.0.0.1'), int(os.environ.get('PORT', '3010'))), Handler).serve_forever()
 

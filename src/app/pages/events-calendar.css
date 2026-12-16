@@ -216,3 +216,5 @@
  }
  .ww-events .ww-month-layout .ww-month-left .ww-month-picker {padding:0;border:0;background:transparent}
 }
+
+.ww-holiday-dot.ww-holiday-estimate-dot{background:transparent;border:1.5px dashed currentColor}

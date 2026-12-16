@@ -5,7 +5,7 @@ const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test server required.');
 
 for(const width of [320,390,1280])test('local holiday markers and holiday details coexist with events and survive network failure at '+width,async t=>{
- const browser=await chromium.launch();t.after(()=>browser.close());
+ const browser=await chromium.launch(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{});t.after(()=>browser.close());
  const p=await browser.newPage({viewport:{width,height:840},timezoneId:'Australia/Melbourne'});
  const perthQueries=[];
  await p.clock.setFixedTime(new Date('2027-04-25T02:00:00Z'));
@@ -85,12 +85,15 @@ for(const width of [320,390,1280])test('local holiday markers and holiday detail
  if(process.env.HOLIDAY_SHOTS)await main.screenshot({path:process.env.HOLIDAY_SHOTS+'/events-holidays-'+width+'.png'});
  await p.getByLabel('Event month',{exact:true}).fill('2028-04');
  await main.getByRole('heading',{name:'Perth, Australia · April 2028'}).waitFor();
- await main.getByText('Holiday dates are not verified for this location and year.',{exact:true}).waitFor();
- assert.equal(await main.locator('.ww-month-day .ww-holiday-dot').count(),0);
+ await main.getByText('Rule-based holiday estimates. Check official local dates before travel.',{exact:true}).waitFor();
+ const estimate=main.getByRole('button',{name:/^2028-04-25 · .*Rule-based estimate: Anzac Day/i});
+ await estimate.click();
+ await main.getByRole('link',{name:/Rule source for Anzac Day/i}).waitFor();
+ assert.equal(await main.getByRole('link',{name:/Official source for Anzac Day/i}).count(),0);
 });
 
 test('Jakarta distinguishes collective leave and Christmas while the event feed is down',async t=>{
- const browser=await chromium.launch();t.after(()=>browser.close());
+ const browser=await chromium.launch(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{});t.after(()=>browser.close());
  const p=await browser.newPage({viewport:{width:390,height:840},timezoneId:'Asia/Jakarta'});
  await p.clock.setFixedTime(new Date('2026-12-15T04:00:00Z'));
  await p.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(_ok,err){err({code:1});}}}));
