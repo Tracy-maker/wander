@@ -82,7 +82,7 @@ def recommendation_key(route, mode):
     ) else float('inf')
     return (metres, seconds)
 
-def plan(start, end, departure, mode='transit'):
+def plan(start, end, departure, mode='transit', *, query_timeout=6):
     if departure.tzinfo is None or departure.utcoffset() is None:
         raise ValueError('Departure needs an explicit timezone')
     departure = departure.astimezone(LOCAL)
@@ -98,7 +98,7 @@ def plan(start, end, departure, mode='transit'):
                'modes':[{'mode':m} for m in {'transit':['WALK','TRANSIT'],'walk':['WALK'],'car':['CAR']}[mode]]}
     request=Request(f'http://127.0.0.1:{OTP_PORT}/otp/gtfs/v1',data=json.dumps({'query':QUERY,'variables':variables}).encode(),
                     headers={'Content-Type':'application/json'})
-    with OPENER.open(request,timeout=6) as res:
+    with OPENER.open(request,timeout=query_timeout) as res:
         result=json.load(res)
     if result.get('errors'):
         raise RuntimeError(result['errors'])
