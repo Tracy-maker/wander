@@ -34,3 +34,22 @@ The report denominator for each feature is only the city–feature pairs actuall
 * **Dashboard:** append the optional report to `node scripts/data-quality-dashboard.mts "Global sample" YYYY-MM-DD catalogue.jsonl operations.jsonl coverage.json`. It shows the observed outcomes and attempted pairs rather than declaring cities or features covered.
 
 Outcomes differentiate checked scope, source-limited empty, partial source, stale fallback, provider truncation, limited scope, single-source returned/empty, explicit regional noncoverage, rate limit, network failure, unavailable/HTTP service error, stale data, invalid shape/scope, and not attempted. Use independently confirmed *known missing* only for dated official examples. In the reviewed first sample, the app returned no listings for Montevideo and Porto while dated municipal listings establish one example in each; see `scripts/global-coverage/seed-evidence.json`. These examples justify source-discovery investigation, not city-specific production exceptions.
+
+### Six-continent road/transit gap baseline (2026-12-16)
+
+[E8 live route-mode matrix](data-audits/2026-12-16-route-modes.json) is a targeted baseline
+against the stable public route endpoint, separate from the 30/50/20 rotation. One
+synthetic public point pair and one local departure time per city are exercised by mode.
+A provider's successful reply is not a city-wide topology, transit freshness, browser,
+or What If acceptance result. An explicit `not_covered` with no matching manifest
+entry is missing provider registration for this sample, not proof that roads or
+transit do not exist. A matching entry that returns `unavailable` must be investigated
+as a service/connection or provider-data problem, not counted as a coverage gap.
+
+Auckland's [operator feed and license](https://at.govt.nz/about-us/at-data-sources) were
+checked separately. It is an input candidate, not an enabled route provider. Other
+source candidates to review include [Helsinki HSL](https://www.hsl.fi/en/hsl/open-data),
+[Québec RTC](https://donneesquebec.ca/recherche/dataset/rtc-gtfs-arrets-et-les-parcours),
+[Mexico City](https://www.datos.cdmx.gob.mx/es_AR/dataset/gtfs) and
+[Santiago DTPM](https://www.dtpm.cl/index.php/gtfs-vigente). Source discovery does
+not prove legal or date-valid ingestion; validate each before enabling transit.
