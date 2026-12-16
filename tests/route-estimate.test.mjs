@@ -50,11 +50,11 @@ test('Perth and added regions are configured centrally, using coordinates rather
 });
 
 test('optional global roads never answer transit and do not replace verified pilot engines',async()=>{
- const env={...config,ROUTE_ESTIMATE_TOKEN:'test-private',ROUTE_ESTIMATE_WORLD_ROAD_URL:'https://world-road.example.org'};
+ const env={...config,ROUTE_ESTIMATE_TOKEN:'test-private',ROUTE_ESTIMATE_WORLD_ROAD_URL:'https://world-road.example.org',ROUTE_ESTIMATE_WORLD_ROAD_TOKEN:'world-only',ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED:'true'};
  const cape={...sample,origin:[-33.93,18.42],destination:[-33.95,18.44]};
  const countries=[cape,{...sample,origin:[-31.95,115.86],destination:[-31.96,115.87]},{...sample,origin:[48.85,2.35],destination:[48.86,2.36]}];
  for(const [i,body] of countries.entries())for(const mode of ['walk','car']){
-  assert.equal((await resolveRoute({...body,mode},'world-'+i+'-'+mode,env,async url=>{assert.equal(url.hostname,'world-road.example.org');return Response.json({status:'ok',routes:[{legs:[]}]});})).region,'global-road');
+  assert.equal((await resolveRoute({...body,mode},'world-'+i+'-'+mode,env,async (url, init)=>{assert.equal(url.hostname,'world-road.example.org');assert.equal(init.headers.Authorization,'Bearer world-only');return Response.json({status:'ok',routes:[{legs:[]}]});})).region,'global-road');
  }
  assert.equal((await resolveRoute({...cape,mode:'transit'},'transit-no-global',env,()=>assert.fail('never send transit to streets'))).status,'not_covered');
  assert.equal((await resolveRoute(sample,'tokyo-priority',env,async url=>{assert.equal(url.hostname,'route-engine.example.org');return Response.json({status:'ok',routes:[]});})).region,'tokyo');
@@ -62,5 +62,14 @@ test('optional global roads never answer transit and do not replace verified pil
  assert.ok(json.includes('global-road'));assert.ok(json.includes('tokyo'));
  assert.ok(!json.includes('test-private')&&!json.includes('example.org')&&!json.includes('perth'));
  assert.equal(routeCoverage({...env,ROUTE_ESTIMATE_REGIONS:'[]'}).regions.some(r=>r.id==='tokyo'),false,'even the original routes are configuration-driven');
- assert.deepEqual(routeCoverage({ROUTE_ESTIMATE_WORLD_ROAD_URL:'https://world-road.example.org'}),{version:1,regions:[]});
+ for(const blocked of [
+  {...env,ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED:undefined},
+  {...env,ROUTE_ESTIMATE_WORLD_ROAD_TOKEN:undefined},
+  {...env,ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED:'yes'},
+ ]){
+  assert.ok(!routeCoverage(blocked).regions.some(region=>region.id==='global-road'));
+  assert.equal((await resolveRoute(cape,'no-risk',blocked,()=>assert.fail('never call unapproved world routes'))).status,'not_covered');
+ }
+ const wrongProvider={...env,ROUTE_ESTIMATE_WORLD_ROAD_URL:undefined,ROUTE_ESTIMATE_REGIONS:JSON.stringify([{...tokyo,bounds:null,modes:['walk']}])};
+ assert.deepEqual(routeCoverage(wrongProvider).regions,[]);
 });

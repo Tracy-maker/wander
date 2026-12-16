@@ -12,10 +12,10 @@ const inside=([lat,lon],[south,north,west,east])=>lat>=south&&lat<=north&&lon>=w
 function safeUrl(v){
  try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}
 }
-// A platform token is only for the explicitly scoped QA deployment and never follows redirects.
-function isTrustedPreviewTarget(target,env){
+// A platform token is only for the explicitly scoped QA deployments and never follows redirects.
+function isTrustedPreviewTarget(target,value){
  try{
-  const allowed=new URL(env.ROUTE_ESTIMATE_PREVIEW_TRUSTED_URL);
+  const allowed=new URL(value);
   return allowed.protocol==='https:'&&allowed.hostname.endsWith('.vercel.app')&&
    !allowed.username&&!allowed.password&&!allowed.port&&allowed.origin===target.origin;
  }catch{return false;}
@@ -27,13 +27,18 @@ function providers(env){
   const raw=env.ROUTE_ESTIMATE_REGIONS??'[]';
   if(raw.length<=24000){const data=JSON.parse(raw);if(Array.isArray(data))rows=data.slice(0,80);}
  }catch{/* Invalid optional configuration does not allow arbitrary routing. */}
- if(env.ROUTE_ESTIMATE_WORLD_ROAD_URL)rows.push({id:'global-road',bounds:null,modes:['walk','car'],urlEnv:'ROUTE_ESTIMATE_WORLD_ROAD_URL'});
+ if(env.ROUTE_ESTIMATE_WORLD_ROAD_URL&&env.ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED==='true'){
+  rows.push({id:'global-road',bounds:null,modes:['walk','car'],urlEnv:'ROUTE_ESTIMATE_WORLD_ROAD_URL',tokenEnv:'ROUTE_ESTIMATE_WORLD_ROAD_TOKEN'});
+ }
  const seen=new Set();
  return rows.flatMap(entry=>{
   if(!entry||typeof entry.id!=='string'||!/^[a-z][a-z0-9-]{0,31}$/.test(entry.id)||seen.has(entry.id))return [];
-  const {id,bounds,modes:entryModes,urlEnv,tokenEnv='ROUTE_ESTIMATE_TOKEN',officialUrl,attributionUrl}=entry;
+  const {id,bounds,modes:entryModes,urlEnv,tokenEnv='ROUTE_ESTIMATE_TOKEN',previewTrustEnv,officialUrl,attributionUrl}=entry;
   if(!Array.isArray(entryModes)||!entryModes.length||!entryModes.every(mode=>modes.includes(mode)))return [];
-  if(bounds===null){if(entryModes.includes('transit'))return [];}
+  if(urlEnv==='ROUTE_ESTIMATE_WORLD_ROAD_URL'&&(bounds!==null||id!=='global-road'))return [];
+  if(bounds===null){
+   if(entryModes.includes('transit')||urlEnv!=='ROUTE_ESTIMATE_WORLD_ROAD_URL'||tokenEnv!=='ROUTE_ESTIMATE_WORLD_ROAD_TOKEN'||env.ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED!=='true')return [];
+  }
   else if(!Array.isArray(bounds)||bounds.length!==4||!bounds.every(Number.isFinite)||bounds[0]<-90||bounds[1]>90||bounds[2]<-180||bounds[3]>180||bounds[0]>=bounds[1]||bounds[2]>=bounds[3])return [];
   if(typeof urlEnv!=='string'||!/^ROUTE_ESTIMATE_[A-Z0-9_]{1,48}_URL$/.test(urlEnv)||!Object.hasOwn(env,urlEnv))return [];
   if(typeof tokenEnv!=='string'||!/^ROUTE_ESTIMATE(?:_[A-Z0-9_]{1,48})?_TOKEN$/.test(tokenEnv)||!Object.hasOwn(env,tokenEnv)||!env[tokenEnv])return [];
@@ -41,7 +46,14 @@ function providers(env){
    const target=new URL('/v1/check',env[urlEnv]);
    if(target.protocol!=='https:'&&!(env.NODE_ENV!=='production'&&['127.0.0.1','localhost'].includes(target.hostname)&&target.protocol==='http:'))return [];
    if(target.username||target.password)return [];
-   const trustedPreview=isTrustedPreviewTarget(target,env);
+   let trustedPreview=isTrustedPreviewTarget(target,env.ROUTE_ESTIMATE_PREVIEW_TRUSTED_URL);
+   if(previewTrustEnv!==undefined){
+    // New protected routers must have separate, explicit exact-origin approval and a dedicated regional credential.
+    if(!bounds||typeof previewTrustEnv!=='string'||!/^ROUTE_ESTIMATE_[A-Z0-9_]{1,48}_PREVIEW_TRUSTED_URL$/.test(previewTrustEnv)
+     ||previewTrustEnv===urlEnv||tokenEnv==='ROUTE_ESTIMATE_TOKEN'||tokenEnv==='ROUTE_ESTIMATE_WORLD_ROAD_TOKEN'
+     ||!Object.hasOwn(env,previewTrustEnv)||!isTrustedPreviewTarget(target,env[previewTrustEnv]))return [];
+    trustedPreview=true;
+   }
    if(trustedPreview&&!isUnifiedPreview(env))return [];
    seen.add(id);
    return [{id,bounds,trustedPreview,modes:[...new Set(entryModes)],officialUrl:safeUrl(officialUrl),attributionUrl:safeUrl(attributionUrl),target,token:env[tokenEnv]}];

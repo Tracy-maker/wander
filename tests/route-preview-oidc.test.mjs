@@ -54,3 +54,36 @@ test('trusted preview allows the shared graph to cold-start for all modes, not o
  assert.deepEqual(timeouts,[37000,25500,37000,25500,37000,25500]);
  assert.equal(routeCoverage(production).regions[0].coldStart,undefined);
 });
+
+test('second protected router requires its own explicit origin and credential, without replacing Perth',async()=>{
+ const other='https://island-qa.vercel.app';
+ const island={...trip,origin:[37.74,-25.67],destination:[37.75,-25.68],mode:'car'};
+ const row={id:'island-roads',bounds:[37.68,37.92,-25.88,-25.12],modes:['walk','car'],urlEnv:'ROUTE_ESTIMATE_ISLAND_URL',tokenEnv:'ROUTE_ESTIMATE_ISLAND_TOKEN',previewTrustEnv:'ROUTE_ESTIMATE_ISLAND_PREVIEW_TRUSTED_URL'};
+ const rows=JSON.parse(env.ROUTE_ESTIMATE_REGIONS);
+ const extra={...env,ROUTE_ESTIMATE_REGIONS:JSON.stringify([...rows,row]),ROUTE_ESTIMATE_ISLAND_URL:other,ROUTE_ESTIMATE_ISLAND_TOKEN:'own-island-bearer',ROUTE_ESTIMATE_ISLAND_PREVIEW_TRUSTED_URL:other};
+ const fetch=(host,bearer)=>async (url,opts)=>{
+  assert.equal(url.origin,host);
+  assert.equal(opts.headers.Authorization,'Bearer '+bearer);
+  assert.equal(opts.headers['x-vercel-trusted-oidc-idp-token'],'island-test-oidc');
+  assert.equal(opts.redirect,'error');
+  return Response.json({status:'ok',routes:[{}]});
+ };
+ const identity=async()=> 'island-test-oidc';
+ assert.equal((await resolveRoute(trip,'legacy-still-selected',extra,fetch(approved,'test-fixture-bearer'),identity)).region,'sample');
+ assert.equal((await resolveRoute(island,'new-scoped-island',extra,fetch(other,'own-island-bearer'),identity)).region,'island-roads');
+ const never=()=>assert.fail('must not fetch');
+ for(const e of [
+  {...extra,ROUTE_ESTIMATE_ISLAND_PREVIEW_TRUSTED_URL:undefined},
+  {...extra,ROUTE_ESTIMATE_ISLAND_URL:'https://island-qa-other.vercel.app'},
+  {...extra,ROUTE_ESTIMATE_ISLAND_PREVIEW_TRUSTED_URL:'https://island-qa.vercel.app.evil.example'},
+  {...extra,ROUTE_ESTIMATE_ISLAND_TOKEN:undefined},
+  {...extra,ROUTE_ESTIMATE_REGIONS:JSON.stringify([...rows,{...row,tokenEnv:'ROUTE_ESTIMATE_TOKEN'}])},
+  {...extra,VERCEL_ENV:'production'},
+  {...extra,VERCEL_GIT_COMMIT_REF:'other-branch'},
+ ]){
+  assert.equal((await resolveRoute(island,'new-scoped-negative',e,never,never)).status,'not_covered');
+ }
+ assert.equal((await resolveRoute({...island,mode:'transit'},'new-scoped-transit',extra,never,never)).status,'not_covered');
+ assert.equal(routeCoverage(extra).regions.length,2);
+ assert.doesNotMatch(JSON.stringify(routeCoverage(extra)),/island-qa\.vercel|own-island-bearer/);
+});

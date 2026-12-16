@@ -56,3 +56,32 @@ infrastructure with no paid upgrade, a hard capacity stop, batch-built OSM
 extracts and attribution. A new provider cannot be assumed zero-cost from a
 per-instance gateway limiter. Region rollout is Preview-only following
 independent permission, license, resource, security, and real-service checks.
+
+A second protected Preview does not replace Perth. In its regional registry row,
+set `previewTrustEnv` to a separate `ROUTE_ESTIMATE_<REGION>_PREVIEW_TRUSTED_URL`
+key and set a distinct regional `tokenEnv`. The independent trust value must
+match the exact immutable provider origin; the route is excluded outside
+`quality/unified-remediation` Preview. Verify the account's free hard cap,
+OIDC scope, cold/warm calls, transport modes and permissions before configuration.
+The optional wide-area service additionally requires its dedicated
+`ROUTE_ESTIMATE_WORLD_ROAD_TOKEN` and
+`ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED=true` after documented
+provider-side zero-overage verification. This flag is a launch gate, not a quota manager.
+
+The [São Miguel road-only config](azores-sao-miguel-roads.json) uses the
+[Geofabrik Azores OSM extract](https://download.geofabrik.de/europe/azores.html),
+snapshot 2026-12-15 21:21 UTC; its cropped graph was 3.3 MiB. The Singapore
+control and the new Europe island cases use the same gateway, Python and OTP.
+[Split results](../../../docs/data-audits/2026-12-17-offline-street-networks.json):
+5/5 walking, 4/5 driving, 0/5 scheduled transit (not registered). The one
+unverified driving pair did not block the same walking pair or trigger a fake
+route. Shape provenance, mode, positive distance, duration and time zone were
+checked, not real-world traffic or independently measured distance. These are
+targeted isolated checks, not live or globally representative.
+
+Do not send users' route requests to the [rate-limited Valhalla demo](https://valhalla.github.io/valhalla/start/introduction/)
+or assume [GraphHopper Free terms](https://www.graphhopper.com/terms/) permit a
+shared redistributing API or persistent server-side cache. Prioritize protected
+isolated road containers under a verified [Hobby hard cap](https://vercel.com/docs/plans/hobby);
+do not combine their JVMs. Evaluate licensed static feeds separately, e.g.
+[HSL open data](https://www.hsl.fi/en/opendata); feed availability is not transit coverage.
