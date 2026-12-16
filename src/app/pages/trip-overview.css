@@ -5,10 +5,10 @@
 .ww-trip-section-nav a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
 .ww-trip-section-nav svg{flex:none}
 .ww-trip-overview :is(#trip-plans,#trip-favorites,#trip-spending){scroll-margin-top:110px;min-width:0}
-.ww-trip-overview :is(#trip-plans,#trip-spending,#trip-starter,.ww-trip-favorites-view,.ww-spending-record-view,.ww-spending-insights-view)[hidden]{display:none}
-.ww-trip-overview #trip-spending,.ww-trip-overview :is(.ww-spending-record-view,.ww-spending-insights-view){display:grid;gap:12px 14px;align-items:start}
+.ww-trip-overview :is(#trip-plans,#trip-spending,#trip-starter,.ww-trip-favorites-view,.ww-spending-record-view,.ww-spending-tab-panel)[hidden]{display:none}
+.ww-trip-overview #trip-spending,.ww-trip-overview :is(.ww-spending-record-view,.ww-spending-tab-panel){display:grid;gap:12px 14px;align-items:start}
 .ww-trip-overview .ww-spending-record-view{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
-.ww-trip-overview :is(#trip-spending,.ww-spending-record-view,.ww-spending-insights-view){min-width:0}
+.ww-trip-overview :is(#trip-spending,.ww-spending-record-view,.ww-spending-tab-panel){min-width:0}
 .ww-trip-overview #trip-spending>*{min-width:0}
 .ww-trip-spending-heading,.ww-trip-spending-note{grid-column:1/-1;margin:0}
 .ww-trip-spending-heading{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:2px 0}
@@ -202,7 +202,7 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 
 /* At larger text sizes let the four main sections form more than one row. */
 @media(max-width:520px){
- .ww-trip-section-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,4.2rem),1fr))}
+ .ww-trip-section-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .ww-trip-section-nav a>strong{min-width:0;max-width:100%;overflow-wrap:anywhere}
 
@@ -269,9 +269,11 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-sync-summary dd{margin:.2rem 0 0;font-size:var(--ww-control-size,.875rem);font-weight:650;line-height:1.35}
 .ww-sync-summary small{display:block;margin-top:.3rem;color:var(--ww-muted)}
 
-.ww-spending-view-nav{display:flex;flex-wrap:wrap;gap:8px}
-.ww-spending-view-nav a{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-align:center;padding:.5rem .9rem;border:1px solid var(--ww-line);border-radius:10px;color:var(--ww-dark);background:#fff;text-decoration:none;font-weight:650;font-size:.875rem}
-.ww-spending-view-nav a[aria-current="page"]{color:#fff;background:var(--ww-dark);border-color:var(--ww-dark)}
-.ww-spending-view-nav a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
-.ww-spending-record-view>*,.ww-spending-insights-view>*{min-width:0}
-@media(max-width:450px){.ww-spending-view-nav a{flex:1 1 8rem}}
+.ww-spending-record-view>*,.ww-spending-tab-panel>*{min-width:0}
+
+@media(max-width:520px){.ww-spending-view-nav{--ww-view-tab-count:2}}
+
+/* Give each finance view the same card edge, heading and filter proportions. */
+.ww-trip-overview #trip-spending .ww-spending-tab-panel>.ww-panel{padding:clamp(1rem,2vw,1.375rem);border-radius:1rem}
+.ww-trip-overview #trip-spending .ww-spending-tab-panel :is(.ww-insight-header h3,.ww-insight-comparison-head h3,.ww-spending-reports h3,.ww-trip-budget h2){font-size:var(--ww-card-title-size,1rem);font-weight:680;line-height:1.35}
+.ww-trip-overview #trip-spending .ww-spending-tab-panel :is(.ww-insight-filters,.ww-insight-comparison-head) select{border:1px solid var(--ww-trip-border,var(--ww-line));border-radius:9px;padding:.4rem .55rem;background:#fff;color:var(--ww-dark);font-weight:500}

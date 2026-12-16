@@ -1,3 +1,4 @@
+import '../design/view-tabs.css';
 import {ActionButton} from '../design/ActionButton';
 import TripWeatherNotice,{useTripForecast} from '../components/TripWeatherNotice';
 import TripWeatherDialog from '../components/TripWeatherDialog';
@@ -442,7 +443,7 @@ function ItineraryWorkspace({id}: {id: string}){
   <ItineraryWorkspaceNav active={workspace}/>
   {workspace==='overview'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount}/>}
   {workspace==='plan'&&<>
-  <nav className="ww-plan-bookmarks" aria-label="My Plan bookmarks">
+  <nav className="ww-view-tabs ww-plan-bookmarks" aria-label="My Plan bookmarks">
    {([{id:'day',label:'Day & Map'},{id:'places',label:'Find places'},{id:'settings',label:'Settings'}] as const).filter(page=>page.id!=='places'||!preview&&!archived).map(({id,label})=>
     <Link key={id} to={planPageTo(id)} state={location.state} preventScrollReset aria-current={planPage===id?'page':undefined}>{label}</Link>)}
   </nav>

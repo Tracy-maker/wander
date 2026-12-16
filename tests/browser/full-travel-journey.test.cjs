@@ -64,7 +64,7 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await log.getByLabel('Expense type',{exact:true}).selectOption('Park admission');
  await log.getByLabel('Expense amount',{exact:true}).fill('150');
  await log.getByRole('button',{name:'Add expense',exact:true}).click();
- await ledgerNav.getByRole('link',{name:'Insights & Reports'}).click();
+ await ledgerNav.getByRole('link',{name:'Trip Budgets'}).click();
  await budgets.getByText(/Remaining against linked spending/).waitFor();
  await budgets.getByRole('link',{name:'Open plan',exact:true}).click();
  await page.waitForURL(tripUrl);

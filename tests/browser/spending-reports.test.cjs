@@ -3,7 +3,8 @@ const {chromium}=require('playwright');
 const {readFile}=require('node:fs/promises');
 const subview=(page,name)=>page.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name,exact:true});
 const record=page=>subview(page,'Record Spending').click();
-const analysis=page=>subview(page,'Insights & Reports').click();
+const analysis=page=>subview(page,'Insights').click();
+const showReports=page=>subview(page,'Reports').click();
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 assert.ok(['localhost','127.0.0.1'].includes(new URL(base).hostname));
 const plan=(id,startDate,days,destination,currency)=>({id,startDate,destination,name:destination.split(',')[0]+' trip',budget:0,currency,source:'manual',days:Array.from({length:days},()=>({items:[]}))});
@@ -64,7 +65,7 @@ for(const width of [390,1280])test('expense attribution, compact save actions an
  assert.equal(await limit.getByRole('textbox',{name:'Spending limit',exact:true}).count(),0);
 
  const reports=page.getByRole('region',{name:'Spending reports'});
- await analysis(page);
+ await showReports(page);
  const period=reports.getByLabel('Report period'),totals=reports.locator('dl');await period.selectOption('week');
  await reports.getByLabel('Report date').fill('2026-12-15');
  assert.match(await totals.innerText(),/CNY[\s\S]*42\.00/);
@@ -90,7 +91,7 @@ for(const width of [390,1280])test('expense attribution, compact save actions an
  assert.doesNotMatch(csv,/Personal coffee|Existing everyday entry|CNY/);
  assert.equal(await daily.isVisible(),false);
  assert.equal(await summary.isVisible(),true);
- assert.equal(await subview(page,'Insights & Reports').getAttribute('aria-current'),'page');
+ assert.equal(await subview(page,'Reports').getAttribute('aria-current'),'page');
  assert.equal(await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link').count(),4);
  await page.goBack();
  await form.waitFor();
@@ -160,7 +161,11 @@ test('monthly total, open breakdown, report and selected calendar day update tog
   await top.getByText(new RegExp(value)).first().waitFor();
   await details.getByText(new RegExp(value)).first().waitFor();
   await analysis(page);
-  for(const view of [top,chart,totals])await view.getByText(new RegExp(value)).first().waitFor();
+  await chart.getByText(new RegExp(value)).first().waitFor();
+  assert.equal(await report.isVisible(),false);
+  await showReports(page);
+  await totals.getByText(new RegExp(value)).first().waitFor();
+  assert.equal(await insights.isVisible(),false);
   assert.equal(await page.evaluate(()=>window.__navigationStart),start);
   assert.equal(await details.isVisible(),false);
   await record(page);
@@ -204,14 +209,14 @@ test('same-currency overlapping trips require a choice and moving a receipt upda
  await log.getByLabel('Purchase name').fill('Train receipt');
  await log.getByLabel('Expense amount').fill('180');
  const reports=page.getByRole('region',{name:'Spending reports'});
- await analysis(page);
+ await showReports(page);
  await reports.getByLabel('Report period').selectOption('trip');
  await reports.getByLabel('Trip for report').selectOption('osaka');
  await reports.getByText('No recorded payments for this report.').waitFor();
  await record(page);
  assert.equal(await log.getByLabel('Purchase name').inputValue(),'Train receipt');
  await log.getByRole('button',{name:'Add expense',exact:true}).click();
- await analysis(page);
+ await showReports(page);
  await reports.locator('dl').getByText(/180/).waitFor();
  await record(page);
  const details=page.getByRole('region',{name:'Monthly spending calendar'}).locator('.ww-calendar-detail');
@@ -219,7 +224,7 @@ test('same-currency overlapping trips require a choice and moving a receipt upda
  const edit=details.getByRole('form',{name:'Edit expense'});
  await edit.getByLabel('Linked itinerary').selectOption('tokyo');
  await edit.getByRole('button',{name:'Save changes',exact:true}).click();
- await analysis(page);
+ await showReports(page);
  await reports.getByText('No recorded payments for this report.').waitFor();
  await reports.getByLabel('Trip for report').selectOption('tokyo');
  await reports.locator('dl').getByText(/180/).waitFor();
@@ -281,4 +286,46 @@ for(const width of [320,1440])test('spending limit only warns above the saved am
  assert.equal(await warning.count(),0);
  assert.equal(await color(),neutral);
  assert.equal(await summary.getByText('Over spending limit',{exact:true}).count(),0);
+});
+
+for(const width of [320,1440])test('finance views are distinct and share My Plan tabs at '+width,async t=>{
+ const b=await chromium.launch();t.after(()=>b.close());
+ const page=await b.newPage({viewport:{width,height:920},hasTouch:width<600});
+ await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.addInitScript(({plans,expenses})=>{
+  if(sessionStorage.getItem('views-ready'))return;
+  sessionStorage.setItem('views-ready','1');
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify(plans));
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,expenses}));
+ },{plans:[{...plan('mel','2026-12-16',3,'Melbourne, Australia','AUD'),budget:1500}],expenses:[
+  {...old,day:'2026-12-16',amount:333252400,itineraryId:'mel'},
+  {...old,id:'tickets',day:'2026-12-17',amount:8500,category:'Tickets',itineraryId:'mel'},
+  {...old,id:'oct',day:'2026-10-29',amount:120000},
+ ]});
+ await page.goto(base+'/trip#trip-spending');
+ const names=['Record Spending','Insights','Reports','Trip Budgets'];
+ const panels=['Daily log','Spending insights','Spending reports','Trip budgets'];
+ const label=page.getByRole('navigation',{name:'Daily Spending views'});
+ assert.deepEqual(await label.getByRole('link').allTextContents(),names);
+ const style=link=>link.evaluate(el=>{
+  const s=getComputedStyle(el);
+  return {font:s.fontSize,weight:s.fontWeight,bg:s.backgroundColor,underline:s.borderBottomColor,height:s.minBlockSize};
+ });
+ for(let index=0;index<names.length;index++){
+  await subview(page,names[index]).click();
+  assert.equal(await subview(page,names[index]).getAttribute('aria-current'),'page');
+  for(let j=0;j<panels.length;j++)assert.equal(await page.getByRole('region',{name:panels[j],exact:true}).isVisible(),j===index);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  if(index>0&&process.env.SPENDING_VIEWS_SCREENSHOTS)await page.screenshot({path:process.env.SPENDING_VIEWS_SCREENSHOTS+'/'+index+'-'+width+'.png'});
+ }
+ const spendingStyle=await style(subview(page,'Trip Budgets'));
+ await page.goto(base+'/trip?plan=mel#trip-budget');
+ assert.equal(await subview(page,'Trip Budgets').getAttribute('aria-current'),'page');
+ assert.equal(await page.getByLabel('Trip for budget').inputValue(),'mel');
+ await page.goto(base+'/trip/pip/mel?view=plan&page=settings');
+ const myPlan=page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true});
+ await myPlan.waitFor();
+ assert.deepEqual(await style(myPlan),spendingStyle);
+ if(process.env.SPENDING_VIEWS_SCREENSHOTS)await page.screenshot({path:process.env.SPENDING_VIEWS_SCREENSHOTS+'/plan-'+width+'.png'});
 });

@@ -103,7 +103,7 @@ test('planning Osaka from Melbourne uses the selected trip currency and the cale
  await p.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Record Spending'}).click();
  await ledger.getByRole('button',{name:/Use local currency/}).click();
  await ledger.getByText('Local currency: AUD.',{exact:true}).waitFor();
- await p.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Insights & Reports'}).click();
+ await p.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Trip Budgets'}).click();
  await money.getByText('JPY 15,000',{exact:true}).waitFor();
  await money.getByText('JPY 35,000',{exact:true}).waitFor();
  await p.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Record Spending'}).click();

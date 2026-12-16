@@ -46,7 +46,9 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
  const archived=selected?readTripLifecycle(selected.id).stage==='finished':false;
  const hasEstimates=Boolean(selected?.days.some(day=>day.items.some(stop=>stop.estimate!==null)));
  const display=(n:number)=>selected?.currency+' '+n.toLocaleString(undefined,{maximumFractionDigits:4});
- if(!plans.length)return null;
+ if(!plans.length)return <section className="ww-panel ww-trip-panel ww-trip-budget" id="trip-budget" aria-label="Trip budgets">
+  <h2>Trip budgets</h2><p>No trips to budget yet.</p><Link to="/trip">View My Journeys</Link>
+ </section>;
  return <section className="ww-panel ww-trip-panel ww-trip-budget" id="trip-budget" aria-label="Trip budgets">
   <div className="ww-trip-budget-top"><div><h2>Trip budgets</h2><p className="ww-small">Plan ahead in the trip’s saved currency. This is separate from what you actually paid.</p></div>
    <label className="ww-trip-budget-picker">Trip <select aria-label="Trip for budget" value={selected?.id||''} onChange={event=>{setId(event.target.value);setCurrencyStatus('');}}>

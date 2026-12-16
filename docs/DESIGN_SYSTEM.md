@@ -58,3 +58,6 @@ A scroll region must have a meaningful accessible name, keyboard-accessible entr
 ### Daily Spending and other growing collections
 
 Measure whether repeated records grow the surrounding page indefinitely. For Daily Spending, keep desktop log and calendar surfaces aligned, with the selected day's ledger reserving room for about three ordinary records and its own focusable, unpaginated scroll window. Keep stats and reports outside that viewport. Put edits inside the independent window (or an accessible dialog) and make every amount, label and action available at enlarged text. Group amount and payment currency, and category and expense type, where the form's available width permits. Use normal document flow below the desktop breakpoint or if enlarged text leaves the ledger too narrow. Prefer this shared mechanism only where testing shows it helps; do not force bounded scroll on critical tasks that read better as an ordinary or grouped list.
+
+### Secondary navigation
+My Plan and Daily Spending share `ww-view-tabs`: quiet text links with a green underline, soft tint and stronger text for the active view. Keep primary workspace navigation visually distinct. Use 44 px minimum touch targets and allow the links to reflow on narrow screens; identify the active page programmatically and keep direct links working.

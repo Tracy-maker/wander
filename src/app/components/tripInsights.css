@@ -28,3 +28,26 @@
 .ww-spending-insights>h3{font-size:1.05rem;color:var(--ww-dark);margin:0}
 .ww-spending-insights{display:grid;gap:.7rem}
 .ww-spending-insights .ww-insight-bars{min-width:0}
+
+.ww-insight-header h3,.ww-insight-comparison-head h3{font-size:var(--ww-card-title-size,1rem);font-weight:680;margin:0 0 .25rem;color:var(--ww-dark)}
+.ww-spending-insights,.ww-insight-comparisons{display:grid;gap:1rem}
+.ww-insight-filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));padding:.7rem .8rem;background:#f1f5f1;border-radius:.7rem}
+.ww-insight-filters label,.ww-insight-comparison-head label{display:grid;gap:.3rem;font-size:.8125rem;font-weight:600}
+.ww-insight-filters select,.ww-insight-comparison-head select{font-size:.875rem;min-height:44px}
+.ww-insight-charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));align-items:start;gap:1rem 1.5rem}
+.ww-insight-charts h4{margin:0 0 .3rem;font-size:var(--ww-card-title-size,1rem);font-weight:650}
+.ww-insight-bars ul{margin-top:.6rem}
+.ww-insight-bars li{grid-template-columns:minmax(4rem,.8fr) minmax(1rem,1fr) minmax(0,1.3fr);gap:.45rem}
+.ww-insight-bars strong{text-align:end}
+.ww-insight-category{min-inline-size:0}
+.ww-insight-category table{border-collapse:collapse;inline-size:100%;table-layout:fixed;margin-top:.6rem;font-variant-numeric:tabular-nums;font-size:.875rem}
+.ww-insight-category :is(th,td){text-align:start;border-block-end:1px solid var(--ww-line);padding:.45rem .4rem;overflow-wrap:anywhere}
+.ww-insight-category thead{background:#edf4ee;color:var(--ww-dark)}
+.ww-insight-category th:first-child{inline-size:40%}
+.ww-insight-category th:last-child{inline-size:19%}
+.ww-insight-category :is(th,td):not(:first-child){text-align:end}
+.ww-insight-category tbody th{font-weight:550}
+.ww-insight-category tfoot{font-weight:700;color:var(--ww-dark)}
+.ww-insight-comparison-head{display:flex;gap:.7rem 1rem;justify-content:space-between;align-items:start;flex-wrap:wrap}
+.ww-insight-comparison-head label{min-inline-size:6rem}
+.ww-insight-sr-only{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}

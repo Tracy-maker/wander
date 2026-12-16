@@ -100,7 +100,7 @@ for(const width of [390,1280])test('future-dated legacy receipt stays editable b
  assert.match(await spent.innerText(),/1,500 JPY/);
  assert.doesNotMatch(await spent.innerText(),/10,300/);
  const spendingViews=page.getByRole('navigation',{name:'Daily Spending views'});
- await spendingViews.getByRole('link',{name:'Insights & Reports'}).click();
+ await spendingViews.getByRole('link',{name:'Trip Budgets'}).click();
  await page.getByRole('combobox',{name:'Trip for budget',exact:true}).selectOption('osaka');
  await page.getByRole('link',{name:'Log an expense for this trip: Unrelated Osaka',exact:true}).click();
  assert.equal(await log.getByLabel('Expense itinerary',{exact:true}).inputValue(),'osaka');
