@@ -5,6 +5,7 @@ import type {LatLngTuple} from 'leaflet';
 import {MapContainer,Marker,Polyline,TileLayer,Tooltip,useMap} from 'react-leaflet';
 import type {RoutePath,RouteLayer} from './TripRouteCheck';
 import {routeLegKey} from '../../utils/routeOrder';
+import ExternalTripDirections from './ExternalTripDirections';
 
 const TripRouteCheck=lazy(()=>import('./TripRouteCheck'));
 
@@ -120,7 +121,7 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
    ? <Suspense fallback={routeDock?<p className="ww-route-dock-empty" role="status">Opening route planner…</p>:null}>
       <TripRouteCheck key={key} active={active} dock={routeDock} stops={stops} city={cityName} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/>
      </Suspense>
-   : routeDock?<div className="ww-route-dock-empty"><h4>Day route</h4><p>Confirm map locations for two consecutive stops in Day to plan a route.</p></div>:null;
+   : routeDock?<div className="ww-route-dock-empty"><h4>Day route</h4><p>Confirm map locations for two consecutive stops in Day to plan a route.</p><ExternalTripDirections stops={stops} totalStops={totalStops} mode="transit"/></div>:null;
   return <div className={'ww-route-map-layout'+(routeDock?' ww-route-map-docked':'')}>
     {routeDock&&<div className="ww-route-dock">{routeControls}</div>}
     <div className="ww-route-map-canvas">

@@ -12,6 +12,13 @@ Statuses are exactly **Pending**, **In Progress**, **Testing**, **Verified**, **
 
 Every row records ID, priority/state, dependency, area, implemented versus outstanding result, acceptance, evidence and code SHA. Never record credentials or test email addresses. For each new request: keep old IDs, add/link a row, assess overlap and priority, attach verifiable evidence and update the checkpoint. Durable partner PRs are inputs, not parallel output releases.
 
+## Transportation delivery decision · 17 December 2026
+
+- **WW-013 / WW-052:** prioritise Walking and Driving, using shared OSM street-network routing, on-demand loading, caching, and a hard no-overage boundary. Check these modes independently of transit availability. Do not count a straight line or a third-party website as in-app routing.
+- Preserve verified regional bus, metro, rail and transfer functions, plus GTFS / OpenTripPlanner / Python and existing adapters. For new transit regions prefer legally reusable, public GTFS that needs no registration, key or payment card; do not register a new account for each region. Tokyo's ODPT application was not submitted; Keio/Kanto are recorded as deferred discovered sources, not coverage. Do not remove any already verified regional support.
+- **WW-022:** when routing is absent, offer Google Maps directions using the actual confirmed endpoints or a relevant official local planner. Identify when the link omits intermediate stops, never invent a time, distance, service or path, and never mutate the saved itinerary. Walking, Driving, My Plan, Pip and What If must keep working when transit is unavailable.
+- **WW-070 / WW-071:** worldwide transit coverage is no longer a condition for the unified Preview. Known-good regional transit paths, supported road modes and honest fallback still need regression checks. This does not relax Firebase, safe cost, production or protected-capability requirements. Deploy only on the established Preview alias; no production promotion.
+
 ## Baseline and reconciliation
 
 | Source | Decision |

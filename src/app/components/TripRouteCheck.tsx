@@ -5,12 +5,14 @@ import {decodeRoutePolyline} from '../../utils/routePolyline';
 import type {LatLngTuple} from 'leaflet';
 import './trip-route-check.css';
 import {nextTransitDeparture} from '../../utils/transitDayTiming';
+import {mapsDirections,type RouteMode} from '../../utils/routeDirections';
+import ExternalTripDirections from './ExternalTripDirections';
 
 export type RoutePath={mode:string;points:LatLngTuple[]};
 export type RouteLayer={leg:string;paths:RoutePath[]};
 import {compareStopOrder,orderCandidate,routeLegKey,type OrderStop} from '../../utils/routeOrder';
 type Stop=OrderStop;
-type Mode='walk'|'car'|'transit';
+type Mode=RouteMode;
 type Coverage={version:1;regions:{bounds:[number,number,number,number]|null;modes:Mode[];officialUrl?:string|null;attributionUrl?:string|null;coldStart?:boolean}[]};
 
 type Leg={distance?:number;mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
@@ -40,10 +42,6 @@ function safeSource(url?:string|null){
 }
 function RouteSource({source}:{source: URL}){
  return <p className="ww-small">Timetable and route data is available free of charge from <a href={source.href} target="_blank" rel="noopener noreferrer">{source.hostname}</a>.</p>;
-}
-function routeLink(a:Stop,b:Stop,mode:Mode){
- const params=new URLSearchParams({api:'1',origin:a.point.join(','),destination:b.point.join(','),travelmode:{walk:'walking',car:'driving',transit:'transit'}[mode]});
- return 'https://www.google.com/maps/dir/?'+params;
 }
 function cityCheck(city:string){
  if(/\bHelsinki\b/i.test(city))return {label:'HSL journey planner',href:'https://www.hsl.fi/en/hsl/journey-planner'};
@@ -129,14 +127,10 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
  const official=safeSource(region?.officialUrl);
  const source=safeSource(region?.attributionUrl);
  const confirm=cityCheck(city)??(official?{label:'Check the official journey planner',href:official.href}:null);
- const outside=routeLink(pair.from,pair.to,mode);
+ const outside=mapsDirections(pair.from.point,pair.to.point,mode);
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
  const modeName={car:'Driving',walk:'Walking',transit:'Public transport'}[mode];
- // Google Maps supports up to three waypoints in mobile browsers and none in transit mode.
- const wholeMap=!hiddenStops&&wholeDayFirst&&stops.length<=5&&mode!=='transit'
-  ?routeLink(stops[0],stops[stops.length-1],mode)+'&'+new URLSearchParams({waypoints:stops.slice(1,-1).map(stop=>stop.point.join(',')).join('|')})
-  :null;
  const arrivalIso=typeof estimate?.arriveAt==='string'?estimate.arriveAt:'';
  const start=nextStart(pair.to.time),arrival=minutes(arrivalIso);
  const conflict=start!==null&&arrival!==null&&(arrivalIso.slice(0,10)>date||arrival>start);
@@ -299,10 +293,10 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
       <button type="button" className="ww-secondary" onClick={()=>setCoverageAttempt(a=>a+1)}>Retry coverage</button></>}
      {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
     </div>}
-    {wholeMap&&(!canEstimate&&!loadingCoverage||!!dayEstimate&&dayEstimate.drawn<dayEstimate.expected)&&
-     <a className="ww-secondary" href={wholeMap} target="_blank" rel="noopener noreferrer">Open whole route in Google Maps</a>}
-    {!canEstimate&&!loadingCoverage&&<details className="ww-route-options">
-     <summary>{wholeDayFirst?'Directions for individual legs':'Open in a maps app'}</summary>
+    {(!loadingCoverage&&(!canEstimate||hiddenStops)||!!dayEstimate&&dayEstimate.drawn<dayEstimate.expected||!wholeDayFirst&&checked&&!estimate)&&
+     <ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
+    {wholeDayFirst&&!canEstimate&&!loadingCoverage&&<details className="ww-route-options">
+     <summary>Directions for individual legs</summary>
      {wholeDayFirst&&mode==='transit'&&<p className="ww-small">Google Maps can’t open this public transport itinerary with all its stops in one link.</p>}
      <div className="ww-route-leg-details">
     {candidates.length>1&&<label className="ww-route-leg-field">Choose a leg
@@ -342,7 +336,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
        {row?.ok?<><p>{mode==='transit'?<>Search from {row.requestedTime} · </>:null}About {Math.max(1,Math.round(row.route.totalSeconds/60))} min</p>
         <ul>{row.route.legs.map((leg,j)=><li key={j}>{[leg.mode==='WALK'?'Walk':leg.mode==='CAR'?'Drive':leg.mode,leg.route?.shortName||leg.route?.longName].filter(Boolean).join(' ')}{leg.route?': '+leg.from.name+' → '+leg.to.name:''}</li>)}</ul>
         {row.incomplete&&<p>Some of this leg’s path could not be drawn.</p>}
-       </>:<p>{routeFailureText(row?.reason??'unavailable',mode)} <a href={routeLink(from,to,mode)} target="_blank" rel="noopener noreferrer">Check in Google Maps</a></p>}
+       </>:<p>{routeFailureText(row?.reason??'unavailable',mode)} <a href={mapsDirections(from.point,to.point,mode)} target="_blank" rel="noopener noreferrer">Check in Google Maps</a></p>}
       </li>;
      })}
     </ol>

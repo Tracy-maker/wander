@@ -206,6 +206,16 @@ test('international stops expose per-mode external directions without inventing 
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Show a route'}).click();
   await page.getByText('Real route services aren’t connected to this build.',{exact:false}).waitFor();
+  const startToFinish=page.getByRole('link',{name:'Open start to finish in Google Maps',exact:true});
+  const external=new URL(await startToFinish.getAttribute('href'));
+  const [startLat,startLng]=external.searchParams.get('origin').split(',').map(Number);
+  const [endLat,endLng]=external.searchParams.get('destination').split(',').map(Number);
+  assert.ok(Math.abs(startLat-lat)<.00001&&Math.abs(startLng-lng)<.00001);
+  assert.ok(Math.abs(endLat-(lat+.006))<.00001&&Math.abs(endLng-(lng+.006))<.00001);
+  assert.equal(external.searchParams.get('travelmode'),'transit');
+  assert.equal(external.searchParams.has('waypoints'),false);
+  assert.equal(await startToFinish.getAttribute('target'),'_blank');
+  await page.getByText('This link skips intermediate stops. Your full itinerary stays in WanderWhiz.',{exact:true}).waitFor();
   await page.getByText('Directions for individual legs',{exact:true}).click();
   const google=page.getByRole('link',{name:'Open directions in Google Maps'});
   assert.equal(new URL(await google.getAttribute('href')).searchParams.get('travelmode'),'transit');

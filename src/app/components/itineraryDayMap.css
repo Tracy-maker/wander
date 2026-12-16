@@ -118,3 +118,7 @@
  .ww-route-map-layout.ww-route-map-docked{grid-template-areas:"canvas route";grid-template-columns:minmax(0,1fr) clamp(17rem,29%,22rem)}
  .ww-route-map-docked>.ww-route-dock{border-bottom:0;border-inline-start:1px solid var(--ww-line);max-height:clamp(420px,65svh,680px);overflow-y:auto;scroll-padding-block:.5rem}
 }
+
+.ww-route-external-trip{display:grid;justify-items:start;gap:.35rem;min-width:0}
+.ww-route-external-trip>a{inline-size:fit-content;max-inline-size:100%;white-space:normal}
+.ww-route-external-trip>p{margin:0;font-size:.8125rem;line-height:1.4;color:var(--ww-muted)}
