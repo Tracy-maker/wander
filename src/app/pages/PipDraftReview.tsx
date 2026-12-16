@@ -20,6 +20,8 @@ import {reviewedTripOverlapKey,savedTripDateOverlaps} from '../../utils/tripArri
 import {perPersonBudget,tripTravelerCount} from '../../utils/tripParty';
 import './pip-draft-review.css';
 
+import ItineraryDayMap from '../components/ItineraryDayMap';
+
 export default function PipDraftReview(){
  const {id=''}=useParams();
  return <Review key={id} id={id}/>;
@@ -29,6 +31,7 @@ function Review({id}:{id:string}){
  const {trip,setTrip}=useTrip(),navigate=useNavigate(),saving=useRef(false),heading=useRef<HTMLHeadingElement>(null);
  const reviewContext=useRef<{basis:string;signature:string}|null>(null);
  const [needsTravelReview,setNeedsTravelReview]=useState(false);
+ const [routeDay,setRouteDay]=useState<number|null>(null);
  const [draft,setDraft]=useState(()=>readPipDraft(id)),[country,setCountry]=useState('');
  // Keep this field mounted after it saves on blur. Otherwise it shifts the Save
  // button between pointer-down and click, and the first click can be lost.
@@ -66,6 +69,7 @@ function Review({id}:{id:string}){
  const originValue=originInput??(kind==='guided'?plan.departureCity||'':'');
  const departureCity=tripCityLabel(originValue);
  const city=weatherCity;
+ const routeDayPlan=routeDay===null?null:plan.days[routeDay];
  const places=destinationSavedPlaces(city,trip.saved);
  const itinerary={...plan,departureCity,destination:destination||plan.destination};
  const matched=kind==='chat'?matchDraftStopFavorites({...itinerary,conversation:[]},places):{...itinerary,conversation:[]};
@@ -160,6 +164,20 @@ function Review({id}:{id:string}){
   <section className="ww-panel ww-trip-panel" aria-label="Draft itinerary">
    <h2>Draft itinerary</h2>
    <PipDraftStops draft={matched} destinationCity={city} onConfirm={(day,stop,changed)=>update({...plan,days:plan.days.map((value,i)=>i===day?{...value,items:value.items.map((item,j)=>j===stop?{...item,place:changed.place}:item)}:value)})}/>
+   {city&&plan.days.some(day=>day.items.length>1)&&<details className="ww-pip-route-review" onToggle={event=>{if(!event.currentTarget.open)setRouteDay(null);}}>
+    <summary>Check travel between draft stops</summary>
+    <p className="ww-small">Choose a day and check confirmed stops on the map. This does not change or save the draft.</p>
+    <label>Day to check <select value={routeDay??''} onChange={event=>setRouteDay(event.target.value===''?null:Number(event.target.value))}>
+     <option value="">Select a day</option>
+     {plan.days.map((day,i)=><option key={i} value={i} disabled={day.items.length<2}>Day {i+1} · {tripDate(plan.startDate,i)}</option>)}
+    </select></label>
+    {routeDay!==null&&routeDayPlan&&routeDayPlan.items.length>1&&<div>
+     <ItineraryDayMap key={JSON.stringify([destination,plan.startDate,routeDay,routeDayPlan.items.map(({id,time,place})=>[id,time,place?.latitude,place?.longitude])])}
+      items={routeDayPlan.items} city={city} destinationName={destination} routeDate={tripDate(plan.startDate,routeDay)} initialView="map">
+      {item=><div className="ww-itinerary-stop-content"><strong>{item.title}</strong><p>{item.time}</p></div>}
+     </ItineraryDayMap>
+    </div>}
+   </details>}
   </section>
   <section className="ww-panel ww-trip-panel ww-pip-review-actions" aria-label="Draft actions">
    {status&&<p role="status">{status}</p>}

@@ -28,7 +28,7 @@ class Catalogue(unittest.TestCase):
         with ZipFile(self.archive,"w") as z:
             files={
                 "agency.txt":"agency_id,agency_name,agency_url,agency_timezone\na,Test,https://transit.example.org,Europe/Helsinki\n",
-                "routes.txt":"route_id,route_type\nr,1\n",
+                "routes.txt":"\nroute_id,route_type\nr,1\n",
                 "stops.txt":"stop_id,stop_name,stop_lat,stop_lon\na,Start,60.17,24.91\nb,End,60.25,25.02\n",
                 "trips.txt":"route_id,trip_id,service_id\nr,t,svc\n",
                 "stop_times.txt":"trip_id,stop_id,stop_sequence\nt,a,1\nt,b,2\n",
@@ -78,6 +78,7 @@ class Catalogue(unittest.TestCase):
         with ZipFile(prepared/"fixture-gtfs.zip") as z:
             self.assertIn(b"svc,20261217,1",z.read("calendar_dates.txt"))
             self.assertNotIn(b"20261218",z.read("calendar_dates.txt"))
+            self.assertEqual(z.read("routes.txt").splitlines()[0],b"route_id,route_type")
 
 
 if __name__=="__main__":

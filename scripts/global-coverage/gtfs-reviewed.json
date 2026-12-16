@@ -12,5 +12,40 @@
     "authority": "https://www.transperth.wa.gov.au/About/Spatial-Data-Access",
     "license": "https://www.transperth.wa.gov.au/About/Spatial-Data-Access",
     "attribution": "Public Transport Authority data available free of charge from www.transperth.wa.gov.au; regional extract."
+  },
+  {
+    "id": "au-tas-static",
+    "download": "https://www.transport.tas.gov.au/__data/assets/file/0011/557615/tas_gtfs.zip",
+    "authority": "https://www.transport.tas.gov.au/public_transport/gtfs-data",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Tasmanian Government, Department of State Growth, scheduled GTFS, CC BY 4.0"
+  },
+  {
+    "id": "au-nt-darwin-static",
+    "download": "https://dli.nt.gov.au/data-feeds/bus-gtfs/google-transit-darwin.zip",
+    "authority": "https://dli.nt.gov.au/data/bus-timetable-data-and-geographic-information",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Northern Territory Government, Department of Logistics and Infrastructure, Darwin public bus scheduled GTFS, CC BY 4.0"
+  },
+  {
+    "id": "au-nt-alice-static",
+    "download": "https://dli.nt.gov.au/data-feeds/bus-gtfs/google-transit-alice.zip",
+    "authority": "https://dli.nt.gov.au/data/bus-timetable-data-and-geographic-information",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Northern Territory Government, Department of Logistics and Infrastructure, Alice Springs public bus scheduled GTFS, CC BY 4.0"
+  },
+  {
+    "id": "au-qld-cairns-static",
+    "download": "https://gtfsrt.api.translink.com.au/GTFS/CNS_GTFS.zip",
+    "authority": "https://www.data.qld.gov.au/dataset/general-transit-feed-specification-gtfs-translink/resource/9850f8e5-f572-4de7-97c5-84d45526f9bd",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Queensland Government, Transport and Main Roads (Translink), Cairns scheduled GTFS, CC BY 4.0"
+  },
+  {
+    "id": "au-sa-adelaide-static",
+    "download": "https://gtfs.adelaidemetro.com.au/v1/static/latest/google_transit.zip",
+    "authority": "https://researchdata.edu.au/adelaide-metro-general-transit-feed/1952588",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Adelaide Metro – Department for Infrastructure and Transport, South Australia, scheduled GTFS, CC BY 4.0"
   }
 ]

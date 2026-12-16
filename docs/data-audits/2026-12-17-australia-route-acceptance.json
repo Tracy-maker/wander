@@ -1,0 +1,1176 @@
+{
+  "environment": "isolated_loopback",
+  "checked_at": "2026-12-16T18:40:06.722225+00:00",
+  "modes": {
+    "walk": {
+      "planned": 21,
+      "envelope_matches": 11,
+      "attempted": 11,
+      "road_shape_passed": 10,
+      "outcomes": {
+        "not_configured": 10,
+        "scope_checked": 10,
+        "no_verified_route": 1
+      },
+      "independent_accuracy": "not_assessed"
+    },
+    "car": {
+      "planned": 26,
+      "envelope_matches": 15,
+      "attempted": 15,
+      "road_shape_passed": 14,
+      "outcomes": {
+        "not_configured": 11,
+        "scope_checked": 14,
+        "no_verified_route": 1
+      },
+      "independent_accuracy": "not_assessed"
+    },
+    "transit": {
+      "planned": 21,
+      "envelope_matches": 0,
+      "attempted": 0,
+      "road_shape_passed": 0,
+      "outcomes": {
+        "not_configured": 21
+      },
+      "independent_accuracy": "not_assessed"
+    }
+  },
+  "cases": [
+    {
+      "name": "Melbourne",
+      "area": "VIC",
+      "category": "capital",
+      "origin": [
+        -37.81827,
+        144.96705
+      ],
+      "destination": [
+        -37.80765,
+        144.95694
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Sydney",
+      "area": "NSW",
+      "category": "capital",
+      "origin": [
+        -33.88311,
+        151.20646
+      ],
+      "destination": [
+        -33.8614,
+        151.21082
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Brisbane",
+      "area": "QLD",
+      "category": "capital",
+      "origin": [
+        -27.46744,
+        153.02339
+      ],
+      "destination": [
+        -27.47505,
+        153.01843
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Perth",
+      "area": "WA",
+      "category": "capital",
+      "origin": [
+        -31.95246,
+        115.8595
+      ],
+      "destination": [
+        -31.96522,
+        115.8371
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "metres": 3220,
+          "seconds": 2292,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "metres": 3736,
+          "seconds": 391,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Adelaide",
+      "area": "SA",
+      "category": "capital",
+      "origin": [
+        -34.92851,
+        138.59824
+      ],
+      "destination": [
+        -34.92113,
+        138.60029
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Canberra",
+      "area": "ACT",
+      "category": "capital",
+      "origin": [
+        -35.2815,
+        149.1263
+      ],
+      "destination": [
+        -35.2993,
+        149.1301
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Hobart",
+      "area": "TAS",
+      "category": "capital",
+      "origin": [
+        -42.8821,
+        147.3272
+      ],
+      "destination": [
+        -42.8866,
+        147.3323
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "metres": 791,
+          "seconds": 571,
+          "status": "scope_checked",
+          "configured_providers": [
+            "tasmania-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "metres": 939,
+          "seconds": 99,
+          "status": "scope_checked",
+          "configured_providers": [
+            "tasmania-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Darwin",
+      "area": "NT",
+      "category": "capital",
+      "origin": [
+        -12.4636,
+        130.8444
+      ],
+      "destination": [
+        -12.4502,
+        130.8324
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "metres": 2409,
+          "seconds": 1706,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "metres": 2657,
+          "seconds": 207,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Gold Coast",
+      "area": "QLD",
+      "category": "non-capital",
+      "origin": [
+        -28.0017,
+        153.4293
+      ],
+      "destination": [
+        -27.9677,
+        153.4142
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Cairns",
+      "area": "QLD",
+      "category": "non-capital",
+      "origin": [
+        -16.9203,
+        145.7704
+      ],
+      "destination": [
+        -16.9097,
+        145.7673
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Geelong",
+      "area": "VIC",
+      "category": "non-capital",
+      "origin": [
+        -38.1449,
+        144.3556
+      ],
+      "destination": [
+        -38.1508,
+        144.3667
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Newcastle",
+      "area": "NSW",
+      "category": "non-capital",
+      "origin": [
+        -32.9283,
+        151.7811
+      ],
+      "destination": [
+        -32.9284,
+        151.7568
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Northbridge to Subiaco",
+      "area": "WA",
+      "category": "suburb",
+      "origin": [
+        -31.9472,
+        115.8534
+      ],
+      "destination": [
+        -31.9492,
+        115.825
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "metres": 3099,
+          "seconds": 2208,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "metres": 3429,
+          "seconds": 320,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Broome",
+      "area": "WA",
+      "category": "remote",
+      "origin": [
+        -17.9552,
+        122.2408
+      ],
+      "destination": [
+        -17.9471,
+        122.2357
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "metres": 1158,
+          "seconds": 825,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "metres": 1215,
+          "seconds": 91,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Bunbury",
+      "area": "WA",
+      "category": "regional",
+      "origin": [
+        -33.3263,
+        115.6394
+      ],
+      "destination": [
+        -33.3401,
+        115.6425
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "metres": 1647,
+          "seconds": 1168,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "metres": 1644,
+          "seconds": 126,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Tennant Creek",
+      "area": "NT",
+      "category": "remote",
+      "origin": [
+        -19.6476,
+        134.1917
+      ],
+      "destination": [
+        -19.6537,
+        134.1919
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "metres": 833,
+          "seconds": 591,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "metres": 833,
+          "seconds": 63,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Alice Springs",
+      "area": "NT",
+      "category": "regional",
+      "origin": [
+        -23.7008,
+        133.8815
+      ],
+      "destination": [
+        -23.6999,
+        133.8871
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "metres": 1054,
+          "seconds": 747,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "metres": 1489,
+          "seconds": 109,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Strahan",
+      "area": "TAS",
+      "category": "remote",
+      "origin": [
+        -42.1503,
+        145.328
+      ],
+      "destination": [
+        -42.1529,
+        145.3226
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "metres": 791,
+          "seconds": 561,
+          "status": "scope_checked",
+          "configured_providers": [
+            "tasmania-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "metres": 791,
+          "seconds": 168,
+          "status": "scope_checked",
+          "configured_providers": [
+            "tasmania-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Burnie",
+      "area": "TAS",
+      "category": "regional",
+      "origin": [
+        -41.0527,
+        145.9058
+      ],
+      "destination": [
+        -41.0603,
+        145.8979
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "metres": 1376,
+          "seconds": 978,
+          "status": "scope_checked",
+          "configured_providers": [
+            "tasmania-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "metres": 1790,
+          "seconds": 232,
+          "status": "scope_checked",
+          "configured_providers": [
+            "tasmania-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Mildura",
+      "area": "VIC",
+      "category": "regional",
+      "origin": [
+        -34.1839,
+        142.1624
+      ],
+      "destination": [
+        -34.191,
+        142.1627
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Coober Pedy",
+      "area": "SA",
+      "category": "remote",
+      "origin": [
+        -29.012,
+        134.7553
+      ],
+      "destination": [
+        -29.0114,
+        134.753
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "results": {
+        "walk": {
+          "status": "no_verified_route",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "car": {
+          "status": "no_verified_route",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        },
+        "transit": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Perth to Bunbury",
+      "area": "WA",
+      "category": "inter-city driving",
+      "origin": [
+        -31.95246,
+        115.8595
+      ],
+      "destination": [
+        -33.3263,
+        115.6394
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "car"
+      ],
+      "results": {
+        "car": {
+          "metres": 172825,
+          "seconds": 6155,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Hobart to Launceston",
+      "area": "TAS",
+      "category": "inter-city driving",
+      "origin": [
+        -42.8821,
+        147.3272
+      ],
+      "destination": [
+        -41.438,
+        147.138
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "car"
+      ],
+      "results": {
+        "car": {
+          "metres": 201607,
+          "seconds": 7297,
+          "status": "scope_checked",
+          "configured_providers": [
+            "tasmania-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Sydney to Canberra",
+      "area": "NSW/ACT",
+      "category": "inter-state driving",
+      "origin": [
+        -33.88311,
+        151.20646
+      ],
+      "destination": [
+        -35.2815,
+        149.1263
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "car"
+      ],
+      "results": {
+        "car": {
+          "status": "not_configured",
+          "configured_providers": [],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Darwin to Katherine",
+      "area": "NT",
+      "category": "inter-city driving",
+      "origin": [
+        -12.4636,
+        130.8444
+      ],
+      "destination": [
+        -14.4656,
+        132.2651
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "car"
+      ],
+      "results": {
+        "car": {
+          "metres": 316150,
+          "seconds": 10064,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    },
+    {
+      "name": "Kununurra to Timber Creek",
+      "area": "WA/NT",
+      "category": "inter-state driving",
+      "origin": [
+        -15.7742,
+        128.7375
+      ],
+      "destination": [
+        -15.6538,
+        130.4795
+      ],
+      "date": "2026-12-17",
+      "local_time": "09:00",
+      "modes": [
+        "car"
+      ],
+      "results": {
+        "car": {
+          "metres": 228184,
+          "seconds": 6847,
+          "status": "scope_checked",
+          "configured_providers": [
+            "western-and-northern-pack"
+          ],
+          "independent_accuracy": "not_assessed"
+        }
+      }
+    }
+  ],
+  "seed": "WW-013-au-v1",
+  "description": "One shared Valhalla process, three data jurisdictions, executed via actual local app gateway. Envelope matches include a known South Australia false positive. Not hosted, not an accuracy study.",
+  "batches": [
+    {
+      "offset": 0,
+      "budget": 12
+    },
+    {
+      "offset": 12,
+      "budget": 12
+    },
+    {
+      "offset": 24,
+      "budget": 2
+    }
+  ],
+  "resources": {
+    "au_national_PBF_content_length": 983340436,
+    "wa_measurement": {
+      "checked_at": "2026-12-16T18:37:48.978191+00:00",
+      "source_bytes": 117186201,
+      "valhalla_build_child_peak_rss_kib": 785760,
+      "minimum_observed_peak_intermediate_bytes": 724180455,
+      "seconds": 30.11,
+      "snapshot": {
+        "schema": 1,
+        "engine": "Valhalla",
+        "engineVersion": "3.9.3",
+        "license": "ODbL-1.0",
+        "attribution": "\u00a9 OpenStreetMap contributors",
+        "attributionUrl": "https://www.openstreetmap.org/copyright",
+        "sources": [
+          {
+            "file": "wa.osm.pbf",
+            "sha256": "482ba54a72ca7dcc8722e791e73b9c3225d6ee102fbe40aaa94f3ce460c436d2"
+          }
+        ],
+        "tileCount": 3093,
+        "tileBytes": 181517144
+      }
+    },
+    "three_jurisdiction_measurement": {
+      "checked_at": "2026-12-16T18:39:51.740155+00:00",
+      "source_bytes": 190476581,
+      "valhalla_build_child_peak_rss_kib": 1043816,
+      "minimum_observed_peak_intermediate_bytes": 1046954895,
+      "seconds": 39.27,
+      "snapshot": {
+        "schema": 1,
+        "engine": "Valhalla",
+        "engineVersion": "3.9.3",
+        "license": "ODbL-1.0",
+        "attribution": "\u00a9 OpenStreetMap contributors",
+        "attributionUrl": "https://www.openstreetmap.org/copyright",
+        "sources": [
+          {
+            "file": "three-jurisdictions.osm.pbf",
+            "sha256": "916c13e9ab79f79546f5e6ae4bb0efc1177d64062d0871e9028935a16ead572c"
+          }
+        ],
+        "tileCount": 4840,
+        "tileBytes": 250886960
+      }
+    },
+    "installed_python_site_packages_bytes_including_pip": 383978772,
+    "au_national_full_build": "not_built"
+  },
+  "offline_scheduled_transit": [
+    {
+      "jurisdiction": "TAS",
+      "city": "Hobart",
+      "date": "2026-12-17",
+      "query": "08:55",
+      "service": "F2",
+      "mode": "FERRY",
+      "operator_published_start": "09:00",
+      "operator_published_end": "09:15",
+      "timezone": "Australia/Hobart",
+      "geometry": "operator_shape",
+      "origin": [
+        -42.874001,
+        147.365512
+      ],
+      "destination": [
+        -42.885026,
+        147.33287
+      ],
+      "source": "https://www.transport.tas.gov.au/public_transport/gtfs-data"
+    },
+    {
+      "jurisdiction": "NT",
+      "city": "Darwin",
+      "date": "2026-12-17",
+      "query": "09:00",
+      "service": "4",
+      "mode": "BUS",
+      "operator_published_start": "09:05",
+      "operator_published_end": "09:24",
+      "timezone": "Australia/Darwin",
+      "geometry": "operator_shape",
+      "origin": [
+        -12.37332,
+        130.880355
+      ],
+      "destination": [
+        -12.387851,
+        130.849525
+      ],
+      "source": "https://nt.gov.au/__data/assets/pdf_file/0019/1562500/route-4-casuarina-to-darwin-tt-october-2025.pdf"
+    },
+    {
+      "jurisdiction": "NT",
+      "city": "Alice Springs",
+      "date": "2026-12-17",
+      "query": "08:40",
+      "service": "AS101",
+      "mode": "BUS",
+      "operator_published_start": "08:45",
+      "operator_published_end": "08:51",
+      "timezone": "Australia/Darwin",
+      "geometry": "operator_shape",
+      "origin": [
+        -23.698894,
+        133.878484
+      ],
+      "destination": [
+        -23.680814,
+        133.868611
+      ],
+      "source": "https://dli.nt.gov.au/data/bus-timetable-data-and-geographic-information"
+    }
+  ]
+}
