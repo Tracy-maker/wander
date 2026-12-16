@@ -330,7 +330,7 @@ for(const width of [320,1440])test('finance views are distinct and share My Plan
  if(process.env.SPENDING_VIEWS_SCREENSHOTS)await page.screenshot({path:process.env.SPENDING_VIEWS_SCREENSHOTS+'/plan-'+width+'.png'});
 });
 
-for(const width of [320,1440])test('monthly columns show exact original amounts and filtered shares at '+width,async t=>{
+for(const width of [320,1440])test('monthly spending pie shows exact original amounts and filtered shares at '+width,async t=>{
  const b=await chromium.launch();t.after(()=>b.close());
  const page=await b.newPage({viewport:{width,height:920},hasTouch:width<600});
  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
@@ -354,10 +354,13 @@ for(const width of [320,1440])test('monthly columns show exact original amounts 
  await month('2026-09').getByText('None logged',{exact:true}).waitFor();
  await month('2026-09').getByText('0%',{exact:true}).waitFor();
  await month('2026-12').getByText('50%',{exact:true}).waitFor();
- const heights=await list.locator('.ww-month-column').evaluateAll(columns=>columns.map(el=>el.getBoundingClientRect().height));
- assert.ok(Math.abs(heights[1]/heights[3]-.6)<.015);
+ const pie=graph.locator('.ww-month-pie');
+ const fill=await pie.evaluate(el=>el.style.backgroundImage);
+ assert.deepEqual(Array.from(fill.matchAll(/([0-9.]+)turn/g),m=>Number(m[1])),[0,.1,.1,.4,.4,.5,.5,1]);
+ const box=await pie.boundingBox();
+ assert.ok(Math.abs(box.width-box.height)<1,'pie must be circular');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
- if(process.env.MONTH_COLUMNS_SCREENSHOTS)await graph.screenshot({path:process.env.MONTH_COLUMNS_SCREENSHOTS+'/columns-'+width+'.png'});
+ if(process.env.MONTH_PIE_SCREENSHOTS)await graph.screenshot({path:process.env.MONTH_PIE_SCREENSHOTS+'/pie-'+width+'.png'});
  await page.getByLabel('Trend category').selectOption('Tickets');
  await month('2026-10').getByText('100%',{exact:true}).waitFor();
  await month('2026-12').getByText('0%',{exact:true}).waitFor();
@@ -369,6 +372,8 @@ for(const width of [320,1440])test('monthly columns show exact original amounts 
  await month('2026-12').getByText(/3,324,524/).waitFor();
  await month('2026-12').getByText('100%',{exact:true}).waitFor();
  assert.equal(await list.getByRole('listitem').count(),1);
+ const single=await pie.evaluate(el=>el.style.backgroundImage);
+ assert.deepEqual(Array.from(single.matchAll(/([0-9.]+)turn/g),m=>Number(m[1])),[0,1]);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
- if(process.env.MONTH_COLUMNS_SCREENSHOTS)await graph.screenshot({path:process.env.MONTH_COLUMNS_SCREENSHOTS+'/column-single-'+width+'.png'});
+ if(process.env.MONTH_PIE_SCREENSHOTS)await graph.screenshot({path:process.env.MONTH_PIE_SCREENSHOTS+'/pie-single-'+width+'.png'});
 });

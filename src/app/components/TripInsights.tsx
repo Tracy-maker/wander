@@ -1,5 +1,4 @@
 import {useEffect,useMemo,useState} from 'react';
-import type {CSSProperties} from 'react';
 import {Link} from 'react-router-dom';
 import {lifecycleEvent,lifecycleKeyPrefix,readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
@@ -58,23 +57,41 @@ function shareOfTotal(amount:number,total:number){
  return percent>=100?'>99%':percent<1?'<1%':percent+'%';
 }
 
-function MonthlySpendingColumns({rows,currency,category}:{rows:ReturnType<typeof spendingInsights>['months'];currency:string;category?:ExpenseCategory}){
- const max=Math.max(1,...rows.map(row=>row.amount));
+const monthSliceColors=['#27665c','#b5754d','#617e9e','#b5a35c','#5f9991','#8c6f91'];
+
+function MonthlySpendingPie({rows,currency,category}:{rows:ReturnType<typeof spendingInsights>['months'];currency:string;category?:ExpenseCategory}){
  const total=rows.reduce((sum,row)=>sum+row.amount,0);
+ let running=0;
+ const months=rows.map((row,index)=>{
+  const start=total?running/total:0;
+  running+=row.amount;
+  return {...row,start,end:total?running/total:0,color:monthSliceColors[index%monthSliceColors.length]};
+ });
+ const slices=months.filter(row=>row.amount>0);
+ const fill=slices.map(row=>`${row.color} ${row.start}turn ${row.end}turn`).join(', ');
  return <section aria-label="Monthly recorded spending" className="ww-month-trend">
-  <h4>Monthly Spending Trend</h4>
+  <h4>Monthly Spending Share</h4>
   {total===0?<p className="ww-small">No spending for this selection.</p>:<>
-   <p className="ww-small">Share of the total shown{category?' · '+category:''}</p>
-   <ul className="ww-month-columns" aria-label="Monthly amounts and shares" style={{'--ww-month-count':rows.length} as CSSProperties}>
-    {rows.map(({month,amount},index)=><li key={month} data-current-month={index===rows.length-1}>
-     <span className="ww-month-well" aria-hidden="true">
-      {amount>0&&<span className="ww-month-column" style={{blockSize:100*amount/max+'%'}}/>}
-     </span>
-     <time dateTime={month}>{monthLabel(month)}</time>
-     <strong>{amount?money(amount,currency):'None logged'}</strong>
-     <span className="ww-month-share">{shareOfTotal(amount,total)}</span>
-    </li>)}
-   </ul>
+   <p className="ww-small">Each slice shows a month’s share of the total shown{category?' · '+category:''}.</p>
+   <div className="ww-month-pie-layout">
+    <div className="ww-month-pie" aria-hidden="true" style={{backgroundImage:`conic-gradient(${fill})`}}>
+     {slices.filter(row=>row.end-row.start>=.18).map(row=>{
+      const angle=(row.start+row.end)*Math.PI;
+      const radius=slices.length===1?0:30;
+      return <span key={row.month} style={{left:50+radius*Math.sin(angle)+'%',top:50-radius*Math.cos(angle)+'%'}}>
+       {shareOfTotal(row.amount,total)}
+      </span>;
+     })}
+    </div>
+    <ul className="ww-month-pie-legend" aria-label="Monthly amounts and shares">
+     {months.map(({month,amount,color})=><li key={month}>
+      <span className="ww-month-swatch" aria-hidden="true" style={amount?{backgroundColor:color}:undefined}/>
+      <time dateTime={month}>{monthLabel(month)}</time>
+      <strong>{amount?money(amount,currency):'None logged'}</strong>
+      <span className="ww-month-share">{shareOfTotal(amount,total)}</span>
+     </li>)}
+    </ul>
+   </div>
   </>}
  </section>;
 }
@@ -107,7 +124,7 @@ export function SpendingInsights({plans,expenses,preferredCurrency}:{plans:Saved
      </>}
     </div>
     {end?<div className="ww-insight-charts">
-     <MonthlySpendingColumns currency={currency} rows={trend} category={category}/>
+     <MonthlySpendingPie currency={currency} rows={trend} category={category}/>
      <CategoryTable month={end} currency={currency} rows={insights.categories}/>
     </div>:<p>No actual expenses recorded in {currency} yet.</p>}
    </>}

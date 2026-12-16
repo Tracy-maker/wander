@@ -45,14 +45,14 @@
 .ww-insight-sr-only{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 
 .ww-month-trend{min-inline-size:0;container-type:inline-size}
-.ww-trip-insights .ww-month-columns{display:grid;grid-template-columns:repeat(min(var(--ww-month-count),3),minmax(0,1fr));gap:.75rem .38rem;margin:.7rem 0 0;padding:0;list-style:none;text-align:center}
-.ww-month-columns li{min-inline-size:0;display:grid;grid-template-rows:auto auto 1fr auto;gap:.2rem;font-size:.8125rem;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.ww-month-well{display:flex;align-items:end;justify-content:center;block-size:clamp(4.25rem,17cqi,7rem);min-inline-size:0;border-bottom:1px solid var(--ww-line);background:linear-gradient(to top,#edf4ee,transparent 80%)}
-.ww-month-column{--ww-column-start:#317168;--ww-column-light:#72a89a;inline-size:min(2.5rem,56%);border-radius:.65rem .65rem 0 0;background:linear-gradient(90deg,var(--ww-column-start),var(--ww-column-light) 62%,var(--ww-column-start))}
-.ww-month-columns [data-current-month=true] .ww-month-column{--ww-column-start:#245a52;--ww-column-light:#488c7c}
-.ww-month-columns time{margin-top:.3rem;color:var(--ww-dark)}
-.ww-month-columns strong{font-weight:650}
-.ww-month-share{justify-self:center;padding:.15rem .45rem;border-radius:1rem;color:var(--ww-dark);background:#edf4ee}
-@container (min-width:32rem){.ww-trip-insights .ww-month-columns{grid-template-columns:repeat(var(--ww-month-count),minmax(0,1fr))}}
-@container (max-width:17rem){.ww-trip-insights .ww-month-columns{grid-template-columns:repeat(min(var(--ww-month-count),2),minmax(0,1fr))}}
-@media(forced-colors:active){.ww-month-column{border:1px solid CanvasText}}
+.ww-month-pie-layout{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:.8rem 1rem;margin-top:.8rem}
+.ww-month-pie{position:relative;justify-self:center;inline-size:min(100%,10rem);aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1px #24413924}
+.ww-month-pie>span{position:absolute;transform:translate(-50%,-50%);background:#fffdf4;color:#183f43;border-radius:.6rem;padding:.12rem .32rem;font-size:.72rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ww-trip-insights .ww-month-pie-legend{min-inline-size:0;margin:0;padding:0;list-style:none;font-size:.8125rem;font-variant-numeric:tabular-nums}
+.ww-month-pie-legend li{display:grid;grid-template-columns:.65rem minmax(0,1fr) minmax(0,1.35fr) minmax(2.6rem,auto);gap:.35rem;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--ww-line);overflow-wrap:anywhere}
+.ww-month-swatch{inline-size:.62rem;aspect-ratio:1;border-radius:50%;border:1px solid #7d9e97}
+.ww-month-pie-legend time{color:var(--ww-dark)}
+.ww-month-pie-legend strong{text-align:end;font-weight:650}
+.ww-month-share{justify-self:end;padding:.12rem .34rem;border-radius:1rem;color:var(--ww-dark);background:#edf4ee}
+@container (min-width:29rem){.ww-month-pie-layout{grid-template-columns:minmax(9rem,.8fr) minmax(0,1.2fr);gap:1rem}}
+@media(forced-colors:active){.ww-month-pie,.ww-month-swatch{forced-color-adjust:none}.ww-month-pie>span{forced-color-adjust:auto}}
