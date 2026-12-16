@@ -6,6 +6,7 @@ export function validRouteRequest(v){
 }
 export const unavailable=()=>({status:'unavailable',routes:[]});
 const modes=['walk','car','transit'];
+const PREVIEW_COLD_QUERY_MS=37000;
 const inside=([lat,lon],[south,north,west,east])=>lat>=south&&lat<=north&&lon>=west&&lon<=east;
 function safeUrl(v){
  try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}
@@ -47,7 +48,7 @@ function providers(env){
  }).sort((a,b)=>Number(a.bounds===null)-Number(b.bounds===null));
 }
 export function routeCoverage(env=process.env){
- return {version:1,regions:providers(env).map(({id,bounds,modes,officialUrl,attributionUrl})=>({id,bounds,modes,officialUrl,attributionUrl}))};
+ return {version:1,regions:providers(env).map(({id,bounds,modes,officialUrl,attributionUrl,trustedPreview})=>({id,bounds,modes,officialUrl,attributionUrl,...(trustedPreview?{coldTransit:true}:{})}))};
 }
 const hits=new Map();
 export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidcToken){
@@ -68,7 +69,7 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidc
    if(typeof oidc!=='string'||!oidc)return unavailable();
    headers['x-vercel-trusted-oidc-idp-token']=oidc;
   }
-  const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25500),headers,body:JSON.stringify({origin,destination,date,time,mode})});
+  const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(selected.trustedPreview&&mode==='transit'?PREVIEW_COLD_QUERY_MS:25500),headers,body:JSON.stringify({origin,destination,date,time,mode})});
   if(!res.ok||Number(res.headers.get('Content-Length'))>450000)return unavailable();
   const text=await res.text();
   if(text.length>450000)return unavailable();

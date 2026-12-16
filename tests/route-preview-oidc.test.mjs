@@ -19,6 +19,7 @@ test('QA forwards OIDC only to the exact protected preview and never follows red
  },async()=> 'test-fixture-oidc');
  assert.equal(result.status,'ok');
  assert.equal(routeCoverage(env).regions.length,1);
+ assert.equal(routeCoverage(env).regions[0].coldTransit,true);
 });
 test('protected QA fails closed when OIDC is missing or the deployment is outside its scope',async()=>{
  const never=()=>assert.fail('should not contact provider');

@@ -7,8 +7,8 @@ LIMIT=threading.BoundedSemaphore(3)
 SECRET=os.environ.get('WANDER_ROUTER_BEARER','')
 # Regional containers opt in. Unchanged for the existing standalone launchers.
 REGIONAL_BUDGET = os.environ.get('WANDER_REGIONAL_ROUTING_BUDGET') == '1'
-REQUEST_BUDGET = 22
-ENGINE_WAIT = 18
+REQUEST_BUDGET = 34
+ENGINE_WAIT = 23 if REGIONAL_BUDGET else 18
 QUERY_BUDGET = 12
 
 def wait_for_engine(end):
