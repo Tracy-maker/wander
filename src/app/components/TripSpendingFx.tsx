@@ -35,7 +35,7 @@ export function TripSpendingFx({currency,rows}:{currency:string;rows:readonly {c
   {!snapshot&&!failed&&open&&<p role="status">Loading exchange rates…</p>}
   {failed&&<p role="alert">Exchange rates are unavailable. Your original amounts are unchanged. <button type="button" className="ww-secondary" onClick={request}>Retry rates</button></p>}
   {snapshot&&!failed&&<div>
-   <p className="ww-small">ExchangeRate-API · Rates updated <time dateTime={new Date(snapshot.updated).toISOString()}>{utcDate.format(snapshot.updated)} UTC</time>.</p>
+   <p className="ww-small"><a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">ExchangeRate-API</a> · Rates updated <time dateTime={new Date(snapshot.updated).toISOString()}>{utcDate.format(snapshot.updated)} UTC</time>.</p>
    {stale&&<p role="alert">Rates are more than 48 hours old. Estimates may be out of date.</p>}
    <ul aria-label="Estimated currency conversions">{foreign.map(row=>{
     const conversion=convertAmount(snapshot.rates,amountText(row.total,row.currency),row.currency,currency);

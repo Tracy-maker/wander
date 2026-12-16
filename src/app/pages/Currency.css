@@ -87,3 +87,11 @@
  .ww-currency-pairs-grid:has(>button:nth-child(2):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
  .ww-currency-pairs-grid:has(>button:is(:nth-child(3),:nth-child(5),:nth-child(6)):last-child) {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* Preserve readable currency codes when the user increases text size. */
+.ww-currency-fields{--ww-currency-control-min:max(44px,calc(1.4rem + 18px))}
+.ww-currency-fields :is(input,.ww-currency-trigger,.ww-currency-swap){min-height:var(--ww-currency-control-min);line-height:1.4}
+@container(max-width:10rem){
+ .ww-currency-fields{grid-template-columns:minmax(0,1fr)}
+ .ww-currency-fields .ww-currency-swap{justify-self:start}
+}

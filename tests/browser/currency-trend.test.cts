@@ -53,6 +53,14 @@ for(const width of [320,390,768,1024,1440,1920])test('centered currency trend sh
   assert.ok([swap,to].every(box=>Math.abs(box.y-from.y)<=1));
   assert.ok(amount.y<=from.y);
   await page.getByTestId('currency-total').waitFor();
+  await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+  assert.ok(await badge.evaluate(el=>el.getBoundingClientRect().right<=el.parentElement!.getBoundingClientRect().right+1));
+  const zoomed=await page.locator('.ww-currency-fields :is(.ww-currency-trigger,.ww-currency-swap)').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().height));
+  assert.equal(zoomed.length,3);
+  assert.ok(zoomed.every(height=>height>=44&&Math.abs(height-zoomed[0])<=1));
+  assert.deepEqual(await page.locator('.ww-currency-trigger>span>strong').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().right<=node.parentElement!.getBoundingClientRect().right+1)),[true,true]);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  await page.evaluate(()=>{document.documentElement.style.fontSize='100%';});
   await page.getByRole('button',{name:'CNY to USD',exact:true}).click();
   await trend.getByText(/No recent reference quotes/).waitFor();
   assert.deepEqual(await flags.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-flag'))),['CN','US']);

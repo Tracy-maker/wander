@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {discoveryProviderJson,normalizeJoino} from '../server/discovery.mjs';
+import {discoveryProviderJson,normalizeJoino,rapidPlaces} from '../server/discovery.mjs';
 test('a transient GET retries once, preserving bounded deadlines; 429, Retry-After and POST never retry',async()=>{
  for(const {status,method,headers,calls} of [{status:503,method:'GET',calls:2},{status:429,method:'GET',calls:1},{status:503,method:'GET',headers:{'Retry-After':'15'},calls:1},{status:503,method:'POST',calls:1}]){
   let count=0;
@@ -59,4 +59,13 @@ test('an OSM backup is strictly spatial, dated, and used only when live provider
  assert.equal(liveDown.stale,true);assert.equal(liveDown.places[0].id,'known');
  const empty=await findNearbyFood(origin,'coffee',{rapid:async()=>null,photon:fail,open:async()=>[],snapshot:backup});
  assert.deepEqual(empty.places,[]);
+});
+
+test('Travel Advisor returns before any request in every environment, even with a configured key', async()=>{
+ const point={lat:-31.95,lng:115.86};
+ for(const environment of ['production','preview','development',undefined]){
+  const expiredSignal=AbortSignal.abort(Error('No outbound billing traffic allowed in this test'));
+  assert.equal(await rapidPlaces(point,'restaurants','',expiredSignal,{VERCEL_ENV:environment,MAP_RAPIDAPI_KEY:'unused-sentinel'}),null);
+  assert.equal(await rapidPlaces(point,'attractions','',expiredSignal,{VERCEL_ENV:environment,MAP_RAPIDAPI_KEY:'unused-sentinel'}),null);
+ }
 });

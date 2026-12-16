@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut} from 'firebase/auth';
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
@@ -21,6 +21,14 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
  const [user,setUser]=useState<User | null>(null),[ready,setReady]=useState(false),[cloud,setCloud]=useState<(CloudTrips & { uid: string }) | null>(null);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[action,setAction]=useState<SyncAction | null>(null);
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[mode,setMode]=useState<SyncMode | null>(()=>signInRequest?'sign-in':null);
+ const emailField=useRef<HTMLInputElement>(null),openSignIn=useRef<HTMLButtonElement>(null);
+ const focusOnModeChange=useRef(false);
+ const changeForm=(next:SyncMode|null)=>{focusOnModeChange.current=true;setMode(next);};
+ useEffect(()=>{
+  if(!focusOnModeChange.current)return;
+  focusOnModeChange.current=false;
+  (mode?emailField.current:openSignIn.current)?.focus();
+ },[mode]);
  const [verified,setVerified]=useState(false);
  const [online,setOnline]=useState(()=>navigator.onLine!==false);
  const [check,setCheck]=useState<{uid:string;time?:number;failed?:true}|null>(null);
@@ -148,13 +156,13 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    </div>
   </dl>
   {!online&&<p className="ww-small" role="status">You’re offline. You can still use the trips on this device. Reconnect before moving cloud copies.</p>}
-  {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} onClick={()=>setMode('sign-in')}>Sign in to manage backups</button>:
+  {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} ref={openSignIn} onClick={()=>changeForm('sign-in')}>Sign in to manage backups</button>:
    <form className="ww-trip-form" onSubmit={login}>
-    <label>Email <input type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
+    <label>Email <input ref={emailField} type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
     {mode!=='reset'&&<label>Password <input type="password" minLength={mode==='create'?8:undefined} maxLength={128} autoComplete={mode==='create'?'new-password':'current-password'} required value={password} onChange={e=>setPassword(e.target.value)}/></label>}
     <button type="submit" disabled={busy}>{mode==='create'?'Create an account':mode==='reset'?'Send reset email':'Sign in'}</button>
-    {mode==='sign-in'&&<><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode('create');}}>Create an account</button><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode('reset');}}>Forgot password?</button></>}
-    <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode(mode==='sign-in'?null:'sign-in');}}>Back</button>
+    {mode==='sign-in'&&<><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('create');}}>Create an account</button><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('reset');}}>Forgot password?</button></>}
+    <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm(mode==='sign-in'?null:'sign-in');}}>Back</button>
    </form>):<>
    {!verified&&<div><p>Verify your email before backing up or copying trips.</p>
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}

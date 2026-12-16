@@ -1,8 +1,8 @@
 .ww-currency-trend {color:var(--ww-ink);min-width:0}
 .ww-trend-head {display:flex;align-items:baseline;justify-content:space-between;gap:.375rem .75rem;flex-wrap:wrap}
 .ww-trend-head h2 {margin:0;font-size:1.125rem;font-weight:650;line-height:1.25}
-.ww-trend-pair {display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--ww-line);border-radius:999px;padding:.2rem .45rem;background:#f4f7f2;font-size:.8125rem;color:var(--ww-teal);font-weight:650;white-space:nowrap}
-.ww-trend-pair-side {display:inline-flex;align-items:center;gap:.25rem}
+.ww-trend-pair {display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--ww-line);border-radius:999px;padding:.2rem .45rem;background:#f4f7f2;font-size:.8125rem;color:var(--ww-teal);font-weight:650;max-inline-size:100%;min-inline-size:0;flex-wrap:wrap;white-space:normal}
+.ww-trend-pair-side {display:inline-flex;align-items:center;gap:.25rem;white-space:nowrap}
 .ww-trend-pair-flag {display:inline-grid;place-items:center;min-width:1.15em;height:1em;line-height:1;font-size:1em;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
 .ww-trend-pair-flag svg {width:.9em;height:.9em}
 .ww-trend-latest {margin-top:.875rem;padding-bottom:.625rem;border-bottom:1px solid var(--ww-line)}
@@ -12,7 +12,7 @@
 .ww-trend-update,.ww-trend-pending,.ww-trend-source,.ww-trend-dates,.ww-trend-unit {
  color:var(--ww-muted);font-size:.8125rem;line-height:1.45;margin:.375rem 0 0;
 }
-.ww-trend-update strong {color:var(--ww-ink);font-weight:650;white-space:nowrap}
+.ww-trend-update strong {color:var(--ww-ink);font-weight:650;max-inline-size:100%;min-inline-size:0;flex-wrap:wrap;white-space:normal}
 .ww-trend-unit {margin-top:.625rem}
 .ww-trend-chart {display:block;width:100%;max-width:632px;margin:0 auto;font-size:12.5px;font-variant-numeric:tabular-nums;fill:#395e59}
 .ww-trend-grid {stroke:#d9e5dc}
