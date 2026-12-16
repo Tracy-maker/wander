@@ -1,0 +1,87 @@
+{
+  "checkedOn": "2026-12-16",
+  "expiresOn": "2027-01-23",
+  "license": "https://www.data.gouv.fr/pages/legal/licences/etalab-2.0/",
+  "entries": [
+    {
+      "id": "34348090",
+      "city": "Pacé",
+      "country": "FR",
+      "zone": "Europe/Paris",
+      "centre": [
+        48.148,
+        -1.774
+      ],
+      "publisher": "Ville de Pacé",
+      "updatedOn": "2026-11-17",
+      "title": "Un hiver à Pacé 2026",
+      "venue": "Pacé",
+      "category": "Festival",
+      "start": "2026-12-05",
+      "end": "2026-12-27",
+      "cost": "unknown",
+      "url": "https://openagenda.com/fr/villedepace/events/34348090_un-hiver-a-pace-2026"
+    },
+    {
+      "id": "14941169",
+      "city": "Rennes",
+      "country": "FR",
+      "zone": "Europe/Paris",
+      "centre": [
+        48.1147,
+        -1.6794
+      ],
+      "publisher": "Cet hiver à Rennes",
+      "updatedOn": "2026-11-19",
+      "title": "Foire d’hiver – Fête foraine",
+      "venue": "Esplanade Charles de Gaulle, Rennes",
+      "category": "Festival",
+      "start": "2026-12-05",
+      "end": "2027-01-03",
+      "cost": "paid",
+      "url": "https://openagenda.com/fr/cet-hiver-a-rennes/events/14941169_foire-dhiver-fete-foraine"
+    },
+    {
+      "id": "47928631",
+      "city": "Lanester",
+      "country": "FR",
+      "zone": "Europe/Paris",
+      "centre": [
+        47.7649,
+        -3.3426
+      ],
+      "publisher": "Université de Rennes",
+      "updatedOn": "2026-11-27",
+      "title": "Salon Info’Sup – Lanester",
+      "venue": "Parc des Expositions Lanester",
+      "category": "Exhibition",
+      "start": "2027-01-22",
+      "end": "2027-01-23",
+      "cost": "free",
+      "url": "https://openagenda.com/fr/rennesuniv/events/47928631_salon-infosup-lanester"
+    },
+    {
+      "id": "geneva-cirva-2027-01-03",
+      "city": "Geneva",
+      "aliases": [
+        "Genève"
+      ],
+      "country": "CH",
+      "zone": "Europe/Zurich",
+      "centre": [
+        46.2044,
+        6.1432
+      ],
+      "publisher": "Musée Ariana · Ville de Genève",
+      "updatedOn": "2026-03-24",
+      "title": "Le verre, au-delà de la matière – visite commentée",
+      "venue": "Musée Ariana, Genève",
+      "category": "Exhibition",
+      "start": "2027-01-03",
+      "end": "2027-01-03",
+      "cost": "free",
+      "url": "https://www.geneve.com/en/events/le-verre-au-dela-de-la-matiere-les-collections-du-cirva-2176218",
+      "evidenceUrl": "https://openagenda.com/fr/ville-de-geneve/events/24467932_le-verre-au-dela-de-la-matiere-les-collections-du-cirva-6723119"
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "country": "MT",
+  "year": 2026,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2026-01-01",
+      "name": "New Year's Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-02-10",
+      "name": "St Paul's Shipwreck",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-03-19",
+      "name": "St Joseph's Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-03-31",
+      "name": "Freedom Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-03",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-05-01",
+      "name": "Workers' Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-06-07",
+      "name": "Sette Giugno",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-06-29",
+      "name": "St Peter and St Paul",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-08-15",
+      "name": "Assumption Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-09-08",
+      "name": "Our Lady of Victories",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-09-21",
+      "name": "Independence Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-08",
+      "name": "Immaculate Conception",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-13",
+      "name": "Republic Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mt/en/About%20Malta/Pages/Public%20Holidays.aspx",
+      "source_locator": "2026 national and public holiday table (Chapter 252)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

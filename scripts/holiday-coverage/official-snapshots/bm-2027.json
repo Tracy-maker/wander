@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "country": "BM",
+  "year": 2027,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2027-01-01",
+      "name": "New Year's Day",
+      "kind": "public",
+      "source_url": "https://www.gov.bm/theofficialgazette/notices/gn0334/2024",
+      "source_locator": "GN0334/2024, 2027 table and observed-day note",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-26",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://www.gov.bm/theofficialgazette/notices/gn0334/2024",
+      "source_locator": "GN0334/2024, 2027 table and observed-day note",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-05-28",
+      "name": "Bermuda Day",
+      "kind": "public",
+      "source_url": "https://www.gov.bm/theofficialgazette/notices/gn0334/2024",
+      "source_locator": "GN0334/2024, 2027 table and observed-day note",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-06-21",
+      "name": "National Heroes Day",
+      "kind": "public",
+      "source_url": "https://www.gov.bm/theofficialgazette/notices/gn0334/2024",
+      "source_locator": "GN0334/2024, 2027 table and observed-day note",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-07-29",
+      "name": "Emancipation Day",
+      "kind": "public",
+      "source_url": "https://www.gov.bm/theofficialgazette/notices/gn0334/2024",
+      "source_locator": "GN0334/2024, 2027 table and observed-day note",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-07-30",
+      "name": "Mary Prince Day",
+      "kind": "public",
+      "source_url": "https://www.gov.bm/theofficialgazette/notices/gn0334/2024",
+      "source_locator": "GN0334/2024, 2027 table and observed-day note",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-09-06",
+      "name": "Labour Day",
+      "kind": "public",
+      "source_url": "https://www.gov.bm/theofficialgazette/notices/gn0334/2024",
+      "source_locator": "GN0334/2024, 2027 table and observed-day note",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-11-11",
+      "name": "Remembrance Day",
+      "kind": "public",
+      "source_url": "https://www.gov.bm/theofficialgazette/notices/gn0334/2024",
+      "source_locator": "GN0334/2024, 2027 table and observed-day note",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-27",
+      "name": "Christmas Day",
+      "kind": "observed",
+      "source_url": "https://www.gov.bm/theofficialgazette/notices/gn0334/2024",
+      "source_locator": "GN0334/2024, 2027 table and observed-day note",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-28",
+      "name": "Boxing Day",
+      "kind": "observed",
+      "source_url": "https://www.gov.bm/theofficialgazette/notices/gn0334/2024",
+      "source_locator": "GN0334/2024, 2027 table and observed-day note",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import {localAgendaBatch,reviewedLocalAgendaName} from './reviewed-local-agendas.mts';
 import {providerJson} from '../provider-reliability.mjs';
 import {routeEventProviders} from './regions.mts';
 import type {ProviderId} from './regions.mts';
@@ -301,6 +302,9 @@ const registry:Record<ProviderId,SourceDefinition>={
  'jakarta-snapshot':{name:jakartaSnapshotName,plan:range=>isJakartaSnapshotRange(range)?()=>jakartaSnapshot(range):null},
  'thimphu-snapshot':{name:thimphuSnapshotName,plan:range=>isThimphuSnapshotRange(range)?()=>thimphuSnapshot(range):null},
  'kupang-snapshot':{name:kupangSnapshotName,plan:range=>isKupangSnapshotRange(range)?()=>kupangSnapshot(range):null},
+ 'reviewed-local-agendas':{name:reviewedLocalAgendaName,plan:range=>{
+  const batch=localAgendaBatch(range);return batch.events.length?async()=>batch:null;
+ }},
  'estonia-open':{name:estoniaOpenName,plan:range=>isEstoniaOpenRange(range)?()=>estoniaOpenEvents(range):null},
  'brisbane-council':{name:brisbaneCouncilName,plan:range=>isBrisbaneEventRange(range)?()=>brisbaneCouncilEvents(range):null},
  ticketmaster:{name:'Ticketmaster',plan:(range,env)=>{const key=env.TICKETMASTER_API_KEY?.trim();return key?()=>ticketmaster(range,key):null;}},

@@ -20,6 +20,8 @@ export interface GuidePlace {
 type NearbyPoint = {lat: number; lng: number};
 type SearchResult = {name?: string; admin1?: string; country?: string; latitude?: number; longitude?: number; timezone?: string; country_code?: string};
 const extraCityRows: [string,string,number,number][]=[
+ ['Geneva','Europe/Zurich',46.2044,6.1432],
+ ['Rennes','Europe/Paris',48.1147,-1.6794],['Pacé','Europe/Paris',48.148,-1.774],['Lanester','Europe/Paris',47.7649,-3.3426],
  ['Tallinn','Europe/Tallinn',59.4370,24.7536],['Tartu','Europe/Tallinn',58.3780,26.7290],
  ['Thimphu','Asia/Thimphu',27.4728,89.6393],
  ['Kupang','Asia/Makassar',-10.1772,123.6070],['Dili','Asia/Dili',-8.5569,125.5603],
@@ -34,7 +36,7 @@ const extraCityRows: [string,string,number,number][]=[
  ['Toluca','America/Mexico_City',19.2826,-99.6557],['Nonthaburi','Asia/Bangkok',13.8591,100.5217],
  ['Madrid','Europe/Madrid',40.4168,-3.7038],['Moscow','Europe/Moscow',55.7558,37.6176],['Saint Petersburg','Europe/Moscow',59.9343,30.3351]
 ];
-const extra=extraCityRows.map(([name,zone,lat,lng])=>({name,zone,lat,lng,...(name==='Kupang'?{country:'ID'}:name==='Dili'?{country:'TL'}:{})}));
+const extra=extraCityRows.map(([name,zone,lat,lng])=>({name,zone,lat,lng,...(name==='Kupang'?{country:'ID'}:name==='Dili'?{country:'TL'}:name==='Geneva'?{country:'CH'}:{})}));
 export const EVENT_CITIES=[...WORLD_CITIES,...extra];
 export const EVENT_STORAGE='wanderwhiz.event.destination.v1';
 // Country metadata for the built-in catalog only. Explicit geocoder country codes

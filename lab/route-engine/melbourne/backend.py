@@ -6,6 +6,7 @@ from route import plan, LOCAL, PROFILE, OTP_PORT
 LIMIT=threading.BoundedSemaphore(3)
 SECRET=os.environ.get('WANDER_ROUTER_BEARER','')
 # Regional containers opt in. Unchanged for the existing standalone launchers.
+ROAD_ONLY = os.environ.get('WANDER_ROUTE_ROAD_ONLY') == '1'
 REGIONAL_BUDGET = os.environ.get('WANDER_REGIONAL_ROUTING_BUDGET') == '1'
 REQUEST_BUDGET = 34
 ENGINE_WAIT = 23 if REGIONAL_BUDGET else 18
@@ -44,6 +45,8 @@ class Handler(BaseHTTPRequestHandler):
             today=datetime.now(LOCAL).date()
             if abs((when.date()-today).days)>90: return self.respond(200,{'status':'no_verified_route','routes':[]})
             if d['mode']=='transit':
+                if ROAD_ONLY:
+                    return self.respond(200,{'status':'not_covered','routes':[]})
                 snapshot=Path(__file__).parent/'feed-checked-at'
                 if not snapshot.exists() or time.time()-int(snapshot.read_text().strip())>14*86400 or (when.date()-today).days>45:
                     return self.respond(200,{'status':'no_verified_route','routes':[]})

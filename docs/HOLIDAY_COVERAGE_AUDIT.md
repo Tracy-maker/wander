@@ -26,7 +26,7 @@ The weekly job also writes `holiday-official-review.json`, separate from Events/
 
 For a missing or conflicting date, check an actual national authority publication. Put one reviewed JSON snapshot per country/year in `scripts/holiday-coverage/official-snapshots`, using the Bhutan example. Add explicitly reviewed official domains in `national-authorities.json` before adding a new country. Record the source URL, exact page or table, check date and confirmed type. This stage verifies schema, the approved host, scope and record consistency; it does not fetch the site or prove a manual review happened. A provisional date, city-specific date or unauthorised source cannot pass the national gate. Confirmed collective leave remains a separate type, not a public holiday.
 
-Review the staged rows and deliberately add the official data to the TypeScript calendar with tests for matching and mismatched locations. A green weekly audit does not merge, update, or deploy anything. Live events and tourist festivals follow a separate source path, not these holiday snapshots.
+The publication step is `python scripts/holiday-coverage/generate_reviewed_national_index.py`. It batches the reviewed data by ISO jurisdiction and year into the TypeScript index that both Agenda and the Events gateway use. Commit the reviewed snapshots and generated index together; CI checks reproducibility. The generator only reads reviewed snapshots and the authority registry, never raw Python holiday candidates. A green weekly audit does not merge, update, or deploy anything. Live events and tourist festivals follow a separate source path, not these holiday snapshots.
 
 ### Country and region source inventory
 
@@ -76,3 +76,17 @@ Capture the public manifest unchanged, with its date. `region_code` is optional;
 a region can have multiple explicit jurisdictions. When available add
 `valid_through` (ISO date) and `validity_evidence` (HTTPS source URL) to a mapping.
 No credentials, user coordinates or private trip data belong in the optional file.
+
+### 2026-12-17 AEDT: offline coverage added to the Agenda runtime
+
+Same baseline export before and after, across the 249 ISO entries (not all cities, and not a complete calendar claim):
+
+| App-output measure | 2026 | 2027 |
+|---|---:|---:|
+| At least one entry in a representative location, all app holiday kinds | 33 → 42 | 28 → 34 |
+| At least one public, observed or holiday-period date in a representative location | 32 → 41 | 27 → 33 |
+| Country/territory-only lookup returned an entry, with no city/time zone hint | 7 → 16 | 5 → 11 |
+
+Reviewed additions: Bermuda, Isle of Man, Jersey, Luxembourg, Macao and Mauritius for both years; Cook Islands, Cayman Islands and Malta for 2026. The snapshots retain dates, names, source URLs and review dates, not copied articles. Macao includes the obligatory Article 44 dates only, not public-employee leave, and provisionally announced Eid dates were not promoted from the Mauritius notices. Unresolved substitutions or future dates are not inferred. Existing regional overlays still apply only in scope; a new national index entry does not imply a verified local calendar.
+
+Events measures remain distinct. The source inventory reports the number of sampled city/date windows with a planned additional provider, not how many have events. The separate live spot-check reports payload responses (including partial and stale), cities with structurally usable listings (with both sampled and responded denominators), and matched/assessed/applicable official-positive examples separately for holidays and events. Known-positive matches do not estimate the accuracy of unreviewed rows or imply complete event coverage. New offline snapshots neither consume provider calls nor constitute a live upstream success.

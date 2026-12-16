@@ -2,10 +2,22 @@
   "schema": 1,
   "authorities": [
     {
+      "country": "BM",
+      "host": "www.gov.bm",
+      "name": "Bermuda Cabinet Headquarters",
+      "authority_url": "https://www.gov.bm/"
+    },
+    {
       "country": "BT",
       "host": "www.moha.gov.bt",
       "name": "Bhutan Ministry of Home Affairs",
       "authority_url": "https://www.moha.gov.bt/"
+    },
+    {
+      "country": "CK",
+      "host": "www.transport.gov.ck",
+      "name": "Cook Islands Ministry of Transport",
+      "authority_url": "https://www.transport.gov.ck/"
     },
     {
       "country": "EE",
@@ -24,6 +36,54 @@
       "host": "www.mint.gov.gh",
       "name": "Ghana Ministry of the Interior",
       "authority_url": "https://www.mint.gov.gh/"
+    },
+    {
+      "country": "IM",
+      "host": "www.gov.im",
+      "name": "Isle of Man Government",
+      "authority_url": "https://www.gov.im/"
+    },
+    {
+      "country": "JE",
+      "host": "www.gov.je",
+      "name": "Government of Jersey",
+      "authority_url": "https://www.gov.je/"
+    },
+    {
+      "country": "KY",
+      "host": "gov.ky",
+      "name": "Cayman Islands Government",
+      "authority_url": "https://gov.ky/"
+    },
+    {
+      "country": "LU",
+      "host": "itm.public.lu",
+      "name": "Luxembourg Inspectorate of Labour and Mines",
+      "authority_url": "https://itm.public.lu/"
+    },
+    {
+      "country": "MO",
+      "host": "www.gov.mo",
+      "name": "Macao SAR Government Portal",
+      "authority_url": "https://www.gov.mo/"
+    },
+    {
+      "country": "MT",
+      "host": "www.gov.mt",
+      "name": "Government of Malta",
+      "authority_url": "https://www.gov.mt/"
+    },
+    {
+      "country": "MU",
+      "host": "dha.govmu.org",
+      "name": "Mauritius Prime Minister's Office",
+      "authority_url": "https://dha.govmu.org/"
+    },
+    {
+      "country": "MU",
+      "host": "pmo.govmu.org",
+      "name": "Mauritius Prime Minister's Office",
+      "authority_url": "https://pmo.govmu.org/"
     }
   ]
 }
