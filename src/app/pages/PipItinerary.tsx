@@ -7,9 +7,9 @@ import {tripDateOverlaps,validArrivalTime} from '../../utils/tripArrival';
 import TripDateOverlapNotice from '../components/TripDateOverlapNotice';
 import {AGENDA_LABEL} from '../../utils/agendaNavigation';
 import {useEffect,useRef,useState} from 'react';
-import type {MouseEvent} from 'react';
+import type {KeyboardEvent,MouseEvent} from 'react';
 import {Link,useLocation,useParams,Navigate,useNavigate} from 'react-router-dom';
-import {FiCalendar,FiChevronLeft,FiChevronRight,FiMoreHorizontal,FiPlus} from 'react-icons/fi';
+import {FiCalendar,FiChevronLeft,FiChevronRight,FiMoreHorizontal,FiPlus,FiMapPin,FiRepeat,FiEdit2,FiArrowRight,FiTrash2} from 'react-icons/fi';
 import {readItineraries,tripDate,localDate,validDate,scheduledEvent,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged,fullDeviceTripStorage,pipTripLimitMessage} from '../../utils/pipItinerary.mjs';
 import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary,TripArrival} from '../../utils/pipItinerary.mjs';
 import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTripStops,reorderTripStop} from '../../utils/itineraryEditor.mjs';
@@ -69,6 +69,14 @@ type Editor = {kind:'add'|'explore'|'pipCity'} | {kind:'moveDay'} | {kind:'edit'
 function closeMenu(event: MouseEvent<HTMLButtonElement>){
  const menu=event.currentTarget.closest('details');
  if(menu){menu.open=false;menu.querySelector('summary')?.focus();}
+}
+function closeStopMenuOnEscape(event:KeyboardEvent<HTMLDetailsElement>){
+ const menu=event.currentTarget;
+ if(event.key!=='Escape'||!menu.open)return;
+ event.preventDefault();
+ event.stopPropagation();
+ menu.open=false;
+ menu.querySelector('summary')?.focus({preventScroll:true});
 }
 const itineraryShortDate=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',timeZone:'UTC'});
 
@@ -546,18 +554,18 @@ function ItineraryWorkspace({id}: {id: string}){
       {!archived&&stop.place&&plan.days.some(day=>day.id!==active.id&&day.items.some(item=>item.place?.id===stop.place?.id))&&<p className="ww-small">Also planned on another day</p>}
       {(!stop.place||isPinOutsideTripCity(mapCity,stop.place))&&<p className="ww-itinerary-no-location">No confirmed map location</p>}
       <div className="ww-trip-stop-controls">
-      {stop.place&&!isPinOutsideTripCity(mapCity,stop.place)?<button type="button" className="ww-trip-pin-link" aria-label={'Show on map: '+stop.title} onClick={showOnMap}>Show on map</button>:!preview&&!archived&&
+      {stop.place&&!isPinOutsideTripCity(mapCity,stop.place)?<button type="button" className="ww-trip-pin-link" aria-label={'Show on map: '+stop.title} onClick={showOnMap}><FiMapPin aria-hidden="true"/> <span>Show on map</span></button>:!preview&&!archived&&
        <button type="button" className="ww-trip-pin-link" aria-label={'Confirm map location for '+stop.title} onClick={()=>showEditor({kind:'confirmLocation',stop})}>{stop.place?'Recheck map location':'Confirm map location'}</button>}
       {!preview&&!archived&&mapCity&&!fixedEventStops.has(stop.id)&&!lifecycle.life?.visits.some(visit=>visit.id===stop.id)&&
-       <button type="button" className="ww-trip-pin-link ww-trip-swap-link" aria-label={'Change place for '+stop.title} onClick={event=>showEditor({kind:'swapPlace',stop},event.currentTarget)}>Change place</button>}
+       <button type="button" className="ww-trip-pin-link ww-trip-swap-link" aria-label={'Change place for '+stop.title} onClick={event=>showEditor({kind:'swapPlace',stop},event.currentTarget)}><FiRepeat aria-hidden="true"/> <span>Change place</span></button>}
       </div>
      </div>
-     {!archived&&<details className="ww-trip-overflow">
-      <summary aria-label={'Options for '+stop.title}>Options</summary>
+     {!archived&&<details className="ww-trip-overflow ww-stop-options" onKeyDown={closeStopMenuOnEscape}>
+      <summary aria-label={'Options for '+stop.title} title="Stop options"><FiMoreHorizontal aria-hidden="true"/></summary>
       <div>
-       <button type="button" onClick={event=>{closeMenu(event);showEditor({kind:'edit',stop});}}>Edit stop</button>
-       <button type="button" disabled={!selectOptions.length} onClick={event=>{closeMenu(event);showEditor({kind:'moveStop',stop});}}>Move to another day</button>
-       <button type="button" onClick={event=>{closeMenu(event);showEditor({kind:'removeStop',stop});}}>Remove stop</button>
+       <button type="button" onClick={event=>{closeMenu(event);showEditor({kind:'edit',stop});}}><FiEdit2 aria-hidden="true"/> Edit stop</button>
+       <button type="button" disabled={!selectOptions.length} onClick={event=>{closeMenu(event);showEditor({kind:'moveStop',stop});}}><FiArrowRight aria-hidden="true"/> Move to another day</button>
+       <button className="ww-stop-remove" type="button" onClick={event=>{closeMenu(event);showEditor({kind:'removeStop',stop});}}><FiTrash2 aria-hidden="true"/> Remove stop</button>
       </div>
      </details>}
     </>}

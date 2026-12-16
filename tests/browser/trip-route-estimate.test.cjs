@@ -203,8 +203,13 @@ test('international stops expose per-mode external directions without inventing 
   assert.equal(new URL(await google.getAttribute('href')).searchParams.get('travelmode'),'transit');
   assert.equal(await page.getByRole('link',{name:'Open whole route in Google Maps'}).count(),0);
   if(official)await page.getByRole('link',{name:official,exact:true}).waitFor();
-  await page.getByRole('button',{name:'Next leg',exact:true}).click();
-  await page.getByText('Leg 2 of 3',{exact:true}).waitFor();
+  const legPicker=page.getByRole('combobox',{name:'Route stops',exact:true});
+  await legPicker.selectOption('1');
+  await expectLeg();
+  async function expectLeg(){
+   await page.getByText('From: Test place 1',{exact:true}).waitFor();
+   await page.getByText('To: Test place 2',{exact:true}).waitFor();
+  }
   for(const [label,mode] of [['Walk','walking'],['Drive','driving']]){
     await page.getByRole('button',{name:label,exact:true}).click();
     const whole=new URL(await page.getByRole('link',{name:'Open whole route in Google Maps'}).getAttribute('href'));

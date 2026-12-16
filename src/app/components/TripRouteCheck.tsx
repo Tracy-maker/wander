@@ -313,20 +313,16 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
      <summary>{wholeDayFirst?'Directions for individual legs':'Open in a maps app'}</summary>
      {wholeDayFirst&&mode==='transit'&&<p className="ww-small">Google Maps can’t open this public transport itinerary with all its stops in one link.</p>}
      <div className="ww-route-leg-details">
-    <label className="ww-route-leg-field">From → to
+    {candidates.length>1&&<label className="ww-route-leg-field">Choose a leg
      <select aria-label="Route stops" value={selectedIndex} onChange={e=>selectLeg(Number(e.target.value))}>
-      {candidates.map(({from,to},i)=><option key={from.index} value={i}>{from.index+1}. {from.title} → {to.index+1}. {to.title}</option>)}
+      {candidates.map(({from,to},i)=><option key={from.index} value={i}>Stop {from.index+1} → {to.index+1}</option>)}
      </select>
-    </label>
-    <p className="ww-route-leg-mobile">{pair.from.title} → {pair.to.title}</p>
-    {candidates.length>1&&<div className="ww-route-leg-navigation" role="group" aria-label="Move between route legs">
-     <span aria-live="polite">Leg {selectedIndex+1} of {candidates.length}</span>
-     <div>
-      <button type="button" className="ww-secondary" disabled={selectedIndex===0} onClick={()=>selectLeg(selectedIndex-1)}>Previous</button>
-      <button type="button" className="ww-secondary" disabled={selectedIndex===candidates.length-1} onClick={()=>selectLeg(selectedIndex+1)}>Next leg</button>
-     </div>
-    </div>}
-     <a href={outside} target="_blank" rel="noopener noreferrer">Open directions in Google Maps</a>
+    </label>}
+    <p className="ww-route-leg-pair" aria-live="polite">
+     <span><b>From:</b> {pair.from.title}</span>
+     <span><b>To:</b> {pair.to.title}</span>
+    </p>
+    <a href={outside} target="_blank" rel="noopener noreferrer">Open directions in Google Maps</a>
      </div>
     </details>}
     {hiddenStops&&<p className="ww-route-caption">Confirm each stop's map location to check the whole day.</p>}

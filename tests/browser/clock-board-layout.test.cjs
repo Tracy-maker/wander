@@ -36,7 +36,11 @@ for(const width of [320,390,768,1024,1440,1920])test('Clock comparison keeps cit
  }));
  assert.equal(metrics.length,4);
  assert.ok(metrics.every(card=>card.inside));
- assert.equal(metrics[0].background,'rgb(237, 244, 238)');
+ assert.equal(metrics[0].background,'rgb(24, 63, 67)');
+ assert.ok(metrics.slice(1).every(card=>card.background==='rgb(245, 247, 239)'));
+ assert.equal(await board.getByRole('article',{name:'Device local time'}).count(),1);
+ assert.equal(await board.getByRole('button',{name:'Update location',exact:true}).count(),1);
+ assert.equal(await local.getByText('Update location',{exact:true}).count(),0,'known location offers only a quiet icon, not a repeat prompt');
  if(width>=1100){
   assert.ok(metrics.every(card=>Math.abs(card.top-metrics[0].top)<1&&Math.abs(card.height-metrics[0].height)<1));
   assert.ok(metrics.every(card=>Math.abs(card.readout-metrics[0].readout)<1));

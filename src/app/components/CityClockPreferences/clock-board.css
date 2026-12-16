@@ -7,25 +7,29 @@
  gap:.75rem;margin:.875rem 0;
 }
 .ww-world .ww-clock-settings .ww-saved-city {
- border:1px solid var(--ww-line);border-radius:.875rem;color:var(--ww-ink);
- background:#fffcf6;padding:.5rem .875rem .875rem;gap:.375rem;
+ --clock-copy:var(--ww-ink);--clock-muted:var(--ww-muted);--clock-accent:var(--ww-teal);
+ --clock-chip:#e3eae2;--clock-hover:#e1eee5;--clock-focus:var(--ww-teal);--clock-rule:var(--ww-line);
+ border:1px solid var(--ww-line);border-radius:.875rem;color:var(--clock-copy);
+ background:#f5f7ef;padding:.5rem .875rem .875rem;gap:.375rem;
  grid-template-rows:auto minmax(2.75rem,auto) auto 1fr;
  align-content:start;align-items:start;min-width:0;
 }
 .ww-world .ww-clock-settings :is(.ww-device-clock,.ww-saved-home) {
- background:#edf4ee;border-color:#d0e0d4;
+ --clock-copy:#fff;--clock-muted:#d7eee1;--clock-accent:#e7f4ec;
+ --clock-chip:#285559;--clock-hover:#315f61;--clock-focus:#d7eee1;--clock-rule:#547477;
+ background:#183f43;border-color:#183f43;
 }
 .ww-world .ww-clock-settings .ww-clock-selected {border-color:var(--ww-teal)}
 .ww-world .ww-clock-settings .ww-saved-top {min-height:2.75rem;gap:.375rem}
 .ww-world .ww-clock-badge {
- display:inline-flex;border-radius:999px;background:#e8efe8;color:var(--ww-teal);
+ display:inline-flex;border-radius:999px;background:var(--clock-chip);color:var(--clock-accent);
  padding:.18rem .5rem;font-size:.75rem;font-weight:650;line-height:1.35;
 }
 .ww-world .ww-clock-settings .ww-clock-quiet {
- color:var(--ww-teal);background:transparent;border-color:transparent;
+ color:var(--clock-accent);background:transparent;border-color:transparent;
  min-height:44px;box-shadow:none;font-size:.8125rem;line-height:1.25;white-space:normal;
 }
-.ww-world .ww-clock-settings .ww-clock-quiet:hover {background:#deebe2}
+.ww-world .ww-clock-settings .ww-clock-quiet:hover {background:var(--clock-hover)}
 .ww-world .ww-clock-settings .ww-saved-top button[data-variant=icon] {
  display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;
 }
@@ -38,15 +42,15 @@
  min-height:44px;max-width:100%;padding-inline:.35rem;margin-inline-start:-.35rem;
  border-radius:.45rem;text-decoration:underline;text-underline-offset:.18rem;
 }
-.ww-world .ww-clock-settings .ww-clock-identity button.ww-city-name:is(:hover,[aria-pressed=true]) {background:#e1eee5;color:var(--ww-teal)}
-.ww-world .ww-clock-settings :is(.ww-city-name,.ww-clock-quiet):focus-visible {outline:2px solid var(--ww-teal);outline-offset:2px}
+.ww-world .ww-clock-settings .ww-clock-identity button.ww-city-name:is(:hover,[aria-pressed=true]) {background:var(--clock-hover);color:var(--clock-accent)}
+.ww-world .ww-clock-settings :is(.ww-city-name,.ww-clock-quiet):focus-visible {outline:2px solid var(--clock-focus);outline-offset:2px}
 .ww-world .ww-clock-settings .ww-clock-identity small {display:block;overflow-wrap:anywhere}
 .ww-world .ww-clock-settings .ww-clock-readout {grid-row:3;display:grid;gap:.2rem;min-width:0}
-.ww-world .ww-clock-settings .ww-clock-readout strong {font-size:clamp(1.65rem,3vw,2.05rem);line-height:1.08;font-weight:700;color:var(--ww-ink)}
-.ww-world .ww-clock-settings .ww-clock-readout strong span {font-size:.65em;font-weight:600;color:var(--ww-muted)}
-.ww-world .ww-clock-settings .ww-clock-weather {margin-top:.35rem;padding-top:.5rem;border-top:1px solid var(--ww-line)}
-.ww-world .ww-clock-settings .ww-clock-weather p {margin:0}
-.ww-world .ww-clock-settings .ww-saved-city :is(small,.ww-small) {color:var(--ww-muted);overflow-wrap:anywhere}
+.ww-world .ww-clock-settings .ww-clock-readout strong {font-size:clamp(1.65rem,3vw,2.05rem);line-height:1.08;font-weight:700;color:var(--clock-copy)}
+.ww-world .ww-clock-settings .ww-clock-readout strong span {font-size:.65em;font-weight:600;color:var(--clock-muted)}
+.ww-world .ww-clock-settings .ww-clock-weather {margin-top:.35rem;padding-top:.5rem;border-top:1px solid var(--clock-rule)}
+.ww-world .ww-clock-settings .ww-clock-weather p {margin:0;color:var(--clock-muted)}
+.ww-world .ww-clock-settings .ww-saved-city :is(small,.ww-small) {color:var(--clock-muted);overflow-wrap:anywhere}
 .ww-world .ww-clock-settings .ww-device-clock .ww-small {margin:.15rem 0 0}
 .ww-world .ww-clock-settings .ww-device-clock:not(:has(.ww-clock-identity)) {grid-template-rows:auto 0 auto 1fr}
 .ww-world .ww-clock-settings .ww-device-clock:not(:has(.ww-clock-identity)) .ww-small {grid-row:4}

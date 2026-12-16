@@ -32,6 +32,17 @@ for(const width of [320,390,1280]){
   const add=details.getByRole('button',{name:'Add stop',exact:true});
   const first=page.getByRole('list',{name:'Stops for this day'}).getByRole('heading',{name:day1,exact:true});
   assert.ok((await add.boundingBox()).height>=43.9,'primary action must be easy to tap');
+  const stop=first.locator('xpath=ancestor::li[1]');
+  const mapAction=stop.getByRole('button',{name:'Show on map: '+day1,exact:true});
+  const swap=stop.getByRole('button',{name:'Change place for '+day1,exact:true});
+  const headingSize=await first.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+  for(const control of [mapAction,swap]){
+   const style=await control.evaluate(el=>({size:parseFloat(getComputedStyle(el).fontSize),weight:Number(getComputedStyle(el).fontWeight)}));
+   assert.ok(style.size<headingSize&&style.weight<=550,'secondary controls do not compete with the place name');
+  }
+  const firstOptions=stop.getByLabel('Options for '+day1,{exact:true});
+  const menuRect=await firstOptions.boundingBox();assert.ok(menuRect.width>=44&&menuRect.height>=44);
+  assert.equal((await firstOptions.innerText()).trim(),'');
   const firstY=(await first.boundingBox()).y;
   assert.ok(firstY<780||width>=700,'first stop belongs in the initial phone viewport: '+firstY);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -44,8 +55,9 @@ for(const width of [320,390,1280]){
    assert.ok(m&&p&&m.x+m.width<=p.x,'the stop action must stay to the left of the default Pip dock');
    await menu.click();
    await page.getByRole('button',{name:'Edit stop',exact:true}).waitFor();
-   await menu.focus();
-   await page.keyboard.press('Enter');
+   await page.getByRole('button',{name:'Edit stop',exact:true}).focus();
+   await page.keyboard.press('Escape');
+   assert.equal(await menu.evaluate(el=>el===document.activeElement),true);
    assert.equal(await page.getByRole('button',{name:'Edit stop',exact:true}).isVisible(),false);
    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   }

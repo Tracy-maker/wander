@@ -52,10 +52,8 @@ html:has(.ww-trip-route-check .ww-route-fields) .pip-greeting{display:none}
 @media(min-width:760px){
  /* Expanded route planning is an explicit view: the itinerary comes back on Close. */
 }
-.ww-route-leg-mobile{display:none}
 .ww-route-map-layout{scroll-margin-top:90px}
 @media(max-width:430px){
- .ww-trip-route-check .ww-route-leg-mobile{display:block;margin:-5px 0 0;color:#49665e;font-size:.78rem;overflow-wrap:anywhere}
  .ww-route-submit-row{grid-template-columns:minmax(110px,1fr) minmax(0,1.05fr)}
  .ww-route-submit-row input{font-size:.8rem;padding-inline:5px}
 }
@@ -72,10 +70,6 @@ html:has(.ww-trip-route-check .ww-route-fields) .pip-greeting{display:none}
 .ww-map-route-legend p{margin:0;color:#405951}
 @media(max-width:430px){.ww-route-open{width:100%}}
 
-.ww-route-leg-navigation,.ww-route-leg-navigation>div{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
-.ww-route-leg-navigation{flex-wrap:wrap;font-size:.79rem;color:#253e37}
-.ww-route-leg-navigation .ww-secondary{min-height:36px;padding:4px 7px;font-size:.76rem}
-.ww-route-leg-navigation .ww-secondary:disabled{opacity:.55;cursor:default}
 .ww-trip-route-check .ww-route-fields>.ww-route-caption{margin:0}
 
 .ww-route-external{display:grid;gap:8px;padding:9px 10px;border:1px solid #ccdcd5;border-radius:8px;background:#f0f6f2;color:#29443c;font-size:.84rem}
@@ -89,7 +83,8 @@ html:has(.ww-trip-route-check .ww-route-fields) .pip-greeting{display:none}
 .ww-route-options > summary {cursor:pointer;min-height:44px;align-content:center;color:var(--ww-teal);font-weight:650;}
 .ww-route-options[open] > summary {margin-bottom:5px;}
 .ww-route-leg-details {display:grid;gap:7px;min-width:0;}
-.ww-route-leg-details select {width:100%;text-overflow:ellipsis;}
+.ww-route-leg-details select {width:100%;min-height:44px;text-overflow:ellipsis;}
+.ww-route-leg-details .ww-route-leg-pair {display:grid;gap:.15rem;margin:.125rem 0;color:var(--ww-muted);font-size:.8125rem;line-height:1.4;overflow-wrap:anywhere;}
 .ww-route-leg-details > button {justify-self:start;}
 .ww-route-day-details{display:grid;gap:10px;padding:0;list-style:none;margin:0 0 6px;}
 .ww-route-day-details>li{padding:7px 0;border-top:1px solid var(--ww-line);overflow-wrap:anywhere;}

@@ -144,7 +144,10 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
    {preferences.home?renderCity(preferences.home,true):<article className="ww-saved-city ww-device-clock" aria-label="Device local time">
     <div className="ww-saved-top">
      <span className="ww-clock-badge">Local time</span>
-     <ActionButton className="ww-clock-quiet ww-clock-location" disabled={locating} onClick={useCurrentLocation}><FiNavigation aria-hidden="true"/><span>{localCity?'Update location':'Use my location'}</span></ActionButton>
+     <ActionButton variant={localCity?'icon':'secondary'} className="ww-clock-quiet ww-clock-location" disabled={locating} onClick={useCurrentLocation}
+      aria-label={localCity?'Update location':undefined} title={localCity?'Update location':undefined}>
+      <FiNavigation aria-hidden="true"/>{!localCity&&<span>Use my location</span>}
+     </ActionButton>
     </div>
     {localCity?<div className="ww-clock-identity"><span className="ww-city-name">{localCity.name}</span></div>:null}
     <ClockReadout value={local}/>
