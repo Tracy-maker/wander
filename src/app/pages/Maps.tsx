@@ -11,7 +11,7 @@ import type {ExploreGroup} from '../../utils/exploreCategories.mjs';
 import {useLocation,useNavigate,useSearchParams} from 'react-router-dom';
 import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {FiInfo,FiMapPin,FiSearch,FiNavigation,FiSliders,FiSun,FiCompass,FiCoffee,FiHome,FiBriefcase,FiTruck} from 'react-icons/fi';
 import {SavePlace} from '../components/TripContext';
 import AddDiscoveryTripStop from '../components/AddDiscoveryTripStop';
@@ -143,7 +143,10 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const pageOffset=page*RESULTS_PER_PAGE;
   const displayed=explore?visible.slice(pageOffset,pageOffset+RESULTS_PER_PAGE):visible;
   const historical=displayed.some(p=>p.historical);
-  function changePage(next: number){setPageIndex(next);setSelected(null);if(resultCards.current)resultCards.current.scrollTop=0;}
+  useLayoutEffect(()=>{
+    if(explore)resultCards.current?.scrollTo({top:0,behavior:'instant'});
+  },[explore,page]);
+  function changePage(next: number){setPageIndex(next);setSelected(null);}
   const load=useCallback(async (point: MapPoint,searchType: SearchMode,food='',range=10,city='',filter='')=>{
     placesRequest.current?.abort();
     const controller=new AbortController(); placesRequest.current=controller;

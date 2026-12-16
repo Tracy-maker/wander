@@ -11,7 +11,7 @@ import {simulateDay,confirmSimulation,undoSimulation} from '../../utils/whatIfSi
 import type {Scenario,SimulationContext} from '../../utils/whatIfSimulation';
 import {destinationClock} from './TripAdjustment';
 import {simulateWalkLess,confirmWalkLess,undoWalkLess} from '../../utils/walkLessSimulation';
-import type {WalkLessResult} from '../../utils/walkLessSimulation';
+import type {WalkLessResult,WalkMetric} from '../../utils/walkLessSimulation';
 import {walkNetworkLookup} from '../../utils/walkingNetworkEvidence';
 import './what-if-workspace.css';
 
@@ -71,6 +71,13 @@ function freshContext(plan:SavedItinerary,selection:Selection){
  const legacy=withLegacyEventDates(plan,plan.days,destinationSavedEvents(favoriteTripCity(plan),saved));
  const lockedIds=legacy.flatMap(d=>d.items.filter(i=>i.eventListing||/^(?:event|tickets?|reservation|booking|appointment)$/i.test(i.category.trim())).map(i=>i.id));
  return {life,context:{...selection,localToday:destinationClock(zone).date,lockedIds}};
+}
+
+function WalkingMetrics({items}:{items:ReadonlyArray<readonly [string,WalkMetric]>}){
+ return <div className="ww-walk-metrics">{items.map(([name,m])=><section key={name}>
+  <h4>{name}</h4><p>{(m.metres/1000).toFixed(2)} km · about {Math.ceil(m.seconds/60)} min walking</p>
+  {!m.fits&&<small>Does not fit the scheduled gaps.</small>}
+ </section>)}</div>;
 }
 
 export default function ItineraryWhatIf({plan,initialDayId,sample}:{plan:SavedItinerary;initialDayId:string;sample:boolean}){
@@ -203,10 +210,7 @@ export default function ItineraryWhatIf({plan,initialDayId,sample}:{plan:SavedIt
    {walkResult&&<div className="ww-what-if-comparison" role="region" aria-label="Walking comparison" aria-live="polite">
     {walkResult.status==='ready'&&<>
      <h3>Compare walking routes</h3>
-     <div className="ww-walk-metrics">{([['Original plan',walkResult.original],['Simple swap',walkResult.simple],['Best checked order',walkResult.proposed]] as const).map(([name,m])=><section key={name}>
-      <h4>{name}</h4><p>{(m.metres/1000).toFixed(2)} km · about {Math.ceil(m.seconds/60)} min walking</p>
-      {!m.fits&&<small>Does not fit the scheduled gaps.</small>}
-     </section>)}</div>
+     <WalkingMetrics items={ [['Original plan',walkResult.original],['Simple swap',walkResult.simple],['Best checked order',walkResult.proposed]] }/>
      <p>About {Math.round(walkResult.original.metres-walkResult.proposed.metres)} m less walking. {walkResult.simple.fits&&walkResult.simple.metres===walkResult.proposed.metres&&walkResult.simple.seconds===walkResult.proposed.seconds?'The simple swap was as good as the best checked order.':'The best checked order balances distance and time within the available gaps.'}</p>
      <ul>{walkResult.changes.map(item=><li key={item.from}><strong>{item.title}</strong><span>Stop {item.from} → {item.to}</span><span>{item.before} → {item.after}</span></li>)}</ul>
      <small>{walkResult.checked} orders compared against the connected walking network. First and last stops, fixed activities and recorded payments stay unchanged. Opening hours and costs are unknown. Duration is an estimate, not a guarantee.</small>
@@ -216,7 +220,12 @@ export default function ItineraryWhatIf({plan,initialDayId,sample}:{plan:SavedIt
      </div>
     </>}
     {walkResult.status==='unavailable'&&<p>{walkUnavailable[walkResult.reason]} Your plan is unchanged.</p>}
-    {walkResult.status==='unchanged'&&<p>{walkResult.reason==='original-time-conflict'?'The original schedule does not leave enough walking time. Adjust the day’s times before comparing.':'None of the checked orders cut walking distance while keeping the available time gaps.'} Your plan is unchanged.</p>}
+    {walkResult.status==='unchanged'&&<>
+     <h3>Compare walking routes</h3>
+     <WalkingMetrics items={ [['Original plan',walkResult.original],['Best checked alternative',walkResult.alternative]] }/>
+     <p>{walkResult.reason==='original-time-conflict'?'The original schedule does not leave enough walking time. Adjust the day’s times before comparing.':'None of the checked orders cut walking distance while keeping the available time gaps.'} Your plan is unchanged.</p>
+     <small>{walkResult.checked} orders compared against the connected walking network. Walk times are estimates.</small>
+    </>}
    </div>}
    {result&&<div className="ww-what-if-comparison" role="region" aria-label="Comparison" aria-live="polite">
     {result.status==='ready'&&<>

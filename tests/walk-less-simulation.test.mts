@@ -71,7 +71,11 @@ test('No authorized swap between locked stops, conflicting time gaps, or missing
  assert.equal(requests,0);
  assert.deepEqual(await simulateWalkLess(state.plan,state.life,state.context,noLookup,signal),{status:'unavailable',reason:'coverage'});
  assert.equal(requests,1);
- assert.deepEqual((await measure([],{ac:100},1801)).out,{status:'unchanged',reason:'original-time-conflict'});
+ const measured=(await measure([],{ac:100},1801)).out;
+ assert.equal(measured.status,'unchanged');
+ if(measured.status!=='unchanged')return;
+ assert.equal(measured.reason,'original-time-conflict');
+ assert.equal(measured.original.fits,false);
  state.plan.days[0].items[1].time='6:00';
  assert.deepEqual(await simulateWalkLess(state.plan,state.life,state.context,noLookup,signal),{status:'unavailable',reason:'uncertain-times'});
  assert.equal(requests,1);
@@ -82,7 +86,13 @@ test('A shorter alternative with a transfer that exceeds its slot is not selecte
   const isAC=Math.round((q.origin[0]+32)*100)===0&&Math.round((q.destination[0]+32)*100)===2;
   return {metres:isAC?10:1000,seconds:isAC?1810:300,source:'perth'};
  },signal);
- assert.deepEqual(out,{status:'unchanged',reason:'no-shorter-option'});
+ assert.equal(out.status,'unchanged');
+ if(out.status!=='unchanged')return;
+ assert.equal(out.reason,'no-shorter-option');
+ assert.equal(out.original.metres,4000);
+ assert.equal(out.alternative.metres,4000);
+ assert.equal(out.alternative.fits,true);
+ assert.equal(out.checked,3);
 });
 const query={origin:[-32,115],destination:[-31,115],date,time:'09:00'} as const;
 const response={status:'ok',coverage:'network',region:'perth',routes:[{

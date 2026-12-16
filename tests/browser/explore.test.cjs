@@ -262,6 +262,7 @@ test('Explore desktop places scroll by keyboard and new pages reset the list, no
  await next.focus();
  await page.keyboard.press('Enter');
  await nav.getByText(/^Page 2 of /).waitFor();
+ await page.waitForFunction(()=>document.querySelector('.ww-explore-result-scroll')?.scrollTop===0);
  assert.equal(await cards.evaluate(el=>el.scrollTop),0);
  assert.ok(await next.evaluate(el=>el===document.activeElement));
  assert.deepEqual(await mapSize(),originalSize);

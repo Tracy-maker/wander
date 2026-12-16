@@ -9,15 +9,15 @@ export type WalkPoint=readonly [number,number];
 export type WalkQuery={origin:WalkPoint;destination:WalkPoint;date:string;time:string};
 export type WalkLeg=Readonly<{metres:number;seconds:number;source:string}>;
 export type WalkLookup=(query:WalkQuery,signal:AbortSignal)=>Promise<WalkLeg|null>;
-type Metric=Readonly<{metres:number;seconds:number;fits:boolean;sources:readonly string[]}>;
+export type WalkMetric=Readonly<{metres:number;seconds:number;fits:boolean;sources:readonly string[]}>;
 type StopChange=Readonly<{title:string;before:string;after:string;from:number;to:number}>;
 type Ready=Readonly<{
- status:'ready';date:string;original:Metric;simple:Metric;proposed:Metric;
+ status:'ready';date:string;original:WalkMetric;simple:WalkMetric;proposed:WalkMetric;
  changes:readonly StopChange[];order:readonly string[];checked:number;
 }>;
 export type WalkLessResult=Ready|
  {status:'unavailable';reason:'protected-day'|'missing-pins'|'uncertain-times'|'select-stops'|'coverage'}|
- {status:'unchanged';reason:'no-shorter-option'|'original-time-conflict'};
+ Readonly<{status:'unchanged';reason:'no-shorter-option'|'original-time-conflict';original:WalkMetric;alternative:WalkMetric;checked:number}>;
 type Undo=Readonly<{tripId:string;dayId:string}>;
 type Proof={original:string;scope:string;context:string;before:SavedItinerary['days'];after:SavedItinerary['days'];expires:number};
 const previews=new WeakMap<Ready,Proof>();
@@ -101,7 +101,7 @@ export async function simulateWalkLess(
  }
  if(stamp(plan)!==originalStamp||scopeOf(life)!==originalScope||contextOf(c)!==originalContext)
   return {status:'unavailable',reason:'protected-day'};
- const score=(order:number[]):Metric=>{
+ const score=(order:number[]):WalkMetric=>{
   let metres=0,seconds=0,fits=true;
   const sources=new Set<string>();
   for(let i=0;i<order.length-1;i++){
@@ -114,10 +114,13 @@ export async function simulateWalkLess(
   return Object.freeze({metres,seconds,fits,sources:Object.freeze([...sources].sort())});
  };
  const [original,simple,...more]=orders.map(score);
- if(!original.fits)return {status:'unchanged',reason:'original-time-conflict'};
- const candidate=[simple,...more].map((m,i)=>({m,order:orders[i+1]})).filter(({m})=>m.fits&&original.metres-m.metres>=1)
-  .sort((a,b)=>a.m.metres-b.m.metres||a.m.seconds-b.m.seconds)[0];
- if(!candidate)return {status:'unchanged',reason:'no-shorter-option'};
+ const alternatives=[simple,...more].map((m,i)=>({m,order:orders[i+1]}))
+  .sort((a,b)=>Number(b.m.fits)-Number(a.m.fits)||a.m.metres-b.m.metres||a.m.seconds-b.m.seconds);
+ const unchanged=(reason:'no-shorter-option'|'original-time-conflict')=>
+  Object.freeze({status:'unchanged' as const,reason,original,alternative:alternatives[0].m,checked:orders.length});
+ if(!original.fits)return unchanged('original-time-conflict');
+ const candidate=alternatives.find(({m})=>m.fits&&original.metres-m.metres>=1);
+ if(!candidate)return unchanged('no-shorter-option');
  const before=structuredClone(plan.days);
  const changes=candidate.order.flatMap((from,to)=>{
   const item=day.items[from];

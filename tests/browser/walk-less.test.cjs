@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname));
 const date='2026-12-18';
-for(const [width,available] of [[390,true],[1440,true],[390,false]])test('Walk Less compares verified paths without writing before review at '+width+(available?'':' without coverage'),async t=>{
+for(const [width,outcome] of [[390,'ready'],[1440,'ready'],[390,'unavailable'],[390,'unchanged']])test('Walk Less compares verified paths without writing before review at '+width+' ('+outcome+')',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Australia/Perth'});
  await page.clock.setFixedTime(new Date('2026-12-16T01:00:00Z'));
@@ -14,9 +14,9 @@ for(const [width,available] of [[390,true],[1440,true],[390,false]])test('Walk L
   if(url.origin!==base.origin)return route.abort();
   if(url.pathname==='/api/route-estimate'){
    const input=route.request().postDataJSON();calls.push(input);
-   if(!available)return route.fulfill({json:{status:'not_covered',routes:[]}});
+   if(outcome==='unavailable')return route.fulfill({json:{status:'not_covered',routes:[]}});
    const key=[input.origin,input.destination].map(p=>'abcde'[Math.round((p[0]+32)*100)]).join('');
-   const metres={ac:800,cb:800,bd:600,dc:400,ce:500}[key]??1000;
+   const metres=outcome==='unchanged'?1000:({ac:800,cb:800,bd:600,dc:400,ce:500}[key]??1000);
    return route.fulfill({json:{status:'ok',coverage:'network',region:'perth',routes:[{totalSeconds:300,arriveAt:date+'T09:05:00+08:00',legs:[{mode:'WALK',distance:metres,geometrySource:'street_network',legGeometry:{points:'??AA'}}]}]}});
   }
   return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
@@ -41,7 +41,7 @@ for(const [width,available] of [[390,true],[1440,true],[390,false]])test('Walk L
  for(const stop of ['Flexible B','Flexible C','Flexible D'])await panel.getByRole('checkbox',{name:new RegExp(stop)}).check();
  await panel.getByRole('button',{name:'Compare this day'}).click();
  const review=panel.getByRole('region',{name:'Walking comparison'});
- if(!available){
+ if(outcome==='unavailable'){
   await review.getByText(/could not verify all paths/).waitFor();
   assert.equal(calls.length,1);
   assert.equal(await review.getByRole('button',{name:'Apply this walking order'}).count(),0);
@@ -51,6 +51,14 @@ for(const [width,available] of [[390,true],[1440,true],[390,false]])test('Walk L
  await review.getByRole('heading',{name:'Compare walking routes'}).waitFor();
  assert.equal(calls.length,9);
  assert.ok(calls.every(q=>q.mode==='walk'&&q.time==='09:00'&&q.date===date));
+ if(outcome==='unchanged'){
+  await review.getByText(/None of the checked orders cut walking distance/).waitFor();
+  assert.equal(await review.getByText(/4\.00 km/).count(),2);
+  await review.getByRole('heading',{name:'Best checked alternative'}).waitFor();
+  assert.equal(await review.getByRole('button',{name:'Apply this walking order'}).count(),0);
+  assert.deepEqual(await read(),before);
+  return;
+ }
  await review.getByText(/4\.00 km/).waitFor();
  await review.getByText(/3\.20 km/).waitFor();
  await review.getByText(/2\.50 km/).waitFor();
