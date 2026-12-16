@@ -57,11 +57,12 @@ function Amounts({values}: {values?: Record<string, number>}){const rows=Object.
 function monthTitle(month:string){return new Intl.DateTimeFormat('en',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z'));}
 export function SpendingSummary({daily,trip,month,today,limitStatus}: {daily:ReturnType<typeof spendingByDay>;trip:TripState;month:string;today:string;limitStatus?:{currency:string;remaining:number}}){
  const monthly=useMemo(()=>spendingForMonth(trip,month,today),[trip,month,today]);
+ const overLimit=Boolean(limitStatus&&limitStatus.remaining<0);
  return <section className="ww-calendar-summary ww-daily-summary" aria-label="Spending totals">
   <div><small>Today</small><Amounts values={daily[today]}/></div>
   <div><small>Yesterday</small><Amounts values={daily[shiftDay(today,-1)]}/></div>
   <div><small>This Month · {monthTitle(month)}</small><div role="group" aria-label="Recorded totals in original currencies"><Amounts values={monthly}/></div></div>
-  <div><small>{limitStatus?.remaining!==undefined&&limitStatus.remaining<0?'Over spending limit':'Remaining Budget'}</small>
+  <div data-over-limit={overLimit}><small>{overLimit?'Over spending limit':'Remaining Budget'}</small>
    {limitStatus?<Amounts values={{[limitStatus.currency]:Math.abs(limitStatus.remaining)}}/>:<span className="ww-calendar-none">Not set</span>}
   </div>
  </section>;

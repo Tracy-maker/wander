@@ -160,7 +160,8 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 
 /* Receipt actions and the optional daily limit should not compete visually. */
 .ww-daily-log-expense-heading,.ww-spending-limit-head{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
-.ww-daily-log .ww-daily-log-expense-heading h3,.ww-daily-log .ww-spending-limit-head h3{margin:0;font-size:1rem;font-weight:750}
+.ww-daily-log .ww-daily-log-expense-heading h3{margin:0;font-size:1rem;font-weight:750}
+.ww-spending-limit-head h3{margin:0}
 .ww-daily-log .ww-expense-submit{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:2px}
 .ww-daily-log .ww-expense-submit :is(button,.ww-secondary),.ww-daily-log-expense-heading button,.ww-spending-limit-head button{width:auto;min-height:44px;max-width:100%;margin:0}
 .ww-daily-log .ww-expense-submit p{margin:0;overflow-wrap:anywhere}
@@ -168,6 +169,19 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-spending-limit-panel{display:grid;gap:.5rem;margin-top:1rem;padding:.85rem;border:1px solid var(--ww-line);border-radius:12px;background:#f7faf6;color:var(--ww-ink)}
 .ww-spending-limit-panel .ww-trip-form,.ww-spending-limit-panel label,.ww-spending-limit-panel .ww-budget-total,.ww-spending-limit-panel p{margin:0}
 .ww-spending-limit-panel .ww-budget-total{padding:.55rem .65rem}
+.ww-trip-overview #trip-spending{--ww-spending-over-ink:#9d3028;--ww-spending-over-bg:#fff1ef}
+.ww-daily-log .ww-spending-limit-panel :is(.ww-spending-limit-head,.ww-expense-submit)>.ww-secondary{font-size:.8125rem;font-weight:550;min-inline-size:44px}
+.ww-spending-limit-panel .ww-budget-total progress{--ww-limit-fill:var(--ww-teal);--ww-limit-track:#dce6df;appearance:none;display:block;block-size:.45rem;border:0;border-radius:1rem;background:var(--ww-limit-track);accent-color:var(--ww-limit-fill);overflow:hidden}
+.ww-spending-limit-panel .ww-budget-total progress::-webkit-progress-bar{background:var(--ww-limit-track)}
+.ww-spending-limit-panel .ww-budget-total progress::-webkit-progress-value{background:var(--ww-limit-fill)}
+.ww-spending-limit-panel .ww-budget-total progress::-moz-progress-bar{background:var(--ww-limit-fill)}
+.ww-spending-limit-panel .ww-budget-total[data-over-limit=true]{background:var(--ww-spending-over-bg)}
+.ww-spending-limit-panel .ww-budget-total[data-over-limit=true] progress{--ww-limit-fill:var(--ww-spending-over-ink);--ww-limit-track:#f3d9d6}
+@media(forced-colors:active){.ww-spending-limit-panel .ww-budget-total progress{appearance:auto}}
+.ww-spending-limit-panel .ww-budget-total .ww-limit-warning{justify-content:flex-start;align-items:baseline;color:var(--ww-spending-over-ink)}
+.ww-limit-warning svg{flex:none;align-self:center}
+.ww-daily-summary [data-over-limit=true]{background:var(--ww-spending-over-bg);color:var(--ww-spending-over-ink)}
+.ww-daily-summary [data-over-limit=true] :is(small,.ww-calendar-amount){color:inherit}
 .ww-spending-limit-panel .ww-spending-exchange{justify-self:start;color:var(--ww-teal);line-height:1.5;text-decoration:underline;text-underline-offset:2px}
 
 .ww-daily-log :is(input,select)[aria-invalid=true]{border-color:#a32b24}

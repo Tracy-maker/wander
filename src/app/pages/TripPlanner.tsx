@@ -2,7 +2,7 @@ import {countUsage} from '../../utils/localUsage';
 import React,{lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import './trip-overview.css';
 import './my-trip-clarity.css';
-import {FiBookmark,FiCompass,FiCreditCard,FiCalendar,FiUser} from 'react-icons/fi';
+import {FiAlertCircle,FiBookmark,FiCompass,FiCreditCard,FiCalendar,FiUser} from 'react-icons/fi';
 import {Link,useLocation} from 'react-router-dom';
 import {useTrip} from '../components/TripContext';
 import {itineraryKey,itinerariesChanged,inspectSavedItineraries,tripDate} from '../../utils/pipItinerary.mjs';
@@ -102,6 +102,7 @@ export default function TripPlanner(){
  const trackerReady=Boolean(trackerCurrency),limit=trackerReady?budgetFor(trip,trackerCurrency):0;
  const budget=trackerReady?(drafts[trackerCurrency]??(limit?amountText(limit,trackerCurrency):'')):'';
  const spent=trackerReady?totalSpent(trip,trackerCurrency):0,remaining=limit-spent;
+ const overLimit=trackerReady&&limit>0&&remaining<0;
  function rememberTracker(code:string){
   const next={...trackerChoices};
   if(code)next[day]=code;else delete next[day];
@@ -300,17 +301,21 @@ export default function TripPlanner(){
    </form>
   </div>
   <section className="ww-spending-limit-panel" aria-labelledby="spending-limit-title">
-   <div className="ww-spending-limit-head"><h3 id="spending-limit-title">Spending limit</h3>
-    {!limitOpen&&<button ref={limitToggle} type="button" className="ww-secondary" disabled={!trackerReady||storageReadError} onClick={editLimit}>{limit?'Edit spending limit':'Set spending limit'}</button>}
+   <div className="ww-spending-limit-head"><h3 id="spending-limit-title" className="ww-card-title">Spending limit</h3>
+    {!limitOpen&&<button ref={limitToggle} type="button" className="ww-secondary" disabled={!trackerReady||storageReadError} onClick={editLimit}>{limit?'Edit':'Set limit'}</button>}
    </div>
    <div className="ww-trip-form ww-spending-currency"><label>Limit currency <select aria-label="Budget currency" value={trackerCurrency} onChange={e=>{selectTracker(e.target.value);setLimitMessage('');}}><option value="" disabled>Choose currency</option>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div>
    {limitOpen&&<form noValidate onSubmit={saveBudget} className="ww-trip-form" aria-label="Edit spending limit">
     <label>Spending limit{trackerReady?` (${trackerCurrency})`:null} <input ref={limitInput} aria-label="Spending limit" disabled={!trackerReady} aria-invalid={!!budgetError} aria-describedby={budgetError?"budget-error":undefined} inputMode="decimal" value={budget} onChange={e=>{setLimitMessage('');changeAmount((e.target.value as ExpenseCategory),v=>setDrafts(d=>({...d,[trackerCurrency]:v})),setBudgetInputError,trackerCurrency);}} placeholder={trackerCurrency==='JPY'?'e.g. 50000':'e.g. 500'} required/>{budgetError&&<small id="budget-error" role="alert" style={{color:"#a32b24"}}>{budgetError}</small>}</label>
-    <div className="ww-expense-submit"><button className="ww-secondary" disabled={!trackerReady||storageReadError}>Save spending limit</button><button type="button" className="ww-secondary" onClick={()=>{setDrafts(previous=>Object.fromEntries(Object.entries(previous).filter(([code])=>code!==trackerCurrency)));setLimitMessage('');closeLimit();}}>Cancel</button></div>
+    <div className="ww-expense-submit"><button className="ww-secondary" disabled={!trackerReady||storageReadError}>Save</button><button type="button" className="ww-secondary" onClick={()=>{setDrafts(previous=>Object.fromEntries(Object.entries(previous).filter(([code])=>code!==trackerCurrency)));setLimitMessage('');closeLimit();}}>Cancel</button></div>
    </form>}
-   <div className="ww-budget-total">
-    <p>Recorded against this limit <b>{trackerReady?money(spent,trackerCurrency):'—'}</b></p>
-    <p>{trackerReady&&limit?(remaining<0?'Over spending limit':'Spending limit remaining'):'No spending limit set'} <b>{trackerReady&&limit?money(Math.abs(remaining),trackerCurrency):'—'}</b></p>
+   <div className="ww-budget-total" data-over-limit={overLimit}>
+    <p>Recorded spending <b>{trackerReady?money(spent,trackerCurrency):'—'}</b></p>
+    <div role="status">
+     {overLimit
+      ? <p className="ww-limit-warning"><FiAlertCircle aria-hidden="true" focusable="false"/><span>Over limit by <b>{money(-remaining,trackerCurrency)}</b></span></p>
+      : <p>{trackerReady&&limit?'Remaining':'No limit set'} {trackerReady&&limit>0&&<b>{money(remaining,trackerCurrency)}</b>}</p>}
+    </div>
     {trackerReady&&limit>0&&<progress value={Math.min(spent,limit)} max={limit} aria-label="Spending limit used"/>}
    </div>
    {limitMessage&&<p role="status" className="ww-small">{limitMessage}</p>}

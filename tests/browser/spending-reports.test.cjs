@@ -57,9 +57,9 @@ for(const width of [390,1280])test('expense attribution, compact save actions an
  assert.deepEqual((await read())[0],old);
  const limit=daily.getByRole('region',{name:'Spending limit'});
  assert.equal(await limit.getByRole('textbox',{name:'Spending limit',exact:true}).count(),0);
- await limit.getByRole('button',{name:'Set spending limit',exact:true}).click();
+ await limit.getByRole('button',{name:'Set limit',exact:true}).click();
  await limit.getByRole('textbox',{name:'Spending limit',exact:true}).fill('100');
- await limit.getByRole('button',{name:'Save spending limit',exact:true}).click();
+ await limit.getByRole('button',{name:'Save',exact:true}).click();
  await limit.getByRole('status').filter({hasText:'Limit saved.'}).waitFor();
  assert.equal(await limit.getByRole('textbox',{name:'Spending limit',exact:true}).count(),0);
 
@@ -227,4 +227,58 @@ test('same-currency overlapping trips require a choice and moving a receipt upda
  await reports.locator('dl').getByText(/180/).waitFor();
  assert.equal((await page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses)).length,1);
  assert.equal(await page.evaluate(()=>performance.timeOrigin),start);
+});
+
+for(const width of [320,1440])test('spending limit only warns above the saved amount at '+width,async t=>{
+ const b=await chromium.launch();t.after(()=>b.close());
+ const page=await b.newPage({viewport:{width,height:900},hasTouch:width<600});
+ await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.addInitScript(()=>{
+  if(sessionStorage.getItem('limit-test-seeded'))return;
+  sessionStorage.setItem('limit-test-seeded','yes');
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,expenses:[
+   {id:'baseline',name:'Breakfast',day:'2026-12-20',amount:1000,currency:'AUD',category:'Food'},
+   {id:'other',name:'Yen receipt',day:'2026-12-20',amount:2000,currency:'JPY',category:'Food'}
+  ]}));
+ });
+ await page.goto(base+'/trip#trip-spending');
+ const limit=page.getByRole('region',{name:'Spending limit'});
+ const summary=page.getByRole('region',{name:'Spending totals'});
+ const bar=limit.getByRole('progressbar',{name:'Spending limit used'});
+ const warning=limit.getByRole('status').filter({hasText:'Over limit by'});
+ const color=()=>bar.evaluate(el=>getComputedStyle(el).accentColor);
+ const field=limit.getByRole('textbox',{name:'Spending limit'});
+ const open=label=>limit.getByRole('button',{name:label,exact:true}).click();
+ const save=async amount=>{await field.fill(amount);await open('Save');await field.waitFor({state:'hidden'});};
+ await limit.getByText('No limit set',{exact:true}).waitFor();
+ assert.equal(await bar.count(),0);
+ await open('Set limit');
+ await save('10');
+ assert.equal(await warning.count(),0,'exactly at limit is not over');
+ const neutral=await color();
+ await open('Edit');
+ await save('9');
+ await warning.waitFor();
+ assert.match(await warning.innerText(),/Over limit by .*1\.00/);
+ assert.equal(await color(),'rgb(157, 48, 40)');
+ assert.notEqual(await color(),neutral);
+ await summary.getByText('Over spending limit',{exact:true}).waitFor();
+ const edit=limit.getByRole('button',{name:'Edit',exact:true});
+ const editSize=await edit.evaluate(el=>({font:parseFloat(getComputedStyle(el).fontSize),height:el.getBoundingClientRect().height}));
+ assert.ok(editSize.font<=14&&editSize.height>=44);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ if(process.env.SPENDING_LIMIT_SCREENSHOTS)await limit.screenshot({path:process.env.SPENDING_LIMIT_SCREENSHOTS+'/limit-'+width+'.png'});
+ await page.reload();
+ await warning.waitFor();
+ await limit.getByLabel('Budget currency').selectOption('JPY');
+ await limit.getByText('No limit set',{exact:true}).waitFor();
+ assert.equal(await bar.count(),0);
+ await limit.getByLabel('Budget currency').selectOption('AUD');
+ await warning.waitFor();
+ await open('Edit');
+ await save('12');
+ assert.equal(await warning.count(),0);
+ assert.equal(await color(),neutral);
+ assert.equal(await summary.getByText('Over spending limit',{exact:true}).count(),0);
 });
