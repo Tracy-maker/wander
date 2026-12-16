@@ -19,10 +19,14 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   const page=await browser.newPage({viewport});t.after(()=>page.close());
   await isolateForecast(page);
   const seen=[];
+  let verifiedTransit=false;
   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
   await page.route('**/api/route-estimate',r=>{
   if(r.request().method()==='GET')return r.fulfill({json:pilotManifest});
    const sent=r.request().postDataJSON();seen.push(sent.mode);
+   if(sent.mode==='transit'&&verifiedTransit)return r.fulfill({json:{status:'ok',coverage:'partial',routes:[{
+    totalSeconds:2280,arriveAt:'2026-12-16T09:38:00+09:00',legs:[{mode:'RAIL',from:{name:'Start platform'},to:{name:'End platform'},route:{shortName:'Example Line'},geometrySource:'stop_sequence_only'}]
+   }]}});
    return r.fulfill({json:sent.mode==='transit'?{status:'no_verified_route',routes:[]}:{status:'ok',routes:[{totalSeconds:900,arriveAt:'2026-12-16T09:15:00+09:00',
     legs:[{mode:'WALK',from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'},start:{scheduledTime:'2026-12-16T09:00:00+09:00'},end:{scheduledTime:'2026-12-16T09:15:00+09:00'}}]}]}});
   });
@@ -50,11 +54,22 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.equal(await group.getByRole('button',{name:'Public transport'}).getAttribute('aria-pressed'),'true');
   await page.getByRole('button',{name:'Check route',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Route could not be confirmed'});
+  await page.getByText(/No public transport route could be verified for these stops at this time/).waitFor();
+  assert.equal(await dialog.isVisible(),false,'an unverified route must not hide the map with an automatic dialog');
+  await page.getByRole('button',{name:'Where to verify'}).click();
   await dialog.waitFor();
   assert.equal(await dialog.getByRole('link',{name:'Check Odakyu Bus timetables'}).getAttribute('href'),'https://www.odakyubus.co.jp/');
   assert.match(await dialog.getByRole('link',{name:'Check directions in Google Maps'}).getAttribute('href'),/travelmode=transit/);
   await page.keyboard.press('Escape');assert.equal(await dialog.isVisible(),false);
   await page.waitForFunction(()=>document.activeElement?.textContent?.trim()==='Check route');
+  verifiedTransit=true;
+  await page.getByRole('button',{name:'Check route',exact:true}).click();
+  await page.getByText('About 38 min',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('dialog').count(),0,'a returned transit timetable should be immediately readable');
+  await page.getByText('Some sections aren’t drawn because their exact path couldn’t be verified.',{exact:true}).waitFor();
+  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0,'unverified rail geometry cannot produce a line');
+  await page.getByText('Steps and transfers',{exact:true}).click();
+  await page.getByText('RAIL Example Line: Start platform → End platform',{exact:true}).waitFor();
   await group.getByRole('button',{name:'Drive',exact:true}).click();
   assert.equal(await group.getByRole('button',{name:'Drive',exact:true}).getAttribute('aria-pressed'),'true');
   await group.getByRole('button',{name:'Walk',exact:true}).click();
@@ -67,7 +82,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.equal(await outline.getAttribute('stroke'),'#fff');
   assert.ok(Number(await outline.getAttribute('stroke-width'))>Number(await line.getAttribute('stroke-width')));
   await page.getByRole('group',{name:'Route legend'}).getByText('Walk',{exact:true}).waitFor();
-  assert.deepEqual(seen,['transit','walk']);
+  assert.deepEqual(seen,['transit','transit','walk']);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const times=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(s=>s.time));
   assert.deepEqual(times,['09:00','09:10']);
