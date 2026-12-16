@@ -7,6 +7,7 @@ import {curatedAttractions,mergeRecommendations} from '../../utils/curatedCityGu
 import {coordinate,safeLink} from '../../utils/mapData.mjs';
 import {placeItem} from '../../utils/tripPlan.mjs';
 import {SavePlace} from './TripContext';
+import ScrollablePanel from './ScrollablePanel';
 import EventCard from './AgendaEventCard';
 import {loadNearbyCityListings,nearbyCityListingKey,nearbyCityTabs} from '../../utils/nearbyCityListings';
 import type {NearbyCityResult,NearbyCityTab} from '../../utils/nearbyCityListings';
@@ -92,9 +93,11 @@ function NearbyListings({city,day,tab,cache}: {city:EventCity;day:string;tab:Nea
   {phase==='ready'&&data.stale&&<p className="ww-small" role="status">Live listings unavailable. Check details before you go.</p>}
   {phase==='ready'&&!records&&<p className="ww-small" role="status">{data.stale?'No results in the cached listings.':tab==='events'?'No verified events found for this date in the sources checked.':'No matching listings found in the sources checked.'}</p>}
   {phase==='ready'&&data.partial&&<p className="ww-small">Event coverage is limited; other listings may be available.</p>}
-  {records>0&&(tab==='events'?<ul aria-label="Nearby events">{data.events.map(event=><li key={JSON.stringify([event.source,event.id,event.url])}>
+  {records>0&&<ScrollablePanel label={caption+' cards'} initialItems={3} compactOnMobile>
+   {tab==='events'?<ul aria-label="Nearby events">{data.events.map(event=><li data-scroll-item key={JSON.stringify([event.source,event.id,event.url])}>
     <EventCard event={event} city={city} date={day}/>
-   </li>)}</ul>:<ul aria-label="Nearby places">{places.map(place=><li key={place.id}><NearbyPlaceCard key={place.guidePhoto?.url} place={place} city={city} tab={tab}/></li>)}</ul>)}
+   </li>)}</ul>:<ul aria-label="Nearby places">{places.map(place=><li data-scroll-item key={place.id}><NearbyPlaceCard key={place.guidePhoto?.url} place={place} city={city} tab={tab}/></li>)}</ul>}
+  </ScrollablePanel>}
  </div>;
 }
 
@@ -125,19 +128,15 @@ function NearbyCityPicker({primary,day}: {primary:EventCity;day:string}){
   <header className="ww-month-heading"><h2>Nearby City</h2></header>
   <div className="ww-calendar-nearby-panel">
    <div className="ww-nearby-filters">
-    <label>Nearby city
-     <select className="ww-map-input" value={key(city)} aria-controls={resultsId} onChange={event=>setSelected(event.target.value)}>
+    <select aria-label="Nearby city" className="ww-map-input" value={key(city)} aria-controls={resultsId} onChange={event=>setSelected(event.target.value)}>
       {choices.map(choice=><option key={key(choice)} value={key(choice)}>{choice.name} · {Math.round(distanceKm(primary,choice))} km</option>)}
-     </select>
-    </label>
-    <label>What to see
-     <select className="ww-map-input" value={tab} aria-controls={resultsId} onChange={event=>{
+    </select>
+    <select aria-label="What to see" className="ww-map-input" value={tab} aria-controls={resultsId} onChange={event=>{
       const next=nearbyCityTabs.find(([id])=>id===event.target.value)?.[0];
       if(next)setTab(next);
      }}>
       {nearbyCityTabs.map(([id,label])=><option key={id} value={id}>{label}</option>)}
-     </select>
-    </label>
+    </select>
    </div>
    <div id={resultsId}>
     <NearbyListings key={nearbyCityListingKey(city,tab,day)} city={city} day={day} tab={tab} cache={cache.current}/>

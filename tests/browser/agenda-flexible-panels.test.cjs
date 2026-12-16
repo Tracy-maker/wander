@@ -75,8 +75,19 @@ for(const width of [320,390,768,1024,1440,1920])test('Agenda reflows and keeps d
  const panel=nearby.getByRole('region',{name:'Sightseeing in Kamakura',exact:true});
  await panel.getByRole('heading',{name:'Kamakura attraction 6',exact:true}).waitFor();
  assert.equal(await nearby.getByRole('region',{name:'Sightseeing in Yokohama',exact:true}).count(),0);
- assert.equal(await panel.evaluate(el=>getComputedStyle(el).overflowY),'visible');
- assert.equal(await nearby.getByText('Scroll to see more').count(),0);
+ const cityCards=panel.getByRole('region',{name:'Sightseeing cards',exact:true});
+ await cityCards.waitFor();
+ await nearby.getByText('Scroll to see more').waitFor();
+ assert.equal(await nearby.getByText('What to see',{exact:true}).count(),0);
+ assert.equal(await nearby.getByText('Nearby City',{exact:true}).count(),1,'the section heading is the only visible Nearby City label');
+ const windowShape=await cityCards.evaluate(el=>{
+  const view=el.getBoundingClientRect(),cards=Array.from(el.querySelectorAll('[data-scroll-item]'),item=>item.getBoundingClientRect());
+  return {hideThumb:getComputedStyle(el).scrollbarWidth,position:el.scrollTop,three:cards[2].bottom<=view.bottom+1,four:cards[3].top>=view.bottom-1};
+ });
+ assert.deepEqual(windowShape,{hideThumb:'none',position:0,three:true,four:true});
+ await cityCards.focus();
+ await cityCards.press('End');
+ await page.waitForFunction(()=>document.activeElement.scrollTop>0);
  assert.equal(await nearby.getByRole('link',{name:/^(All food listings|City calendar|All stays)$/}).count(),0);
  await panel.getByRole('heading',{name:'Kamakura attraction 6',exact:true}).scrollIntoViewIfNeeded();
  assert.match(await city.inputValue(),/:Kamakura:/);
@@ -151,11 +162,13 @@ for(const width of [390,1440])test('Nearby City loads and caches only the select
  const panel=nearby.getByRole('region',{name:'Food & Drink in Kamakura'});
  await panel.getByRole('heading',{name:'Verified café 0',exact:true}).waitFor();
  assert.equal(await panel.getByRole('heading',{name:'Far away place'}).count(),0);
- assert.equal(await panel.evaluate(el=>getComputedStyle(el).overflowY),'visible');
+ await panel.getByText('Scroll to see more').waitFor();
+ assert.equal(await panel.getByRole('region',{name:'Food & Drink cards'}).evaluate(el=>getComputedStyle(el).overflowY),'auto');
  await choose('Events');
  const localEvents=nearby.getByRole('region',{name:'Events in Kamakura'});
  await localEvents.getByRole('heading',{name:'Current date verified event'}).waitFor();
  assert.equal(await localEvents.getByRole('heading').count(),1);
+ assert.equal(await localEvents.getByText('Scroll to see more').count(),0);
  assert.deepEqual(requests[1],{category:'events',from:day,to:day});
  await choose('Stays');
  const stays=nearby.getByRole('region',{name:'Stays in Kamakura'});
@@ -175,6 +188,7 @@ for(const width of [390,1440])test('Nearby City loads and caches only the select
  if(process.env.AGENDA_PANEL_SCREENSHOTS){
   await choose('Food & Drink');
   await panel.getByRole('heading',{name:'Verified café 0',exact:true}).waitFor();
+  await panel.getByText('Scroll to see more').waitFor();
   await types.evaluate(node=>node.scrollIntoView({block:'start'}));
   await page.evaluate(()=>{window.scrollBy(0,-160);document.activeElement?.blur();});
   await page.screenshot({path:process.env.AGENDA_PANEL_SCREENSHOTS+'/agenda-nearby-filters-'+width+'.png',animations:'disabled'});
