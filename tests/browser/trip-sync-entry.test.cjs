@@ -53,8 +53,10 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  assert.equal(remoteSyncCalls,0);
  await page.goto(base+'/help');
  const trail=page.getByRole('navigation',{name:'Journey stops'});
+ const tripStop=trail.getByRole('button',{name:'My Trip',exact:true});
+ await tripStop.waitFor(); // Wait for the lazy guide, then verify the full set of stops.
  assert.equal(await trail.getByRole('button').count(),5);
- await trail.getByRole('button',{name:'My Trip',exact:true}).click();
+ await tripStop.click();
  const guideLink=page.getByRole('link',{name:/^(?:Sync a trip by email|Back up or copy trips)$/});
  await guideLink.waitFor();
  assert.equal(await guideLink.getAttribute('href'),'/trip#trip-sync');

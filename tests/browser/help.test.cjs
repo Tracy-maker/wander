@@ -417,6 +417,7 @@ test('Currency is the optional fifth stop with its own scene and tool link',asyn
   const trail=page.getByRole('region',{name:'The island trail'});
   const cove=trail.getByRole('button',{name:'Open the Currency stop'});
   const stops=trail.getByRole('navigation',{name:'Journey stops'}).getByRole('button');
+  await cove.waitFor(); // The guide loads after the page shell.
   assert.deepEqual(await stops.locator('.ww-stop-name').allTextContents(),['Weather','Explore','Agenda','My Trip','Currency']);
   await page.waitForFunction(()=>document.querySelector('.ww-coin-island-paint')?.naturalWidth>0);
   for(const width of [1120,390,320]){
@@ -444,6 +445,7 @@ test('Quick Start explains the current trip workflow and local data without prom
  const page=await browser.newPage({viewport:{width:320,height:850},reducedMotion:'reduce'});
  await page.goto(base+'/help');
  const trail=page.getByRole('region',{name:'The island trail'});
+ await trail.getByRole('button',{name:'Skip to the tool guide',exact:true}).waitFor();
  assert.deepEqual(await trail.locator('.ww-journey-stops .ww-stop-name').allTextContents(),['Weather','Explore','Agenda','My Trip','Currency']);
  await trail.getByRole('button',{name:'Skip to the tool guide',exact:true}).click();
  const nav=page.getByRole('navigation',{name:'Guide topics'});
