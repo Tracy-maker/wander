@@ -19,6 +19,8 @@ jobs:
         run: npm ci
       - name: Check TypeScript
         run: npm run typecheck
+      - name: Check shared road input budgets and guards
+        run: python3 -B -m unittest discover -s lab/route-engine/shared-roads -v
       - name: Run unit and server tests
         run: |
           mkdir -p test-reports

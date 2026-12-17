@@ -56,3 +56,49 @@ class MultiStopTests(unittest.TestCase):
         self.anchors["tokyo"]["country"] = "AU"
         with self.assertRaises(ValueError):
             plan(self.manifest, self.anchors)
+
+    def test_lane_denominators_and_geometry_grounding_without_network(self):
+        # Minimal synthetic gateway bodies, not a live route or GPS trajectory.
+        def encoded(points):
+            last = [0, 0]
+            chars = []
+            for point in points:
+                for axis, number in enumerate(point):
+                    scaled = round(number * 100_000)
+                    delta = scaled - last[axis]
+                    last[axis] = scaled
+                    value = ~(delta << 1) if delta < 0 else delta << 1
+                    while value >= 32:
+                        chars.append(chr((32 | (value & 31)) + 63))
+                        value >>= 5
+                    chars.append(chr(value + 63))
+            return "".join(chars)
+
+        observations = []
+        for ix, leg in enumerate(self.walk["requests"]):
+            local_date = leg["date"]
+            observations.append({
+                "case_key": self.walk["case_key"], "leg": ix,
+                "status": "response", "body": {"status": "ok", "region": "synthetic",
+                  "routes": [{"leaveAt": local_date + "T09:00:00+09:00",
+                              "arriveAt": local_date + "T09:20:00+09:00", "totalSeconds": 1200,
+                              "legs": [{"mode": "WALK", "geometrySource": "street_network",
+                                        "distance": 1200,
+                                        "legGeometry": {"points": encoded([leg["origin"], leg["destination"]])}}]}]}
+            })
+        report = analyse(self.plan, self.pack(observations))
+        lanes = report["lanes"]
+        self.assertEqual([lanes[k]["selected_city_mode_pairs"] for k in ("regression", "explore", "edge")],
+                         [12, 20, 8])
+        self.assertEqual(lanes["regression"]["complete_geometry_per_fully_attempted"],
+                         {"numerator": 1, "denominator": 1})
+        self.assertIsNone(lanes["regression"]["hosted_complete_geometry_per_fully_attempted"])
+        self.assertIsNone(lanes["explore"]["complete_geometry_per_fully_attempted"])
+        self.assertIsNone(lanes["edge"]["complete_geometry_per_fully_attempted"])
+        self.assertEqual(next(row for row in report["cases"] if row["case_key"] == self.walk["case_key"])["distanceMetres"], 3600)
+        # 200-equivalent success payload and a URL aren't legitimate geometry.
+        observations[1]["body"]["routes"][0]["legs"][0]["legGeometry"]["points"] = "https://example.invalid/directions"
+        report = analyse(self.plan, self.pack(observations))
+        self.assertEqual(report["lanes"]["regression"]["complete_geometry_per_fully_attempted"],
+                         {"numerator": 0, "denominator": 1})
+        self.assertIsNone(next(row for row in report["cases"] if row["case_key"] == self.walk["case_key"])["distanceMetres"])

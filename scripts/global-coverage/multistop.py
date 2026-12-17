@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from probe import finite
-from sample import REGIONS, hash_key, write_json
+from sample import MIX, REGIONS, hash_key, write_json
 from shared_road_smoke import assess
 
 MODES = ("walk", "car")
@@ -60,6 +60,7 @@ def analyse(agenda, samples):
                     0 <= index < len(cases[key]["requests"]) or (key, index) in evidence):
                 raise ValueError("Unexpected or duplicate observed route leg")
             evidence[key, index] = item
+    hosted = bool(samples and samples["environment"] in ("preview", "production"))
     result = []
     for case in agenda["cases"]:
         legs = []
@@ -99,6 +100,8 @@ def analyse(agenda, samples):
         return {"selected_city_mode_pairs": len(rows), "selected_countries": len(unique),
                 "countries_with_at_least_one_complete_sample": len(passed),
                 "fully_attempted_city_mode_pairs": fully,
+                "hosted_complete_geometry_per_fully_attempted": (
+                    {"numerator": counts["complete_geometry"], "denominator": fully} if hosted and fully else None),
                 "complete_geometry_per_fully_attempted": (
                     {"numerator": counts["complete_geometry"], "denominator": fully} if fully else None),
                 "states": dict(counts), "leg_outcomes": dict(leg_counts)}
@@ -106,7 +109,9 @@ def analyse(agenda, samples):
             "Every departure is checked at the same local 09:00, not a transit schedule or travel-day simulation.",
             "independent_accuracy": None, "browser_rendering": None, "public_transport": "not_attempted",
             "evidence": {k: samples[k] for k in ("environment", "build", "checked_at")} if samples else None,
-            "summary": summary(result), "continents": {region: summary([r for r in result if r["region"] == region])
+            "summary": summary(result),
+            "lanes": {lane: summary([r for r in result if r["pool"] == lane]) for lane in MIX},
+            "continents": {region: summary([r for r in result if r["region"] == region])
                                                         for region in REGIONS}, "cases": result}
 
 

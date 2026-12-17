@@ -12,7 +12,7 @@ MAX_SOURCE_BYTES = 128 * 1024**2
 MAX_TOTAL_BYTES = 160 * 1024**2
 MAX_ARCHIVE_BYTES = 384 * 1024**2
 PROVIDERS = {
-    'geofabrik': ('download.geofabrik.de', r'[a-z0-9-]+/[a-z0-9-]+-latest\.osm\.pbf'),
+    'geofabrik': ('download.geofabrik.de', r'[a-z0-9-]+/[a-z0-9-]+-(?:latest|[0-9]{6})\.osm\.pbf'),
     'bbbike': ('download.bbbike.org', r'osm/bbbike/([A-Za-z0-9_-]{1,64})/\1\.osm\.pbf'),
     'fixed-osm-snapshot': ('huggingface.co', r'datasets/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/resolve/[0-9a-f]{40}/[A-Za-z0-9_-]+\.osm\.pbf'),
 }
@@ -69,12 +69,31 @@ def download(source, output, cap):
     return cap - remaining
 
 
-def prepare(config, output, local_sources=None):
-    sources = config['sources']
+def source_plan(sources):
+    """Validate and budget every locked input before starting a download."""
     if not isinstance(sources, list) or not 1 <= len(sources) <= 32:
         raise ValueError('Invalid number of staged regions')
-    if len({source_details(source)[2] for source in sources}) != len(sources):
-        raise ValueError('Duplicate road footprint IDs')
+    names = set()
+    declared = 0
+    for source in sources:
+        _, _, filename = source_details(source)
+        if filename in names:
+            raise ValueError('Duplicate road footprint IDs')
+        names.add(filename)
+        size = source.get('sourceBytes')
+        if size is not None:
+            if type(size) is not int or not 0 < size <= MAX_SOURCE_BYTES:
+                raise ValueError('Locked road source exceeds deployment budget')
+            declared += size
+    if declared > MAX_TOTAL_BYTES:
+        raise ValueError('Locked road sources exceed combined deployment budget')
+
+
+def prepare(config, output, local_sources=None):
+    sources = config['sources']
+    source_plan(sources)
+    if output.exists():
+        raise ValueError('Destination exists; keep the previous verified image intact')
     with TemporaryDirectory(prefix='wander-road-input-') as directory:
         paths = []
         total = 0
@@ -82,19 +101,24 @@ def prepare(config, output, local_sources=None):
             _, _, name = source_details(source)
             cap = min(MAX_SOURCE_BYTES, MAX_TOTAL_BYTES - total)
             path = Path(directory) / name
+            declared = source.get('sourceBytes')
+            if declared is not None:
+                if declared > cap:
+                    raise ValueError('Road source exceeds remaining deployment budget')
+                cap = declared
             if local_sources:
                 path = local_sources / name
                 size = path.stat().st_size
                 if not 0 < size <= cap or digest(path) != source['sha256']:
                     raise ValueError('Local road snapshot does not match deployment lock')
-                total += size
             else:
-                total += download(source, path, cap)
+                size = download(source, path, cap)
+            if declared is not None and size != declared:
+                raise ValueError('Road source size does not match deployment lock')
+            total += size
             paths.append(path)
         # Stage and validate the image input before publishing the directory.
         staged = output.with_name(output.name + '.staging')
-        if output.exists():
-            raise ValueError('Destination exists; keep the previous verified image intact')
         artifact = build(staged, paths, 2, tile_extract=True)
         if artifact['artifact']['bytes'] > MAX_ARCHIVE_BYTES:
             raise ValueError('Road archive exceeds Preview budget')

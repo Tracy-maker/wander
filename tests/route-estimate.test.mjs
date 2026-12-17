@@ -186,7 +186,7 @@ test('one scoped protected road host serves multiple footprints, never transit o
   ROUTE_ESTIMATE_SHARED_PILOT_URL:host,ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL:host,
   ROUTE_ESTIMATE_SHARED_PILOT_TOKEN:'preview-pilot-only',ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED:'true'};
  const snapshot=routeCoverage(env),ids=snapshot.regions.map(p=>p.id);
- assert.deepEqual(ids,['tokyo','shared-djibouti','shared-liechtenstein','shared-male','shared-tokyo-wards']);
+ assert.deepEqual(ids,['tokyo','shared-djibouti','shared-liechtenstein','shared-male','shared-tokyo-wards','shared-fiji','shared-belize','shared-suriname']);
  assert.equal(snapshot.regions[0].maxConcurrentLegs,undefined);
  assert.ok(snapshot.regions.slice(1).every(row=>row.maxConcurrentLegs===1));
  assert.ok(!JSON.stringify(snapshot).includes(host));
@@ -202,7 +202,13 @@ test('one scoped protected road host serves multiple footprints, never transit o
  assert.equal((await resolveRoute(q,'shared-pilot-a',env,fetchPilot,async()=>'synthetic-oidc')).region,'shared-male');
  const b={...sample,origin:[47.13924,9.52209],destination:[47.16611,9.50827],mode:'car'};
  assert.equal((await resolveRoute(b,'shared-pilot-b',env,fetchPilot,async()=>'synthetic-oidc')).region,'shared-liechtenstein');
- assert.deepEqual(calls,[host,host]);
+ for (const [id,origin,destination] of [
+  ['fiji',[-18.146,178.427],[-18.139,178.424]],
+  ['belize',[17.495,-88.187],[17.489,-88.188]],
+  ['suriname',[5.827,-55.158],[5.833,-55.157]],
+ ]) assert.equal((await resolveRoute({...q,origin,destination},'shared-pilot-'+id,env,fetchPilot,async()=>'synthetic-oidc')).region,'shared-'+id);
+ assert.deepEqual(calls,Array(5).fill(host));
+
  for (const blocked of [
   {...env,VERCEL_ENV:'production'},
   {...env,VERCEL_GIT_COMMIT_REF:'other-branch'},

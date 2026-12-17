@@ -62,6 +62,13 @@ jobs:
           python -m unittest discover -s scripts/holiday-coverage -p 'test_*.py'
           python scripts/holiday-coverage/generate_reviewed_national_index.py --check
           python scripts/holiday-coverage/generate_rule_holiday_index.py --check
+      - name: Check imported event snapshot freshness (no provider calls)
+        run: |
+          set -euo pipefail
+          python -B -m unittest discover -s scripts/events -p 'test_*.py'
+          mkdir -p holiday-audit-output
+          python -B scripts/events/snapshot_freshness.py --as-of "$(date -u +%F)" \
+            --output holiday-audit-output/event-snapshot-freshness.json --markdown "$GITHUB_STEP_SUMMARY"
       - name: Compare candidate dates and app samples
         shell: bash
         run: |
