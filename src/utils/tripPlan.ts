@@ -56,7 +56,7 @@ export const validDay=(s: unknown): s is string=>typeof s==='string'&&/^\d{4}-\d
 export const actualExpenseDateError=(value:unknown,today=localDay())=>!validDay(value)?
  'Choose a valid date.':value>today?'Actual spending can only be logged for today or an earlier date.':'';
 
-type EventDatesInput={start?: unknown;end?: unknown;listedDates?: unknown};
+type EventDatesInput={start?: unknown;end?: unknown;listedDates?: unknown;scheduleUnverified?: unknown};
 export type EventDates={start:string;end:string;listedDates?:string[]};
 export function eventDates(value:EventDatesInput|undefined):EventDates|undefined{
  if(!validDay(value?.start))return undefined;
@@ -66,7 +66,7 @@ export function eventDates(value:EventDatesInput|undefined):EventDates|undefined
  return {start,end,...(listedDates.length?{listedDates}:{})};
 }
 export function eventOccursOn(input:EventDatesInput|undefined,day:string){
- if(!validDay(input?.start)||!validDay(day)||day<input.start)return false;
+ if(input?.scheduleUnverified===true||!validDay(input?.start)||!validDay(day)||day<input.start)return false;
  const end=validDay(input.end)&&input.end>=input.start?input.end:input.start;
  return day<=end&&(!Array.isArray(input.listedDates)||!input.listedDates.length||input.listedDates.includes(day));
 }

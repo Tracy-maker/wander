@@ -277,3 +277,9 @@ The [bounded seven-footprint road pack and offline audit](docs/data-audits/2026-
 
 - **WW-013/052/070:** [2026-12-18 专项审计](docs/data-audits/2026-12-18-global-preview-audit.md) publishes separate HTTP/app, effective return, validation and freshness measures plus raw Events and Holiday evidence. The route manifest release screen reports HOLD: Melbourne loses all three modes and Tokyo loses Transit in Preview. Keep Main and production unchanged. A 4-itinerary directed online set passed 7/8 full Walk/Drive runs; the wider six-continent manifest cohort does not meet a worldwide acceptance claim.
 - **WW-052:** The Quebec profile can now check pinned publisher metadata and only fetch when version/hash has changed. Live unchanged check did not download. CI can generate a bounded review artifact (manual or via default-branch weekly cadence when active); it cannot publish to runtime. 30 Events Python tests passed. Next cross-city pilot still requires approved regional run-time scope, expiry and exact-date verification.
+
+### 2026-12-18 — 保留全球基线，按原样本复验
+
+- WW-052: [活动归因与第二轮样本](docs/data-audits/2026-12-18-event-quality-followup.md)。历史 9/61 不覆盖。相同 20 城七日窗口重查 61 条：严格口径 8 条明确日期、4 重复、4 市外、1 常设服务、44 未核实到场次；4/20 城有效。Joino 的未核实区间散落为独立线索，不进入当日安排或 Pip；保留明示场次、处理带偏移输入、验证已提供坐标。日期相同但已知场次不同不可误合并。固定预览同口径发布后复跑；轮换六城单独记录，未修改正式站或引入新付费额度。
+- WW-013: 实际墨尔本 PBF 头仅有约 2.2 km 南侧富余，不满足通用 15 km 扩边。新增独立离线规划器以识别源范围、输入上限和候选公布边界，禁止通过评审即声称跨包连通。首次完整下载限时未完成，不新增已覆盖区域。
+- WW-050/062: 会话内的住宿两端路线输入用例通过，保持活动顺序并保留已有备份兼容检查；未接云端或显示为已上线 What If。

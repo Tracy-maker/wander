@@ -62,3 +62,19 @@ export function resolveStayDayEndpoint(value:unknown, choice:DayStayChoice|null)
  const eligible=direction==='start'?stay.checkIn<date&&date<=stay.checkOut:stay.checkIn<=date&&date<stay.checkOut;
  return eligible?{stayId:stay.id,name:stay.point.name,point:[stay.point.latitude,stay.point.longitude] as [number,number]}:null;
 }
+
+type DayActivityPoint={name:string;point:readonly [number,number]};
+type DayStayAnchors={startStayId?:string;returnStayId?:string};
+
+/** Session-only route input. Never persists a stay, changes order, or calls a provider. */
+export function composeStayAnchoredDay(value:unknown,date:string,activities:readonly DayActivityPoint[],anchors:DayStayAnchors={}){
+ if(!validDate(date)||!activities.length||activities.length>16||!activities.every(a=>named(a.name,160)
+  &&Array.isArray(a.point)&&a.point.length===2&&a.point.every(Number.isFinite)
+  &&Math.abs(a.point[0])<=90&&Math.abs(a.point[1])<=180))return {ok:false,reason:'invalid-day'} as const;
+ const start=anchors.startStayId?resolveStayDayEndpoint(value,{stayId:anchors.startStayId,date,direction:'start'}):null;
+ const end=anchors.returnStayId?resolveStayDayEndpoint(value,{stayId:anchors.returnStayId,date,direction:'return'}):null;
+ if(anchors.startStayId&&!start||anchors.returnStayId&&!end)return {ok:false,reason:'unconfirmed-stay'} as const;
+ return {ok:true,points:[...(start?[{...start,role:'start-stay' as const}]:[]),
+  ...activities.map(a=>({name:a.name,point:[...a.point] as [number,number],role:'activity' as const})),
+  ...(end?[{...end,role:'return-stay' as const}]:[])]} as const;
+}

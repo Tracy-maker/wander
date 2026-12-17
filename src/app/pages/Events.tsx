@@ -137,6 +137,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  },[city,first,last,retry]);
  const onDay=(day: string)=>state.events.filter(e=>eventOccursOn(e,day));
  const daily=onDay(selected),filtered=daily.filter(e=>eventFilter==='all'||eventFilter===e.cost);
+ const dateReferences=state.events.filter(e=>e.scheduleUnverified===true&&e.start<=selected&&(e.end??e.start)>=selected&&safeLink(e.url)).slice(0,6);
  const singleSource=state.coverage==='single-source';
  const singapore=isSingaporeCity(city),kualaLumpur=isKualaLumpurCity(city);
  const regional=singapore||kualaLumpur;
@@ -210,6 +211,10 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     </section>}
     {state.loading?<ServiceNotice kind="loading" title={'Loading '+city.name+' events…'}/>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="We couldn’t check the event sources." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<ul className="ww-month-agenda-list">{filtered.map(event=><li data-scroll-item key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'} message={emptyMessage}/>:
      <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
+    {!state.loading&&!state.error&&dateReferences.length>0&&<details className="ww-small">
+     <summary>More leads · dates or venue not verified</summary>
+     <ul>{dateReferences.map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><a href={safeLink(event.url)??undefined} target="_blank" rel="noreferrer">{event.title}</a></li>)}</ul>
+    </details>}
     {!state.loading&&!state.quotaLimited&&(state.error||emptyDay)&&nearbyGuideAllowed(city)&&<NearbyAgendaEvents key={selected} city={city} day={selected}/>}
     {state.quotaLimited&&daily.length>0&&<ServiceNotice kind="unavailable" compact title="An event source has reached its free allowance." message="Available listings are still shown."/>}
     {emptyDay&&<AgendaAttractions city={city}/>}
