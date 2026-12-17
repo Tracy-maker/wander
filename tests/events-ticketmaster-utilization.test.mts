@@ -45,3 +45,15 @@ test('Ticketmaster rejects a mismatched country or out-of-radius geocoded venue 
  assert.equal(result.truncated,false);
  assert.deepEqual(result.events.map(x=>[x.id,x.cost]),[['tm:fixture-3','unknown']]);
 });
+
+test('only an explicit exhausted provider allowance is labeled quota, and holidays remain available',async t=>{
+ const fetch=t.mock.method(globalThis,'fetch',async ()=>new Response('',{status:429}));
+ await assert.rejects(discover()(query),{status:503});
+ fetch.mock.mockImplementation(async ()=>new Response('',{status:429,headers:{'Rate-Limit-Available':'0'}}));
+ const result=await discover()({...query,from:'2026-12-24',to:'2026-12-31'});
+ assert.equal(result.quotaLimited,true);
+ assert.equal(result.partial,true);
+ assert.deepEqual(result.events,[]);
+ assert.ok(result.holidays.some(holiday=>holiday.name==='Christmas Day'));
+ assert.equal(fetch.mock.callCount(),2);
+});

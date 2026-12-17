@@ -83,6 +83,7 @@ def check_agenda(data, row, start, end):
     # A valid data shape is not positive coverage. Preserve every limitation in
     # the observation, with serious freshness and completeness first in status.
     limitations = [status for status, active in (
+        ("quota_limited", data.get("quotaLimited") is True),
         ("stale_data", data.get("stale") is True),
         ("partial_source", data.get("partial") is True),
         ("truncated_source", data.get("truncated") is True),
@@ -91,36 +92,37 @@ def check_agenda(data, row, start, end):
     ) if active]
 
     def check(kind):
+        source_labels = sources if kind == "events" else ["WanderWhiz holiday dataset"]
         rows = data.get(kind)
         if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
-            return "logic_error", "Invalid calendar response", sources
+            return "logic_error", "Invalid calendar response", source_labels
         try:
             for item in rows:
                 if kind == "holidays":
                     if not start <= date.fromisoformat(item["day"]) <= end or not item["name"]:
-                        return "logic_error", "Holiday outside requested dates or missing name", sources
+                        return "logic_error", "Holiday outside requested dates or missing name", source_labels
                 else:
                     first = date.fromisoformat(item["start"][:10])
                     last = date.fromisoformat((item.get("end") or item["start"])[:10])
                     if first > end or last < start or first > last or not item["title"]:
-                        return "logic_error", "Event outside requested dates or missing title", sources
+                        return "logic_error", "Event outside requested dates or missing title", source_labels
                     listed_dates = item.get("listedDates")
                     if listed_dates is not None:
                         if not isinstance(listed_dates, list):
-                            return "logic_error", "Invalid listedDates collection", sources
+                            return "logic_error", "Invalid listedDates collection", source_labels
                         if listed_dates and not any(start <= listed <= end for listed in map(date.fromisoformat, listed_dates)):
-                            return "logic_error", "No listed occurrence on the requested dates", sources
+                            return "logic_error", "No listed occurrence on the requested dates", source_labels
         except (KeyError, TypeError, ValueError):
-            return "logic_error", "Malformed calendar date or record", sources
-        if limitations:
+            return "logic_error", "Malformed calendar date or record", source_labels
+        if kind == "events" and limitations:
             status = limitations[0]
             if status == "single_source" and not rows:
                 status = "single_source_empty"
             notes = ", ".join(limitations)
-            return status, f"{len(rows)} rows; gateway limitations: {notes}; no independent official verification", sources
+            return status, f"{len(rows)} rows; gateway limitations: {notes}; no independent official verification", source_labels
         if not rows:
-            return "source_empty", "No rows from connected sources; real-world absence not established", sources
-        return "scope_checked", f"{len(rows)} rows overlap requested dates; official accuracy not established", sources
+            return "source_empty", "No rows from connected sources; real-world absence not established", source_labels
+        return "scope_checked", f"{len(rows)} rows overlap requested dates; official accuracy not established", source_labels
     return [check("events"), check("holidays")]
 
 

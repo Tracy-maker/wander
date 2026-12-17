@@ -8,7 +8,7 @@ const isolateForecast=page=>page.route('**/v1/forecast*',r=>r.fulfill({status:50
 const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
 
 const pilotManifest={version:1,regions:[
- {id:'test-tokyo',bounds:[35.55,35.79,139.57,139.85],modes:['walk','car','transit']},
+ {id:'test-tokyo',bounds:[35.55,35.79,139.57,139.85],modes:['walk','car','transit'],officialUrl:'https://developers.example.test/gtfs'},
  {id:'test-mel',bounds:[-38,-37.72,144.82,145.11],modes:['walk','car','transit']}
 ]};
 
@@ -59,9 +59,13 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   await page.getByText(/No public transport route could be verified for these stops at this time/).waitFor();
   assert.equal(await greeting.isVisible(),false);
   assert.equal(await dialog.isVisible(),false,'an unverified route must not hide the map with an automatic dialog');
+  const official=page.getByRole('link',{name:'Official transport information',exact:true});
+  await official.waitFor();
+  assert.equal(await official.getAttribute('href'),'https://www.gotokyo.org/en/plan/getting-around/');
   await page.getByRole('button',{name:'Where to verify'}).click();
   await dialog.waitFor();
-  assert.equal(await dialog.getByRole('link',{name:'Find Tokyo bus routes and timetables'}).getAttribute('href'),'https://live-ecs.tokyobus.or.jp/app/navi/navimap');
+  assert.equal(await dialog.getByRole('link',{name:'Official transport information'}).getAttribute('href'),'https://www.gotokyo.org/en/plan/getting-around/');
+  assert.equal(await page.locator('a[href*="developers.example.test"]').count(),0);
   assert.match(await dialog.getByRole('link',{name:'Check directions in Google Maps'}).getAttribute('href'),/travelmode=transit/);
   await page.keyboard.press('Escape');assert.equal(await dialog.isVisible(),false);
   await page.waitForFunction(()=>document.activeElement?.textContent?.trim()==='Show route');
@@ -194,11 +198,11 @@ test('seven pinned stops show one whole-day route including the added restroom',
 test('international stops expose per-mode external directions without inventing route lines or times',async t=>{
  const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
  for(const [city,lat,lng,official] of [
-  ['Helsinki, Finland',60.17,24.94,'HSL journey planner'],
-  ['Auckland, New Zealand',-36.85,174.77,'Auckland Transport journey planner'],
-  ['Singapore',1.29,103.85,'Singapore LTA journey planner'],
-  ['Buenos Aires, Argentina',-34.60,-58.38,null],
-  ['Cape Town, South Africa',-33.925,18.425,null],
+  ['Helsinki, Finland',60.17,24.94,'www.hel.fi'],
+  ['Auckland, New Zealand',-36.85,174.77,'at.govt.nz'],
+  ['Singapore',1.29,103.85,'www.lta.gov.sg'],
+  ['Buenos Aires, Argentina',-34.60,-58.38,'turismo.buenosaires.gob.ar'],
+  ['Cape Town, South Africa',-33.925,18.425,'www.myciti.org.za'],
   ['Toronto, Canada',43.65,-79.38,null],
  ]){
   const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());
@@ -218,6 +222,9 @@ test('international stops expose per-mode external directions without inventing 
   assert.equal(await missing.getByRole('listitem').count(),3);
   await missing.getByText('Test place 1 → Test place 2',{exact:true}).waitFor();
   assert.equal(await page.getByRole('combobox',{name:'Route stops',exact:true}).count(),0);
+  const info=page.getByRole('link',{name:'Official transport information',exact:true});
+  if(official){await info.waitFor();assert.equal(new URL(await info.getAttribute('href')).hostname,official);}
+  else assert.equal(await info.count(),0);
   const details=page.getByText('Directions and transfers',{exact:true});
   assert.equal(await page.getByRole('link',{name:'Check in Google Maps',exact:true}).first().isVisible(),false);
   await details.click();
@@ -237,11 +244,11 @@ test('international stops expose per-mode external directions without inventing 
   assert.ok(Math.abs(Number(transitLeg.searchParams.get('origin').split(',')[0])-(lat+.002))<.00001);
   assert.ok(Math.abs(Number(transitLeg.searchParams.get('destination').split(',')[0])-(lat+.004))<.00001);
   assert.equal(await page.getByRole('link',{name:'Open whole route in Google Maps'}).count(),0);
-  if(official)await page.getByRole('link',{name:official,exact:true}).waitFor();
   for(const [label,mode] of [['Walk','walking'],['Drive','driving']]){
     await page.getByRole('button',{name:label,exact:true}).click();
     await page.getByRole('button',{name:'Show route',exact:true}).click();
     await page.getByText('Route details',{exact:true}).click();
+    assert.equal(await info.count(),0,'transit-only fallback must not leak into road modes');
     const whole=new URL(await page.getByRole('link',{name:'Open whole route in Google Maps'}).getAttribute('href'));
     const pins=k=>whole.searchParams.get(k).split('|').map(p=>p.split(',').map(Number));
     const near=(point,i)=>Math.abs(point[0]-(lat+i*.002))<.00001&&Math.abs(point[1]-(lng+i*.002))<.00001;

@@ -38,6 +38,8 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
   {names:['bengaluru','bangalore'],link:{label:'Karnataka Tourism events',summary:'Official state calendar, including Bengaluru',url:'https://karnatakatourism.org/en/events/'}},
  ],
  AU:[
+  {names:['gold coast'],link:{label:'Experience Gold Coast events',url:'https://experiencegoldcoast.com/events'}},
+  {names:['melbourne','city of melbourne','naarm'],link:{label:'City of Melbourne events',url:'https://whatson.melbourne.vic.gov.au/things-to-do'}},
   {names:['sydney'],link:{label:'City of Sydney events',url:'https://whatson.cityofsydney.nsw.gov.au/events'}},
   {names:['brisbane','brisbane city'],link:{label:'Brisbane City Council events',url:'https://www.brisbane.qld.gov.au/whats-on-and-events'}},
   {names:['adelaide'],link:{label:'Experience Adelaide events',url:'https://www.experienceadelaide.com.au/visit/whats-on'}},
@@ -49,9 +51,10 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  RU:[{names:['moscow','moskva','москва','莫斯科'],link:{label:'Moscow municipal venue calendar',url:'https://kdp.mos.ru/afisha'}},{names:['saint petersburg','st petersburg','st. petersburg','санкт-петербург','圣彼得堡'],link:{label:'Visit Petersburg events',url:'https://visit-petersburg.ru/en/event/'}}],
  GB:[{names:['london'],link:{label:'Visit London events',url:'https://www.visitlondon.com/things-to-do/whats-on'}}],
  DE:[{names:['berlin'],link:{label:'Visit Berlin events',url:'https://www.visitberlin.de/en/event-calendar-berlin'}}],
+ IT:[{names:['rome','roma'],link:{label:'Official Rome events calendar',url:'https://turismoroma.it/it/romalive'}}],
  JP:[
-  {names:['tokyo'],link:{label:'Official Tokyo calendar',url:'https://www.gotokyo.org/en/calendar/index.html'}},
-  {names:['osaka'],link:{label:'Osaka Info events',url:'https://osaka-info.jp/event/'}},
+  {names:['tokyo','東京','東京都'],link:{label:'Official Tokyo calendar',url:'https://www.gotokyo.org/en/calendar/index.html'}},
+  {names:['osaka','大阪','大阪市'],link:{label:'Osaka Info events',url:'https://osaka-info.jp/event/'}},
  ],
  KR:[
   {names:['seoul'],link:{label:'Visit Seoul events',url:'https://english.visitseoul.net/events/'}},
@@ -100,6 +103,7 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  PG:[{names:['port moresby'],link:{label:'Port Moresby city events',url:'https://www.ncdc.gov.pg/events/'}}],
 };
 const regionalDirectories:Record<string,AgendaLink>={
+ JP:{label:'Japan National Tourism Organization festivals and events',summary:'Official Japan-wide visitor guide',url:'https://www.japan.travel/en/see-and-do/festivals-and-events/'},
  EE:{label:'Visit Estonia events',summary:'National visitor event directory; selected open-data events may appear in Agenda',url:'https://visitestonia.com/en/events'},
  BT:{label:'Bhutan Tourism festival calendar',summary:'Official festival dates and updates throughout Bhutan',url:'https://bhutan.travel/travel-trade'},
  RU:{label:'Discover Russia regional calendar',summary:'Search the tourism calendar by region and dates',url:'https://discoverrussia.travel/things-to-do/events'},
@@ -114,7 +118,7 @@ const regionalDirectories:Record<string,AgendaLink>={
  BN:{label:'Brunei Tourism events',summary:'Official Brunei-wide calendar',url:'https://www.bruneitourism.com/events/'},
 };
 export function linkedLocalCalendar(city:Pick<EventCity,'name'|'country'>){
- const name=city.name.split(',')[0].normalize('NFKC').trim().toLowerCase();
+ const name=city.name.split(/[,，]/u)[0].normalize('NFKC').trim().toLowerCase();
  return localAgendaCalendars[city.country]?.find(option=>option.names.includes(name))?.link||regionalDirectories[city.country];
 }
 

@@ -2,6 +2,7 @@ import {agendaHolidayEstimates} from '../../src/utils/agendaHolidayEstimates.ts'
 import {publicHolidays} from '../../src/utils/publicHolidays.ts';
 import {validHolidaySubdivision} from '../../src/utils/holidays/ruleEstimates.ts';
 import type {Holiday} from '../../src/utils/holidays/types.ts';
+import {ProviderHttpFailure} from '../provider-reliability.mjs';
 import {createCatalogueCache} from '../catalogue-cache.mts';
 import {collectEvents,planEventSources,validateEvents} from './providers.mts';
 import type {EventBatch,EventsResult} from './providers.mts';
@@ -27,6 +28,7 @@ export function createEventsService({
    const settled=await Promise.allSettled(jobs.map(job=>Promise.resolve().then(job.run)));
    const sources:string[]=[],current:EventBatch[]=[],previous:{source:string;batch:EventBatch;at:number}[]=[];
    const timestamp=now();
+   const quotaFailures=settled.filter(result=>result.status==='rejected'&&result.reason instanceof ProviderHttpFailure&&result.reason.quotaExhausted).length;
    settled.forEach((result,i)=>{
     const source=jobs[i].name;
     const providerKey=JSON.stringify([key,source]);
@@ -51,7 +53,7 @@ export function createEventsService({
     if(timestamp-backup.at>staleMs-degradedMs){good.delete(providerKey);return;}
     previous.push({source,...backup});
    });
-   if(!sources.length&&!previous.length)throw unavailable();
+   if(!sources.length&&!previous.length&&!quotaFailures)throw unavailable();
    // Prefer current listings in deduplication, never a stale duplicate of a fresh row.
    const all=[...current,...previous.map(fallback=>fallback.batch)];
    const result=collectEvents(all.flatMap(batch=>batch.events));
@@ -64,6 +66,7 @@ export function createEventsService({
    return {...result,
     truncated:result.truncated||current.some(batch=>batch.truncated===true),
     sources,sourceCounts,
+    ...(quotaFailures>0?{quotaLimited:true}:{}),
     ...(all.some(batch=>batch.limitedScope===true)?{limitedScope:true}:{}),
     retrievedAt:new Date(oldest).toISOString(),...(jobs.length===1?{coverage:'single-source' as const}:{}),
     ...(staleSources.length?{stale:true,staleSources}:{}),

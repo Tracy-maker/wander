@@ -1,3 +1,4 @@
+import type {TransportLocation} from '../../utils/officialTransport';
 import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import L from 'leaflet';
 import {FiMaximize2,FiMinimize2} from 'react-icons/fi';
@@ -89,7 +90,7 @@ const routeStyles={
 const routeKind=(mode:string):keyof typeof routeStyles=>mode==='WALK'?'walk':mode==='CAR'?'drive':'transit';
 const routeStroke=(mode:string)=>routeStyles[routeKind(mode)].color;
 
-export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, totalStops, onApplyOrder, comparisonPaths, active=true, routeDock=false }: {routeDock?:boolean;active?:boolean;comparisonPaths?:RoutePath[];totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
+export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, transportLocation, totalStops, onApplyOrder, comparisonPaths, active=true, routeDock=false }: {routeDock?:boolean;active?:boolean;comparisonPaths?:RoutePath[];totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;transportLocation?:TransportLocation;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
   const [tileError, setTileError] = useState(false);
   const [expandedMap,setExpandedMap]=useState(false);
   const fullDialog=useRef<HTMLDialogElement>(null);
@@ -119,7 +120,7 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
   );
   const routeControls=!comparisonPaths&&canCheck&&routeDate
    ? <Suspense fallback={routeDock?<p className="ww-route-dock-empty" role="status">Opening route planner…</p>:null}>
-      <TripRouteCheck key={key} active={active} dock={routeDock} stops={stops} city={cityName} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/>
+      <TripRouteCheck key={key} active={active} dock={routeDock} stops={stops} city={cityName} transportLocation={transportLocation??{name:cityName,point:[center[0],center[1]]}} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/>
      </Suspense>
    : routeDock?<div className="ww-route-dock-empty"><h4>Day route</h4><p>Confirm map locations for two consecutive stops in Day to plan a route.</p><ExternalTripDirections stops={stops} totalStops={totalStops} mode="transit"/></div>:null;
   return <div className={'ww-route-map-layout'+(routeDock?' ww-route-map-docked':'')}>

@@ -25,7 +25,7 @@ export type FoundEvent = {
  address?: string; latitude?: number; longitude?: number; venueWebsite?: string | null; publisherWebsite?: string; venuePhoto?: ReturnType<typeof liveMusicVenuePhoto>;
 };
 export type EventBatch = {events: FoundEvent[]; partial: boolean; truncated?: boolean; limitedScope?: boolean};
-export type EventsResult = EventBatch & {total: number; truncated: boolean; sources: string[]; sourceCounts: Record<string,number>; retrievedAt: string; stale?: boolean; staleSources?: string[]; coverage?: 'single-source'};
+export type EventsResult = EventBatch & {total: number; truncated: boolean; sources: string[]; sourceCounts: Record<string,number>; retrievedAt: string; stale?: boolean; staleSources?: string[]; coverage?: 'single-source'; quotaLimited?: boolean};
 type EventVenue = {name?: string; address?: string; city?: string; country?: string; latitude?: unknown; longitude?: unknown; lat?: unknown; lng?: unknown; website?: string};
 type JoinoRow = {id?: unknown; start_date?: unknown; end_date?: unknown; joino_url_en?: unknown; official_url?: unknown; source_url?: unknown; title?: string; translations?: {en?: {title?: string; location_name?: string}}; event_dates?: unknown[]; caution?: unknown; has_source_link?: unknown; schedule_certainty?: string; location_name?: string; address?: string; category?: string; is_free?: boolean; price?: unknown; image_url?: unknown; image_source_type?: string; source_platform?: string};
 type FairyRow = {venue?: EventVenue; startDate?: unknown; endDate?: unknown; url?: unknown; displayName?: string; startingPrice?: {amount?: unknown; currency?: string}; image?: {url?: string} | string; imageUrl?: string};
@@ -175,7 +175,7 @@ async function ticketmaster(r:EventRange,key:string):Promise<EventBatch>{
  if(r.country)p.set('countryCode',r.country);
  // One page and no retries: request more rows within the existing call budget.
  const d=await providerJson<{_embedded?:{events?:TicketmasterRow[]};page?:{totalElements?:number;totalPages?:number};_links?:{next?:unknown}}>(
-  'https://app.ticketmaster.com/discovery/v2/events.json?'+p,{}, {timeoutMs:7000,retryGet:false,retryNetwork:false});
+  'https://app.ticketmaster.com/discovery/v2/events.json?'+p,{}, {timeoutMs:7000,retryGet:false,retryNetwork:false,quotaRemainingHeader:'Rate-Limit-Available'});
  const rows=d?._embedded?.events??[];
  if(!Array.isArray(rows))throw Error('Invalid Ticketmaster event page');
  const truncated=Boolean(d?._links?.next)||Number(d?.page?.totalPages)>1||

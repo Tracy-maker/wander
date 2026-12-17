@@ -39,7 +39,8 @@ test('Fangyuan and Changhua sources are location-labelled links, not event provi
  assert.equal(linkedLocalCalendar({...hanbao,name:'漢寶村, 彰化縣'})?.url,local?.url);
  assert.equal(linkedLocalCalendar({...hanbao,name:'Fangyuan, Changhua'})?.url,local?.url);
  assert.equal(linkedLocalCalendar({...hanbao,name:'Changhua City'})?.label,'Changhua County tourism calendar');
- assert.equal(linkedLocalCalendar({...hanbao,country:'JP'}),undefined);
+ assert.notEqual(linkedLocalCalendar({...hanbao,country:'JP'})?.url,local?.url,'a same-name location never inherits the Taiwan link');
+ assert.equal(linkedLocalCalendar({name:'Ishigaki',country:'JP'})?.url,'https://www.japan.travel/en/see-and-do/festivals-and-events/');
  assert.equal(linkedLocalCalendar(taipei)?.label,'Taipei Travel events');
  const sourcePlan=planEventSources(validateEvents({city:hanbao.name,country:hanbao.country,zone:hanbao.zone,lat:24,lng:120,from:'2026-12-15',to:'2026-12-31'}),{});
  assert.deepEqual(sourcePlan.map(row=>row.name),['Ticket Fairy']);

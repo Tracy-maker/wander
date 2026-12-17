@@ -69,6 +69,11 @@ class GlobalCoverage(unittest.TestCase):
         body = {"sources": ["Ticket Fairy"], "events": [], "holidays": []}
         self.assertEqual(check_agenda(body, row, d, d)[0][0], "source_empty")
         self.assertEqual(check_agenda(dict(body, partial=True), row, d, d)[0][0], "partial_source")
+        quota = dict(body, quotaLimited=True, partial=True, holidays=[{"day": str(d), "name": "Example"}])
+        events_result, holiday_result = check_agenda(quota, row, d, d)
+        self.assertEqual(events_result[0], "quota_limited")
+        self.assertEqual(holiday_result[0], "scope_checked")
+        self.assertEqual(holiday_result[2], ["WanderWhiz holiday dataset"])
         invalid = dict(body, holidays=[{"day": "2026-12-25", "name": "Christmas"}])
         self.assertEqual(check_agenda(invalid, row, d, d)[1][0], "logic_error")
         sparse = dict(body, events=[{"start": "2026-12-15", "end": "2026-12-19", "title": "X", "listedDates": ["2026-12-15", "2026-12-19"]}])
@@ -99,7 +104,7 @@ class GlobalCoverage(unittest.TestCase):
             with self.subTest(flag=flag):
                 result, holiday = check_agenda(dict(data, **{flag: value}), row, day, day)
                 self.assertEqual(result[0], expected)
-                self.assertEqual(holiday[0], "single_source_empty" if flag == "coverage" else expected)
+                self.assertEqual(holiday[0], "source_empty")
         result, _ = check_agenda(dict(data, stale=True, limitedScope=True, truncated=True,
                                       coverage="single-source", partial=True), row, day, day)
         self.assertEqual(result[0], "stale_data")

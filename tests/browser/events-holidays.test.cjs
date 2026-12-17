@@ -58,7 +58,8 @@ for(const width of [320,390,1280])test('local holiday markers and holiday detail
  await date('26').click();
  await agenda.getByText(/Observed holiday · Queensland/).waitFor();
  await main.getByText('No verified listings for this date.').waitFor();
- await daily.getByText('Other sources may have more events.').waitFor();
+ await daily.getByText('Local event coverage is limited. Explore the official local event calendar for more activities.').waitFor();
+ assert.match(await daily.getByRole('link',{name:'Brisbane City Council events'}).getAttribute('href'),/^https:\/\/www\.brisbane\.qld\.gov\.au\//);
  await main.locator('.ww-month-note').getByText(/Checked sources: Fixture/).waitFor();
  assert.equal(await daily.getByRole('combobox').count(),0);
  assert.equal(await daily.getByRole('button',{name:'Retry',exact:true}).count(),0);

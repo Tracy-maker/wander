@@ -1,3 +1,4 @@
+import {officialTransport,type TransportLocation} from '../../utils/officialTransport';
 import {useEffect,useRef,useState} from 'react';
 import {FiNavigation} from 'react-icons/fi';
 import {fetchWalkingRoute,walkingReferenceTime} from '../../utils/walkingNetworkEvidence';
@@ -14,7 +15,7 @@ export type RouteLayer={leg:string;paths:RoutePath[]};
 import {compareStopOrder,orderCandidate,routeLegKey,type OrderStop} from '../../utils/routeOrder';
 type Stop=OrderStop;
 type Mode=RouteMode;
-type Coverage={version:1;regions:{bounds:[number,number,number,number]|null;modes:Mode[];officialUrl?:string|null;attributionUrl?:string|null;coldStart?:boolean}[]};
+type Coverage={version:1;regions:{bounds:[number,number,number,number]|null;modes:Mode[];attributionUrl?:string|null;coldStart?:boolean}[]};
 
 type Leg={distance?:number;mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
 type Estimate={totalSeconds:number;arriveAt?:string;legs:Leg[]};
@@ -39,22 +40,11 @@ function routeFailureText(reason:RouteFailure,mode:Mode){
 }
 type DaySummary={signature:string;checked:number;expected:number;travelSeconds:number;distanceMetres:number|null;drawn:number};
 const maxDayLegs=10;
-const officialJapan='https://www.kotsu.metro.tokyo.jp/eng/';
-const officialVictoria='https://transport.vic.gov.au/journey';
-
-function safeSource(url?:string|null){
- try{const u=new URL(url??'');return u.protocol==='https:'&&!u.username&&!u.password?u:null;}catch{return null;}
+function sourceHost(url?:string|null){
+ try{const u=new URL(url??'');return u.protocol==='https:'&&!u.username&&!u.password?u.hostname:null;}catch{return null;}
 }
-function RouteSource({source}:{source: URL}){
- return <p className="ww-small">Timetable and route data is available free of charge from <a href={source.href} target="_blank" rel="noopener noreferrer">{source.hostname}</a>.</p>;
-}
-function cityCheck(city:string){
- if(/\bHelsinki\b/i.test(city))return {label:'HSL journey planner',href:'https://www.hsl.fi/en/hsl/journey-planner'};
- if(/\bAuckland\b/i.test(city))return {label:'Auckland Transport journey planner',href:'https://at.govt.nz/journeyplanner'};
- if(/\bSingapore\b|新加坡/i.test(city))return {label:'Singapore LTA journey planner',href:'https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/plan_your_journey.html'};
- if(/\btokyo\b|東京/i.test(city))return {label:'Find Tokyo bus routes and timetables',href:'https://live-ecs.tokyobus.or.jp/app/navi/navimap'};
- if(/\bmelbourne\b/i.test(city))return {label:'Check Transport Victoria journey planner',href:officialVictoria};
- return null;
+function RouteSource({source}:{source:string}){
+ return <p className="ww-small">Timetable data: {source}.</p>;
 }
 function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);return m?Number(m[1])*60+Number(m[2]):null;}
 function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
@@ -66,7 +56,7 @@ async function loadCoverage(signal:AbortSignal):Promise<Coverage|null>{
   (r?.bounds===null||(Array.isArray(r?.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite))))?data:null;
 }
 
-export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApplyOrder,active:visible=true,dock=false}:{dock?:boolean;active?:boolean;stops:Stop[];date:string;city:string;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
+export default function TripRouteCheck({stops,date,city,transportLocation,totalStops,onPaths,onApplyOrder,active:visible=true,dock=false}:{dock?:boolean;active?:boolean;stops:Stop[];date:string;city:string;transportLocation:TransportLocation;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState(walkingReferenceTime);
  const [coverage,setCoverage]=useState<Coverage|null>(null);
@@ -131,10 +121,10 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
   void checkDay(next);
  },[stopsKey,visible]);
  if(!pair)return null;
- const region=match(pair.from,pair.to);
- const official=safeSource(region?.officialUrl);
- const source=safeSource(region?.attributionUrl);
- const confirm=cityCheck(city)??(official?{label:'Check the official journey planner',href:official.href}:null);
+ const source=sourceHost(match(pair.from,pair.to)?.attributionUrl);
+ const confirm=mode==='transit'?officialTransport(transportLocation):null;
+ const officialLink=confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer"
+  title={confirm.authority}>Official transport information <span aria-hidden="true">↗</span></a>;
  const outside=mapsDirections(pair.from.point,pair.to.point,mode);
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
@@ -323,10 +313,10 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
     </details>}
     {loadingCoverage&&!canEstimate&&<p role="status">Checking route coverage…</p>}
     {expanded&&!canEstimate&&!loadingCoverage&&!dayBusy&&!dayEstimate&&!hiddenStops&&candidates.length<=maxDayLegs&&<div className="ww-route-external">{coverage
-     ?<p>{dock?modeName+' isn’t covered for these stops.':coverage.regions.length===0?'Real route services aren’t connected to this build.':modeName+' coverage doesn’t include these stops.'} No verified route is drawn.</p>
+     ?<p>{mode==='transit'?'Public transport routing isn’t available for these stops.':dock?modeName+' isn’t covered for these stops.':coverage.regions.length===0?'Real route services aren’t connected to this build.':modeName+' coverage doesn’t include these stops.'}{confirm?' Check the official planner for routes and timetables.':' No verified route is drawn.'}</p>
      :<><p>Route service temporarily unavailable. Try again or use external directions.</p>
       {!dock&&<ActionButton onClick={()=>setCoverageAttempt(a=>a+1)}>Retry coverage</ActionButton>}</>}
-     {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
+     {officialLink}
     </div>}
     {expanded&&!dayEstimate&&!dayBusy&&!loadingCoverage&&!canEstimate&&<details className="ww-route-options">
      <summary>External directions</summary>
@@ -354,6 +344,9 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
       <span>{from.title} → {to.title}</span><span>{label}</span>
      </li>)}
     </ul>}
+    {dayEstimate.checked<dayEstimate.expected&&confirm&&<>
+     <p>Check the official local transport site for routes and timetables.</p>{officialLink}
+    </>}
    </div>}
    {dayEstimate&&<details className="ww-route-options">
     <summary>{mode==='transit'?'Directions and transfers':'Route details'}</summary>
@@ -370,7 +363,6 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
      })}
     </ol>
     {dayEstimate.drawn<dayEstimate.expected&&<ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
-    {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
    </details>}
    {proposed&&<ActionButton disabled={busy} onClick={()=>void checkOrder(proposed)}>Suggest stop order</ActionButton>}
    {orderBusy&&<p role="status">Comparing travel time…</p>}
@@ -393,11 +385,12 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
      <p className="ww-route-caption">{mode==='transit'?'Timetable estimate · not live':mode==='car'?'Road estimate · no live traffic or taxi pickup':'Walking estimate · not live navigation'}</p>
      {conflict&&<p className="ww-route-conflict"><strong>This estimate arrives after the next planned stop.</strong></p>}
      {missingShape&&<p>Some sections aren’t drawn because their exact path couldn’t be verified.</p>}
-     {mode==='transit'&&<p className="ww-small">Timetable: {/\bMelbourne\b/i.test(city)?<a href={officialVictoria} target="_blank" rel="noopener noreferrer">Transport Victoria</a>:/\bTokyo\b|東京/i.test(city)?<><a href={officialJapan} target="_blank" rel="noopener noreferrer">Bureau of Transportation, Tokyo Metropolitan Government</a> / <a href="https://www.odpt.org/en/" target="_blank" rel="noopener noreferrer">Association for Open Data of Public Transportation</a></>:confirm?<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>:'Local timetable data'}. Other operators may be missing.</p>}
+     {mode==='transit'&&officialLink}
      {mode==='transit'&&source&&<RouteSource source={source}/>}
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>
     </div>}
     {checked&&!estimate&&!dayEstimate&&<p className="ww-route-no-result ww-reading-note">{dock&&<><strong>{pair.from.title} → {pair.to.title}</strong><br/></>}{routeFailureText(failure??'unavailable',mode)}</p>}
+    {checked&&!estimate&&!dayEstimate&&officialLink}
     {checked&&!dayEstimate&&<ActionButton onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</ActionButton>}
    </div>
   </>}
@@ -408,7 +401,7 @@ export default function TripRouteCheck({stops,date,city,totalStops,onPaths,onApp
    <p>{warning==='unverified'?'WanderWhiz couldn’t verify a route or travel time for this leg. That doesn’t mean there is no service.':'Times are rough planning estimates, not live directions. Some operators, connections or route shapes may be missing.'}</p>
    <p>{mode==='transit'?'Check the operator’s official timetable for your travel date before leaving.':'Check up-to-date directions and local road restrictions before leaving.'}</p>
    <div className="ww-route-links">
-    {mode==='transit'&&confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer">{confirm.label}</a>}
+    {officialLink}
     <a href={outside} target="_blank" rel="noopener noreferrer">Check directions in Google Maps</a>
    </div>
    <form method="dialog"><ActionButton type="submit" autoFocus>Close</ActionButton></form>

@@ -15,7 +15,7 @@ const dropSide=(event: DragEvent<HTMLElement>): Side=>{const box=event.currentTa
 
 export default function ItineraryDayMap({items,children,city,destinationName,resolvingDestination=false,onReorder,onApplyOrder,lockedStopIds,routeDate,initialView='list',panel,onOpenMap}: {
  items: EditableActivity[];
- city?: {name:string;lat:number;lng:number}|null;
+ city?: {name:string;lat:number;lng:number;country?:string;holidaySubdivision?:string}|null;
  destinationName?: string;
  resolvingDestination?:boolean;
  children: (item: EditableActivity, showOnMap: () => void) => ReactNode;
@@ -132,7 +132,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
    </section>
    {(panel===undefined||panel==='map'||mapOpened)&&<section hidden={panel!==undefined&&panel!=='map'} className="ww-itinerary-map-pane ww-route-map-pane" aria-label="Map of this day's confirmed stops">
     <div className="ww-itinerary-pane-title"><h3 ref={mapTitle} tabIndex={panel===undefined?undefined:-1}>Map</h3><span>{stops.length} pinned{items.length>stops.length?' · '+(items.length-stops.length)+' without a map pin':''}</span></div>
-    {center?<><ItineraryMapCanvas totalStops={items.length} onApplyOrder={stops.length===items.length?onApplyOrder:undefined} routeDate={routeDate} cityName={destinationName?.trim()||city?.name||''} center={center} stops={stops} selected={selected} onSelect={selectStop} view={view} active={panel===undefined||panel==='map'} routeDock={panel!==undefined}/>
+    {center?<><ItineraryMapCanvas totalStops={items.length} onApplyOrder={stops.length===items.length?onApplyOrder:undefined} routeDate={routeDate} cityName={destinationName?.trim()||city?.name||''} transportLocation={{name:city?.name||destinationName||'',point:[center[0],center[1]],country:city?.country,subdivision:city?.holidaySubdivision}} center={center} stops={stops} selected={selected} onSelect={selectStop} view={view} active={panel===undefined||panel==='map'} routeDock={panel!==undefined}/>
      {!stops.length&&<div className="ww-itinerary-unpinned-note"><h4>No stops pinned yet</h4><p>Showing the {city?.name} city map. Your unpinned stops stay in the schedule.</p></div>}
     </>:<div className="ww-itinerary-map-empty"><FiMapPin aria-hidden="true"/><h3>No stops pinned yet</h3>
      <p role="status">{resolvingDestination?'Finding the saved destination on the map…':'The saved destination could not be verified on the map. Unpinned stops stay in your schedule.'}</p></div>}
