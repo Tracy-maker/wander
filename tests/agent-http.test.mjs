@@ -41,3 +41,11 @@ test('agent HTTP replan mode returns only an order for the chosen public places'
  assert.equal(out.status,200);
  assert.deepEqual(out.body,{answer:'Review this suggested stop order before applying it.',replanOrder:[1,0]});
 });
+
+test('verified free allowance pause exposes only a safe code and retry window',async()=>{
+ const h=createAgentHandler({env,run:async()=>{throw Object.assign(Error('private provider detail'),{status:429,code:'free_quota_paused',retryAfterMs:120000});}});
+ const reply=await call(h);
+ assert.equal(reply.status,429);
+ assert.equal(reply.headers['Retry-After'],'120');
+ assert.deepEqual(reply.body,{message:'Pip’s free allowance is temporarily paused. Try again after it refreshes.',code:'free_quota_paused'});
+});

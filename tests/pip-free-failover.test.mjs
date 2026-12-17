@@ -49,7 +49,7 @@ test('no cloud backup for disabled route, sensitive text, tool data, or provider
 });
 test('backup exhaustion fails cleanly rather than using another paid route',async()=>{
  let calls=0;
- await assert.rejects(pipFreeCompletion(messages,[],undefined,{env,fetchImpl:async()=>{calls++;return new Response(null,{status:429});}}),e=>e.status===429);
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,{env,fetchImpl:async()=>{calls++;return new Response(null,{status:429});}}),e=>e.status===429&&e.code===undefined);
  assert.equal(calls,2);
 });
 
@@ -116,9 +116,9 @@ test('Workers AI quota exhaustion suppresses calls until UTC midnight and preser
   return answer();
  };
  const options={env,fetchImpl,now:()=>time};
- await assert.rejects(pipFreeCompletion(messages,[],undefined,options),e=>e.status===429&&e.retryAfterMs===120000);
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,options),e=>e.status===429&&e.retryAfterMs===120000&&e.code==='free_quota_paused');
  time+=60_000;
- await assert.rejects(pipFreeCompletion(messages,[],undefined,options),e=>e.status===429&&e.retryAfterMs===60000);
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,options),e=>e.status===429&&e.retryAfterMs===60000&&e.code==='free_quota_paused');
  assert.equal(cloudCalls,1);
  time+=60_000;
  assert.equal((await pipFreeCompletion(messages,[],undefined,options)).content,'Backup response');

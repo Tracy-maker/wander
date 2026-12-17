@@ -461,3 +461,31 @@ test('Quick Start explains the current trip workflow and local data without prom
   assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
  }
 });
+
+test('Pip quota pause explains the wait without retrying or losing manual planning',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:840}});
+  let requests=0;
+  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+  await page.route('**/api/travel-agent',route=>{
+   requests++;
+   return route.fulfill({status:429,headers:{'Retry-After':'120'},json:{code:'free_quota_paused'}});
+  });
+  await page.goto(base+'/trip');
+  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
+  const panel=page.getByRole('complementary',{name:'Pip travel assistant'});
+  const input=panel.getByRole('textbox',{name:'Ask Pip'});
+  const question='Plan a trip to Tokyo for 2 days with a JPY 8000 budget and museums.';
+  await input.fill(question);await panel.getByRole('button',{name:'Send',exact:true}).click();
+  await panel.getByRole('alert').filter({hasText:'Pip has reached its free limit'}).waitFor();
+  assert.equal(await input.inputValue(),question);
+  assert.equal(requests,1);
+  await panel.getByRole('button',{name:'Send',exact:true}).click();
+  await panel.getByRole('alert').filter({hasText:'Pip has reached its free limit'}).nth(1).waitFor();
+  assert.equal(requests,1,'the confirmed cooldown suppresses another model request');
+  await panel.getByRole('link',{name:/Make a plan without Pip/}).last().click();
+  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
+  assert.equal(requests,1);
+ }finally{await browser.close();}
+});

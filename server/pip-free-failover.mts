@@ -5,23 +5,27 @@ const MODEL='@cf/openai/gpt-oss-20b';
 type Options={env?:NodeJS.ProcessEnv; fetchImpl?:typeof fetch; primaryMs?:number; backupMs?:number; onAttempt?:(attempt:ProviderAttempt)=>void; now?:()=>number};
 const transient=new Set([404,408,429,500,502,503,504]);
 type Provider='openrouter'|'cloudflare';
-type Pause={until:number;rateLimited:boolean};
+type Pause={until:number;rateLimited:boolean;quotaPaused?:true};
 const cooldowns=new WeakMap<typeof fetch,Partial<Record<Provider,Pause>>>();
 function coolingDown(fetchImpl:typeof fetch,provider:Provider,now:number){
  const pause=cooldowns.get(fetchImpl)?.[provider];
  if(pause&&pause.until>now)throw Object.assign(Error('Free provider is cooling down.'),{
   status:pause.rateLimited?429:502,upstreamStatus:pause.rateLimited?429:undefined,name:pause.rateLimited?'Error':'TimeoutError',
   ...(pause.rateLimited?{retryAfterMs:pause.until-now}:{}),
+  ...(pause.quotaPaused?{code:'free_quota_paused'}:{}),
  });
 }
 function pauseProvider(fetchImpl:typeof fetch,provider:Provider,now:number,error:unknown){
- const e=error as {name?:string;status?:number;retryAfterMs?:number};
+ const e=error as {name?:string;status?:number;retryAfterMs?:number;code?:string};
  if(e?.status!==429&&e?.name!=='TimeoutError')return;
  const rateLimited=e.status===429;
  // A stated retry window may cover a daily quota. Only guessed waits are short.
  const wait=rateLimited?Math.max(2_000,e.retryAfterMs??15_000):8_000;
  const state=cooldowns.get(fetchImpl)??{};
- if(!state[provider]||state[provider].until<now+wait)state[provider]={until:now+wait,rateLimited};
+ const previous=state[provider];
+ if(!previous||previous.until<=now||previous.until<now+wait||e.code==='free_quota_paused'){
+  state[provider]={until:Math.max(previous?.until??0,now+wait),rateLimited,...(e.code==='free_quota_paused'||(previous?.quotaPaused&&previous.until>now)?{quotaPaused:true}:{})};
+ }
  cooldowns.set(fetchImpl,state);
 }
 const unavailable=()=>Object.assign(Error('Free backup unavailable.'),{status:502});
@@ -76,7 +80,8 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
      const nextUtcDay=(Math.floor(timestamp/86_400_000)+1)*86_400_000;
      const daily=Array.isArray(body?.errors)&&body.errors.some(entry=>entry?.code===3036);
      const requestedWait=retryAfterMs(response.headers.get('Retry-After'),timestamp);
-     throw Object.assign(unavailable(),{status:429,retryAfterMs:daily?Math.max(nextUtcDay-timestamp,requestedWait??0):requestedWait});
+     throw Object.assign(unavailable(),{status:429,retryAfterMs:daily?Math.max(nextUtcDay-timestamp,requestedWait??0):requestedWait,
+      ...(daily?{code:'free_quota_paused'}:{})});
     }
     void response.body?.cancel().catch(()=>{});
     throw unavailable();
