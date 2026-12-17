@@ -15,7 +15,7 @@ export type RouteLayer={leg:string;paths:RoutePath[]};
 import {compareStopOrder,orderCandidate,routeLegKey,type OrderStop} from '../../utils/routeOrder';
 type Stop=OrderStop;
 type Mode=RouteMode;
-type Coverage={version:1;regions:{bounds:[number,number,number,number]|null;modes:Mode[];attributionUrl?:string|null;coldStart?:boolean}[]};
+type Coverage={version:1;regions:{bounds:[number,number,number,number]|null;modes:Mode[];attributionUrl?:string|null;coldStart?:boolean;maxConcurrentLegs?:1}[]};
 
 type Leg={distance?:number;mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
 type Estimate={totalSeconds:number;arriveAt?:string;legs:Leg[]};
@@ -205,9 +205,10 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      const checked=records[i];
      departure=checked.ok?nextTransitDeparture(date,departure,checked.route.arriveAt,to.time):null;
     }
-   }else if(manifest?.regions.some(region=>region.bounds===null&&region.modes.includes(mode))){
-    // The global fallback shares a single native engine. Even a regional
-    // leg can fall back to it, so don't race two distinct legs in this case.
+   }else if(manifest?.regions.some(region=>region.bounds===null&&region.modes.includes(mode))
+       ||inputs.some(({from,to})=>match(from,to,manifest)?.maxConcurrentLegs===1)){
+    // A bounded footprint can share a one-worker engine with other areas.
+    // Honour its capacity without inferring behavior from its city or mode.
     await worker();
    }else await Promise.all([worker(),worker()]);
    if(pending.current!==c)return;

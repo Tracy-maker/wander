@@ -65,3 +65,12 @@ transport remains independent with verified official passenger links where
 on-site schedule routing is unavailable.
 
 This is a Preview-only change. Existing route providers and UI stay intact.
+
+## Browser integration regression
+
+The first real browser five-stop check completed driving, but walking lost one
+leg to the shared worker's documented 503 backpressure. A bounded footprint
+had been treated as a multi-worker service. The gateway now exposes the
+worker's one-leg concurrency in the existing manifest and Map honours it.
+This applies to every bounded shared-road footprint without city-specific code,
+while existing independent regional and public-transport behavior stays intact.

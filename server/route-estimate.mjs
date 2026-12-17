@@ -34,7 +34,7 @@ function providers(env){
   // Same immutable host and protected application contract for each surveyed
   // area. Do not broaden this to world coverage or replace legacy regions.
   rows.push(...pilot.sources.map(({id,bounds})=>({
-   id:'shared-'+id,bounds,modes:['walk','car'],
+   id:'shared-'+id,bounds,modes:['walk','car'],maxConcurrentLegs:1,
    urlEnv:'ROUTE_ESTIMATE_SHARED_PILOT_URL',
    tokenEnv:'ROUTE_ESTIMATE_SHARED_PILOT_TOKEN',
    previewTrustEnv:'ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL',
@@ -70,12 +70,12 @@ function providers(env){
    }
    if(trustedPreview&&!isUnifiedPreview(env))return [];
    seen.add(id);
-   return [{id,bounds,trustedPreview,modes:[...new Set(entryModes)],officialUrl:safeUrl(officialUrl),attributionUrl:safeUrl(attributionUrl),target,token:env[tokenEnv]}];
+   return [{id,bounds,trustedPreview,maxConcurrentLegs:entry.maxConcurrentLegs===1?1:undefined,modes:[...new Set(entryModes)],officialUrl:safeUrl(officialUrl),attributionUrl:safeUrl(attributionUrl),target,token:env[tokenEnv]}];
   }catch{return [];}
  }).sort((a,b)=>Number(a.bounds===null)-Number(b.bounds===null));
 }
 export function routeCoverage(env=process.env){
- return {version:1,regions:providers(env).map(({id,bounds,modes,officialUrl,attributionUrl,trustedPreview})=>({id,bounds,modes,officialUrl,attributionUrl,...(trustedPreview?{coldStart:true}:{})}))};
+ return {version:1,regions:providers(env).map(({id,bounds,modes,officialUrl,attributionUrl,trustedPreview,maxConcurrentLegs})=>({id,bounds,modes,officialUrl,attributionUrl,...(trustedPreview?{coldStart:true}:{}),...(maxConcurrentLegs===1?{maxConcurrentLegs}:{})}))};
 }
 const hits=new Map();
 // Process-local coalescing only while the exact route is in flight. A settled

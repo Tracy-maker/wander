@@ -320,7 +320,7 @@ test('appending a stop recalculates both the old and new legs; inserting one rec
 
 test('Perth gains whole-day routes and respects the shared road engine’s concurrency limit',async t=>{
  const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
- for(const width of [390,1260]){
+ for(const [width,variant] of [[390,'global'],[1260,'regional'],[390,'bounded-shared']]){
   const page=await browser.newPage({viewport:{width,height:880}});t.after(()=>page.close());
   await isolateForecast(page);
   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
@@ -328,11 +328,12 @@ test('Perth gains whole-day routes and respects the shared road engine’s concu
   let active=0,maxActive=0;
   await page.route('**/api/route-estimate',async r=>{
    const areas=[{id:'perth',bounds:[-32.43,-31.60,115.61,116.10],modes:['walk','car','transit']}];
-   if(width===390)areas.push({id:'global-road',bounds:null,modes:['walk','car']});
+   if(variant==='global')areas.push({id:'global-road',bounds:null,modes:['walk','car']});
+   if(variant==='bounded-shared')areas[0]={...areas[0],id:'shared-regression',maxConcurrentLegs:1};
    if(r.request().method()==='GET')return r.fulfill({json:{version:1,regions:areas}});
    const {mode,origin,destination}=r.request().postDataJSON();requests.push({mode,origin,destination});
    maxActive=Math.max(maxActive,++active);
-   if(width===390&&active>1){active--;return r.fulfill({status:503,json:{status:'unavailable',routes:[]}});}
+   if(variant!=='regional'&&active>1){active--;return r.fulfill({status:503,json:{status:'unavailable',routes:[]}});}
    await new Promise(resolve=>setTimeout(resolve,100));
    active--;
    return r.fulfill({json:{status:'ok',coverage:'network',routes:[{totalSeconds:300,arriveAt:'2026-12-16T09:05:00+08:00',legs:[{mode:'WALK',distance:350,from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}]}]}});
@@ -349,7 +350,7 @@ test('Perth gains whole-day routes and respects the shared road engine’s concu
   await page.getByText('About 20 min total travel, not counting stops · 1.40 km.',{exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('path.ww-route-line-walk').length===4);
   assert.equal(requests.length,4);
-  assert.equal(maxActive,width===390?1:2);
+  assert.equal(maxActive,variant==='regional'?2:1);
   assert.ok(requests.every(x=>x.mode==='walk'));
   assert.equal(await page.getByRole('combobox',{name:'Route stops'}).count(),0);
  }
