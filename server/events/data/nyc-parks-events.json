@@ -9,7 +9,7 @@
     "New York City",
     "NYC"
   ],
-  "sourceUpdatedOn": "2026-12-16",
+  "sourceUpdatedOn": "2026-12-17",
   "checkedOn": "2026-12-17",
   "expiresOn": "2026-12-20",
   "events": [
@@ -252,23 +252,6 @@
       "url": "https://www.nycgovparks.org/events/2026/12/18/low-impact-dance-fitness"
     },
     {
-      "id": "2308484",
-      "title": "Staten Island Shockwaves Swim Team",
-      "city": "New York",
-      "venue": "Wagner College Pool - Spiro Sports Center",
-      "aliases": [
-        "New York City",
-        "NYC"
-      ],
-      "address": "",
-      "date": "2026-12-18",
-      "lat": 40.614960443787,
-      "lng": -74.095867991448,
-      "category": "Aquatics",
-      "publisher": "NYC Department of Parks & Recreation",
-      "url": "https://www.nycgovparks.org/events/2026/12/18/staten-island-shockwaves-swim-team"
-    },
-    {
       "id": "2312981",
       "title": "Floodplain Forest Fridays: Volunteer Tree Planting at Van Cortlandt Park",
       "city": "New York",
@@ -335,6 +318,23 @@
       "category": "Nature",
       "publisher": "NYC Department of Parks & Recreation",
       "url": "https://www.nycgovparks.org/events/2026/12/18/restoration-fridays-at-highland-park"
+    },
+    {
+      "id": "2318139",
+      "title": "Restoration Fridays at Forest Park",
+      "city": "New York",
+      "venue": "Mural Bridge (in Forest Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-18",
+      "lat": 40.703765462949,
+      "lng": -73.839664936066,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/18/restoration-fridays-at-forest-park"
     },
     {
       "id": "2320260",
@@ -456,6 +456,23 @@
       "url": "https://www.nycgovparks.org/events/2026/12/19/nyrr-open-run-highland-park"
     },
     {
+      "id": "2098009",
+      "title": "NYRR Open Run: Shore Road Park",
+      "city": "New York",
+      "venue": "Lawn Near 79th Street Entrance (in Shore Park and Parkway)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-19",
+      "lat": 40.63140850518,
+      "lng": -74.039070755243,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/19/nyrr-open-run-shore-road-park"
+    },
+    {
       "id": "2219119",
       "title": "Forest Fitness",
       "city": "New York",
@@ -471,23 +488,6 @@
       "category": "Fitness",
       "publisher": "NYC Department of Parks & Recreation",
       "url": "https://www.nycgovparks.org/events/2026/12/19/forest-fitness"
-    },
-    {
-      "id": "2311326",
-      "title": "Staten Island Shockwaves Swim Team",
-      "city": "New York",
-      "venue": "Wagner College Pool - Spiro Sports Center",
-      "aliases": [
-        "New York City",
-        "NYC"
-      ],
-      "address": "",
-      "date": "2026-12-19",
-      "lat": 40.614960443787,
-      "lng": -74.095867991448,
-      "category": "Aquatics",
-      "publisher": "NYC Department of Parks & Recreation",
-      "url": "https://www.nycgovparks.org/events/2026/12/19/staten-island-shockwaves-swim-team"
     },
     {
       "id": "2314797",
@@ -762,23 +762,6 @@
       "url": "https://www.nycgovparks.org/events/2026/12/21/gentle-yoga"
     },
     {
-      "id": "2303185",
-      "title": "Cardio Sculpt",
-      "city": "New York",
-      "venue": "Dance Room (in Chelsea Recreation Center)",
-      "aliases": [
-        "New York City",
-        "NYC"
-      ],
-      "address": "",
-      "date": "2026-12-21",
-      "lat": 40.74829865,
-      "lng": -74.00219727,
-      "category": "Fitness",
-      "publisher": "NYC Department of Parks & Recreation",
-      "url": "https://www.nycgovparks.org/events/2026/12/21/cardio-sculpt"
-    },
-    {
       "id": "2305868",
       "title": "Riverside Field House: Fall Bodyroll",
       "city": "New York",
@@ -862,6 +845,23 @@
       "category": "Art",
       "publisher": "NYC Department of Parks & Recreation",
       "url": "https://www.nycgovparks.org/events/2026/12/21/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2325177",
+      "title": "Jr. Knicks Basketball Clinic at Jackie Robinson Recreation Center ages 11-12",
+      "city": "New York",
+      "venue": "Gymnasium (in Jackie Robinson Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-21",
+      "lat": 40.82419968,
+      "lng": -73.94249725,
+      "category": "Sports",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/21/basketball-clinic"
     },
     {
       "id": "2197772",
@@ -1525,6 +1525,23 @@
       "category": "Education",
       "publisher": "NYC Department of Parks & Recreation",
       "url": "https://www.nycgovparks.org/events/2026/12/25/ongoing-museum-exhibit-legacy-of-sculptor-george-brewster"
+    },
+    {
+      "id": "2324410",
+      "title": "Jr. Knicks Basketball Clinic at Constance Baker Motley Recreation Center (Ages: 11-12)",
+      "city": "New York",
+      "venue": "Gymnasium (in Constance Baker Motley Recreation Center)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-25",
+      "lat": 40.75646973,
+      "lng": -73.9651413,
+      "category": "Best for Kids",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/25/jr-knicks-basketball-clinic-at-constance-baker-motley-recreation-center-ages-1112"
     },
     {
       "id": "2094564",
@@ -2375,6 +2392,177 @@
       "category": "Art",
       "publisher": "NYC Department of Parks & Recreation",
       "url": "https://www.nycgovparks.org/events/2026/12/30/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2197781",
+      "title": "Ongoing Outdoor Museum Exhibit: Alice's Terracotta Garden",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/ongoing-outdoor-museum-exhibit-alices-terracotta-garden"
+    },
+    {
+      "id": "2197869",
+      "title": "Ongoing Museum Exhibit: New York's Brick & Terra Cotta Industries",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/ongoing-museum-exhibit-new-yorks-brick-terra-cotta-industries"
+    },
+    {
+      "id": "2198045",
+      "title": "Ongoing Museum Exhibit: Still Waters: Reflections of a Maritime Community",
+      "city": "New York",
+      "venue": "Rutan-Becket House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.504737562051,
+      "lng": -74.254861831665,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/ongoing-museum-exhibit-still-waters-reflections-of-a-maritime-community"
+    },
+    {
+      "id": "2218053",
+      "title": "Forest Fitness",
+      "city": "New York",
+      "venue": "Margaret Corbin Circle (in Fort Tryon Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.859411944915,
+      "lng": -73.934134840965,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/forest-fitness"
+    },
+    {
+      "id": "2247677",
+      "title": "Ongoing Museum Exhibit: Voices of 1776",
+      "city": "New York",
+      "venue": "Conference House Museum (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.50199890136719,
+      "lng": -74.25140380859375,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/ongoing-museum-exhibit-voices-of-1776"
+    },
+    {
+      "id": "2285503",
+      "title": "Kids Week: Nature Games and Trivia",
+      "city": "New York",
+      "venue": "Blue Heron Nature Center (in Blue Heron Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.530857179196,
+      "lng": -74.177863717079,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/kids-week-nature-games-and-trivia"
+    },
+    {
+      "id": "2313983",
+      "title": "Kids Week: Nature Puppet Show",
+      "city": "New York",
+      "venue": "Lindower Park",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.612278354,
+      "lng": -73.9115987401,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/kids-week-nature-puppet-show"
+    },
+    {
+      "id": "2320269",
+      "title": "44th Annual Wreath Interpretations at the Arsenal Gallery",
+      "city": "New York",
+      "venue": "Arsenal (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.767200469971,
+      "lng": -73.971298217773,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/44th-annual-wreath-interpretations-at-the-arsenal-gallery"
+    },
+    {
+      "id": "2322162",
+      "title": "Open Call to Artists: BHS 26th Annual Winter Art Show",
+      "city": "New York",
+      "venue": "Bayside Historical Society (in Fort Totten Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.792235644025,
+      "lng": -73.77775144577,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2322695",
+      "title": "Ongoing Museum Exhibit: Legacy of Sculptor George Brewster",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/ongoing-museum-exhibit-legacy-of-sculptor-george-brewster"
     }
-  ]
+  ],
+  "sourceVersion": "2026-12-17T14:14:40+00:00"
 }
