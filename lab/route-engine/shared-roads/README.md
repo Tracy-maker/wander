@@ -75,3 +75,31 @@ approved snapshot on the host and swap by version. Disconnected jurisdictions
 can share one graph, while gaps, borders and ferries still require real probes.
 A six-country trial uses a single 58,327,040-byte archive; see the
 [route rotation evidence](../../../docs/data-audits/2026-12-17-six-continent-road-rotation.md).
+
+### Deploy and update one regional pack (Preview only)
+
+`pack-catalog.json` assigns data footprints from the source lock to independent
+builds. Materialize the pack without touching its siblings:
+
+```sh
+python -B lab/route-engine/shared-roads/materialize_pack.py islands-mainland /tmp/road-pack
+```
+
+Deploy only that directory to the existing protected router project, with a
+non-production git ref and no deployment target override. Confirm the deployment
+is Preview (`target: null`), the exact Vercel project and immutable deployment
+URL match, and native startup probes passed. In the app's unified Preview branch
+only, update the corresponding target in `ROUTE_ESTIMATE_SHARED_PACK_TARGETS`:
+
+```json
+{"schema":1,"targets":[{"pack":"islands-mainland","url":"https://verified-immutable-deployment.vercel.app","trustedUrl":"https://verified-immutable-deployment.vercel.app","zeroOverage":true}]}
+```
+
+Keep the previous immutable deployment for rollback. Update/redeploy only the
+small app gateway to pick up its branch variables, not the other data pack.
+Both stops must match the same verified footprint; neighboring graphs are not
+joined at runtime. Use a reviewed, overlapping/connected graph before claiming
+boundary coverage. The gateway does not request the selected pack until a route
+is requested. Each container uses native indexed mmap tiles and LRU; timestamps
+and private itineraries are not persisted for caching. This is load-on-request
+per hosted pack, not remote arbitrary tile downloads or a planetary graph.

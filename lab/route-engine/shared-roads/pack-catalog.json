@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "packs": [
+    {"id": "core", "footprints": ["djibouti", "liechtenstein", "male", "tokyo-wards"]},
+    {"id": "islands-mainland", "footprints": ["fiji", "belize", "suriname"]}
+  ]
+}

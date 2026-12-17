@@ -76,3 +76,32 @@ export function convertAmount(rates: CurrencyRates | null | undefined, raw: unkn
   const total = amount * rate;
   return Number.isFinite(rate) && Number.isFinite(total) ? { amount, rate, total } : null;
 }
+
+export type EstimatedCost = Readonly<{amount:number|null;currency:string}>;
+type UnknownEstimate = {status:'unknown-price'|'unknown-rate'};
+export type CostComparison = UnknownEstimate | {status:'ok';before:number;after:number;currency:string;rateUpdatedAt:number|null};
+
+/** Compare estimates only. Never use a fresh quote to rewrite an actual payment. */
+export function compareEstimatedCosts(snapshot:RateSnapshot|null,before:readonly EstimatedCost[],after:readonly EstimatedCost[],currency:string,now=Date.now()):CostComparison {
+ const code=(value:string)=>/^[A-Z]{3}$/.test(value);
+ if(!code(currency))return {status:'unknown-rate'};
+ if(!before.length||!after.length)return {status:'unknown-price'};
+ const rows=[...before,...after];
+ if(rows.some(row=>!code(row.currency)||row.amount===null||readAmount(row.amount)===null))return {status:'unknown-price'};
+ const needsQuote=rows.some(row=>row.currency!==currency);
+ if(needsQuote&&(!snapshot||!Number.isFinite(now)||!Number.isFinite(snapshot.updated)||!Number.isFinite(snapshot.expires)||
+   snapshot.updated<=0||snapshot.updated>now+300_000||now-snapshot.updated>48*hour||snapshot.expires<=now))
+  return {status:'unknown-rate'};
+ const sum=(prices:readonly EstimatedCost[])=>{
+  let total=0;
+  for(const {amount,currency:source} of prices){
+   const value=source===currency?amount:convertAmount(snapshot?.rates,amount,source,currency)?.total;
+   if(typeof value!=='number')return null;
+   total+=value;
+  }
+  return Number.isFinite(total)?total:null;
+ };
+ const a=sum(before),b=sum(after);
+ if(a===null||b===null)return {status:'unknown-rate'};
+ return {status:'ok',before:a,after:b,currency,rateUpdatedAt:needsQuote?snapshot!.updated:null};
+}

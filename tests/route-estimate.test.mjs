@@ -218,3 +218,36 @@ test('one scoped protected road host serves multiple footprints, never transit o
  assert.equal((await resolveRoute({...q,mode:'transit'},'shared-pilot-transit',env,()=>assert.fail('street network is not transit'))).status,'not_covered');
  assert.equal((await resolveRoute({...q,destination:b.destination},'shared-pilot-cross',env,()=>assert.fail('cross-footprint road not covered'))).status,'not_covered');
 });
+
+test('road shards change independently by coordinate, not transit or environment',async()=>{
+ const legacy='https://seven-footprints-team.vercel.app';
+ const core='https://core-immutable-team.vercel.app';
+ const first='https://small-pack-first-team.vercel.app';
+ const next='https://small-pack-next-team.vercel.app';
+ const entry=(pack,url)=>({pack,url,trustedUrl:url,zeroOverage:true});
+ const env={...config,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'quality/unified-remediation',
+  ROUTE_ESTIMATE_SHARED_PILOT_URL:legacy,ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL:legacy,
+  ROUTE_ESTIMATE_SHARED_PILOT_TOKEN:'scoped-road',ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED:'true'};
+ const targets=(b)=>JSON.stringify({schema:1,targets:[entry('core',core),entry('islands-mainland',b)]});
+ const q={...sample,origin:[-18.146,178.427],destination:[-18.139,178.424]};
+ const male={...q,origin:[4.17811,73.50998],destination:[4.17125,73.51558]};
+ const call=async (body,expected,overrides={},id='')=>resolveRoute(body,'shard-'+id, {...env,...overrides},async (url,init)=>{
+  assert.equal(url.origin,expected);
+  assert.equal(init.headers['x-vercel-trusted-oidc-idp-token'],'oidc');
+  assert.equal(init.headers.Authorization,'Bearer scoped-road');
+  return Response.json({status:'ok',routes:[{totalSeconds:111}]});
+ },async()=>'oidc');
+ for(const [index,host] of [first,next].entries()){
+  const enabled={ROUTE_ESTIMATE_SHARED_PACK_TARGETS:targets(host)};
+  for(const mode of ['walk','car']){
+   assert.equal((await call({...q,mode},host,enabled,'fiji'+mode+index)).region,'shared-fiji');
+   assert.equal((await call({...male,mode},core,enabled,'male'+mode+index)).region,'shared-male');
+  }
+  for(const data of [{...q,mode:'transit'},{...q,destination:male.destination}])
+   assert.equal((await resolveRoute(data,'shard-gap',{...env,...enabled},()=>assert.fail('not a route in one footprint'))).status,'not_covered');
+  assert.ok(!JSON.stringify(routeCoverage({...env,...enabled})).includes(host));
+ }
+ const invalid=JSON.stringify({schema:1,targets:[entry('core',core),{...entry('islands-mainland',next),trustedUrl:first}]});
+ assert.equal((await call(q,legacy,{ROUTE_ESTIMATE_SHARED_PACK_TARGETS:invalid},'invalid')).region,'shared-fiji');
+ assert.equal((await resolveRoute(q,'shard-prod',{...env,VERCEL_ENV:'production',ROUTE_ESTIMATE_SHARED_PACK_TARGETS:targets(next)},()=>assert.fail('preview only'))).status,'not_covered');
+});

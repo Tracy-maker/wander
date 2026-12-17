@@ -4,6 +4,10 @@ on:
     - cron: '17 17 * * 1'  # Monday 17:17 UTC = Melbourne Tuesday 03:17 AEST / 04:17 AEDT
   workflow_dispatch:
     inputs:
+      stage_municipal_candidate:
+        type: boolean
+        default: false
+        description: Check the reviewed, no-key municipal publisher and stage a review artifact
       global_live:
         type: boolean
         default: false
@@ -19,6 +23,7 @@ on:
       - 'scripts/events/**'
       - 'server/events/**'
       - 'server/route-estimate.mjs'
+      - 'server/shared-road-packs.mjs'
       - 'lab/route-engine/**'
       - 'src/utils/regionalEventCalendars.ts'
       - 'src/utils/publicHolidays.ts'
@@ -35,6 +40,7 @@ on:
       - 'scripts/events/**'
       - 'server/events/**'
       - 'server/route-estimate.mjs'
+      - 'server/shared-road-packs.mjs'
       - 'lab/route-engine/**'
       - 'src/utils/regionalEventCalendars.ts'
       - 'src/utils/publicHolidays.ts'
@@ -69,6 +75,18 @@ jobs:
           mkdir -p holiday-audit-output
           python -B scripts/events/snapshot_freshness.py --as-of "$(date -u +%F)" \
             --output holiday-audit-output/event-snapshot-freshness.json --markdown "$GITHUB_STEP_SUMMARY"
+      - name: Stage municipal refresh for review only
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.stage_municipal_candidate)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p holiday-audit-output
+          if ! python -B scripts/events/refresh_municipal_candidate.py --catalogue madrid --fetch-public \
+            --checked "$(date -u +%F)" --output-dir holiday-audit-output/municipal-madrid; then
+            echo '::warning::Reviewed municipal publisher unavailable or changed; preserved the last accepted snapshot.'
+            mkdir -p holiday-audit-output/municipal-madrid
+            printf '{"status":"source-check-failed","published":false}\n' > holiday-audit-output/municipal-madrid/review.json
+          fi
       - name: Compare candidate dates and app samples
         shell: bash
         run: |
@@ -178,6 +196,7 @@ jobs:
           name: holiday-coverage-audit
           path: |
             holiday-audit-output/*.json
+            holiday-audit-output/municipal-*/*.json
             holiday-audit-output/generatedRuleHolidayIndex.ts
             holiday-audit-output/generatedHolidaySubdivisionAliases.ts
           if-no-files-found: warn

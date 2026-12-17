@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import pilot from '../lab/route-engine/shared-roads/pilot-sources.json' with {type:'json'};
+import {packTargets,sharedFootprints} from './shared-road-packs.mjs';
 
 export function validRouteRequest(v){
  if(!v||typeof v!=='object'||!['walk','car','transit'].includes(v.mode))return false;
@@ -24,22 +24,28 @@ function isTrustedPreviewTarget(target,value){
  }catch{return false;}
 }
 const isUnifiedPreview=env=>env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF==='quality/unified-remediation';
-function providers(env){
+function providers(env,ends){
  let rows=[];
+ const packOverrides=new WeakMap();
  try{
   const raw=env.ROUTE_ESTIMATE_REGIONS??'[]';
   if(raw.length<=24000){const data=JSON.parse(raw);if(Array.isArray(data))rows=data.slice(0,80);}
  }catch{/* Invalid optional configuration does not allow arbitrary routing. */}
  if(isUnifiedPreview(env)&&env.ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED==='true'){
-  // Same immutable host and protected application contract for each surveyed
-  // area. Do not broaden this to world coverage or replace legacy regions.
-  rows.push(...pilot.sources.map(({id,bounds})=>({
-   id:'shared-'+id,bounds,modes:['walk','car'],maxConcurrentLegs:1,
+  const targets=packTargets(env.ROUTE_ESTIMATE_SHARED_PACK_TARGETS);
+  // Rollback-safe: packs not switched to another approved deployment continue
+  // using the existing compatibility snapshot, not arbitrary remote tiles.
+  rows.push(...sharedFootprints(ends).map(({id,bounds,packId})=>{
+   const row={
+   id,bounds,modes:['walk','car'],maxConcurrentLegs:1,
    urlEnv:'ROUTE_ESTIMATE_SHARED_PILOT_URL',
    tokenEnv:'ROUTE_ESTIMATE_SHARED_PILOT_TOKEN',
    previewTrustEnv:'ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL',
    attributionUrl:'https://www.openstreetmap.org/copyright',
-  })));
+   };
+   if(targets.has(packId))packOverrides.set(row,targets.get(packId));
+   return row;
+  }));
  }
  if(env.ROUTE_ESTIMATE_WORLD_ROAD_URL&&env.ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED==='true'){
   rows.push({id:'global-road',bounds:null,modes:['walk','car'],urlEnv:'ROUTE_ESTIMATE_WORLD_ROAD_URL',tokenEnv:'ROUTE_ESTIMATE_WORLD_ROAD_TOKEN'});
@@ -54,10 +60,11 @@ function providers(env){
    if(entryModes.includes('transit')||urlEnv!=='ROUTE_ESTIMATE_WORLD_ROAD_URL'||tokenEnv!=='ROUTE_ESTIMATE_WORLD_ROAD_TOKEN'||env.ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED!=='true')return [];
   }
   else if(!Array.isArray(bounds)||bounds.length!==4||!bounds.every(Number.isFinite)||bounds[0]<-90||bounds[1]>90||bounds[2]<-180||bounds[3]>180||bounds[0]>=bounds[1]||bounds[2]>=bounds[3])return [];
-  if(typeof urlEnv!=='string'||!/^ROUTE_ESTIMATE_[A-Z0-9_]{1,48}_URL$/.test(urlEnv)||!Object.hasOwn(env,urlEnv))return [];
+  const packOrigin=packOverrides.get(entry);
+  if(!packOrigin&&(typeof urlEnv!=='string'||!/^ROUTE_ESTIMATE_[A-Z0-9_]{1,48}_URL$/.test(urlEnv)||!Object.hasOwn(env,urlEnv)))return [];
   if(typeof tokenEnv!=='string'||!/^ROUTE_ESTIMATE(?:_[A-Z0-9_]{1,48})?_TOKEN$/.test(tokenEnv)||!Object.hasOwn(env,tokenEnv)||!env[tokenEnv])return [];
   try{
-   const target=new URL('/v1/check',env[urlEnv]);
+   const target=new URL('/v1/check',packOrigin??env[urlEnv]);
    if(target.protocol!=='https:'&&!(env.NODE_ENV!=='production'&&['127.0.0.1','localhost'].includes(target.hostname)&&target.protocol==='http:'))return [];
    if(target.username||target.password)return [];
    let trustedPreview=isTrustedPreviewTarget(target,env.ROUTE_ESTIMATE_PREVIEW_TRUSTED_URL);
@@ -65,7 +72,7 @@ function providers(env){
     // New protected routers must have separate, explicit exact-origin approval and a dedicated regional credential.
     if(!bounds||typeof previewTrustEnv!=='string'||!/^ROUTE_ESTIMATE_[A-Z0-9_]{1,48}_PREVIEW_TRUSTED_URL$/.test(previewTrustEnv)
      ||previewTrustEnv===urlEnv||tokenEnv==='ROUTE_ESTIMATE_TOKEN'||tokenEnv==='ROUTE_ESTIMATE_WORLD_ROAD_TOKEN'
-     ||!Object.hasOwn(env,previewTrustEnv)||!isTrustedPreviewTarget(target,env[previewTrustEnv]))return [];
+     ||(!packOrigin&&(!Object.hasOwn(env,previewTrustEnv)||!isTrustedPreviewTarget(target,env[previewTrustEnv]))))return [];
     trustedPreview=true;
    }
    if(trustedPreview&&!isUnifiedPreview(env))return [];
@@ -88,7 +95,7 @@ function coalescingKey(body,selected,fallback){
 }
 export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidcToken){
  const ends=[body.origin,body.destination];
- const eligible=providers(env).filter(p=>p.modes.includes(body.mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));
+ const eligible=providers(env,ends).filter(p=>p.modes.includes(body.mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));
  const [selected]=eligible;
  if(!selected)return {status:'not_covered',routes:[]};
  const now=Date.now();
