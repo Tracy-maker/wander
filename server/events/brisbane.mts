@@ -1,5 +1,4 @@
-import councilSnapshot from './data/brisbane-council-events.json' with {type:'json'};
-import {offlineRegionalEvents} from './offline-regional-events.mts';
+import {municipalBackup} from './municipal-snapshots.mts';
 import {providerJson} from '../provider-reliability.mjs';
 import {coordinate,safeLink} from '../../src/utils/mapData.mjs';
 import {distanceKm} from '../../src/utils/discovery.mjs';
@@ -42,15 +41,10 @@ export function normalizeBrisbaneCouncil(payload:unknown,r:EventRange):FoundEven
    caution:'Check the council listing for exact times, additional dates and availability.'}];
  });
 }
-const offlineCouncil=offlineRegionalEvents(councilSnapshot,{
- id:'brisbane-council',name:brisbaneCouncilName,publisherLink:false,
- credits:()=> 'Brisbane City Council · CC BY 4.0 · Offline backup checked '+councilSnapshot.checkedOn+
-  '. Confirm latest schedule and booking information on the council site.',
-});
 export function brisbaneCouncilBackup(range:EventRange,now=new Date()):EventBatch{
  if(!isBrisbaneEventRange(range))return {events:[],partial:true,limitedScope:true};
  const lookup=range.city.split(',')[0].toLowerCase().trim()==='brisbane city'?{...range,city:'Brisbane'}:range;
- return {...offlineCouncil(lookup,now),partial:true};
+ return {...municipalBackup('brisbane-council',lookup,now),partial:true};
 }
 
 export async function brisbaneCouncilEvents(r:EventRange):Promise<EventBatch>{

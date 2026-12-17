@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "leads": [
+    {"region":"Africa","scope":"Cape Town","catalogue":"https://www.capetown.gov.za/city-connect/all-city-online-services/open-data-portal/","status":"portal-only","next":"Locate an actually dated event dataset and verify its resource-specific reuse, metadata and update cycle."},
+    {"region":"Asia","scope":"Taiwan","catalogue":"https://data.gov.tw/en/datasets/6478","status":"existing-separate-adapter","next":"Prove publisher revision detection before enrolling the existing session-aware import in auto-staging."},
+    {"region":"Europe","scope":"Madrid","catalogue":"https://datos.madrid.es/dataset/300107-0-agenda-actividades-eventos","status":"reviewed-registry","registryId":"madrid"},
+    {"region":"North America","scope":"New York City","catalogue":"https://data.cityofnewyork.us/d/w3wp-dpdi","status":"reviewed-registry","registryId":"nyc-parks"},
+    {"region":"South America","scope":"Buenos Aires","catalogue":"https://data.buenosaires.gob.ar/","status":"portal-only","next":"Identify a dated public cultural-calendar resource with venue coordinates and reuse terms; the CKAN portal alone is not an event feed."},
+    {"region":"Oceania","scope":"Brisbane","catalogue":"https://data.brisbane.qld.gov.au/explore/dataset/brisbane-city-council-events/","status":"reviewed-registry","registryId":"brisbane"}
+  ]
+}

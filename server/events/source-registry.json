@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "nyc-parks",
+      "provider_id": "nyc-parks",
+      "display_name": "NYC Parks (open-data snapshot)",
+      "policy": "additional",
+      "admin": [
+        "US-NY"
+      ],
+      "network": {
+        "metadata_url": "https://data.cityofnewyork.us/api/views/w3wp-dpdi.json",
+        "export_url": "https://data.cityofnewyork.us/resource/w3wp-dpdi.csv?$limit=8001",
+        "snapshot": "nyc-parks-events.json",
+        "metadata_content_type": "application/json",
+        "export_content_type": "text/csv",
+        "hosts": [
+          "data.cityofnewyork.us"
+        ]
+      },
+      "publication": {
+        "format": "json-path",
+        "timestamp": [
+          "rowsUpdatedAt"
+        ],
+        "timestamp_format": "epoch-seconds",
+        "asserted_values": [
+          {
+            "path": [
+              "id"
+            ],
+            "equals": "w3wp-dpdi"
+          },
+          {
+            "path": [
+              "attribution"
+            ],
+            "equals": "Department of Parks and Recreation (DPR)"
+          },
+          {
+            "path": [
+              "publicationStage"
+            ],
+            "equals": "published"
+          }
+        ]
+      },
+      "limits": {
+        "no_key": true,
+        "max_requests_per_review": 2,
+        "max_rows": 8000,
+        "max_export_bytes": 8000000,
+        "review_interval_hours": 24
+      },
+      "profile": {
+        "format": "mapped-csv",
+        "date_only": true,
+        "verified_https_alias": true,
+        "metadata": {
+          "city": "New York",
+          "country": "US",
+          "zone": "America/New_York",
+          "publisher": "NYC Department of Parks & Recreation",
+          "dataset": "https://data.cityofnewyork.us/d/w3wp-dpdi",
+          "licence": "https://www.nyc.gov/opendata/get-started/FAQs",
+          "aliases": [
+            "New York City",
+            "NYC"
+          ]
+        },
+        "bounds": [
+          40.47,
+          40.93,
+          -74.27,
+          -73.69
+        ],
+        "localities": [
+          "new york"
+        ],
+        "url_host": "www.nycgovparks.org",
+        "url_path_prefix": "/events/",
+        "categories": null,
+        "days_valid": 4,
+        "columns": {
+          "title": "title",
+          "id": "guid",
+          "url": "link",
+          "venue": "location",
+          "venue_alt": "parknames",
+          "start": "starttime",
+          "end": "endtime",
+          "category": "categories",
+          "point": "coordinates"
+        },
+        "delimiter": ",",
+        "input_time": "publisher-civil",
+        "identity": "column",
+        "require_dated_url": true,
+        "html_entities": true,
+        "category_separator": "|"
+      },
+      "matching": "geographic"
+    },
+    {
+      "id": "brisbane",
+      "provider_id": "brisbane-council",
+      "display_name": "Brisbane City Council",
+      "policy": "outage-only",
+      "admin": [
+        "AU-QLD"
+      ],
+      "network": {
+        "metadata_url": "https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/brisbane-city-council-events",
+        "export_url": "https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/brisbane-city-council-events/exports/csv",
+        "snapshot": "brisbane-council-events.json",
+        "metadata_content_type": "application/json",
+        "export_content_type": "text/csv",
+        "hosts": [
+          "data.brisbane.qld.gov.au"
+        ]
+      },
+      "publication": {
+        "format": "json-path",
+        "timestamp": [
+          "metas",
+          "default",
+          "data_processed"
+        ],
+        "timestamp_format": "iso-offset",
+        "expected_count": [
+          "metas",
+          "default",
+          "records_count"
+        ],
+        "asserted_values": [
+          {
+            "path": [
+              "dataset_id"
+            ],
+            "equals": "brisbane-city-council-events"
+          },
+          {
+            "path": [
+              "metas",
+              "default",
+              "publisher"
+            ],
+            "equals": "Brisbane City Council"
+          },
+          {
+            "path": [
+              "metas",
+              "default",
+              "license"
+            ],
+            "equals": "CC BY 4.0"
+          },
+          {
+            "path": [
+              "metas",
+              "default",
+              "license_url"
+            ],
+            "equals": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        ]
+      },
+      "limits": {
+        "no_key": true,
+        "max_requests_per_review": 2,
+        "max_rows": 8000,
+        "max_export_bytes": 8000000,
+        "review_interval_hours": 24
+      },
+      "profile": {
+        "format": "mapped-csv",
+        "date_only": true,
+        "metadata": {
+          "city": "Brisbane",
+          "country": "AU",
+          "zone": "Australia/Brisbane",
+          "publisher": "Brisbane City Council",
+          "dataset": "https://data.brisbane.qld.gov.au/explore/dataset/brisbane-city-council-events/",
+          "licence": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        "bounds": [
+          -27.66,
+          -27.24,
+          152.8,
+          153.24
+        ],
+        "localities": [
+          "brisbane"
+        ],
+        "url_host": "www.brisbane.qld.gov.au",
+        "url_path": "/trumba",
+        "categories": null,
+        "id_pattern": "[0-9]{1,15}:[0-9TZ:.-]{24}",
+        "days_valid": 3,
+        "columns": {
+          "title": "subject",
+          "url": "web_link",
+          "start": "start_datetime",
+          "end": "end_datetime",
+          "venue": "venue",
+          "address": "venueaddress",
+          "category": "primaryeventtype",
+          "point": "geolocation",
+          "status": "status"
+        },
+        "delimiter": ";",
+        "input_time": "offset",
+        "identity": "nested-url-session",
+        "require_dated_url": false,
+        "html_entities": false,
+        "category_separator": null,
+        "url_id_path": [
+          "trumbaEmbed",
+          "eventid"
+        ],
+        "accepted_statuses": [
+          "scheduled",
+          "published",
+          "confirmed",
+          "available",
+          "active"
+        ]
+      },
+      "matching": "locality"
+    },
+    {
+      "id": "madrid",
+      "provider_id": "madrid-municipal",
+      "display_name": "Madrid City Council (open-data snapshot)",
+      "policy": "additional",
+      "admin": [
+        "ES-MD"
+      ],
+      "network": {
+        "metadata_url": "https://datos.madrid.es/dataset/300107-0-agenda-actividades-eventos",
+        "export_url": "https://datos.madrid.es/dataset/300107-0-agenda-actividades-eventos/resource/300107-5-agenda-actividades-eventos-json/download/300107-5-agenda-actividades-eventos-json",
+        "snapshot": "madrid-municipal-events.json",
+        "hosts": [
+          "datos.madrid.es"
+        ]
+      },
+      "publication": {
+        "format": "labeled-spanish-date",
+        "label": "fecha de actualización"
+      },
+      "limits": {
+        "no_key": true,
+        "max_requests_per_review": 2,
+        "max_rows": 8000,
+        "max_export_bytes": 8000000,
+        "review_interval_hours": 24
+      },
+      "profile": {
+        "format": "jsonld",
+        "metadata": {
+          "country": "ES",
+          "zone": "Europe/Madrid",
+          "city": "Madrid",
+          "dataset": "https://datos.madrid.es/dataset/300107-0-agenda-actividades-eventos",
+          "licence": "https://datos.madrid.es/pages/condiciones-generales-ayuntamiento-de-madrid",
+          "publisher": "Ayuntamiento de Madrid"
+        },
+        "bounds": [
+          40.3,
+          40.58,
+          -3.86,
+          -3.51
+        ],
+        "localities": [
+          "madrid"
+        ],
+        "url_host": "www.madrid.es",
+        "url_path": "/sites/v/index.jsp",
+        "verified_https_alias": true,
+        "categories": {
+          "Conciertos": "Music",
+          "Teatro": "Theatre",
+          "Exposiciones": "Exhibition",
+          "ConferenciasColoquios": "Talk",
+          "ActividadesInfantilesJuveniles": "Family",
+          "Cine": "Film",
+          "DanzaBaile": "Dance",
+          "CircoMagia": "Show",
+          "Fiestas": "Festival",
+          "ItinerariosOtrasActividadesAmbientales": "Tour",
+          "RecitalesPresentacionesActosLiterarios": "Literature"
+        }
+      },
+      "matching": "locality"
+    }
+  ]
+}

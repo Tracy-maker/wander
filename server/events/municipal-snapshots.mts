@@ -1,22 +1,28 @@
-import parksSnapshot from './data/nyc-parks-events.json' with {type:'json'};
-import snapshot from './data/madrid-municipal-events.json' with {type:'json'};
+import {publishedMunicipalSources} from './municipal-registry.generated.mts';
 import {offlineRegionalEvents} from './offline-regional-events.mts';
 import type {EventBatch,EventRange} from './providers.mts';
 
-/** Registry for small municipal exports. Data adapters run offline, never on a visitor's request. */
-const municipalSources=[{
- id:'madrid-municipal',
- name:'Madrid City Council (open-data snapshot)',
- snapshot,
-},{
- id:"nyc-parks",name:"NYC Parks (open-data snapshot)",snapshot:parksSnapshot,
-}];
-const adapters=municipalSources.map(({id,name,snapshot})=>offlineRegionalEvents(snapshot,{
- id,name,publisherLink:false,
- credits:()=>snapshot.publisher+' · Municipal catalogue updated '+snapshot.sourceUpdatedOn+'; WanderWhiz snapshot checked '+snapshot.checkedOn+
-   '. Exact dates and venues were selected from the city calendar. Confirm details and admission with the organiser.',
-}));
+const empty=():EventBatch=>({events:[],partial:false,limitedScope:true});
+type Source=typeof publishedMunicipalSources[number];
+export function createMunicipalRegistry(sources:readonly Source[]){
+ return sources.map(source=>{
+  const [south,north,west,east]=source.bounds;
+  const read=offlineRegionalEvents(source.snapshot,{
+   id:source.id,name:source.name,publisherLink:false,
+   ...(source.matching==='geographic'?{matching:{kind:'geographic',bounds:[{south,north,west,east}]}}:{}),
+   credits:()=>source.snapshot.publisher+' · Published '+source.snapshot.sourceUpdatedOn+'; snapshot checked '+source.snapshot.checkedOn+
+    '. Exact dates and venues were selected from the official calendar. Confirm details and admission with the organiser.',
+  });
+  return {id:source.id,policy:source.policy,read:(range:EventRange,now:Date)=>
+   range.admin&&source.admin.length&&!source.admin.includes(range.admin)?empty():read(range,now)};
+ });
+}
+const sources=createMunicipalRegistry(publishedMunicipalSources);
 export const municipalEventSourceName='Municipal open events';
 export function municipalEventBatch(range:EventRange,now=new Date()):EventBatch{
- return {events:adapters.flatMap(read=>read(range,now).events),partial:false,limitedScope:true};
+ return {...empty(),events:sources.filter(source=>source.policy==='additional').flatMap(source=>source.read(range,now).events)};
+}
+export function municipalBackup(id:string,range:EventRange,now=new Date()):EventBatch{
+ const source=sources.find(x=>x.id===id&&x.policy==='outage-only');
+ return source?.read(range,now)??empty();
 }

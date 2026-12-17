@@ -18,6 +18,7 @@ export interface SavedPlace {
   start: string | null;
   end: string | null;
   listedDates?: string[];
+  source?: string;
   city?: FavoriteCity;
 }
 export interface Expense {
@@ -43,7 +44,7 @@ type RawExpense = Partial<Record<keyof Expense, unknown>>;
 type RawTripState = Partial<Record<keyof TripState, unknown>>;
 type Location = {latitude?: unknown; longitude?: unknown};
 type DiscoveryPlace = Location & {id: string | number; name: string; address?: string; officialWebsite?: string; web_url?: string; website?: string | null; guideUrl?: string; admission?: string};
-type DiscoveryEvent = Location & {id: string | number; title: string; venue?: string; address?: string; url?: string; cost?: string; start?: string; end?: string; listedDates?: string[]};
+type DiscoveryEvent = Location & {id: string | number; title: string; venue?: string; address?: string; url?: string; cost?: string; source?: string; start?: string; end?: string; listedDates?: string[]};
 type WeatherPreference = 'indoor' | 'outdoor' | 'neutral';
 type WeatherInput = {current?: {code?: number | null; wind?: number | null}; days?: {rain?: number | null; high?: number | null}[]};
 type CategorySpend = {category: ExpenseCategory; currency: string; amount: number};
@@ -89,9 +90,10 @@ const cost=(v: unknown): Admission=>v==='free'||v==='paid'?v:'unknown';
 export function savedItem(input: unknown): SavedPlace | null {const p=input as RawSavedPlace | null | undefined;if(!p||!['food','attraction','event'].includes(p.kind as string)||!str(p.id,300)||!str(p.name))return null;
  const q=coordinate(p.latitude,p.longitude),city=normalizeFavoriteCity(p.city);
  const listedDates=p.kind==='event'&&Array.isArray(p.listedDates)?[...new Set(p.listedDates.slice(0,366).filter(validDay))].sort():[];
- return {...(city?{city}:{}),...(listedDates.length?{listedDates}:{}),id:str(p.id,300),kind:p.kind as PlaceKind,name:str(p.name),address:str(p.address,350),url:safeLink(p.url),latitude:q?.lat??null,longitude:q?.lng??null,admission:cost(p.admission),start:validDay(p.start)?p.start:null,end:validDay(p.end)?p.end:null};}
+ const source=p.kind==='event'?str(p.source,160):'';
+ return {...(city?{city}:{}),...(listedDates.length?{listedDates}:{}),...(source?{source}:{}),id:str(p.id,300),kind:p.kind as PlaceKind,name:str(p.name),address:str(p.address,350),url:safeLink(p.url),latitude:q?.lat??null,longitude:q?.lng??null,admission:cost(p.admission),start:validDay(p.start)?p.start:null,end:validDay(p.end)?p.end:null};}
 export const placeItem=(p: DiscoveryPlace,kind: 'food' | 'attraction',city?: FavoriteCity)=>savedItem({city,id:kind+':'+p.id,kind,name:p.name,address:p.address,latitude:p.latitude,longitude:p.longitude,url:p.officialWebsite||p.web_url||p.website||p.guideUrl,admission:p.admission});
-export const eventItem=(e: DiscoveryEvent,city: {name: string; country?: string})=>savedItem({city:favoriteCityFromLabel(city.name,city.country),id:'event:'+e.id,kind:'event',name:e.title,address:[e.venue,e.address&&!String(e.venue||'').includes(e.address)?e.address:'',city.name].filter(Boolean).join(' · '),latitude:e.latitude,longitude:e.longitude,url:e.url,admission:e.cost,start:e.start,end:e.end,listedDates:e.listedDates});
+export const eventItem=(e: DiscoveryEvent,city: {name: string; country?: string})=>savedItem({city:favoriteCityFromLabel(city.name,city.country),id:'event:'+e.id,kind:'event',name:e.title,address:[e.venue,e.address&&!String(e.venue||'').includes(e.address)?e.address:'',city.name].filter(Boolean).join(' · '),latitude:e.latitude,longitude:e.longitude,url:e.url,source:e.source,admission:e.cost,start:e.start,end:e.end,listedDates:e.listedDates});
 const decimals=currencyDecimals;
 export function minorUnits(value: unknown,c='AUD'){const s=String(value??'').trim(),d=decimals(c);if(!/^\d{1,10}(\.\d{1,4})?$/.test(s)||((s.split('.')[1]||'').length>d))return null;const [w,f='']=s.split('.');const n=Number(w)*10**d+Number(f.padEnd(d,'0')||0);return validAmount(n)?n:null;}
 const validAmount=(n: unknown): n is number=>Number.isSafeInteger(n)&&(n as number)>=0&&(n as number)<=999999999999;

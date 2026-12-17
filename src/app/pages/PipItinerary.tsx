@@ -554,7 +554,7 @@ function ItineraryWorkspace({id}: {id: string}){
      <div className="ww-trip-stop-copy">
       <h3>{stop.title}</h3>
       <p>{[stop.time,stop.category].filter(Boolean).join(' · ')}</p>
-       {stop.eventListing&&<p className="ww-small">Listed dates: {eventDatesLabel(stop.eventListing)}</p>}
+       {stop.eventListing&&<p className="ww-small">Listed dates: {eventDatesLabel(stop.eventListing)}{stop.eventListing.url&&<> · <a href={stop.eventListing.url} target="_blank" rel="noopener noreferrer">{stop.eventListing.source||'Original listing'}</a></>}{!stop.eventListing.url&&stop.eventListing.source&&<> · {stop.eventListing.source}</>}</p>}
       {lifecycle.life?.visits.some(visit=>visit.id===stop.id)&&<p className="ww-small">Visited</p>}
       {lifecycle.life?.visits.some(visit=>visit.id!==stop.id&&visit.placeId&&visit.placeId===stop.place?.id&&visit.date<date)&&<p className="ww-small">Previously visited · revisit allowed</p>}
       {!archived&&stop.place&&plan.days.some(day=>day.id!==active.id&&day.items.some(item=>item.place?.id===stop.place?.id))&&<p className="ww-small">Also planned on another day</p>}

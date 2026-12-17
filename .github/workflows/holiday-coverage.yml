@@ -74,7 +74,9 @@ jobs:
         run: |
           set -euo pipefail
           python -B -m unittest discover -s scripts/events -p 'test_*.py'
+          python -B scripts/events/compile_source_registry.py --check
           mkdir -p holiday-audit-output
+          python -B scripts/events/discovery_report.py --output holiday-audit-output/event-source-review-leads.json
           python -B scripts/events/snapshot_freshness.py --as-of "$(date -u +%F)" \
             --output holiday-audit-output/event-snapshot-freshness.json --markdown "$GITHUB_STEP_SUMMARY"
       - name: Compare candidate dates and app samples
@@ -273,7 +275,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p holiday-audit-output
-          for catalogue in madrid brisbane nyc-parks; do
+          reviewed=$(python -B scripts/events/refresh_municipal_candidate.py --list-ids)
+          while IFS= read -r catalogue; do
             output="holiday-audit-output/municipal-$catalogue"
             if ! python -B scripts/events/refresh_municipal_candidate.py --catalogue "$catalogue" --fetch-public \
               --output-dir "$output"; then
@@ -281,7 +284,7 @@ jobs:
               mkdir -p "$output"
               printf '{"status":"source-check-failed","published":false}\n' > "$output/review.json"
             fi
-          done
+          done <<< "$reviewed"
       - uses: actions/upload-artifact@v4
         with:
           name: municipal-review-candidates

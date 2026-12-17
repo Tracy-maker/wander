@@ -120,3 +120,40 @@ For a repeatable refresh, run `python -B scripts/events/refresh_municipal_candid
 Brisbane City Council's CC BY 4.0 Open Data catalogue is also a reviewed acquisition profile (`--catalogue brisbane`); saved JSON catalogue metadata can be passed with the existing `--metadata-html` flag, and the export is UTF-8 CSV. The review checks the dataset ID, publisher, licence, publication timing and record count against the official CSV export. The Brisbane snapshot is a three-civil-day fallback only when all live council queries fail. Partial or valid empty live pages are never replaced, and the fallback remains marked limited, with no prices, schedules spanning multiple dates, descriptions or images inferred.
 
 The NYC Department of Parks & Recreation's published Upcoming 14 Days export is a second-continent municipal source. Run the same candidate command with `--catalogue nyc-parks`. It reads the publisher’s data-update timestamp and exact dataset ID, caps the CSV, and imports only same-day, venue-backed official listing facts with publisher coordinates. The snapshot expires four civil days after review and is always marked limited to NYC Parks, not all local events. It excludes incomplete, cancelled and multi-day records and does not republish contact details, descriptions or imagery. See the [source dataset](https://data.cityofnewyork.us/d/w3wp-dpdi) and [NYC Open Data reuse policy](https://www.nyc.gov/opendata/get-started/FAQs).
+
+### Configuration-only municipal onboarding
+
+`source-registry.json` is a review-approved list, separate from untrusted
+publisher data and visitor input. A row declares geography, administrative
+scope, timezone, bounded publisher URLs, provenance/terms, status/date/field
+mapping, retrieval and freshness budget, and the approved output snapshot.
+JSON/JSON-LD, mapped CSV, and explicit-field XML/RSS/iCalendar intake share
+the municipal publication checks. Do not infer repeated dates, prices or
+sessions when a source does not prove them. Keyed/non-free suppliers must use
+their existing separately reviewed gateway controls, not this keyless lane.
+
+1. Record unverified leads in `scripts/events/discovery-leads.json`. The
+   same CI produces a six-region review artifact without crawling or fetching
+   from leads. An official web calendar alone is not an ingested source.
+2. Review identity, source-specific licence, HTTPS endpoints, expected schema,
+   review window, coordinates/date semantics, and a bounded export before
+   adding a source-registry row. The scheduled candidate workflow enumerates
+   approved IDs rather than a city list. Each run attempts metadata and at most
+   one bounded export per source, never follows redirects and never commits.
+3. Review the staged-diff artifact, explicitly accept a snapshot in `data/`,
+   and regenerate static bindings with
+   `python -B scripts/events/compile_source_registry.py`. The PR audit fails
+   when committed bindings disagree with the reviewed configuration. A profile
+   without an accepted snapshot cannot surface visitor results.
+4. Verify ranges through the shared Events gateway, including publisher-local
+   time, known conflicting state/province, invalid coordinates, and expiry.
+   Geographic mode matches exact country/timezone plus the reviewed coordinate
+   box and venue proximity rather than a city slug. Existing locality-only feeds
+   and outage-only policy remain explicitly scoped. No paid service or live
+   visitor request is enabled by the reviewed-snapshot lane.
+
+Madrid, Brisbane, and NYC Parks now use the shared configuration. Existing
+non-municipal adapters are preserved. The discovery queue covers six regions for
+research, not six regions of verified live data. In a deployed build, scheduled
+GitHub refresh becomes active only after an authorized default-branch update;
+this Preview rollout does not alter that branch or publish candidates.

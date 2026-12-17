@@ -99,7 +99,7 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8788/api/health
           TEST_APP_URL=http://127.0.0.1:8788 TEST_DATATOURISME_SERVER_CLOCK=true \
-            node --test tests/browser/agenda-france-open-data.test.cjs | tee test-reports/open-events.tap
+            node --test tests/browser/agenda-france-open-data.test.cjs tests/browser/agenda-reviewed-registry.test.cjs | tee test-reports/open-events.tap
       - name: Enforce required Firebase device gate
         if: ${{ !cancelled() && steps.firebase-device.outcome == 'failure' }}
         run: |

@@ -1,4 +1,4 @@
-import {coordinate} from './mapData.mjs';
+import {coordinate,safeLink} from './mapData.mjs';
 import {eventDates,eventDatesLabel,eventOccursOn} from './tripPlan.mjs';
 import type {EventDates} from './tripPlan.mjs';
 import {assertSmallTripParty,tripTravelerCount} from './tripParty.ts';
@@ -10,7 +10,7 @@ export interface ConfirmedPlace {
  latitude: number;
  longitude: number;
 }
-export type ScheduledEvent=EventDates&{id:string};
+export type ScheduledEvent=EventDates&{id:string;source?:string;url?:string};
 export interface ItineraryActivity {
  title: string;
  time: string;
@@ -102,7 +102,10 @@ export function scheduledEvent(value:unknown):ScheduledEvent|undefined{
  if(!value||typeof value!=='object')return undefined;
  const row=value as Partial<Record<keyof ScheduledEvent,unknown>>;
  const dates=eventDates(row);
- return dates&&typeof row.id==='string'&&row.id.startsWith('event:')&&row.id.length<=300?{...dates,id:row.id}:undefined;
+ if(!dates||typeof row.id!=='string'||!row.id.startsWith('event:')||row.id.length>300)return undefined;
+ const source=typeof row.source==='string'?row.source.trim().slice(0,160):'';
+ const url=typeof row.url==='string'&&row.url.length<=750?safeLink(row.url):null;
+ return {...dates,id:row.id,...(source?{source}:{}),...(url?{url}:{})};
 }
 function identity(raw: unknown,fallback: string,used: Set<string>){
  let id=typeof raw==='string'&&/^[A-Za-z0-9:_-]{1,64}$/.test(raw)&&!used.has(raw)?raw:fallback;

@@ -13,54 +13,11 @@ import tempfile
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-MADRID_METADATA = {
-    "country": "ES", "zone": "Europe/Madrid", "city": "Madrid",
-    "dataset": "https://datos.madrid.es/dataset/300107-0-agenda-actividades-eventos",
-    "licence": "https://datos.madrid.es/pages/condiciones-generales-ayuntamiento-de-madrid",
-    "publisher": "Ayuntamiento de Madrid",
-}
-CATEGORIES = {
-    "Conciertos": "Music", "Teatro": "Theatre", "Exposiciones": "Exhibition",
-    "ConferenciasColoquios": "Talk", "ActividadesInfantilesJuveniles": "Family",
-    "Cine": "Film", "DanzaBaile": "Dance", "CircoMagia": "Show",
-    "Fiestas": "Festival", "ItinerariosOtrasActividadesAmbientales": "Tour",
-    "RecitalesPresentacionesActosLiterarios": "Literature",
-}
-MAX_BYTES, MAX_ROWS = 8_000_000, 8000
-CATALOGUES = {
-    "madrid": {
-        "format": "jsonld",
-        "metadata": MADRID_METADATA,
-        "bounds": (40.30, 40.58, -3.86, -3.51),
-        "localities": {"madrid"},
-        "url_host": "www.madrid.es",
-        "url_path": "/sites/v/index.jsp",
-        "verified_https_alias": True,
-        "categories": CATEGORIES,
-    },
-}
-CATALOGUES["brisbane"] = {
-    "format": "council-csv", "date_only": True,
-    "metadata": {"city": "Brisbane", "country": "AU", "zone": "Australia/Brisbane",
-                 "publisher": "Brisbane City Council",
-                 "dataset": "https://data.brisbane.qld.gov.au/explore/dataset/brisbane-city-council-events/",
-                 "licence": "https://creativecommons.org/licenses/by/4.0/"},
-    "bounds": (-27.66, -27.24, 152.80, 153.24), "localities": {"brisbane"},
-    "url_host": "www.brisbane.qld.gov.au", "url_path": "/trumba", "categories": None,
-    "id_pattern": r"[0-9]{1,15}:[0-9TZ:.-]{24}", "days_valid": 3,
-}
+from event_source_registry import MAX_BYTES, MAX_ROWS, load_registry
+from event_feed_parsers import parse_ical_events, parse_xml_events
 
-CATALOGUES["nyc-parks"] = {
-    "format": "parks-csv", "date_only": True, "verified_https_alias": True,
-    "metadata": {"city": "New York", "country": "US", "zone": "America/New_York",
-                 "publisher": "NYC Department of Parks & Recreation",
-                 "dataset": "https://data.cityofnewyork.us/d/w3wp-dpdi",
-                 "licence": "https://www.nyc.gov/opendata/get-started/FAQs",
-                 "aliases": ["New York City", "NYC"]},
-    "bounds": (40.47, 40.93, -74.27, -73.69), "localities": {"new york"},
-    "url_host": "www.nycgovparks.org", "url_path_prefix": "/events/", "categories": None,
-    "days_valid": 4,
-}
+
+CATALOGUES = {key: row["profile"] for key, row in load_registry().items()}
 
 CANCELLED = re.compile(r"\b(?:cancelad[oa]s?|suspendid[oa]s?|aplazad[oa]s?|anulad[oa]s?)\b", re.I)
 
@@ -88,94 +45,158 @@ CSV_FIELDS = {
 CSV_REQUIRED = CSV_FIELDS - {"description", "address"}
 
 
-def council_rows(text, profile):
-    columns = {"subject", "web_link", "start_datetime", "end_datetime", "venue", "venueaddress",
-               "primaryeventtype", "geolocation", "status"}
-    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=";", strict=True)
+def mapped_csv_rows(text, profile):
+    fields = profile["columns"]
+    required = {"title", "start", "end", "point", "venue", "url"}
+    if profile["identity"] == "column":
+        required.add("id")
+    if not required <= fields.keys() or len(set(fields.values())) != len(fields):
+        raise ValueError("Invalid reviewed CSV field map")
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=profile.get("delimiter", ","), strict=True)
     header = reader.fieldnames or []
-    if len(set(header)) != len(header) or not columns <= set(header):
+    if len(set(header)) != len(header) or not set(fields.values()) <= set(header):
         raise ValueError("Municipal CSV header does not match the reviewed schema")
     rows, zone = [], ZoneInfo(profile["metadata"]["zone"])
-    for count, line in enumerate(reader, 1):
-        if None in line or any(v is None for v in line.values()) or count > MAX_ROWS:
+    for count, row in enumerate(reader, 1):
+        if None in row or any(value is None for value in row.values()) or count > profile.get("row_limit", MAX_ROWS):
             raise ValueError("Ragged or oversized municipal CSV")
-        status = short(line.get("status")).casefold()
-        if status and status not in {"scheduled", "published", "confirmed", "available", "active"}:
+        read = lambda key: row[fields[key]] if key in fields else ""
+        status = short(read("status")).casefold()
+        if status and status not in profile.get("accepted_statuses", ["confirmed", "scheduled", "published"]):
+            continue
+        title = unescape(read("title")) if profile.get("html_entities") else read("title")
+        venue = read("venue") or read("venue_alt")
+        if profile.get("html_entities"):
+            venue = unescape(venue)
+        if re.search(r"\b(cancelled|canceled|postponed)\b", title, re.I):
             continue
         try:
-            start, end = (datetime.fromisoformat(line[key]) for key in ("start_datetime", "end_datetime"))
-            if not start.tzinfo or not end.tzinfo or end < start:
-                continue
-            local_start, local_end = start.astimezone(zone).date(), end.astimezone(zone).date()
+            start, end = (datetime.fromisoformat(read(name)) for name in ("start", "end"))
+            if profile["input_time"] == "offset":
+                if start.utcoffset() is None or end.utcoffset() is None or end < start:
+                    continue
+                local_start, local_end = start.astimezone(zone).date(), end.astimezone(zone).date()
+            elif profile["input_time"] == "publisher-civil":
+                if start.tzinfo or end.tzinfo or end < start:
+                    continue
+                local_start, local_end = start.date(), end.date()
+            else:
+                raise ValueError("Unreviewed source time policy")
             if local_start != local_end:
-                continue  # No inferred sessions for multi-day programmes.
-            lat, lng = line["geolocation"].split(",")
-            link = urlsplit(line["web_link"])
-            trumba = parse_qs(link.query).get("trumbaEmbed", [None])
-            ids = parse_qs(trumba[0]).get("eventid", []) if len(trumba) == 1 and trumba[0] else []
-            if len(ids) != 1 or not re.fullmatch(r"[0-9]{1,15}", ids[0]):
                 continue
+            lat, lng = read("point").split(",")
+            link = urlsplit(read("url"))
+            if profile.get("require_dated_url") and not re.fullmatch(
+                    re.escape(profile["url_path_prefix"]) + local_start.strftime("%Y/%m/%d") + r"/[a-zA-Z0-9-]+/?", link.path):
+                continue
+            identity = read("id")
+            if profile["identity"] == "nested-url-session":
+                query = link.query
+                for field in profile["url_id_path"]:
+                    values = parse_qs(query).get(field, [])
+                    if len(values) != 1:
+                        raise ValueError("Ambiguous source id")
+                    query = values[0]
+                if not re.fullmatch(r"[0-9]{1,15}", query) or start.utcoffset() is None:
+                    continue
+                identity = query + ":" + start.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         except (ValueError, OverflowError):
             continue
-        identity = ids[0] + ":" + start.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-        rows.append({"id": identity, "title": line["subject"], "event-location": line["venue"],
-                     "dtstart": str(local_start), "dtend": str(local_end), "@type": line["primaryeventtype"],
-                     "link": line["web_link"], "location": {"latitude": lat, "longitude": lng},
-                     "address": {"area": {"street-address": line["venueaddress"], "locality": "Brisbane"}}})
+        category = read("category")
+        if profile.get("category_separator"):
+            category = category.split(profile["category_separator"], 1)[0]
+        rows.append({"id": identity, "title": title, "event-location": venue,
+                     "dtstart": str(local_start), "dtend": str(local_end), "@type": category, "link": read("url"),
+                     "location": {"latitude": lat, "longitude": lng},
+                     "address": {"area": {"street-address": read("address"),
+                                           "locality": read("locality") or profile["metadata"]["city"]}}})
     if not rows:
         raise ValueError("Missing usable municipal CSV rows")
     return rows
 
 
-def parks_rows(text, profile):
-    required = {"title", "guid", "link", "parknames", "location", "starttime", "endtime", "categories", "coordinates"}
-    reader = csv.DictReader(io.StringIO(text, newline=""), strict=True)
-    header = reader.fieldnames or []
-    if len(set(header)) != len(header) or not required <= set(header):
-        raise ValueError("Parks CSV header does not match the reviewed schema")
-    rows = []
-    for count, line in enumerate(reader, 1):
-        if None in line or any(v is None for v in line.values()) or count > MAX_ROWS:
-            raise ValueError("Ragged or oversized parks CSV")
+def decoded_event_rows(raw, profile):
+    mapping = profile["fields"]
+    kind = profile["format"]
+    if kind == "ical":
+        records = parse_ical_events(raw, fields=mapping)
+    elif kind in ("xml", "rss"):
+        records = parse_xml_events(raw, record_path=profile["record_path"], fields=mapping)
+    elif kind == "json":
+        def at(row, path, fallback=None):
+            if not isinstance(path,list) or not path or len(path)>8 or not all(isinstance(s,str) and s for s in path):
+                raise ValueError("Invalid JSON field mapping")
+            for key in path:
+                if not isinstance(row,dict) or key not in row:
+                    return fallback
+                row=row[key]
+            return row
+        if not {"id","title","start","end","venue","url","latitude","longitude"} <= mapping.keys():
+            raise ValueError("Missing required reviewed JSON field mappings")
+        payload=json.loads(raw)
+        items=at(payload,profile["record_path"]) if profile.get("record_path") else payload
+        cap=profile.get("row_limit",MAX_ROWS)
+        if not isinstance(items,list) or not 1<=len(items)<=cap or not all(isinstance(row,dict) for row in items):
+            raise ValueError("Missing or oversized reviewed JSON event list")
+        records=[{name:at(row,selector) for name,selector in mapping.items()} for row in items]
+    else:
+        raise ValueError("Unsupported reviewed feed format")
+    if len(records)>profile.get("row_limit",MAX_ROWS):
+        raise ValueError("Reviewed feed contains too many records")
+    def localday(value):
+        if not isinstance(value,str):
+            return None
         try:
-            start, end = (datetime.fromisoformat(line[key]) for key in ("starttime", "endtime"))
-            if start.tzinfo or end.tzinfo or end < start or start.date() != end.date():
-                continue  # The export specifies floating timestamps in NYC local time.
-            lat, lng = line["coordinates"].split(",")
-            path = urlsplit(line["link"]).path
-            if not re.fullmatch(r"/events/" + start.strftime("%Y/%m/%d") + r"/[a-zA-Z0-9-]+/?", path):
-                continue
-        except (ValueError, OverflowError):
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                return date.fromisoformat(value)
+            stamp=datetime.fromisoformat(value)
+            offset=stamp.utcoffset()
+            if offset is None or abs(offset.total_seconds())>14*3600 or value.endswith("-00:00"):
+                return None
+            return stamp.astimezone(ZoneInfo(profile["metadata"]["zone"])).date()
+        except (ValueError,OverflowError):
+            return None
+    mapped=[]
+    for record in records:
+        state=short(record.get("status")).casefold().rstrip("/").rsplit("/",1)[-1]
+        if state and state not in {"scheduled","confirmed","published","unknown","eventscheduled"}:
             continue
-        title = unescape(line["title"])
-        if re.search(r"\b(cancelled|canceled|postponed)\b", title, re.I):
+        start,end=localday(record.get("start")),localday(record.get("end"))
+        if start is None or end is None:
             continue
-        rows.append({"id": line["guid"], "title": title,
-                     "event-location": unescape(line["location"] or line["parknames"]),
-                     "dtstart": str(start.date()), "dtend": str(end.date()),
-                     "@type": line["categories"].split("|", 1)[0], "link": line["link"],
-                     "location": {"latitude": lat, "longitude": lng},
-                     "address": {"area": {"locality": "New York"}}})
-    if not rows:
-        raise ValueError("Missing usable parks CSV rows")
-    return rows
+        if record.get("end_exclusive") is True:
+            end-=timedelta(days=1)
+        if start!=end:
+            continue
+        # Time ranges with an inverted end inside one civil day must also be rejected.
+        if len(record["start"])!=10 and len(record["end"])!=10 and datetime.fromisoformat(record["end"])<datetime.fromisoformat(record["start"]):
+            continue
+        record_id=record.get("id")
+        if type(record_id) is int:
+            record_id=str(record_id)
+        mapped.append({"id":record_id,"title":record.get("title"),"event-location":record.get("venue"),
+                       "dtstart":start.isoformat(),"dtend":end.isoformat(),"@type":record.get("category"),
+                       "link":record.get("url"),"recurrence":record.get("recurrence"),"excluded-days":record.get("excluded_days"),
+                       "location":{"latitude":record.get("latitude"),"longitude":record.get("longitude")},
+                       "address":{"area":{"street-address":record.get("address"),"locality":record.get("locality") or profile["metadata"]["city"]}}})
+    return mapped
 
 
 def parse_export(raw, profile):
     """Decode a reviewed source to the shared municipal row fields."""
     if len(raw) > MAX_BYTES:
         raise ValueError("Municipal export exceeds 8 MB")
+    if profile["format"] in ("json", "xml", "rss", "ical"):
+        return decoded_event_rows(raw, {**profile,"date_only":True})
     text = raw.decode("utf-8-sig")
     if profile["format"] == "jsonld":
         payload = json.loads(text)
         rows = obj(payload).get("@graph")
-        if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_ROWS or not all(isinstance(r, dict) for r in rows):
+        if not isinstance(rows, list) or not 1 <= len(rows) <= profile.get("row_limit", MAX_ROWS) or not all(isinstance(r, dict) for r in rows):
             raise ValueError("Missing or oversized municipal @graph")
         return rows
-    if profile["format"] == "council-csv":
-        return council_rows(text, profile)
-    if profile["format"] == "parks-csv":
-        return parks_rows(text, profile)
+    if profile["format"] == "mapped-csv":
+        return mapped_csv_rows(text, profile)
     if profile["format"] != "csv":
         raise ValueError("Unsupported reviewed municipal export format")
     fields = profile["columns"]
@@ -187,7 +208,7 @@ def parse_export(raw, profile):
         raise ValueError("Municipal CSV header does not match the reviewed schema")
     rows = []
     for line in reader:
-        if None in line or any(v is None for v in line.values()) or len(rows) >= MAX_ROWS:
+        if None in line or any(v is None for v in line.values()) or len(rows) >= profile.get("row_limit", MAX_ROWS):
             raise ValueError("Ragged or oversized municipal CSV")
         value = lambda name: line[fields[name]] if name in fields else ""
         rows.append({
@@ -206,7 +227,7 @@ def municipal_row(raw, low, high, profile):
     if not isinstance(raw, dict):
         return None
     def event_day(value):
-        if profile.get("date_only") and isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        if (profile.get("date_only") or profile["format"] in ("json","xml","rss","ical")) and isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
             return civil_day(value + " 00:00:00")
         return civil_day(value)
 

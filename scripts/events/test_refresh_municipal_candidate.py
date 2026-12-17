@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from refresh_municipal_candidate import build_candidate, published_date
+from refresh_municipal_candidate import SOURCES, build_candidate, publication
 from test_municipal_events import madrid_export
 
 
@@ -17,10 +17,10 @@ def metadata(day):
 
 class RefreshCandidateTests(unittest.TestCase):
     def test_date_must_be_unambiguous(self):
-        self.assertEqual(published_date(metadata(17), "spanish-publication-table"), date(2026, 12, 17))
+        self.assertEqual(publication(metadata(17), SOURCES["madrid"]["publication"], "Europe/Madrid")[0], date(2026, 12, 17))
         for value in (b"<html>yesterday</html>", metadata(16) + metadata(17), metadata(39)):
             with self.assertRaises(ValueError):
-                published_date(value, "spanish-publication-table")
+                publication(value, SOURCES["madrid"]["publication"], "Europe/Madrid")
 
     def test_new_publisher_date_yields_review_not_publication(self):
         current = {"sourceUpdatedOn": "2026-12-16", "events": []}
@@ -47,6 +47,9 @@ class RefreshCandidateTests(unittest.TestCase):
             shutil.copyfile(script.with_name("stage-municipal-events.py"), scripts / "stage-municipal-events.py")
             snapshots = workspace / "server/events/data"
             snapshots.mkdir(parents=True)
+            shutil.copyfile(script.with_name("event_feed_parsers.py"), scripts / "event_feed_parsers.py")
+            shutil.copyfile(script.with_name("event_source_registry.py"), scripts / "event_source_registry.py")
+            shutil.copyfile(script.parents[2] / "server/events/source-registry.json", snapshots.parent / "source-registry.json")
             current = snapshots / "madrid-municipal-events.json"
             fixture = '{"sourceUpdatedOn":"2026-12-16","events":[]}'
             current.write_text(fixture)
