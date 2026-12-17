@@ -1,6 +1,6 @@
 import unittest
 
-from unified_coverage_report import reports
+from unified_coverage_report import event_evidence, reports
 
 
 class UnifiedReportTests(unittest.TestCase):
@@ -26,3 +26,24 @@ class UnifiedReportTests(unittest.TestCase):
         self.assertEqual(walk['planned_but_untested'], ['No probe'])
         self.assertIsNone(result['transportation']['modes']['transit']['historical_online_validated_response'])
         self.assertIsNone(result['events']['hosted_candidate_results'])
+
+    def test_events_success_nonempty_accuracy_and_known_missing_are_distinct(self):
+        valid = dict(id="oslo", country="NO", date="2026-12-20", http=200, events=12)
+        missing = dict(id="montevideo", country="UY", date="2026-12-20", http=200, events=0,
+                       outcome="known_missing")
+        unavailable = dict(id="quito", country="EC", date="2026-12-20", http=503, events=0)
+        claim = dict(id="oslo", country="NO", date="2026-12-20", listing_id="1",
+                     outcome="confirmed", authority_url="https://example.invalid/check")
+        obs = dict(scope="synthetic test", checked_at_utc="2026-12-17T07:00:00Z",
+                   rows=[valid, missing, unavailable])
+        report = event_evidence(obs)
+        self.assertEqual(report["observed_countries"], 3)
+        self.assertEqual(report["countries_with_at_least_one_nonempty_sample"], 1)
+        self.assertEqual(report["successful_http_queries"], {"numerator": 2, "denominator": 3})
+        self.assertEqual(report["nonempty_successful_queries"], {"numerator": 1, "denominator": 2})
+        self.assertIsNone(report["independent_listing_accuracy"])
+        self.assertEqual(report["known_missing_queries"], [missing])
+        self.assertEqual(event_evidence(dict(obs, listing_reviews=[claim]))["independent_listing_accuracy"],
+                         {"numerator": 1, "denominator": 1})
+        with self.assertRaises(ValueError):
+            event_evidence(dict(obs, listing_reviews=[claim, claim]))

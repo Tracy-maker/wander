@@ -8,31 +8,53 @@ from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from build_snapshot import build, digest
 
-MAX_SOURCE_BYTES = 18 * 1024**2
-MAX_TOTAL_BYTES = 32 * 1024**2
-MAX_ARCHIVE_BYTES = 96 * 1024**2
-HOST = 'download.geofabrik.de'
+MAX_SOURCE_BYTES = 128 * 1024**2
+MAX_TOTAL_BYTES = 160 * 1024**2
+MAX_ARCHIVE_BYTES = 384 * 1024**2
+PROVIDERS = {
+    'geofabrik': ('download.geofabrik.de', r'[a-z0-9-]+/[a-z0-9-]+-latest\.osm\.pbf'),
+    'bbbike': ('download.bbbike.org', r'osm/bbbike/([A-Za-z0-9_-]{1,64})/\1\.osm\.pbf'),
+    'fixed-osm-snapshot': ('huggingface.co', r'datasets/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/resolve/[0-9a-f]{40}/[A-Za-z0-9_-]+\.osm\.pbf'),
+}
+
+
+def source_details(source):
+    provider = PROVIDERS.get(source.get('provider', 'geofabrik'))
+    identity = source.get('id', '')
+    path = source.get('path', '')
+    if not provider or not re.fullmatch(r'[a-z0-9-]{1,32}', identity):
+        raise ValueError('Unreviewed source provider or invalid footprint ID')
+    host, supported = provider
+    if not re.fullmatch(supported, path) or not re.fullmatch(r'[0-9a-f]{64}', source.get('sha256', '')):
+        raise ValueError('Invalid source path or content digest')
+    return host, path, identity + '.osm.pbf'
 
 
 class SourceRedirect(HTTPRedirectHandler):
+    def __init__(self, host):
+        self.host = host
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         url = urlparse(newurl)
-        if url.scheme != 'https' or url.hostname != HOST:
+        # The fixed snapshot uses Hugging Face's signed public LFS/Xet CDN.
+        # No bearer credentials are requested or forwarded to that CDN.
+        fixed_cdn = self.host == 'huggingface.co' and url.hostname in {
+            'us.aws.cdn.hf.co', 'eu.aws.cdn.hf.co', 'cas-bridge.xethub.hf.co', 'cdn-lfs.huggingface.co',
+            'cdn-lfs-us-1.huggingface.co'
+        }
+        if url.scheme != 'https' or (url.hostname != self.host and not fixed_cdn):
             raise ValueError('Unexpected OSM download redirect')
-        # Pin to the provider only. No URL parameters or access credentials.
-        if url.username or url.password or url.port or url.query:
+        if url.username or url.password or url.port or (url.query and not fixed_cdn):
             raise ValueError('Unexpected redirect form')
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def download(source, output, cap):
-    path = source['path']
-    if not re.fullmatch(r'[a-z0-9-]+/[a-z0-9-]+-latest\.osm\.pbf', path):
-        raise ValueError('Invalid source path')
-    if not re.fullmatch(r'[0-9a-f]{64}', source['sha256']):
-        raise ValueError('Invalid source digest')
-    request = Request('https://' + HOST + '/' + path, headers={'User-Agent': 'WanderWhiz-bounded-road-build/1'})
-    with build_opener(SourceRedirect()).open(request, timeout=35) as response, output.open('xb') as target:
+    host, path, _ = source_details(source)
+    request = Request('https://' + host + '/' + path, headers={'User-Agent': 'WanderWhiz-bounded-road-build/1'})
+    with build_opener(SourceRedirect(host)).open(request, timeout=75) as response, output.open('xb') as target:
+        if response.status != 200:
+            raise ValueError('OSM provider returned an incomplete file')
         expected = response.headers.get('Content-Length')
         if expected and int(expected) > cap:
             raise ValueError('Road source exceeds deployment budget')
@@ -48,13 +70,16 @@ def download(source, output, cap):
 
 
 def prepare(config, output, local_sources=None):
+    sources = config['sources']
+    if not isinstance(sources, list) or not 1 <= len(sources) <= 32:
+        raise ValueError('Invalid number of staged regions')
+    if len({source_details(source)[2] for source in sources}) != len(sources):
+        raise ValueError('Duplicate road footprint IDs')
     with TemporaryDirectory(prefix='wander-road-input-') as directory:
         paths = []
         total = 0
-        for source in config['sources']:
-            if not re.fullmatch(r'[a-z0-9-]{1,32}', source['id']):
-                raise ValueError('Invalid road source name')
-            name = source['path'].split('/')[-1].removesuffix('-latest.osm.pbf') + '.osm.pbf'
+        for source in sources:
+            _, _, name = source_details(source)
             cap = min(MAX_SOURCE_BYTES, MAX_TOTAL_BYTES - total)
             path = Path(directory) / name
             if local_sources:

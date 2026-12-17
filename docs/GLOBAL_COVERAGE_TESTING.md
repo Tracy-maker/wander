@@ -53,3 +53,30 @@ source candidates to review include [Helsinki HSL](https://www.hsl.fi/en/hsl/ope
 [Mexico City](https://www.datos.cdmx.gob.mx/es_AR/dataset/gtfs) and
 [Santiago DTPM](https://www.dtpm.cl/index.php/gtfs-vigente). Source discovery does
 not prove legal or date-valid ingestion; validate each before enabling transit.
+
+### Multi-stop road and dated Events evidence
+
+The same 30/50/20 manifest now produces offline `multistop-plan.json` and
+`multistop-report.json` artifacts. The starter anchor register reuses existing
+public smoke-test coordinates. Add reviewed journeys to cover unrepresented
+samples; missing anchors are **untested**, not missing roads. For a selected
+trip/mode, exercise each ordered pair in the existing route gateway, then pass
+the collected evidence to `multistop.py --evidence`. The evidence object must
+carry the exported `plan_hash`, `environment` (preview/production/loopback/fixture),
+`build`, `checked_at` and `observations`. Each observation identifies the
+`case_key`, zero-based `leg` and either a classified request failure or
+`status: "response"` and the captured JSON `body`. The script has no request
+function. Complete geometry requires every ordered leg to pass the existing
+geometry/mode/local-time checks; all travel times are requested at 09:00,
+not timed as a full day. Complete geography in this report does not prove graph
+completeness, independent accuracy, browser rendering, or public transport.
+
+To compare actual Agenda query evidence independently of its configuration
+inventory, supply the dated `scripts/global-coverage/seed-evidence.json` via
+`unified_coverage_report.py --events-observed`. Nonempty queries divide by
+successful responses, and distinct countries are listed as sample counts, not
+a geographic coverage estimate. Optional `listing_reviews` entries give
+`id`, `country`, `date`, `listing_id`, `authority_url`, and `outcome`
+(`confirmed` or `mismatch`). Only reviewed returned listings count in this
+separate accuracy ratio. Known omissions and unreviewed results are not swept
+into the accuracy denominator.

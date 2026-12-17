@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
 from unittest.mock import patch
-from server import RouteWork, local_engine_config, request_input, road_geometry, route
+from server import RouteWork, local_engine_config, pilot_day_evidence, request_input, road_geometry, route
 
 REQUEST = {'origin': [37.743, -25.6573], 'destination': [37.7509, -25.6822],
            'mode': 'walk', 'date': '2026-12-17', 'time': '09:00'}
@@ -83,6 +83,24 @@ class SharedRoadGuardTests(unittest.TestCase):
         self.assertEqual(responses, [(503, {'status': 'unavailable', 'routes': []})])
         work.calculate = lambda _body: {'status': 'ok', 'routes': []}
         self.assertEqual(work(REQUEST)[0], 200)
+
+    def test_a_full_day_requires_every_ordered_network_leg(self):
+        points = [[35.68, 139.69], [35.69, 139.70], [35.70, 139.71], [35.71, 139.72]]
+        table = [{'id': 'shared-test-day', 'stops': [{'role': role, 'point': point}
+                  for role, point in zip(('stay', 'sight', 'food', 'sight'), points)]}]
+        calls = []
+
+        def good(body):
+            calls.append((body['mode'], body['origin'], body['destination']))
+            return {'status': 'ok', 'routes': [{'totalSeconds': 120, 'legs': [
+                {'distance': 500, 'geometrySource': 'street_network', 'legGeometry': {'points': 'encoded'}}
+            ]}]}
+
+        results = pilot_day_evidence(table, good)
+        self.assertEqual(calls, [(mode, a, b) for mode in ('walk', 'car') for a, b in zip(points, points[1:])])
+        self.assertTrue(all(r['legs'] == 3 and r['metres'] == 1500 and r['seconds'] == 360 for r in results))
+        with self.assertRaises(ValueError):
+            pilot_day_evidence(table, lambda body: {'status': 'not_covered'} if body['origin'] == points[1] else good(body))
 
     def test_native_no_path_is_not_a_service_outage(self):
         class Unreachable(Exception):

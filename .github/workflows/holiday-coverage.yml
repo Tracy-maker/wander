@@ -129,6 +129,7 @@ jobs:
           python scripts/holiday-coverage/unified_coverage_report.py \
             --holidays holiday-audit-output/runtime-rule-coverage.json \
             --events holiday-audit-output/events-source-coverage.json \
+            --events-observed scripts/global-coverage/seed-evidence.json \
             --events-snapshot server/events/data/france-tourism-events.json \
             --historical-routes docs/data-audits/2026-12-16-route-modes.json \
             --historical-local docs/data-audits/2026-12-17-shared-road-utilization.json \
@@ -223,6 +224,8 @@ jobs:
           if [ "$ENABLE_LIVE" = "true" ]; then live=(--live); fi
           date_utc=$(date -u +%F)
           python -B ../scripts/global-coverage/sample.py --date "$date_utc" --history selection-history.json --output manifest.json
+          python -B ../scripts/global-coverage/multistop.py --manifest manifest.json --anchors ../scripts/global-coverage/multistop-anchors.json --plan-only --output multistop-plan.json
+          python -B ../scripts/global-coverage/multistop.py --manifest manifest.json --anchors ../scripts/global-coverage/multistop-anchors.json --output multistop-report.json
           python -B ../scripts/global-coverage/probe.py --manifest manifest.json --output coverage.json "${live[@]}"
           python -B ../scripts/global-coverage/history.py --previous selection-history.json --report coverage.json --output history.json
           printf '' > empty-catalogue.jsonl

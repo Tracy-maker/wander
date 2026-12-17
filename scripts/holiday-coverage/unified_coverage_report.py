@@ -12,7 +12,41 @@ def ratio(numerator, denominator):
     return {'numerator': numerator, 'denominator': denominator}
 
 
-def reports(holidays, events, historical_routes=None, historical_local=None, observed=None, events_snapshot=None, as_of=None):
+def event_evidence(report):
+    """Distinct dated queries and externally reviewed listing accuracy are separate."""
+    if report is None:
+        return None
+    rows = report["rows"]
+    identities = [(row["id"], row["country"], row["date"]) for row in rows]
+    if len(identities) != len(set(identities)):
+        raise ValueError("Duplicate Events city-country-date observations")
+    responses = [row for row in rows if isinstance(row.get("http"), int) and 200 <= row["http"] < 300]
+    valid = [row for row in responses if type(row.get("events")) is int and row["events"] > 0]
+    reviewed = report.get("listing_reviews", [])
+    review_ids = set()
+    for row in reviewed:
+        key = (row["id"], row["country"], row["date"], row["listing_id"])
+        if (key in review_ids or key[:3] not in {(r["id"], r["country"], r["date"]) for r in valid}
+                or row["outcome"] not in ("confirmed", "mismatch") or not row["authority_url"].startswith("https://")):
+            raise ValueError("Invalid or duplicate independent Events listing review")
+        review_ids.add(key)
+    missing = [row for row in responses if row.get("outcome") == "known_missing"]
+    return {
+        "scope": report["scope"], "checked_at_utc": report["checked_at_utc"],
+        "observed_countries": len({row["country"] for row in rows}),
+        "countries_with_at_least_one_nonempty_sample": len({row["country"] for row in valid}),
+        "successful_http_queries": ratio(len(responses), len(rows)) if rows else None,
+        "nonempty_successful_queries": ratio(len(valid), len(responses)) if responses else None,
+        "independent_listing_accuracy": ratio(sum(row["outcome"] == "confirmed" for row in reviewed),
+                                              len(reviewed)) if reviewed else None,
+        "known_missing_queries": missing,
+        "definition": "A populated response does not independently verify event accuracy or city coverage; "
+                      "known omissions are separate from the accuracy of returned listings.",
+    }
+
+
+
+def reports(holidays, events, historical_routes=None, historical_local=None, observed=None, events_snapshot=None, as_of=None, events_observed=None):
     if holidays.get('schema') != 1 or any(row['eligible'] != 249 for row in holidays['stats']):
         raise ValueError('Expected curated 249-country/territory holiday sample')
     if events.get('mode') != 'offline-source-routing-inventory':
@@ -71,6 +105,7 @@ def reports(holidays, events, historical_routes=None, historical_local=None, obs
             'cities_with_no_source_plan': [row['city'] for row in inventory if row['tier'] == 'no-source-planned'],
             'link_only_gap_candidates': events['totals']['linkOnlyGapCandidates'],
             'staged_open_events_outside_fixed_cohort': staged,
+            'observed_sample': event_evidence(events_observed),
             'hosted_candidate_results': None,
             'independent_accuracy_or_calendar_completeness_rate': None,
             'definition': 'Additional planner source is neither a live call nor verified event inventory. Null means not measured, not zero.',
@@ -90,12 +125,13 @@ def main():
     for name in ('holidays','events','historical-routes','historical-local','observed','output'):
         parser.add_argument('--'+name, type=Path, required=name in ('holidays','events','output'))
     parser.add_argument('--events-snapshot', type=Path)
+    parser.add_argument('--events-observed', type=Path)
     parser.add_argument('--as-of', type=date.fromisoformat)
     args = parser.parse_args()
     def data(path):
         return json.loads(path.read_text(encoding='utf-8')) if path else None
     result = reports(data(args.holidays), data(args.events), data(args.historical_routes),
-                     data(args.historical_local), data(args.observed), data(args.events_snapshot), args.as_of)
+                     data(args.historical_local), data(args.observed), data(args.events_snapshot), args.as_of, data(args.events_observed))
     args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False)+'\n', encoding='utf-8')
 
 

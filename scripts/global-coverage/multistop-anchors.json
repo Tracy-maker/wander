@@ -1,0 +1,8 @@
+{
+  "tokyo": {"country":"JP","zone":"Asia/Tokyo","source":"Existing smoke coordinates: route-pairs.json and shared-road-rotation.json","labels":["Shibuya pair origin","Shinbashi pair destination","Tokyo fixed rotation origin","Tokyo fixed rotation destination"],"points":[[35.6580,139.7016],[35.6659,139.7598],[35.68124,139.76712],[35.68955,139.69171]]},
+  "perth": {"country":"AU","zone":"Australia/Perth","source":"Existing smoke coordinates: route-pairs.json and cities.tsv","labels":["Perth pair origin","Audit city reference","Elizabeth Quay pair destination"],"points":[[-31.9507,115.8603],[-31.952,115.861],[-31.9559,115.8574]]},
+  "singapore": {"country":"SG","zone":"Asia/Singapore","source":"Existing smoke coordinates: route-pairs.json and cities.tsv","labels":["Bayfront pair origin","Audit city reference","Clarke Quay pair destination"],"points":[[1.2831,103.8607],[1.290,103.852],[1.2886,103.8467]]},
+  "porto": {"country":"PT","zone":"Europe/Lisbon","source":"Existing smoke coordinates: route-pairs.json and cities.tsv","labels":["São Bento pair origin","Audit city reference","Casa da Música pair destination"],"points":[[41.1455,-8.6108],[41.157,-8.629],[41.1579,-8.6286]]},
+  "quebec": {"country":"CA","zone":"America/Toronto","source":"Existing smoke coordinates: route-pairs.json and cities.tsv","labels":["Gare du Palais pair origin","Audit city reference","Parliament pair destination"],"points":[[46.8192,-71.2142],[46.813,-71.208],[46.8072,-71.2075]]},
+  "suva": {"country":"FJ","zone":"Pacific/Fiji","source":"Existing smoke coordinates: shared-road-rotation.json and cities.tsv","labels":["Waterfront pair origin","Waterfront pair destination","Audit city reference"],"points":[[-18.14671,178.42488],[-18.14160,178.42525],[-18.125,178.450]]}
+}

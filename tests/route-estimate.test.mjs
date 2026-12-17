@@ -186,7 +186,7 @@ test('one scoped protected road host serves multiple footprints, never transit o
   ROUTE_ESTIMATE_SHARED_PILOT_URL:host,ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL:host,
   ROUTE_ESTIMATE_SHARED_PILOT_TOKEN:'preview-pilot-only',ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED:'true'};
  const snapshot=routeCoverage(env),ids=snapshot.regions.map(p=>p.id);
- assert.deepEqual(ids,['tokyo','shared-djibouti','shared-liechtenstein','shared-male']);
+ assert.deepEqual(ids,['tokyo','shared-djibouti','shared-liechtenstein','shared-male','shared-tokyo-wards']);
  assert.ok(!JSON.stringify(snapshot).includes(host));
  assert.ok(!JSON.stringify(snapshot).includes('preview-pilot-only'));
  const q={...sample,origin:[4.17811,73.50998],destination:[4.17125,73.51558]};

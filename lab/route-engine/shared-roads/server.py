@@ -287,6 +287,34 @@ def pilot_evidence(config, calculate):
                          'calculationMs': round(1000 * (time.perf_counter() - start), 1)})
     return rows
 
+
+def pilot_day_evidence(fixtures, calculate):
+    """Check all ordered road legs of a bounded day, not just endpoints."""
+    today = datetime.now(UTC).date().isoformat()
+    results = []
+    for fixture in fixtures:
+        stops = fixture['stops']
+        if (not 4 <= len(stops) <= 9 or not {'stay', 'sight', 'food'} <= {stop['role'] for stop in stops}):
+            raise ValueError('Pilot full-day checks require stays, food and sights')
+        for mode in ROUTE_MODE:
+            metres = seconds = 0
+            for start, end in zip(stops, stops[1:]):
+                answer = calculate({'origin': start['point'], 'destination': end['point'],
+                                    'date': today, 'time': '09:00', 'mode': mode})
+                if answer.get('status') != 'ok' or len(answer['routes']) != 1:
+                    raise ValueError('Pilot full-day check contains a missing road leg')
+                route = answer['routes'][0]
+                if route['totalSeconds'] <= 0 or not route['legs'] or any(
+                    leg['geometrySource'] != 'street_network' or not leg['legGeometry']['points']
+                    or leg['distance'] <= 0 for leg in route['legs']
+                ):
+                    raise ValueError('Pilot full-day check contains unverified road geometry')
+                metres += sum(leg['distance'] for leg in route['legs'])
+                seconds += route['totalSeconds']
+            results.append({'id': fixture['id'], 'mode': mode, 'legs': len(stops)-1,
+                            'metres': round(metres), 'seconds': seconds})
+    return results
+
 def serve():
     from valhalla import Actor
     from timezonefinder import TimezoneFinder
@@ -307,6 +335,7 @@ def serve():
     health = {'status': 'alive', 'profiles': ['walk', 'car']}
     if pilot:
         health.update(startupRoutes=pilot_evidence(pilot, calculate),
+                      startupDays=pilot_day_evidence(pilot.get('startupItineraries', []), calculate),
                       archiveBytes=Path(config['mjolnir']['tile_extract']).stat().st_size,
                       peakRssKiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                       startupMs=round(1000 * (time.perf_counter() - boot), 1))
