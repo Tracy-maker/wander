@@ -14,6 +14,7 @@ import type { CloudTrips } from '../../utils/tripSync.mjs';
 type SyncKind = 'upload' | 'download' | 'remove';
 type SyncMode = 'sign-in' | 'create' | 'reset';
 type SyncAction = {kind:'download';id:string;revision:number;localCopy:string|null}|{kind:'upload'|'remove';id:string;revision:number};
+const canUseCloud=(token:Awaited<ReturnType<User['getIdTokenResult']>>)=>token.signInProvider==='password'&&token.claims.email_verified===true;
 type TripSyncProps = {itineraries: SavedItinerary[]; signInRequest: string};
 const accountDoc = (uid: string) => doc(getFirestore(app!),'wanderTripSync',uid);
 
@@ -29,7 +30,8 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
   focusOnModeChange.current=false;
   (mode?emailField.current:openSignIn.current)?.focus();
  },[mode]);
- const [verified,setVerified]=useState(false);
+ const [verifiedUid,setVerifiedUid]=useState<string|null>(null);
+ const verified=Boolean(user&&verifiedUid===user.uid);
  const [online,setOnline]=useState(()=>navigator.onLine!==false);
  const [check,setCheck]=useState<{uid:string;time?:number;failed?:true}|null>(null);
  useEffect(()=>{
@@ -40,11 +42,22 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
  useEffect(()=>{if(signInRequest)setMode(current=>current||'sign-in');},[signInRequest]);
  useEffect(()=>{
   if(!auth)return;
-  return onIdTokenChanged(auth,value=>{
+  const firebaseAuth=auth;
+  let generation=0;
+  const unsubscribe=onIdTokenChanged(firebaseAuth,value=>{
+   const sequence=++generation;
    const current=value?.providerData?.some(p=>p.providerId==='password')?value:null;
-   setUser(current);setVerified(Boolean(current?.emailVerified));
+   setUser(current);
+   setVerifiedUid(previous=>current?.emailVerified&&current.uid===previous?previous:null);
    setCloud(old=>old?.uid===current?.uid?old:null);setCheck(old=>old?.uid===current?.uid?old:null);setAction(null);setReady(true);
-  },()=>{setReady(true);setNotice('Sign-in is unavailable. Your trips are still on this device.');});
+   if(!current?.emailVerified)return;
+   // reload() can publish newer profile fields while Firestore still sees the
+   // old token. Only expose cloud tools once the token has the rule's claim.
+   const same=()=>sequence===generation&&firebaseAuth.currentUser?.uid===current.uid;
+   current.getIdTokenResult().then(token=>{if(same())setVerifiedUid(canUseCloud(token)?current.uid:null);})
+    .catch(()=>{if(same())setVerifiedUid(null);});
+  },()=>{++generation;setVerifiedUid(null);setReady(true);setNotice('Sign-in is unavailable. Your trips are still on this device.');});
+  return ()=>{++generation;unsubscribe();};
  },[]);
  useEffect(()=>{
   if(!user||!verified)return;
@@ -86,9 +99,9 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    if(resend){await sendEmailVerification(account);setNotice('Verification email sent. Check your inbox.');}
    else{
     await reload(account);
-    await account.getIdToken(true);
-    setVerified(account.emailVerified);
-    if(!account.emailVerified)setNotice('Your email is not verified yet. Open the link in your inbox first.');
+    const token=await account.getIdTokenResult(true);
+    if(auth!.currentUser?.uid!==account.uid)return;
+    if(!account.emailVerified||!canUseCloud(token))setNotice('Your email is not verified yet. Open the link in your inbox first.');
    }
   }catch{setNotice('Could not check your email right now. Try again shortly.');}
   finally{setBusy(false);}

@@ -41,6 +41,8 @@ try{
  await build({build:{outDir:out,emptyOutDir:true},plugins:[{
   name:'local-firebase-test-only',enforce:'pre',
   transform(code,id){
+   if(id.replaceAll('\\','/').endsWith('/src/app/components/DeviceBackup.tsx'))
+    return code.replace("catch(()=>{if(active)setLoadFailed(true);})","catch(error=>{console.warn('FIREBASE-DIAG', ['aborted','unavailable','deadline-exceeded','permission-denied','unauthenticated','failed-precondition','cancelled'].includes(error?.code)?error.code:error?.name||'unknown');if(active)setLoadFailed(true);})");
    if(!id.replaceAll('\\','/').endsWith('/src/firebase.ts'))return null;
    return 'import {connectAuthEmulator as testAuth} from "firebase/auth";import {connectFirestoreEmulator as testDb,getFirestore as firebaseDb} from "firebase/firestore";\n'+code+
     '\nif(!app||!auth||config.projectId!=='+JSON.stringify(project)+')throw Error("Expected demo Firebase project");\n'+
@@ -67,6 +69,7 @@ try{
   await ctx.route('**/*',r=>[new URL(origin).host,authHost,firestoreHost].includes(new URL(r.request().url()).host)?r.continue():r.abort());
   await ctx.addInitScript(({key,trips})=>{if(localStorage.getItem(key)==null)localStorage.setItem(key,JSON.stringify(trips));},{key,trips});
   const page=await ctx.newPage();page.setDefaultTimeout(30000);
+  page.on('console',msg=>{if(msg.text().startsWith('FIREBASE-DIAG'))console.log(msg.text());});
   await page.goto(origin+'/trip#trip-sync');
   if(create) await page.getByRole('button',{name:'Create an account',exact:true}).click();
   await page.getByLabel('Email',{exact:true}).fill(email);
@@ -81,7 +84,25 @@ try{
    const code=(await delivery.json()).oobCodes?.find(record=>record.email===email&&record.requestType==='VERIFY_EMAIL')?.oobCode;
    assert.ok(typeof code==='string'&&code.length>0,'No verification action code in the local emulator.');
    await auth('update',{oobCode:code});
+   // Hold the first loopback secure-token exchange after the profile reload.
+   // The profile can say "verified" before the token used by Firestore does.
+   console.log('firebase-e2e-stage: verification-token-refresh');
+   let release,refreshStarted;
+   const refreshGate=new Promise(resolve=>{release=resolve;});
+   const refreshSeen=new Promise(resolve=>{refreshStarted=resolve;});
+   const isRefresh=url=>url.host===authHost&&url.pathname==='/securetoken.googleapis.com/v1/token';
+   const onRefresh=async route=>{refreshStarted();await refreshGate;await route.continue();};
+   await ctx.route(isRefresh,onRefresh,{times:1});
    await page.getByRole('button',{name:'I’ve verified my email',exact:true}).click();
+   try{
+    await Promise.race([refreshSeen,new Promise((_,reject)=>{
+     const timer=setTimeout(()=>reject(Error('Local token refresh was not requested.')),8000);
+     timer.unref();
+    })]);
+    await assert.rejects(page.getByRole('region',{name:'WanderWhiz cloud backup',exact:true})
+     .waitFor({state:'visible',timeout:450}),{name:'TimeoutError'},
+     'Cloud backup must stay hidden while the refreshed verified token is pending.');
+   }finally{release();}
    console.log('Verified browser enrollment, email ownership gate, and emulator-only verification action.');
   }
   await page.getByRole('heading',{name:'Move trips with a backup',exact:true}).waitFor();

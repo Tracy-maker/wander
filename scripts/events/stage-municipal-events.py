@@ -2,14 +2,15 @@
 import argparse
 import csv
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import io
 import json
 import math
 from pathlib import Path
 import re
 import tempfile
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
 
 MADRID_METADATA = {
     "country": "ES", "zone": "Europe/Madrid", "city": "Madrid",
@@ -37,6 +38,17 @@ CATALOGUES = {
         "categories": CATEGORIES,
     },
 }
+CATALOGUES["brisbane"] = {
+    "format": "council-csv", "date_only": True,
+    "metadata": {"city": "Brisbane", "country": "AU", "zone": "Australia/Brisbane",
+                 "publisher": "Brisbane City Council",
+                 "dataset": "https://data.brisbane.qld.gov.au/explore/dataset/brisbane-city-council-events/",
+                 "licence": "https://creativecommons.org/licenses/by/4.0/"},
+    "bounds": (-27.66, -27.24, 152.80, 153.24), "localities": {"brisbane"},
+    "url_host": "www.brisbane.qld.gov.au", "url_path": "/trumba", "categories": None,
+    "id_pattern": r"[0-9]{1,15}:[0-9TZ:.-]{24}", "days_valid": 3,
+}
+
 CANCELLED = re.compile(r"\b(?:cancelad[oa]s?|suspendid[oa]s?|aplazad[oa]s?|anulad[oa]s?)\b", re.I)
 
 
@@ -63,6 +75,45 @@ CSV_FIELDS = {
 CSV_REQUIRED = CSV_FIELDS - {"description", "address"}
 
 
+def council_rows(text, profile):
+    columns = {"subject", "web_link", "start_datetime", "end_datetime", "venue", "venueaddress",
+               "primaryeventtype", "geolocation", "status"}
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=";", strict=True)
+    header = reader.fieldnames or []
+    if len(set(header)) != len(header) or not columns <= set(header):
+        raise ValueError("Municipal CSV header does not match the reviewed schema")
+    rows, zone = [], ZoneInfo(profile["metadata"]["zone"])
+    for count, line in enumerate(reader, 1):
+        if None in line or any(v is None for v in line.values()) or count > MAX_ROWS:
+            raise ValueError("Ragged or oversized municipal CSV")
+        status = short(line.get("status")).casefold()
+        if status and status not in {"scheduled", "published", "confirmed", "available", "active"}:
+            continue
+        try:
+            start, end = (datetime.fromisoformat(line[key]) for key in ("start_datetime", "end_datetime"))
+            if not start.tzinfo or not end.tzinfo or end < start:
+                continue
+            local_start, local_end = start.astimezone(zone).date(), end.astimezone(zone).date()
+            if local_start != local_end:
+                continue  # No inferred sessions for multi-day programmes.
+            lat, lng = line["geolocation"].split(",")
+            link = urlsplit(line["web_link"])
+            trumba = parse_qs(link.query).get("trumbaEmbed", [None])
+            ids = parse_qs(trumba[0]).get("eventid", []) if len(trumba) == 1 and trumba[0] else []
+            if len(ids) != 1 or not re.fullmatch(r"[0-9]{1,15}", ids[0]):
+                continue
+        except (ValueError, OverflowError):
+            continue
+        identity = ids[0] + ":" + start.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        rows.append({"id": identity, "title": line["subject"], "event-location": line["venue"],
+                     "dtstart": str(local_start), "dtend": str(local_end), "@type": line["primaryeventtype"],
+                     "link": line["web_link"], "location": {"latitude": lat, "longitude": lng},
+                     "address": {"area": {"street-address": line["venueaddress"], "locality": "Brisbane"}}})
+    if not rows:
+        raise ValueError("Missing usable municipal CSV rows")
+    return rows
+
+
 def parse_export(raw, profile):
     """Decode a reviewed source to the shared municipal row fields."""
     if len(raw) > MAX_BYTES:
@@ -74,6 +125,8 @@ def parse_export(raw, profile):
         if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_ROWS or not all(isinstance(r, dict) for r in rows):
             raise ValueError("Missing or oversized municipal @graph")
         return rows
+    if profile["format"] == "council-csv":
+        return council_rows(text, profile)
     if profile["format"] != "csv":
         raise ValueError("Unsupported reviewed municipal export format")
     fields = profile["columns"]
@@ -115,7 +168,8 @@ def municipal_row(raw, low, high, profile):
         return None
     title, venue = short(raw.get("title")), short(raw.get("event-location"))
     address = obj(obj(raw.get("address")).get("area"))
-    category = profile["categories"].get(short(raw.get("@type")).rsplit("/", 1)[-1])
+    kind = short(raw.get("@type")).rsplit("/", 1)[-1]
+    category = profile["categories"].get(kind) if profile["categories"] is not None else kind or "Event"
     if (not title or not venue or not category or CANCELLED.search(title + " " + short(raw.get("description"), 2000))
             or short(address.get("locality")).casefold() not in profile["localities"]):
         return None
@@ -166,7 +220,7 @@ def stage(raw, checked, source_updated, profile):
     # Give sparse days a fair share, rather than truncating all future days.
     events = [buckets[day][n] for n in range(10) for day in dates if n < len(buckets[day])][:240]
     events.sort(key=lambda row: (row["date"], row["id"]))
-    return {**profile["metadata"], "sourceUpdatedOn": source_updated.isoformat(), "checkedOn": checked.isoformat(), "expiresOn": (checked + timedelta(days=13)).isoformat(),
+    return {**profile["metadata"], "sourceUpdatedOn": source_updated.isoformat(), "checkedOn": checked.isoformat(), "expiresOn": (checked + timedelta(days=profile.get("days_valid", 14) - 1)).isoformat(),
             "events": events}
 
 

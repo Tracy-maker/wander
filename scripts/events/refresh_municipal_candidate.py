@@ -1,6 +1,8 @@
 """Discover a reviewed event export and stage one candidate; never edit a live snapshot."""
 import argparse
-from datetime import date
+import csv
+import io
+from datetime import date, datetime
 from hashlib import sha256
 from html.parser import HTMLParser
 import importlib.util
@@ -10,6 +12,7 @@ import re
 import tempfile
 import unicodedata
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("municipal_stager", Path(__file__).with_name("stage-municipal-events.py"))
@@ -19,11 +22,21 @@ SPEC.loader.exec_module(STAGER)
 # A row is added only after manual publisher, reuse and permanent public/no-key
 # resource review. Neither event requests nor untrusted exports select the URLs.
 SOURCES = {
+    "brisbane": {
+        "metadata_url": "https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/brisbane-city-council-events",
+        "export_url": "https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/brisbane-city-council-events/exports/csv",
+        "snapshot": "brisbane-council-events.json",
+        "metadata_type": "brisbane-public-catalogue",
+        "zone": "Australia/Brisbane",
+        "metadata_content_type": "application/json",
+        "export_content_type": "text/csv",
+    },
     "madrid": {
         "metadata_url": "https://datos.madrid.es/dataset/300107-0-agenda-actividades-eventos",
         "export_url": "https://datos.madrid.es/dataset/300107-0-agenda-actividades-eventos/resource/300107-5-agenda-actividades-eventos-json/download/300107-5-agenda-actividades-eventos-json",
         "snapshot": "madrid-municipal-events.json",
         "metadata_type": "spanish-publication-table",
+        "zone": "Europe/Madrid",
     },
 }
 MONTH = dict(zip("enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(), range(1, 13)))
@@ -50,7 +63,24 @@ class PublicationTable(HTMLParser):
             self.cell = None
 
 
+def brisbane_catalogue(raw):
+    data = json.loads(raw)
+    source = data.get("metas", {}).get("default", {})
+    if (data.get("dataset_id") != "brisbane-city-council-events" or source.get("publisher") != "Brisbane City Council"
+            or source.get("license") != "CC BY 4.0" or source.get("license_url") != "https://creativecommons.org/licenses/by/4.0/"):
+        raise ValueError("Brisbane catalogue provenance or reuse terms changed")
+    size = source.get("records_count")
+    if type(size) is not int or not 1 <= size <= STAGER.MAX_ROWS:
+        raise ValueError("Invalid Brisbane catalogue row count")
+    timestamp = datetime.fromisoformat(source["data_processed"])
+    if timestamp.utcoffset() is None:
+        raise ValueError("Brisbane publication timestamp lacks timezone")
+    return timestamp.astimezone(ZoneInfo("Australia/Brisbane")).date(), size
+
+
 def published_date(html, metadata_type):
+    if metadata_type == "brisbane-public-catalogue":
+        return brisbane_catalogue(html)[0]
     if metadata_type != "spanish-publication-table":
         raise ValueError("No reviewed metadata parser for this publisher")
     table = PublicationTable()
@@ -102,6 +132,12 @@ def build_candidate(source_id, metadata, export, current, checked):
     # Do not refresh review expiry or request a second payload for the same publication.
     if updated == prior:
         return None, {"status": "unchanged-source-date", "sourceUpdatedOn": str(updated)}
+    if source_id == "brisbane":
+        _, expected = brisbane_catalogue(metadata)
+        with io.StringIO(export.decode("utf-8-sig"), newline="") as stream:
+            found = sum(1 for _ in csv.reader(stream, delimiter=";", strict=True)) - 1
+        if found != expected:
+            raise ValueError("Brisbane CSV row count does not match catalogue; no partial import")
     staged = STAGER.stage(export, checked, updated, STAGER.CATALOGUES[source_id])
     end = staged["events"][-1]["date"]
     old_ids = {(row["id"], row["date"]) for row in current["events"] if str(checked) <= row["date"] <= end}
@@ -127,20 +163,21 @@ def main():
     if args.list:
         print(json.dumps(SOURCES, indent=2))
         return
-    if not args.checked or not args.output_dir:
-        parser.error("--checked and --output-dir are required for candidates")
+    if not args.output_dir or (not args.fetch_public and not args.checked):
+        parser.error("--output-dir is required; saved inputs also require --checked")
     dest = args.output_dir.resolve()
     data_dir = ROOT / "server/events/data"
     if dest == data_dir or data_dir in dest.parents or dest.exists() or not dest.parent.is_dir():
         parser.error("--output-dir must be new, outside checked-in data, with an existing parent")
     source = SOURCES[args.catalogue]
+    checked = args.checked or datetime.now(ZoneInfo(source["zone"])).date()
     current = json.loads((data_dir / source["snapshot"]).read_text(encoding="utf-8"))
     if args.fetch_public:
         if args.metadata_html or args.export:
             parser.error("Choose public fetch or two saved inputs, not both")
-        metadata = fetch_url(source["metadata_url"], METADATA_BYTES, "text/html")
-        updated, prior = source_update(source, metadata, current, args.checked)
-        export = fetch_url(source["export_url"], STAGER.MAX_BYTES, "application/json") if updated != prior else None
+        metadata = fetch_url(source["metadata_url"], METADATA_BYTES, source.get("metadata_content_type", "text/html"))
+        updated, prior = source_update(source, metadata, current, checked)
+        export = fetch_url(source["export_url"], STAGER.MAX_BYTES, source.get("export_content_type", "application/json")) if updated != prior else None
     else:
         if not (args.metadata_html and args.export):
             parser.error("Supply two saved inputs for offline validation, or opt in to --fetch-public")
@@ -148,8 +185,8 @@ def main():
             metadata = bounded_read(file, METADATA_BYTES)
         with args.export.open("rb") as file:
             export = bounded_read(file, STAGER.MAX_BYTES)
-    staged, report = build_candidate(args.catalogue, metadata, export, current, args.checked)
-    report.update(checkedOn=str(args.checked), source=source["metadata_url"], export=source["export_url"],
+    staged, report = build_candidate(args.catalogue, metadata, export, current, checked)
+    report.update(checkedOn=str(checked), source=source["metadata_url"], export=source["export_url"],
                   downloadedExport=args.fetch_public and export is not None, published=False)
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".event-review-") as scratch:
         candidate = Path(scratch) / "candidate"
