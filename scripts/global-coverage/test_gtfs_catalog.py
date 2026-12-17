@@ -68,12 +68,14 @@ class Catalogue(unittest.TestCase):
         import json
         registry.write_text(json.dumps([self.entry]))
         cmd=[sys.executable,str(cli),"refresh",str(registry),str(self.index),"--feed","fixture","--archive",str(self.archive)]
-        if datetime.now(timezone.utc).date()==self.now.date():
-            self.assertEqual(json.loads(subprocess.check_output(cmd))["id"],"fixture")
-        else:refresh(self.entry,self.index,self.archive,lambda:self.now)
+        refreshed=json.loads(subprocess.check_output(cmd))
+        self.assertEqual(refreshed["id"],"fixture")
+        # The CLI stamps the real wall clock. Verify the match at the persisted
+        # timestamp so the fixed fixture is never mistaken for a future check.
+        checked_at=datetime.fromisoformat(refreshed["checkedAt"])
         prepared=self.path/"graph"
         script=Path(os.environ.get("WANDER_TEST_OTP_PREPARE",cli.resolve().parents[2]/"lab/route-engine/regions/prepare_feed.py"))
-        result=stage(self.index,prepared,self.origin,self.dest,date(2026,12,17),self.now,script)
+        result=stage(self.index,prepared,self.origin,self.dest,date(2026,12,17),checked_at,script)
         self.assertEqual(result["status"],"otp_input_staged_not_built")
         with ZipFile(prepared/"fixture-gtfs.zip") as z:
             self.assertIn(b"svc,20261217,1",z.read("calendar_dates.txt"))
