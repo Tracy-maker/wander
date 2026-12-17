@@ -1,0 +1,32 @@
+{
+  "dataset": "sit-quebec-evenements",
+  "resourceId": "633fea25-6c70-43f6-8db1-547103849080",
+  "metadata": "https://www.donneesquebec.ca/recherche/api/3/action/package_show?id=sit-quebec-evenements",
+  "catalogue": "https://www.donneesquebec.ca/recherche/dataset/sit-quebec-evenements",
+  "download": "https://www.donneesquebec.ca/recherche/dataset/82b06c86-253a-4e77-a050-c022462e90eb/resource/633fea25-6c70-43f6-8db1-547103849080/download/sit-quebec-evenements.csv",
+  "licenseId": "cc-by",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "country": "CA",
+  "subdivision": "CA-QC",
+  "bounds": [-80, 44.9, -56.8, 63],
+  "delimiter": ";",
+  "dateFormat": "%d/%m/%Y",
+  "equals": {
+    "Pays": "CANADA",
+    "ProvinceEtat": "Québec",
+    "AdresseType": "Lieu de l'événement",
+    "PeriodeOuvertureDatesEstimees": "Non"
+  },
+  "fields": {
+    "id": "IdentifiantUnique",
+    "title": "NomEtablissement",
+    "city": "Municipalite",
+    "venue": "PointDeService",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "start": "PeriodeOuvertureDateDebut",
+    "end": "PeriodeOuvertureDateFin",
+    "url": "SiteInternet",
+    "address": "NumeroVoie"
+  }
+}
