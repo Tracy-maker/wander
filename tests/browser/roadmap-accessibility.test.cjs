@@ -165,3 +165,31 @@ for(const [label,segment,destination] of [['Currency','Currency','currency'],['A
     assert.equal(await page.getByRole('main').count(),1);
   });
 }
+
+for(const width of [390,1280]){
+  test('Quick Start loads only when opened and restores keyboard focus at '+width+'px',async t=>{
+    const page=await openPage(t,{width,height:900});
+    let requested=0,release;
+    const pending=new Promise(resolve=>{release=resolve;});
+    t.after(release);
+    await page.route(/\/static\/js\/Help[.][a-z0-9]+[.]chunk[.]js$/,async route=>{
+      requested++;
+      await pending;
+      await route.continue();
+    });
+    await page.goto(base);
+    assert.equal(requested,0,'the homepage does not load the Quick Start script');
+    const link=page.locator('.ww-home-actions').getByRole('link',{name:'Quick Start',exact:true});
+    await link.focus();
+    await page.keyboard.press('Enter');
+    try{
+      await page.getByRole('status').filter({hasText:'Opening Quick Start…'}).waitFor();
+      assert.equal(await page.getByRole('main').count(),1);
+    }finally{release();}
+    const heading=page.getByRole('main').getByRole('heading',{level:1});
+    await heading.waitFor();
+    assert.equal(requested,1);
+    await page.waitForFunction(()=>document.activeElement===document.querySelector('main h1'));
+    await page.getByRole('button',{name:'Start the trail'}).waitFor();
+  });
+}
