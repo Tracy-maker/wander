@@ -20,7 +20,7 @@ not an end-to-end route through the existing WanderWhiz Preview.
 | Vaduz–Schaan area | 3,457 m / 2,441 s | 3,831 m / 279 s |
 | Malé area | 1,312 m / 934 s | 1,642 m / 157 s |
 
-One archive (159 tiles) is 16,373,760 B, from 14,284,121 B of hash-locked
+One archive (159 tiles) is 16,373,760 B (6,786,356 B with local gzip level 1), from 14,284,121 B of hash-locked
 Geofabrik/OSM sources. Hosted startup peak process RSS was 93,656 KiB
 (about 91 MiB). Engine startup after imports, including six real routing
 checks, was 733.3 ms; per-query native checks took 2.5–30.6 ms. These figures
@@ -76,8 +76,18 @@ extract both exceed this recipe's source budget long before a graph is built.
   the limiting factor there, as [account verification/payment requirements](https://www.koyeb.com/docs/faqs/pricing)
   and reduced compute budget make it a poor fit. Not used.
 
-Next gate: authorize only WanderWhiz Preview to reach the separate road
-Preview via Vercel Trusted Sources, bind the exact protected deployment to the
-unified branch, and prove real browser routes for both modes before claiming
-live app coverage. No change to production permission, alias, database or API
-keys is part of this rollout.
+The owner approved only Preview-to-Preview access. The first container was
+successfully built but used the legacy REST target `staging`. The fixed
+WanderWhiz Preview correctly received Vercel's
+`TRUSTED_SOURCES_ENVIRONMENT_MISMATCH` (403) from that deployment. Do not
+relax the trust rule or use a shared bypass secret. Use a true non-production
+Preview deployment (Vercel metadata `target:null`), bind its immutable
+origin only on the unified branch, and verify real browser requests in each
+mode. No change to production permission, alias, database or API keys is
+part of this rollout.
+
+The replacement container under the true Preview target reported six successful
+native startup routes again, with the same results. The replacement measured
+93,828 KiB peak RSS at startup, 734.1 ms native startup and 2.6–29.1 ms for
+its fixed native queries. The unified branch binding now points to this
+immutable candidate; browser acceptance remains the final release gate.
