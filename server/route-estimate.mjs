@@ -120,6 +120,16 @@ async function planRoute(selected,fallback,body,fetcher,getOidcToken){
  return alternative.status==='ok'&&alternative.routes.length?alternative:result;
 }
 
+// Diagnostics for the isolated pilot only. Never record URLs, headers,
+ // response bodies, coordinates, dates or bearer/OIDC values.
+function pilotFailure(region,reason,status,edge){
+ if(region.startsWith('shared-'))console.warn('Shared road pilot upstream rejected request', {
+  region,reason,...Number.isInteger(status)?{status}:{},
+  ...typeof edge==='string'&&/^[A-Z0-9_]{1,80}$/.test(edge)?{edge}:{},
+ });
+ return unavailable();
+}
+
 async function queryProvider(selected,body,timeout,fetcher,getOidcToken){
  const {id:region,target,token}=selected;
  try{
@@ -127,16 +137,17 @@ async function queryProvider(selected,body,timeout,fetcher,getOidcToken){
   const headers={'Content-Type':'application/json',Authorization:'Bearer '+token};
   if(selected.trustedPreview){
    const oidc=await getOidcToken?.();
-   if(typeof oidc!=='string'||!oidc)return unavailable();
+   if(typeof oidc!=='string'||!oidc)return pilotFailure(region,'no_issuer_token');
    headers['x-vercel-trusted-oidc-idp-token']=oidc;
   }
   const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(timeout),headers,body:JSON.stringify({origin,destination,date,time,mode})});
-  if(!res.ok||Number(res.headers.get('Content-Length'))>450000)return unavailable();
+  if(!res.ok)return pilotFailure(region,'upstream_status',res.status,res.headers.get('x-vercel-error'));
+  if(Number(res.headers.get('Content-Length'))>450000)return pilotFailure(region,'response_too_large');
   const text=await res.text();
   if(text.length>450000)return unavailable();
   const value=JSON.parse(text);
   if(value?.status==='ok'&&Array.isArray(value.routes)&&value.routes.length<=1)return {...value,region};
   if(['not_covered','no_verified_route'].includes(value?.status))return {status:value.status,routes:[]};
-  return unavailable();
- }catch{return unavailable();}
+  return pilotFailure(region,'unusable_payload');
+ }catch(error){return pilotFailure(region,['TimeoutError','AbortError'].includes(error?.name)?'timed_out': 'fetch_or_token_failure');}
 }
