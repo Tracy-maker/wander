@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "sources": [
+    {"id":"djibouti", "bounds":[11.36,11.83,42.98,43.31], "path":"africa/djibouti-latest.osm.pbf", "sha256":"669b243edd74062ac938ec0869671645b3c4b8d3677da87401e54be158352597"},
+    {"id":"liechtenstein", "bounds":[47.04,47.28,9.46,9.65], "path":"europe/liechtenstein-latest.osm.pbf", "sha256":"10096bba67a2e63c6cb2f612712bf3ac8ce33859d1ff2846f39754f82ade082b"},
+    {"id":"male", "bounds":[4.14,4.24,73.46,73.59], "path":"asia/maldives-latest.osm.pbf", "sha256":"9197d1734e9da227bfb51c39c4e5ee3fe2b9a023b4ada43e3ea8e9c249fb3368"}
+  ],
+  "startupProbes": [
+    {"id":"djibouti", "origin":[11.59562,43.14786], "destination":[11.58967,43.14149]},
+    {"id":"liechtenstein", "origin":[47.13924,9.52209], "destination":[47.16611,9.50827]},
+    {"id":"male", "origin":[4.17811,73.50998], "destination":[4.17125,73.51558]}
+  ]
+}

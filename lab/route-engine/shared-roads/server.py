@@ -4,6 +4,8 @@ import json
 import math
 import os
 import re
+import resource
+import time
 import tarfile
 from concurrent.futures import Future
 from datetime import UTC, datetime, timedelta
@@ -262,17 +264,53 @@ def local_engine_config(settings, cache_mib=128):
     return config
 
 
+
+def pilot_evidence(config, calculate):
+    """Route only fixed public smoke coordinates once, while the process starts."""
+    today = datetime.now(UTC).date().isoformat()
+    rows = []
+    for item in config['startupProbes']:
+        for mode in ROUTE_MODE:
+            start = time.perf_counter()
+            result = calculate({'origin': item['origin'], 'destination': item['destination'],
+                                'date': today, 'time': '09:00', 'mode': mode})
+            if result.get('status') != 'ok' or len(result['routes']) != 1:
+                raise ValueError('Pilot graph failed its bounded startup check')
+            journey = result['routes'][0]
+            metres = sum(leg['distance'] for leg in journey['legs'])
+            if not (metres > 0 and journey['totalSeconds'] > 0 and
+                    all(leg['geometrySource'] == 'street_network' and leg['legGeometry']['points']
+                        for leg in journey['legs'])):
+                raise ValueError('Pilot graph did not return authoritative road geometry')
+            rows.append({'region': item['id'], 'mode': mode, 'metres': round(metres),
+                         'seconds': journey['totalSeconds'],
+                         'calculationMs': round(1000 * (time.perf_counter() - start), 1)})
+    return rows
+
 def serve():
     from valhalla import Actor
     from timezonefinder import TimezoneFinder
 
+    boot = time.perf_counter()
     token = os.environ['WANDER_ROUTER_BEARER']
     if len(token) < 16:
         raise ValueError('Independent router credential required')
     config = local_engine_config(os.environ['WANDER_VALHALLA_CONFIG'],
                                  int(os.environ.get('WANDER_VALHALLA_CACHE_MIB', '128')))
     actor, tz = Actor(config), TimezoneFinder()
-    work = RouteWork(lambda body: route(body, actor, tz.timezone_at))
+
+    def calculate(body):
+        return route(body, actor, tz.timezone_at)
+
+    pilot_path = os.environ.get('WANDER_ROUTER_PILOT_CONFIG')
+    pilot = json.loads(Path(pilot_path).read_text()) if pilot_path else None
+    health = {'status': 'alive', 'profiles': ['walk', 'car']}
+    if pilot:
+        health.update(startupRoutes=pilot_evidence(pilot, calculate),
+                      archiveBytes=Path(config['mjolnir']['tile_extract']).stat().st_size,
+                      peakRssKiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+                      startupMs=round(1000 * (time.perf_counter() - boot), 1))
+    work = RouteWork(calculate)
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, payload):
@@ -289,7 +327,7 @@ def serve():
             self.connection.settimeout(5)
 
         def do_GET(self):
-            return self.reply(200, {'status': 'alive', 'profiles': ['walk', 'car']}) if self.path == '/health' else self.reply(404, result('not_covered'))
+            return self.reply(200, health) if self.path == '/health' else self.reply(404, result('not_covered'))
 
         def do_POST(self):
             if self.path != '/v1/check':
@@ -301,9 +339,13 @@ def serve():
                 if not 0 < size <= 1024:
                     raise ValueError('Invalid request size')
                 parsed = json.loads(self.rfile.read(size))
-                request_input(parsed)
+                _, start, end, _ = request_input(parsed)
             except (OSError, ValueError, UnicodeError):
                 return self.reply(400, result('unavailable'))
+            if pilot and not any(all(south <= lat <= north and west <= lon <= east
+                                     for lat, lon in (start, end))
+                                 for south, north, west, east in (x['bounds'] for x in pilot['sources'])):
+                return self.reply(200, result('not_covered'))
             return self.reply(*work(parsed))
 
     BoundedHTTPServer((os.environ.get('WANDER_ROUTER_BIND', '127.0.0.1'), int(os.environ.get('PORT', '3010'))), Handler).serve_forever()

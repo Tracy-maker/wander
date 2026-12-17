@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import pilot from '../lab/route-engine/shared-roads/pilot-sources.json' with {type:'json'};
 
 export function validRouteRequest(v){
  if(!v||typeof v!=='object'||!['walk','car','transit'].includes(v.mode))return false;
@@ -29,6 +30,17 @@ function providers(env){
   const raw=env.ROUTE_ESTIMATE_REGIONS??'[]';
   if(raw.length<=24000){const data=JSON.parse(raw);if(Array.isArray(data))rows=data.slice(0,80);}
  }catch{/* Invalid optional configuration does not allow arbitrary routing. */}
+ if(isUnifiedPreview(env)&&env.ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED==='true'){
+  // Same immutable host and protected application contract for each surveyed
+  // area. Do not broaden this to world coverage or replace legacy regions.
+  rows.push(...pilot.sources.map(({id,bounds})=>({
+   id:'shared-'+id,bounds,modes:['walk','car'],
+   urlEnv:'ROUTE_ESTIMATE_SHARED_PILOT_URL',
+   tokenEnv:'ROUTE_ESTIMATE_SHARED_PILOT_TOKEN',
+   previewTrustEnv:'ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL',
+   attributionUrl:'https://www.openstreetmap.org/copyright',
+  })));
+ }
  if(env.ROUTE_ESTIMATE_WORLD_ROAD_URL&&env.ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED==='true'){
   rows.push({id:'global-road',bounds:null,modes:['walk','car'],urlEnv:'ROUTE_ESTIMATE_WORLD_ROAD_URL',tokenEnv:'ROUTE_ESTIMATE_WORLD_ROAD_TOKEN'});
  }

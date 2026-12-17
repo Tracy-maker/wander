@@ -179,3 +179,34 @@ test('the shared road layer preserves the three historical regions in every exis
   assert.equal(calls,1);
  }
 });
+
+test('one scoped protected road host serves multiple footprints, never transit or another branch',async()=>{
+ const host='https://shared-road-pilot-team.vercel.app';
+ const env={...config,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'quality/unified-remediation',
+  ROUTE_ESTIMATE_SHARED_PILOT_URL:host,ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL:host,
+  ROUTE_ESTIMATE_SHARED_PILOT_TOKEN:'preview-pilot-only',ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED:'true'};
+ const snapshot=routeCoverage(env),ids=snapshot.regions.map(p=>p.id);
+ assert.deepEqual(ids,['tokyo','shared-djibouti','shared-liechtenstein','shared-male']);
+ assert.ok(!JSON.stringify(snapshot).includes(host));
+ assert.ok(!JSON.stringify(snapshot).includes('preview-pilot-only'));
+ const q={...sample,origin:[4.17811,73.50998],destination:[4.17125,73.51558]};
+ const calls=[];
+ const fetchPilot=async (url,init)=>{
+  calls.push(url.origin);
+  assert.equal(init.headers.Authorization,'Bearer preview-pilot-only');
+  assert.equal(init.headers['x-vercel-trusted-oidc-idp-token'],'synthetic-oidc');
+  return Response.json({status:'ok',coverage:'network',routes:[{totalSeconds:51}]});
+ };
+ assert.equal((await resolveRoute(q,'shared-pilot-a',env,fetchPilot,async()=>'synthetic-oidc')).region,'shared-male');
+ const b={...sample,origin:[47.13924,9.52209],destination:[47.16611,9.50827],mode:'car'};
+ assert.equal((await resolveRoute(b,'shared-pilot-b',env,fetchPilot,async()=>'synthetic-oidc')).region,'shared-liechtenstein');
+ assert.deepEqual(calls,[host,host]);
+ for (const blocked of [
+  {...env,VERCEL_ENV:'production'},
+  {...env,VERCEL_GIT_COMMIT_REF:'other-branch'},
+  {...env,ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL:'https://unrelated.vercel.app'},
+  {...env,ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED:'false'},
+ ]) assert.equal((await resolveRoute(q,'shared-pilot-blocked',blocked,()=>assert.fail('protected road backend must not be called'))).status,'not_covered');
+ assert.equal((await resolveRoute({...q,mode:'transit'},'shared-pilot-transit',env,()=>assert.fail('street network is not transit'))).status,'not_covered');
+ assert.equal((await resolveRoute({...q,destination:b.destination},'shared-pilot-cross',env,()=>assert.fail('cross-footprint road not covered'))).status,'not_covered');
+});
