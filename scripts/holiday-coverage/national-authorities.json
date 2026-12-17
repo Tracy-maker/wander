@@ -134,6 +134,12 @@
       "authority_url": "https://tonga-gov.pt/"
     },
     {
+      "country": "VU",
+      "host": "pmo.gov.vu",
+      "name": "Vanuatu Prime Minister's Office",
+      "authority_url": "https://pmo.gov.vu/"
+    },
+    {
       "country": "ZW",
       "host": "zimlii.org",
       "name": "Zimbabwe Government Gazette (ZimLII repository)",

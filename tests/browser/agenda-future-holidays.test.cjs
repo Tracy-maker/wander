@@ -5,6 +5,8 @@ const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 if(!['localhost','127.0.0.1'].includes(base.hostname))throw Error('Local server required');
 const origin=base.origin;
 const cases=[
+ {city:{name:'Port Vila, Vanuatu',country:'VU',zone:'Pacific/Efate',lat:-17.74,lng:168.32},day:'2026-12-25',name:'Christmas Day',host:'pmo.gov.vu'},
+ {city:{name:'Port Vila, Vanuatu',country:'VU',zone:'Pacific/Efate',lat:-17.74,lng:168.32},day:'2026-12-26',name:'Family Day',host:'pmo.gov.vu'},
  {city:{name:'Nadi, Fiji',country:'FJ',zone:'Pacific/Fiji',lat:-17.80,lng:177.42},day:'2027-10-11',name:'Fiji Day (observed)',host:'www.fiji.gov.fj'},
  {city:{name:'London, United Kingdom',country:'GB',zone:'Europe/London',lat:51.508,lng:-0.128},day:'2028-01-03',name:'New Year’s Day',host:'www.gov.uk'},
  {city:{name:'Graz, Austria',country:'AT',zone:'Europe/Vienna',lat:47.07,lng:15.44},day:'2030-04-22',name:'Easter Monday',host:'www.edm.gv.at'},

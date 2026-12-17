@@ -52,8 +52,8 @@ const profiles:Profile[]=[
  {country:'FJ',zones:['Pacific/Fiji'],scope:'Fiji',source:'https://www.fiji.gov.fj/public-holidays/',years:{
   '2026':[['10-10','Fiji Day'],['11-09','Diwali']], '2027':[['10-11','Fiji Day (observed)','observed'],['10-29','Diwali']]}},
  {country:'VU',zones:['Pacific/Efate'],scope:'Vanuatu',source:{
-  '2026':'https://pmo.gov.vu/en/public-information/1041-public-holidays-2024.html','2027':'https://pmo.gov.vu/en/public-information/public-holidays-2027.html'},years:{
-  '2026':[['07-30','Independence Day']], '2027':[['07-30','Independence Day']]}},
+  '2027':'https://pmo.gov.vu/en/public-information/public-holidays-2027.html'},years:{
+  '2027':[['07-30','Independence Day']]}},
  {country:'EG',zones:['Africa/Cairo'],scope:'Egypt',source:'https://www.presidency.eg/en/مصر/العطلات-الرسمية',years:{
   '2026':[['03-19','Eid al-Fitr holiday'],['03-20','Eid al-Fitr holiday'],['03-21','Eid al-Fitr holiday'],['03-22','Eid al-Fitr holiday'],['03-23','Eid al-Fitr holiday']]}},
  {country:'US',zones:['America/New_York','America/Los_Angeles'],scope:'U.S. federal calendar',source:'https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/',years:{

@@ -11,6 +11,8 @@ const checks=[
  ['IS','Akureyri','Atlantic/Reykjavik',65.68,-18.10,'2026-08-03','Commerce Day','public','cb.is'],
  ['SK','Košice','Europe/Bratislava',48.72,21.26,'2027-09-15','Our Lady of Sorrows Day','public','nbs.sk'],
  ['TO','Nukuʻalofa','Pacific/Tongatapu',-21.14,-175.20,'2026-06-08','Emancipation Day (observed)','observed','pmo.gov.to'],
+ ['VU','Port Vila','Pacific/Efate',-17.74,168.32,'2026-12-25','Christmas Day','public','pmo.gov.vu'],
+ ['VU','Port Vila','Pacific/Efate',-17.74,168.32,'2026-12-26','Family Day','public','pmo.gov.vu'],
  ['ZW','Bulawayo','Africa/Harare',-20.15,28.59,'2026-08-11','Defence Forces Day','public','zimlii.org'],
 ] as const;
 
@@ -39,4 +41,14 @@ test('provisional, disputed and national working days do not become public holid
   assert.deepEqual(publicHolidays({name:'',country,zone:''},day,day),[],country+' '+day);
  }
  assert.deepEqual(publicHolidays({name:'',country:'TO',zone:''},'2027-03-26','2027-03-26').map(h=>h.name),['Good Friday']);
+});
+
+test('Vanuatu uses the complete 2026 national table without duplicating prior dates or inventing substitute days',()=>{
+ const location={country:'VU',name:'Port Vila',zone:'Pacific/Efate'};
+ const annual=publicHolidays(location,'2026-01-01','2026-12-31');
+ assert.equal(annual.length,14);
+ assert.equal(annual.filter(row=>row.name==='Independence Day').length,1);
+ assert.equal(annual.some(row=>row.day==='2026-12-28'),false);
+ assert.ok(annual.every(row=>row.source.includes('Public%20Holidays%202026.pdf')));
+ assert.deepEqual(publicHolidays(location,'2027-07-30','2027-07-30').map(row=>row.name),['Independence Day']);
 });
