@@ -285,9 +285,22 @@ jobs:
               printf '{"status":"source-check-failed","published":false}\n' > "$output/review.json"
             fi
           done <<< "$reviewed"
+          # Province-wide CSV is weekly. Manual review can check it explicitly.
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$(date -u +%u)" == "1" ]]; then
+            out="holiday-audit-output/regional-quebec-tourism"
+            if ! python -B scripts/events/refresh_regional_candidate.py --profile quebec-tourism \
+              --from-date "$(TZ=America/Toronto date +%F)" \
+              --baseline scripts/events/review-profiles/quebec-tourism-baseline.json --output-dir "$out"; then
+              echo '::warning::Regional publisher check failed; no runtime content was changed.'
+              mkdir -p "$out"
+              printf '{"status":"source-check-failed","published":false}\n' > "$out/review.json"
+            fi
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: municipal-review-candidates
-          path: holiday-audit-output/municipal-*/*.json
+          path: |
+            holiday-audit-output/municipal-*/*.json
+            holiday-audit-output/regional-*/*.json
           if-no-files-found: error
           retention-days: 14

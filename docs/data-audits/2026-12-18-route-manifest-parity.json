@@ -1,0 +1,55 @@
+{
+  "scope": "configured at all anchors, not runtime or connected graph proof",
+  "preMergeGate": "hold",
+  "journeys": [
+    {
+      "id": "melbourne-museum-zoo",
+      "anchorCount": 2,
+      "main": [
+        "car",
+        "transit",
+        "walk"
+      ],
+      "preview": [],
+      "lost": [
+        "car",
+        "transit",
+        "walk"
+      ],
+      "missingMainBaseline": []
+    },
+    {
+      "id": "tokyo-shinjuku-suginami",
+      "anchorCount": 2,
+      "main": [
+        "car",
+        "transit",
+        "walk"
+      ],
+      "preview": [
+        "car",
+        "walk"
+      ],
+      "lost": [
+        "transit"
+      ],
+      "missingMainBaseline": []
+    },
+    {
+      "id": "perth-cbd-subiaco",
+      "anchorCount": 2,
+      "main": [
+        "car",
+        "transit",
+        "walk"
+      ],
+      "preview": [
+        "car",
+        "transit",
+        "walk"
+      ],
+      "lost": [],
+      "missingMainBaseline": []
+    }
+  ]
+}

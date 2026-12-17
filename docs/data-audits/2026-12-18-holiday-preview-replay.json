@@ -1,0 +1,354 @@
+[
+  {
+    "id": "bangkok",
+    "region": "Asia",
+    "pool": "regression",
+    "viewport": 390,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-16 · listings unavailable · Limited-scope holiday: Special government holiday"
+    ],
+    "official": [],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "kupang",
+    "region": "Asia",
+    "pool": "regression",
+    "viewport": 1280,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day"
+    ],
+    "official": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day"
+    ],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "oaxaca",
+    "region": "North America",
+    "pool": "regression",
+    "viewport": 390,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day"
+    ],
+    "official": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day"
+    ],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "perth",
+    "region": "Oceania",
+    "pool": "regression",
+    "viewport": 1280,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day",
+      "2026-12-26 · listings unavailable · Public holiday: Boxing Day",
+      "2026-12-28 · listings unavailable · Observed holiday: Boxing Day (observed)"
+    ],
+    "official": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day",
+      "2026-12-26 · listings unavailable · Public holiday: Boxing Day",
+      "2026-12-28 · listings unavailable · Observed holiday: Boxing Day (observed)"
+    ],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "tallinn",
+    "region": "Europe",
+    "pool": "regression",
+    "viewport": 390,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-24 · listings unavailable · Public holiday: Christmas Eve",
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day",
+      "2026-12-26 · listings unavailable · Public holiday: Boxing Day"
+    ],
+    "official": [
+      "2026-12-24 · listings unavailable · Public holiday: Christmas Eve",
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day",
+      "2026-12-26 · listings unavailable · Public holiday: Boxing Day"
+    ],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "tokyo",
+    "region": "Asia",
+    "pool": "regression",
+    "viewport": 1280,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [],
+    "official": [],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "quito",
+    "region": "South America",
+    "pool": "explore",
+    "viewport": 390,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Navidad"
+    ],
+    "official": [],
+    "estimates": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Navidad"
+    ],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "quebec",
+    "region": "North America",
+    "pool": "explore",
+    "viewport": 1280,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Christmas Day"
+    ],
+    "official": [],
+    "estimates": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Christmas Day"
+    ],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "brno",
+    "region": "Europe",
+    "pool": "explore",
+    "viewport": 390,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-24 · listings unavailable · Public holiday: Christmas Eve",
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day",
+      "2026-12-26 · listings unavailable · Public holiday: St Stephen’s Day"
+    ],
+    "official": [
+      "2026-12-24 · listings unavailable · Public holiday: Christmas Eve",
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day",
+      "2026-12-26 · listings unavailable · Public holiday: St Stephen’s Day"
+    ],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "miri",
+    "region": "Asia",
+    "pool": "explore",
+    "viewport": 1280,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Hari Krismas"
+    ],
+    "official": [],
+    "estimates": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Hari Krismas"
+    ],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "gaborone",
+    "region": "Africa",
+    "pool": "explore",
+    "viewport": 390,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Christmas Day",
+      "2026-12-26 · listings unavailable · Rule-based estimate: Boxing Day",
+      "2026-12-28 · listings unavailable · Rule-based estimate: Boxing Day Holiday"
+    ],
+    "official": [],
+    "estimates": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Christmas Day",
+      "2026-12-26 · listings unavailable · Rule-based estimate: Boxing Day",
+      "2026-12-28 · listings unavailable · Rule-based estimate: Boxing Day Holiday"
+    ],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "vila",
+    "region": "Oceania",
+    "pool": "explore",
+    "viewport": 1280,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [],
+    "official": [],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "kanazawa",
+    "region": "Asia",
+    "pool": "explore",
+    "viewport": 390,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [],
+    "official": [],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "wellington",
+    "region": "Oceania",
+    "pool": "explore",
+    "viewport": 1280,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day",
+      "2026-12-26 · listings unavailable · Public holiday: Boxing Day",
+      "2026-12-28 · listings unavailable · Observed holiday: Boxing Day (observed)"
+    ],
+    "official": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day",
+      "2026-12-26 · listings unavailable · Public holiday: Boxing Day",
+      "2026-12-28 · listings unavailable · Observed holiday: Boxing Day (observed)"
+    ],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "curitiba",
+    "region": "South America",
+    "pool": "explore",
+    "viewport": 390,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day"
+    ],
+    "official": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day"
+    ],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "nairobi",
+    "region": "Africa",
+    "pool": "explore",
+    "viewport": 1280,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-12 · listings unavailable · Public holiday: Jamhuri Day"
+    ],
+    "official": [
+      "2026-12-12 · listings unavailable · Public holiday: Jamhuri Day"
+    ],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "singapore",
+    "region": "Asia",
+    "pool": "edge",
+    "viewport": 390,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day"
+    ],
+    "official": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day"
+    ],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "tijuana",
+    "region": "North America",
+    "pool": "edge",
+    "viewport": 1280,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day"
+    ],
+    "official": [
+      "2026-12-25 · listings unavailable · Public holiday: Christmas Day"
+    ],
+    "estimates": [],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "longyearbyen",
+    "region": "Europe",
+    "pool": "edge",
+    "viewport": 390,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Første juledag",
+      "2026-12-26 · listings unavailable · Rule-based estimate: Andre juledag"
+    ],
+    "official": [],
+    "estimates": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Første juledag",
+      "2026-12-26 · listings unavailable · Rule-based estimate: Andre juledag"
+    ],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "london-ca",
+    "region": "North America",
+    "pool": "edge",
+    "viewport": 1280,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Christmas Day"
+    ],
+    "official": [],
+    "estimates": [
+      "2026-12-25 · listings unavailable · Rule-based estimate: Christmas Day"
+    ],
+    "noRuleNotice": 0
+  },
+  {
+    "id": "kyiv-unsupported",
+    "region": "Europe",
+    "pool": "control",
+    "viewport": 390,
+    "month": "2026-12",
+    "returned": true,
+    "allMarked": [],
+    "official": [],
+    "estimates": [],
+    "noRuleNotice": 1
+  },
+  {
+    "id": "graz-2035",
+    "region": "Europe",
+    "pool": "control",
+    "viewport": 1280,
+    "month": "2035-04",
+    "returned": true,
+    "allMarked": [],
+    "official": [],
+    "estimates": [],
+    "noRuleNotice": 1
+  }
+]

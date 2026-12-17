@@ -9,16 +9,14 @@ import json
 from pathlib import Path
 import re
 
-from event_feed_parsers import MAX_ROWS, _canonical, _text
+from event_feed_parsers import MAX_BYTES, MAX_ROWS, _canonical, _text
 from event_source_registry import https_url
 
 ROW_FIELDS = {"id", "title", "city", "venue", "latitude", "longitude", "start",
               "end", "url", "address"}
 
 
-def stage(data, metadata, profile, first_day, last_day):
-    if not 0 <= (last_day - first_day).days <= 90:
-        raise ValueError("A nonnegative review window of at most 91 dates is required")
+def identify_resource(metadata, profile):
     result = metadata["result"]
     if (metadata.get("success") is not True or result["name"] != profile["dataset"]
             or result["license_id"] != profile["licenseId"]):
@@ -29,13 +27,24 @@ def stage(data, metadata, profile, first_day, last_day):
     resource = matches[0]
     version = resource.get("last_modified")
     if (resource.get("url") != profile["download"] or resource.get("format") != "CSV"
-            or resource.get("size") != len(data) or not isinstance(version, str)
+            or type(resource.get("size")) is not int or not 0 < resource["size"] <= MAX_BYTES
+            or not isinstance(version, str)
             or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(?:Z|[+-][0-9:]+)?", version)
             or not isinstance(resource.get("hash"), str) or not resource["hash"]):
         raise ValueError("Publisher CSV resource metadata, version or size changed")
     datetime.fromisoformat(version)  # Validate, but preserve the publisher's raw offset semantics.
     for key in ("metadata", "download", "catalogue", "license"):
         https_url(profile[key])
+    return resource
+
+
+def stage(data, metadata, profile, first_day, last_day):
+    if not 0 <= (last_day - first_day).days <= 90:
+        raise ValueError("A nonnegative review window of at most 91 dates is required")
+    resource = identify_resource(metadata, profile)
+    if len(data) != resource["size"]:
+        raise ValueError("CSV bytes do not match publisher resource size")
+    version = resource["last_modified"]
     fields, filters = profile["fields"], profile["equals"]
     if fields.keys() != ROW_FIELDS:
         raise ValueError("Explicit regional event field mappings are required")
@@ -102,7 +111,6 @@ def main():
     for name in ("from-date", "to-date"):
         parser.add_argument(f"--{name}", required=True, type=date.fromisoformat)
     args = parser.parse_args()
-    from event_feed_parsers import MAX_BYTES
     with args.input.open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
     report = stage(data, json.loads(args.metadata.read_text()), json.loads(args.profile.read_text()),

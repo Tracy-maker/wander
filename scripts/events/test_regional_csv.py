@@ -67,3 +67,38 @@ class RegionalReviewTests(unittest.TestCase):
             altered["result"]["resources"][1][key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
                 STAGE(data, altered, PROFILE, date(2027, 1, 1), date(2027, 1, 1))
+
+
+class RegionalRefreshTests(unittest.TestCase):
+    def test_unchanged_pins_never_download(self):
+        from refresh_regional_candidate import review
+        _, meta = source([{}])
+        resource = meta["result"]["resources"][1]
+        baseline = {"resourceId": resource["id"], "publisherVersion": resource["last_modified"],
+                    "publisherHash": resource["hash"]}
+        urls = []
+        def fetch(url, limit, mime):
+            urls.append(url)
+            return json.dumps(meta).encode()
+        report, result = review(PROFILE, baseline, date(2027, 1, 1), fetch)
+        self.assertEqual(urls, [PROFILE["metadata"]])
+        self.assertEqual(report["status"], "unchanged")
+        self.assertFalse(report["downloadedExport"])
+        self.assertIsNone(result)
+
+    def test_change_downloads_only_pinned_export_for_review(self):
+        from refresh_regional_candidate import review
+        data, meta = source([{}])
+        resource = meta["result"]["resources"][1]
+        baseline = {"resourceId": resource["id"], "publisherVersion": resource["last_modified"],
+                    "publisherHash": "earlier-hash"}
+        calls = []
+        def fetch(url, limit, mime):
+            calls.append((url, limit, mime))
+            return json.dumps(meta).encode() if mime == "application/json" else data
+        report, result = review(PROFILE, baseline, date(2027, 1, 1), fetch)
+        self.assertEqual([r[0] for r in calls], [PROFILE["metadata"], PROFILE["download"]])
+        self.assertEqual(calls[-1][1], len(data))
+        self.assertEqual(report["candidateCount"], 1)
+        self.assertFalse(report["published"])
+        self.assertEqual(result["entries"][0]["start"], "2027-01-01")
