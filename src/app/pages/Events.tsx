@@ -217,7 +217,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
      {showLocalLinks&&<AgendaDiscoveryLinks city={city} links={links}/>}
      {localCredits.length>0&&<div className="ww-agenda-source-notes" aria-label="Local listing credits">
       <strong>Listing sources</strong>
-      {localCredits.map(credit=><p key={credit.name} className="ww-small ww-agenda-local-attribution"><a href={credit.source} target="_blank" rel="noreferrer">{credit.name}</a>{credit.license&&<> <span aria-hidden="true">·</span> <a href={credit.license} target="_blank" rel="noreferrer">CC BY 4.0</a></>}</p>)}
+      {localCredits.map(credit=><p key={credit.name} className="ww-small ww-agenda-local-attribution"><a href={credit.source} target="_blank" rel="noreferrer">{credit.name}</a>{credit.license&&<> <span aria-hidden="true">·</span> <a href={credit.license} target="_blank" rel="noreferrer">{credit.licenseLabel||'CC BY 4.0'}</a></>}</p>)}
      </div>}
     </div>}
     </ScrollablePanel>

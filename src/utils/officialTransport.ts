@@ -21,6 +21,16 @@ const directory: Entry[] = [
  {country:'JP',authority:'Japan National Tourism Organization',href:'https://www.japan.travel/en/plan/getting-around/'},
  {country:'SG',cities:['Singapore','新加坡'],area:[1.14,1.51,103.56,104.07],authority:'Land Transport Authority',href:'https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/plan_your_journey.html'},
  {country:'SG',authority:'Land Transport Authority',href:'https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/plan_your_journey.html'},
+ {country:'AU',cities:['Adelaide'],area:[-35.35,-34.55,138.35,138.90],authority:'SA Government',href:'https://www.sa.gov.au/topics/driving-and-transport/adelaide-metro-buses-trains-and-trams'},
+ {country:'AU',cities:['Canberra'],subdivision:'AU-ACT',area:[-35.55,-35.10,148.95,149.30],authority:'Transport Canberra',href:'https://www.transport.act.gov.au/getting-around'},
+ {country:'AU',cities:['Hobart','Launceston','Burnie'],area:[-43.15,-40.95,145.75,147.65],authority:'Metro Tasmania',href:'https://www.metrotas.com.au/travel-tips/howto/'},
+ {country:'AU',cities:['Darwin','Palmerston'],area:[-12.78,-12.24,130.70,131.28],authority:'Northern Territory Government',href:'https://nt.gov.au/driving/public-transport-cycling/public-buses/online-journey-planner'},
+ {country:'AU',cities:['Alice Springs','Mparntwe'],area:[-23.90,-23.60,133.75,134.03],authority:'Northern Territory Government',href:'https://nt.gov.au/driving/public-transport-cycling/public-buses/online-journey-planner'},
+ {country:'NZ',cities:['Christchurch','Ōtautahi'],area:[-43.75,-43.25,172.30,172.99],authority:'Metro Christchurch',href:'https://go.metroinfo.co.nz/mtbp/en-gb/journey-planner'},
+ {country:'NZ',cities:['Wellington','Te Whanganui-a-Tara'],area:[-41.45,-41.05,174.65,175.04],authority:'Metlink',href:'https://www.metlink.org.nz/'},
+ {country:'AT',cities:['Vienna','Wien'],area:[48.05,48.36,16.15,16.62],authority:'Wiener Linien',href:'https://www.wienerlinien.at/web/wl-en/journey-planner'},
+ {country:'MX',cities:['Mexico City','Ciudad de México','CDMX'],area:[19.20,19.65,-99.37,-98.95],authority:'Mexico City Government',href:'https://mexicocity.cdmx.gob.mx/e/getting-around/the-metro-system-map/'},
+ {country:'NO',authority:'Entur',href:'https://entur.no/'},
 ];
 const key=(value:string)=>value.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
 const within=(point:Point,area:NonNullable<Entry['area']>)=>point[0]>=area[0]&&point[0]<=area[1]&&point[1]>=area[2]&&point[1]<=area[3];

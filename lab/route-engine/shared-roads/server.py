@@ -16,7 +16,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 LIMIT_METRES = {'walk': 50_000, 'car': 2_000_000}
 SNAP_METRES = 180
 ROUTE_MODE = {'walk': ('pedestrian', 'WALK'), 'car': ('auto', 'CAR')}
-NO_ROUTE_CODES = {154, 170, 171, 172}
+# 442 is Valhalla’s native search exhaustion, not a service outage.
+NO_ROUTE_CODES = {154, 170, 171, 172, 442}
 MAX_SHAPE = 170_000
 
 

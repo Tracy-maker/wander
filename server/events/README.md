@@ -102,3 +102,11 @@ No price, photos or descriptions are propagated. This first export contains
 calendar. It reuses the France snapshot's runtime adapter, expires after
 30 days, and adds no live API request. Keep the existing live providers and
 report their connection status separately.
+
+### Municipal open-data snapshots
+
+Madrid's [city export](https://datos.madrid.es/dataset/300107-0-agenda-actividades-eventos) is reused under the [municipal reuse terms](https://datos.madrid.es/pages/condiciones-generales-ayuntamiento-de-madrid). Data owner: Ayuntamiento de Madrid. The saved JSON records when it was checked separately from the author's event dates; the raw JSON-LD export has no last-modified date field, so the source update date comes from its catalogue entry. The adapter uses a small subset of factual records, not descriptions, photographs, contact information, prices or branding. It skips recurring/multi-day and unclear/cancelled entries instead of inferring sessions.
+
+To refresh, obtain the public municipal JSON (no key) and run `python scripts/events/stage-municipal-events.py LOCAL_JSON server/events/data/madrid-municipal-events.json --checked YYYY-MM-DD --source-updated YYYY-MM-DD`. Review the diff and reject unexpectedly stale, empty, or partial upstream data before committing. The snapshot expires after 14 civil days; an expired snapshot does not create or renew automatic provider coverage. The offline runtime registry shares spatial, destination, timezone, and date matching with the existing data Gateway. Visitor calendars and open-data attributions stay separate from returned events.
+
+Málaga's public 2026 CSV was inspected separately and had no current records on 2026-12-17; it was not registered. The linked Andalusia calendar is a visitor fallback, not an Events source.

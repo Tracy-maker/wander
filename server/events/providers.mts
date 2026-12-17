@@ -1,4 +1,5 @@
 import {taiwanCultureBatch,taiwanCultureName} from './taiwan-culture.mts';
+import {municipalEventBatch,municipalEventSourceName} from './municipal-snapshots.mts';
 import {franceTourismBatch,franceTourismName} from './france-tourism.mts';
 import {localAgendaBatch,reviewedLocalAgendaName} from './reviewed-local-agendas.mts';
 import {providerJson} from '../provider-reliability.mjs';
@@ -344,6 +345,9 @@ const registry:Record<ProviderId,SourceDefinition>={
  'kupang-snapshot':{name:kupangSnapshotName,plan:range=>isKupangSnapshotRange(range)?()=>kupangSnapshot(range):null},
  'taiwan-culture':{name:taiwanCultureName,plan:range=>{
   const batch=taiwanCultureBatch(range);return batch.events.length?async()=>batch:null;
+ }},
+ 'municipal-open':{name:municipalEventSourceName,plan:range=>{
+  const batch=municipalEventBatch(range);return batch.events.length?async()=>batch:null;
  }},
  'france-tourism':{name:franceTourismName,plan:range=>{
   const batch=franceTourismBatch(range);return batch.events.length?async()=>batch:null;

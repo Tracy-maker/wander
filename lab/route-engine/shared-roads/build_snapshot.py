@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -13,7 +14,7 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def build(out, inputs, threads):
+def build(out, inputs, threads, tile_extract=False):
     from valhalla import __version__ as version
     executable = Path(sys.executable).parent
     import valhalla
@@ -44,8 +45,22 @@ def build(out, inputs, threads):
                     'attributionUrl':'https://www.openstreetmap.org/copyright',
                     'sources':[{'file':p.name,'sha256':digest(p)} for p in inputs],
                     'tileCount':len(files),'tileBytes':sum(p.stat().st_size for p in files)}
-        (base/'snapshot.json').write_text(json.dumps(manifest,indent=2)+'\n')
-        config['mjolnir']['tile_dir'] = 'tiles'
+        if tile_extract:
+            # Make one memory-mappable deployment artifact. Only publish after
+            # the native archive builder and our bounded header check succeed.
+            from server import verify_tile_extract
+
+            archive = base/'tiles.tar'
+            subprocess.run([executable/'valhalla_build_extract', '-c', conf, '-e', archive],
+                           cwd=base, check=True)
+            verify_tile_extract(archive)
+            manifest['artifact'] = {'format': 'valhalla-tar', 'file': archive.name,
+                                    'bytes': archive.stat().st_size, 'sha256': digest(archive)}
+            shutil.rmtree(tiles)
+            config['mjolnir'].update(tile_dir='', tile_extract=archive.name)
+        else:
+            config['mjolnir']['tile_dir'] = 'tiles'
+        (base/'snapshot.json').write_text(json.dumps(manifest, indent=2)+'\n')
         conf.write_text(json.dumps(config,indent=2)+'\n')
         base.rename(out)
     return manifest
@@ -56,5 +71,6 @@ if __name__ == '__main__':
     cli.add_argument('out', type=Path)
     cli.add_argument('inputs', nargs='+', type=Path)
     cli.add_argument('--threads',default=2,choices=range(1,9),type=int)
+    cli.add_argument('--tile-extract', action='store_true', help='Publish one checked immutable tar instead of loose tiles')
     args = cli.parse_args()
-    print(json.dumps(build(args.out.resolve(), [p.resolve() for p in args.inputs],args.threads)))
+    print(json.dumps(build(args.out.resolve(), [p.resolve() for p in args.inputs],args.threads,args.tile_extract)))

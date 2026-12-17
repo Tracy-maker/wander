@@ -94,7 +94,8 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  CL:[{names:['santiago'],link:{label:'Santiago Turismo events',url:'https://www.santiagoturismo.cl/es/agenda/'}}],
 
  ES:[
-  {names:['madrid'],link:{label:'Madrid Tourism events',url:'https://www.esmadrid.com/agenda'}},
+  {names:['malaga','málaga','sevilla','seville','granada','cordoba','córdoba','cadiz','cádiz','huelva','jaen','jaén','almeria','almería'],link:{label:'Andalusia official events',summary:'Regional tourism calendar; check the venue for the exact city',url:'https://www.andalucia.org/eventos/'}},
+  {names:['madrid'],link:{label:'Madrid Tourism events',url:'https://www.madridcitytourism.com/agenda-de-eventos'}},
   {names:['polán','polan'],link:{label:'Polán municipal agenda',summary:'Official local notices; event dates are not imported automatically',url:'https://aytopolan.es/ayuntamiento/agenda-municipal'}},
   {names:['toledo'],link:{label:'Toledo city agenda',summary:'Official events in Toledo city',url:'https://www.toledo.es/agenda/'}},
  ],
@@ -103,6 +104,7 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  PG:[{names:['port moresby'],link:{label:'Port Moresby city events',url:'https://www.ncdc.gov.pg/events/'}}],
 };
 const regionalDirectories:Record<string,AgendaLink>={
+ ES:{label:'Spain’s official events calendar',summary:'National tourist calendar; filter by destination and dates',url:'https://www.spain.info/en/calendar/'},
  JP:{label:'Japan National Tourism Organization festivals and events',summary:'Official Japan-wide visitor guide',url:'https://www.japan.travel/en/see-and-do/festivals-and-events/'},
  EE:{label:'Visit Estonia events',summary:'National visitor event directory; selected open-data events may appear in Agenda',url:'https://visitestonia.com/en/events'},
  BT:{label:'Bhutan Tourism festival calendar',summary:'Official festival dates and updates throughout Bhutan',url:'https://bhutan.travel/travel-trade'},
@@ -129,8 +131,9 @@ export const brisbaneCouncilCredit={
 };
 
 
-type EventCredit={name:string;source:string;license?:string;useListingLink?:boolean};
+type EventCredit={name:string;source:string;license?:string;licenseLabel?:string;useListingLink?:boolean};
 export const agendaEventCredits:readonly EventCredit[]=[
+ {name:'Madrid City Council (open-data snapshot)',source:'https://datos.madrid.es/dataset/300107-0-agenda-actividades-eventos',license:'https://datos.madrid.es/pages/condiciones-generales-ayuntamiento-de-madrid',licenseLabel:'City reuse terms'},
  {name:'Visit Estonia (open-data snapshot)',source:'https://andmed.eesti.ee/datasets/turismitoodete-ja-teenuste-andmed-puhkaeestis.ee-ja-visitestonia.com-eesti-riiklikus-turismiinfosusteemis',license:'https://creativecommons.org/licenses/by/4.0/' },
  brisbaneCouncilCredit,
  {name:'Jakarta official calendar (curated snapshot)',source:'https://www.jakarta.go.id/natal/kegiatan/'},

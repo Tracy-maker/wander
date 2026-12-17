@@ -64,3 +64,14 @@ This is not a process-memory budget and does not imply Australia's or the
 world's graph fits any free host. Transit still uses separate dated GTFS/OTP
 data. Tests of a new host must confirm provisioned storage, computation,
 network egress, rollback, no overage, and the regional Preview access policy.
+
+### Build one portable artifact
+
+`python build_snapshot.py /data/next --tile-extract /data/*.osm.pbf` produces
+`tiles.tar`, its pinned runtime configuration and a SHA-256 manifest. The
+archive is uncompressed for native memory mapping. The publish directory is
+created only after the build and archive checks pass; keep the previous
+approved snapshot on the host and swap by version. Disconnected jurisdictions
+can share one graph, while gaps, borders and ferries still require real probes.
+A six-country trial uses a single 58,327,040-byte archive; see the
+[route rotation evidence](../../../docs/data-audits/2026-12-17-six-continent-road-rotation.md).

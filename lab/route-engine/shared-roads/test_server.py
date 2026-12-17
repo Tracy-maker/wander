@@ -84,6 +84,17 @@ class SharedRoadGuardTests(unittest.TestCase):
         work.calculate = lambda _body: {'status': 'ok', 'routes': []}
         self.assertEqual(work(REQUEST)[0], 200)
 
+    def test_native_no_path_is_not_a_service_outage(self):
+        class Unreachable(Exception):
+            code = 442
+
+        class Actor:
+            def route(self, _request):
+                raise Unreachable()
+
+        response = route(REQUEST, Actor(), lambda **kw: 'Atlantic/Azores')
+        self.assertEqual(response, {'status': 'no_verified_route', 'routes': []})
+
     def test_polyline6_is_reencoded_as_polyline5(self):
         # Two known native points: (0,0), (0.0001,0.0002).
         self.assertEqual(road_geometry('??gEoK'), ([0, 0], [.0001, .0002], '??Sg@'))

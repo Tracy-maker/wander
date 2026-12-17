@@ -15,6 +15,15 @@ test('a traveller page matches exact geography with city, region and national pr
   [{name:'Buenos Aires, Argentina',country:'AR'},'turismo.buenosaires.gob.ar'],
   [{name:'New York, United States',country:'US'},'www.mta.info'],
   [{name:'Helsingfors',country:'FI'},'www.hel.fi'],
+  [{name:'Adelaide',country:'AU',point:[-34.93,138.60]},'www.sa.gov.au'],
+  [{name:'Gungahlin',country:'AU',subdivision:'AU-ACT'},'www.transport.act.gov.au'],
+  [{name:'Launceston',country:'AU',point:[-41.44,147.14]},'www.metrotas.com.au'],
+  [{name:'Mparntwe',country:'AU',point:[-23.7,133.88]},'nt.gov.au'],
+  [{name:'Ōtautahi',country:'NZ',point:[-43.53,172.63]},'go.metroinfo.co.nz'],
+  [{name:'Te Whanganui-a-Tara',country:'NZ'},'www.metlink.org.nz'],
+  [{name:'Wien',country:'AT',point:[48.20,16.37]},'www.wienerlinien.at'],
+  [{name:'Ciudad de México',country:'MX'},'mexicocity.cdmx.gob.mx'],
+  [{name:'Longyearbyen',country:'NO'},'entur.no'],
  ];
  for(const [input,host] of cases){
   const page=officialTransport(input);
@@ -31,6 +40,7 @@ test('a similar name, shared time zone or unknown geography cannot invent a loca
  assert.equal(officialTransport({name:'Perth',point:[56.39,-3.43]}),null);
  assert.equal(officialTransport({name:'London, Canada',country:'CA'}),null);
  assert.equal(officialTransport({name:'New London',country:'US'}),null);
+ assert.equal(officialTransport({name:'Vienna',country:'US',point:[38.9,-77.26]}),null);
  assert.equal(officialTransport({name:'Ushuaia',country:'AR'}),null);
  assert.equal(officialTransport({name:'Osaka',point:[43.06,141.35],country:'JP'})?.authority,'Japan National Tourism Organization');
 });
