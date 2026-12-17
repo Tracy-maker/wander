@@ -251,3 +251,33 @@ test('road shards change independently by coordinate, not transit or environment
  assert.equal((await call(q,legacy,{ROUTE_ESTIMATE_SHARED_PACK_TARGETS:invalid},'invalid')).region,'shared-fiji');
  assert.equal((await resolveRoute(q,'shard-prod',{...env,VERCEL_ENV:'production',ROUTE_ESTIMATE_SHARED_PACK_TARGETS:targets(next)},()=>assert.fail('preview only'))).status,'not_covered');
 });
+
+test('five data-only footprints require one explicitly bound Preview pack',async()=>{
+ const old='https://existing-compatibility.vercel.app',next='https://regional-candidate.vercel.app';
+ const base={...config,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'quality/unified-remediation',
+  ROUTE_ESTIMATE_SHARED_PILOT_URL:old,ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL:old,
+  ROUTE_ESTIMATE_SHARED_PILOT_TOKEN:'scoped-shared',ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED:'true'};
+ const enabled={...base,ROUTE_ESTIMATE_SHARED_PACK_TARGETS:JSON.stringify({schema:1,targets:[
+  {pack:'regional-261216',url:next,trustedUrl:next,zeroOverage:true},
+ ]})};
+ const controls=[
+  ['mauritius',[-20.1603226,57.497644],[-20.1642184,57.5035001]],
+  ['panama',[8.954255,-79.5367957],[8.9520441,-79.534914]],
+  ['uruguay',[-34.9058186,-56.1995694],[-34.9074751,-56.204295]],
+  ['new-caledonia',[-22.2761359,166.445282],[-22.2704675,166.4422155]],
+  ['isle-of-man',[54.1478356,-4.4826907],[54.1558125,-4.4774855]],
+ ];
+ for(const [id,origin,destination] of controls){
+  const body={...sample,origin,destination};
+  assert.ok(!routeCoverage(base).regions.some(r=>r.id==='shared-'+id));
+  assert.equal((await resolveRoute(body,id+'-unbound',base,()=>assert.fail('unbound pack not in legacy image'))).status,'not_covered');
+  for(const mode of ['walk','car']){
+   assert.equal((await resolveRoute({...body,mode},id+mode,enabled,async (url,init)=>{
+    assert.equal(url.origin,next);
+    assert.equal(init.headers['x-vercel-trusted-oidc-idp-token'],'synthetic');
+    return Response.json({status:'ok',routes:[{legs:[]}]});
+   },async()=>'synthetic')).region,'shared-'+id);
+  }
+  assert.equal((await resolveRoute({...body,mode:'transit'},id+'transit',enabled,()=>assert.fail('road-only pack'))).status,'not_covered');
+ }
+});

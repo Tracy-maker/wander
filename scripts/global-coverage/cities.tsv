@@ -63,3 +63,7 @@ nelson-nz|Nelson|NZ|Oceania|-41.271|173.284|Pacific/Auckland|NZD|en|advanced|sma
 dili|Díli|TL|Asia|-8.556|125.565|Asia/Dili|USD|tet|emerging|capital|none|cross-border-timezone|edge
 cairo|القاهرة|EG|Africa|30.044|31.236|Africa/Cairo|EGP|ar|emerging|capital|metro|local-script|edge
 honiara|Honiara|SB|Oceania|-9.431|159.955|Pacific/Guadalcanal|SBD|en|emerging|capital|none|remote-island|edge
+port-louis|Port Louis|MU|Africa|-20.1603226|57.497644|Indian/Mauritius|MUR|fr|emerging|capital|none||explore
+douglas-im|Douglas|IM|Europe|54.1478356|-4.4826907|Europe/Isle_of_Man|GBP|en|advanced|capital|none||explore
+panama-city|Ciudad de Panamá|PA|North America|8.954255|-79.5367957|America/Panama|PAB|es|emerging|capital|none||explore
+noumea|Nouméa|NC|Oceania|-22.2761359|166.445282|Pacific/Noumea|XPF|fr|advanced|capital|none||explore

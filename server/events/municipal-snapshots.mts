@@ -1,3 +1,4 @@
+import parksSnapshot from './data/nyc-parks-events.json' with {type:'json'};
 import snapshot from './data/madrid-municipal-events.json' with {type:'json'};
 import {offlineRegionalEvents} from './offline-regional-events.mts';
 import type {EventBatch,EventRange} from './providers.mts';
@@ -7,6 +8,8 @@ const municipalSources=[{
  id:'madrid-municipal',
  name:'Madrid City Council (open-data snapshot)',
  snapshot,
+},{
+ id:"nyc-parks",name:"NYC Parks (open-data snapshot)",snapshot:parksSnapshot,
 }];
 const adapters=municipalSources.map(({id,name,snapshot})=>offlineRegionalEvents(snapshot,{
  id,name,publisherLink:false,

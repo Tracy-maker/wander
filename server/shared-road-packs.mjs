@@ -16,7 +16,7 @@ for(const pack of catalog.packs){
   if(!source||source.id.length>25)throw Error('Unknown road footprint');
   const [s,n,w,e]=source.bounds;
   if(!source.bounds.every(Number.isFinite)||s< -90||n>90||w< -180||e>180||s>=n||w>=e)throw Error('Invalid road footprint bounds');
-  const row={id:'shared-'+id,bounds:source.bounds,packId:pack.id};
+  const row={id:'shared-'+id,bounds:source.bounds,packId:pack.id,compatibility:pack.compatibility===true};
   footprints.push(row);
   // Coarse grid only prunes candidates. Exact checks are always required for both stops.
   for(let y=Math.floor((s+90)/CELL);y<=Math.floor((n+90)/CELL);y++)

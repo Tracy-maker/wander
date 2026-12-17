@@ -12,7 +12,7 @@ MAX_SOURCE_BYTES = 128 * 1024**2
 MAX_TOTAL_BYTES = 160 * 1024**2
 MAX_ARCHIVE_BYTES = 384 * 1024**2
 PROVIDERS = {
-    'geofabrik': ('download.geofabrik.de', r'[a-z0-9-]+/[a-z0-9-]+-(?:latest|[0-9]{6})\.osm\.pbf'),
+    'geofabrik': ('download.geofabrik.de', r'[a-z0-9-]+/(?:([a-z0-9-]+)/\1|[a-z0-9-]+)-(?:latest|[0-9]{6})\.osm\.pbf'),
     'bbbike': ('download.bbbike.org', r'osm/bbbike/([A-Za-z0-9_-]{1,64})/\1\.osm\.pbf'),
     'fixed-osm-snapshot': ('huggingface.co', r'datasets/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/resolve/[0-9a-f]{40}/[A-Za-z0-9_-]+\.osm\.pbf'),
 }

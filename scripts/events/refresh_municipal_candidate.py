@@ -2,7 +2,7 @@
 import argparse
 import csv
 import io
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
 import importlib.util
@@ -22,6 +22,14 @@ SPEC.loader.exec_module(STAGER)
 # A row is added only after manual publisher, reuse and permanent public/no-key
 # resource review. Neither event requests nor untrusted exports select the URLs.
 SOURCES = {
+    "nyc-parks": {
+        "metadata_url": "https://data.cityofnewyork.us/api/views/w3wp-dpdi.json",
+        "export_url": "https://data.cityofnewyork.us/resource/w3wp-dpdi.csv?$limit=8001",
+        "snapshot": "nyc-parks-events.json",
+        "metadata_type": "nyc-parks-public-catalogue",
+        "metadata_content_type": "application/json",
+        "export_content_type": "text/csv",
+    },
     "brisbane": {
         "metadata_url": "https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/brisbane-city-council-events",
         "export_url": "https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/brisbane-city-council-events/exports/csv",
@@ -79,6 +87,13 @@ def brisbane_catalogue(raw):
 
 
 def published_date(html, metadata_type):
+    if metadata_type == "nyc-parks-public-catalogue":
+        catalogue = json.loads(html)
+        timestamp = catalogue.get("rowsUpdatedAt")
+        if (catalogue.get("id") != "w3wp-dpdi" or catalogue.get("attribution") != "Department of Parks and Recreation (DPR)"
+                or catalogue.get("publicationStage") != "published" or type(timestamp) is not int):
+            raise ValueError("NYC Parks source provenance changed")
+        return datetime.fromtimestamp(timestamp, timezone.utc).astimezone(ZoneInfo("America/New_York")).date()
     if metadata_type == "brisbane-public-catalogue":
         return brisbane_catalogue(html)[0]
     if metadata_type != "spanish-publication-table":

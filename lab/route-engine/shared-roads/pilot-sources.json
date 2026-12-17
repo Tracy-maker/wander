@@ -101,6 +101,86 @@
       "sourceBytes": 21486519,
       "dataDate": "2026-12-16",
       "license": "ODbL-1.0"
+    },
+    {
+      "id": "mauritius",
+      "country": "MU",
+      "extent": "Mauritius main island",
+      "bounds": [
+        -20.57,
+        -19.96,
+        57.26,
+        57.83
+      ],
+      "path": "africa/mauritius/mauritius-261216.osm.pbf",
+      "sha256": "36c9448e8de4395aa883cac8ee6264dfb0d805bd2d6438ac26ab01c17f9f263c",
+      "sourceBytes": 9458795,
+      "license": "ODbL-1.0",
+      "dataDate": "2026-12-16"
+    },
+    {
+      "id": "isle-of-man",
+      "country": "IM",
+      "extent": "Isle of Man",
+      "bounds": [
+        54.02,
+        54.43,
+        -4.84,
+        -4.29
+      ],
+      "path": "europe/isle-of-man/isle-of-man-261216.osm.pbf",
+      "sha256": "9e2db0a1e94967179bff7b5a668e2455a95da6c21a8c9d1c760dca4f43a2fbdd",
+      "sourceBytes": 6169465,
+      "license": "ODbL-1.0",
+      "dataDate": "2026-12-16"
+    },
+    {
+      "id": "panama",
+      "country": "PA",
+      "extent": "Panama connected mainland network",
+      "bounds": [
+        7.12,
+        9.67,
+        -83.08,
+        -77.15
+      ],
+      "path": "central-america/panama/panama-261216.osm.pbf",
+      "sha256": "0f34f491ffb349b64a31329d3ea9f796153dbefc0bb6628ef437cd36ac69167b",
+      "sourceBytes": 37072927,
+      "license": "ODbL-1.0",
+      "dataDate": "2026-12-16"
+    },
+    {
+      "id": "uruguay",
+      "country": "UY",
+      "extent": "Uruguay national mainland extract",
+      "bounds": [
+        -35.1,
+        -30.07,
+        -58.5,
+        -53.02
+      ],
+      "path": "south-america/uruguay/uruguay-261216.osm.pbf",
+      "sha256": "f7213b41334f664df3c2567c121f798ba010c006aec647a9594d0a13b235dc54",
+      "sourceBytes": 56955758,
+      "license": "ODbL-1.0",
+      "dataDate": "2026-12-16"
+    },
+    {
+      "id": "new-caledonia",
+      "country": "NC",
+      "extent": "New Caledonia Grande Terre",
+      "bounds": [
+        -22.45,
+        -19.94,
+        163.52,
+        167.13
+      ],
+      "path": "australia-oceania/new-caledonia/new-caledonia-261216.osm.pbf",
+      "sha256": "957a62165efedbdc23f4dc994e09071aa79d0d18ab0ef9909168dc3a7ccaec1e",
+      "sourceBytes": 14281936,
+      "license": "ODbL-1.0",
+      "dataDate": "2026-12-16"
     }
   ],
   "startupProbes": [
@@ -179,6 +259,61 @@
       "destination": [
         5.8334186,
         -55.1574203
+      ]
+    },
+    {
+      "id": "mauritius",
+      "origin": [
+        -20.1603226,
+        57.497644
+      ],
+      "destination": [
+        -20.1642184,
+        57.5035001
+      ]
+    },
+    {
+      "id": "isle-of-man",
+      "origin": [
+        54.1478356,
+        -4.4826907
+      ],
+      "destination": [
+        54.1558125,
+        -4.4774855
+      ]
+    },
+    {
+      "id": "panama",
+      "origin": [
+        8.954255,
+        -79.5367957
+      ],
+      "destination": [
+        8.9520441,
+        -79.534914
+      ]
+    },
+    {
+      "id": "uruguay",
+      "origin": [
+        -34.9058186,
+        -56.1995694
+      ],
+      "destination": [
+        -34.9074751,
+        -56.204295
+      ]
+    },
+    {
+      "id": "new-caledonia",
+      "origin": [
+        -22.2761359,
+        166.445282
+      ],
+      "destination": [
+        -22.2704675,
+        166.4422155
       ]
     }
   ],
@@ -360,6 +495,256 @@
             -55.1578478
           ],
           "label": "Spanhoek Hotel"
+        }
+      ]
+    },
+    {
+      "id": "mauritius-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            -20.1603226,
+            57.497644
+          ],
+          "label": "Labourdonnais Waterfront Hotel",
+          "osmNode": 821712205
+        },
+        {
+          "role": "sight",
+          "point": [
+            -20.1642184,
+            57.5035001
+          ],
+          "label": "Photo Museum",
+          "osmNode": 4875691877
+        },
+        {
+          "role": "food",
+          "point": [
+            -20.1633763,
+            57.4975542
+          ],
+          "label": "Zaika Restaurant",
+          "osmNode": 14079772303
+        },
+        {
+          "role": "sight",
+          "point": [
+            -20.1584951,
+            57.5030019
+          ],
+          "label": "Aapravasi Ghat",
+          "osmNode": 8253156817
+        },
+        {
+          "role": "stay",
+          "point": [
+            -20.1603226,
+            57.497644
+          ],
+          "label": "Labourdonnais Waterfront Hotel",
+          "osmNode": 821712205
+        }
+      ]
+    },
+    {
+      "id": "isle-of-man-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            54.1478356,
+            -4.4826907
+          ],
+          "label": "Sail Lofts",
+          "osmNode": 727475963
+        },
+        {
+          "role": "sight",
+          "point": [
+            54.1558125,
+            -4.4774855
+          ],
+          "label": "Douglas War Memorial",
+          "osmNode": 735126874
+        },
+        {
+          "role": "food",
+          "point": [
+            54.1500852,
+            -4.4781707
+          ],
+          "label": "The Alpine",
+          "osmNode": 473176891
+        },
+        {
+          "role": "sight",
+          "point": [
+            54.1470036,
+            -4.4773993
+          ],
+          "label": "Bruce Anchor",
+          "osmNode": 10926856196
+        },
+        {
+          "role": "stay",
+          "point": [
+            54.1478356,
+            -4.4826907
+          ],
+          "label": "Sail Lofts",
+          "osmNode": 727475963
+        }
+      ]
+    },
+    {
+      "id": "panama-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            8.954255,
+            -79.5367957
+          ],
+          "label": "Hotel Casa Panamá",
+          "osmNode": 6584525082
+        },
+        {
+          "role": "sight",
+          "point": [
+            8.9520441,
+            -79.534914
+          ],
+          "label": "Museo de Historia de Panamá",
+          "osmNode": 2694743294
+        },
+        {
+          "role": "food",
+          "point": [
+            8.9523545,
+            -79.5360064
+          ],
+          "label": "Barrio Pizza",
+          "osmNode": 4833549722
+        },
+        {
+          "role": "sight",
+          "point": [
+            8.9532893,
+            -79.5335322
+          ],
+          "label": "Monumento a Simón Bolívar",
+          "osmNode": 10911525905
+        },
+        {
+          "role": "stay",
+          "point": [
+            8.954255,
+            -79.5367957
+          ],
+          "label": "Hotel Casa Panamá",
+          "osmNode": 6584525082
+        }
+      ]
+    },
+    {
+      "id": "uruguay-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            -34.9058186,
+            -56.1995694
+          ],
+          "label": "Radisson Montevideo Victoria Plaza Hotel",
+          "osmNode": 1167139189
+        },
+        {
+          "role": "sight",
+          "point": [
+            -34.9074751,
+            -56.204295
+          ],
+          "label": "Museo Gurvich",
+          "osmNode": 956122992
+        },
+        {
+          "role": "food",
+          "point": [
+            -34.9056593,
+            -56.1999378
+          ],
+          "label": "Arariyo",
+          "osmNode": 4526878589
+        },
+        {
+          "role": "sight",
+          "point": [
+            -34.9058511,
+            -56.2029127
+          ],
+          "label": "Museo Andes 1972",
+          "osmNode": 4175992389
+        },
+        {
+          "role": "stay",
+          "point": [
+            -34.9058186,
+            -56.1995694
+          ],
+          "label": "Radisson Montevideo Victoria Plaza Hotel",
+          "osmNode": 1167139189
+        }
+      ]
+    },
+    {
+      "id": "new-caledonia-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            -22.2761359,
+            166.445282
+          ],
+          "label": "Hotel Gondwana",
+          "osmNode": 1327094164
+        },
+        {
+          "role": "sight",
+          "point": [
+            -22.2704675,
+            166.4422155
+          ],
+          "label": "Musée de la Ville",
+          "osmNode": 813210197
+        },
+        {
+          "role": "food",
+          "point": [
+            -22.2727187,
+            166.4428487
+          ],
+          "label": "Malongo Café village",
+          "osmNode": 1326016549
+        },
+        {
+          "role": "sight",
+          "point": [
+            -22.2769756,
+            166.4487619
+          ],
+          "label": "Centre d'Art",
+          "osmNode": 775927938
+        },
+        {
+          "role": "stay",
+          "point": [
+            -22.2761359,
+            166.445282
+          ],
+          "label": "Hotel Gondwana",
+          "osmNode": 1327094164
         }
       ]
     }

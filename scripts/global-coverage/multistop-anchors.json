@@ -1,8 +1,296 @@
 {
-  "tokyo": {"country":"JP","zone":"Asia/Tokyo","source":"Existing smoke coordinates: route-pairs.json and shared-road-rotation.json","labels":["Shibuya pair origin","Shinbashi pair destination","Tokyo fixed rotation origin","Tokyo fixed rotation destination"],"points":[[35.6580,139.7016],[35.6659,139.7598],[35.68124,139.76712],[35.68955,139.69171]]},
-  "perth": {"country":"AU","zone":"Australia/Perth","source":"Existing smoke coordinates: route-pairs.json and cities.tsv","labels":["Perth pair origin","Audit city reference","Elizabeth Quay pair destination"],"points":[[-31.9507,115.8603],[-31.952,115.861],[-31.9559,115.8574]]},
-  "singapore": {"country":"SG","zone":"Asia/Singapore","source":"Existing smoke coordinates: route-pairs.json and cities.tsv","labels":["Bayfront pair origin","Audit city reference","Clarke Quay pair destination"],"points":[[1.2831,103.8607],[1.290,103.852],[1.2886,103.8467]]},
-  "porto": {"country":"PT","zone":"Europe/Lisbon","source":"Existing smoke coordinates: route-pairs.json and cities.tsv","labels":["São Bento pair origin","Audit city reference","Casa da Música pair destination"],"points":[[41.1455,-8.6108],[41.157,-8.629],[41.1579,-8.6286]]},
-  "quebec": {"country":"CA","zone":"America/Toronto","source":"Existing smoke coordinates: route-pairs.json and cities.tsv","labels":["Gare du Palais pair origin","Audit city reference","Parliament pair destination"],"points":[[46.8192,-71.2142],[46.813,-71.208],[46.8072,-71.2075]]},
-  "suva": {"country":"FJ","zone":"Pacific/Fiji","source":"Existing smoke coordinates: shared-road-rotation.json and cities.tsv","labels":["Waterfront pair origin","Waterfront pair destination","Audit city reference"],"points":[[-18.14671,178.42488],[-18.14160,178.42525],[-18.125,178.450]]}
+  "tokyo": {
+    "country": "JP",
+    "zone": "Asia/Tokyo",
+    "source": "Existing smoke coordinates: route-pairs.json and shared-road-rotation.json",
+    "labels": [
+      "Shibuya pair origin",
+      "Shinbashi pair destination",
+      "Tokyo fixed rotation origin",
+      "Tokyo fixed rotation destination"
+    ],
+    "points": [
+      [
+        35.658,
+        139.7016
+      ],
+      [
+        35.6659,
+        139.7598
+      ],
+      [
+        35.68124,
+        139.76712
+      ],
+      [
+        35.68955,
+        139.69171
+      ]
+    ]
+  },
+  "perth": {
+    "country": "AU",
+    "zone": "Australia/Perth",
+    "source": "Existing smoke coordinates: route-pairs.json and cities.tsv",
+    "labels": [
+      "Perth pair origin",
+      "Audit city reference",
+      "Elizabeth Quay pair destination"
+    ],
+    "points": [
+      [
+        -31.9507,
+        115.8603
+      ],
+      [
+        -31.952,
+        115.861
+      ],
+      [
+        -31.9559,
+        115.8574
+      ]
+    ]
+  },
+  "singapore": {
+    "country": "SG",
+    "zone": "Asia/Singapore",
+    "source": "Existing smoke coordinates: route-pairs.json and cities.tsv",
+    "labels": [
+      "Bayfront pair origin",
+      "Audit city reference",
+      "Clarke Quay pair destination"
+    ],
+    "points": [
+      [
+        1.2831,
+        103.8607
+      ],
+      [
+        1.29,
+        103.852
+      ],
+      [
+        1.2886,
+        103.8467
+      ]
+    ]
+  },
+  "porto": {
+    "country": "PT",
+    "zone": "Europe/Lisbon",
+    "source": "Existing smoke coordinates: route-pairs.json and cities.tsv",
+    "labels": [
+      "São Bento pair origin",
+      "Audit city reference",
+      "Casa da Música pair destination"
+    ],
+    "points": [
+      [
+        41.1455,
+        -8.6108
+      ],
+      [
+        41.157,
+        -8.629
+      ],
+      [
+        41.1579,
+        -8.6286
+      ]
+    ]
+  },
+  "quebec": {
+    "country": "CA",
+    "zone": "America/Toronto",
+    "source": "Existing smoke coordinates: route-pairs.json and cities.tsv",
+    "labels": [
+      "Gare du Palais pair origin",
+      "Audit city reference",
+      "Parliament pair destination"
+    ],
+    "points": [
+      [
+        46.8192,
+        -71.2142
+      ],
+      [
+        46.813,
+        -71.208
+      ],
+      [
+        46.8072,
+        -71.2075
+      ]
+    ]
+  },
+  "suva": {
+    "country": "FJ",
+    "zone": "Pacific/Fiji",
+    "source": "Existing smoke coordinates: shared-road-rotation.json and cities.tsv",
+    "labels": [
+      "Waterfront pair origin",
+      "Waterfront pair destination",
+      "Audit city reference"
+    ],
+    "points": [
+      [
+        -18.14671,
+        178.42488
+      ],
+      [
+        -18.1416,
+        178.42525
+      ],
+      [
+        -18.125,
+        178.45
+      ]
+    ]
+  },
+  "port-louis": {
+    "country": "MU",
+    "zone": "Indian/Mauritius",
+    "source": "OSM contributor nodes in date-locked Geofabrik extract 2026-12-16: 821712205, 4875691877, 14079772303, 8253156817",
+    "labels": [
+      "Labourdonnais Waterfront Hotel",
+      "Photo Museum",
+      "Zaika Restaurant",
+      "Aapravasi Ghat"
+    ],
+    "points": [
+      [
+        -20.1603226,
+        57.497644
+      ],
+      [
+        -20.1642184,
+        57.5035001
+      ],
+      [
+        -20.1633763,
+        57.4975542
+      ],
+      [
+        -20.1584951,
+        57.5030019
+      ]
+    ]
+  },
+  "douglas-im": {
+    "country": "IM",
+    "zone": "Europe/Isle_of_Man",
+    "source": "OSM contributor nodes in date-locked Geofabrik extract 2026-12-16: 727475963, 735126874, 473176891, 10926856196",
+    "labels": [
+      "Sail Lofts",
+      "Douglas War Memorial",
+      "The Alpine",
+      "Bruce Anchor"
+    ],
+    "points": [
+      [
+        54.1478356,
+        -4.4826907
+      ],
+      [
+        54.1558125,
+        -4.4774855
+      ],
+      [
+        54.1500852,
+        -4.4781707
+      ],
+      [
+        54.1470036,
+        -4.4773993
+      ]
+    ]
+  },
+  "panama-city": {
+    "country": "PA",
+    "zone": "America/Panama",
+    "source": "OSM contributor nodes in date-locked Geofabrik extract 2026-12-16: 6584525082, 2694743294, 4833549722, 10911525905",
+    "labels": [
+      "Hotel Casa Panamá",
+      "Museo de Historia de Panamá",
+      "Barrio Pizza",
+      "Monumento a Simón Bolívar"
+    ],
+    "points": [
+      [
+        8.954255,
+        -79.5367957
+      ],
+      [
+        8.9520441,
+        -79.534914
+      ],
+      [
+        8.9523545,
+        -79.5360064
+      ],
+      [
+        8.9532893,
+        -79.5335322
+      ]
+    ]
+  },
+  "montevideo": {
+    "country": "UY",
+    "zone": "America/Montevideo",
+    "source": "OSM contributor nodes in date-locked Geofabrik extract 2026-12-16: 1167139189, 956122992, 4526878589, 4175992389",
+    "labels": [
+      "Radisson Montevideo Victoria Plaza Hotel",
+      "Museo Gurvich",
+      "Arariyo",
+      "Museo Andes 1972"
+    ],
+    "points": [
+      [
+        -34.9058186,
+        -56.1995694
+      ],
+      [
+        -34.9074751,
+        -56.204295
+      ],
+      [
+        -34.9056593,
+        -56.1999378
+      ],
+      [
+        -34.9058511,
+        -56.2029127
+      ]
+    ]
+  },
+  "noumea": {
+    "country": "NC",
+    "zone": "Pacific/Noumea",
+    "source": "OSM contributor nodes in date-locked Geofabrik extract 2026-12-16: 1327094164, 813210197, 1326016549, 775927938",
+    "labels": [
+      "Hotel Gondwana",
+      "Musée de la Ville",
+      "Malongo Café village",
+      "Centre d'Art"
+    ],
+    "points": [
+      [
+        -22.2761359,
+        166.445282
+      ],
+      [
+        -22.2704675,
+        166.4422155
+      ],
+      [
+        -22.2727187,
+        166.4428487
+      ],
+      [
+        -22.2769756,
+        166.4487619
+      ]
+    ]
+  }
 }

@@ -273,7 +273,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p holiday-audit-output
-          for catalogue in madrid brisbane; do
+          for catalogue in madrid brisbane nyc-parks; do
             output="holiday-audit-output/municipal-$catalogue"
             if ! python -B scripts/events/refresh_municipal_candidate.py --catalogue "$catalogue" --fetch-public \
               --output-dir "$output"; then

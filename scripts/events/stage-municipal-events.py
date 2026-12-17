@@ -1,6 +1,7 @@
 """Stage reviewed, keyless municipal event facts from a bounded local export."""
 import argparse
 import csv
+from html import unescape
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 import io
@@ -47,6 +48,18 @@ CATALOGUES["brisbane"] = {
     "bounds": (-27.66, -27.24, 152.80, 153.24), "localities": {"brisbane"},
     "url_host": "www.brisbane.qld.gov.au", "url_path": "/trumba", "categories": None,
     "id_pattern": r"[0-9]{1,15}:[0-9TZ:.-]{24}", "days_valid": 3,
+}
+
+CATALOGUES["nyc-parks"] = {
+    "format": "parks-csv", "date_only": True, "verified_https_alias": True,
+    "metadata": {"city": "New York", "country": "US", "zone": "America/New_York",
+                 "publisher": "NYC Department of Parks & Recreation",
+                 "dataset": "https://data.cityofnewyork.us/d/w3wp-dpdi",
+                 "licence": "https://www.nyc.gov/opendata/get-started/FAQs",
+                 "aliases": ["New York City", "NYC"]},
+    "bounds": (40.47, 40.93, -74.27, -73.69), "localities": {"new york"},
+    "url_host": "www.nycgovparks.org", "url_path_prefix": "/events/", "categories": None,
+    "days_valid": 4,
 }
 
 CANCELLED = re.compile(r"\b(?:cancelad[oa]s?|suspendid[oa]s?|aplazad[oa]s?|anulad[oa]s?)\b", re.I)
@@ -114,6 +127,40 @@ def council_rows(text, profile):
     return rows
 
 
+def parks_rows(text, profile):
+    required = {"title", "guid", "link", "parknames", "location", "starttime", "endtime", "categories", "coordinates"}
+    reader = csv.DictReader(io.StringIO(text, newline=""), strict=True)
+    header = reader.fieldnames or []
+    if len(set(header)) != len(header) or not required <= set(header):
+        raise ValueError("Parks CSV header does not match the reviewed schema")
+    rows = []
+    for count, line in enumerate(reader, 1):
+        if None in line or any(v is None for v in line.values()) or count > MAX_ROWS:
+            raise ValueError("Ragged or oversized parks CSV")
+        try:
+            start, end = (datetime.fromisoformat(line[key]) for key in ("starttime", "endtime"))
+            if start.tzinfo or end.tzinfo or end < start or start.date() != end.date():
+                continue  # The export specifies floating timestamps in NYC local time.
+            lat, lng = line["coordinates"].split(",")
+            path = urlsplit(line["link"]).path
+            if not re.fullmatch(r"/events/" + start.strftime("%Y/%m/%d") + r"/[a-zA-Z0-9-]+/?", path):
+                continue
+        except (ValueError, OverflowError):
+            continue
+        title = unescape(line["title"])
+        if re.search(r"\b(cancelled|canceled|postponed)\b", title, re.I):
+            continue
+        rows.append({"id": line["guid"], "title": title,
+                     "event-location": unescape(line["location"] or line["parknames"]),
+                     "dtstart": str(start.date()), "dtend": str(end.date()),
+                     "@type": line["categories"].split("|", 1)[0], "link": line["link"],
+                     "location": {"latitude": lat, "longitude": lng},
+                     "address": {"area": {"locality": "New York"}}})
+    if not rows:
+        raise ValueError("Missing usable parks CSV rows")
+    return rows
+
+
 def parse_export(raw, profile):
     """Decode a reviewed source to the shared municipal row fields."""
     if len(raw) > MAX_BYTES:
@@ -127,6 +174,8 @@ def parse_export(raw, profile):
         return rows
     if profile["format"] == "council-csv":
         return council_rows(text, profile)
+    if profile["format"] == "parks-csv":
+        return parks_rows(text, profile)
     if profile["format"] != "csv":
         raise ValueError("Unsupported reviewed municipal export format")
     fields = profile["columns"]
@@ -189,11 +238,14 @@ def municipal_row(raw, low, high, profile):
     except ValueError:
         return None
     schemes = {"http", "https"} if profile.get("verified_https_alias") else {"https"}
-    if link.scheme not in schemes or link.netloc != profile["url_host"] or link.path != profile["url_path"]:
+    expected_path = profile.get("url_path")
+    path_ok = link.path == expected_path if expected_path else link.path.startswith(profile["url_path_prefix"])
+    if link.scheme not in schemes or link.netloc != profile["url_host"] or not path_ok:
         return None
     # The city's legacy feed uses HTTP links; the same official endpoint is
     # available through HTTPS. Do not publish any third-party URLs.
     return dict(id=identity, title=title, city=profile["metadata"]["city"], venue=venue,
+                **({"aliases": profile["metadata"]["aliases"]} if "aliases" in profile["metadata"] else {}),
                 address=short(address.get("street-address")), date=start.isoformat(), lat=lat, lng=lng,
                 category=category, publisher=profile["metadata"]["publisher"], url=link._replace(scheme="https", fragment="").geturl())
 

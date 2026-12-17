@@ -133,6 +133,7 @@ export const brisbaneCouncilCredit={
 
 type EventCredit={name:string;source:string;license?:string;licenseLabel?:string;useListingLink?:boolean};
 export const agendaEventCredits:readonly EventCredit[]=[
+ {name:"NYC Parks (open-data snapshot)",source:"https://data.cityofnewyork.us/d/w3wp-dpdi",license:"https://www.nyc.gov/opendata/get-started/FAQs",licenseLabel:"NYC Open Data terms"},
  {name:'Madrid City Council (open-data snapshot)',source:'https://datos.madrid.es/dataset/300107-0-agenda-actividades-eventos',license:'https://datos.madrid.es/pages/condiciones-generales-ayuntamiento-de-madrid',licenseLabel:'City reuse terms'},
  {name:'Visit Estonia (open-data snapshot)',source:'https://andmed.eesti.ee/datasets/turismitoodete-ja-teenuste-andmed-puhkaeestis.ee-ja-visitestonia.com-eesti-riiklikus-turismiinfosusteemis',license:'https://creativecommons.org/licenses/by/4.0/' },
  brisbaneCouncilCredit,

@@ -68,27 +68,27 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
   let usage:TokenUsage={};
   try{
    const response=await fetchImpl('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/'+MODEL,{
-    method:'POST',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},
+    method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},
     body:JSON.stringify({messages:input,max_tokens:input.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程/i.test(m.content))?2400:650,reasoning_effort:'low'}),signal:deadline
    });
-   if(!response.ok){
-    if(response.status===429){
-     // Workers AI uses 429 for both temporary capacity and daily quota (3036).
-     // Do not burn repeated requests for an account that cannot run until UTC midnight.
-     const body=await response.json().catch(()=>null) as {errors?:{code?:number}[]}|null;
-     const timestamp=now();
-     const nextUtcDay=(Math.floor(timestamp/86_400_000)+1)*86_400_000;
-     const daily=Array.isArray(body?.errors)&&body.errors.some(entry=>entry?.code===3036);
-     const requestedWait=retryAfterMs(response.headers.get('Retry-After'),timestamp);
-     throw Object.assign(unavailable(),{status:429,retryAfterMs:daily?Math.max(nextUtcDay-timestamp,requestedWait??0):requestedWait,
-      ...(daily?{code:'free_quota_paused'}:{})});
-    }
+   if(!response.ok&&response.status!==429){
     void response.body?.cancel().catch(()=>{});
     throw unavailable();
    }
-   const data=await response.json();
+   const data=await response.json().catch(()=>null);
    deadline.throwIfAborted();
-   if(data?.success===false)throw unavailable();
+   // Workers AI distinguishes temporary capacity from exhausted daily allocation.
+   // Treat a 3036 error envelope as authoritative even if a successful HTTP
+   // wrapper is returned; an error must not expose a partial inference result.
+   const daily=Array.isArray(data?.errors)&&data.errors.some((entry:{code?:number}|null)=>entry?.code===3036);
+   if(daily||response.status===429){
+    const timestamp=now();
+    const nextUtcDay=(Math.floor(timestamp/86_400_000)+1)*86_400_000;
+    const requestedWait=retryAfterMs(response.headers.get('Retry-After'),timestamp);
+    throw Object.assign(unavailable(),{status:429,retryAfterMs:daily?Math.max(nextUtcDay-timestamp,requestedWait??0):requestedWait,
+     ...(daily?{code:'free_quota_paused'}:{})});
+   }
+   if(!data||data.success===false)throw unavailable();
    const result=data?.result??data;
    usage={...reportedUsage(data?.usage),...reportedUsage(result?.usage)};
    const content=result?.choices?.[0]?.message?.content??result?.response??result?.output_text

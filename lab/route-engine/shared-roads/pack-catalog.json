@@ -1,7 +1,8 @@
 {
   "schema": 1,
   "packs": [
-    {"id": "core", "footprints": ["djibouti", "liechtenstein", "male", "tokyo-wards"]},
-    {"id": "islands-mainland", "footprints": ["fiji", "belize", "suriname"]}
+    {"id": "core", "compatibility": true, "footprints": ["djibouti", "liechtenstein", "male", "tokyo-wards"]},
+    {"id": "islands-mainland", "compatibility": true, "footprints": ["fiji", "belize", "suriname"]},
+    {"id": "regional-261216", "footprints": ["mauritius", "isle-of-man", "panama", "uruguay", "new-caledonia"]}
   ]
 }

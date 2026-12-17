@@ -17,7 +17,7 @@ class PackTest(unittest.TestCase):
         self.assertEqual(len(core['startupItineraries']), 1)
         self.assertEqual(len(shard['startupItineraries']), 3)
         self.assertEqual(sum(row['sourceBytes'] for row in shard['sources']), 57057398)
-        self.lock['sources'][-1]['sourceBytes'] += 16
+        next(row for row in self.lock['sources'] if row['id'] == 'suriname')['sourceBytes'] += 16
         self.assertEqual(select_pack(self.catalog, self.lock, 'core'), core)
         self.assertNotEqual(select_pack(self.catalog, self.lock, 'islands-mainland'), shard)
 

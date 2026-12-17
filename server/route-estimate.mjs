@@ -33,9 +33,9 @@ function providers(env,ends){
  }catch{/* Invalid optional configuration does not allow arbitrary routing. */}
  if(isUnifiedPreview(env)&&env.ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED==='true'){
   const targets=packTargets(env.ROUTE_ESTIMATE_SHARED_PACK_TARGETS);
-  // Rollback-safe: packs not switched to another approved deployment continue
-  // using the existing compatibility snapshot, not arbitrary remote tiles.
-  rows.push(...sharedFootprints(ends).map(({id,bounds,packId})=>{
+  // Only the documented legacy footprints exist on the compatibility image.
+  // Unbound new packs are not exposed as covered or sent to a wrong graph.
+  rows.push(...sharedFootprints(ends).filter(row=>row.compatibility||targets.has(row.packId)).map(({id,bounds,packId})=>{
    const row={
    id,bounds,modes:['walk','car'],maxConcurrentLegs:1,
    urlEnv:'ROUTE_ESTIMATE_SHARED_PILOT_URL',
