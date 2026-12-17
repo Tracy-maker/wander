@@ -283,3 +283,6 @@ The [bounded seven-footprint road pack and offline audit](docs/data-audits/2026-
 - WW-052: [活动归因与第二轮样本](docs/data-audits/2026-12-18-event-quality-followup.md)。历史 9/61 不覆盖。相同 20 城七日窗口重查 61 条：严格口径 8 条明确日期、4 重复、4 市外、1 常设服务、44 未核实到场次；4/20 城有效。Joino 的未核实区间散落为独立线索，不进入当日安排或 Pip；保留明示场次、处理带偏移输入、验证已提供坐标。日期相同但已知场次不同不可误合并。固定预览同口径发布后复跑；轮换六城单独记录，未修改正式站或引入新付费额度。
 - WW-013: 实际墨尔本 PBF 头仅有约 2.2 km 南侧富余，不满足通用 15 km 扩边。新增独立离线规划器以识别源范围、输入上限和候选公布边界，禁止通过评审即声称跨包连通。首次完整下载限时未完成，不新增已覆盖区域。
 - WW-050/062: 会话内的住宿两端路线输入用例通过，保持活动顺序并保留已有备份兼容检查；未接云端或显示为已上线 What If。
+
+- WW-052 original-cohort post deployment: `4a762a0` fixed alias same 20 windows produced 20/20 successful requests, 8/61 strict-date listings and 4/20 cities, all unchanged from strict pre-fix. The API now flags the 52 Joino range-only leads rather than treating them as day slots. Stored both experiment results; historical 9/61 and newly rotated places stay separate.
+- WW-070 UI recovery: A stale/failed dynamic page asset offers a deliberate page reload instead of retrying the rejected module without a reload. No automatic refresh or clearing of saved state. Verified locally on mobile: blocked Help asset → reload → correct Help page and existing guest data still present. Ordinary rendering errors retain existing retry; formal website unchanged.
