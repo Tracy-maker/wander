@@ -309,6 +309,17 @@ try{
  // After both sessions confirm the same base, a one-sided Day 2/plan budget
  // edit arrives without another confirmation. Day 1 must remain unchanged.
  const oldFirstDay=JSON.parse(await read(phone)).find(row=>row.id==='shared').days[0];
+ const syncBudget=page=>page.evaluate(()=>localStorage.getItem('wander.workspace-background-window.v1'));
+ const initialPhoneBudget=await syncBudget(phone);
+ await desktop.getByRole('link',{name:'Weather',exact:true}).click();
+ await phone.goto(new URL('/time',phone.url()).href);
+ await phone.reload(); // Firebase auth + this device's opt-in must survive a new document.
+ await phone.getByRole('heading',{level:1}).waitFor();
+ await phone.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('online'));});
+ await phone.waitForTimeout(1800);
+ assert.equal(await syncBudget(phone),initialPhoneBudget,'unchanged routes/focus must not load the whole workspace');
+ await phone.context().setOffline(true);
+
  await desktop.evaluate(key=>{
   const rows=JSON.parse(localStorage.getItem(key));
   const plan=rows.find(row=>row.id==='shared');
@@ -317,6 +328,9 @@ try{
   localStorage.setItem(key,JSON.stringify(rows));
   window.dispatchEvent(new Event('wander:itineraries-changed'));
  },key);
+ await phone.waitForTimeout(1700);
+ assert.notEqual(JSON.parse(await read(phone)).find(row=>row.id==='shared').budget,12000,'offline phone must keep its saved copy');
+ await phone.context().setOffline(false);
  await phone.waitForFunction(key=>{
   const row=JSON.parse(localStorage.getItem(key)).find(row=>row.id==='shared');
   return row?.budget===12000&&row.days[1]?.items[0]?.title==='Day two gallery fixture';
@@ -325,8 +339,11 @@ try{
  assert.equal(firstDay.id,oldFirstDay.id);
  const activityOrder=day=>day.items.map(({id,title,time})=>({id,title,time}));
  assert.deepEqual(activityOrder(firstDay),activityOrder(oldFirstDay));
+ await desktop.getByRole('link',{name:'My trip',exact:true}).first().click();
+ await phone.goto(new URL('/trip',phone.url()).href);
+ for(const page of [desktop,phone])await page.getByRole('link',{name:'My Account / Sync',exact:true}).click();
  assert.equal(await phoneWorkspace.getByRole('group',{name:'Review workspace changes',exact:true}).count(),0);
- console.log('Verified a connected desktop Day 2 and budget edit arrives on the phone without a second review.');
+ console.log('Verified full-site opted-in desktop edits reach a reloaded phone after reconnect, independent of the sync panel; no-op navigation spent no full workspace passes.');
  // New records still sync automatically, including spending. Update
  // through the app's local data-change event rather than writing Firestore.
  const ledgerKey='wanderwhiz.trip.v1';

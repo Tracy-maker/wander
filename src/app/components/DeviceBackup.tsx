@@ -1,5 +1,6 @@
 import ServiceNotice from './ServiceNotice';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {forgetBackgroundPreference,withWorkspaceLock,workspaceManualRestore} from '../../utils/workspaceSyncPolicy';
 import {doc,getDocFromServer,getFirestore,runTransaction,serverTimestamp} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
 import {appendMissingTripsToBackup,applyBackupTripUpdates,reviewBackupTripUpdates,copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../../utils/deviceBackup.mjs';
@@ -109,7 +110,7 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
  async function apply(action:Mode|null=mode){
   if(!action||busy||!current()||(action!=='import'&&cloud===undefined))return;
   setBusy(true);setNotice('');
-  try{
+  try{await withWorkspaceLock(async()=>{
    let payload:string|undefined;
    if(action==='upload')payload=encodeDeviceBackup(readDeviceBackup(localStorage));
    if(action==='sync-trips'){
@@ -149,6 +150,10 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
      setNotice('Download a fresh copy of this device before replacing data that differs here. Nothing was changed.');
      return;
     }
+    // A deliberately restored older copy is not an ordinary device edit.
+    // Keep it private until the owner reviews and opts in again.
+    forgetBackgroundPreference(localStorage);
+    window.dispatchEvent(new Event(workspaceManualRestore));
     restoreDeviceBackup(localStorage,safe);
     // Existing TripContext and preferences are initialized only when the app loads.
     window.location.reload();
@@ -162,10 +167,10 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
    });
    try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
    setNotice(action==='delete'?'Cloud backup deleted. Your data on this device was not deleted.':action==='upload'?'Device backup saved.':'Trips saved to your account. Open this same WanderWhiz address on your other device and sign in with the same email.');
-  }catch(e){
+  });}catch(e){
    const message=e instanceof Error?e.message:'';
    if(message.startsWith('The cloud copy changed'))try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
-   setNotice(/^(?:The cloud copy changed|This backup is too large|A saved record|Could not restore|Restoring on this device|Not enough room|A copy changed)/.test(message)?message:'Could not finish the cloud backup action. Your local data has not been cleared.');
+   setNotice(/^(?:Another tab|The cloud copy changed|This backup is too large|A saved record|Could not restore|Restoring on this device|Not enough room|A copy changed)/.test(message)?message:'Could not finish the cloud backup action. Your local data has not been cleared.');
   }finally{setMode(null);setFile(null);setBusy(false);}
  }
  const off=disabled||busy||refreshing;

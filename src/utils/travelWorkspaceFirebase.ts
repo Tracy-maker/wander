@@ -5,7 +5,7 @@ import type {WorkspaceRow} from './travelWorkspace';
 
 export type CloudWorkspace={revision:number;rows:WorkspaceRow[];updatedAt:Timestamp|null};
 type WorkspaceHead={revision:number;count:number;updatedAt:Timestamp|null};
-const changed=()=>Error('Your cloud workspace changed on another device. Review it again before saving.');
+const changed=()=>Object.assign(Error('Your cloud workspace changed on another device. Review it again before saving.'),{code:'aborted'});
 const inconsistent=()=>Error('The cloud workspace is incomplete or uses an unsupported format. Your device is unchanged.');
 const allowed=(uid:string)=>{
  if(!app||auth?.currentUser?.uid!==uid||!auth.currentUser.emailVerified)throw Error('Sign in with your verified travel account before opening its cloud data.');
@@ -21,10 +21,10 @@ function head(data:unknown):WorkspaceHead{
 function sameHead(a:WorkspaceHead,b:WorkspaceHead){
  return a.revision===b.revision&&a.count===b.count&&(a.updatedAt===null?b.updatedAt===null:b.updatedAt!==null&&a.updatedAt.isEqual(b.updatedAt));
 }
-export function watchWorkspaceRevision(uid:string,onRevision:(revision:number)=>void,onError:()=>void){
+export function watchWorkspaceRevision(uid:string,onRevision:(revision:number)=>void,onError:(error?:unknown)=>void){
  return onSnapshot(rootFor(uid),{includeMetadataChanges:true},snap=>{
   if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-  try{onRevision(head(snap.data()).revision);}catch{onError();}
+  try{onRevision(head(snap.data()).revision);}catch(error){onError(error);}
  },onError);
 }
 export async function loadWorkspace(uid:string):Promise<CloudWorkspace>{

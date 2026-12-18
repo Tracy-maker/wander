@@ -3,7 +3,8 @@ import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerifica
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
 import DeviceBackup from './DeviceBackup';
-import TravelWorkspacePanel from './TravelWorkspacePanel';
+import {withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
+import {WorkspaceSyncSlot} from './WorkspaceSyncGate';
 import {inspectTripCopy,readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
 import './trip-sync.css';
 
@@ -116,7 +117,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
   if(!user||!verified||!action||busy||cloud?.uid!==user.uid)return;
   const selected=action;
   setBusy(true);setNotice('');
-  try{
+  try{await withWorkspaceLock(async()=>{
    if(selected.kind==='download'){
     const trip=cloud.trips.find(t=>t.id===selected.id);
     if(!trip||cloud.revision!==selected.revision){setNotice('The cloud copy changed. Check it and try again.');return;}
@@ -140,7 +141,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     });
     setNotice(outcome==='changed'?'Your cloud trips changed. Review them and try again.':outcome==='full'?'You already have three cloud trips. Remove one before adding another.':outcome==='large'?'That set of trips is too large to sync. Your local trips haven’t changed.':selected.kind==='remove'?'Cloud copy removed. Local copies are unchanged.':'Trip copied to your account. On another device, sign in to the same account and choose “Copy to this device.”');
    }
-  }catch(e){
+  });}catch(e){
    setNotice(selected.kind==='download'&&e instanceof Error&&e.message.startsWith('This device already has')?e.message:'Could not finish syncing. Your local trips are still on this device.');
   }finally{setAction(null);setBusy(false);}
  }
@@ -182,7 +183,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
    </div>}
-   {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<TravelWorkspacePanel key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
+   {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<WorkspaceSyncSlot key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
    {verified&&(!mine?<p className="ww-small">Checking for individual trips saved to your account.</p>:
     <details className="ww-backup-tools ww-individual-copies">
      <summary>Manage individual trip copies</summary>
