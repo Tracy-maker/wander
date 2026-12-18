@@ -5,114 +5,10 @@
   "publisher": "Brisbane City Council",
   "dataset": "https://data.brisbane.qld.gov.au/explore/dataset/brisbane-city-council-events/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "sourceUpdatedOn": "2026-12-18",
-  "checkedOn": "2026-12-18",
-  "expiresOn": "2026-12-20",
+  "sourceUpdatedOn": "2026-12-19",
+  "checkedOn": "2026-12-19",
+  "expiresOn": "2026-12-21",
   "events": [
-    {
-      "id": "201594583:2026-12-17T22:30:00.000Z",
-      "title": "Junior run squad",
-      "city": "Brisbane",
-      "venue": "Carindale Recreation Reserve, Carindale",
-      "address": "Carindale Recreation Reserve, 27 Cadogan Street, Carindale",
-      "date": "2026-12-18",
-      "lat": -27.4979,
-      "lng": 153.1106,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D201594583"
-    },
-    {
-      "id": "204502427:2026-12-17T23:00:00.000Z",
-      "title": "Yoga",
-      "city": "Brisbane",
-      "venue": "Perth Street Park, Camp Hill",
-      "address": "Perth Street Park, 74 Perth Street, Camp Hill",
-      "date": "2026-12-18",
-      "lat": -27.4861,
-      "lng": 153.0756,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D204502427"
-    },
-    {
-      "id": "204718194:2026-12-17T22:30:00.000Z",
-      "title": "Tai Chi Qigong",
-      "city": "Brisbane",
-      "venue": "Newstead Park, Newstead",
-      "address": "Newstead Park, 199 Breakfast Creek Road, Newstead",
-      "date": "2026-12-18",
-      "lat": -27.4425,
-      "lng": 153.0459,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D204718194"
-    },
-    {
-      "id": "205828008:2026-12-17T14:00:00.000Z",
-      "title": "Stories You Wear: Magpie Goose",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2026-12-18",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Exhibitions",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D205828008"
-    },
-    {
-      "id": "212141658:2026-12-17T23:00:00.000Z",
-      "title": "Wilderness challenge",
-      "city": "Brisbane",
-      "venue": "Shaw Park, Wavell Heights",
-      "address": "Shaw Park, 151 Shaw Road, Wavell Heights",
-      "date": "2026-12-18",
-      "lat": -27.4047,
-      "lng": 153.0486,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212141658"
-    },
-    {
-      "id": "214328160:2026-12-17T21:30:00.000Z",
-      "title": "Tai Chi Qigong",
-      "city": "Brisbane",
-      "venue": "Burnie Brae Park, Chermside",
-      "address": "Burnie Brae Park, 60 Kuran Street, Chermside",
-      "date": "2026-12-18",
-      "lat": -27.3897,
-      "lng": 153.0354,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D214328160"
-    },
-    {
-      "id": "214860685:2026-12-17T22:30:00.000Z",
-      "title": "Yogalates",
-      "city": "Brisbane",
-      "venue": "Anzac Park, Toowong",
-      "address": "Anzac Park, 100 Dean Street, Toowong",
-      "date": "2026-12-18",
-      "lat": -27.4796,
-      "lng": 152.98,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D214860685"
-    },
-    {
-      "id": "215287644:2026-12-17T20:00:00.000Z",
-      "title": "Dawn Nav: Rogaining",
-      "city": "Brisbane",
-      "venue": "Yeronga Memorial Park, Yeronga",
-      "address": "Yeronga Memorial Park, 78 Park Road, Yeronga",
-      "date": "2026-12-18",
-      "lat": -27.5196,
-      "lng": 153.0242,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D215287644"
-    },
     {
       "id": "205828009:2026-12-18T14:00:00.000Z",
       "title": "Stories You Wear: Magpie Goose",
@@ -151,19 +47,6 @@
       "category": "Move Well Brisbane",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212118407"
-    },
-    {
-      "id": "212118443:2026-12-18T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Calamvale District Park, Calamvale",
-      "address": "Calamvale District Park, 31 Formby Street, Calamvale",
-      "date": "2026-12-19",
-      "lat": -27.6212,
-      "lng": 153.0381,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212118443"
     },
     {
       "id": "212121061:2026-12-18T21:00:00.000Z",
@@ -294,6 +177,19 @@
       "category": "Move Well Brisbane",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D214499732"
+    },
+    {
+      "id": "215130752:2026-12-20T00:00:00.000Z",
+      "title": "Ron McBurnie: Under Moonlight",
+      "city": "Brisbane",
+      "venue": "Museum of Brisbane, Brisbane City",
+      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
+      "date": "2026-12-20",
+      "lat": -27.4691,
+      "lng": 153.0241,
+      "category": "Exhibitions",
+      "publisher": "Brisbane City Council",
+      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D215130752"
     },
     {
       "id": "215503247:2026-12-19T23:00:00.000Z",
@@ -673,84 +569,6 @@
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D215302695"
     },
     {
-      "id": "194328464:2026-12-25T00:00:00.000Z",
-      "title": "Little Artist's Eye Spy",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2026-12-25",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Workshops",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D194328464"
-    },
-    {
-      "id": "205828015:2026-12-24T14:00:00.000Z",
-      "title": "Stories You Wear: Magpie Goose",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2026-12-25",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Exhibitions",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D205828015"
-    },
-    {
-      "id": "207044583:2026-12-25T00:00:00.000Z",
-      "title": "Artist in Residence: Renee Kire",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2026-12-25",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Exhibitions",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D207044583"
-    },
-    {
-      "id": "211792294:2026-12-25T00:00:00.000Z",
-      "title": "Summer School Holidays at MoB",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2026-12-25",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Creative",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D211792294"
-    },
-    {
-      "id": "214983463:2026-12-25T00:00:00.000Z",
-      "title": "MoB Kids: Little Hoots",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2026-12-25",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Workshops",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D214983463"
-    },
-    {
-      "id": "215130757:2026-12-25T00:00:00.000Z",
-      "title": "Ron McBurnie: Under Moonlight",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2026-12-25",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Exhibitions",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D215130757"
-    },
-    {
       "id": "215194358:2026-12-25T00:00:00.000Z",
       "title": "Story Seekers",
       "city": "Brisbane",
@@ -762,19 +580,6 @@
       "category": "Workshops",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D215194358"
-    },
-    {
-      "id": "205828016:2026-12-25T14:00:00.000Z",
-      "title": "Stories You Wear: Magpie Goose",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2026-12-26",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Exhibitions",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D205828016"
     },
     {
       "id": "212118202:2026-12-25T21:00:00.000Z",
@@ -840,19 +645,6 @@
       "category": "Move Well Brisbane",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212121135"
-    },
-    {
-      "id": "212121207:2026-12-25T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Shaw Park, Wavell Heights",
-      "address": "Shaw Park, 151 Shaw Road, Wavell Heights",
-      "date": "2026-12-26",
-      "lat": -27.4047,
-      "lng": 153.0486,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212121207"
     },
     {
       "id": "179460291:2026-12-26T20:00:00.000Z",
@@ -1141,6 +933,19 @@
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D184203916"
     },
     {
+      "id": "199914321:2026-12-29T23:30:00.000Z",
+      "title": "Children's storytime in the park - Rocks Riverside Park, Seventeen Mile Rocks",
+      "city": "Brisbane",
+      "venue": "Rocks Riverside Park, Seventeen Mile Rocks",
+      "address": "Rocks Riverside Park, 5 Counihan Road, Seventeen Mile Rocks",
+      "date": "2026-12-30",
+      "lat": -27.5429,
+      "lng": 152.9609,
+      "category": "Event",
+      "publisher": "Brisbane City Council",
+      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D199914321"
+    },
+    {
       "id": "205828020:2026-12-29T14:00:00.000Z",
       "title": "Stories You Wear: Magpie Goose",
       "city": "Brisbane",
@@ -1152,19 +957,6 @@
       "category": "Exhibitions",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D205828020"
-    },
-    {
-      "id": "206975810:2026-12-29T23:30:00.000Z",
-      "title": "First 5 Forever babies, books and rhymes",
-      "city": "Brisbane",
-      "venue": "Ashgrove Library",
-      "address": "Ashgrove Library, 87 Amarina Avenue, Ashgrove",
-      "date": "2026-12-30",
-      "lat": -27.443946,
-      "lng": 152.987098,
-      "category": "Library event",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D206975810"
     },
     {
       "id": "206978149:2026-12-29T23:30:00.000Z",
@@ -1310,45 +1102,6 @@
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D211792300"
     },
     {
-      "id": "205828022:2026-12-31T14:00:00.000Z",
-      "title": "Stories You Wear: Magpie Goose",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2027-01-01",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Exhibitions",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D205828022"
-    },
-    {
-      "id": "207044590:2027-01-01T00:00:00.000Z",
-      "title": "Artist in Residence: Renee Kire",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2027-01-01",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Exhibitions",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D207044590"
-    },
-    {
-      "id": "211792301:2027-01-01T00:00:00.000Z",
-      "title": "Summer School Holidays at MoB",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2027-01-01",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Creative",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D211792301"
-    },
-    {
       "id": "214323311:2026-12-31T23:15:00.000Z",
       "title": "First 5 Forever babies, books and rhymes",
       "city": "Brisbane",
@@ -1373,19 +1126,6 @@
       "category": "Family events",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D214973816"
-    },
-    {
-      "id": "215130636:2027-01-01T00:00:00.000Z",
-      "title": "Tape It! Drawing on Museum of Brisbane",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2027-01-01",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Workshops",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D215130636"
     },
     {
       "id": "215194365:2027-01-01T00:00:00.000Z",
@@ -1981,7 +1721,7 @@
       "date": "2027-01-08",
       "lat": -27.3312753,
       "lng": 153.0442237,
-      "category": "Move Well Brisbane",
+      "category": "School holidays",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D214786352"
     },
@@ -2051,19 +1791,6 @@
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D205828030"
     },
     {
-      "id": "212118302:2027-01-08T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Minnippi Parklands",
-      "address": "Minnippi Parklands, Stanton Road, Tingalpa",
-      "date": "2027-01-09",
-      "lat": -27.4774,
-      "lng": 153.1185,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212118302"
-    },
-    {
       "id": "212118374:2027-01-08T21:00:00.000Z",
       "title": "parkrun",
       "city": "Brisbane",
@@ -2088,19 +1815,6 @@
       "category": "Move Well Brisbane",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212118410"
-    },
-    {
-      "id": "212118446:2027-01-08T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Calamvale District Park, Calamvale",
-      "address": "Calamvale District Park, 31 Formby Street, Calamvale",
-      "date": "2027-01-09",
-      "lat": -27.6212,
-      "lng": 153.0381,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212118446"
     },
     {
       "id": "212121137:2027-01-08T21:00:00.000Z",
@@ -2397,7 +2111,7 @@
       "date": "2027-01-12",
       "lat": -27.4524,
       "lng": 152.9821,
-      "category": "Fitness & well-being",
+      "category": "School holidays",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D214791459"
     },
@@ -2727,19 +2441,6 @@
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212121102"
     },
     {
-      "id": "212121138:2027-01-15T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Tillack Park, Mansfield",
-      "address": "Tillack Park, 27 Blackberry Street, Mansfield",
-      "date": "2027-01-16",
-      "lat": -27.5199,
-      "lng": 153.1036,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212121138"
-    },
-    {
       "id": "212121407:2027-01-15T21:00:00.000Z",
       "title": "parkrun",
       "city": "Brisbane",
@@ -2907,19 +2608,6 @@
       "category": "Exhibitions",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D205828039"
-    },
-    {
-      "id": "208036532:2027-01-17T23:00:00.000Z",
-      "title": "Writing Mondays",
-      "city": "Brisbane",
-      "venue": "Wynnum Library",
-      "address": "Wynnum Library, 145 Florence Street, Wynnum",
-      "date": "2027-01-18",
-      "lat": -27.4444,
-      "lng": 153.1719,
-      "category": "Library event",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D208036532"
     },
     {
       "id": "215180975:2027-01-17T20:30:00.000Z",
@@ -3104,19 +2792,6 @@
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D214550857"
     },
     {
-      "id": "214973815:2027-01-19T22:00:00.000Z",
-      "title": "Wheely Fun",
-      "city": "Brisbane",
-      "venue": "Kalinga Park, Kalinga",
-      "address": "Kalinga Park, 48 Kalinga Street, Kalinga",
-      "date": "2027-01-20",
-      "lat": -27.4059,
-      "lng": 153.0511,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D214973815"
-    },
-    {
       "id": "215613139:2027-01-19T21:00:00.000Z",
       "title": "Yogalates",
       "city": "Brisbane",
@@ -3128,7 +2803,20 @@
       "category": "Move Well Brisbane",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D215613139"
+    },
+    {
+      "id": "205828042:2027-01-20T14:00:00.000Z",
+      "title": "Stories You Wear: Magpie Goose",
+      "city": "Brisbane",
+      "venue": "Museum of Brisbane, Brisbane City",
+      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
+      "date": "2027-01-21",
+      "lat": -27.4691,
+      "lng": 153.0241,
+      "category": "Exhibitions",
+      "publisher": "Brisbane City Council",
+      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D205828042"
     }
   ],
-  "sourceVersion": "2026-12-17T18:02:50+00:00"
+  "sourceVersion": "2026-12-18T18:02:59+00:00"
 }
