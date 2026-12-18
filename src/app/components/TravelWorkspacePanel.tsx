@@ -97,9 +97,12 @@ export default function TravelWorkspacePanel({uid,disabled}:Props){
     if(!eligible()||!isOwner())return;
     if(plan.cloud.revision===0&&base.current!.revision>0){setActive(false);setReview(null);base.current=null;setNotice('The cloud workspace was removed. Your device records were kept. Review before creating another copy.');return;}
     const next=lookup(plan.merged);
-    // Existing records on either side require review before replacement or removal.
-    if(plan.conflicts.length||replacesExisting(plan.local,next)||replacesExisting(plan.cloud.rows,next)){
-     setActive(false);setChoices({});setReview(plan);setNotice('Sync paused. Review updates to existing records before continuing. Nothing was applied.');return;
+    // An opted-in device can accept a one-sided edit against the last shared
+    // revision. Never auto-delete or choose between competing versions.
+    const removesExisting=plan.local.some(row=>!next.has(row.id))||plan.cloud.rows.some(row=>!next.has(row.id));
+    if(plan.conflicts.length||removesExisting){
+     setActive(false);setChoices({});setReview(plan);
+     setNotice('Sync paused. Review conflicting edits or removals. Nothing was applied.');return;
     }
     await persist(plan,plan.merged,eligible);
    }catch(error){if(!dead){setActive(false);setNotice(human(error));}}
@@ -130,7 +133,7 @@ export default function TravelWorkspacePanel({uid,disabled}:Props){
     status('Download a fresh device copy first so you can recover any earlier version. Nothing has changed.');return;
    }
    await persist(review,next);setReview(null);setExported('');
-   if(base.current&&sameWorkspace(base.current.rows,read()))status('Workspace saved. Other connected devices can review the update.');
+   if(base.current&&sameWorkspace(base.current.rows,read()))status('Workspace saved. Other connected devices can get the update.');
   });
  }
  function eraseData(){
@@ -154,12 +157,12 @@ export default function TravelWorkspacePanel({uid,disabled}:Props){
   ...describedReplacements(review.cloud.rows.filter(row=>!review.conflicts.some(c=>c.id===row.id)),lookup(review.merged)).map(item=>({...item,scope:'Cloud'})),
  ]:[];
  return <section className="ww-trip-panel" aria-label="Travel workspace">
-  <h3>Private cloud workspace</h3>
-  <p className="ww-small">Optional. Keep separate plans, spending, budgets, favorites and trip progress in your verified account. Live location, chats and sign-in information aren’t uploaded. Your other cloud backups remain separate.</p>
+  <h3>Sync trip edits, favorites and spending</h3>
+  <p className="ww-small">Optional. Keep trip plans, spending, budgets, favorites and trip progress in your verified account. Live location, chats and sign-in information aren’t uploaded. Your other cloud backups remain separate.</p>
   {!opened?<button type="button" className="ww-secondary" disabled={disabled} onClick={()=>setOpened(true)}>Open workspace</button>:<>
    {remoteRevision!==null&&<p className="ww-small" role="status">{remoteRevision?('Account workspace version '+remoteRevision):'No travel records have been saved to this workspace yet.'}</p>}
    <button type="button" className="ww-secondary" disabled={off} onClick={()=>void run(async()=>{setActive(false);setChoices({});setReview(await prepare());})}>Review device and cloud</button>{' '}
-   {base.current&&<label><input type="checkbox" checked={active} disabled={off||!!review} onChange={e=>setActive(e.target.checked)}/> Sync new records while this panel is open</label>}
+   {base.current&&<label><input type="checkbox" checked={active} disabled={off||!!review} onChange={e=>setActive(e.target.checked)}/> Sync new records and conflict-free edits while this panel is open</label>}
    {review&&<div className="ww-panel" role="group" aria-label="Review workspace changes">
     <h4>Review this device and the cloud</h4>
     <p>This device: {review.local.length} records. Cloud: {review.cloud.rows.length} records. Nothing changes until you confirm.</p>

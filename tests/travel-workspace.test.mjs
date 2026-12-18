@@ -65,3 +65,17 @@ test('device workspace fails safely on inconsistent cloud values and rolls back 
  assert.equal(JSON.parse(data.get(tripKey))[0].id,'x');
  assert.equal(data.get('unrelated'),'keep');
 });
+test('applying workspace changes preserves device-only Pip history and untouched plan shape',()=>{
+ const untouched={...trip('a','First'),conversation:[{role:'You',text:'DEVICE ONLY A'}]};
+ const edited={...trip('b','Old second'),conversation:[{role:'You',text:'DEVICE ONLY B'}]};
+ const data=new Map([[tripKey,JSON.stringify([untouched,edited])]]);
+ const storage={get length(){return data.size;},key:i=>[...data.keys()][i]??null,getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k),setItem:(k,v)=>data.set(k,v)};
+ const rows=inputs([untouched,trip('b','Updated second')],[expense('ticket',1300)]);
+ assert.doesNotMatch(JSON.stringify(backupFromWorkspace(rows)),/DEVICE ONLY/);
+ replaceTravelWorkspace(storage,rows);
+ const plans=new Map(JSON.parse(data.get(tripKey)).map(plan=>[plan.id,plan]));
+ assert.deepEqual(plans.get('a'),untouched);
+ assert.equal(plans.get('b').name,'Updated second');
+ assert.deepEqual(plans.get('b').conversation,edited.conversation);
+ assert.equal(JSON.parse(data.get(ledger)).expenses[0].amount,1300);
+});

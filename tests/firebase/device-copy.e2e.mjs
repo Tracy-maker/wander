@@ -281,13 +281,21 @@ try{
  await phoneWorkspace.getByText(/Download a fresh device copy first/).waitFor();
  assert.equal(await read(phone),once);
  await conflict.selectOption('local');
+ // Create a genuinely competing, unpublished edit on desktop before the phone
+ // sends its own edit (without firing desktop's save event yet).
+ await desktop.evaluate(key=>{
+  const rows=JSON.parse(localStorage.getItem(key));
+  localStorage.setItem(key,JSON.stringify(rows.map(row=>row.id==='shared'?{...row,name:'Unpublished desktop edit'}:row)));
+ },key);
  await phoneWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
  await phoneWorkspace.getByText(/Workspace saved\. Other connected devices/).waitFor();
- await deskWorkspace.getByText(/Sync paused. Review updates/).waitFor();
+ await deskWorkspace.getByText(/Sync paused. Review conflicting edits/).waitFor();
  const desktopBeforeReview=await read(desktop);
  assert.equal(JSON.parse(desktopBeforeReview).some(row=>row.id==='phone'),false,'mixed incoming replacement and additions must await review');
- assert.equal(JSON.parse(desktopBeforeReview).find(row=>row.id==='shared').name,'Desktop version');
- await deskWorkspace.getByRole('list',{name:'Updates to existing records'}).getByText(/Desktop version.*Phone edit/).waitFor();
+ assert.equal(JSON.parse(desktopBeforeReview).find(row=>row.id==='shared').name,'Unpublished desktop edit');
+ const desktopConflict=deskWorkspace.getByLabel(/Choose a version for trip plan/);
+ await deskWorkspace.getByText(/Unpublished desktop edit.*Phone edit/).waitFor();
+ await desktopConflict.selectOption('cloud');
  await deskWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
  await deskWorkspace.getByText(/Download a fresh device copy first/).waitFor();
  assert.equal(await read(desktop),desktopBeforeReview);
@@ -297,7 +305,29 @@ try{
  await inspectJourneys(desktop,view=>view.getByRole('heading',{name:'Phone edit',exact:true}).waitFor());
  assert.equal(JSON.parse(await read(desktop)).find(row=>row.id==='shared').name,'Phone edit');
  await deskWorkspace.getByRole('checkbox',{name:/Sync new records/}).check();
- // New records alone still sync automatically, including spending. Update
+ await phoneWorkspace.getByRole('checkbox',{name:/Sync new records/}).check();
+ // After both sessions confirm the same base, a one-sided Day 2/plan budget
+ // edit arrives without another confirmation. Day 1 must remain unchanged.
+ const oldFirstDay=JSON.parse(await read(phone)).find(row=>row.id==='shared').days[0];
+ await desktop.evaluate(key=>{
+  const rows=JSON.parse(localStorage.getItem(key));
+  const plan=rows.find(row=>row.id==='shared');
+  plan.budget=12000;
+  plan.days=[plan.days[0],{id:'day-two',day:2,items:[{id:'new-gallery',title:'Day two gallery fixture',time:'13:15'}]}];
+  localStorage.setItem(key,JSON.stringify(rows));
+  window.dispatchEvent(new Event('wander:itineraries-changed'));
+ },key);
+ await phone.waitForFunction(key=>{
+  const row=JSON.parse(localStorage.getItem(key)).find(row=>row.id==='shared');
+  return row?.budget===12000&&row.days[1]?.items[0]?.title==='Day two gallery fixture';
+ },key);
+ const firstDay=JSON.parse(await read(phone)).find(row=>row.id==='shared').days[0];
+ assert.equal(firstDay.id,oldFirstDay.id);
+ const activityOrder=day=>day.items.map(({id,title,time})=>({id,title,time}));
+ assert.deepEqual(activityOrder(firstDay),activityOrder(oldFirstDay));
+ assert.equal(await phoneWorkspace.getByRole('group',{name:'Review workspace changes',exact:true}).count(),0);
+ console.log('Verified a connected desktop Day 2 and budget edit arrives on the phone without a second review.');
+ // New records still sync automatically, including spending. Update
  // through the app's local data-change event rather than writing Firestore.
  const ledgerKey='wanderwhiz.trip.v1';
  const readSpending=p=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)??'{}').expenses??[],ledgerKey);
@@ -309,16 +339,31 @@ try{
   localStorage.setItem(key,JSON.stringify({...ledger,expenses:[...(ledger.expenses??[]),expense],saved:[...(ledger.saved??[]),favorite]}));
   window.dispatchEvent(new Event('wander-device-travel-data-changed'));
  },{key:ledgerKey,expense:fixtureExpense,favorite:fixtureFavorite});
- await phoneWorkspace.getByRole('button',{name:'Review device and cloud',exact:true}).click();
- await phoneWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
  await desktop.waitForFunction(({key,id})=>JSON.parse(localStorage.getItem(key)??'{}').expenses?.some(row=>row.id===id),{key:ledgerKey,id:fixtureExpense.id});
  assert.deepEqual(await readSpending(desktop),[...beforeExpenses,fixtureExpense]);
  await desktop.waitForFunction(({key,id})=>JSON.parse(localStorage.getItem(key)??'{}').saved?.some(row=>row.id===id),{key:ledgerKey,id:fixtureFavorite.id});
  const copiedFavorite=await desktop.evaluate(({key,id})=>JSON.parse(localStorage.getItem(key)??'{}').saved.find(row=>row.id===id),{key:ledgerKey,id:fixtureFavorite.id});
  assert.deepEqual(copiedFavorite,fixtureFavorite);
  console.log("Verified favorite and expense records sync together across two isolated profiles.");
+ // Even a one-sided removal must never be applied by the opted-in path.
+ await phone.evaluate(({key,id})=>{
+  const ledger=JSON.parse(localStorage.getItem(key));
+  window.__fixtureLedgerBeforeRemoval=localStorage.getItem(key);
+  ledger.expenses=ledger.expenses.filter(row=>row.id!==id);
+  localStorage.setItem(key,JSON.stringify(ledger));
+  window.dispatchEvent(new Event('wander-device-travel-data-changed'));
+ },{key:ledgerKey,id:fixtureExpense.id});
+ await phoneWorkspace.getByText(/Sync paused. Review conflicting edits or removals/).waitFor();
+ assert.ok((await readSpending(desktop)).some(row=>row.id===fixtureExpense.id));
+ await phoneWorkspace.getByRole('button',{name:'Cancel',exact:true}).click();
+ await phone.evaluate(key=>{
+  localStorage.setItem(key,window.__fixtureLedgerBeforeRemoval);
+  delete window.__fixtureLedgerBeforeRemoval;
+ },ledgerKey);
+ console.log('Verified a removal pauses sync without deleting the other device record.');
  console.log('Verified that replacing an existing trip requires a review and fresh recoverable copy.');
  await deskWorkspace.getByRole('checkbox',{name:/Sync new records/}).uncheck();
+ await phoneWorkspace.getByRole('checkbox',{name:/Sync new records/}).uncheck();
  // Reload drops the previous merge base, as on a newly connected browser session.
  // A differing phone record then needs review. Choosing all cloud versions is a
  // no-op in Firestore, but still attempts to copy the snapshot onto the phone.

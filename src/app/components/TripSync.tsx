@@ -182,6 +182,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
    </div>}
+   {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<TravelWorkspacePanel key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
    {verified&&(!mine?<p className="ww-small">Checking for individual trips saved to your account.</p>:
     <details className="ww-backup-tools ww-individual-copies">
      <summary>Manage individual trip copies</summary>
@@ -213,7 +214,6 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
      </div>
     </details>
    )}
-   {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<TravelWorkspacePanel key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
   </>}
   {action&&<div className="ww-backup-confirm" role="group" aria-label="Confirm trip sync">
    <p>{action.kind==='upload'?'Copy this version of the trip to your account? This replaces any earlier cloud copy.':action.kind==='download'?'Save the cloud version on this device? It replaces any local copy of the same trip.':'Remove this trip from your account? Copies on your devices will stay.'}</p>

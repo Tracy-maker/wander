@@ -23,6 +23,10 @@ A verified email account can optionally back up WanderWhiz trips, favorites, exp
 
 Restoring may replace matching data on your current device, and keeps keys missing from the backup. Download an importable copy of this device before replacing differing local data, and store this file privately. You can also delete the cloud copy without deleting device data. Neither method enables Firebase's paid database backup, point-in-time recovery, or managed restore.
 
+## Sync the private travel workspace
+
+In previews where the workspace is available, first review what's on this device and in your account, then confirm. You may opt in to syncing new records and one-sided edits while the workspace panel is open. Plans, favorites, budgets, expenses, and progress are separate records. A plan changed on both sides is reviewed as a whole; this does not merge two edits to different days of that plan. Automatic sync never deletes a record or chooses a winner between competing changes. Review explicitly before replacing or removing a record. Leaving the panel stops this live sync; normal planning continues.
+
 ## When you use connected tools
 
 Explore, maps, weather, events, exchange rates and Pip need network services. For example, destination or place searches may be sent to providers to look them up, and what you send to Pip may be processed by the assistant's configured provider. Do not enter passwords, payment details or private booking references. Sharing browser location is optional; use the manual city search when you prefer.
