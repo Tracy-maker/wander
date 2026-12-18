@@ -91,3 +91,88 @@ native startup routes again, with the same results. The replacement measured
 93,828 KiB peak RSS at startup, 734.1 ms native startup and 2.6–29.1 ms for
 its fixed native queries. The unified branch binding now points to this
 immutable candidate; browser acceptance remains the final release gate.
+
+## 18 December capacity check: offline build vs. Preview deployment
+
+| Guardrail | Owner | What it actually bounds |
+|---|---|---|
+| 128 MiB (134,217,728 B) per PBF | WanderWhiz | One compressed input to a reviewed Preview-image build; pinned size and SHA checks still apply. |
+| 160 MiB (167,772,160 B) for all PBFs | WanderWhiz | Sum of compressed inputs to one such build, not an Australian country download cap. |
+| 384 MiB (402,653,184 B) archive | WanderWhiz | Resulting uncompressed mmap tile tar, not the image size, upload size or process RSS. |
+| 1,000,000,000 B parent extract planning bound | WanderWhiz | Separate offline planner policy; not a Vercel storage or transport limit. |
+
+All four are project policies. The first three are enforced in
+`stage_preview_graph.py` (the archive limit is checked after construction).
+Do not raise the serving caps just to pass a national extract. The measured
+Geofabrik Australia parent was 983,471,764 B (about 938 MiB): under the current
+offline planning bound, nearly six times the 160 MiB serving-build input cap.
+Crop and build from the parent **offline**, verify the smaller outputs, and
+publish them independently from the application build.
+
+Platform rules have different units and account/runtime scope. The
+[Vercel platform limits](https://vercel.com/docs/limits) list a **100 MB Hobby
+source upload** limit for CLI deployment and
+[Functions limits](https://vercel.com/docs/functions/limitations) list a
+**4.5 MB function request/response** limit. The
+[large Functions rollout](https://vercel.com/changelog/vercel-functions-can-now-be-up-to-5-gb-in-package-size)
+is an opt-in for eligible Node/Python Fluid builds, not a promise for the custom
+container or the current project. Validate each concrete package and target
+separately. A compressed transfer measurement is not proof that a build, image,
+memory map or network startup is within its limits.
+
+[Fresh local measurement](2026-12-18-melbourne-capacity.json): pinned Melbourne
+PBF **90,962,504 B**, 20-tile archive **194,590,720 B** uncompressed and
+**76,264,403 B** as gzip level 1. Three repeats under each tile cache setting
+(32 and 128 MiB) completed the exact same full-day walk and drive, four real
+street legs per mode including return to the stay. Peak process RSS was about
+**140–141 MiB** and warm eight-leg matrix medians **75–80 ms** in these two
+fresh local processes. These runs neither saturate the LRU nor establish a
+hosting or concurrent-load ceiling. They support retaining the smaller cache
+for the pilot, not claiming the larger setting is universally worse. The
+archive is unchanged from the reviewed Melbourne offline build. The fixed
+[public-stop fixture](../../scripts/global-coverage/melbourne-capacity-itinerary.json)
+can be rerun with `profile_graph.py` using the graph's `valhalla.json`.
+No hosted requests are made by this profiler.
+
+Recommended order: offline source snapshot and spatial crops → versioned,
+hash-verified regional packs → local immutable mount and bounded tile cache.
+Cross-region acceptance requires one graph that contains the connecting roads;
+overlapping envelopes alone do not imply a connected route. Host a selected
+preview subset on the existing no-overage route environment, not within the
+Vercel frontend bundle. Keep a previous graph and validate at least cold and
+warm, both modes, under bounded concurrency, before adding another group.
+
+For overflow options, [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
+allows individual release assets under 2 GiB; evaluate it as a low-frequency
+immutable artifact distribution channel with ODbL attribution and content hashes,
+not a graph-per-request storage layer or an availability guarantee. No assets
+were uploaded. [Cloudflare R2](https://developers.cloudflare.com/r2/get-started/)
+requires a subscription and [can bill beyond included use](https://developers.cloudflare.com/r2/pricing/);
+do not activate it under the no-card/no-charge rule. A hosted
+[openrouteservice](https://giscience.github.io/openrouteservice/hosted-api-restrictions)
+API may be a bounded fallback after account quota, attribution and
+provider-side no-overage enforcement are verified. Default off. Do not use
+unapproved public demo endpoints, enable a paid tier, or count a candidate
+storage/provider as route coverage.
+
+### Adaptive split and real boundary check
+
+Using the same Melbourne parent and a 40,000,000 B trial clip target, actual
+clipping triggered a division at longitude 144.985°. Two native outputs used
+32,328,709 B and 37,607,483 B of compressed input and produced 65,443,840 B and
+78,745,600 B of mmap archives. A separately built overlapping corridor used
+27,240,668 B of compressed input and produced a 53,309,440 B archive. The batch
+took about 60 seconds locally. The shared native worker returned street geometry
+on four cross-boundary mode cases inside that one corridor: CBD–Hawthorn
+walk 5.010 km and drive 5.072 km; Richmond–Queen Victoria Market walk 4.842 km
+and drive 5.952 km. This verifies a real local connector across the split,
+not global tile stitching, the whole metro, or a hosted coverage gain.
+
+A second local pack from the reviewed Western Australia Geofabrik parent
+(117,186,201 B, replication 14 December) reduced the compressed clip to
+38,406,677 B and produced a 101,130,240 B, 36-tile archive in 20.6 seconds.
+The real worker returned Perth CBD–Bunbury driving 172.693 km / 6,136 s and
+Perth CBD–Fremantle driving 17.893 km / 1,166 s and walking 17.941 km /
+12,695 s. Perth–Bunbury walking returned no verified route and is not counted
+as covered. The offline partition and corridor check used osmium 1.18.0,
+libosmium 2.22.0 and Valhalla 3.9.3. The source limits remain in force.

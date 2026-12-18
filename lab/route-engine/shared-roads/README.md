@@ -152,3 +152,27 @@ assert cross-pack links.
 ```sh
 python -B build_batch.py islands-mainland au-southeast-261212 --max-input-bytes 160000000
 ```
+
+### Offline adaptive partitioning
+
+`partition_batch.py` processes a reviewed local OSM parent with `osmium` and the
+pinned Valhalla environment. Supply an immutable SHA-256, the source bounds and
+the smaller desired core, in **south north west east** order. Use a fresh
+destination with free scratch space. An oversized clip is split along its
+longer physical dimension, then measured again; graph output size is also
+checked. A reviewed `--corridor` is extracted from the same parent into one
+complete graph. Corridor footprints are not marks of connectivity by themselves.
+
+```bash
+python -B partition_batch.py parent.osm.pbf new-graph-batch --sha256 "$PARENT_SHA256" \
+  --source -38.02 -37.53 144.68 145.30 --core -37.95 -37.62 144.74 145.23 \
+  --max-clip-bytes 40000000 --halo-km 8 --max-depth 2 \
+  --corridor -37.83 -37.75 144.90 145.08
+```
+
+This command publishes a local manifest and hashed immutable archives only.
+Use public, ordered road fixtures including cross-boundary cases to validate
+the candidate in the native runtime. Do not serve from the manifest alone,
+join unrelated graph tar files, count invented connectors, or infer hosted
+availability from offline results. See the [measured capacity, serving
+constraints and fallback options](../../../docs/data-audits/2026-12-17-shared-road-hosting.md).
