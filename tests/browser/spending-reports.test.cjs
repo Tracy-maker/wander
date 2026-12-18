@@ -330,7 +330,7 @@ for(const width of [320,1440])test('finance views are distinct and share My Plan
  if(process.env.SPENDING_VIEWS_SCREENSHOTS)await page.screenshot({path:process.env.SPENDING_VIEWS_SCREENSHOTS+'/plan-'+width+'.png'});
 });
 
-for(const width of [320,1440])test('monthly spending pie shows exact original amounts and filtered shares at '+width,async t=>{
+for(const width of [320,1440])test('optional comparison across months preserves exact original amounts and filtered shares at '+width,async t=>{
  const b=await chromium.launch();t.after(()=>b.close());
  const page=await b.newPage({viewport:{width,height:920},hasTouch:width<600});
  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
@@ -345,7 +345,9 @@ for(const width of [320,1440])test('monthly spending pie shows exact original am
   {...old,id:'yen',day:'2026-12-08',amount:3324524,currency:'JPY'},
  ]);
  await page.goto(base+'/trip?spendingView=insights#trip-spending');
- const graph=page.getByRole('region',{name:'Monthly recorded spending'});
+ const graph=page.getByRole('region',{name:'Spending across months'});
+ assert.equal(await graph.isVisible(),false);
+ await page.getByText('Compare months',{exact:true}).click();
  const list=graph.getByRole('list',{name:'Monthly amounts and shares'});
  const month=code=>list.locator('li').filter({has:page.locator('time[datetime="'+code+'"]')});
  assert.equal(await list.getByRole('listitem').count(),6);
@@ -376,4 +378,59 @@ for(const width of [320,1440])test('monthly spending pie shows exact original am
  assert.deepEqual(Array.from(single.matchAll(/([0-9.]+)turn/g),m=>Number(m[1])),[0,1]);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  if(process.env.MONTH_PIE_SCREENSHOTS)await graph.screenshot({path:process.env.MONTH_PIE_SCREENSHOTS+'/pie-single-'+width+'.png'});
+});
+
+for(const width of [320,1440])test('selected month charts category shares and links slices to the spending table at '+width,async t=>{
+ const b=await chromium.launch();t.after(()=>b.close());
+ const page=await b.newPage({viewport:{width,height:900},isMobile:width===320,hasTouch:width===320});
+ await page.clock.setFixedTime(new Date('2026-12-19T12:00:00Z'));
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.addInitScript(expenses=>{
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,expenses}));
+ },[
+  {...old,id:'fees',day:'2026-12-05',amount:326464600,category:'Travel fees'},
+  {...old,id:'stay',day:'2026-12-06',amount:6464600,category:'Accommodation'},
+  {...old,id:'fuel',day:'2026-12-08',amount:323200,category:'Fuel'},
+  {...old,id:'extra-small',day:'2026-12-08',amount:1,category:'Other'},
+  {...old,id:'older',day:'2026-11-30',amount:995000,category:'Travel fees'},
+  {...old,id:'yen',day:'2026-12-08',amount:122888,category:'Food',currency:'JPY'},
+ ]);
+ await page.goto(base+'/trip?spendingView=insights#trip-spending');
+ const graph=page.getByRole('region',{name:'Monthly recorded spending'});
+ const slice=graph.locator('.ww-category-pie');
+ const legend=name=>graph.getByRole('button',{name:new RegExp(name)});
+ const table=page.getByRole('table',{name:/Spending by category/}),row=name=>table.getByRole('row').filter({has:page.getByRole('rowheader',{name,exact:true})});
+ await slice.getByText('98%',{exact:true}).waitFor();
+ assert.equal(await slice.getByText('100%',{exact:true}).count(),0);
+ await legend('Accommodation').getByText('2%',{exact:true}).waitFor();
+ await legend('Fuel').getByText('<1%',{exact:true}).waitFor();
+ assert.equal(await slice.locator('path').count(),4);
+ await slice.scrollIntoViewIfNeeded();
+ const box=await slice.boundingBox(),x=box.x+box.width*.5,y=box.y+box.height*.76;
+ if(width===320)await page.touchscreen.tap(x,y);
+ else{
+  await page.mouse.move(x,y);
+  assert.equal(await row('Travel fees').getAttribute('data-active'),'true');
+  await graph.locator('.ww-category-share-detail').getByText(/3,264,646\.00/).waitFor();
+  await page.mouse.click(x,y);
+  await page.mouse.move(4,4);
+ }
+ assert.equal(await legend('Travel fees').getAttribute('aria-pressed'),'true');
+ assert.equal(await row('Travel fees').getAttribute('data-active'),'true');
+ if(width===320)await legend('Fuel').tap();
+ else{
+  await legend('Fuel').focus();
+  await legend('Fuel').press('Enter');
+ }
+ assert.equal(await row('Fuel').getAttribute('data-active'),'true');
+ assert.equal(await row('Travel fees').getAttribute('data-active'),'false');
+ await graph.locator('.ww-category-share-detail').getByText(/3,232\.00/).waitFor();
+ await page.getByLabel('Month',{exact:true}).selectOption('2026-11');
+ await graph.getByText(/9,950\.00 total/).waitFor();
+ assert.equal(await row('Travel fees').getAttribute('data-active'),'false');
+ await page.getByLabel('Insight currency').selectOption('JPY');
+ await graph.getByText(/122,888 total/).waitFor();
+ await legend('Food').getByText('100%',{exact:true}).waitFor();
+ assert.equal(await legend('Fuel').count(),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
 });

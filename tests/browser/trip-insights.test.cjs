@@ -53,8 +53,10 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  const table=spending.getByRole('table',{name:/Spending by category/});
  assert.match(await table.innerText(),/Tickets[\s\S]*10,200[\s\S]*67%/);
  assert.match(await table.innerText(),/Food[\s\S]*5,000[\s\S]*33%/);
+ await spending.getByText('Compare months',{exact:true}).click();
  await spending.getByLabel('Trend category',{exact:true}).selectOption('Tickets');
- await spending.getByRole('region',{name:'Monthly recorded spending'}).getByText(/10,200/).waitFor();
+ await spending.getByRole('region',{name:'Spending across months'}).getByText(/10,200/).waitFor();
+ assert.match(await table.innerText(),/Food[\s\S]*5,000[\s\S]*33%/);
  const comparison=page.getByRole('region',{name:'Cross-trip budget comparison'});
  assert.equal(await comparison.isVisible(),false);
  await nav.getByRole('link',{name:'Trip Budgets',exact:true}).click();
@@ -71,7 +73,7 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  assert.equal(await spending.getByLabel('Insight currency').inputValue(),'JPY');
  await spending.getByLabel('Insight currency',{exact:true}).selectOption('AUD');
  await spending.getByLabel('Trend category',{exact:true}).selectOption('Food');
- await spending.getByLabel('Trend ending month',{exact:true}).selectOption('2025-12');
+ await spending.getByLabel('Month',{exact:true}).selectOption('2025-12');
  await spending.getByRole('region',{name:'Monthly recorded spending'}).getByText(/4\.20/).waitFor();
 
  assert.equal(await spending.evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
