@@ -304,3 +304,8 @@ The [bounded seven-footprint road pack and offline audit](docs/data-audits/2026-
 - Events: adopt region/national use of reusable adapters, with source terms, geographic scope, revision, expiry and exact-date validation. Keep review-only records out of live activity counts.
 - Release: no Main, production, charges, cards or access changes. Fixed Preview only; compare exact matched sample windows and retain a separate seeded six-continent rotation. Separate ingest/build/deployment from actually served data, geometry, trip-wide completion, and freshness. Report Australia resource capacity and evidence before claiming aggregate coverage, and count unknown/unsupported samples.
 - Independent work continues: genuine Firebase cross-device verification, controlled Pip failover, What If integration and subpage consistency. On verified OpenRouter errors wrapped in HTTP 200, discard any partial plan and only permit the already-approved fallback on recognized transient errors. Local/controlled checks do not prove a hosted provider switch or 95% account-level budget enforcement.
+
+### 2026-12-18 — 清理与瘦身（不新增功能）
+
+- 清除无调用的旧组件、无引用的旧插图/照片及 Firebase CLI 本地 Hosting 缓存索引；保留 Firebase 配置、规则与用户数据。路网完整原件、可用图包、活动与节假日快照、自动化测试及验收证据不删。
+- 待核实：用途可能独立的同内容路网配置、尚关联 PR/别名的旧预览，以及未被安全替代的设计草案和历史验收记录。它们不计为已删除。正式站、Main、统一预览入口和已验证回滚点保持保护。

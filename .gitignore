@@ -28,3 +28,7 @@ tailwind.config.js
 
 # Browser runner dependencies
 /tests/browser/node_modules/
+
+# Generated Python routing and data-tool caches.
+__pycache__/
+*.py[cod]
