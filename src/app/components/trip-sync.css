@@ -26,7 +26,6 @@
  color:var(--ww-muted);
  font-size:.8rem;
 }
-.ww-trip-backup-panel .ww-backup-steps,
 .ww-trip-backup-panel .ww-backup-tool-grid {
  display:grid;
  grid-template-columns:repeat(2,minmax(0,1fr));
@@ -107,6 +106,7 @@
 .ww-trip-backup-panel .ww-backup-confirm h4 {margin:0 0 6px;}
 .ww-trip-backup-panel .ww-backup-notice {margin:0;font-weight:600;}
 @media(max-width:650px) {
- .ww-trip-backup-panel .ww-backup-steps,
- .ww-trip-backup-panel .ww-backup-tool-grid {grid-template-columns:minmax(0,1fr);}
+  .ww-trip-backup-panel .ww-backup-tool-grid {grid-template-columns:minmax(0,1fr);}
 }
+
+.ww-trip-backup-panel .ww-backup-extra {margin:0 12px 12px;}

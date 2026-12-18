@@ -1,13 +1,15 @@
 import ServiceNotice from './ServiceNotice';
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {doc,getDocFromServer,getFirestore,runTransaction,serverTimestamp} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
 import {applyBackupTripUpdates,reviewBackupTripUpdates,copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../../utils/deviceBackup.mjs';
+import {Link} from 'react-router-dom';
 import {downloadDeviceBackup} from './downloadDeviceBackup';
 type BackupRecord={schema:1; revision:number; payload:string; updatedAt:{toDate:()=>Date}};
-const noCloudCopy='Nothing has been sent to this account yet. On the device that shows your trips, sign in here with the same email and choose Send a copy.';
+const noCloudCopy='No trips were found in this account. On the device that has your trips, open this same WanderWhiz address and confirm sync.';
 type Mode='upload'|'restore'|'copy-trips'|'update-trips'|'delete'|'import';
-type Props={uid:string; disabled:boolean};
+type Props={uid:string; disabled:boolean; plans:ReadonlyArray<unknown>};
+const trips=(count:number)=>count+(count===1?' trip':' trips');
 const refFor=(uid:string)=>doc(getFirestore(app!),'wanderDeviceBackup',uid);
 function readRecord(d:unknown):BackupRecord|null{
  if(d===undefined)return null;
@@ -16,7 +18,7 @@ function readRecord(d:unknown):BackupRecord|null{
  return v as BackupRecord;
 }
 function version(d:BackupRecord|null){return d?JSON.stringify([d.revision,d.updatedAt.toDate().valueOf(),d.payload]):'';}
-export default function DeviceBackup({uid,disabled}:Props){
+export default function DeviceBackup({uid,disabled,plans}:Props){
  const [cloud,setCloud]=useState<BackupRecord|null|undefined>(undefined),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState<Mode|null>(null);
  const [exported,setExported]=useState(''),[file,setFile]=useState<File|null>(null),[fileReview,setFileReview]=useState<{file:File;raw?:string}|null>(null);
  const [loadFailed,setLoadFailed]=useState(false),[attempt,setAttempt]=useState(0),[refreshing,setRefreshing]=useState(false);
@@ -63,7 +65,7 @@ export default function DeviceBackup({uid,disabled}:Props){
      const comparison=reviewBackupTripUpdates(localStorage,latest.payload);
      if(!comparison.changed){
       const copied=copyMissingBackupTrips(localStorage,latest.payload);
-      setNotice(copied?copied+' '+(copied===1?'trip added':'trips added')+' to this device. Existing trips were not changed.':comparison.incomingCount?'Your trips are already up to date.':'The cloud copy contains no trips. Send a copy from the device that shows your trips.');
+      setNotice(copied?copied+' '+(copied===1?'trip added':'trips added')+' to this device. Existing trips were not changed.':comparison.incomingCount?'Your trips are already up to date.':'The cloud copy contains no trips. Confirm sync on the device that shows your trips.');
       return;
      }
      setTripReview(comparison);
@@ -139,7 +141,7 @@ export default function DeviceBackup({uid,disabled}:Props){
     else if(payload!==undefined)tx.set(ref,{schema:1,revision:(latest?.revision??0)+1,payload,updatedAt:serverTimestamp()});
    });
    try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
-   setNotice(action==='delete'?'Cloud backup deleted. Your data on this device was not deleted.':'Copy sent. On your other device, sign in with the same email and choose Get my trips.');
+   setNotice(action==='delete'?'Cloud backup deleted. Your data on this device was not deleted.':'Trips saved to your account. Open this same WanderWhiz address on your other device and sign in with the same email.');
   }catch(e){
    const message=e instanceof Error?e.message:'';
    if(message.startsWith('The cloud copy changed'))try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
@@ -154,25 +156,40 @@ export default function DeviceBackup({uid,disabled}:Props){
  let reviewFailed=mode==='import'&&!!file&&fileReview?.file===file&&!fileReview.raw;
  if(reviewSource)try{review=reviewDeviceReplacement(localStorage,reviewSource);}catch{reviewFailed=true;}
 
+ const summary=useMemo(()=>{
+  if(!cloud)return null;
+  try{return reviewBackupTripUpdates(localStorage,cloud.payload);}
+  catch{return null;}
+ },[cloud,plans]);
+ const checking=!loadFailed&&(cloud===undefined||refreshing);
+ const different=!!summary?.changed;
+ const canReceive=!!summary?.added;
+ const canSend=cloud===null?plans.length>0:!!summary?.localOnlyCount&&!different&&!canReceive;
+ const count=cloud===null?plans.length:summary?.localOnlyCount??0;
+ const noTrips=!loadFailed&&!checking&&!different&&!canReceive&&!canSend&&
+  (cloud===null||(summary!==null&&!summary.incomingCount));
+ const allHere=!!summary?.incomingCount&&!canReceive&&!different&&!canSend;
  return <section aria-label="WanderWhiz cloud backup" className="ww-device-backup">
   <div className="ww-device-backup-heading">
-   <div><h3>Move trips between devices</h3><p>Use the same email and WanderWhiz address on both devices. This transfers a copy, not automatic sync.</p></div>
-   {cloud!==undefined&&<p className="ww-device-backup-stamp">{cloud?'Last copy sent: '+cloud.updatedAt.toDate().toLocaleString():'No copy sent yet'}</p>}
+   <div><h3>Move trips between devices</h3><p>Use this same WanderWhiz address and the same email on both devices.</p></div>
+   {cloud&&<p className="ww-device-backup-stamp">Account copy saved: {cloud.updatedAt.toDate().toLocaleString()}</p>}
   </div>
   {loadFailed&&<ServiceNotice kind="unavailable" compact title="Cloud backup is not available." message="Your data is still on this device." onRetry={refreshBackup}/>}
-  {!loadFailed&&(cloud===undefined||refreshing)&&<p className="ww-small" role="status">Checking your cloud backup…</p>}
-  <div className="ww-backup-steps">
-   <div className="ww-backup-step">
-    <h4>On the device with your trips</h4>
-    <p>Save a private cloud copy of your trips, favorites, spending and progress.</p>
-    <button type="button" className="ww-link-button" disabled={cloudOff||!!mode||cloud===undefined} onClick={send}>Send a copy</button>
-   </div>
-   <div className="ww-backup-step">
-    <h4>On your other device</h4>
-    <p>Add missing trips. If versions differ, nothing is replaced unless you choose to use the sent versions.</p>
-    <button type="button" className="ww-link-button" disabled={off||!!mode} onClick={()=>openLatest('update-trips')}>Get my trips</button>
-   </div>
-  </div>
+  {checking&&<p className="ww-small" role="status">Checking which trips are available…</p>}
+  {!checking&&!loadFailed&&!mode&&!busy&&<div className="ww-backup-step" aria-label="Your next sync step">
+   {different?<><h4>{trips(summary!.changed)} with different versions</h4><p>Review both versions. Nothing will be replaced unless you choose to replace it.</p>
+    <button type="button" className="ww-link-button" disabled={off} onClick={()=>openLatest('update-trips')}>Review trip versions</button></>:
+   canReceive?<><h4>Sync {trips(summary!.added)} to this device?</h4><p>These trips are in your account but not on this device. Your existing trips will stay as they are.</p>
+    <button type="button" className="ww-link-button" disabled={off} onClick={()=>openLatest('update-trips')}>Confirm sync</button></>:
+   canSend?<><h4>Sync {trips(count)} to your account?</h4><p>{cloud?'Replace the previous cloud copy with a copy of this device’s trips, favorites, spending and progress. Data on either device won’t be removed.':'Save a private copy of this device’s trips, favorites, spending and progress so you can access the trips on another device.'}</p>
+    <button type="button" className="ww-link-button" disabled={cloudOff} onClick={()=>void apply('upload')}>Confirm sync</button></>:
+   noTrips?<><h4>No trips to sync here yet</h4><p>Already have trips on another device? Confirm sync there first, then check here again.</p>
+    <button type="button" className="ww-link-button" disabled={off} onClick={refreshBackup}>Check for trips</button></>:
+   allHere?<><h4>All {trips(summary!.incomingCount)} from your account are here</h4><p>Nothing else to sync right now.</p>
+    <Link className="ww-link-button" to="/trip">Open My Journeys</Link></>:
+   <><h4>Could not compare your trips</h4><p>Nothing has been changed. Try checking again.</p>
+    <button type="button" className="ww-link-button" disabled={off} onClick={refreshBackup}>Check for trips</button></>}
+  </div>}
   {mode&&<div className="ww-backup-confirm" role="group" aria-label="Confirm device backup action">
    <h4 ref={confirmTitle} tabIndex={-1}>{mode==='upload'?'Replace cloud copy?':mode==='copy-trips'?'Copy missing trips':mode==='update-trips'?'Some trips have different versions':mode==='restore'?'Restore cloud backup':mode==='import'?'Import a device copy':'Delete cloud backup'}</h4>
    <p>{mode==='upload'?'Replace the existing cloud copy with the data from this device? This won’t remove anything from either device.':mode==='update-trips'?'Keep your edits here, or review and use the trip versions that were sent. Favorites, spending and progress stay as they are.':mode==='copy-trips'?'Copy only trips that are missing on this device? Your existing trips, favorites and spending won’t change.':mode==='restore'?'Restore the cloud copy on this device? For the data in this backup, entire lists can be replaced. This can remove local-only trips, favorites or expenses from those lists. Download a device copy first, or choose Copy missing trips to keep your local plans.':mode==='import'?'Import a WanderWhiz device copy? This can replace entire saved lists of the data in the file. Local-only items in those lists can be removed.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
@@ -202,6 +219,10 @@ export default function DeviceBackup({uid,disabled}:Props){
   {notice&&<p className="ww-backup-notice" role="status">{notice}</p>}
   <details className="ww-backup-tools">
    <summary>Backup, files &amp; recovery</summary>
+   <div className="ww-backup-actions ww-backup-extra">
+    <button type="button" className="ww-secondary" disabled={cloudOff||!!mode||cloud===undefined} onClick={send}>Send a full device copy</button>
+    <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={refreshBackup}>Check account again</button>
+   </div>
    <div className="ww-backup-tool-grid">
     {cloud&&<div>
      <h4>Cloud backup</h4>

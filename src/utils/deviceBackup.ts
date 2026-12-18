@@ -133,7 +133,7 @@ export function reviewBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'>,so
    after:after.stops.filter(stop=>!before.stops.some(other=>other.id===stop.id&&other.text===stop.text)).map(stop=>stop.text),
    ...(before.overview!==after.overview?{currentDetails:before.overview,backupDetails:after.overview}:{})}};
  });
- return {added:row.added,changed:row.changed,changes,incomingCount:incoming.length,
+ return {added:row.added,changed:row.changed,changes,incomingCount:incoming.length,localOnlyCount:row.notInBackup,
   fits:local.length+row.added<=DEVICE_TRIP_LIMIT,snapshot:JSON.stringify([source,raw])};
 }
 export function applyBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'|'setItem'>,source:string,snapshot:string){

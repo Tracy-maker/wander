@@ -161,7 +161,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    </div>
    {user&&<button className="ww-secondary" type="button" disabled={busy} onClick={logout}>Sign out</button>}
   </header>
-  {user&&verified&&<DeviceBackup key={user.uid} uid={user.uid} disabled={busy||!!action||!online}/>}
+  {user&&verified&&<DeviceBackup key={user.uid} uid={user.uid} plans={itineraries} disabled={busy||!!action||!online}/>}
   <dl className="ww-sync-summary" role="group" aria-label="Account and storage status">
    <div><dt>Account</dt><dd>{!user?'Signed out':verified?'Signed in · email verified':'Email verification needed'}</dd></div>
    <div><dt>Data location</dt><dd>This device{user&&verified?' · cloud tools below':''}</dd></div>
