@@ -7,7 +7,7 @@ import {tripWeatherForDate} from '../../utils/tripWeather';
 import {tripDateOverlaps,validArrivalTime} from '../../utils/tripArrival';
 import TripDateOverlapNotice from '../components/TripDateOverlapNotice';
 import {AGENDA_LABEL} from '../../utils/agendaNavigation';
-import {useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import type {KeyboardEvent,MouseEvent} from 'react';
 import {Link,useLocation,useParams,Navigate,useNavigate} from 'react-router-dom';
 import {FiCalendar,FiChevronLeft,FiChevronRight,FiMoreHorizontal,FiPlus,FiMapPin,FiRepeat,FiEdit2,FiArrowRight,FiTrash2} from 'react-icons/fi';
@@ -20,7 +20,6 @@ import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import ItineraryCalendar from '../components/ItineraryCalendar';
 import {itineraryWorkspaceView,ItineraryWorkspaceNav,ItineraryWorkspaceOverview,ItinerarySpendingSummary,type WorkspacePaymentEdit} from '../components/ItineraryWorkspaceSections';
 import ItineraryDayMap from '../components/ItineraryDayMap';
-import ItineraryWhatIf from '../components/ItineraryWhatIf';
 import {MoveStopsForm,StopForm,type StopFormDraft} from '../components/ItineraryControls';
 import {destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity,isSavedTripCity,readRememberedTripCity,resolveSavedTripCity,savedTripCityKey,tripCityLabel} from '../../utils/itineraryDestination';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -81,6 +80,8 @@ function closeStopMenuOnEscape(event:KeyboardEvent<HTMLDetailsElement>){
 }
 const itineraryShortDate=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',timeZone:'UTC'});
 
+const ItineraryWhatIf=lazy(()=>import('../components/ItineraryWhatIf'));
+
 export default function PipItinerary(){
  const {id}=useParams();
  return id?<ItineraryWorkspace key={id} id={id}/>:<Navigate to="/trip" replace/>;
@@ -89,6 +90,8 @@ export default function PipItinerary(){
 function ItineraryWorkspace({id}: {id: string}){
  const preview=id==='preview',navigate=useNavigate(),location=useLocation();
  const workspace=itineraryWorkspaceView(location.search,location.hash);
+ const [whatIfOpened,setWhatIfOpened]=useState(workspace==='what-if');
+ useEffect(()=>{if(workspace==='what-if')setWhatIfOpened(true);},[workspace]);
  const bookmarkParams=new URLSearchParams(location.search);
  const bookmarkKey=bookmarkParams.get('page');
  const requestedBookmark=bookmarkKey==='day'||bookmarkKey==='map'||bookmarkKey==='places'||bookmarkKey==='settings'?bookmarkKey:
@@ -730,7 +733,9 @@ function ItineraryWorkspace({id}: {id: string}){
   </div>
 
   </>}
-  <ItineraryWhatIf key={plan.id} plan={plan} dayId={active.id} onDayChange={selectDay} sample={preview} visible={workspace==='what-if'}/>
+  {(workspace==='what-if'||whatIfOpened)&&<Suspense fallback={workspace==='what-if'?<p role="status">Opening What If…</p>:null}>
+   <ItineraryWhatIf key={plan.id} plan={plan} dayId={active.id} onDayChange={selectDay} sample={preview} visible={workspace==='what-if'}/>
+  </Suspense>}
   {workspace==='spending'&&<ItinerarySpendingSummary plan={plan} day={date} expenses={preview?[]:storageReadError?null:trip.expenses} sample={preview} editing={paymentEdit?.record.itineraryId===plan.id?paymentEdit:null} setEditing={setPaymentEdit}/>}
   {workspace==='memories'&&<>  <section id="trip-workspace-memories" className="ww-workspace-memories" aria-labelledby="trip-workspace-memories-heading">
    <h2 id="trip-workspace-memories-heading" data-workspace-heading tabIndex={-1}>My Memories</h2>

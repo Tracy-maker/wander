@@ -75,3 +75,11 @@
 .ww-walk-changes span{color:var(--ww-muted)}
 
 .ww-what-if-actions button[aria-pressed=true]{border-color:var(--ww-teal);background:#e8f2ea;font-weight:650}
+.ww-what-if-choice{grid-template-columns:minmax(0,1fr);align-content:center;gap:.5rem;min-height:5.2rem}
+.ww-what-if-choice>svg:only-of-type{grid-column:1;grid-row:1;display:block}
+.ww-what-if-choice strong{font-size:.94rem;font-weight:650}
+.ww-what-if-loading{min-height:3rem}
+.ww-what-if-day :is(input,select){min-height:44px;max-width:min(100%,24rem)}
+.ww-what-if-skip button{text-align:start;min-height:44px}
+.ww-what-if-comparison>h4{margin:0;font-weight:650}
+.ww-what-if-comparison .ww-walk-card ol{padding-inline-start:1.1rem;margin:.35rem 0}
