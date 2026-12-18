@@ -75,3 +75,11 @@
  .ww-category-pie svg [data-active="true"]{stroke:CanvasText;stroke-width:1}
  .ww-category-pie-legend [data-active="true"],.ww-insight-category tr[data-active="true"] th{border-inline-start:3px solid Highlight;box-shadow:none}
 }
+.ww-insight-category{container-type:inline-size}
+@container (max-width:20rem){
+ .ww-insight-category table{font-size:.75rem}
+ .ww-insight-category :is(th,td){padding-inline:.3rem}
+ .ww-insight-category th:first-child{inline-size:43%}
+ .ww-insight-category th:last-child{inline-size:18%;white-space:nowrap}
+ .ww-insight-category .ww-month-swatch{display:none}
+}
