@@ -18,7 +18,7 @@ function line(points){
 for(const [scenario,w,setup,removed] of [
  ['It rains',390,async()=>{},'park'],
  ['Sleep more',800,async p=>{await p.getByRole('button',{name:'1 hour',exact:true}).click();await p.getByRole('button',{name:'Preview a later start'}).click();},null],
- ['Spend less',390,async p=>{await p.getByRole('spinbutton',{name:'Savings goal (AUD)'}).fill('20');await p.getByLabel('Optional, unpaid stop with a price you’ve checked').selectOption('optional');await p.getByRole('button',{name:'Preview savings'}).click();},'optional'],
+ ['Spend less',390,async p=>{await p.getByRole('spinbutton',{name:'Savings goal (AUD)'}).fill('20');await p.getByLabel('Optional, unpaid stop with a price you’ve checked').selectOption('optional');await p.getByRole('spinbutton',{name:'Checked, unpaid price (AUD)'}).fill('25');await p.getByRole('button',{name:'Preview savings'}).click();},'optional'],
  ['Less time',390,async p=>{await p.getByLabel('Finish by (local time)').fill('14:00');await p.getByRole('button',{name:'Preview changes'}).click();},'optional'],
  ['Skip a stop',1360,async p=>{assert.equal(await p.getByRole('button',{name:/Fixed museum/}).isDisabled(),true);await p.getByRole('button',{name:'Kings Park',exact:true}).click();},'park'],
 ])test(scenario+' compares, safely applies and undoes at '+w,async t=>{
@@ -42,7 +42,7 @@ for(const [scenario,w,setup,removed] of [
    make('park','Kings Park','08:00–08:30','Outdoor',null,-31.96),
    make('fixed','Fixed museum','11:30–12:10','Reservation',null,-31.95),
    make('lunch','Indoor lunch','13:00–13:30','Indoor',null,-31.94),
-   make('optional','Optional gallery','15:00–16:00','Indoor',25,-31.93),
+   make('optional','Optional gallery','15:00–16:00','Indoor',null,-31.93),
   ]},{id:'d2',day:2,items:[]}]};
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([saved,{...saved,id:'other',name:'Do not change',days:[{id:'only-day',day:1,items:[]}]}]));
   localStorage.setItem('wander.trip.map-city.v1.six',JSON.stringify({destination:name,city:{name,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'}}));
@@ -54,6 +54,10 @@ for(const [scenario,w,setup,removed] of [
  await panel.getByRole('heading',{name:'What would you like to change today?'}).waitFor();
  assert.deepEqual(await panel.getByRole('region',{name:'Choose a scenario'}).getByRole('button').allTextContents(),
   ['It rains','Sleep more','Walk less','Spend less','Less time','Skip a stop']);
+ assert.ok(await panel.getByRole('region',{name:'Choose a scenario'}).getByRole('button').evaluateAll(buttons=>buttons.every(button=>{
+  const icon=button.querySelector('svg').getBoundingClientRect(),label=button.querySelector('strong').getBoundingClientRect();
+  return icon.right<label.left&&Math.abs((icon.top+icon.bottom-label.top-label.bottom)/2)<3;
+ })));
  const before=await read();
  assert.equal(calls.length,0);
  await panel.getByRole('button',{name:scenario,exact:true}).click();

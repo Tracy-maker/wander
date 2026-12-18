@@ -1,3 +1,4 @@
+import {coordinate} from './mapData.mjs';
 import {dayTimeSlot} from './tripClockTime.ts';
 import {tripDate,validDate,type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
 import {simulateDay,type SimulationContext} from './whatIfSimulation.ts';
@@ -55,7 +56,7 @@ const shiftFailure={
 /** A later start is a candidate, not evidence of travel feasibility or opening hours.
  * Reuse the existing timing simulation, then prefer retaining original gaps between
  * consecutive flexible stops when possible. The common verifier checks actual legs
- * and dated opening windows for any shifted stop before applying this proposal. */
+ * and requires confirmed opening hours for any shifted stop before applying. */
 export function proposeSleep(plan:SavedItinerary,life:Scope,c:SimulationContext,target:number):Result{
  if(!clockValid(target))return no('Choose a valid local start time.');
  const day=readDay(plan,life,c,false);
@@ -64,7 +65,12 @@ export function proposeSleep(plan:SavedItinerary,life:Scope,c:SimulationContext,
  if(target<=first)return no('Choose a start later than '+clock(first)+'.');
  const movableIds=items.filter(item=>!fixed(item,life,c)).map(item=>item.id);
  const base=simulateDay(plan,life,{...c,movableIds},{scenarios:['sleep-more'],startAtOrAfter:target});
- if(base.status==='conflict')return no(shiftFailure[base.reason]);
+ if(base.status==='conflict'){
+  const failed=items.find(item=>item.id===base.stopId);
+  if(base.reason==='protected-stop'&&failed&&!fixed(failed,life,c)&&!coordinate(failed.place?.latitude,failed.place?.longitude))
+   return no('Confirm the map pin for '+failed.title+' in My Plan, then try again.');
+  return no(shiftFailure[base.reason]);
+ }
  if(base.status!=='ready')return no('There’s no safe later start for this day.');
  const baseTimes=new Map(base.changes.map(change=>[change.stopId,change.after]));
  const delay=target-first;

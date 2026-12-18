@@ -49,11 +49,12 @@ function costMinor(value:number|null,currency:string){
 export function eligibleSpendLessStops(plan:SavedItinerary,life:Life,c:SimulationContext,expenses:readonly Expense[]){
  const day=futureDay(plan,life,c);
  if(!day||day.items.length<2||!/^[A-Z]{3}$/.test(plan.currency))return [];
- return day.items.filter(stop=>costMinor(stop.estimate,plan.currency)!==null&&!protectedFromSpendLess(stop,plan,life,c,expenses));
+ return day.items.filter(stop=>(stop.estimate===null||costMinor(stop.estimate,plan.currency)!==null)&&!protectedFromSpendLess(stop,plan,life,c,expenses));
 }
 
 /** Propose dropping one explicitly selected optional unpaid item. No booking,
  * price, currency, budget, expense, history, or other-day writes happen here.
+ * An exact checked amount may be entered for a previously unpriced stop.
  * A saved estimate alone is not proof: it may originate with Pip. */
 export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationContext,target:number,options?:Options):SpendLessProposal{
  const day=futureDay(plan,life,c);
@@ -61,13 +62,13 @@ export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationConte
  if(!/^[A-Z]{3}$/.test(plan.currency)||costMinor(target,plan.currency)===null)return un('Enter a positive savings goal in the trip currency.');
  if(!options)return un('Check a price for an optional, unpaid activity before comparing savings.');
  const choices=eligibleSpendLessStops(plan,life,c,options.expenses);
- if(!choices.length)return un('No eligible priced stop. Add a checked cost to an optional, unpaid stop in My Plan, or keep this day as it is.');
+ if(!choices.length)return un('No optional, unpaid stop can be safely removed from this day.');
  const confirmed=options.confirmed;
- if(!confirmed||confirmed.optionalAndUnpaid!==true)return un('Choose an optional stop and confirm that the saved amount is correct and unpaid.');
+ if(!confirmed||confirmed.optionalAndUnpaid!==true)return un('Choose an optional stop and confirm the exact amount that you checked and have not paid.');
  const stop=choices.find(item=>item.id===confirmed.stopId);
  if(!stop)return un('That stop cannot be removed safely. Choose a different optional stop.');
- if(confirmed.currency!==plan.currency||confirmed.amount!==stop.estimate||
-    costMinor(confirmed.amount,confirmed.currency)===null)return un('The saved price or trip currency changed. Check the amount again.');
+ if(confirmed.currency!==plan.currency||(stop.estimate!==null&&confirmed.amount!==stop.estimate)||
+    costMinor(confirmed.amount,confirmed.currency)===null)return un('Check the exact amount in the trip currency. If a saved estimate exists, it must match.');
  // Both amounts are in the exact same saved budget currency, so no live FX is
  // needed. Zero below only represents no expenditure on this removed stop.
  const comparison=compareEstimatedCosts(null,[{amount:confirmed.amount,currency:plan.currency}],

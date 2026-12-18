@@ -77,7 +77,7 @@ type Request={type:'rain'}|{type:'sleep'|'time';minute:number}|{type:'skip';id:s
 function ScenarioStage({plan,day,date,kind,onApplied}:{
  plan:SavedItinerary;day:SavedItinerary['days'][number];date:string;kind:Exclude<ScenarioId,'walk'>;onApplied:Applied;
 }){
- const [offset,setOffset]=useState<number|'custom'>(30),[custom,setCustom]=useState(''),[target,setTarget]=useState(''),[verified,setVerified]=useState('');
+ const [offset,setOffset]=useState<number|'custom'>(30),[custom,setCustom]=useState(''),[target,setTarget]=useState(''),[verified,setVerified]=useState(''),[checkedPrice,setCheckedPrice]=useState('');
  const [result,setResult]=useState<ScenarioReview|null>(null),[notice,setNotice]=useState(''),[loading,setLoading]=useState(false),[hours,setHours]=useState(false);
  const pending=useRef<AbortController|null>(null),proof=useRef<{raw:string|null;ledger:string|null;selection:Selection}|null>(null);
  const resultRef=useRef<HTMLElement>(null);
@@ -94,6 +94,7 @@ function ScenarioStage({plan,day,date,kind,onApplied}:{
  const remaining=day.items.filter(item=>!base?.context.lockedIds.includes(item.id));
  const eligible=kind==='spend'&&base?eligibleSpendLessStops(plan,base.life,{...base.context,movableIds:remaining.map(i=>i.id)},base.expenses):[];
  const chosen=eligible.find(item=>item.id===verified);
+ const checkedAmount=chosen?.estimate??Number(checkedPrice);
  const clear=()=>{setResult(null);setHours(false);setNotice('');proof.current=null;};
  async function compare(req:Request){
   if(pending.current)return;
@@ -125,7 +126,7 @@ function ScenarioStage({plan,day,date,kind,onApplied}:{
     if(req.type==='spend'){
      const selected=eligible.find(item=>item.id===req.id);
      return proposeSpendLess(s.latest,s.life,context,req.target,{expenses:s.expenses,
-      ...(selected?.estimate!=null?{confirmed:{stopId:selected.id,amount:selected.estimate,currency:s.latest.currency,optionalAndUnpaid:true as const}}:{})});
+      ...(selected&&checkedAmount>0?{confirmed:{stopId:selected.id,amount:checkedAmount,currency:s.latest.currency,optionalAndUnpaid:true as const}}:{})});
     }
     return {status:'unavailable',reason:'Choose a scenario.'} as const;
    })();
@@ -183,17 +184,18 @@ function ScenarioStage({plan,day,date,kind,onApplied}:{
    })}</div>:<p>Add a stop in My Plan to compare.</p>}
   </>}
   {hasForm&&kind==='spend'&&<>
-   {eligible.length===0?<p>No optional, unpaid stop has a checkable planned price. Add a reliable estimate in My Plan to compare.</p>:<>
+   {eligible.length===0?<p>No stop on this day can be safely removed to save money. Fixed and paid stops stay in your plan.</p>:<>
     <p>How much would you like to save?</p>
     <div className="ww-what-if-actions" role="group" aria-label="Savings target">
      {[10,25,50].map(value=><ActionButton key={value} aria-pressed={target===String(value)} onClick={()=>{setTarget(String(value));clear();}}>{amountLabel(value,plan.currency)}</ActionButton>)}
     </div>
     <label className="ww-what-if-day">Savings goal ({plan.currency})<input type="number" min="0" inputMode="decimal" step="any" value={target} onChange={e=>{setTarget(e.target.value);clear();}}/></label>
     <label className="ww-what-if-day">Optional, unpaid stop with a price you’ve checked
-     <select value={verified} onChange={e=>{setVerified(e.target.value);clear();}}>
-      <option value="">Choose a stop</option>{eligible.map(item=><option key={item.id} value={item.id}>{item.title} · {amountLabel(item.estimate!,plan.currency)}</option>)}
+     <select value={verified} onChange={e=>{setVerified(e.target.value);setCheckedPrice('');clear();}}>
+      <option value="">Choose a stop</option>{eligible.map(item=><option key={item.id} value={item.id}>{item.title}{item.estimate!==null?' · '+amountLabel(item.estimate,plan.currency):''}</option>)}
      </select></label>
-    <div className="ww-what-if-actions"><ActionButton variant="primary" disabled={!chosen||!Number.isFinite(targetValue)||targetValue<=0} onClick={()=>void compare({type:'spend',id:verified,target:targetValue})}>Preview savings</ActionButton></div>
+    {chosen?.estimate===null&&<label className="ww-what-if-day">Checked, unpaid price ({plan.currency})<input type="number" min="0" inputMode="decimal" step="any" value={checkedPrice} onChange={e=>{setCheckedPrice(e.target.value);clear();}}/></label>}
+    <div className="ww-what-if-actions"><ActionButton variant="primary" disabled={!chosen||!Number.isFinite(targetValue)||targetValue<=0||!Number.isFinite(checkedAmount)||checkedAmount<=0} onClick={()=>void compare({type:'spend',id:verified,target:targetValue})}>Preview savings</ActionButton></div>
    </>}
   </>}
   {loading&&<p role="status" className="ww-what-if-loading">Checking this day…</p>}

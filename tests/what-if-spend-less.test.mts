@@ -39,8 +39,8 @@ test('a shortfall is visible and not advertised as a saving that meets the goal'
 test('an estimate alone, tampered price, different currency, or no exact cost cannot authorize a proposal',()=>{
  for(const options of [{expenses:[]},{...opts,confirmed:{...confirmed,amount:22.49}},{...opts,confirmed:{...confirmed,currency:'USD'}}])
   assert.equal(proposeSpendLess(plan,life,context,20,options).status,'unavailable');
- for(const estimate of [null,0,Infinity,22.501]) {
-  assert.equal(eligibleSpendLessStops({...plan,days:[{id:'day',day:1,items:[{...museum,estimate},lookout]}]},life,context,[]).length,0);
+ for(const estimate of [0,Infinity,22.501]) {
+  assert.equal(eligibleSpendLessStops({...plan,days:[{id:'day',day:1,items:[{...museum,estimate},lookout]}]},life,context,[]).some(stop=>stop.id===museum.id),false);
  }
  for(const target of [0,-1,NaN,Infinity,10.001])assert.equal(proposeSpendLess(plan,life,context,target,opts).status,'unavailable');
 });
@@ -60,4 +60,21 @@ test('bookings, paid ledger entries, ambiguous tickets, explicit locks and revie
   const booked={...plan,days:[{id:'day',day:1,items:[{...museum,...patch},lookout]}]};
   assert.equal(proposeSpendLess(booked,life,context,20,opts).status,'unavailable');
  }
+});
+
+test('a locally checked exact price enables a previously unpriced optional stop without saving a price',()=>{
+ assert.ok(eligibleSpendLessStops(plan,life,context,[]).some(stop=>stop.id===lookout.id));
+ const userCheck={...confirmed,stopId:lookout.id,amount:31.25};
+ assert.equal(proposeSpendLess(plan,life,context,20,{expenses:[]}).status,'unavailable');
+ for(const badAmount of [0,Infinity,31.257]){
+  assert.equal(proposeSpendLess(plan,life,context,20,{expenses:[],confirmed:{...userCheck,amount:badAmount}}).status,'unavailable');
+ }
+ assert.equal(proposeSpendLess(plan,life,context,20,{expenses:[],confirmed:{...userCheck,currency:'USD'}}).status,'unavailable');
+ const result=proposeSpendLess(plan,life,context,20,{expenses:[],confirmed:userCheck});
+ assert.equal(result.status,'ready');
+ if(result.status==='ready'){
+  assert.deepEqual(result.items,[museum]);
+  assert.equal(result.budget.savings,31.25);
+ }
+ assert.equal(lookout.estimate,null);
 });

@@ -75,7 +75,7 @@
 .ww-walk-changes span{color:var(--ww-muted)}
 
 .ww-what-if-actions button[aria-pressed=true]{border-color:var(--ww-teal);background:#e8f2ea;font-weight:650}
-.ww-what-if-choice{grid-template-columns:minmax(0,1fr);align-content:center;gap:.5rem;min-height:5.2rem}
+.ww-what-if-choice{grid-template-columns:1.2rem minmax(0,1fr);align-items:center;align-content:center;gap:.5rem;min-height:4.3rem}
 .ww-what-if-choice>svg:only-of-type{grid-column:1;grid-row:1;display:block}
 .ww-what-if-choice strong{font-size:.94rem;font-weight:650}
 .ww-what-if-loading{min-height:3rem}
