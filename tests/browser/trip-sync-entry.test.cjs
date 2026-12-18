@@ -67,3 +67,21 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  assert.equal(remoteAuthWrites,0);
  assert.equal(remoteSyncCalls,0);
 });
+
+test('retired account addresses retain their existing redirect without signing in',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage();
+ const external=[];
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin===new URL(base).origin)return route.continue();
+  if(/googleapis\.com$/.test(url.hostname))external.push(url.hostname);
+  return route.abort();
+ });
+ for(const path of ['/Login','/Signup','/forgetPassword','/profile','/update-profile']){
+  await page.goto(base+path);
+  await page.waitForURL('**/events');
+  assert.equal(new URL(page.url()).pathname,'/events');
+ }
+ assert.deepEqual(external,[]);
+});
