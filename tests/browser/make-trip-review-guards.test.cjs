@@ -18,19 +18,36 @@ async function fixture(t,width,rows=[]){
 }
 for(const width of [390,1280])test('manual changes preserve invalid day selections, cancel resets, and repeated save writes once at '+width,async t=>{
  const {page,form,feedback,read}=await fixture(t,width);
- await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
- await form.getByLabel('Start date',{exact:true}).fill('2030-01-02');
+ const departure=form.getByLabel('Departure city',{exact:true});
+ const destination=form.getByLabel('Destination',{exact:true});
+ const date=form.getByLabel('Start date',{exact:true});
+ async function fillRoute(){
+  await departure.fill('Sydney, Australia');
+  await departure.press('Tab');
+  await destination.fill('Tokyo');
+  // The list is lazy. Select the actual in-app city suggestion before assigning
+  // a favorite, so a blurred text draft or late list can’t change this fixture.
+  await form.getByRole('option',{name:'Tokyo, Japan',exact:true}).click();
+  await date.fill('2030-01-02');
+  await date.press('Tab');
+  assert.equal(await departure.inputValue(),'Sydney, Australia');
+  assert.equal(await destination.inputValue(),'Tokyo, Japan');
+  assert.equal(await date.inputValue(),'2030-01-02');
+ }
+ await fillRoute();
  await form.getByText('Optional trip details',{exact:true}).click();
  await form.getByText('Add places or draft with Pip',{exact:true}).click();
  await form.getByLabel('Where you’re staying (optional)').fill('Cancelled hotel fixture');
  const select=form.getByRole('combobox',{name:'Day for Temple fixture'});
- await select.selectOption('2');
- if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+ await select.selectOption({label:'Day 2'});
+ assert.equal(await select.inputValue(),'2');
+ await select.press('Tab');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
- await feedback.getByText(/Day 2 .*Temple fixture/).waitFor();
+ await feedback.getByRole('listitem').filter({hasText:/Day 2 .*2030-01-03: Temple fixture/}).waitFor();
+ assert.equal(await feedback.getByRole('heading',{name:'Review your trip'}).evaluate(h=>h===document.activeElement),true);
+ assert.deepEqual(await read(),[]);
  await form.getByLabel('Days',{exact:true}).fill('1');
  assert.equal(await select.inputValue(),'2');
- if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await form.getByRole('alert').filter({hasText:'day outside these dates'}).waitFor();
  assert.deepEqual(await read(),[]);
@@ -39,9 +56,7 @@ for(const width of [390,1280])test('manual changes preserve invalid day selectio
  assert.equal(await form.getByLabel('Destination',{exact:true}).inputValue(),'');
  assert.equal(await form.getByLabel('Where you’re staying (optional)').inputValue(),'');
  assert.equal(await feedback.count(),0);
- await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
- await form.getByLabel('Start date',{exact:true}).fill('2030-01-02');
- if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+ await fillRoute();
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await feedback.getByRole('button',{name:'Save to My Trip',exact:true}).evaluate(el=>{el.click();el.click();});
  await page.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
