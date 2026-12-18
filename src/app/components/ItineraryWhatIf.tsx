@@ -333,7 +333,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible}:
   </header>
   {sample&&<p className="ww-what-if-note">This sample is read-only. Open one of your trips to try a comparison.</p>}
   {!scenario&&!sample&&<section className="ww-what-if-stage" aria-label="Choose a scenario">
-   <h3>What would make this day better?</h3>
+   <h3>What would you like to change today?</h3>
    <div className="ww-what-if-scenarios">
     <button ref={walkChoice} type="button" onClick={()=>choose('walk')} className="ww-what-if-choice" aria-label="Walk Less">
      <FiMapPin aria-hidden="true"/><strong>Walk Less</strong><span>Find a shorter walk without dropping stops.</span><FiArrowRight aria-hidden="true"/>

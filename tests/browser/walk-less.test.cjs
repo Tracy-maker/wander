@@ -56,6 +56,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  const panel=page.getByRole('region',{name:'What If'});
  const before=await read();
  const scenarios=panel.getByRole('region',{name:'Choose a scenario'});
+ await scenarios.getByRole('heading',{name:'What would you like to change today?',exact:true}).waitFor();
  const walk=scenarios.getByRole('button',{name:'Walk Less',exact:true});
  await walk.waitFor();
  assert.deepEqual(await scenarios.getByRole('button').count(),2);
