@@ -1,9 +1,10 @@
 'use strict';
 // Node preload for a repeatable local browser/API smoke against the dated
-// DATAtourisme and NYC data. This date lies inside both snapshot review windows.
+// DATAtourisme and NYC data, using an independent reviewed NYC civil date.
 // Browser network is separately restricted by Playwright.
 const OriginalDate=Date;
-const now=new OriginalDate('2026-12-18T09:00:00Z').valueOf();
+const now=new OriginalDate(process.env.TEST_NYC_SNAPSHOT_CLOCK==='true'
+ ?require('./reviewed-nyc-case.cjs').clock:'2026-12-18T09:00:00Z').valueOf();
 global.Date=class extends OriginalDate{
  constructor(...args){super(...(args.length?args:[now]));}
  static now(){return now;}

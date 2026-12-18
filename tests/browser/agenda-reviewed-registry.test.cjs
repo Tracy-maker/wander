@@ -3,18 +3,17 @@ const {test}=require('node:test');
 const {chromium}=require('playwright');
 const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 assert.ok(['localhost','127.0.0.1'].includes(base.hostname));
-const event='44th Annual Wreath Interpretations at the Arsenal Gallery';
+const {event,date,clock,venue,url:reviewedUrl}=require('./reviewed-nyc-case.cjs');
 const city={name:'New York, United States',country:'US',lat:40.7128,lng:-74.006,zone:'America/New_York',holidaySubdivision:'US-NY'};
-const date='2026-12-18';
 const draft={id:'registry-nyc-qa',destination:city.name,currency:'USD',source:'manual',budget:0,name:'NYC synthetic acceptance',startDate:date,
  days:[{id:'ny-day-1',items:[]},{id:'ny-day-2',items:[]}]};
 
-test('a real reviewed NYC Parks listing retains date, map pin and official URL in My Plan', {skip:!process.env.TEST_DATATOURISME_SERVER_CLOCK},async()=>{
+test('a real reviewed NYC Parks listing retains date, map pin and official URL in My Plan', {skip:process.env.TEST_NYC_SNAPSHOT_CLOCK!=='true'},async()=>{
  const browser=await chromium.launch(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{});
  try{
   const page=await browser.newPage({viewport:{width:390,height:850},timezoneId:city.zone});
   page.setDefaultTimeout(12000);
-  await page.clock.setFixedTime(new Date(date+'T12:00:00Z'));
+  await page.clock.setFixedTime(new Date(clock));
   await page.addInitScript(({city,draft})=>{
    if(!localStorage.getItem('wander.pip.itineraries.v1'))localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([draft]));
    localStorage.setItem('wanderwhiz.event.destination.v1',JSON.stringify({primary:city,manual:true}));
@@ -29,8 +28,10 @@ test('a real reviewed NYC Parks listing retains date, map pin and official URL i
   const card=page.getByRole('article').filter({has:page.getByRole('heading',{name:event,exact:true})});
   await card.getByRole('button',{name:'Details for '+event}).click();
   await card.getByText('Listing source: NYC Parks (open-data snapshot)').waitFor();
+  await card.getByText(venue,{exact:false}).first().waitFor();
   const href=await card.getByRole('link',{name:'View event details'}).getAttribute('href');
   assert.equal(new URL(href).hostname,'www.nycgovparks.org');
+  assert.equal(href,reviewedUrl);
   await card.getByRole('button',{name:'Save '+event,exact:true}).click();
   await page.goto(base.origin+'/trip/pip/'+draft.id+'?date='+date+'&view=plan&page=places');
   const favorites=page.getByRole('region',{name:'Saved places for this city',exact:true});
@@ -41,7 +42,7 @@ test('a real reviewed NYC Parks listing retains date, map pin and official URL i
   assert.equal(item.title,event);
   assert.ok(item.eventListing);
   assert.ok(Number.isFinite(item.place?.latitude)&&Number.isFinite(item.place?.longitude));
-  assert.match(JSON.stringify(item.eventListing),/2026-12-18/);
+  assert.equal(item.eventListing.start,date);
   assert.equal(item.eventListing.url,href);
   assert.equal(item.eventListing.source,'NYC Parks (open-data snapshot)');
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
