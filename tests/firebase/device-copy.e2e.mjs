@@ -224,8 +224,12 @@ try{
  await updateReview.getByRole('button',{name:'Keep my trips',exact:true}).click();
  assert.equal(await read(phone),once);
  assert.equal(await read(desktop),original);
- await cleanBackup.getByRole('button',{name:'Check for trips',exact:true}).click();
+ // Simulate returning to the already-open phone after the read cooldown.
+ await cleanPhone.clock.setFixedTime(new Date(Date.now()+12_000));
+ await cleanPhone.bringToFront();
+ await cleanPhone.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await cleanBackup.getByRole('heading',{name:'Sync 2 trips to this device?',exact:true}).waitFor();
+ console.log('Verified that returning to the phone rechecks the account without writing a trip.');
  const getTrips=cleanBackup.getByRole('button',{name:'Confirm sync',exact:true});
  const cleanNext=cleanBackup.getByLabel('Your next sync step');
  assert.equal(await cleanNext.getByRole('button').count(),1);

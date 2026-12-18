@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {applyBackupTripUpdates,reviewBackupTripUpdates,copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../src/utils/deviceBackup.mjs';
+import {appendMissingTripsToBackup,applyBackupTripUpdates,reviewBackupTripUpdates,copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../src/utils/deviceBackup.mjs';
 
 function storage(init={},failKey=''){
  const data=new Map(Object.entries(init));let fail=true;
@@ -129,4 +129,32 @@ test('review reveals an edited stop even when the local and backup trip have the
  assert.equal(review.changes[0].label,'Tokyo trip');
  assert.deepEqual(review.changes[0].difference,{currentCount:1,backupCount:1,before:['Day 1 · 12:30 · Locally edited gallery'],after:['Day 1 · 10:00 · Backup museum']});
  assert.equal(JSON.parse(phone.getItem(tripKey))[0].days[0].items[0].title,'Locally edited gallery');
+});
+
+test('account sync appends only new plans, preserving the saved version and other cloud data',()=>{
+ const trip=(id,name)=>({id,name,destination:'Osaka',startDate:'2026-12-12',currency:'JPY',budget:1000,
+  days:[{id:'day',items:[{id:'museum',title:'Museum',time:'10:00'}]}]});
+ const cloudPlan=trip('shared','Keep already saved version');
+ const older=trip('cloud-only','Keep previous trip');
+ const deviceNew={...trip('new','Phone trip'),conversation:[{role:'You',text:'PRIVATE CHAT CANARY'}]};
+ const cloudInput=storage({[tripKey]:JSON.stringify([cloudPlan,older]),[expenseKey]:JSON.stringify({currency:'AUD',expenses:[{id:'receipt',name:'Ticket',day:'2026-12-12',amount:50,currency:'AUD',category:'Tickets'}]}),[lifecycle]:'{}'});
+ const prior=readDeviceBackup(cloudInput);
+ // A valid legacy record may not be byte-identical after normalization.
+ prior.entries[lifecycle]='{ "stage": "traveling" }';
+ const source=encodeDeviceBackup(prior);
+ const device=storage({[tripKey]:JSON.stringify([trip('shared','Device edit'),deviceNew]),[expenseKey]:'{"currency":"JPY"}'});
+ const result=appendMissingTripsToBackup(device,source);
+ const now=parseDeviceBackup(result.payload);
+ const before=parseDeviceBackup(source);
+ assert.equal(result.count,1);
+ assert.deepEqual(JSON.parse(now.entries[tripKey]).map(row=>row.name),['Keep already saved version','Keep previous trip','Phone trip']);
+ assert.equal(now.entries[expenseKey],before.entries[expenseKey]);
+ assert.equal(now.entries[lifecycle],before.entries[lifecycle]);
+ assert.equal(JSON.parse(result.payload).entries[lifecycle],prior.entries[lifecycle]);
+ assert.equal(JSON.parse(result.payload).entries[expenseKey],prior.entries[expenseKey]);
+ assert.doesNotMatch(result.payload,/PRIVATE CHAT CANARY/);
+ assert.equal(JSON.parse(device.getItem(tripKey))[0].name,'Device edit');
+ assert.deepEqual(appendMissingTripsToBackup(device,result.payload),{count:0,payload:null});
+ assert.deepEqual(Object.keys(parseDeviceBackup(appendMissingTripsToBackup(device,null).payload).entries),[tripKey]);
+ assert.throws(()=>appendMissingTripsToBackup(device,'invalid'),/Nothing was changed/);
 });

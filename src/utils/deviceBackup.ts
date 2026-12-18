@@ -81,6 +81,24 @@ export function restoreDeviceBackup(storage:DeviceStorage,backup:DeviceBackup){
  }
 }
 
+// One-click account sync appends missing plans only. The cloud copy may
+// contain unrelated data from another device; keep it and existing trip IDs.
+export function appendMissingTripsToBackup(storage:Pick<DeviceStorage,'getItem'>,source:string|null){
+ // Check the shape and size, but retain the original stored strings. A
+ // normalizer must not rewrite another device's legacy data during a trip sync.
+ if(source!==null)parseDeviceBackup(source);
+ const backup:DeviceBackup=source===null?{schema:1,entries:Object.create(null)}:JSON.parse(source);
+ const raw=storage.getItem(itineraryKey);
+ const outgoing:PortableItinerary[]=JSON.parse(raw===null?'[]':clean(itineraryKey,raw));
+ const existing:PortableItinerary[]=JSON.parse(backup.entries[itineraryKey]??'[]');
+ const ids=new Set(existing.map(plan=>plan.id));
+ const additions=outgoing.filter(plan=>!ids.has(plan.id));
+ if(!additions.length)return {count:0,payload:null};
+ if(existing.length+additions.length>DEVICE_TRIP_LIMIT)throw Error('Not enough room for all missing trips in your account. No trips were changed.');
+ backup.entries[itineraryKey]=JSON.stringify([...existing,...additions]);
+ return {count:additions.length,payload:encodeDeviceBackup(backup)};
+}
+
 // This path copies only missing itinerary IDs. Existing plans, even edited
 // versions of the same ID, and every other local storage entry stay untouched.
 export function copyMissingBackupTrips(storage:Pick<DeviceStorage,'getItem'|'setItem'>,payload:string){

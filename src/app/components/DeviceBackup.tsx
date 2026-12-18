@@ -2,12 +2,12 @@ import ServiceNotice from './ServiceNotice';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {doc,getDocFromServer,getFirestore,runTransaction,serverTimestamp} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
-import {applyBackupTripUpdates,reviewBackupTripUpdates,copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../../utils/deviceBackup.mjs';
+import {appendMissingTripsToBackup,applyBackupTripUpdates,reviewBackupTripUpdates,copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../../utils/deviceBackup.mjs';
 import {Link} from 'react-router-dom';
 import {downloadDeviceBackup} from './downloadDeviceBackup';
 type BackupRecord={schema:1; revision:number; payload:string; updatedAt:{toDate:()=>Date}};
 const noCloudCopy='No trips were found in this account. On the device that has your trips, open this same WanderWhiz address and confirm sync.';
-type Mode='upload'|'restore'|'copy-trips'|'update-trips'|'delete'|'import';
+type Mode='sync-trips'|'upload'|'restore'|'copy-trips'|'update-trips'|'delete'|'import';
 type Props={uid:string; disabled:boolean; plans:ReadonlyArray<unknown>};
 const trips=(count:number)=>count+(count===1?' trip':' trips');
 const refFor=(uid:string)=>doc(getFirestore(app!),'wanderDeviceBackup',uid);
@@ -49,8 +49,23 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
  // Remounted when the verified account changes.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[uid,attempt]);
+ // A phone left on this screen should see a newly sent trip when the user
+ // comes back. Read on return only, without changing plans or polling Firebase.
+ const lastRefresh=useRef(Date.now());
+ useEffect(()=>{
+  const onReturn=()=>{
+   if(document.visibilityState==='hidden'||disabled||busy||mode||refreshing||cloud===undefined||
+    Date.now()-lastRefresh.current<10_000)return;
+   lastRefresh.current=Date.now();
+   setRefreshing(true);setLoadFailed(false);setAttempt(n=>n+1);
+  };
+  window.addEventListener('focus',onReturn);
+  document.addEventListener('visibilitychange',onReturn);
+  return()=>{window.removeEventListener('focus',onReturn);document.removeEventListener('visibilitychange',onReturn);};
+ },[disabled,busy,mode,refreshing,cloud]);
  function refreshBackup(){
   if(refreshing||busy||mode||disabled)return;
+  lastRefresh.current=Date.now();
   setRefreshing(true);setLoadFailed(false);setNotice('');setAttempt(n=>n+1);
  }
  async function openLatest(next:'copy-trips'|'update-trips'|'restore'){
@@ -97,6 +112,11 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
   try{
    let payload:string|undefined;
    if(action==='upload')payload=encodeDeviceBackup(readDeviceBackup(localStorage));
+   if(action==='sync-trips'){
+    const additions=appendMissingTripsToBackup(localStorage,cloud?.payload??null);
+    if(additions.payload===null){setNotice('There are no new trips to save. Nothing was changed.');return;}
+    payload=additions.payload;
+   }
    if(action==='restore'||action==='import'||action==='copy-trips'||action==='update-trips'){
     let source:string;
     if(action==='import'){
@@ -141,7 +161,7 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
     else if(payload!==undefined)tx.set(ref,{schema:1,revision:(latest?.revision??0)+1,payload,updatedAt:serverTimestamp()});
    });
    try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
-   setNotice(action==='delete'?'Cloud backup deleted. Your data on this device was not deleted.':'Trips saved to your account. Open this same WanderWhiz address on your other device and sign in with the same email.');
+   setNotice(action==='delete'?'Cloud backup deleted. Your data on this device was not deleted.':action==='upload'?'Device backup saved.':'Trips saved to your account. Open this same WanderWhiz address on your other device and sign in with the same email.');
   }catch(e){
    const message=e instanceof Error?e.message:'';
    if(message.startsWith('The cloud copy changed'))try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
@@ -181,8 +201,8 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
     <button type="button" className="ww-link-button" disabled={off} onClick={()=>openLatest('update-trips')}>Review trip versions</button></>:
    canReceive?<><h4>Sync {trips(summary!.added)} to this device?</h4><p>These trips are in your account but not on this device. Your existing trips will stay as they are.</p>
     <button type="button" className="ww-link-button" disabled={off} onClick={()=>openLatest('update-trips')}>Confirm sync</button></>:
-   canSend?<><h4>Sync {trips(count)} to your account?</h4><p>{cloud?'Replace the previous cloud copy with a copy of this device’s trips, favorites, spending and progress. Data on either device won’t be removed.':'Save a private copy of this device’s trips, favorites, spending and progress so you can access the trips on another device.'}</p>
-    <button type="button" className="ww-link-button" disabled={cloudOff} onClick={()=>void apply('upload')}>Confirm sync</button></>:
+   canSend?<><h4>Sync {trips(count)} to your account?</h4><p>Add only these plans to your account. Your existing trips, favorites and spending won’t be replaced.</p>
+    <button type="button" className="ww-link-button" disabled={cloudOff} onClick={()=>void apply('sync-trips')}>Confirm sync</button></>:
    noTrips?<><h4>No trips to sync here yet</h4><p>Already have trips on another device? Confirm sync there first, then check here again.</p>
     <button type="button" className="ww-link-button" disabled={off} onClick={refreshBackup}>Check for trips</button></>:
    allHere?<><h4>All {trips(summary!.incomingCount)} from your account are here</h4><p>Nothing else to sync right now.</p>
