@@ -398,12 +398,14 @@ for(const width of [320,1440])test('selected month charts category shares and li
  await page.goto(base+'/trip?spendingView=insights#trip-spending');
  const graph=page.getByRole('region',{name:'Monthly recorded spending'});
  const slice=graph.locator('.ww-category-pie');
- const legend=name=>graph.getByRole('button',{name:new RegExp(name)});
  const table=page.getByRole('table',{name:/Spending by category/}),row=name=>table.getByRole('row').filter({has:page.getByRole('rowheader',{name,exact:true})});
+ const category=name=>row(name).getByRole('button',{name,exact:true});
  await slice.getByText('98%',{exact:true}).waitFor();
  assert.equal(await slice.getByText('100%',{exact:true}).count(),0);
- await legend('Accommodation').getByText('2%',{exact:true}).waitFor();
- await legend('Fuel').getByText('<1%',{exact:true}).waitFor();
+ assert.equal(await graph.getByRole('list').count(),0,'do not repeat category rows under the chart');
+ assert.equal(await page.getByRole('region',{name:/^Spending by category/}).getByText('Scroll to see more',{exact:false}).count(),0,'short category list needs no hint');
+ await row('Accommodation').getByText('2%',{exact:true}).waitFor();
+ await row('Fuel').getByText('<1%',{exact:true}).waitFor();
  assert.equal(await slice.locator('path').count(),4);
  await slice.scrollIntoViewIfNeeded();
  const box=await slice.boundingBox(),x=box.x+box.width*.5,y=box.y+box.height*.76;
@@ -415,12 +417,12 @@ for(const width of [320,1440])test('selected month charts category shares and li
   await page.mouse.click(x,y);
   await page.mouse.move(4,4);
  }
- assert.equal(await legend('Travel fees').getAttribute('aria-pressed'),'true');
+ assert.equal(await category('Travel fees').getAttribute('aria-pressed'),'true');
  assert.equal(await row('Travel fees').getAttribute('data-active'),'true');
- if(width===320)await legend('Fuel').tap();
+ if(width===320)await category('Fuel').tap();
  else{
-  await legend('Fuel').focus();
-  await legend('Fuel').press('Enter');
+  await category('Fuel').focus();
+  await category('Fuel').press('Enter');
  }
  assert.equal(await row('Fuel').getAttribute('data-active'),'true');
  assert.equal(await row('Travel fees').getAttribute('data-active'),'false');
@@ -430,7 +432,43 @@ for(const width of [320,1440])test('selected month charts category shares and li
  assert.equal(await row('Travel fees').getAttribute('data-active'),'false');
  await page.getByLabel('Insight currency').selectOption('JPY');
  await graph.getByText(/122,888 total/).waitFor();
- await legend('Food').getByText('100%',{exact:true}).waitFor();
- assert.equal(await legend('Fuel').count(),0);
+ await row('Food').getByText('100%',{exact:true}).waitFor();
+ assert.equal(await category('Fuel').count(),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+});
+
+for(const width of [320,1440])test('overflow scrolls only the categories while keeping headings, totals and slice links at '+width,async t=>{
+ const b=await chromium.launch();t.after(()=>b.close());
+ const page=await b.newPage({viewport:{width,height:900},isMobile:width===320,hasTouch:width===320});
+ await page.clock.setFixedTime(new Date('2026-12-19T12:00:00Z'));
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.addInitScript(expenses=>{
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,expenses}));
+ },['Food','Groceries','Tickets','Transport','Fuel','Accommodation','Shopping','Travel fees','Other']
+ .map((category,i)=>({...old,category,id:'row-'+i,day:'2026-12-12',amount:1000-i*100})));
+ await page.goto(base+'/trip?spendingView=insights#trip-spending');
+ const panel=page.getByRole('region',{name:'Spending category list',exact:true});
+ const table=panel.getByRole('table'),chart=page.getByRole('region',{name:'Monthly recorded spending'});
+ const footer=table.getByRole('rowheader',{name:'Total',exact:true}),head=table.getByRole('columnheader',{name:'Category',exact:true});
+ await page.getByRole('region',{name:/^Spending by category/}).getByText('Scroll to see more',{exact:false}).waitFor();
+ assert.equal(await panel.getAttribute('tabindex'),'0');
+ const before=await panel.evaluate(el=>({max:el.clientHeight,full:el.scrollHeight}));
+ assert.ok(before.full>before.max+50);
+ assert.equal(await table.getByRole('row').count(),11);
+ await panel.focus();
+ const prev=await page.evaluate(()=>scrollY);
+ await page.keyboard.press('End');
+ await page.waitForFunction(()=>{
+  const list=document.querySelector('[aria-label="Spending category list"]');
+  return list.scrollHeight-list.clientHeight-list.scrollTop<=1;
+ });
+ assert.equal(await page.evaluate(()=>scrollY),prev,'End scrolls the category panel, not the page');
+ const hiddenBefore=await table.getByRole('button',{name:'Other',exact:true}).evaluate(el=>el.getBoundingClientRect().top);
+ await table.getByRole('button',{name:'Other',exact:true}).press('Enter');
+ assert.equal(await table.getByRole('button',{name:'Other',exact:true}).getAttribute('aria-pressed'),'true');
+ await chart.locator('.ww-category-share-detail').getByText(/2\.00/).waitFor();
+ const box=await panel.boundingBox(),h=await head.boundingBox(),f=await footer.boundingBox();
+ assert.ok(h.y>=box.y-1&&f.y+f.height<=box.y+box.height+1,'header and total stay within the panel at the scroll end');
+ assert.ok(hiddenBefore>=h.y+h.height-1&&hiddenBefore<f.y,'last category appears above the sticky total');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
 });
