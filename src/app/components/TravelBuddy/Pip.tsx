@@ -232,7 +232,8 @@ export default function Pip({children}: {children: ReactNode}){
    if(isDirectWeather(agentQuestion)&&!location){
     setMessages(m=>[...m,{role:'Pip',text:chinese?'你想查哪个城市的天气？':'Which city would you like the forecast for?',weatherFollowUp:agentQuestion}]);return;
    }
-   if(Date.now()<freeQuotaUntil.current){quotaNotice();return;}
+   // Exact forecast questions use the server's data-only path, not a model.
+   if(!scopedWeather&&Date.now()<freeQuotaUntil.current){quotaNotice();return;}
    const res=await fetch(process.env.REACT_APP_AGENT_URL||'/api/travel-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:agentQuestion.slice(0,500),location,history:prior,...(selectedTripDate?{tripDate:selectedTripDate}:{})}),signal:controller.signal});
    const data: unknown=await res.json().catch(()=>({}));
    checkRequest();

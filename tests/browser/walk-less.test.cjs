@@ -20,7 +20,7 @@ const cities={
  helsinki:{destination:'Helsinki, Finland',country:'FI',region:'helsinki',lat:60.15,lng:24.94,zone:'Europe/Helsinki'},
  singapore:{destination:'Singapore, Singapore',country:'SG',region:'singapore',lat:1.25,lng:103.84,zone:'Asia/Singapore'},
 };
-for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',cities.tokyo],[390,'unavailable',cities.singapore],[390,'unchanged',cities.helsinki],[390,'locked',cities.tokyo],[390,'stale',cities.perth]])test('Walk Less compares verified paths without writing before review at '+width+' ('+outcome+')',async t=>{
+for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',cities.tokyo],[390,'unavailable',cities.singapore],[390,'unchanged',cities.helsinki],[390,'partial',cities.helsinki],[390,'locked',cities.tokyo],[390,'stale',cities.perth]])test('Walk Less compares verified paths without writing before review at '+width+' ('+outcome+')',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},timezoneId:city.zone});
  await page.clock.setFixedTime(new Date('2026-12-16T01:00:00Z'));
@@ -33,6 +33,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
    const input=route.request().postDataJSON();calls.push(input);
    if(outcome==='unavailable')return route.fulfill({json:{status:'not_covered',routes:[]}});
    const key=[input.origin,input.destination].map(p=>'abcde'[Math.round((p[0]-city.lat)*100)]).join('');
+   if(outcome==='partial'&&key==='ac')return route.fulfill({status:503,json:{status:'not_covered',routes:[]}});
    const metres=outcome==='unchanged'?1000:({ac:800,cb:800,bd:600,dc:400,ce:500}[key]??1000);
    return route.fulfill({json:{status:'ok',coverage:'network',region:city.region,routes:[{totalSeconds:300,arriveAt:date+'T09:05:00+08:00',legs:[{mode:'WALK',distance:metres,geometrySource:'street_network',legGeometry:{points:encodedShape(input.origin,input.destination)}}]}]}});
   }
@@ -90,7 +91,8 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
   return;
  }
  await review.getByRole('heading',{name:outcome==='unchanged'?'Keep your original plan':'Compare walking routes'}).waitFor();
- assert.equal(calls.length,9);
+ const expectedCalls=outcome==='partial'?8:9;
+ assert.equal(calls.length,expectedCalls);
  assert.ok(calls.every(q=>q.mode==='walk'&&q.time==='09:00'&&q.date===date));
  if(outcome==='unchanged'){
   await review.getByText(/None of the checked orders cut walking distance/).waitFor();
@@ -101,8 +103,9 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  }
  await review.getByText(/4\.00 km/).waitFor();
  await review.getByText('What was checked?',{exact:true}).click();
- await review.getByText(/3\.20 km/).waitFor();
- await review.getByText(/2\.50 km/).waitFor();
+ if(outcome==='partial')await review.getByText(/1 alternative was skipped/).waitFor();
+ else await review.getByText(/3\.20 km/).waitFor();
+ await review.getByText('2.50 km',{exact:true}).waitFor();
  await review.getByText(/Opening hours and new prices are unverified/).waitFor();
  const original=review.getByRole('list',{name:'Original Plan activity order'});
  const proposed=review.getByRole('list',{name:'Proposed Plan activity order'});
@@ -122,10 +125,10 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
   return;
  }
  if(process.env.WALK_LAB_SCREENSHOTS)await review.screenshot({path:process.env.WALK_LAB_SCREENSHOTS+'/compare-'+width+'.png'});
- await review.locator('path.ww-route-line-walk').first().waitFor();
+ await review.locator('path.ww-route-line-walk[d^=M]').first().waitFor({state:outcome==='partial'?'attached':'visible'});
  await review.getByRole('group',{name:'Map plan'}).getByRole('button',{name:'Proposed Plan'}).click();
- await review.locator('path.ww-route-line-walk').first().waitFor();
- assert.equal(calls.length,9,'map must reuse the checked geometry');
+ await review.locator('path.ww-route-line-walk[d^=M]').first().waitFor({state:outcome==='partial'?'attached':'visible'});
+ assert.equal(calls.length,expectedCalls,'map must reuse the checked geometry');
  if(process.env.WALK_LAB_SCREENSHOTS)await review.screenshot({path:process.env.WALK_LAB_SCREENSHOTS+'/map-'+width+'.png'});
  if(width===320){
   await review.getByRole('button',{name:'Keep original plan'}).click();

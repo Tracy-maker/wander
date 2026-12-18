@@ -153,3 +153,35 @@ test('An eight-stop day can compare a valid swap with no more than ten network l
  assert.equal(review.status,'ready');
  if(review.status==='ready')assert.deepEqual(review.order,['a','c','b','d','e','f','g','h']);
 });
+
+test('An unchecked alternative cannot block an independently verified shorter route',async()=>{
+ const {plan,life,context}=specimen(),before=structuredClone(plan);
+ const calls:string[]=[];
+ const out=await simulateWalkLess(plan,life,context,async q=>{
+  const letter=(p:readonly [number,number])=>'abcde'[Math.round((p[0]+32)*100)];
+  const pair=letter(q.origin)+letter(q.destination);
+  calls.push(pair);
+  if(pair==='ac')return null;
+  return {metres:({bd:600,dc:400,ce:500} as Record<string,number>)[pair]??1000,seconds:300,source:'perth'};
+ },new AbortController().signal);
+ assert.equal(out.status,'ready');
+ if(out.status!=='ready')return;
+ assert.deepEqual(calls,['ab','bc','cd','de','ac','bd','dc','ce']);
+ assert.equal(out.checked,2);
+ assert.equal(out.skipped,1);
+ assert.equal(out.proposed.metres,2500);
+ assert.deepEqual(out.order,['a','b','d','c','e']);
+ assert.deepEqual(plan,before);
+ const applied=confirmWalkLess(plan,life,context,out,true);
+ assert.ok(applied);
+ assert.deepEqual(undoWalkLess({...plan,days:applied.days},life,context,applied.undo,true),{days:before.days});
+});
+
+test('Verified original with no verified alternative never offers Apply',async()=>{
+ const {plan,life,context}=specimen();
+ const out=await simulateWalkLess(plan,life,context,async q=>{
+  const index=(p:readonly [number,number])=>Math.round((p[0]+32)*100);
+  return index(q.destination)===index(q.origin)+1?{metres:1000,seconds:300,source:'perth'}:null;
+ },new AbortController().signal);
+ assert.deepEqual(out,{status:'unavailable',reason:'coverage'});
+});

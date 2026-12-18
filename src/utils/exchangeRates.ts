@@ -1,7 +1,10 @@
 const ratesUrl = 'https://open.er-api.com/v6/latest/USD';
 const hour = 3_600_000;
+const referenceMaxAge = 48 * hour;
 type CurrencyRates = Record<string, number>;
 export interface RateSnapshot {rates: CurrencyRates; updated: number; expires: number}
+export const isOldReferenceRate = (value: Pick<RateSnapshot,'updated'>, now = Date.now()) =>
+  now - value.updated > referenceMaxAge;
 type RateResponse = {result?: unknown; base_code?: unknown; rates?: Record<string, unknown>; time_last_update_unix?: number; time_next_update_unix?: number};
 type RateCache = {cached?: RateSnapshot; pending?: Promise<RateSnapshot>};
 const sources = new WeakMap<typeof fetch, RateCache>();
@@ -20,7 +23,11 @@ export function normalizeRates(value: unknown, now = Date.now()): RateSnapshot {
   const rates = Object.fromEntries(Object.entries(data.rates).filter((entry): entry is [string, number] => /^[A-Z]{3}$/.test(entry[0]) && isRate(entry[1])));
   if (Object.keys(rates).length < 2) throw new Error('No exchange rates available');
   const nextUpdate = data.time_next_update_unix! * 1000;
-  return { rates, updated, expires: Number.isFinite(nextUpdate) && nextUpdate > now ? Math.min(nextUpdate, now + 25 * hour) : now + hour };
+  const providerExpiry = Number.isFinite(nextUpdate) && nextUpdate > now ? nextUpdate : now + hour;
+  // A stale public reference may still be useful with a label. Do not cache it
+  // as long as a current quote, even if the provider advertises a later update.
+  const freshnessExpiry = isOldReferenceRate({updated}, now) ? now + hour : updated + referenceMaxAge;
+  return { rates, updated, expires: Math.min(providerExpiry, freshnessExpiry, now + 25 * hour) };
 }
 
 function waitForRates(pending: Promise<RateSnapshot>, signal?: AbortSignal) {
@@ -90,7 +97,7 @@ export function compareEstimatedCosts(snapshot:RateSnapshot|null,before:readonly
  if(rows.some(row=>!code(row.currency)||row.amount===null||readAmount(row.amount)===null))return {status:'unknown-price'};
  const needsQuote=rows.some(row=>row.currency!==currency);
  if(needsQuote&&(!snapshot||!Number.isFinite(now)||!Number.isFinite(snapshot.updated)||!Number.isFinite(snapshot.expires)||
-   snapshot.updated<=0||snapshot.updated>now+300_000||now-snapshot.updated>48*hour||snapshot.expires<=now))
+   snapshot.updated<=0||snapshot.updated>now+300_000||isOldReferenceRate(snapshot,now)||snapshot.expires<=now))
   return {status:'unknown-rate'};
  const sum=(prices:readonly EstimatedCost[])=>{
   let total=0;

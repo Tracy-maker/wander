@@ -1,0 +1,53 @@
+{
+  "country": "CA",
+  "zone": "America/Toronto",
+  "checkedOn": "2026-12-18",
+  "expiresOn": "2026-12-27",
+  "sourceUpdatedOn": "2026-12-13",
+  "publisherVersion": "2026-12-13T18:15:48.482851",
+  "publisherHash": "89fcd4d35bf390823b86cde60187af37",
+  "sourceSha256": "a12acc6b36cacf8eb230a5e4acb165b7af8123d873ad56d8c4395ad6088892e1",
+  "dataset": "https://www.donneesquebec.ca/recherche/dataset/sit-quebec-evenements",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "events": [
+    {
+      "id": "EVENMTOV502C3R:2027-01-01",
+      "city": "Montréal",
+      "date": "2027-01-01",
+      "lat": 45.508758499999,
+      "lng": -73.5673522,
+      "title": "Hommage à Vienne, le concert du Nouvel An",
+      "venue": "Salle Wilfrid-Pelletier",
+      "address": "175 Sainte-Catherine Ouest",
+      "category": "Classical concert",
+      "publisher": "Ministère du Tourisme du Québec",
+      "url": "https://www.placedesarts.com/evenement/hommage-vienne-le-concert-du-nouvel"
+    },
+    {
+      "id": "EVENMTOV503ZTC:2027-02-13",
+      "city": "Sutton",
+      "date": "2027-02-13",
+      "lat": 45.1048204,
+      "lng": -72.5615905,
+      "title": "Sutton en Cœur, au profit de la Fondation En Coeur",
+      "venue": "Mont SUTTON",
+      "address": "671 Rue Maple",
+      "category": "Community sports event",
+      "publisher": "Ministère du Tourisme du Québec",
+      "url": "https://en-coeur.org/sutton-en-coeur/"
+    },
+    {
+      "id": "EVENMTOV5040KT:2027-02-14",
+      "city": "Montréal",
+      "date": "2027-02-14",
+      "lat": 45.508758499999,
+      "lng": -73.5673522,
+      "title": "NieR : Orchestra Concert 12026 [ YoRHa ]",
+      "venue": "Salle Wilfrid-Pelletier",
+      "address": "175 Rue Sainte-Catherine",
+      "category": "Orchestral concert",
+      "publisher": "Ministère du Tourisme du Québec",
+      "url": "https://www.placedesarts.com/evenement/nierorchestra-concert-12026-yorha"
+    }
+  ]
+}

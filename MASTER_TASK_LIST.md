@@ -291,3 +291,9 @@ The [bounded seven-footprint road pack and offline audit](docs/data-audits/2026-
 
 - No new standalone features. Continue the existing list: verified Events and transport data, hosted Firebase/Pip regressions, safe What If application and undo, exchange-rate provenance, accessibility and consistent UI. Do not promote Main, alter the production site, add subscription charges or change the fixed Preview destination. Separate local proofs and live Preview acceptance.
 - **WW-052 Events:** distinguish single dates, distinct sessions, verified visiting hours for an exhibition, market or festival, and bounded recurrences. Accept continuous listings only on independently supported open days, hours and exceptions. Keep venue/geographic evidence and reject crossed coordinates/duplicate source hints; protect same-name sessions at different times/locations. Preserve accepted historical baseline; record equal-window improvement and independently rotated results separately.
+
+### 2026-12-18 — 功能冻结批次：实际覆盖与关键流程
+
+- WW-052: [同口径覆盖扩展](docs/data-audits/2026-12-18-actual-coverage-growth.md)。南蒂罗尔和魁北克复用区域离线适配器，另补维拉港 2027 官方假日和 Rurrenabaque 的有据景点回退。原二十城历史基线不变，新增有目标的五城验收、六洲轮换分开算。[南蒂罗尔复查](docs/data-audits/2026-12-18-south-tyrol-event-refresh.md)只生成待审条目，不自动覆盖线上；默认分支的定时 CI 未随预览分支启用。
+- WW-013: [墨尔本独立路网包](docs/data-audits/2026-12-18-au-southeast-road-pack.md)复用共享构建路线。本地步行与驾车各通过 4/4 实际路段；未绑定、未上线。东京和珀斯绑定维持原状；公交及跨包真实连接仍须另外验证。
+- WW-015 / WW-020 / WW-050: 模型额度暂停不拦截可由天气源直接回答的问题；汇率过期提示统一，原交易金额与快照不改；What If 步行只对完整真实路线做比较，不能核实的候选不再阻挡另一条已核实方案，原行程不完整仍拒绝优化。仍需真正线上验证模型切换和 95% 账户级额度控制、Firebase 双浏览器，以及住宿持久化兼容。

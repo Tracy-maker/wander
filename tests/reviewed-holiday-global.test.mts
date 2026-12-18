@@ -13,6 +13,8 @@ const checks=[
  ['TO','Nukuʻalofa','Pacific/Tongatapu',-21.14,-175.20,'2026-06-08','Emancipation Day (observed)','observed','pmo.gov.to'],
  ['VU','Port Vila','Pacific/Efate',-17.74,168.32,'2026-12-25','Christmas Day','public','pmo.gov.vu'],
  ['VU','Port Vila','Pacific/Efate',-17.74,168.32,'2026-12-26','Family Day','public','pmo.gov.vu'],
+ ['VU','Port Vila','Pacific/Efate',-17.74,168.32,'2027-03-26','Good Friday','public','pmo.gov.vu'],
+ ['VU','Port Vila','Pacific/Efate',-17.74,168.32,'2027-12-26','Family Day','public','pmo.gov.vu'],
  ['ZW','Bulawayo','Africa/Harare',-20.15,28.59,'2026-08-11','Defence Forces Day','public','zimlii.org'],
 ] as const;
 
@@ -51,4 +53,14 @@ test('Vanuatu uses the complete 2026 national table without duplicating prior da
  assert.equal(annual.some(row=>row.day==='2026-12-28'),false);
  assert.ok(annual.every(row=>row.source.includes('Public%20Holidays%202026.pdf')));
  assert.deepEqual(publicHolidays(location,'2027-07-30','2027-07-30').map(row=>row.name),['Independence Day']);
+});
+
+test('Vanuatu 2027 does not inherit 2026 Easter or infer a substitute December holiday',()=>{
+ const city={country:'VU',name:'Port Vila',zone:'Pacific/Efate'};
+ const source='https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf';
+ const annual=publicHolidays(city,'2027-01-01','2027-12-31');
+ assert.equal(annual.length,14);
+ assert.ok(annual.every(row=>row.source===source));
+ assert.deepEqual(publicHolidays(city,'2027-04-03','2027-04-06'),[]);
+ assert.deepEqual(publicHolidays(city,'2027-12-25','2027-12-28').map(row=>row.day),['2027-12-25','2027-12-26']);
 });

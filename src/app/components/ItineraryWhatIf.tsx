@@ -188,7 +188,8 @@ function WalkComparison({review,items,city,currency,fixed,onApply,onKeep}:{revie
    </div>
   </section>:null}
   <details className="ww-walk-detail"><summary>What was checked?</summary>
-   <p>{review.checked} orders checked against the walking network ({[...new Set([...review.original.sources,...review.proposed.sources])].join(', ')}). A simple swap was {km(review.simple.metres)} and about {min(review.simple.seconds)} walking{review.simple.fits?'.':', but did not fit the schedule.'} This is the best checked option, not a guarantee of the shortest possible route.</p>
+   <p>{review.checked} orders checked against the walking network ({[...new Set([...review.original.sources,...review.proposed.sources])].join(', ')}). The first fully verified swap was {km(review.simple.metres)} and about {min(review.simple.seconds)} walking{review.simple.fits?'.':', but did not fit the schedule.'} This is the best checked option, not a guarantee of the shortest possible route.</p>
+   {review.skipped>0&&<p>{review.skipped} {review.skipped===1?"alternative was":"alternatives were"} skipped because the walking service couldn’t verify every leg.</p>}
    <p>Opening hours and new prices are unverified. No estimates, payments or bookings were changed. Walking times are estimates.</p>
   </details>
 
@@ -315,6 +316,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible}:
    {walkResult.status==='unchanged'&&<>
     <h3>Keep your original plan</h3>
     <p>{walkResult.reason==='original-time-conflict'?'Your original schedule doesn’t leave enough walking time. Try adjusting the times in My Plan.':'None of the checked orders cut walking distance while keeping the available time gaps.'}</p>
+    {walkResult.skipped>0&&<p>Some alternatives couldn’t be verified and were left out.</p>}
     <div className="ww-walk-metrics"><WalkCard title="Original Plan" metric={walkResult.original} items={day.items} currency={plan.currency} fixed={fixed}/></div>
     <ActionButton onClick={()=>{clear();setStatus('Original plan kept.');}}>Keep original plan</ActionButton>
    </>}

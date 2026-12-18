@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FiArrowRight, FiCheck, FiChevronDown, FiClock, FiRepeat } from 'react-icons/fi';
 import { Link,useLocation } from 'react-router-dom';
 import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
-import { convertAmount, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
+import { convertAmount, isOldReferenceRate, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
 import { coordinate } from '../../utils/mapData.mjs';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import './Currency.css';
@@ -210,7 +210,7 @@ export default function Currency() {
   const invalidAmount = amount.trim() !== '' && readAmount(amount) === null;
   const result = snapshot && convertAmount(snapshot.rates, amount, from, to);
   const formattedTotal = result ? formatMoney(result.total, to) : '';
-  const stale = snapshot && Date.now() - snapshot.updated > 48 * 3_600_000;
+  const stale = snapshot && isOldReferenceRate(snapshot);
 
   return <main className="ww-page ww-currency"><div className="ww-shell ww-currency-shell">
     <header className="ww-heading"><div>

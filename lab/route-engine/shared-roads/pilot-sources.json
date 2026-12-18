@@ -181,6 +181,23 @@
       "sourceBytes": 14281936,
       "license": "ODbL-1.0",
       "dataDate": "2026-12-16"
+    },
+    {
+      "id": "victoria-metro",
+      "country": "AU",
+      "extent": "Melbourne legacy core footprint; OSM walk/car only, not statewide",
+      "bounds": [
+        -38,
+        -37.72,
+        144.82,
+        145.11
+      ],
+      "provider": "bbbike",
+      "path": "osm/bbbike/Melbourne/Melbourne.osm.pbf",
+      "sha256": "7f1c4b75cd03246e16de2c161965a019f2c6a73b8ef4e4db3c8118e67a1e3f7b",
+      "dataDate": "2026-12-12",
+      "license": "ODbL-1.0",
+      "sourceBytes": 90962504
     }
   ],
   "startupProbes": [
@@ -314,6 +331,17 @@
       "destination": [
         -22.2704675,
         166.4422155
+      ]
+    },
+    {
+      "id": "victoria-metro",
+      "origin": [
+        -37.8151563,
+        144.9698364
+      ],
+      "destination": [
+        -37.804705788845,
+        144.969268527626
       ]
     }
   ],
@@ -745,6 +773,51 @@
           ],
           "label": "Hotel Gondwana",
           "osmNode": 1327094164
+        }
+      ]
+    },
+    {
+      "id": "melbourne-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "title": "Grand Hyatt Melbourne vicinity",
+          "point": [
+            -37.8151563,
+            144.9698364
+          ]
+        },
+        {
+          "role": "sight",
+          "title": "Melbourne Museum",
+          "point": [
+            -37.804705788845,
+            144.969268527626
+          ]
+        },
+        {
+          "role": "food",
+          "title": "Queen Victoria Market",
+          "point": [
+            -37.807718830915,
+            144.955655006563
+          ]
+        },
+        {
+          "role": "sight",
+          "title": "Royal Botanic Gardens",
+          "point": [
+            -37.829329359335,
+            144.974126576746
+          ]
+        },
+        {
+          "role": "stay",
+          "title": "Grand Hyatt Melbourne vicinity",
+          "point": [
+            -37.8151563,
+            144.9698364
+          ]
         }
       ]
     }

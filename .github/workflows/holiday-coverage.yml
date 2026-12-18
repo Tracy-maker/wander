@@ -296,6 +296,19 @@ jobs:
               printf '{"status":"source-check-failed","published":false}\n' > "$out/review.json"
             fi
           fi
+          # Regional Open Data Hub uses at most three no-key reads, yielding review evidence only.
+          if [[ -f server/events/data/south-tyrol-events.json &&
+                ( "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$(date -u +%u)" =~ ^[14]$ ) ]]; then
+            out="holiday-audit-output/regional-south-tyrol"
+            if ! python -B scripts/events/refresh_south_tyrol_candidate.py \
+              --from-date "$(TZ=Europe/Rome date +%F)" --output-dir "$out"; then
+              echo '::warning::South Tyrol publisher check failed; no runtime content was changed.'
+              mkdir -p "$out"
+              printf '{"status":"source-check-failed","published":false}\n' > "$out/review.json"
+            elif grep -q 'review-missing-or-changed' "$out/review.json"; then
+              echo '::warning::A reviewed South Tyrol session changed; inspect the review artifact before renewing its snapshot.'
+            fi
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: municipal-review-candidates

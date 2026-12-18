@@ -1,8 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
-import {convertAmount,loadExchangeRates,type RateSnapshot} from '../../utils/exchangeRates.mjs';
+import {convertAmount,isOldReferenceRate,loadExchangeRates,type RateSnapshot} from '../../utils/exchangeRates.mjs';
 import {amountText,money} from '../../utils/tripPlan.mjs';
 
-const maxAgeMs=48*60*60*1000;
 const utcDate=new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'});
 
 export function TripSpendingFx({currency,rows}:{currency:string;rows:readonly {currency:string;total:number}[]}){
@@ -24,7 +23,7 @@ export function TripSpendingFx({currency,rows}:{currency:string;rows:readonly {c
   }).finally(()=>{if(pending.current===controller)pending.current=null;});
  }
  if(!foreign.length)return null;
- const stale=snapshot&&Date.now()-snapshot.updated>maxAgeMs;
+ const stale=snapshot&&isOldReferenceRate(snapshot);
  return <details className="ww-workspace-breakdown" open={open} onToggle={event=>{
   const next=event.currentTarget.open;
   setOpen(next);

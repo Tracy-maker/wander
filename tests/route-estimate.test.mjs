@@ -252,13 +252,14 @@ test('road shards change independently by coordinate, not transit or environment
  assert.equal((await resolveRoute(q,'shard-prod',{...env,VERCEL_ENV:'production',ROUTE_ESTIMATE_SHARED_PACK_TARGETS:targets(next)},()=>assert.fail('preview only'))).status,'not_covered');
 });
 
-test('five data-only footprints require one explicitly bound Preview pack',async()=>{
+test('new data-only footprints require explicitly bound Preview packs',async()=>{
  const old='https://existing-compatibility.vercel.app',next='https://regional-candidate.vercel.app';
  const base={...config,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'quality/unified-remediation',
   ROUTE_ESTIMATE_SHARED_PILOT_URL:old,ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL:old,
   ROUTE_ESTIMATE_SHARED_PILOT_TOKEN:'scoped-shared',ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED:'true'};
  const enabled={...base,ROUTE_ESTIMATE_SHARED_PACK_TARGETS:JSON.stringify({schema:1,targets:[
   {pack:'regional-261216',url:next,trustedUrl:next,zeroOverage:true},
+  {pack:'au-southeast-261212',url:'https://au-reviewed-candidate.vercel.app',trustedUrl:'https://au-reviewed-candidate.vercel.app',zeroOverage:true},
  ]})};
  const controls=[
   ['mauritius',[-20.1603226,57.497644],[-20.1642184,57.5035001]],
@@ -266,6 +267,7 @@ test('five data-only footprints require one explicitly bound Preview pack',async
   ['uruguay',[-34.9058186,-56.1995694],[-34.9074751,-56.204295]],
   ['new-caledonia',[-22.2761359,166.445282],[-22.2704675,166.4422155]],
   ['isle-of-man',[54.1478356,-4.4826907],[54.1558125,-4.4774855]],
+  ['victoria-metro',[-37.8151563,144.9698364],[-37.804705788845,144.969268527626]],
  ];
  for(const [id,origin,destination] of controls){
   const body={...sample,origin,destination};
@@ -273,11 +275,25 @@ test('five data-only footprints require one explicitly bound Preview pack',async
   assert.equal((await resolveRoute(body,id+'-unbound',base,()=>assert.fail('unbound pack not in legacy image'))).status,'not_covered');
   for(const mode of ['walk','car']){
    assert.equal((await resolveRoute({...body,mode},id+mode,enabled,async (url,init)=>{
-    assert.equal(url.origin,next);
+    assert.equal(url.origin,id==='victoria-metro'?'https://au-reviewed-candidate.vercel.app':next);
     assert.equal(init.headers['x-vercel-trusted-oidc-idp-token'],'synthetic');
     return Response.json({status:'ok',routes:[{legs:[]}]});
    },async()=>'synthetic')).region,'shared-'+id);
   }
   assert.equal((await resolveRoute({...body,mode:'transit'},id+'transit',enabled,()=>assert.fail('road-only pack'))).status,'not_covered');
  }
+});
+
+test('the Southeast Australia road pack does not claim adjacent unchecked areas',async()=>{
+ const origin='https://au-reviewed-candidate.vercel.app';
+ const env={...config,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'quality/unified-remediation',
+  ROUTE_ESTIMATE_SHARED_PILOT_TOKEN:'scoped-shared',ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED:'true',
+  ROUTE_ESTIMATE_SHARED_PACK_TARGETS:JSON.stringify({schema:1,targets:[
+   {pack:'au-southeast-261212',url:origin,trustedUrl:origin,zeroOverage:true},
+  ]})};
+ assert.deepEqual(routeCoverage(env).regions.find(r=>r.id==='shared-victoria-metro').modes,['walk','car']);
+ const request={...sample,origin:[-37.8151563,144.9698364],destination:[-38.011,145.09]};
+ assert.equal((await resolveRoute(request,'se-australia-outside',env,
+  ()=>assert.fail('source halo is not a routable footprint'))).status,'not_covered');
+ assert.ok(!routeCoverage({...env,VERCEL_ENV:'production'}).regions.some(r=>r.id==='shared-victoria-metro'));
 });

@@ -64,3 +64,12 @@ test('a failed shared quote round allows one later retry instead of returning st
   assert.ok((await loadExchangeRates(undefined,provider)).rates.USD===1);
   assert.equal(calls,2);
 });
+
+test('reference cache does not treat an old provider timestamp as current',()=>{
+  const day=86_400_000;
+  const hour=3_600_000;
+  const next = { ...fixture, time_next_update_unix: (now+day)/1000 };
+  assert.equal(normalizeRates(next,now).expires,now+day);
+  assert.equal(normalizeRates({...next,time_last_update_unix:(now-47*hour)/1000},now).expires,now+hour);
+  assert.equal(normalizeRates({...next,time_last_update_unix:(now-72*hour)/1000},now).expires,now+hour);
+});

@@ -1,3 +1,5 @@
+import {southTyrolEvents,southTyrolEventsName} from './south-tyrol.mts';
+import {quebecTourismProvider} from './quebec-tourism.mts';
 import {reviewedVisitScheduleProvider} from './reviewed-visit-schedules.mts';
 import type {VerifiedSchedule} from '../../src/utils/eventHours.ts';
 import {taiwanCultureBatch,taiwanCultureName} from './taiwan-culture.mts';
@@ -402,5 +404,7 @@ export function planEventSources(range:EventRange,env:NodeJS.ProcessEnv=process.
   return run?[{name,run}]:[];
  });
  const reviewed=reviewedVisitScheduleProvider(range,now);
- return reviewed?[reviewed,...jobs]:jobs;
+ const quebec=quebecTourismProvider(range,now);
+ const tyrol=southTyrolEvents(range,now);
+ return [...(tyrol.events.length?[{name:southTyrolEventsName,run:async()=>tyrol}]:[]),...(reviewed?[reviewed]:[]),...(quebec?[quebec]:[]),...jobs];
 }

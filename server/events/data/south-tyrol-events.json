@@ -1,0 +1,80 @@
+{
+  "country": "IT",
+  "zone": "Europe/Rome",
+  "checkedOn": "2026-12-18",
+  "expiresOn": "2026-12-27",
+  "events": [
+    {
+      "id": "ECCE6DACB2AF42DC8C8149ABD01858DF",
+      "city": "Bolzano",
+      "aliases": [
+        "Bozen",
+        "Bolzano/Bozen"
+      ],
+      "date": "2026-12-31",
+      "title": "BOclassic Südtirol",
+      "venue": "Piazza Walther",
+      "address": "Piazza Walther, Bolzano",
+      "category": "Sport",
+      "url": "https://www.boclassic.it/it/cmspre/50.html",
+      "lat": 46.498333,
+      "lng": 11.355151,
+      "updatedOn": "2026-11-05",
+      "publisher": "South Tyrol Open Data Hub / LTS"
+    },
+    {
+      "id": "C21BEF0011604D5FB0CD7B54B4AECF03",
+      "city": "Merano",
+      "aliases": [
+        "Meran",
+        "Merano/Meran"
+      ],
+      "date": "2026-12-19",
+      "title": "Ina Pross Band – Live at Piazza Terme",
+      "venue": "Piazza Terme",
+      "address": "Piazza Terme, Merano",
+      "category": "Music",
+      "url": "https://www.merano-suedtirol.it/it/val-passiria/informazioni-servizi/eventi/musica-concerti/rid-C21BEF0011604D5FB0CD7B54B4AECF03-e-ina-pross-band-live-in-piazza-terme.html",
+      "lat": 46.669437,
+      "lng": 11.16179,
+      "updatedOn": "2026-11-16",
+      "publisher": "South Tyrol Open Data Hub / LTS"
+    },
+    {
+      "id": "548FB3B1B140494D9CD4F930D7BBBC4D",
+      "city": "Bressanone",
+      "aliases": [
+        "Brixen",
+        "Brixen/Bressanone"
+      ],
+      "date": "2026-12-19",
+      "title": "Silent Disco – Christmas Special",
+      "venue": "Bressanone City Library foyer",
+      "address": "Stadtbibliothek Brixen, Bressanone",
+      "category": "Music",
+      "url": "https://stadtbibliothek-brixen.it/veranstaltungen/silent-disco/",
+      "lat": 46.715698,
+      "lng": 11.6567,
+      "updatedOn": "2026-10-08",
+      "publisher": "South Tyrol Open Data Hub / LTS"
+    },
+    {
+      "id": "02AB564940D34BC39D76EA249356138A",
+      "city": "Bressanone",
+      "aliases": [
+        "Brixen",
+        "Brixen/Bressanone"
+      ],
+      "date": "2026-12-20",
+      "title": "Christmas waffles for charity",
+      "venue": "Piazza Duomo",
+      "address": "Piazza Duomo, Bressanone",
+      "category": "Market",
+      "url": "https://www.suedtirol.info/de/de/erlebnisse-und-events/events-suedtirol/pdp-event.02AB564940D34BC39D76EA249356138A.weihnachtswaffeln-am-brixner-weihnachtsmarkt-fuer-einen-guten-zweck.brixen",
+      "lat": 46.715889,
+      "lng": 11.656934,
+      "updatedOn": "2026-12-10",
+      "publisher": "South Tyrol Open Data Hub / LTS"
+    }
+  ]
+}

@@ -14,11 +14,11 @@ export type WalkMetric=Readonly<{metres:number;seconds:number;fits:boolean;sourc
 type StopChange=Readonly<{title:string;before:string;after:string;from:number;to:number}>;
 type Ready=Readonly<{
  status:'ready';date:string;original:WalkMetric;simple:WalkMetric;proposed:WalkMetric;
- changes:readonly StopChange[];order:readonly string[];checked:number;
+ changes:readonly StopChange[];order:readonly string[];checked:number;skipped:number;
 }>;
 export type WalkLessResult=Ready|
  {status:'unavailable';reason:'protected-day'|'missing-pins'|'uncertain-times'|'select-stops'|'coverage'}|
- Readonly<{status:'unchanged';reason:'no-shorter-option'|'original-time-conflict';original:WalkMetric;alternative:WalkMetric;checked:number}>;
+ Readonly<{status:'unchanged';reason:'no-shorter-option'|'original-time-conflict';original:WalkMetric;alternative:WalkMetric;checked:number;skipped:number}>;
 type Undo=Readonly<{tripId:string;dayId:string}>;
 type Proof={original:string;scope:string;context:string;before:SavedItinerary['days'];after:SavedItinerary['days'];expires:number};
 const previews=new WeakMap<Ready,Proof>();
@@ -95,16 +95,30 @@ export async function simulateWalkLess(
  }
  if(orders.length<2)return {status:'unavailable',reason:'select-stops'};
  const resolved=new Map<string,WalkLeg|null>();
- for(const [key,input] of pairs){
-  if(signal.aborted)throw signal.reason;
-  let leg:WalkLeg|null;
-  try{leg=await lookup(input,signal);}catch{
-   if(signal.aborted)throw signal.reason;
-   leg=null;
+ const checkedOrders:number[][]=[];
+ for(const order of orders){
+  let complete=true;
+  for(let i=0;i<order.length-1;i++){
+   signal.throwIfAborted();
+   const key=keyOf(points[order[i]],points[order[i+1]]);
+   if(!resolved.has(key)){
+    let leg:WalkLeg|null;
+    try{leg=await lookup(pairs.get(key)!,signal);}catch{
+     signal.throwIfAborted();
+     leg=null;
+    }
+    signal.throwIfAborted();
+    resolved.set(key,isValidLeg(leg)?leg:null);
+   }
+   if(!resolved.get(key)){complete=false;break;}
   }
-  if(!isValidLeg(leg))return {status:'unavailable',reason:'coverage'};
-  resolved.set(key,leg);
+  // A comparison always needs a complete baseline. A gap specific to a
+  // proposed order does not invalidate another completely verified order.
+  if(complete)checkedOrders.push(order);
+  else if(order===originalOrder)return {status:'unavailable',reason:'coverage'};
  }
+ if(checkedOrders.length<2)return {status:'unavailable',reason:'coverage'};
+ const skipped=orders.length-checkedOrders.length;
  if(stamp(plan)!==originalStamp||scopeOf(life)!==originalScope||contextOf(c)!==originalContext)
   return {status:'unavailable',reason:'protected-day'};
  const score=(order:number[]):WalkMetric=>{
@@ -122,11 +136,11 @@ export async function simulateWalkLess(
   }
   return Object.freeze({metres,seconds,fits,sources:Object.freeze([...sources].sort()),...(complete?{paths:Object.freeze(geometry)}:{})});
  };
- const [original,simple,...more]=orders.map(score);
- const alternatives=[simple,...more].map((m,i)=>({m,order:orders[i+1]}))
+ const [original,simple,...more]=checkedOrders.map(score);
+ const alternatives=[simple,...more].map((m,i)=>({m,order:checkedOrders[i+1]}))
   .sort((a,b)=>Number(b.m.fits)-Number(a.m.fits)||a.m.metres-b.m.metres||a.m.seconds-b.m.seconds);
  const unchanged=(reason:'no-shorter-option'|'original-time-conflict')=>
-  Object.freeze({status:'unchanged' as const,reason,original,alternative:alternatives[0].m,checked:orders.length});
+  Object.freeze({status:'unchanged' as const,reason,original,alternative:alternatives[0].m,checked:checkedOrders.length,skipped});
  if(!original.fits)return unchanged('original-time-conflict');
  const candidate=alternatives.find(({m})=>m.fits&&original.metres-m.metres>=1);
  if(!candidate)return unchanged('no-shorter-option');
@@ -138,7 +152,7 @@ export async function simulateWalkLess(
  const after=structuredClone(plan.days.map(d=>d!==day?d:{...d,items:candidate.order.map((from,to)=>
   from===to?d.items[to]:{...d.items[from],time:d.items[to].time})}));
  const review=Object.freeze({status:'ready',date,original,simple,proposed:candidate.m,
-  changes:Object.freeze(changes),order:Object.freeze(candidate.order.map(i=>day.items[i].title)),checked:orders.length} as const);
+  changes:Object.freeze(changes),order:Object.freeze(candidate.order.map(i=>day.items[i].title)),checked:checkedOrders.length,skipped} as const);
  previews.set(review,{original:originalStamp,context:originalContext,scope:originalScope,before,after,expires:Date.now()+300_000});
  return review;
 }
