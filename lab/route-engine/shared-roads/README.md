@@ -103,3 +103,52 @@ boundary coverage. The gateway does not request the selected pack until a route
 is requested. Each container uses native indexed mmap tiles and LRU; timestamps
 and private itineraries are not persisted for caching. This is load-on-request
 per hosted pack, not remote arbitrary tile downloads or a planetary graph.
+
+### Country-scale intake (no deployment)
+
+Run `python country_batch.py australia > AU-candidates.json`. The argument is
+a country extract ID in Geofabrik's official public catalogue, not an app city.
+This reads one capped catalogue and performs bounded parallel HEAD checks for
+its direct children. A repeat captures changes in available sizes and reported
+timestamps. A failed HEAD stays unknown; a matching timestamp is not a content
+digest, and an extract that fits the input cap may still exceed the graph cap.
+
+To build a candidate that fits:
+
+1. Review the dated public Geofabrik PBF and its license, verify the extent,
+   record its byte count and SHA-256, and keep it in the existing source lock.
+   Do not let the planner's mutable latest URL replace a reviewed source.
+2. Assign reviewed sources and actual smoke itineraries to a new versioned
+   pack. Run `python materialize_pack.py PACK_ID NEW_CONTEXT` then
+   `python NEW_CONTEXT/stage_preview_graph.py NEW_CONTEXT/pilot-sources.json NEW_GRAPH`
+   in the pinned build runtime. An already reviewed local copy can be
+   passed with `--local-sources DIR` under the same byte and digest checks.
+   Staging rejects over-budget packages or changed source bytes; a failed build
+   leaves the previous graph in place. Promote only after native smoke and
+   trusted Preview verification, never from this metadata report.
+3. For an oversized input, prepare smaller extracts offline from one reviewed
+   parent snapshot and review their bounds and source hashes. Separate packs
+   are not implicitly connected: a cross-border trip needs both endpoints
+   in the same verified graph, or a separately validated graph connector.
+   Do not advertise overlapping boxes, detached islands, or metadata checks
+   as connected road coverage.
+
+A 2026-12-18 public HEAD pass measured Australia at 983,471,764 bytes and
+Queensland at 200,991,820, both over the 134,217,728-byte single-source cap.
+ACT, NT, SA, TAS, WA and six offshore extracts fit that source cap individually;
+NSW and Victoria did not return reliable size metadata on this run. None of
+these HEAD results prove a build, an independent host budget, or a route.
+
+After source review and immutable locking, use the same batch runner for all
+countries. Pass explicit reviewed pack IDs and a total exact input allowance.
+The default is a dry run; adding `--build-into` stages local graph artifacts
+serially under an existing directory, and `--local-sources` reuses local PBF
+files after matching the lock. Pack paths are versioned by input and build
+files. Existing artifacts are not overwritten or counted as rechecked.
+Each pack is staged atomically, and a failed pack does not prevent subsequent
+reviewed packs from building. This is not a deployment tool, and does not
+assert cross-pack links.
+
+```sh
+python -B build_batch.py islands-mainland au-southeast-261212 --max-input-bytes 160000000
+```

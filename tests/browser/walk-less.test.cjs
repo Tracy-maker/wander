@@ -45,7 +45,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
   const {destination,country,lat,lng,zone}=city;
   const items=names.map((title,i)=>({id:'p'+i,title,time:'0'+(i+5)+':00–0'+(i+5)+':30',category:i===0||i===4?'Reservation':'Activity',estimate:12,place:{id:'poi-'+i,name:title,latitude:lat+i/100,longitude:lng}}));
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([
-   {id:'walk',name:'City walks',destination,startDate:date,currency:'AUD',budget:120,source:'manual',days:[{id:'d',day:1,items}]},
+   {id:'walk',name:'City walks',destination,startDate:date,currency:'AUD',budget:120,source:'manual',days:[{id:'d',day:1,items},{id:'d2',day:2,items:[]}]},
    {id:'other',name:'Other trip',destination,startDate:date,currency:'AUD',budget:22,source:'manual',days:[{id:'d',day:1,items:[]}]}
   ]));
   localStorage.setItem('wander.trip.map-city.v1.walk',JSON.stringify({destination,city:{name:destination,country,lat,lng,zone}}));
@@ -145,6 +145,13 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  assert.deepEqual(changed.trips[0].days[0].items[4],before.trips[0].days[0].items[4]);
  assert.deepEqual(changed.trips[1],before.trips[1]);
  assert.equal(changed.ledger,before.ledger);
+ const dayPicker=panel.getByLabel('Day to compare');
+ await dayPicker.selectOption('1');
+ assert.equal(await panel.getByRole('button',{name:'Undo last change'}).count(),0,'day two must not offer undo for day one');
+ assert.equal(await panel.getByText('My Plan is updated.',{exact:false}).count(),0,'save status belongs to the changed day');
+ assert.deepEqual(await read(),changed);
+ await dayPicker.selectOption('0');
+ await panel.getByRole('button',{name:'Undo last change'}).waitFor();
  const nav=page.getByRole('navigation',{name:'Trip workspace'});
  await nav.getByRole('link',{name:'My Plan',exact:true}).click();
  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();

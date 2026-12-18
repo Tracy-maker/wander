@@ -17,6 +17,13 @@ class PackPreflightTests(TestCase):
         old = {**source('legacy'), 'path': 'asia/example-latest.osm.pbf'}
         source_plan([old, source('dated', 42)])
 
+    def test_country_subregion_lock_uses_canonical_path(self):
+        source_plan([{**source('tasmania', 42),
+                      'path': 'australia-oceania/australia/tasmania/tasmania-261216.osm.pbf'}])
+        with self.assertRaises(ValueError):
+            source_plan([{**source('tasmania', 42),
+                          'path': 'australia-oceania/australia/tasmania/victoria-261216.osm.pbf'}])
+
     def test_pack_declared_over_budget_fails_before_network(self):
         with TemporaryDirectory() as root, patch('stage_preview_graph.download') as download:
             with self.assertRaisesRegex(ValueError, 'combined'):

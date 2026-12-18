@@ -214,7 +214,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible}:
  }
  useEffect(()=>{
   pendingWalk.current?.abort();pendingWalk.current=null;
-  setWalking(false);setComparison(null);setError('');
+  setWalking(false);setComparison(null);setError('');setStatus('');
  },[dayId,visible]);
  const current=(()=>{
   try{return visible&&!sample?freshContext(plan,{dayId:day.id,movableIds:[]}):null;}
@@ -264,7 +264,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible}:
   }catch(e){setError(e instanceof Error?e.message:'No changes were saved.');}
  }
  function restore(){
-  if(sample||!undo)return;
+  if(sample||!undo||undo.selection.dayId!==day.id)return;
   try{
    inspectTripCopy(window.localStorage,plan.id);
    updateItinerary(window.localStorage,plan.id,latest=>{
@@ -322,7 +322,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible}:
    </>}
   </div>}
   {!sample&&<SleepMorePreview plan={plan} day={day} visible={visible}/>}
-  {undo&&<div className="ww-what-if-actions"><ActionButton onClick={restore}>Undo last change</ActionButton></div>}
+  {undo?.selection.dayId===day.id&&<div className="ww-what-if-actions"><ActionButton onClick={restore}>Undo last change</ActionButton></div>}
   {status&&<p role="status">{status}</p>}{error&&<p role="alert">{error}</p>}
  </section>;
 }

@@ -158,3 +158,28 @@ test('daily quota error envelope suppresses further backup requests even when wr
  assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Backup response');
  assert.equal(cloudCalls,2);
 });
+
+test('OpenRouter HTTP 200 quota envelope discards partial drafts and cools primary before the existing backup',async()=>{
+ const calls=[];
+ const fetchImpl=async(url)=>{
+  const primary=url.startsWith('https://openrouter.ai/');
+  calls.push(primary?'primary':'backup');
+  return primary?Response.json({choices:[{message:{content:'Not a usable partial draft'},error:{code:429}}]},{headers:{'Retry-After':'45'}}):answer();
+ };
+ const opts={env,fetchImpl,now:()=>0};
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Backup response');
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Backup response');
+ assert.deepEqual(calls,['primary','backup','backup']);
+});
+
+test('OpenRouter error envelopes never forward partial output or fail credit/auth errors over',async()=>{
+ for(const code of [401,'402',403,'unexpected']){
+  const calls=[];
+  const fetchImpl=async(url)=>{
+   calls.push(url);
+   return Response.json({error:{code},choices:[{message:{content:'Discard this partial answer'}}]});
+  };
+  await assert.rejects(pipFreeCompletion(messages,[],undefined,{env,fetchImpl}),e=>e.upstreamStatus===(code==='unexpected'?422:Number(code)));
+  assert.deepEqual(calls,['https://openrouter.ai/api/v1/chat/completions']);
+ }
+});
