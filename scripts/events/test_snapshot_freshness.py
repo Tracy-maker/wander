@@ -23,6 +23,21 @@ class SnapshotFreshnessTests(unittest.TestCase):
             self.assertEqual(result("2026-12-26")["status"], "schedule-ended")
             self.assertEqual(result("2026-12-31")["status"], "snapshot-expired")
 
+    def test_reviewed_visit_uses_end_not_opening_day_and_keeps_expiry(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "visits.json").write_text(json.dumps({
+                "checkedOn": "2026-12-18", "expiresOn": "2027-01-01",
+                "entries": [{"date": "2026-12-13", "verifiedSchedule": {
+                    "from": "2026-12-13", "to": "2027-04-11",
+                }}],
+            }))
+            result = audit(root, date(2026, 12, 18))["snapshots"][0]
+            self.assertEqual(result["lastListingDay"], "2027-04-11")
+            self.assertEqual(result["status"], "within-window")
+            self.assertEqual(result["daysUntilUnavailable"], 14)
+            self.assertEqual(audit(root, date(2027, 1, 2))["snapshots"][0]["status"], "snapshot-expired")
+
     def test_estonia_monthly_adapter_and_missing_metadata(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

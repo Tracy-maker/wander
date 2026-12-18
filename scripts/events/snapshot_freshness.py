@@ -20,6 +20,17 @@ def estonia_last_day(rows):
     return max(civil_date(row["event"]["end"]) for row in rows)
 
 
+def last_listing_day(row):
+    schedule = row.get("verifiedSchedule")
+    if schedule is not None:
+        start = civil_date(schedule["from"])
+        end = civil_date(schedule["to"])
+        if start != civil_date(row["date"]) or not timedelta(0) <= end - start <= timedelta(days=365):
+            raise ValueError("Invalid verified listing window")
+        return end
+    return civil_date(row.get("date") or row["end"])
+
+
 def checked_in_snapshot(path, today):
     data = json.loads(path.read_text(encoding="utf-8"))
     checked = civil_date(data["checkedOn"])
@@ -33,7 +44,7 @@ def checked_in_snapshot(path, today):
         last = estonia_last_day(rows)
     else:
         expiry = civil_date(data["expiresOn"])
-        last = max(civil_date(row.get("date") or row["end"]) for row in rows)
+        last = max(last_listing_day(row) for row in rows)
     if expiry < checked:
         raise ValueError("Expiry predates the source check")
     deadline = min(expiry, last)

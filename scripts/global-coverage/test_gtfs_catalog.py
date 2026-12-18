@@ -67,12 +67,19 @@ class Catalogue(unittest.TestCase):
         registry=self.path/"fixture-registry.json"
         import json
         registry.write_text(json.dumps([self.entry]))
-        cmd=[sys.executable,str(cli),"refresh",str(registry),str(self.index),"--feed","fixture","--archive",str(self.archive)]
-        refreshed=json.loads(subprocess.check_output(cmd))
+        # Exercise CLI parsing with a fixture clock, not a calendar date that
+        # passes only until this synthetic archive's one scheduled day is over.
+        bootstrap = (
+            "from datetime import datetime; from functools import partial; "
+            "import gtfs_catalog as app; import sys; "
+            "now=datetime.fromisoformat(sys.argv.pop(1)); "
+            "app.refresh=partial(app.refresh,clock=lambda:now); app.main()"
+        )
+        cmd=[sys.executable,"-B","-c",bootstrap,self.now.isoformat(),"refresh",str(registry),str(self.index),"--feed","fixture","--archive",str(self.archive)]
+        refreshed=json.loads(subprocess.check_output(cmd,cwd=cli.parent))
         self.assertEqual(refreshed["id"],"fixture")
-        # The CLI stamps the real wall clock. Verify the match at the persisted
-        # timestamp so the fixed fixture is never mistaken for a future check.
         checked_at=datetime.fromisoformat(refreshed["checkedAt"])
+        self.assertEqual(checked_at,self.now)
         prepared=self.path/"graph"
         script=Path(os.environ.get("WANDER_TEST_OTP_PREPARE",cli.resolve().parents[2]/"lab/route-engine/regions/prepare_feed.py"))
         result=stage(self.index,prepared,self.origin,self.dest,date(2026,12,17),checked_at,script)

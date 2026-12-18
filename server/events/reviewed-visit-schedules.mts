@@ -16,12 +16,12 @@ const cityKey=(name:string)=>name.split(/[,，]/u)[0].normalize('NFD').replace(/
 const readers=snapshot.entries.flatMap(row=>{
  const origin=hrefOrigin(row.url);
  if(!origin||origin!==hrefOrigin(row.verifiedSchedule.sourceUrl)||
-  row.verifiedSchedule.checkedOn!==snapshot.reviewedOn)return [];
+  row.verifiedSchedule.checkedOn!==snapshot.checkedOn)return [];
  const {country,verifiedSchedule:{zone}}=row;
  const read=offlineRegionalEvents(
-  {country,zone,checkedOn:snapshot.reviewedOn,expiresOn:snapshot.expiresOn,events:[row]},
+  {country,zone,checkedOn:snapshot.checkedOn,expiresOn:snapshot.expiresOn,events:[row]},
   {id:'reviewed-organiser',name:sourceName,publisherLink:false,
-   credits:()=>row.publisher+' · Opening hours checked '+snapshot.reviewedOn+'. Times can change; check the organiser before visiting.'},
+   credits:()=>row.publisher+' · Opening hours checked '+snapshot.checkedOn+'. Times can change; check the organiser before visiting.'},
  );
  return [{row,read}];
 });
@@ -29,7 +29,7 @@ const readers=snapshot.entries.flatMap(row=>{
 /** Small, expiring evidence snapshot. No per-request reads from organiser sites. */
 export function reviewedVisitScheduleProvider(range:EventRange,now=new Date()):{name:string;run:()=>EventBatch}|null {
  const today=localDate(range.zone,now);
- if(today<snapshot.reviewedOn||today>snapshot.expiresOn)return null;
+ if(today<snapshot.checkedOn||today>snapshot.expiresOn)return null;
  const eligible=readers.filter(({row})=>
   row.country===range.country&&row.verifiedSchedule.zone===range.zone&&
   [row.city,...(row.aliases??[])].some(city=>cityKey(city)===cityKey(range.city))&&

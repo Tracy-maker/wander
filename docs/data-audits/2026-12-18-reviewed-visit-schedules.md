@@ -14,3 +14,10 @@ Requests for Melbourne and Wellington on 24–26 Dec at the same centre location
 
 ## Local candidate checks
 544 unit cases and the built Chromium Events suite passed. At 390px and 1280px the reviewed Melbourne exhibition displayed its local visiting hours, could be saved, was absent on Christmas Day, and reappeared on Boxing Day. The local browser used the actual reviewed-source adapter, without external requests. Two hours-only controls used first-party facts; approval does not imply future event or ticket availability.
+
+## Hosted same-window results: b2ef0c9 on the original Preview
+- Melbourne and Wellington returned HTTP 200, without quota limitation or partial payloads. The two selected exhibitions went from **0/2 to 2/2 returned** and the four predeclared open-date slots went from **0/4 to 4/4 verified**. Neither listing offered December 25, while December 24 and 26 each had verified local hours. Melbourne 10:00–17:00; Wellington 10:00–18:00.
+- Separate Melbourne market control: January 6 returned 17:00–22:00; January 7 was not offered. No general event or travel booking was tested.
+- Main stayed at `47a441d`. These are targeted two-city API results, not global coverage or release approval.
+- Hosted desktop walkthrough at 1363×936 independently selected December 24, 25 and 26 in the actual Melbourne calendar: the NGV card showed 10:00–17:00 on 24 and 26, disappeared on 25, and both public holidays continued to render. Phone-width regression was local, not a hosted device/browser check.
+- Two follow-up verification fixes: offline snapshot audit uses the explicit schedule end while independently enforcing the earlier metadata expiry; the GTFS CLI fixture pins its clock only inside the subprocess test, leaving real service-date checks intact.
