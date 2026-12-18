@@ -1,0 +1,67 @@
+{
+  "reviewedOn": "2026-12-18",
+  "expiresOn": "2027-01-01",
+  "entries": [
+    {
+      "country": "AU",
+      "city": "Melbourne",
+      "aliases": ["Southbank"],
+      "id": "ngv-triennial-2026",
+      "date": "2026-12-13",
+      "lat": -37.82261,
+      "lng": 144.96927,
+      "title": "NGV Triennial 2026",
+      "venue": "NGV International",
+      "address": "180 St Kilda Road, Melbourne",
+      "category": "Exhibition",
+      "publisher": "National Gallery of Victoria",
+      "url": "https://www.ngv.vic.gov.au/ngv-triennial-2026-exhibition-access-guide/",
+      "verifiedSchedule": {
+        "kind": "exhibition", "from": "2026-12-13", "to": "2027-04-11", "zone": "Australia/Melbourne",
+        "hours": [{"days": [0, 1, 2, 3, 4, 5, 6], "opens": "10:00", "closes": "17:00"}],
+        "exceptions": {"2026-12-25": null},
+        "sourceUrl": "https://www.ngv.vic.gov.au/ngv-triennial-2026-exhibition-access-guide/", "checkedOn": "2026-12-18"
+      }
+    },
+    {
+      "country": "AU",
+      "city": "Melbourne",
+      "id": "qvm-summer-night-market-2027",
+      "date": "2027-01-06",
+      "lat": -37.80619,
+      "lng": 144.95753,
+      "title": "Summer Night Market",
+      "venue": "Queen Victoria Market",
+      "address": "65–159 Victoria Street, Melbourne",
+      "category": "Market",
+      "publisher": "Queen Victoria Market",
+      "url": "https://qvm.com.au/whats-on/the-summer-night-market/",
+      "verifiedSchedule": {
+        "kind": "market", "from": "2027-01-06", "to": "2027-02-24", "zone": "Australia/Melbourne",
+        "hours": [{"days": [3], "opens": "17:00", "closes": "22:00"}],
+        "exceptions": {},
+        "sourceUrl": "https://qvm.com.au/whats-on/the-summer-night-market/", "checkedOn": "2026-12-18"
+      }
+    },
+    {
+      "country": "NZ",
+      "city": "Wellington",
+      "id": "te-papa-game-worlds-2026",
+      "date": "2026-12-12",
+      "lat": -41.29033,
+      "lng": 174.78199,
+      "title": "Game Worlds: Whakaaturanga Pureiapo",
+      "venue": "Museum of New Zealand Te Papa Tongarewa",
+      "address": "55 Cable Street, Wellington",
+      "category": "Exhibition",
+      "publisher": "Museum of New Zealand Te Papa Tongarewa",
+      "url": "https://www.tepapa.govt.nz/visit/exhibitions/game-worlds",
+      "verifiedSchedule": {
+        "kind": "exhibition", "from": "2026-12-12", "to": "2027-04-26", "zone": "Pacific/Auckland",
+        "hours": [{"days": [0, 1, 2, 3, 4, 5, 6], "opens": "10:00", "closes": "18:00"}],
+        "exceptions": {"2026-12-25": null},
+        "sourceUrl": "https://www.tepapa.govt.nz/about/press-and-media/press-releases/2026-media-releases/level-up-playable-exhibition-brings-iconic-videogames-to-te-papa", "checkedOn": "2026-12-18"
+      }
+    }
+  ]
+}

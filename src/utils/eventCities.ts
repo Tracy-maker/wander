@@ -1,3 +1,4 @@
+import type {VerifiedSchedule} from './eventHours.ts';
 import {WORLD_CITIES} from './worldTime.mjs';
 import {validCity} from './cityPreferences.mjs';
 import {distanceKm} from './discovery.mjs';
@@ -8,7 +9,7 @@ export type EventCity = ClockCity & {country: string; holidaySubdivision?: strin
 export interface EventListing {
  id: string; title: string; start: string; end?: string; category?: string; cost?: string;
  venue?: string; address?: string; price?: string; latitude?: number; longitude?: number;
- url?: string; venueWebsite?: string; publisherWebsite?: string; caution?: string; listedDates?: string[]; scheduleUnverified?: true; source?: string;
+ url?: string; venueWebsite?: string; publisherWebsite?: string; caution?: string; listedDates?: string[]; verifiedSchedule?:VerifiedSchedule; scheduleUnverified?: true; source?: string;
 }
 export interface EventFeed {events: EventListing[]; partial?: boolean; stale?: boolean; staleSources?: string[]; truncated?: boolean; limitedScope?: boolean; sources?: string[]; retrievedAt?: string; coverage?: 'single-source'; quotaLimited?: boolean}
 export interface GuidePlace {

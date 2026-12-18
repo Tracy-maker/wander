@@ -28,7 +28,7 @@ test('explicit retry reaches recovered providers through the Events API rather t
    providerCalls.joino++;
    if(providerCalls.joino===1)return Response.json({temporarilyUnavailable:true});
    return Response.json({events:[{id:'recovered',title:'Recovered Tokyo fixture event',start_date:date,end_date:date,
-    joino_url_en:'https://example.com/joino',is_free:true}]});
+    location_name:'Tokyo Arts Hall',joino_url_en:'https://example.com/joino',is_free:true}]});
   }
   if(['localhost','127.0.0.1'].includes(url.hostname))return realFetch(input,init);
   throw Error('Unexpected provider in the fixture: '+url.hostname);

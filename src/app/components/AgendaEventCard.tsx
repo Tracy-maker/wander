@@ -2,7 +2,7 @@ import {useId,useState} from 'react';
 import {FiInfo,FiMapPin,FiGlobe} from 'react-icons/fi';
 import {eventSearchUrl} from '../../utils/eventCities.mjs';
 import type {EventCity,EventListing} from '../../utils/eventCities.mjs';
-import {eventDatesLabel,eventItem} from '../../utils/tripPlan.mjs';
+import {eventDatesLabel,eventHoursForDate,eventItem} from '../../utils/tripPlan.mjs';
 import {safeLink} from '../../utils/mapData.mjs';
 import {agendaEventCredits} from '../../utils/regionalEventCalendars';
 import {SavePlace} from './TripContext';
@@ -12,6 +12,7 @@ export default function EventCard({event,city,date}: {event: EventListing; city:
  const item=eventItem(event,city),detailsUrl=safeLink(event.url),regionalProvider=agendaEventCredits.some(source=>source.name===event.source&&source.useListingLink),
   publisher=safeLink(event.publisherWebsite),
   venueWebsite=regionalProvider?detailsUrl:safeLink(event.venueWebsite),website=venueWebsite||publisher,dates=eventDatesLabel(event);
+ const visitHours=eventHoursForDate(event,date);
  const websiteLabel=regionalProvider?'Organiser':!venueWebsite&&publisher?'Tourism office':'Website';
  const venue=event.venue||city.name;
  const address=event.address&&event.address!==event.venue&&!String(event.venue||'').includes(event.address)?event.address:'';
@@ -23,6 +24,7 @@ export default function EventCard({event,city,date}: {event: EventListing; city:
   <div className="ww-agenda-meta">
    <div className="ww-agenda-place">
     <p className="ww-event-location"><FiMapPin aria-hidden="true"/><span>{venue}{address?' · '+address:''}</span></p>
+    {visitHours&&<p className="ww-event-listed-dates"><strong>Local visit hours:</strong> {visitHours.opens}–{visitHours.closes}</p>}
     {dates&&<p className="ww-event-listed-dates"><strong>Listed dates:</strong> {dates}</p>}
    </div>
    <div className="ww-event-tags"><span>{event.category||'Event'}</span>{event.cost==='paid'?<span className="ww-paid" aria-label="Paid admission">🎟 Paid{event.price?' · '+event.price:''}</span>:event.cost==='free'?<span>Free</span>:<span>Check admission</span>}</div>
@@ -36,6 +38,7 @@ export default function EventCard({event,city,date}: {event: EventListing; city:
    <SavePlace item={item}/>
   </div>
   <div id={detailsId} className="ww-agenda-details" hidden={!detailsOpen}>
+   {detailsOpen&&visitHours&&event.verifiedSchedule&&<p className="ww-small"><a href={event.verifiedSchedule.sourceUrl} target="_blank" rel="noreferrer">Verified opening hours</a> · checked {event.verifiedSchedule.checkedOn}</p>}
    {detailsOpen&&event.caution&&<p className="ww-event-caution">{event.caution}</p>}
    {detailsOpen&&typeof event.source==='string'&&event.source.trim()&&<p className="ww-small">Listing source: {event.source}</p>}
    {detailsOpen&&<a className="ww-agenda-details-link" href={detailsUrl||eventSearchUrl(city,date,date)} target="_blank" rel="noreferrer" aria-label={detailsUrl?'View event details':'Search for event'}>{detailsUrl?'View the listing':'Look up this event'} <span aria-hidden="true">↗</span></a>}

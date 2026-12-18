@@ -1,3 +1,5 @@
+import {reviewedVisitScheduleProvider} from './reviewed-visit-schedules.mts';
+import type {VerifiedSchedule} from '../../src/utils/eventHours.ts';
 import {taiwanCultureBatch,taiwanCultureName} from './taiwan-culture.mts';
 import {municipalEventBatch,municipalEventSourceName} from './municipal-snapshots.mts';
 import {franceTourismBatch,franceTourismName} from './france-tourism.mts';
@@ -22,7 +24,7 @@ const fail=(message:string,status=400)=>Object.assign(Error(message),{status});
 export type EventRange = {point: MapPoint; city: string; country: string; zone: string; from: string; to: string; admin?:string};
 export type FoundEvent = {
  id: string; title: string; start: string; end: string; venue: string; category: string;
- cost: 'free' | 'paid' | 'unknown'; price: string; listedDates?: string[]; scheduleUnverified?: true; url: string; source: string; image: string | null; imageCredit: string; caution: string;
+ cost: 'free' | 'paid' | 'unknown'; price: string; listedDates?: string[]; verifiedSchedule?:VerifiedSchedule; scheduleUnverified?: true; url: string; source: string; image: string | null; imageCredit: string; caution: string;
  address?: string; latitude?: number; longitude?: number; venueWebsite?: string | null; publisherWebsite?: string; venuePhoto?: ReturnType<typeof liveMusicVenuePhoto>;
 };
 export type EventBatch = {events: FoundEvent[]; partial: boolean; truncated?: boolean; limitedScope?: boolean};
@@ -325,7 +327,7 @@ async function liveMusic(r: EventRange): Promise<EventBatch> {
 }
 // Retain listings throughout the requested date range, not only the earliest day.
 export function collectEvents(rows: FoundEvent[],limit=1200){
- const seen=new Set<string>(),links=new Map<string,Set<string>>();
+ const seen=new Set<string>(),places=new Map<string,{venue:string;point:MapPoint|null}[]>();
  const order=(a: FoundEvent,b: FoundEvent)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title)||a.id.localeCompare(b.id);
  const keyText=(value: unknown)=>String(value||'').normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
  function canonicalLink(value:unknown){
@@ -342,14 +344,18 @@ export function collectEvents(rows: FoundEvent[],limit=1200){
   // Some providers append the full street address to the same venue name.
   const title=keyText(e.title),venue=keyText(e.venue?.split(' · ')[0]||e.address),url=canonicalLink(e.url);
   const schedule=JSON.stringify([e.start,e.end||e.start,[...new Set(e.listedDates??[])].sort(),e.scheduleUnverified===true]);
-  const keys=[JSON.stringify(['id',e.id,schedule])];
-  if(venue)keys.push(JSON.stringify(['venue',title,schedule,venue]));
-  const linkKey=url?JSON.stringify([title,schedule,url]):null;
-  const locations=linkKey?links.get(linkKey):undefined;
-  // A shared calendar URL is not evidence that two known venues are the same.
-  if(keys.some(key=>seen.has(key))||locations&&(!venue||locations.has(venue)||locations.has('')))return false;
-  keys.forEach(key=>seen.add(key));
-  if(linkKey){if(locations)locations.add(venue);else links.set(linkKey,new Set([venue]));}
+  const idKey=JSON.stringify([e.id,schedule]),point=coordinate(e.latitude,e.longitude);
+  const placeKeys=[...(venue?[JSON.stringify(['venue',title,schedule,venue])]:[]),
+   ...(url?[JSON.stringify(['link',title,schedule,url])]:[])];
+  // A matching label or shared calendar URL cannot override conflicting map pins.
+  // With no precise coordinates the previous conservative text match remains.
+  if(seen.has(idKey)||placeKeys.some(key=>places.get(key)?.some(other=>
+   (!venue||!other.venue||venue===other.venue)&&(!point||!other.point||distanceKm(point,other.point)<=.5))))return false;
+  seen.add(idKey);
+  for(const key of placeKeys){
+   const bucket=places.get(key);
+   if(bucket)bucket.push({venue,point});else places.set(key,[{venue,point}]);
+  }
   return true;
  }).sort(order);
  const total=unique.length;
@@ -390,9 +396,11 @@ const registry:Record<ProviderId,SourceDefinition>={
  'brisbane-council':{name:brisbaneCouncilName,plan:range=>isBrisbaneEventRange(range)?()=>brisbaneCouncilEvents(range):null},
  ticketmaster:{name:'Ticketmaster',plan:(range,env)=>{const key=env.TICKETMASTER_API_KEY?.trim();return key?()=>ticketmaster(range,key):null;}},
 };
-export function planEventSources(range:EventRange,env:NodeJS.ProcessEnv=process.env){
- return routeEventProviders(range.country,range.zone).flatMap(id=>{
+export function planEventSources(range:EventRange,env:NodeJS.ProcessEnv=process.env,now=new Date()){
+ const jobs=routeEventProviders(range.country,range.zone).flatMap(id=>{
   const {name,plan}=registry[id], run=plan(range,env);
   return run?[{name,run}]:[];
  });
+ const reviewed=reviewedVisitScheduleProvider(range,now);
+ return reviewed?[reviewed,...jobs]:jobs;
 }

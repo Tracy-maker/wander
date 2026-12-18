@@ -1,5 +1,5 @@
 import {coordinate,safeLink} from './mapData.mjs';
-import {eventDates,eventDatesLabel,eventOccursOn} from './tripPlan.mjs';
+import {eventDates,eventDatesLabel,eventHoursForDate,eventOccursOn} from './tripPlan.mjs';
 import type {EventDates} from './tripPlan.mjs';
 import {assertSmallTripParty,tripTravelerCount} from './tripParty.ts';
 import {dayTimeSlot} from './tripClockTime.ts';
@@ -209,6 +209,7 @@ export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | Edit
  const {conversation: _privateConversation,...clean}=validateEditableItinerary(strictDraft,{allowConfirmedPlaces});
  if((strictDraft as Partial<EditableItinerary>).arrival&&!clean.arrival)throw Error('Confirm arrival details before saving this trip.');
  assertArrivalChanges(undefined,clean);
+ assertScheduledEventChanges({...clean,days:[]},clean);
  const plan={...clean,id:newItineraryItemId(),createdAt:new Date().toISOString()};
  writeItineraries(storage,[plan,...rows]);
  return plan;
@@ -228,15 +229,18 @@ export function deleteItinerary(storage: WriteStorage,id: string){
 // Recheck fixed-date events before writing any dates or stops. Keep pre-existing historical
 // rows editable if the change does not move them, and leave every trip intact on failure.
 export function assertScheduledEventChanges(previous:EditableItinerary,next:EditableItinerary){
- const previousDates=new Map(previous.days.flatMap((day,index)=>day.items.map(item=>[item.id,tripDate(previous.startDate,index)] as const)));
+ const previousStops=new Map(previous.days.flatMap((day,index)=>day.items.map(item=>[item.id,{date:tripDate(previous.startDate,index),time:item.time}] as const)));
  for(const [index,day] of next.days.entries()){
   const date=tripDate(next.startDate,index);
   const occurrences=new Map<string,boolean>();
   for(const item of day.items){
    if(!item.eventListing)continue;
-   const changedDate=previousDates.get(item.id)!==date;
+   const previousStop=previousStops.get(item.id),changedDate=previousStop?.date!==date;
    if(changedDate&&!eventOccursOn(item.eventListing,date))
     throw Error('“'+item.title+'” is not listed for '+date+'. Listed dates: '+eventDatesLabel(item.eventListing)+'. No changes were saved.');
+   const hours=eventHoursForDate(item.eventListing,date);
+   if(hours&&item.time&&(changedDate||previousStop?.time!==item.time)&&(item.time<hours.opens||item.time>=hours.closes))
+    throw Error('“'+item.title+'” can be visited '+hours.opens+'–'+hours.closes+' local time. No changes were saved.');
    if(occurrences.has(item.eventListing.id)&&(changedDate||occurrences.get(item.eventListing.id)))
     throw Error('“'+item.title+'” is already planned on '+date+'. No changes were saved.');
    occurrences.set(item.eventListing.id,changedDate);

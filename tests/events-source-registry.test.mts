@@ -4,9 +4,9 @@ import {planEventSources,validateEvents} from '../server/events/providers.mts';
 import {discoverEvents} from '../server/events/index.mts';
 
 const range=(city:string,country:string,zone:string,lat:number,lng:number)=>validateEvents({city,country,zone,lat,lng,from:'2026-12-01',to:'2026-12-31'});
-const selected=(input:ReturnType<typeof range>,key='')=>planEventSources(input,{TICKETMASTER_API_KEY:key}).map(s=>s.name);
+const selected=(input:ReturnType<typeof range>,key='')=>planEventSources(input,{TICKETMASTER_API_KEY:key},new Date('2026-12-18T05:00:00Z')).map(s=>s.name);
 test('one registry plans the available providers without mixing countries or enabling a missing key',()=>{
- assert.deepEqual(selected(range('Melbourne','AU','Australia/Melbourne',-37.81,144.96)),['Ticket Fairy','Headliner','Live Music Locator']);
+ assert.deepEqual(selected(range('Melbourne','AU','Australia/Melbourne',-37.81,144.96)),['Reviewed organiser schedules','Ticket Fairy','Headliner','Live Music Locator']);
  assert.deepEqual(selected(range('Osaka','JP','Asia/Tokyo',34.69,135.5)),['Ticket Fairy','joino']);
  assert.deepEqual(selected(range('Singapore','SG','Asia/Singapore',1.3521,103.8198)),['Ticket Fairy','Come Alone / Meet & Mint']);
  assert.deepEqual(selected(range('Moscow','RU','Europe/Moscow',55.75,37.62)),['Ticket Fairy']);
