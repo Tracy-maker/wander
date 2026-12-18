@@ -120,6 +120,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await p.getByText('Stop cost estimates (optional)',{exact:true}).click();
  const costForm=p.getByRole('form',{name:'Estimate for Changed coffee stop',exact:true});
  await costForm.getByLabel('Estimated cost for Changed coffee stop (AUD)',{exact:true}).fill('8.5');
+ await costForm.getByRole('checkbox',{name:'Use in What If (optional and unpaid)',exact:true}).check();
  await costForm.getByRole('button',{name:'Save estimate',exact:true}).click();
  await costForm.getByText('Estimate saved.',{exact:true}).waitFor();
  await p.getByLabel('Planned budget (AUD)',{exact:true}).fill('720');
@@ -127,6 +128,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  assert.equal(await p.getByLabel('Planned budget (AUD)',{exact:true}).inputValue(),'720');
  assert.equal(await p.getByText('Private old conversation example',{exact:true}).count(),0);
  const raw=await p.evaluate(({itineraryKey,actualKey})=>({plans:JSON.parse(localStorage.getItem(itineraryKey)),ledger:JSON.parse(localStorage.getItem(actualKey))}),{itineraryKey,actualKey});
+ assert.equal(raw.plans.flatMap(plan=>plan.days.flatMap(day=>day.items)).find(stop=>stop.title==='Changed coffee stop').optionalUnpaidEstimateCurrency,'AUD');
  assert.equal(raw.plans[0].conversation[0].text,'Private old conversation example');
  assert.equal(raw.plans[0].days[0].items.length,0);
  assert.equal(raw.plans[1].name,'Geelong one day');

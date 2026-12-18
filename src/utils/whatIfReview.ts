@@ -4,6 +4,7 @@ import type {EditableActivity,SavedItinerary} from './pipItinerary.ts';
 import {dayTimeSlot} from './tripClockTime.ts';
 import type {TripLifecycle} from './tripLifecycle.ts';
 import type {SimulationContext} from './whatIfSimulation.ts';
+import {checkedRainReplacement} from './whatIfRainPlaces.ts';
 import {walkingReferenceTime} from './walkingNetworkEvidence.ts';
 import type {WalkLookup,WalkMetric,WalkPoint} from './walkLessSimulation.ts';
 
@@ -36,11 +37,20 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
    (plan.arrival?.date===date&&!plan.arrival.planThatDay)||new Set(ids).size!==ids.length||
    new Set(plan.days.map(d=>d.id)).size!==plan.days.length)return unavailable('Choose a future, unreviewed day in a trip you haven’t started.');
  const originalById=new Map(original.map((item,index)=>[item.id,{item,index}]));
+ const replacements=checkedRainReplacement(proposal,plan,c,next);
  let cursor=-1;
  const shifts:string[]=[];
  for(const item of next){
   const before=originalById.get(item.id);
-  if(!before||before.index<=cursor||!changedOnlyInTime(before.item,item))return unavailable('This suggestion could not be matched safely to your saved day.');
+  if(!before){
+   const replacementPosition=replacements?.get(item.id);
+   if(replacementPosition===undefined||replacementPosition<=cursor||original[replacementPosition].time!==item.time||
+    next.some(candidate=>candidate.id===original[replacementPosition].id))
+    return unavailable('This suggestion could not be matched safely to your saved day.');
+   cursor=replacementPosition;
+   continue;
+  }
+  if(before.index<=cursor||!changedOnlyInTime(before.item,item))return unavailable('This suggestion could not be matched safely to your saved day.');
   cursor=before.index;
   if(item.time!==before.item.time)shifts.push(item.id);
  }

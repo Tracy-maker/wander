@@ -166,7 +166,7 @@ test('What If makes unverified scenarios unavailable and leaves unsupported days
  assert.equal(await panel.getByRole('button',{name:'Sleep more',exact:true}).count(),1);
  assert.equal(await panel.getByRole('button',{name:'Compare this day'}).count(),0);
  await panel.getByRole('button',{name:'Walk less',exact:true}).click();
- await panel.getByText(/currently works with four to eight stops/).waitFor();
+ await panel.getByText(/needs at least four stops/).waitFor();
  assert.deepEqual(await snapshot(),start);
  assert.ok(!requests.some(name=>/route|pip|weather|events|nearby/i.test(name)),requests.join(','));
  assert.ok(await page.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1));

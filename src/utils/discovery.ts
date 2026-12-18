@@ -49,7 +49,31 @@ export function rankPlaces(places: unknown,center: MapPoint,{cuisine='',rating='
   return a.distance-b.distance||a.name.localeCompare(b.name);
  });
 }
-export async function fetchGlobalPlaceFeed(type: string,center: MapPoint,cuisine: string,signal: AbortSignal,radius=10,city='',category=''){const params=new URLSearchParams({type,lat:String(center.lat),lng:String(center.lng),cuisine:cuisine||''});if(type==='attractions'){params.set('radius',String(radius));if(category)params.set('category',category);if(city&&city!=='Current location')params.set('city',city.split(',')[0]);}const res=await fetch('/api/discover?'+params,{signal});if(!res.ok)throw Error('Global discovery service unavailable.');const data=await res.json();if(!Array.isArray(data.places))throw Error('Invalid global discovery response.');return {places:normalizePlaces(data.places),stale:data.stale===true};}
+// Reuse a recently opened Explore/Attractions result before asking the
+// discovery provider again. Never carry degraded results into a rain plan.
+const recentAttractions=new Map<string,{keys:MapPoint;city:string;expires:number;places:MappedPlace[]}>();
+const cityPart=(value:string)=>value.split(',')[0].normalize('NFKC').trim().toLowerCase();
+export function recentAttractionPlaces(center:MapPoint,city:string){
+ const now=Date.now();
+ return [...recentAttractions.values()].filter(row=>now<row.expires&&row.city===cityPart(city)&&distanceKm(center,row.keys)<=2)
+  .flatMap(row=>row.places);
+}
+export async function fetchGlobalPlaceFeed(type: string,center: MapPoint,cuisine: string,signal: AbortSignal,radius=10,city='',category=''){
+ const params=new URLSearchParams({type,lat:String(center.lat),lng:String(center.lng),cuisine:cuisine||''});
+ if(type==='attractions'){params.set('radius',String(radius));if(category)params.set('category',category);if(city&&city!=='Current location')params.set('city',city.split(',')[0]);}
+ const res=await fetch('/api/discover?'+params,{signal});
+ if(!res.ok)throw Error('Global discovery service unavailable.');
+ const data=await res.json();
+ if(!Array.isArray(data.places))throw Error('Invalid global discovery response.');
+ const result={places:normalizePlaces(data.places),stale:data.stale===true};
+ if(type==='attractions'&&cityPart(city)&&!result.stale&&!signal.aborted&&result.places.length){
+  const key=String(params);
+  recentAttractions.delete(key);
+  if(recentAttractions.size>=12)recentAttractions.delete(recentAttractions.keys().next().value!);
+  recentAttractions.set(key,{keys:{...center},city:cityPart(city),expires:Date.now()+300_000,places:result.places.slice(0,60)});
+ }
+ return result;
+}
 export async function fetchGlobalPlaces(...args:Parameters<typeof fetchGlobalPlaceFeed>){
  const result=await fetchGlobalPlaceFeed(...args);
  if(result.stale)throw Error('Fresh discovery results unavailable.');

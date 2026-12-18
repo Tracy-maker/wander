@@ -3,6 +3,8 @@ import {coordinate} from './mapData.mjs';
 import {dayTimeSlot} from './tripClockTime.ts';
 import {tripDate,validDate,type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
 import type {TripLifecycle} from './tripLifecycle.ts';
+import {stopChangeProtection} from './whatIfStops.ts';
+import {rankWalkingWindows,type WalkScope} from './boundedWalkingSearch.ts';
 import type {SimulationContext} from './whatIfSimulation.ts';
 
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
@@ -14,11 +16,11 @@ export type WalkMetric=Readonly<{metres:number;seconds:number;fits:boolean;sourc
 type StopChange=Readonly<{title:string;before:string;after:string;from:number;to:number}>;
 type Ready=Readonly<{
  status:'ready';date:string;original:WalkMetric;simple:WalkMetric;proposed:WalkMetric;
- changes:readonly StopChange[];order:readonly string[];checked:number;skipped:number;
+ changes:readonly StopChange[];order:readonly string[];checked:number;skipped:number;segment?:WalkScope;
 }>;
 export type WalkLessResult=Ready|
  {status:'unavailable';reason:'protected-day'|'missing-pins'|'uncertain-times'|'select-stops'|'coverage'}|
- Readonly<{status:'unchanged';reason:'no-shorter-option'|'original-time-conflict';original:WalkMetric;alternative:WalkMetric;checked:number;skipped:number}>;
+ Readonly<{status:'unchanged';reason:'no-shorter-option'|'original-time-conflict';original:WalkMetric;alternative:WalkMetric;checked:number;skipped:number;segment?:WalkScope}>;
 type Undo=Readonly<{tripId:string;dayId:string}>;
 type Proof={original:string;scope:string;context:string;before:SavedItinerary['days'];after:SavedItinerary['days'];expires:number};
 const previews=new WeakMap<Ready,Proof>();
@@ -31,11 +33,10 @@ const isValidLeg=(leg:WalkLeg|null):leg is WalkLeg=>Boolean(leg&&Number.isFinite
 const keyOf=(from:WalkPoint,to:WalkPoint)=>JSON.stringify([from,to]);
 const maxPairs=10;
 const routeTime=walkingReferenceTime; // Compare both orders at the same reference time.
-const blockedCategory=/^(?:event|tickets?|reservation|booking|appointment)$/i;
 
 /** Already booked, already visited and explicitly locked stops must not move. */
 function canMoveWalkStop(item:EditableActivity,life:Scope,lockedIds:readonly string[]){
- return !lockedIds.includes(item.id)&&!item.eventListing&&!blockedCategory.test(item.category.trim())&&!life.visits.some(v=>v.id===item.id);
+ return !stopChangeProtection(item,life,{dayId:'',localToday:'',movableIds:[],lockedIds});
 }
 export function flexibleWalkingStops(items:readonly EditableActivity[],life:Scope,lockedIds:readonly string[]){
  return items.filter((item,index)=>index>0&&index<items.length-1&&canMoveWalkStop(item,life,lockedIds));
@@ -59,7 +60,7 @@ export async function simulateWalkLess(
  const day=plan.days[index], date=tripDate(plan.startDate,index);
  if(life.stage!=='planning'||date<=c.localToday||life.reviewedDates.includes(date)||
   plan.arrival?.date===date&&!plan.arrival.planThatDay)return {status:'unavailable',reason:'protected-day'};
- if(day.items.length<4||day.items.length>8||new Set(plan.days.map(d=>d.id)).size!==plan.days.length||
+ if(day.items.length<4||new Set(plan.days.map(d=>d.id)).size!==plan.days.length||
   new Set(plan.days.flatMap(d=>d.items.map(stop=>stop.id))).size!==plan.days.reduce((n,d)=>n+d.items.length,0))
   return {status:'unavailable',reason:'select-stops'};
  const rows=evidenceRows(day.items,c,life);
@@ -72,6 +73,81 @@ export async function simulateWalkLess(
  }
  const originalOrder=rows.map((_,i)=>i);
  const points=rows.map(({point})=>[point!.lat,point!.lng] as const);
+ const keepProof=(candidate:{m:WalkMetric;order:number[]},original:WalkMetric,simple:WalkMetric,checked:number,skipped:number,segment?:WalkScope):Ready=>{
+  const before=structuredClone(plan.days);
+  const changes=candidate.order.flatMap((from,to)=>{
+   const item=day.items[from];
+   return from===to?[]:[Object.freeze({title:item.title,before:item.time,after:day.items[to].time,from:from+1,to:to+1})];
+  });
+  const after=structuredClone(plan.days.map(d=>d!==day?d:{...d,items:candidate.order.map((from,to)=>
+   from===to?d.items[to]:{...d.items[from],time:d.items[to].time})}));
+  const review=Object.freeze({status:'ready',date,original,simple,proposed:candidate.m,
+   changes:Object.freeze(changes),order:Object.freeze(candidate.order.map(i=>day.items[i].title)),checked,skipped,...(segment?{segment}:{})} as const);
+  previews.set(review,{original:originalStamp,context:originalContext,scope:originalScope,before,after,expires:Date.now()+300_000});
+  return review;
+ };
+ const unchanged=(reason:'no-shorter-option'|'original-time-conflict',original:WalkMetric,alternative:WalkMetric,checked:number,skipped:number,segment?:WalkScope)=>
+  Object.freeze({status:'unchanged' as const,reason,original,alternative,checked,skipped,...(segment?{segment}:{})});
+ const current=()=>stamp(plan)===originalStamp&&scopeOf(life)===originalScope&&contextOf(c)===originalContext;
+ const resolved=new Map<string,WalkLeg|null>();
+ async function verify(order:number[]){
+  for(let i=0;i<order.length-1;i++){
+   signal.throwIfAborted();
+   const origin=points[order[i]],destination=points[order[i+1]],key=keyOf(origin,destination);
+   if(!resolved.has(key)){
+    let leg:WalkLeg|null;
+    try{leg=await lookup({origin,destination,date,time:routeTime},signal);}catch{
+     signal.throwIfAborted();
+     leg=null;
+    }
+    signal.throwIfAborted();
+    resolved.set(key,isValidLeg(leg)?leg:null);
+   }
+   if(!resolved.get(key))return false;
+  }
+  return true;
+ }
+ const score=(order:number[],offset=0):WalkMetric=>{
+  let metres=0,seconds=0,fits=true;
+  const sources=new Set<string>();
+  const geometry:(readonly WalkPoint[])[]=[];
+  let complete=true;
+  for(let i=0;i<order.length-1;i++){
+   const p=points[order[i]],q=points[order[i+1]];
+   const leg=resolved.get(keyOf(p,q))!;
+   const available=(rows[offset+i+1].time!.from-rows[offset+i].time!.until)*60;
+   if(leg.seconds>available)fits=false;
+   metres+=leg.metres;seconds+=leg.seconds;sources.add(leg.source);
+   if(leg.paths?.length)geometry.push(...leg.paths);else complete=false;
+  }
+  return Object.freeze({metres,seconds,fits,sources:Object.freeze([...sources].sort()),...(complete?{paths:Object.freeze(geometry)}:{})});
+ };
+ if(rows.length>8){
+  const windows=rankWalkingWindows(rows.map(({movable,time},i)=>({point:points[i],canSwap:movable,duration:time!.until-time!.from})));
+  if(!windows.length)return {status:'unavailable',reason:'select-stops'};
+  const comparisons:{segment:WalkScope;original:WalkMetric;m:WalkMetric}[]=[];
+  let checked=0,skipped=0;
+  for(const segment of windows){
+   const {from,to}=segment, before=[from,from+1,from+2,to],after=[from,from+2,from+1,to];
+   if(!await verify(before)){skipped++;continue;}
+   checked++;
+   if(!await verify(after)){skipped++;continue;}
+   checked++;
+   comparisons.push({segment,original:score(before,from),m:score(after,from)});
+  }
+  if(!current())return {status:'unavailable',reason:'protected-day'};
+  if(!comparisons.length)return {status:'unavailable',reason:'coverage'};
+  const gain=({original,m}:typeof comparisons[number])=>original.metres-m.metres;
+  const best=comparisons.filter(row=>row.original.fits&&row.m.fits&&gain(row)>=1)
+   .sort((a,b)=>gain(b)-gain(a)||a.m.seconds-a.original.seconds-(b.m.seconds-b.original.seconds))[0];
+  if(!best){
+   const comparison=comparisons.find(row=>row.original.fits)??comparisons[0];
+   return unchanged(comparison.original.fits?'no-shorter-option':'original-time-conflict',comparison.original,comparison.m,checked,skipped,comparison.segment);
+  }
+  const order=[...originalOrder], i=best.segment.from+1;
+  [order[i],order[i+1]]=[order[i+1],order[i]];
+  return keepProof({m:best.m,order},best.original,best.m,checked,skipped,best.segment);
+ }
  const orders:number[][]=[originalOrder];
  const pairs=new Map<string,WalkQuery>();
  function add(order:number[]){
@@ -94,67 +170,23 @@ export async function simulateWalkLess(
   if(add(order))orders.push(order);
  }
  if(orders.length<2)return {status:'unavailable',reason:'select-stops'};
- const resolved=new Map<string,WalkLeg|null>();
  const checkedOrders:number[][]=[];
  for(const order of orders){
-  let complete=true;
-  for(let i=0;i<order.length-1;i++){
-   signal.throwIfAborted();
-   const key=keyOf(points[order[i]],points[order[i+1]]);
-   if(!resolved.has(key)){
-    let leg:WalkLeg|null;
-    try{leg=await lookup(pairs.get(key)!,signal);}catch{
-     signal.throwIfAborted();
-     leg=null;
-    }
-    signal.throwIfAborted();
-    resolved.set(key,isValidLeg(leg)?leg:null);
-   }
-   if(!resolved.get(key)){complete=false;break;}
-  }
   // A comparison always needs a complete baseline. A gap specific to a
   // proposed order does not invalidate another completely verified order.
-  if(complete)checkedOrders.push(order);
+  if(await verify(order))checkedOrders.push(order);
   else if(order===originalOrder)return {status:'unavailable',reason:'coverage'};
  }
  if(checkedOrders.length<2)return {status:'unavailable',reason:'coverage'};
- const skipped=orders.length-checkedOrders.length;
- if(stamp(plan)!==originalStamp||scopeOf(life)!==originalScope||contextOf(c)!==originalContext)
-  return {status:'unavailable',reason:'protected-day'};
- const score=(order:number[]):WalkMetric=>{
-  let metres=0,seconds=0,fits=true;
-  const sources=new Set<string>();
-  const geometry:(readonly WalkPoint[])[]=[];
-  let complete=true;
-  for(let i=0;i<order.length-1;i++){
-   const p=points[order[i]],q=points[order[i+1]];
-   const leg=resolved.get(keyOf(p,q))!;
-   const available=(rows[i+1].time!.from-rows[i].time!.until)*60;
-   if(leg.seconds>available)fits=false;
-   metres+=leg.metres;seconds+=leg.seconds;sources.add(leg.source);
-   if(leg.paths?.length)geometry.push(...leg.paths);else complete=false;
-  }
-  return Object.freeze({metres,seconds,fits,sources:Object.freeze([...sources].sort()),...(complete?{paths:Object.freeze(geometry)}:{})});
- };
- const [original,simple,...more]=checkedOrders.map(score);
+ const checked=checkedOrders.length,skipped=orders.length-checked;
+ if(!current())return {status:'unavailable',reason:'protected-day'};
+ const [original,simple,...more]=checkedOrders.map(order=>score(order));
  const alternatives=[simple,...more].map((m,i)=>({m,order:checkedOrders[i+1]}))
   .sort((a,b)=>Number(b.m.fits)-Number(a.m.fits)||a.m.metres-b.m.metres||a.m.seconds-b.m.seconds);
- const unchanged=(reason:'no-shorter-option'|'original-time-conflict')=>
-  Object.freeze({status:'unchanged' as const,reason,original,alternative:alternatives[0].m,checked:checkedOrders.length,skipped});
- if(!original.fits)return unchanged('original-time-conflict');
+ if(!original.fits)return unchanged('original-time-conflict',original,alternatives[0].m,checked,skipped);
  const candidate=alternatives.find(({m})=>m.fits&&original.metres-m.metres>=1);
- if(!candidate)return unchanged('no-shorter-option');
- const before=structuredClone(plan.days);
- const changes=candidate.order.flatMap((from,to)=>{
-  const item=day.items[from];
-  return from===to?[]:[Object.freeze({title:item.title,before:item.time,after:day.items[to].time,from:from+1,to:to+1})];
- });
- const after=structuredClone(plan.days.map(d=>d!==day?d:{...d,items:candidate.order.map((from,to)=>
-  from===to?d.items[to]:{...d.items[from],time:d.items[to].time})}));
- const review=Object.freeze({status:'ready',date,original,simple,proposed:candidate.m,
-  changes:Object.freeze(changes),order:Object.freeze(candidate.order.map(i=>day.items[i].title)),checked:checkedOrders.length,skipped} as const);
- previews.set(review,{original:originalStamp,context:originalContext,scope:originalScope,before,after,expires:Date.now()+300_000});
- return review;
+ if(!candidate)return unchanged('no-shorter-option',original,alternatives[0].m,checked,skipped);
+ return keepProof(candidate,original,simple,checked,skipped);
 }
 
 export function confirmWalkLess(plan:SavedItinerary,life:Scope,c:SimulationContext,review:Ready,confirmed:boolean){

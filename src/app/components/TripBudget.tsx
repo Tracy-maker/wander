@@ -16,7 +16,8 @@ function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:
  const [feedback,setFeedback]=useState(''),[error,setError]=useState('');
  return <form className="ww-trip-estimate-row" aria-label={'Estimate for '+stop.title} onSubmit={event=>{
   event.preventDefault();
-  const amount=String(new FormData(event.currentTarget).get('estimate')??'').trim();
+  const fields=new FormData(event.currentTarget);
+  const amount=String(fields.get('estimate')??'').trim();
   const invalid=amount?amountError(amount,plan.currency,true):'';
   setFeedback('');setError(invalid);
   if(invalid)return;
@@ -24,13 +25,15 @@ function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:
    const estimate=amount?minorUnits(amount,plan.currency)!/10**currencyDecimals(plan.currency):null;
    updateItinerary(localStorage,plan.id,current=>{
     if(current.currency!==plan.currency)throw Error('The budget currency changed. Reopen the estimate.');
-    return {days:editTripStop(current.days,dayId,stop.id,{estimate},stop)};
+    const optionalUnpaidEstimateCurrency=estimate!==null&&estimate>0&&fields.get('optionalUnpaidEstimate')==='on'?plan.currency:undefined;
+    return {days:editTripStop(current.days,dayId,stop.id,{estimate,optionalUnpaidEstimateCurrency},stop)};
    });
    setFeedback('Estimate saved.');
   }catch{setError('Could not save this estimate. Your previous value is unchanged.');}
  }}>
   <label>{stop.title} <input name="estimate" aria-label={'Estimated cost for '+stop.title+' ('+plan.currency+')'} inputMode="decimal" maxLength={15}
    defaultValue={stop.estimate??''} placeholder="Not estimated" onChange={()=>{setFeedback('');setError('');}}/></label>
+  <label><span><input name="optionalUnpaidEstimate" type="checkbox" defaultChecked={stop.optionalUnpaidEstimateCurrency===plan.currency}/> Use in What If (optional and unpaid)</span></label>
   <button type="submit" className="ww-secondary">Save estimate</button>
   {error&&<p role="alert" className="ww-save-form-error">{error}</p>}
   {feedback&&<p role="status" className="ww-save-form-status">{feedback}</p>}

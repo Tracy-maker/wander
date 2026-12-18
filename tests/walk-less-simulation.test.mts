@@ -185,3 +185,62 @@ test('Verified original with no verified alternative never offers Apply',async()
  },new AbortController().signal);
  assert.deepEqual(out,{status:'unavailable',reason:'coverage'});
 });
+
+function longDay(count=12){
+ const {plan,life,context}=specimen();
+ const clock=(m:number)=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+ plan.days[0].items=Array.from({length:count},(_,i)=>item('stop-'+i,clock(300+18*i)+'–'+clock(308+18*i),i));
+ // Deliberately place the most obvious candidates at the end of the day.
+ const j=count-4;
+ [plan.days[0].items[j].place,plan.days[0].items[j+1].place]=[plan.days[0].items[j+1].place,plan.days[0].items[j].place];
+ plan.days[0].items[1].category='Accommodation';
+ plan.days[0].items[2].title='Prepaid reservation';
+ plan.days[0].items[3].category='Airport';
+ return {plan,life,context:{...context,movableIds:plan.days[0].items.map(i=>i.id),lockedIds:[plan.days[0].items[4].id]}};
+}
+
+const ordinal=(point:readonly [number,number])=>Math.round((point[0]+32)*100);
+
+test('Long days check only bounded real-route windows and keep lodging, bookings, dates, and unchanged stops intact',async()=>{
+ for(const count of [9,12,60]){
+  const {plan,life,context}=longDay(count);
+  const before=structuredClone(plan);
+  const queries:string[]=[];
+  const out=await simulateWalkLess(plan,life,context,async q=>{
+   const a=ordinal(q.origin),b=ordinal(q.destination);queries.push(a+':'+b);
+   return {metres:Math.abs(a-b)*400,seconds:Math.abs(a-b)*60,source:'regional-network',paths:[[q.origin,q.destination]]};
+  },new AbortController().signal);
+  assert.equal(out.status,'ready');
+  if(out.status!=='ready')continue;
+  assert.ok(queries.length<=12);
+  assert.equal(new Set(queries).size,queries.length);
+  assert.deepEqual(out.segment,{from:count-5,to:count-2});
+  assert.equal(out.original.metres,2000);
+  assert.equal(out.proposed.metres,1200);
+  assert.equal(out.proposed.paths?.length,3);
+  assert.deepEqual(plan,before);
+  assert.equal(confirmWalkLess(plan,life,context,out,false),null);
+  const applied=confirmWalkLess(plan,life,context,out,true);
+  assert.ok(applied);
+  assert.deepEqual(applied.days[0].items.filter((_,i)=>i!==count-4&&i!==count-3),
+    before.days[0].items.filter((_,i)=>i!==count-4&&i!==count-3));
+  assert.deepEqual(applied.days[0].items.map(i=>i.time),before.days[0].items.map(i=>i.time));
+  assert.deepEqual(applied.days[1],before.days[1]);
+  assert.deepEqual(undoWalkLess({...plan,days:applied.days},life,context,applied.undo,true),{days:before.days});
+ }
+});
+
+test('Long days never save geometry-only gains, same-day slot overruns or missing verified routes',async()=>{
+ const {plan,life,context}=longDay(),signal=new AbortController().signal;
+ const check=async (road:(a:number,b:number)=>number|null,seconds=120)=>simulateWalkLess(plan,life,context,async q=>{
+  const metres=road(ordinal(q.origin),ordinal(q.destination));
+  return metres===null?null:{metres,seconds,source:'perth'};
+ },signal);
+ const geometryOnly=await check(()=>500);
+ assert.equal(geometryOnly.status,'unchanged');
+ const overrun=await check((a,b)=>Math.abs(a-b)*400,601);
+ assert.equal(overrun.status,'unchanged');
+ if(overrun.status==='unchanged')assert.equal(overrun.reason,'original-time-conflict');
+ const gap=await check(()=>null);
+ assert.deepEqual(gap,{status:'unavailable',reason:'coverage'});
+});

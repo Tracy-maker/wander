@@ -78,3 +78,28 @@ test('a locally checked exact price enables a previously unpriced optional stop 
  }
  assert.equal(lookout.estimate,null);
 });
+
+test('target-only comparison uses the smallest recorded optional cost that meets the goal without trusting other estimates',()=>{
+ const known={...museum,optionalUnpaidEstimateCurrency:'AUD'};
+ const choices={...plan,days:[{...plan.days[0],items:[known,lookout,
+  {...museum,id:'larger',title:'Second gallery',estimate:35,optionalUnpaidEstimateCurrency:'AUD'},
+  {...museum,id:'unverified',title:'Pip estimate',estimate:21},
+  {...museum,id:'foreign',title:'Foreign estimate',estimate:21.5,optionalUnpaidEstimateCurrency:'USD'},
+  {...museum,id:'already-paid',title:'Already paid gallery',estimate:20,optionalUnpaidEstimateCurrency:'AUD',category:'Paid'},
+ ]},plan.days[1]]};
+ const original=JSON.stringify(choices);
+ const result=proposeSpendLess(choices,life,context,20,{expenses:[]});
+ assert.equal(result.status,'ready');
+ if(result.status==='ready'){
+  assert.equal(result.budget.savings,22.5);
+  assert.equal(result.budget.tripBudget,100);
+  assert.deepEqual(result.affected,[museum.title]);
+  assert.match(result.summary,/estimated/);
+ }
+ const shortfall=proposeSpendLess(choices,life,context,50,{expenses:[]});
+ assert.equal(shortfall.status,'ready');
+ if(shortfall.status==='ready')assert.equal(shortfall.budget.savings,35);
+ assert.equal(proposeSpendLess({...choices,currency:'JPY'},life,context,20,{expenses:[]}).status,'unavailable');
+ assert.equal(proposeSpendLess({...choices,days:[{...choices.days[0],items:[known,lookout]},choices.days[1]]},life,context,20,{expenses:[ledger('Garden Museum admission','Other')]}).status,'unavailable');
+ assert.equal(JSON.stringify(choices),original);
+});

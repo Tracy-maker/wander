@@ -122,16 +122,22 @@ export function StopForm({draft,stop,places,currency,destination,city,showLookup
   const verified=place&&point?{id:place.id,name:place.name,latitude:point.lat,longitude:point.lng}:pinned?.id===placeId?pinned:undefined;
   if(locationOnly){
    if(!stop||!verified){setError('Choose a place to confirm its map location.');return;}
-   onSave({...stop,place:verified},place);return;
+   onSave({...stop,place:verified,optionalUnpaidEstimateCurrency:stop.place?.id===verified.id?stop.optionalUnpaidEstimateCurrency:undefined},place);return;
   }
   const originalEstimate=stop?.estimate??null, unchanged=!showEstimate||amount===String(originalEstimate??'');
   const issue=amount&&!unchanged?amountError(amount,currency,true):'';
   if(issue){setError(issue);return;}
+  const nextEstimate=swapPlace?null:unchanged?originalEstimate:amount?minorUnits(amount,currency)!/10**currencyDecimals(currency):null;
+  const sameStop=title.trim()===stop?.title&&placeId===(stop?.place?.id??'');
+  const estimateCurrency=showEstimate
+   ?fields.get('optionalUnpaidEstimate')==='on'&&nextEstimate!==null&&nextEstimate>0
+    ?currency:undefined
+   :sameStop?stop?.optionalUnpaidEstimateCurrency:undefined;
   onSave({
    title:title.trim(),
    time:String(fields.get('time')??'').trim(),
    category:String(fields.get('category')??'').trim()||'Activity',
-   estimate:swapPlace?null:unchanged?originalEstimate:amount?minorUnits(amount,currency)!/10**currencyDecimals(currency):null,
+   estimate:nextEstimate,optionalUnpaidEstimateCurrency:estimateCurrency,
    place:verified||(!placeId&&invalidOriginalPin?stop?.place:undefined),
   },place);
  }
@@ -139,6 +145,7 @@ export function StopForm({draft,stop,places,currency,destination,city,showLookup
    <label>Time (optional) <input name="time" aria-label="Time (optional)" readOnly={swapPlace} list={timeChoices} value={time} onChange={e=>setTime(e.target.value)} maxLength={30} placeholder="e.g. 19:30 or 19:30–21:00"/><datalist id={timeChoices}>{Array.from({length:24},(_,hour)=><option key={hour} value={String(hour).padStart(2,'0')+':00'}/>)}</datalist><small>Destination local time, or leave blank.</small></label>
    <label>Category (optional) <input name="category" value={category} onChange={e=>setCategory(e.target.value)} maxLength={40} placeholder="e.g. Food"/></label>
    {showEstimate&&<label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} value={estimate} onChange={e=>setEstimate(e.target.value)}/></label>}
+   {showEstimate&&Number(estimate)>0&&<label><span><input key={title+':'+placeId} name="optionalUnpaidEstimate" type="checkbox" defaultChecked={stop?.optionalUnpaidEstimateCurrency===currency&&title.trim()===stop.title&&placeId===(stop.place?.id??'')}/> Use this price in What If (optional and unpaid)</span></label>}
   </div>;
  return <form className="ww-trip-inline ww-trip-form" aria-label={label} onSubmit={submit}>
   <h3>{label}</h3>

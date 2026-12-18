@@ -16,6 +16,8 @@ export interface ItineraryActivity {
  time: string;
  category: string;
  estimate: number | null;
+ /** A traveler explicitly identified this same-currency estimate as optional and unpaid. */
+ optionalUnpaidEstimateCurrency?: string;
  place?: ConfirmedPlace;
  eventListing?:ScheduledEvent;
 }
@@ -133,8 +135,11 @@ function normalize(value: unknown,{editable=false,allowConfirmedPlaces=false}={}
    if(typeof a?.title!=='string'||!a.title.trim()||typeof a.time!=='string')throw Error('Invalid activity');
    const place=allowConfirmedPlaces?confirmedPlace(a.place):undefined;
    const eventListing=editable?scheduledEvent(a.eventListing):undefined;
+   const estimate=typeof a.estimate==='number'&&Number.isFinite(a.estimate)&&a.estimate>=0?a.estimate:null;
+   const estimateCurrency=a.optionalUnpaidEstimateCurrency;
+   const checkedEstimate=editable&&estimate!==null&&estimate>0&&typeof estimateCurrency==='string'&&/^[A-Z]{3}$/.test(estimateCurrency)?estimateCurrency:undefined;
    return {rawId:a.id,...(place?{place}:{}),...(eventListing?{eventListing}:{}),title:a.title.slice(0,180),time:a.time.slice(0,30),category:String(a.category||'Activity').slice(0,40),
-    estimate:typeof a.estimate==='number'&&Number.isFinite(a.estimate)&&a.estimate>=0?a.estimate:null};
+    estimate,...(checkedEstimate?{optionalUnpaidEstimateCurrency:checkedEstimate}:{})};
   })};
  });
  const conversation: ItineraryDraft['conversation']=Array.isArray(p.conversation)?(p.conversation as ({role?: unknown; text?: unknown} | null)[])

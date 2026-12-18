@@ -97,7 +97,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
   await panel.getByText('Keep other stops fixed',{exact:false}).click();
   await panel.getByRole('checkbox',{name:/Flexible C/}).check();
   await panel.getByRole('button',{name:'Compare this day'}).click();
-  await review.getByText(/currently works with four to eight stops/).waitFor();
+  await review.getByText(/needs at least four stops/).waitFor();
   assert.equal(calls.length,initialCalls);
   assert.deepEqual(await read(),before);
   return;
@@ -216,12 +216,11 @@ for(const width of [390,768])test('Sleep More compares presets and custom times 
  const preview=panel.getByRole('button',{name:'Preview a later start'});
  const comparison=panel.getByRole('region',{name:'Timing comparison'});
  const before=await read();
- await panel.getByText('Start no earlier than 08:30 (destination local time).',{exact:true}).waitFor();
+ await panel.getByRole('button',{name:'30 min',exact:true}).waitFor();
+ assert.equal(await preview.count(),0,'presets proceed directly; only custom has a preview button');
  assert.equal(await panel.getByLabel('Start no earlier than (local time)').count(),0);
  assert.equal(await panel.getByRole('checkbox',{name:/Museum booking/}).count(),0);
  await panel.getByRole('button',{name:'1 hour',exact:true}).click();
- await panel.getByText('Start no earlier than 09:00 (destination local time).',{exact:true}).waitFor();
- await preview.click();
  await comparison.getByText('Breakfast walk: 09:00–09:30',{exact:true}).waitFor();
  await comparison.getByText('View details',{exact:true}).click();
  await comparison.getByText('08:00–08:30 · Breakfast walk',{exact:true}).waitFor();
@@ -238,6 +237,7 @@ for(const width of [390,768])test('Sleep More compares presets and custom times 
  await panel.getByLabel('Day to compare').selectOption('1');
  for(const name of ['30 min','1 hour','2 hours'])assert.equal(await panel.getByRole('button',{name,exact:true}).isDisabled(),true);
  assert.equal(await panel.getByRole('button',{name:'Custom',exact:true}).isEnabled(),true);
+ await panel.getByRole('button',{name:'Custom',exact:true}).click();
  assert.equal(await preview.isDisabled(),true);
  await panel.getByRole('button',{name:'Back to scenarios'}).click();
  await panel.getByRole('button',{name:'Sleep more',exact:true}).waitFor();
