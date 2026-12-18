@@ -6,6 +6,69 @@
 - Unified branch: `quality/unified-remediation`, [draft #159](https://github.com/Tracy-maker/wander/pull/159). Last **application tree tested**: `02101b7bed4c91156666c621120b73de88998fe3` (18 commits ahead, 0 behind the baseline at this review). A documentation-only change still has its own SHA; never apply earlier runtime evidence to subsequently changed application code.
 - Preserve [product requirements](docs/PRODUCT_REQUIREMENTS.md), [protected capabilities](docs/PROTECTED_CAPABILITIES.md), [Main crosswalk](docs/MY_TRIP_MAIN_CROSSWALK.md), [design system](docs/DESIGN_SYSTEM.md), [data standards](docs/DATA_QUALITY_STANDARDS.md), [acceptance checks](docs/ACCEPTANCE_CHECKLIST.md), [release data checks](docs/RELEASE-DATA-CHECKLIST.md), [implementation evidence](docs/UNIFIED_REMEDIATION_EVIDENCE.md), and [changelog](CHANGELOG.md). Conflicts require a documented product decision; do not remove an earlier requirement merely because a new one was added.
 
+## Product Stabilisation
+
+**2026-12-18 22:39 AEDT · 现行长期标准。** 暂停新增产品功能。产品成熟度、真实数据质量、核心算法、用户体验和现有流程完整性优先于功能数量和表面覆盖率。本段补充下方唯一任务台账：保留所有既有任务 ID、未完成事项、历史验收、失败记录及回滚证据，不另建清单，不把旧测试改记为通过。与旧记录冲突时，仅以后文明确修订的当前规则为准。
+
+### 1. 产品定位与闭环
+
+WanderWhiz 是制定、验证、模拟、调整及回顾旅行计划的智能平台。验收回答：整天能不能走完；顺序是否绕路；时间有没有冲突；预算够不够；天气、节假日、营业时间有什么影响；条件变了如何调整；实际旅行和原计划有什么差别。保护完整链路：发现地点 → 收藏 → 手动或 Pip 制定 → What If → 确认行程 → 实际出行 → 消费记录 → 回顾。已有功能质量和可维护性优先。
+
+### 2. 全球数据分级目标（WW-012/013/020/052/054/070）
+
+| 数据优先级 | 长期真实场景质量目标 |
+|---|---|
+| P0 核心 | 城市识别、地理匹配与经纬度 99%；Weather 98%；World Clock 99%；Currency 95%；Attractions 95%；Food 95%；Walking 90%–95%；Driving 90%–95%。 |
+| P1 重要辅助 | Holiday 90% 以上，官方记录与规则估算分开；Events 优先真实、时效、相关及质量，不设统一百分比；Hotel 保证已有住宿信息正确进入每日安排，不追求酒店库存覆盖。 |
+| P2 补充 | Transit 按可靠、免费、可持续来源提供；不把全球公交设为交付门槛。 |
+
+取消所有数据一律 95% 的要求；历史条目中的统一覆盖数字不再作为现行门槛。这是代表性真实场景长期目标，不是当前覆盖或全球完整性声明，不拿少量成功样本外推，也不拦截独立成熟功能的交付。**WW-054 免费额度的预请求 95% 防超额阈值仍适用，与覆盖率无关。**
+
+### 3. 三项核心算法验收（WW-013/022/050/052）
+
+- **空间与路线：**以坐标、地理位置和真实路网成本计算距离与时间，识别绕路、重复往返及不合理跨区；住宿作为每日出发和返回地点。默认一次计算完整一天，不要求逐段选择；保留手动顺序，自动优化需用户确认。保留已经验证的分段，局部失败不抹掉已成功路线，且不能把部分成功算作整日通过。批量获取 → 自动裁剪 → 区域分片 → 空间索引 → 缓存/按需加载 → 验证跨区连通。澳洲先验主要城市、郊区、区域城市及跨城路线，再跨国复用通用逻辑；不逐城市写业务特例，不用直线冒充道路、不虚构距离或耗时。
+- **时间与预算：**联动实际交通、营业时间、停留、三餐、休息、天气、节假日、每日与总预算、当地币/预算币及实际消费。检查时间冲突、超预算、过密、地点关闭和不能完成。各模块使用同一汇率服务和一致的比较快照；计划与实际消费分开，保留原币种和已记账历史的快照，不用新汇率改旧账。无可靠价格、营业时间或汇率时说明不确定性，不假造计算。
+- **What If：**仅验收现有能力，补齐 My Plan、Weather、Currency、已登记住宿与真实道路联动。覆盖现有的下雨或恶劣天气、延迟出发、少走路、预算变化、时间不足、地点不可到访；未实现的场景保留到后续范围，不借此新增功能。有证据时比较路线、耗时、步行、预计花费、地点保留/调整/取消及原因。必须预览、比较、确认、取消、撤销；原计划、用户锁定的地点及其他日期保持不变。
+
+### 4. Events 与 Transit（WW-013/022/052）
+
+- **Events：**优先全国、跨区和跨国可靠源；统一注册、批量获取、地理匹配、日期判断、跨来源去重及自动更新。核验授权、时效和来源；区分明确场次、连续展期与未证实线索。加入 My Plan 必须保留正确日期、地点、来源和原始链接；Pip 不自动采用未证实活动，不虚构。不足时可留空并给当地官方活动日历；不以逐城添加几个条目为主要成果。
+- **Transit：**保护已可用的公交能力。有复杂注册、付费、绑卡或不可长期免费的源降级。不足时给面向旅客的当地官方公交、铁路、地铁、渡轮或时刻表查询入口，不给开发文档、API 注册或无关网站。不虚构公交；缺失不得影响 Walk、Drive 或其余规划。
+
+### 5. 外部数据失败时的共同规则
+
+| 失败项 | 用户可继续做什么 |
+|---|---|
+| Events / Transit | 正常规划，分别提供可靠官方活动日历或面向旅客的官方交通入口。 |
+| Weather | 提示暂不可用，保留原计划。 |
+| Currency | 保留原币种，不虚构汇率。 |
+| 路网 / 营业时间 | 保留地点、地图和顺序，标明路线尚未验证；提醒核对开放时间。 |
+| Pip / Firebase | 保留手动规划和本地规则；保护本地数据，提供安全重试。 |
+| 图片 | 按既有设计省略或处理，不生成廉价突兀的占位图。 |
+
+任何单项外部数据服务失败不得拖垮完整流程。提示简洁、友好、可行动，不把技术长文堆在页面顶部，不破坏布局。
+
+### 6. 遗留优先级（下方原任务继续有效）
+
+- **P0：**Firebase 真实账户跨设备，解决电脑可见手机不可见；登录后自动识别两端已有记录，一键确认，冲突审查和原数据保护。Pip 真实免费主备切换，以及生成 → 预览 → 确认 → 保存 → 重开。What If 真实线上模拟、应用、撤销及原计划保护。My Plan 完整一天真实路线计算。
+- **P1：**保护并完善独立 Favorites、My Spending 独立记账/消费日历/旅行支出及预算分析、My Memories 回顾；住宿起终点联动；多币种/汇率/预算/消费一致；Events、Holiday、Weather 联动；全站 UI 一致和响应式。不得因重构、改版、清理而删除已有能力。
+
+### 7. UI 与可访问性
+
+所有主页面、子页、弹窗、展开、加载、空数据、错误及移动状态统一检查。统一字体、字号、字重、按钮尺寸、圆角、间距和对齐，保留品牌配色及设计语言，避免过大文字、不齐、拥挤或过量留白。My Plan、What If、My Spending、My Memories 保持独立区域，不纵向堆叠所有组件。地图可视面积充足且可全屏；Walk、Transit、Drive 等宽等高；默认完整路线；Calendar 与相邻区域高度稳定。Events、Nearby City、Spending 等卡片采用固定可视区内部自然滚动，不靠翻页按钮或整页不断拉长；隐藏滚动条仍支持鼠标、触摸和键盘。不同屏宽和年龄均可读、可操作；每项改动同时验桌面和移动端。
+
+### 8. 真实测试与交付验收（WW-052/070/071）
+
+六大洲含热门和中小城市、郊区及偏远地区。固定回归与随机轮换分开，不只反复测试成功城市，不删除失败样本。分别统计请求成功、有效返回、准确性、新鲜度、真实业务完成率；路线用完整一天为单位，保留分段失败。Events 区分真实为空、覆盖不足、过期、接口异常；Holiday 分开算官方、规则估算和全年完整性。严格区分配置成功、本地测试、模拟测试、真实线上验收。核心业务跑完整用户流程；每轮执行相关回归，发布候选前执行全量回归，单测通过不能代替。
+
+### 9. 零费用、资源与长期维护
+
+不付费、不绑卡；不盲增依赖或维护成本。保留免费额度防超额机制，平台硬限与项目安全阈值分开记，优先批量、缓存、离线构建、按需加载。仅清理确认无用的重复代码、资源、依赖和历史预览；保护用户数据、有效备用数据、测试证据和回滚能力。真实性、稳定性、可维护性高于覆盖数字。
+
+### 10. 执行与汇报
+
+仅用 `quality/unified-remediation` 和[原统一预览](https://wander-git-quality-unified-remediation-tracymakers-projects.vercel.app)，不重复建无意义的分支、清单、预览；Main、正式站、原设计、功能和用户数据不得受损，未经明确同意不得合并或发布。新要求更新此清单；按优先级连续做，阻塞一项时做其他独立事项，已授权范围不反复等待。少重复审计和过程汇报。每次仅报告：解决的用户问题、原预览可用功能、实际覆盖/业务成功率增量、真正线上验收、未解决问题与具体阻塞、下一步如何解决。
+
 ## Working agreement
 
 Statuses are exactly **Pending**, **In Progress**, **Testing**, **Verified**, **Blocked**. **Verified** applies only to the stated acceptance boundary; e.g., a fixture or emulator subtask may pass while the corresponding live gate is Blocked. Priorities: P0 release-blocking/security/core loss, P1 product regression or required capability, P2 improvement, P3 deferred enhancement. Work down the release-critical path. Reordering requires a P0 impact note; before interruption record exact SHA, completed and outstanding evidence and the next executable step. Continue independent obligations when a service gate is blocked, without treating them as substitutes. Never skip a gate, swap in production data or credentials, add paid services/billing or send an incomplete candidate as the finished product.
