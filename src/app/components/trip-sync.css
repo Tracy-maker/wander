@@ -16,7 +16,7 @@
  line-height:1.5;
 }
 .ww-trip-backup-panel .ww-backup-account{margin-bottom:16px;}
-.ww-trip-backup-panel .ww-device-backup {margin:0;display:grid;gap:12px;}
+.ww-trip-backup-panel .ww-device-backup {margin:0 0 16px;display:grid;gap:12px;}
 .ww-trip-backup-panel .ww-device-backup h3,
 .ww-trip-backup-panel .ww-device-backup h4,
 .ww-trip-backup-panel .ww-backup-tool-grid h3 {margin:0;font-weight:750;color:var(--ww-dark);}
@@ -42,7 +42,6 @@
  background:#fff;
 }
 .ww-trip-backup-panel .ww-backup-step {display:flex;flex-direction:column;align-items:flex-start;background:#f2f7f3;}
-.ww-trip-backup-panel .ww-backup-step h4 span,
 .ww-trip-backup-panel .ww-backup-tool-grid h3 span {
  display:inline-grid;
  place-items:center;

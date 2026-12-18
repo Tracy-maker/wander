@@ -161,6 +161,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    </div>
    {user&&<button className="ww-secondary" type="button" disabled={busy} onClick={logout}>Sign out</button>}
   </header>
+  {user&&verified&&<DeviceBackup key={user.uid} uid={user.uid} disabled={busy||!!action||!online}/>}
   <dl className="ww-sync-summary" role="group" aria-label="Account and storage status">
    <div><dt>Account</dt><dd>{!user?'Signed out':verified?'Signed in · email verified':'Email verification needed'}</dd></div>
    <div><dt>Data location</dt><dd>This device{user&&verified?' · cloud tools below':''}</dd></div>
@@ -181,7 +182,6 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
    </div>}
-   {verified&&<DeviceBackup key={user.uid} uid={user.uid} disabled={busy||!!action}/> }
    {verified&&(!mine?<p className="ww-small">Checking for individual trips saved to your account.</p>:
     <details className="ww-backup-tools ww-individual-copies">
      <summary>Manage individual trip copies</summary>

@@ -105,7 +105,7 @@ try{
    }finally{release();}
    console.log('Verified browser enrollment, email ownership gate, and emulator-only verification action.');
   }
-  await page.getByRole('heading',{name:'Move trips with a backup',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Move trips between devices',exact:true}).waitFor();
   return page;
  }
  console.log('firebase-e2e-stage: signup');
@@ -148,9 +148,9 @@ try{
  console.log('firebase-e2e-stage: desktop-backup');
  console.log('firebase-e2e-stage: desktop-backup-entry');
  const desktopBackup=desktop.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
- const desktopBackUp=desktopBackup.getByRole('button',{name:'Back up this device',exact:true});
- const desktopCopy=desktopBackup.getByRole('button',{name:'Review trip updates',exact:true});
- const desktopEmpty=desktopBackup.getByText('No cloud backup yet',{exact:true});
+ const desktopBackUp=desktopBackup.getByRole('button',{name:'Send a copy',exact:true});
+ const desktopCopy=desktopBackup.getByRole('button',{name:'Get my trips',exact:true});
+ const desktopEmpty=desktopBackup.getByText('No copy sent yet',{exact:true});
  const desktopLoadError=desktopBackup.getByText('Cloud backup is not available.',{exact:true});
  await desktopEmpty.or(desktopLoadError).waitFor().catch(()=>{
   console.log('firebase-e2e-stage: desktop-backup-read-pending');
@@ -165,7 +165,7 @@ try{
  assert.equal(await desktopCopy.isEnabled(),true);
  console.log('firebase-e2e-stage: desktop-backup-review-empty');
  await desktopCopy.click();
- await desktopBackup.getByText('No cloud backup yet. Back up the device with your latest trips first.',{exact:true}).waitFor();
+ await desktopBackup.getByText('Nothing has been sent to this account yet. On the device that shows your trips, sign in here with the same email and choose Send a copy.',{exact:true}).waitFor();
  assert.equal(await desktopBackup.getByRole('button',{name:'Download device copy',exact:true}).count(),0);
  console.log('firebase-e2e-stage: desktop-backup-layout');
  const desktopSteps=await desktopBackup.locator('.ww-backup-step').evaluateAll(cards=>cards.map(c=>{
@@ -175,25 +175,26 @@ try{
  assert.ok(Math.abs(desktopSteps[0].width-desktopSteps[1].width)<=1);
  assert.ok(Math.abs(desktopSteps[0].y-desktopSteps[1].y)<=1);
  assert.ok(desktopSteps[1].x>desktopSteps[0].x);
- console.log('firebase-e2e-stage: desktop-backup-open');
- await desktopBackUp.click();
- const confirmation=desktopBackup.getByRole('group',{name:'Confirm device backup action',exact:true});
- await confirmation.getByRole('heading',{name:'Back up this device',exact:true}).waitFor();
- console.log('firebase-e2e-stage: desktop-backup-focus-title');
- await desktop.waitForFunction(()=>document.activeElement?.textContent==='Back up this device'&&document.activeElement.tagName==='H4');
- await confirmation.getByRole('button',{name:'Cancel',exact:true}).click();
- console.log('firebase-e2e-stage: desktop-backup-focus-return');
- await desktop.waitForFunction(()=>document.activeElement?.textContent==='Back up this device'&&document.activeElement.tagName==='BUTTON');
- assert.equal(await desktopCopy.isEnabled(),true);
- assert.equal(await read(desktop),original);
  // Leave the phone open before the desktop creates its first cloud copy.
  console.log('firebase-e2e-stage: phone-review');
  const phone=await profile({width:390,height:820},[trip('phone','Phone original'),trip('shared','Phone edit')]);
  const phoneBackup=phone.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
- await phoneBackup.getByText('No cloud backup yet',{exact:true}).waitFor();
+ await phoneBackup.getByText('No copy sent yet',{exact:true}).waitFor();
  await desktopBackUp.click();
- await desktop.getByRole('button',{name:'Confirm backup',exact:true}).click();
- await desktop.getByRole('status').filter({hasText:'Cloud backup saved'}).waitFor();
+ await desktop.getByRole('status').filter({hasText:'Copy sent.'}).waitFor();
+ assert.equal(await desktopBackup.getByRole('group',{name:'Confirm device backup action',exact:true}).count(),0,
+  'Sending the first copy must require only one click.');
+ console.log('firebase-e2e-stage: desktop-backup-open');
+ await desktopBackUp.click();
+ const confirmation=desktopBackup.getByRole('group',{name:'Confirm device backup action',exact:true});
+ await confirmation.getByRole('heading',{name:'Replace cloud copy?',exact:true}).waitFor();
+ console.log('firebase-e2e-stage: desktop-backup-focus-title');
+ await desktop.waitForFunction(()=>document.activeElement?.textContent==='Replace cloud copy?'&&document.activeElement.tagName==='H4');
+ await confirmation.getByRole('button',{name:'Cancel',exact:true}).click();
+ console.log('firebase-e2e-stage: desktop-backup-focus-return');
+ await desktop.waitForFunction(()=>document.activeElement?.textContent==='Send a copy'&&document.activeElement.tagName==='BUTTON');
+ assert.equal(await desktopCopy.isEnabled(),true);
+ assert.equal(await read(desktop),original);
  const syncStatus=desktop.getByRole('group',{name:'Account and storage status'});
  // A server acknowledgement is not the same as an automatic sync timestamp.
  await syncStatus.getByText('Last account check:',{exact:false}).waitFor();
@@ -203,12 +204,12 @@ try{
  await syncStatus.getByText('Account checked',{exact:true}).waitFor();
  assert.equal(await inspectJourneys(phone,page=>page.getByRole('heading',{name:'Legacy Osaka',exact:true}).count()),0);
  const firstPhoneCopy=await read(phone);
- await phoneBackup.getByRole('button',{name:'Review trip updates',exact:true}).click();
- await phoneBackup.getByText(/Last backed up:/).waitFor();
+ await phoneBackup.getByRole('button',{name:'Get my trips',exact:true}).click();
+ await phoneBackup.getByText(/Last copy sent:/).waitFor();
  const updateReview=phoneBackup.getByRole('group',{name:'Confirm device backup action',exact:true});
  await updateReview.getByText('1 to add, 1 to update.',{exact:true}).waitFor();
  assert.equal(await read(phone),firstPhoneCopy);
- await updateReview.getByRole('button',{name:'Cancel',exact:true}).click();
+ await updateReview.getByRole('button',{name:'Keep my trips',exact:true}).click();
  assert.equal(await read(phone),firstPhoneCopy);
  console.log('Verified an already-open phone can fetch the latest cloud backup without signing in again.');
  const phoneSteps=await phoneBackup.locator('.ww-backup-step').evaluateAll(cards=>cards.map(c=>{
@@ -220,7 +221,7 @@ try{
 assert.ok(phoneSteps[1].y>phoneSteps[0].y);
  assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  assert.equal(await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).count(),0);
- const management=phoneBackup.getByText('More backup options',{exact:true});
+ const management=phoneBackup.getByText('Backup, files & recovery',{exact:true});
  await management.click();
  await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).waitFor();
  await phoneBackup.getByRole('button',{name:'Delete cloud backup',exact:true}).click();
@@ -229,32 +230,43 @@ assert.ok(phoneSteps[1].y>phoneSteps[0].y);
  await deletion.getByRole('button',{name:'Cancel',exact:true}).click();
  await management.click();
  assert.equal(await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).count(),0);
- const copy=async()=>{
-  await phone.getByRole('button',{name:'Copy missing trips only',exact:true}).click();
-  await phone.getByRole('button',{name:'Confirm trip copy',exact:true}).click();
- };
- await management.click();
- await copy();
+ await phoneBackup.getByRole('button',{name:'Get my trips',exact:true}).click();
+ await updateReview.getByRole('button',{name:'Add missing trips only',exact:true}).click();
  await inspectJourneys(phone,view=>view.getByRole('heading',{name:'Legacy Osaka',exact:true}).waitFor());
  const once=await read(phone);
  const trips=JSON.parse(once);
  assert.deepEqual(trips.map(record=>record.name),['Phone original','Phone edit','Legacy Osaka']);
  assert.equal(trips[2].days[0].items[0].id,'fixture-stop');
- await copy();
- await phone.getByRole('status').filter({hasText:'No missing trips to copy'}).waitFor();
+ await phoneBackup.getByRole('button',{name:'Get my trips',exact:true}).click();
+ await updateReview.getByText('0 to add, 1 to update.',{exact:true}).waitFor();
+ assert.equal(await updateReview.getByRole('button',{name:'Add missing trips only',exact:true}).count(),0);
+ await updateReview.getByRole('button',{name:'Keep my trips',exact:true}).click();
  assert.equal(await read(phone),once);
  assert.equal(await read(desktop),original);
- console.log('Verified old-trip copy across two separate browsers: no duplicate, no overwrite, IDs preserved.');
+ const cleanPhone=await profile({width:320,height:740},[]);
+ const cleanBackup=cleanPhone.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
+ const getTrips=cleanBackup.getByRole('button',{name:'Get my trips',exact:true});
+ await getTrips.click();
+ await cleanBackup.getByRole('status').filter({hasText:'2 trips added to this device'}).waitFor();
+ assert.equal(await cleanBackup.getByRole('group',{name:'Confirm device backup action',exact:true}).count(),0);
+ assert.deepEqual(JSON.parse(await read(cleanPhone)).map(row=>row.name),['Legacy Osaka','Desktop version']);
+ await inspectJourneys(cleanPhone,view=>view.getByRole('heading',{name:'Legacy Osaka',exact:true}).waitFor());
+ await getTrips.click();
+ await cleanBackup.getByRole('status').filter({hasText:'Your trips are already up to date.'}).waitFor();
+ assert.equal(JSON.parse(await read(cleanPhone)).length,2);
+ assert.ok(await cleanPhone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await cleanPhone.context().close();
+ console.log('Verified one-click transfer, an idempotent repeat, and safe mobile conflict handling.');
  const localEdited=trip('shared','Desktop version');
  localEdited.days[0].items[0].title='Local gallery visit';
  console.log('firebase-e2e-stage: conflict-receiving');
  const receiving=await profile({width:390,height:820},[trip('other','Only on this device'),localEdited]);
- await receiving.getByRole('button',{name:'Review trip updates',exact:true}).click();
+ await receiving.getByRole('button',{name:'Get my trips',exact:true}).click();
  await receiving.getByText('1 to add, 1 to update.',{exact:true}).waitFor();
  await receiving.getByText(/Replace from backup: Desktop version/).click();
  await receiving.getByText(/Local gallery visit/).waitFor();
  await receiving.getByText(/Fixture museum/).first().waitFor();
- await receiving.getByRole('button',{name:'Apply trip updates',exact:true}).click();
+ await receiving.getByRole('button',{name:'Use sent trip versions',exact:true}).click();
  await receiving.getByRole('status').filter({hasText:'2 trip changes applied'}).waitFor();
  await inspectJourneys(receiving,view=>view.getByRole('heading',{name:'Desktop version',exact:true}).waitFor());
  assert.deepEqual(JSON.parse(await read(receiving)).map(t=>t.name),['Only on this device','Desktop version','Legacy Osaka']);
