@@ -1,8 +1,9 @@
 'use strict';
 // Node preload for a repeatable local browser/API smoke against the dated
-// DATAtourisme data. Browser network is separately restricted by Playwright.
+// DATAtourisme and NYC data. This date lies inside both snapshot review windows.
+// Browser network is separately restricted by Playwright.
 const OriginalDate=Date;
-const now=new OriginalDate('2026-12-17T09:00:00Z').valueOf();
+const now=new OriginalDate('2026-12-18T09:00:00Z').valueOf();
 global.Date=class extends OriginalDate{
  constructor(...args){super(...(args.length?args:[now]));}
  static now(){return now;}

@@ -104,6 +104,21 @@ is requested. Each container uses native indexed mmap tiles and LRU; timestamps
 and private itineraries are not persisted for caching. This is load-on-request
 per hosted pack, not remote arbitrary tile downloads or a planetary graph.
 
+If an already-built local archive does not fit the source upload budget, seal it
+into a small standalone router build context instead of publishing the graph:
+
+```sh
+python -B lab/route-engine/shared-roads/seal_offline_graph.py package \
+  /path/to/validated-snapshot /path/to/reviewed-pilot.json /tmp/sealed-router-context
+```
+
+The project limits the upload context to less than 90 decimal MB and preserves
+the 384 MiB uncompressed archive cap. The Docker build expands only its local
+gzip, verifies the reviewed byte count and hashes, and still validates the
+Valhalla archive before startup. Do not use this to skip the protected-host,
+free-quota, runtime health, or rollout checks above. A working compressed
+context is not hosted route coverage.
+
 ### Country-scale intake (no deployment)
 
 Run `python country_batch.py australia > AU-candidates.json`. The argument is

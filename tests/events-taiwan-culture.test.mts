@@ -6,9 +6,9 @@ import {taiwanCultureBatch,taiwanCultureName} from '../server/events/taiwan-cult
 import {EVENT_CITIES,normalizeEventCity} from '../src/utils/eventCities.mjs';
 import data from '../server/events/data/taiwan-culture-events.json' with {type:'json'};
 
-const now=new Date('2026-12-17T06:00:00Z');
+const now=new Date('2026-12-18T06:00:00Z');
 const inputs=[
- ['Kaohsiung','2026-12-17','日光'],
+ ['Kaohsiung','2026-12-18','泡泡糖女孩'],
  ['Taichung','2026-12-26','鄭晟河x金永所'],
  ['Taipei','2027-01-13','傳愛在康橋'],
 ] as const;
@@ -40,4 +40,17 @@ test('city aliases do not carry events to a different city, country or timezone'
  assert.equal(taiwanCultureBatch(q,new Date('2027-02-18T00:00:00Z')).events.length,0);
  const wrong=validateEvents({...q,city:'Tokyo',country:'JP',zone:'Asia/Tokyo',lat:35.67,lng:139.76});
  assert.ok(!planEventSources(wrong,{}).some(job=>job.name===taiwanCultureName));
+});
+
+test('a single national refresh provides explicit local sessions beyond the original three cities',()=>{
+ const selected=new Set(data.events.map(row=>row.city));
+ assert.equal(selected.size,15);
+ for(const city of ['New Taipei','Hsinchu','Taoyuan','Tainan','Pingtung County','Taitung County']){
+  const row=data.events.find(r=>r.city===city);
+  assert.ok(row,city);
+  const q={city,point:{lat:row.lat,lng:row.lng},country:'TW',zone:'Asia/Taipei',from:row.date,to:row.date};
+  const event=taiwanCultureBatch(q,now).events.find(e=>e.id==='taiwan-culture:'+row.id);
+  assert.equal(event?.start,row.date);
+  assert.match(event?.url??'',/^https:\/\//);
+ }
 });

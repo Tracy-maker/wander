@@ -6,10 +6,7 @@
 .ww-what-if-head h2{margin-block-end:.25rem}
 .ww-what-if-day{display:grid;gap:.25rem;max-width:100%;font-size:.875rem}
 .ww-what-if-day select{max-width:100%;min-height:44px}
-.ww-lab-start{align-items:start}
-.ww-walk-intent{display:flex;align-items:flex-start;gap:.65rem}
-.ww-walk-intent svg,.ww-walk-badge svg{flex:none;color:var(--ww-teal)}
-.ww-walk-intent svg{margin-top:.15rem}
+.ww-walk-badge svg{flex:none;color:var(--ww-teal)}
 .ww-walk-setup,.ww-what-if-comparison{display:grid;gap:.7rem}
 .ww-what-if-comparison{scroll-margin-top:calc(var(--ww-sticky-nav, 80px) + 12px)}
 .ww-what-if-comparison:focus{outline:none}
@@ -57,3 +54,24 @@
  .ww-walk-map-switch{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(forced-colors:active){.ww-walk-timeline li[data-changed=true]{outline:1px solid Highlight;outline-offset:-1px}}
+
+/* Pick a scenario first. Settings, timelines and maps are revealed on demand. */
+.ww-what-if-stage{display:grid;gap:.75rem;min-width:0}
+.ww-what-if-scenarios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.ww-what-if-choice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .45rem;min-width:0;min-height:7rem;padding:clamp(.65rem,2vw,1rem);align-content:start;text-align:start;color:var(--ww-dark);background:#fbfaf6;border:1px solid var(--ww-line);border-radius:12px}
+.ww-what-if-choice:hover{border-color:var(--ww-teal);background:#edf5ed}
+.ww-what-if-choice>svg:first-child{grid-column:1/-1;color:var(--ww-teal);width:1.2rem;height:1.2rem}
+.ww-what-if-choice>span{grid-column:1/-1;color:var(--ww-muted);font-size:.875rem}
+.ww-what-if-choice>svg:last-child{grid-column:2;grid-row:2;align-self:center}
+.ww-what-if-steps{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem 1rem}
+.ww-what-if-steps button{min-height:44px}
+.ww-what-if-stage .ww-walk-card ul{margin:.35rem 0;padding-inline-start:1.15rem}
+@media(max-width:620px), (max-width:900px) and (max-height:520px) and (orientation:landscape){
+ .ww-what-if-scenarios{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+ .ww-what-if-choice>svg:last-child{display:none}
+}
+.ww-walk-changes{list-style:none;display:grid;gap:.25rem;margin:0;padding:0;font-size:.875rem}
+.ww-walk-changes li{display:flex;flex-wrap:wrap;gap:.15rem .6rem}
+.ww-walk-changes span{color:var(--ww-muted)}
+
+.ww-what-if-actions button[aria-pressed=true]{border-color:var(--ww-teal);background:#e8f2ea;font-weight:650}

@@ -17,7 +17,13 @@ for(const width of [390,1280])test('Agenda displays an ingested tourism event an
    if(u.pathname==='/api/city-guide')return r.fulfill({json:{places:[],cities:[]}});
    return r.continue();
   });
+  const response=p.waitForResponse(r=>new URL(r.url()).pathname==='/api/events'&&
+   /Metz/.test(new URL(r.url()).searchParams.get('city')||'')&&r.status()===200);
   await p.goto(base.origin+'/events');
+  const feed=await (await response).json();
+  const witness=feed.events.find(row=>row.title===title&&row.source==='DATAtourisme (open-data snapshot)');
+  assert.equal(witness?.start,day,'The real local gateway must return the dated French witness');
+  assert.equal(witness?.end,day);
   // The fixture is a real recorded calendar; simulate server time for ordinary
   // CI reruns after the dated snapshot expires, never patch the HTTP response.
   const card=p.getByRole('article').filter({has:p.getByRole('heading',{name:title,exact:true})});
