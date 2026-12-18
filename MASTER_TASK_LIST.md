@@ -309,3 +309,9 @@ The [bounded seven-footprint road pack and offline audit](docs/data-audits/2026-
 
 - 清除无调用的旧组件、无引用的旧插图/照片及 Firebase CLI 本地 Hosting 缓存索引；保留 Firebase 配置、规则与用户数据。路网完整原件、可用图包、活动与节假日快照、自动化测试及验收证据不删。
 - 待核实：用途可能独立的同内容路网配置、尚关联 PR/别名的旧预览，以及未被安全替代的设计草案和历史验收记录。它们不计为已删除。正式站、Main、统一预览入口和已验证回滚点保持保护。
+
+### 2026-12-18 — Capacity controls and national-source refresh (WW-013/015/052)
+
+- Added an offline adaptive crop/build command, immutable output hashes and a native capacity profiler. The existing 128 MiB source, 160 MiB combined input and 384 MiB archive limits remain project safety budgets; see [route capacity and cross-boundary evidence](docs/data-audits/2026-12-17-shared-road-hosting.md). Melbourne two-way corridor cases and Perth–Bunbury driving passed offline; this does not count as Australia-wide hosted coverage.
+- [France DATAtourisme refresh](docs/data-audits/2026-12-18-datatourisme-national-refresh.md): 23 still-valid previous listings retained and five additional exact-date matches observed in the original Preview. Manual review only; the catalogue/object freshness mismatch was not bypassed in the automatic refresh job.
+- Firebase: verified rules and synthetic cross-device behavior; hosted account acceptance unverified. Pip: eligible fallback passes simulation; no live fallback or charges. What If: a real Melbourne walking comparison passed locally with exact apply/undo; hosted positive comparison remains open.

@@ -8,4 +8,4 @@ The same local validation date (18 December) gives 23 still-eligible existing ro
 - Moyenmoutier, 28 December: 0 → 1
 - Saint-Setiers, 31 January: 0 → 1
 
-These are source-backed candidate rows, not independent organizer checks for every listing or estimated nationwide completeness. Matching and exact-date tests re-use the existing Agenda gateway. Local verification only; no Preview or production assertion.
+These are source-backed candidate rows, not independent organizer checks for every listing or estimated nationwide completeness. Matching and exact-date tests re-use the existing Agenda gateway. The same five exact-coordinate/date API requests returned zero listings on the fixed Preview at `47ddae15`, then one matched DATAtourisme record each at `ed085937` (HTTP 200, 5/5 usable). This is fixed-cohort Preview evidence, not an estimate of nationwide completeness, and no production change was made.
