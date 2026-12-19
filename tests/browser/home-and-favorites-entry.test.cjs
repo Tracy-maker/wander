@@ -198,17 +198,11 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  await hero.getByRole('link',{name:'Quick Start',exact:true}).click();
  const guide=page.getByRole('region',{name:'How it works'});
  await guide.getByRole('heading',{name:'Plan each day'}).waitFor();
- assert.equal(await guide.getByRole('listitem').count(),4);
+ assert.equal(await guide.getByRole('listitem').count(),3);
  const guideBox=await guide.boundingBox(),trailBox=await page.getByRole('region',{name:'The island trail',exact:true}).boundingBox();
  assert.ok(guideBox.y+guideBox.height<=trailBox.y);
  const sample=await guide.getByRole('link',{name:'Open the Melbourne example',exact:true}).getAttribute('href');
  assert.equal(sample,'/trip/pip/preview');
- await guide.getByRole('button',{name:'How What If works'}).click();
- const helpPanel=page.locator('#guide-panel');
- await helpPanel.getByRole('heading',{name:'Try a different plan without losing the original'}).waitFor();
- await helpPanel.getByText(/Apply changes when it’s available/).waitFor();
- await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Agenda',exact:true}).click();
- await helpPanel.getByRole('heading',{name:'See local events and holidays'}).waitFor();
  const exploreFirst=guide.getByRole('link',{name:'Start with Explore',exact:true});
  assert.equal(await guide.getByRole('link').first().textContent(),'Start with Explore →');
  await exploreFirst.click();

@@ -492,37 +492,51 @@ test('Pip quota pause explains the wait without retrying or losing manual planni
  }finally{await browser.close();}
 });
 
-test('My Trip island shows the traveler’s rainy-day story and links to saved trips to try What If',async()=>{
+test('the My Trip painting opens a new What If scene in place and restores focus on return',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
   for(const width of [320,390,1120]){
-   const page=await browser.newPage({viewport:{width,height:820},reducedMotion:'reduce'});
+   const page=await browser.newPage({viewport:{width,height:820},reducedMotion:width===1120?'no-preference':'reduce'});
    await page.goto(base+'/help');
+   const guide=page.getByRole('region',{name:'How it works'});
+   assert.equal(await guide.getByRole('heading',{name:'Try What If',exact:true}).count(),0);
    const journey=page.getByRole('region',{name:'The island trail'});
    const stops=journey.getByRole('navigation',{name:'Journey stops'});
    await stops.getByRole('button',{name:'My Trip',exact:true}).click();
    assert.equal(await stops.getByRole('button').count(),5);
-   const story=journey.locator('.ww-rainy-trip');
-   await story.getByText('“It’s raining. Shall we head out a little later?”',{exact:true}).waitFor();
-   const reveal=story.getByText('See what to change',{exact:true});
-   const tryWhatIf=story.getByRole('link',{name:'Try What If',exact:true});
+   const stage=journey.locator('.ww-trail-stage');
+   const dialogue=stage.getByRole('button',{name:/Shall we head out a little later/});
+   const back=stage.getByRole('button',{name:'Back to My Trip illustration'});
+   const tryWhatIf=stage.getByRole('link',{name:'Try What If',exact:true});
+   await dialogue.waitFor();
+   assert.equal(await dialogue.count(),1);
    assert.equal(await tryWhatIf.isVisible(),false);
-   await reveal.click();
-   await tryWhatIf.waitFor();
-   assert.equal(await story.getByRole('link',{name:'Check the weather',exact:true}).getAttribute('href'),'/weather');
-   await story.locator('.ww-rainy-trip-art').waitFor();
-   await story.locator('.ww-rainy-trip-traveler .ww-hiker-pose').evaluate(async node=>{
-    const image=new Image();
-    image.src=getComputedStyle(node).backgroundImage.slice(5,-2);
-    await image.decode();
-   });
-   assert.ok(await story.evaluate(node=>node.getBoundingClientRect().right<=window.innerWidth));
-   assert.equal(await journey.getByRole('link',{name:'Open My Trip',exact:true}).getAttribute('href'),'/trip');
-   assert.equal(await journey.getByRole('button',{name:'Go to Currency',exact:true}).isEnabled(),true);
+   const [original,chip,frame]=await Promise.all([dialogue.boundingBox(),stage.locator('.ww-scene-caption').boundingBox(),stage.boundingBox()]);
+   assert.ok(original.x>=chip.x+chip.width+4&&original.x+original.width<=frame.x+frame.width&&original.y>=frame.y);
    if(width===390){
     fs.mkdirSync('test-reports/screenshots',{recursive:true});
-    await story.screenshot({path:'test-reports/screenshots/quick-start-rainy-trip-mobile.png'});
+    await stage.screenshot({path:'test-reports/screenshots/quick-start-my-trip-painting-mobile.png'});
    }
+   if(width===1120){
+    const animation=dialogue.evaluate(el=>new Promise(resolve=>el.addEventListener('animationstart',e=>resolve(e.animationName),{once:true})));
+    await dialogue.click();
+    assert.equal(await animation,'ww-speech-nudge');
+   }else await dialogue.click();
+   await back.waitFor();
+   await stage.getByRole('img',{name:/Rain over the wisteria cottage/}).evaluate(img=>img.decode());
+   assert.equal(await back.evaluate(el=>el===document.activeElement),true);
+   assert.equal(await stage.getByRole('link',{name:'Check the weather',exact:true}).getAttribute('href'),'/weather');
+   assert.equal(await stage.locator('.ww-scene-traveler').count(),1);
+   const after=await stage.boundingBox();
+   assert.equal(after.height,frame.height);
+   assert.equal(after.width,frame.width);
+   assert.equal(await journey.getByRole('link',{name:'Open My Trip',exact:true}).getAttribute('href'),'/trip');
+   assert.equal(await journey.getByRole('button',{name:'Go to Currency',exact:true}).isEnabled(),true);
+   if(width===390)await stage.screenshot({path:'test-reports/screenshots/quick-start-what-if-painting-mobile.png'});
+   await back.press('Enter');
+   await dialogue.waitFor();
+   assert.equal(await dialogue.evaluate(el=>el===document.activeElement),true);
+   await dialogue.press('Enter');
    await tryWhatIf.click();
    await page.waitForURL('**/trip#trip-plans');
    await page.getByRole('region',{name:'Plan your first trip',exact:true}).waitFor();

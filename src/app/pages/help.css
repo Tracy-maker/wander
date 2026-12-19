@@ -218,29 +218,27 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-scene-field[data-scene="4"] .ww-scene-atlas{left:-100%}
 .ww-scene-field[data-scene="3"] .ww-scene-atlas,.ww-scene-field[data-scene="4"] .ww-scene-atlas{top:-100%}
 .ww-scene-layer .ww-scene-traveler{position:absolute;display:block;left:27%;bottom:7%;width:clamp(62px,21%,146px);aspect-ratio:32/45;pointer-events:none}
-@media(min-width:1040px){.ww-first-trip-guide ol{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(736px <= width < 1040px){.ww-first-trip-guide ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.ww-first-trip-how{min-height:44px;padding:0;color:#245c53;font-size:.88rem;font-weight:700;text-align:start;text-decoration:underline;text-underline-offset:.18em}
 @media(max-width:600px){
  .ww-quick-start .ww-guide-nav button{min-height:44px;max-width:100%;white-space:normal}
  .ww-quick-start .ww-journey-story .ww-journey-links a,
  .ww-quick-start .ww-journey-story .ww-journey-pager button{min-height:44px;max-width:100%;white-space:normal}
 }
 
-/* My Trip's rainy-day example belongs to the current island, not a new stop. */
-.ww-rainy-trip{margin-top:12px;padding:10px 12px;border:1px solid #cddfd5;border-radius:12px;background:#eff6f0;color:#214844}
-.ww-rainy-trip-dialogue{display:flex;align-items:center;gap:8px}
-.ww-rainy-trip-avatar{position:relative;flex:0 0 25px;height:34px}
-.ww-rainy-trip .ww-rainy-trip-quote{margin:0;font-size:.95rem;font-weight:600;line-height:1.4}
-.ww-rainy-trip summary{display:flex;align-items:center;gap:8px;min-height:44px;padding-block:4px;color:#21615a;list-style:none;cursor:pointer;font-size:.9rem;font-weight:700}
-.ww-rainy-trip summary::-webkit-details-marker{display:none}
-.ww-rainy-trip summary svg{flex:none;color:#866037}
-.ww-rainy-trip summary::after{content:"";width:7px;height:7px;margin-inline:3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-.ww-rainy-trip details[open] summary::after{transform:rotate(225deg)}
-.ww-rainy-trip :is(summary,a):focus-visible{outline:2px solid #21615a;outline-offset:2px}
-.ww-rainy-trip-art{height:104px;position:relative;overflow:hidden;background:#d9e9e5;border-radius:8px}
-.ww-rainy-trip-art>svg{display:block;width:100%;height:100%}
-.ww-rainy-trip-traveler{position:absolute;left:22%;bottom:10%;width:42px;height:68px}
-.ww-rainy-trip-content>p{margin:8px 0 2px;font-size:.875rem;line-height:1.4}
-.ww-rainy-trip-actions{display:flex;align-items:center;flex-wrap:wrap;gap:0 14px;font-size:.875rem}
-.ww-rainy-trip-actions a{display:inline-flex;align-items:center;min-height:44px;color:#21615a;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+
+/* Both frames share the original 3:2 painting; nothing expands below the trail. */
+.ww-scene-speech,.ww-scene-back,.ww-scene-rain-note{position:absolute;z-index:2;color:#163e3a;background:#fffcf2;box-shadow:0 2px 10px #152e3352}
+.ww-scene-speech,.ww-scene-back{border:1px solid #d7d2b7;cursor:pointer}
+.ww-scene-speech{top:10px;right:10px;display:flex;gap:8px;align-items:center;max-width:min(67%,255px);min-height:44px;border-radius:8px;padding:7px 10px;text-align:left;font-size:clamp(.75rem,2.6vw,.95rem);font-weight:700;line-height:1.25}
+.ww-scene-speech svg,.ww-scene-rain-note svg{flex:none}
+.ww-scene-speech:hover,.ww-scene-back:hover{background:#fbf3db}
+.ww-scene-speech-nudge{animation:ww-speech-nudge 230ms ease}
+@keyframes ww-speech-nudge{25%{transform:translateX(-3px)}55%{transform:translateX(3px)}80%{transform:translateX(-1px)}}
+.ww-scene-back{inset:10px 10px auto auto;display:grid;place-items:center;width:44px;height:44px;border-radius:8px}
+.ww-scene-rain-note{inset:auto auto 10px 10px;max-width:calc(100% - 100px);padding:8px 10px 2px;border-radius:8px}
+.ww-scene-rain-note p{margin:0;font-size:clamp(.75rem,2.5vw,.95rem);font-weight:650;line-height:1.25}
+.ww-scene-rain-note nav{display:flex;flex-wrap:wrap;gap:0 10px}
+.ww-scene-rain-note a{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:#245c53;font-size:.75rem;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.ww-scene-layer .ww-rain-scene .ww-scene-traveler{left:auto;right:21%;bottom:34%;width:clamp(46px,16%,106px)}
+.ww-scene-layer :is(button,a):focus-visible{outline:2px solid #265e5b;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.ww-scene-speech-nudge{animation:none}}
