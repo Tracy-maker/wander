@@ -4,6 +4,7 @@ import {Link,useSearchParams} from 'react-router-dom';
 import {FiClock,FiCloudRain,FiDollarSign,FiMapPin,FiMoon,FiNavigation,FiX} from 'react-icons/fi';
 import {cityNearPoint} from '../../utils/eventCities.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
+import PipMascot from '../components/TravelBuddy/PipMascot';
 import './help.css';
 
 
@@ -65,6 +66,15 @@ const storyScenes=[
 ] as const;
 type StorySceneId=typeof storyScenes[number]['id'];
 
+function PaintedPip(){
+ return <span className="ww-painted-pip">
+  <svg className="ww-painted-pip-wings" viewBox="0 0 44 32" aria-hidden="true">
+   <path d="M17 23C9 22 3 15 2 8c7 0 14 4 17 11m8 4c8-1 14-8 15-15-7 0-14 4-17 11" fill="#f8eed7" stroke="#705647" strokeWidth="1.6" strokeLinejoin="round"/>
+  </svg>
+  <PipMascot/>
+ </span>;
+}
+
 function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; label: string; interactive: boolean; story: StorySceneId|null; setStory: (id: StorySceneId|null)=>void}){
  const art=sceneArt[stop];
  const [opening,setOpening]=useState(false);
@@ -95,7 +105,7 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
     ?<img className="ww-scene-single" src={selected.image} alt={selected.alt}/>
     :<img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
-   <div className="ww-scene-traveler" aria-hidden="true"><WalkingTraveler moving={false} back={Boolean(selected)}/></div>
+   <div className="ww-scene-traveler" aria-hidden="true"><WalkingTraveler moving={false} back={Boolean(selected)}/>{stop===3&&<PaintedPip key={selected?.id??"cove"}/>}</div>
    {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="Rain again. Leave later? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“Rain again. Leave later?”</button>}
    {selected&&<>
     <div className="ww-scene-story-tools">

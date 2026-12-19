@@ -230,7 +230,7 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-scene-speech{position:absolute;z-index:2;color:#fff;background:rgb(15 35 30 / 20%);text-shadow:0 1px 2px #102923,0 0 3px #102923;border:0;box-shadow:none;border-radius:4px;text-align:left}
 .ww-quick-start .ww-scene-speech{inset:37% auto auto 47%;max-width:min(46%,154px);padding:4px 7px;font-size:clamp(.67rem,2vw,.78rem);font-weight:550;line-height:1.2;cursor:pointer}
 .ww-scene-speech::after{content:"";position:absolute;inset:-12px -8px}
-.ww-scene-speech:hover{background:rgb(15 35 30 / 20%);text-decoration:underline}
+.ww-quick-start .ww-scene-speech:is(:hover,:active){text-decoration:none}
 .ww-scene-speech-nudge{animation:ww-speech-nudge 230ms ease}
 @keyframes ww-speech-nudge{25%{transform:translateX(-3px)}55%{transform:translateX(3px)}80%{transform:translateX(-1px)}}
 .ww-scene-story-tools{position:absolute;z-index:2;inset:6px 6px auto auto;display:flex;align-items:center;gap:4px}
@@ -244,6 +244,12 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-whatif-example-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:12px}
 .ww-journey-story .ww-whatif-example-links .ww-secondary{margin:0;min-height:44px}
 .ww-whatif-example-links a:not(.ww-secondary){color:var(--story-ink);text-underline-offset:3px}
+.ww-painted-pip{position:absolute;z-index:1;inset:10% auto auto -10%;display:block;width:clamp(16px,30%,32px);aspect-ratio:44/34;pointer-events:none;filter:drop-shadow(0 1px 1px #3a281c80);animation:ww-painted-pip-flight 2.3s ease-in-out 2}
+.ww-painted-pip>svg{position:absolute;display:block;overflow:visible}
+.ww-painted-pip>.ww-painted-pip-wings{inset:0;width:100%;height:100%}
+.ww-painted-pip>svg:not(.ww-painted-pip-wings){inset:0 15%;width:70%;height:100%}
+@keyframes ww-painted-pip-flight{0%,100%{transform:translate(0,0)}48%{transform:translate(8%,-20%) rotate(-6deg)}}
+@media(prefers-reduced-motion:reduce){.ww-painted-pip{animation:none}}
 .ww-scene-layer .ww-whatif-scene .ww-scene-traveler{left:auto;right:20%;bottom:34%;width:clamp(46px,16%,106px)}
 .ww-scene-layer :is(button,a):focus-visible{outline:2px solid #265e5b;outline-offset:1px}
 @media(prefers-reduced-motion:reduce){.ww-scene-speech-nudge{animation:none}}

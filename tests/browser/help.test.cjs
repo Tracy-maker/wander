@@ -511,6 +511,17 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    const tryWhatIf=card.getByRole('link',{name:'Try What If',exact:true});
    await dialogue.waitFor();
    assert.equal(await dialogue.count(),1);
+   await dialogue.hover();
+   assert.equal(await dialogue.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
+   const pip=stage.locator('.ww-scene-traveler[aria-hidden="true"] .ww-painted-pip');
+   const checkPaintedPip=async()=>{
+    assert.equal(await pip.count(),1);
+    const size=await pip.evaluate(el=>el.offsetWidth);
+    assert.ok(size>=16&&size<=32,'Pip stays tiny');
+    const css=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).animationName]);
+    assert.deepEqual(css,['none',width===1120?'ww-painted-pip-flight':'none']);
+   };
+   await checkPaintedPip();
    assert.deepEqual(await dialogue.evaluate(el=>{const css=getComputedStyle(el);return [css.backgroundColor,css.color];}),['rgba(15, 35, 30, 0.2)','rgb(255, 255, 255)']);
    assert.equal(await tryWhatIf.isVisible(),false);
    const [original,chip,frame]=await Promise.all([dialogue.boundingBox(),stage.locator('.ww-scene-caption').boundingBox(),stage.boundingBox()]);
@@ -542,6 +553,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
     assert.equal(await button.getAttribute('aria-pressed'),'true');
     assert.equal(await card.getByRole('heading',{name:label,exact:true}).count(),1);
     assert.ok(await card.locator('.ww-whatif-example-line').isVisible());
+    await checkPaintedPip();
     paths.add(await stage.locator('.ww-whatif-scene img').evaluate(async img=>{await img.decode();return img.getAttribute('src');}));
    }
    assert.equal(paths.size,6,'six separate full-scene illustrations');
