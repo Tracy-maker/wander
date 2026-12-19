@@ -46,7 +46,8 @@ export default function Pip({children}: {children: ReactNode}){
  const [view,setView]=useState(viewport),[open,setOpen]=useState(false),[settings,setSettings]=useState(false);
  const [greetings,setGreetings]=useGreetingPreference(),[dragging,setDragging]=useState(false);
  // Keep the time-based hello on lighter pages; it can cover Agenda’s day and card controls.
- const showGreeting=greetings&&pathname!=='/events'&&pathname!=='/time';
+ const onAgenda=/^\/events\/?$/.test(pathname);
+ const showGreeting=greetings&&!onAgenda&&pathname!=='/time';
  const openNow=useRef(open),currentPath=useRef(pathname);
  openNow.current=open;currentPath.current=pathname;
  const [question,setQuestion]=useState(''),[messages,setMessages]=useState<Message[]>([]),[busy,setBusy]=useState(false),[destination,setDestination]=useState<Destination | null>(null);
@@ -275,11 +276,12 @@ export default function Pip({children}: {children: ReactNode}){
  useEffect(()=>{
   const show=(e:Event)=>{
    const detail=e instanceof CustomEvent?e.detail as PipOpenDetail|null:null;
+   opener.current=detail?.trigger??null;
    update({panel:null});setOpen(true);
    if(detail?.intent==='plan-new-trip'){
-    opener.current=detail.trigger??null;startPlanning(detail.location||null);
+    startPlanning(detail.location||null);
    }else if(detail?.weatherTip){
-    opener.current=detail.trigger??null;focusWeatherAnswer.current=true;
+    focusWeatherAnswer.current=true;
     setSettings(false);
     if(detail.location)setDestination(detail.location);
     if(guided)setGuidedChat(true);
@@ -339,7 +341,7 @@ export default function Pip({children}: {children: ReactNode}){
  function moveKey(e: ReactKeyboardEvent<HTMLElement>,kind: DragTarget){if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const el=kind==='launcher'?launcher.current:panel.current;if(!el)return;const rect=el.getBoundingClientRect();const step=e.shiftKey?48:16;const point=clampPosition({x:rect.left+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0),y:rect.top+(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0)},viewport(),{width:rect.width,height:rect.height});update({dock:'float',[kind]:point});}
  const handlers=(kind: DragTarget)=>({onPointerDown:(e: ReactPointerEvent<HTMLElement>)=>startDrag(e,kind),onPointerMove:moveDrag,onPointerUp:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e,true),onPointerCancel:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e),onLostPointerCapture:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e),onKeyDown:(e: ReactKeyboardEvent<HTMLElement>)=>moveKey(e,kind)});
  const launch=<button ref={launcher} className={'pip-launch pip-launch-'+prefs.dock} style={launcherStyle} aria-label="Ask Pip" title="Chat with Pip · drag anywhere" {...handlers('launcher')} onClick={e=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;return;}openLauncher();}}><span className="pip-bob"><PipMascot/></span><span>Ask Pip</span></button>;
- return <div className="pip-layout"><div className="pip-content">{children}</div>{(open||guided)?<aside ref={panel} className={'pip-panel pip-'+prefs.dock} style={open?panelStyle:{...panelStyle,display:'none'}} hidden={!open} aria-label="Pip travel assistant">
+ return <div className={onAgenda?'pip-layout pip-layout-agenda':'pip-layout'}><div className="pip-content">{children}</div>{(open||guided)?<aside ref={panel} className={'pip-panel pip-'+prefs.dock} style={open?panelStyle:{...panelStyle,display:'none'}} hidden={!open} aria-label="Pip travel assistant">
  <header><div className="pip-panel-name"><PipMascot/><strong>Pip · Your travel buddy</strong></div><button className="pip-move" aria-label="Move Pip panel" title="Drag anywhere or use arrow keys" {...handlers('panel')}>⠿</button><button aria-label="Pip settings" aria-expanded={settings} onClick={()=>setSettings(s=>!s)}>⚙</button><button aria-label="Minimise Pip" onClick={close}>−</button></header>
  {settings&&<div className="pip-settings"><label className="pip-greeting-toggle"><input type="checkbox" checked={greetings} onChange={e=>setGreetings(e.target.checked)}/> Friendly greetings</label><small>Drag Pip or its chat window anywhere. Use arrow keys to move it. Your position is saved on this device.</small></div>}
  <div className="pip-messages" ref={messageList}>

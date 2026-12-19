@@ -32,3 +32,6 @@
 @media(max-width:760px){.pip-panel header button{min-height:44px;min-width:44px}}
 
 .pip-trip-questions form button,.pip-trip-questions .pip-quick button{min-height:44px}
+
+/* Agenda has a page-level launcher so a saved floating position cannot hide dates. */
+@media(max-width:760px){.pip-layout-agenda>.pip-launch{display:none}}

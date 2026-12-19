@@ -474,3 +474,38 @@ for(const width of [390,1280])test('Explore omits third-party photos and credits
  }
  assert.deepEqual(photoRequests,[]);
 },{globalPlaces:true,width}));
+
+test('Agenda month controls stay separate on narrow screens and inline Pip leaves every date tappable',async()=>{
+ for(const width of [320,390,760,1280])await withPage(async page=>{
+  await page.addInitScript(()=>localStorage.setItem('wanderwhiz.pip.v2',JSON.stringify({dock:'float',launcher:{x:130,y:652}})));
+  await page.goto(base+'/events');
+  const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
+  const month=calendar.getByLabel('Event month',{exact:true});
+  const prev=calendar.getByRole('button',{name:'Previous event month',exact:true});
+  const next=calendar.getByRole('button',{name:'Next event month',exact:true});
+  await month.waitFor();
+  const [a,b,c]=await Promise.all([prev.boundingBox(),month.boundingBox(),next.boundingBox()]);
+  assert.ok(a.x+a.width+4<=b.x&&b.x+b.width+4<=c.x,'month controls must not touch');
+  assert.ok([a,b,c].every(r=>r.height>=44&&Math.abs(r.y-a.y)<=1&&Math.abs(r.height-a.height)<=1),'all month controls align');
+  const initial=await month.inputValue();
+  await next.click();assert.notEqual(await month.inputValue(),initial);
+  await prev.click();assert.equal(await month.inputValue(),initial);
+  const floating=page.locator('.pip-launch'), inline=page.getByRole('button',{name:'Ask Pip',exact:true});
+  assert.equal(await floating.isVisible(),width>760);
+  if(width<=760){
+   const date=calendar.locator('button.ww-month-day').last();
+   await date.click();assert.equal(await date.getAttribute('aria-pressed'),'true');
+   assert.equal(await inline.evaluate(el=>el.closest('header')?.classList.contains('ww-heading')),true);
+   await inline.click();
+   const chat=page.getByRole('complementary',{name:'Pip travel assistant'});
+   await chat.getByRole('button',{name:'Minimise Pip'}).click();
+   await page.waitForFunction(()=>document.activeElement?.classList.contains('ww-agenda-pip'));
+   assert.equal(await floating.isVisible(),false);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+   if(width===390){
+    await calendar.scrollIntoViewIfNeeded();
+    await capture(page,'agenda-mobile-month-controls');
+   }
+  }
+ },{width});
+});
