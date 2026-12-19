@@ -5,101 +5,10 @@
   "publisher": "Brisbane City Council",
   "dataset": "https://data.brisbane.qld.gov.au/explore/dataset/brisbane-city-council-events/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "sourceUpdatedOn": "2026-12-19",
-  "checkedOn": "2026-12-19",
-  "expiresOn": "2026-12-21",
+  "sourceUpdatedOn": "2026-12-20",
+  "checkedOn": "2026-12-20",
+  "expiresOn": "2026-12-22",
   "events": [
-    {
-      "id": "205828009:2026-12-18T14:00:00.000Z",
-      "title": "Stories You Wear: Magpie Goose",
-      "city": "Brisbane",
-      "venue": "Museum of Brisbane, Brisbane City",
-      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
-      "date": "2026-12-19",
-      "lat": -27.4691,
-      "lng": 153.0241,
-      "category": "Exhibitions",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D205828009"
-    },
-    {
-      "id": "212118201:2026-12-18T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Arthur Davis Park, Sandgate",
-      "address": "Arthur Davis Park, Flinders Parade, Sandgate",
-      "date": "2026-12-19",
-      "lat": -27.3121,
-      "lng": 153.0683,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212118201"
-    },
-    {
-      "id": "212118407:2026-12-18T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Wishart Community Park, Wishart",
-      "address": "Wishart Community Park, 106A Kavanagh Road, Wishart",
-      "date": "2026-12-19",
-      "lat": -27.5664,
-      "lng": 153.1008,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212118407"
-    },
-    {
-      "id": "212121061:2026-12-18T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Ashgrove Sportsground Park, Ashgrove",
-      "address": "Ashgrove Sportsground Park, 258 Acacia Drive, Ashgrove",
-      "date": "2026-12-19",
-      "lat": -27.4419,
-      "lng": 152.9735,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212121061"
-    },
-    {
-      "id": "212121098:2026-12-18T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Wynnum Wading Pool Park, Wynnum",
-      "address": "Wynnum Wading Pool Park, Wynnum Esplanade, Wynnum",
-      "date": "2026-12-19",
-      "lat": -27.442,
-      "lng": 153.1766,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212121098"
-    },
-    {
-      "id": "212121206:2026-12-18T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Shaw Park, Wavell Heights",
-      "address": "Shaw Park, 151 Shaw Road, Wavell Heights",
-      "date": "2026-12-19",
-      "lat": -27.4047,
-      "lng": 153.0486,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212121206"
-    },
-    {
-      "id": "212121403:2026-12-18T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Pallara Park, Pallara",
-      "address": "Pallara Park, 131 Gooderham Road, Pallara",
-      "date": "2026-12-19",
-      "lat": -27.6232,
-      "lng": 152.9975,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212121403"
-    },
     {
       "id": "179460290:2026-12-19T20:00:00.000Z",
       "title": "Northey Street Organic Farmers Market",
@@ -268,6 +177,19 @@
       "category": "Library event",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D208036528"
+    },
+    {
+      "id": "208136202:2026-12-20T23:30:00.000Z",
+      "title": "First 5 Forever toddler time",
+      "city": "Brisbane",
+      "venue": "Indooroopilly Library",
+      "address": "Indooroopilly Library, Indooroopilly Shopping Centre, Level 4 (next to Event Cinemas), 322 Moggill Road, Indooroopilly",
+      "date": "2026-12-21",
+      "lat": -27.4977,
+      "lng": 152.9725,
+      "category": "Library event",
+      "publisher": "Brisbane City Council",
+      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D208136202"
     },
     {
       "id": "215180971:2026-12-20T20:30:00.000Z",
@@ -894,19 +816,6 @@
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D207044587"
     },
     {
-      "id": "211198737:2026-12-29T00:00:00.000Z",
-      "title": "Make and create for kids",
-      "city": "Brisbane",
-      "venue": "Chermside Library",
-      "address": "Chermside Library, 375 Hamilton Road, Chermside",
-      "date": "2026-12-29",
-      "lat": -27.381,
-      "lng": 153.0297,
-      "category": "Library event",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D211198737"
-    },
-    {
       "id": "215194362:2026-12-29T00:00:00.000Z",
       "title": "Story Seekers",
       "city": "Brisbane",
@@ -1191,19 +1100,6 @@
       "category": "Move Well Brisbane",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212118337"
-    },
-    {
-      "id": "212121208:2027-01-01T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Shaw Park, Wavell Heights",
-      "address": "Shaw Park, 151 Shaw Road, Wavell Heights",
-      "date": "2027-01-02",
-      "lat": -27.4047,
-      "lng": 153.0486,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212121208"
     },
     {
       "id": "212121244:2027-01-01T21:00:00.000Z",
@@ -1802,19 +1698,6 @@
       "category": "Move Well Brisbane",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212118374"
-    },
-    {
-      "id": "212118410:2027-01-08T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Wishart Community Park, Wishart",
-      "address": "Wishart Community Park, 106A Kavanagh Road, Wishart",
-      "date": "2027-01-09",
-      "lat": -27.5664,
-      "lng": 153.1008,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212118410"
     },
     {
       "id": "212121137:2027-01-08T21:00:00.000Z",
@@ -2428,19 +2311,6 @@
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212118411"
     },
     {
-      "id": "212121102:2027-01-15T21:00:00.000Z",
-      "title": "parkrun",
-      "city": "Brisbane",
-      "venue": "Wynnum Wading Pool Park, Wynnum",
-      "address": "Wynnum Wading Pool Park, Wynnum Esplanade, Wynnum",
-      "date": "2027-01-16",
-      "lat": -27.442,
-      "lng": 153.1766,
-      "category": "Move Well Brisbane",
-      "publisher": "Brisbane City Council",
-      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D212121102"
-    },
-    {
       "id": "212121407:2027-01-15T21:00:00.000Z",
       "title": "parkrun",
       "city": "Brisbane",
@@ -2816,7 +2686,20 @@
       "category": "Exhibitions",
       "publisher": "Brisbane City Council",
       "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D205828042"
+    },
+    {
+      "id": "205828043:2027-01-21T14:00:00.000Z",
+      "title": "Stories You Wear: Magpie Goose",
+      "city": "Brisbane",
+      "venue": "Museum of Brisbane, Brisbane City",
+      "address": "Museum of Brisbane, Brisbane City Hall, 64 Adelaide Street, Brisbane City",
+      "date": "2027-01-22",
+      "lat": -27.4691,
+      "lng": 153.0241,
+      "category": "Exhibitions",
+      "publisher": "Brisbane City Council",
+      "url": "https://www.brisbane.qld.gov.au/trumba?trumbaEmbed=view%3Devent%26eventid%3D205828043"
     }
   ],
-  "sourceVersion": "2026-12-18T18:02:59+00:00"
+  "sourceVersion": "2026-12-19T18:03:05+00:00"
 }
