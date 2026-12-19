@@ -226,19 +226,28 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 }
 
 
-/* Both frames share the original 3:2 painting; nothing expands below the trail. */
-.ww-scene-speech,.ww-scene-back,.ww-scene-rain-note{position:absolute;z-index:2;color:#163e3a;background:#fffcf2;box-shadow:0 2px 10px #152e3352}
-.ww-scene-speech,.ww-scene-back{border:1px solid #d7d2b7;cursor:pointer}
-.ww-scene-speech{top:10px;right:10px;display:flex;gap:8px;align-items:center;max-width:min(67%,255px);min-height:44px;border-radius:8px;padding:7px 10px;text-align:left;font-size:clamp(.75rem,2.6vw,.95rem);font-weight:700;line-height:1.25}
-.ww-scene-speech svg,.ww-scene-rain-note svg{flex:none}
-.ww-scene-speech:hover,.ww-scene-back:hover{background:#fbf3db}
+/* The guide swaps paintings in the existing frame; the controls stay small and in the picture. */
+.ww-scene-speech,.ww-scene-line{position:absolute;z-index:2;color:#1b3733;background:#fffaf0f5;border:0;box-shadow:none;border-radius:4px;text-align:left}
+.ww-quick-start .ww-scene-speech{inset:37% auto auto 47%;max-width:min(46%,154px);padding:4px 7px;font-size:clamp(.67rem,2vw,.78rem);font-weight:550;line-height:1.2;cursor:pointer}
+.ww-scene-speech::after{content:"";position:absolute;inset:-12px -8px}
+.ww-scene-speech:hover{background:#fffae8}
 .ww-scene-speech-nudge{animation:ww-speech-nudge 230ms ease}
 @keyframes ww-speech-nudge{25%{transform:translateX(-3px)}55%{transform:translateX(3px)}80%{transform:translateX(-1px)}}
-.ww-scene-back{inset:10px 10px auto auto;display:grid;place-items:center;width:44px;height:44px;border-radius:8px}
-.ww-scene-rain-note{inset:auto auto 10px 10px;max-width:calc(100% - 100px);padding:8px 10px 2px;border-radius:8px}
-.ww-scene-rain-note p{margin:0;font-size:clamp(.75rem,2.5vw,.95rem);font-weight:650;line-height:1.25}
-.ww-scene-rain-note nav{display:flex;flex-wrap:wrap;gap:0 10px}
-.ww-scene-rain-note a{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:#245c53;font-size:.75rem;font-weight:700;text-decoration:underline;text-underline-offset:2px}
-.ww-scene-layer .ww-rain-scene .ww-scene-traveler{left:auto;right:21%;bottom:34%;width:clamp(46px,16%,106px)}
-.ww-scene-layer :is(button,a):focus-visible{outline:2px solid #265e5b;outline-offset:2px}
+.ww-scene-story-tools{position:absolute;z-index:2;inset:6px 6px auto auto;display:flex;align-items:center;gap:4px}
+.ww-scene-try,.ww-scene-back{display:inline-grid;place-items:center;min-height:34px;padding:0 7px;border:0;border-radius:6px;background:#fffaf0f5;color:#1e4c44;font-size:.72rem;font-weight:700;cursor:pointer}
+.ww-scene-try{text-decoration:underline;text-underline-offset:2px}
+.ww-scene-back{width:34px}
+.ww-scene-line{margin:0;inset:auto auto calc(27% + 4px) 8px;max-width:min(62%,245px);padding:4px 7px;font-size:clamp(.67rem,2vw,.87rem);font-weight:600;line-height:1.3}
+.ww-scene-line a{margin-inline-start:5px;color:#245b50;text-decoration:underline;text-underline-offset:2px}
+.ww-scene-choices{position:absolute;z-index:2;inset:auto 6px 6px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:3px;border-radius:8px;background:#fffaf0f2}
+.ww-quick-start .ww-scene-choices button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-width:0;min-height:44px;border:0;border-radius:5px;color:#214945;font-size:clamp(.61rem,1.7vw,.78rem);line-height:1.02;text-align:center;font-weight:650;cursor:pointer}
+.ww-scene-choices button svg{width:13px;height:13px;flex:none}
+.ww-scene-choices button:is(:hover,[aria-pressed="true"]){background:#daeae3;color:#143e36}
+.ww-scene-layer .ww-whatif-scene .ww-scene-traveler{left:auto;right:20%;bottom:34%;width:clamp(46px,16%,106px)}
+.ww-scene-layer :is(button,a):focus-visible{outline:2px solid #265e5b;outline-offset:1px}
 @media(prefers-reduced-motion:reduce){.ww-scene-speech-nudge{animation:none}}
+.ww-scene-layer .ww-whatif-scene[data-story=sleep] .ww-scene-traveler{bottom:27%}
+.ww-scene-layer .ww-whatif-scene[data-story=walk] .ww-scene-traveler{right:47%;bottom:24%}
+.ww-scene-layer .ww-whatif-scene[data-story=spend] .ww-scene-traveler{right:18%;bottom:27%}
+.ww-scene-layer .ww-whatif-scene[data-story=time] .ww-scene-traveler{right:34%;bottom:23%}
+.ww-scene-layer .ww-whatif-scene[data-story=skip] .ww-scene-traveler{right:23%;bottom:24%}

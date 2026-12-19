@@ -492,7 +492,7 @@ test('Pip quota pause explains the wait without retrying or losing manual planni
  }finally{await browser.close();}
 });
 
-test('the My Trip painting opens a new What If scene in place and restores focus on return',async()=>{
+test('the My Trip painting opens all six What If scenes in place and restores focus on return',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
   for(const width of [320,390,1120]){
@@ -505,7 +505,7 @@ test('the My Trip painting opens a new What If scene in place and restores focus
    await stops.getByRole('button',{name:'My Trip',exact:true}).click();
    assert.equal(await stops.getByRole('button').count(),5);
    const stage=journey.locator('.ww-trail-stage');
-   const dialogue=stage.getByRole('button',{name:/Shall we head out a little later/});
+   const dialogue=stage.getByRole('button',{name:/Rain again. Leave later/});
    const back=stage.getByRole('button',{name:'Back to My Trip illustration'});
    const tryWhatIf=stage.getByRole('link',{name:'Try What If',exact:true});
    await dialogue.waitFor();
@@ -513,6 +513,7 @@ test('the My Trip painting opens a new What If scene in place and restores focus
    assert.equal(await tryWhatIf.isVisible(),false);
    const [original,chip,frame]=await Promise.all([dialogue.boundingBox(),stage.locator('.ww-scene-caption').boundingBox(),stage.boundingBox()]);
    assert.ok(original.x>=chip.x+chip.width+4&&original.x+original.width<=frame.x+frame.width&&original.y>=frame.y);
+   assert.ok(original.width<=155&&original.height<=38,'speech is compact without a large button frame');
    if(width===390){
     fs.mkdirSync('test-reports/screenshots',{recursive:true});
     await stage.screenshot({path:'test-reports/screenshots/quick-start-my-trip-painting-mobile.png'});
@@ -523,8 +524,19 @@ test('the My Trip painting opens a new What If scene in place and restores focus
     assert.equal(await animation,'ww-speech-nudge');
    }else await dialogue.click();
    await back.waitFor();
-   await stage.getByRole('img',{name:/Rain over the wisteria cottage/}).evaluate(img=>img.decode());
-   assert.equal(await back.evaluate(el=>el===document.activeElement),true);
+   await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Back to My Trip illustration');
+   const selectors=stage.getByRole('group',{name:'What If scenes'});
+   const sceneButtons=selectors.getByRole('button');
+   assert.deepEqual(await sceneButtons.allTextContents(),['It rains','Sleep more','Walk less','Spend less','Less time','Skip a stop']);
+   const paths=new Set();
+   for(const label of await sceneButtons.allTextContents()){
+    const button=selectors.getByRole('button',{name:label,exact:true});
+    await button.click();
+    assert.equal(await button.getAttribute('aria-pressed'),'true');
+    paths.add(await stage.locator('.ww-whatif-scene img').evaluate(async img=>{await img.decode();return img.getAttribute('src');}));
+   }
+   assert.equal(paths.size,6,'six separate full-scene illustrations');
+   await selectors.getByRole('button',{name:'It rains',exact:true}).click();
    assert.equal(await stage.getByRole('link',{name:'Check the weather',exact:true}).getAttribute('href'),'/weather');
    assert.equal(await stage.locator('.ww-scene-traveler').count(),1);
    const after=await stage.boundingBox();
@@ -532,7 +544,12 @@ test('the My Trip painting opens a new What If scene in place and restores focus
    assert.equal(after.width,frame.width);
    assert.equal(await journey.getByRole('link',{name:'Open My Trip',exact:true}).getAttribute('href'),'/trip');
    assert.equal(await journey.getByRole('button',{name:'Go to Currency',exact:true}).isEnabled(),true);
-   if(width===390)await stage.screenshot({path:'test-reports/screenshots/quick-start-what-if-painting-mobile.png'});
+   if(width===390){
+    await stage.screenshot({path:'test-reports/screenshots/quick-start-six-scenes-mobile.png'});
+    await selectors.getByRole('button',{name:'Spend less',exact:true}).click();
+    await stage.locator('.ww-whatif-scene img').evaluate(img=>img.decode());
+    await stage.screenshot({path:'test-reports/screenshots/quick-start-picnic-mobile.png'});
+   }
    await back.press('Enter');
    await dialogue.waitFor();
    assert.equal(await dialogue.evaluate(el=>el===document.activeElement),true);

@@ -1,7 +1,7 @@
 import {AGENDA_LABEL,AGENDA_PATH} from '../../utils/agendaNavigation';
 import React,{useEffect,useRef,useState} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
-import {FiArrowRight,FiX} from 'react-icons/fi';
+import {FiClock,FiCloudRain,FiDollarSign,FiMapPin,FiMoon,FiNavigation,FiX} from 'react-icons/fi';
 import {cityNearPoint} from '../../utils/eventCities.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
 import './help.css';
@@ -55,47 +55,56 @@ const sceneArt: {position: string; alt: string; src?: string}[]=[
  {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'},
  {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
 ];
-const RAIN_SCENE_ART='/guide/what-if-rainy-cove.webp';
+const storyScenes=[
+ {id:'rain',title:'It rains',line:'“Somewhere dry sounds good.”',image:'/guide/what-if-rainy-cove.webp',alt:'Rain across a wisteria cottage and coastal trail',Icon:FiCloudRain},
+ {id:'sleep',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/what-if-slow-morning.webp',alt:'A quiet morning breakfast at the cottage',Icon:FiMoon},
+ {id:'walk',title:'Walk less',line:'“There’s a shorter way along the bay.”',image:'/guide/what-if-shorter-walk.webp',alt:'A short boardwalk beside the coastal village',Icon:FiNavigation},
+ {id:'spend',title:'Spend less',line:'“A picnic with a view?”',image:'/guide/what-if-picnic.webp',alt:'A simple picnic overlooking the bay',Icon:FiDollarSign},
+ {id:'time',title:'Less time',line:'“We can still make it to the lookout.”',image:'/guide/what-if-less-time.webp',alt:'A nearby lookout in warm late afternoon light',Icon:FiClock},
+ {id:'skip',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/what-if-skip-stop.webp',alt:'A coastal path that forks near the bay',Icon:FiMapPin}
+] as const;
+type StorySceneId=typeof storyScenes[number]['id'];
 
 function JourneyScene({stop,label,interactive}: {stop: number; label: string; interactive: boolean}){
  const art=sceneArt[stop];
- const [rain,setRain]=useState(false),[opening,setOpening]=useState(false);
+ const [story,setStory]=useState<StorySceneId|null>(null),[opening,setOpening]=useState(false);
  const openButton=useRef<HTMLButtonElement>(null),closeButton=useRef<HTMLButtonElement>(null);
  const timer=useRef<number | undefined>(undefined),nextFocus=useRef<'open'|'close'>();
  const active=interactive&&stop===3;
  useEffect(()=>()=>window.clearTimeout(timer.current),[]);
  useEffect(()=>{
-  if(!active){window.clearTimeout(timer.current);nextFocus.current=undefined;setOpening(false);setRain(false);return;}
-  const nextImage=new Image();nextImage.src=RAIN_SCENE_ART;
+  if(!active){window.clearTimeout(timer.current);nextFocus.current=undefined;setOpening(false);setStory(null);return;}
+  const nextImage=new Image();nextImage.src=storyScenes[0].image;
  },[active]);
  useEffect(()=>{
-  if(nextFocus.current==='close'&&rain){closeButton.current?.focus({preventScroll:true});nextFocus.current=undefined;}
-  if(nextFocus.current==='open'&&!rain){openButton.current?.focus({preventScroll:true});nextFocus.current=undefined;}
- },[rain]);
- function openRain(){
+  if(nextFocus.current==='close'&&story){closeButton.current?.focus({preventScroll:true});nextFocus.current=undefined;}
+  if(nextFocus.current==='open'&&!story){openButton.current?.focus({preventScroll:true});nextFocus.current=undefined;}
+ },[story]);
+ function openStory(){
   if(opening)return;
-  const reveal=()=>{nextFocus.current='close';setRain(true);setOpening(false);};
+  const reveal=()=>{nextFocus.current='close';setStory('rain');setOpening(false);};
   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){reveal();return;}
   setOpening(true);
   timer.current=window.setTimeout(reveal,230);
  }
- const rainVisible=active&&rain;
- const sceneLabel=rainVisible?'What If':label;
+ const selected=active?storyScenes.find(item=>item.id===story):undefined;
+ const sceneLabel=selected?'What If':label;
  return <figure className="ww-big-scene" aria-label={sceneLabel+' illustration'}>
-  <div className={'ww-scene-field ww-scene-still'+(rainVisible?' ww-rain-scene':'')} data-scene={stop+1} style={({'--scene-position':art.position} as CSSProperties)}>
-   {rainVisible
-    ?<img className="ww-scene-single" src={RAIN_SCENE_ART} alt="Rain over the wisteria cottage and its coastal trail"/>
+  <div className={'ww-scene-field ww-scene-still'+(selected?' ww-whatif-scene':'')} data-scene={stop+1} data-story={selected?.id} style={({'--scene-position':art.position} as CSSProperties)}>
+   {selected
+    ?<img className="ww-scene-single" src={selected.image} alt={selected.alt}/>
     :<img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
-   <div className="ww-scene-traveler" aria-hidden="true"><WalkingTraveler moving={false} back={rainVisible}/></div>
-   {active&&!rainVisible&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="It’s raining. Shall we head out a little later? Open What If scene" onClick={openRain}>
-    <span>“It’s raining. Shall we head out a little later?”</span>
-   </button>}
-   {rainVisible&&<>
-    <button ref={closeButton} className="ww-scene-back" type="button" aria-label="Back to My Trip illustration" onClick={()=>{nextFocus.current='open';setRain(false);}}><FiX aria-hidden="true"/></button>
-    <div className="ww-scene-rain-note">
-     <p>“Let’s see if we can start a little later.”</p>
-     <nav aria-label="What If scene actions"><Link to="/weather" aria-label="Check the weather">Weather</Link><Link to="/trip#trip-plans">Try What If <FiArrowRight aria-hidden="true"/></Link></nav>
+   <div className="ww-scene-traveler" aria-hidden="true"><WalkingTraveler moving={false} back={Boolean(selected)}/></div>
+   {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="Rain again. Leave later? Open What If scene" onClick={openStory}>“Rain again. Leave later?”</button>}
+   {selected&&<>
+    <div className="ww-scene-story-tools">
+     <Link className="ww-scene-try" to="/trip#trip-plans">Try What If</Link>
+     <button ref={closeButton} className="ww-scene-back" type="button" aria-label="Back to My Trip illustration" onClick={()=>{nextFocus.current='open';setStory(null);}}><FiX aria-hidden="true"/></button>
+    </div>
+    <div className="ww-scene-line"><span aria-live="polite">{selected.line}</span>{selected.id==='rain'&&<Link to="/weather" aria-label="Check the weather">Weather</Link>}</div>
+    <div className="ww-scene-choices" role="group" aria-label="What If scenes">
+     {storyScenes.map(({id,title,Icon})=><button key={id} type="button" aria-pressed={selected.id===id} onClick={()=>setStory(id)}><Icon aria-hidden="true"/><span>{title}</span></button>)}
     </div>
    </>}
   </div>
