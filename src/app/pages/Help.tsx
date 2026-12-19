@@ -210,7 +210,6 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={({'--from-x':from.x+'%','--from-y':from.y+'%'} as CSSProperties)}>
    <div className="ww-hiker-shadow"/>
    <WalkingTraveler moving={moving} back={back} gaitReady={gaitReady}/>
-   <PaintedPip key={stage.phase}/>
   </div>
   {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Open the Currency stop" onClick={e=>onCurrency(e.detail===0)}>
    <span aria-hidden="true">Currency</span>

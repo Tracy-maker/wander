@@ -518,7 +518,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    const checkPaintedPip=async()=>{
     assert.equal(await pip.count(),1);
     const size=await pip.evaluate(el=>el.offsetWidth);
-    assert.ok(size>=25&&size<=40,'Pip stays tiny');
+    assert.ok(size>=22&&size<=35,'Pip stays tiny');
     const css=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).animationName]);
     assert.deepEqual(css,['none',width===1120?'ww-painted-pip-flight':'none']);
    };
@@ -584,14 +584,14 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
  }finally{await browser.close();}
 });
 
-test('Pip appears in the small tool-guide illustrations and the overview map without becoming a control',async()=>{
+test('Pip stays off the overview map and appears only as decoration in the small tool-guide illustrations',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:390,height:820},reducedMotion:'reduce'});
   await page.goto(base+'/help?tool=what-if');
   const mapPip=page.locator('.ww-trail-overview .ww-painted-pip');
-  await mapPip.waitFor();
-  assert.equal(await mapPip.getAttribute('aria-hidden'),'true');
+  await page.locator('.ww-trail-overview .ww-map-hiker').waitFor();
+  assert.equal(await mapPip.count(),0,'the traveler on the overview map must stay unobstructed');
   const topics=page.getByRole('navigation',{name:'Guide topics'});
   const picture=page.locator('#guide-panel .ww-guide-art');
   for(const topic of await topics.getByRole('button').allTextContents()){
@@ -599,6 +599,7 @@ test('Pip appears in the small tool-guide illustrations and the overview map wit
    const pip=picture.locator('.ww-painted-pip');
    const [icon,frame]=await Promise.all([pip.boundingBox(),picture.boundingBox()]);
    assert.ok(icon&&frame&&icon.x>frame.x&&icon.x+icon.width<frame.x+frame.width&&icon.y>frame.y,'Pip is inside the small artwork');
+   assert.ok(icon.width>=20&&icon.width<=26,'Pip remains small on the thumbnails');
    assert.equal(await pip.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
   }
   await topics.getByRole('button',{name:'What If',exact:true}).click();
