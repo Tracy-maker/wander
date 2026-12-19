@@ -236,7 +236,7 @@ export function TripBudgetComparison({plans,expenses,preferredCurrency}:{plans:S
    </select></label>}
   </div>
   {!currency?<p>Add a trip budget or link an expense to see the comparison.</p>:<>
-     {comparison.length===0?<p>No linked trip spending or budgets in {currency}.</p>:<ScrollablePanel label="Trip budget comparison list" initialItems={4} resetKey={currency}><ul className="ww-insight-trips">
+     {comparison.length===0?<p>No linked trip spending or budgets in {currency}.</p>:<ScrollablePanel label="Trip budget comparison list" initialItems={4} compactOnMobile resetKey={currency}><ul className="ww-insight-trips">
       {comparison.map(row=><li key={row.id} data-scroll-item>
        <h4><Link to={'/trip?plan='+encodeURIComponent(row.id)+'#trip-budget'}>{row.name}</Link></h4>
        <dl><div><dt>Planned budget</dt><dd>{row.budget===undefined?(plannedBudgetIntentLabel(row.budgetIntent)||'Not set in this currency'):money(row.budget,currency)}</dd></div>

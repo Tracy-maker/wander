@@ -1,3 +1,4 @@
+import ScrollablePanel from '../ScrollablePanel';
 import {useState} from 'react';
 import {StopForm} from '../ItineraryControls';
 import {useTrip} from '../TripContext';
@@ -13,7 +14,7 @@ export default function PipDraftStops({draft,onConfirm,destinationCity}:{draft:I
  const unplanned=draft.days.flatMap((day,index)=>day.items.length?[]:[index+1]);
  return <section aria-label="Review suggested stops" className="pip-draft-locations">
   {scheduled.length?<p className="ww-small">Check or edit map locations if you like.</p>:<p>No stops planned yet. You can add them after saving.</p>}
-  {scheduled.map(({day,index:dayIndex},position)=><details key={dayIndex} open={position===0?true:undefined}>
+  <ScrollablePanel label="Draft days" initialItems={3} mobileOnly>{scheduled.map(({day,index:dayIndex},position)=><details key={dayIndex} data-scroll-item open={position===0?true:undefined}>
    <summary>Day {dayIndex+1} · {day.items.length} {day.items.length===1?'stop':'stops'}</summary>
    <ul>{day.items.map((stop,stopIndex)=><li key={stopIndex}>
     <span>{[stop.time,stop.title].filter(Boolean).join(' · ')}</span>
@@ -22,7 +23,7 @@ export default function PipDraftStops({draft,onConfirm,destinationCity}:{draft:I
       places={places} currency={draft.currency} destination={draft.destination} city={city} showLookup={true}
       onExplore={()=>{}} onCity={setChoice} onCancel={()=>setEditing(null)} onSave={value=>{onConfirm(dayIndex,stopIndex,value);setEditing(null);}}/>}
    </li>)}</ul>
-  </details>)}
+  </details>)}</ScrollablePanel>
   {unplanned.length>0&&<details className="ww-pip-unplanned-days">
    <summary>{unplanned.length} {unplanned.length===1?'day':'days'} without stops</summary>
    <ul>{unplanned.map(day=><li key={day}>Day {day}</li>)}</ul>

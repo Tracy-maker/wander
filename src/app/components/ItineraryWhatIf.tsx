@@ -1,3 +1,4 @@
+import ScrollablePanel from './ScrollablePanel';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import ItineraryMapCanvas from './ItineraryMapCanvas';
 import {ActionButton} from '../design/ActionButton';
@@ -275,7 +276,7 @@ function ScenarioComparison({review,city,kind,currency}:{review:ReadyReview;city
    {kind==='rain'&&rainReplacementSources(review.proposal).map(({title,url})=><p key={url}><a href={url} target="_blank" rel="noreferrer">{title}</a></p>)}
    <ul>{(review.proposal.details??[]).filter((_,i)=>kind!=='rain'||i!==0).map(line=><li key={line}>{line}</li>)}</ul>
    <div className="ww-walk-metrics">{groups.map(({name,items},i)=><section key={name} className="ww-walk-card" data-proposed={i===1}>
-    <h4>{name} schedule</h4><ol>{items.map(item=><li key={item.id}>{item.time} · {item.title}</li>)}</ol>
+    <h4>{name} schedule</h4><ScrollablePanel label={name+' schedule list'} initialItems={4} mobileOnly><ol>{items.map(item=><li key={item.id} data-scroll-item>{item.time} · {item.title}</li>)}</ol></ScrollablePanel>
    </section>)}</div>
   </details>
  </>;
@@ -303,19 +304,19 @@ function WalkCard({title,metric,items,currency,fixed,original,proposed=false,det
    <div><dt>Estimated walking time</dt><dd>{metric?min(metric.seconds):'Not checked'}</dd></div></>}
    {details&&<div><dt>Saved activity estimates</dt><dd>{knownEstimates(items,currency)}</dd></div>}</dl>
   {metric?.fits===false&&<small>Not enough walking time between stops.</small>}
-  {details&&(items.length?<ol className="ww-walk-timeline" tabIndex={items.length>5?0:undefined} aria-label={title+' activity order'}>
+  {details&&(items.length?<ScrollablePanel label={title+' activity list'} initialItems={4} mobileOnly><ol className="ww-walk-timeline" tabIndex={items.length>5?0:undefined} aria-label={title+' activity order'}>
    {items.map((item,index)=>{
     const previous=original?.findIndex(stop=>stop.id===item.id)??index;
     const changed=previous!==index;
     const isFixed=fixed.includes(item.id);
-    return <li key={item.id} data-changed={changed}>
+    return <li key={item.id} data-scroll-item data-changed={changed}>
      <span className="ww-walk-index" aria-hidden="true">{index+1}</span>
      <div><strong>{item.title}</strong><small>{item.time||'Time not set'}{changed&&original?' · was '+original[previous].time:''}</small></div>
      {isFixed&&<span className="ww-walk-badge"><FiLock aria-hidden="true"/> Fixed</span>}
      {changed&&<span className="ww-walk-badge">Moved</span>}
     </li>;
    })}
-  </ol>:<p>No activities planned for this day.</p>)}
+  </ol></ScrollablePanel>:<p>No activities planned for this day.</p>)}
  </section>;
 }
 
@@ -505,10 +506,10 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible}:
     <p>Bookings and the first and last stops stay fixed.</p>
     {cached&&<p className="ww-small">Last checked walk: {km(cached.metres)} · {min(cached.seconds)}</p>}
    {!!flexible.length&&<details className="ww-walk-detail"><summary>Keep other stops fixed <span className="ww-small">(optional)</span></summary>
-    <div className="ww-what-if-stops">{flexible.map(item=><label key={item.id}>
+    <ScrollablePanel label="Stops you can keep fixed" initialItems={4} mobileOnly><div className="ww-what-if-stops">{flexible.map(item=><label data-scroll-item key={item.id}>
      <input type="checkbox" checked={locked.includes(item.id)} onChange={()=>{setLocked(old=>old.includes(item.id)?old.filter(id=>id!==item.id):[...old,item.id]);clear();}}/>
      <span>{item.title} <small>{item.time}</small></span>
-    </label>)}</div>
+    </label>)}</div></ScrollablePanel>
    </details>}
    <div className="ww-what-if-actions">
     {!walking&&<ActionButton variant="primary" disabled={sample} onClick={preview}>Compare this day</ActionButton>}

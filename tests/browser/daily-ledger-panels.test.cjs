@@ -98,7 +98,11 @@ for(const width of [320,390,768,1024,1440,1920])test('Daily Spending responsive 
  const form=page.getByRole('form',{name:'Log an expense'});
  const formRows=await Promise.all([form.getByLabel('Expense amount').boundingBox(),form.getByLabel('Expense currency').boundingBox()]);
  if(width>=1024)assert.ok(Math.abs(formRows[0].y-formRows[1].y)<=2);
- else assert.equal(await records.evaluate(el=>getComputedStyle(el).overflowY),'visible');
+ else {
+  await records.locator("..").getByText("Scroll to see more").waitFor();
+  await records.press("End");
+  await page.waitForFunction(()=>document.activeElement.scrollTop>0);
+ }
  for(const scale of ['100%','200%']){
   await page.evaluate(scale=>document.documentElement.style.fontSize=scale,scale);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

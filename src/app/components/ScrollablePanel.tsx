@@ -5,10 +5,12 @@ import './scrollable-panel.css';
 interface ScrollablePanelProps {
  label:string;
  initialItems?:number;
+ mobileItems?:number;
  resetKey?: string|number;
  className?:string;
  reserveHint?:boolean;
  compactOnMobile?:boolean;
+ mobileOnly?:boolean;
  children:ReactNode;
 }
 
@@ -17,7 +19,7 @@ interface ScrollablePanelProps {
  * the first N measured items determine the initial viewport, subject to the
  * host's available height. Never crop, paginate or virtualize the items.
  */
-export default function ScrollablePanel({label,initialItems,resetKey,className,reserveHint=false,compactOnMobile=false,children}:ScrollablePanelProps){
+export default function ScrollablePanel({label,initialItems,mobileItems,resetKey,className,reserveHint=false,compactOnMobile=false,mobileOnly=false,children}:ScrollablePanelProps){
  const viewport=useRef<HTMLDivElement>(null),content=useRef<HTMLDivElement>(null),hintId=useId();
  const [overflow,setOverflow]=useState(false);
  useLayoutEffect(()=>{
@@ -26,12 +28,14 @@ export default function ScrollablePanel({label,initialItems,resetKey,className,r
   const media=window.matchMedia('(min-width:851px)');
   let frame=0;
   const measure=()=>{
-    const items=node.querySelectorAll('[data-scroll-item]');
-    if((media.matches||compactOnMobile)&&initialItems!==undefined&&initialItems>0&&items.length>initialItems&&items[initialItems-1]){
-     const edge=items[initialItems-1].getBoundingClientRect().bottom-node.getBoundingClientRect().top;
+    const enabled=media.matches?!mobileOnly:compactOnMobile||mobileOnly;
+    const shown=media.matches?initialItems:mobileItems??initialItems;
+    const items=Array.from(node.querySelectorAll('[data-scroll-item]')).filter(item=>item.closest('.ww-scroll-panel-content')===node&&item.getClientRects().length);
+    if(enabled&&shown!==undefined&&shown>0&&items.length>shown){
+     const edge=items[shown-1].getBoundingClientRect().bottom-node.getBoundingClientRect().top;
      view.style.setProperty('--ww-scroll-item-edge',Math.ceil(edge)+'px');
     }else view.style.removeProperty('--ww-scroll-item-edge');
-    setOverflow((media.matches||compactOnMobile)&&getComputedStyle(view).overflowY!=='visible'&&view.scrollHeight>view.clientHeight+1);
+    setOverflow(enabled&&getComputedStyle(view).overflowY!=='visible'&&view.scrollHeight>view.clientHeight+1);
   };
   const schedule=()=>{
    window.cancelAnimationFrame(frame);
@@ -43,11 +47,11 @@ export default function ScrollablePanel({label,initialItems,resetKey,className,r
   const changes=new MutationObserver(schedule);
   changes.observe(node,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','open']});
   media.addEventListener('change',schedule);
-  if(compactOnMobile)measure();else schedule();
+  if(compactOnMobile||mobileOnly)measure();else schedule();
   return()=>{window.cancelAnimationFrame(frame);resize.disconnect();changes.disconnect();media.removeEventListener('change',schedule);};
- },[initialItems,compactOnMobile]);
+ },[initialItems,mobileItems,compactOnMobile,mobileOnly]);
  useLayoutEffect(()=>{if(viewport.current)viewport.current.scrollTop=0;},[resetKey]);
- return <div className={'ww-scroll-panel'+(compactOnMobile?' ww-scroll-panel--compact-mobile':'')+(className?' '+className:'')}>
+ return <div className={'ww-scroll-panel'+(mobileOnly?' ww-scroll-panel--mobile-only':compactOnMobile?' ww-scroll-panel--compact-mobile':'')+(className?' '+className:'')}>
   <div className="ww-scroll-panel-viewport" ref={viewport} role="region" aria-label={label} tabIndex={overflow?0:undefined}
    aria-describedby={overflow?hintId:undefined}>
    <div ref={content} className="ww-scroll-panel-content">{children}</div>

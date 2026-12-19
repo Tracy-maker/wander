@@ -56,7 +56,10 @@ for(const width of [320,390,768,1024,1440,1920])test('Agenda reflows and keeps d
   assert.equal(await page.evaluate(()=>scrollY),y,'wheel scroll does not shift the main page when events can scroll');
 
  }else{
-  assert.equal(await scroller.evaluate(el=>getComputedStyle(el).overflowY),'visible');
+  await scroller.locator("..").getByText("Scroll to see more").waitFor();
+  assert.ok(await scroller.evaluate(el=>el.scrollHeight>el.clientHeight+10));
+  await scroller.press("End");
+  await page.waitForFunction(()=>document.activeElement.scrollTop>0);
  }
  await listing.getByRole('heading',{name:'Event fixture 13',exact:true}).scrollIntoViewIfNeeded();
  await calendar.getByRole('button',{name:new RegExp('^'+fewDay+' ·')}).click();

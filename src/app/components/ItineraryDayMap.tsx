@@ -1,3 +1,4 @@
+import ScrollablePanel from './ScrollablePanel';
 import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {LatLngTuple} from 'leaflet';
@@ -108,8 +109,8 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
      {canReorder&&<button type="button" className="ww-secondary ww-order-toggle" aria-pressed={showOrder} aria-controls="ww-trip-stop-list" onClick={()=>setShowOrder(current=>!current)}>{showOrder?'Done reordering':'Reorder stops'}</button>}
     </div>
     {!items.length&&<p className="ww-itinerary-empty">No stops planned. Leave this day open or use <strong>Add stop</strong> to make a plan.</p>}
-    <ol id="ww-trip-stop-list" className="ww-itinerary-stops" aria-label="Stops for this day" tabIndex={items.length?0:undefined}>
-     {items.map((item,index)=><li id={'ww-trip-stop-'+item.id} key={item.id}
+    <ScrollablePanel label="Daily schedule list" initialItems={3} resetKey={routeDate} mobileOnly><ol id="ww-trip-stop-list" className="ww-itinerary-stops" aria-label="Stops for this day" tabIndex={items.length?0:undefined}>
+     {items.map((item,index)=><li id={'ww-trip-stop-'+item.id} key={item.id} data-scroll-item
       className={[selected===item.id?'ww-active-itinerary-stop':'',drop?.id===item.id?'ww-itinerary-drop-'+drop.side:''].filter(Boolean).join(' ')}
       onDragOver={event=>dragOver(event,item.id)} onDrop={event=>dropOn(event,item.id)}>
       <div className="ww-itinerary-index-area">
@@ -128,7 +129,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
        <button type="button" className="ww-secondary" aria-label={'Move '+item.title+' down'} aria-disabled={index===items.length-1} onClick={event=>step(index,1,event.currentTarget)}><FiArrowDown aria-hidden="true"/> Move down</button>
       </div>}
      </li>)}
-    </ol>
+    </ol></ScrollablePanel>
    </section>
    {(panel===undefined||panel==='map'||mapOpened)&&<section hidden={panel!==undefined&&panel!=='map'} className="ww-itinerary-map-pane ww-route-map-pane" aria-label="Map of this day's confirmed stops">
     <div className="ww-itinerary-pane-title"><h3 ref={mapTitle} tabIndex={panel===undefined?undefined:-1}>Map</h3><span>{stops.length} pinned{items.length>stops.length?' · '+(items.length-stops.length)+' without a map pin':''}</span></div>

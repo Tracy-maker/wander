@@ -1,3 +1,4 @@
+import ScrollablePanel from './ScrollablePanel';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {BudgetForm} from './ItineraryControls';
@@ -14,7 +15,7 @@ import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 
 function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:EditableActivity}){
  const [feedback,setFeedback]=useState(''),[error,setError]=useState('');
- return <form className="ww-trip-estimate-row" aria-label={'Estimate for '+stop.title} onSubmit={event=>{
+ return <form data-scroll-item className="ww-trip-estimate-row" aria-label={'Estimate for '+stop.title} onSubmit={event=>{
   event.preventDefault();
   const fields=new FormData(event.currentTarget);
   const amount=String(fields.get('estimate')??'').trim();
@@ -81,9 +82,9 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
    <TripSpendComparison plan={selected} expenses={expenses}/>
    {!archived&&selected.days.some(day=>day.items.length>0)&&<details>
     <summary>Stop cost estimates (optional)</summary>
-    {selected.days.filter(day=>day.items.length>0).map(day=><section key={day.id}><h3>Day {day.day}</h3>
+    <ScrollablePanel label="Stop cost estimate list" initialItems={3} mobileOnly>{selected.days.filter(day=>day.items.length>0).map(day=><section key={day.id}><h3>Day {day.day}</h3>
      {day.items.map(stop=><StopEstimate key={stop.id+':'+selected.currency} plan={selected} dayId={day.id} stop={stop}/>)}
-    </section>)}
+    </section>)}</ScrollablePanel>
    </details>}
   </div>}
  </section>;

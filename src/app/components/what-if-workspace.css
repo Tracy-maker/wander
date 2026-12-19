@@ -87,3 +87,6 @@
  .ww-what-if-comparison>.ww-walk-metrics{gap:.45rem}
  .ww-what-if-comparison>.ww-walk-metrics .ww-walk-card{padding:.5rem}
 }
+@media(max-width:850px) {
+ .ww-walk-timeline[tabindex] {max-block-size:none;overflow:visible}
+}

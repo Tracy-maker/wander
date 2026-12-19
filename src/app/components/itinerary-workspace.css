@@ -67,7 +67,9 @@
 
 /* At larger text sizes, the receipt list keeps ordinary page scrolling. */
 .ww-workspace-receipts{container:trip-receipts / inline-size}
+@media(min-width:851px){
 @container trip-receipts (max-width:50rem){
  .ww-workspace-receipts .ww-scroll-panel-viewport{max-block-size:none;overflow:visible;overscroll-behavior-y:auto}
  .ww-workspace-receipts .ww-scroll-panel-hint{display:none}
+}
 }

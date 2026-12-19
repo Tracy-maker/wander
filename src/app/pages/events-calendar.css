@@ -151,7 +151,6 @@
 .ww-events .ww-agenda-local-attribution{margin:0;overflow-wrap:anywhere}
 @media(max-width:350px){.ww-events .ww-agenda-discovery-links{grid-template-columns:minmax(0,1fr)}}
 
-.ww-events-city-options-scroll{max-height:21rem;overflow-y:auto;overscroll-behavior:contain}
 
 .ww-events .ww-agenda-attractions{margin-top:14px;padding:12px 14px;border:1px solid var(--ww-line);border-radius:13px;background:#f9fbf7;min-width:0}
 .ww-events .ww-agenda-attractions h4{margin:0 0 3px;color:var(--ww-dark);font-size:15px;font-weight:700}
@@ -196,6 +195,7 @@
  width:100%;min-inline-size:0;min-height:44px;padding-inline:.65rem;
  border:1px solid var(--ww-line);border-radius:9px;background:#fff;color:var(--ww-ink);font-size:.875rem;font-weight:400;
 }
+.ww-events .ww-nearby-guide-places .ww-scroll-panel-viewport {--ww-mobile-scroll-ceiling:var(--ww-scroll-item-edge)}
 .ww-events .ww-nearby-guide-places .ww-scroll-panel-viewport {overscroll-behavior-y:auto;padding-inline:2px}
 .ww-events .ww-nearby-filters select:focus-visible {outline:2px solid var(--ww-teal);outline-offset:2px}
 @media(min-width:851px) {

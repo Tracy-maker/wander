@@ -277,3 +277,11 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-trip-overview #trip-spending .ww-spending-tab-panel>.ww-panel{padding:clamp(1rem,2vw,1.375rem);border-radius:1rem}
 .ww-trip-overview #trip-spending .ww-spending-tab-panel :is(.ww-insight-header h3,.ww-insight-comparison-head h3,.ww-spending-reports h3,.ww-trip-budget h2){font-size:var(--ww-card-title-size,1rem);font-weight:680;line-height:1.35}
 .ww-trip-overview #trip-spending .ww-spending-tab-panel :is(.ww-insight-filters,.ww-insight-comparison-head) select{border:1px solid var(--ww-trip-border,var(--ww-line));border-radius:9px;padding:.4rem .55rem;background:#fff;color:var(--ww-dark);font-weight:500}
+
+@media(max-width:850px) {
+ .ww-spending-calendar .ww-ledger-records .ww-scroll-panel-viewport {
+  --ww-scroll-cap:var(--ww-scroll-item-edge);overflow:auto;
+ }
+ .ww-spending-calendar .ww-ledger-records .ww-scroll-panel-hint:not(.ww-scroll-panel-hint-reserved) {display:block}
+ .ww-spending-calendar .ww-ledger-records .ww-scroll-panel-hint-reserved {display:none}
+}

@@ -136,7 +136,7 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
   <p className="ww-small">Payments retain their original currency. <Link to="/currency">Estimate a currency conversion</Link> without changing a payment.</p>
   {recorded.length>0&&<div className="ww-workspace-receipts">
    <h3>Recorded payments</h3>
-   <ScrollablePanel label="Scrollable trip payments" initialItems={3} resetKey={plan.id}>
+   <ScrollablePanel label="Scrollable trip payments" initialItems={3} compactOnMobile resetKey={plan.id}>
    <ul aria-label="Payment records for this trip">{recorded.map(item=><li key={item.id} data-scroll-item>
     <div><strong>{item.name}</strong><small><time dateTime={item.day}>{item.day}</time> · {item.category}</small></div>
     <span>{money(item.amount,item.currency)} {item.currency}</span>

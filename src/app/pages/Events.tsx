@@ -200,9 +200,9 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
    </div>
    <div className="ww-month-agenda-slot"><section className="ww-month-agenda" id={agendaId} aria-label="Selected day events">
     <div className="ww-month-agenda-heading"><div><h3 ref={agendaHeading} tabIndex={-1}>{selected===today?'Today':format(selected,{weekday:'long',day:'numeric',month:'long'})}</h3>{selected===today&&<p className="ww-agenda-date">{format(selected,{weekday:'long',day:'numeric',month:'long'})}</p>}<p className="ww-small" aria-live="polite">{state.loading||state.error||!daily.length?null:eventFilter==='all'?`${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`:`Showing ${filtered.length} of ${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`}</p></div>{daily.length>0&&<label className="ww-month-admission"><span className="sr-only">Filter events</span><select aria-label="Filter events" value={eventFilter} onChange={e=>setEventFilter(e.target.value)}><option value="all">All events</option><option value="free">Free</option><option value="paid">Paid</option><option value="unknown">Check admission</option></select></label>}</div>
-    <ScrollablePanel label="Calendar day listings" initialItems={3} resetKey={selected+':'+eventFilter}>
+    <ScrollablePanel label="Calendar day listings" initialItems={3} compactOnMobile resetKey={selected+':'+eventFilter}>
     {selectedHolidays.length>0&&<section className="ww-holiday-info" aria-label="Holiday information">
-     {selectedHolidays.map(holiday=><article key={holiday.name}>
+     {selectedHolidays.map(holiday=><article key={holiday.name} data-scroll-item>
       <p className="ww-holiday-kind"><span className="ww-holiday-dot" aria-hidden="true"/> {holidayLabel[holiday.kind]} · {holiday.scope}</p>
       <h4>{holiday.name}</h4>
       <p className="ww-small">{holiday.detail} <a href={holiday.source} target="_blank" rel="noreferrer" aria-label={(holiday.kind==='rule-estimate'?'Rule source for ':'Official source for ')+holiday.name}>{holiday.kind==='rule-estimate'?'Rule source':'Official source'} <span aria-hidden="true">↗</span></a></p>
@@ -213,7 +213,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
      <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
     {!state.loading&&!state.error&&dateReferences.length>0&&<details className="ww-small">
      <summary>More leads · dates or venue not verified</summary>
-     <ul>{dateReferences.map(event=><li key={JSON.stringify([event.id,event.start,event.end])}><a href={safeLink(event.url)??undefined} target="_blank" rel="noreferrer">{event.title}</a></li>)}</ul>
+     <ul>{dateReferences.map(event=><li data-scroll-item key={JSON.stringify([event.id,event.start,event.end])}><a href={safeLink(event.url)??undefined} target="_blank" rel="noreferrer">{event.title}</a></li>)}</ul>
     </details>}
     {!state.loading&&!state.quotaLimited&&(state.error||emptyDay)&&nearbyGuideAllowed(city)&&<NearbyAgendaEvents key={selected} city={city} day={selected}/>}
     {state.quotaLimited&&daily.length>0&&<ServiceNotice kind="unavailable" compact title="An event source has reached its free allowance." message="Available listings are still shown."/>}
@@ -359,13 +359,13 @@ export default function Events(){
     <button type="button" className="ww-secondary" onClick={locate} disabled={locating}>◎ {locating?'Finding location…':'Current location'}</button>
    </form>
    {status&&<p id="location-search-status" role={searchFailed?"alert":"status"}>{status}</p>}
-   {choices.length>0&&<div className={choices.length>4?'ww-events-city-options ww-events-city-options-scroll':'ww-events-city-options'} aria-label="Matching cities" role="region" tabIndex={choices.length>4?0:undefined}>{choices.map((city,index)=>{
+   {choices.length>0&&<ScrollablePanel label="Matching cities" initialItems={4} compactOnMobile><div className="ww-events-city-options">{choices.map((city,index)=>{
     const descriptionId=cityChoiceId+'-'+index;
-    return <div className="ww-city-result" key={city.name+city.zone}>
+    return <div className="ww-city-result" data-scroll-item key={city.name+city.zone}>
      <div id={descriptionId}><b>{citySuggestionLabel(city)}</b><small>{city.zone}</small></div>
      <button type="button" aria-describedby={descriptionId} onClick={()=>choose(city)}>Set travel city</button>
     </div>;
-   })}</div>}
+   })}</div></ScrollablePanel>}
    {!prefs.primary&&!status&&!choices.length&&!searching&&<p>{chooseLocation}</p>}
   </section>
   {tripReturn&&<p className="ww-small"><Link to={tripReturn}>Back to this trip day</Link></p>}

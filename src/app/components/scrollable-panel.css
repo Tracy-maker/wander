@@ -11,9 +11,24 @@
 .ww-scroll-panel-hint-reserved {visibility:hidden}
 
 @media(max-width:850px) {
- .ww-scroll-panel:not(.ww-scroll-panel--compact-mobile) {display:block}
- .ww-scroll-panel:not(.ww-scroll-panel--compact-mobile) > .ww-scroll-panel-viewport {
+ .ww-scroll-panel:not(.ww-scroll-panel--compact-mobile,.ww-scroll-panel--mobile-only) {display:block}
+ .ww-scroll-panel:not(.ww-scroll-panel--compact-mobile,.ww-scroll-panel--mobile-only) > .ww-scroll-panel-viewport {
   max-block-size:none;overflow:visible;scrollbar-width:auto;overscroll-behavior-y:auto;
  }
- .ww-scroll-panel:not(.ww-scroll-panel--compact-mobile) > .ww-scroll-panel-hint {display:none}
+ .ww-scroll-panel:not(.ww-scroll-panel--compact-mobile,.ww-scroll-panel--mobile-only) > .ww-scroll-panel-hint {display:none}
+}
+
+/* Mobile lists keep the nearby controls in place and let the page resume at either edge. */
+@media(max-width:850px) {
+ :is(.ww-scroll-panel--compact-mobile,.ww-scroll-panel--mobile-only) > .ww-scroll-panel-viewport {
+  overscroll-behavior-y:auto;
+ }
+ :is(.ww-scroll-panel--compact-mobile,.ww-scroll-panel--mobile-only) > .ww-scroll-panel-viewport {
+  max-block-size:min(var(--ww-scroll-cap,var(--ww-scroll-item-edge)),var(--ww-mobile-scroll-ceiling,min(30rem,60svh)));
+ }
+}
+@media(min-width:851px) {
+ .ww-scroll-panel--mobile-only,
+ .ww-scroll-panel--mobile-only > .ww-scroll-panel-viewport,
+ .ww-scroll-panel--mobile-only > .ww-scroll-panel-viewport > .ww-scroll-panel-content {display:contents}
 }

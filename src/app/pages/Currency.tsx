@@ -1,3 +1,4 @@
+import ScrollablePanel from '../components/ScrollablePanel';
 import ServiceNotice from '../components/ServiceNotice';
 import CurrencyTrend from '../components/CurrencyTrend';
 import LocationRecovery from '../components/LocationRecovery';
@@ -99,11 +100,11 @@ function CurrencyPicker({ label, local, value, currencies, onSelect, triggerRef 
             if (event.key === 'ArrowDown') { event.preventDefault(); firstOption.current?.focus(); }
             if (event.key === 'Enter') { event.preventDefault(); pick(matches[0]); }
           }} />
-        {matches.length ? <ul className="ww-currency-options">{matches.map((code, index) =>
-          <li key={code}><button type="button" ref={index === 0 ? firstOption : null} onClick={() => pick(code)}
+        {matches.length ? <ScrollablePanel label={label+' currency options'} initialItems={5} resetKey={query} mobileOnly><ul className="ww-currency-options">{matches.map((code, index) =>
+          <li data-scroll-item key={code}><button type="button" ref={index === 0 ? firstOption : null} onClick={() => pick(code)}
             aria-current={code === value ? 'true' : undefined}><strong>{code}</strong><span>{currencyName(code)}</span>
             {code === value && <FiCheck aria-label="Selected" />}</button></li>
-        )}</ul> : <p className="ww-currency-no-results" role="status">No matching currencies.</p>}
+        )}</ul></ScrollablePanel> : <p className="ww-currency-no-results" role="status">No matching currencies.</p>}
       </>}
     </div>
   </div>;

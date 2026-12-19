@@ -95,3 +95,6 @@
  .ww-currency-fields{grid-template-columns:minmax(0,1fr)}
  .ww-currency-fields .ww-currency-swap{justify-self:start}
 }
+@media(max-width:850px) {
+ .ww-currency-options {max-height:none;overflow:visible}
+}
