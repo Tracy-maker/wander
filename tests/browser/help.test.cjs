@@ -491,3 +491,42 @@ test('Pip quota pause explains the wait without retrying or losing manual planni
   assert.equal(requests,1);
  }finally{await browser.close();}
 });
+
+test('My Trip island shows the traveler’s rainy-day story and links to saved trips to try What If',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  for(const width of [320,390,1120]){
+   const page=await browser.newPage({viewport:{width,height:820},reducedMotion:'reduce'});
+   await page.goto(base+'/help');
+   const journey=page.getByRole('region',{name:'The island trail'});
+   const stops=journey.getByRole('navigation',{name:'Journey stops'});
+   await stops.getByRole('button',{name:'My Trip',exact:true}).click();
+   assert.equal(await stops.getByRole('button').count(),5);
+   const story=journey.locator('.ww-rainy-trip');
+   await story.getByText('“It’s raining. Shall we head out a little later?”',{exact:true}).waitFor();
+   const reveal=story.getByText('See what to change',{exact:true});
+   const tryWhatIf=story.getByRole('link',{name:'Try What If',exact:true});
+   assert.equal(await tryWhatIf.isVisible(),false);
+   await reveal.click();
+   await tryWhatIf.waitFor();
+   assert.equal(await story.getByRole('link',{name:'Check the weather',exact:true}).getAttribute('href'),'/weather');
+   await story.locator('.ww-rainy-trip-art').waitFor();
+   await story.locator('.ww-rainy-trip-traveler .ww-hiker-pose').evaluate(async node=>{
+    const image=new Image();
+    image.src=getComputedStyle(node).backgroundImage.slice(5,-2);
+    await image.decode();
+   });
+   assert.ok(await story.evaluate(node=>node.getBoundingClientRect().right<=window.innerWidth));
+   assert.equal(await journey.getByRole('link',{name:'Open My Trip',exact:true}).getAttribute('href'),'/trip');
+   assert.equal(await journey.getByRole('button',{name:'Go to Currency',exact:true}).isEnabled(),true);
+   if(width===390){
+    fs.mkdirSync('test-reports/screenshots',{recursive:true});
+    await story.screenshot({path:'test-reports/screenshots/quick-start-rainy-trip-mobile.png'});
+   }
+   await tryWhatIf.click();
+   await page.waitForURL('**/trip#trip-plans');
+   await page.getByRole('region',{name:'Plan your first trip',exact:true}).waitFor();
+   await page.close();
+  }
+ }finally{await browser.close();}
+});

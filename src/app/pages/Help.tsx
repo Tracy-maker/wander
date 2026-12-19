@@ -54,6 +54,41 @@ const sceneArt: {position: string; alt: string; src?: string}[]=[
  {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'},
  {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
 ];
+function RainyTripStory(){
+ return <div className="ww-rainy-trip">
+  <div className="ww-rainy-trip-dialogue">
+   <div className="ww-rainy-trip-avatar"><WalkingTraveler moving={false} back={false}/></div>
+   <blockquote className="ww-rainy-trip-quote">“It’s raining. Shall we head out a little later?”</blockquote>
+  </div>
+  <details>
+   <summary>
+    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+     <path d="M12 11c-1.4-2.9-5.6-3.1-5.6-6.1 0-2 2.6-2.7 3.8-1 0-2.4 3.6-2.4 3.6 0 1.2-1.7 3.8-1 3.8 1 0 3-4.2 3.2-5.6 6.1Zm0 0v10m0-4c-1.2-2.6-4-3.3-6.5-3.1 1.3 2.7 3.1 4 6.5 4.1m0 .3c1.2-2.6 4-3.3 6.5-3.1-1.3 2.7-3.1 4-6.5 4.1"/>
+    </svg>
+    <span>See what to change</span>
+   </summary>
+   <div className="ww-rainy-trip-content">
+    <div className="ww-rainy-trip-art" aria-hidden="true">
+     <svg viewBox="0 0 320 106" preserveAspectRatio="xMidYMid slice" focusable="false">
+      <path fill="#adc7bc" d="M0 66Q58 14 117 63T238 56Q279 23 320 50V106H0Z"/>
+      <path fill="#8eaea4" d="M0 80Q64 63 111 79T212 80Q264 59 320 69V106H0Z"/>
+      <path fill="#bdd3c5" d="M0 95Q123 78 203 95T320 88V106H0Z"/>
+      <path d="M197 78V49h34v29m-40-28 22-17 23 17Z" fill="#f0e1c4" stroke="#658780" strokeWidth="2" strokeLinejoin="round"/>
+      <path d="M207 61h5v8h-5zm11 0h5v8h-5z" fill="#b98665"/>
+      <path d="m21 15-8 14m38-8-8 14m39-21-8 14m42-9-8 14m42-20-8 14m48-8-8 14m55-20-8 14m46-7-8 14m35-19-8 14m-280 8-8 14m51-9-8 14m200-11-8 14m33-8-8 14" fill="none" stroke="#729894" strokeWidth="1.5" strokeLinecap="round"/>
+     </svg>
+     <div className="ww-rainy-trip-traveler"><WalkingTraveler moving={false} back={false}/></div>
+    </div>
+    <p>Try <strong>It rains</strong> for an indoor alternative or <strong>Sleep more</strong> for a later start. Open a saved trip to compare.</p>
+    <div className="ww-rainy-trip-actions">
+     <Link to="/weather">Check the weather</Link>
+     <Link to="/trip#trip-plans">Try What If</Link>
+    </div>
+   </div>
+  </details>
+ </div>;
+}
+
 function JourneyScene({stop,label}: {stop: number; label: string}){
  const art=sceneArt[stop];
  return <figure className="ww-big-scene" aria-label={label+' illustration'}>
@@ -237,6 +272,7 @@ export default function Help(){
      {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label}/></div>}
     </div>
     <nav ref={stopNavigation} className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i,!moving)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
+    {landed&&station.tool==='budget'&&<RainyTripStory/>}
    </div>
    <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
     {stage.phase==='dock'&&<div className="ww-dock-entry">

@@ -484,9 +484,13 @@ test('Agenda month controls stay separate on narrow screens and inline Pip leave
   const prev=calendar.getByRole('button',{name:'Previous event month',exact:true});
   const next=calendar.getByRole('button',{name:'Next event month',exact:true});
   await month.waitFor();
-  const [a,b,c]=await Promise.all([prev.boundingBox(),month.boundingBox(),next.boundingBox()]);
-  assert.ok(a.x+a.width+4<=b.x&&b.x+b.width+4<=c.x,'month controls must not touch');
-  assert.ok([a,b,c].every(r=>r.height>=44&&Math.abs(r.y-a.y)<=1&&Math.abs(r.height-a.height)<=1),'all month controls align');
+  // Read all three boxes in one frame; the responsive layout can still move during load.
+  const [a,b,c]=await month.evaluate(input=>{
+   const controls=input.closest('.ww-event-month-jump');
+   return Array.from(controls.querySelectorAll('button,input'),el=>({...el.getBoundingClientRect().toJSON(),layoutHeight:el.offsetHeight}));
+  });
+  assert.ok(a.x+a.width+4<=b.x&&b.x+b.width+4<=c.x,'month controls must not touch at '+width+'px');
+  assert.ok([a,b,c].every(r=>r.layoutHeight>=44&&Math.abs(r.y-a.y)<=1&&Math.abs(r.height-a.height)<=1),'all month controls align at '+width+'px: '+JSON.stringify([a,b,c]));
   const initial=await month.inputValue();
   await next.click();assert.notEqual(await month.inputValue(),initial);
   await prev.click();assert.equal(await month.inputValue(),initial);

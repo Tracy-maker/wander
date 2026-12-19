@@ -226,3 +226,21 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
  .ww-quick-start .ww-journey-story .ww-journey-links a,
  .ww-quick-start .ww-journey-story .ww-journey-pager button{min-height:44px;max-width:100%;white-space:normal}
 }
+
+/* My Trip's rainy-day example belongs to the current island, not a new stop. */
+.ww-rainy-trip{margin-top:12px;padding:10px 12px;border:1px solid #cddfd5;border-radius:12px;background:#eff6f0;color:#214844}
+.ww-rainy-trip-dialogue{display:flex;align-items:center;gap:8px}
+.ww-rainy-trip-avatar{position:relative;flex:0 0 25px;height:34px}
+.ww-rainy-trip .ww-rainy-trip-quote{margin:0;font-size:.95rem;font-weight:600;line-height:1.4}
+.ww-rainy-trip summary{display:flex;align-items:center;gap:8px;min-height:44px;padding-block:4px;color:#21615a;list-style:none;cursor:pointer;font-size:.9rem;font-weight:700}
+.ww-rainy-trip summary::-webkit-details-marker{display:none}
+.ww-rainy-trip summary svg{flex:none;color:#866037}
+.ww-rainy-trip summary::after{content:"";width:7px;height:7px;margin-inline:3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.ww-rainy-trip details[open] summary::after{transform:rotate(225deg)}
+.ww-rainy-trip :is(summary,a):focus-visible{outline:2px solid #21615a;outline-offset:2px}
+.ww-rainy-trip-art{height:104px;position:relative;overflow:hidden;background:#d9e9e5;border-radius:8px}
+.ww-rainy-trip-art>svg{display:block;width:100%;height:100%}
+.ww-rainy-trip-traveler{position:absolute;left:22%;bottom:10%;width:42px;height:68px}
+.ww-rainy-trip-content>p{margin:8px 0 2px;font-size:.875rem;line-height:1.4}
+.ww-rainy-trip-actions{display:flex;align-items:center;flex-wrap:wrap;gap:0 14px;font-size:.875rem}
+.ww-rainy-trip-actions a{display:inline-flex;align-items:center;min-height:44px;color:#21615a;font-weight:700;text-decoration:underline;text-underline-offset:3px}
