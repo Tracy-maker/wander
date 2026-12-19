@@ -518,7 +518,14 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    const checkPaintedPip=async()=>{
     assert.equal(await pip.count(),1);
     const size=await pip.evaluate(el=>el.offsetWidth);
-    assert.ok(size>=22&&size<=35,'Pip stays tiny');
+    assert.ok(size>=13&&size<=20,'Pip stays tiny');
+    const placement=await pip.evaluate(el=>{
+     const character=el.parentElement.getBoundingClientRect();
+     const pip=el.getBoundingClientRect();
+     return {above:pip.bottom<=character.top+1,side:pip.x+pip.width/2<character.x+character.width/2?'left':'right',flipped:!!el.parentElement.querySelector('.ww-hiker-back')};
+    });
+    assert.ok(placement.above,'Pip hovers above the top of the traveler, with space to the hat');
+    assert.equal(placement.side,placement.flipped?'right':'left');
     const css=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).animationName]);
     assert.deepEqual(css,['none',width===1120?'ww-painted-pip-flight':'none']);
    };
@@ -599,7 +606,7 @@ test('Pip stays off the overview map and appears only as decoration in the small
    const pip=picture.locator('.ww-painted-pip');
    const [icon,frame]=await Promise.all([pip.boundingBox(),picture.boundingBox()]);
    assert.ok(icon&&frame&&icon.x>frame.x&&icon.x+icon.width<frame.x+frame.width&&icon.y>frame.y,'Pip is inside the small artwork');
-   assert.ok(icon.width>=20&&icon.width<=26,'Pip remains small on the thumbnails');
+   assert.ok(icon.width>=13&&icon.width<=17,'Pip remains small on the thumbnails');
    assert.equal(await pip.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
   }
   await topics.getByRole('button',{name:'What If',exact:true}).click();
