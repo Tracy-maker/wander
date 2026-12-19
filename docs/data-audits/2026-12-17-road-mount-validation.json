@@ -1,0 +1,114 @@
+{
+  "environment": "actual local app HTTP gateway and pinned Valhalla; no hosted route query",
+  "graph": {
+    "schema": 1,
+    "engine": "Valhalla",
+    "engineVersion": "3.9.3",
+    "license": "ODbL-1.0",
+    "attribution": "© OpenStreetMap contributors",
+    "attributionUrl": "https://www.openstreetmap.org/copyright",
+    "sources": [
+      {
+        "file": "west-central.osm.pbf",
+        "sha256": "46502461917e7cc00c36e7933a236a4bee64c2c0d31ccb39f33f24e85a5ccfe2"
+      },
+      {
+        "file": "singapore.osm.pbf",
+        "sha256": "6bc1dc3ac10e9ae91fa2a855ad8579162a6f37182e9cd1e85be18a180edfbbf0"
+      }
+    ],
+    "tileCount": 21,
+    "tileBytes": 26143376
+  },
+  "nativeTileCacheMib": 128,
+  "routeResults": [
+    {
+      "place": "Bedugul",
+      "mode": "walk",
+      "status": "ok",
+      "duration": 2234,
+      "networkLegs": [
+        [
+          "street_network",
+          3115
+        ]
+      ]
+    },
+    {
+      "place": "Bedugul",
+      "mode": "car",
+      "status": "ok",
+      "duration": 405,
+      "networkLegs": [
+        [
+          "street_network",
+          5368
+        ]
+      ]
+    },
+    {
+      "place": "Bedugul",
+      "mode": "transit",
+      "status": "not_covered",
+      "duration": null,
+      "networkLegs": []
+    },
+    {
+      "place": "Singapore",
+      "mode": "walk",
+      "status": "ok",
+      "duration": 1277,
+      "networkLegs": [
+        [
+          "street_network",
+          1794
+        ]
+      ]
+    },
+    {
+      "place": "Singapore",
+      "mode": "car",
+      "status": "ok",
+      "duration": 177,
+      "networkLegs": [
+        [
+          "street_network",
+          2080
+        ]
+      ]
+    },
+    {
+      "place": "Singapore",
+      "mode": "transit",
+      "status": "not_covered",
+      "duration": null,
+      "networkLegs": []
+    },
+    {
+      "place": "Reykjavík",
+      "mode": "walk",
+      "status": "no_verified_route",
+      "duration": null,
+      "networkLegs": []
+    },
+    {
+      "place": "Reykjavík",
+      "mode": "car",
+      "status": "no_verified_route",
+      "duration": null,
+      "networkLegs": []
+    },
+    {
+      "place": "Reykjavík",
+      "mode": "transit",
+      "status": "not_covered",
+      "duration": null,
+      "networkLegs": []
+    }
+  ],
+  "limits": [
+    "Targeted probes only, no independent accuracy/completeness estimate.",
+    "Reykjavík is outside these loaded graph clips; no result is invented.",
+    "GTFS/OTP unchanged and not exercised by this graph."
+  ]
+}

@@ -1,7 +1,6 @@
 import {cityKey,holidayRows} from './types.ts';
 import type {HolidayCity,HolidaySeed} from './types.ts';
 
-type Year='2026'|'2027';
 type Calendar={country:string;zones:string[];cities?:string[];scope:string;sources:[string,string];dates:[HolidaySeed[],HolidaySeed[]]};
 const period=(month:number,start:number,end:number,name:string):HolidaySeed[]=>
  Array.from({length:end-start+1},(_,i)=>[
@@ -38,7 +37,9 @@ const calendars:Calendar[]=[
  {country:'IN',zones:['Asia/Kolkata','Asia/Calcutta'],cities:['new delhi','delhi'],scope:'National Capital Territory of Delhi',sources:['https://egazette.gov.in/WriteReadData/2026/278723.pdf','https://egazette.gov.in/'],dates:[
   [['12-14','Delhi government holiday','limited','Applies to Delhi government offices, bodies and institutions. It is not an India-wide closure.']],[]]},
 ];
-export function asianHolidays(city:HolidayCity,year:Year){
+export function asianHolidays(city:HolidayCity,year:string){
+ // These are publication-specific date pairs, not a perpetual rule.
+ if(year!=='2026'&&year!=='2027')return [];
  return calendars.filter(p=>p.country===city.country&&p.zones.includes(city.zone)&&(!p.cities||p.cities.includes(cityKey(city))))
   .flatMap(p=>holidayRows(year,p.dates[year==='2026'?0:1],p.scope,p.sources[year==='2026'?0:1]));
 }

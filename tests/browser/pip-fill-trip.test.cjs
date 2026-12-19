@@ -40,10 +40,11 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
  await page.addInitScript(({key,legacy})=>{
   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify([legacy]));
  },{key:storage,legacy});
- async function reviewDraft(scope,freeOnly){
+ async function reviewDraft(scope,freeOnly,opensWithDraft=false){
+  if(scope===page&&new URL(page.url()).pathname.startsWith('/trip/pip/')) await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
   await scope.getByRole('button',{name:'Draft with Pip',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Plan the open time'});
-  await dialog.getByRole('button',{name:'Make a draft'}).click();
+  if(!opensWithDraft)await dialog.getByRole('button',{name:'Make a draft'}).click();
   await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
   await dialog.getByText('Free museum',{exact:true}).waitFor();
   assert.equal(await dialog.getByText('Paid museum',{exact:true}).count(),freeOnly?0:1);
@@ -53,7 +54,8 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   await page.goto(base+'/trip');
   await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).click();
   const pip=page.getByRole('region',{name:'Plan a trip with Pip'});
-  await pip.getByRole('button',{name:'Skip departure'}).tap();
+  await pip.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+  await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByLabel('Destination',{exact:true}).fill('Dalian');
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByLabel('Start date').fill(start);
@@ -61,7 +63,7 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   await pip.getByRole('button',{name:'2 days',exact:true}).tap();
   await pip.getByRole('button',{name:'Free / no spending planned'}).tap();
   await page.waitForURL('**/trip/draft/*');
-  await reviewDraft(page,true);
+  await reviewDraft(page,true,true);
   assert.deepEqual(await plans(page),[legacy]);
   await page.getByRole('button',{name:'Save to My Trip'}).tap();
  }else{
@@ -71,6 +73,7 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   await form.getByLabel('Start date').fill(start);
   await form.getByText('Optional trip details',{exact:true}).click();
   await form.getByRole('combobox',{name:'Budget choice'}).selectOption('free');
+  if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
   await form.getByRole('button',{name:'Review trip',exact:true}).click();
   const review=page.getByRole('region',{name:'Review your trip'});
   await reviewDraft(review,true);
@@ -88,6 +91,7 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
  await page.goto(base+'/trip/pip/old-dalian');
  await reviewDraft(page,false);
  await page.goto(savedURL);
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
  const budget=page.getByRole('form',{name:'Edit planned budget'});
  await budget.getByLabel('Planned budget (CNY)').fill('100');
@@ -107,6 +111,7 @@ test('mobile: fill five Dalian days with no favorites, decline one suggestion, r
   localStorage.setItem(key,JSON.stringify([{id:'dalian-five',destination:'Dalian',currency:'CNY',startDate,days,budget:0}]));
  },{key:storage,startDate:start});
  await page.goto(base+'/trip/pip/dalian-five');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await page.getByRole('button',{name:'Draft with Pip',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByRole('button',{name:'Make a draft'}).click();
@@ -185,6 +190,7 @@ test('sparse catalog gives each of five days a different place; a restaurant out
    days:Array.from({length:5},()=>({items:[]})),budget:0}]));
  },{key:storage,startDate:start});
  await page.goto(base+'/trip/pip/sparse');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await page.getByRole('button',{name:'Draft with Pip',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByRole('button',{name:'Make a draft'}).click();
@@ -212,6 +218,7 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  },{key:storage,startDate:start});
  await page.goto(base+'/trip/pip/first-test');
  const first=await plans(page);
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  const primary=page.getByRole('button',{name:'Draft with Pip',exact:true});
  await primary.waitFor();
  await primary.scrollIntoViewIfNeeded();
@@ -222,13 +229,16 @@ test('switching to a second saved trip keeps Pip available for this trip and for
  await firstDialog.getByRole('button',{name:'Close Pip draft'}).tap();
  await firstDialog.waitFor({state:'hidden'});
  assert.deepEqual(await plans(page),first);
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  await page.getByRole('combobox',{name:'Switch trip',exact:true}).selectOption({label:'Second holiday'});
  await page.waitForURL('**/trip/pip/second-test');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  const tools=page.getByRole('group',{name:'Start a separate trip'});
  await tools.getByRole('button',{name:'Plan with Pip',exact:true}).click();
  await page.getByRole('region',{name:'Plan a trip with Pip'}).waitFor();
  assert.deepEqual(await plans(page),first);
  await page.keyboard.press('Escape');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await primary.scrollIntoViewIfNeeded();
  assert.ok(await primary.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight;}));
  await primary.tap();
@@ -286,9 +296,12 @@ test('three saved trips keep their own city and stops through failure, retry, ca
  const unchanged=await plans(page);
  const button=page.getByRole('button',{name:'Draft with Pip',exact:true});
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await button.tap();await dialog.getByText('MY TRIP · Melbourne, Australia',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Close Pip draft'}).tap();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  await page.getByRole('combobox',{name:'Switch trip',exact:true}).selectOption({label:'Trip Two'});
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await button.tap();await dialog.getByText('MY TRIP · Dalian, China',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Make a draft'}).tap();
  await dialog.getByRole('alert').filter({hasText:'Place listings are unavailable'}).waitFor();
@@ -298,13 +311,16 @@ test('three saved trips keep their own city and stops through failure, retry, ca
  await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
  await dialog.getByRole('button',{name:'Close Pip draft'}).tap();
  assert.deepEqual(await plans(page),unchanged);
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await button.tap();await dialog.getByRole('button',{name:'Make a draft'}).tap();
  await dialog.getByRole('button',{name:/Add [0-9]+ selected/}).tap();
  await dialog.waitFor({state:'hidden'});
  const saved=await plans(page);
  assert.ok(saved.find(p=>p.id==='second').days[0].items.some(stop=>stop.title.includes('Dalian')));
  assert.deepEqual(saved.filter(p=>p.id!=='second'),unchanged.filter(p=>p.id!=='second'));
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  await page.getByRole('combobox',{name:'Switch trip',exact:true}).selectOption({label:'Trip Three'});
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await button.tap();await dialog.getByText('MY TRIP · Tokyo, Japan',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Make a draft'}).tap();
  await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
@@ -320,7 +336,8 @@ for(const width of [390,1280])test('Pip shows the unsaved draft, then opens and 
  async function prepare(){
   await page.goto(base+'/trip#trip-plans');
   await press(page.getByRole('button',{name:'Ask Pip to plan',exact:true}));
-  await press(wizard.getByRole('button',{name:'Skip departure'}));
+  await wizard.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+  await press(wizard.getByRole('button',{name:'Next',exact:true}));
   await wizard.getByLabel('Destination',{exact:true}).fill('Dalian');
   await press(wizard.getByRole('button',{name:'Next',exact:true}));
   await wizard.getByLabel('Start date',{exact:true}).fill(start);
@@ -330,7 +347,6 @@ for(const width of [390,1280])test('Pip shows the unsaved draft, then opens and 
   await page.waitForURL('**/trip/draft/*');
   await press(page.getByRole('button',{name:'Draft with Pip',exact:true}));
   const dialog=page.getByRole('dialog',{name:'Plan the open time'});
-  await press(dialog.getByRole('button',{name:'Make a draft'}));
   await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
   await press(dialog.getByRole('button',{name:/^Add [0-9]+ selected to draft$/}));
   const preview=page.getByRole('region',{name:'Draft itinerary'});
@@ -356,7 +372,7 @@ for(const width of [390,1280])test('Pip shows the unsaved draft, then opens and 
  assert.ok(saved.days.every(day=>day.items.some(stop=>stop.title.includes('Dalian'))));
  await press(page.getByRole('link',{name:'Go to My Trip',exact:true}));
  const list=page.getByRole('region',{name:'Saved itineraries',exact:true});
- const savedLink=list.getByRole('link',{name:new RegExp(saved.name)});
+ const savedLink=list.getByRole('link',{name:saved.destination+' · '+saved.days.length+' days · '+saved.name,exact:true});
  await savedLink.waitFor();
  assert.equal(await savedLink.getAttribute('href'),'/trip/pip/'+encodeURIComponent(saved.id));
  await page.reload();

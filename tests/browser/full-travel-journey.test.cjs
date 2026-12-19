@@ -24,12 +24,14 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await create.getByLabel('Destination',{exact:true}).fill('Tokyo');
  await create.getByLabel('Start date',{exact:true}).fill('2027-04-12');
  await create.getByLabel('Days',{exact:true}).fill('1');
+ if(!await create.getByLabel('Departure city',{exact:true}).inputValue())await create.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await create.getByRole('button',{name:'Review trip',exact:true}).click();
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await page.waitForURL('**/trip/pip/*');
  const tripUrl=page.url();
  await page.getByRole('heading',{name:'Day 1 · 2027-04-12',exact:true}).waitFor();
  await page.getByRole('button',{name:'Weather for this day',exact:true}).waitFor();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await page.getByRole('link',{name:'Explore Tokyo',exact:true}).click();
  await page.getByRole('button',{name:'Explore Tokyo Pocket Garden',exact:true}).click();
  await page.getByRole('dialog',{name:'Tokyo Pocket Garden',exact:true}).getByRole('button',{name:'Add Tokyo Pocket Garden to a trip',exact:true}).click();
@@ -40,17 +42,21 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await page.getByRole('button',{name:/^Show on map: /}).waitFor();
 
  const lifecycle=page.getByRole('region',{name:'Trip status',exact:true});
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  await lifecycle.getByRole('button',{name:'Start trip',exact:true}).click();
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Plan',exact:true}).click();
  await page.getByText('Where did you go today?',{exact:true}).click();
  await page.getByRole('checkbox',{name:'Tokyo Pocket Garden',exact:true}).check();
  await page.getByRole('button',{name:'Mark day reviewed',exact:true}).click();
 
- await page.getByText('Plan settings',{exact:true}).click();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
  const budgets=page.getByRole('region',{name:'Trip budgets',exact:true});
  await budgets.getByLabel('Planned budget (JPY)',{exact:true}).fill('5000');
  await budgets.getByRole('button',{name:'Save planned budget',exact:true}).click();
  await budgets.getByText('Budget saved: JPY 5,000.',{exact:true}).waitFor();
+ const ledgerNav=page.getByRole('navigation',{name:'Daily Spending views'});
+ await ledgerNav.getByRole('link',{name:'Record Spending'}).click();
  const log=page.getByRole('form',{name:'Log an expense',exact:true});
  await log.getByLabel('Expense currency',{exact:true}).selectOption('JPY');
  await log.getByLabel('Expense itinerary',{exact:true}).selectOption({label:'Tokyo adventure · Tokyo, Japan'});
@@ -58,10 +64,12 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await log.getByLabel('Expense type',{exact:true}).selectOption('Park admission');
  await log.getByLabel('Expense amount',{exact:true}).fill('150');
  await log.getByRole('button',{name:'Add expense',exact:true}).click();
+ await ledgerNav.getByRole('link',{name:'Trip Budgets'}).click();
  await budgets.getByText(/Remaining against linked spending/).waitFor();
  await budgets.getByRole('link',{name:'Open plan',exact:true}).click();
  await page.waitForURL(tripUrl);
 
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  await lifecycle.getByRole('button',{name:'End trip',exact:true}).click();
  await lifecycle.getByRole('button',{name:'Finish & archive',exact:true}).click();
  const report=page.getByRole('region',{name:'Trip summary',exact:true});

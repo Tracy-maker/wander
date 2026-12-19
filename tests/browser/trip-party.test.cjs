@@ -26,6 +26,7 @@ for(const width of [390,1280]){
    await travelers.selectOption('3');
    await form.getByRole('combobox',{name:'Budget choice'}).selectOption('amount');
    await form.getByLabel('Planned group amount').fill('1000');
+   if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
    await form.getByRole('button',{name:'Review trip'}).click();
    const review=page.getByRole('region',{name:'Review your trip'});
    await review.getByText('3 travelers',{exact:true}).waitFor();
@@ -35,7 +36,7 @@ for(const width of [390,1280]){
    await page.waitForURL(url=>url.pathname.startsWith('/trip/pip/')&&!url.pathname.endsWith('old-trip'));
    await page.getByText(/Dalian, China · 3 travelers/).waitFor();
    const groupURL=page.url();
-   await page.getByText('Plan settings',{exact:true}).click();
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
    await page.getByRole('combobox',{name:'Travelers',exact:true}).selectOption('4');
    await page.getByText(/Dalian, China · 4 travelers/).waitFor();
    await page.getByRole('link',{name:'View trip budget',exact:true}).click();
@@ -43,11 +44,11 @@ for(const width of [390,1280]){
    const rows=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
    assert.equal(rows[0].budget,1000);assert.equal(rows[0].travelerCount,4);assert.deepEqual(rows[1],legacy);assert.deepEqual(rows[2],large);
    await page.goto(base+'/trip/pip/old-trip');
-   await page.getByText('Plan settings',{exact:true}).click();
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
    assert.equal(await page.getByRole('combobox',{name:'Travelers',exact:true}).inputValue(),'1');
    await page.goto(base+'/trip/pip/large-group');
    await page.getByText(/Rome.* · 30 travelers/).waitFor();
-   await page.getByText('Plan settings',{exact:true}).click();
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
    const saved=page.getByRole('combobox',{name:'Travelers',exact:true});
    assert.equal(await saved.inputValue(),'30');
    assert.equal(await saved.locator('option[value="30"]').evaluate(option=>option.disabled),true);
@@ -75,7 +76,8 @@ test('Pip guided review offers optional group size without introducing a new ste
   await page.goto(base+'/trip');
   await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).tap();
   const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
-  await pip.getByRole('button',{name:'Skip departure'}).tap();
+  await pip.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+  await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByRole('combobox',{name:'Destination'}).fill('Tokyo');
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByLabel('Start date',{exact:true}).fill('2027-05-29');

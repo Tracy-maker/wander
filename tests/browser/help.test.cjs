@@ -70,7 +70,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await page.getByRole('heading',{name:'Find places near you',exact:true}).waitFor();
   const topics=page.getByRole('navigation',{name:'Guide topics'});
   assert.equal(await topics.getByRole('button',{name:'Agenda',exact:true}).count(),0);
-  await journey.getByText(/restaurants|places to eat and stay/).waitFor();
+  await page.locator('#guide-panel').getByText(/Use Stays for accommodation/).waitFor();
   assert.equal(await journey.getByRole('link',{name:'Open Explore',exact:true}).getAttribute('href'),'/attractions');
   assert.equal(await topics.getByRole('button',{name:'Food',exact:true}).count(),0);
   await journey.getByRole('button',{name:'Next stop'}).click();
@@ -87,7 +87,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await stops.getByRole('button',{name:'My Trip',exact:true}).click();
   await journey.getByRole('heading',{name:'Plan in My Trip',exact:true}).waitFor();
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
-  assert.deepEqual(await topics.getByRole('button').allTextContents(),['Explore','Agenda','Weather','World clock','Currency','My Trip','Pip']);
+  assert.deepEqual(await topics.getByRole('button').allTextContents(),['Explore','Agenda','Weather','World clock','Currency','My Trip','What If','Pip']);
   await topics.getByRole('button',{name:'Pip',exact:true}).click();
   await page.getByRole('link',{name:'See a sample plan',exact:true}).click();
   await page.getByText(/Sample data only/).waitFor();
@@ -135,9 +135,9 @@ test('My Trip keeps saved places, budget and Pip without the intro panel',async(
   await page.goto(base+'/trip');
   assert.equal(await page.getByRole('region',{name:'Plan your way'}).count(),0);
   const sections=page.getByRole('navigation',{name:'My Trip sections'});
-  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Favorites',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'My Favorites',exact:true}).click();
   await page.getByRole('region',{name:'Saved places'}).waitFor();
-  await sections.getByRole('link',{name:'Spending',exact:true}).click();
+  await sections.getByRole('link',{name:'Daily Spending',exact:true}).click();
   await page.getByRole('region',{name:'Daily log'}).waitFor();
   await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
   await page.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
@@ -203,6 +203,7 @@ test('My Trip recovers valid records and reflects an explicitly saved Pip draft 
   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[2].id,itineraryKey),'existing','draft is not saved without confirmation');
   await page.getByRole('link',{name:'Back to My Trip',exact:true}).click();
   await page.getByRole('link',{name:/Continue .* draft/}).click();
+ await page.getByRole('region',{name:'Trip draft',exact:true}).getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
   await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
   await page.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
   await page.getByRole('link',{name:'Go to My Trip',exact:true}).click();
@@ -255,11 +256,12 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
   await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
   await form.getByLabel('Start date',{exact:true}).fill('2027-04-10');
   await form.getByLabel('Days',{exact:true}).fill('11');
+  if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
   await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
   await page.waitForURL('**/trip/pip/*');
   await page.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
-  await page.getByText('Plan settings',{exact:true}).click();
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  assert.equal(await page.getByLabel('Planned budget (JPY)',{exact:true}).count(),0);
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
  await page.getByLabel('Planned budget (JPY)',{exact:true}).fill('25000');
@@ -366,7 +368,7 @@ test('Quick Start offers a direct tool guide without starting the trail',async()
   await page.goto(base+'/help');
   await page.getByRole('button',{name:'Skip to the tool guide'}).click();
   await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Explore',exact:true}).click();
-  await page.getByText(/Choose Sightseeing, Travel essentials, Transport or Food/).waitFor();
+  await page.getByText(/Choose Sightseeing, Food & Drink, Stays, Transport or Travel Essentials/).waitFor();
   assert.equal(await page.getByRole('link',{name:'Open Explore',exact:true}).getAttribute('href'),'/attractions');
   assert.equal(await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Food',exact:true}).count(),0);
   assert.equal(await page.locator('.ww-scene-field').count(),0);
@@ -399,7 +401,7 @@ test('My Trip opens Pip directly into planning without an extra send',async()=>{
   assert.ok(request.postDataJSON().history.some(turn=>turn.content==='Plan a trip'));
   await pip.getByText('I can help with that Brisbane trip plan.').waitFor();
   await pip.getByRole('button',{name:'Minimise Pip'}).click();
-  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Daily Spending',exact:true}).click();
   const log=page.getByRole('region',{name:'Daily log'});
   await log.getByRole('form',{name:'Log an expense',exact:true}).getByLabel('Expense currency',{exact:true}).waitFor();
   await log.getByText('Recorded as everyday spending.',{exact:true}).waitFor();
@@ -415,6 +417,7 @@ test('Currency is the optional fifth stop with its own scene and tool link',asyn
   const trail=page.getByRole('region',{name:'The island trail'});
   const cove=trail.getByRole('button',{name:'Open the Currency stop'});
   const stops=trail.getByRole('navigation',{name:'Journey stops'}).getByRole('button');
+  await cove.waitFor(); // The guide loads after the page shell.
   assert.deepEqual(await stops.locator('.ww-stop-name').allTextContents(),['Weather','Explore','Agenda','My Trip','Currency']);
   await page.waitForFunction(()=>document.querySelector('.ww-coin-island-paint')?.naturalWidth>0);
   for(const width of [1120,390,320]){
@@ -442,6 +445,7 @@ test('Quick Start explains the current trip workflow and local data without prom
  const page=await browser.newPage({viewport:{width:320,height:850},reducedMotion:'reduce'});
  await page.goto(base+'/help');
  const trail=page.getByRole('region',{name:'The island trail'});
+ await trail.getByRole('button',{name:'Skip to the tool guide',exact:true}).waitFor();
  assert.deepEqual(await trail.locator('.ww-journey-stops .ww-stop-name').allTextContents(),['Weather','Explore','Agenda','My Trip','Currency']);
  await trail.getByRole('button',{name:'Skip to the tool guide',exact:true}).click();
  const nav=page.getByRole('navigation',{name:'Guide topics'});
@@ -458,4 +462,111 @@ test('Quick Start explains the current trip workflow and local data without prom
   await page.setViewportSize({width,height:850});
   assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
  }
+});
+
+test('Pip quota pause explains the wait without retrying or losing manual planning',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:840}});
+  let requests=0;
+  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+  await page.route('**/api/travel-agent',route=>{
+   requests++;
+   return route.fulfill({status:429,headers:{'Retry-After':'120'},json:{code:'free_quota_paused'}});
+  });
+  await page.goto(base+'/trip');
+  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
+  const panel=page.getByRole('complementary',{name:'Pip travel assistant'});
+  const input=panel.getByRole('textbox',{name:'Ask Pip'});
+  const question='Plan a trip to Tokyo for 2 days with a JPY 8000 budget and museums.';
+  await input.fill(question);await panel.getByRole('button',{name:'Send',exact:true}).click();
+  await panel.getByRole('alert').filter({hasText:'Pip has reached its free limit'}).waitFor();
+  assert.equal(await input.inputValue(),question);
+  assert.equal(requests,1);
+  await panel.getByRole('button',{name:'Send',exact:true}).click();
+  await panel.getByRole('alert').filter({hasText:'Pip has reached its free limit'}).nth(1).waitFor();
+  assert.equal(requests,1,'the confirmed cooldown suppresses another model request');
+  await panel.getByRole('link',{name:/Make a plan without Pip/}).last().click();
+  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
+  assert.equal(requests,1);
+ }finally{await browser.close();}
+});
+
+test('the My Trip painting opens all six What If scenes in place and restores focus on return',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  for(const width of [320,390,1120]){
+   const page=await browser.newPage({viewport:{width,height:820},reducedMotion:width===1120?'no-preference':'reduce'});
+   await page.goto(base+'/help');
+   const guide=page.getByRole('region',{name:'How it works'});
+   assert.equal(await guide.getByRole('heading',{name:'Try What If',exact:true}).count(),0);
+   const journey=page.getByRole('region',{name:'The island trail'});
+   const stops=journey.getByRole('navigation',{name:'Journey stops'});
+   await stops.getByRole('button',{name:'My Trip',exact:true}).click();
+   assert.equal(await stops.getByRole('button').count(),5);
+   const stage=journey.locator('.ww-trail-stage');
+   const dialogue=stage.getByRole('button',{name:/Rain again. Leave later/});
+   const back=stage.getByRole('button',{name:'Back to My Trip illustration'});
+   const card=journey.locator('.ww-journey-story');
+   const tryWhatIf=card.getByRole('link',{name:'Try What If',exact:true});
+   await dialogue.waitFor();
+   assert.equal(await dialogue.count(),1);
+   assert.deepEqual(await dialogue.evaluate(el=>{const css=getComputedStyle(el);return [css.backgroundColor,css.color];}),['rgba(15, 35, 30, 0.2)','rgb(255, 255, 255)']);
+   assert.equal(await tryWhatIf.isVisible(),false);
+   const [original,chip,frame]=await Promise.all([dialogue.boundingBox(),stage.locator('.ww-scene-caption').boundingBox(),stage.boundingBox()]);
+   assert.ok(original.x>=chip.x+chip.width+4&&original.x+original.width<=frame.x+frame.width&&original.y>=frame.y);
+   assert.ok(original.width<=155&&original.height<=38,'speech is compact without a large button frame');
+   if(width===390){
+    fs.mkdirSync('test-reports/screenshots',{recursive:true});
+    await stage.screenshot({path:'test-reports/screenshots/quick-start-my-trip-painting-mobile.png'});
+   }
+   if(width===1120){
+    const animation=dialogue.evaluate(el=>new Promise(resolve=>el.addEventListener('animationstart',e=>resolve(e.animationName),{once:true})));
+    await dialogue.click();
+    assert.equal(await animation,'ww-speech-nudge');
+   }else await dialogue.click();
+   await back.waitFor();
+   await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Back to My Trip illustration');
+   const selectors=stage.getByRole('group',{name:'What If scenes'});
+   const sceneButtons=selectors.getByRole('button');
+   assert.equal(await selectors.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(15, 35, 30, 0.2)');
+   assert.equal(await sceneButtons.first().evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
+   assert.equal(await stage.getByRole('link',{name:'Try What If'}).count(),0);
+   assert.equal(await stage.locator('.ww-whatif-example').count(),0);
+   assert.ok(await tryWhatIf.isVisible());
+   assert.deepEqual(await sceneButtons.allTextContents(),['It rains','Sleep more','Walk less','Spend less','Less time','Skip a stop']);
+   const paths=new Set();
+   for(const label of await sceneButtons.allTextContents()){
+    const button=selectors.getByRole('button',{name:label,exact:true});
+    await button.click();
+    assert.equal(await button.getAttribute('aria-pressed'),'true');
+    assert.equal(await card.getByRole('heading',{name:label,exact:true}).count(),1);
+    assert.ok(await card.locator('.ww-whatif-example-line').isVisible());
+    paths.add(await stage.locator('.ww-whatif-scene img').evaluate(async img=>{await img.decode();return img.getAttribute('src');}));
+   }
+   assert.equal(paths.size,6,'six separate full-scene illustrations');
+   await selectors.getByRole('button',{name:'It rains',exact:true}).click();
+   assert.equal(await card.getByRole('link',{name:'Check the weather',exact:true}).getAttribute('href'),'/weather');
+   assert.equal(await stage.locator('.ww-scene-traveler').count(),1);
+   const after=await stage.boundingBox();
+   assert.equal(after.height,frame.height);
+   assert.equal(after.width,frame.width);
+   assert.equal(await journey.getByRole('button',{name:'Go to Currency',exact:true}).isEnabled(),true);
+   if(width===390){
+    await stage.screenshot({path:'test-reports/screenshots/quick-start-six-scenes-mobile.png'});
+    await selectors.getByRole('button',{name:'Spend less',exact:true}).click();
+    await stage.locator('.ww-whatif-scene img').evaluate(img=>img.decode());
+    await journey.screenshot({path:'test-reports/screenshots/quick-start-picnic-mobile.png'});
+   }
+   await back.press('Enter');
+   await dialogue.waitFor();
+   assert.equal(await journey.getByRole('link',{name:'Open My Trip',exact:true}).getAttribute('href'),'/trip');
+   assert.equal(await dialogue.evaluate(el=>el===document.activeElement),true);
+   await dialogue.press('Enter');
+   await tryWhatIf.click();
+   await page.waitForURL('**/trip#trip-plans');
+   await page.getByRole('region',{name:'Plan your first trip',exact:true}).waitFor();
+   await page.close();
+  }
+ }finally{await browser.close();}
 });

@@ -1,3 +1,5 @@
+import type {MappedRainVisit} from './osmRainVisit.ts';
+import type {AccommodationFacilityEvidence} from './accommodationFacilities';
 import {coordinate,normalizePlaces,filterPlaces,safeLink} from './mapData.mjs';
 export type MapPoint = {lat: number; lng: number};
 export type PlacePhotoCredit = {url?: string; source?: string; author?: string; license?: string; licenseUrl?: string};
@@ -9,6 +11,7 @@ export interface MappedPlace {
   rating: number | null;
   address?: string;
   kind?: string;
+  accommodationFacilities?: AccommodationFacilityEvidence;
   summary?: string;
   description?: string;
   hours?: string;
@@ -19,6 +22,7 @@ export interface MappedPlace {
   guideUrl?: string;
   admission?: string;
   feeChecked?: string | null;
+  rainVisit?: MappedRainVisit;
   num_reviews?: string | number;
   cuisine?: (string | {name: string})[] | string;
   historical?: boolean;
@@ -47,7 +51,31 @@ export function rankPlaces(places: unknown,center: MapPoint,{cuisine='',rating='
   return a.distance-b.distance||a.name.localeCompare(b.name);
  });
 }
-export async function fetchGlobalPlaceFeed(type: string,center: MapPoint,cuisine: string,signal: AbortSignal,radius=10,city='',category=''){const params=new URLSearchParams({type,lat:String(center.lat),lng:String(center.lng),cuisine:cuisine||''});if(type==='attractions'){params.set('radius',String(radius));if(category)params.set('category',category);if(city&&city!=='Current location')params.set('city',city.split(',')[0]);}const res=await fetch('/api/discover?'+params,{signal});if(!res.ok)throw Error('Global discovery service unavailable.');const data=await res.json();if(!Array.isArray(data.places))throw Error('Invalid global discovery response.');return {places:normalizePlaces(data.places),stale:data.stale===true};}
+// Reuse a recently opened Explore/Attractions result before asking the
+// discovery provider again. Never carry degraded results into a rain plan.
+const recentAttractions=new Map<string,{keys:MapPoint;city:string;expires:number;places:MappedPlace[]}>();
+const cityPart=(value:string)=>value.split(',')[0].normalize('NFKC').trim().toLowerCase();
+export function recentAttractionPlaces(center:MapPoint,city:string){
+ const now=Date.now();
+ return [...recentAttractions.values()].filter(row=>now<row.expires&&row.city===cityPart(city)&&distanceKm(center,row.keys)<=2)
+  .flatMap(row=>row.places);
+}
+export async function fetchGlobalPlaceFeed(type: string,center: MapPoint,cuisine: string,signal: AbortSignal,radius=10,city='',category=''){
+ const params=new URLSearchParams({type,lat:String(center.lat),lng:String(center.lng),cuisine:cuisine||''});
+ if(type==='attractions'){params.set('radius',String(radius));if(category)params.set('category',category);if(city&&city!=='Current location')params.set('city',city.split(',')[0]);}
+ const res=await fetch('/api/discover?'+params,{signal});
+ if(!res.ok)throw Error('Global discovery service unavailable.');
+ const data=await res.json();
+ if(!Array.isArray(data.places))throw Error('Invalid global discovery response.');
+ const result={places:normalizePlaces(data.places),stale:data.stale===true};
+ if(type==='attractions'&&cityPart(city)&&!result.stale&&!signal.aborted&&result.places.length){
+  const key=String(params);
+  recentAttractions.delete(key);
+  if(recentAttractions.size>=12)recentAttractions.delete(recentAttractions.keys().next().value!);
+  recentAttractions.set(key,{keys:{...center},city:cityPart(city),expires:Date.now()+300_000,places:result.places.slice(0,60)});
+ }
+ return result;
+}
 export async function fetchGlobalPlaces(...args:Parameters<typeof fetchGlobalPlaceFeed>){
  const result=await fetchGlobalPlaceFeed(...args);
  if(result.stale)throw Error('Fresh discovery results unavailable.');
@@ -55,13 +83,22 @@ export async function fetchGlobalPlaces(...args:Parameters<typeof fetchGlobalPla
 }
 export const mapsSearchLink=(center: MapPoint,category: string,cuisine='')=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((cuisine?cuisine+' restaurants':category==='attractions'?'tourist attractions':'restaurants')+' near '+center.lat+','+center.lng);
 
+// A credit line alone does not grant permission. Use explicit, supported reuse metadata.
+const reusableGuideLicense=/^(?:CC BY(?:-SA)?(?:\s+\d+\.\d+)?(?:\s+(?:International|Unported))?|CC0(?:\s+1\.0)?|Public domain)$/i;
+export function reusableGuidePhoto(photo: Pick<PlacePhotoCredit,'url'|'source'|'author'|'license'> | undefined): boolean {
+ return Boolean(safeLink(photo?.url)?.startsWith('https://')&&safeLink(photo?.source)?.startsWith('https://')&&
+  typeof photo?.author==='string'&&photo.author.trim()&&typeof photo.license==='string'&&reusableGuideLicense.test(photo.license.trim()));
+}
+
 export function placePhotoCandidates(place: MappedPlace){
  const images=(place.photo as {images?: Record<string,PhotoValue>} | undefined)?.images||{},seen=new Set();
  const photoUrl=(p: PhotoValue | undefined)=>typeof p==='string'?p:p?.url;
  const nested=['large','original','medium','small','thumbnail'].map(size=>({url:photoUrl(images[size]),credit:null}));
  const direct=[place.photo,place.image,place.image_url,place.photo_url,place.imageUrl,place.photoUrl].map(p=>({url:photoUrl(p),credit:null}));
  const gallery=Array.isArray(place.photos)?place.photos.flatMap(p=>[...['large','original','medium','small','thumbnail'].map(size=>({url:photoUrl((p as {images?: Record<string,PhotoValue>} | undefined)?.images?.[size]),credit:null})),{url:photoUrl((p as {images?: Record<string,PhotoValue>} | undefined)),credit:null}]):[];
- return [...nested,...direct,...gallery,{url:place.guidePhoto?.url,credit:place.guidePhoto}].flatMap(candidate=>{const url=safeLink(candidate.url);if(!url||!url.startsWith('https://')||seen.has(url))return [];seen.add(url);return [{url,credit:candidate.credit}];});
+ const guide={url:place.guidePhoto?.url,credit:place.guidePhoto};
+ const provider=[...nested,...direct,...gallery];
+ return (reusableGuidePhoto(place.guidePhoto)?[guide,...provider]:provider).flatMap(candidate=>{const url=safeLink(candidate.url);if(!url||!url.startsWith('https://')||seen.has(url))return [];seen.add(url);return [{url,credit:candidate.credit}];});
 }
 // Only prioritize photos within the recommended list; explicit rating/distance and admission ordering stay intact.
 export function prioritizePlacePhotos<T extends MappedPlace>(rows: T[],{sort='recommended',failed={}}: {sort?: string; failed?: FailedPhotos}={}){

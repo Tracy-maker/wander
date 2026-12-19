@@ -47,7 +47,7 @@ test('BR-01 guest home, navigation and public travel pages',async()=>withPage(as
 test('BR-02 granted location, places search, map markers and unavailable ratings',async()=>withPage(async page=>{await page.goto(base+'/maps');await page.getByText(/Location found/).waitFor();await page.getByRole('heading',{name:'QA Cafe',exact:true}).waitFor();assert.ok(await page.locator('.leaflet-overlay-pane path').count()>=2);await capture(page,'03-explore-fixture');await page.getByRole('button',{name:'Explore QA Cafe',exact:true}).click();await page.getByRole('dialog',{name:'QA Cafe'}).waitFor();await page.getByRole('button',{name:'Close place details'}).click();assert.equal(await page.getByLabel('Rating',{exact:true}).count(),0);assert.equal(await page.getByLabel('Sort by').locator('option[value=rating]').count(),0);assert.equal(await page.getByRole('heading',{name:'QA Cafe',exact:true}).count(),1);},{globalPlaces:true,unratedPlaces:true}));
 test('BR-03 denied location still supports manual city search',async()=>withPage(async page=>{await page.goto(base+'/maps');await page.getByText(/Location permission denied/).waitFor();await page.getByLabel('City or coordinates').fill('Rome');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByText(/Map area: Rome, Italy/).waitFor();await page.getByRole('heading',{name:'QA Cafe',exact:true}).waitFor();},{denied:true,globalPlaces:true,unratedPlaces:true}));
 test('BR-04 weather forecast and AI conversation render with mocked providers',async()=>withPage(async page=>{await page.goto(base+'/weather');await page.getByText('Rain or showers',{exact:true}).first().waitFor();await page.getByRole('heading',{name:'Your next 7 days'}).waitFor();await page.getByRole('button',{name:'What should I pack?',exact:true}).click();await page.getByText('Pack a rain jacket for the test forecast.').waitFor();assert.equal(await page.getByText(/Tools used:/).count(),0);await capture(page,'02-weather-ai-fixture');}));
-test('BR-05 world clock updates every second and responds to selection',async()=>withPage(async page=>{await page.clock.install({time:new Date('2026-12-06T00:00:00Z')});await page.goto(base+'/time');await page.getByRole('heading',{name:/Good morning, traveler!|Happy lunchtime, traveler!|Good afternoon, traveler!|Good evening, traveler!|Hello, night owl!/}).waitFor();const local=page.locator('.ww-local strong');const initial=await local.textContent();await page.clock.runFor(1250);await page.waitForFunction(previous=>document.querySelector('.ww-local strong')?.textContent!==previous,initial);await page.getByRole('region',{name:'My city clocks'}).getByRole('button',{name:'Tokyo',exact:true}).click();await page.locator('.ww-city-spotlight').getByRole('heading',{name:'Tokyo'}).waitFor();assert.equal(await page.locator('.ww-city-grid').count(),0);assert.ok(await page.locator('.ww-saved-city').count()<=7);await capture(page,'04-world-clock');}));
+test('BR-05 world clock updates every second and responds to selection',async()=>withPage(async page=>{await page.clock.install({time:new Date('2026-12-06T00:00:00Z')});await page.goto(base+'/time');await page.getByRole('heading',{name:/Good morning, traveler!|Happy lunchtime, traveler!|Good afternoon, traveler!|Good evening, traveler!|Hello, night owl!/}).waitFor();const local=page.getByRole('article',{name:'Device local time'}).locator('strong');const initial=await local.textContent();await page.clock.runFor(1250);await page.waitForFunction(previous=>document.querySelector('.ww-device-clock strong')?.textContent!==previous,initial);await page.getByRole('region',{name:'My city clocks'}).getByRole('button',{name:'Tokyo',exact:true}).click();await page.locator('.ww-city-spotlight').getByRole('heading',{name:'Tokyo'}).waitFor();assert.equal(await page.locator('.ww-city-grid').count(),0);assert.ok(await page.locator('.ww-saved-city').count()<=7);await capture(page,'04-world-clock');}));
 test('BR-06 legacy login and account routes redirect to the guest events page',async()=>withPage(async page=>{await page.goto(base+'/profile');await page.waitForURL('**/events');await page.getByRole('heading',{name:'Make a day of it.'}).waitFor();assert.equal(await page.getByRole('navigation',{name:'Main navigation'}).getByText('Sign in',{exact:true}).count(),0);await page.goto(base+'/Login');await page.waitForURL('**/events');}));
 test('BR-07 mobile home, clock, weather and map stay within viewport',async()=>withPage(async page=>{for(const path of ['/','/time','/weather','/maps','/attractions','/events','/trip','/help','/trip/pip/preview']){await page.goto(base+path);await page.locator('main').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true,path);}}, {mobile:true}));
 
@@ -64,11 +64,11 @@ test('BR-10 Travel City events remain unchanged and nearby cities display attrac
  await primary.getByRole('heading',{name:/^Tokyo, Japan ·/}).waitFor();
  const nearby=primary.getByRole('complementary',{name:'NEARBY CITY attractions'});
  await nearby.getByRole('heading',{name:'Nearby City',exact:true}).waitFor();
- const city=nearby.getByRole('combobox',{name:'Nearby city'});
- assert.match(await city.locator('option:checked').textContent(),/^Yokohama ·/);
+ const cityFilter=nearby.getByRole('combobox',{name:'Nearby city',exact:true});
+ assert.match(await cityFilter.inputValue(),/:Yokohama:/);
  await nearby.getByRole('heading',{name:/^QA Attraction 35\.4437$/}).waitFor();
- await city.selectOption({label:await city.getByRole('option',{name:/^Kamakura ·/}).textContent()});
- assert.match(await city.locator('option:checked').textContent(),/^Kamakura ·/);
+ await cityFilter.selectOption(await cityFilter.getByRole('option',{name:/^Kamakura/}).getAttribute('value'));
+ assert.equal(await nearby.getByRole('region',{name:'Sightseeing in Yokohama',exact:true}).count(),0);
  await nearby.getByRole('heading',{name:/^QA Attraction 35\.3192$/}).waitFor();
  await primary.getByText('Tokyo Paid Exhibition').waitFor();
  assert.equal(await primary.locator('.ww-paid').count(),1);
@@ -88,11 +88,11 @@ test('BR-13 saved favorites and multi-currency expenses persist after simplifyin
  await page.goto(base+'/maps');await page.getByRole('button',{name:'Save QA Korean 1',exact:true}).click();await page.goto(base+'/events');const event=page.getByRole('region',{name:'Travel city monthly events calendar'});await event.getByRole('button',{name:/^Save .* Free Festival$/}).click();
  await page.goto(base+'/trip#trip-favorites');const favorites=page.getByRole('region',{name:'Saved places'}),budget=page.getByRole('region',{name:'Daily log'}),calendar=page.getByRole('region',{name:'Monthly spending calendar'});
  await favorites.getByRole('heading',{name:'QA Free Park'}).waitFor();await favorites.getByRole('heading',{name:/Free Festival/}).waitFor();assert.equal(await page.getByRole('region',{name:'Daily itinerary'}).count(),0);
- await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Spending',exact:true}).click();
+ await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Daily Spending',exact:true}).click();
  assert.equal(await favorites.count(),0);
- await budget.getByRole('button',{name:/Use local currency/}).click();await budget.getByText(/Local currency: AUD/).waitFor();await budget.getByRole('button',{name:'Set spending limit',exact:true}).click();await budget.getByRole('textbox',{name:'Spending limit',exact:true}).fill('100');await budget.getByRole('button',{name:'Save spending limit'}).click();await budget.getByLabel('Expense type').selectOption('Lunch');await budget.getByLabel('Expense amount').fill('abc');await budget.getByRole('alert').filter({hasText:'Enter a valid number'}).waitFor();assert.equal(await budget.getByLabel('Expense amount').inputValue(),'');await budget.getByRole('button',{name:'Add expense'}).click();assert.equal(await calendar.locator('button[aria-expanded]').filter({hasText:'Lunch'}).count(),0);await budget.getByLabel('Expense amount').fill('12.50');await budget.getByRole('button',{name:'Add expense'}).click();await calendar.locator('button[aria-expanded]').filter({hasText:'Lunch'}).waitFor();assert.match(await budget.locator('.ww-budget-total').textContent(),/87\.50/);const today=await budget.getByLabel('Log date').inputValue();await calendar.locator('.ww-calendar-detail .ww-calendar-amount').filter({hasText:/12\.50/}).waitFor();assert.doesNotMatch(await calendar.getByRole('button',{name:'Spending on '+today}).innerText(),/12\.50/);assert.equal(await calendar.getByRole('button',{name:'Spending on '+today}).locator('[aria-label=Food]').count(),1);const b=await calendar.boundingBox(),c=await budget.boundingBox();assert.ok(c.x<b.x,'desktop spending order: daily log, calendar');await calendar.getByRole('button',{name:'Previous month'}).click();await calendar.getByRole('button',{name:'Today',exact:true}).click();assert.equal(await budget.getByLabel('Log date').inputValue(),today);
+ await budget.getByRole('button',{name:/Use local currency/}).click();await budget.getByText(/Local currency: AUD/).waitFor();await budget.getByRole('button',{name:'Set limit',exact:true}).click();await budget.getByRole('textbox',{name:'Spending limit',exact:true}).fill('100');await budget.getByRole('button',{name:'Save',exact:true}).click();await budget.getByLabel('Expense type').selectOption('Lunch');await budget.getByLabel('Expense amount').fill('abc');await budget.getByRole('alert').filter({hasText:'Enter a valid number'}).waitFor();assert.equal(await budget.getByLabel('Expense amount').inputValue(),'');await budget.getByRole('button',{name:'Add expense'}).click();assert.equal(await calendar.locator('button[aria-expanded]').filter({hasText:'Lunch'}).count(),0);await budget.getByLabel('Expense amount').fill('12.50');await budget.getByRole('button',{name:'Add expense'}).click();await calendar.locator('button[aria-expanded]').filter({hasText:'Lunch'}).waitFor();assert.match(await budget.locator('.ww-budget-total').textContent(),/87\.50/);const today=await budget.getByLabel('Log date').inputValue();await calendar.locator('.ww-calendar-detail .ww-calendar-amount').filter({hasText:/12\.50/}).waitFor();assert.doesNotMatch(await calendar.getByRole('button',{name:'Spending on '+today}).innerText(),/12\.50/);assert.equal(await calendar.getByRole('button',{name:'Spending on '+today}).locator('[aria-label=Food]').count(),1);const b=await calendar.boundingBox(),c=await budget.boundingBox();assert.ok(c.x<b.x,'desktop spending order: daily log, calendar');await calendar.getByRole('button',{name:'Previous month'}).click();await calendar.getByRole('button',{name:'Today',exact:true}).click();assert.equal(await budget.getByLabel('Log date').inputValue(),today);
  await page.context().setGeolocation({latitude:35.68,longitude:139.69});await budget.getByRole('button',{name:/Use local currency/}).click();await budget.getByText(/Local currency: JPY/).waitFor();assert.equal(await budget.getByLabel('Budget currency').inputValue(),'JPY');
- await budget.getByRole('button',{name:'Set spending limit',exact:true}).click();await budget.getByRole('textbox',{name:'Spending limit',exact:true}).fill('50000');await budget.getByRole('button',{name:'Save spending limit'}).click();await budget.getByLabel('Expense amount').fill('1500');await budget.getByRole('button',{name:'Add expense'}).click();await calendar.locator('button[aria-expanded]').filter({hasText:'Meal'}).waitFor();await budget.getByText('Expense added.',{exact:true}).waitFor();assert.match(await budget.locator('.ww-budget-total').textContent(),/48,500/);
+ await budget.getByRole('button',{name:'Set limit',exact:true}).click();await budget.getByRole('textbox',{name:'Spending limit',exact:true}).fill('50000');await budget.getByRole('button',{name:'Save',exact:true}).click();await budget.getByLabel('Expense amount').fill('1500');await budget.getByRole('button',{name:'Add expense'}).click();await calendar.locator('button[aria-expanded]').filter({hasText:'Meal'}).waitFor();await budget.getByText('Expense added.',{exact:true}).waitFor();assert.match(await budget.locator('.ww-budget-total').textContent(),/48,500/);
  await page.reload();await budget.getByLabel('Budget currency').waitFor();assert.equal(await budget.getByLabel('Budget currency').inputValue(),'JPY');await calendar.locator('button[aria-expanded]').filter({hasText:'Lunch'}).waitFor();await calendar.locator('button[aria-expanded]').filter({hasText:'Meal'}).waitFor();await budget.getByLabel('Budget currency').selectOption('AUD');assert.match(await budget.locator('.ww-budget-total').textContent(),/87\.50/);assert.equal(await budget.getByRole('heading',{name:'Expense history'}).count(),0);const lunch=calendar.locator('button[aria-expanded]').filter({hasText:'Lunch'});assert.equal(await lunch.getAttribute('aria-expanded'),'false');await calendar.getByRole('button',{name:'Edit expense Lunch'}).waitFor();await calendar.getByRole('button',{name:'Edit expense Lunch'}).click();const edit=calendar.getByRole('form',{name:'Edit expense'});await edit.getByLabel('Amount',{exact:true}).fill('abc');await edit.getByRole('button',{name:'Save changes'}).click();await edit.getByRole('alert').waitFor();await edit.getByLabel('Amount',{exact:true}).fill('20');await edit.getByRole('button',{name:'Save changes'}).click();assert.match(await budget.locator('.ww-budget-total').textContent(),/80\.00/);const prev=new Date(today+'T12:00:00Z');prev.setUTCDate(prev.getUTCDate()-1);const yesterday=prev.toISOString().slice(0,10);if(yesterday.slice(0,7)!==today.slice(0,7))await calendar.getByRole('button',{name:'Previous month'}).click();await calendar.getByRole('button',{name:'Spending on '+yesterday,exact:true}).click();assert.equal(await calendar.locator('button[aria-expanded]').filter({hasText:'Lunch'}).count(),0);await calendar.getByText('No expenses recorded.').waitFor();await calendar.getByRole('button',{name:'Today',exact:true}).click();await calendar.locator('button[aria-expanded]').filter({hasText:'Lunch'}).waitFor();await capture(page,'08-trip-planner');await lunch.click();page.once('dialog',dialog=>dialog.dismiss());await calendar.getByRole('button',{name:'Delete expense Lunch'}).click();assert.equal(await lunch.count(),1);page.once('dialog',dialog=>dialog.accept());await calendar.getByRole('button',{name:'Delete expense Lunch'}).click();assert.match(await budget.locator('.ww-budget-total').textContent(),/100\.00/);
  },{globalPlaces:true,freshLocation:true}));
 test('BR-14 Melbourne event empty state is friendly without a redundant calendar link',async()=>withPage(async page=>{await page.goto(base+'/events');const col=page.getByRole('region',{name:'Travel city monthly events calendar'});await col.getByText(/No verified listings for (?:today|this date)/).waitFor();assert.equal(await col.locator('.ww-month-guide').count(),0);assert.equal(await col.getByText(/connected sources/).count(),0);},{emptyEvents:true}));
@@ -101,8 +101,8 @@ test('BR-16 weather-aware attraction recommendations use real forecast state wit
 
 test('BR-17 only real photos render; missing or failed photos retain functional text cards',async()=>withPage(async page=>{await page.goto(base+'/maps');const list=page.getByRole('region',{name:'Nearby places'});await list.getByRole('img',{name:'QA Korean 1',exact:true}).waitFor();await list.getByRole('heading',{name:'QA No Photo',exact:true}).waitFor();const broken=list.locator('article').filter({has:page.getByRole('heading',{name:'QA Broken Photo',exact:true})});await broken.scrollIntoViewIfNeeded();await broken.getByRole('button',{name:'Explore QA Broken Photo',exact:true}).waitFor();await broken.locator('img').waitFor({state:'detached'});assert.equal(await broken.getByRole('heading',{name:'QA Broken Photo',exact:true}).count(),1);await broken.getByRole('button',{name:'Explore QA Broken Photo',exact:true}).click();await page.getByRole('dialog',{name:'QA Broken Photo'}).waitFor();await page.getByRole('button',{name:'Close place details'}).click();assert.equal(await list.locator('.ww-illustrated-photo,.ww-event-cartoon').count(),0);assert.equal(await list.getByRole('heading',{name:'QA Korean 1',exact:true}).count(),1);assert.equal(await list.getByRole('link',{name:'QA Korean 1',exact:true}).count(),0);await capture(page,'09-real-place-photos');},{globalPlaces:true}));
 
-test('BR-18 home has five tools in order on one row and navigates to a fresh page',async()=>withPage(async page=>{await page.goto(base);const tools=page.locator('.ww-feature-strip .ww-feature');assert.equal(await tools.count(),5);const rects=await tools.evaluateAll(nodes=>nodes.map(n=>({top:n.offsetTop,left:n.offsetLeft,text:n.querySelector('h3').textContent})));assert.deepEqual(rects.map(x=>x.text),['Weather','Explore','World clock','Agenda','Currency']);assert.ok(rects.every(r=>r.top===rects[0].top));assert.equal(await tools.nth(3).getAttribute('href'),'/events');await page.locator('.ww-feature-strip a[href="/attractions"]').click();await page.waitForURL('**/attractions');await page.getByRole('heading',{name:'Find a little wonder.'}).waitFor();assert.equal(await page.evaluate(()=>window.scrollY),0);await capture(page,'10-home-navigation');}));
-test('BR-19 mobile toolkit links fit and map pages allow normal vertical scrolling',async()=>withPage(async page=>{await page.goto(base);const strip=page.locator('.ww-feature-strip');assert.equal(await strip.getByRole('link').count(),5);assert.equal(await strip.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);await page.locator('.ww-feature-strip a[href="/currency"]').click();await page.waitForURL('**/currency');for(const p of ['/maps','/attractions']){await page.goto(base+p);await page.locator('.ww-place-list article').first().waitFor();const list=page.locator('.ww-place-list'),map=page.locator('.ww-map-canvas');assert.equal(await list.evaluate(el=>getComputedStyle(el).overflowY),'visible');assert.equal(await map.locator('.leaflet-container').evaluate(el=>getComputedStyle(el).touchAction),'pan-y');await map.scrollIntoViewIfNeeded();const before=await page.evaluate(()=>scrollY);await map.hover();await page.mouse.wheel(0,400);await page.waitForFunction(y=>scrollY>y,before);await page.getByRole('button',{name:'Move map',exact:true}).click();await page.locator('.ww-map-unlocked').waitFor();await page.getByRole('button',{name:'Done exploring',exact:true}).click();await page.locator('.ww-map-locked').waitFor();assert.equal(await map.locator('.leaflet-container').evaluate(el=>getComputedStyle(el).touchAction),'pan-y');}},{mobile:true,globalPlaces:true}));
+test('BR-18 home has six tools in order in two rows and navigates to a fresh page',async()=>withPage(async page=>{await page.goto(base);const tools=page.locator('.ww-feature-strip .ww-feature');assert.equal(await tools.count(),6);const rects=await tools.evaluateAll(nodes=>nodes.map(n=>({top:n.offsetTop,left:n.offsetLeft,text:n.querySelector('h3').textContent})));assert.deepEqual(rects.map(x=>x.text),['Weather','Explore','World clock','Agenda','Currency','My Trip']);assert.deepEqual(rects.map(r=>r.top),[rects[0].top,rects[0].top,rects[0].top,rects[3].top,rects[3].top,rects[3].top]);assert.ok(rects[3].top>rects[0].top);assert.equal(await tools.nth(3).getAttribute('href'),'/events');await page.locator('.ww-feature-strip a[href="/attractions"]').click();await page.waitForURL('**/attractions');await page.getByRole('heading',{name:'Find a little wonder.'}).waitFor();assert.equal(await page.evaluate(()=>window.scrollY),0);await capture(page,'10-home-navigation');}));
+test('BR-19 mobile toolkit links fit and map pages allow normal vertical scrolling',async()=>withPage(async page=>{await page.goto(base);const strip=page.locator('.ww-feature-strip');assert.equal(await strip.getByRole('link').count(),6);const ticks=await strip.getByRole('link').evaluateAll(els=>els.map(e=>e.offsetTop));assert.deepEqual([...new Set(ticks)].map(y=>ticks.filter(t=>t===y).length),[2,2,2]);assert.equal(await strip.locator('a[href="/trip"]').count(),1);assert.equal(await strip.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);await page.locator('.ww-feature-strip a[href="/currency"]').click();await page.waitForURL('**/currency');for(const p of ['/maps','/attractions']){await page.goto(base+p);await page.locator('.ww-place-list article').first().waitFor();const list=page.locator('.ww-place-list'),map=page.locator('.ww-map-canvas');assert.equal(await list.evaluate(el=>getComputedStyle(el).overflowY),'visible');assert.equal(await map.locator('.leaflet-container').evaluate(el=>getComputedStyle(el).touchAction),'pan-y');await map.scrollIntoViewIfNeeded();const before=await page.evaluate(()=>scrollY);await map.hover();await page.mouse.wheel(0,400);await page.waitForFunction(y=>scrollY>y,before);await page.getByRole('button',{name:'Move map',exact:true}).click();await page.locator('.ww-map-unlocked').waitFor();await page.getByRole('button',{name:'Done exploring',exact:true}).click();await page.locator('.ww-map-locked').waitFor();assert.equal(await map.locator('.leaflet-container').evaluate(el=>getComputedStyle(el).touchAction),'pan-y');}},{mobile:true,globalPlaces:true}));
 
 test('BR-20 place cards open details and allow saving without redundant map or route links',async()=>withPage(async page=>{for(const [path,name] of [['/maps','QA Pizza'],['/maps','QA Korean 1'],['/attractions','QA Free Park']]){await page.goto(base+path);await page.getByRole('button',{name:'Explore '+name,exact:true}).click();const detail=page.getByRole('dialog',{name});await detail.waitFor();await detail.getByRole('heading',{name,exact:true}).waitFor();assert.match(await detail.getByRole('link',{name:'Get directions to '+name}).getAttribute('href'),/google\.com\/maps\/dir\/\?api=1&destination=/);assert.equal(await detail.locator('a[href*="travelmode="]').count(),0);assert.equal(await page.locator('a[href*="travelmode="]').count(),0);assert.equal(await page.getByRole('link',{name:/^View (on )?map/}).count(),0);await detail.getByRole('button',{name:'Save '+name,exact:true}).click();await detail.getByRole('button',{name:'Unsave '+name,exact:true}).waitFor();await detail.getByRole('button',{name:'Close place details'}).click();await detail.waitFor({state:'hidden'});const card=page.locator('.ww-discovery-card').filter({has:page.getByRole('heading',{name,exact:true})});const positions=await card.locator('.ww-food-actions > *').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));assert.equal(positions.length,3);assert.ok(positions.every(y=>Math.abs(y-positions[0])<2));assert.match(await card.getByRole('link',{name:'Get directions to '+name}).getAttribute('href'),/destination=/);assert.ok(await page.locator('.ww-place-list').getByRole('button',{name:'Unsave '+name,exact:true}).count());}},{globalPlaces:true}));
 
@@ -167,15 +167,13 @@ test('QA city recommendations stay useful during a complete live API outage',asy
  await page.getByRole('button',{name:'Find city'}).click();
  await page.getByRole('button',{name:'Set travel city'}).click();
  const nearby=page.getByRole('complementary',{name:'NEARBY CITY attractions'});
- const city=nearby.getByRole('combobox',{name:'Nearby city'});
- assert.match(await city.locator('option:checked').textContent(),/^Geelong ·/);
+ const cityFilter=nearby.getByRole('combobox',{name:'Nearby city',exact:true});
+ assert.match(await cityFilter.inputValue(),/:Geelong:/);
  await nearby.getByRole('heading',{name:'Eastern Beach Reserve',exact:true}).waitFor();
- assert.equal(await nearby.getByRole('article').count(),3);
- await nearby.getByRole('button',{name:'Next nearby places'}).click();
- await nearby.getByRole('heading',{name:'Carousel Geelong',exact:true}).waitFor();
- await city.selectOption({label:await city.getByRole('option',{name:/^Ballarat ·/}).textContent()});
+ await nearby.getByRole('heading',{name:'Carousel Geelong',exact:true}).scrollIntoViewIfNeeded();
+ await cityFilter.selectOption(await cityFilter.getByRole('option',{name:/^Ballarat/}).getAttribute('value'));
  await nearby.getByRole('heading',{name:'Sovereign Hill',exact:true}).waitFor();
- assert.equal(await nearby.getByRole('article').count(),3);
+ assert.equal(await nearby.getByRole('region',{name:'Sightseeing in Geelong',exact:true}).count(),0);
  assert.ok(failed.some(([mode,lat])=>mode==='nearby'&&lat<0));
  assert.ok(failed.some(([mode,lat])=>mode==='attractions'&&lat===-38.1499));
  assert.equal(await page.getByText('Your favorite city',{exact:true}).count(),0);
@@ -238,8 +236,8 @@ test('event and city attraction action grids keep Save aligned and usable at eve
 
 test('compact discovery toolbar keeps search and filters usable on desktop and mobile',async()=>{for(const width of [390,1280])await withPage(async page=>{
  for(const [path,label,filter] of [['/maps','Food search and filters','Cuisine'],['/attractions','Explore search and filters','Distance radius']]){
- await page.goto(base+path);const toolbar=page.getByRole('region',{name:label});await toolbar.getByLabel('City or coordinates').waitFor();if(path==='/attractions'){const filters=toolbar.getByRole('button',{name:'Filters',exact:true});assert.equal(await toolbar.getByLabel('Distance radius').isVisible(),false);if(width===1280)assert.ok((await toolbar.boundingBox()).height<155);await filters.click();}await toolbar.getByLabel(filter,{exact:true}).waitFor();await toolbar.getByLabel('Sort by',{exact:true}).waitFor();await toolbar.getByRole('button',{name:'Use my location',exact:true}).waitFor();
- const result=await toolbar.evaluate(el=>{const r=el.getBoundingClientRect();return {height:r.height,width:r.width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth};});assert.ok(result.scrollWidth<=result.clientWidth+2,'Toolbar overflows '+path+' '+width);if(width===1280)assert.ok(result.height<240,'Desktop toolbar too tall '+path);
+ await page.goto(base+path);const toolbar=page.getByRole('region',{name:label});await toolbar.getByLabel('City or coordinates').waitFor();if(path==='/attractions'){const filters=toolbar.getByRole('button',{name:'Filters',exact:true});assert.equal(await toolbar.getByLabel('Distance radius').isVisible(),true);if(width===1280){const height=(await toolbar.boundingBox()).height;assert.ok(height<250,'Collapsed Explore toolbar exceeds 250px: '+height);};await filters.click();}await toolbar.getByLabel(filter,{exact:true}).waitFor();await toolbar.getByLabel('Sort by',{exact:true}).waitFor();await toolbar.getByRole('button',{name:'Use my location',exact:true}).waitFor();
+ const result=await toolbar.evaluate(el=>{const r=el.getBoundingClientRect();return {height:r.height,width:r.width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth};});assert.ok(result.scrollWidth<=result.clientWidth+2,'Toolbar overflows '+path+' '+width);if(width===1280)assert.ok(result.height<(path==='/attractions'?310:240),'Desktop toolbar too tall '+path+': '+result.height);
  if(path==='/attractions')assert.ok(await toolbar.getByLabel("Match today's weather").count());
  }
  },{width,denied:true,globalPlaces:true});});
@@ -258,8 +256,8 @@ test('the single calendar switches days and months without a second date picker'
  await region.getByLabel('Filter events').selectOption('free');
  await region.getByText('Showing 35 of 35 events',{exact:true}).waitFor();
  await region.getByLabel('Filter events').selectOption('all');
- await region.getByRole('button',{name:'Next daily events'}).click();
- await region.getByRole('heading',{name:'First day gig 3',exact:true}).waitFor();
+ await region.getByRole('heading',{name:'First day gig 34',exact:true}).scrollIntoViewIfNeeded();
+ assert.equal(await region.getByRole('button',{name:'Next daily events'}).count(),0);
  await region.getByRole('button',{name:/ · 1 listed events/}).click();
  await region.getByRole('heading',{name:'Later arts festival'}).waitFor();
  const heading=region.getByRole('heading',{name:/^Melbourne, Australia ·/});const original=await heading.textContent();
@@ -276,7 +274,7 @@ test('the single calendar switches days and months without a second date picker'
  assert.equal(await heading.textContent(),original);
 }));
 
-test('calendar keeps a busy day compact, paginates and resets on date change',async()=>{for(const width of [320,390,1024,1280])await withPage(async page=>{
+test('calendar keeps a busy day reachable without pagination and changes dates cleanly',async()=>{for(const width of [320,390,1024,1280])await withPage(async page=>{
  await page.route('**/api/events?*',route=>{const q=new URL(route.request().url()).searchParams,from=q.get('from'),to=q.get('to'),rows=Array.from({length:30},(_,i)=>({id:'day-'+i,title:'Daily gig '+i,start:from,end:from,category:'Live music',cost:i%2?'free':'paid',price:i%2?'':'AUD 10.95',venue:'Northcote Social Club',address:'301 High Street, Northcote VIC 3070, Melbourne, Australia',venueWebsite:'https://example.com/venue',caution:'Confirm the start time with the organiser.',url:'https://example.com/gig/'+i,source:'Fixture'}));rows.push({id:'last',title:'Last day festival',start:to,end:to,cost:'free',url:'https://example.com/festival',source:'Fixture'});return route.fulfill({json:{events:rows,sources:['Live Music Locator','Headliner'],partial:false}});});
  await page.goto(base+'/events');const cal=page.getByRole('region',{name:'Travel city monthly events calendar'});
  const pickerPanel=cal.locator('.ww-month-picker'),monthHeading=cal.getByRole('heading',{name:/^Melbourne, Australia ·/});
@@ -289,7 +287,7 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  if(width>850){
  const month=await monthHeading.evaluate(el=>({top:el.getBoundingClientRect().top,width:el.clientWidth,content:el.scrollWidth,height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight)}));
  assert.ok(month.content<=month.width+1&&month.height<=month.line+1,'the full Melbourne calendar title fits on one line');
- }await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),3);await cal.getByRole('button',{name:'Next daily events'}).click();await cal.getByText('Daily gig 3',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),3);
+ }await cal.getByRole('button',{name:/ · 30 listed events/}).click();const list=cal.locator('.ww-month-agenda-list');assert.equal(await list.locator('li').count(),30);assert.equal(await cal.getByRole('button',{name:'Next daily events'}).count(),0);await cal.getByText('Daily gig 29',{exact:true}).scrollIntoViewIfNeeded();
  const actions=await list.locator('.ww-card-action-row').first().locator('a,button').evaluateAll(nodes=>nodes.map(node=>{const {width,height}=node.getBoundingClientRect();return {width,height}}));
  assert.ok(actions.length>=3&&actions.every(({height:h})=>width>850?h>=38&&h<44:h>=44),'compact on desktop without shrinking mobile tap targets');
  if(width>850)assert.ok(Math.max(...actions.map(a=>a.width))-Math.min(...actions.map(a=>a.width))<=1,'desktop actions keep equal widths');
@@ -310,11 +308,11 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  else assert.ok(tags.y>=address.y+address.height,'tags naturally wrap beneath the metadata on narrow screens');
  const gig=list.locator('article').first();
  assert.equal(await gig.getByText('Confirm the start time with the organiser.').count(),0);
- await gig.getByRole('button',{name:'Details for Daily gig 3'}).click();
+ await gig.getByRole('button',{name:'Details for Daily gig 0'}).click();
  await gig.getByText('Confirm the start time with the organiser.').waitFor();
- await gig.getByRole('button',{name:'Details for Daily gig 3'}).click();
- await gig.getByRole('button',{name:'Save Daily gig 3'}).click();
- await gig.getByRole('button',{name:'Unsave Daily gig 3'}).waitFor();
+ await gig.getByRole('button',{name:'Details for Daily gig 0'}).click();
+ await gig.getByRole('button',{name:'Save Daily gig 0'}).click();
+ await gig.getByRole('button',{name:'Unsave Daily gig 0'}).waitFor();
  assert.match(await gig.getByRole('link',{name:'Directions'}).getAttribute('href'),/google.com\/maps\/dir/);
 
  if(width>850){
@@ -325,14 +323,14 @@ test('calendar keeps a busy day compact, paginates and resets on date change',as
  assert.ok(Math.abs(before.height-picker.height)<=1,'a long agenda must not change the calendar height');
  const leftColumn=await cal.locator('.ww-month-left').boundingBox();
  assert.ok(agenda.x>=leftColumn.x+leftColumn.width-1&&Math.abs(leftColumn.y-agenda.y)<=1&&Math.abs(leftColumn.width-agenda.width)<=1,'calendar and agenda align side by side at equal widths on desktop');
- const credits=cal.locator('.ww-month-left .ww-calendar-credits');
+ const credits=cal.locator('.ww-calendar-source-footer .ww-calendar-credits');
  const music=credits.getByRole('link',{name:'Live Music Locator'}),headliner=credits.getByRole('link',{name:'Events provided by Headliner.guide'});
  const [creditBox,musicBox,headlinerBox]=await Promise.all([credits.boundingBox(),music.boundingBox(),headliner.boundingBox()]);
- assert.ok(creditBox.y>=picker.y+picker.height&&creditBox.y-(picker.y+picker.height)<=12,'credits sit just below the calendar');
+ assert.ok(creditBox.y>=leftColumn.y+leftColumn.height&&creditBox.y-(leftColumn.y+leftColumn.height)<=32,'credits sit just below the outer calendar surface');
  assert.ok(headlinerBox.x>musicBox.x&&Math.abs(headlinerBox.y-musicBox.y)<=2,'credits are side by side on desktop');
  assert.equal(await cal.getByText(/Listings reflect available sources/).count(),0);
  assert.ok(note.y>=creditBox.y+creditBox.height-1,'monthly count follows the credits');
- assert.ok(note.x>=leftColumn.x-1&&note.x+note.width<=leftColumn.x+leftColumn.width+1,'source note stays under the calendar, within the left column');
+ assert.ok(note.x>=leftColumn.x-1&&note.x+note.width<=agenda.x+agenda.width+1,'source note stays below the paired layout and inside its bounds');
  }await capture(page,'calendar-busy-'+width);await cal.getByLabel('Filter events').selectOption('free');await cal.getByText('Daily gig 1',{exact:true}).waitFor();await cal.getByRole('button',{name:/ · 1 listed events/}).click();await cal.getByText('Last day festival',{exact:true}).waitFor();assert.equal(await list.locator('li').count(),1);assert.ok(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+2));const left=await cal.locator('.ww-month-left').boundingBox(),right=await cal.locator('.ww-month-agenda').boundingBox();assert.ok(Math.abs(right.width-left.width)<=1);if(width>850)assert.ok(right.x>=left.x+left.width-1&&Math.abs(right.y-left.y)<=1);else assert.ok(right.y>=left.y+left.height-1&&Math.abs(right.x-left.x)<=1);await capture(page,'calendar-compact-'+width);
  },{width});});
 
@@ -476,3 +474,42 @@ for(const width of [390,1280])test('Explore omits third-party photos and credits
  }
  assert.deepEqual(photoRequests,[]);
 },{globalPlaces:true,width}));
+
+test('Agenda month controls stay separate on narrow screens and inline Pip leaves every date tappable',async()=>{
+ for(const width of [320,390,760,1280])await withPage(async page=>{
+  await page.addInitScript(()=>localStorage.setItem('wanderwhiz.pip.v2',JSON.stringify({dock:'float',launcher:{x:130,y:652}})));
+  await page.goto(base+'/events');
+  const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
+  const month=calendar.getByLabel('Event month',{exact:true});
+  const prev=calendar.getByRole('button',{name:'Previous event month',exact:true});
+  const next=calendar.getByRole('button',{name:'Next event month',exact:true});
+  await month.waitFor();
+  // Read all three boxes in one frame; the responsive layout can still move during load.
+  const [a,b,c]=await month.evaluate(input=>{
+   const controls=input.closest('.ww-event-month-jump');
+   return Array.from(controls.querySelectorAll('button,input'),el=>({...el.getBoundingClientRect().toJSON(),layoutHeight:el.offsetHeight}));
+  });
+  assert.ok(a.x+a.width+4<=b.x&&b.x+b.width+4<=c.x,'month controls must not touch at '+width+'px');
+  assert.ok([a,b,c].every(r=>r.layoutHeight>=44&&Math.abs(r.y-a.y)<=1&&Math.abs(r.height-a.height)<=1),'all month controls align at '+width+'px: '+JSON.stringify([a,b,c]));
+  const initial=await month.inputValue();
+  await next.click();assert.notEqual(await month.inputValue(),initial);
+  await prev.click();assert.equal(await month.inputValue(),initial);
+  const floating=page.locator('.pip-launch'), inline=page.getByRole('button',{name:'Ask Pip',exact:true});
+  assert.equal(await floating.isVisible(),width>760);
+  if(width<=760){
+   const date=calendar.locator('button.ww-month-day').last();
+   await date.click();assert.equal(await date.getAttribute('aria-pressed'),'true');
+   assert.equal(await inline.evaluate(el=>el.closest('header')?.classList.contains('ww-heading')),true);
+   await inline.click();
+   const chat=page.getByRole('complementary',{name:'Pip travel assistant'});
+   await chat.getByRole('button',{name:'Minimise Pip'}).click();
+   await page.waitForFunction(()=>document.activeElement?.classList.contains('ww-agenda-pip'));
+   assert.equal(await floating.isVisible(),false);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+   if(width===390){
+    await calendar.scrollIntoViewIfNeeded();
+    await capture(page,'agenda-mobile-month-controls');
+   }
+  }
+ },{width});
+});

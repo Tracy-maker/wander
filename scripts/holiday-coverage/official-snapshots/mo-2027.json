@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "country": "MO",
+  "year": 2027,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2027-01-01",
+      "name": "New Year's Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mo/en/public-holidays/year-2027/",
+      "source_locator": "2027 public holiday table, only Article 44 obligatory holidays (asterisk); not public employee compensatory leave",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-02-06",
+      "name": "Lunar New Year",
+      "kind": "public",
+      "source_url": "https://www.gov.mo/en/public-holidays/year-2027/",
+      "source_locator": "2027 public holiday table, only Article 44 obligatory holidays (asterisk); not public employee compensatory leave",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-02-07",
+      "name": "Lunar New Year, Day 2",
+      "kind": "public",
+      "source_url": "https://www.gov.mo/en/public-holidays/year-2027/",
+      "source_locator": "2027 public holiday table, only Article 44 obligatory holidays (asterisk); not public employee compensatory leave",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-02-08",
+      "name": "Lunar New Year, Day 3",
+      "kind": "public",
+      "source_url": "https://www.gov.mo/en/public-holidays/year-2027/",
+      "source_locator": "2027 public holiday table, only Article 44 obligatory holidays (asterisk); not public employee compensatory leave",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-04-05",
+      "name": "Cheng Ming Festival",
+      "kind": "public",
+      "source_url": "https://www.gov.mo/en/public-holidays/year-2027/",
+      "source_locator": "2027 public holiday table, only Article 44 obligatory holidays (asterisk); not public employee compensatory leave",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-05-01",
+      "name": "Labour Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mo/en/public-holidays/year-2027/",
+      "source_locator": "2027 public holiday table, only Article 44 obligatory holidays (asterisk); not public employee compensatory leave",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-09-16",
+      "name": "Day after the Mid-Autumn Festival",
+      "kind": "public",
+      "source_url": "https://www.gov.mo/en/public-holidays/year-2027/",
+      "source_locator": "2027 public holiday table, only Article 44 obligatory holidays (asterisk); not public employee compensatory leave",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-10-01",
+      "name": "National Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mo/en/public-holidays/year-2027/",
+      "source_locator": "2027 public holiday table, only Article 44 obligatory holidays (asterisk); not public employee compensatory leave",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-10-08",
+      "name": "Chong Yeung Festival",
+      "kind": "public",
+      "source_url": "https://www.gov.mo/en/public-holidays/year-2027/",
+      "source_locator": "2027 public holiday table, only Article 44 obligatory holidays (asterisk); not public employee compensatory leave",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-20",
+      "name": "Macao SAR Establishment Day",
+      "kind": "public",
+      "source_url": "https://www.gov.mo/en/public-holidays/year-2027/",
+      "source_locator": "2027 public holiday table, only Article 44 obligatory holidays (asterisk); not public employee compensatory leave",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

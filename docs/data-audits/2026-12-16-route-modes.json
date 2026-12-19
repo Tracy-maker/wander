@@ -1,0 +1,630 @@
+{
+  "checkedAt": "2026-12-16T01:46:47.201868+00:00",
+  "endpoint": "https://wander-liard.vercel.app/api/route-estimate",
+  "fixtureVersion": 1,
+  "date": "2026-12-17",
+  "localTime": "09:00",
+  "regions": [
+    {
+      "id": "tokyo",
+      "bounds": [
+        35.55,
+        35.79,
+        139.57,
+        139.85
+      ],
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "officialUrl": "https://www.kotsu.metro.tokyo.jp/eng/",
+      "attributionUrl": null
+    },
+    {
+      "id": "melbourne",
+      "bounds": [
+        -38,
+        -37.72,
+        144.82,
+        145.11
+      ],
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "officialUrl": "https://transport.vic.gov.au/journey",
+      "attributionUrl": null
+    },
+    {
+      "id": "perth",
+      "bounds": [
+        -32.43,
+        -31.6,
+        115.61,
+        116.1
+      ],
+      "modes": [
+        "walk",
+        "car",
+        "transit"
+      ],
+      "officialUrl": "https://www.transperth.wa.gov.au/Journey-Planner/JourneyPlanner",
+      "attributionUrl": "https://www.transperth.wa.gov.au/About/Spatial-Data-Access"
+    }
+  ],
+  "cities": [
+    {
+      "city": "Tokyo",
+      "country": "Japan",
+      "continent": "Asia",
+      "purpose": "control",
+      "origin": [
+        35.68124,
+        139.76712
+      ],
+      "destination": [
+        35.68955,
+        139.69171
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "unavailable",
+          "manifestMatches": [
+            "tokyo"
+          ]
+        },
+        "car": {
+          "http": 200,
+          "status": "ok",
+          "manifestMatches": [
+            "tokyo"
+          ],
+          "region": "tokyo",
+          "routeCount": 1,
+          "reported": {},
+          "routeFields": [
+            "arriveAt",
+            "leaveAt",
+            "legs",
+            "totalSeconds",
+            "transferCount",
+            "waitBeforeDepartureSeconds"
+          ]
+        },
+        "transit": {
+          "http": 200,
+          "status": "ok",
+          "manifestMatches": [
+            "tokyo"
+          ],
+          "region": "tokyo",
+          "routeCount": 1,
+          "reported": {},
+          "routeFields": [
+            "arriveAt",
+            "leaveAt",
+            "legs",
+            "totalSeconds",
+            "transferCount",
+            "waitBeforeDepartureSeconds"
+          ]
+        }
+      }
+    },
+    {
+      "city": "Melbourne",
+      "country": "Australia",
+      "continent": "Oceania",
+      "purpose": "control",
+      "origin": [
+        -37.81827,
+        144.96705
+      ],
+      "destination": [
+        -37.80765,
+        144.95694
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "ok",
+          "manifestMatches": [
+            "melbourne"
+          ],
+          "region": "melbourne",
+          "routeCount": 1,
+          "reported": {},
+          "routeFields": [
+            "arriveAt",
+            "leaveAt",
+            "legs",
+            "totalSeconds",
+            "transferCount",
+            "waitBeforeDepartureSeconds"
+          ]
+        },
+        "car": {
+          "http": 200,
+          "status": "ok",
+          "manifestMatches": [
+            "melbourne"
+          ],
+          "region": "melbourne",
+          "routeCount": 1,
+          "reported": {},
+          "routeFields": [
+            "arriveAt",
+            "leaveAt",
+            "legs",
+            "totalSeconds",
+            "transferCount",
+            "waitBeforeDepartureSeconds"
+          ]
+        },
+        "transit": {
+          "http": 200,
+          "status": "unavailable",
+          "manifestMatches": [
+            "melbourne"
+          ]
+        }
+      }
+    },
+    {
+      "city": "Perth",
+      "country": "Australia",
+      "continent": "Oceania",
+      "purpose": "control",
+      "origin": [
+        -31.95246,
+        115.8595
+      ],
+      "destination": [
+        -31.96522,
+        115.8371
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "unavailable",
+          "manifestMatches": [
+            "perth"
+          ]
+        },
+        "car": {
+          "http": 200,
+          "status": "ok",
+          "manifestMatches": [
+            "perth"
+          ],
+          "region": "perth",
+          "routeCount": 1,
+          "reported": {},
+          "routeFields": [
+            "arriveAt",
+            "leaveAt",
+            "legs",
+            "totalSeconds",
+            "transferCount",
+            "waitBeforeDepartureSeconds"
+          ]
+        },
+        "transit": {
+          "http": 200,
+          "status": "ok",
+          "manifestMatches": [
+            "perth"
+          ],
+          "region": "perth",
+          "routeCount": 1,
+          "reported": {},
+          "routeFields": [
+            "arriveAt",
+            "leaveAt",
+            "legs",
+            "totalSeconds",
+            "transferCount",
+            "waitBeforeDepartureSeconds"
+          ]
+        }
+      }
+    },
+    {
+      "city": "Sydney",
+      "country": "Australia",
+      "continent": "Oceania",
+      "purpose": "gap check",
+      "origin": [
+        -33.88311,
+        151.20646
+      ],
+      "destination": [
+        -33.8614,
+        151.21082
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "car": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "transit": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        }
+      }
+    },
+    {
+      "city": "Auckland",
+      "country": "New Zealand",
+      "continent": "Oceania",
+      "purpose": "open-feed candidate",
+      "origin": [
+        -36.84401,
+        174.76706
+      ],
+      "destination": [
+        -36.85614,
+        174.7612
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "car": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "transit": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        }
+      }
+    },
+    {
+      "city": "Singapore",
+      "country": "Singapore",
+      "continent": "Asia",
+      "purpose": "historical gap",
+      "origin": [
+        1.288,
+        103.8494
+      ],
+      "destination": [
+        1.3009,
+        103.84578
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "car": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "transit": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        }
+      }
+    },
+    {
+      "city": "Helsinki",
+      "country": "Finland",
+      "continent": "Europe",
+      "purpose": "open-feed candidate",
+      "origin": [
+        60.17189,
+        24.94145
+      ],
+      "destination": [
+        60.1676,
+        24.952
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "car": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "transit": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        }
+      }
+    },
+    {
+      "city": "London",
+      "country": "United Kingdom",
+      "continent": "Europe",
+      "purpose": "gap check",
+      "origin": [
+        51.50802,
+        -0.1275
+      ],
+      "destination": [
+        51.50085,
+        -0.1247
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "car": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "transit": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        }
+      }
+    },
+    {
+      "city": "Nairobi",
+      "country": "Kenya",
+      "continent": "Africa",
+      "purpose": "gap check",
+      "origin": [
+        -1.28657,
+        36.81775
+      ],
+      "destination": [
+        -1.27518,
+        36.81482
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "car": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "transit": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        }
+      }
+    },
+    {
+      "city": "Cape Town",
+      "country": "South Africa",
+      "continent": "Africa",
+      "purpose": "gap check",
+      "origin": [
+        -33.92105,
+        18.4244
+      ],
+      "destination": [
+        -33.9082,
+        18.42032
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "car": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "transit": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        }
+      }
+    },
+    {
+      "city": "Québec City",
+      "country": "Canada",
+      "continent": "North America",
+      "purpose": "historical gap",
+      "origin": [
+        46.81391,
+        -71.208
+      ],
+      "destination": [
+        46.81014,
+        -71.2216
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "car": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "transit": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        }
+      }
+    },
+    {
+      "city": "Mexico City",
+      "country": "Mexico",
+      "continent": "North America",
+      "purpose": "gap check",
+      "origin": [
+        19.43276,
+        -99.13333
+      ],
+      "destination": [
+        19.43515,
+        -99.1412
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "car": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "transit": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        }
+      }
+    },
+    {
+      "city": "Santiago",
+      "country": "Chile",
+      "continent": "South America",
+      "purpose": "gap check",
+      "origin": [
+        -33.43718,
+        -70.6505
+      ],
+      "destination": [
+        -33.44312,
+        -70.64531
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "car": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "transit": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        }
+      }
+    },
+    {
+      "city": "Quito",
+      "country": "Ecuador",
+      "continent": "South America",
+      "purpose": "historical gap",
+      "origin": [
+        -0.22018,
+        -78.51233
+      ],
+      "destination": [
+        -0.2152,
+        -78.5113
+      ],
+      "modes": {
+        "walk": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "car": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        },
+        "transit": {
+          "http": 200,
+          "status": "not_covered",
+          "manifestMatches": []
+        }
+      }
+    }
+  ],
+  "baselineCommit": "47a441dec15d382ec2380bd5b59d336269e52435",
+  "summary": {
+    "unavailable": 3,
+    "ok": 6,
+    "not_covered": 33
+  },
+  "sampleType": "directional coverage-gap baseline, separate from seeded 30/50/20 rotation",
+  "travelDateLocal": "2026-12-17T09:00",
+  "actualPosts": 42,
+  "notTested": [
+    "second origin/destination per city",
+    "dates other than the sample day",
+    "other cities and countries",
+    "actual map/UI interactions",
+    "other product modules",
+    "completeness of transit schedules"
+  ],
+  "separateOperatorFeedPreflight": [
+    {
+      "city": "Auckland",
+      "source": "https://gtfs.at.govt.nz/gtfs.zip",
+      "http": 200,
+      "lastModified": "Tue, 15 Dec 2026 14:17:05 GMT",
+      "bytes": 28395336,
+      "sha256": "f6618936ddc22f50cf8d949567a4b0bd611dc68a78ea1a6cb25bf71dba14d66d",
+      "requiredPresent": true,
+      "records": {
+        "routes.txt": 218,
+        "agency.txt": 17,
+        "calendar.txt": 131,
+        "calendar.txt_date_range": [
+          "20261208",
+          "20270328"
+        ],
+        "calendar_dates.txt": 896,
+        "calendar_dates.txt_date_range": [
+          "20261208",
+          "20270328"
+        ],
+        "feed_info.txt": 1,
+        "feed_info.txt_date_range": [
+          "20261208",
+          "20270328"
+        ]
+      }
+    },
+    {
+      "city": "Helsinki",
+      "source": "https://infopalvelut.storage.hsldev.com/gtfs/hsl.zip",
+      "status": "fetch_not_verified",
+      "class": "AssertionError"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
+import {readOsmAccommodationFacilities} from '../src/utils/accommodationFacilities.ts';
 import {providerJson} from './provider-reliability.mjs';
-import {coordinate,normalizeOsm} from '../src/utils/mapData.mjs';
+import {coordinate,normalizeOsm,safeLink} from '../src/utils/mapData.mjs';
 import {distanceKm} from '../src/utils/discovery.mjs';
 import {isExploreCategory} from '../src/utils/exploreCategories.mjs';
 import type {MapPoint, RankedPlace} from '../src/utils/discovery.mjs';
@@ -26,7 +27,7 @@ const TAGS={
  culture:[['tourism','museum|gallery']],
  landmarks:[['tourism','attraction|viewpoint'],['historic','castle|fort|palace|monument|memorial|archaeological_site'],['man_made','lighthouse']],
  beaches:[['natural','beach']],family:[['tourism','zoo|aquarium|theme_park']],
- groceries:[['shop','supermarket|convenience']],malls:[['shop','mall']],lodging:[['tourism','hotel|motel|hostel|guest_house|apartment|chalet']],
+ groceries:[['shop','supermarket|convenience']],malls:[['shop','mall']],lodging:[['tourism','hotel|motel|hostel|guest_house|apartment|chalet|camp_site|caravan_site|holiday_village']],
  markets:[['amenity','marketplace']],medical:[['amenity','hospital|clinic'],['healthcare','hospital|clinic']],police:[['amenity','police']],water:[['amenity','drinking_water']],
  transit:[...RAIL,...BUS,...TRAM,...FERRY,['public_transport','station']],rail:RAIL,bus:BUS,tram:TRAM,ferry:FERRY,
  carHire:[['amenity','car_rental']],charging:[['amenity','charging_station']],
@@ -55,10 +56,18 @@ export function normalizeExplore(input: unknown,point: MapPoint,radius: number,c
   if(!tags||restricted.includes(tags.access??'')||tags.disused==='yes'||tags.abandoned==='yes')return [];
   const match=TAGS[category].find(([key,values])=>values.split('|').includes(tags[key]??''));
   const name=[tags.name,tags.brand,tags.operator,fallback[category]].find(v=>typeof v==='string'&&v.trim())?.trim();
-  return match&&name?[{...row,tags:{...tags,name,amenity:tags[match[0]]}}]:[];
+  if(!match||!name)return [];
+  // Leisure resorts can be day-use only; require independently mapped lodging.
+  const lodgingKind=tags.tourism==='holiday_village'||tags.leisure==='resort'?'resort':tags.tourism;
+  const cleanTags=category==='lodging'?{...tags,website:safeLink(tags.website)||safeLink(tags['contact:website'])||undefined,'contact:website':undefined,fee:undefined}:tags;
+  return [{...row,tags:{...cleanTags,name,amenity:category==='lodging'?lodgingKind:tags[match[0]]}}];
  });
  const distanceOrder=(a: RankedPlace,b: RankedPlace)=>a.distance-b.distance||a.name.localeCompare(b.name);
- const ranked=normalizeOsm({elements:result}).map(p=>({...p,distance:distanceKm(point,p)}))
+ const facilitiesById=category==='lodging' ? new Map(result.map(row=>[`${row.type}/${row.id}`,readOsmAccommodationFacilities(row.tags)])) : undefined;
+ const ranked=normalizeOsm({elements:result}).map(p=>{
+  const accommodationFacilities=facilitiesById?.get(p.id);
+  return {...p,distance:distanceKm(point,p),...(accommodationFacilities?{accommodationFacilities}:{})};
+ })
   .filter(p=>p.distance<=radius).sort(distanceOrder);
  // Convenience-store density should not crowd real supermarkets out of a bounded response.
  if(category==='groceries'){

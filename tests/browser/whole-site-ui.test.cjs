@@ -78,11 +78,11 @@ test('home tools, weather and Events all fit at four widths while keeping the ex
  await page.goto(base);
  const hero=page.locator('.ww-home-hero');
  assert.deepEqual((await hero.getByRole('link').allTextContents()).map(x=>x.trim()),['Start Exploring →','Quick Start']);
- assert.match(await hero.innerText(),/Take the side street and see where your curiosity leads\./);
+ assert.match(await hero.innerText(),/Find places you love and plan a trip that can change with you\./);
  assert.equal(await page.getByRole('link',{name:'Open My Trip'}).isVisible(),true);
  const tiles=page.locator('.ww-feature-strip .ww-feature');
- assert.equal(await tiles.count(),5);
- assert.equal(await tiles.evaluateAll(links=>new Set(links.map(link=>getComputedStyle(link.querySelector('.ww-feature-icon')).backgroundColor)).size),5);
+ assert.equal(await tiles.count(),6);
+ assert.equal(await tiles.evaluateAll(links=>new Set(links.map(link=>getComputedStyle(link.querySelector('.ww-feature-icon')).backgroundColor)).size),6);
  assert.equal(await tiles.evaluateAll(links=>links.every(link=>{const r=link.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})),true);
  await page.goto(base+'/weather');
  const forecast=page.locator('.ww-forecast-grid');
@@ -97,10 +97,11 @@ test('home tools, weather and Events all fit at four widths while keeping the ex
  await calendar.getByRole('heading',{name:'Melbourne, Australia · December 2026'}).waitFor();
  assert.equal(await eventGrid.getByRole('heading').count(),0);
  assert.ok((await calendar.getByLabel('Event month',{exact:true}).boundingBox()).width>=125);
- await calendar.getByRole('button',{name:'Next daily events'}).waitFor();
- assert.equal(await calendar.locator('.ww-month-agenda-list > li').count(),3);
- await calendar.getByRole('button',{name:'Next daily events'}).click();
- assert.equal(await calendar.locator('.ww-month-agenda-list > li').count(),1);
+ const events=calendar.getByRole('region',{name:'Calendar day listings'});
+ await events.locator('li').first().waitFor();
+ assert.equal(await calendar.getByRole('button',{name:'Next daily events'}).count(),0);
+ assert.equal(await events.locator('.ww-month-agenda-list > li').count(),4);
+ await events.locator('.ww-month-agenda-list > li').last().scrollIntoViewIfNeeded();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 }));
 

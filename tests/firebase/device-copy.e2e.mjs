@@ -7,6 +7,7 @@ import {resolve,sep,extname} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {build} from 'vite';
 import {createRequire} from 'node:module';
+console.log('firebase-e2e-stage: entry');
 const {chromium}=createRequire(import.meta.url)('playwright');
 const project='demo-wander-cross-device';
 const authHost=process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -23,7 +24,7 @@ Object.assign(process.env,{
 const email='transfer-'+randomUUID()+'@example.invalid',password=randomUUID()+'!local-fixture';
 const key='wander.pip.itineraries.v1';
 const day='2026-12-12';
-const trip=(id,name)=>({id,name,destination:'Osaka',startDate:day,currency:'JPY',budget:8000,days:[{id:'fixture-day',items:[{id:'fixture-stop',title:'Fixture museum',time:'10:00'}]}]});
+const trip=(id,name)=>({id,name,createdAt:'2026-12-11T00:00:00.000Z',destination:'Osaka',startDate:day,currency:'JPY',budget:8000,days:[{id:'fixture-day',items:[{id:'fixture-stop',title:'Fixture museum',time:'10:00'}]}]});
 const authUrl='http://'+authHost;
 async function auth(action,data){
  const r=await fetch(authUrl+'/identitytoolkit.googleapis.com/v1/accounts:'+action+'?key=fixture',{
@@ -32,20 +33,16 @@ async function auth(action,data){
  assert.equal(r.status,200,'Local Auth emulator rejected '+action);
  return r.json();
 }
+console.log('firebase-e2e-stage: loopback-guard');
 const out=await mkdtemp(resolve(tmpdir(),'wander-device-copy-'));
 let server,browser;
 try{
- const {idToken}=await auth('signUp',{email,password,returnSecureToken:true});
- await auth('sendOobCode',{requestType:'VERIFY_EMAIL',idToken});
- const delivery=await fetch(authUrl+'/emulator/v1/projects/'+project+'/oobCodes');
- assert.equal(delivery.status,200);
- const code=(await delivery.json()).oobCodes?.find(record=>record.email===email&&record.requestType==='VERIFY_EMAIL')?.oobCode;
- assert.ok(typeof code==='string'&&code.length>0,'No verification code in the local emulator.');
- await auth('update',{oobCode:code});
-
+ console.log('firebase-e2e-stage: build');
  await build({build:{outDir:out,emptyOutDir:true},plugins:[{
   name:'local-firebase-test-only',enforce:'pre',
   transform(code,id){
+   if(id.replaceAll('\\','/').endsWith('/src/app/components/DeviceBackup.tsx'))
+    return code.replace("catch(()=>{if(active)setLoadFailed(true);})","catch(error=>{console.warn('FIREBASE-DIAG', ['aborted','unavailable','deadline-exceeded','permission-denied','unauthenticated','failed-precondition','cancelled'].includes(error?.code)?error.code:error?.name||'unknown');if(active)setLoadFailed(true);})");
    if(!id.replaceAll('\\','/').endsWith('/src/firebase.ts'))return null;
    return 'import {connectAuthEmulator as testAuth} from "firebase/auth";import {connectFirestoreEmulator as testDb,getFirestore as firebaseDb} from "firebase/firestore";\n'+code+
     '\nif(!app||!auth||config.projectId!=='+JSON.stringify(project)+')throw Error("Expected demo Firebase project");\n'+
@@ -65,72 +62,147 @@ try{
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const origin='http://127.0.0.1:'+server.address().port;
+ console.log('firebase-e2e-stage: chromium');
  browser=await chromium.launch(process.env.WANDER_TEST_CHROMIUM?{executablePath:process.env.WANDER_TEST_CHROMIUM}:{});
- async function profile(viewport,trips){
+ async function profile(viewport,trips,create=false){
   const ctx=await browser.newContext({viewport});
   await ctx.route('**/*',r=>[new URL(origin).host,authHost,firestoreHost].includes(new URL(r.request().url()).host)?r.continue():r.abort());
   await ctx.addInitScript(({key,trips})=>{if(localStorage.getItem(key)==null)localStorage.setItem(key,JSON.stringify(trips));},{key,trips});
   const page=await ctx.newPage();page.setDefaultTimeout(30000);
+  page.on('console',msg=>{if(msg.text().startsWith('FIREBASE-DIAG'))console.log(msg.text());});
   await page.goto(origin+'/trip#trip-sync');
+  if(create) await page.getByRole('button',{name:'Create an account',exact:true}).click();
   await page.getByLabel('Email',{exact:true}).fill(email);
   await page.getByLabel('Password',{exact:true}).fill(password);
-  await page.getByRole('button',{name:'Sign in',exact:true}).click();
-  await page.getByRole('heading',{name:'Move trips with a backup',exact:true}).waitFor();
+  await page.getByRole('button',{name:create?'Create an account':'Sign in',exact:true}).click();
+  if(create){
+   await page.getByText('Check your inbox and verify your email before you sync.',{exact:true}).waitFor();
+   assert.equal(await page.getByRole('region',{name:'WanderWhiz cloud backup',exact:true}).count(),0,
+    'Email verification must gate cloud controls.');
+   const delivery=await fetch(authUrl+'/emulator/v1/projects/'+project+'/oobCodes');
+   assert.equal(delivery.status,200);
+   const code=(await delivery.json()).oobCodes?.find(record=>record.email===email&&record.requestType==='VERIFY_EMAIL')?.oobCode;
+   assert.ok(typeof code==='string'&&code.length>0,'No verification action code in the local emulator.');
+   await auth('update',{oobCode:code});
+   // Hold the first loopback secure-token exchange after the profile reload.
+   // The profile can say "verified" before the token used by Firestore does.
+   console.log('firebase-e2e-stage: verification-token-refresh');
+   let release,refreshStarted;
+   const refreshGate=new Promise(resolve=>{release=resolve;});
+   const refreshSeen=new Promise(resolve=>{refreshStarted=resolve;});
+   const isRefresh=url=>url.host===authHost&&url.pathname==='/securetoken.googleapis.com/v1/token';
+   const onRefresh=async route=>{refreshStarted();await refreshGate;await route.continue();};
+   await ctx.route(isRefresh,onRefresh,{times:1});
+   await page.getByRole('button',{name:'I’ve verified my email',exact:true}).click();
+   try{
+    await Promise.race([refreshSeen,new Promise((_,reject)=>{
+     const timer=setTimeout(()=>reject(Error('Local token refresh was not requested.')),8000);
+     timer.unref();
+    })]);
+    await assert.rejects(page.getByRole('region',{name:'WanderWhiz cloud backup',exact:true})
+     .waitFor({state:'visible',timeout:450}),{name:'TimeoutError'},
+     'Cloud backup must stay hidden while the refreshed verified token is pending.');
+   }finally{release();}
+   console.log('Verified browser enrollment, email ownership gate, and emulator-only verification action.');
+  }
+  await page.getByRole('heading',{name:'Move trips between devices',exact:true}).waitFor();
   return page;
  }
- const desktop=await profile({width:1280,height:900},[trip('desktop','Legacy Osaka'),trip('shared','Desktop version')]);
+ console.log('firebase-e2e-stage: signup');
+ const desktop=await profile({width:1280,height:900},[trip('desktop','Legacy Osaka'),trip('shared','Desktop version')],true);
  const read=p=>p.evaluate(key=>localStorage.getItem(key),key);
+ // In the two-level My Trip layout, account and journey lists deliberately
+ // live on different screens. Verify the actual cards in a separate tab on
+ // the same device, without closing the active sync review.
+ const inspectJourneys=async(page,check)=>{
+  const journeys=await page.context().newPage();
+  journeys.setDefaultTimeout(30000);
+  try{
+   await journeys.goto(origin+'/trip');
+   await journeys.getByRole('link',{name:'My Journeys',exact:true}).waitFor();
+   return await check(journeys);
+  }finally{await journeys.close();}
+ };
  const original=await read(desktop);
+ console.log('firebase-e2e-stage: stale-individual');
+ const individualCopies=desktop.getByText('Manage individual trip copies',{exact:true});
+ await individualCopies.click();
+ const localCopies=desktop.getByRole('region',{name:'Trips on this device',exact:true});
+ const savedCopies=desktop.getByRole('region',{name:'Trips in your account',exact:true});
+ const individualConfirmation=desktop.getByRole('group',{name:'Confirm trip sync',exact:true});
+ await localCopies.getByRole('listitem').filter({hasText:'Desktop version'}).getByRole('button',{name:'Save cloud copy',exact:true}).click();
+ await individualConfirmation.getByRole('button',{name:'Confirm',exact:true}).click();
+ await savedCopies.getByRole('listitem').filter({hasText:'Desktop version'}).getByRole('button',{name:'Copy to this device',exact:true}).click();
+ await individualConfirmation.getByText(/replaces any local copy/).waitFor();
+ await desktop.evaluate(({key})=>{
+  const rows=JSON.parse(localStorage.getItem(key));
+  localStorage.setItem(key,JSON.stringify(rows.map(row=>row.id==='shared'?{...row,name:'Concurrent local edit'}:row)));
+ },{key});
+ const edited=await read(desktop);
+ await individualConfirmation.getByRole('button',{name:'Confirm',exact:true}).click();
+ await desktop.getByRole('status').filter({hasText:'This device already has a changed copy of this trip.'}).waitFor();
+ assert.equal(await read(desktop),edited,'Stale same-ID confirmation must never replace the newer local record.');
+ await desktop.evaluate(({key,original})=>localStorage.setItem(key,original),{key,original});
+ await individualCopies.click();
+ console.log('Verified stale individual cloud download cannot overwrite a newer same-ID device edit.');
+ console.log('firebase-e2e-stage: desktop-backup');
+ console.log('firebase-e2e-stage: desktop-backup-entry');
  const desktopBackup=desktop.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
- const desktopBackUp=desktopBackup.getByRole('button',{name:'Back up this device',exact:true});
- const desktopCopy=desktopBackup.getByRole('button',{name:'Review trip updates',exact:true});
- await desktopBackup.getByText('No cloud backup yet',{exact:true}).waitFor();
- assert.equal(await desktopCopy.isEnabled(),true);
- await desktopCopy.click();
- await desktopBackup.getByText('No cloud backup yet. Back up the device with your latest trips first.',{exact:true}).waitFor();
+ const desktopNext=desktopBackup.getByLabel('Your next sync step');
+ const desktopBackUp=desktopNext.getByRole('button',{name:'Confirm sync',exact:true});
+ await desktopNext.getByRole('heading',{name:'Sync 2 trips to your account?',exact:true}).waitFor();
+ assert.equal(await desktopNext.getByRole('button').count(),1);
  assert.equal(await desktopBackup.getByRole('button',{name:'Download device copy',exact:true}).count(),0);
- const desktopSteps=await desktopBackup.locator('.ww-backup-step').evaluateAll(cards=>cards.map(c=>{
-  const {width,x,y}=c.getBoundingClientRect();return {width,x,y};
- }));
- assert.equal(desktopSteps.length,2);
- assert.ok(Math.abs(desktopSteps[0].width-desktopSteps[1].width)<=1);
- assert.ok(Math.abs(desktopSteps[0].y-desktopSteps[1].y)<=1);
- assert.ok(desktopSteps[1].x>desktopSteps[0].x);
- await desktopBackUp.click();
- const confirmation=desktopBackup.getByRole('group',{name:'Confirm device backup action',exact:true});
- await confirmation.getByRole('heading',{name:'Back up this device',exact:true}).waitFor();
- await desktop.waitForFunction(()=>document.activeElement?.textContent==='Back up this device'&&document.activeElement.tagName==='H4');
- await confirmation.getByRole('button',{name:'Cancel',exact:true}).click();
- await desktop.waitForFunction(()=>document.activeElement?.textContent==='Back up this device'&&document.activeElement.tagName==='BUTTON');
- assert.equal(await desktopCopy.isEnabled(),true);
- assert.equal(await read(desktop),original);
- // Leave the phone open before the desktop creates its first cloud copy.
+ assert.equal(await read(desktop),original,'Sign-in must not send any trips automatically.');
+ // Leave both a new phone and a phone with local edits open before first sync.
+ const cleanPhone=await profile({width:320,height:740},[]);
+ const cleanBackup=cleanPhone.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
+ await cleanBackup.getByRole('heading',{name:'No trips to sync here yet',exact:true}).waitFor();
+ assert.equal(await cleanBackup.getByRole('button',{name:'Confirm sync',exact:true}).count(),0);
  const phone=await profile({width:390,height:820},[trip('phone','Phone original'),trip('shared','Phone edit')]);
  const phoneBackup=phone.getByRole('region',{name:'WanderWhiz cloud backup',exact:true});
- await phoneBackup.getByText('No cloud backup yet',{exact:true}).waitFor();
+ await phoneBackup.getByRole('heading',{name:'Sync 2 trips to your account?',exact:true}).waitFor();
  await desktopBackUp.click();
- await desktop.getByRole('button',{name:'Confirm backup',exact:true}).click();
- await desktop.getByRole('status').filter({hasText:'Cloud backup saved'}).waitFor();
- assert.equal(await phone.getByRole('heading',{name:'Legacy Osaka',exact:true}).count(),0);
+ await desktopBackup.getByRole('status').filter({hasText:'Trips saved to your account.'}).waitFor();
+ assert.equal(await desktopBackup.getByRole('group',{name:'Confirm device backup action',exact:true}).count(),0,
+  'The first sync should only require confirming the prompt.');
+ await desktopNext.getByRole('link',{name:'Open My Journeys',exact:true}).waitFor();
+ const desktopTools=desktopBackup.getByText('Backup, files & recovery',{exact:true});
+ await desktopTools.click();
+ const advancedSend=desktopBackup.getByRole('button',{name:'Send a full device copy',exact:true});
+ await advancedSend.click();
+ const confirmation=desktopBackup.getByRole('group',{name:'Confirm device backup action',exact:true});
+ await confirmation.getByRole('heading',{name:'Replace cloud copy?',exact:true}).waitFor();
+ await desktop.waitForFunction(()=>document.activeElement?.textContent==='Replace cloud copy?'&&document.activeElement.tagName==='H4');
+ await confirmation.getByRole('button',{name:'Cancel',exact:true}).click();
+ await desktop.waitForFunction(()=>document.activeElement?.textContent==='Send a full device copy'&&document.activeElement.tagName==='BUTTON');
+ await desktopTools.click();
+ assert.equal(await read(desktop),original);
+ const syncStatus=desktop.getByRole('group',{name:'Account and storage status'});
+ // A server acknowledgement is not the same as an automatic sync timestamp.
+ await syncStatus.getByText('Last account check:',{exact:false}).waitFor();
+ await desktop.context().setOffline(true);
+ await syncStatus.getByText('Offline',{exact:true}).waitFor();
+ await desktop.context().setOffline(false);
+ await syncStatus.getByText('Account checked',{exact:true}).waitFor();
+ assert.equal(await inspectJourneys(phone,page=>page.getByRole('heading',{name:'Legacy Osaka',exact:true}).count()),0);
  const firstPhoneCopy=await read(phone);
- await phoneBackup.getByRole('button',{name:'Review trip updates',exact:true}).click();
- await phoneBackup.getByText(/Last backed up:/).waitFor();
+ const phoneTools=phoneBackup.getByText('Backup, files & recovery',{exact:true});
+ await phoneTools.click();
+ await phoneBackup.getByRole('button',{name:'Check account again',exact:true}).click();
+ await phoneBackup.getByRole('heading',{name:'1 trip with different versions',exact:true}).waitFor();
+ await phoneTools.click();
+ await phoneBackup.getByRole('button',{name:'Review trip versions',exact:true}).click();
  const updateReview=phoneBackup.getByRole('group',{name:'Confirm device backup action',exact:true});
  await updateReview.getByText('1 to add, 1 to update.',{exact:true}).waitFor();
  assert.equal(await read(phone),firstPhoneCopy);
- await updateReview.getByRole('button',{name:'Cancel',exact:true}).click();
+ await updateReview.getByRole('button',{name:'Keep my trips',exact:true}).click();
  assert.equal(await read(phone),firstPhoneCopy);
  console.log('Verified an already-open phone can fetch the latest cloud backup without signing in again.');
- const phoneSteps=await phoneBackup.locator('.ww-backup-step').evaluateAll(cards=>cards.map(c=>{
-  const {width,x,y}=c.getBoundingClientRect();return {width,x,y};
- }));
- assert.equal(phoneSteps.length,2);
- assert.ok(Math.abs(phoneSteps[0].width-phoneSteps[1].width)<=1);
- assert.ok(Math.abs(phoneSteps[0].x-phoneSteps[1].x)<=1);
-assert.ok(phoneSteps[1].y>phoneSteps[0].y);
+ assert.equal(await phoneBackup.getByLabel('Your next sync step').getByRole('button').count(),1);
  assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  assert.equal(await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).count(),0);
- const management=phoneBackup.getByText('More backup options',{exact:true});
+ const management=phoneBackup.getByText('Backup, files & recovery',{exact:true});
  await management.click();
  await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).waitFor();
  await phoneBackup.getByRole('button',{name:'Delete cloud backup',exact:true}).click();
@@ -139,36 +211,58 @@ assert.ok(phoneSteps[1].y>phoneSteps[0].y);
  await deletion.getByRole('button',{name:'Cancel',exact:true}).click();
  await management.click();
  assert.equal(await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).count(),0);
- const copy=async()=>{
-  await phone.getByRole('button',{name:'Copy missing trips only',exact:true}).click();
-  await phone.getByRole('button',{name:'Confirm trip copy',exact:true}).click();
- };
- await management.click();
- await copy();
- await phone.getByRole('heading',{name:'Legacy Osaka',exact:true}).waitFor();
+ await phoneBackup.getByRole('button',{name:'Review trip versions',exact:true}).click();
+ await updateReview.getByRole('button',{name:'Add missing trips only',exact:true}).click();
+ await inspectJourneys(phone,view=>view.getByRole('heading',{name:'Legacy Osaka',exact:true}).waitFor());
  const once=await read(phone);
  const trips=JSON.parse(once);
  assert.deepEqual(trips.map(record=>record.name),['Phone original','Phone edit','Legacy Osaka']);
  assert.equal(trips[2].days[0].items[0].id,'fixture-stop');
- await copy();
- await phone.getByRole('status').filter({hasText:'No missing trips to copy'}).waitFor();
+ await phoneBackup.getByRole('button',{name:'Review trip versions',exact:true}).click();
+ await updateReview.getByText('0 to add, 1 to update.',{exact:true}).waitFor();
+ assert.equal(await updateReview.getByRole('button',{name:'Add missing trips only',exact:true}).count(),0);
+ await updateReview.getByRole('button',{name:'Keep my trips',exact:true}).click();
  assert.equal(await read(phone),once);
  assert.equal(await read(desktop),original);
- console.log('Verified old-trip copy across two separate browsers: no duplicate, no overwrite, IDs preserved.');
+ // Simulate returning to the already-open phone after the read cooldown.
+ await cleanPhone.clock.setFixedTime(new Date(Date.now()+12_000));
+ await cleanPhone.bringToFront();
+ await cleanPhone.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await cleanBackup.getByRole('heading',{name:'Sync 2 trips to this device?',exact:true}).waitFor();
+ console.log('Verified that returning to the phone rechecks the account without writing a trip.');
+ const getTrips=cleanBackup.getByRole('button',{name:'Confirm sync',exact:true});
+ const cleanNext=cleanBackup.getByLabel('Your next sync step');
+ assert.equal(await cleanNext.getByRole('button').count(),1);
+ assert.deepEqual(JSON.parse(await read(cleanPhone)),[],'Checking the account must not import without confirmation.');
+ await getTrips.click();
+ await cleanBackup.getByRole('status').filter({hasText:'2 trips added to this device'}).waitFor();
+ assert.equal(await cleanBackup.getByRole('group',{name:'Confirm device backup action',exact:true}).count(),0);
+ assert.deepEqual(JSON.parse(await read(cleanPhone)).map(row=>row.name),['Legacy Osaka','Desktop version']);
+ await inspectJourneys(cleanPhone,view=>view.getByRole('heading',{name:'Legacy Osaka',exact:true}).waitFor());
+ await cleanNext.getByRole('heading',{name:'All 2 trips from your account are here',exact:true}).waitFor();
+ assert.equal(await getTrips.count(),0);
+ await cleanNext.getByRole('link',{name:'Open My Journeys',exact:true}).click();
+ await cleanPhone.getByRole('heading',{name:'Legacy Osaka',exact:true}).waitFor();
+ assert.equal(JSON.parse(await read(cleanPhone)).length,2);
+ assert.ok(await cleanPhone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await cleanPhone.context().close();
+ console.log('Verified one-click transfer, an idempotent repeat, and safe mobile conflict handling.');
  const localEdited=trip('shared','Desktop version');
  localEdited.days[0].items[0].title='Local gallery visit';
+ console.log('firebase-e2e-stage: conflict-receiving');
  const receiving=await profile({width:390,height:820},[trip('other','Only on this device'),localEdited]);
- await receiving.getByRole('button',{name:'Review trip updates',exact:true}).click();
+ await receiving.getByRole('button',{name:'Review trip versions',exact:true}).click();
  await receiving.getByText('1 to add, 1 to update.',{exact:true}).waitFor();
  await receiving.getByText(/Replace from backup: Desktop version/).click();
  await receiving.getByText(/Local gallery visit/).waitFor();
  await receiving.getByText(/Fixture museum/).first().waitFor();
- await receiving.getByRole('button',{name:'Apply trip updates',exact:true}).click();
+ await receiving.getByRole('button',{name:'Use sent trip versions',exact:true}).click();
  await receiving.getByRole('status').filter({hasText:'2 trip changes applied'}).waitFor();
- await receiving.getByRole('heading',{name:'Desktop version',exact:true}).waitFor();
+ await inspectJourneys(receiving,view=>view.getByRole('heading',{name:'Desktop version',exact:true}).waitFor());
  assert.deepEqual(JSON.parse(await read(receiving)).map(t=>t.name),['Only on this device','Desktop version','Legacy Osaka']);
  assert.equal(JSON.parse(await read(receiving)).find(t=>t.id==='shared').days[0].items[0].title,'Fixture museum');
  assert.equal(await read(desktop),original);
+ console.log('firebase-e2e-stage: workspace');
  const openWorkspace=async page=>{
   const view=page.getByRole('region',{name:'Travel workspace',exact:true});
   await view.getByRole('button',{name:'Open workspace',exact:true}).click();
@@ -187,39 +281,106 @@ assert.ok(phoneSteps[1].y>phoneSteps[0].y);
  await phoneWorkspace.getByText(/Download a fresh device copy first/).waitFor();
  assert.equal(await read(phone),once);
  await conflict.selectOption('local');
+ // Create a genuinely competing, unpublished edit on desktop before the phone
+ // sends its own edit (without firing desktop's save event yet).
+ await desktop.evaluate(key=>{
+  const rows=JSON.parse(localStorage.getItem(key));
+  localStorage.setItem(key,JSON.stringify(rows.map(row=>row.id==='shared'?{...row,name:'Unpublished desktop edit'}:row)));
+ },key);
  await phoneWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
  await phoneWorkspace.getByText(/Workspace saved\. Other connected devices/).waitFor();
- await deskWorkspace.getByText(/Sync paused. Review updates/).waitFor();
+ await deskWorkspace.getByText(/Sync paused. Review conflicting edits/).waitFor();
  const desktopBeforeReview=await read(desktop);
  assert.equal(JSON.parse(desktopBeforeReview).some(row=>row.id==='phone'),false,'mixed incoming replacement and additions must await review');
- assert.equal(JSON.parse(desktopBeforeReview).find(row=>row.id==='shared').name,'Desktop version');
- await deskWorkspace.getByRole('list',{name:'Updates to existing records'}).getByText(/Desktop version.*Phone edit/).waitFor();
+ assert.equal(JSON.parse(desktopBeforeReview).find(row=>row.id==='shared').name,'Unpublished desktop edit');
+ const desktopConflict=deskWorkspace.getByLabel(/Choose a version for trip plan/);
+ await deskWorkspace.getByText(/Unpublished desktop edit.*Phone edit/).waitFor();
+ await desktopConflict.selectOption('cloud');
  await deskWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
  await deskWorkspace.getByText(/Download a fresh device copy first/).waitFor();
  assert.equal(await read(desktop),desktopBeforeReview);
  await deskWorkspace.getByRole('button',{name:'Download a device copy',exact:true}).click();
  await deskWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
- await desktop.getByRole('heading',{name:'Phone original',exact:true}).waitFor();
- await desktop.getByRole('heading',{name:'Phone edit',exact:true}).waitFor();
+ await inspectJourneys(desktop,view=>view.getByRole('heading',{name:'Phone original',exact:true}).waitFor());
+ await inspectJourneys(desktop,view=>view.getByRole('heading',{name:'Phone edit',exact:true}).waitFor());
  assert.equal(JSON.parse(await read(desktop)).find(row=>row.id==='shared').name,'Phone edit');
  await deskWorkspace.getByRole('checkbox',{name:/Sync new records/}).check();
- // New records alone still sync automatically, including spending. Update
+ await phoneWorkspace.getByRole('checkbox',{name:/Sync new records/}).check();
+ // After both sessions confirm the same base, a one-sided Day 2/plan budget
+ // edit arrives without another confirmation. Day 1 must remain unchanged.
+ const oldFirstDay=JSON.parse(await read(phone)).find(row=>row.id==='shared').days[0];
+ const syncBudget=page=>page.evaluate(()=>localStorage.getItem('wander.workspace-background-window.v1'));
+ const initialPhoneBudget=await syncBudget(phone);
+ await desktop.getByRole('link',{name:'Weather',exact:true}).click();
+ await phone.goto(new URL('/time',phone.url()).href);
+ await phone.reload(); // Firebase auth + this device's opt-in must survive a new document.
+ await phone.getByRole('heading',{level:1}).waitFor();
+ await phone.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('online'));});
+ await phone.waitForTimeout(1800);
+ assert.equal(await syncBudget(phone),initialPhoneBudget,'unchanged routes/focus must not load the whole workspace');
+ await phone.context().setOffline(true);
+
+ await desktop.evaluate(key=>{
+  const rows=JSON.parse(localStorage.getItem(key));
+  const plan=rows.find(row=>row.id==='shared');
+  plan.budget=12000;
+  plan.days=[plan.days[0],{id:'day-two',day:2,items:[{id:'new-gallery',title:'Day two gallery fixture',time:'13:15'}]}];
+  localStorage.setItem(key,JSON.stringify(rows));
+  window.dispatchEvent(new Event('wander:itineraries-changed'));
+ },key);
+ await phone.waitForTimeout(1700);
+ assert.notEqual(JSON.parse(await read(phone)).find(row=>row.id==='shared').budget,12000,'offline phone must keep its saved copy');
+ await phone.context().setOffline(false);
+ await phone.waitForFunction(key=>{
+  const row=JSON.parse(localStorage.getItem(key)).find(row=>row.id==='shared');
+  return row?.budget===12000&&row.days[1]?.items[0]?.title==='Day two gallery fixture';
+ },key);
+ const firstDay=JSON.parse(await read(phone)).find(row=>row.id==='shared').days[0];
+ assert.equal(firstDay.id,oldFirstDay.id);
+ const activityOrder=day=>day.items.map(({id,title,time})=>({id,title,time}));
+ assert.deepEqual(activityOrder(firstDay),activityOrder(oldFirstDay));
+ await desktop.getByRole('link',{name:'My trip',exact:true}).first().click();
+ await phone.goto(new URL('/trip',phone.url()).href);
+ for(const page of [desktop,phone])await page.getByRole('link',{name:'My Account / Sync',exact:true}).click();
+ assert.equal(await phoneWorkspace.getByRole('group',{name:'Review workspace changes',exact:true}).count(),0);
+ console.log('Verified full-site opted-in desktop edits reach a reloaded phone after reconnect, independent of the sync panel; no-op navigation spent no full workspace passes.');
+ // New records still sync automatically, including spending. Update
  // through the app's local data-change event rather than writing Firestore.
  const ledgerKey='wanderwhiz.trip.v1';
  const readSpending=p=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)??'{}').expenses??[],ledgerKey);
  const beforeExpenses=await readSpending(desktop);
  const fixtureExpense={id:'synthetic-spending',name:'Osaka transit fixture',amount:550,day,category:'Transport',currency:'JPY'};
- await phone.evaluate(({key,expense})=>{
+ const fixtureFavorite={id:'synthetic-favorite',name:'Osaka gallery fixture',kind:'attraction',address:'',url:null,latitude:null,longitude:null,admission:'unknown',start:null,end:null};
+ await phone.evaluate(({key,expense,favorite})=>{
   const ledger=JSON.parse(localStorage.getItem(key)??'{}');
-  localStorage.setItem(key,JSON.stringify({...ledger,expenses:[...(ledger.expenses??[]),expense]}));
+  localStorage.setItem(key,JSON.stringify({...ledger,expenses:[...(ledger.expenses??[]),expense],saved:[...(ledger.saved??[]),favorite]}));
   window.dispatchEvent(new Event('wander-device-travel-data-changed'));
- },{key:ledgerKey,expense:fixtureExpense});
- await phoneWorkspace.getByRole('button',{name:'Review device and cloud',exact:true}).click();
- await phoneWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
+ },{key:ledgerKey,expense:fixtureExpense,favorite:fixtureFavorite});
  await desktop.waitForFunction(({key,id})=>JSON.parse(localStorage.getItem(key)??'{}').expenses?.some(row=>row.id===id),{key:ledgerKey,id:fixtureExpense.id});
  assert.deepEqual(await readSpending(desktop),[...beforeExpenses,fixtureExpense]);
+ await desktop.waitForFunction(({key,id})=>JSON.parse(localStorage.getItem(key)??'{}').saved?.some(row=>row.id===id),{key:ledgerKey,id:fixtureFavorite.id});
+ const copiedFavorite=await desktop.evaluate(({key,id})=>JSON.parse(localStorage.getItem(key)??'{}').saved.find(row=>row.id===id),{key:ledgerKey,id:fixtureFavorite.id});
+ assert.deepEqual(copiedFavorite,fixtureFavorite);
+ console.log("Verified favorite and expense records sync together across two isolated profiles.");
+ // Even a one-sided removal must never be applied by the opted-in path.
+ await phone.evaluate(({key,id})=>{
+  const ledger=JSON.parse(localStorage.getItem(key));
+  window.__fixtureLedgerBeforeRemoval=localStorage.getItem(key);
+  ledger.expenses=ledger.expenses.filter(row=>row.id!==id);
+  localStorage.setItem(key,JSON.stringify(ledger));
+  window.dispatchEvent(new Event('wander-device-travel-data-changed'));
+ },{key:ledgerKey,id:fixtureExpense.id});
+ await phoneWorkspace.getByText(/Sync paused. Review conflicting edits or removals/).waitFor();
+ assert.ok((await readSpending(desktop)).some(row=>row.id===fixtureExpense.id));
+ await phoneWorkspace.getByRole('button',{name:'Cancel',exact:true}).click();
+ await phone.evaluate(key=>{
+  localStorage.setItem(key,window.__fixtureLedgerBeforeRemoval);
+  delete window.__fixtureLedgerBeforeRemoval;
+ },ledgerKey);
+ console.log('Verified a removal pauses sync without deleting the other device record.');
  console.log('Verified that replacing an existing trip requires a review and fresh recoverable copy.');
  await deskWorkspace.getByRole('checkbox',{name:/Sync new records/}).uncheck();
+ await phoneWorkspace.getByRole('checkbox',{name:/Sync new records/}).uncheck();
  // Reload drops the previous merge base, as on a newly connected browser session.
  // A differing phone record then needs review. Choosing all cloud versions is a
  // no-op in Firestore, but still attempts to copy the snapshot onto the phone.
@@ -244,6 +405,7 @@ assert.ok(phoneSteps[1].y>phoneSteps[0].y);
  assert.equal(await read(phone),beforeStale,'a stale cloud selection must not change this device');
  await staleWorkspace.getByRole('button',{name:'Cancel',exact:true}).click();
  console.log('Verified stale cloud-only confirmation cannot overwrite unsynced browser edits.');
+ console.log('firebase-e2e-stage: erasure');
  await staleWorkspace.getByText('Manage account data',{exact:true}).click();
  await staleWorkspace.getByRole('button',{name:'Delete account and cloud copies',exact:true}).click();
  await staleWorkspace.getByLabel('Type DELETE ACCOUNT',{exact:true}).fill('DELETE ACCOUNT');

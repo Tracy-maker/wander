@@ -1,0 +1,5 @@
+[
+  {"id":"melbourne-museum-zoo","points":[[-37.8033,144.9717],[-37.7844,144.9514]],"minimumMainModes":["walk","car","transit"]},
+  {"id":"tokyo-shinjuku-suginami","points":[[35.6896,139.6917],[35.6810,139.6417]],"minimumMainModes":["walk","car","transit"]},
+  {"id":"perth-cbd-subiaco","points":[[-31.9523,115.8613],[-31.9440,115.8244]],"minimumMainModes":["walk","car","transit"]}
+]

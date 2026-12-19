@@ -12,3 +12,32 @@
 .ww-pip-draft-list{margin-block:16px}
 .ww-pip-draft-list ul{margin:10px 0 0;padding-left:20px}
 .ww-pip-draft-list li{margin:7px 0}
+.ww-pip-review-actions{display:grid;gap:12px;padding:clamp(14px,3vw,22px)}
+.ww-pip-review-actions :is(p,h3){margin:0}
+.ww-pip-review-primary-row{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap}
+.ww-pip-review-actions :is(.ww-pip-review-save,.ww-pip-review-secondary,.ww-pip-review-danger,.ww-pip-review-discard-link){
+ display:inline-flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;
+ border:1px solid transparent;border-radius:10px;padding:8px 14px;font:inherit;font-size:.95rem;
+ line-height:1.3;font-weight:650;text-decoration:none;text-align:center;cursor:pointer
+}
+.ww-pip-review-actions .ww-pip-review-save{background:#164742;color:#fff;border-color:#164742}
+.ww-pip-review-actions .ww-pip-review-save:hover:not(:disabled){background:#103c37}
+.ww-pip-review-actions .ww-pip-review-save:disabled{background:#e8ede9;border-color:#d1dad3;color:#4e645a;cursor:not-allowed}
+.ww-pip-review-actions .ww-pip-review-secondary{background:#fff;color:#164742;border-color:#829a91}
+.ww-pip-review-actions .ww-pip-review-secondary:hover{background:#edf5f0}
+.ww-pip-review-actions .ww-pip-review-discard-link{justify-self:start;background:transparent;color:#8c3632;padding-inline:0;text-decoration:underline}
+.ww-pip-review-actions .ww-pip-review-danger{background:#fff;color:#8c3632;border-color:#a34b44}
+.ww-pip-review-actions .ww-pip-review-danger:hover{background:#fff0eb}
+.ww-pip-review-actions :is(a,button):focus-visible,.ww-pip-review-page .pip-draft-locations summary:focus-visible{outline:2px solid #164742;outline-offset:3px}
+.ww-pip-review-discard{display:grid;gap:10px}
+.ww-pip-review-page .pip-draft-locations details.ww-pip-unplanned-days{border:0;background:#f2f6f1;border-radius:10px;padding:0 10px;margin-top:10px}
+.ww-pip-review-page .pip-draft-locations summary{min-height:44px;line-height:1.3;padding-block:12px;box-sizing:border-box;cursor:pointer;font-weight:650}
+.ww-pip-review-page .pip-draft-locations .ww-pip-unplanned-days ul{display:flex;flex-wrap:wrap;gap:5px 15px;margin:0;padding:0 0 10px;list-style:none}
+@media(max-width:520px){
+ .ww-pip-review-primary-row{display:grid;grid-template-columns:minmax(0,1fr)}
+ .ww-pip-review-actions .ww-pip-review-primary-row>:is(a,button){width:100%}
+}
+.ww-pip-route-review{margin-block-start:12px;border-top:1px solid var(--ww-line)}
+.ww-pip-route-review summary{cursor:pointer;min-height:44px;padding-block:12px;box-sizing:border-box}
+.ww-pip-route-review label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:8px 16px}
+.ww-pip-route-review select{min-height:44px;max-width:100%}

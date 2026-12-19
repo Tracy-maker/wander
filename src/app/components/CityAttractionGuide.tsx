@@ -1,51 +1,45 @@
-import {useEffect,useId,useMemo,useState} from 'react';
+import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {EventCity,GuidePlace} from '../../utils/eventCities.mjs';
-import {fetchCityAttractions,fetchNearbyCities,mergeNearbyCities,nearbyGuideAllowed} from '../../utils/eventCities.mjs';
+import {fetchNearbyCities,mergeNearbyCities,nearbyGuideAllowed} from '../../utils/eventCities.mjs';
 import {FiInfo,FiGlobe,FiMapPin} from 'react-icons/fi';
-import {distanceKm} from '../../utils/discovery.mjs';
+import {distanceKm,reusableGuidePhoto} from '../../utils/discovery.mjs';
 import {curatedAttractions,mergeRecommendations} from '../../utils/curatedCityGuide.mjs';
-import {safeLink} from '../../utils/mapData.mjs';
+import {coordinate,safeLink} from '../../utils/mapData.mjs';
 import {placeItem} from '../../utils/tripPlan.mjs';
 import {SavePlace} from './TripContext';
-import CompactPager,{pageWindow} from './CompactPager';
+import ScrollablePanel from './ScrollablePanel';
+import EventCard from './AgendaEventCard';
+import {loadNearbyCityListings,nearbyCityListingKey,nearbyCityTabs} from '../../utils/nearbyCityListings';
+import type {NearbyCityResult,NearbyCityTab} from '../../utils/nearbyCityListings';
 
 const key=(c:EventCity)=>[c.country,c.name,c.lat.toFixed(4),c.lng.toFixed(4)].join(':');
-const pageSize=3;
 
-function PlaceIllustration({kind=''}: {kind?:string}){
- const water=/lake|beach|river|water|marina/i.test(kind),building=/museum|gallery|historic|landmark|temple|cathedral|art/i.test(kind);
- return <svg className="ww-nearby-picture" viewBox="0 0 200 110" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Scenic illustration, not a site photo">
-  <rect width="200" height="110" fill={building?'#f1e4d3':water?'#e1eef1':'#e9efdf'}/><circle cx="152" cy="30" r="13" fill="#f5d48f"/>
-  <path d="M0 75Q44 44 95 67t105-7v50H0z" fill={water?'#a8c9ce':'#b7ccae'}/><path d="M0 93q63-25 105-9t95-5v31H0z" fill={water?'#6faab9':'#e2d2a5'}/>
-  {water?<><path d="M26 88h44m58 11h47m-86-17h37" fill="none" stroke="#eff8f6" strokeWidth="2" strokeLinecap="round"/><path d="M90 75h32l-6 6H95zM101 71V51l15 20z" fill="#fff6dc"/></>:building?<><path d="M65 48l29-17 29 17v39H65z" fill="#b77e5e"/><path d="M58 49l36-23 36 23z" fill="#836756"/><path d="M76 55h9v13h-9zm28 0h9v13h-9zM90 70h10v17H90z" fill="#fff3d8"/><path d="M58 88h73" stroke="#8d735c" strokeWidth="2"/></>:<><path d="M43 80V60m98 19V54" fill="none" stroke="#816b52" strokeWidth="3"/><path d="M29 61l14-27 15 27zM124 57l17-33 17 33z" fill="#68947b"/><path d="M57 106q33-27 69-26" fill="none" stroke="#fff3d2" strokeWidth="6" strokeLinecap="round"/></>}
- </svg>;
-}
-
-function NearbyPlaceCard({place,city}: {place:GuidePlace;city:EventCity}){
+function NearbyPlaceCard({place,city,tab}: {place:GuidePlace;city:EventCity;tab:NearbyCityTab}){
  const [failed,setFailed]=useState(false),[expanded,setExpanded]=useState(false),detailsId=useId(),titleId=useId();
  const photo=place.guidePhoto,url=safeLink(photo?.url),source=safeLink(photo?.source),licenseUrl=safeLink(photo?.licenseUrl);
  const author=typeof photo?.author==='string'?photo.author.trim():'';
  const license=typeof photo?.license==='string'?photo.license.trim():'';
- const showPhoto=!failed&&url?.startsWith('https://')&&source?.startsWith('https://')&&author&&license;
+ const showPhoto=!failed&&reusableGuidePhoto(photo);
  const guide=safeLink(place.guideUrl),website=safeLink(place.officialWebsite||place.website)||guide;
- const map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place.name+' '+city.name);
+ const point=coordinate(place.latitude,place.longitude);
+ const map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(point?point.lat+','+point.lng:place.name+' '+city.name);
  const hours=typeof place.hours==='string'?place.hours.trim():'',summary=place.summary||place.description;
  const placeType=place.kind?.replaceAll('_',' '),placeSubtitle=place.address||placeType;
  const listedHours=hours&&!/^(?:unknown|by appointment only|none|n\/a|not specified)$/i.test(hours)?(hours==='24/7'?'Open 24 hours':hours):'';
- return <article className="ww-event-card ww-agenda-card ww-nearby-place-card" aria-labelledby={titleId}>
+ return <article className="ww-event-card ww-agenda-card ww-nearby-place-card" data-card-photo={showPhoto||undefined} aria-labelledby={titleId}>
   <div className="ww-nearby-sight-copy">
    <h4 id={titleId} title={place.name}>{place.name}</h4>
    {placeSubtitle&&<p className="ww-small" title={placeSubtitle}>{placeSubtitle}</p>}
   </div>
-  <div className="ww-nearby-image">
-   {showPhoto?<img className="ww-nearby-picture" src={url!} alt={place.name} width={200} height={110} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>:<PlaceIllustration kind={place.kind}/>}
-  </div>
-  <div className="ww-event-actions ww-card-action-row" role="group" aria-label="Attraction links">
+  {showPhoto&&<div className="ww-nearby-image">
+   <img className="ww-nearby-picture" src={url!} alt={place.name} width={320} height={180} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
+  </div>}
+  <div className="ww-event-actions ww-card-action-row" role="group" aria-label={tab==='sights'?'Attraction links':'Place links'}>
    <button type="button" className="ww-nearby-details-button" aria-expanded={expanded} aria-controls={detailsId} onClick={()=>setExpanded(!expanded)}><FiInfo aria-hidden="true"/><span>Details</span></button>
    {website?<a className="ww-nearby-website" href={website} target="_blank" rel="noreferrer"><FiGlobe aria-hidden="true"/><span>{website===guide?'Guide':'Website'}</span></a>
     :<button type="button" className="ww-nearby-website" aria-label="Website unavailable" title="No website listed" disabled><FiGlobe aria-hidden="true"/><span>Website</span></button>}
    <a className="ww-nearby-directions" href={map} target="_blank" rel="noreferrer"><FiMapPin aria-hidden="true"/><span>Directions</span></a>
-   <SavePlace item={placeItem({...place,website},'attraction')}/>
+   {tab!=='stays'&&<SavePlace item={placeItem({...place,website},tab==='food'?'food':'attraction')}/>}
   </div>
   <div className="ww-agenda-details ww-nearby-details" id={detailsId} hidden={!expanded}>
    <strong className="ww-nearby-full-name">{place.name}</strong>
@@ -53,38 +47,67 @@ function NearbyPlaceCard({place,city}: {place:GuidePlace;city:EventCity}){
    {listedHours&&<p className="ww-small">Hours: {listedHours}</p>}
    {summary&&<p className="ww-small">{summary}</p>}
    {guide&&guide!==website&&<a className="ww-agenda-details-link" href={guide} target="_blank" rel="noreferrer">Visitor guide</a>}
-   {showPhoto?<p className="ww-small"><a href={source!} target="_blank" rel="noreferrer">{author}</a> · {licenseUrl?<a href={licenseUrl} target="_blank" rel="noreferrer">{license}</a>:license}</p>:<p className="ww-small">Illustration, not a photo of this place.</p>}
+   {showPhoto?<p className="ww-small"><a href={source!} target="_blank" rel="noreferrer">{author}</a> · {licenseUrl?<a href={licenseUrl} target="_blank" rel="noreferrer">{license}</a>:license}</p>:null}
   </div>
  </article>;
 }
 
-function NearbyPlaces({city}: {city:EventCity}){
- const fallback=useMemo(()=>curatedAttractions(city),[city]);
- const [state,setState]=useState<{loading:boolean;places:GuidePlace[];error:boolean}>(()=>({loading:true,places:fallback,error:false}));
- const [page,setPage]=useState(0),[attempt,retry]=useState(0);
+const cacheTtl=5*60_000,cacheLimit=32;
+type ListingCache=Map<string,{expires:number;result:NearbyCityResult}>;
+const emptyResult:NearbyCityResult={places:[],events:[]};
+
+function NearbyListings({city,day,tab,cache}: {city:EventCity;day:string;tab:NearbyCityTab;cache:ListingCache}){
+ const query=nearbyCityListingKey(city,tab,day);
+ const [attempt,retry]=useState(0);
+ const [state,setState]=useState<{phase:'loading'|'ready'|'failed';data:NearbyCityResult}>({phase:'loading',data:emptyResult});
+ const fallback=useMemo(()=>tab==='sights'?curatedAttractions(city):[],[city,tab]);
  useEffect(()=>{
+  const cached=cache.get(query);
+  if(cached&&cached.expires>Date.now()){setState({phase:'ready',data:cached.result});return;}
+  setState({phase:'loading',data:emptyResult});
   const controller=new AbortController();
   let active=true;
   const timer=setTimeout(()=>controller.abort('timeout'),12000);
-  fetchCityAttractions(city,controller.signal).then(data=>{
-   if(active&&!controller.signal.aborted)setState({loading:false,places:mergeRecommendations(fallback,data),error:false});
-  }).catch(()=>{
-   if(active)setState({loading:false,places:fallback,error:!fallback.length});
-  }).finally(()=>clearTimeout(timer));
+  loadNearbyCityListings(city,tab,day,controller.signal).then(data=>{
+   if(!active||controller.signal.aborted)return;
+   if(!data.stale){
+    cache.delete(query);
+    if(cache.size>=cacheLimit)cache.delete(cache.keys().next().value!);
+    cache.set(query,{expires:Date.now()+cacheTtl,result:data});
+   }
+   setState({phase:'ready',data});
+  }).catch(()=>{if(active)setState({phase:'failed',data:emptyResult});}).finally(()=>clearTimeout(timer));
   return()=>{active=false;clearTimeout(timer);controller.abort();};
- },[city,fallback,attempt]);
- const {places,loading,error}=state,{start,end}=pageWindow(page,pageSize,places.length);
- return <div className="ww-nearby-guide-places">
-  {loading&&!places.length&&<p className="ww-small" role="status">Finding places to visit…</p>}
-  {!loading&&!places.length&&(error?<div role="status"><p className="ww-small">Places are temporarily unavailable.</p>
-   <button type="button" className="ww-secondary" onClick={()=>{setState({loading:true,places:fallback,error:false});retry(attempt+1);}}>Retry</button></div>:<p className="ww-small">No places listed for this city yet.</p>)}
-  {places.length>0&&<ul aria-label="Nearby places">{places.slice(start,end).map(place=><li key={place.id}><NearbyPlaceCard key={place.guidePhoto?.url} place={place} city={city}/></li>)}</ul>}
-  <CompactPager page={page} pageSize={pageSize} total={places.length} label="Nearby places pages" previousLabel="Previous nearby places" nextLabel="Next nearby places" onPageChange={setPage}/>
+ // The query key includes day only for events; other tabs should not refetch on calendar clicks.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[query,attempt,cache]);
+ const {phase,data}=state;
+ const places=tab==='sights'?mergeRecommendations(fallback,data.places):data.places;
+ const caption=nearbyCityTabs.find(([id])=>id===tab)![1];
+ const records=tab==='events'?data.events.length:places.length;
+ return <div className="ww-nearby-guide-places" role="region" aria-label={caption+' in '+city.name}>
+  {tab==='events'&&<p className="ww-small">Near {city.name} · <time dateTime={day}>{day}</time> (local date)</p>}
+  {phase==='loading'&&!records&&<p className="ww-small" role="status">Checking nearby listings…</p>}
+  {phase==='failed'&&<div><p className="ww-small" role="status">{caption} listings are temporarily unavailable.{records>0?' Showing known sightseeing suggestions.':''}</p>
+   <button type="button" className="ww-secondary" onClick={()=>retry(count=>count+1)}>Retry</button></div>}
+  {phase==='ready'&&data.stale&&<p className="ww-small" role="status">Live listings unavailable. Check details before you go.</p>}
+  {phase==='ready'&&!records&&<p className="ww-small" role="status">{data.stale?'No results in the cached listings.':tab==='events'?'No verified events found for this date in the sources checked.':'No matching listings found in the sources checked.'}</p>}
+  {phase==='ready'&&data.partial&&<p className="ww-small">Event coverage is limited; other listings may be available.</p>}
+  {records>0&&<ScrollablePanel label={caption+' cards'} initialItems={3} compactOnMobile>
+   {tab==='events'?<ul aria-label="Nearby events">{data.events.map(event=><li data-scroll-item key={JSON.stringify([event.source,event.id,event.url])}>
+    <EventCard event={event} city={city} date={day}/>
+   </li>)}</ul>:<ul aria-label="Nearby places">{places.map(place=><li data-scroll-item key={place.id}><NearbyPlaceCard key={place.guidePhoto?.url} place={place} city={city} tab={tab}/></li>)}</ul>}
+  </ScrollablePanel>}
  </div>;
 }
 
-export function NearbyCityGuide({primary}: {primary:EventCity}){
- const [remote,setRemote]=useState<unknown[]>([]),[selected,setSelected]=useState('');
+export function NearbyCityGuide(props: {primary:EventCity;day:string}){
+ return <NearbyCityPicker key={key(props.primary)} {...props}/>;
+}
+
+function NearbyCityPicker({primary,day}: {primary:EventCity;day:string}){
+ const [remote,setRemote]=useState<unknown[]>([]),[selected,setSelected]=useState(''),[tab,setTab]=useState<NearbyCityTab>('sights');
+ const cache=useRef<ListingCache>(new Map()),resultsId=useId();
  useEffect(()=>{
   if(!nearbyGuideAllowed(primary))return;
   const controller=new AbortController();
@@ -99,16 +122,25 @@ export function NearbyCityGuide({primary}: {primary:EventCity}){
   const rank=(name:string)=>priority.includes(name)?priority.indexOf(name):99;
   return [...rows].sort((a,b)=>rank(a.name)-rank(b.name));
  },[primary,remote]);
- const city=choices.find(c=>key(c)===selected)||choices[0];
+ const city=choices.find(choice=>key(choice)===selected)??choices[0];
  if(!city)return null;
- return <aside className="ww-calendar-nearby" aria-label="NEARBY CITY attractions">
+ return <aside className="ww-calendar-nearby" aria-label="Nearby City attractions, food, events and stays">
   <header className="ww-month-heading"><h2>Nearby City</h2></header>
   <div className="ww-calendar-nearby-panel">
-  {choices.length>1&&<label className="ww-event-filter"><span className="sr-only">Nearby city</span><select aria-label="Nearby city" value={key(city)} onChange={e=>setSelected(e.target.value)}>
-   {choices.map(c=><option key={key(c)} value={key(c)}>{c.name} · {Math.round(distanceKm(primary,c))} km</option>)}
-  </select></label>}
-  {choices.length===1&&<h3 className="ww-nearby-town">{city.name}</h3>}
-  <NearbyPlaces city={city} key={key(city)}/>
+   <div className="ww-nearby-filters">
+    <select aria-label="Nearby city" className="ww-map-input" value={key(city)} aria-controls={resultsId} onChange={event=>setSelected(event.target.value)}>
+      {choices.map(choice=><option key={key(choice)} value={key(choice)}>{choice.name} · {Math.round(distanceKm(primary,choice))} km</option>)}
+    </select>
+    <select aria-label="What to see" className="ww-map-input" value={tab} aria-controls={resultsId} onChange={event=>{
+      const next=nearbyCityTabs.find(([id])=>id===event.target.value)?.[0];
+      if(next)setTab(next);
+     }}>
+      {nearbyCityTabs.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+    </select>
+   </div>
+   <div id={resultsId}>
+    <NearbyListings key={nearbyCityListingKey(city,tab,day)} city={city} day={day} tab={tab} cache={cache.current}/>
+   </div>
   </div>
  </aside>;
 }

@@ -64,3 +64,29 @@ test('hosted health endpoint is cheap, versioned liveness and never probes a pro
     assert.equal(fetches,0);
   } finally { globalThis.fetch = oldFetch; }
 });
+
+test('public Discover carries only explicit OpenStreetMap accommodation facilities', async () => {
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=async url=>{
+  const query=new URL(url).searchParams.get('data');
+  const row=(id,tags)=>({type:'node',id,lat:45.258,lon:5.475,tags});
+  return Response.json({elements:query.includes('camp_site')?[
+   row(1,{tourism:'camp_site',name:'A campsite',internet_access:'wlan',wheelchair:'limited',shower:'hot'}),
+   row(2,{tourism:'hotel',name:'B hotel',internet_access:'no',wheelchair:'yes',shower:'no'}),
+   row(3,{tourism:'hotel',name:'C hotel',internet_access:'yes'}),
+  ]:[row(4,{tourism:'museum',name:'D museum',internet_access:'wlan'})]});
+ };
+ try {
+  const search=(category)=>invoke(discover,'GET',{category,type:'attractions',lat:'45.258',lng:'5.475',radius:'3'});
+  const result=await search('lodging');
+  assert.equal(result.status,200);
+  assert.deepEqual(result.payload.places.map(place=>place.accommodationFacilities),[
+   {source:'OpenStreetMap',values:{wifi:'yes',shower:'yes'}},
+   {source:'OpenStreetMap',values:{wifi:'no',wheelchair:'yes',shower:'no'}},
+   undefined,
+  ]);
+  const culture=await search('culture');
+  assert.equal(culture.status,200);
+  assert.equal(culture.payload.places[0].accommodationFacilities,undefined);
+ } finally {globalThis.fetch=originalFetch;}
+});

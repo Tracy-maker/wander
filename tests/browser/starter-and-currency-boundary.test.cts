@@ -34,11 +34,13 @@ for (const width of [390, 1280]) test('shortening a trip requires an explicit ne
  await form.getByLabel('Days',{exact:true}).fill('2');
  assert.equal(await day.inputValue(),'unavailable');
  assert.equal(await day.getAttribute('aria-invalid'),'true');
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await form.getByRole('alert').getByText(/selected day is no longer available/i).waitFor();
  assert.equal(await page.getByRole('button',{name:'Save to My Trip',exact:true}).count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
  await day.selectOption('2');
+ if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  await page.getByText(/Day 2 .*Tokyo Trial Garden/).waitFor();
 });
@@ -68,7 +70,7 @@ test('currency uses position only after an explicit spending action and not whil
  await page.getByRole('link',{name:'Plan your first trip',exact:true}).click();
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  assert.equal(await count(),0);
- await page.getByRole('link',{name:'Spending',exact:true}).click();
+ await page.getByRole('link',{name:'Daily Spending',exact:true}).click();
  await page.getByRole('heading',{name:'Log spending',exact:true}).waitFor();
  assert.equal(await count(),0);
  assert.deepEqual(requests,[]);

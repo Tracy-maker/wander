@@ -96,18 +96,19 @@ test('short tablet viewport can keyboard scroll the open navigation without trap
 });
 
 for (const [name, width, height] of [['phone', 360, 800], ['tablet', 768, 1024], ['desktop', 1280, 900]]) {
-  test(`My Trip's three independent routes have visible section labels and no page overflow on ${name} (${width} × ${height})`, async t => {
+  test(`My Trip's four independent routes have visible section labels and no page overflow on ${name} (${width} × ${height})`, async t => {
     const page = await openPage(t, {width, height});
     for (const [hash, label, heading] of [
-      ['', 'Trips', 'My Trip'],
-      ['#trip-favorites', 'Favorites', 'Places you’ve saved'],
-      ['#trip-spending', 'Spending', 'My spending calendar'],
+      ['', 'My Journeys', 'My Trip'],
+      ['#trip-favorites', 'My Favorites', 'Places you’ve saved'],
+      ['#trip-spending', 'Daily Spending', 'Budget & spending'],
+      ['#trip-sync', 'My Account / Sync', 'My Account / Sync'],
     ]) {
       await page.goto(base + '/trip' + hash);
       const main = page.getByRole('main');
       const sections = main.getByRole('navigation', {name: 'My Trip sections'});
       await main.getByRole('heading', {name: heading, exact: true}).waitFor();
-      for (const section of ['Trips', 'Favorites', 'Spending']) {
+      for (const section of ['My Journeys', 'My Favorites', 'Daily Spending', 'My Account / Sync']) {
         const link = sections.getByRole('link', {name: section, exact: true});
         await link.waitFor();
         assert.equal(await link.textContent().then(text => text.trim()), section);
@@ -142,3 +143,53 @@ test('shared supporting text and navigation focus colours remain readable on the
     assert.ok(ratio >= 4.5, `${foreground} on ${background}: ${ratio.toFixed(2)}`);
   }
 });
+
+for(const [label,segment,destination] of [['Currency','Currency','currency'],['Agenda','Events','events']]){
+  test('keyboard focus and Skip follow '+label+' after its first lazy load',async t=>{
+    const page=await openPage(t,{width:1280,height:900});
+    await page.route(new RegExp('/static/js/'+segment+'[.][a-z0-9]+[.]chunk[.]js$'),async route=>{
+      await new Promise(resolve=>setTimeout(resolve,150));
+      await route.continue();
+    });
+    await page.goto(base);
+    await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:label,exact:true}).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL('**/'+destination);
+    const main=page.locator('main:not([data-ww-route-loading])');
+    await main.getByRole('heading',{level:1}).waitFor();
+    await page.waitForFunction(()=>document.activeElement===document.querySelector('main:not([data-ww-route-loading])'));
+    const skip=page.getByRole('link',{name:'Skip to main content'});
+    await skip.focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await focused(main));
+    assert.equal(await page.getByRole('main').count(),1);
+  });
+}
+
+for(const width of [390,1280]){
+  test('Quick Start loads only when opened and restores keyboard focus at '+width+'px',async t=>{
+    const page=await openPage(t,{width,height:900});
+    let requested=0,release;
+    const pending=new Promise(resolve=>{release=resolve;});
+    t.after(release);
+    await page.route(/\/static\/js\/Help[.][a-z0-9]+[.]chunk[.]js$/,async route=>{
+      requested++;
+      await pending;
+      await route.continue();
+    });
+    await page.goto(base);
+    assert.equal(requested,0,'the homepage does not load the Quick Start script');
+    const link=page.locator('.ww-home-actions').getByRole('link',{name:'Quick Start',exact:true});
+    await link.focus();
+    await page.keyboard.press('Enter');
+    try{
+      await page.getByRole('status').filter({hasText:'Opening Quick Start…'}).waitFor();
+      assert.equal(await page.getByRole('main').count(),1);
+    }finally{release();}
+    const heading=page.getByRole('main').getByRole('heading',{level:1});
+    await heading.waitFor();
+    assert.equal(requested,1);
+    await page.waitForFunction(()=>document.activeElement===document.querySelector('main h1'));
+    await page.getByRole('button',{name:'Start the trail'}).waitFor();
+  });
+}

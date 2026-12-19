@@ -39,7 +39,7 @@ export default function AddDiscoveryTripStop({item,location,eventDate}:{item:Sav
    <form onSubmit={save}>
     <h2 id={id+'-title'}>Add to a trip</h2>
     <p>{item.name}</p>
-    {view?<><p role="status">Added to {added!.tripName} · {added!.date}.</p><Link to={view} onClick={()=>dialog.current?.close()}>Open this day</Link> <Link to={view} state={{openDiscoveryMapDate:added!.date}} onClick={()=>dialog.current?.close()}>Open day map</Link></>:
+    {view?<><p role="status">Added to {added!.tripName} · {added!.date}.</p><Link to={view} onClick={()=>dialog.current?.close()}>Open this day</Link> <Link to={view+'&page=map'} onClick={()=>dialog.current?.close()}>Open day map</Link></>:
      rows.length?<><label htmlFor={id+'-day'}>Trip and day</label><select id={id+'-day'} value={selected} onChange={event=>setSelected(event.target.value)}>
       <option value="">Choose a trip and day</option>
       {rows.map((row,index)=><option value={index} key={row.tripId+':'+row.dayId}>{row.tripName} · {row.date}</option>)}

@@ -19,6 +19,8 @@ jobs:
         run: npm ci
       - name: Check TypeScript
         run: npm run typecheck
+      - name: Check shared road input budgets and guards
+        run: python3 -B -m unittest discover -s lab/route-engine/shared-roads -v
       - name: Run unit and server tests
         run: |
           mkdir -p test-reports
@@ -49,6 +51,32 @@ jobs:
           npx playwright install --with-deps chromium firefox webkit
       - name: Check TypeScript browser tests
         run: npm run typecheck:browser
+      - name: Set up Java for the isolated Firebase emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify email, backup and cross-device recovery in local emulators
+        id: firebase-device
+        # Preserve this required gate without suppressing independent browser evidence.
+        continue-on-error: true
+        shell: bash
+        env:
+          GCLOUD_PROJECT: demo-wander-cross-device
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$PWD/tests/browser/node_modules"
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          if ! npx --yes firebase-tools@14.27.0 emulators:exec --config firebase.device-emulator.json \
+            --project demo-wander-cross-device --only auth,firestore 'node tests/firebase/device-copy.e2e.mjs' > "$log" 2>&1; then
+            stage=$(grep -Ex 'firebase-e2e-stage: (entry|loopback-guard|build|chromium|signup|verification-token-refresh|stale-individual|desktop-backup|desktop-backup-entry|desktop-backup-read-pending|desktop-backup-read-unavailable|desktop-backup-wait-enabled|desktop-backup-review-empty|desktop-backup-layout|desktop-backup-open|desktop-backup-focus-title|desktop-backup-focus-return|phone-review|conflict-receiving|workspace|erasure)' "$log" | tail -n 1 || true)
+            printf 'Last synthetic browser test stage: %s\n' "${stage:-emulator-bootstrap}"
+            grep -Ex 'FIREBASE-DIAG (aborted|unavailable|deadline-exceeded|permission-denied|unauthenticated|failed-precondition|cancelled|unknown)' "$log" | sort -u || true
+            echo 'Isolated Firebase browser test failed; reproduce with the command in docs/RELEASE-DATA-CHECKLIST.md.'
+            exit 1
+          fi
+          echo 'Synthetic Auth/Firestore browser verification passed. No external mail or cloud records.'
       - name: Start built application and run browser regression
         shell: bash
         env:
@@ -61,6 +89,29 @@ jobs:
           curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/api/health
           npm run test:browser | tee test-reports/browser.tap
           LOCATION_TEST_BROWSERS=firefox,webkit node --test tests/browser/location-permission-card.test.cjs | tee test-reports/location-cross-browser.tap
+      - name: Verify dated open Events through the real local page and gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          NODE_OPTIONS="--require=$PWD/tests/browser/isolated-datatourisme-clock.cjs" \
+            AGENT_ENABLED=false PORT=8788 node server/index.mjs > test-reports/open-events-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8788/api/health
+          TEST_APP_URL=http://127.0.0.1:8788 TEST_DATATOURISME_SERVER_CLOCK=true \
+            node --test tests/browser/agenda-france-open-data.test.cjs | tee test-reports/open-events.tap
+          TEST_NYC_SNAPSHOT_CLOCK=true NODE_OPTIONS="--require=$PWD/tests/browser/isolated-datatourisme-clock.cjs" \
+            AGENT_ENABLED=false PORT=8789 node server/index.mjs > test-reports/nyc-events-server.log 2>&1 &
+          nycpid=$!
+          trap 'kill "$pid" "$nycpid" 2>/dev/null || true; cat test-reports/open-events-server.log test-reports/nyc-events-server.log' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8789/api/health
+          TEST_APP_URL=http://127.0.0.1:8789 TEST_NYC_SNAPSHOT_CLOCK=true \
+            node --test tests/browser/agenda-reviewed-registry.test.cjs | tee test-reports/nyc-events.tap
+      - name: Enforce required Firebase device gate
+        if: ${{ !cancelled() && steps.firebase-device.outcome == 'failure' }}
+        run: |
+          echo "Synthetic Firebase cross-device verification failed."
+          exit 1
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4

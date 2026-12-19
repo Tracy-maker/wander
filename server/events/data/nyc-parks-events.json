@@ -1,0 +1,2398 @@
+{
+  "city": "New York",
+  "country": "US",
+  "zone": "America/New_York",
+  "publisher": "NYC Department of Parks & Recreation",
+  "dataset": "https://data.cityofnewyork.us/d/w3wp-dpdi",
+  "licence": "https://www.nyc.gov/opendata/get-started/FAQs",
+  "aliases": [
+    "New York City",
+    "NYC"
+  ],
+  "sourceUpdatedOn": "2026-12-18",
+  "checkedOn": "2026-12-18",
+  "expiresOn": "2026-12-21",
+  "events": [
+    {
+      "id": "2240232",
+      "title": "Yoga en Español (Yoga in Spanish)",
+      "city": "New York",
+      "venue": "Dance Room (in Thomas Jefferson Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-18",
+      "lat": 40.79349899,
+      "lng": -73.93669891,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/18/yoga-en-espaol-yoga-in-spanish"
+    },
+    {
+      "id": "2247666",
+      "title": "Ongoing Museum Exhibit: Voices of 1776",
+      "city": "New York",
+      "venue": "Conference House Museum (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-18",
+      "lat": 40.50199890136719,
+      "lng": -74.25140380859375,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/18/ongoing-museum-exhibit-voices-of-1776"
+    },
+    {
+      "id": "2297581",
+      "title": "Running Group",
+      "city": "New York",
+      "venue": "Broadway and 251st Street (in Van Cortlandt Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-18",
+      "lat": 40.8958854675293,
+      "lng": -73.8964614868164,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/18/running-group"
+    },
+    {
+      "id": "2299152",
+      "title": "Low Impact Dance Fitness",
+      "city": "New York",
+      "venue": "Multi-Use Room (in Williamsbridge Oval)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-18",
+      "lat": 40.876733907,
+      "lng": -73.878591092031,
+      "category": "Dance",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/18/low-impact-dance-fitness"
+    },
+    {
+      "id": "2312981",
+      "title": "Floodplain Forest Fridays: Volunteer Tree Planting at Van Cortlandt Park",
+      "city": "New York",
+      "venue": "Van Cortlandt Golf House (in Van Cortlandt Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-18",
+      "lat": 40.8890380859375,
+      "lng": -73.89234161376953,
+      "category": "Volunteer",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/18/floodplain-forest-fridays-volunteer-tree-planting-at-van-cortlandt-park"
+    },
+    {
+      "id": "2314790",
+      "title": "Line Dance Fitness",
+      "city": "New York",
+      "venue": "Golden Age Classroom B (in Brownsville Playground)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-18",
+      "lat": 40.65660095,
+      "lng": -73.90200043,
+      "category": "Dance",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/18/line-dance-fitness1"
+    },
+    {
+      "id": "2315095",
+      "title": "Zumba Gold®",
+      "city": "New York",
+      "venue": "Dance Room (in Constance Baker Motley Recreation Center)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-18",
+      "lat": 40.75646973,
+      "lng": -73.9651413,
+      "category": "Dance",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/18/zumba-gold"
+    },
+    {
+      "id": "2318020",
+      "title": "Restoration Fridays at Highland Park",
+      "city": "New York",
+      "venue": "Vermont Place Parking Lot (in Highland Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-18",
+      "lat": 40.686199188232,
+      "lng": -73.889801025391,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/18/restoration-fridays-at-highland-park"
+    },
+    {
+      "id": "2320260",
+      "title": "44th Annual Wreath Interpretations at the Arsenal Gallery",
+      "city": "New York",
+      "venue": "Arsenal (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-18",
+      "lat": 40.767200469971,
+      "lng": -73.971298217773,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/18/44th-annual-wreath-interpretations-at-the-arsenal-gallery"
+    },
+    {
+      "id": "2094563",
+      "title": "NYRR Open Run: Canarsie Park",
+      "city": "New York",
+      "venue": "Canarsie Park House (in Canarsie Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-19",
+      "lat": 40.628942896777,
+      "lng": -73.895997524261,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/19/nyrr-open-run-canarsie-park"
+    },
+    {
+      "id": "2094877",
+      "title": "NYRR Open Run: St. Marys Park",
+      "city": "New York",
+      "venue": "St. Mary's Annual 5K Start",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-19",
+      "lat": 40.813804626464844,
+      "lng": -73.91180419921875,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/19/nyrr-open-run-st-marys-park"
+    },
+    {
+      "id": "2095818",
+      "title": "NYRR Open Run: Inwood Hill Park",
+      "city": "New York",
+      "venue": "Seaman Avenue and Isham Street Entrance (in Inwood Hill Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-19",
+      "lat": 40.869998931884766,
+      "lng": -73.92109680175781,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/19/nyrr-open-run-inwood-hill-park"
+    },
+    {
+      "id": "2096131",
+      "title": "NYRR Open Run: Astoria Park",
+      "city": "New York",
+      "venue": "Astoria Park",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-19",
+      "lat": 40.779102012899,
+      "lng": -73.922377586365,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/19/nyrr-open-run-astoria-park"
+    },
+    {
+      "id": "2096444",
+      "title": "NYRR Open Run: Baisley Pond Park",
+      "city": "New York",
+      "venue": "Baisley Pond Park House (in Baisley Pond Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-19",
+      "lat": 40.67300033569336,
+      "lng": -73.78669738769531,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/19/nyrr-open-run-baisley-pond-park"
+    },
+    {
+      "id": "2097696",
+      "title": "NYRR Open Run: Highland Park",
+      "city": "New York",
+      "venue": "Elton Street and Jamaica Avenue (in Highland Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-19",
+      "lat": 40.68360137939453,
+      "lng": -73.88569641113281,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/19/nyrr-open-run-highland-park"
+    },
+    {
+      "id": "2098009",
+      "title": "NYRR Open Run: Shore Road Park",
+      "city": "New York",
+      "venue": "Lawn Near 79th Street Entrance (in Shore Park and Parkway)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-19",
+      "lat": 40.63140850518,
+      "lng": -74.039070755243,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/19/nyrr-open-run-shore-road-park"
+    },
+    {
+      "id": "2219119",
+      "title": "Forest Fitness",
+      "city": "New York",
+      "venue": "Margaret Corbin Circle (in Fort Tryon Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-19",
+      "lat": 40.859411944915,
+      "lng": -73.934134840965,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/19/forest-fitness"
+    },
+    {
+      "id": "2314797",
+      "title": "Line Dance Fitness",
+      "city": "New York",
+      "venue": "Golden Age Classroom B (in Brownsville Playground)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-19",
+      "lat": 40.65660095,
+      "lng": -73.90200043,
+      "category": "Dance",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/19/line-dance-fitness1"
+    },
+    {
+      "id": "2324974",
+      "title": "Zumba",
+      "city": "New York",
+      "venue": "Gymnasium (in Lost Battalion Hall Recreation Center)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-19",
+      "lat": 40.731846657524,
+      "lng": -73.86563074786,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/19/zumba3"
+    },
+    {
+      "id": "2095191",
+      "title": "NYRR Open Run: Conference House Park",
+      "city": "New York",
+      "venue": "Conference House Park",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-20",
+      "lat": 40.502601623535,
+      "lng": -74.251800537109,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/20/nyrr-open-run-conference-house-park"
+    },
+    {
+      "id": "2095505",
+      "title": "NYRR Open Run: Marine Park",
+      "city": "New York",
+      "venue": "Carmine Carro Community Center (in Marine Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-20",
+      "lat": 40.607943945573,
+      "lng": -73.937465012074,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/20/nyrr-open-run-marine-park"
+    },
+    {
+      "id": "2098322",
+      "title": "NYRR Open Run: Cunningham Park",
+      "city": "New York",
+      "venue": "Cunningham Park Parking Lot (in Cunningham Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-20",
+      "lat": 40.730899810791016,
+      "lng": -73.77400207519531,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/20/nyrr-open-run-cunningham-park"
+    },
+    {
+      "id": "2224665",
+      "title": "Strength & Cardio Circuit Training",
+      "city": "New York",
+      "venue": "Dance Room (in St. John's Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-20",
+      "lat": 40.67350006,
+      "lng": -73.93479919,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/20/strength-cardio-circuit-training"
+    },
+    {
+      "id": "2296173",
+      "title": "Birding: Winter Birds",
+      "city": "New York",
+      "venue": "Forest Avenue and Silver Lake Park Road (in Silver Lake Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-20",
+      "lat": 40.63159291279,
+      "lng": -74.095857262611,
+      "category": "Birding",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/20/birding-winter-birds"
+    },
+    {
+      "id": "2315791",
+      "title": "It's My Park at Cottages Hill New Brighton Park",
+      "city": "New York",
+      "venue": "Skyline Playground Garden (in Cottages Hill New Brighton Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-20",
+      "lat": 40.6394356283,
+      "lng": -74.0896636019,
+      "category": "Volunteer",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/20/its-my-park-at-cottages-hill-new-brighton-park"
+    },
+    {
+      "id": "2319803",
+      "title": "127th Annual Audubon Christmas Bird Count",
+      "city": "New York",
+      "venue": "Icahn Stadium (in Randall's Island Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-20",
+      "lat": 40.79322814941406,
+      "lng": -73.9254150390625,
+      "category": "Birding",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/20/127th-annual-audubon-christmas-bird-count"
+    },
+    {
+      "id": "2321944",
+      "title": "It's My Park at Forest Park",
+      "city": "New York",
+      "venue": "Forest Park",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-20",
+      "lat": 40.699298858643,
+      "lng": -73.861701965332,
+      "category": "Volunteer",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/20/its-my-park-at-forest-park"
+    },
+    {
+      "id": "2324397",
+      "title": "NYC Parks Celebrates World Basketball Day - Youth Coed Clinic",
+      "city": "New York",
+      "venue": "Gymnasium (in St. Mary's Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-20",
+      "lat": 40.81140767,
+      "lng": -73.91422057,
+      "category": "Best for Kids",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/20/nyc-parks-celebrates-world-basketball-day-youth-coed-clinic"
+    },
+    {
+      "id": "2324944",
+      "title": "NYC Bird Alliance 127th Annual Christmas Bird Count",
+      "city": "New York",
+      "venue": "West Harlem Piers Park",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-20",
+      "lat": 40.819065746439,
+      "lng": -73.961240341864,
+      "category": "Birding",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/20/nyc-bird-alliance-127th-annual-christmas-bird-count"
+    },
+    {
+      "id": "2197771",
+      "title": "Ongoing Outdoor Museum Exhibit: Alice's Terracotta Garden",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-21",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/21/ongoing-outdoor-museum-exhibit-alices-terracotta-garden"
+    },
+    {
+      "id": "2247668",
+      "title": "Ongoing Museum Exhibit: Voices of 1776",
+      "city": "New York",
+      "venue": "Conference House Museum (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-21",
+      "lat": 40.50199890136719,
+      "lng": -74.25140380859375,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/21/ongoing-museum-exhibit-voices-of-1776"
+    },
+    {
+      "id": "2290224",
+      "title": "Yoga en Español (Yoga in Spanish)",
+      "city": "New York",
+      "venue": "New York Public Library - Morningside Heights Branch",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-21",
+      "lat": 40.806144714355,
+      "lng": -73.964828491211,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/21/yoga-en-espaol-yoga-in-spanish"
+    },
+    {
+      "id": "2301581",
+      "title": "Gentle Yoga",
+      "city": "New York",
+      "venue": "Queens Public Library - Bayside",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-21",
+      "lat": 40.7601617,
+      "lng": -73.7683806,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/21/gentle-yoga"
+    },
+    {
+      "id": "2305868",
+      "title": "Riverside Field House: Fall Bodyroll",
+      "city": "New York",
+      "venue": "102nd Street Field House (in Riverside Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-21",
+      "lat": 40.800691692826,
+      "lng": -73.973306179047,
+      "category": "Dance",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/21/riverside-field-house-fall-bodyroll"
+    },
+    {
+      "id": "2306121",
+      "title": "Senior Cardio Sculpt",
+      "city": "New York",
+      "venue": "Sunnyside Community Services",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-21",
+      "lat": 40.7451662,
+      "lng": -73.9256081,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/21/senior-cardio-sculpt"
+    },
+    {
+      "id": "2309947",
+      "title": "Yoga",
+      "city": "New York",
+      "venue": "Brooklyn Public Library- Gerritsen Beach",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-21",
+      "lat": 40.5913411,
+      "lng": -73.9240055,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/21/yoga1"
+    },
+    {
+      "id": "2320261",
+      "title": "44th Annual Wreath Interpretations at the Arsenal Gallery",
+      "city": "New York",
+      "venue": "Arsenal (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-21",
+      "lat": 40.767200469971,
+      "lng": -73.971298217773,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/21/44th-annual-wreath-interpretations-at-the-arsenal-gallery"
+    },
+    {
+      "id": "2322152",
+      "title": "Open Call to Artists: BHS 26th Annual Winter Art Show",
+      "city": "New York",
+      "venue": "Bayside Historical Society (in Fort Totten Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-21",
+      "lat": 40.792235644025,
+      "lng": -73.77775144577,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/21/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2325177",
+      "title": "Jr. Knicks Basketball Clinic at Jackie Robinson Recreation Center ages 11-12",
+      "city": "New York",
+      "venue": "Gymnasium (in Jackie Robinson Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-21",
+      "lat": 40.82419968,
+      "lng": -73.94249725,
+      "category": "Sports",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/21/basketball-clinic"
+    },
+    {
+      "id": "2197772",
+      "title": "Ongoing Outdoor Museum Exhibit: Alice's Terracotta Garden",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-22",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/22/ongoing-outdoor-museum-exhibit-alices-terracotta-garden"
+    },
+    {
+      "id": "2197863",
+      "title": "Ongoing Museum Exhibit: New York's Brick & Terra Cotta Industries",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-22",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/22/ongoing-museum-exhibit-new-yorks-brick-terra-cotta-industries"
+    },
+    {
+      "id": "2198039",
+      "title": "Ongoing Museum Exhibit: Still Waters: Reflections of a Maritime Community",
+      "city": "New York",
+      "venue": "Rutan-Becket House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-22",
+      "lat": 40.504737562051,
+      "lng": -74.254861831665,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/22/ongoing-museum-exhibit-still-waters-reflections-of-a-maritime-community"
+    },
+    {
+      "id": "2218050",
+      "title": "Forest Fitness",
+      "city": "New York",
+      "venue": "Margaret Corbin Circle (in Fort Tryon Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-22",
+      "lat": 40.859411944915,
+      "lng": -73.934134840965,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/22/forest-fitness"
+    },
+    {
+      "id": "2238907",
+      "title": "Yoga en Español (Yoga in Spanish)",
+      "city": "New York",
+      "venue": "Dance Room (in Highbridge Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-22",
+      "lat": 40.84260178,
+      "lng": -73.93430328,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/22/yoga-en-espaol-yoga-in-spanish"
+    },
+    {
+      "id": "2247669",
+      "title": "Ongoing Museum Exhibit: Voices of 1776",
+      "city": "New York",
+      "venue": "Conference House Museum (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-22",
+      "lat": 40.50199890136719,
+      "lng": -74.25140380859375,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/22/ongoing-museum-exhibit-voices-of-1776"
+    },
+    {
+      "id": "2308575",
+      "title": "Total Body Fitness",
+      "city": "New York",
+      "venue": "Gymnasium (in St. John's Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-22",
+      "lat": 40.67350006,
+      "lng": -73.93479919,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/22/total-body-fitness"
+    },
+    {
+      "id": "2309153",
+      "title": "Senior Cardio Sculpt",
+      "city": "New York",
+      "venue": "Sunnyside Community Services",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-22",
+      "lat": 40.7451662,
+      "lng": -73.9256081,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/22/senior-cardio-sculpt"
+    },
+    {
+      "id": "2320262",
+      "title": "44th Annual Wreath Interpretations at the Arsenal Gallery",
+      "city": "New York",
+      "venue": "Arsenal (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-22",
+      "lat": 40.767200469971,
+      "lng": -73.971298217773,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/22/44th-annual-wreath-interpretations-at-the-arsenal-gallery"
+    },
+    {
+      "id": "2322153",
+      "title": "Open Call to Artists: BHS 26th Annual Winter Art Show",
+      "city": "New York",
+      "venue": "Bayside Historical Society (in Fort Totten Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-22",
+      "lat": 40.792235644025,
+      "lng": -73.77775144577,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/22/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2197773",
+      "title": "Ongoing Outdoor Museum Exhibit: Alice's Terracotta Garden",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-23",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/23/ongoing-outdoor-museum-exhibit-alices-terracotta-garden"
+    },
+    {
+      "id": "2197864",
+      "title": "Ongoing Museum Exhibit: New York's Brick & Terra Cotta Industries",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-23",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/23/ongoing-museum-exhibit-new-yorks-brick-terra-cotta-industries"
+    },
+    {
+      "id": "2198040",
+      "title": "Ongoing Museum Exhibit: Still Waters: Reflections of a Maritime Community",
+      "city": "New York",
+      "venue": "Rutan-Becket House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-23",
+      "lat": 40.504737562051,
+      "lng": -74.254861831665,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/23/ongoing-museum-exhibit-still-waters-reflections-of-a-maritime-community"
+    },
+    {
+      "id": "2247670",
+      "title": "Ongoing Museum Exhibit: Voices of 1776",
+      "city": "New York",
+      "venue": "Conference House Museum (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-23",
+      "lat": 40.50199890136719,
+      "lng": -74.25140380859375,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/23/ongoing-museum-exhibit-voices-of-1776"
+    },
+    {
+      "id": "2307730",
+      "title": "Senior Cardio Sculpt",
+      "city": "New York",
+      "venue": "Sunnyside Community Services",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-23",
+      "lat": 40.7451662,
+      "lng": -73.9256081,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/23/senior-cardio-sculpt"
+    },
+    {
+      "id": "2314800",
+      "title": "Line Dance Fitness",
+      "city": "New York",
+      "venue": "Golden Age Classroom B (in Brownsville Playground)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-23",
+      "lat": 40.65660095,
+      "lng": -73.90200043,
+      "category": "Dance",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/23/line-dance-fitness"
+    },
+    {
+      "id": "2315792",
+      "title": "It's My Park at Seth Low Playground/ Bealin Square",
+      "city": "New York",
+      "venue": "Seth Low Playground (in Seth Low Playground/ Bealin Square)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-23",
+      "lat": 40.608200073242,
+      "lng": -73.986503601074,
+      "category": "Volunteer",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/23/its-my-park-at-seth-low-playground-bealin-square"
+    },
+    {
+      "id": "2320263",
+      "title": "44th Annual Wreath Interpretations at the Arsenal Gallery",
+      "city": "New York",
+      "venue": "Arsenal (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-23",
+      "lat": 40.767200469971,
+      "lng": -73.971298217773,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/23/44th-annual-wreath-interpretations-at-the-arsenal-gallery"
+    },
+    {
+      "id": "2322154",
+      "title": "Open Call to Artists: BHS 26th Annual Winter Art Show",
+      "city": "New York",
+      "venue": "Bayside Historical Society (in Fort Totten Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-23",
+      "lat": 40.792235644025,
+      "lng": -73.77775144577,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/23/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2322410",
+      "title": "Ranger Tot Time",
+      "city": "New York",
+      "venue": "West 218th Street and Indian Road (in Inwood Hill Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-23",
+      "lat": 40.873013267738,
+      "lng": -73.918452858924,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/23/ranger-tot-time"
+    },
+    {
+      "id": "2197774",
+      "title": "Ongoing Outdoor Museum Exhibit: Alice's Terracotta Garden",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-24",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/24/ongoing-outdoor-museum-exhibit-alices-terracotta-garden"
+    },
+    {
+      "id": "2197865",
+      "title": "Ongoing Museum Exhibit: New York's Brick & Terra Cotta Industries",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-24",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/24/ongoing-museum-exhibit-new-yorks-brick-terra-cotta-industries"
+    },
+    {
+      "id": "2198041",
+      "title": "Ongoing Museum Exhibit: Still Waters: Reflections of a Maritime Community",
+      "city": "New York",
+      "venue": "Rutan-Becket House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-24",
+      "lat": 40.504737562051,
+      "lng": -74.254861831665,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/24/ongoing-museum-exhibit-still-waters-reflections-of-a-maritime-community"
+    },
+    {
+      "id": "2218051",
+      "title": "Forest Fitness",
+      "city": "New York",
+      "venue": "Margaret Corbin Circle (in Fort Tryon Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-24",
+      "lat": 40.859411944915,
+      "lng": -73.934134840965,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/24/forest-fitness"
+    },
+    {
+      "id": "2247671",
+      "title": "Ongoing Museum Exhibit: Voices of 1776",
+      "city": "New York",
+      "venue": "Conference House Museum (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-24",
+      "lat": 40.50199890136719,
+      "lng": -74.25140380859375,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/24/ongoing-museum-exhibit-voices-of-1776"
+    },
+    {
+      "id": "2285764",
+      "title": "A Christmas Carol at the Merchant's House",
+      "city": "New York",
+      "venue": "Merchant's House Museum",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-24",
+      "lat": 40.727699279785156,
+      "lng": -73.99230194091797,
+      "category": "Event",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/24/a-christmas-carol-at-the-merchants-house"
+    },
+    {
+      "id": "2319777",
+      "title": "Winter Lantern Festival",
+      "city": "New York",
+      "venue": "Snug Harbor",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-24",
+      "lat": 40.643100738525,
+      "lng": -74.10179901123,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/24/winter-lantern-festival"
+    },
+    {
+      "id": "2320264",
+      "title": "44th Annual Wreath Interpretations at the Arsenal Gallery",
+      "city": "New York",
+      "venue": "Arsenal (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-24",
+      "lat": 40.767200469971,
+      "lng": -73.971298217773,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/24/44th-annual-wreath-interpretations-at-the-arsenal-gallery"
+    },
+    {
+      "id": "2322155",
+      "title": "Open Call to Artists: BHS 26th Annual Winter Art Show",
+      "city": "New York",
+      "venue": "Bayside Historical Society (in Fort Totten Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-24",
+      "lat": 40.792235644025,
+      "lng": -73.77775144577,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/24/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2322691",
+      "title": "Ongoing Museum Exhibit: Legacy of Sculptor George Brewster",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-24",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/24/ongoing-museum-exhibit-legacy-of-sculptor-george-brewster"
+    },
+    {
+      "id": "2197775",
+      "title": "Ongoing Outdoor Museum Exhibit: Alice's Terracotta Garden",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-25",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/25/ongoing-outdoor-museum-exhibit-alices-terracotta-garden"
+    },
+    {
+      "id": "2197866",
+      "title": "Ongoing Museum Exhibit: New York's Brick & Terra Cotta Industries",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-25",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/25/ongoing-museum-exhibit-new-yorks-brick-terra-cotta-industries"
+    },
+    {
+      "id": "2198042",
+      "title": "Ongoing Museum Exhibit: Still Waters: Reflections of a Maritime Community",
+      "city": "New York",
+      "venue": "Rutan-Becket House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-25",
+      "lat": 40.504737562051,
+      "lng": -74.254861831665,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/25/ongoing-museum-exhibit-still-waters-reflections-of-a-maritime-community"
+    },
+    {
+      "id": "2241548",
+      "title": "Old Stone House: Open Hours",
+      "city": "New York",
+      "venue": "Old Stone House (in Washington Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-25",
+      "lat": 40.672939300537,
+      "lng": -73.984603881836,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/25/old-stone-house-open-hours"
+    },
+    {
+      "id": "2247672",
+      "title": "Ongoing Museum Exhibit: Voices of 1776",
+      "city": "New York",
+      "venue": "Conference House Museum (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-25",
+      "lat": 40.50199890136719,
+      "lng": -74.25140380859375,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/25/ongoing-museum-exhibit-voices-of-1776"
+    },
+    {
+      "id": "2319778",
+      "title": "Winter Lantern Festival",
+      "city": "New York",
+      "venue": "Snug Harbor",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-25",
+      "lat": 40.643100738525,
+      "lng": -74.10179901123,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/25/winter-lantern-festival"
+    },
+    {
+      "id": "2320265",
+      "title": "44th Annual Wreath Interpretations at the Arsenal Gallery",
+      "city": "New York",
+      "venue": "Arsenal (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-25",
+      "lat": 40.767200469971,
+      "lng": -73.971298217773,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/25/44th-annual-wreath-interpretations-at-the-arsenal-gallery"
+    },
+    {
+      "id": "2322156",
+      "title": "Open Call to Artists: BHS 26th Annual Winter Art Show",
+      "city": "New York",
+      "venue": "Bayside Historical Society (in Fort Totten Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-25",
+      "lat": 40.792235644025,
+      "lng": -73.77775144577,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/25/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2322692",
+      "title": "Ongoing Museum Exhibit: Legacy of Sculptor George Brewster",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-25",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/25/ongoing-museum-exhibit-legacy-of-sculptor-george-brewster"
+    },
+    {
+      "id": "2094564",
+      "title": "NYRR Open Run: Canarsie Park",
+      "city": "New York",
+      "venue": "Canarsie Park House (in Canarsie Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-26",
+      "lat": 40.628942896777,
+      "lng": -73.895997524261,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/26/nyrr-open-run-canarsie-park"
+    },
+    {
+      "id": "2094878",
+      "title": "NYRR Open Run: St. Marys Park",
+      "city": "New York",
+      "venue": "St. Mary's Annual 5K Start",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-26",
+      "lat": 40.813804626464844,
+      "lng": -73.91180419921875,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/26/nyrr-open-run-st-marys-park"
+    },
+    {
+      "id": "2095819",
+      "title": "NYRR Open Run: Inwood Hill Park",
+      "city": "New York",
+      "venue": "Seaman Avenue and Isham Street Entrance (in Inwood Hill Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-26",
+      "lat": 40.869998931884766,
+      "lng": -73.92109680175781,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/26/nyrr-open-run-inwood-hill-park"
+    },
+    {
+      "id": "2096132",
+      "title": "NYRR Open Run: Astoria Park",
+      "city": "New York",
+      "venue": "Astoria Park",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-26",
+      "lat": 40.779102012899,
+      "lng": -73.922377586365,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/26/nyrr-open-run-astoria-park"
+    },
+    {
+      "id": "2096445",
+      "title": "NYRR Open Run: Baisley Pond Park",
+      "city": "New York",
+      "venue": "Baisley Pond Park House (in Baisley Pond Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-26",
+      "lat": 40.67300033569336,
+      "lng": -73.78669738769531,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/26/nyrr-open-run-baisley-pond-park"
+    },
+    {
+      "id": "2097697",
+      "title": "NYRR Open Run: Highland Park",
+      "city": "New York",
+      "venue": "Elton Street and Jamaica Avenue (in Highland Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-26",
+      "lat": 40.68360137939453,
+      "lng": -73.88569641113281,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/26/nyrr-open-run-highland-park"
+    },
+    {
+      "id": "2098010",
+      "title": "NYRR Open Run: Shore Road Park",
+      "city": "New York",
+      "venue": "Lawn Near 79th Street Entrance (in Shore Park and Parkway)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-26",
+      "lat": 40.63140850518,
+      "lng": -74.039070755243,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/26/nyrr-open-run-shore-road-park"
+    },
+    {
+      "id": "2219120",
+      "title": "Forest Fitness",
+      "city": "New York",
+      "venue": "Margaret Corbin Circle (in Fort Tryon Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-26",
+      "lat": 40.859411944915,
+      "lng": -73.934134840965,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/26/forest-fitness"
+    },
+    {
+      "id": "2314768",
+      "title": "Line Dance Fitness",
+      "city": "New York",
+      "venue": "Golden Age Classroom B (in Brownsville Playground)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-26",
+      "lat": 40.65660095,
+      "lng": -73.90200043,
+      "category": "Dance",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/26/line-dance-fitness"
+    },
+    {
+      "id": "2325091",
+      "title": "Zumba",
+      "city": "New York",
+      "venue": "Gymnasium (in Lost Battalion Hall Recreation Center)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-26",
+      "lat": 40.731846657524,
+      "lng": -73.86563074786,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/26/zumba1"
+    },
+    {
+      "id": "2095192",
+      "title": "NYRR Open Run: Conference House Park",
+      "city": "New York",
+      "venue": "Conference House Park",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-27",
+      "lat": 40.502601623535,
+      "lng": -74.251800537109,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/27/nyrr-open-run-conference-house-park"
+    },
+    {
+      "id": "2095506",
+      "title": "NYRR Open Run: Marine Park",
+      "city": "New York",
+      "venue": "Carmine Carro Community Center (in Marine Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-27",
+      "lat": 40.607943945573,
+      "lng": -73.937465012074,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/27/nyrr-open-run-marine-park"
+    },
+    {
+      "id": "2098323",
+      "title": "NYRR Open Run: Cunningham Park",
+      "city": "New York",
+      "venue": "Cunningham Park Parking Lot (in Cunningham Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-27",
+      "lat": 40.730899810791016,
+      "lng": -73.77400207519531,
+      "category": "Jogging",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/27/nyrr-open-run-cunningham-park"
+    },
+    {
+      "id": "2197777",
+      "title": "Ongoing Outdoor Museum Exhibit: Alice's Terracotta Garden",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-27",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/27/ongoing-outdoor-museum-exhibit-alices-terracotta-garden"
+    },
+    {
+      "id": "2226549",
+      "title": "Strength & Cardio Circuit Training",
+      "city": "New York",
+      "venue": "Dance Room (in St. John's Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-27",
+      "lat": 40.67350006,
+      "lng": -73.93479919,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/27/strength-cardio-circuit-training"
+    },
+    {
+      "id": "2295216",
+      "title": "Discovery Hike: Winter Wildlife",
+      "city": "New York",
+      "venue": "Kissena Velodrome Parking Lot (in Kissena Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-27",
+      "lat": 40.743807909492,
+      "lng": -73.809548844098,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/27/discovery-hike-winter-wildlife"
+    },
+    {
+      "id": "2322158",
+      "title": "Open Call to Artists: BHS 26th Annual Winter Art Show",
+      "city": "New York",
+      "venue": "Bayside Historical Society (in Fort Totten Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-27",
+      "lat": 40.792235644025,
+      "lng": -73.77775144577,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/27/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2324300",
+      "title": "Horticulture Helpers at Forest Park",
+      "city": "New York",
+      "venue": "Sobelsohn Playground (in Forest Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-27",
+      "lat": 40.709525002939,
+      "lng": -73.836108863354,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/27/horticulture-helpers-at-forest-park"
+    },
+    {
+      "id": "2324863",
+      "title": "It's My Park at McKinley Park",
+      "city": "New York",
+      "venue": "McKinley Park",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-27",
+      "lat": 40.62670135498,
+      "lng": -74.016403198242,
+      "category": "Volunteer",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/27/its-my-park-at-mckinley-park"
+    },
+    {
+      "id": "2324864",
+      "title": "It's My Park at Sunset Park",
+      "city": "New York",
+      "venue": "Sunset Park",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-27",
+      "lat": 40.64791488647461,
+      "lng": -74.0036392211914,
+      "category": "Volunteer",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/27/its-my-park-at-sunset-park"
+    },
+    {
+      "id": "2197778",
+      "title": "Ongoing Outdoor Museum Exhibit: Alice's Terracotta Garden",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-28",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/28/ongoing-outdoor-museum-exhibit-alices-terracotta-garden"
+    },
+    {
+      "id": "2247674",
+      "title": "Ongoing Museum Exhibit: Voices of 1776",
+      "city": "New York",
+      "venue": "Conference House Museum (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-28",
+      "lat": 40.50199890136719,
+      "lng": -74.25140380859375,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/28/ongoing-museum-exhibit-voices-of-1776"
+    },
+    {
+      "id": "2288854",
+      "title": "Yoga en Español (Yoga in Spanish)",
+      "city": "New York",
+      "venue": "New York Public Library - Morningside Heights Branch",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-28",
+      "lat": 40.806144714355,
+      "lng": -73.964828491211,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/28/yoga-en-espaol-yoga-in-spanish"
+    },
+    {
+      "id": "2295521",
+      "title": "Kids Week: Rock Salt and Watercolor Painting",
+      "city": "New York",
+      "venue": "Entrance - Continental Place and Grandview Avenue (in The Big Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-28",
+      "lat": 40.630373433891,
+      "lng": -74.16522834866,
+      "category": "Arts & Crafts",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/28/kids-week-rock-salt-and-watercolor-painting"
+    },
+    {
+      "id": "2298603",
+      "title": "Kids Week: Meet the Nature Center Critters",
+      "city": "New York",
+      "venue": "West 218th Street and Indian Road (in Inwood Hill Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-28",
+      "lat": 40.873013267738,
+      "lng": -73.918452858924,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/28/kids-week-meet-the-nature-center-critters"
+    },
+    {
+      "id": "2303058",
+      "title": "Gentle Yoga",
+      "city": "New York",
+      "venue": "Queens Public Library - Bayside",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-28",
+      "lat": 40.7601617,
+      "lng": -73.7683806,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/28/gentle-yoga"
+    },
+    {
+      "id": "2306652",
+      "title": "Senior Cardio Sculpt",
+      "city": "New York",
+      "venue": "Sunnyside Community Services",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-28",
+      "lat": 40.7451662,
+      "lng": -73.9256081,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/28/senior-cardio-sculpt"
+    },
+    {
+      "id": "2307214",
+      "title": "Yoga",
+      "city": "New York",
+      "venue": "Brooklyn Public Library- Gerritsen Beach",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-28",
+      "lat": 40.5913411,
+      "lng": -73.9240055,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/28/yoga1"
+    },
+    {
+      "id": "2320266",
+      "title": "44th Annual Wreath Interpretations at the Arsenal Gallery",
+      "city": "New York",
+      "venue": "Arsenal (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-28",
+      "lat": 40.767200469971,
+      "lng": -73.971298217773,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/28/44th-annual-wreath-interpretations-at-the-arsenal-gallery"
+    },
+    {
+      "id": "2322159",
+      "title": "Open Call to Artists: BHS 26th Annual Winter Art Show",
+      "city": "New York",
+      "venue": "Bayside Historical Society (in Fort Totten Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-28",
+      "lat": 40.792235644025,
+      "lng": -73.77775144577,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/28/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2197779",
+      "title": "Ongoing Outdoor Museum Exhibit: Alice's Terracotta Garden",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-29",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/29/ongoing-outdoor-museum-exhibit-alices-terracotta-garden"
+    },
+    {
+      "id": "2197867",
+      "title": "Ongoing Museum Exhibit: New York's Brick & Terra Cotta Industries",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-29",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/29/ongoing-museum-exhibit-new-yorks-brick-terra-cotta-industries"
+    },
+    {
+      "id": "2218052",
+      "title": "Forest Fitness",
+      "city": "New York",
+      "venue": "Margaret Corbin Circle (in Fort Tryon Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-29",
+      "lat": 40.859411944915,
+      "lng": -73.934134840965,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/29/forest-fitness"
+    },
+    {
+      "id": "2238952",
+      "title": "Yoga en Español (Yoga in Spanish)",
+      "city": "New York",
+      "venue": "Dance Room (in Highbridge Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-29",
+      "lat": 40.84260178,
+      "lng": -73.93430328,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/29/yoga-en-espaol-yoga-in-spanish"
+    },
+    {
+      "id": "2247675",
+      "title": "Ongoing Museum Exhibit: Voices of 1776",
+      "city": "New York",
+      "venue": "Conference House Museum (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-29",
+      "lat": 40.50199890136719,
+      "lng": -74.25140380859375,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/29/ongoing-museum-exhibit-voices-of-1776"
+    },
+    {
+      "id": "2305985",
+      "title": "Total Body Fitness",
+      "city": "New York",
+      "venue": "Gymnasium (in St. John's Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-29",
+      "lat": 40.67350006,
+      "lng": -73.93479919,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/29/total-body-fitness"
+    },
+    {
+      "id": "2307785",
+      "title": "Senior Cardio Sculpt",
+      "city": "New York",
+      "venue": "Sunnyside Community Services",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-29",
+      "lat": 40.7451662,
+      "lng": -73.9256081,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/29/senior-cardio-sculpt"
+    },
+    {
+      "id": "2320267",
+      "title": "44th Annual Wreath Interpretations at the Arsenal Gallery",
+      "city": "New York",
+      "venue": "Arsenal (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-29",
+      "lat": 40.767200469971,
+      "lng": -73.971298217773,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/29/44th-annual-wreath-interpretations-at-the-arsenal-gallery"
+    },
+    {
+      "id": "2322160",
+      "title": "Open Call to Artists: BHS 26th Annual Winter Art Show",
+      "city": "New York",
+      "venue": "Bayside Historical Society (in Fort Totten Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-29",
+      "lat": 40.792235644025,
+      "lng": -73.77775144577,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/29/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2324301",
+      "title": "Horticulture Helpers at Forest Park",
+      "city": "New York",
+      "venue": "Sobelsohn Playground (in Forest Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-29",
+      "lat": 40.709525002939,
+      "lng": -73.836108863354,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/29/horticulture-helpers-at-forest-park"
+    },
+    {
+      "id": "2197780",
+      "title": "Ongoing Outdoor Museum Exhibit: Alice's Terracotta Garden",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-30",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/30/ongoing-outdoor-museum-exhibit-alices-terracotta-garden"
+    },
+    {
+      "id": "2197868",
+      "title": "Ongoing Museum Exhibit: New York's Brick & Terra Cotta Industries",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-30",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/30/ongoing-museum-exhibit-new-yorks-brick-terra-cotta-industries"
+    },
+    {
+      "id": "2198044",
+      "title": "Ongoing Museum Exhibit: Still Waters: Reflections of a Maritime Community",
+      "city": "New York",
+      "venue": "Rutan-Becket House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-30",
+      "lat": 40.504737562051,
+      "lng": -74.254861831665,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/30/ongoing-museum-exhibit-still-waters-reflections-of-a-maritime-community"
+    },
+    {
+      "id": "2247676",
+      "title": "Ongoing Museum Exhibit: Voices of 1776",
+      "city": "New York",
+      "venue": "Conference House Museum (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-30",
+      "lat": 40.50199890136719,
+      "lng": -74.25140380859375,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/30/ongoing-museum-exhibit-voices-of-1776"
+    },
+    {
+      "id": "2294137",
+      "title": "Kids Week: Seal Exploration for Kids",
+      "city": "New York",
+      "venue": "Section 2 Orchard Beach (in Pelham Bay Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-30",
+      "lat": 40.870399475098,
+      "lng": -73.786697387695,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/30/kids-week-seal-exploration-for-kids"
+    },
+    {
+      "id": "2297319",
+      "title": "Kids Week: Winter Birding for Kids",
+      "city": "New York",
+      "venue": "West 116th Street and Riverside Drive (in Riverside Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-30",
+      "lat": 40.808799743652,
+      "lng": -73.966003417969,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/30/kids-week-winter-birding-for-kids"
+    },
+    {
+      "id": "2311320",
+      "title": "Senior Cardio Sculpt",
+      "city": "New York",
+      "venue": "Sunnyside Community Services",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-30",
+      "lat": 40.7451662,
+      "lng": -73.9256081,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/30/senior-cardio-sculpt"
+    },
+    {
+      "id": "2314765",
+      "title": "Line Dance Fitness",
+      "city": "New York",
+      "venue": "Golden Age Classroom B (in Brownsville Playground)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-30",
+      "lat": 40.65660095,
+      "lng": -73.90200043,
+      "category": "Dance",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/30/line-dance-fitness"
+    },
+    {
+      "id": "2320268",
+      "title": "44th Annual Wreath Interpretations at the Arsenal Gallery",
+      "city": "New York",
+      "venue": "Arsenal (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-30",
+      "lat": 40.767200469971,
+      "lng": -73.971298217773,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/30/44th-annual-wreath-interpretations-at-the-arsenal-gallery"
+    },
+    {
+      "id": "2322161",
+      "title": "Open Call to Artists: BHS 26th Annual Winter Art Show",
+      "city": "New York",
+      "venue": "Bayside Historical Society (in Fort Totten Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-30",
+      "lat": 40.792235644025,
+      "lng": -73.77775144577,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/30/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2197781",
+      "title": "Ongoing Outdoor Museum Exhibit: Alice's Terracotta Garden",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/ongoing-outdoor-museum-exhibit-alices-terracotta-garden"
+    },
+    {
+      "id": "2197869",
+      "title": "Ongoing Museum Exhibit: New York's Brick & Terra Cotta Industries",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/ongoing-museum-exhibit-new-yorks-brick-terra-cotta-industries"
+    },
+    {
+      "id": "2198045",
+      "title": "Ongoing Museum Exhibit: Still Waters: Reflections of a Maritime Community",
+      "city": "New York",
+      "venue": "Rutan-Becket House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.504737562051,
+      "lng": -74.254861831665,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/ongoing-museum-exhibit-still-waters-reflections-of-a-maritime-community"
+    },
+    {
+      "id": "2218053",
+      "title": "Forest Fitness",
+      "city": "New York",
+      "venue": "Margaret Corbin Circle (in Fort Tryon Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.859411944915,
+      "lng": -73.934134840965,
+      "category": "Fitness",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/forest-fitness"
+    },
+    {
+      "id": "2247677",
+      "title": "Ongoing Museum Exhibit: Voices of 1776",
+      "city": "New York",
+      "venue": "Conference House Museum (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.50199890136719,
+      "lng": -74.25140380859375,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/ongoing-museum-exhibit-voices-of-1776"
+    },
+    {
+      "id": "2285503",
+      "title": "Kids Week: Nature Games and Trivia",
+      "city": "New York",
+      "venue": "Blue Heron Nature Center (in Blue Heron Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.530857179196,
+      "lng": -74.177863717079,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/kids-week-nature-games-and-trivia"
+    },
+    {
+      "id": "2313983",
+      "title": "Kids Week: Nature Puppet Show",
+      "city": "New York",
+      "venue": "Lindower Park",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.612278354,
+      "lng": -73.9115987401,
+      "category": "Nature",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/kids-week-nature-puppet-show"
+    },
+    {
+      "id": "2320269",
+      "title": "44th Annual Wreath Interpretations at the Arsenal Gallery",
+      "city": "New York",
+      "venue": "Arsenal (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.767200469971,
+      "lng": -73.971298217773,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/44th-annual-wreath-interpretations-at-the-arsenal-gallery"
+    },
+    {
+      "id": "2322162",
+      "title": "Open Call to Artists: BHS 26th Annual Winter Art Show",
+      "city": "New York",
+      "venue": "Bayside Historical Society (in Fort Totten Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.792235644025,
+      "lng": -73.77775144577,
+      "category": "Art",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/open-call-to-artists-bhs-26th-annual-winter-art-show"
+    },
+    {
+      "id": "2322695",
+      "title": "Ongoing Museum Exhibit: Legacy of Sculptor George Brewster",
+      "city": "New York",
+      "venue": "H.H. Biddle House (in Conference House Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2026-12-31",
+      "lat": 40.505546147538,
+      "lng": -74.254193782807,
+      "category": "Education",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2026/12/31/ongoing-museum-exhibit-legacy-of-sculptor-george-brewster"
+    },
+    {
+      "id": "2285515",
+      "title": "New Year's Day Hike",
+      "city": "New York",
+      "venue": "Entrance - East 60th Street and Fifth Avenue (in Central Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2027-01-01",
+      "lat": 40.7649241,
+      "lng": -73.9725552,
+      "category": "Urban Park Rangers",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2027/01/01/new-years-day-hike1"
+    },
+    {
+      "id": "2285715",
+      "title": "New Year's Day Hike",
+      "city": "New York",
+      "venue": "Meadow Lake Boat Rental Parking Lot (in Flushing Meadows Corona Park)",
+      "aliases": [
+        "New York City",
+        "NYC"
+      ],
+      "address": "",
+      "date": "2027-01-01",
+      "lat": 40.73699940909,
+      "lng": -73.837717175483,
+      "category": "Urban Park Rangers",
+      "publisher": "NYC Department of Parks & Recreation",
+      "url": "https://www.nycgovparks.org/events/2027/01/01/new-years-day-hike2"
+    }
+  ],
+  "sourceVersion": "2026-12-18T14:03:45+00:00"
+}

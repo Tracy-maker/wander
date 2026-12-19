@@ -5,22 +5,27 @@ const MODEL='@cf/openai/gpt-oss-20b';
 type Options={env?:NodeJS.ProcessEnv; fetchImpl?:typeof fetch; primaryMs?:number; backupMs?:number; onAttempt?:(attempt:ProviderAttempt)=>void; now?:()=>number};
 const transient=new Set([404,408,429,500,502,503,504]);
 type Provider='openrouter'|'cloudflare';
-type Pause={until:number;rateLimited:boolean};
+type Pause={until:number;rateLimited:boolean;quotaPaused?:true};
 const cooldowns=new WeakMap<typeof fetch,Partial<Record<Provider,Pause>>>();
 function coolingDown(fetchImpl:typeof fetch,provider:Provider,now:number){
  const pause=cooldowns.get(fetchImpl)?.[provider];
  if(pause&&pause.until>now)throw Object.assign(Error('Free provider is cooling down.'),{
   status:pause.rateLimited?429:502,upstreamStatus:pause.rateLimited?429:undefined,name:pause.rateLimited?'Error':'TimeoutError',
+  ...(pause.rateLimited?{retryAfterMs:pause.until-now}:{}),
+  ...(pause.quotaPaused?{code:'free_quota_paused'}:{}),
  });
 }
 function pauseProvider(fetchImpl:typeof fetch,provider:Provider,now:number,error:unknown){
- const e=error as {name?:string;status?:number;retryAfterMs?:number};
+ const e=error as {name?:string;status?:number;retryAfterMs?:number;code?:string};
  if(e?.status!==429&&e?.name!=='TimeoutError')return;
  const rateLimited=e.status===429;
  // A stated retry window may cover a daily quota. Only guessed waits are short.
  const wait=rateLimited?Math.max(2_000,e.retryAfterMs??15_000):8_000;
  const state=cooldowns.get(fetchImpl)??{};
- if(!state[provider]||state[provider].until<now+wait)state[provider]={until:now+wait,rateLimited};
+ const previous=state[provider];
+ if(!previous||previous.until<=now||previous.until<now+wait||e.code==='free_quota_paused'){
+  state[provider]={until:Math.max(previous?.until??0,now+wait),rateLimited,...(e.code==='free_quota_paused'||(previous?.quotaPaused&&previous.until>now)?{quotaPaused:true}:{})};
+ }
  cooldowns.set(fetchImpl,state);
 }
 const unavailable=()=>Object.assign(Error('Free backup unavailable.'),{status:502});
@@ -63,17 +68,27 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
   let usage:TokenUsage={};
   try{
    const response=await fetchImpl('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/'+MODEL,{
-    method:'POST',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},
+    method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},
     body:JSON.stringify({messages:input,max_tokens:input.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程/i.test(m.content))?2400:650,reasoning_effort:'low'}),signal:deadline
    });
-   if(!response.ok){
+   if(!response.ok&&response.status!==429){
     void response.body?.cancel().catch(()=>{});
-    if(response.status===429)throw Object.assign(unavailable(),{status:429,retryAfterMs:retryAfterMs(response.headers.get('Retry-After'))});
     throw unavailable();
    }
-   const data=await response.json();
+   const data=await response.json().catch(()=>null);
    deadline.throwIfAborted();
-   if(data?.success===false)throw unavailable();
+   // Workers AI distinguishes temporary capacity from exhausted daily allocation.
+   // Treat a 3036 error envelope as authoritative even if a successful HTTP
+   // wrapper is returned; an error must not expose a partial inference result.
+   const daily=Array.isArray(data?.errors)&&data.errors.some((entry:{code?:number}|null)=>entry?.code===3036);
+   if(daily||response.status===429){
+    const timestamp=now();
+    const nextUtcDay=(Math.floor(timestamp/86_400_000)+1)*86_400_000;
+    const requestedWait=retryAfterMs(response.headers.get('Retry-After'),timestamp);
+    throw Object.assign(unavailable(),{status:429,retryAfterMs:daily?Math.max(nextUtcDay-timestamp,requestedWait??0):requestedWait,
+     ...(daily?{code:'free_quota_paused'}:{})});
+   }
+   if(!data||data.success===false)throw unavailable();
    const result=data?.result??data;
    usage={...reportedUsage(data?.usage),...reportedUsage(result?.usage)};
    const content=result?.choices?.[0]?.message?.content??result?.response??result?.output_text
@@ -84,7 +99,7 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
    signal?.throwIfAborted();
    if(timeout.aborted){pauseProvider(fetchImpl,'cloudflare',now(),timeout.reason);throw timeout.reason;}
    pauseProvider(fetchImpl,'cloudflare',now(),backupError);
-   if((backupError as {status?:number})?.status===429)throw Object.assign(unavailable(),{status:429});
+   if((backupError as {status?:number})?.status===429)throw backupError;
    throw unavailable();
   }finally{recordProviderAttempt(onAttempt,{provider:'cloudflare',usage});}
  }

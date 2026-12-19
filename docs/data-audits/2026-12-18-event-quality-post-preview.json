@@ -1,0 +1,206 @@
+{
+  "commit": "4a762a093a424336819061fffb4cfba26c355ed1",
+  "scope": "same 20 unchanged city/date windows revisited through the fixed Preview, exact-date filter",
+  "rows": [
+    {
+      "id": "quebec",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:14:51.060Z"
+    },
+    {
+      "id": "brno",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:14:52.321Z"
+    },
+    {
+      "id": "quito",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:14:49.651Z"
+    },
+    {
+      "id": "vila",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:14:53.445Z"
+    },
+    {
+      "id": "gaborone",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:14:56.353Z"
+    },
+    {
+      "id": "miri",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:14:54.529Z"
+    },
+    {
+      "id": "longyearbyen",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:14:57.831Z"
+    },
+    {
+      "id": "singapore",
+      "status": 200,
+      "records": 2,
+      "exact": 2,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:00.033Z"
+    },
+    {
+      "id": "tijuana",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:14:58.970Z"
+    },
+    {
+      "id": "bangkok",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:03.837Z"
+    },
+    {
+      "id": "london-ca",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:02.779Z"
+    },
+    {
+      "id": "kupang",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:01.653Z"
+    },
+    {
+      "id": "tallinn",
+      "status": 200,
+      "records": 1,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:06.555Z"
+    },
+    {
+      "id": "perth",
+      "status": 200,
+      "records": 1,
+      "exact": 1,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:07.681Z"
+    },
+    {
+      "id": "oaxaca",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:05.453Z"
+    },
+    {
+      "id": "tokyo",
+      "status": 200,
+      "records": 30,
+      "exact": 4,
+      "leads": 26,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:11.173Z"
+    },
+    {
+      "id": "kanazawa",
+      "status": 200,
+      "records": 27,
+      "exact": 1,
+      "leads": 26,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:12.959Z"
+    },
+    {
+      "id": "wellington",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:08.969Z"
+    },
+    {
+      "id": "nairobi",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:15.938Z"
+    },
+    {
+      "id": "curitiba",
+      "status": 200,
+      "records": 0,
+      "exact": 0,
+      "leads": 0,
+      "quota": false,
+      "partial": false,
+      "retrievedAt": "2026-12-17T21:15:14.535Z"
+    }
+  ]
+}

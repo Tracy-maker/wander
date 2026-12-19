@@ -1,3 +1,4 @@
+import {getVercelOidcToken} from '@vercel/oidc';
 import {resolveRoute,validRouteRequest,unavailable,routeCoverage} from '../server/route-estimate.mjs';
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
@@ -10,5 +11,5 @@ export default async function handler(req,res){
  if(!validRouteRequest(body))return res.status(400).json(unavailable());
  const maybeIp=req.headers['x-vercel-forwarded-for'];
  const ip=typeof maybeIp==='string'?maybeIp.split(',')[0].trim():req.socket?.remoteAddress??'unknown';
- return res.status(200).json(await resolveRoute(body,ip));
+ return res.status(200).json(await resolveRoute(body,ip,process.env,fetch,getVercelOidcToken));
 }

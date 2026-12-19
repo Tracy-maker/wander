@@ -41,6 +41,13 @@ export function publicDestinationLink(path: string,location?: Partial<SearchLoca
  return path+(params.size?'?'+params.toString():'');
 }
 export function publicExploreLink(location?: Partial<SearchLocation> | null,type?: string){return publicDestinationLink('/attractions',location,type);}
+export function publicAccommodationLink(location?: Partial<SearchLocation> | null){
+ const point=coordinate(location?.lat,location?.lng);
+ if(!point||!Number.isFinite(location?.lat)||!Number.isFinite(location?.lng)||
+    !location?.label?.trim()||location.label==='Current location')return null;
+ const result=publicExploreLink(location);
+ return result.includes('?')?result+'&category=lodging':null;
+}
 export function publicExploreDestination(params: Pick<URLSearchParams,'get'>): SearchLocation | null{
  const label=params.get('destination')?.trim(),point=coordinate(params.get('lat'),params.get('lng'));
  return point&&label&&label.length<=100?{...point,label}:null;

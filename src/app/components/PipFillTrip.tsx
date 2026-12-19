@@ -32,9 +32,9 @@ async function checkDraftWeather(city:EventCity,dates:readonly string[],signal:A
  }catch{return {weather:new Map(),weatherUnavailable:true};}
  finally{clearTimeout(timer);signal.removeEventListener('abort',abort);}
 }
-export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex,onApply,autoOpen=false,onClose,draftOnly=false,preferences}:{
+export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex,onApply,autoOpen=false,onClose,draftOnly=false,autoDraftOnOpen=false,preferences}:{
  plan:SavedItinerary;city:EventCity;places:SavedPlace[];notBefore:string;explore:string|null;dayIndex:number;
- onApply:(snapshot:string,slots:TripSlot[])=>boolean;autoOpen?:boolean;onClose?:()=>void;draftOnly?:boolean;preferences?:TripPreferences;
+ onApply:(snapshot:string,slots:TripSlot[])=>boolean;autoOpen?:boolean;onClose?:()=>void;draftOnly?:boolean;autoDraftOnOpen?:boolean;preferences?:TripPreferences;
 }){
  const titleId=useId();
  const displayCity=tripCityLabel(city.name,city.country)||city.name;
@@ -47,6 +47,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
  useEffect(()=>()=>request.current?.abort(),[]);
  useEffect(()=>{if(autoOpen&&!panel.current?.open)panel.current?.showModal();},[autoOpen]);
  const hasUpcoming=plan.days.some((_,index)=>tripDate(plan.startDate,index)>=notBefore);
+ const leaveArrivalOpen=Boolean(plan.arrival&&!plan.arrival.planThatDay);
  const selected=draft?.days.flatMap(day=>day.slots.filter(slot=>!slot.open&&!omitted.has(slot.id)))??[];
  function close(){request.current?.abort();request.current=null;setLoading(false);setDraft(null);setOmitted(new Set());setApplyError(false);setDraftError('');onClose?.();}
  async function build(){
@@ -82,8 +83,11 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
  }
  return <div className="ww-pip-fill">
   <div className="ww-pip-fill-copy"><div className="ww-pip-fill-title"><PipMascot/><strong>{draftOnly?'Plan with Pip':'Add stops to this trip'}</strong></div>
-  <p>Draft stops for {displayCity} without changing your existing stops.</p></div>
-  <button type="button" className="ww-pip-fill-primary" aria-haspopup="dialog" onClick={()=>panel.current?.showModal()}>Draft with Pip</button>
+  <p>{leaveArrivalOpen?'Pip leaves your arrival day open and looks for stops on the other days.':'Find stops around '+displayCity+'.'} Review the suggestions before adding anything.</p></div>
+  <button type="button" className="ww-pip-fill-primary" aria-haspopup="dialog" onClick={()=>{
+   panel.current?.showModal();
+   if(autoDraftOnOpen&&hasUpcoming)void build();
+  }}>Draft with Pip</button>
   <dialog ref={panel} className="ww-pip-fill-dialog" aria-labelledby={titleId} onClose={close}>
    <header className="ww-pip-fill-head"><div><p className="ww-kicker">MY TRIP · {displayCity}</p>
    <h2 id={titleId}>Plan the open time</h2></div>
@@ -120,7 +124,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
        <input type="checkbox" checked={!omitted.has(slot.id)} onChange={e=>{const checked=e.currentTarget.checked;
         setOmitted(prev=>{const next=new Set(prev);if(checked)next.delete(slot.id);else next.add(slot.id);return next;});}}/>
        <span><small>{slot.activity.time} · {slot.label}</small><strong>{slot.activity.title}</strong><small>{slot.source}</small></span>
-      </label>}</li>)}</ul>:<p>No extra stops suggested for this day.</p>}
+      </label>}</li>)}</ul>:<p>{leaveArrivalOpen&&day.date===plan.arrival?.date?'Arrival day kept open.':'No extra stops suggested for this day.'}</p>}
      </section>)}
     </>}
    </div>

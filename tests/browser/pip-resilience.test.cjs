@@ -114,3 +114,29 @@ test('Pip varies repeated greetings across typed messages and quick replies',asy
  assert.equal(await chat.getByText(greetings[0],{exact:false}).count(),1);
  assert.deepEqual(calls,[]);
 });
+
+test('Pip still answers a source-backed forecast during the model quota pause',async t=>{
+ const {runTravelAgent}=await import('../../server/travel-agent.mjs');
+ const questions=[];
+ const {page,chat,send,input}=await setup(t,async route=>{
+  const request=route.request().postDataJSON();
+  questions.push(request.question);
+  if(questions.length===1)return route.fulfill({status:429,headers:{'Retry-After':'120'},json:{code:'free_quota_paused'}});
+  const answer=await runTravelAgent(request,{
+   complete:()=>assert.fail('A forecast on the data-only path must not call a model'),
+   weather:async()=>({current:{temperature:19,time:'2026-12-18T16:00',code:0},days:[]}),
+  });
+  return route.fulfill({json:answer});
+ });
+ await send("I'm currently in Melbourne");
+ await chat.getByText(/use Melbourne.* for this chat/).waitFor();
+ await send('Suggest a walking route with museums.');
+ await chat.getByText(/has reached its free limit/).waitFor();
+ assert.equal(await input.inputValue(),'Suggest a walking route with museums.');
+ await send('Suggest a walking route with cafés.');
+ await chat.getByText(/has reached its free limit/).nth(1).waitFor();
+ await send('What is the weather here now?');
+ await chat.getByText(/Melbourne.*19\s*°/).waitFor();
+ assert.deepEqual(questions,['Suggest a walking route with museums.','What is the weather here now?']);
+ assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),planKey),[oldTrip]);
+});

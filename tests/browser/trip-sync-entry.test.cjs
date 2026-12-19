@@ -25,14 +25,15 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  });
  await page.goto(base+'/trip');
  const sync=page.getByRole('region',{name:'Trip sync',exact:true});
- const entry=page.getByRole('link',{name:'Email sign-in & sync',exact:true});
+ const entry=page.getByRole('link',{name:'My Account / Sync',exact:true});
  await entry.waitFor();
  assert.equal(await entry.getAttribute('href'),'/trip#trip-sync');
  const saved=page.getByRole('heading',{name:'Offline fixture trip'});
  await saved.waitFor();
- assert.ok((await saved.boundingBox()).y<(await entry.boundingBox()).y,'saved trips come before optional sync');
+
  await entry.click();
  await page.waitForURL('**/trip#trip-sync');
+ assert.equal(await saved.isVisible(),false);
  await sync.getByLabel('Email',{exact:true}).waitFor();
  assert.equal(await sync.count(),1);
  await sync.getByText('Trips stay on this device. Sign in to back them up or bring them to another device.',{exact:true}).waitFor();
@@ -42,12 +43,20 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-sync');
  await sync.getByLabel('Password',{exact:true}).waitFor();
  assert.equal(await sync.getByRole('button',{name:'Create an account'}).count(),1);
+ await sync.getByRole('button',{name:'Forgot password?',exact:true}).click();
+ await sync.getByRole('button',{name:'Send reset email',exact:true}).waitFor();
+ assert.ok(await sync.getByLabel('Email',{exact:true}).evaluate(el=>el===document.activeElement));
+ await sync.getByRole('button',{name:'Back',exact:true}).click();
+ await sync.getByLabel('Password',{exact:true}).waitFor();
+ assert.ok(await sync.getByLabel('Email',{exact:true}).evaluate(el=>el===document.activeElement));
  assert.equal(remoteAuthWrites,0);
  assert.equal(remoteSyncCalls,0);
  await page.goto(base+'/help');
  const trail=page.getByRole('navigation',{name:'Journey stops'});
+ const tripStop=trail.getByRole('button',{name:'My Trip',exact:true});
+ await tripStop.waitFor(); // Wait for the lazy guide, then verify the full set of stops.
  assert.equal(await trail.getByRole('button').count(),5);
- await trail.getByRole('button',{name:'My Trip',exact:true}).click();
+ await tripStop.click();
  const guideLink=page.getByRole('link',{name:/^(?:Sync a trip by email|Back up or copy trips)$/});
  await guideLink.waitFor();
  assert.equal(await guideLink.getAttribute('href'),'/trip#trip-sync');
@@ -57,4 +66,22 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  assert.equal(await page.evaluate(()=>document.activeElement.id),'trip-sync');
  assert.equal(remoteAuthWrites,0);
  assert.equal(remoteSyncCalls,0);
+});
+
+test('retired account addresses retain their existing redirect without signing in',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage();
+ const external=[];
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin===new URL(base).origin)return route.continue();
+  if(/googleapis\.com$/.test(url.hostname))external.push(url.hostname);
+  return route.abort();
+ });
+ for(const path of ['/Login','/Signup','/forgetPassword','/profile','/update-profile']){
+  await page.goto(base+path);
+  await page.waitForURL('**/events');
+  assert.equal(new URL(page.url()).pathname,'/events');
+ }
+ assert.deepEqual(external,[]);
 });

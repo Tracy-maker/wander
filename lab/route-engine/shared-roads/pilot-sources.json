@@ -1,0 +1,825 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "id": "djibouti",
+      "bounds": [
+        11.36,
+        11.83,
+        42.98,
+        43.31
+      ],
+      "path": "africa/djibouti-latest.osm.pbf",
+      "sha256": "669b243edd74062ac938ec0869671645b3c4b8d3677da87401e54be158352597",
+      "sourceBytes": 7032925
+    },
+    {
+      "id": "liechtenstein",
+      "bounds": [
+        47.04,
+        47.28,
+        9.46,
+        9.65
+      ],
+      "path": "europe/liechtenstein-latest.osm.pbf",
+      "sha256": "10096bba67a2e63c6cb2f612712bf3ac8ce33859d1ff2846f39754f82ade082b",
+      "sourceBytes": 3531900
+    },
+    {
+      "id": "male",
+      "bounds": [
+        4.14,
+        4.24,
+        73.46,
+        73.59
+      ],
+      "path": "asia/maldives-latest.osm.pbf",
+      "sha256": "9197d1734e9da227bfb51c39c4e5ee3fe2b9a023b4ada43e3ea8e9c249fb3368",
+      "sourceBytes": 3719296
+    },
+    {
+      "id": "tokyo-wards",
+      "country": "JP",
+      "extent": "Tokyo 23 wards; local road network only",
+      "bounds": [
+        35.51,
+        35.82,
+        139.56,
+        139.93
+      ],
+      "provider": "fixed-osm-snapshot",
+      "path": "datasets/yuiseki/osm-tokyo23-src-2026-08/resolve/38f7a5f961b6e33343d82a11152e768c37d22664/tokyo23-260831.osm.pbf",
+      "sha256": "613364548b2ef5c2078afa0e429f2ed4526de76aee71a1308a2dfa47772b96f0",
+      "dataDate": "2026-08-31",
+      "license": "ODbL-1.0",
+      "sourceBytes": 87399745
+    },
+    {
+      "id": "fiji",
+      "country": "FJ",
+      "extent": "Viti Levu routing footprint, Fiji; no claim for inter-island routes",
+      "bounds": [
+        -18.35,
+        -17.22,
+        177.1,
+        178.75
+      ],
+      "path": "australia-oceania/fiji-261216.osm.pbf",
+      "sha256": "10a407d6b0f62db93a92719d4b93b8d7b99544c093392078d331d6d835896bfb",
+      "sourceBytes": 17260975,
+      "dataDate": "2026-12-16",
+      "license": "ODbL-1.0"
+    },
+    {
+      "id": "belize",
+      "country": "BZ",
+      "extent": "Belize City and nearby connected mainland roads",
+      "bounds": [
+        17.43,
+        17.58,
+        -88.28,
+        -88.15
+      ],
+      "path": "central-america/belize-261216.osm.pbf",
+      "sha256": "620cbfbba2d59bb5b83b99dfa1f4f81fdf1d7338075295e5719704f64683ba16",
+      "sourceBytes": 18309904,
+      "dataDate": "2026-12-16",
+      "license": "ODbL-1.0"
+    },
+    {
+      "id": "suriname",
+      "country": "SR",
+      "extent": "Paramaribo and nearby roads; cross-river accessibility is determined by routing",
+      "bounds": [
+        5.75,
+        5.92,
+        -55.26,
+        -55.06
+      ],
+      "path": "south-america/suriname-261216.osm.pbf",
+      "sha256": "f5966ca7eb547456f8f0e9fb46cc74474bc931b89483a08d5235f4b7b8667857",
+      "sourceBytes": 21486519,
+      "dataDate": "2026-12-16",
+      "license": "ODbL-1.0"
+    },
+    {
+      "id": "mauritius",
+      "country": "MU",
+      "extent": "Mauritius main island",
+      "bounds": [
+        -20.57,
+        -19.96,
+        57.26,
+        57.83
+      ],
+      "path": "africa/mauritius/mauritius-261216.osm.pbf",
+      "sha256": "36c9448e8de4395aa883cac8ee6264dfb0d805bd2d6438ac26ab01c17f9f263c",
+      "sourceBytes": 9458795,
+      "license": "ODbL-1.0",
+      "dataDate": "2026-12-16"
+    },
+    {
+      "id": "isle-of-man",
+      "country": "IM",
+      "extent": "Isle of Man",
+      "bounds": [
+        54.02,
+        54.43,
+        -4.84,
+        -4.29
+      ],
+      "path": "europe/isle-of-man/isle-of-man-261216.osm.pbf",
+      "sha256": "9e2db0a1e94967179bff7b5a668e2455a95da6c21a8c9d1c760dca4f43a2fbdd",
+      "sourceBytes": 6169465,
+      "license": "ODbL-1.0",
+      "dataDate": "2026-12-16"
+    },
+    {
+      "id": "panama",
+      "country": "PA",
+      "extent": "Panama connected mainland network",
+      "bounds": [
+        7.12,
+        9.67,
+        -83.08,
+        -77.15
+      ],
+      "path": "central-america/panama/panama-261216.osm.pbf",
+      "sha256": "0f34f491ffb349b64a31329d3ea9f796153dbefc0bb6628ef437cd36ac69167b",
+      "sourceBytes": 37072927,
+      "license": "ODbL-1.0",
+      "dataDate": "2026-12-16"
+    },
+    {
+      "id": "uruguay",
+      "country": "UY",
+      "extent": "Uruguay national mainland extract",
+      "bounds": [
+        -35.1,
+        -30.07,
+        -58.5,
+        -53.02
+      ],
+      "path": "south-america/uruguay/uruguay-261216.osm.pbf",
+      "sha256": "f7213b41334f664df3c2567c121f798ba010c006aec647a9594d0a13b235dc54",
+      "sourceBytes": 56955758,
+      "license": "ODbL-1.0",
+      "dataDate": "2026-12-16"
+    },
+    {
+      "id": "new-caledonia",
+      "country": "NC",
+      "extent": "New Caledonia Grande Terre",
+      "bounds": [
+        -22.45,
+        -19.94,
+        163.52,
+        167.13
+      ],
+      "path": "australia-oceania/new-caledonia/new-caledonia-261216.osm.pbf",
+      "sha256": "957a62165efedbdc23f4dc994e09071aa79d0d18ab0ef9909168dc3a7ccaec1e",
+      "sourceBytes": 14281936,
+      "license": "ODbL-1.0",
+      "dataDate": "2026-12-16"
+    },
+    {
+      "id": "victoria-metro",
+      "country": "AU",
+      "extent": "Melbourne legacy core footprint; OSM walk/car only, not statewide",
+      "bounds": [
+        -38,
+        -37.72,
+        144.82,
+        145.11
+      ],
+      "provider": "bbbike",
+      "path": "osm/bbbike/Melbourne/Melbourne.osm.pbf",
+      "sha256": "7f1c4b75cd03246e16de2c161965a019f2c6a73b8ef4e4db3c8118e67a1e3f7b",
+      "dataDate": "2026-12-12",
+      "license": "ODbL-1.0",
+      "sourceBytes": 90962504
+    }
+  ],
+  "startupProbes": [
+    {
+      "id": "djibouti",
+      "origin": [
+        11.59562,
+        43.14786
+      ],
+      "destination": [
+        11.58967,
+        43.14149
+      ]
+    },
+    {
+      "id": "liechtenstein",
+      "origin": [
+        47.13924,
+        9.52209
+      ],
+      "destination": [
+        47.16611,
+        9.50827
+      ]
+    },
+    {
+      "id": "male",
+      "origin": [
+        4.17811,
+        73.50998
+      ],
+      "destination": [
+        4.17125,
+        73.51558
+      ]
+    },
+    {
+      "id": "tokyo-wards-west",
+      "origin": [
+        35.67365,
+        139.64035
+      ],
+      "destination": [
+        35.6787,
+        139.6504
+      ]
+    },
+    {
+      "id": "fiji",
+      "origin": [
+        -18.1460666,
+        178.4273751
+      ],
+      "destination": [
+        -18.1456042,
+        178.424111
+      ]
+    },
+    {
+      "id": "belize",
+      "origin": [
+        17.4957953,
+        -88.187947
+      ],
+      "destination": [
+        17.4886847,
+        -88.1879279
+      ]
+    },
+    {
+      "id": "suriname",
+      "origin": [
+        5.8270743,
+        -55.1578478
+      ],
+      "destination": [
+        5.8334186,
+        -55.1574203
+      ]
+    },
+    {
+      "id": "mauritius",
+      "origin": [
+        -20.1603226,
+        57.497644
+      ],
+      "destination": [
+        -20.1642184,
+        57.5035001
+      ]
+    },
+    {
+      "id": "isle-of-man",
+      "origin": [
+        54.1478356,
+        -4.4826907
+      ],
+      "destination": [
+        54.1558125,
+        -4.4774855
+      ]
+    },
+    {
+      "id": "panama",
+      "origin": [
+        8.954255,
+        -79.5367957
+      ],
+      "destination": [
+        8.9520441,
+        -79.534914
+      ]
+    },
+    {
+      "id": "uruguay",
+      "origin": [
+        -34.9058186,
+        -56.1995694
+      ],
+      "destination": [
+        -34.9074751,
+        -56.204295
+      ]
+    },
+    {
+      "id": "new-caledonia",
+      "origin": [
+        -22.2761359,
+        166.445282
+      ],
+      "destination": [
+        -22.2704675,
+        166.4422155
+      ]
+    },
+    {
+      "id": "victoria-metro",
+      "origin": [
+        -37.8151563,
+        144.9698364
+      ],
+      "destination": [
+        -37.804705788845,
+        144.969268527626
+      ]
+    }
+  ],
+  "startupItineraries": [
+    {
+      "id": "tokyo-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "title": "Hotel Gracery Shinjuku vicinity",
+          "point": [
+            35.69505,
+            139.70201
+          ]
+        },
+        {
+          "role": "sight",
+          "title": "Shinjuku Gyoen Shinjuku Gate",
+          "point": [
+            35.68934,
+            139.71035
+          ]
+        },
+        {
+          "role": "food",
+          "title": "ICHIRAN Shinjuku Central East Exit",
+          "point": [
+            35.69065,
+            139.70232
+          ]
+        },
+        {
+          "role": "sight",
+          "title": "Meiji Jingu Harajuku entrance",
+          "point": [
+            35.67066,
+            139.70223
+          ]
+        },
+        {
+          "role": "stay",
+          "title": "Hotel Gracery Shinjuku vicinity",
+          "point": [
+            35.69505,
+            139.70201
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fiji-hotel-sights-food",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            -18.1460666,
+            178.4273751
+          ],
+          "label": "Suva Motor Inn"
+        },
+        {
+          "role": "sight",
+          "point": [
+            -18.1456042,
+            178.424111
+          ],
+          "label": "Old Parliament House"
+        },
+        {
+          "role": "food",
+          "point": [
+            -18.1404613,
+            178.4237064
+          ],
+          "label": "The Coffee Hub"
+        },
+        {
+          "role": "sight",
+          "point": [
+            -18.1390568,
+            178.4240935
+          ],
+          "label": "Ivi Triangle"
+        },
+        {
+          "role": "stay",
+          "point": [
+            -18.1460666,
+            178.4273751
+          ],
+          "label": "Suva Motor Inn"
+        }
+      ]
+    },
+    {
+      "id": "belize-hotel-sights-food",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            17.4957953,
+            -88.187947
+          ],
+          "label": "Belcove Hotel"
+        },
+        {
+          "role": "sight",
+          "point": [
+            17.4886847,
+            -88.1879279
+          ],
+          "label": "St John's Cathedral"
+        },
+        {
+          "role": "food",
+          "point": [
+            17.4923258,
+            -88.1827093
+          ],
+          "label": "Martha's Cafe"
+        },
+        {
+          "role": "sight",
+          "point": [
+            17.4914899,
+            -88.1820798
+          ],
+          "label": "The Belize Sign Monument"
+        },
+        {
+          "role": "stay",
+          "point": [
+            17.4957953,
+            -88.187947
+          ],
+          "label": "Belcove Hotel"
+        }
+      ]
+    },
+    {
+      "id": "suriname-hotel-sights-food",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            5.8270743,
+            -55.1578478
+          ],
+          "label": "Spanhoek Hotel"
+        },
+        {
+          "role": "sight",
+          "point": [
+            5.8334186,
+            -55.1574203
+          ],
+          "label": "Koto Museum"
+        },
+        {
+          "role": "food",
+          "point": [
+            5.8286588,
+            -55.1573288
+          ],
+          "label": "Happy Restaurant"
+        },
+        {
+          "role": "sight",
+          "point": [
+            5.8252463,
+            -55.1604462
+          ],
+          "label": "Readytex Art Gallery"
+        },
+        {
+          "role": "stay",
+          "point": [
+            5.8270743,
+            -55.1578478
+          ],
+          "label": "Spanhoek Hotel"
+        }
+      ]
+    },
+    {
+      "id": "mauritius-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            -20.1603226,
+            57.497644
+          ],
+          "label": "Labourdonnais Waterfront Hotel",
+          "osmNode": 821712205
+        },
+        {
+          "role": "sight",
+          "point": [
+            -20.1642184,
+            57.5035001
+          ],
+          "label": "Photo Museum",
+          "osmNode": 4875691877
+        },
+        {
+          "role": "food",
+          "point": [
+            -20.1633763,
+            57.4975542
+          ],
+          "label": "Zaika Restaurant",
+          "osmNode": 14079772303
+        },
+        {
+          "role": "sight",
+          "point": [
+            -20.1584951,
+            57.5030019
+          ],
+          "label": "Aapravasi Ghat",
+          "osmNode": 8253156817
+        },
+        {
+          "role": "stay",
+          "point": [
+            -20.1603226,
+            57.497644
+          ],
+          "label": "Labourdonnais Waterfront Hotel",
+          "osmNode": 821712205
+        }
+      ]
+    },
+    {
+      "id": "isle-of-man-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            54.1478356,
+            -4.4826907
+          ],
+          "label": "Sail Lofts",
+          "osmNode": 727475963
+        },
+        {
+          "role": "sight",
+          "point": [
+            54.1558125,
+            -4.4774855
+          ],
+          "label": "Douglas War Memorial",
+          "osmNode": 735126874
+        },
+        {
+          "role": "food",
+          "point": [
+            54.1500852,
+            -4.4781707
+          ],
+          "label": "The Alpine",
+          "osmNode": 473176891
+        },
+        {
+          "role": "sight",
+          "point": [
+            54.1470036,
+            -4.4773993
+          ],
+          "label": "Bruce Anchor",
+          "osmNode": 10926856196
+        },
+        {
+          "role": "stay",
+          "point": [
+            54.1478356,
+            -4.4826907
+          ],
+          "label": "Sail Lofts",
+          "osmNode": 727475963
+        }
+      ]
+    },
+    {
+      "id": "panama-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            8.954255,
+            -79.5367957
+          ],
+          "label": "Hotel Casa Panamá",
+          "osmNode": 6584525082
+        },
+        {
+          "role": "sight",
+          "point": [
+            8.9520441,
+            -79.534914
+          ],
+          "label": "Museo de Historia de Panamá",
+          "osmNode": 2694743294
+        },
+        {
+          "role": "food",
+          "point": [
+            8.9523545,
+            -79.5360064
+          ],
+          "label": "Barrio Pizza",
+          "osmNode": 4833549722
+        },
+        {
+          "role": "sight",
+          "point": [
+            8.9532893,
+            -79.5335322
+          ],
+          "label": "Monumento a Simón Bolívar",
+          "osmNode": 10911525905
+        },
+        {
+          "role": "stay",
+          "point": [
+            8.954255,
+            -79.5367957
+          ],
+          "label": "Hotel Casa Panamá",
+          "osmNode": 6584525082
+        }
+      ]
+    },
+    {
+      "id": "uruguay-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            -34.9058186,
+            -56.1995694
+          ],
+          "label": "Radisson Montevideo Victoria Plaza Hotel",
+          "osmNode": 1167139189
+        },
+        {
+          "role": "sight",
+          "point": [
+            -34.9074751,
+            -56.204295
+          ],
+          "label": "Museo Gurvich",
+          "osmNode": 956122992
+        },
+        {
+          "role": "food",
+          "point": [
+            -34.9056593,
+            -56.1999378
+          ],
+          "label": "Arariyo",
+          "osmNode": 4526878589
+        },
+        {
+          "role": "sight",
+          "point": [
+            -34.9058511,
+            -56.2029127
+          ],
+          "label": "Museo Andes 1972",
+          "osmNode": 4175992389
+        },
+        {
+          "role": "stay",
+          "point": [
+            -34.9058186,
+            -56.1995694
+          ],
+          "label": "Radisson Montevideo Victoria Plaza Hotel",
+          "osmNode": 1167139189
+        }
+      ]
+    },
+    {
+      "id": "new-caledonia-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "point": [
+            -22.2761359,
+            166.445282
+          ],
+          "label": "Hotel Gondwana",
+          "osmNode": 1327094164
+        },
+        {
+          "role": "sight",
+          "point": [
+            -22.2704675,
+            166.4422155
+          ],
+          "label": "Musée de la Ville",
+          "osmNode": 813210197
+        },
+        {
+          "role": "food",
+          "point": [
+            -22.2727187,
+            166.4428487
+          ],
+          "label": "Malongo Café village",
+          "osmNode": 1326016549
+        },
+        {
+          "role": "sight",
+          "point": [
+            -22.2769756,
+            166.4487619
+          ],
+          "label": "Centre d'Art",
+          "osmNode": 775927938
+        },
+        {
+          "role": "stay",
+          "point": [
+            -22.2761359,
+            166.445282
+          ],
+          "label": "Hotel Gondwana",
+          "osmNode": 1327094164
+        }
+      ]
+    },
+    {
+      "id": "melbourne-full-day",
+      "stops": [
+        {
+          "role": "stay",
+          "title": "Grand Hyatt Melbourne vicinity",
+          "point": [
+            -37.8151563,
+            144.9698364
+          ]
+        },
+        {
+          "role": "sight",
+          "title": "Melbourne Museum",
+          "point": [
+            -37.804705788845,
+            144.969268527626
+          ]
+        },
+        {
+          "role": "food",
+          "title": "Queen Victoria Market",
+          "point": [
+            -37.807718830915,
+            144.955655006563
+          ]
+        },
+        {
+          "role": "sight",
+          "title": "Royal Botanic Gardens",
+          "point": [
+            -37.829329359335,
+            144.974126576746
+          ]
+        },
+        {
+          "role": "stay",
+          "title": "Grand Hyatt Melbourne vicinity",
+          "point": [
+            -37.8151563,
+            144.9698364
+          ]
+        }
+      ]
+    }
+  ]
+}

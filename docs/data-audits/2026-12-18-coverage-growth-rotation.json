@@ -1,0 +1,67 @@
+{
+  "seed": "2026-12-18-free-coverage-growth-A",
+  "basis": "First stratified explorer from each continent; no substitutions for empty coverage. Independent of fixed five cities reviewed for this change.",
+  "caseWindow": "2026-12-19 to 2026-12-26 inclusive",
+  "cases": [
+    {
+      "id": "seoul",
+      "city": "서울",
+      "country": "KR",
+      "region": "Asia",
+      "latitude": 37.566,
+      "longitude": 126.978,
+      "zone": "Asia/Seoul",
+      "case_date": "2026-12-20"
+    },
+    {
+      "id": "madang",
+      "city": "Madang",
+      "country": "PG",
+      "region": "Oceania",
+      "latitude": -5.222,
+      "longitude": 145.786,
+      "zone": "Pacific/Port_Moresby",
+      "case_date": "2026-12-18"
+    },
+    {
+      "id": "fes",
+      "city": "Fès",
+      "country": "MA",
+      "region": "Africa",
+      "latitude": 34.034,
+      "longitude": -5.0,
+      "zone": "Africa/Casablanca",
+      "case_date": "2026-12-18"
+    },
+    {
+      "id": "pittsburgh",
+      "city": "Pittsburgh",
+      "country": "US",
+      "region": "North America",
+      "latitude": 40.441,
+      "longitude": -79.996,
+      "zone": "America/New_York",
+      "case_date": "2026-12-18"
+    },
+    {
+      "id": "arequipa",
+      "city": "Arequipa",
+      "country": "PE",
+      "region": "South America",
+      "latitude": -16.398,
+      "longitude": -71.536,
+      "zone": "America/Lima",
+      "case_date": "2026-12-23"
+    },
+    {
+      "id": "sarajevo",
+      "city": "Sarajevo",
+      "country": "BA",
+      "region": "Europe",
+      "latitude": 43.856,
+      "longitude": 18.413,
+      "zone": "Europe/Sarajevo",
+      "case_date": "2026-12-23"
+    }
+  ]
+}

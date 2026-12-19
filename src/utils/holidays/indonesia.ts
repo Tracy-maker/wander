@@ -68,7 +68,9 @@ const calendar:Record<Year,DateRow[]>={
 };
 const collectiveLeave='The national calendar lists this day as cuti bersama (collective leave), not a public holiday. Private-sector and venue opening hours may differ.';
 const provisionalPublic='This date is scheduled in the national calendar and remains subject to confirmation by Indonesia’s Minister of Religious Affairs.';
-export function indonesianHolidays(year:Year){
+export function indonesianHolidays(value:string){
+ if(!Object.hasOwn(calendar,value))return [];
+ const year=value as keyof typeof calendar;
  const rows:HolidaySeed[]=calendar[year].map(([day,name,kind,detail])=>[
   day,name,kind,detail??(kind==='collective-leave'?collectiveLeave:kind==='provisional-public'?provisionalPublic:undefined),
  ]);

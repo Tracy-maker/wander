@@ -15,6 +15,7 @@ for(const engine of (process.env.P2_BROWSER_ENGINES||'chromium').split(',')){
   const page=await browser.newPage({viewport:{width:390,height:820},timezoneId:tz});
   await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(_ok,err){err({code:1});}}}));
   const calls=[];
+  const refreshes=[];
   let releaseRetry;
   const suspended=new Promise(resolve=>{releaseRetry=resolve;});
   await page.route('**/*',async route=>{
@@ -24,8 +25,11 @@ for(const engine of (process.env.P2_BROWSER_ENGINES||'chromium').split(',')){
     calls.push({city,zone,country,from,to});
     const date=dayInZone(zone),event={id:'verified-rome',title:'Verified sample market',start:date,end:date,venue:'Public Rome venue',latitude:41.901,longitude:12.491,source:'Ticket Fairy',cost:'free'};
     if(city==='Tokyo')return route.fulfill({json:{events:[{id:'missing-date',title:'Listing with missing date'}],partial:false}});
-    if(calls.filter(r=>r.city==='Rome').length===1)return route.fulfill({json:{events:[event],partial:true,sources:['Ticket Fairy']}});
-    if(calls.filter(r=>r.city==='Rome').length===2){
+    // React StrictMode can abort the first mount request and send another
+    // before any user action. Only requests carrying refresh=1 are retries.
+    if(u.searchParams.get('refresh')!=='1')return route.fulfill({json:{events:[event],partial:true,sources:['Ticket Fairy']}});
+    refreshes.push(calls.at(-1));
+    if(refreshes.length===1){
      await suspended;
      return route.fulfill({status:503,json:{message:'Fixture unavailable'}});
     }
@@ -60,7 +64,7 @@ for(const engine of (process.env.P2_BROWSER_ENGINES||'chromium').split(',')){
   assert.equal(await list.getByRole('heading',{name:'Verified sample market',exact:true}).isVisible(),true);
   await list.getByRole('button',{name:'Retry event listings',exact:true}).click();
   await list.getByText('1 listing this month · Select a date to explore.',{exact:false}).waitFor();
-  assert.deepEqual(calls[2],calls[0]);
+  assert.deepEqual(refreshes,[calls[0],calls[0]]);
   await choose('Tokyo');
   await list.getByText('Coverage incomplete. No listings were verified in this check.',{exact:false}).waitFor();
   await list.getByText('No verified listings for today.',{exact:true}).waitFor();

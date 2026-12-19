@@ -1,7 +1,6 @@
-.ww-trip-overview .ww-spending-reports{grid-column:1/-1;border-radius:14px;padding:0 16px}
-.ww-spending-reports summary{font-weight:750;cursor:pointer;min-height:44px;align-content:center}
-.ww-spending-reports details[open]{padding-bottom:14px}
-.ww-spending-report-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin-top:.4rem;max-width:42rem}
+.ww-trip-overview .ww-spending-reports{grid-column:1/-1;border-radius:14px;padding:14px 16px}
+.ww-spending-reports h3{font-size:1.05rem;color:var(--ww-dark);margin:0 0 .55rem}
+.ww-spending-report-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.7rem;margin-top:.4rem}
 .ww-spending-report-tools label{min-width:0}
 .ww-spending-report-tools :is(select,input){width:100%;min-width:0;min-height:44px;box-sizing:border-box}
 .ww-spending-report-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px;margin:.65rem 0}

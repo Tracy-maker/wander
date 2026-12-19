@@ -1,3 +1,4 @@
+import ScrollablePanel from './ScrollablePanel';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {BudgetForm} from './ItineraryControls';
@@ -14,9 +15,10 @@ import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 
 function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:EditableActivity}){
  const [feedback,setFeedback]=useState(''),[error,setError]=useState('');
- return <form className="ww-trip-estimate-row" aria-label={'Estimate for '+stop.title} onSubmit={event=>{
+ return <form data-scroll-item className="ww-trip-estimate-row" aria-label={'Estimate for '+stop.title} onSubmit={event=>{
   event.preventDefault();
-  const amount=String(new FormData(event.currentTarget).get('estimate')??'').trim();
+  const fields=new FormData(event.currentTarget);
+  const amount=String(fields.get('estimate')??'').trim();
   const invalid=amount?amountError(amount,plan.currency,true):'';
   setFeedback('');setError(invalid);
   if(invalid)return;
@@ -24,13 +26,15 @@ function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:
    const estimate=amount?minorUnits(amount,plan.currency)!/10**currencyDecimals(plan.currency):null;
    updateItinerary(localStorage,plan.id,current=>{
     if(current.currency!==plan.currency)throw Error('The budget currency changed. Reopen the estimate.');
-    return {days:editTripStop(current.days,dayId,stop.id,{estimate},stop)};
+    const optionalUnpaidEstimateCurrency=estimate!==null&&estimate>0&&fields.get('optionalUnpaidEstimate')==='on'?plan.currency:undefined;
+    return {days:editTripStop(current.days,dayId,stop.id,{estimate,optionalUnpaidEstimateCurrency},stop)};
    });
    setFeedback('Estimate saved.');
   }catch{setError('Could not save this estimate. Your previous value is unchanged.');}
  }}>
   <label>{stop.title} <input name="estimate" aria-label={'Estimated cost for '+stop.title+' ('+plan.currency+')'} inputMode="decimal" maxLength={15}
    defaultValue={stop.estimate??''} placeholder="Not estimated" onChange={()=>{setFeedback('');setError('');}}/></label>
+  <label><span><input name="optionalUnpaidEstimate" type="checkbox" defaultChecked={stop.optionalUnpaidEstimateCurrency===plan.currency}/> Use in What If (optional and unpaid)</span></label>
   <button type="submit" className="ww-secondary">Save estimate</button>
   {error&&<p role="alert" className="ww-save-form-error">{error}</p>}
   {feedback&&<p role="status" className="ww-save-form-status">{feedback}</p>}
@@ -46,7 +50,9 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
  const archived=selected?readTripLifecycle(selected.id).stage==='finished':false;
  const hasEstimates=Boolean(selected?.days.some(day=>day.items.some(stop=>stop.estimate!==null)));
  const display=(n:number)=>selected?.currency+' '+n.toLocaleString(undefined,{maximumFractionDigits:4});
- if(!plans.length)return null;
+ if(!plans.length)return <section className="ww-panel ww-trip-panel ww-trip-budget" id="trip-budget" aria-label="Trip budgets">
+  <h2>Trip budgets</h2><p>No trips to budget yet.</p><Link to="/trip">View My Journeys</Link>
+ </section>;
  return <section className="ww-panel ww-trip-panel ww-trip-budget" id="trip-budget" aria-label="Trip budgets">
   <div className="ww-trip-budget-top"><div><h2>Trip budgets</h2><p className="ww-small">Plan ahead in the trip’s saved currency. This is separate from what you actually paid.</p></div>
    <label className="ww-trip-budget-picker">Trip <select aria-label="Trip for budget" value={selected?.id||''} onChange={event=>{setId(event.target.value);setCurrencyStatus('');}}>
@@ -76,9 +82,9 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
    <TripSpendComparison plan={selected} expenses={expenses}/>
    {!archived&&selected.days.some(day=>day.items.length>0)&&<details>
     <summary>Stop cost estimates (optional)</summary>
-    {selected.days.filter(day=>day.items.length>0).map(day=><section key={day.id}><h3>Day {day.day}</h3>
+    <ScrollablePanel label="Stop cost estimate list" initialItems={3} mobileOnly>{selected.days.filter(day=>day.items.length>0).map(day=><section key={day.id}><h3>Day {day.day}</h3>
      {day.items.map(stop=><StopEstimate key={stop.id+':'+selected.currency} plan={selected} dayId={day.id} stop={stop}/>)}
-    </section>)}
+    </section>)}</ScrollablePanel>
    </details>}
   </div>}
  </section>;

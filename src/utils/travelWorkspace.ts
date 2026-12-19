@@ -127,6 +127,25 @@ export function replaceTravelWorkspace(storage:Pick<Storage,'length'|'key'|'getI
  let ledger:unknown;
  try{ledger=JSON.parse(storage.getItem(STORAGE)??'null');}catch{throw denied();}
  const next=backupFromWorkspace(rows,ledger).entries;
+ // A workspace transfer excludes Pip conversation by design. Applying a
+ // synced record must not delete the conversation that is on this device.
+ // Preserve untouched plans as stored, rather than rewriting their local shape
+ // because another plan, favorite or expense was synced.
+ const previousPlans=storage.getItem(itineraryKey);
+ if(previousPlans!==null){
+  const canonical=workspaceFromBackup(readDeviceBackup(storage));
+  const localById=new Map(canonical.filter(row=>row.kind==='trip').map(row=>[row.key,row]));
+  const rawPlans:unknown=JSON.parse(previousPlans);
+  if(!Array.isArray(rawPlans))throw denied();
+  const rawById=new Map(rawPlans.filter(isMap).map(plan=>[plan.id,plan]));
+  const incoming=JSON.parse(next[itineraryKey]) as Record<string,unknown>[];
+  next[itineraryKey]=JSON.stringify(incoming.map(plan=>{
+   const id=plan.id as string,previous=rawById.get(id);
+   if(!previous)return plan;
+   if(equalRows(localById.get(id),record('trip',id,plan)))return previous;
+   return Object.hasOwn(previous,'conversation')?{...plan,conversation:previous.conversation}:plan;
+  }));
+ }
  const allowedKeys=new Set(Object.keys(next));
  for(let i=0;i<storage.length;i++){
   const key=storage.key(i);

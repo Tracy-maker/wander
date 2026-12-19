@@ -6,6 +6,9 @@
     }
   ],
   "functions": {
+    "api/route-estimate.mjs": {
+      "maxDuration": 42
+    },
     "api/*.mjs": {
       "maxDuration": 30
     }

@@ -19,13 +19,16 @@ test('roadmap finance compares only explicitly linked amounts and preserves curr
  });
  await p.goto(base+'/trip?plan=osaka&spendingDate=2028-05-08#trip-budget');
  const box=p.getByRole('region',{name:'Budget compared with linked expenses',exact:true});
+ const tab=name=>p.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name,exact:true});
  await box.getByText('No linked spending in AUD yet.',{exact:true}).waitFor();
+ await tab('Record Spending').click();
  const log=p.getByRole('form',{name:'Log an expense',exact:true});
  await log.getByLabel('Expense itinerary',{exact:true}).selectOption('osaka');
  await log.getByLabel('Expense currency',{exact:true}).selectOption('AUD');
  await log.getByLabel('Purchase name',{exact:true}).fill('Lunch');
  await log.getByLabel('Expense amount',{exact:true}).fill('25');
  await log.getByRole('button',{name:'Add expense',exact:true}).click();
+ await tab('Trip Budgets').click();
  await box.getByText(/Remaining against linked spending/).waitFor();
  assert.match(await box.innerText(),/25\.00/);
  assert.match(await box.innerText(),/75\.00/);
@@ -39,13 +42,15 @@ test('roadmap finance compares only explicitly linked amounts and preserves curr
  assert.match(text,/"Lunch","Food","25\.00","AUD"/);
  assert.match(text,/"'=IMPORTDATA/);assert.match(text,/"1100","JPY"/);
  assert.doesNotMatch(text,/Not linked|Different plan/);
+ await tab('Record Spending').click();
  const calendar=p.getByRole('region',{name:'Monthly spending calendar',exact:true});
  await calendar.getByRole('button',{name:'Edit expense Lunch',exact:true}).click();
  const editor=calendar.getByRole('form',{name:'Edit expense',exact:true});
  await editor.getByLabel('Linked itinerary',{exact:true}).selectOption('');
  await editor.getByRole('button',{name:'Save changes',exact:true}).click();
- await box.getByText('No linked spending in AUD yet.',{exact:true}).waitFor();
  await calendar.getByRole('button',{name:'Edit expense Lunch',exact:true}).waitFor();
+ await tab('Trip Budgets').click();
+ await box.getByText('No linked spending in AUD yet.',{exact:true}).waitFor();
 });
 test('public pages use product metadata and an actual share image rather than the CRA template',async t=>{
  const browser=await chromium.launch({headless:true});t.after(()=>browser.close());

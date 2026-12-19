@@ -61,7 +61,7 @@ for(const width of [390,1280])test('Pip explains a full trip shelf before planni
  assert.deepEqual(await read(),rows);
  await panel(page).getByRole('link',{name:/^Manage trips in My Trip/}).last().click();
  await page.getByRole('link',{name:/QA saved trip 1$/}).click();
- await page.getByText('Plan settings',{exact:true}).click();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  page.once('dialog',dialog=>dialog.accept());
  await button(page,'Delete plan').click();
  await page.waitForURL('**/trip/pip/capacity-2');
@@ -81,6 +81,7 @@ test('Pip preserves a reviewed draft when the last slot is taken before Save',as
  await button(page,'Save to My Trip').waitFor();
  const last=savedTrip(cap);
  await page.evaluate(({key,last})=>localStorage.setItem(key,JSON.stringify([...JSON.parse(localStorage.getItem(key)),last])),{key:itineraryKey,last});
+ await page.getByRole('region',{name:'Trip draft',exact:true}).getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await button(page,'Save to My Trip').click();
  await page.getByRole('alert').filter({hasText:'Your draft is still here.'}).waitFor();
  assert.deepEqual(await read(),[...rows,last]);

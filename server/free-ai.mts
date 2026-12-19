@@ -41,17 +41,27 @@ export async function openRouterCompletion(messages: AgentMessage[],tools: unkno
   signal?.throwIfAborted();
   const model=candidates[i],deadline=AbortSignal.timeout(attemptTimeoutMs);
   const attempt=signal?(AbortSignal as typeof AbortSignal & {any(signals: AbortSignal[]): AbortSignal}).any([signal,deadline]):deadline;
-  let response: Response, message: CompletionMessage | undefined, usage:TokenUsage={};
+  let response: Response, upstreamStatus: number, message: CompletionMessage | undefined, usage:TokenUsage={};
   try{
    response=await fetchImpl('https://openrouter.ai/api/v1/chat/completions',{
-    method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','HTTP-Referer':'https://wander-liard.vercel.app','X-OpenRouter-Title':'WanderWhiz'},
+    method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','HTTP-Referer':'https://wander-liard.vercel.app','X-OpenRouter-Title':'WanderWhiz'},
     body:JSON.stringify({model,messages,max_tokens:messages.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程|旅行计划/i.test(m.content||''))?3000:simpleChat?600:900,provider:{sort:'latency',allow_fallbacks:true,require_parameters:true,max_price:{prompt:0,completion:0,request:0}},...(tools.length?{tools,tool_choice:'auto'}:{})}),signal:attempt
    });
+   upstreamStatus=response.status;
    if(response.ok){
-    const payload=await response.json() as {choices?: {message?: CompletionMessage}[]; usage?:unknown};
+    const payload=await response.json() as {choices?: {message?: CompletionMessage;error?:{code?:unknown}|null}[];error?:{code?:unknown}|null;usage?:unknown};
     usage=reportedUsage(payload.usage);
-    message=payload.choices?.[0]?.message;
-    if(!message||(!(typeof message.content==='string'&&message.content.trim())&&!message.tool_calls?.length))throw Error('Free AI returned no answer.');
+    const choice=payload.choices?.[0], providerError=payload.error??choice?.error;
+    if(providerError!=null){
+     const rawCode=providerError.code;
+     const status=typeof rawCode==='string'&&/^[45]\d{2}$/.test(rawCode)?Number(rawCode):rawCode;
+     // OpenRouter can return an error and partial content under HTTP 200.
+     // Do not expose the fragment or fail over on unknown authorization/policy errors.
+     upstreamStatus=typeof status==='number'&&Number.isInteger(status)&&status>=400&&status<=599?status:422;
+    }else{
+     message=choice?.message;
+     if(!message||(!(typeof message.content==='string'&&message.content.trim())&&!message.tool_calls?.length))throw Error('Free AI returned no answer.');
+    }
    }
    attempt.throwIfAborted();
   }catch(e){
@@ -61,11 +71,11 @@ export async function openRouterCompletion(messages: AgentMessage[],tools: unkno
    if(deadline.aborted)throw deadline.reason;
    throw Object.assign(Error('Free AI service unavailable.'),{status:502});
   }finally{recordProviderAttempt(onAttempt,{provider:'openrouter',usage});}
-  if(!response.ok){
-   void response.body?.cancel().catch(()=>{});
-   console.warn('Pip free provider status',{model,status:response.status});
-   if(i+1<Math.min(maxAttempts,candidates.length)&&retryable.has(response.status))continue;
-   throw Object.assign(Error('Free AI service unavailable.'),{status:response.status===429?429:502,upstreamStatus:response.status,retryAfterMs:retryAfterMs(response.headers?.get('Retry-After'))});
+  if(!response.ok||upstreamStatus>=400){
+   if(!response.bodyUsed)void response.body?.cancel().catch(()=>{});
+   console.warn('Pip free provider status',{model,status:upstreamStatus});
+   if(i+1<Math.min(maxAttempts,candidates.length)&&retryable.has(upstreamStatus))continue;
+   throw Object.assign(Error('Free AI service unavailable.'),{status:upstreamStatus===429?429:502,upstreamStatus,retryAfterMs:retryAfterMs(response.headers?.get('Retry-After'))});
   }
   if(signal)preferredByRequest.set(signal,model);
   return message;

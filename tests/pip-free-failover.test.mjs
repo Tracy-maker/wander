@@ -49,7 +49,7 @@ test('no cloud backup for disabled route, sensitive text, tool data, or provider
 });
 test('backup exhaustion fails cleanly rather than using another paid route',async()=>{
  let calls=0;
- await assert.rejects(pipFreeCompletion(messages,[],undefined,{env,fetchImpl:async()=>{calls++;return new Response(null,{status:429});}}),e=>e.status===429);
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,{env,fetchImpl:async()=>{calls++;return new Response(null,{status:429});}}),e=>e.status===429&&e.code===undefined);
  assert.equal(calls,2);
 });
 
@@ -106,4 +106,80 @@ test('a provider timeout pauses only that provider; no timeout pause for caller 
   assert.equal((await pipFreeCompletion(messages,[],undefined,{...opts,fetchImpl:canceledFetch})).content,'Primary response');
   assert.equal(calls,2);
  }finally{clearInterval(keepAlive);}
+});
+
+test('Workers AI quota exhaustion suppresses calls until UTC midnight and preserves retry evidence',async()=>{
+ let time=Date.UTC(2026,11,16,23,58), cloudCalls=0;
+ const fetchImpl=async(url)=>{
+  if(url.includes('openrouter.ai'))return new Response(null,{status:429});
+  if(++cloudCalls===1)return Response.json({success:false,errors:[{code:3036}]},{status:429});
+  return answer();
+ };
+ const options={env,fetchImpl,now:()=>time};
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,options),e=>e.status===429&&e.retryAfterMs===120000&&e.code==='free_quota_paused');
+ time+=60_000;
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,options),e=>e.status===429&&e.retryAfterMs===60000&&e.code==='free_quota_paused');
+ assert.equal(cloudCalls,1);
+ time+=60_000;
+ assert.equal((await pipFreeCompletion(messages,[],undefined,options)).content,'Backup response');
+ assert.equal(cloudCalls,2);
+});
+
+test('credentialed AI requests never follow redirects or resend the body to a different URL',async()=>{
+ const calls=[];
+ const fetchImpl=async(url,options)=>{
+  calls.push(url);
+  assert.equal(options.redirect,'manual');
+  return new Response(null,{status:307,headers:{Location:'https://unapproved.example/inference'}});
+ };
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,{env,fetchImpl}),e=>e.upstreamStatus===307);
+ assert.deepEqual(calls,['https://openrouter.ai/api/v1/chat/completions']);
+ calls.length=0;
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,{env,fetchImpl:async(url,options)=>{
+  if(url.startsWith('https://openrouter.ai/'))return new Response(null,{status:503});
+  return fetchImpl(url,options);
+ }}),e=>e.status===502);
+ assert.deepEqual(calls,['https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/@cf/openai/gpt-oss-20b']);
+});
+
+test('daily quota error envelope suppresses further backup requests even when wrapped in HTTP 200',async()=>{
+ let now=Date.parse('2026-12-17T23:59:30Z'),cloudCalls=0;
+ const fetchImpl=async(url)=>{
+  if(url.startsWith('https://openrouter.ai/'))return new Response(null,{status:503});
+  if(++cloudCalls===1)return Response.json({success:false,errors:[{code:3036}],result:{response:'not a valid answer'}});
+  return Response.json({success:true,result:{response:'Backup response'}});
+ };
+ const opts={env,fetchImpl,now:()=>now};
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,opts),e=>e.status===429&&e.retryAfterMs===30000&&e.code==='free_quota_paused');
+ now+=20000;
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,opts),e=>e.status===429&&e.retryAfterMs===10000&&e.code==='free_quota_paused');
+ assert.equal(cloudCalls,1);
+ now+=10000;
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Backup response');
+ assert.equal(cloudCalls,2);
+});
+
+test('OpenRouter HTTP 200 quota envelope discards partial drafts and cools primary before the existing backup',async()=>{
+ const calls=[];
+ const fetchImpl=async(url)=>{
+  const primary=url.startsWith('https://openrouter.ai/');
+  calls.push(primary?'primary':'backup');
+  return primary?Response.json({choices:[{message:{content:'Not a usable partial draft'},error:{code:429}}]},{headers:{'Retry-After':'45'}}):answer();
+ };
+ const opts={env,fetchImpl,now:()=>0};
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Backup response');
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Backup response');
+ assert.deepEqual(calls,['primary','backup','backup']);
+});
+
+test('OpenRouter error envelopes never forward partial output or fail credit/auth errors over',async()=>{
+ for(const code of [401,'402',403,'unexpected']){
+  const calls=[];
+  const fetchImpl=async(url)=>{
+   calls.push(url);
+   return Response.json({error:{code},choices:[{message:{content:'Discard this partial answer'}}]});
+  };
+  await assert.rejects(pipFreeCompletion(messages,[],undefined,{env,fetchImpl}),e=>e.upstreamStatus===(code==='unexpected'?422:Number(code)));
+  assert.deepEqual(calls,['https://openrouter.ai/api/v1/chat/completions']);
+ }
 });

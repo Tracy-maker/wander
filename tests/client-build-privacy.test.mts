@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { verifyClientBuild } from '../scripts/verify-client-build.mts';
-import { clientEnvDefines } from '../scripts/client-scripts.mts';
+import { clientEnvDefines, resolveBrowserEnv } from '../scripts/client-scripts.mts';
 
 test('browser build defines only exact reviewed public settings, without mutating server settings', () => {
   const env = Object.freeze({
@@ -25,6 +25,55 @@ test('browser build defines only exact reviewed public settings, without mutatin
   assert.equal(Object.hasOwn(definitions, 'process.env'), false);
   assert.equal(Object.hasOwn(definitions, 'process.env.REACT_APP_GOOGLE_MAPS_API_KEY'), false);
   assert.equal(env.MAP_RAPIDAPI_KEY, 'server-only-marker');
+});
+
+const defaultFirebase = Object.freeze({
+  REACT_APP_FIREBASE_PROJECT_ID: 'main-fixture',
+  REACT_APP_FIREBASE_AUTH_DOMAIN: 'main-fixture.example.invalid',
+  REACT_APP_FIREBASE_API_KEY: 'main-fixture-public-key',
+  REACT_APP_FIREBASE_APP_ID: 'main-fixture-app',
+  REACT_APP_FIREBASE_STORAGE_BUCKET: 'main-fixture-bucket',
+  REACT_APP_TRIP_SYNC_ENABLED: 'true',
+  REACT_APP_TRIP_WORKSPACE_ENABLED: 'true',
+});
+const previewFirebase = Object.freeze({
+  REACT_APP_PREVIEW_FIREBASE_PROJECT_ID: 'sandbox-fixture',
+  REACT_APP_PREVIEW_FIREBASE_AUTH_DOMAIN: 'sandbox-fixture.example.invalid',
+  REACT_APP_PREVIEW_FIREBASE_API_KEY: 'sandbox-fixture-public-key',
+  REACT_APP_PREVIEW_FIREBASE_APP_ID: 'sandbox-fixture-app',
+});
+
+test('hosted preview never receives inherited Firebase settings or flags when isolation is missing', () => {
+  const preview = { VERCEL_ENV: 'preview' };
+  for (const env of [
+    defaultFirebase,
+    { ...defaultFirebase, ...previewFirebase, REACT_APP_PREVIEW_FIREBASE_API_KEY: '' },
+    { ...defaultFirebase, ...previewFirebase, REACT_APP_PREVIEW_FIREBASE_PROJECT_ID: ' MAIN-fixture ' },
+    { ...defaultFirebase, ...previewFirebase, REACT_APP_PREVIEW_FIREBASE_AUTH_DOMAIN: 'MAIN-fixture.example.invalid.' },
+    previewFirebase,
+  ]) {
+    const definitions = clientEnvDefines(resolveBrowserEnv(env, preview));
+    assert.equal(definitions['process.env.REACT_APP_FIREBASE_PROJECT_ID'], 'undefined');
+    assert.equal(definitions['process.env.REACT_APP_TRIP_SYNC_ENABLED'], 'undefined');
+    assert.equal(definitions['process.env.REACT_APP_TRIP_WORKSPACE_ENABLED'], 'undefined');
+    assert.doesNotMatch(JSON.stringify(definitions), /main-fixture|sandbox-fixture/);
+  }
+});
+
+test('verified isolation can use only preview-specific configuration; production and local are unchanged', () => {
+  const env = Object.freeze({ ...defaultFirebase, ...previewFirebase, REACT_APP_AGENT_URL: '/api/travel-agent' });
+  const preview = { VERCEL_ENV: 'preview', VERCEL_TARGET_ENV: 'staging' };
+  const definitions = clientEnvDefines(resolveBrowserEnv(env, preview));
+  assert.equal(definitions['process.env.REACT_APP_FIREBASE_PROJECT_ID'], '"sandbox-fixture"');
+  assert.equal(definitions['process.env.REACT_APP_FIREBASE_STORAGE_BUCKET'], 'undefined');
+  assert.equal(definitions['process.env.REACT_APP_TRIP_SYNC_ENABLED'], '"true"');
+  assert.equal(definitions['process.env.REACT_APP_TRIP_WORKSPACE_ENABLED'], '"true"');
+  assert.equal(definitions['process.env.REACT_APP_AGENT_URL'], '"/api/travel-agent"');
+  assert.doesNotMatch(JSON.stringify(definitions), /main-fixture|PREVIEW_FIREBASE/);
+  assert.equal(resolveBrowserEnv({ ...env, REACT_APP_TRIP_SYNC_ENABLED: 'false' }, preview).REACT_APP_TRIP_WORKSPACE_ENABLED, undefined);
+  assert.equal(resolveBrowserEnv(defaultFirebase, { VERCEL: '1' }).REACT_APP_FIREBASE_PROJECT_ID, undefined);
+  assert.equal(resolveBrowserEnv(defaultFirebase, { VERCEL_ENV: 'production' }), defaultFirebase);
+  assert.equal(resolveBrowserEnv(defaultFirebase, {}), defaultFirebase);
 });
 
 test('client artifact guard inspects generated scripts and their source maps', async t => {

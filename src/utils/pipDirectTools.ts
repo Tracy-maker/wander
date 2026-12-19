@@ -1,5 +1,5 @@
 import {WORLD_CITIES} from './worldTime.mjs';
-import {convertAmount,loadExchangeRates} from './exchangeRates.mjs';
+import {convertAmount,isOldReferenceRate,loadExchangeRates} from './exchangeRates.mjs';
 // A narrow, deterministic tool route. Never substitute a canned reply for general AI questions.
 const aliases: Record<string,string>={东京:'Tokyo',墨尔本:'Melbourne',悉尼:'Sydney',上海:'Shanghai',伦敦:'London',巴黎:'Paris',纽约:'New York',新加坡:'Singapore',迪拜:'Dubai',奥克兰:'Auckland'};
 const cleanQuestion=(q: unknown)=>String(q).trim().replace(/’/g,"'").replace(/[?？。！!]+$/,'').trim();
@@ -68,7 +68,9 @@ export async function directExchangeRate(question: unknown,{signal,rates=loadExc
   const fmt=new Intl.NumberFormat(chinese?'zh-CN':'en-AU',{maximumSignificantDigits:6});
   const value=`${fmt.format(converted.amount)} ${from} ≈ ${fmt.format(converted.total)} ${to}`;
   const date=new Date(snap.updated).toISOString().slice(0,10);
-  return reply(chinese?`${value}。参考汇率更新于 ${date}，实际到账可能不同。`:`${value}. Reference rate as of ${date}; what you pay may differ.`);
+  const older=isOldReferenceRate(snap);
+  return reply(chinese?`${value}。参考汇率更新于 ${date}${older?'，已超过 48 小时':''}，实际到账可能不同。`:
+   `${value}. Reference rate as of ${date}${older?' (more than 48 hours old)':''}; what you pay may differ.`);
  }catch{
   if(signal?.aborted)throw signal.reason;
   return reply(chinese?'现在查不到参考汇率，稍后再试试。':"I couldn’t verify the exchange rate just now. Try again in a little while.");

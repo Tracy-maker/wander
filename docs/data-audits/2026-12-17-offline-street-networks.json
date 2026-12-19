@@ -1,0 +1,206 @@
+{
+  "status": "isolated-real-osm-network-not-hosted",
+  "checkedAt": "2026-12-16T18:11:33.333531+00:00",
+  "engine": "OpenTripPlanner 2.9.0",
+  "travelDate": "2026-12-17",
+  "localTime": "09:00",
+  "regions": [
+    {
+      "id": "azores-sao-miguel-roads",
+      "bounds": [
+        37.68,
+        37.92,
+        -25.88,
+        -25.12
+      ],
+      "modes": [
+        "walk",
+        "car"
+      ],
+      "officialUrl": null,
+      "attributionUrl": null
+    },
+    {
+      "id": "singapore-roads",
+      "bounds": [
+        1.2,
+        1.47,
+        103.64,
+        104.02
+      ],
+      "modes": [
+        "walk",
+        "car"
+      ],
+      "officialUrl": null,
+      "attributionUrl": null
+    }
+  ],
+  "samples": [
+    {
+      "city": "Ponta Delgada",
+      "country": "Portugal",
+      "timezone": "Atlantic/Azores",
+      "origin": [
+        37.7397,
+        -25.6685
+      ],
+      "destination": [
+        37.7466,
+        -25.6748
+      ],
+      "modes": {
+        "walk": {
+          "status": "ok",
+          "region": "azores-sao-miguel-roads",
+          "metres": 1150.53,
+          "seconds": 887,
+          "leaveAt": "2026-12-17T09:00:00-01:00",
+          "geometry": "street_network"
+        },
+        "car": {
+          "status": "no_verified_route"
+        },
+        "transit": {
+          "status": "not_covered"
+        }
+      }
+    },
+    {
+      "city": "Ponta Delgada",
+      "country": "Portugal",
+      "timezone": "Atlantic/Azores",
+      "origin": [
+        37.743,
+        -25.6573
+      ],
+      "destination": [
+        37.7509,
+        -25.6822
+      ],
+      "modes": {
+        "walk": {
+          "status": "ok",
+          "region": "azores-sao-miguel-roads",
+          "metres": 3337.15,
+          "seconds": 2544,
+          "leaveAt": "2026-12-17T09:00:00-01:00",
+          "geometry": "street_network"
+        },
+        "car": {
+          "status": "ok",
+          "region": "azores-sao-miguel-roads",
+          "metres": 5039.09,
+          "seconds": 353,
+          "leaveAt": "2026-12-17T09:00:00-01:00",
+          "geometry": "street_network"
+        },
+        "transit": {
+          "status": "not_covered"
+        }
+      }
+    },
+    {
+      "city": "Ribeira Grande",
+      "country": "Portugal",
+      "timezone": "Atlantic/Azores",
+      "origin": [
+        37.8224,
+        -25.521
+      ],
+      "destination": [
+        37.8208,
+        -25.5482
+      ],
+      "modes": {
+        "walk": {
+          "status": "ok",
+          "region": "azores-sao-miguel-roads",
+          "metres": 2586.6,
+          "seconds": 2010,
+          "leaveAt": "2026-12-17T09:00:00-01:00",
+          "geometry": "street_network"
+        },
+        "car": {
+          "status": "ok",
+          "region": "azores-sao-miguel-roads",
+          "metres": 2025.46,
+          "seconds": 208,
+          "leaveAt": "2026-12-17T09:00:00-01:00",
+          "geometry": "street_network"
+        },
+        "transit": {
+          "status": "not_covered"
+        }
+      }
+    },
+    {
+      "city": "Singapore",
+      "country": "Singapore",
+      "timezone": "Asia/Singapore",
+      "origin": [
+        1.2868,
+        103.8545
+      ],
+      "destination": [
+        1.2816,
+        103.8636
+      ],
+      "modes": {
+        "walk": {
+          "status": "ok",
+          "region": "singapore-roads",
+          "metres": 2338.97,
+          "seconds": 1875,
+          "leaveAt": "2026-12-17T09:00:00+08:00",
+          "geometry": "street_network"
+        },
+        "car": {
+          "status": "ok",
+          "region": "singapore-roads",
+          "metres": 2868.55,
+          "seconds": 345,
+          "leaveAt": "2026-12-17T09:00:00+08:00",
+          "geometry": "street_network"
+        },
+        "transit": {
+          "status": "not_covered"
+        }
+      }
+    },
+    {
+      "city": "Singapore",
+      "country": "Singapore",
+      "timezone": "Asia/Singapore",
+      "origin": [
+        1.3125,
+        103.8382
+      ],
+      "destination": [
+        1.2821,
+        103.859
+      ],
+      "modes": {
+        "walk": {
+          "status": "ok",
+          "region": "singapore-roads",
+          "metres": 5575.09,
+          "seconds": 4559,
+          "leaveAt": "2026-12-17T09:00:00+08:00",
+          "geometry": "street_network"
+        },
+        "car": {
+          "status": "ok",
+          "region": "singapore-roads",
+          "metres": 5595.77,
+          "seconds": 655,
+          "leaveAt": "2026-12-17T09:00:00+08:00",
+          "geometry": "street_network"
+        },
+        "transit": {
+          "status": "not_covered"
+        }
+      }
+    }
+  ]
+}

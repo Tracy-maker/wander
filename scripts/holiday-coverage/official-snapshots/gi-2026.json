@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "country": "GI",
+  "year": 2026,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2026-01-01",
+      "name": "New Year’s Day",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2025-7796",
+      "source_locator": "LN.2025/247 2026 Schedule; date marked subject to change omitted",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-02-16",
+      "name": "Winter Midterm Holiday",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2025-7796",
+      "source_locator": "LN.2025/247 2026 Schedule; date marked subject to change omitted",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-03",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2025-7796",
+      "source_locator": "LN.2025/247 2026 Schedule; date marked subject to change omitted",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-06",
+      "name": "Easter Monday",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2025-7796",
+      "source_locator": "LN.2025/247 2026 Schedule; date marked subject to change omitted",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-28",
+      "name": "Workers’ Memorial Day",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2025-7796",
+      "source_locator": "LN.2025/247 2026 Schedule; date marked subject to change omitted",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-05-01",
+      "name": "May Day",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2025-7796",
+      "source_locator": "LN.2025/247 2026 Schedule; date marked subject to change omitted",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-05-25",
+      "name": "Spring Bank Holiday",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2025-7796",
+      "source_locator": "LN.2025/247 2026 Schedule; date marked subject to change omitted",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-08-31",
+      "name": "Late Summer Bank Holiday",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2025-7796",
+      "source_locator": "LN.2025/247 2026 Schedule; date marked subject to change omitted",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-09-10",
+      "name": "Gibraltar National Day",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2025-7796",
+      "source_locator": "LN.2025/247 2026 Schedule; date marked subject to change omitted",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2025-7796",
+      "source_locator": "LN.2025/247 2026 Schedule; date marked subject to change omitted",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-28",
+      "name": "Boxing Day (observed)",
+      "kind": "observed",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2025-7796",
+      "source_locator": "LN.2025/247 2026 Schedule; date marked subject to change omitted",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

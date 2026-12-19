@@ -1,0 +1,69 @@
+id|city|country|region|latitude|longitude|zone|currency|language|economy|kind|rail|edge|pool
+tallinn|Tallinn|EE|Europe|59.437|24.754|Europe/Tallinn|EUR|et|advanced|capital|local||regression
+tokyo|東京|JP|Asia|35.681|139.767|Asia/Tokyo|JPY|ja|advanced|capital|metro||regression
+perth|Perth|AU|Oceania|-31.952|115.861|Australia/Perth|AUD|en|advanced|ordinary|local||regression
+kupang|Kupang|ID|Asia|-10.177|123.607|Asia/Makassar|IDR|id|emerging|ordinary|none||regression
+bangkok|Bangkok|TH|Asia|13.756|100.502|Asia/Bangkok|THB|th|emerging|capital|metro||regression
+oaxaca|Oaxaca de Juárez|MX|North America|17.073|-96.727|America/Mexico_City|MXN|es|emerging|tourism|none||regression
+mumbai|Mumbai|IN|Asia|19.076|72.877|Asia/Kolkata|INR|mr|emerging|ordinary|metro||explore
+seoul|서울|KR|Asia|37.566|126.978|Asia/Seoul|KRW|ko|advanced|capital|metro||explore
+taichung|臺中|TW|Asia|24.147|120.674|Asia/Taipei|TWD|zh|advanced|ordinary|metro||explore
+pokhara|Pokhara|NP|Asia|28.210|83.986|Asia/Kathmandu|NPR|ne|emerging|tourism|none||explore
+samarkand|Samarqand|UZ|Asia|39.650|66.960|Asia/Samarkand|UZS|uz|emerging|tourism|intercity||explore
+muscat|مسقط|OM|Asia|23.588|58.383|Asia/Muscat|OMR|ar|emerging|capital|none||explore
+miri|Miri|MY|Asia|4.399|113.991|Asia/Kuching|MYR|ms|emerging|small|none||explore
+kanazawa|金沢|JP|Asia|36.562|136.657|Asia/Tokyo|JPY|ja|advanced|small|intercity||explore
+porto|Porto|PT|Europe|41.157|-8.629|Europe/Lisbon|EUR|pt|advanced|tourism|metro||explore
+brno|Brno|CZ|Europe|49.195|16.607|Europe/Prague|CZK|cs|advanced|ordinary|local||explore
+plovdiv|Пловдив|BG|Europe|42.135|24.745|Europe/Sofia|EUR|bg|emerging|ordinary|intercity||explore
+galway|Galway|IE|Europe|53.270|-9.056|Europe/Dublin|EUR|en|advanced|small|intercity||explore
+tirana|Tiranë|AL|Europe|41.328|19.819|Europe/Tirane|ALL|sq|emerging|capital|none||explore
+turku|Turku|FI|Europe|60.451|22.267|Europe/Helsinki|EUR|fi|advanced|small|intercity||explore
+sarajevo|Sarajevo|BA|Europe|43.856|18.413|Europe/Sarajevo|BAM|bs|emerging|capital|local||explore
+reims|Reims|FR|Europe|49.258|4.031|Europe/Paris|EUR|fr|advanced|tourism|local||explore
+nairobi|Nairobi|KE|Africa|-1.286|36.817|Africa/Nairobi|KES|sw|emerging|capital|local||explore
+fes|Fès|MA|Africa|34.034|-5.000|Africa/Casablanca|MAD|ar|emerging|tourism|intercity||explore
+kumasi|Kumasi|GH|Africa|6.688|-1.624|Africa/Accra|GHS|en|emerging|ordinary|none||explore
+windhoek|Windhoek|NA|Africa|-22.560|17.065|Africa/Windhoek|NAD|en|emerging|capital|intercity||explore
+gaborone|Gaborone|BW|Africa|-24.629|25.924|Africa/Gaborone|BWP|tn|emerging|capital|none||explore
+bahir-dar|Bahir Dar|ET|Africa|11.594|37.391|Africa/Addis_Ababa|ETB|am|emerging|small|none||explore
+stellenbosch|Stellenbosch|ZA|Africa|-33.932|18.860|Africa/Johannesburg|ZAR|af|emerging|small|local||explore
+bejaia|Béjaïa|DZ|Africa|36.752|5.056|Africa/Algiers|DZD|kab|emerging|small|intercity||explore
+halifax|Halifax|CA|North America|44.648|-63.575|America/Halifax|CAD|en|advanced|ordinary|intercity||explore
+guadalajara|Guadalajara|MX|North America|20.660|-103.349|America/Mexico_City|MXN|es|emerging|ordinary|metro||explore
+pittsburgh|Pittsburgh|US|North America|40.441|-79.996|America/New_York|USD|en|advanced|ordinary|local||explore
+danlie|Danlí|HN|North America|14.033|-86.583|America/Tegucigalpa|HNL|es|emerging|small|none||explore
+san-jose-cr|San José|CR|North America|9.929|-84.090|America/Costa_Rica|CRC|es|emerging|capital|local||explore
+kingston|Kingston|JM|North America|17.972|-76.793|America/Jamaica|JMD|en|emerging|capital|none||explore
+quebec|Québec|CA|North America|46.813|-71.208|America/Toronto|CAD|fr|advanced|tourism|intercity||explore
+bridgetown|Bridgetown|BB|North America|13.097|-59.617|America/Barbados|BBD|en|emerging|capital|none||explore
+quito|Quito|EC|South America|-0.221|-78.512|America/Guayaquil|USD|es|emerging|capital|metro||explore
+curitiba|Curitiba|BR|South America|-25.429|-49.271|America/Sao_Paulo|BRL|pt|emerging|ordinary|none||explore
+valparaiso|Valparaíso|CL|South America|-33.045|-71.620|America/Santiago|CLP|es|emerging|tourism|local||explore
+salta|Salta|AR|South America|-24.789|-65.410|America/Argentina/Salta|ARS|es|emerging|small|local||explore
+arequipa|Arequipa|PE|South America|-16.398|-71.536|America/Lima|PEN|es|emerging|ordinary|none||explore
+montevideo|Montevideo|UY|South America|-34.901|-56.165|America/Montevideo|UYU|es|emerging|capital|none||explore
+tunja|Tunja|CO|South America|5.535|-73.367|America/Bogota|COP|es|emerging|small|none||explore
+encarnacion|Encarnación|PY|South America|-27.333|-55.867|America/Asuncion|PYG|es|emerging|small|local||explore
+dunedin|Dunedin|NZ|Oceania|-45.874|170.503|Pacific/Auckland|NZD|en|advanced|small|none||explore
+albany-au|Albany|AU|Oceania|-35.025|117.884|Australia/Perth|AUD|en|advanced|small|none||explore
+suva|Suva|FJ|Oceania|-18.125|178.450|Pacific/Fiji|FJD|en|emerging|capital|none||explore
+apia|Apia|WS|Oceania|-13.833|-171.767|Pacific/Apia|WST|sm|emerging|capital|none||explore
+vila|Port Vila|VU|Oceania|-17.734|168.328|Pacific/Efate|VUV|bi|emerging|capital|none||explore
+madang|Madang|PG|Oceania|-5.222|145.786|Pacific/Port_Moresby|PGK|tpi|emerging|small|none||explore
+wellington|Wellington|NZ|Oceania|-41.287|174.776|Pacific/Auckland|NZD|en|advanced|capital|local||explore
+gold-coast|Gold Coast|AU|Oceania|-28.002|153.431|Australia/Brisbane|AUD|en|advanced|tourism|local||explore
+waitangi|Waitangi (Chatham Islands)|NZ|Oceania|-43.953|-176.559|Pacific/Chatham|NZD|en|advanced|small|none|remote-island|edge
+longyearbyen|Longyearbyen|SJ|Europe|78.223|15.646|Arctic/Longyearbyen|NOK|no|advanced|small|none|polar|edge
+tijuana|Tijuana|MX|North America|32.514|-117.038|America/Tijuana|MXN|es|emerging|ordinary|none|border|edge
+london-ca|London|CA|North America|42.984|-81.245|America/Toronto|CAD|en|advanced|ordinary|intercity|same-name|edge
+singapore|Singapore|SG|Asia|1.290|103.852|Asia/Singapore|SGD|en|advanced|capital|metro|known-route-gap|edge
+rurrenabaque|Rurrenabaque|BO|South America|-14.442|-67.528|America/La_Paz|BOB|es|emerging|small|none|remote|edge
+nelson-nz|Nelson|NZ|Oceania|-41.271|173.284|Pacific/Auckland|NZD|en|advanced|small|none|same-name|edge
+dili|Díli|TL|Asia|-8.556|125.565|Asia/Dili|USD|tet|emerging|capital|none|cross-border-timezone|edge
+cairo|القاهرة|EG|Africa|30.044|31.236|Africa/Cairo|EGP|ar|emerging|capital|metro|local-script|edge
+honiara|Honiara|SB|Oceania|-9.431|159.955|Pacific/Guadalcanal|SBD|en|emerging|capital|none|remote-island|edge
+port-louis|Port Louis|MU|Africa|-20.1603226|57.497644|Indian/Mauritius|MUR|fr|emerging|capital|none||explore
+douglas-im|Douglas|IM|Europe|54.1478356|-4.4826907|Europe/Isle_of_Man|GBP|en|advanced|capital|none||explore
+panama-city|Ciudad de Panamá|PA|North America|8.954255|-79.5367957|America/Panama|PAB|es|emerging|capital|none||explore
+noumea|Nouméa|NC|Oceania|-22.2761359|166.445282|Pacific/Noumea|XPF|fr|advanced|capital|none||explore

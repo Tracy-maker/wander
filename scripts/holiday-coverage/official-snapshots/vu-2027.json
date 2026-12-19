@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "country": "VU",
+  "year": 2027,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2027-01-01",
+      "name": "New Year’s Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-02-21",
+      "name": "Father Walter Lini Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-05",
+      "name": "Custom Chiefs’ Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-26",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-29",
+      "name": "Easter Monday",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-05-01",
+      "name": "Labour Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-05-06",
+      "name": "Ascension Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-07-24",
+      "name": "Children’s Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-07-30",
+      "name": "Independence Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-08-15",
+      "name": "Assumption Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-10-05",
+      "name": "Constitution Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-11-29",
+      "name": "Unity Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-26",
+      "name": "Family Day",
+      "kind": "public",
+      "source_url": "https://pmo.gov.vu/images/Public_Holidays/2027%20Public%20Holidays.pdf",
+      "source_locator": "Prime Minister’s Office bilingual 2027 public holiday calendar, page 1",
+      "checked_on": "2026-12-18",
+      "review_status": "official_verified"
+    }
+  ]
+}

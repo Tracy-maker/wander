@@ -7,7 +7,8 @@ const provider={name:'Dalian getaway',destination:'Dalian, China',startDate:'203
 async function beginGuided(p){
  await p.getByRole('button',{name:'Ask Pip to plan',exact:true}).click();
  const wizard=p.getByRole('region',{name:'Plan a trip with Pip'});
- await wizard.getByRole('button',{name:'Skip departure'}).click();
+ await wizard.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+ await wizard.getByRole('button',{name:'Next',exact:true}).click();
  await wizard.getByLabel('Destination',{exact:true}).fill('Dalian, China');
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
  await wizard.getByLabel('Start date',{exact:true}).fill('2031-03-16');
@@ -32,6 +33,7 @@ test('guided Pip review leaves chat, recovers after reload, saves once and keeps
  await p.reload();
  await p.getByRole('region',{name:'Trip drafts'}).getByRole('link',{name:'Continue Dalian, China draft'}).click();
  await p.getByRole('heading',{name:'Review your trip',exact:true}).waitFor();
+ await p.getByText('From: Sydney, Australia',{exact:true}).waitFor();
  await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL('**/trip/pip/*');
  await p.getByText('Trip saved',{exact:true}).waitFor();
@@ -79,6 +81,7 @@ test('blocked draft storage keeps the plan usable in memory for that tab',async 
  await p.getByText(/browser couldn’t store the draft/).waitFor();
  await p.getByRole('link',{name:'Back to My Trip',exact:true}).click();
  await p.getByRole('region',{name:'Trip drafts'}).getByRole('link',{name:'Continue Dalian, China draft'}).click();
+ await p.getByText('From: Sydney, Australia',{exact:true}).waitFor();
  await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.getByText('Trip saved',{exact:true}).waitFor();
  assert.equal((await records(p)).length,1);
@@ -96,6 +99,7 @@ for(const mode of ['manual','guided'])test('a saved-plan change outside the form
   else {
    await form.getByLabel('Destination',{exact:true}).fill('Dalian, China');
    await form.getByLabel('Start date',{exact:true}).fill('2031-03-16');
+   if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
    await form.getByRole('button',{name:'Review trip',exact:true}).click();
   }
   await p.getByRole('heading',{name:'Review your trip',exact:true}).waitFor();

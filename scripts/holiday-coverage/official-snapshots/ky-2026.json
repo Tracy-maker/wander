@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "country": "KY",
+  "year": 2026,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2026-01-01",
+      "name": "New Year's Day",
+      "kind": "public",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-01-26",
+      "name": "National Heroes Day",
+      "kind": "public",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-02-18",
+      "name": "Ash Wednesday",
+      "kind": "public",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-03",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-06",
+      "name": "Easter Monday",
+      "kind": "public",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-05-04",
+      "name": "Emancipation Day",
+      "kind": "public",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-05-18",
+      "name": "Discovery Day",
+      "kind": "public",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-06-15",
+      "name": "King's Birthday",
+      "kind": "public",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-07-06",
+      "name": "Constitution Day",
+      "kind": "public",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-11-09",
+      "name": "Remembrance Day",
+      "kind": "public",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-28",
+      "name": "Boxing Day",
+      "kind": "observed",
+      "source_url": "https://gov.ky/w/cayman-islands-2026-public-holidays",
+      "source_locator": "8 December 2025 national public holiday announcement",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

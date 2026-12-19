@@ -24,7 +24,7 @@ for(const [timezoneId,localTime] of [['Australia/Sydney','11:00:00'],['America/P
    const local=board.getByRole('article',{name:'Device local time'});
    await local.waitFor();
    assert.equal(await local.locator('strong').textContent(),localTime);
-   assert.equal(await page.locator('.ww-local strong').textContent(),localTime);
+   assert.equal(await page.locator('.ww-local').count(),0);
    assert.equal(await board.getByRole('button',{name:'Melbourne',exact:true}).count(),0);
    assert.equal(await board.getByRole('button',{name:'Sydney',exact:true}).count(),0);
    assert.ok(!forecasts.some(lat=>['-37.8136','-33.8688'].includes(lat)));
@@ -106,8 +106,7 @@ for(const [width,mode] of [[1280,'success'],[390,'success'],[390,'offline'],[390
     await local.getByText('Melbourne',{exact:true}).waitFor();
     assert.deepEqual(lookups,[['-37.81','144.96']]);
     assert.equal(await local.locator('strong').textContent(),'11:00:00');
-    await page.locator('.ww-local').getByText('Melbourne local time').waitFor();
-    assert.equal(await page.locator('.ww-local strong').textContent(),'11:00:00');
+    assert.equal(await page.locator('.ww-local').count(),0,'local time is not duplicated when no home city is set');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.clock.preferences.v1')).home),null);
     if(mode==='refresh-denied'){
      await local.getByRole('button',{name:'Update location'}).click();
