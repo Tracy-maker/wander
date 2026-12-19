@@ -57,12 +57,12 @@ const sceneArt: {position: string; alt: string; src?: string}[]=[
  {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
 ];
 const storyScenes=[
- {id:'rain',example:'Compare a dry indoor stop with your original outdoor plan.',title:'It rains',line:'“Somewhere dry sounds good.”',image:'/guide/what-if-rainy-cove.webp',alt:'Rain across a wisteria cottage and coastal trail',Icon:FiCloudRain},
- {id:'sleep',example:'See what still fits if you leave an hour later.',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/what-if-slow-morning.webp',alt:'A quiet morning breakfast at the cottage',Icon:FiMoon},
- {id:'walk',example:'Compare a shorter walking route with the same stops.',title:'Walk less',line:'“There’s a shorter way along the bay.”',image:'/guide/what-if-shorter-walk.webp',alt:'A short boardwalk beside the coastal village',Icon:FiNavigation},
- {id:'spend',example:'See what you could skip or swap to spend less.',title:'Spend less',line:'“A picnic with a view?”',image:'/guide/what-if-picnic.webp',alt:'A simple picnic overlooking the bay',Icon:FiDollarSign},
- {id:'time',example:'See which stops still fit if you need to finish early.',title:'Less time',line:'“We can still make it to the lookout.”',image:'/guide/what-if-less-time.webp',alt:'A nearby lookout in warm late afternoon light',Icon:FiClock},
- {id:'skip',example:'Compare the rest of your day without the extra stop.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/what-if-skip-stop.webp',alt:'A coastal path that forks near the bay',Icon:FiMapPin}
+ {id:'rain',example:'Compare a dry indoor stop with your original outdoor plan.',title:'It rains',line:'“Somewhere dry sounds good.”',image:'/guide/what-if-covered-arcade.webp',alt:'A sheltered city arcade with rain on the cobblestones',Icon:FiCloudRain},
+ {id:'sleep',example:'See what still fits if you leave an hour later.',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/what-if-courtyard-breakfast.webp',alt:'Breakfast in a sunlit hill-town courtyard',Icon:FiMoon},
+ {id:'walk',example:'Compare a shorter walking route with the same stops.',title:'Walk less',line:'“That footbridge is a shortcut.”',image:'/guide/what-if-riverside-footbridge.webp',alt:'A footbridge on a short path through a riverside park',Icon:FiNavigation},
+ {id:'spend',example:'See what you could skip or swap to spend less.',title:'Spend less',line:'“A picnic with a view?”',image:'/guide/what-if-market-lunch.webp',alt:'A picnic beside a produce market in a town square',Icon:FiDollarSign},
+ {id:'time',example:'See which stops still fit if you need to finish early.',title:'Less time',line:'“We can still make it to the lookout.”',image:'/guide/what-if-hill-town-lookout.webp',alt:'A stone lookout above an inland railway town at sunset',Icon:FiClock},
+ {id:'skip',example:'Compare the rest of your day without the extra stop.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/what-if-woodland-fork.webp',alt:'A woodland path that forks beside a waterfall',Icon:FiMapPin}
 ] as const;
 type StorySceneId=typeof storyScenes[number]['id'];
 

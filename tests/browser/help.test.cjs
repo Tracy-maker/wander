@@ -564,7 +564,11 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
     await checkPaintedPip();
     paths.add(await stage.locator('.ww-whatif-scene img').evaluate(async img=>{await img.decode();return img.getAttribute('src');}));
    }
-   assert.equal(paths.size,6,'six separate full-scene illustrations');
+   assert.deepEqual([...paths],[
+    '/guide/what-if-covered-arcade.webp','/guide/what-if-courtyard-breakfast.webp',
+    '/guide/what-if-riverside-footbridge.webp','/guide/what-if-market-lunch.webp',
+    '/guide/what-if-hill-town-lookout.webp','/guide/what-if-woodland-fork.webp',
+   ],'the six What If scenes each open their own setting');
    await selectors.getByRole('button',{name:'It rains',exact:true}).click();
    assert.equal(await card.getByRole('link',{name:'Check the weather',exact:true}).getAttribute('href'),'/weather');
    assert.equal(await stage.locator('.ww-scene-traveler').count(),1);
