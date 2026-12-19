@@ -5,6 +5,8 @@ import {confirmScenario,reviewScenario,undoScenario} from '../src/utils/whatIfRe
 import {exactDestinationCity} from '../src/utils/itineraryDestination.ts';
 import {itineraryKey,readItineraries,updateItinerary,type EditableActivity,type SavedItinerary} from '../src/utils/pipItinerary.ts';
 import type {SavedPlace} from '../src/utils/tripPlan.ts';
+import {normalizeOsm} from '../src/utils/mapData.ts';
+import {recentMappedRainHours} from '../src/utils/rainVisitEvidence.ts';
 import type {WalkLookup} from '../src/utils/walkLessSimulation.ts';
 
 const city=exactDestinationCity('Perth, Australia')!;
@@ -106,4 +108,50 @@ test('storage normalizes the replacement without invalidating the immediate Undo
  updateItinerary(storage,before.id,{days:applied.days});
  const after=readItineraries(storage)[0];
  assert.deepEqual(undoScenario(after,life,context,applied.token)?.days,before.days);
+});
+
+
+const mapTags={name:'Riverside Art Museum',tourism:'museum',indoor:'yes',fee:'no',
+ opening_hours:'Mo-Su 10:00-17:00; PH off','check_date:fee':'2027-04-04','check_date:opening_hours':'2027-04-03'};
+const mapped=(tagChange:Record<string,string>={})=>normalizeOsm({elements:[{type:'way',id:456,center:{lat:-31.950588,lon:115.860943},
+ tags:{...mapTags,...tagChange}}]})[0];
+const aprilContext={...context,localToday:'2027-04-04'};
+const aprilTrip={...itinerary,startDate:'2027-04-06'};
+test('a newly discovered indoor venue after the old review window uses dated map evidence and retains route/review guards',async()=>{
+ let catalogueCalls=0,legs=0;
+ const match={...favorite,id:'way/456',name:mapTags.name};
+ const result=await proposeVerifiedRain(aprilTrip,life,aprilContext,{city,favorites:[match]},
+  async(...args)=>{legs++;return walk(...args);},signal,async()=>{catalogueCalls++;return [mapped()];});
+ assert.equal(catalogueCalls,1);
+ assert.equal(legs,2);
+ assert.equal(result.status,'ready');
+ if(result.status!=='ready')return;
+ assert.deepEqual(result.items.map(item=>item.title),[fixed.title,mapTags.name,final.title]);
+ assert.equal(result.items[1].estimate,0);
+ assert.equal(rainReplacementSources(result)[0]?.url,'https://www.openstreetmap.org/way/456');
+ const review=await reviewScenario(aprilTrip,life,aprilContext,result,walk,signal);
+ assert.equal(review.status,'ready');
+ if(review.status!=='ready')return;
+ assert.equal(review.block,null);
+});
+test('reject unknown, restricted, stale, holiday, ambiguous or unsafely located mapped evidence',async()=>{
+ const checks=[
+  mapped({'check_date:opening_hours':'2027-01-01'}),mapped({'check_date:opening_hours':'2027-04-05'}),mapped({'check_date:fee':''}),
+  mapped({fee:'yes'}),mapped({'fee:conditional':'yes @ PH'}),mapped({access:'customers'}),mapped({indoor:'no'}),
+  mapped({reservation:'yes'}),mapped({opening_hours:'Apr 06 09:00-12:00; Mo-Su 10:00-17:00'}),
+  mapped({opening_hours:'Mo-Fr 10:00-17:00; Tu 11:00-13:00'}),mapped({opening_hours:'Mo-Su 13:00-17:00'}),
+  {...mapped(),latitude:-31.98},
+ ];
+ for(const place of checks){
+  const proposal=await proposeVerifiedRain(aprilTrip,life,aprilContext,{city,favorites:[]},walk,signal,async()=>[place]);
+  assert.equal(proposal.status,'ready');
+  if(proposal.status==='ready')assert.deepEqual(proposal.items,[fixed,final]);
+ }
+ const holiday=mapped({'check_date:opening_hours':'2027-03-23','check_date:fee':'2027-03-23'});
+ assert.equal(recentMappedRainHours(holiday.rainVisit,city,'2027-03-24','2027-03-26'),undefined); // Good Friday
+});
+test('regular mapped opening windows require local holiday coverage and honor a valid holiday override',()=>{
+ const place=mapped({'check_date:opening_hours':'2027-03-23','check_date:fee':'2027-03-23',opening_hours:'Mo-Su 10:00-17:00; PH 11:00-14:00'});
+ assert.deepEqual(recentMappedRainHours(place.rainVisit,city,'2027-03-24','2027-03-26')?.hours,{opens:'11:00',closes:'14:00'});
+ assert.equal(recentMappedRainHours(place.rainVisit,{...city,country:'ZZ'},'2027-03-24','2027-03-26'),undefined);
 });

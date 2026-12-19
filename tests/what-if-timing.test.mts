@@ -60,11 +60,11 @@ test('Less time will not discard a fixed, paid/locked, visited or non-opt-in sto
  plan.days[0].items[2].eventListing={id:'ticket',start:plan.startDate,end:plan.startDate};
  assert.equal(proposeLessTime(plan,life,c,target).status,'unavailable');
 });
-test('Both protect past/current days, already-traveling or reviewed trips and bad clock inputs',()=>{
+test('Both protect uncertain same-day clocks, finished or reviewed trips, and bad inputs',()=>{
  const {plan,life,c}=fixture();
  for (const [proposal,minute] of [[proposeSleep,9*60+30],[proposeLessTime,12*60]] as const){
   assert.equal(proposal(plan,life,{...c,localToday:plan.startDate},minute).status,'unavailable');
-  assert.equal(proposal(plan,{...life,stage:'traveling'},c,minute).status,'unavailable');
+  assert.equal(proposal(plan,{...life,stage:'finished'},c,minute).status,'unavailable');
   assert.equal(proposal(plan,{...life,reviewedDates:[plan.startDate]},c,minute).status,'unavailable');
   assert.equal(proposal(plan,life,c,NaN).status,'unavailable');
   assert.equal(proposal({...plan,arrival:{date:plan.startDate,planThatDay:false}},life,c,minute).status,'unavailable');

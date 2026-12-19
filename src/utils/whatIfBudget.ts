@@ -1,9 +1,10 @@
 import {compareEstimatedCosts} from './exchangeRates.ts';
-import {tripDate,validDate,type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
+import {type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
 import {currencyDecimals} from './tripCurrency.mjs';
 import {minorUnits,type Expense} from './tripPlan.mjs';
 import type {TripLifecycle} from './tripLifecycle.ts';
-import {canAdjust} from './whatIfReview.ts';
+import {stopChangeProtection} from './whatIfStops.ts';
+import {whatIfDay,protectedWhatIfDay} from './whatIfDay.ts';
 import type {SimulationContext} from './whatIfSimulation.ts';
 
 type Life=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
@@ -20,8 +21,8 @@ const words=(value:string)=>value.normalize('NFKC').toLowerCase().replace(/[^\p{
 const sameTitle=(a:string,b:string)=>a.length>0&&b.length>0&&(a===b||
  (a.length>=4&&(' '+b+' ').includes(' '+a+' '))||(b.length>=4&&(' '+a+' ').includes(' '+b+' ')));
 
-function protectedFromSpendLess(stop:EditableActivity,plan:SavedItinerary,life:Life,c:SimulationContext,expenses:readonly Expense[]){
- if(!canAdjust(stop,life,c.lockedIds)||protectedCategory.test(stop.category.trim()))return true;
+function protectedFromSpendLess(stop:EditableActivity,plan:SavedItinerary,life:Life,c:SimulationContext,date:string,expenses:readonly Expense[]){
+ if(stopChangeProtection(stop,life,c,plan,date,expenses)||protectedCategory.test(stop.category.trim()))return true;
  const name=words(stop.title);
  return expenses.some(expense=>
    (!expense.itineraryId||expense.itineraryId===plan.id)&&
@@ -32,15 +33,10 @@ function protectedFromSpendLess(stop:EditableActivity,plan:SavedItinerary,life:L
 }
 
 function futureDay(plan:SavedItinerary,life:Life,c:SimulationContext){
- const index=plan.days.findIndex(day=>day.id===c.dayId);
- if(index<0||!validDate(plan.startDate)||!validDate(c.localToday))return null;
- const date=tripDate(plan.startDate,index);
- const day=plan.days[index];
- if(!validDate(date)||life.stage!=='planning'||date<=c.localToday||life.reviewedDates.includes(date)||
-    (plan.arrival?.date===date&&!plan.arrival.planThatDay)||
-    new Set(plan.days.map(d=>d.id)).size!==plan.days.length||
-    new Set(day.items.map(stop=>stop.id)).size!==day.items.length)return null;
- return day;
+ const selected=whatIfDay(plan,life,c);
+ if(!selected||new Set(plan.days.map(d=>d.id)).size!==plan.days.length||
+    new Set(selected.day.items.map(stop=>stop.id)).size!==selected.day.items.length)return null;
+ return selected;
 }
 
 function costMinor(value:number|null,currency:string){
@@ -48,10 +44,10 @@ function costMinor(value:number|null,currency:string){
 }
 
 export function eligibleSpendLessStops(plan:SavedItinerary,life:Life,c:SimulationContext,expenses:readonly Expense[]){
- const day=futureDay(plan,life,c);
- if(!day||day.items.length<2||!/^[A-Z]{3}$/.test(plan.currency))return [];
- return day.items.filter(stop=>(!stop.optionalUnpaidEstimateCurrency||stop.optionalUnpaidEstimateCurrency===plan.currency)&&
-  (stop.estimate===null||costMinor(stop.estimate,plan.currency)!==null)&&!protectedFromSpendLess(stop,plan,life,c,expenses));
+ const selected=futureDay(plan,life,c);
+ if(!selected||selected.day.items.length<2||!/^[A-Z]{3}$/.test(plan.currency))return [];
+ return selected.day.items.filter(stop=>(!stop.optionalUnpaidEstimateCurrency||stop.optionalUnpaidEstimateCurrency===plan.currency)&&
+  (stop.estimate===null||costMinor(stop.estimate,plan.currency)!==null)&&!protectedFromSpendLess(stop,plan,life,c,selected.date,expenses));
 }
 
 export function savedSpendLessChoices(plan:SavedItinerary,choices:readonly EditableActivity[]){
@@ -66,8 +62,9 @@ export function savedSpendLessChoices(plan:SavedItinerary,choices:readonly Edita
  * Otherwise show the largest proven saving and say that it falls short.
  * Prices without explicit same-currency, unpaid/optional provenance are not assumed. */
 export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationContext,target:number,options?:Options):SpendLessProposal{
- const day=futureDay(plan,life,c);
- if(!day)return un('Choose a future day that is still in planning.');
+ const selected=futureDay(plan,life,c);
+ if(!selected)return un(protectedWhatIfDay);
+ const {day}=selected;
  const targetMinor=costMinor(target,plan.currency);
  if(!/^[A-Z]{3}$/.test(plan.currency)||targetMinor===null)return un('Enter a positive savings goal in the trip currency.');
  if(!options)return un('No checked prices for optional, unpaid stops are available.');

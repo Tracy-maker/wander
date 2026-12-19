@@ -60,10 +60,10 @@ test('timed stops require opt-in; user lock, events, visits are immutable even w
  plan.days[0].items[0].eventListing={id:'fixed',start:plan.startDate,end:plan.startDate};
  assert.deepEqual(simulateDay(plan,life,c,sleep),{status:'conflict',reason:'protected-stop',stopId:'a'});
 });
-test('past/current/traveling/reviewed/finished and blocked arrival days not simulated',()=>{
+test('past, uncertain same-day, reviewed, finished and blocked arrival days are not simulated',()=>{
  const {plan,life,c}=fixture();
  for(const date of ['2027-06-01','2027-06-02'])assert.equal(simulateDay(plan,life,{...c,localToday:date},sleep).status,'conflict');
- for(const stage of ['traveling','finished'] as const)assert.equal(simulateDay(plan,{...life,stage},c,sleep).status,'conflict');
+ for(const stage of ['finished'] as const)assert.equal(simulateDay(plan,{...life,stage},c,sleep).status,'conflict');
  assert.equal(simulateDay(plan,{...life,reviewedDates:[plan.startDate]},c,sleep).status,'conflict');
  plan.arrival={date:plan.startDate,planThatDay:false};
  assert.equal(simulateDay(plan,life,c,sleep).status,'conflict');

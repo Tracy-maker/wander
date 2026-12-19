@@ -1,8 +1,9 @@
-import {tripDate,validDate,type EditableActivity,type SavedItinerary} from './pipItinerary.mjs';
+import {type EditableActivity,type SavedItinerary} from './pipItinerary.mjs';
 import {stopWeatherSetting} from './tripDecisionEvidence.ts';
 import type {DecisionInput} from './tripDecisions.ts';
 import type {TripLifecycle} from './tripLifecycle.mjs';
 import type {Expense} from './tripPlan.mjs';
+import {whatIfDay,whatIfStopStarted,protectedWhatIfDay} from './whatIfDay.ts';
 import type {SimulationContext} from './whatIfSimulation.ts';
 
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
@@ -18,6 +19,7 @@ function evidenceWords(text:string){
 }
 
 export function stopChangeProtection(item:EditableActivity,life:Scope,c:SimulationContext,plan?:SavedItinerary,date?:string,expenses:readonly Expense[]=[]){
+ if(date&&whatIfStopStarted(item,date,c))return 'This stop has started or has no confirmed local start time.';
  if(c.lockedIds.includes(item.id)||item.eventListing||fixedCategory.test(item.category.trim())||
   protectedLabel.test(item.category)||protectedLabel.test(item.title)||life.visits.some(visit=>visit.id===item.id))return 'This stop is fixed.';
  if(plan&&date&&expenses.some(e=>{
@@ -34,18 +36,14 @@ export function stopChangeProtection(item:EditableActivity,life:Scope,c:Simulati
 }
 
 function simulationDay(plan:SavedItinerary,life:Scope,c:SimulationContext){
- const index=plan.days.findIndex(day=>day.id===c.dayId);
- if(index<0||!validDate(plan.startDate)||!validDate(c.localToday)||
-  new Set(plan.days.map(day=>day.id)).size!==plan.days.length)return null;
+ const selected=whatIfDay(plan,life,c);
+ if(!selected||new Set(plan.days.map(day=>day.id)).size!==plan.days.length)return null;
  const ids=plan.days.flatMap(day=>day.items.map(item=>item.id));
  if(ids.some(id=>!id)||new Set(ids).size!==ids.length)return null;
- const date=tripDate(plan.startDate,index);
- if(life.stage!=='planning'||date<=c.localToday||life.reviewedDates.includes(date)||
-  plan.arrival?.date===date&&!plan.arrival.planThatDay)return null;
- return {day:plan.days[index],date};
+ return selected;
 }
 
-const protectedDay={status:'unavailable',reason:'Choose a future day that is still being planned.'} as const;
+const protectedDay={status:'unavailable',reason:protectedWhatIfDay} as const;
 const countLabel=(count:number,one:string,many:string)=>`${count} ${count===1?one:many}`;
 
 export function proposeRain(plan:SavedItinerary,life:Scope,c:SimulationContext,evidence:RainEvidence={}):WhatIfStopProposal {

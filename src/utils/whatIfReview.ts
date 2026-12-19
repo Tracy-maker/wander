@@ -1,5 +1,6 @@
 import {coordinate} from './mapData.mjs';
-import {tripDate,validDate} from './pipItinerary.ts';
+import {whatIfDay,whatIfStopStarted,whatIfTransitionOpen,protectedWhatIfDay} from './whatIfDay.ts';
+import {stopChangeProtection} from './whatIfStops.ts';
 import type {EditableActivity,SavedItinerary} from './pipItinerary.ts';
 import {dayTimeSlot} from './tripClockTime.ts';
 import type {TripLifecycle} from './tripLifecycle.ts';
@@ -13,6 +14,7 @@ export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:st
 export type ReadyReview={
  status:'ready'; proposal:Extract<ScenarioProposal,{status:'ready'}>; original:EditableActivity[]; suggested:EditableActivity[];
  before:WalkMetric|null;after:WalkMetric|null;block:string|null;hoursNeeded:boolean;
+ routeItems:{before:EditableActivity[];after:EditableActivity[]};remainingOnly:boolean;
 };
 export type ScenarioReview=ReadyReview|Extract<ScenarioProposal,{status:'unavailable'}>;
 export type ScenarioUndo=Readonly<{tripId:string;dayId:string}>;
@@ -29,13 +31,13 @@ const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 
 export async function reviewScenario(plan:SavedItinerary,life:Scope,c:SimulationContext,proposal:ScenarioProposal,lookup:WalkLookup,signal:AbortSignal):Promise<ScenarioReview>{
  if(proposal.status!=='ready')return proposal;
- const i=plan.days.findIndex(d=>d.id===c.dayId), date=i>=0?tripDate(plan.startDate,i):'';
- const original=plan.days[i]?.items??[];
+ const selected=whatIfDay(plan,life,c);
+ if(!selected)return unavailable(protectedWhatIfDay);
+ const {date,day}=selected,original=day.items;
  const next=structuredClone(proposal.items);
  const ids=plan.days.flatMap(d=>d.items.map(item=>item.id));
- if(!validDate(c.localToday)||!validDate(date)||date<=c.localToday||life.stage!=='planning'||life.reviewedDates.includes(date)||
-   (plan.arrival?.date===date&&!plan.arrival.planThatDay)||new Set(ids).size!==ids.length||
-   new Set(plan.days.map(d=>d.id)).size!==plan.days.length)return unavailable('Choose a future, unreviewed day in a trip you haven’t started.');
+ if(new Set(ids).size!==ids.length||new Set(plan.days.map(d=>d.id)).size!==plan.days.length)
+  return unavailable('The saved day could not be identified safely.');
  const originalById=new Map(original.map((item,index)=>[item.id,{item,index}]));
  const replacements=checkedRainReplacement(proposal,plan,c,next);
  let cursor=-1;
@@ -57,8 +59,9 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
  const removed=original.filter(item=>!next.some(candidate=>candidate.id===item.id)).map(item=>item.id);
  if(!next.length)return unavailable(proposal.previewOnly??'Keep at least one stop to compare a usable day.');
  if(!shifts.length&&!removed.length)return unavailable('There’s no supported change to make on this day.');
- if([...shifts,...removed].some(id=>!c.movableIds.includes(id)||!canAdjust(originalById.get(id)!.item,life,c.lockedIds)))
+ if([...shifts,...removed].some(id=>!c.movableIds.includes(id)||stopChangeProtection(originalById.get(id)!.item,life,c,plan,date)))
   return unavailable('This change would move or remove a fixed, booked or paid stop. Try another option.');
+ if(!whatIfTransitionOpen(plan,life,c,original,next))return unavailable('This change touches a stop that has already started.');
  let block=proposal.previewOnly??null;
  const nextTimes=next.map(exactTime);
  const arrival=plan.arrival?.date===date?dayTimeSlot(plan.arrival.time??''):null;
@@ -74,7 +77,12 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
   const a=coordinate(rows[index].place?.latitude,rows[index].place?.longitude),b=coordinate(item.place?.latitude,item.place?.longitude);
   return a&&b?{origin:[a.lat,a.lng] as WalkPoint,destination:[b.lat,b.lng] as WalkPoint,date,time:walkingReferenceTime}:null;
  });
- const originalQueries=queries(original), nextQueries=queries(next);
+ const remaining=(rows:EditableActivity[])=>{
+  const first=rows.findIndex(item=>!whatIfStopStarted(item,date,c));
+  return first<0?[]:rows.slice(Math.max(0,first-1));
+ };
+ const from=remaining(original),to=remaining(next);
+ const originalQueries=queries(from), nextQueries=queries(to);
  const key=(value:NonNullable<ReturnType<typeof queries>[number]>)=>JSON.stringify([value.origin,value.destination]);
  const unique=new Map([...nextQueries,...originalQueries].flatMap(q=>q&&!equal(q.origin,q.destination)?[[key(q),q] as const]:[]));
  if(unique.size<=12&&walking){
@@ -95,14 +103,14 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
   const paths=found.flatMap(leg=>leg!.paths??[]);
   const times=items.map(exactTime);
   return {metres:found.reduce((n,leg)=>n+leg!.metres,0),seconds:found.reduce((n,leg)=>n+leg!.seconds,0),
-   fits:found.every((leg,index)=>!!times[index]&&!!times[index+1]&&times[index]!.until+Math.ceil(leg!.seconds/60)<=times[index+1]!.from),
+   fits:found.every((leg,index)=>!!times[index]&&!!times[index+1]&&Math.max(times[index]!.until,date===c.localToday?c.localMinute!:0)+Math.ceil(leg!.seconds/60)<=times[index+1]!.from),
    sources:[...new Set(found.map(leg=>leg!.source))],paths};
  };
- const before=metric(originalQueries,original),after=metric(nextQueries,next);
- if(next.length>1&&!after)block??='Walking routes couldn’t be verified. Check the map pins and try again.';
+ const before=metric(originalQueries,from),after=metric(nextQueries,to);
+ if(to.length>1&&!after)block??='Walking routes couldn’t be verified. Check the map pins and try again.';
  if(after&&!after.fits)block??='The suggested schedule doesn’t leave enough verified walking time.';
- if(next.some(item=>!coordinate(item.place?.latitude,item.place?.longitude)))block??='Confirm the remaining stops’ map pins in My Plan.';
- const review:ReadyReview={status:'ready',proposal,original:structuredClone(original),suggested:next,before,after,block,hoursNeeded:shifts.length>0};
+ if(to.some(item=>!coordinate(item.place?.latitude,item.place?.longitude)))block??='Confirm the remaining stops’ map pins in My Plan.';
+ const review:ReadyReview={status:'ready',proposal,original:structuredClone(original),suggested:next,before,after,routeItems:{before:from,after:to},remainingOnly:date===c.localToday,block,hoursNeeded:shifts.length>0};
  session.set(review,{before:fingerprint(plan),scope:scope(life,c),dayId:c.dayId,items:JSON.stringify(next),
   validUntil:Date.now()+5*60_000,allowed:!block,hoursNeeded:review.hoursNeeded});
  return review;
@@ -112,7 +120,9 @@ export function confirmScenario(plan:SavedItinerary,life:Scope,c:SimulationConte
  if(!confirmed||!proof?.allowed||(proof.hoursNeeded&&!userCheckedHours)||proof.validUntil<Date.now()||
   proof.before!==fingerprint(plan)||proof.scope!==scope(life,c)||proof.items!==JSON.stringify(review.suggested))return null;
  const day=plan.days.find(day=>day.id===proof.dayId)!;
- const days=plan.days.map(d=>d===day?{...d,items:JSON.parse(proof.items) as EditableActivity[]}:d);
+ const items=JSON.parse(proof.items) as EditableActivity[];
+ if(!whatIfTransitionOpen(plan,life,c,day.items,items))return null;
+ const days=plan.days.map(d=>d===day?{...d,items}:d);
  const token=Object.freeze({tripId:plan.id,dayId:day.id});
  undoProof.set(token,{after:fingerprint({...plan,days}),scope:proof.scope,original:structuredClone(day.items)});
  return {days,token};
@@ -120,5 +130,7 @@ export function confirmScenario(plan:SavedItinerary,life:Scope,c:SimulationConte
 export function undoScenario(plan:SavedItinerary,life:Scope,c:SimulationContext,token:ScenarioUndo){
  const proof=undoProof.get(token);
  if(!proof||proof.scope!==scope(life,c)||proof.after!==fingerprint(plan))return null;
+ const selected=whatIfDay(plan,life,c);
+ if(!selected||!whatIfTransitionOpen(plan,life,c,selected.day.items,proof.original))return null;
  return {days:plan.days.map(day=>day.id===token.dayId?{...day,items:structuredClone(proof.original)}:day)};
 }

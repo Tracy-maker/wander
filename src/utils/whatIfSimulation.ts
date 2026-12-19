@@ -1,7 +1,9 @@
 import {coordinate} from './mapData.mjs';
 import {dayTimeSlot} from './tripClockTime.ts';
 import {reviewDayTimeConflicts} from './itineraryEditor.ts';
-import {tripDate,validDate,type SavedItinerary,type EditableActivity} from './pipItinerary.ts';
+import {type SavedItinerary,type EditableActivity} from './pipItinerary.ts';
+import {whatIfDay,whatIfStopStarted,whatIfTransitionOpen} from './whatIfDay.ts';
+import {stopChangeProtection} from './whatIfStops.ts';
 import type {TripLifecycle} from './tripLifecycle.ts';
 
 export type Scenario='sleep-more'|'slow-down'|'rainy-day'|'save-money'|'walk-less'|'surprise-me';
@@ -10,6 +12,8 @@ export type SimulationContext={
  dayId:string;
  /** Date in the destination's own timezone, supplied by the caller. */
  localToday:string;
+ /** Destination local minute since midnight; required for same-day changes. */
+ localMinute?:number;
  /** Timed activities the traveler explicitly declared flexible. Default: none. */
  movableIds:readonly string[];
  /** Include all known bookings or user locks, including any not stored on the activity. */
@@ -38,11 +42,11 @@ const scopeOf=(life:Scope)=>JSON.stringify([life.stage,[...new Set(life.visits.m
 const contextOf=(c:SimulationContext)=>JSON.stringify([c.dayId,c.localToday,[...new Set(c.movableIds)].sort(),[...new Set(c.lockedIds)].sort()]);
 const clock=(minute:number)=>String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
 const count=(n:unknown,low:number,high:number):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>=low&&n<=high;
-const immutable=(stop:EditableActivity,life:Scope,c:SimulationContext)=>
- !!stop.eventListing||!coordinate(stop.place?.latitude,stop.place?.longitude)||!c.movableIds.includes(stop.id)||c.lockedIds.includes(stop.id)||life.visits.some(v=>v.id===stop.id);
+const immutable=(stop:EditableActivity,life:Scope,c:SimulationContext,plan:SavedItinerary,date:string)=>
+ !coordinate(stop.place?.latitude,stop.place?.longitude)||!c.movableIds.includes(stop.id)||!!stopChangeProtection(stop,life,c,plan,date);
 
 /**
- * One future planning day, compare scheduled clock times only. This does not
+ * One eligible day, compare scheduled clock times only. This does not
  * validate real-world feasibility. Keeping stop order matches saved itineraries;
  * do not use Pip's geometric ordering as real-world walking evidence.
  */
@@ -55,12 +59,9 @@ export function simulateDay(plan:SavedItinerary,life:Scope,c:SimulationContext,p
   return {status:'conflict',reason:'invalid-selection'};
  const pending=[...requested].flatMap(s=>s in pendingEvidence?[...pendingEvidence[s as keyof typeof pendingEvidence]]:[]);
  if(pending.length)return {status:'unavailable',missing:[...new Set(pending)]};
- const index=plan.days.findIndex(d=>d.id===c.dayId);
- if(index<0||!validDate(plan.startDate)||!validDate(c.localToday))return {status:'conflict',reason:'invalid-selection'};
- const day=plan.days[index], date=tripDate(plan.startDate,index);
- if(life.stage!=='planning'||date<=c.localToday||life.reviewedDates.includes(date)||
-   (plan.arrival?.date===date&&!plan.arrival.planThatDay))
-  return {status:'conflict',reason:'protected-day'};
+ const selected=whatIfDay(plan,life,c);
+ if(!selected)return {status:'conflict',reason:'protected-day'};
+ const {day,date}=selected;
  const unique=(ids:string[])=>ids.length===new Set(ids).size;
  if(!unique(plan.days.map(d=>d.id))||!unique(plan.days.flatMap(d=>d.items.map(i=>i.id))))
   return {status:'conflict',reason:'invalid-selection'};
@@ -77,12 +78,13 @@ export function simulateDay(plan:SavedItinerary,life:Scope,c:SimulationContext,p
   const original=dayTimeSlot(stop.time)!;
   if(original.from<lastOriginal)return {status:'conflict',reason:'existing-conflict',stopId:stop.id};
   lastOriginal=original.from;
+  if(whatIfStopStarted(stop,date,c)){until=original.until;priorStart=original.from;continue;}
   const earliest=Math.max(sleep?p.startAtOrAfter!:0,arrival?.until??0);
   const gap=slow?p.scheduledGap!:0;
   const from=Math.max(original.from,earliest,until<0?0:until+gap,priorStart+1);
   const end=from+original.until-original.from;
   if(from!==original.from){
-   if(immutable(stop,life,c))return {status:'conflict',reason:'protected-stop',stopId:stop.id};
+   if(immutable(stop,life,c,plan,date))return {status:'conflict',reason:'protected-stop',stopId:stop.id};
    if(end>1439)return {status:'conflict',reason:'out-of-day',stopId:stop.id};
    const after=original.until===original.from?clock(from):clock(from)+'–'+clock(end);
    changes.push(Object.freeze({stopId:stop.id,title:stop.title,before:stop.time,after,
@@ -115,6 +117,8 @@ export function confirmSimulation(plan:SavedItinerary,life:Scope,c:SimulationCon
  const proof=previews.get(preview);
  if(!confirmed||!proof||proof.original!==fingerprint(plan)||proof.scope!==scopeOf(life)||proof.context!==contextOf(c))return null;
  const days=patch(plan,preview.dayId,proof.changes,'after');
+ const day=plan.days.find(d=>d.id===preview.dayId);
+ if(!day||!whatIfTransitionOpen(plan,life,c,day.items,days.find(d=>d.id===preview.dayId)!.items))return null;
  const undo=Object.freeze({tripId:plan.id,dayId:preview.dayId});
  undos.set(undo,{expected:fingerprint({...plan,days}),scope:proof.scope,context:proof.context,changes:proof.changes});
  return {days,undo};
@@ -124,5 +128,7 @@ export function confirmSimulation(plan:SavedItinerary,life:Scope,c:SimulationCon
 export function undoSimulation(plan:SavedItinerary,life:Scope,c:SimulationContext,token:UndoToken,confirmed:boolean){
  const proof=undos.get(token);
  if(!confirmed||!proof||proof.expected!==fingerprint(plan)||proof.scope!==scopeOf(life)||proof.context!==contextOf(c))return null;
- return {days:patch(plan,token.dayId,proof.changes,'before')};
+ const days=patch(plan,token.dayId,proof.changes,'before'), day=plan.days.find(d=>d.id===token.dayId);
+ if(!day||!whatIfTransitionOpen(plan,life,c,day.items,days.find(d=>d.id===token.dayId)!.items))return null;
+ return {days};
 }

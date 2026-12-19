@@ -80,7 +80,13 @@ for(const [scenario,w,setup,removed,priceFallback] of [
 
  assert.ok(calls.length>=3&&calls.every(q=>q.mode==='walk'&&q.date===tripDate));
  if(scenario==='It rains')await review.getByText(/Assuming rain/).waitFor();
- if(scenario==='Spend less')await review.getByText(/25\.00/).first().waitFor();
+ if(scenario==='Spend less'){
+  await review.getByRole('heading',{name:/Save an estimated AUD 25\.00 by skipping Optional gallery/}).waitFor();
+  const amounts=await review.locator('section.ww-walk-card dl dd').allTextContents();
+  assert.deepEqual(amounts.map(text=>text.replace(/\s+/g,' ').trim()),['AUD 25.00','AUD 0.00']);
+  assert.equal(await review.getByText('Estimated stop cost',{exact:true}).count(),2);
+  await review.getByText(/Only the skipped stop is priced here/).waitFor();
+ }
  const apply=review.getByRole('button',{name:'Apply changes',exact:true});
  if(scenario==='Sleep more'){
   assert.equal(await apply.isDisabled(),true);
@@ -101,4 +107,66 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  await panel.getByText('Original plan restored.').waitFor();
  assert.deepEqual((await read()).trips[0].days,before.trips[0].days);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+test('A Perth trip already underway uses Perth time, and a stop starting after preview cannot be removed',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:850},timezoneId:'America/Los_Angeles'});
+ await page.clock.setFixedTime(new Date('2027-01-01T02:00:00Z')); // 10:00 Jan 1 Perth; Dec 31 on the device.
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!==base.origin)return route.abort();
+  if(url.pathname==='/api/route-estimate'){
+   const q=route.request().postDataJSON();
+   return route.fulfill({json:{status:'ok',coverage:'network',region:'perth',routes:[{totalSeconds:300,arriveAt:q.date+'T09:05:00',
+    legs:[{mode:'WALK',distance:520,geometrySource:'street_network',legGeometry:{points:line([q.origin,q.destination])}}]}]}});
+  }
+  return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
+ });
+ await page.addInitScript(({name})=>{
+  const stop=(id,title,time,category,i)=>({id,title,time,category,estimate:null,place:{id:'place-'+id,name:title,latitude:-31.965+i/1000,longitude:115.86}});
+  const date='2027-01-01';
+  const items=[
+   stop('breakfast','Breakfast','08:00–08:30','Breakfast',0),
+   stop('market','Morning market','09:45–10:30','Outdoor',1),
+   stop('optional','Optional gallery','11:30–12:00','Indoor',2),
+   stop('booked','Reserved lunch','13:00–14:00','Reservation',3),
+   stop('paid','Paid exhibition','15:00–16:00','Indoor',4),
+  ];
+  const trip={id:'active',name:'Perth underway',destination:name,startDate:date,currency:'AUD',budget:100,source:'manual',days:[{id:'d',day:1,items}]};
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([trip]));
+  localStorage.setItem('wander.trip.map-city.v1.active',JSON.stringify({destination:name,city:{name,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'}}));
+  localStorage.setItem('wander.trip.lifecycle.v1.active',JSON.stringify({stage:'traveling',visits:[{id:'breakfast',title:'Breakfast',date}],reviewedDates:[],notes:[]}));
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',expenses:[{id:'x',name:'Paid exhibition',amount:1800,currency:'AUD',day:'2026-12-28',category:'Other',itineraryId:'active'}]}));
+ },{name});
+ await page.goto(base.origin+'/trip/pip/active?view=what-if');
+ const panel=page.getByRole('region',{name:'What If?',exact:true});
+ const state=()=>page.evaluate(()=>['wander.pip.itineraries.v1','wander.trip.lifecycle.v1.active','wanderwhiz.trip.v1'].map(key=>localStorage.getItem(key)));
+ const before=await state();
+ const open=async()=>{
+  await panel.getByRole('button',{name:'Skip a stop',exact:true}).click();
+  for(const title of ['Breakfast','Morning market','Reserved lunch','Paid exhibition']){
+   assert.equal(await panel.getByRole('button',{name:new RegExp(title)}).isDisabled(),true,title);
+  }
+  await panel.getByRole('button',{name:'Optional gallery',exact:true}).click();
+  await panel.getByRole('heading',{name:'Skip Optional gallery.',exact:true}).waitFor();
+ };
+ await open();
+ const apply=panel.getByRole('button',{name:'Apply changes',exact:true});
+ await apply.click();
+ const undo=panel.getByRole('button',{name:'Undo last change'});
+ await undo.waitFor();
+ const after=await state();
+ assert.deepEqual(JSON.parse(after[0])[0].days[0].items.map(item=>item.id),['breakfast','market','booked','paid']);
+ assert.deepEqual(after.slice(1),before.slice(1));
+ await undo.click();
+ await panel.getByRole('button',{name:'Skip a stop',exact:true}).waitFor();
+ const restored=await state();
+ assert.deepEqual(JSON.parse(restored[0])[0].days,JSON.parse(before[0])[0].days);
+ assert.deepEqual(restored.slice(1),before.slice(1));
+ await open();
+ await page.clock.setFixedTime(new Date('2027-01-01T03:30:00Z')); // Optional gallery is now starting.
+ await apply.click();
+ await panel.getByText(/comparison expired or the trip changed/i).waitFor();
+ assert.deepEqual(await state(),restored);
 });

@@ -11,6 +11,7 @@ import type {EditableActivity,SavedItinerary} from '../../utils/pipItinerary.mjs
 import {parseStoredTrip,STORAGE} from '../../utils/tripPlan.mjs';
 import {lifecycleKey,readTripLifecycleForWrite} from '../../utils/tripLifecycle.mjs';
 import {dayTimeSlot} from '../../utils/tripClockTime';
+import {whatIfStopStarted,protectedWhatIfDay} from '../../utils/whatIfDay';
 import type {SimulationContext} from '../../utils/whatIfSimulation';
 import {proposeSleep,proposeLessTime} from '../../utils/whatIfTiming';
 import {proposeSkip,stopChangeProtection} from '../../utils/whatIfStops';
@@ -35,13 +36,13 @@ type ScenarioId=(typeof scenarios)[number][0];
 type Applied=(undo:Undo)=>void;
 type WalkReview=Extract<WalkLessResult,{status:'ready'}>;
 const walkUnavailable={
- 'protected-day':'Choose a future day in a trip you haven’t started.',
+ 'protected-day':protectedWhatIfDay,
  'missing-pins':'A stop is missing a confirmed map location, or two stops have the same pin. Check the stops in My Plan.',
  'uncertain-times':'Some stops need a start and end time, or their times overlap. Check the schedule in My Plan.',
  'select-stops':'Walk less needs at least four stops and two flexible activities it can swap without moving a fixed stop.',
  coverage:'The walking service could not verify all paths for a comparison. No walking distance or savings were estimated.',
 };
-type Selection=Pick<SimulationContext,'dayId'|'movableIds'>;
+type Selection=Pick<SimulationContext,'dayId'|'movableIds'>&{userLocks?:readonly string[]};
 
 function freshContext(plan:SavedItinerary,selection:Selection){
  const zone=favoriteTripCity(plan)?.zone;
@@ -58,7 +59,8 @@ function freshContext(plan:SavedItinerary,selection:Selection){
  const ledger=window.localStorage.getItem(STORAGE);
  const {saved,expenses}=parseStoredTrip(ledger).trip;
  const legacy=withLegacyEventDates(plan,plan.days,destinationSavedEvents(favoriteTripCity(plan),saved));
- const context={...selection,localToday:destinationClock(zone).date,lockedIds:[] as string[]};
+ const {date:localToday,minute:localMinute}=destinationClock(zone);
+ const context={...selection,localToday,localMinute,lockedIds:[...new Set(selection.userLocks??[])]};
  context.lockedIds=legacy.flatMap((d,index)=>d.items.filter(i=>stopChangeProtection(i,life,context,plan,tripDate(plan.startDate,index),expenses)).map(i=>i.id));
  return {life,context,expenses,ledger,saved};
 }
@@ -80,7 +82,6 @@ function comparisonLookup():WalkLookup{
  };
 }
 const sleepOffsets=[[30,'30 min'],[60,'1 hour'],[120,'2 hours']] as const;
-const firstStart=(day:SavedItinerary['days'][number]|undefined)=>dayTimeSlot(day?.items[0]?.time??'')?.from;
 const lastEnd=(items:EditableActivity[])=>dayTimeSlot(items.at(-1)?.time??'')?.until;
 const clockLabel=(value:number)=>[Math.floor(value/60),value%60].map(part=>String(part).padStart(2,'0')).join(':');
 const amountLabel=(value:number,currency:string)=>new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code'}).format(value);
@@ -91,18 +92,19 @@ function readForReview(plan:SavedItinerary,selection:Selection){
  return {raw,latest,...freshContext(latest,selection)};
 }
 type Request={type:'rain'}|{type:'sleep'|'time';minute:number}|{type:'skip';id:string}|{type:'spend';target:number;confirmed?:{id:string;amount:number}};
-function ScenarioStage({plan,day,date,kind,onApplied,onKeep}:{
- plan:SavedItinerary;day:SavedItinerary['days'][number];date:string;kind:Exclude<ScenarioId,'walk'>;onApplied:Applied;onKeep:()=>void;
+function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks}:{
+ plan:SavedItinerary;day:SavedItinerary['days'][number];date:string;kind:Exclude<ScenarioId,'walk'>;onApplied:Applied;onKeep:()=>void;userLocks:readonly string[];
 }){
  const [offset,setOffset]=useState<number|'custom'|null>(null),[custom,setCustom]=useState(''),[target,setTarget]=useState(''),[verified,setVerified]=useState(''),[checkedPrice,setCheckedPrice]=useState('');
  const [result,setResult]=useState<ScenarioReview|null>(null),[notice,setNotice]=useState(''),[loading,setLoading]=useState(false),[hours,setHours]=useState(false);
  const pending=useRef<AbortController|null>(null),proof=useRef<{raw:string|null;ledger:string|null;selection:Selection}|null>(null);
  const resultRef=useRef<HTMLElement>(null);
- const savedStart=firstStart(day);
  const end=lastEnd(day.items);
  const base=useMemo(()=>{
-  try{return freshContext(plan,{dayId:day.id,movableIds:[]});}catch{return null;}
- },[plan,day.id]);
+  try{return freshContext(plan,{dayId:day.id,movableIds:[],userLocks});}catch{return null;}
+ },[plan,day.id,userLocks]);
+ const nextStop=base&&day.items.find(item=>!whatIfStopStarted(item,date,base.context));
+ const savedStart=nextStop?dayTimeSlot(nextStop.time)?.from:undefined;
  const setValue=(value:string)=>{setCustom(value);setResult(null);setNotice('');};
  const support=(delay:number)=>savedStart!==undefined&&savedStart+delay<1440;
  const start=offset==='custom'?dayTimeSlot(custom)?.from:undefined;
@@ -122,10 +124,10 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep}:{
   pending.current=controller;setLoading(true);
   const timer=window.setTimeout(()=>controller.abort(),60_000);
   try{
-   const s=readForReview(plan,{dayId:day.id,movableIds:[]});
+   const s=readForReview(plan,{dayId:day.id,movableIds:[],userLocks});
    const original=s.latest.days.find(d=>d.id===day.id);
    if(!original||JSON.stringify(original)!==JSON.stringify(day))throw Error('This day changed. Reopen it before comparing.');
-   const selection={dayId:day.id,movableIds:original.items.filter(item=>!s.context.lockedIds.includes(item.id)).map(item=>item.id)};
+   const selection={dayId:day.id,userLocks,movableIds:original.items.filter(item=>!s.context.lockedIds.includes(item.id)).map(item=>item.id)};
    const context={...s.context,...selection};
    const city=favoriteTripCity(s.latest);
    const lookup=comparisonLookup();
@@ -181,7 +183,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep}:{
  const targetValue=Number(target);
  return <div className="ww-what-if-stage">
   {hasForm&&kind==='sleep'&&<>
-   <p>How much later?</p>
+   <p>{base?.context.localToday===date?'How much later should the next stop start?':'How much later?'}</p>
    <div className="ww-what-if-actions" role="group" aria-label="Start later by">
     {sleepOffsets.map(([delay,title])=><ActionButton key={delay} aria-pressed={offset===delay&&support(delay)} disabled={!support(delay)} onClick={()=>{if(savedStart!==undefined&&support(delay)){setOffset(delay);void compare({type:'sleep',minute:savedStart+delay});}}}>{title}</ActionButton>)}
     <ActionButton aria-pressed={offset==='custom'} onClick={()=>{if(!custom&&savedStart!==undefined&&support(30))setCustom(clockLabel(savedStart+30));setOffset('custom');clear();}}>Custom</ActionButton>
@@ -200,7 +202,8 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep}:{
    <p>Which stop would you skip?</p>
    {day.items.length>0?<div className="ww-what-if-stops ww-what-if-skip">{day.items.map(item=>{
     const locked=!base||base.context.lockedIds.includes(item.id);
-    return <ActionButton key={item.id} disabled={locked} onClick={()=>void compare({type:'skip',id:item.id})}>{item.title}{locked?' · Fixed':''}</ActionButton>;
+    const started=base&&whatIfStopStarted(item,date,base.context);
+    return <ActionButton key={item.id} disabled={locked} onClick={()=>void compare({type:'skip',id:item.id})}>{item.title}{started?' · Started or time unknown':locked?' · Fixed':''}</ActionButton>;
    })}</div>:<p>Add a stop in My Plan to compare.</p>}
   </>}
   {hasForm&&kind==='spend'&&<>
@@ -253,24 +256,25 @@ function ScenarioComparison({review,city,kind,currency}:{review:ReadyReview;city
  const shifted=review.suggested.filter(item=>review.original.some(before=>before.id===item.id&&before.time!==item.time));
  const spend=kind==='spend'?(review.proposal as typeof review.proposal & {budget?:{original:number;suggested:number;savings:number;tripBudget:number|null}}).budget:undefined;
  const mapped=groups[map==='Suggested'?1:0];
+ const shiftedStart=(items:EditableActivity[])=>dayTimeSlot(items.find(item=>item.id===shifted[0]?.id)?.time??'')?.from;
  return <>
   <div className="ww-walk-metrics">{groups.map(({name,items,metric},i)=><section key={name} className="ww-walk-card" data-proposed={i===1}>
    <h4>{name}</h4>
    <dl>
-    {kind==='sleep'&&<div><dt>Start</dt><dd>{dayTimeSlot(items[0]?.time??'')?.from!==undefined?clockLabel(dayTimeSlot(items[0].time)!.from):'Not set'}</dd></div>}
+    {kind==='sleep'&&<div><dt>Start</dt><dd>{shiftedStart(items)!==undefined?clockLabel(shiftedStart(items)!):'Not set'}</dd></div>}
     {kind==='time'&&<div><dt>Finish</dt><dd>{lastEnd(items)!==undefined?clockLabel(lastEnd(items)!):'Not set'}</dd></div>}
-    {kind==='spend'&&spend&&<div><dt>Optional cost</dt><dd>{amountLabel(i?spend.suggested:spend.original,currency)}</dd></div>}
-    {(kind==='skip'||kind==='rain')&&metric&&<div><dt>Walk between stops</dt><dd>{km(metric.metres)} · {min(metric.seconds)}</dd></div>}
+    {kind==='spend'&&spend&&<div><dt>Estimated stop cost</dt><dd>{amountLabel(i?spend.suggested:spend.original,currency)}</dd></div>}
+    {(kind==='skip'||kind==='rain')&&metric&&<div><dt>{review.remainingOnly?'Remaining walk':'Walk between stops'}</dt><dd>{km(metric.metres)} · {min(metric.seconds)}</dd></div>}
     {kind!=='sleep'&&kind!=='spend'&&<div><dt>Stops</dt><dd>{items.length}</dd></div>}
    </dl>
    {kind==='sleep'&&<ul>{shifted.map(item=><li key={item.id}>{item.title}: {i?item.time:review.original.find(x=>x.id===item.id)?.time}</li>)}</ul>}
   </section>)}</div>
   {!!added.length&&<p><strong>Suggested indoor stop:</strong> {added.map(item=>item.title).join(', ')}.</p>}
-  {!!removed.length&&<p><strong>Left out:</strong> {removed.map(item=>item.title).join(', ')}.</p>}
-  {spend?.tripBudget!=null&&<p className="ww-small">Trip budget stays {amountLabel(spend.tripBudget,currency)}.</p>}
+  {kind!=='spend'&&!!removed.length&&<p><strong>Left out:</strong> {removed.map(item=>item.title).join(', ')}.</p>}
+  {spend&&<p className="ww-small">Only the skipped stop is priced here. Other costs are not estimated; your trip budget and actual spending stay unchanged.</p>}
   {(review.before?.paths?.length||review.after?.paths?.length)?<details className="ww-walk-detail" onToggle={event=>setShowMap(event.currentTarget.open)}><summary>Compare on map</summary>
    {showMap&&<section className="ww-walk-map" aria-label="Compare routes on the map"><div className="ww-what-if-actions ww-walk-map-switch" role="group" aria-label="Map plan">{groups.map(({name})=><ActionButton key={name} aria-pressed={map===name} onClick={()=>setMap(name)}>{name}</ActionButton>)}</div>
-   {mapped.metric?.paths?.length?<VerifiedWalkMap key={map} items={mapped.items} metric={mapped.metric} city={city}/>:<p>There’s no verified route to show for this plan.</p>}</section>}
+   {mapped.metric?.paths?.length?<VerifiedWalkMap key={map} items={map==='Suggested'?review.routeItems.after:review.routeItems.before} metric={mapped.metric} city={city}/>:<p>There’s no verified route to show for this plan.</p>}</section>}
   </details>:null}
   <details className="ww-walk-detail"><summary>View details</summary>
    {kind==='rain'&&rainReplacementSources(review.proposal).map(({title,url})=><p key={url}><a href={url} target="_blank" rel="noreferrer">{title}</a></p>)}
@@ -346,13 +350,13 @@ function WalkComparison({review,items,city,currency,fixed,onApply,onKeep}:{revie
  const changedTime=seconds===0?'Same walking time':(displayedMinutes?displayedMinutes+' min':'Less than a minute')+(seconds>0?' less walking time':' more walking time');
  return <>
   <h3>Compare walking routes</h3>
+  <p className="ww-small">{review.segment?<>Section only · Checked stops {review.segment.from+1}–{review.segment.to+1} only. The rest of the day stays unchanged.</>:<>Whole day · All scheduled walking legs checked.</>}</p>
   <p className="ww-walk-gain"><strong>{km(review.original.metres-review.proposed.metres)} less walking</strong><span>{changedTime}</span></p>
   <div className="ww-walk-metrics">
    <WalkCard title="Original Plan" metric={review.original} items={items} currency={currency} fixed={fixed}/>
    <WalkCard title="Suggested Plan" metric={review.proposed} items={proposedItems} currency={currency} fixed={fixed} original={items} proposed/>
   </div>
-  {review.segment?<p>Checked stops {review.segment.from+1}–{review.segment.to+1} only. Their walking times fit; the rest of the day stays unchanged.</p>:
-   <p>All stops kept. The shorter route fits the time between stops.</p>}
+  {!review.segment&&<p>All stops kept. The shorter route fits the time between stops.</p>}
   <ol className="ww-walk-changes" aria-label="Suggested stop changes">
    {[...review.changes].sort((a,b)=>a.to-b.to).map(move=><li key={move.to}><strong>{move.to}. {move.title}</strong> <span>{move.before} → {move.after}</span></li>)}
   </ol>
@@ -422,7 +426,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible}:
   catch{return null;}
  })();
  const flexible=current?flexibleWalkingStops(day.items,current.life,current.context.lockedIds):[];
- const selection={dayId:day.id,movableIds:flexible.filter(item=>!locked.includes(item.id)).map(item=>item.id)};
+ const selection={dayId:day.id,userLocks:locked,movableIds:flexible.filter(item=>!locked.includes(item.id)).map(item=>item.id)};
  const fixed=day.items.filter(item=>!selection.movableIds.includes(item.id)).map(item=>item.id);
  const points=day.items.map(item=>coordinate(item.place?.latitude,item.place?.longitude));
  const cached=visible&&points.every(Boolean)?cachedWalkingDay(points.map(point=>[point!.lat,point!.lng]),date):null;
@@ -467,7 +471,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible}:
   try{
    inspectTripCopy(window.localStorage,plan.id);
    updateItinerary(window.localStorage,plan.id,latest=>{
-    const {life,context}=freshContext(latest,undo.selection);
+    const {life,context}=freshContext(latest,{...undo.selection,userLocks:locked});
     if(undo.ledger!==window.localStorage.getItem(STORAGE))throw Error('Spending records changed. No changes were undone.');
     const change=undo.kind==='walk'?undoWalkLess(latest,life,context,undo.token,true):undoScenario(latest,life,context,undo.token);
     if(!change)throw Error('The trip changed after this comparison. No changes were undone.');
@@ -526,14 +530,14 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible}:
    {walkResult.status==='unchanged'&&<>
     <h3>Keep your original plan</h3>
     <p>{walkResult.reason==='original-time-conflict'?'The original schedule doesn’t leave enough walking time on the checked route. Try adjusting the times in My Plan.':'None of the checked orders cut walking distance while keeping the available time gaps.'}</p>
-    {walkResult.segment&&<p>Distances shown cover stops {walkResult.segment.from+1}–{walkResult.segment.to+1} only.</p>}
+    <p className="ww-small">{walkResult.segment?<>Section only · Distances shown cover stops {walkResult.segment.from+1}–{walkResult.segment.to+1} only.</>:<>Whole day · All scheduled walking legs checked.</>}</p>
     {walkResult.skipped>0&&<p>Some alternatives couldn’t be verified and were left out.</p>}
     <div className="ww-walk-metrics"><WalkCard title="Original Plan" metric={walkResult.original} items={day.items} currency={plan.currency} fixed={fixed}/></div>
     <ActionButton onClick={()=>{clear();setStatus('Original plan kept.');scenarioTitle.current?.focus();}}>Keep original</ActionButton>
    </>}
    {!!flexible.length&&<ActionButton onClick={clear}>Change which stops stay fixed</ActionButton>}
   </div>}
-  {!sample&&visible&&scenario&&scenario!=='walk'&&<ScenarioStage key={scenario+':'+day.id} plan={plan} day={day} date={date} kind={scenario}
+  {!sample&&visible&&scenario&&scenario!=='walk'&&<ScenarioStage key={scenario+':'+day.id} plan={plan} day={day} date={date} kind={scenario} userLocks={locked}
     onKeep={()=>{clear();setScenario(null);setStatus('Original plan kept.');}} onApplied={rollback=>{setUndo(rollback);setScenario(null);setStatus('My Plan is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();}}/>}
   {undo?.selection.dayId===day.id&&<div className="ww-what-if-actions"><ActionButton onClick={restore}>Undo last change</ActionButton></div>}
   {status&&<p role="status">{status}</p>}{error&&<p role="alert">{error}</p>}

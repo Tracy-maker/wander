@@ -72,8 +72,8 @@ test('skip and rain guard known receipts without touching spending or unrelated 
  assert.equal(proposeSkip(plan,life,context,'park',[{...ambiguous,itineraryId:'trip-other'}]).status,'ready');
 });
 
-test('neither scenario changes historic, in-progress, checked-off or ambiguous plans',()=>{
- for(const stage of ['traveling','finished'] as const){
+test('neither scenario changes historic, reviewed, finished or ambiguous plans',()=>{
+ for(const stage of ['finished'] as const){
   assert.equal(proposeSkip(plan,{...life,stage},context,'park').status,'unavailable');
   assert.equal(proposeRain(plan,{...life,stage},context).status,'unavailable');
  }

@@ -120,6 +120,8 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
   assert.deepEqual(await read(),before);
   return;
  }
+ await review.getByText('Whole day · All scheduled walking legs checked.',{exact:true}).waitFor();
+ assert.equal(await review.getByText(/Section only/).count(),0);
  await review.getByText(/4\.00 km/).waitFor();
  assert.equal(await review.getByRole('list',{name:'Original Plan activity order'}).count(),0);
  assert.equal(await review.getByRole('group',{name:'Map plan'}).count(),0);

@@ -1,10 +1,11 @@
 import {walkingReferenceTime} from './walkingNetworkEvidence.ts';
 import {coordinate} from './mapData.mjs';
 import {dayTimeSlot} from './tripClockTime.ts';
-import {tripDate,validDate,type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
+import {type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
 import type {TripLifecycle} from './tripLifecycle.ts';
 import {stopChangeProtection} from './whatIfStops.ts';
 import {rankWalkingWindows,type WalkScope} from './boundedWalkingSearch.ts';
+import {whatIfDay,whatIfStopStarted,whatIfTransitionOpen} from './whatIfDay.ts';
 import type {SimulationContext} from './whatIfSimulation.ts';
 
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
@@ -41,10 +42,10 @@ function canMoveWalkStop(item:EditableActivity,life:Scope,lockedIds:readonly str
 export function flexibleWalkingStops(items:readonly EditableActivity[],life:Scope,lockedIds:readonly string[]){
  return items.filter((item,index)=>index>0&&index<items.length-1&&canMoveWalkStop(item,life,lockedIds));
 }
-function evidenceRows(items:readonly EditableActivity[],c:SimulationContext,life:Scope){
+function evidenceRows(items:readonly EditableActivity[],c:SimulationContext,life:Scope,plan:SavedItinerary,date:string){
  return items.map(item=>({
   item, time:dayTimeSlot(item.time),point:coordinate(item.place?.latitude,item.place?.longitude),
-  movable:c.movableIds.includes(item.id)&&canMoveWalkStop(item,life,c.lockedIds),
+  movable:c.movableIds.includes(item.id)&&!stopChangeProtection(item,life,c,plan,date),
  }));
 }
 /** Fixed end points and intervals; test only allowed swaps, not all possible tour orders.
@@ -55,39 +56,46 @@ export async function simulateWalkLess(
  plan:SavedItinerary,life:Scope,c:SimulationContext,lookup:WalkLookup,signal:AbortSignal,
 ):Promise<WalkLessResult>{
  const originalStamp=stamp(plan),originalScope=scopeOf(life),originalContext=contextOf(c);
- const index=plan.days.findIndex(d=>d.id===c.dayId);
- if(index<0||!validDate(plan.startDate)||!validDate(c.localToday))return {status:'unavailable',reason:'protected-day'};
- const day=plan.days[index], date=tripDate(plan.startDate,index);
- if(life.stage!=='planning'||date<=c.localToday||life.reviewedDates.includes(date)||
-  plan.arrival?.date===date&&!plan.arrival.planThatDay)return {status:'unavailable',reason:'protected-day'};
+ const selected=whatIfDay(plan,life,c);
+ if(!selected)return {status:'unavailable',reason:'protected-day'};
+ const {day,date}=selected;
  if(day.items.length<4||new Set(plan.days.map(d=>d.id)).size!==plan.days.length||
   new Set(plan.days.flatMap(d=>d.items.map(stop=>stop.id))).size!==plan.days.reduce((n,d)=>n+d.items.length,0))
   return {status:'unavailable',reason:'select-stops'};
- const rows=evidenceRows(day.items,c,life);
+ // Do not request or claim savings for legs the traveler has already taken.
+ const firstRemaining=day.items.findIndex(item=>!whatIfStopStarted(item,date,c));
+ if(firstRemaining<0)return {status:'unavailable',reason:'select-stops'};
+ const baseIndex=Math.max(0,firstRemaining-1);
+ const scoped=day.items.slice(baseIndex);
+ if(scoped.length<4)return {status:'unavailable',reason:'select-stops'};
+ const rows=evidenceRows(scoped,c,life,plan,date);
  if(rows.some(r=>!r.point))return {status:'unavailable',reason:'missing-pins'};
  if(rows.some(({time},i)=>!time||(i<rows.length-1&&time.from===time.until)||
    (i>0&&rows[i-1].time!.until>=time.from)))return {status:'unavailable',reason:'uncertain-times'};
  if(plan.arrival?.date===date&&plan.arrival.planThatDay){
   const arrival=dayTimeSlot(plan.arrival.time??'');
-  if(!arrival||arrival.until>rows[0].time!.from)return {status:'unavailable',reason:'uncertain-times'};
+  if(!arrival||arrival.until>(dayTimeSlot(day.items[0].time)?.from??-1))return {status:'unavailable',reason:'uncertain-times'};
  }
  const originalOrder=rows.map((_,i)=>i);
  const points=rows.map(({point})=>[point!.lat,point!.lng] as const);
+ const absoluteSegment=(segment?:WalkScope)=>segment
+  ?{from:segment.from+baseIndex,to:segment.to+baseIndex}
+  :baseIndex?{from:baseIndex,to:day.items.length-1}:undefined;
  const keepProof=(candidate:{m:WalkMetric;order:number[]},original:WalkMetric,simple:WalkMetric,checked:number,skipped:number,segment?:WalkScope):Ready=>{
   const before=structuredClone(plan.days);
   const changes=candidate.order.flatMap((from,to)=>{
-   const item=day.items[from];
-   return from===to?[]:[Object.freeze({title:item.title,before:item.time,after:day.items[to].time,from:from+1,to:to+1})];
+   const item=scoped[from];
+   return from===to?[]:[Object.freeze({title:item.title,before:item.time,after:scoped[to].time,from:baseIndex+from+1,to:baseIndex+to+1})];
   });
-  const after=structuredClone(plan.days.map(d=>d!==day?d:{...d,items:candidate.order.map((from,to)=>
-   from===to?d.items[to]:{...d.items[from],time:d.items[to].time})}));
+  const after=structuredClone(plan.days.map(d=>d!==day?d:{...d,items:[...d.items.slice(0,baseIndex),...candidate.order.map((from,to)=>
+   from===to?scoped[to]:{...scoped[from],time:scoped[to].time})]}));
   const review=Object.freeze({status:'ready',date,original,simple,proposed:candidate.m,
-   changes:Object.freeze(changes),order:Object.freeze(candidate.order.map(i=>day.items[i].title)),checked,skipped,...(segment?{segment}:{})} as const);
+   changes:Object.freeze(changes),order:Object.freeze([...day.items.slice(0,baseIndex).map(i=>i.title),...candidate.order.map(i=>scoped[i].title)]),checked,skipped,...(absoluteSegment(segment)?{segment:absoluteSegment(segment)}:{})} as const);
   previews.set(review,{original:originalStamp,context:originalContext,scope:originalScope,before,after,expires:Date.now()+300_000});
   return review;
  };
  const unchanged=(reason:'no-shorter-option'|'original-time-conflict',original:WalkMetric,alternative:WalkMetric,checked:number,skipped:number,segment?:WalkScope)=>
-  Object.freeze({status:'unchanged' as const,reason,original,alternative,checked,skipped,...(segment?{segment}:{})});
+  Object.freeze({status:'unchanged' as const,reason,original,alternative,checked,skipped,...(absoluteSegment(segment)?{segment:absoluteSegment(segment)}:{})});
  const current=()=>stamp(plan)===originalStamp&&scopeOf(life)===originalScope&&contextOf(c)===originalContext;
  const resolved=new Map<string,WalkLeg|null>();
  async function verify(order:number[]){
@@ -115,7 +123,8 @@ export async function simulateWalkLess(
   for(let i=0;i<order.length-1;i++){
    const p=points[order[i]],q=points[order[i+1]];
    const leg=resolved.get(keyOf(p,q))!;
-   const available=(rows[offset+i+1].time!.from-rows[offset+i].time!.until)*60;
+   const leave=offset+i+baseIndex===firstRemaining-1&&date===c.localToday?Math.max(c.localMinute!,rows[offset+i].time!.until):rows[offset+i].time!.until;
+   const available=(rows[offset+i+1].time!.from-leave)*60;
    if(leg.seconds>available)fits=false;
    metres+=leg.metres;seconds+=leg.seconds;sources.add(leg.source);
    if(leg.paths?.length)geometry.push(...leg.paths);else complete=false;
@@ -192,6 +201,8 @@ export async function simulateWalkLess(
 export function confirmWalkLess(plan:SavedItinerary,life:Scope,c:SimulationContext,review:Ready,confirmed:boolean){
  const proof=previews.get(review);
  if(!confirmed||!proof||Date.now()>=proof.expires||stamp(plan)!==proof.original||scopeOf(life)!==proof.scope||contextOf(c)!==proof.context)return null;
+ const current=plan.days.find(d=>d.id===c.dayId), after=proof.after.find(d=>d.id===c.dayId);
+ if(!current||!after||!whatIfTransitionOpen(plan,life,c,current.items,after.items))return null;
  const days=structuredClone(proof.after);
  const undo=Object.freeze({tripId:plan.id,dayId:c.dayId});
  undos.set(undo,{before:proof.before,after:proof.after,context:proof.context,scope:proof.scope,applied:stamp({...plan,days})});
@@ -200,5 +211,7 @@ export function confirmWalkLess(plan:SavedItinerary,life:Scope,c:SimulationConte
 export function undoWalkLess(plan:SavedItinerary,life:Scope,c:SimulationContext,undo:Undo,confirmed:boolean){
  const proof=undos.get(undo);
  if(!confirmed||!proof||stamp(plan)!==proof.applied||scopeOf(life)!==proof.scope||contextOf(c)!==proof.context)return null;
+ const current=plan.days.find(d=>d.id===c.dayId), before=proof.before.find(d=>d.id===c.dayId);
+ if(!current||!before||!whatIfTransitionOpen(plan,life,c,current.items,before.items))return null;
  return {days:structuredClone(proof.before)};
 }

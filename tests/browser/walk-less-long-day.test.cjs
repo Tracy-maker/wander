@@ -40,7 +40,8 @@ test('ten-stop Walk less checks only the labeled segment; keep, apply and undo p
  await page.goto(base.origin+'/trip/pip/long-walk?view=what-if');
  const before=await stored();
  await open().click();
- await compare.getByText(/Checked stops 6–9 only/).waitFor();
+ await compare.getByText(/Section only · Checked stops 6–9 only/).waitFor();
+ assert.equal(await compare.getByText(/Whole day/).count(),0);
  assert.ok(calls.length<=12);
  assert.ok(calls.every(q=>q.at(2)==='walk'));
  await compare.getByText('2.00 km',{exact:true}).waitFor();

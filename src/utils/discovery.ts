@@ -1,3 +1,4 @@
+import type {MappedRainVisit} from './osmRainVisit.ts';
 import type {AccommodationFacilityEvidence} from './accommodationFacilities';
 import {coordinate,normalizePlaces,filterPlaces,safeLink} from './mapData.mjs';
 export type MapPoint = {lat: number; lng: number};
@@ -21,6 +22,7 @@ export interface MappedPlace {
   guideUrl?: string;
   admission?: string;
   feeChecked?: string | null;
+  rainVisit?: MappedRainVisit;
   num_reviews?: string | number;
   cuisine?: (string | {name: string})[] | string;
   historical?: boolean;
