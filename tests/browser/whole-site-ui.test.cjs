@@ -78,11 +78,11 @@ test('home tools, weather and Events all fit at four widths while keeping the ex
  await page.goto(base);
  const hero=page.locator('.ww-home-hero');
  assert.deepEqual((await hero.getByRole('link').allTextContents()).map(x=>x.trim()),['Start Exploring →','Quick Start']);
- assert.match(await hero.innerText(),/Take the side street and see where your curiosity leads\./);
+ assert.match(await hero.innerText(),/Find places you love and plan a trip that can change with you\./);
  assert.equal(await page.getByRole('link',{name:'Open My Trip'}).isVisible(),true);
  const tiles=page.locator('.ww-feature-strip .ww-feature');
- assert.equal(await tiles.count(),5);
- assert.equal(await tiles.evaluateAll(links=>new Set(links.map(link=>getComputedStyle(link.querySelector('.ww-feature-icon')).backgroundColor)).size),5);
+ assert.equal(await tiles.count(),6);
+ assert.equal(await tiles.evaluateAll(links=>new Set(links.map(link=>getComputedStyle(link.querySelector('.ww-feature-icon')).backgroundColor)).size),6);
  assert.equal(await tiles.evaluateAll(links=>links.every(link=>{const r=link.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})),true);
  await page.goto(base+'/weather');
  const forecast=page.locator('.ww-forecast-grid');

@@ -70,7 +70,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await page.getByRole('heading',{name:'Find places near you',exact:true}).waitFor();
   const topics=page.getByRole('navigation',{name:'Guide topics'});
   assert.equal(await topics.getByRole('button',{name:'Agenda',exact:true}).count(),0);
-  await journey.getByText(/restaurants|places to eat and stay/).waitFor();
+  await page.locator('#guide-panel').getByText(/Use Stays for accommodation/).waitFor();
   assert.equal(await journey.getByRole('link',{name:'Open Explore',exact:true}).getAttribute('href'),'/attractions');
   assert.equal(await topics.getByRole('button',{name:'Food',exact:true}).count(),0);
   await journey.getByRole('button',{name:'Next stop'}).click();
@@ -87,7 +87,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await stops.getByRole('button',{name:'My Trip',exact:true}).click();
   await journey.getByRole('heading',{name:'Plan in My Trip',exact:true}).waitFor();
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
-  assert.deepEqual(await topics.getByRole('button').allTextContents(),['Explore','Agenda','Weather','World clock','Currency','My Trip','Pip']);
+  assert.deepEqual(await topics.getByRole('button').allTextContents(),['Explore','Agenda','Weather','World clock','Currency','My Trip','What If','Pip']);
   await topics.getByRole('button',{name:'Pip',exact:true}).click();
   await page.getByRole('link',{name:'See a sample plan',exact:true}).click();
   await page.getByText(/Sample data only/).waitFor();
@@ -368,7 +368,7 @@ test('Quick Start offers a direct tool guide without starting the trail',async()
   await page.goto(base+'/help');
   await page.getByRole('button',{name:'Skip to the tool guide'}).click();
   await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Explore',exact:true}).click();
-  await page.getByText(/Choose Sightseeing, Travel essentials, Transport or Food/).waitFor();
+  await page.getByText(/Choose Sightseeing, Food & Drink, Stays, Transport or Travel Essentials/).waitFor();
   assert.equal(await page.getByRole('link',{name:'Open Explore',exact:true}).getAttribute('href'),'/attractions');
   assert.equal(await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Food',exact:true}).count(),0);
   assert.equal(await page.locator('.ww-scene-field').count(),0);

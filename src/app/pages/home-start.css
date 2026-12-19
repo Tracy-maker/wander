@@ -58,8 +58,8 @@
 .ww-home-example-actions{display:flex;flex-wrap:wrap;gap:0 1rem}
 .ww-home-example-actions a{max-inline-size:100%;overflow-wrap:anywhere}
 @media(max-width:480px){
- .ww-home .ww-home-actions{display:flex;flex-wrap:wrap;gap:.5rem}
- .ww-home .ww-home-actions a{min-height:44px;max-inline-size:100%;white-space:normal}
+ .ww-home .ww-home-actions{display:grid;grid-template-columns:minmax(0,11.5rem);grid-auto-rows:1fr;gap:.5rem}
+ .ww-home .ww-home-actions a{width:100%;min-width:0;max-inline-size:100%;white-space:normal}
  .ww-home .ww-hero-tag{position:static;align-self:start;justify-self:start;margin-top:.7rem}
 }
 

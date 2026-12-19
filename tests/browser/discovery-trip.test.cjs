@@ -211,7 +211,12 @@ test('World Clock compares three named cities without deleting older favorites',
  await page.goto(base+'/time');
  const clocks=page.getByRole('region',{name:'My city clocks'});
  await clocks.getByText('3/3 saved',{exact:true}).waitFor();
- assert.equal(await clocks.locator('.ww-saved-city').count(),3);
+ const featured=clocks.getByRole('region',{name:'Melbourne clock',exact:true});
+ await featured.getByText('Melbourne',{exact:true}).waitFor();
+ assert.equal(await featured.locator('.ww-saved-city').count(),1);
+ const other=clocks.getByRole('region',{name:'Other city clocks',exact:true});
+ assert.equal(await other.locator('.ww-saved-city').count(),3);
+ for(const name of ['Osaka','London','Paris']) await other.getByText(name,{exact:true}).waitFor();
  await clocks.getByText('Previously saved favorites').click();
  await clocks.getByRole('button',{name:'Remove New York'}).waitFor();
 });
