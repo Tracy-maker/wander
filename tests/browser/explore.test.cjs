@@ -211,7 +211,11 @@ for(const width of [390,1280])test('Explore keeps all cards and pins without pag
    await page.waitForFunction(()=>document.querySelector('.ww-explore-results-panel .ww-scroll-panel-viewport').scrollTop>0);
    assert.ok((await metrics()).alignment<2);
   }else{
-   assert.equal(initial.overflow,'visible');
+   assert.equal(initial.overflow,'auto');
+   assert.ok(initial.overflowPx>0);
+   await results.getByText('Scroll to see more').waitFor();
+   await cards.press('End');
+   await page.waitForFunction(()=>document.activeElement.scrollTop>0);
    await last.scrollIntoViewIfNeeded();
    const box=await last.boundingBox();
    assert.ok(box.y>=0&&box.y+box.height<=950);

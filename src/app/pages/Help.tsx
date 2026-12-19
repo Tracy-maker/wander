@@ -1,6 +1,6 @@
 import {AGENDA_LABEL,AGENDA_PATH} from '../../utils/agendaNavigation';
 import React,{useEffect,useRef,useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link,useSearchParams} from 'react-router-dom';
 import {cityNearPoint} from '../../utils/eventCities.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
 import './help.css';
@@ -12,12 +12,13 @@ type TrailPoint = {x: number; y: number};
 type TrailStage = {at: number; to: number; phase: 'walking' | 'folding'} | {at: number; to: null; phase: 'dock' | 'revealing' | 'landed'};
 const tripSyncEnabled=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true';
 const guides=[
- {id:'sights',label:'Explore',title:'Find places near you',to:'/attractions',action:'Open Explore',example:'Example: find a place to stay, eat or shop',steps:['Search any city, or choose Current Location. On your phone, tap Filters to see the categories.','Choose Sightseeing, Travel essentials, Transport or Food & drink. Find Accommodation or Supermarkets under Travel essentials.','In Food & drink, pick a cuisine. Under Filters, sort by Recommended or Nearest first.','Open a result for directions, or save it to My Trip → Favorites. A favorite doesn’t have a date yet.']},
- {id:'events',label:AGENDA_LABEL,title:'See local events and holidays',to:AGENDA_PATH,action:'Open '+AGENDA_LABEL,example:'Example: see what’s on near you on the 14th',steps:['Find a city and choose Set travel city.','Pick a date in the calendar. The activity list follows that date.','Open Details to check the organiser’s time and price. Save an event to Favorites. To schedule it, open your plan in My Trip, choose a listed date, then select Add to day under Saved events.']},
- {id:'weather',label:'Weather',title:'Check what to wear',to:'/weather',action:'Open Weather',example:'Example: check whether you’ll need a rain jacket',steps:['Search for your city, or choose Current location.','Look at today or the next seven days.','Scroll to Dress and pack for suggestions.']},
+ {id:'sights',label:'Explore',title:'Find places near you',to:'/attractions',action:'Open Explore',example:'Example: find a place to stay, eat or shop',steps:['Search any city, or choose Current Location. On your phone, tap Filters to see the categories.','Choose Sightseeing, Food & Drink, Stays, Transport or Travel Essentials. Use Stays for accommodation and Travel Essentials for things like supermarkets.','In Food & drink, pick a cuisine. Under Filters, sort by Recommended or Nearest first.','Open a result for directions, or save it to My Trip → Favorites. A favorite doesn’t have a date yet.']},
+ {id:'events',label:AGENDA_LABEL,title:'See local events and holidays',to:AGENDA_PATH,action:'Open '+AGENDA_LABEL,example:'Example: see what’s on near you on the 14th',steps:['Find a city and choose Set travel city.','Pick a date to see its events and public holidays. If the list is long, scroll inside it for more.','Open Details to check the organiser’s time and price. Save an event to Favorites. To schedule it, open your plan in My Trip, choose a listed date, then select Add to day under Saved events.']},
+ {id:'weather',label:'Weather',title:'Check what to wear',to:'/weather',action:'Open Weather',example:'Example: check whether you’ll need a rain jacket',steps:['Search for your city, or choose Current location.','Look at today or the next seven days.','Open Dress and pack for clothing and packing suggestions.']},
  {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Example: compare your local time with another city',steps:['Add a city in My city clocks.','Pick a city to see its time and whether it’s day or night.','Keep your own clock favourites. They don’t change your trip city.']},
  {id:'currency',label:'Currency',title:'Compare exchange rates',to:'/currency',action:'Open Currency converter',example:'Example: see what 1,000 Russian rubles (RUB) is worth in Australian dollars (AUD)',steps:['Enter the amount you want to convert.','Open From or To and search by country, currency name or code. Choose a currency from each list.','Check the estimate and when the rate was updated. Your bank or exchange counter may charge fees.'],tip:'The currency converter gives you an estimate. It does not exchange money or change your My Trip budget.'},
  {id:'budget',label:'My Trip',title:'Build your plan and log what you spend',to:'/trip',action:'Open My Trip',example:'Example: plan a weekend and record what lunch cost',steps:['In Trips, choose Make a trip. Choose where you’re leaving from and where you’re going, then pick your dates.','Pick Free / no spending planned, Decide later, or set an amount. Review the plan, then choose Save to My Trip.','Find saved places and events in Favorites. Pick a day in your plan when you’re ready to add a stop.','In Spending, record what you actually paid. Tap a date to see its entries. Totals stay separate by currency.'],tip:'Plans and expenses stay in this browser until you choose to back them up. Signing in alone does not move or update a trip.'},
+ {id:'what-if',label:'What If',title:'Try a different plan without losing the original',to:'/trip',action:'Open My Trip to try What If',example:'Example: what if it rains during your Melbourne trip?',steps:['In My Trip, open a saved trip, choose a day, then tap What If.','Choose one change: It rains, Sleep more, Walk less, Spend less, Less time or Skip a stop.','Compare Original and Suggested. Keep original if you prefer it. On your own trip, choose Apply changes when it’s available, or Undo afterward.'],tip:'Open any of your saved trips to try it. Some changes need checked routes, times or prices before they can be applied.'},
  {id:'pip',label:'Pip',title:'Make a trip with Pip, one question at a time',to:'/trip/pip/preview',action:'See a sample plan',example:'Example: make a free two-day plan, then review it',steps:['In My Trip → Trips, choose Ask Pip to plan. Choose both your departure city and destination.','Answer one question at a time: destination, start date, trip length and budget. Choose Custom dates or a free trip if that suits you.','Review the draft and choose Save to My Trip only when it’s ready. You can edit it later in Trips.'],tip:'You can plan without Pip: use Make a trip in My Trip. The sample below is only an example and doesn’t send an AI request.'}
 ];
 
@@ -27,6 +28,7 @@ function GuideIllustration({id}: {id: string}){
  const blocks: Record<string, React.ReactNode>={
   sights:<><rect x="24" y="44" width="262" height="122" rx="12" fill="#e9efdf"/><path d="M43 128C76 111 103 129 135 104s64-33 125-34M120 49l18 50 64 60" fill="none" stroke="#fff9e9" strokeWidth="9"/><path d="M24 151c37-24 61-21 107 15H24z" fill="#baccaa"/>{[[69,108],[142,89],[232,73],[216,135]].map(([x,y],i)=><g key={x}><circle cx={x} cy={y} r="10" fill="#28665c"/><text x={x} y={y+3.5} textAnchor="middle" fontSize="9" fill="#fff">{i+1}</text></g>)}{t(43,94,'Park',{fontSize:10})}{t(107,73,'Market',{fontSize:10})}{t(239,59,'Inn',{fontSize:10})}{t(230,140,'Station',{fontSize:10})}</>,
   events:<><rect x="24" y="53" width="130" height="103" rx="10" fill="#e9f1e6"/>{t(37,74,'December')}{t(38,103,'12')}{t(75,103,'13')}<rect x="101" y="84" width="32" height="29" rx="7" fill="#28665c"/>{t(110,103,'14',{fill:'#fff'})}{t(38,132,'19')}{t(75,132,'20')}{t(109,132,'21')}{t(171,77,'14 December')}{pill(170,91,112,'Weekend market')}{pill(170,125,80,'Details')}</>,
+  'what-if':<>{pill(25,48,130,'What if it rains?')}{pill(25,94,112,'Original')}{pill(171,94,112,'Suggested')}{t(30,151,'Compare before you apply',{fontSize:12})}</>,
   weather:<><circle cx="69" cy="82" r="27" fill="#f1c679"/><path d="M44 110c0-14 13-21 24-17 10-18 37-12 40 6 12 0 18 7 18 16 0 8-7 15-17 15H59c-9 0-15-8-15-20Z" fill="#adc9d3"/><path d="m65 137-6 11m24-11-6 11m24-11-6 11" stroke="#588ba0" strokeWidth="4" strokeLinecap="round"/>{t(155,88,'18°C · Showers')}{pill(155,106,118,'Pack a rain jacket')}</>,
   clock:<>{[74,231].map((x,i)=><g key={x}><circle cx={x} cy="87" r="37" fill={i?'#dbe7ef':'#e4eee0'} stroke="#628b83" strokeWidth="2"/><path d={i?'M231 87v-22m0 22h16':'M74 87V61m0 26 20 8'} stroke="#28665c" strokeWidth="3" strokeLinecap="round"/></g>)}{t(37,146,'Your city')}{t(190,146,'Another city')}</>,
   currency:<>{pill(29,43,252,'From · RUB')}{pill(29,78,252,'To · AUD')}<rect x="29" y="120" width="252" height="44" rx="9" fill="#f5ead7"/>{t(41,147,'Estimated amount')}{t(236,148,'⇄',{fontSize:20})}</>,
@@ -162,8 +164,10 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
 }
 
 export default function Help(){
- const [active,setActive]=useState<string | null>(null),[expanded,setExpanded]=useState(false);
- const [visited,setVisited]=useState<number[]>([]),[directGuide,setDirectGuide]=useState(false);
+ const [params]=useSearchParams();
+ const linkedWhatIf=params.get('tool')==='what-if';
+ const [active,setActive]=useState<string | null>(linkedWhatIf?'what-if':null),[expanded,setExpanded]=useState(linkedWhatIf);
+ const [visited,setVisited]=useState<number[]>([]),[directGuide,setDirectGuide]=useState(linkedWhatIf);
  const guideSummary=useRef<HTMLElement>(null);
  const stopNavigation=useRef<HTMLElement>(null);
  useEffect(()=>{if(directGuide)guideSummary.current?.focus();},[directGuide]);
@@ -185,7 +189,7 @@ export default function Help(){
  const station=stations[stop],stationGuide=station&&guides.find(g=>g.id===station.tool);
  const showScene=stop>=0&&['revealing','landed','folding'].includes(stage.phase);
  const landed=stage.phase==='landed';
- const visibleGuides=directGuide?guides:guides.filter(g=>g.id==='currency'||visited.some(i=>stations[i].tool===g.id)||(visited.includes(3)&&['sights','clock','pip'].includes(g.id)));
+ const visibleGuides=directGuide?guides:guides.filter(g=>g.id==='currency'||visited.some(i=>stations[i].tool===g.id)||(visited.includes(3)&&['sights','clock','pip','what-if'].includes(g.id)));
  const guide=visibleGuides.find(g=>g.id===active)||stationGuide||visibleGuides[0];
  function arrive(index: number){
   setVisited(old=>old.includes(index)?old:[...old,index]);
@@ -214,7 +218,7 @@ export default function Help(){
  },[stage]);
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
   <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
-   <p>Build a daily itinerary from saved places, or start with just a destination.</p>
+   <p>Save places, plan each day, and see how the plan could change before you commit.</p>
   </div></header>
   <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
    <h2 id="ww-first-trip-guide-title">How it works</h2>
@@ -222,7 +226,8 @@ export default function Help(){
    <ol>
     <li><span aria-hidden="true">01</span><div><h3>Save places</h3><p>In Explore, choose Save to keep a place for later, or Add to trip to put it on a day.</p></div></li>
     <li><span aria-hidden="true">02</span><div><h3>Plan each day</h3><p>Start with a city and a date. Add your own stops or ask Pip for suggestions.</p></div></li>
-    <li><span aria-hidden="true">03</span><div><h3>Track your trip</h3><p>Open your daily map. Record expenses as you go.</p></div></li>
+    <li><span aria-hidden="true">03</span><div><h3>Try What If</h3><p>Compare a rainy day, a later start or a shorter walk without changing your original plan.</p><button type="button" className="ww-first-trip-how" onClick={()=>openToolGuide('what-if')}>How What If works</button></div></li>
+    <li><span aria-hidden="true">04</span><div><h3>Track your trip</h3><p>Open your daily map. Record expenses as you go.</p></div></li>
    </ol>
   </section>
   <section className="ww-journey" aria-label="The island trail">

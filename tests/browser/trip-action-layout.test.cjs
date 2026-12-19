@@ -66,3 +66,27 @@ for(const width of [320,390,768,1280])test('saved trip controls and their labels
  await dialog.getByLabel('Destination',{exact:true}).waitFor();
  assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth&&document.documentElement.scrollWidth<=innerWidth));
 });
+
+for(const width of [320,390])test('an opened stop menu leaves text, map and actions tappable at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:820},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+ await page.route('**/*',r=>new URL(r.request().url()).origin===base.origin?r.continue():r.abort());
+ await page.addInitScript(()=>{
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'menu-layout',name:'Melbourne',destination:'Melbourne, Australia',currency:'AUD',budget:100,source:'manual',startDate:'2031-02-14',days:[{id:'d1',day:1,items:[
+   {id:'library',time:'09:00–10:00',title:'State Library Victoria with a long title',category:'Indoor'}
+  ]}]}]));
+ });
+ await page.goto(base.origin+'/trip/pip/menu-layout');
+ const heading=page.getByRole('heading',{name:'State Library Victoria with a long title',exact:true});
+ const menu=page.locator('summary[aria-label="Options for State Library Victoria with a long title"]');
+ await menu.scrollIntoViewIfNeeded();
+ const [label,toggle]=await Promise.all([heading.boundingBox(),menu.boundingBox()]);
+ assert.ok(toggle.y>=label.y+label.height&&toggle.width>=44&&toggle.height>=44);
+ await menu.tap();
+ const edit=page.getByRole('button',{name:'Edit stop',exact:true});
+ await edit.scrollIntoViewIfNeeded();
+ const [openToggle,b]=await Promise.all([menu.boundingBox(),edit.boundingBox()]);
+ assert.ok(b.height>=44&&b.y>=openToggle.y+openToggle.height);
+ await edit.tap();
+ await page.getByRole('button',{name:/Save (stop|changes)/}).waitFor();
+});

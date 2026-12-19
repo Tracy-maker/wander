@@ -25,7 +25,7 @@ test('home keeps just its two cover links and a single introductory sentence, wi
   assert.deepEqual(await hero.getByRole('link').allTextContents(),['Start Exploring →','Quick Start']);
   assert.equal(await hero.getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');
   assert.equal(await hero.getByRole('link',{name:'Quick Start',exact:true}).getAttribute('href'),'/help');
-  await hero.getByText('Take the side street and see where your curiosity leads.',{exact:true}).waitFor();
+  await hero.getByText('Find places you love and plan a trip that can change with you.',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  };
  await checkHero();
@@ -175,14 +175,19 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  assert.equal(await hero.getByText('My Trip',{exact:true}).count(),0);
  assert.equal(await hero.evaluate(el=>el.nextElementSibling?.className),'ww-home-trip');
  const steps=feature.getByRole('listitem');
- assert.equal(await steps.count(),3);
+ assert.equal(await steps.count(),4);
  await steps.nth(0).getByText(/Save places/).waitFor();
  await steps.nth(1).getByText(/Plan each day/).waitFor();
- await steps.nth(2).getByText(/Track your trip/).waitFor();
+ await steps.nth(2).getByText("Try What If",{exact:true}).waitFor();
+ await steps.nth(3).getByText(/Track your trip/).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await feature.getByRole('link',{name:'See the sample plan',exact:true}).click();
  await page.waitForURL('**/trip/pip/preview');
  await page.getByText(/Sample data only. Edits are not saved./).waitFor();
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
+ await page.goBack();
+ await feature.getByRole('link',{name:'See What If',exact:true}).click();
+ await page.getByRole('heading',{name:'Try a different plan without losing the original'}).waitFor();
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
  await page.goBack();
  await feature.getByRole('link',{name:'Plan your first trip',exact:true}).click();
@@ -193,11 +198,17 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  await hero.getByRole('link',{name:'Quick Start',exact:true}).click();
  const guide=page.getByRole('region',{name:'How it works'});
  await guide.getByRole('heading',{name:'Plan each day'}).waitFor();
- assert.equal(await guide.getByRole('listitem').count(),3);
+ assert.equal(await guide.getByRole('listitem').count(),4);
  const guideBox=await guide.boundingBox(),trailBox=await page.getByRole('region',{name:'The island trail',exact:true}).boundingBox();
  assert.ok(guideBox.y+guideBox.height<=trailBox.y);
  const sample=await guide.getByRole('link',{name:'Open the Melbourne example',exact:true}).getAttribute('href');
  assert.equal(sample,'/trip/pip/preview');
+ await guide.getByRole('button',{name:'How What If works'}).click();
+ const helpPanel=page.locator('#guide-panel');
+ await helpPanel.getByRole('heading',{name:'Try a different plan without losing the original'}).waitFor();
+ await helpPanel.getByText(/Apply changes when it’s available/).waitFor();
+ await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Agenda',exact:true}).click();
+ await helpPanel.getByRole('heading',{name:'See local events and holidays'}).waitFor();
  const exploreFirst=guide.getByRole('link',{name:'Start with Explore',exact:true});
  assert.equal(await guide.getByRole('link').first().textContent(),'Start with Explore →');
  await exploreFirst.click();
@@ -209,13 +220,17 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
 });
 
-test('home tool icons use five distinct Quick Start-inspired backgrounds without changing cover navigation',async t=>{
+test('home tool icons use six distinct Quick Start-inspired backgrounds without changing cover navigation',async t=>{
  const page=await openLocal(t,{width:390,height:844});
  await page.goto(base);
  const icons=page.locator('.ww-feature-strip .ww-feature-icon');
  const styles=await icons.evaluateAll(nodes=>nodes.map(node=>[getComputedStyle(node).backgroundColor,node.querySelector('svg')?.outerHTML]));
- assert.equal(styles.length,5);
- assert.equal(new Set(styles.map(s=>s[0])).size,5);
- assert.equal(new Set(styles.map(s=>s[1])).size,5);
+ assert.equal(styles.length,6);
+ const tools=page.locator('.ww-feature-strip');
+ assert.equal(await tools.getByRole('link',{name:/My Trip/}).getAttribute('href'),'/trip');
+ const rows=await tools.getByRole('link').evaluateAll(cards=>cards.map(a=>Math.round(a.getBoundingClientRect().top)));
+ assert.deepEqual([...new Set(rows)].map(top=>rows.filter(y=>y===top).length),[2,2,2]);
+ assert.equal(new Set(styles.map(s=>s[0])).size,6);
+ assert.equal(new Set(styles.map(s=>s[1])).size,6);
  assert.equal(await page.locator('.ww-home-hero').getByRole('link').count(),2);
 });

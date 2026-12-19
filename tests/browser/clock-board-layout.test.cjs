@@ -41,11 +41,19 @@ for(const width of [320,390,768,1024,1440,1920])test('Clock comparison keeps cit
  assert.equal(await board.getByRole('article',{name:'Device local time'}).count(),1);
  assert.equal(await board.getByRole('button',{name:'Update location',exact:true}).count(),1);
  assert.equal(await local.getByText('Update location',{exact:true}).count(),0,'known location offers only a quiet icon, not a repeat prompt');
+ const featured=board.getByRole('region',{name:'Melbourne clock'});
+ const other=board.getByRole('region',{name:'Other city clocks'});
+ assert.equal(await featured.getByText('Melbourne',{exact:true}).count(),1);
+ assert.equal(await other.getByText('Melbourne',{exact:true}).count(),0);
+ assert.ok(metrics[0].top+metrics[0].height<=metrics[1].top,'Melbourne stands apart above comparisons');
  if(width>=1100){
-  assert.ok(metrics.every(card=>Math.abs(card.top-metrics[0].top)<1&&Math.abs(card.height-metrics[0].height)<1));
-  assert.ok(metrics.every(card=>Math.abs(card.readout-metrics[0].readout)<1));
- }else if(width>=600){
-  assert.ok(Math.abs(metrics[0].top-metrics[1].top)<1&&Math.abs(metrics[2].top-metrics[3].top)<1&&metrics[2].top>metrics[0].top);
+  assert.ok(metrics.slice(1).every(card=>Math.abs(card.top-metrics[1].top)<1&&Math.abs(card.height-metrics[1].height)<1));
+  assert.ok(metrics.slice(1).every(card=>Math.abs(card.readout-metrics[1].readout)<1));
+ }else if(width<=500){
+  await other.locator('..').getByText('Scroll to see more').waitFor();
+  await other.press('End');
+  await page.waitForFunction(()=>document.activeElement.scrollTop>0);
+  assert.equal(await featured.evaluate(el=>el.scrollTop),0);
  }
  assert.ok((await local.getByRole('button',{name:'Update location'}).boundingBox()).height>=44);
  if(process.env.CLOCK_BOARD_SCREENSHOTS){
@@ -55,4 +63,34 @@ for(const width of [320,390,768,1024,1440,1920])test('Clock comparison keeps cit
  }
  await page.evaluate(()=>document.documentElement.style.fontSize='200%');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+for(const width of [320,390])test('pinned Melbourne and mobile clock action buttons do not overlap at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:820},isMobile:true,hasTouch:true,reducedMotion:'reduce',timezoneId:'Asia/Tokyo'});
+ await page.clock.setFixedTime(new Date('2026-12-16T11:35:06Z'));
+ await page.route('**/*',r=>new URL(r.request().url()).origin===base.origin?r.continue():r.abort());
+ await page.goto(base.origin+'/time');
+ const featured=page.getByRole('region',{name:'Melbourne clock'});
+ assert.equal(await featured.locator('strong').textContent(),'22:35:06');
+ const other=page.getByRole('region',{name:'Other city clocks'});
+ await other.getByRole('button',{name:'Tokyo',exact:true}).waitFor();
+ await other.locator('..').getByText('Scroll to see more').waitFor();
+ const input=page.getByRole('combobox',{name:'Find a clock city'});
+ await input.fill('Sydney');
+ await page.getByRole('option',{name:/Sydney/}).first().waitFor();
+ await input.press('ArrowDown');
+ await input.press('Enter');
+ const home=page.getByRole('button',{name:'Set as home',exact:true}),save=page.getByRole('button',{name:'Add favorite',exact:true});
+ await home.scrollIntoViewIfNeeded();
+ const [a,b]=await Promise.all([home.boundingBox(),save.boundingBox()]);
+ assert.ok(a.height>=44&&b.height>=44&&a.x+a.width<b.x&&Math.abs(a.y-b.y)<1);
+ await home.tap();
+ await other.getByRole('button',{name:'Sydney',exact:true}).waitFor();
+ assert.equal(await featured.getByText('Melbourne',{exact:true}).count(),1);
+ assert.equal(await page.getByRole('button',{name:'Sydney',exact:true}).count(),1);
+ if(process.env.WW_STORY_IMAGES){
+  await featured.evaluate(el=>scrollTo(0,el.getBoundingClientRect().top+scrollY-100));
+  await page.screenshot({path:process.env.WW_STORY_IMAGES+'/clocks-'+width+'.png',animations:'disabled'});
+ }
 });

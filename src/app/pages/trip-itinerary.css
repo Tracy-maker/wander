@@ -410,3 +410,11 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-split-plan-day-tools:empty,.ww-split-plan-day-tools[hidden]{display:none!important}
 
 .ww-plan-bookmarks:has(>a:nth-child(4)){--ww-view-tab-count:4}
+@media(max-width:700px) {
+ .ww-trip-detail-page .ww-itinerary-stops > li:has(> .ww-stop-options){min-block-size:0}
+ .ww-trip-detail-page .ww-itinerary-stops > li > .ww-stop-options,
+ .ww-trip-detail-page .ww-itinerary-stops > li > .ww-stop-options[open]{grid-row:auto;grid-column:2;justify-self:start;max-inline-size:100%}
+ .ww-trip-detail-page .ww-itinerary-stops > li > .ww-stop-options:not([open]){height:auto}
+ .ww-trip-detail-page .ww-stop-options > summary{position:static;inset:auto;width:44px;min-height:44px}
+ .ww-trip-detail-page .ww-stop-options button{min-height:44px}
+}

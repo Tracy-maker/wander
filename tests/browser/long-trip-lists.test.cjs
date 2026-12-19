@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 assert.ok(['localhost','127.0.0.1'].includes(base.hostname));
 
-test('large trip lists keep primary actions ahead and scroll receipts only when space allows',async t=>{
+test('large trip lists keep primary actions ahead and long receipts reachable even at mobile zoom',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const day='2026-12-16';
  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
@@ -30,7 +30,14 @@ test('large trip lists keep primary actions ahead and scroll receipts only when 
  assert.ok(await receipts.evaluate(el=>el.scrollTop>0),'keyboard-focused last receipt remains reachable');
  for(const [width,zoom] of [[1440,200],[390,100],[390,200]]){
   await page.setViewportSize({width,height:900}); await page.evaluate(zoom=>document.documentElement.style.fontSize=zoom+'%',zoom);
-  await page.waitForFunction(()=>{const el=document.querySelector('[aria-label="Scrollable trip payments"]');return el.clientHeight>=el.scrollHeight-1;});
+  await page.waitForFunction(mobile=>{const el=document.querySelector('[aria-label="Scrollable trip payments"]');
+   return mobile?el.scrollHeight>el.clientHeight+10:el.clientHeight>=el.scrollHeight-1;
+  },width<851);
+  if(width<851){
+   await receipts.locator('..').getByText('Scroll to see more').waitFor();
+   await receipts.press('End');
+   await page.waitForFunction(()=>document.activeElement.scrollTop>0);
+  }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }
  await page.getByRole('link',{name:'My Memories',exact:true}).click();

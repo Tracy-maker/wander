@@ -36,7 +36,7 @@
 .ww-home-example-link{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;margin-top:.3rem;color:#245c53;font-size:.86rem;font-weight:700;text-decoration:underline;text-underline-offset:.18em}
 .ww-home-example-link:hover{color:#183f39}
 
-/* All five matching tool colors and labels should be visible without a sideways swipe. */
+/* All six tools fit as two columns on phones without a sideways swipe. */
 @media (max-width:800px) {
  .ww-home .ww-feature-strip {
   grid-template-columns: repeat(2,minmax(0,1fr));
@@ -44,7 +44,7 @@
   padding-inline: 0;
  }
  .ww-home .ww-feature-strip .ww-feature {min-height:135px;}
- .ww-home .ww-feature-strip .ww-feature:last-child {grid-column: 1/-1; min-height:110px;}
+
 }
 
 /* Keep the same composition while giving the above-fold artwork a real,
@@ -55,3 +55,13 @@
 .ww-home-hero-art{z-index:-2;width:100%;height:100%;object-fit:cover;object-position:center}
 
 .ww-home-hero p{text-wrap:balance}
+.ww-home-example-actions{display:flex;flex-wrap:wrap;gap:0 1rem}
+.ww-home-example-actions a{max-inline-size:100%;overflow-wrap:anywhere}
+@media(max-width:480px){
+ .ww-home .ww-home-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+ .ww-home .ww-home-actions a{min-height:44px;max-inline-size:100%;white-space:normal}
+ .ww-home .ww-hero-tag{position:static;align-self:start;justify-self:start;margin-top:.7rem}
+}
+
+.ww-home .ww-feature-strip .ww-feature-trip{--ww-tool-surface:#fbf7fd;--ww-tool-background:#eee5f4;--ww-tool-ink:#72558a}
+@media(min-width:801px){.ww-home .ww-feature-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
