@@ -56,24 +56,24 @@ const sceneArt: {position: string; alt: string; src?: string}[]=[
  {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
 ];
 const storyScenes=[
- {id:'rain',title:'It rains',line:'“Somewhere dry sounds good.”',image:'/guide/what-if-rainy-cove.webp',alt:'Rain across a wisteria cottage and coastal trail',Icon:FiCloudRain},
- {id:'sleep',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/what-if-slow-morning.webp',alt:'A quiet morning breakfast at the cottage',Icon:FiMoon},
- {id:'walk',title:'Walk less',line:'“There’s a shorter way along the bay.”',image:'/guide/what-if-shorter-walk.webp',alt:'A short boardwalk beside the coastal village',Icon:FiNavigation},
- {id:'spend',title:'Spend less',line:'“A picnic with a view?”',image:'/guide/what-if-picnic.webp',alt:'A simple picnic overlooking the bay',Icon:FiDollarSign},
- {id:'time',title:'Less time',line:'“We can still make it to the lookout.”',image:'/guide/what-if-less-time.webp',alt:'A nearby lookout in warm late afternoon light',Icon:FiClock},
- {id:'skip',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/what-if-skip-stop.webp',alt:'A coastal path that forks near the bay',Icon:FiMapPin}
+ {id:'rain',example:'Compare a dry indoor stop with your original outdoor plan.',title:'It rains',line:'“Somewhere dry sounds good.”',image:'/guide/what-if-rainy-cove.webp',alt:'Rain across a wisteria cottage and coastal trail',Icon:FiCloudRain},
+ {id:'sleep',example:'See what still fits if you leave an hour later.',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/what-if-slow-morning.webp',alt:'A quiet morning breakfast at the cottage',Icon:FiMoon},
+ {id:'walk',example:'Compare a shorter walking route with the same stops.',title:'Walk less',line:'“There’s a shorter way along the bay.”',image:'/guide/what-if-shorter-walk.webp',alt:'A short boardwalk beside the coastal village',Icon:FiNavigation},
+ {id:'spend',example:'See what you could skip or swap to spend less.',title:'Spend less',line:'“A picnic with a view?”',image:'/guide/what-if-picnic.webp',alt:'A simple picnic overlooking the bay',Icon:FiDollarSign},
+ {id:'time',example:'See which stops still fit if you need to finish early.',title:'Less time',line:'“We can still make it to the lookout.”',image:'/guide/what-if-less-time.webp',alt:'A nearby lookout in warm late afternoon light',Icon:FiClock},
+ {id:'skip',example:'Compare the rest of your day without the extra stop.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/what-if-skip-stop.webp',alt:'A coastal path that forks near the bay',Icon:FiMapPin}
 ] as const;
 type StorySceneId=typeof storyScenes[number]['id'];
 
-function JourneyScene({stop,label,interactive}: {stop: number; label: string; interactive: boolean}){
+function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; label: string; interactive: boolean; story: StorySceneId|null; setStory: (id: StorySceneId|null)=>void}){
  const art=sceneArt[stop];
- const [story,setStory]=useState<StorySceneId|null>(null),[opening,setOpening]=useState(false);
+ const [opening,setOpening]=useState(false);
  const openButton=useRef<HTMLButtonElement>(null),closeButton=useRef<HTMLButtonElement>(null);
  const timer=useRef<number | undefined>(undefined),nextFocus=useRef<'open'|'close'>();
  const active=interactive&&stop===3;
  useEffect(()=>()=>window.clearTimeout(timer.current),[]);
  useEffect(()=>{
-  if(!active){window.clearTimeout(timer.current);nextFocus.current=undefined;setOpening(false);setStory(null);return;}
+  if(!active){window.clearTimeout(timer.current);nextFocus.current=undefined;setOpening(false);return;}
   const nextImage=new Image();nextImage.src=storyScenes[0].image;
  },[active]);
  useEffect(()=>{
@@ -96,14 +96,12 @@ function JourneyScene({stop,label,interactive}: {stop: number; label: string; in
     :<img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
    <div className="ww-scene-traveler" aria-hidden="true"><WalkingTraveler moving={false} back={Boolean(selected)}/></div>
-   {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="Rain again. Leave later? Open What If scene" onClick={openStory}>“Rain again. Leave later?”</button>}
+   {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="Rain again. Leave later? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“Rain again. Leave later?”</button>}
    {selected&&<>
     <div className="ww-scene-story-tools">
-     <Link className="ww-scene-try" to="/trip#trip-plans">Try What If</Link>
      <button ref={closeButton} className="ww-scene-back" type="button" aria-label="Back to My Trip illustration" onClick={()=>{nextFocus.current='open';setStory(null);}}><FiX aria-hidden="true"/></button>
     </div>
-    <div className="ww-scene-line"><span aria-live="polite">{selected.line}</span>{selected.id==='rain'&&<Link to="/weather" aria-label="Check the weather">Weather</Link>}</div>
-    <div className="ww-scene-choices" role="group" aria-label="What If scenes">
+    <div className="ww-scene-choices" role="group" aria-label="What If scenes" aria-controls="ww-my-trip-story">
      {storyScenes.map(({id,title,Icon})=><button key={id} type="button" aria-pressed={selected.id===id} onClick={()=>setStory(id)}><Icon aria-hidden="true"/><span>{title}</span></button>)}
     </div>
    </>}
@@ -230,11 +228,13 @@ export default function Help(){
   },()=>setLocationStatus('Location unavailable. You can search for your city in Weather.'),{maximumAge:60000,timeout:8000});
  };
  const [stage,setStage]=useState<TrailStage>({at:-1,to:null,phase:'dock'});
+ const [story,setStory]=useState<StorySceneId|null>(null);
  const stop=stage.at;
  const moving=stage.phase!=='landed'&&stage.phase!=='dock';
  const station=stations[stop],stationGuide=station&&guides.find(g=>g.id===station.tool);
  const showScene=stop>=0&&['revealing','landed','folding'].includes(stage.phase);
  const landed=stage.phase==='landed';
+ const selectedStory=landed&&stop===3?storyScenes.find(scene=>scene.id===story):undefined;
  const visibleGuides=directGuide?guides:guides.filter(g=>g.id==='currency'||visited.some(i=>stations[i].tool===g.id)||(visited.includes(3)&&['sights','clock','pip','what-if'].includes(g.id)));
  const guide=visibleGuides.find(g=>g.id===active)||stationGuide||visibleGuides[0];
  function arrive(index: number){
@@ -247,6 +247,7 @@ export default function Help(){
   // Keep keyboard focus on a persistent control before the dock or pager unmounts.
   if(keyboard)stopNavigation.current?.querySelectorAll('button')[index]?.focus({preventScroll:true});
   setExpanded(false);
+  setStory(null);
   if(animate)setStage({at:stop,to:index,phase:landed?'folding':'walking'});
   else arrive(index);
  }
@@ -279,7 +280,7 @@ export default function Help(){
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
      <TrailOverview stage={stage} visited={visited} onCurrency={keyboard=>goTo(4,true,keyboard)}/>
-     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label} interactive={landed}/></div>}
+     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label} interactive={landed} story={story} setStory={setStory}/></div>}
     </div>
     <nav ref={stopNavigation} className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i,!moving)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
    </div>
@@ -293,7 +294,14 @@ export default function Help(){
     </div>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
     {landed&&<>
-     <div className="ww-story-content">
+     <div className="ww-story-content" id={station.tool==='budget'?'ww-my-trip-story':undefined}>
+     {selectedStory?<div className="ww-whatif-example">
+      <p className="ww-story-eyebrow">My Trip · What If</p>
+      <h2>{selectedStory.title}</h2>
+      <p className="ww-whatif-example-line">{selectedStory.line}</p>
+      <p className="ww-story-intro">{selectedStory.example}</p>
+      <div className="ww-whatif-example-links"><Link className="ww-secondary" to="/trip#trip-plans">Try What If</Link>{selectedStory.id==='rain'&&<Link to="/weather" aria-label="Check the weather">Weather</Link>}</div>
+     </div>:<>
      <p className="ww-story-eyebrow">{stationGuide!.label}</p>
      <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
      <div className="ww-journey-links"><Link to={stationGuide!.to}>{stationGuide!.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
@@ -301,6 +309,7 @@ export default function Help(){
      <ol className="ww-landing-steps">{(tripSyncEnabled&&station.tool==='budget'?station.quickSteps.slice(0,2):station.quickSteps).map(step=><li key={step}>{step}</li>)}
       {tripSyncEnabled&&station.tool==='budget'&&<li><span><Link to="/trip#trip-sync">Back up or copy trips</Link> (optional).</span></li>}
      </ol>
+     </>}
      </div>
      <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={e=>goTo(stop-1,true,e.detail===0)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={e=>goTo(stop+1,true,e.detail===0)}>{stop===3?'Go to Currency':'Next stop'}</button></div>
     </>}

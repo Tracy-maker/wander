@@ -507,9 +507,11 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    const stage=journey.locator('.ww-trail-stage');
    const dialogue=stage.getByRole('button',{name:/Rain again. Leave later/});
    const back=stage.getByRole('button',{name:'Back to My Trip illustration'});
-   const tryWhatIf=stage.getByRole('link',{name:'Try What If',exact:true});
+   const card=journey.locator('.ww-journey-story');
+   const tryWhatIf=card.getByRole('link',{name:'Try What If',exact:true});
    await dialogue.waitFor();
    assert.equal(await dialogue.count(),1);
+   assert.deepEqual(await dialogue.evaluate(el=>{const css=getComputedStyle(el);return [css.backgroundColor,css.color];}),['rgba(15, 35, 30, 0.2)','rgb(255, 255, 255)']);
    assert.equal(await tryWhatIf.isVisible(),false);
    const [original,chip,frame]=await Promise.all([dialogue.boundingBox(),stage.locator('.ww-scene-caption').boundingBox(),stage.boundingBox()]);
    assert.ok(original.x>=chip.x+chip.width+4&&original.x+original.width<=frame.x+frame.width&&original.y>=frame.y);
@@ -527,31 +529,38 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Back to My Trip illustration');
    const selectors=stage.getByRole('group',{name:'What If scenes'});
    const sceneButtons=selectors.getByRole('button');
+   assert.equal(await selectors.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(15, 35, 30, 0.2)');
+   assert.equal(await sceneButtons.first().evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
+   assert.equal(await stage.getByRole('link',{name:'Try What If'}).count(),0);
+   assert.equal(await stage.locator('.ww-whatif-example').count(),0);
+   assert.ok(await tryWhatIf.isVisible());
    assert.deepEqual(await sceneButtons.allTextContents(),['It rains','Sleep more','Walk less','Spend less','Less time','Skip a stop']);
    const paths=new Set();
    for(const label of await sceneButtons.allTextContents()){
     const button=selectors.getByRole('button',{name:label,exact:true});
     await button.click();
     assert.equal(await button.getAttribute('aria-pressed'),'true');
+    assert.equal(await card.getByRole('heading',{name:label,exact:true}).count(),1);
+    assert.ok(await card.locator('.ww-whatif-example-line').isVisible());
     paths.add(await stage.locator('.ww-whatif-scene img').evaluate(async img=>{await img.decode();return img.getAttribute('src');}));
    }
    assert.equal(paths.size,6,'six separate full-scene illustrations');
    await selectors.getByRole('button',{name:'It rains',exact:true}).click();
-   assert.equal(await stage.getByRole('link',{name:'Check the weather',exact:true}).getAttribute('href'),'/weather');
+   assert.equal(await card.getByRole('link',{name:'Check the weather',exact:true}).getAttribute('href'),'/weather');
    assert.equal(await stage.locator('.ww-scene-traveler').count(),1);
    const after=await stage.boundingBox();
    assert.equal(after.height,frame.height);
    assert.equal(after.width,frame.width);
-   assert.equal(await journey.getByRole('link',{name:'Open My Trip',exact:true}).getAttribute('href'),'/trip');
    assert.equal(await journey.getByRole('button',{name:'Go to Currency',exact:true}).isEnabled(),true);
    if(width===390){
     await stage.screenshot({path:'test-reports/screenshots/quick-start-six-scenes-mobile.png'});
     await selectors.getByRole('button',{name:'Spend less',exact:true}).click();
     await stage.locator('.ww-whatif-scene img').evaluate(img=>img.decode());
-    await stage.screenshot({path:'test-reports/screenshots/quick-start-picnic-mobile.png'});
+    await journey.screenshot({path:'test-reports/screenshots/quick-start-picnic-mobile.png'});
    }
    await back.press('Enter');
    await dialogue.waitFor();
+   assert.equal(await journey.getByRole('link',{name:'Open My Trip',exact:true}).getAttribute('href'),'/trip');
    assert.equal(await dialogue.evaluate(el=>el===document.activeElement),true);
    await dialogue.press('Enter');
    await tryWhatIf.click();
