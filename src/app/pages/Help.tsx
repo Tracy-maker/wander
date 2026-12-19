@@ -37,7 +37,7 @@ function GuideIllustration({id}: {id: string}){
   budget:<>{pill(26,46,145,'Trip budget · AUD 250')}<rect x="26" y="88" width="250" height="56" rx="10" fill="#f5ead7"/>{t(39,110,'Lunch')}{t(200,110,'AUD 18')}{t(39,131,'14 Dec',{fontSize:11})}{pill(26,150,131,'View in calendar')}</>,
   pip:<>{pill(29,48,174,'Plan a two-day trip')}<path d="M29 96h204a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10H51l-14 9v-9h-8a10 10 0 0 1-10-10v-18a10 10 0 0 1 10-10" fill="#e0ece0"/>{t(36,119,'Pip · Review your draft')}{pill(151,145,124,'Save to My Trip')}</>
  };
- return <svg className="ww-guide-illustration" viewBox="0 0 310 190" aria-hidden="true" focusable="false"><rect x="4" y="4" width="302" height="182" rx="17" fill="#fbfcf6" stroke="#cadaD0"/><path d="M5 25h300" stroke="#dae7d9"/><circle cx="19" cy="15" r="3" fill="#dbad91"/><circle cx="30" cy="15" r="3" fill="#e1c283"/><circle cx="41" cy="15" r="3" fill="#9abca2"/>{blocks[id]}</svg>;
+ return <div className="ww-guide-art"><svg className="ww-guide-illustration" viewBox="0 0 310 190" aria-hidden="true" focusable="false"><rect x="4" y="4" width="302" height="182" rx="17" fill="#fbfcf6" stroke="#cadaD0"/><path d="M5 25h300" stroke="#dae7d9"/><circle cx="19" cy="15" r="3" fill="#dbad91"/><circle cx="30" cy="15" r="3" fill="#e1c283"/><circle cx="41" cy="15" r="3" fill="#9abca2"/>{blocks[id]}</svg><PaintedPip key={id}/></div>;
 }
 
 
@@ -67,7 +67,7 @@ const storyScenes=[
 type StorySceneId=typeof storyScenes[number]['id'];
 
 function PaintedPip(){
- return <span className="ww-painted-pip">
+ return <span className="ww-painted-pip" aria-hidden="true">
   <svg className="ww-painted-pip-wings" viewBox="0 0 44 32" aria-hidden="true">
    <path d="M17 23C9 22 3 15 2 8c7 0 14 4 17 11m8 4c8-1 14-8 15-15-7 0-14 4-17 11" fill="#f8eed7" stroke="#705647" strokeWidth="1.6" strokeLinejoin="round"/>
   </svg>
@@ -105,7 +105,7 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
     ?<img className="ww-scene-single" src={selected.image} alt={selected.alt}/>
     :<img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
-   <div className="ww-scene-traveler" aria-hidden="true"><WalkingTraveler moving={false} back={Boolean(selected)}/>{stop===3&&<PaintedPip key={selected?.id??"cove"}/>}</div>
+   <div className="ww-scene-traveler" aria-hidden="true"><WalkingTraveler moving={false} back={Boolean(selected)}/><PaintedPip key={selected?.id??label}/></div>
    {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="Rain again. Leave later? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“Rain again. Leave later?”</button>}
    {selected&&<>
     <div className="ww-scene-story-tools">
@@ -210,6 +210,7 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={({'--from-x':from.x+'%','--from-y':from.y+'%'} as CSSProperties)}>
    <div className="ww-hiker-shadow"/>
    <WalkingTraveler moving={moving} back={back} gaitReady={gaitReady}/>
+   <PaintedPip key={stage.phase}/>
   </div>
   {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Open the Currency stop" onClick={e=>onCurrency(e.detail===0)}>
    <span aria-hidden="true">Currency</span>

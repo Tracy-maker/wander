@@ -180,6 +180,7 @@ test('Dock call to action is compact and five station scenes use complete, corre
    assert.ok(frame&&photo&&photo.x<=frame.x+.5&&photo.y<=frame.y+.5&&photo.x+photo.width>=frame.x+frame.width-.5&&photo.y+photo.height>=frame.y+frame.height-.5,isle+' fills the scenic frame');
    await art.evaluate(img=>img.decode());
    assert.equal(await scene.locator('.ww-scene-traveler[aria-hidden="true"] .ww-hiker-pose:not([data-walking])').count(),1,'one static decorative traveler overlays the painting');
+   assert.equal(await scene.locator('.ww-scene-traveler .ww-painted-pip').count(),1,'each large island painting has a tiny Pip');
    assert.equal(await scene.locator('img[alt=""]').count(),0,'the old separate traveler image is not rendered');
   }
  }finally{await browser.close()}
@@ -517,7 +518,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    const checkPaintedPip=async()=>{
     assert.equal(await pip.count(),1);
     const size=await pip.evaluate(el=>el.offsetWidth);
-    assert.ok(size>=16&&size<=32,'Pip stays tiny');
+    assert.ok(size>=25&&size<=40,'Pip stays tiny');
     const css=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).animationName]);
     assert.deepEqual(css,['none',width===1120?'ww-painted-pip-flight':'none']);
    };
@@ -580,5 +581,28 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    await page.getByRole('region',{name:'Plan your first trip',exact:true}).waitFor();
    await page.close();
   }
+ }finally{await browser.close();}
+});
+
+test('Pip appears in the small tool-guide illustrations and the overview map without becoming a control',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:820},reducedMotion:'reduce'});
+  await page.goto(base+'/help?tool=what-if');
+  const mapPip=page.locator('.ww-trail-overview .ww-painted-pip');
+  await mapPip.waitFor();
+  assert.equal(await mapPip.getAttribute('aria-hidden'),'true');
+  const topics=page.getByRole('navigation',{name:'Guide topics'});
+  const picture=page.locator('#guide-panel .ww-guide-art');
+  for(const topic of await topics.getByRole('button').allTextContents()){
+   await topics.getByRole('button',{name:topic,exact:true}).click();
+   const pip=picture.locator('.ww-painted-pip');
+   const [icon,frame]=await Promise.all([pip.boundingBox(),picture.boundingBox()]);
+   assert.ok(icon&&frame&&icon.x>frame.x&&icon.x+icon.width<frame.x+frame.width&&icon.y>frame.y,'Pip is inside the small artwork');
+   assert.equal(await pip.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  }
+  await topics.getByRole('button',{name:'What If',exact:true}).click();
+  fs.mkdirSync('test-reports/screenshots',{recursive:true});
+  await picture.screenshot({path:'test-reports/screenshots/quick-start-small-pip.png'});
  }finally{await browser.close();}
 });
