@@ -80,7 +80,9 @@ test('retains a valid regional route without reserving provider credits',async()
 });
 
 test('native backup serves explicit gaps, malformed local routes and regional outages',async()=>{
- for(const [i,localResponse] of [{status:'no_verified_route',routes:[]},{status:'ok',routes:[]},new Error('regional timeout')].entries()){
+ const bad=structuredClone(localRoute);
+ bad.routes[0].legs[0].legGeometry.points='!invalid';
+ for(const [i,localResponse] of [{status:'no_verified_route',routes:[]},{status:'ok',routes:[]},new Error('regional timeout'),bad].entries()){
   const h=setup({localResponse});
   const result=await resolveRoute(unique(2+i),'outage-'+i,{...withGeo,...local},h.fetcher);
   assert.equal(result.region,'geoapify');

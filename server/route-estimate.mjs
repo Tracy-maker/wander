@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {packTargets,sharedFootprints} from './shared-road-packs.mjs';
 import {fallbackViaGeoapify,geoapifyCapability,geoapifyConfig} from './geoapify-fallback.mjs';
+import {decodeRoutePolyline} from '../src/utils/routePolyline.mjs';
 
 export function validRouteRequest(v){
  if(!v||typeof v!=='object'||!['walk','car','transit'].includes(v.mode))return false;
@@ -101,11 +102,18 @@ function eligibleProviders(env,ends,mode){
  return providers(env,ends).filter(p=>p.modes.includes(mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));
 }
 const missing=()=>({status:'not_covered',routes:[]});
+const verifiedRoadShape=(geometry)=>{
+ if(typeof geometry!=='string'||!geometry)return false;
+ try{
+  const points=decodeRoutePolyline(geometry);
+  return points.length>1&&points.some(([lat,lon])=>lat!==points[0][0]||lon!==points[0][1]);
+ }catch{return false;}
+};
 const usableRoadResult=(result,mode)=>{
  const route=result?.routes?.[0], expected=mode==='walk'?'WALK':'CAR';
  return result?.status==='ok'&&Number.isFinite(route?.totalSeconds)&&route.totalSeconds>0&&
   route.legs?.length>0&&route.legs.every(leg=>leg?.mode===expected&&leg.geometrySource==='street_network'&&
-   Number.isFinite(leg.distance)&&leg.distance>=0&&typeof leg.legGeometry?.points==='string'&&leg.legGeometry.points.length>0);
+   Number.isFinite(leg.distance)&&leg.distance>=0&&verifiedRoadShape(leg.legGeometry?.points));
 };
 
 export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidcToken){
