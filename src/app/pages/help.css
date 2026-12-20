@@ -203,10 +203,8 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-whatif-example-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:12px}
 .ww-journey-story .ww-whatif-example-links .ww-secondary{margin:0;min-height:44px}
 .ww-whatif-example-links a:not(.ww-secondary){color:var(--story-ink);text-underline-offset:3px}
-.ww-painted-pip{position:absolute;z-index:1;inset:-15% auto auto 0;display:block;width:clamp(13px,21%,20px);aspect-ratio:44/34;pointer-events:none;filter:drop-shadow(0 0 1px #fff4ce) drop-shadow(0 1px 1px #382319b0);animation:ww-painted-pip-flight 2.3s ease-in-out 2}
-.ww-painted-pip>svg{position:absolute;display:block;overflow:visible}
-.ww-painted-pip>.ww-painted-pip-wings{inset:0;width:100%;height:100%}
-.ww-painted-pip>svg:not(.ww-painted-pip-wings){inset:-10% 7%;width:86%;height:117%}
+.ww-painted-pip{position:absolute;z-index:1;inset:-15% auto auto 0;display:block;width:clamp(13px,21%,20px);aspect-ratio:44/34;pointer-events:none;background:url('/guide/pip-storybook.webp') center/contain no-repeat;filter:brightness(var(--pip-light,1)) drop-shadow(0 1px 1px #38231955);animation:ww-painted-pip-flight 2.3s ease-in-out 2}
+.ww-scene-field:is([data-scene="1"],[data-story=rain]){--pip-light:.89}
 .ww-whatif-scene .ww-painted-pip{inset:auto auto calc(100% + 3px) 0;width:clamp(21px,40%,42px)}
 .ww-whatif-scene[data-story=walk] .ww-painted-pip{left:auto;right:0;width:clamp(18px,30%,32px)}
 .ww-guide-art .ww-painted-pip{inset:3% 6% auto auto;width:clamp(13px,6%,17px)}

@@ -173,6 +173,7 @@ test('first-time and returning planners can move between journeys without replac
  await p.evaluate(k=>{
   const current=JSON.parse(localStorage.getItem(k));
   localStorage.setItem(k,JSON.stringify([...current,...['Melbourne','Paris'].map(city=>({id:'legacy-'+city,destination:city,budget:400,currency:'AUD',startDate:'2024-01-01',days:[{items:[]}]}))]));
+  localStorage.setItem('wander.trip.lifecycle.v1.legacy-Paris',JSON.stringify({stage:'finished'}));
  },tripKey);
  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  const newTrip=p.getByRole('group',{name:'Start a separate trip',exact:true}).getByRole('link',{name:'Make a trip',exact:true});
@@ -197,6 +198,7 @@ test('first-time and returning planners can move between journeys without replac
  const records=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),tripKey);
  assert.deepEqual(records.map(r=>r.destination),['Seoul, South Korea','Tokyo, Japan','Melbourne','Paris']);
  assert.equal(records[0].startDate,nextDate);assert.deepEqual(records[1],previous);
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('wander.trip.lifecycle.v1.legacy-Paris')).stage),'finished');
  assert.equal(records[0].budget,0);assert.equal(records[1].budget,0);assert.equal(records[0].currency,'KRW');assert.equal(records[1].currency,'JPY');
  await p.getByRole('link',{name:/All trips/}).click();
  await p.getByRole('region',{name:'Saved itineraries'}).getByRole('link',{name:/^Tokyo, Japan ·/}).click();

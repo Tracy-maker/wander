@@ -4,7 +4,6 @@ import {Link,useSearchParams} from 'react-router-dom';
 import {FiClock,FiCloudLightning,FiDollarSign,FiMapPin,FiMoon,FiNavigation,FiX} from 'react-icons/fi';
 import {cityNearPoint} from '../../utils/eventCities.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
-import PipMascot from '../components/TravelBuddy/PipMascot';
 import './help.css';
 
 
@@ -87,12 +86,7 @@ function PaintedPip({flight}: {flight?: PipFlight}){
   return ()=>glide.cancel();
  },[flight]);
  const style=flight?{inset:`auto auto calc(100% + ${flight.gap}px) ${flight.land}`,width:'clamp(18px,28%,30px)',animation:'none'}:undefined;
- return <span ref={pip} className="ww-painted-pip" aria-hidden="true" style={style}>
-  <svg className="ww-painted-pip-wings" viewBox="0 0 44 32" aria-hidden="true">
-   <path d="M17 23C9 22 3 15 2 8c7 0 14 4 17 11m8 4c8-1 14-8 15-15-7 0-14 4-17 11" fill="#f8eed7" stroke="#705647" strokeWidth="1.6" strokeLinejoin="round"/>
-  </svg>
-  <PipMascot/>
- </span>;
+ return <span ref={pip} className="ww-painted-pip" aria-hidden="true" style={style}/>;
 }
 
 function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; label: string; interactive: boolean; story: StorySceneId|null; setStory: (id: StorySceneId|null)=>void}){

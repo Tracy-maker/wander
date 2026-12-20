@@ -198,6 +198,13 @@ test('Pip takes a different clear flight path into each tool painting',async()=>
     await stops.getByRole('button',{name,exact:true}).click();
     const target=page.getByRole('figure',{name:name+' illustration'}).locator('.ww-scene-traveler .ww-painted-pip');
     await target.waitFor();
+    if(width===390){
+     const sprite=await target.evaluate(el=>getComputedStyle(el).backgroundImage);
+     assert.match(sprite,/pip-storybook\.webp/);
+     await target.evaluate(async el=>{
+      const image=new Image();image.src=getComputedStyle(el).backgroundImage.slice(5,-2);await image.decode();
+     });
+    }
     const result=await target.evaluate(el=>{
      const flight=el.getAnimations()[0];if(!flight)return null;
      const {duration}=flight.effect.getTiming();
@@ -589,7 +596,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    assert.equal(await tryWhatIf.isVisible(),false);
    const [original,chip,frame]=await Promise.all([dialogue.boundingBox(),stage.locator('.ww-scene-caption').boundingBox(),stage.boundingBox()]);
    assert.ok((original.y>=chip.y+chip.height+4||original.x>=chip.x+chip.width+4)&&original.x>=frame.x&&original.x+original.width<=frame.x+frame.width&&original.y>=frame.y,`speech fits inside the painting at ${width}px: ${JSON.stringify({original,chip,frame})}`);
-   assert.ok(original.width<=165&&original.height<=32,`speech is compact at ${width}px: ${original.width} × ${original.height}`);
+   assert.ok(original.width<=frame.width*(width>600?.4:.65)&&original.height<=32,`speech is compact at ${width}px: ${original.width} × ${original.height}`);
    if(width===390){
     fs.mkdirSync('test-reports/screenshots',{recursive:true});
     await stage.screenshot({path:'test-reports/screenshots/quick-start-my-trip-painting-mobile.png'});
@@ -668,7 +675,8 @@ test('Pip stays off the overview map and appears only as decoration in the small
    const [icon,frame]=await Promise.all([pip.boundingBox(),picture.boundingBox()]);
    assert.ok(icon&&frame&&icon.x>frame.x&&icon.x+icon.width<frame.x+frame.width&&icon.y>frame.y,'Pip is inside the small artwork');
    assert.ok(icon.width>=13&&icon.width<=17,'Pip remains small on the thumbnails');
-   assert.equal(await pip.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+   const sprite=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).backgroundImage,el.childElementCount]);
+   assert.equal(sprite[0],'none');assert.match(sprite[1],/pip-storybook\.webp/);assert.equal(sprite[2],0,'illustrations use painted Pip, not the button icon');
   }
   await topics.getByRole('button',{name:'What If',exact:true}).click();
   fs.mkdirSync('test-reports/screenshots',{recursive:true});
