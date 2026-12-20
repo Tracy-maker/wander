@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {geoapifyCredits,geoapifyWaypoints,queryGeoapify} from './geoapify-provider.mjs';
-import {createGeoapifyQuota} from './geoapify-quota.mjs';
+import {createGeoapifyQuota,GEOAPIFY_DAILY_LIMIT} from './geoapify-quota.mjs';
 
 const APP_MAX_STOPS=10;
 const CACHE_TTL_MS=120_000;
@@ -48,7 +48,8 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  if(inFlight.has(memo))return inFlight.get(memo);
  if(inFlight.size>=MAX_ENTRIES)return null;
  const request=(async()=>{
-  const permit=await config.quota.reserve(reserved,vendorFingerprint,{retryRate:true});
+  const permit=await config.quota.reserve(reserved,vendorFingerprint,{retryRate:true,reportDailyLimit:true});
+  if(permit===GEOAPIFY_DAILY_LIMIT)return permit;
   const remaining=Math.floor(deadline-performance.now());
   if(!permit||remaining<1800||!config.quota.isFresh(permit))return null;
   const native=await queryGeoapify(body,{apiKey:config.apiKey,fetcher,timeout:Math.min(4800,remaining-800)});

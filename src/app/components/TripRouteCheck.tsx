@@ -1,7 +1,7 @@
 import {officialTransport,type TransportLocation} from '../../utils/officialTransport';
 import {useEffect,useRef,useState} from 'react';
 import {FiNavigation} from 'react-icons/fi';
-import {fetchWalkingRoute,walkingReferenceTime} from '../../utils/walkingNetworkEvidence';
+import {backupLimitText,fetchWalkingRoute,walkingReferenceTime} from '../../utils/walkingNetworkEvidence';
 import {decodeRoutePolyline} from '../../utils/routePolyline';
 import type {LatLngTuple} from 'leaflet';
 import './trip-route-check.css';
@@ -26,9 +26,10 @@ function routeDistance(legs:Leg[]){
 }
 type Warning='unverified'|'partial';
 type Pair={from:Stop;to:Stop};
-type RouteFailure='not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified';
+type RouteFailure='geoapify_daily_limit'|'not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified';
 type RouteRecord={ok:true;route:Estimate;paths:RoutePath[];incomplete:boolean;requestedTime:string}|{ok:false;reason:RouteFailure};
 const failureText:Record<RouteFailure,string>={
+ geoapify_daily_limit:backupLimitText,
  not_covered:'This leg is outside the connected routing coverage.',
  no_verified_route:'The routing service could not confirm a path. Check whether both map pins are at reachable entrances.',
  unavailable:'The routing service did not return a usable answer for this leg.',
@@ -96,6 +97,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const requested=useRef<{fromId:string;leg:string}|null>(null);
  const stopsKey=JSON.stringify([totalStops,stops.map(({id,point,index})=>({id,point,index}))]);
  const dayEstimate=day?.signature===stopsKey?day:null;
+ const dayQuotaReached=dayResults.some(row=>!row.ok&&row.reason==='geoapify_daily_limit');
  const previousStops=useRef(stopsKey);
  const [refreshing,setRefreshing]=useState(false);
  const proposed=canEstimate&&onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
@@ -147,6 +149,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   const row=dayResults[i];
   if(!row||row.ok&&!row.incomplete)return [];
   const label=row.ok?'Path not verified':({
+   geoapify_daily_limit:'Backup routing limit reached',
    not_covered:'Not covered',
    no_verified_route:'No route verified',
    unavailable:'Service unavailable',
@@ -163,6 +166,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...query,mode}),signal
    }).then(response=>response.ok?response.json():null);
    if(!data)return {ok:false,reason:'unavailable'};
+   if(mode!=='transit'&&data.status!=='ok'&&data.notice==='geoapify_daily_limit')return {ok:false,reason:'geoapify_daily_limit'};
    if(data.status==='no_verified_route'||data.status==='not_covered')return {ok:false,reason:data.status};
    const route:Estimate|undefined=data.routes?.[0];
    if(data.status!=='ok'||!route||!Array.isArray(route.legs)||!route.legs.length||!Number.isFinite(route.totalSeconds)||route.totalSeconds<=0)return {ok:false,reason:'unavailable'};
@@ -224,7 +228,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
          paths:[{mode:leg.mode,points}],incomplete:false,requestedTime:time};
        }catch{return {ok:false,reason:'unavailable'};}
       }):null;
-     records.forEach((_,i)=>{records[i]=rows?.[i]??{ok:false,reason:data?.status==='not_covered'||data?.status==='no_verified_route'?data.status:'unavailable'};});
+     records.forEach((_,i)=>{records[i]=rows?.[i]??{ok:false,reason:data?.status!=='ok'&&data?.notice==='geoapify_daily_limit'?'geoapify_daily_limit':data?.status==='not_covered'||data?.status==='no_verified_route'?data.status:'unavailable'};});
     }catch{records.forEach((_,i)=>{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};});}
    }else if(mode==='transit'){
     let departure:string|null=time;
@@ -374,6 +378,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     {mode==='transit'&&<p>Each leg starts no earlier than your previous arrival or planned stop time. Add stop times to allow time for visits. Check current timetables before leaving.</p>}
     {mode==='transit'&&source&&<RouteSource source={source}/>}
     {dayResults.some(row=>row.ok&&row.route.source==='geoapify')&&<GeoapifyAttribution/>}
+    {dayQuotaReached&&<><p>{backupLimitText}</p><ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/></>}
     {dayEstimate.checked<dayEstimate.expected&&<p>{dayEstimate.checked} of {dayEstimate.expected} legs verified. A full-day travel time isn’t available.</p>}
     {dayEstimate.drawn<dayEstimate.expected&&<p>{dayEstimate.drawn?'Only confirmed paths are drawn.':'No complete route line was verified.'} Gaps are not filled with straight lines.</p>}
     {unverified.length>0&&<ul className="ww-route-missing ww-reading-note" aria-label="Unverified connections">
@@ -399,7 +404,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
       </li>;
      })}
     </ol>
-    {dayEstimate.drawn<dayEstimate.expected&&<ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
+    {!dayQuotaReached&&dayEstimate.drawn<dayEstimate.expected&&<ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
    </details>}
    {proposed&&<ActionButton disabled={busy} onClick={()=>void checkOrder(proposed)}>Suggest stop order</ActionButton>}
    {orderBusy&&<p role="status">Comparing travel time…</p>}
@@ -428,8 +433,9 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      {mode==='transit'&&source&&<RouteSource source={source}/>}
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>
     </div>}
-    {checked&&!estimate&&!dayEstimate&&<p className="ww-route-no-result ww-reading-note">{dock&&<><strong>{pair.from.title} → {pair.to.title}</strong><br/></>}{routeFailureText(failure??'unavailable',mode)}</p>}
+    {checked&&!estimate&&!dayEstimate&&<p className="ww-route-no-result ww-reading-note" role="status">{dock&&<><strong>{pair.from.title} → {pair.to.title}</strong><br/></>}{routeFailureText(failure??'unavailable',mode)}</p>}
     {checked&&!estimate&&!dayEstimate&&officialLink}
+    {checked&&!estimate&&!dayEstimate&&failure==='geoapify_daily_limit'&&<p><a href={outside} target="_blank" rel="noopener noreferrer">Open directions in Google Maps</a></p>}
     {checked&&!dayEstimate&&<ActionButton onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</ActionButton>}
    </div>
   </>}

@@ -438,7 +438,7 @@ test('whole-day transit chains the actual arrival and skips impossible downstrea
  }
 });
 
-for(const [label,mode] of [['Walk','walk'],['Drive','car']]) test('Geoapify '+mode+' verifies one wholly uncovered day through the shared route API',async t=>{
+for(const [label,mode,dailyLimit] of [['Walk','walk',false],['Drive','car',false],['Walk','walk',true]]) test(dailyLimit?'Geoapify daily limit keeps the day and shows external directions':'Geoapify '+mode+' verifies one wholly uncovered day through the shared route API',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:840}});
  const calls=[];
@@ -451,6 +451,7 @@ for(const [label,mode] of [['Walk','walk'],['Drive','car']]) test('Geoapify '+mo
   if(url.pathname!=='/api/route-estimate')return r.continue();
   if(req.method()==='GET')return r.fulfill({json:{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}});
   calls.push(req.postDataJSON());
+  if(dailyLimit)return r.fulfill({json:{status:'not_covered',routes:[],notice:'geoapify_daily_limit'}});
   return r.fulfill({json:{status:'ok',coverage:'network',region:'geoapify',routes:[{totalSeconds:720,legs:[0,1].map(i=>({
    mode:mode==='walk'?'WALK':'CAR',durationSeconds:360,distance:400,route:null,from:{name:'Start'},to:{name:'End'},
    geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'},end:{scheduledTime:date+'T09:'+String(6*(i+1)).padStart(2,'0')+':00'}
@@ -464,6 +465,14 @@ for(const [label,mode] of [['Walk','walk'],['Drive','car']]) test('Geoapify '+mo
  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  await page.getByRole('button',{name:label,exact:true}).click();
  await page.getByRole('button',{name:'Show route',exact:true}).click();
+ if(dailyLimit){
+  const planner=page.getByRole('region',{name:'Travel estimate'});
+  await planner.getByText(/Today’s backup routing limit has been reached/).waitFor();
+  await planner.getByRole('link',{name:'Open whole route in Google Maps',exact:true}).waitFor();
+  assert.equal(await planner.getByText(/total travel, not counting stops/).count(),0);
+  assert.equal(calls.length,1,'daily-limit result does not trigger a retry or other native legs');
+  return;
+ }
  await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
  await page.getByText('About 12 min total travel, not counting stops · 0.80 km.',{exact:true}).waitFor();
  const planner=page.getByRole('region',{name:'Travel estimate'});

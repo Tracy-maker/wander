@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 export const GEOAPIFY_DAILY_CREDIT_LIMIT = 2850;
 const PERMIT_WINDOW_MS = 400;
+export const GEOAPIFY_DAILY_LIMIT = Symbol('geoapify-daily-limit');
 const RATE_SPACING_MS = 500; // Allow headroom below the supplier's 5 requests/second.
 const REST_TIMEOUT_MS = 950;
 const KEY_TTL_SECONDS = 172800;
@@ -47,9 +48,12 @@ local function release()
 end
 
 if action == 'reserve' then
-  if stopped ~= 0 or not integer(credits) or credits < 1 or used + credits > limit or
+  if stopped ~= 0 or not integer(credits) or credits < 1 or
      timeOfDay < 30 or timeOfDay >= 86370 then return 0 end
   if redis.call('EXISTS',ticket) ~= 0 or (dedup and redis.call('EXISTS',flight) ~= 0) then return 0 end
+  -- Booked credits exclude outstanding reservations on this UTC day.
+  if used - pending >= limit then return 3 end
+  if used + credits > limit then return 0 end
   if ms - last < spacing then return 2 end
   -- Write the charge first. If any later write fails, the permit isn't returned,
   -- and we retain the debit rather than risk an unaccounted supplier request.
@@ -125,7 +129,7 @@ export function createGeoapifyQuota({env=process.env,fetchImpl=fetch,monotonicNo
    });
    if(!res.ok)return 0;
    const value=await res.json();
-   return !value?.error && [1,2].includes(value?.result)?value.result:0;
+   return !value?.error && [1,2,3].includes(value?.result)?value.result:0;
   }catch{return 0;}
  }
  function isFresh(permit) {
@@ -134,13 +138,14 @@ export function createGeoapifyQuota({env=process.env,fetchImpl=fetch,monotonicNo
   return elapsed>=0 && elapsed<PERMIT_WINDOW_MS;
  }
  return {
-  async reserve(credits,fingerprint,{retryRate=false}={}) {
+  async reserve(credits,fingerprint,{retryRate=false,reportDailyLimit=false}={}) {
    if(!Number.isSafeInteger(credits)||credits<1||credits>GEOAPIFY_DAILY_CREDIT_LIMIT ||
       (fingerprint!==undefined && (typeof fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(fingerprint))))return null;
    const maxAttempts=retryRate?3:1;
    for(let attempt=0;attempt<maxAttempts;attempt++){
     const permit=Object.freeze({id:randomUUID(),fingerprint,credits,start:monotonicNow()});
     const decision=await command('reserve',permit,credits);
+    if(decision===3)return reportDailyLimit?GEOAPIFY_DAILY_LIMIT:null;
     if(decision===1){
      permits.add(permit);
      if(isFresh(permit))return permit;

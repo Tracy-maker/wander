@@ -2,7 +2,8 @@ import {decodeRoutePolyline} from './routePolyline.ts';
 import type {WalkLeg,WalkLookup,WalkQuery} from './walkLessSimulation.ts';
 
 type RouteLeg={mode?:string;distance?:number;geometrySource?:string;legGeometry?:{points?:string}};
-type RoutedResponse={status?:string;coverage?:string;region?:string;routes?:{totalSeconds?:number;arriveAt?:string;legs?:RouteLeg[]}[]};
+export const backupLimitText='Today’s backup routing limit has been reached. Try again after the daily reset (00:00 UTC).';
+type RoutedResponse={notice?:string;status?:string;coverage?:string;region?:string;routes?:{totalSeconds?:number;arriveAt?:string;legs?:RouteLeg[]}[]};
 export function walkingNetworkEvidence(raw:unknown,query:WalkQuery):WalkLeg|null{
  const d=raw as RoutedResponse|null;
  if(!d||d.status!=='ok'||!['network','complete'].includes(d.coverage??'')||
@@ -103,7 +104,11 @@ export function cachedWalkingDay(points:readonly (readonly [number,number])[],da
  return legs.some(leg=>leg?.source==='geoapify')?{...totals,geoapify:true}:totals;
 }
 
-export function walkNetworkLookup(fetcher:typeof fetch=fetch):WalkLookup{
- return async (query,signal)=>walkingNetworkEvidence(await fetchWalkingRoute(query,
-  AbortSignal.any([signal,AbortSignal.timeout(40_000)]),fetcher),query);
+export function walkNetworkLookup(fetcher:typeof fetch=fetch,onDailyLimit?:()=>void):WalkLookup{
+ return async (query,signal)=>{
+  const raw=await fetchWalkingRoute(query,AbortSignal.any([signal,AbortSignal.timeout(40_000)]),fetcher);
+  const route=raw as RoutedResponse|null;
+  if(route?.status!=='ok'&&route?.notice==='geoapify_daily_limit'&&!signal.aborted)onDailyLimit?.();
+  return walkingNetworkEvidence(raw,query);
+ };
 }

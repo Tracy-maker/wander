@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {packTargets,sharedFootprints} from './shared-road-packs.mjs';
+import {GEOAPIFY_DAILY_LIMIT} from './geoapify-quota.mjs';
 import {fallbackViaGeoapify,geoapifyCapability,geoapifyConfig} from './geoapify-fallback.mjs';
 import {decodeRoutePolyline} from '../src/utils/routePolyline.mjs';
 
@@ -146,19 +147,23 @@ async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
  // Do not reduce the established cold-start window for a regional graph.
  const deadline=performance.now()+timeout+(geo?(selected?.trustedPreview?4200:7000):0);
  const result=selected?await queryProvider(selected,body,timeout,fetcher,getOidcToken):missing();
+ let dailyLimit=false;
  if(geo&&!usableRoadResult(result,body.mode)){
   const native=await fallbackViaGeoapify(geo,body,deadline,fetcher);
-  if(native)return native;
+  dailyLimit=native===GEOAPIFY_DAILY_LIMIT;
+  if(native&&!dailyLimit)return native;
  }
+ const base=geo&&result.status==='ok'&&!usableRoadResult(result,body.mode)?unavailable():result;
+ const noRoute=dailyLimit?{...base,notice:'geoapify_daily_limit'}:base;
  // Keep the explicitly approved legacy /v1/check fallback policy; unlike the
  // metered native provider, it is not attempted after auth/outage errors.
  if(!selected?.bounds||!['not_covered','no_verified_route'].includes(result.status)){
-  return geo&&result.status==='ok'&&!usableRoadResult(result,body.mode)?unavailable():result;
+  return noRoute;
  }
  const remaining=Math.floor(deadline-performance.now());
- if(!fallback||remaining<1500)return result;
+ if(!fallback||remaining<1500)return noRoute;
  const alternative=await queryProvider(fallback,body,Math.min(25500,remaining),fetcher,getOidcToken);
- return alternative.status==='ok'&&alternative.routes.length&&(!geo||usableRoadResult(alternative,body.mode))?alternative:result;
+ return alternative.status==='ok'&&alternative.routes.length&&(!geo||usableRoadResult(alternative,body.mode))?alternative:noRoute;
 }
 
 async function planMulti(body,geo,env,fetcher,getOidcToken){
@@ -185,7 +190,9 @@ async function planMulti(body,geo,env,fetcher,getOidcToken){
    return {status:'ok',coverage:'network',region,routes:[{totalSeconds,legs:routes.flatMap(route=>route.legs)}]};
   }
  }
- return await fallbackViaGeoapify(geo,body,deadline,fetcher)??(selected.some(Boolean)?unavailable():missing());
+ const native=await fallbackViaGeoapify(geo,body,deadline,fetcher);
+ const base=selected.some(Boolean)?unavailable():missing();
+ return native===GEOAPIFY_DAILY_LIMIT?{...base,notice:'geoapify_daily_limit'}:native??base;
 }
 
 // Diagnostics for the isolated pilot only. Never record URLs, headers,

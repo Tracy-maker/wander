@@ -146,3 +146,18 @@ test('concurrent exact route checks and immediate successful repeat use one rese
  assert.deepEqual(h.ledger.map(x=>x.action),['reserve','settle']);
  assert.ok(h.ledger.every(x=>/:[a-f0-9]{64}$/.test(x.fingerprint)));
 });
+
+test('daily credit notice only follows the explicit shared ledger denial',async()=>{
+ for(const [minute,waypoints] of [[20,undefined],[21,[[-33.9,151.19]]]]){
+  const h=setup({quota:3});
+  const input=unique(minute,waypoints?{waypoints}:{});
+  assert.deepEqual(await resolveRoute(input,`quota-stop-${minute}`,withGeo,h.fetcher),{status:'not_covered',routes:[],notice:'geoapify_daily_limit'});
+  assert.deepEqual(h.ledger.map(x=>x.action),['reserve']);
+  assert.equal(h.requests.length,0);
+ }
+ const ordinary=setup({quota:0});
+ assert.deepEqual(await resolveRoute(unique(22),'quota-unknown',withGeo,ordinary.fetcher),{status:'not_covered',routes:[]});
+ const regional=setup({quota:3});
+ assert.equal((await resolveRoute(unique(23),'quota-regional',{...withGeo,...local},regional.fetcher)).region,'local-route');
+ assert.equal(regional.ledger.length,0);
+});

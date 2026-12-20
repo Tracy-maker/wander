@@ -97,3 +97,50 @@ Sources: [routing and per-credit formula](https://apidocs.geoapify.com/docs/rout
 
 Until the gates are met, routing remains off and simulated results do not count as hosted
 coverage. Main and Production must remain untouched.
+
+### Ledger and metering decision
+
+- The existing trip/backup Firestore is not a quota database. Firestore
+  transactions are atomic, but server authentication uses IAM rather than app
+  security rules and competes for that database's Spark read/write limits. Do
+  not mix quota writes or a new privileged server identity with traveler data.
+  An isolated Spark project or an isolated Cloudflare Durable Object on a
+  verified Workers Free account is technically possible, but needs its own
+  access setup and acceptance. Do not repurpose Pip's AI runtime.
+- The existing Upstash adapter is the shortest route to an isolated ledger
+  if approved. In [Upstash Console](https://console.upstash.com/), create one
+  Redis database on Free with eviction off and no additional read regions.
+  [Upstash Free](https://upstash.com/docs/redis/overall/billing) currently
+  includes 1 database, 250 MB, 500,000 commands and 10 GB bandwidth per month.
+  [Do not add a payment method](https://upstash.com/docs/redis/howto/upgrade-database):
+  it can upgrade a free database. Enter the HTTPS REST URL and write-capable
+  REST token as `GEOAPIFY_QUOTA_REDIS_URL` and `GEOAPIFY_QUOTA_REDIS_TOKEN`
+  on the exact Preview branch only; the token must be a Vercel Secret. Do not
+  paste credentials into a chat or GitHub. A short-lived trial DB is not a
+  reliable daily ledger. Account exclusivity, initialization and enabling
+  remain the separate steps above.
+- **Vendor:** one base credit per consecutive pair and a credit per completed
+  500 km actually returned, plus charges for selected extras, no extras requested
+  by WanderWhiz. The 3,000-credit Free allowance is shared across the account;
+  a soft limit or an after-the-fact Usage graph is not an admission guarantee.
+  **WanderWhiz:** atomic reservation before dispatch, 2,850 ceiling, 150 credits
+  deliberately unused as headroom, and no retries of provider calls. A small
+  straight-line input is *not* a reliable upper bound on charged road length.
+  Settle only accepted, measured responses. Retain the reservation on
+  incomplete or uncertain responses. The cap notice appears only after the
+  ledger confirms its daily stopping point, not on plain outages or
+  temporary reservations.
+- The alternative to a provider-confirmed returned-distance upper bound is a
+  verified vendor-side **account-wide hard admission cap at 2,850** that
+  considers the entire next route's cost and concurrent requests before
+  admitting any charge. This was not found in public documentation. If it
+  exists, verify semantics before revisiting the gate; no estimate or headroom
+  alone substitutes for either assurance. Until then, do not enable the flag.
+- First approved Preview smoke: only two known public pins less than 2 km
+  apart (a project pilot input limit, never a billing bound), one request at
+  a time, no extras, and an isolated no-card Free account. Check expected vs
+  reserved and charged credits, route geometry and observed dashboard
+  before expanding to another pair. The [official no-registration playground](https://apidocs.geoapify.com/playground/routing/)
+  can show sample route behavior without the Preview project's key, but it
+  proves neither the integrated quota protection nor the Preview account's
+  actual charge. Never use it for application traffic.

@@ -33,7 +33,7 @@ import {decisionRainForecast,stopWeatherSetting} from '../../utils/tripDecisionE
 import {destinationClock} from './TripAdjustment';
 import {simulateWalkLess,confirmWalkLess,undoWalkLess,flexibleWalkingStops} from '../../utils/walkLessSimulation';
 import type {WalkLessResult,WalkLookup,WalkMetric} from '../../utils/walkLessSimulation';
-import {cachedWalkingDay,walkNetworkLookup} from '../../utils/walkingNetworkEvidence';
+import {backupLimitText,cachedWalkingDay,walkNetworkLookup} from '../../utils/walkingNetworkEvidence';
 import './what-if-workspace.css';
 
 type Undo=({kind:'walk';token:NonNullable<ReturnType<typeof confirmWalkLess>>['undo']}|{kind:'scenario';token:ScenarioUndo;deferred?:{before:DeferredStop[]|undefined;after:string}})&{selection:SimulationContext;ledger:string|null};
@@ -77,8 +77,8 @@ function freshContext(plan:SavedItinerary,selection:Selection){
 
 // Share the walking gateway budget between the rain candidate search and
 // review. Cache both verified and missing links for this comparison only.
-function comparisonLookup():WalkLookup{
- const lookup=walkNetworkLookup();
+function comparisonLookup(onDailyLimit?:()=>void):WalkLookup{
+ const lookup=walkNetworkLookup(undefined,onDailyLimit);
  const legs=new Map<string,ReturnType<WalkLookup>>();
  return (query,signal)=>{
   signal.throwIfAborted();
@@ -115,6 +115,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
  const weatherSnapshot=useRef<Awaited<ReturnType<typeof fetchWeather>>|undefined>();
  const [autoEstimates,setAutoEstimates]=useState(false);
  const [result,setResult]=useState<ScenarioReview|null>(null),[notice,setNotice]=useState(''),[loading,setLoading]=useState(false),[hours,setHours]=useState(false);
+ const [dailyLimit,setDailyLimit]=useState(false);
  const pending=useRef<AbortController|null>(null),proof=useRef<{raw:string|null;ledger:string|null;selection:Selection;draftOnly:boolean}|null>(null);
  const resultRef=useRef<HTMLElement>(null);
  const working=withDraftTimes(plan,day.id,draft).days.find(d=>d.id===day.id)!.items;
@@ -135,7 +136,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
  const hasSavedPrices=savedPrices.length>0;
  const chosen=eligible.find(item=>item.id===verified);
  const checkedAmount=chosen?.estimate??Number(checkedPrice);
- const clear=()=>{setResult(null);setHours(false);setNotice('');proof.current=null;};
+ const clear=()=>{setResult(null);setHours(false);setNotice('');setDailyLimit(false);proof.current=null;};
  const cancel=()=>{const controller=pending.current;pending.current=null;controller?.abort();onKeep();};
  async function compare(req:Request,auto=false){
   if(pending.current)return;
@@ -151,7 +152,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
    const selection={dayId:day.id,userLocks,movableIds:original.items.filter(item=>!s.context.lockedIds.includes(item.id)).map(item=>item.id)};
    const context={...s.context,...selection};
    const city=favoriteTripCity(s.latest);
-   const lookup=comparisonLookup();
+   const lookup=comparisonLookup(()=>setDailyLimit(true));
    const savedPins=new Set(s.saved.map(place=>place.id));
    const preferredIds=original.items.filter(item=>item.place&&savedPins.has(item.place.id)).map(item=>item.id);
    let inferred:TimeEdits={};
@@ -294,6 +295,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
    </>}
   </>}
   {loading&&<div className="ww-what-if-pending"><p role="status">Pip is checking your plan…</p><ActionButton onClick={cancel}>Cancel comparison</ActionButton></div>}
+  {dailyLimit&&<p className="ww-what-if-note" role="status">{backupLimitText}</p>}
   {notice&&<p role={notice==='Original plan kept.'?'status':'alert'}>{notice}</p>}
   {!loading&&!result&&kind==='rain'&&<div className="ww-what-if-actions"><ActionButton onClick={()=>void compare({type:'rain'})}>Preview changes</ActionButton></div>}
   {result&&<section ref={resultRef} tabIndex={-1} className="ww-what-if-comparison" aria-label={kind==='sleep'?'Timing comparison':'Scenario comparison'}>
@@ -499,6 +501,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const dayIndex=Math.max(0,plan.days.findIndex(day=>day.id===dayId));
  const day=plan.days[dayIndex],date=tripDate(plan.startDate,dayIndex);
  const [scenario,setScenario]=useState<ScenarioId|null>(null);
+ const [walkDailyLimit,setWalkDailyLimit]=useState(false);
  const {search}=useLocation();
  const directWeather=new URLSearchParams(search).get('scenario')==='bad-weather';
  useEffect(()=>{if(visible&&!sample&&directWeather)setScenario('rain');},[visible,sample,directWeather]);
@@ -529,11 +532,11 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  useEffect(()=>()=>pendingWalk.current?.abort(),[]);
  function clear(){
   pendingWalk.current?.abort();pendingWalk.current=null;
-  setWalking(false);setComparison(null);setError('');setStatus('');
+  setWalking(false);setComparison(null);setWalkDailyLimit(false);setError('');setStatus('');
  }
  useEffect(()=>{
   pendingWalk.current?.abort();pendingWalk.current=null;
-  setWalking(false);setComparison(null);setError('');setStatus('');setDraft({});setHelp(false);setPinId(null);
+  setWalking(false);setComparison(null);setWalkDailyLimit(false);setError('');setStatus('');setDraft({});setHelp(false);setPinId(null);
  },[dayId,visible]);
  const current=(()=>{
   try{return visible&&!sample?freshContext(plan,{dayId:day.id,movableIds:[]}):null;}
@@ -574,7 +577,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    const controller=new AbortController();
    pendingWalk.current=controller;setWalking(true);
    const timer=window.setTimeout(()=>controller.abort(),65_000);
-   const check=comparisonLookup();
+   const check=comparisonLookup(()=>setWalkDailyLimit(true));
    void (async()=>{
     let inferred:TimeEdits={};
     if(day.items.filter(item=>!isOpenMeal(item)).length>=4&&timeIssues(day.items).length&&!Object.keys(draft).length){
@@ -787,6 +790,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     {walking&&<ActionButton onClick={()=>{clear();setStatus('Comparison cancelled. Your plan is unchanged.');}}>Cancel comparison</ActionButton>}
    </div>
   </div>}
+  {walkDailyLimit&&<p className="ww-what-if-note" role="status">{backupLimitText}</p>}
   {walking&&<p role="status">Checking walking routes…</p>}
   {visible&&walkResult&&<div className="ww-what-if-comparison" ref={resultRef} tabIndex={-1} role="region" aria-label="Walking comparison">
    <h4>{pipSuggestion}</h4>
