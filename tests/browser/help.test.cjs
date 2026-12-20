@@ -200,14 +200,23 @@ test('Pip takes a different clear flight path into each tool painting',async()=>
     const target=page.getByRole('figure',{name:name+' illustration'}).locator('.ww-scene-traveler .ww-painted-pip');
     await target.waitFor();
     if(width===390){
-     const sprite=await target.evaluate(el=>getComputedStyle(el).backgroundImage);
+     const sprite=await target.evaluate(el=>getComputedStyle(el.querySelector(".ww-pip-body")).backgroundImage);
      assert.match(sprite,/pip-storybook-blue\.webp/);
      await target.evaluate(async el=>{
-      const image=new Image();image.src=getComputedStyle(el).backgroundImage.slice(5,-2);await image.decode();
+      const image=new Image();image.src=getComputedStyle(el.querySelector(".ww-pip-body")).backgroundImage.slice(5,-2);await image.decode();
      });
     }
     const result=await target.evaluate(el=>{
      const flight=el.getAnimations()[0];if(!flight)return null;
+     const wings=[...el.querySelectorAll('.ww-pip-wing')];
+     const wingMoves=wings.map(wing=>{
+      const motion=wing.getAnimations()[0];
+      if(!motion)return false;
+      motion.pause();motion.currentTime=motion.effect.getTiming().delay;
+      const start=getComputedStyle(wing).transform;
+      motion.currentTime=motion.effect.getTiming().delay+motion.effect.getTiming().duration*.5;
+      return getComputedStyle(wing).transform!==start;
+     });
      const {duration}=flight.effect.getTiming();
      const {top:hat}=el.parentElement.getBoundingClientRect();
      const frame=el.closest('.ww-scene-field').getBoundingClientRect();
@@ -219,9 +228,10 @@ test('Pip takes a different clear flight path into each tool painting',async()=>
      });
      flight.finish();
      const traveler=el.parentElement.getBoundingClientRect();
-     return {samples,width:el.offsetWidth,travelerX:Math.round(100*(traveler.left-frame.left)/frame.width)};
+     return {samples,wingMoves,width:el.offsetWidth,travelerX:Math.round(100*(traveler.left-frame.left)/frame.width)};
     });
     assert.ok(result,`${name} plays a flight when opened`);
+    assert.deepEqual(result.wingMoves,[true,true],name+" flaps both wings separately from the flight path");
     travelerPositions.add(result.travelerX);
     assert.ok(result.width>=(width===1120?24:18)&&result.width<=30,`${name} stays in scale at ${width}px`);
     assert.ok(result.samples.every(sample=>sample.safe),`${name} stays above the hat and inside the painting at ${width}px`);
@@ -233,7 +243,7 @@ test('Pip takes a different clear flight path into each tool painting',async()=>
    await page.emulateMedia({reducedMotion:'reduce'});
    await stops.getByRole('button',{name:'Weather',exact:true}).click();
    const still=page.getByRole('figure',{name:'Weather illustration'}).locator('.ww-painted-pip');
-   await still.waitFor();assert.equal(await still.evaluate(el=>el.getAnimations().length),0,'reduced motion simply shows Pip at the landing spot');
+   await still.waitFor();assert.equal(await still.evaluate(el=>el.getAnimations({subtree:true}).length),0,'reduced motion simply shows Pip at the landing spot');
    await page.close();
   }
  }finally{await browser.close();}
@@ -585,15 +595,37 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
     if(sceneLabel&&sceneLabel!=='Walk less'&&width===1120)assert.ok(size>=35,'Pip scales with the larger artwork on desktop');
     const placement=await pip.evaluate(el=>{
      const character=el.parentElement.getBoundingClientRect();
+     if(el.dataset.perch!=='hat')el.getAnimations().forEach(a=>a.finish());
      const pip=el.getBoundingClientRect();
      const frame=el.closest('.ww-scene-field').getBoundingClientRect();
+     const perched=el.dataset.perch==='hat';
+     if(perched){
+      const flight=el.getAnimations()[0];
+      if(flight){
+       flight.pause();flight.currentTime=0;
+       const airborne=el.getBoundingClientRect().bottom;
+       flight.finish();
+       if(el.getBoundingClientRect().bottom-airborne<el.offsetHeight*.8)return {inside:false};
+       const wings=[...el.querySelectorAll('.ww-pip-wing')];
+       for(const wing of wings)wing.getAnimations()[0].finish();
+       if(wings.some(wing=>getComputedStyle(wing).transform==='none'))return {inside:false};
+      }
+      const landed=el.getBoundingClientRect();
+      return {inside:landed.left>=frame.left&&landed.right<=frame.right,perched,
+       hatX:(landed.left+landed.width/2-frame.left)/frame.width,
+       hatY:(landed.bottom-frame.top)/frame.height};
+     }
      return {inside:pip.left>=frame.left&&pip.right<=frame.right&&pip.top>=frame.top,above:pip.bottom<=character.top+1,side:pip.x+pip.width/2<character.x+character.width/2?'left':'right',flipped:!!el.parentElement.querySelector('.ww-hiker-back')};
     });
     assert.ok(placement.inside,'Pip stays inside the artwork');
+    if(sceneLabel==='Bad weather'){
+     assert.ok(placement.perched&&Math.abs(placement.hatX-.17)<.012&&Math.abs(placement.hatY-.44)<.01,'Pip lands on the painted hat without covering the face');
+     return;
+    }
     assert.ok(placement.above,'Pip hovers above the top of the traveler, with space to the hat');
     assert.equal(placement.side,placement.flipped?'right':'left');
-    const css=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).animationName]);
-    assert.deepEqual(css,['none',width===1120?'ww-painted-pip-flight':'none']);
+    const behavior=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,el.getAnimations().length]);
+    assert.deepEqual(behavior,['none',width===1120?1:0]);
    };
    await checkPaintedPip();
    assert.deepEqual(await dialogue.evaluate(el=>{const css=getComputedStyle(el);return [css.backgroundColor,css.color];}),['rgba(15, 35, 30, 0.2)','rgb(255, 255, 255)']);
@@ -679,7 +711,7 @@ test('Pip stays off the overview map and appears only as decoration in the small
    const [icon,frame]=await Promise.all([pip.boundingBox(),picture.boundingBox()]);
    assert.ok(icon&&frame&&icon.x>frame.x&&icon.x+icon.width<frame.x+frame.width&&icon.y>frame.y,'Pip is inside the small artwork');
    assert.ok(icon.width>=13&&icon.width<=17,'Pip remains small on the thumbnails');
-   const sprite=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).backgroundImage,el.childElementCount]);
+   const sprite=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el.querySelector(".ww-pip-body")).backgroundImage,el.querySelectorAll("img,svg").length]);
    assert.equal(sprite[0],'none');assert.match(sprite[1],/pip-storybook-blue\.webp/);assert.equal(sprite[2],0,'illustrations use painted Pip, not the button icon');
   }
   await topics.getByRole('button',{name:'What If',exact:true}).click();
