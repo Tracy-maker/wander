@@ -10,11 +10,12 @@ import 'leaflet/dist/leaflet.css';
 import './itineraryDayMap.css';
 import ItineraryMapCanvas from './ItineraryMapCanvas';
 import type {Stop,View} from './ItineraryMapCanvas';
+import {addStayRouteStops,type StayDayAnchors} from '../../utils/stayRouting';
 
 type Side = 'before'|'after';
 const dropSide=(event: DragEvent<HTMLElement>): Side=>{const box=event.currentTarget.getBoundingClientRect();return event.clientY<box.y+box.height/2?'before':'after';};
 
-export default function ItineraryDayMap({items,children,city,destinationName,resolvingDestination=false,onReorder,onApplyOrder,lockedStopIds,routeDate,initialView='list',panel,onOpenMap}: {
+export default function ItineraryDayMap({items,children,city,destinationName,resolvingDestination=false,onReorder,onApplyOrder,lockedStopIds,routeDate,stayAnchors,initialView='list',panel,onOpenMap}: {
  items: EditableActivity[];
  city?: {name:string;lat:number;lng:number;country?:string;holidaySubdivision?:string}|null;
  destinationName?: string;
@@ -24,6 +25,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
  panel?: 'day'|'map'|'inactive';
  onOpenMap?:()=>void;
  routeDate?:string;
+ stayAnchors?:StayDayAnchors;
  onApplyOrder?: (ids:string[])=>void;
  lockedStopIds?: ReadonlySet<string>;
  onReorder?: (stopId: string,anchorId: string,side: Side)=>void;
@@ -80,12 +82,13 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
   const point=coordinate(item.place?.latitude,item.place?.longitude);
   return point?[{id:item.id,index,point:[point.lat,point.lng],title:item.place?.name??item.title,time:item.time,locked:Boolean(item.eventListing||lockedStopIds?.has(item.id))}]:[];
  }),[items,city,lockedStopIds]);
+ const route=useMemo(()=>addStayRouteStops(stops,items.length,stayAnchors,items.map(i=>i.id)),[stops,items,stayAnchors]);
  const lat=city?.lat,lng=city?.lng;
  const fallbackCenter=useMemo<LatLngTuple|null>(()=>{
   const point=coordinate(lat,lng);return point?[point.lat,point.lng]:null;
  },[lat,lng]);
- const center=stops[0]?.point??fallbackCenter;
- const selectedStop=stops.find(stop=>stop.id===selected);
+ const center=route.stops[0]?.point??fallbackCenter;
+ const selectedStop=route.stops.find(stop=>stop.id===selected);
  function selectStop(id: string){
   setSelected(id);
   // A marker is paired to the list row even when the desktop list is scrolled.
@@ -133,12 +136,12 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
    </section>
    {(panel===undefined||panel==='map'||mapOpened)&&<section hidden={panel!==undefined&&panel!=='map'} className="ww-itinerary-map-pane ww-route-map-pane" aria-label="Map of this day's confirmed stops">
     <div className="ww-itinerary-pane-title"><h3 ref={mapTitle} tabIndex={panel===undefined?undefined:-1}>Map</h3><span>{stops.length} pinned{items.length>stops.length?' · '+(items.length-stops.length)+' without a map pin':''}</span></div>
-    {center?<><ItineraryMapCanvas totalStops={items.length} onApplyOrder={stops.length===items.length?onApplyOrder:undefined} routeDate={routeDate} cityName={destinationName?.trim()||city?.name||''} transportLocation={{name:city?.name||destinationName||'',point:[center[0],center[1]],country:city?.country,subdivision:city?.holidaySubdivision}} center={center} stops={stops} selected={selected} onSelect={selectStop} view={view} active={panel===undefined||panel==='map'} routeDock={panel!==undefined}/>
-     {!stops.length&&<div className="ww-itinerary-unpinned-note"><h4>No stops pinned yet</h4><p>Showing the {city?.name} city map. Your unpinned stops stay in the schedule.</p></div>}
+    {center?<><ItineraryMapCanvas routeBlocked={stayAnchors?.needsChoice} totalStops={route.totalStops} onApplyOrder={stops.length===items.length&&onApplyOrder?ids=>onApplyOrder(ids.filter(id=>!route.hotelIds.has(id))):undefined} routeDate={routeDate} cityName={destinationName?.trim()||city?.name||''} transportLocation={{name:city?.name||destinationName||'',point:[(fallbackCenter??center)[0],(fallbackCenter??center)[1]],country:city?.country,subdivision:city?.holidaySubdivision}} center={center} stops={route.stops} selected={selected} onSelect={selectStop} view={view} active={panel===undefined||panel==='map'} routeDock={panel!==undefined}/>
+     {!route.stops.length&&<div className="ww-itinerary-unpinned-note"><h4>No stops pinned yet</h4><p>Showing the {city?.name} city map. Your unpinned stops stay in the schedule.</p></div>}
     </>:<div className="ww-itinerary-map-empty"><FiMapPin aria-hidden="true"/><h3>No stops pinned yet</h3>
      <p role="status">{resolvingDestination?'Finding the saved destination on the map…':'The saved destination could not be verified on the map. Unpinned stops stay in your schedule.'}</p></div>}
     {items.length>stops.length&&<p className="ww-small">To draw the whole route, confirm map locations for {items.flatMap((item,index)=>stops.some(stop=>stop.index===index)?[]:[`${index+1}. ${item.title}`]).join('; ')} using Confirm map location or Recheck map location in Schedule.</p>}
-    {selectedStop&&<p className="ww-small ww-itinerary-selected-stop" role="status">Stop {selectedStop.index+1}: {selectedStop.title}</p>}
+    {selectedStop&&<p className="ww-small ww-itinerary-selected-stop" role="status">{route.hotelIds.has(selectedStop.id)?selectedStop.title:`Stop ${items.findIndex(i=>i.id===selectedStop.id)+1}: ${selectedStop.title}`}</p>}
    </section>}
   </div>
  </>;

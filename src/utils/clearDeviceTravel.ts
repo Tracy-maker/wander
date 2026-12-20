@@ -1,7 +1,8 @@
 import {STORAGE} from './tripPlan.mjs';
 import {itineraryKey} from './pipItinerary.mjs';
 import {lifecycleKeyPrefix} from './tripLifecycle.mjs';
-import {pipDraftPrefix} from './pipDraftReview';
+import {pipDraftPrefix} from './pipDraftReview.ts';
+import {isTripStaysStorageKey} from './stayStorage.ts';
 
 type TravelStorage=Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>;
 const dayPrefix='wander.trip.explore-day.v1.';
@@ -19,7 +20,7 @@ export function clearDeviceTravel(local:TravelStorage,session:TravelStorage){
   }
   return undo;
  };
- const changes=[...entries(local,key=>key===STORAGE||key===itineraryKey||isKey(key,lifecycleKeyPrefix)||isKey(key,dayPrefix)||isKey(key,mapCityPrefix)||isKey(key,pipDraftPrefix)),
+ const changes=[...entries(local,key=>key===STORAGE||key===itineraryKey||isKey(key,lifecycleKeyPrefix)||isKey(key,dayPrefix)||isKey(key,mapCityPrefix)||isKey(key,pipDraftPrefix)||isTripStaysStorageKey(key)),
   ...entries(session,key=>isKey(key,dayPrefix)||isKey(key,mapCityPrefix))];
  const removed:typeof changes=[];
  try{

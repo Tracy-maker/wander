@@ -53,6 +53,9 @@ for(const width of [390,1440]) test('Agenda stay link preserves a known city, ra
   await page.goForward();
   await page.getByRole('heading',{name:'Example guesthouse'}).waitFor();
   assert.equal(new URL(page.url()).searchParams.get('radius'),'5');
+  await page.getByRole('link',{name:'Back to Agenda'}).click();
+  await on20.waitFor();
+  assert.equal(await on20.getAttribute('aria-pressed'),'true');
   await page.goto(base+'/attractions?destination=Tokyo%2C+Japan&lat=35.6762&lng=139.6503&category=unexpected');
   await page.waitForFunction(()=>!document.querySelector('[aria-label="Nearby places"] [role="status"]')?.textContent?.includes('Loading'));
   assert.notEqual(await page.getByLabel('Place type',{exact:true}).inputValue(),'lodging');

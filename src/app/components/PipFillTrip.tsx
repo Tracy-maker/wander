@@ -32,9 +32,9 @@ async function checkDraftWeather(city:EventCity,dates:readonly string[],signal:A
  }catch{return {weather:new Map(),weatherUnavailable:true};}
  finally{clearTimeout(timer);signal.removeEventListener('abort',abort);}
 }
-export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex,onApply,autoOpen=false,onClose,draftOnly=false,autoDraftOnOpen=false,preferences}:{
+export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex,onApply,autoOpen=false,onClose,draftOnly=false,autoDraftOnOpen=false,preferences,lodgingAnchor}:{
  plan:SavedItinerary;city:EventCity;places:SavedPlace[];notBefore:string;explore:string|null;dayIndex:number;
- onApply:(snapshot:string,slots:TripSlot[])=>boolean;autoOpen?:boolean;onClose?:()=>void;draftOnly?:boolean;autoDraftOnOpen?:boolean;preferences?:TripPreferences;
+ onApply:(snapshot:string,slots:TripSlot[])=>boolean;autoOpen?:boolean;onClose?:()=>void;draftOnly?:boolean;autoDraftOnOpen?:boolean;preferences?:TripPreferences;lodgingAnchor?:(date:string)=>{lat:number;lng:number}|null;
 }){
  const titleId=useId();
  const displayCity=tripCityLabel(city.name,city.country)||city.name;
@@ -71,7 +71,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
     requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
     return;
    }
-   setDraft({days:fillTripDraft(plan,city,candidates,pace,night,scope,notBefore,draftOnly,preferences,weather.weather),snapshot:currentSnapshot,...weather,
+   setDraft({days:fillTripDraft(plan,city,candidates,pace,night,scope,notBefore,draftOnly,preferences,weather.weather,lodgingAnchor),snapshot:currentSnapshot,...weather,
     partial:sights.status==='rejected'||food.status==='rejected'});
    requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
   }catch{

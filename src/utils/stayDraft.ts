@@ -8,9 +8,9 @@ const idOk=(value:unknown):value is string=>typeof value==='string'&&/^[A-Za-z0-
 const optionalDate=(v:unknown)=>v==null||v===''?null:validDate(v)?v:undefined;
 
 export type StayPoint={name:string;latitude:number;longitude:number;confirmation:'user-confirmed'};
-export type StayEstimate={kind:'estimate';amountMinor:number;currency:string};
-export type StayDraft={id:string;name:string;checkIn:string|null;checkOut:string|null;point:StayPoint|null;estimate:StayEstimate|null};
-type Result={ok:true;stays:StayDraft[]}|{ok:false;row?:number;reason:'not-a-list'|'too-many'|'identity'|'dates'|'location'|'estimate'};
+export type StayEstimate={kind:'estimate';amountMinor:number;currency:string;basis?:'total'|'night'};
+export type StayDraft={id:string;name:string;checkIn:string|null;checkOut:string|null;point:StayPoint|null;estimate:StayEstimate|null;address?:string;checkInTime?:string;checkOutTime?:string;notes?:string};
+type Result={ok:true;stays:StayDraft[]}|{ok:false;row?:number;reason:'not-a-list'|'too-many'|'identity'|'dates'|'location'|'estimate'|'details'};
 
 function pointFrom(value:unknown):StayPoint|null|undefined{
  if(value==null)return null;
@@ -24,10 +24,18 @@ function estimateFrom(value:unknown):StayEstimate|null|undefined{
  const row=record(value), n=row?.amountMinor, currency=row?.currency;
  if(row?.kind!=='estimate'||typeof n!=='number'||!Number.isSafeInteger(n)||n<0||n>maxMinor||
   typeof currency!=='string'||!LOCAL_CURRENCIES.includes(currency))return undefined;
- return {kind:'estimate',amountMinor:n,currency};
+ const basis=row?.basis;
+ if(basis!==undefined&&basis!=='total'&&basis!=='night')return undefined;
+ return {kind:'estimate',amountMinor:n,currency,...(basis===undefined?{}:{basis})};
 }
 
-/** Validates a local draft only; no stay is booked, paid, or persisted. */
+function optionalDetail(value:unknown,max:number):string|undefined|null {
+ if(value==null||typeof value==='string'&&!value.trim())return undefined;
+ return named(value,max);
+}
+const validClock=(v:string)=>/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
+
+/** Validates stay-planning records without booking or recording payment. */
 export function validateStayDrafts(value:unknown):Result{
  if(value==null)return {ok:true,stays:[]};
  if(!Array.isArray(value))return {ok:false,reason:'not-a-list'};
@@ -42,8 +50,10 @@ export function validateStayDrafts(value:unknown):Result{
   if(point===undefined)return {ok:false,row,reason:'location'};
   const estimate=estimateFrom(input?.estimate);
   if(estimate===undefined)return {ok:false,row,reason:'estimate'};
+  const address=optionalDetail(input?.address,320),notes=optionalDetail(input?.notes,1200),checkInTime=optionalDetail(input?.checkInTime,5),checkOutTime=optionalDetail(input?.checkOutTime,5);
+  if(address===null||notes===null||checkInTime===null||checkOutTime===null||checkInTime&&!validClock(checkInTime)||checkOutTime&&!validClock(checkOutTime))return {ok:false,row,reason:'details'};
   ids.add(id);
-  stays.push({id,name,checkIn,checkOut,point,estimate});
+  stays.push({id,name,checkIn,checkOut,point,estimate,...(address?{address}:{}),...(notes?{notes}:{}),...(checkInTime?{checkInTime}:{}),...(checkOutTime?{checkOutTime}:{})});
  }
  return {ok:true,stays};
 }

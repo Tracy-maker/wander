@@ -91,7 +91,7 @@ export function tripCandidates(city:MapPoint,favorites:SavedPlace[],sights:Mappe
  }
  return picked;
 }
-export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string},candidates:Candidate[],pace:TripPace,nightOut:boolean,fromIndex=0,fromDate='',showOpenSightSlots=false,preferences?:TripPreferences,weather?:TripWeatherByDate):TripDraftDay[]{
+export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string},candidates:Candidate[],pace:TripPace,nightOut:boolean,fromIndex=0,fromDate='',showOpenSightSlots=false,preferences?:TripPreferences,weather?:TripWeatherByDate,lodgingAnchor?:(date:string)=>MapPoint|null):TripDraftDay[]{
  const freeOnly=plan.budgetIntent==='free';
  const localTags:Record<string,RegExp>={CN:/chinese|dalian|东北|中餐/i,AU:/australian/i,JP:/japanese|washoku/i,KR:/korean/i,IN:/indian/i,TH:/thai/i,VN:/vietnamese/i,MY:/malaysian|malay/i,SG:/singaporean|peranakan/i,NZ:/new zealand|kiwi/i,IT:/italian/i,FR:/french/i,MX:/mexican/i};
  const preferred=(p:Candidate)=>{
@@ -111,7 +111,7 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
   const date=tripDate(plan.startDate,index);
   if(index<fromIndex||date<fromDate)return [];
   const pins=day.items.flatMap(item=>{const p=coordinate(item.place?.latitude,item.place?.longitude);return p&&distanceKm(city,p)<=12?[p]:[];});
-  const anchor=pins[0]??candidates.filter(eligibleSights).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||distanceKm(city,a.point)-distanceKm(city,b.point))[0]?.point??city;
+  const anchor=pins[0]??lodgingAnchor?.(date)??candidates.filter(eligibleSights).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||distanceKm(city,a.point)-distanceKm(city,b.point))[0]?.point??city;
   const suggestions:TripSlot[]=[];
   const arrival=plan.arrival?.date===date?plan.arrival:undefined;
   const arrivalAt=arrival?.time?dayTimeSlot(arrival.time)?.from:undefined;

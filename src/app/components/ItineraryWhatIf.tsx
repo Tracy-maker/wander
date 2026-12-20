@@ -497,14 +497,14 @@ function WalkComparison({review,items,city,currency,fixed,onApply,onKeep,draftPr
  </>;
 }
 
-export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,renderPin}:{plan:SavedItinerary;dayId:string;onDayChange:(index:number)=>void;sample:boolean;visible:boolean;renderPin?:(stop:EditableActivity,save:(pin:NonNullable<EditableActivity['place']>)=>void,cancel:()=>void)=>ReactNode}){
+export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,renderPin,stayRoutePending=false,hasStructuredStays=false}:{stayRoutePending?:boolean;hasStructuredStays?:boolean;plan:SavedItinerary;dayId:string;onDayChange:(index:number)=>void;sample:boolean;visible:boolean;renderPin?:(stop:EditableActivity,save:(pin:NonNullable<EditableActivity['place']>)=>void,cancel:()=>void)=>ReactNode}){
  const dayIndex=Math.max(0,plan.days.findIndex(day=>day.id===dayId));
  const day=plan.days[dayIndex],date=tripDate(plan.startDate,dayIndex);
  const [scenario,setScenario]=useState<ScenarioId|null>(null);
  const [walkDailyLimit,setWalkDailyLimit]=useState(false);
  const {search}=useLocation();
  const directWeather=new URLSearchParams(search).get('scenario')==='bad-weather';
- useEffect(()=>{if(visible&&!sample&&directWeather)setScenario('rain');},[visible,sample,directWeather]);
+ useEffect(()=>{if(visible&&!sample&&!stayRoutePending&&directWeather)setScenario('rain');},[visible,sample,directWeather,stayRoutePending]);
  const [draft,setDraft]=useState<TimeEdits>({}),[help,setHelp]=useState(false),[pinId,setPinId]=useState<string|null>(null);
  const helpRef=useRef<HTMLDivElement>(null);
  const showHelp=()=>{setHelp(true);window.requestAnimationFrame(()=>helpRef.current?.focus());};
@@ -513,7 +513,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const scenarioTitle=useRef<HTMLHeadingElement>(null),returnFocus=useRef<ScenarioId|null>(null);
  const ActiveIcon=scenarios.find(([id])=>id===scenario)?.[2];
  const choices=useRef<Partial<Record<ScenarioId,HTMLButtonElement|null>>>({});
- const choose=(next:ScenarioId)=>{returnFocus.current=next;setScenario(next);setHelp(false);setPinId(null);if(next==='walk')preview();else clear();};
+ const choose=(next:ScenarioId)=>{if(stayRoutePending)return;returnFocus.current=next;setScenario(next);setHelp(false);setPinId(null);if(next==='walk')preview();else clear();};
  useEffect(()=>{
   if(scenario)scenarioTitle.current?.focus();
   else if(returnFocus.current)choices.current[returnFocus.current]?.focus();
@@ -537,7 +537,8 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  useEffect(()=>{
   pendingWalk.current?.abort();pendingWalk.current=null;
   setWalking(false);setComparison(null);setWalkDailyLimit(false);setError('');setStatus('');setDraft({});setHelp(false);setPinId(null);
- },[dayId,visible]);
+  if(stayRoutePending)setScenario(null);
+ },[dayId,visible,stayRoutePending]);
  const current=(()=>{
   try{return visible&&!sample?freshContext(plan,{dayId:day.id,movableIds:[]}):null;}
   catch{return null;}
@@ -570,7 +571,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   }catch(e){setError(e instanceof Error?e.message:'No map location was saved.');}
  }
  function preview(){
-  if(sample||walking||pendingWalk.current)return;
+  if(sample||walking||pendingWalk.current||stayRoutePending)return;
   clear();
   try{
    const {raw,latest,life,context,ledger}=readForReview(plan,selection);
@@ -598,6 +599,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   }catch(e){setError(e instanceof Error?e.message:'This day could not be checked.');}
  }
  function apply(review:WalkReview){
+  if(stayRoutePending)return;
   if(sample||!comparison?.source||comparison.estimated||Object.keys(draft).length)return;
   try{
    let rollback:Undo|undefined;
@@ -632,7 +634,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   }catch(e){setError(e instanceof Error?e.message:'The original stop order could not be restored.');}
  }
  async function findLater(entry:DeferredStop,when:'afternoon'|'tomorrow'){
-  if(moving||!current)return;
+  if(moving||!current||hasStructuredStays)return;
   setMove(null);setError('');
   const controller=new AbortController();
   moveRequest.current=controller;setMoving(true);
@@ -667,7 +669,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   finally{window.clearTimeout(timer);if(moveRequest.current===controller){moveRequest.current=null;setMoving(false);}}
  }
  function saveMove(){
-  if(!move)return;
+  if(!move||hasStructuredStays)return;
   try{
    const selection={dayId:move.review.dayId,movableIds:[],userLocks:locked};
    const s=readForReview(plan,selection);
@@ -723,10 +725,11 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    </div>
   </header>
   {sample&&<p className="ww-what-if-note">This sample is read-only. Open one of your trips to try a comparison.</p>}
+  {stayRoutePending&&!sample&&<p className="ww-what-if-note" role="status">Hotel-aware comparisons are not yet verified. Turn off accommodation endpoints in My Plan → Map for this day to compare activities only, or keep your original plan.</p>}
   {!scenario&&!sample&&<section className="ww-what-if-stage" aria-label="Choose a scenario">
    <h3>What would you like to change today?</h3>
    <div className="ww-what-if-scenarios">
-    {scenarios.map(([value,title,Icon])=><button ref={node=>{choices.current[value]=node;}} key={value} type="button" onClick={()=>choose(value)} className="ww-what-if-choice">
+    {scenarios.map(([value,title,Icon])=><button ref={node=>{choices.current[value]=node;}} key={value} type="button" onClick={()=>choose(value)} disabled={stayRoutePending} className="ww-what-if-choice">
      <Icon aria-hidden="true"/><strong>{title}</strong>
     </button>)}
    </div>
@@ -812,16 +815,16 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    </>}
    <div className="ww-what-if-actions"><ActionButton onClick={showHelp}>Review schedule details</ActionButton>{walkResult.status==='unavailable'&&walkResult.reason==='coverage'&&<ActionButton onClick={preview}>Retry route check</ActionButton>}{!!flexible.length&&<ActionButton onClick={clear}>Change which stops stay fixed</ActionButton>}</div>
   </div>}
-  {!sample&&visible&&scenario&&scenario!=='walk'&&<ScenarioStage key={scenario+':'+day.id+':'+JSON.stringify([day.items.map(i=>[i.time,i.place]),draft])} plan={plan} day={day} date={date} kind={scenario} userLocks={locked} draft={draft} openHelp={showHelp} helpVisible={helpVisible}
+  {!stayRoutePending&&!sample&&visible&&scenario&&scenario!=='walk'&&<ScenarioStage key={scenario+':'+day.id+':'+JSON.stringify([day.items.map(i=>[i.time,i.place]),draft])} plan={plan} day={day} date={date} kind={scenario} userLocks={locked} draft={draft} openHelp={showHelp} helpVisible={helpVisible}
     onKeep={()=>{clear();setScenario(null);setStatus('Original plan kept.');}} onApplied={rollback=>{setDraft({});setUndo(rollback);setScenario(null);setStatus('My Plan is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();}}/>}
   {!sample&&!scenario&&later.length>0&&<LaterStops stops={later} actions={id=>{
    const entry=later.find(item=>item.stop.id===id)!;
    const first=entry.originalDate,next=tripDate(first,1);
    const dates=plan.days.map((_,i)=>tripDate(plan.startDate,i));
    return <div className="ww-what-if-actions">
-    {current&&(first>current.context.localToday||first===current.context.localToday&&(current.context.localMinute??1439)<17*60)&&dates.includes(first)&&<ActionButton disabled={moving} onClick={()=>void findLater(entry,'afternoon')}>{first===current.context.localToday?'Check this afternoon':'Check afternoon'}</ActionButton>}
-    {current&&next>=current.context.localToday&&dates.includes(next)&&<ActionButton disabled={moving} onClick={()=>void findLater(entry,'tomorrow')}>{next===tripDate(current.context.localToday,1)?'Check tomorrow':'Check next day'}</ActionButton>}
-    <ActionButton onClick={()=>hideLater(id)}>Skip</ActionButton>
+    {!hasStructuredStays&&current&&(first>current.context.localToday||first===current.context.localToday&&(current.context.localMinute??1439)<17*60)&&dates.includes(first)&&<ActionButton disabled={moving} onClick={()=>void findLater(entry,'afternoon')}>{first===current.context.localToday?'Check this afternoon':'Check afternoon'}</ActionButton>}
+    {!hasStructuredStays&&current&&next>=current.context.localToday&&dates.includes(next)&&<ActionButton disabled={moving} onClick={()=>void findLater(entry,'tomorrow')}>{next===tripDate(current.context.localToday,1)?'Check tomorrow':'Check next day'}</ActionButton>}
+    {hasStructuredStays&&<span className="ww-small">Hotel-aware rescheduling is not yet available.</span>}<ActionButton onClick={()=>hideLater(id)}>Skip</ActionButton>
    </div>;
   }}/>}
   {moving&&<p role="status">Checking opening hours and walking time…</p>}

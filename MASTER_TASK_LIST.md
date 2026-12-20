@@ -424,3 +424,9 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
   [Vercel retention review](docs/WANDERWHIZ_DEPLOYMENT_RETENTION_REVIEW.md). Resume
   [Geoapify commissioning](docs/GEOAPIFY_PREVIEW_ROUTING.md) only with the existing
   dedicated no-card account, reliable shared credit ledger and supplier billing bounds.
+
+### Beta 7.1 · Accommodation interlinking — 2026-12-21 AEDT · original unified Preview only
+
+- **WW-050 (phase 1)**: structured optional multi-stay editing, explicit overlapping-date review, device-local sidecar with optimistic revision, companion backup/restore, retained legacy text and independent actual payments. Explore handoff and Agenda return state; nightly/whole-stay estimates shown separately. No change to v1 cloud schema or account rules. Existing production and Main remain untouched.
+- **WW-013 / WW-062 (phase 1)**: locked confirmed stay anchors inserted into the existing day map route request; check-in, normal nights, transfer day, checkout, opt-out, ambiguous-date controls. No duplicate routing provider or fabricated geometry. Six What If scenarios remain available for activities-only plans; hotel-aware comparison and deferred travel-day rescheduling are explicitly gated until the shared route-aware implementation is verified. Pip local fill uses confirmed anchor when available.
+- **Remaining**: Firebase versioned sync and integrated portable backup migration, account isolation/mixed-client acceptance, hotel-aware six-scenario calculations, actual-payment association/dedup across stays, converted estimate snapshots, broader real-route and cross-device acceptance. Do not treat local mocked acceptance as provider success. No paid API, card, hotel booking platform or production changes.

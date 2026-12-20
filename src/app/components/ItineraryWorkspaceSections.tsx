@@ -1,4 +1,6 @@
 import ScrollablePanel from './ScrollablePanel';
+import {stayCostEstimate} from '../../utils/stayStorage';
+import type {StayDraft} from '../../utils/stayDraft';
 import {TripSpendingFx} from './TripSpendingFx';
 import {useState} from 'react';
 import {ExpenseEditor,type ExpenseFormDraft} from './SpendingCalendar';
@@ -81,8 +83,8 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
 }
 
 export type WorkspacePaymentEdit={creating:boolean;record:Expense;draft:{current:ExpenseFormDraft|null}};
-export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing,setEditing}:{
- plan:SavedItinerary; day:string; expenses:readonly Expense[]|null; sample?:boolean; editing:WorkspacePaymentEdit|null; setEditing:(value:WorkspacePaymentEdit|null)=>void;
+export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing,setEditing,stays=[]}:{
+ stays?:readonly StayDraft[];plan:SavedItinerary; day:string; expenses:readonly Expense[]|null; sample?:boolean; editing:WorkspacePaymentEdit|null; setEditing:(value:WorkspacePaymentEdit|null)=>void;
 }){
  const {persistTrip}=useTrip();
  const [feedback,setFeedback]=useState('');
@@ -116,6 +118,9 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
  const priced=activities.filter(x=>typeof x.estimate==='number'&&Number.isFinite(x.estimate)&&x.estimate>=0);
  const estimate=priced.reduce((sum,x)=>sum+(x.estimate??0),0);
  const displayEstimate=new Intl.NumberFormat('en-AU',{style:'currency',currency:plan.currency,currencyDisplay:'code'});
+ const lodgingTotals=new Map<string,number>();
+ let unknownStays=0;
+ for(const stay of stays){const cost=stayCostEstimate(stay);if(cost.totalMinor===null||!cost.currency){unknownStays++;continue;}lodgingTotals.set(cost.currency,(lodgingTotals.get(cost.currency)??0)+cost.totalMinor);}
  const balance=tripReportBalanceLabel(report??{currencies:[]});
  const log='/trip?'+new URLSearchParams({plan:plan.id,expenseTrip:plan.id,spendingDate:day})+'#trip-log';
  return <section id="trip-workspace-spending" className="ww-panel ww-workspace-card" aria-labelledby="trip-workspace-spending-heading">
@@ -135,6 +140,11 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
       <p>No payments linked to this trip yet.</p>}
    </div>
   </div>
+  {stays.length>0&&<details className="ww-workspace-breakdown"><summary>Estimated accommodation costs</summary>
+   {lodgingTotals.size>0?<ul>{[...lodgingTotals].map(([currency,amount])=><li key={currency}>{money(amount,currency)} {currency}</li>)}</ul>:<p>No accommodation estimates recorded.</p>}
+   {unknownStays>0&&<p className="ww-small">{unknownStays} {unknownStays===1?'stay has':'stays have'} no complete estimate.</p>}
+   <p className="ww-small">Planning estimates only. Record actual payments separately in Accommodation. No payments are created or changed here.</p>
+  </details>}
   {balance&&report?.budget&&report.budget.balance!==undefined&&<p>{balance}: {money(Math.abs(report.budget.balance),report.budget.currency)} {report.budget.currency}</p>}
   {report&&tripReportHasOtherCurrencies(report)&&<p className="ww-small">{mixedTripCurrencyNote}</p>}
   {!sample&&report&&<TripSpendingFx currency={plan.currency} rows={report.currencies}/>}

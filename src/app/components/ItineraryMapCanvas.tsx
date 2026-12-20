@@ -90,7 +90,7 @@ const routeStyles={
 const routeKind=(mode:string):keyof typeof routeStyles=>mode==='WALK'?'walk':mode==='CAR'?'drive':'transit';
 const routeStroke=(mode:string)=>routeStyles[routeKind(mode)].color;
 
-export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, transportLocation, totalStops, onApplyOrder, comparisonPaths, active=true, routeDock=false }: {routeDock?:boolean;active?:boolean;comparisonPaths?:RoutePath[];totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;transportLocation?:TransportLocation;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
+export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, transportLocation, totalStops, onApplyOrder, comparisonPaths, active=true, routeDock=false,routeBlocked=false }: {routeBlocked?:boolean;routeDock?:boolean;active?:boolean;comparisonPaths?:RoutePath[];totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;transportLocation?:TransportLocation;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
   const [tileError, setTileError] = useState(false);
   const [expandedMap,setExpandedMap]=useState(false);
   const fullDialog=useRef<HTMLDialogElement>(null);
@@ -118,7 +118,7 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
       <StopMarkers stops={stops} selected={selected} onSelect={onSelect}/>
     </MapContainer>
   );
-  const routeControls=!comparisonPaths&&canCheck&&routeDate
+  const routeControls=routeBlocked?<div className="ww-route-dock-empty" role="status"><h4>Day route</h4><p>Choose which accommodation to use, or turn off the hotel endpoints, before checking this route.</p></div>:!comparisonPaths&&canCheck&&routeDate
    ? <Suspense fallback={routeDock?<p className="ww-route-dock-empty" role="status">Opening route planner…</p>:null}>
       <TripRouteCheck key={key} active={active} dock={routeDock} stops={stops} city={cityName} transportLocation={transportLocation??{name:cityName,point:[center[0],center[1]]}} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/>
      </Suspense>
