@@ -44,13 +44,14 @@ method, paid feature, paid tier, secondary account to evade limits, or productio
    database. No storage has been provisioned. Use Preview-only `GEOAPIFY_QUOTA_REDIS_URL`,
    `GEOAPIFY_QUOTA_REDIS_TOKEN`, a stable `GEOAPIFY_QUOTA_ACCOUNT` slug, and
    `GEOAPIFY_QUOTA_EXCLUSIVE_ACCOUNT=true` only after verification. Eviction must be off.
-   Before the first funded (free-credits) request and only once, initialize the durable
-   hash with Redis server time/initial unused day from a trusted operator session:
-   `HSET {wanderwhiz:geoapify:ACCOUNT}:state:v1 approval exclusive-free-v1 day 0 used 0 pending 0 last_ms 0 stopped 0`.
-   Check that the key does not exist before initialization. Never replay this command to
-   reset a live counter, switch slug, use a replica writer, or restore stale quota data.
-   A missing state after inactivity or a Redis Free-tier limit intentionally stops new
-   provider calls. Keep scope and Free-tier setting explicit, not inferred from a token.
+   The stable ledger was provisioned with a **locked pending-verification-v1** marker.
+   It grants no permits. Never replay an unconditional initialization or reset a live,
+   missing, expired or ambiguous counter. Only after documenting verified account
+   exclusivity, zero current UTC-day usage, Free/no-card and no eviction, and resolving
+   gate 3, an operator may atomically promote the existing verified empty pending
+   marker to `exclusive-free-v1` without altering counters. Do not use replicas,
+   change the stable account slug or restore stale quota data. A missing state or
+   exhausted Redis Free allowance must stop new provider calls.
 3. Obtain an authoritative hard upper bound on the **returned billable route distance
    per leg**, including how failed/malformed requests are metered, separately for walk
    and drive. Public Geoapify profile limits are for straight-line waypoint separation,
@@ -108,7 +109,7 @@ coverage. Main and Production must remain untouched.
   verified Workers Free account is technically possible, but needs its own
   access setup and acceptance. Do not repurpose Pip's AI runtime.
 - The existing Upstash adapter is the shortest route to an isolated ledger
-  if approved. In [Upstash Console](https://console.upstash.com/), create one
+  if approved. The owner has since created the Sydney Free database. In [Upstash Console](https://console.upstash.com/), create one
   Redis database on Free with eviction off and no additional read regions.
   [Upstash Free](https://upstash.com/docs/redis/overall/billing) currently
   includes 1 database, 250 MB, 500,000 commands and 10 GB bandwidth per month.
@@ -144,3 +145,7 @@ coverage. Main and Production must remain untouched.
   can show sample route behavior without the Preview project's key, but it
   proves neither the integrated quota protection nor the Preview account's
   actual charge. Never use it for application traffic.
+
+### Hosted Redis acceptance (2026-12-20)
+
+Both Upstash secrets are scoped to the exact Preview branch; no values inspected. The authorized Vercel build of `7ca5bcdd` ran the production quota adapter with two independent clients sharing a disposable Redis fixture. It verified PING/TIME, one permit granted for two concurrent 2-credit requests at 2,848, settlement/refund and rejection of replay, and confirmed denial after 2,850 settled credits. The disposable namespace was removed. The operational hash was created once under the stable slug `wanderwhiz-quota` in pending state, without TTL set by the app, and was not approved for routing. The temporary verification flag is disabled; the probe is build-only and has no public endpoint. No Geoapify requests were issued. The Preview-wide API key does not override the exact branch's existing key; do not delete it without confirming no other Preview uses it. Existing Valhalla remains unchanged.
