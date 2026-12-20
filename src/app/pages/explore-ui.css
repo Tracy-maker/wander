@@ -115,7 +115,7 @@
  .ww-explore-directory .ww-map-controls > span {flex-basis:100%}
 }
 @media(min-width:801px) {
- .ww-explore-directory .ww-discovery-toolbar {gap:.5rem;padding-block:.75rem}
+ .ww-explore-directory .ww-discovery-toolbar {gap:.375rem;padding-block:.625rem}
 }
 @media(min-width:1100px) {
  .ww-explore-refinements {display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem}

@@ -69,10 +69,16 @@ method, paid feature, paid tier, secondary account to evade limits, or productio
    If the dashboard is delayed, stop and wait; numbers calculated from route
    response are not dashboard confirmation. If any assumption fails, disable
    the pilot.
-5. Only after the pilot is independently reconciled consider enabling the
-   normal Preview fallback using the two separate controls
-   `GEOAPIFY_PILOT_RECONCILED` and `GEOAPIFY_PREVIEW_ROUTING_ENABLED`. Do not
-   enable production or open the pilot to visitor traffic.
+5. After all ten requests are independently reconciled (ten Routing credits
+   and the one opening Geocoding credit for this pilot), verify the no-card
+   Free plan and Redis guardrails and enable the general fallback for signed-in
+   users of the existing protected Preview. Turn off
+   `GEOAPIFY_PREVIEW_PILOT_ENABLED` and set `GEOAPIFY_PILOT_RECONCILED`
+   and `GEOAPIFY_PREVIEW_ROUTING_ENABLED` only on the
+   `quality/unified-remediation` branch. Use core route, integration and safety
+   regression as the release gate. Global geographic sampling is maintenance,
+   not a prerequisite to Preview access. Do not enable Production or weaken
+   Vercel protection.
 
 Sources: [routing and per-credit formula](https://apidocs.geoapify.com/docs/routing/),
 [why input limits do not bound returned distance](https://apidocs.geoapify.com/how-to/routing/handle-unreachable-waypoints),
@@ -104,7 +110,7 @@ Sources: [routing and per-credit formula](https://apidocs.geoapify.com/docs/rout
    manifest regions separately; do not extrapolate a small cohort to the 98% long-term
    target. Transit is an independent documented baseline and is not in this rollout.
 
-Until the gates are met, routing remains off and simulated results do not count as hosted
+Until the gates are met, the new Geoapify fallback remains off and simulated results do not count as hosted
 coverage. Main and Production must remain untouched.
 
 ### Current acceptance scope
@@ -123,4 +129,4 @@ Both Upstash secrets are scoped to the exact Preview branch; no values inspected
 
 ### One-deployment control for attempts 8–10
 
-The isolated control in `api/geoapify-pilot-control.mjs` supersedes build-driven dispatch for steps 8–10 on Dec 20 UTC only. Configure the exact Preview commit and three per-step permit digests (never the raw codes); leave the build step keyed to the previous commit so a build cannot dispatch. Use the existing authenticated unified Preview alias. The control accepts only the three fixed public short pairs and the exact independently observed dashboard split, one at a time. The same Redis-backed route runner still validates the UTC day, the previous attempt, pending reservations, actual settled use and persistent stops. Use the owner-approved automated dashboard check before each POST, never retry a submitted attempt, and wait for the vendor total before advancing. Normal visitor fallback remains off. No Production or other branch can execute the control. After the pilot, remove temporary branch configuration, destroy unused local permits, and leave visitor fallback disabled. The control expires automatically at UTC day-end.
+The isolated control in `api/geoapify-pilot-control.mjs` supersedes build-driven dispatch for steps 8–10 on Dec 20 UTC only. Configure the exact Preview commit and three per-step permit digests (never the raw codes); leave the build step keyed to the previous commit so a build cannot dispatch. Use the existing authenticated unified Preview alias. The control accepts only the three fixed public short pairs and the exact independently observed dashboard split, one at a time. The same Redis-backed route runner still validates the UTC day, the previous attempt, pending reservations, actual settled use and persistent stops. Use the owner-approved automated dashboard check before each POST, never retry a submitted attempt, and wait for the vendor total before advancing. Normal visitor fallback remains off. No Production or other branch can execute the control. After the pilot, remove the temporary control flags and destroy unused local permits. Apply the distinct Preview user release gate above; normal fallback must remain off only until that gate is satisfied. The control expires automatically at UTC day-end.
