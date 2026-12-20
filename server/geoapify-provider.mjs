@@ -1,0 +1,145 @@
+const modes = { walk: 'walk', car: 'drive' };
+const MAX_BYTES = 450_000;
+const MAX_SNAP_METERS = 250;
+const labels = { walk: 'WALK', car: 'CAR' };
+const positive = n => Number.isFinite(n) && n > 0;
+const validPoint = p => Array.isArray(p) && p.length === 2 &&
+ p.every(Number.isFinite) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
+
+export function geoapifyCredits(hops, meters) {
+ if (!Number.isSafeInteger(hops) || hops < 1 || !Number.isFinite(meters) || meters < 0) return null;
+ const credits = hops + Math.floor(meters / 500_000);
+ return Number.isSafeInteger(credits) ? credits : null;
+}
+
+export function geoapifyWaypoints(body) {
+ if (!body || !Object.hasOwn(modes, body.mode)) return null;
+ const stops = body.waypoints === undefined ? [] : body.waypoints;
+ if (!Array.isArray(stops) || stops.length > 8) return null;
+ const points = [body.origin, ...stops, body.destination];
+ return points.every(validPoint) ? points : null;
+}
+
+function haversine([a,b], [c,d]) {
+ const rad = Math.PI / 180;
+ const h = Math.sin((a-c)*rad/2)**2 + Math.cos(a*rad)*Math.cos(c*rad)*Math.sin((b-d)*rad/2)**2;
+ return 12_742_000 * Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));
+}
+
+function encodePolyline(points) {
+ let result='', prevLat=0, prevLon=0;
+ const add = delta => {
+  let n = delta << 1;
+  if (delta < 0) n = ~n;
+  while (n >= 32) {result += String.fromCharCode(((n & 31) | 32) + 63); n >>>= 5;}
+  result += String.fromCharCode(n+63);
+ };
+ for (const [lat,lon] of points) {
+  const a = Math.round(lat*1e5), b = Math.round(lon*1e5);
+  add(a-prevLat); add(b-prevLon); prevLat=a; prevLon=b;
+ }
+ return result;
+}
+
+// Destination-local plan labels, not realtime traffic or a timezone prediction.
+// UTC is used only as a calendar arithmetic container; no offset is asserted.
+function departureClock(body) {
+ if (!/^20\d\d-\d\d-\d\d$/.test(body?.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(body?.time)) return null;
+ const ms = Date.parse(body.date + 'T' + body.time + ':00Z');
+ return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10) === body.date ? ms : null;
+}
+const formatted = ms => new Date(ms).toISOString().slice(0,19);
+
+function parse(value, points, body, departure) {
+ if (value?.type !== 'FeatureCollection' || !Array.isArray(value.features)) return null;
+ const feature = value.features.length === 1 ? value.features[0] : null;
+ const props = feature?.properties, geom = feature?.geometry;
+ const hops = points.length-1;
+ if (feature?.type !== 'Feature' || geom?.type !== 'MultiLineString' || !Array.isArray(geom.coordinates) ||
+  geom.coordinates.length !== hops || props?.mode !== modes[body.mode] ||
+  props?.distance_units !== 'meters' || !positive(props.distance) || !positive(props.time) ||
+  !Array.isArray(props.legs) || props.legs.length !== hops) return null;
+
+ let elapsed=0, distance=0;
+ const legs=[];
+ for (const [i, line] of geom.coordinates.entries()) {
+  const leg = props.legs[i];
+  if (!Array.isArray(line) || line.length < 2 || !positive(leg?.distance) || !positive(leg?.time)) return null;
+  const positions = line.map(p => Array.isArray(p) && p.length === 2 ? [p[1], p[0]] : null);
+  if (!positions.every(validPoint) ||
+    haversine(positions[0], points[i]) > MAX_SNAP_METERS ||
+    haversine(positions.at(-1), points[i+1]) > MAX_SNAP_METERS ||
+    !positions.some(p => p.some((n,k) => n !== positions[0][k]))) return null;
+  const encoded = encodePolyline(positions);
+  if (encoded.length > 250_000) return null;
+  const start = formatted(departure + elapsed * 1000);
+  elapsed += leg.time; distance += leg.distance;
+  if (!Number.isFinite(elapsed) || elapsed > 8.64e12 || !Number.isFinite(distance)) return null;
+  legs.push({
+   mode:labels[body.mode],
+   from:{name:i===0?'Start':'Stop '+i},
+   to:{name:i===hops-1?'Destination':'Stop '+(i+1)},
+   route:null,
+   start:{scheduledTime:start}, end:{scheduledTime:formatted(departure + elapsed*1000)},
+   durationSeconds:leg.time, distance:leg.distance, distanceMeters:leg.distance,
+   geometrySource:'street_network', legGeometry:{points:encoded}
+  });
+ }
+ // Small rounding differences across individual legs are expected.
+ if (Math.abs(distance-props.distance)>Math.max(2,hops) ||
+     Math.abs(elapsed-props.time)>Math.max(2,hops)) return null;
+ return {
+  totalSeconds:props.time,totalDistanceMeters:props.distance,
+  leaveAt:formatted(departure),arriveAt:formatted(departure+props.time*1000),
+  waitBeforeDepartureSeconds:0,transferCount:0,legs
+ };
+}
+
+const fail = (upstreamStatus=null,status='unavailable') => ({
+ result:{status,routes:[]},actualCredits:null,upstreamStatus
+});
+
+async function boundedJson(response) {
+ if (Number(response.headers.get('content-length')) > MAX_BYTES || !response.body) return null;
+ const reader = response.body.getReader(), decoder = new TextDecoder();
+ let bytes=0, content='';
+ try {
+  while (true) {
+   const {done,value} = await reader.read();
+   if (done) break;
+   bytes += value.byteLength;
+   if (bytes > MAX_BYTES) {await reader.cancel(); return null;}
+   content += decoder.decode(value,{stream:true});
+  }
+  return JSON.parse(content + decoder.decode());
+ } finally {reader.releaseLock();}
+}
+
+// No retries, redirects, raw URLs, remote errors, or raw payloads escape this adapter.
+// Reserve shared credits before calling; only a successful validated result reports
+// exact calculated credits. Network/vendor/malformed outcomes retain reservation.
+export async function queryGeoapify(body,{apiKey,fetcher=fetch,timeout=5000}={}) {
+ const points=geoapifyWaypoints(body), departure=departureClock(body);
+ if (!points || departure === null || typeof apiKey !== 'string' || !apiKey.trim() ||
+     !Number.isSafeInteger(timeout) || timeout < 1 || timeout > 60_000) return fail();
+ try {
+  const target=new URL('https://api.geoapify.com/v1/routing');
+  target.search=new URLSearchParams({
+   waypoints:points.map(p=>p.join(',')).join('|'),mode:modes[body.mode],units:'metric',format:'geojson',apiKey
+  }).toString();
+  const response=await fetcher(target,{
+   method:'GET',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(timeout),
+   headers:{Accept:'application/geo+json'}
+  });
+  if (!response.ok) return fail(response.status);
+  const value=await boundedJson(response);
+  const route=parse(value,points,body,departure);
+  if (!route) return fail(response.status,'no_verified_route');
+  const actualCredits=geoapifyCredits(points.length-1,route.totalDistanceMeters);
+  if (actualCredits===null) return fail(response.status);
+  return {
+   result:{status:'ok',coverage:'network',region:'geoapify',scheduleBased:false,realtime:false,routes:[route]},
+   actualCredits,upstreamStatus:response.status
+  };
+ } catch {return fail();}
+}

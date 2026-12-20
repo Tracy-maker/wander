@@ -43,6 +43,7 @@ export async function suggestTimes(plan:SavedItinerary,life:Life,c:SimulationCon
  if(!whatIfTransitionOpen(plan,life,c,day.items,initial))throw Error('A change touches a stop that has already started or has no confirmed start today.');
  const edits:Record<string,string>={...manual};
  const issues:string[]=[];
+ let usesGeoapify=false;
  let previous:ReturnType<typeof dayTimeSlot>=null, previousEstimated=false;
  const walking=!plan.transport.trim()||/^(?:walk(?:ing)?|on foot)$/i.test(plan.transport.trim());
  const legCache=new Map<string,number|null>();
@@ -55,6 +56,7 @@ export async function suggestTimes(plan:SavedItinerary,life:Life,c:SimulationCon
   if(legCache.size>=12)return null;
   const leg=await lookup({origin:[a.lat,a.lng],destination:[b.lat,b.lng],date,time:walkingReferenceTime},signal);
   const minutes=leg&&Number.isFinite(leg.seconds)&&leg.seconds>0?Math.ceil(leg.seconds/60):null;
+  if(minutes!==null&&leg?.source==='geoapify')usesGeoapify=true;
   legCache.set(key,minutes);return minutes;
  }
  let priorAnchor:number|undefined;
@@ -108,5 +110,5 @@ export async function suggestTimes(plan:SavedItinerary,life:Life,c:SimulationCon
   if(needs)edits[item.id]=localClock(from)+'–'+localClock(until);
   previous={from,until};priorAnchorSlot=previous;previousEstimated=needs||changed;
  }
- return {edits,issues};
+ return {edits,issues,...(usesGeoapify?{geoapify:true}:{})};
 }

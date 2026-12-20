@@ -8,6 +8,7 @@ import './trip-route-check.css';
 import {nextTransitDeparture} from '../../utils/transitDayTiming';
 import {mapsDirections,type RouteMode} from '../../utils/routeDirections';
 import ExternalTripDirections from './ExternalTripDirections';
+import GeoapifyAttribution from './GeoapifyAttribution';
 import {ActionButton} from '../design/ActionButton';
 
 export type RoutePath={mode:string;points:LatLngTuple[]};
@@ -15,10 +16,10 @@ export type RouteLayer={leg:string;paths:RoutePath[]};
 import {compareStopOrder,orderCandidate,routeLegKey,type OrderStop} from '../../utils/routeOrder';
 type Stop=OrderStop;
 type Mode=RouteMode;
-type Coverage={version:1;regions:{bounds:[number,number,number,number]|null;modes:Mode[];attributionUrl?:string|null;coldStart?:boolean;maxConcurrentLegs?:1}[]};
+type Coverage={version:1;regions:{bounds:[number,number,number,number]|null;modes:Mode[];attributionUrl?:string|null;coldStart?:boolean;maxConcurrentLegs?:1}[];geoapifyFallback?:{maxWaypoints:number}};
 
-type Leg={distance?:number;mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
-type Estimate={totalSeconds:number;arriveAt?:string;legs:Leg[]};
+type Leg={distance?:number;seconds?:number;durationSeconds?:number;mode:string;from:{name:string};to:{name:string};route:{shortName?:string;longName?:string}|null;legGeometry?:{points?:string};start:{scheduledTime:string};end:{scheduledTime:string};geometrySource?:string};
+type Estimate={source?:string;totalSeconds:number;arriveAt?:string;legs:Leg[]};
 function routeDistance(legs:Leg[]){
  return legs.length&&legs.every(({distance})=>typeof distance==='number'&&Number.isFinite(distance)&&distance>=0)
   ?legs.reduce((sum,{distance})=>sum+(distance??0),0):null;
@@ -62,7 +63,12 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const [coverage,setCoverage]=useState<Coverage|null>(null);
  const [loadingCoverage,setLoadingCoverage]=useState(false),[coverageAttempt,setCoverageAttempt]=useState(0);
  const match=(from:Stop,to:Stop,manifest=coverage)=>manifest?.regions.find(r=>r.modes.includes(mode)&&[from.point,to.point].every(([lat,lon])=>!r.bounds||(lat>=r.bounds[0]&&lat<=r.bounds[1]&&lon>=r.bounds[2]&&lon<=r.bounds[3])));
- const supports=(manifest:Coverage|null)=>stops.some((to,i)=>i>0&&stops[i-1].index+1===to.index&&match(stops[i-1],to,manifest));
+ const fallbackCapacity=(manifest:Coverage|null)=>{
+  const limit=manifest?.geoapifyFallback?.maxWaypoints;
+  return mode!=='transit'&&typeof limit==='number'&&Number.isInteger(limit)&&limit>=2&&limit<=10?limit:0;
+ };
+ const eligible=(from:Stop,to:Stop,manifest=coverage)=>Boolean(match(from,to,manifest)||fallbackCapacity(manifest));
+ const supports=(manifest:Coverage|null)=>stops.some((to,i)=>i>0&&stops[i-1].index+1===to.index&&eligible(stops[i-1],to,manifest));
  const canEstimate=supports(coverage);
  useEffect(()=>{
   if(dock||!expanded||coverage)return;
@@ -78,6 +84,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const [dayResults,setDayResults]=useState<RouteRecord[]>([]);
  const [day,setDay]=useState<DaySummary|null>(null),[dayBusy,setDayBusy]=useState(false),[dayNote,setDayNote]=useState('');
  const [order,setOrder]=useState<{ids:string[];names:string[];minutes:number}|null>(null);
+ const [orderGeoapify,setOrderGeoapify]=useState(false);
  const [orderNote,setOrderNote]=useState(''),[orderBusy,setOrderBusy]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null), pending=useRef<AbortController|null>(null);
  const trigger=useRef<HTMLButtonElement>(null),details=useRef<HTMLButtonElement>(null);
@@ -101,13 +108,13 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   pending.current?.abort();pending.current=null;requested.current=null;
   if(dialog.current?.open)dialog.current.close();
   setLoadingCoverage(false);setWarning(null);setFailure(null);setRefreshing(false);setLoading(false);setChecked(false);setOrder(null);
-  setOrderNote('');setOrderBusy(false);setResult(null);setMissingShape(false);setDay(null);setDayResults([]);setDayBusy(false);setDayNote('');onPaths([]);
+  setOrderNote('');setOrderGeoapify(false);setOrderBusy(false);setResult(null);setMissingShape(false);setDay(null);setDayResults([]);setDayBusy(false);setDayNote('');onPaths([]);
  };
  useEffect(()=>{
   if(!visible||previousStops.current===stopsKey)return;
   previousStops.current=stopsKey;
   const active=requested.current;
-  setOrder(null);setOrderNote('');
+  setOrder(null);setOrderNote('');setOrderGeoapify(false);
   if(orderBusy)reset();
   if(!expanded||!canEstimate){
    if(!orderBusy&&(active||pending.current))reset();
@@ -129,7 +136,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
  const modeName={car:'Driving',walk:'Walking',transit:'Public transport'}[mode];
- const arrivalIso=typeof estimate?.arriveAt==='string'?estimate.arriveAt:'';
+ const arrivalIso=estimate?.source!=='geoapify'&&typeof estimate?.arriveAt==='string'?estimate.arriveAt:'';
  const start=nextStart(pair.to.time),arrival=minutes(arrivalIso);
  const conflict=start!==null&&arrival!==null&&(arrivalIso.slice(0,10)>date||arrival>start);
  const utcDate=new Date(date+'T00:00:00Z');
@@ -166,7 +173,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      return points.length>=2?[{mode:leg.mode,points}]:[];
     }catch{return [];}
    });
-   return {ok:true,route,paths,incomplete:paths.length!==route.legs.length,requestedTime};
+   return {ok:true,route:{...route,source:data.region},paths,incomplete:paths.length!==route.legs.length,requestedTime};
  }
 
  async function checkDay(nextIndex=selectedIndex,manifest=coverage){
@@ -184,17 +191,42 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   const c=new AbortController();pending.current=c;
   const timer=window.setTimeout(()=>c.abort('timeout'),65000);
   const inputs=[...candidates];
-  const records:RouteRecord[]=inputs.map(({from,to})=>({ok:false,reason:match(from,to,manifest)?'timed_out':'not_covered'}));
+  const records:RouteRecord[]=inputs.map(({from,to})=>({ok:false,reason:eligible(from,to,manifest)?'timed_out':'not_covered'}));
   let cursor=0;
   const worker=async()=>{
    while(!c.signal.aborted&&cursor<inputs.length){
     const i=cursor++;
-    if(!match(inputs[i].from,inputs[i].to,manifest))continue;
+    if(!eligible(inputs[i].from,inputs[i].to,manifest))continue;
     try{records[i]=await requestLeg(inputs[i],c.signal);}catch{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};}
    }
   };
   try{
-   if(mode==='transit'){
+   // Use one ordered request for wholly uncovered days. Where local legs
+   // are available, keep per-pair selection and preserve partial evidence.
+   if(inputs.length>1&&inputs.length+1<=fallbackCapacity(manifest)&&inputs.every(({from,to})=>!match(from,to,manifest))){
+    const request={origin:inputs[0].from.point,destination:inputs[inputs.length-1].to.point,
+     waypoints:inputs.slice(0,-1).map(({to})=>to.point),date,time,mode};
+    try{
+     const response=await fetch('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request),signal:c.signal});
+     const data=response.ok?await response.json():null;
+     const route:Estimate|undefined=data?.routes?.[0];
+     const rows=data?.status==='ok'&&data.coverage==='network'&&data.routes?.length===1&&Array.isArray(route?.legs)&&route.legs.length===inputs.length
+      ?route.legs.map((leg):RouteRecord=>{
+       const seconds=leg.seconds??leg.durationSeconds;
+       const arriveAt=leg.end?.scheduledTime;
+       if(typeof seconds!=='number'||!Number.isFinite(seconds)||seconds<=0||typeof leg.distance!=='number'||
+        !Number.isFinite(leg.distance)||leg.distance<=0||leg.mode!==(mode==='walk'?'WALK':'CAR')||
+        leg.geometrySource!=='street_network'||!leg.legGeometry?.points)return {ok:false,reason:'unavailable'};
+       try{
+        const points=decodeRoutePolyline(leg.legGeometry.points);
+        if(points.length<2)return {ok:false,reason:'unavailable'};
+        return {ok:true,route:{totalSeconds:seconds,arriveAt,legs:[leg],source:data.region},
+         paths:[{mode:leg.mode,points}],incomplete:false,requestedTime:time};
+       }catch{return {ok:false,reason:'unavailable'};}
+      }):null;
+     records.forEach((_,i)=>{records[i]=rows?.[i]??{ok:false,reason:data?.status==='not_covered'||data?.status==='no_verified_route'?data.status:'unavailable'};});
+    }catch{records.forEach((_,i)=>{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};});}
+   }else if(mode==='transit'){
     let departure:string|null=time;
     for(let i=0;i<inputs.length&&!c.signal.aborted;i++){
      const {from,to}=inputs[i];
@@ -205,7 +237,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      const checked=records[i];
      departure=checked.ok?nextTransitDeparture(date,departure,checked.route.arriveAt,to.time):null;
     }
-   }else if(manifest?.regions.some(region=>region.bounds===null&&region.modes.includes(mode))
+   }else if(fallbackCapacity(manifest)||manifest?.regions.some(region=>region.bounds===null&&region.modes.includes(mode))
        ||inputs.some(({from,to})=>match(from,to,manifest)?.maxConcurrentLegs===1)){
     // A bounded footprint can share a one-worker engine with other areas.
     // Honour its capacity without inferring behavior from its city or mode.
@@ -245,19 +277,22 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  }
 
  async function checkOrder(candidate:Stop[]){
-  setOrder(null);setOrderNote('');
+  setOrder(null);setOrderNote('');setOrderGeoapify(false);
   const c=new AbortController();pending.current=c;setOrderBusy(true);
   const timer=window.setTimeout(()=>c.abort('timeout'),50000);
   try{
+   let usedGeoapify=false;
    const checkedOrder=await compareStopOrder(stops,candidate,async(from,to)=>{
     const response=await fetch('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({origin:from.point,destination:to.point,date,time,mode}),signal:c.signal});
     if(!response.ok)return null;
     const payload=await response.json(),item:Estimate|undefined=payload.routes?.[0];
-    return payload.status==='ok'&&item?.legs?.length&&item.legs.every(l=>l.geometrySource==='street_network'&&l.legGeometry?.points)
-     ?item.totalSeconds:null;
+    if(payload.status!=='ok'||!item?.legs?.length||!item.legs.every(l=>l.geometrySource==='street_network'&&l.legGeometry?.points))return null;
+    if(payload.region==='geoapify')usedGeoapify=true;
+    return item.totalSeconds;
    });
    if(pending.current!==c)return;
+   setOrderGeoapify(usedGeoapify);
    if(checkedOrder.status==='improvement')setOrder({ids:candidate.map(s=>s.id),names:candidate.map(s=>s.title),
     minutes:Math.floor((checkedOrder.original-checkedOrder.suggested)/60)});
    else setOrderNote(checkedOrder.status==='no_improvement'?'This alternative did not save travel time. Your order stays as it is.':'Could not verify every leg. Your order stays as it is.');
@@ -338,6 +373,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     {dayEstimate.checked===dayEstimate.expected&&<p>About {Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min total travel, not counting stops{dayEstimate.distanceMetres===null?null:` · ${(dayEstimate.distanceMetres/1000).toFixed(2)} km`}.</p>}
     {mode==='transit'&&<p>Each leg starts no earlier than your previous arrival or planned stop time. Add stop times to allow time for visits. Check current timetables before leaving.</p>}
     {mode==='transit'&&source&&<RouteSource source={source}/>}
+    {dayResults.some(row=>row.ok&&row.route.source==='geoapify')&&<GeoapifyAttribution/>}
     {dayEstimate.checked<dayEstimate.expected&&<p>{dayEstimate.checked} of {dayEstimate.expected} legs verified. A full-day travel time isn’t available.</p>}
     {dayEstimate.drawn<dayEstimate.expected&&<p>{dayEstimate.drawn?'Only confirmed paths are drawn.':'No complete route line was verified.'} Gaps are not filled with straight lines.</p>}
     {unverified.length>0&&<ul className="ww-route-missing ww-reading-note" aria-label="Unverified connections">
@@ -368,6 +404,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    {proposed&&<ActionButton disabled={busy} onClick={()=>void checkOrder(proposed)}>Suggest stop order</ActionButton>}
    {orderBusy&&<p role="status">Comparing travel time…</p>}
    {orderNote&&<p role="status">{orderNote}</p>}
+   {(orderNote||order)&&orderGeoapify&&<GeoapifyAttribution/>}
    {order&&<div className="ww-route-estimate-card">
     <strong>Suggested order · about {order.minutes} min less travel</strong>
     <ol>{order.names.map((name,i)=><li key={order.ids[i]}>{name}</li>)}</ol>
@@ -386,6 +423,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      <p className="ww-route-caption">{mode==='transit'?'Timetable estimate · not live':mode==='car'?'Road estimate · no live traffic or taxi pickup':'Walking estimate · not live navigation'}</p>
      {conflict&&<p className="ww-route-conflict"><strong>This estimate arrives after the next planned stop.</strong></p>}
      {missingShape&&<p>Some sections aren’t drawn because their exact path couldn’t be verified.</p>}
+     {estimate.source==='geoapify'&&<GeoapifyAttribution/>}
      {mode==='transit'&&officialLink}
      {mode==='transit'&&source&&<RouteSource source={source}/>}
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>

@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import GeoapifyAttribution from './GeoapifyAttribution';
 import ScrollablePanel from './ScrollablePanel';
 import {ActionButton} from '../design/ActionButton';
 import {dayTimeSlot} from '../../utils/tripClockTime';
@@ -6,11 +7,12 @@ import {localClock,timeIssues,type TimeEdits} from '../../utils/whatIfTimeDraft'
 import type {EditableActivity} from '../../utils/pipItinerary.mjs';
 
 export default function WhatIfTimeHelp({items,locked,edits,estimate,onPreview,onSave,canSave,savedStart,showAll}:{
- items:EditableActivity[];locked:readonly string[];edits:TimeEdits;estimate:(start:number|undefined,entered:TimeEdits,signal:AbortSignal)=>Promise<{edits:TimeEdits;issues:string[]}>;
+ items:EditableActivity[];locked:readonly string[];edits:TimeEdits;estimate:(start:number|undefined,entered:TimeEdits,signal:AbortSignal)=>Promise<{edits:TimeEdits;issues:string[];geoapify?:boolean}>;
  onPreview:(edits:TimeEdits)=>void;onSave:(edits:TimeEdits,signal:AbortSignal)=>Promise<void>;canSave:boolean;savedStart:number|undefined;showAll:boolean;
 }){
  const [start,setStart]=useState(''),[open,setOpen]=useState(false),[times,setTimes]=useState<Record<string,{from:string;to:string}>>({});
  const [messages,setMessages]=useState<string[]>([]),[busy,setBusy]=useState(false),[checked,setChecked]=useState(false);
+ const [geoapify,setGeoapify]=useState(false);
  const pending=useRef<AbortController|null>(null);
  const issues=timeIssues(items);
  const protectedIssues=issues.filter(({item})=>locked.includes(item.id));
@@ -47,9 +49,9 @@ export default function WhatIfTimeHelp({items,locked,edits,estimate,onPreview,on
    if(save)await onSave(manual,controller.signal);
    else {
     const explicit=Object.keys(times).length>0&&!timeIssues(items.map(item=>({...item,time:manual[item.id]??item.time}))).length;
-    const result=explicit?{edits:manual,issues:[]}:await estimate(chosenStart,manual,controller.signal);
+    const result=explicit?{edits:manual,issues:[],geoapify:false}:await estimate(chosenStart,manual,controller.signal);
     controller.signal.throwIfAborted();
-    setMessages(result.issues);
+    setMessages(result.issues);setGeoapify(result.geoapify===true);
     if(Object.keys(result.edits).length){setTimes({});onPreview(result.edits);setOpen(true);setChecked(false);}
    }
   }catch(e){if(pending.current===controller)setMessages([controller.signal.aborted?'Time check timed out. Try again.':e instanceof Error?e.message:'Times could not be checked.']);}
@@ -83,6 +85,7 @@ export default function WhatIfTimeHelp({items,locked,edits,estimate,onPreview,on
   })}
   </ScrollablePanel>}
   {Object.keys(edits).length>0&&<p>Draft visit times are estimates or your entries, not verified opening hours. My Plan is unchanged.</p>}
+  {geoapify&&Object.keys(edits).length>0&&<GeoapifyAttribution/>}
   {canSave&&(Object.keys(edits).length>0||Object.keys(times).length>0)&&<div className="ww-what-if-stage">
    <label><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/> I’ve checked that these visit times work and the places are open.</label>
    <div className="ww-what-if-actions"><ActionButton disabled={!checked||busy} onClick={()=>void run(true)}>Save reviewed times to My Plan</ActionButton></div>

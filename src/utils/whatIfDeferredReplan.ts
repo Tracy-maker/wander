@@ -15,7 +15,7 @@ import type {EventCity} from './eventCities.mjs';
 
 type Life=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 type Evidence={city:EventCity;expenses:readonly Expense[];notBefore?:number;places?:readonly MappedPlace[];isWeatherSuitable?:(date:string,from:number,until:number)=>boolean};
-export type DeferredMove=Readonly<{stopId:string;date:string;dayId:string;from:string;until:string;stopTitle:string;walkingMinutes:number;hoursSource:string;estimatedAdmission:number;currency:string}>;
+export type DeferredMove=Readonly<{stopId:string;date:string;dayId:string;from:string;until:string;stopTitle:string;walkingMinutes:number;geoapify?:boolean;hoursSource:string;estimatedAdmission:number;currency:string}>;
 const proofs=new WeakMap<DeferredMove,{stamp:string;from:number;latestDeparture:number;after:Pick<EditableItinerary,'days'|'whatIfDeferred'>;expiry:number}>();
 const planStamp=(plan:SavedItinerary,life:Life,c:SimulationContext,expenses:readonly Expense[])=>JSON.stringify([plan,life,c.dayId,c.localToday,[...c.lockedIds].sort(),expenses]);
 const clock=(m:number)=>[Math.floor(m/60),m%60].map(n=>String(n).padStart(2,'0')).join(':');
@@ -58,10 +58,10 @@ export async function suggestDeferredMove(plan:SavedItinerary,life:Life,c:Simula
  const length=duration.until-duration.from;
  let checked=0;
  const minutes=async(origin:WalkPoint,destination:WalkPoint)=>{
-  if(origin[0]===destination[0]&&origin[1]===destination[1])return 0;
+  if(origin[0]===destination[0]&&origin[1]===destination[1])return {minutes:0,geoapify:false};
   try{
    const leg=await lookup({origin,destination,date,time:walkingReferenceTime},signal);
-   return leg?.source.trim()&&Number.isFinite(leg.seconds)&&leg.seconds>0&&Number.isFinite(leg.metres)&&leg.metres>0?Math.ceil(leg.seconds/60):null;
+   return leg?.source.trim()&&Number.isFinite(leg.seconds)&&leg.seconds>0&&Number.isFinite(leg.metres)&&leg.metres>0?{minutes:Math.ceil(leg.seconds/60),geoapify:leg.source==='geoapify'}:null;
   }catch(error){signal.throwIfAborted();return null;}
  };
  for(let i=1;i<day.items.length;i++){
@@ -74,13 +74,13 @@ export async function suggestDeferredMove(plan:SavedItinerary,life:Life,c:Simula
   const [incoming,outgoing]=await Promise.all([minutes(origin,pin),minutes(pin,destination)]);
   signal.throwIfAborted();
   if(incoming===null||outgoing===null)continue;
-  const from=Math.max(ask,opens,Math.max(before.until,date===c.localToday?c.localMinute!:0)+incoming),until=from+length;
-  if(until>closes||until+outgoing>next.from||until>=1440||row.kind==='rain'&&e.isWeatherSuitable?.(date,from,until)!==true)continue;
+  const from=Math.max(ask,opens,Math.max(before.until,date===c.localToday?c.localMinute!:0)+incoming.minutes),until=from+length;
+  if(until>closes||until+outgoing.minutes>next.from||until>=1440||row.kind==='rain'&&e.isWeatherSuitable?.(date,from,until)!==true)continue;
   const stop={...row.stop,time:clock(from)+'–'+clock(until)};
   if(stopChangeProtection(stop,life,c,plan,date,e.expenses))continue;
   const result:DeferredMove=Object.freeze({stopId,date,dayId:day.id,from:clock(from),until:clock(until),stopTitle:stop.title,
-   walkingMinutes:incoming+outgoing,hoursSource:venue.url,estimatedAdmission:0,currency:plan.currency});
-  proofs.set(result,{stamp:planStamp(plan,life,c,e.expenses),from,latestDeparture:from-incoming,expiry:Date.now()+5*60_000,after:{
+   walkingMinutes:incoming.minutes+outgoing.minutes,...(incoming.geoapify||outgoing.geoapify?{geoapify:true}:{}),hoursSource:venue.url,estimatedAdmission:0,currency:plan.currency});
+  proofs.set(result,{stamp:planStamp(plan,life,c,e.expenses),from,latestDeparture:from-incoming.minutes,expiry:Date.now()+5*60_000,after:{
    days:plan.days.map(d=>d===day?{...d,items:[...day.items.slice(0,i),stop,...day.items.slice(i)]}:d),
    whatIfDeferred:plan.whatIfDeferred?.filter(x=>x.stop.id!==stopId),
   }});

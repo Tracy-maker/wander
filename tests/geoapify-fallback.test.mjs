@@ -1,0 +1,146 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resolveRoute,routeCoverage,validRouteRequest} from '../server/route-estimate.mjs';
+
+const withGeo={
+ VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'quality/unified-remediation',
+ GEOAPIFY_API_KEY:'synthetic-key-not-real',
+ GEOAPIFY_PREVIEW_ROUTING_ENABLED:'true',
+ // Synthetic verified ceilings for tests only; not live supplier limits.
+ GEOAPIFY_MAX_BILLABLE_WALK_LEG_METERS:'600000',
+ GEOAPIFY_MAX_BILLABLE_DRIVE_LEG_METERS:'900000',
+ GEOAPIFY_QUOTA_EXCLUSIVE_ACCOUNT:'true',GEOAPIFY_QUOTA_ACCOUNT:'preview-qa',
+ GEOAPIFY_QUOTA_REDIS_URL:'https://ledger.upstash.io/',
+ GEOAPIFY_QUOTA_REDIS_TOKEN:'synthetic-redis-secret',
+};
+const car={origin:[-33.87,151.20],destination:[-33.88,151.21],mode:'car',date:'2027-01-02',time:'09:00'};
+const local={
+ ROUTE_ESTIMATE_REGIONS:JSON.stringify([{id:'local-route',bounds:[-35,-32,150,152],modes:['car','walk','transit'],urlEnv:'ROUTE_ESTIMATE_LOCAL_URL'}]),
+ ROUTE_ESTIMATE_LOCAL_URL:'https://regional.example',ROUTE_ESTIMATE_TOKEN:'test-local-only',
+};
+const localRoute={status:'ok',coverage:'network',routes:[{totalSeconds:400,legs:[
+ {mode:'CAR',distance:900,geometrySource:'street_network',legGeometry:{points:'g~gQir{y]_af@o}@'}}
+]}]};
+const unique=(minute,extra={})=>({...car,time:'09:'+String(minute).padStart(2,'0'),...extra});
+function setup({localResponse,quota=1,upstream,status=200,distances}={}){
+ const ledger=[],requests=[],regional=[];
+ const fetcher=async (url,init)=>{
+  const target=new URL(url);
+  if(target.hostname==='ledger.upstash.io'){
+   const args=JSON.parse(init.body);
+   ledger.push({action:args[6],credits:args[8],fingerprint:args[5]});
+   assert.ok(!init.body.includes('synthetic-key-not-real'));
+   return Response.json({result:quota});
+  }
+  if(target.hostname==='regional.example'){
+   regional.push(JSON.parse(init.body));
+   if(localResponse instanceof Error)throw localResponse;
+   return Response.json(localResponse??localRoute);
+  }
+  assert.equal(target.origin,'https://api.geoapify.com');
+  assert.equal(target.searchParams.get('apiKey'),withGeo.GEOAPIFY_API_KEY);
+  assert.equal(init.method,'GET');
+  requests.push(Object.fromEntries([...target.searchParams].filter(([k])=>k!=='apiKey')));
+  if(upstream)return await upstream();
+  if(status!==200)return Response.json({message:'unavailable'}, {status});
+  const stops=target.searchParams.get('waypoints').split('|').map(p=>p.split(',').map(Number).reverse());
+  const legs=stops.slice(1).map((end,i)=>({distance:distances?.[i]??1200,time:180,points:[stops[i],end]}));
+  return Response.json({type:'FeatureCollection',features:[{type:'Feature',
+   properties:{mode:target.searchParams.get('mode'),distance_units:'meters',distance:legs.reduce((a,b)=>a+b.distance,0),time:legs.length*180,legs:legs.map(({distance,time})=>({distance,time}))},
+   geometry:{type:'MultiLineString',coordinates:legs.map(({points})=>points)}
+  }]});
+ };
+ return {ledger,regional,requests,fetcher};
+}
+
+test('native fallback does not advertise geography, is preview-only and never uses a key by itself',async()=>{
+ const metadata=routeCoverage(withGeo);
+ assert.deepEqual(metadata.regions,[]);
+ assert.deepEqual(metadata.geoapifyFallback,{maxWaypoints:10});
+ assert.doesNotMatch(JSON.stringify(metadata),/synthetic|ledger|upstash/);
+ for(const env of [{GEOAPIFY_API_KEY:'test-key'},{...withGeo,VERCEL_ENV:'production'},
+  {...withGeo,VERCEL_GIT_COMMIT_REF:'main'},{...withGeo,GEOAPIFY_QUOTA_REDIS_TOKEN:''},
+  {...withGeo,GEOAPIFY_MAX_BILLABLE_WALK_LEG_METERS:''}]){
+  assert.equal(routeCoverage(env).geoapifyFallback,undefined);
+  assert.equal((await resolveRoute(car,'scope-test',env,()=>assert.fail('unapproved native call'))).status,'not_covered');
+ }
+ const transit={...car,mode:'transit'};
+ assert.equal((await resolveRoute(transit,'transit-native',withGeo,()=>assert.fail('transit never goes to Geoapify'))).status,'not_covered');
+ assert.equal(validRouteRequest({...transit,waypoints:[car.origin]}),false);
+ assert.equal(validRouteRequest({...car,waypoints:Array(9).fill(car.origin)}),false);
+ assert.equal(validRouteRequest({...car,waypoints:[[155,0]]}),false);
+});
+
+test('retains a valid regional route without reserving provider credits',async()=>{
+ const h=setup();
+ assert.equal((await resolveRoute(unique(1),'local-primary',{...withGeo,...local},h.fetcher)).region,'local-route');
+ assert.equal(h.regional.length,1);
+ assert.equal(h.ledger.length,0);
+ assert.equal(h.requests.length,0);
+});
+
+test('native backup serves explicit gaps, malformed local routes and regional outages',async()=>{
+ for(const [i,localResponse] of [{status:'no_verified_route',routes:[]},{status:'ok',routes:[]},new Error('regional timeout')].entries()){
+  const h=setup({localResponse});
+  const result=await resolveRoute(unique(2+i),'outage-'+i,{...withGeo,...local},h.fetcher);
+  assert.equal(result.region,'geoapify');
+  assert.equal(result.routes[0].totalSeconds,180);
+  assert.deepEqual(h.ledger.map(x=>[x.action,x.credits]),[['reserve',2],['settle',1]]);
+  assert.doesNotMatch(JSON.stringify(result),/synthetic|apiKey|upstreamStatus|Credits/);
+ }
+});
+
+test('one native ordered multi-stop request returns verified legs and accounts for 500 km bands',async()=>{
+ const mid=[-32.92,151.77];
+ const input=unique(5,{waypoints:[mid]});
+ const h=setup({distances:[480000,230000]});
+ const result=await resolveRoute(input,'three-stops',withGeo,h.fetcher);
+ assert.equal(result.region,'geoapify');
+ assert.equal(result.routes[0].legs.length,2);
+ assert.equal(result.routes[0].totalDistanceMeters,710000);
+ assert.equal(h.requests.length,1);
+ assert.equal(h.requests[0].waypoints,'-33.87,151.2|-32.92,151.77|-33.88,151.21');
+ assert.deepEqual(h.ledger.map(x=>[x.action,x.credits]),[['reserve',5],['settle',3]]);
+});
+
+test('multi-stop regional hits stay regional and preserve the user order',async()=>{
+ const mid=[-33.9,151.19];
+ const h=setup();
+ const result=await resolveRoute(unique(8,{waypoints:[mid]}),'multi-local',{...withGeo,...local},h.fetcher);
+ assert.equal(result.region,'local-route');
+ assert.equal(result.routes[0].legs.length,2);
+ assert.deepEqual(h.regional.map(x=>[x.origin,x.destination]),[[car.origin,mid],[mid,car.destination]]);
+ assert.equal(h.ledger.length,0);
+});
+
+test('budget denial, provider 429, unknown outcomes and unexpected billed distance do not publish a route',async()=>{
+ for(const [i,setupArgs,expected] of [
+  [12,{quota:0},['reserve']],
+  [13,{status:429},['reserve','suspend']],
+  [14,{upstream:()=>{throw Error('never reflected');}},['reserve']],
+  [15,{distances:[1000010]},['reserve','settle']],
+ ]){
+  const h=setup(setupArgs);
+  const result=await resolveRoute(unique(i),'fail-'+i,withGeo,h.fetcher);
+  assert.deepEqual(result.routes,[]);
+  assert.deepEqual(h.ledger.map(x=>x.action),expected);
+  if(i===12)assert.equal(h.requests.length,0);
+  if(i===15)assert.equal(h.ledger.at(-1).credits,3,'records durable overrun signal');
+ }
+});
+
+test('concurrent exact route checks and immediate successful repeat use one reserved native response',async()=>{
+ const h=setup();
+ const input=unique(16,{mode:'walk'});
+ const [a,b]=await Promise.all([
+  resolveRoute(input,'repeat-a',withGeo,h.fetcher),
+  resolveRoute({...input,personal:'must not reach vendor'},'repeat-b',withGeo,h.fetcher),
+ ]);
+ const c=await resolveRoute(input,'repeat-c',withGeo,h.fetcher);
+ assert.equal(a.region,'geoapify');
+ assert.deepEqual(a,b);
+ assert.deepEqual(a,c);
+ assert.equal(h.requests.length,1);
+ assert.deepEqual(h.ledger.map(x=>x.action),['reserve','settle']);
+ assert.ok(h.ledger.every(x=>/:[a-f0-9]{64}$/.test(x.fingerprint)));
+});

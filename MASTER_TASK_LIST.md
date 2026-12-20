@@ -408,3 +408,15 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 - In the existing signed-in, opt-in Travel Workspace, test both directions between independent devices: create a trip on desktop; receive it on phone; modify Day 2 on desktop while preserving Day 1; receive that edit on phone; add spending on phone and observe it on desktop; check favorites, budget and trip progress. Only single-sided edits against a known shared revision may propagate without another confirmation. Separate same-trip edits, deletions and stale revisions require review and protection of current versions. Do not label whole-trip conflict detection as per-day auto-merge, or panel-open sync as background sync. Keep one-click add-only transfer and the explicit recovery options.
 - Additional online desktop What If witness (Tokyo, Sleep More): no proposal before permission; with one movable stop, the first visit shifted from 08:00–08:30 to 09:30–10:00 and the second remained at 11:00. No Apply offered without feasibility evidence, and My Plan remained unchanged. Mobile hosted and additional scenario coverage remain open.
 - OpenRouter's [documented quota endpoint](https://openrouter.ai/docs/api_reference/limits#rate-limits) can read the enforced daily free-model allowance without inference. This is an observation, not a reservation or minute-level counter. Do not enable hosted failover until free eligibility, current capacity and all shared no-overage prerequisites are met.
+
+- **WW-013 / WW-022 / WW-054 — Geoapify fallback (implemented, live commissioning gated):**
+  Add the native server-only walk/drive fallback after the existing regional road graph,
+  with ordered multi-stop geometry, shared preview routing for My Plan/What If/Pip,
+  provider and OSM attribution, short private cache, and a cross-instance credit reservation
+  at the 2,850/day threshold. Preview scope only; scheduled transit and production are
+  unchanged. A key does not enable requests by itself. Free/no-card account exclusivity,
+  initialized durable shared ledger, and confirmed billable returned-distance ceilings
+  are required before any live call. [Activation and global sample methodology](docs/GEOAPIFY_PREVIEW_ROUTING.md).
+  Make no coverage claim until verified walk/drive/full-day/What If results and per-trip
+  credits can be measured in the original Preview. The 98% goal for common destinations
+  is a long-term target, not a release or test-result claim.

@@ -437,3 +437,37 @@ test('whole-day transit chains the actual arrival and skips impossible downstrea
   }
  }
 });
+
+for(const [label,mode] of [['Walk','walk'],['Drive','car']]) test('Geoapify '+mode+' verifies one wholly uncovered day through the shared route API',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:840}});
+ const calls=[];
+ const date='2026-12-17';
+ await page.route('**/*',async r=>{
+  const req=r.request(),url=new URL(req.url());
+  assert.notEqual(url.hostname,'api.geoapify.com','browser must not call the provider directly');
+  if(url.hostname==='tile.openstreetmap.org')return r.fulfill({status:200,contentType:'image/png',body:tile});
+  if(url.origin!==new URL(base).origin)return r.abort();
+  if(url.pathname!=='/api/route-estimate')return r.continue();
+  if(req.method()==='GET')return r.fulfill({json:{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}});
+  calls.push(req.postDataJSON());
+  return r.fulfill({json:{status:'ok',coverage:'network',region:'geoapify',routes:[{totalSeconds:720,legs:[0,1].map(i=>({
+   mode:mode==='walk'?'WALK':'CAR',durationSeconds:360,distance:400,route:null,from:{name:'Start'},to:{name:'End'},
+   geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'},end:{scheduledTime:date+'T09:'+String(6*(i+1)).padStart(2,'0')+':00'}
+  }))}]}});
+ });
+ await page.addInitScript(date=>{
+  const items=[[-31.95,115.86],[-31.96,115.87],[-31.97,115.88]].map(([latitude,longitude],i)=>({id:'p'+i,title:'Pinned stop '+i,time:'Morning',place:{id:'p'+i,name:'Pinned stop '+i,latitude,longitude}}));
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'geo-day',destination:'Perth, Australia',currency:'AUD',budget:500,startDate:date,days:[{items}]}]));
+ },date);
+ await page.goto(base+'/trip/pip/geo-day');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await page.getByRole('button',{name:label,exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
+ await page.getByText('About 12 min total travel, not counting stops · 0.80 km.',{exact:true}).waitFor();
+ const planner=page.getByRole('region',{name:'Travel estimate'});
+ assert.equal(await planner.getByRole('link',{name:'Geoapify',exact:true}).getAttribute('href'),'https://www.geoapify.com/');
+ assert.equal(await planner.getByRole('link',{name:'OpenStreetMap contributors',exact:true}).getAttribute('href'),'https://www.openstreetmap.org/copyright');
+ assert.deepEqual(calls,[{origin:[-31.95,115.86],destination:[-31.97,115.88],waypoints:[[-31.96,115.87]],date,time:'09:00',mode}]);
+});

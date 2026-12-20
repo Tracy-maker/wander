@@ -33,7 +33,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
   if(url.origin!==base.origin)return route.abort();
   if(url.pathname==='/api/route-estimate'){
    const q=route.request().postDataJSON();calls.push(q);
-   return route.fulfill({json:{status:'ok',coverage:'network',region:'perth',routes:[{totalSeconds:600,arriveAt:q.date+'T09:10:00',
+   return route.fulfill({json:{status:'ok',coverage:'network',region:scenario==='Bad weather'?'geoapify':'perth',routes:[{totalSeconds:600,arriveAt:q.date+'T09:10:00',
     legs:[{mode:'WALK',distance:780,geometrySource:'street_network',legGeometry:{points:line([q.origin,q.destination])}}]}]}});
   }
   return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
@@ -67,6 +67,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  const review=panel.getByRole('region',{name:scenario==='Sleep more'?'Timing comparison':'Scenario comparison',exact:true});
  await review.getByRole('heading',{name:'Original',exact:true}).waitFor();
  await review.getByRole('heading',{name:'Pip’s suggestion',exact:true}).waitFor();
+ if(scenario==='Bad weather')assert.equal(await review.getByRole('link',{name:'Geoapify',exact:true}).getAttribute('href'),'https://www.geoapify.com/');
  assert.deepEqual(await read(),before,'preview is not a write');
  await review.getByRole('button',{name:'Keep original'}).click();
  await panel.getByRole('heading',{name:'What would you like to change today?'}).waitFor();

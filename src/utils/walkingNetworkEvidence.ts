@@ -52,7 +52,8 @@ export function cachedWalkingDay(points:readonly (readonly [number,number])[],da
  if(points.length<2)return null;
  const legs=points.slice(1).map((destination,i)=>cached({origin:points[i],destination,date,time:walkingReferenceTime})?.leg);
  if(legs.some(leg=>!leg))return null;
- return legs.reduce((sum,leg)=>({metres:sum.metres+leg!.metres,seconds:sum.seconds+leg!.seconds}),{metres:0,seconds:0});
+ const totals=legs.reduce((sum,leg)=>({metres:sum.metres+leg!.metres,seconds:sum.seconds+leg!.seconds}),{metres:0,seconds:0});
+ return legs.some(leg=>leg?.source==='geoapify')?{...totals,geoapify:true}:totals;
 }
 
 export function walkNetworkLookup(fetcher:typeof fetch=fetch):WalkLookup{

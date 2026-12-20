@@ -5,6 +5,7 @@ import {LaterStops,pipSuggestion,SuggestedDay,SuggestedLayout} from './WhatIfRec
 import {whatIfWeather,weatherScenarios,type WeatherConditionId,type WhatIfWeather} from '../../utils/whatIfWeather';
 import ScrollablePanel from './ScrollablePanel';
 import WhatIfTimeHelp from './WhatIfTimeHelp';
+import GeoapifyAttribution from './GeoapifyAttribution';
 import {suggestTimes,timeIssues,withDraftTimes,type TimeEdits} from '../../utils/whatIfTimeDraft';
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import ItineraryMapCanvas from './ItineraryMapCanvas';
@@ -50,6 +51,7 @@ const walkUnavailable={
  'select-stops':'Walk less needs at least four stops and two flexible activities it can swap without moving a fixed stop.',
  coverage:'The walking service could not verify all paths for a comparison. No walking distance or savings were estimated.',
 };
+const usesGeoapify=(...metrics:(WalkMetric|null|undefined)[])=>metrics.some(metric=>metric?.sources.includes('geoapify'));
 type Selection=Pick<SimulationContext,'dayId'|'movableIds'>&{userLocks?:readonly string[]};
 
 function freshContext(plan:SavedItinerary,selection:Selection){
@@ -368,6 +370,7 @@ function ScenarioComparison({review,city,kind,currency}:{review:ReadyReview;city
    </dl>
 
   </section>)}</div>
+  {usesGeoapify(review.before,review.after)&&<GeoapifyAttribution/>}
   {!!added.length&&<p><strong>Suggested indoor stop:</strong> {added.map(item=>item.title).join(', ')}.</p>}
   {kind!=='spend'&&!!removed.length&&<p><strong>Left out:</strong> {removed.map(item=>item.title).join(', ')}.</p>}
   {spend&&<p className="ww-small">Only the skipped stop is priced here. Other costs are not estimated; your trip budget and actual spending stay unchanged.</p>}
@@ -457,6 +460,7 @@ function WalkComparison({review,items,city,currency,fixed,onApply,onKeep,draftPr
    <WalkCard title="Original Plan" metric={review.original} items={items} currency={currency} fixed={fixed}/>
    <WalkCard title="Suggested Plan" metric={review.proposed} items={proposedItems} currency={currency} fixed={fixed} original={items} proposed/>
   </div>
+  {usesGeoapify(review.original,review.proposed,review.simple)&&<GeoapifyAttribution/>}
   {!review.segment&&<p>All stops kept. The shorter route fits the time between stops.</p>}
   <ol className="ww-walk-changes" aria-label="Suggested stop changes">
    {[...review.changes].sort((a,b)=>a.to-b.to).map(move=><li key={move.to}><strong>{move.to}. {move.title}</strong> <span>{move.before} → {move.after}</span></li>)}
@@ -771,7 +775,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   </details>}
   {scenario==='walk'&&!walkResult&&<div className="ww-walk-setup">
     <p>Bookings and the first and last stops stay fixed.</p>
-    {cached&&<p className="ww-small">Last checked walk: {km(cached.metres)} · {min(cached.seconds)}</p>}
+    {cached&&<><p className="ww-small">Last checked walk: {km(cached.metres)} · {min(cached.seconds)}</p>{'geoapify' in cached&&<GeoapifyAttribution/>}</>}
    {!!flexible.length&&<details className="ww-walk-detail"><summary>Keep other stops fixed <span className="ww-small">(optional)</span></summary>
     <ScrollablePanel label="Stops you can keep fixed" initialItems={4} mobileOnly><div className="ww-what-if-stops">{flexible.map(item=><label data-scroll-item key={item.id}>
      <input type="checkbox" checked={locked.includes(item.id)} onChange={()=>{setLocked(old=>old.includes(item.id)?old.filter(id=>id!==item.id):[...old,item.id]);clear();}}/>
@@ -790,6 +794,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     draftPreview={Object.keys(draft).length>0||!!comparison.estimated} onApply={()=>apply(walkResult)} onKeep={()=>{clear();setStatus('Original plan kept.');scenarioTitle.current?.focus();}}/>}
    {walkResult.status==='unavailable'&&<><h3>Keep the current walk for now</h3><p>{walkResult.reason==='select-stops'?walkUnavailable[walkResult.reason]:'I couldn’t verify a shorter walk without risking your plans.'} Your plan is unchanged.</p>
     {walkResult.reason==='missing-pins'&&<p>{pinIssues.map(item=>item.title).join(', ')}: check the map location.</p>}
+    {cached&&'geoapify' in cached&&<GeoapifyAttribution/>}
     <WalkCard title="Original Plan" metric={cached?{...cached,fits:true}:null} items={day.items} currency={plan.currency} fixed={fixed}/>
     <ActionButton onClick={()=>{clear();setStatus('Original plan kept.');scenarioTitle.current?.focus();}}>Keep original</ActionButton></>}
    {walkResult.status==='unchanged'&&<>
@@ -797,6 +802,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     <p>{walkResult.reason==='original-time-conflict'?'The current schedule doesn’t leave enough walking time. Review the schedule details here.':'None of the checked orders cut walking distance while keeping the available time gaps.'}</p>
     <p className="ww-small">{walkResult.segment?<>Section only · Distances shown cover stops {walkResult.segment.from+1}–{walkResult.segment.to+1} only.</>:<>Whole day · All scheduled walking legs checked.</>}</p>
     {walkResult.skipped>0&&<p>Some alternatives couldn’t be verified and were left out.</p>}
+    {usesGeoapify(walkResult.original,walkResult.alternative)&&<GeoapifyAttribution/>}
     <div className="ww-walk-metrics"><WalkCard title="Original Plan" metric={walkResult.original} items={day.items} currency={plan.currency} fixed={fixed}/></div>
     <ActionButton onClick={()=>{clear();setStatus('Original plan kept.');scenarioTitle.current?.focus();}}>Keep original</ActionButton>
    </>}
@@ -818,6 +824,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   {move&&<section className="ww-walk-card" aria-label="Review a new visit time">
    <h4>{move.review.stopTitle}</h4>
    <p>{move.review.date} · {move.review.from}–{move.review.until} · {move.review.walkingMinutes} min on the two checked legs · free admission</p>
+   {move.review.geoapify&&<GeoapifyAttribution/>}
    <p className="ww-small">Check local conditions before going. Existing stops are unchanged.</p>
    <a href={move.review.hoursSource} target="_blank" rel="noreferrer">Venue information</a>
    <div className="ww-what-if-actions"><ActionButton variant="primary" onClick={saveMove}>Use this time</ActionButton><ActionButton onClick={()=>setMove(null)}>Keep for later</ActionButton></div>
