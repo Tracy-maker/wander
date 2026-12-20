@@ -51,7 +51,7 @@ linked by the built HTML, with deterministic Gzip level 6 for comparison.
 | Metric | Before | After | Difference |
 |---|---:|---:|---:|
 | Tracked files (7 removed/replaced, 7 added) | 954 | 954 | +0.00% |
-| Git working tree bytes | 13,219,854 | 11,387,020 | -13.86% |
+| Git working tree bytes | 13,219,854 | 11,387,043 | -13.86% |
 | Front-end production build bytes | 9,103,762 | 7,260,395 | -20.25% |
 | Initial JavaScript (raw) | 896,224 | 633,166 | -29.35% |
 | Initial JavaScript (Gzip) | 279,177 | 204,639 | -26.70% |

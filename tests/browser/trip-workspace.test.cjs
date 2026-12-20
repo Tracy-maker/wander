@@ -25,6 +25,7 @@ for(const width of [320,390,768,1280]){
   await page.goto(base+'/trip/pip/manual-fixture?date='+day);
   const baseline=await read();
   const nav=page.getByRole('navigation',{name:'Trip workspace'});
+  await nav.waitFor();
   assert.deepEqual(await nav.locator('[data-workspace-view]').evaluateAll(links=>links.map(link=>link.textContent?.trim())),['Overview','My Plan','What If','My Spending','My Memories']);
   await nav.getByRole('link',{name:'Overview',exact:true}).click();
   await page.waitForURL(/view=overview/);
