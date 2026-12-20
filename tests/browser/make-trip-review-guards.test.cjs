@@ -63,11 +63,10 @@ for(const width of [390,1280])test('manual changes preserve invalid day selectio
  assert.equal((await read()).length,1);
 });
 test('a shelf filled after review shows the save error beside Save and leaves data unchanged',async t=>{
- const rows=Array.from({length:12},(_,i)=>({id:'legacy-'+i,name:'Legacy '+i,destination:'Auckland',currency:'NZD',budget:0,startDate:'2030-01-02',days:[{items:[]}]}));
+ const rows=Array.from({length:12},(_,i)=>({id:'legacy-'+i,name:'Legacy '+i,destination:'Auckland',currency:'NZD',budget:0,startDate:'2028-01-02',days:[{items:[]}]}));
  const {page,form,feedback,read}=await fixture(t,390);
  await form.getByLabel('Destination',{exact:true}).fill('Tokyo');
  await form.getByLabel('Start date',{exact:true}).fill('2030-01-02');
- await form.getByLabel('Travel day',{exact:true}).selectOption('separate');
  if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  const save=feedback.getByRole('button',{name:'Save to My Trip',exact:true});

@@ -173,7 +173,7 @@ test('first-time and returning planners can move between journeys without replac
  await p.evaluate(k=>{
   const current=JSON.parse(localStorage.getItem(k));
   localStorage.setItem(k,JSON.stringify([...current,...['Melbourne','Paris'].map(city=>({id:'legacy-'+city,destination:city,budget:400,currency:'AUD',startDate:'2024-01-01',days:[{items:[]}]}))]));
-  localStorage.setItem('wander.trip.lifecycle.v1.legacy-Paris',JSON.stringify({stage:'finished'}));
+  localStorage.setItem('wander.trip.lifecycle.v1.legacy-Paris',JSON.stringify({stage:'finished',finishedOn:'2024-01-01',report:{from:'2024-01-01',to:'2024-01-01',days:1,planned:0,unconfirmed:0}}));
  },tripKey);
  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  const newTrip=p.getByRole('group',{name:'Start a separate trip',exact:true}).getByRole('link',{name:'Make a trip',exact:true});

@@ -308,7 +308,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
   }catch(e){saving.current=false;setSaveError((e as {message?: string}).message||'This plan could not be saved. Try again.');}
  }
  const perPerson=review?perPersonBudget(review.plan):null;
- if(isOpen&&activeJourneysFull())return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" className="ww-panel ww-trip-panel">
+ if(isOpen&&!review&&activeJourneysFull())return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" className="ww-panel ww-trip-panel">
   <h3 ref={title} id="trip-starter-title" tabIndex={-1}>Trip limit reached</h3><p>{activeJourneyLimitMessage()}</p>
   <Link to="/trip#trip-plans" className="ww-secondary">Back to My Journeys</Link>
  </section>;

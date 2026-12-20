@@ -66,11 +66,11 @@ const storyScenes=[
 type StorySceneId=typeof storyScenes[number]['id'];
 
 type PipFlight={x:number;y:number;land:string;gap:number};
-const toolFlights:Partial<Record<number,PipFlight>>={
- 0:{x:-210,y:-18,land:'-14%',gap:5}, // Weather: across the sky from the left.
- 1:{x:210,y:-15,land:'13%',gap:8}, // Explore: glide in from the right.
- 2:{x:0,y:-205,land:'-6%',gap:5}, // Agenda: descend gently from above.
- 4:{x:-145,y:-135,land:'9%',gap:10} // Currency: a diagonal arrival.
+const toolSetups:Partial<Record<number,{flight:PipFlight;traveler:CSSProperties;back?:boolean}>>={
+ 0:{traveler:{left:'38%',bottom:'8%'},flight:{x:-210,y:-18,land:'-14%',gap:5}}, // Coastal path toward the lookout.
+ 1:{traveler:{left:'44%',bottom:'12%',width:'clamp(58px,18%,128px)'},flight:{x:210,y:-15,land:'13%',gap:8}}, // Village lane toward the map.
+ 2:{traveler:{left:'47%',bottom:'17%',width:'clamp(56px,18%,122px)'},back:true,flight:{x:0,y:-205,land:'61%',gap:5}}, // Turn toward the lantern stalls.
+ 4:{traveler:{left:'55%',bottom:'11%',width:'clamp(55px,17%,118px)'},flight:{x:-145,y:-135,land:'9%',gap:10}} // Stone path below the exchange window.
 };
 
 function PaintedPip({flight}: {flight?: PipFlight}){
@@ -113,13 +113,14 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
  }
  const selected=active?storyScenes.find(item=>item.id===story):undefined;
  const sceneLabel=selected?'What If':label;
+ const toolSetup=selected?undefined:toolSetups[stop];
  return <figure className="ww-big-scene" aria-label={sceneLabel+' illustration'}>
   <div className={'ww-scene-field ww-scene-still'+(selected?' ww-whatif-scene':'')} data-scene={stop+1} data-story={selected?.id} style={({'--scene-position':art.position} as CSSProperties)}>
    {selected
     ?<img className="ww-scene-single" src={selected.image} alt={selected.alt}/>
     :<img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
-   <div className="ww-scene-traveler" aria-hidden="true" style={selected&&'pipAt' in selected?{inset:selected.pipAt}:undefined}>{(!selected||selected.id==='walk')&&<WalkingTraveler moving={false} back={Boolean(selected)}/>}<PaintedPip key={selected?.id??label} flight={selected?undefined:toolFlights[stop]}/></div>
+   <div className="ww-scene-traveler" aria-hidden="true" style={selected&&'pipAt' in selected?{inset:selected.pipAt}:toolSetup?.traveler}>{(!selected||selected.id==='walk')&&<WalkingTraveler moving={false} back={Boolean(selected||toolSetup?.back)}/>}<PaintedPip key={selected?.id??label} flight={toolSetup?.flight}/></div>
    {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="What if plans change? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“What if plans change?”</button>}
    {selected&&<>
     <div className="ww-scene-story-tools">

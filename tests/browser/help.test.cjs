@@ -194,6 +194,7 @@ test('Pip takes a different clear flight path into each tool painting',async()=>
    const page=await browser.newPage({viewport:{width,height:900}});
    await page.goto(base+'/help');
    const stops=page.getByRole('navigation',{name:'Journey stops'});
+   const travelerPositions=new Set();
    for(const [name,x,y] of tools){
     await stops.getByRole('button',{name,exact:true}).click();
     const target=page.getByRole('figure',{name:name+' illustration'}).locator('.ww-scene-traveler .ww-painted-pip');
@@ -217,15 +218,18 @@ test('Pip takes a different clear flight path into each tool painting',async()=>
       return {left,top,safe:left>=frame.left&&right<=frame.right&&top>=frame.top&&bottom<=hat};
      });
      flight.finish();
-     return {samples,width:el.offsetWidth};
+     const traveler=el.parentElement.getBoundingClientRect();
+     return {samples,width:el.offsetWidth,travelerX:Math.round(100*(traveler.left-frame.left)/frame.width)};
     });
     assert.ok(result,`${name} plays a flight when opened`);
-    assert.ok(result.width>=(width===1120?26:18)&&result.width<=30,`${name} stays in scale at ${width}px`);
+    travelerPositions.add(result.travelerX);
+    assert.ok(result.width>=(width===1120?24:18)&&result.width<=30,`${name} stays in scale at ${width}px`);
     assert.ok(result.samples.every(sample=>sample.safe),`${name} stays above the hat and inside the painting at ${width}px`);
     const dx=result.samples[0].left-result.samples.at(-1).left,dy=result.samples[0].top-result.samples.at(-1).top;
     assert.ok(x?Math.sign(dx)===x&&Math.abs(dx)>result.width:Math.abs(dx)<1,`${name} flies in along the expected horizontal direction`);
     if(y)assert.ok(dy<-result.width,`${name} descends visibly`);
    }
+   assert.equal(travelerPositions.size,4,'the traveler is placed separately for each scene');
    await page.emulateMedia({reducedMotion:'reduce'});
    await stops.getByRole('button',{name:'Weather',exact:true}).click();
    const still=page.getByRole('figure',{name:'Weather illustration'}).locator('.ww-painted-pip');
