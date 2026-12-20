@@ -17,7 +17,7 @@ export function pilotOptions(env){
  const date=env.GEOAPIFY_PILOT_UTC_DATE;
  if(!/^(?:[1-9]|10)$/.test(env.GEOAPIFY_PILOT_STEP??'')||
     !/^\d{1,4}$/.test(env.GEOAPIFY_PILOT_OBSERVED_CREDITS??'')||
-    observed>2700||(step===1 && observed!==0)||
+    observed>2700||(step===1 && observed>1)||
     !/^20\d\d-\d\d-\d\d$/.test(date??''))return null;
  const utc=Date.parse(date+'T00:00:00Z');
  if(!Number.isFinite(utc)||new Date(utc).toISOString().slice(0,10)!==date)return null;
@@ -43,13 +43,15 @@ local time=redis.call('TIME')
 local now=tonumber(time[1])
 if math.floor(now/86400)~=today or now%86400<45 or now%86400>=86355 then return 0 end
 local v=redis.call('HMGET',key,'approval','day','used','pending','stopped','pilot_attempts')
-if tonumber(v[3])~=cents or tonumber(v[4])~=0 or tonumber(v[5])~=0 or
-   tonumber(v[6] or 0)~=step-1 then return 0 end
-if step==1 and cents==0 and v[1]=='pending-verification-v1' and tonumber(v[2])==0 then
- redis.call('HSET',key,'approval','exclusive-free-v1','day',today)
+if tonumber(v[4])~=0 or tonumber(v[5])~=0 or tonumber(v[6] or 0)~=step-1 then return 0 end
+-- The owner approved treating one observed pre-pilot geocoding credit as a
+-- baseline. Never edit used on an already active ledger or accept later drift.
+if step==1 and (cents==0 or cents==1) and v[1]=='pending-verification-v1' and
+   tonumber(v[2])==0 and tonumber(v[3])==0 then
+ redis.call('HSET',key,'approval','exclusive-free-v1','day',today,'used',cents,'pilot_baseline_credits',cents)
  return 1
 end
-if v[1]=='exclusive-free-v1' and tonumber(v[2])==today then return 1 end
+if v[1]=='exclusive-free-v1' and tonumber(v[2])==today and tonumber(v[3])==cents then return 1 end
 return 0
 `;
 

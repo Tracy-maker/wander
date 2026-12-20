@@ -43,7 +43,7 @@ method, paid feature, paid tier, secondary account to evade limits, or productio
    existing durable hash `{wanderwhiz:geoapify:wanderwhiz-quota}:state:v1`
    is locked. Do not overwrite it or reset credits. Keep eviction off; keep
    both Redis secrets and the API key server-only and branch-scoped. Only a
-   verified, empty first pilot may atomically promote the pending approval
+   verified first pilot with an unused ledger may atomically promote the pending approval
    marker; it never resets an existing counter.
 3. The owner adopted an **admission stop**, not a guarantee about the final
    charge of an already-dispatched call. At 2,700 settled or estimated booked
@@ -64,7 +64,7 @@ method, paid feature, paid tier, secondary account to evade limits, or productio
    Enable only `GEOAPIFY_PREVIEW_PILOT_ENABLED` on the exact branch. Every run
    accepts only the next stored attempt, no automatic supplier retries;
    a repeated deployment cannot spend the same step twice. First step expects
-   a confirmed zero baseline. After each step, compare provider dashboard
+   a confirmed zero or explicitly approved single pre-pilot geocoding credit. After each step, compare provider dashboard
    credits to the recorded settlement before setting the next step.
    If the dashboard is delayed, stop and wait; numbers calculated from route
    response are not dashboard confirmation. If any assumption fails, disable

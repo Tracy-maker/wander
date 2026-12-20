@@ -17,13 +17,14 @@ test('build-only pilot is inactive without exact named Preview commit, no-card a
  for(const patch of [{VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'another'},
   {VERCEL_GIT_COMMIT_SHA:'b'.repeat(40)},{GEOAPIFY_QUOTA_EXCLUSIVE_ACCOUNT:'false'},
   {GEOAPIFY_FREE_ACCOUNT_CONFIRMED:'false'},{GEOAPIFY_PILOT_STEP:'11'},
-  {GEOAPIFY_PILOT_OBSERVED_CREDITS:'1'},{GEOAPIFY_PILOT_UTC_DATE:'2026-02-30'},
+  {GEOAPIFY_PILOT_OBSERVED_CREDITS:'2'},{GEOAPIFY_PILOT_UTC_DATE:'2026-02-30'},
   {GEOAPIFY_PREVIEW_ROUTING_ENABLED:'true'},
   {GEOAPIFY_PILOT_PUBLIC_PINS:'[[-33.87,151.20],[-36,151.20]]'}]){
   assert.equal(pilotOptions({...env,...patch}),null);
   await runPilot({...env,...patch},async()=>assert.fail('inactive build accessed network'));
  }
  assert.equal(pilotOptions(env)?.body.mode,'walk');
+ assert.equal(pilotOptions({...env,GEOAPIFY_PILOT_OBSERVED_CREDITS:'1'})?.observed,1);
  const second=pilotOptions({...env,GEOAPIFY_PILOT_STEP:'2',GEOAPIFY_PILOT_OBSERVED_CREDITS:'1'});
  assert.deepEqual([second?.city,second?.body.mode],['sydney','car']);
 });
