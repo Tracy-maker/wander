@@ -1,4 +1,3 @@
-import React from 'react';
 import {FiMessageCircle} from 'react-icons/fi';
 import type {WeatherForecast} from '../../../utils/weatherData.mjs';
 import {travelAdvice} from '../../../utils/weatherData.mjs';

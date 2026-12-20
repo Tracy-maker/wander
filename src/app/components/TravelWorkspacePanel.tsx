@@ -1,6 +1,6 @@
 import {createPortal} from 'react-dom';
 import {Link} from 'react-router-dom';
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {deleteUser,EmailAuthProvider,reauthenticateWithCredential} from 'firebase/auth';
 import {auth} from '../../firebase';
 import {itinerariesChanged} from '../../utils/pipItinerary.mjs';

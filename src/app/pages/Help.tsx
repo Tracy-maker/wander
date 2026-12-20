@@ -48,12 +48,12 @@ const stations=[
  {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Choose the currencies to convert.','Check the conversion estimate.']}
 ];
 
-const sceneArt: {position: string; alt: string; src?: string}[]=[
- {position:'left top',alt:'A windy island lookout, clouds, birds and a weather station'},
- {position:'center',src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop'},
- {position:'left bottom',alt:'Lanterns and a music stage at an evening market'},
- {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'},
- {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
+const sceneArt: {alt: string; src: string}[]=[
+ {src:'/guide/island-scene-weather.webp',alt:'A windy island lookout, clouds, birds and a weather station'},
+ {src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop'},
+ {src:'/guide/island-scene-agenda.webp',alt:'Lanterns and a music stage at an evening market'},
+ {src:'/guide/island-scene-my-trip.webp',alt:'A quiet cove and a travel journal beside a cottage'},
+ {src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
 ];
 const storyScenes=[
  {id:'rain',example:'See how bad weather could change your day.',title:'Bad weather',line:'“Let’s make a plan for this weather.”',image:'/guide/what-if-bad-weather-bench.webp',alt:'A traveler sits on a station bench with a map, beside windows showing a storm, snow and summer haze',Icon:FiCloudLightning},
@@ -150,10 +150,10 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
  const sceneLabel=selected?'What If':label;
  const toolSetup=selected?undefined:toolSetups[stop];
  return <figure className="ww-big-scene" aria-label={sceneLabel+' illustration'}>
-  <div className={'ww-scene-field ww-scene-still'+(selected?' ww-whatif-scene':'')} data-scene={stop+1} data-story={selected?.id} style={({'--scene-position':art.position} as CSSProperties)}>
+  <div className={'ww-scene-field ww-scene-still'+(selected?' ww-whatif-scene':'')} data-scene={stop+1} data-story={selected?.id}>
    {selected
     ?<img className="ww-scene-single" src={selected.image} alt={selected.alt}/>
-    :<img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>}
+    :<img className="ww-scene-single" src={art.src} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
    <div className="ww-scene-traveler" aria-hidden="true" style={selected?.id==='rain'?sceneOverlay:selected&&'pipAt' in selected?{inset:selected.pipAt}:toolSetup?.traveler}>{(!selected||selected.id==='walk')&&<WalkingTraveler moving={false} back={Boolean(selected||toolSetup?.back)}/>}<PaintedPip key={selected?.id??label} flight={toolSetup?.flight} scene={selected?.id}/></div>
    {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="What if plans change? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“What if plans change?”</button>}

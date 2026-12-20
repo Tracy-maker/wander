@@ -1,5 +1,5 @@
 import ServiceNotice from './ServiceNotice';
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {forgetBackgroundPreference,withWorkspaceLock,workspaceManualRestore} from '../../utils/workspaceSyncPolicy';
 import {doc,getDocFromServer,getFirestore,runTransaction,serverTimestamp} from 'firebase/firestore';
 import app,{auth} from '../../firebase';

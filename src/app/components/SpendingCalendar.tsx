@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useLayoutEffect,useState} from 'react';
+import {useEffect,useMemo,useLayoutEffect,useState} from 'react';
 import type { FormEvent } from 'react';
 import ScrollablePanel from './ScrollablePanel';
 import type { Expense, ExpenseCategory, TripState } from '../../utils/tripPlan.mjs';

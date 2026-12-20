@@ -57,7 +57,7 @@ export default function TripAdjustment({plan,day,date,life,zone,places,opened,on
  const [review,setReview]=useState<Review|null>(null),[error,setError]=useState('');
  const available=tripAdjustmentOptions(plan,day,date,life,zone,places);
  if(!available)return null;
- const {clock,pinned,eligible}=available;
+ const {pinned,eligible}=available;
  const stop=eligible.find(row=>row.id===stopId),place=pinned.find(row=>row.id===placeId);
  const anchor=stop?.place&&coordinate(stop.place.latitude,stop.place.longitude);
  const km=(p:SavedPlace)=>{const pin=coordinate(p.latitude,p.longitude);return anchor&&pin?distanceKm(anchor,pin):null;};

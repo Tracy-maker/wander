@@ -4,7 +4,7 @@ import {permitsMeteredProvider} from './provider-cost-policy.mts';
 import {createCatalogueCache} from './catalogue-cache.mts';
 import {isExploreCategory} from '../src/utils/exploreCategories.mjs';
 import {searchExploreCategory} from './exploreCategories.mjs';
-import {areaFor,coordinate,normalizePlaces,normalizeOsm,osmQuery,safeLink} from '../src/utils/mapData.mjs';
+import {areaFor,coordinate,normalizePlaces,normalizeOsm,osmQuery} from '../src/utils/mapData.mjs';
 import {CUISINES,matchesCuisine,distanceKm,dedupeNearbyPlaces} from '../src/utils/discovery.mjs';
 import {enrichAttractions} from './attractionDetails.mjs';
 import {normalizeWikiAttractions,cityGuide} from './cityGuide.mjs';

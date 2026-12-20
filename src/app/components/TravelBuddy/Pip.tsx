@@ -43,10 +43,6 @@ const viewport=()=>({width:window.innerWidth,height:window.innerHeight});
 export default function Pip({children}: {children: ReactNode}){
  const navigate=useNavigate();
  const {pathname,search}=useLocation(),topic=pathname==='/attractions'&&new URLSearchParams(search).get('view')==='food'?topics['/maps']:topics[pathname]||'Explore a destination';
- const weatherTripLink=/^\/trip\/pip\/(?!preview(?:\/|$))[^/]+\/?$/.test(pathname)?(()=>{
-  const params=new URLSearchParams(search);params.set('view','what-if');params.set('scenario','bad-weather');params.delete('review');
-  return {pathname,search:params.toString()};
- })():null;
  const [prefs,setPrefs]=useState(()=>readPipPreferences(window.localStorage));
  const [view,setView]=useState(viewport),[open,setOpen]=useState(false),[settings,setSettings]=useState(false);
  const [greetings,setGreetings]=useGreetingPreference(),[dragging,setDragging]=useState(false);

@@ -10,7 +10,7 @@ import {exactDestinationCity} from '../../utils/itineraryDestination';
 import {distanceKm} from '../../utils/discovery.mjs';
 import {publicAccommodationLink,publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
-import React,{useCallback,useEffect,useId,useLayoutEffect,useMemo,useState,useRef} from 'react';
+import {useCallback,useEffect,useId,useLayoutEffect,useMemo,useState,useRef} from 'react';
 import {EVENT_STORAGE,countryCodeForName,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions,nearbyGuideAllowed} from '../../utils/eventCities.mjs';
 import {FiMapPin,FiChevronLeft,FiChevronRight,FiMessageCircle} from 'react-icons/fi';
 import EventCard from '../components/AgendaEventCard';

@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {searchNearbyAgendaEvents} from '../../utils/agendaNearbyEvents';
 import type {NearbyEventSearch} from '../../utils/agendaNearbyEvents';
 import type {EventCity} from '../../utils/eventCities.mjs';

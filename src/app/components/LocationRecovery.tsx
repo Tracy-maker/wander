@@ -1,4 +1,4 @@
-import React, {useId} from 'react';
+import {useId} from 'react';
 import {FiMapPin, FiNavigation} from 'react-icons/fi';
 import './LocationRecovery.css';
 

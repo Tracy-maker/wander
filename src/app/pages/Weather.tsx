@@ -16,7 +16,7 @@ import {useTrip} from '../components/TripContext';
 import {tripAdjustmentOptions} from '../components/TripAdjustment';
 import {publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
-import React,{lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import {coordinate} from '../../utils/mapData.mjs';
 import {searchCities} from '../../utils/mapProviders.mjs';
 import {fetchWeather} from '../../utils/travelWeather.mjs';

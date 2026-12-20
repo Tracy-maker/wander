@@ -1,6 +1,6 @@
 import {activeJourneyCount,ACTIVE_JOURNEY_LIMIT} from '../../utils/journeyCapacity';
 import {countUsage} from '../../utils/localUsage';
-import React,{lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import './trip-overview.css';
 import '../design/view-tabs.css';
 import './my-trip-clarity.css';
@@ -148,7 +148,8 @@ export default function TripPlanner(){
  const expenseTripError=attemptLink&&needsTripChoice?'Choose a trip or everyday spending.':'';
  const dateError=!validDay(day)?'Choose a valid date.':'',futureLogDay=validDay(day)&&day>localDay();
  useEffect(()=>{setAttemptBudget(false);setBudgetInputError('');},[trackerCurrency]);
- useEffect(()=>{if(route.state?.spendingViewSwitch)return;setExpenseLink(explicitExpenseTrip?{date:linkedDay||localDay(),id:explicitExpenseTrip}:null);setAttemptLink(false);},[explicitExpenseTrip,linkedDay,route.key,route.state]);
+ // Route intent must replace the previous trip before the spending form paints.
+ useLayoutEffect(()=>{if(route.state?.spendingViewSwitch)return;setExpenseLink(explicitExpenseTrip?{date:linkedDay||localDay(),id:explicitExpenseTrip}:null);setAttemptLink(false);},[explicitExpenseTrip,linkedDay,route.key,route.state]);
  useEffect(()=>{
   setLocationNote(previous=>previous==='Finding your local currency…'?'':previous);
   return()=>{currencyLookup.current?.abort();currencyLookup.current=null;};

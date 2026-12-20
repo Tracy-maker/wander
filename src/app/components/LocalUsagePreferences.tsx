@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {FiDownload} from 'react-icons/fi';
 import {localUsageEvent,readUsage,setLocalUsage,usageActions,usageEnabled,usageLabel} from '../../utils/localUsage';
 

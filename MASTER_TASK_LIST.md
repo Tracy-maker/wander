@@ -420,3 +420,14 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
   Make no coverage claim until verified walk/drive/full-day/What If results and per-trip
   credits can be measured in the original Preview. The 98% goal for common destinations
   is a long-term target, not a release or test-result claim.
+
+- **WW-072 · P0 · Project resource cleanup and performance (Testing):** Work only on the
+  unified preview; preserve the existing functions, user data, current roads, rebuild inputs
+  and rollback evidence. Establish tracked/build/initial-transfer sizes, dependency counts,
+  repeated-use browser heap, representative UI timings, request-count and billing baselines
+  before removing or changing assets. Keep exact visual comparisons and full regression
+  separate from real hosted metrics. Permanently deletable objects need specific owner
+  approval. See [cleanup measurements](docs/WANDERWHIZ_RESOURCE_CLEANUP.md) and
+  [Vercel retention review](docs/WANDERWHIZ_DEPLOYMENT_RETENTION_REVIEW.md). Resume
+  [Geoapify commissioning](docs/GEOAPIFY_PREVIEW_ROUTING.md) only with the existing
+  dedicated no-card account, reliable shared credit ledger and supplier billing bounds.

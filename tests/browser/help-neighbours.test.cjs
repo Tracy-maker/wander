@@ -23,7 +23,7 @@ async function confirmScene(p,i){
  const art=trail.getByRole('figure',{name:label+' illustration'});
  const img=art.getByRole('img');
  await img.waitFor();
- const originalArt=['island-scenes.png','willowmere-explore.webp','island-scenes.png','island-scenes.png','coin-cove-arrival.webp'];
+ const originalArt=['island-scene-weather.webp','willowmere-explore.webp','island-scene-agenda.webp','island-scene-my-trip.webp','coin-cove-arrival.webp'];
  assert.equal(await img.getAttribute('src'),'/guide/'+originalArt[i]);
  await img.evaluate(x=>x.decode());
  const traveler=art.locator('.ww-hiker-pose');

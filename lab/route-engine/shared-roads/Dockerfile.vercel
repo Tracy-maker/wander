@@ -7,9 +7,15 @@ RUN python -m venv /opt/router && /opt/router/bin/pip install --no-cache-dir -r 
 COPY build_snapshot.py stage_preview_graph.py server.py pilot-sources.json .
 RUN /opt/router/bin/python stage_preview_graph.py pilot-sources.json /graph
 
+# The runtime imports the Valhalla extension directly; only the graph builder
+# uses the wheel's CLI binaries. Copy from a stripped intermediate stage so the
+# binaries never enter the final image layers. The builder remains rebuildable.
+FROM build AS runtime-deps
+RUN rm -rf /opt/router/lib/python3.12/site-packages/valhalla/bin
+
 FROM python:3.12-slim
 WORKDIR /app
-COPY --from=build /opt/router /opt/router
+COPY --from=runtime-deps /opt/router /opt/router
 COPY --from=build /graph /graph
 COPY server.py .
 ENV WANDER_ROUTER_BIND=0.0.0.0 WANDER_VALHALLA_CACHE_MIB=32 WANDER_VALHALLA_CONFIG=/graph/valhalla.json WANDER_ROUTER_PILOT_CONFIG=/graph/pilot.json PYTHONDONTWRITEBYTECODE=1

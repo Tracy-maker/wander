@@ -1,0 +1,68 @@
+# Deployment retention review (2026-12-20)
+
+Read-only snapshot for the user's approval boundary. **No deployments or environment
+variables were deleted, edited, promoted or rebound by the cleanup.**
+
+- Before cleanup: 581 app deployment records (458 Preview, 123 Production), plus 18
+  deployment records across 5 route-service projects. Total 599. This is a count, not a
+  storage bill. Of 424 READY app previews, 303 were unaliased and not marked as rollback
+  candidates; all were less than 15 days old. No old-by-age READY candidate was established.
+- Preserve the production alias and its designated rollback, the fixed unified Preview
+  and its ready pre-cleanup baseline (commit `795c805`), previous verified rollback
+  builds, all 18 route deployments, and all trust relationships, environment variables
+  and valid domains. Router instances can use immutable hostnames without an alias.
+- The 34 failed/canceled entries below have no app alias, no rollback flag and no
+  current tracked path reference. They never became a successful build. These facts
+  do not guarantee restoration of the original logs, settings or build artifacts.
+- One same-branch SHA pair is an additional *investigate* case, not a deletion permission:
+  older `dpl_7Ndc3yANrwVd25DKvYT8znbc1VXp` vs retained `dpl_EpzbstxyQBt6WBDD3DPZ3PNQT7pS`
+  (commit `1a41ccb0e5c2288c2bfcd3c6c99d5f78d760d7aa`). Resolved deployment environment
+  and access histories were not verified identical, so preserve both.
+- [Vercel retention documentation](https://vercel.com/docs/deployment-retention) warns
+  that unsuccessful deployments can be collected earlier and deletions eventually
+  become permanent. Before any approved action, recheck aliases, project, production
+  target, current use and rollback, and preserve necessary logs. No deletion on this report.
+
+## Review-only: failed app Previews (17)
+
+```text
+dpl_CaVsxUV1HmKs3uVDErnw5rvq8mDo
+dpl_F8MbA4CDCPst5WqqpdnjGQKXaFDt
+dpl_54nsNQnoKnHGpwdfnVDgKk1dPRMg
+dpl_8p5rkqHrmuHi55FF2x6rxyY9JDCS
+dpl_JAtmHoPCyLeUVaffAjt6Fj3ut1Fv
+dpl_2dzW6GAs62hKaYK4WXjov1R7QxWn
+dpl_vJrhxJRywrXQrJfDBXvvXUq6oza3
+dpl_F7FmTiXFJmLb5ni3W1MGrMskbGhF
+dpl_EUVE9vDGCzyWbBXeFM5cUUBcHaDK
+dpl_58kWLjaTkJy5vHt1KkqXKJo41HuU
+dpl_H2QNi3zBzuocY1PJRs3wW11fMg4R
+dpl_ALQuVdMs3nHupFVTcDEjKpTVZWzy
+dpl_AwcVw75xuAwdCQVJ7gKB6RnRg9hL
+dpl_66CGJyjKLa9s9QrieBk3QadTFLcy
+dpl_6RkM4E812L2L4UsHYiVEnQ1uSoW6
+dpl_7ZXnfsHEERdRQV4y42eHKmpbGKxL
+dpl_6L8vQhsijEUZG7DWgvZLjhAaofAq
+```
+
+## Review-only: canceled app Previews (17)
+
+```text
+dpl_Hr54FjpXdQB6Vqizb8fuzuSuNR5W
+dpl_5h4G3x3Ti9ZfgUZEiBWXUc5oFkkR
+dpl_6w4wSPPPVXRkvTL21auiAaBUSRVF
+dpl_5YeyF82Bbyq9pw6iRXkE7eCH3YKM
+dpl_4jHjHkmNTRbbZLCehjpwavrpE7NS
+dpl_5tJq4HtdnFo5WQ6CaFwgmpisjxEg
+dpl_AnQZbTXzHwMmcU9oK9VjDRSXEFin
+dpl_65DFzAee7SEm5Jf29PPrZJKCxrNs
+dpl_DmfJ3mJ8CGWfkhaXNDGU3EmLGWi1
+dpl_AmJE9gmfSxb8DHv67hkrSrTEcmGe
+dpl_BkgVgq1zT89PF6oGevkopY3qogbB
+dpl_FBSWS4P1s3GrU55ruwYz7gTFnNuP
+dpl_79BQV2QPkva1rAfS8V3CvN1k8egg
+dpl_Rw1o7t8nSXaHixnSMxK5adBSUxsM
+dpl_F6AJxEJnMp7ZLnRKdPQmNSfy4MQw
+dpl_25TDFGxzHMxR94uFuRh3ZXSWwG3Q
+dpl_9HLKCj19LfQ47Si5vXzrbu98Whzp
+```

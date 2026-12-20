@@ -5,7 +5,7 @@ import type {OptionalArrivalChoice} from './OptionalTripArrival';
 import TripTransferDates from './TripTransferDates';
 import TripDateOverlapNotice from './TripDateOverlapNotice';
 import {countUsage} from '../../utils/localUsage';
-import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,formatTripCity,inspectSavedItineraries,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';

@@ -1,7 +1,7 @@
 import {FiGlobe} from 'react-icons/fi';
 import {currencyForCountry} from '../../utils/tripCurrency.mjs';
 import ServiceNotice from './ServiceNotice';
-import React, {useEffect, useId, useState} from 'react';
+import {useEffect, useId, useState} from 'react';
 import {loadWeeklyQuotes, trendSummary, weekDates} from '../../utils/exchangeTrend.mjs';
 import type {DailyQuote} from '../../utils/exchangeTrend.mjs';
 import './CurrencyTrend.css';

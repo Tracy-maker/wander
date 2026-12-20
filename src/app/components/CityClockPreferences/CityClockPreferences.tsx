@@ -2,7 +2,7 @@ import ScrollablePanel from '../ScrollablePanel';
 import {ActionButton} from '../../design/ActionButton';
 import {CitySearchInput,citySuggestionLabel} from '../CitySearchInput';
 import ServiceNotice from '../ServiceNotice';
-import React,{useEffect,useState,useRef} from 'react';
+import {useEffect,useState,useRef} from 'react';
 import {FiNavigation,FiX} from 'react-icons/fi';
 import './clock-board.css';
 import {cityKey,findClockCities,availableFavoriteClocks,MAX_FAVORITES,updatePreferences} from '../../../utils/cityPreferences.mjs';

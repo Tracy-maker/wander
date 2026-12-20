@@ -1,4 +1,4 @@
-import React,{useSyncExternalStore} from 'react';
+import {useSyncExternalStore} from 'react';
 import {Link} from 'react-router-dom';
 import PipMascot from './TravelBuddy/PipMascot';
 

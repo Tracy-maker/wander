@@ -2,7 +2,7 @@ import {CitySearchInput,citySuggestionLabel} from '../CitySearchInput';
 import OptionalTripArrival from '../OptionalTripArrival';
 import type {OptionalArrivalChoice} from '../OptionalTripArrival';
 import TripTransferDates from '../TripTransferDates';
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,formatTripCity,localDate,MAX_TRIP_DAYS,tripDate,validDate,validateEditableItinerary} from '../../../utils/pipItinerary.mjs';
 import type {TripArrival} from '../../../utils/pipItinerary.mjs';

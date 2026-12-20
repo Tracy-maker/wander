@@ -1,6 +1,6 @@
 import ScrollablePanel from './ScrollablePanel';
 import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {LatLngTuple} from 'leaflet';
 import type {DragEvent,ReactNode} from 'react';
 import type {EditableActivity} from '../../utils/pipItinerary.mjs';

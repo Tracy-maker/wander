@@ -175,9 +175,6 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 @media(max-width:735px){.ww-first-trip-guide ol{grid-template-columns:minmax(0,1fr)}}
 
 /* Beta 6 station paintings; leave the route map and its motion unchanged. */
-.ww-scene-atlas{position:absolute;inset:0;display:block;width:200%;height:200%;max-width:none;object-fit:cover;object-position:var(--scene-position)}
-.ww-scene-field[data-scene="4"] .ww-scene-atlas{left:-100%}
-.ww-scene-field[data-scene="3"] .ww-scene-atlas,.ww-scene-field[data-scene="4"] .ww-scene-atlas{top:-100%}
 .ww-scene-layer .ww-scene-traveler{position:absolute;display:block;left:27%;bottom:7%;width:clamp(62px,21%,146px);aspect-ratio:32/45;pointer-events:none}
 @media(736px <= width < 1040px){.ww-first-trip-guide ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){

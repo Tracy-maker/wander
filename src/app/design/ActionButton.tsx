@@ -1,4 +1,4 @@
-import React, {forwardRef} from 'react';
+import {forwardRef} from 'react';
 import type {ButtonHTMLAttributes} from 'react';
 
 export type ActionVariant = 'primary' | 'secondary' | 'icon' | 'tab' | 'filter';

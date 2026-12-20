@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import ClearDeviceTravel from '../components/ClearDeviceTravel';
 import LocalUsagePreferences from '../components/LocalUsagePreferences';
