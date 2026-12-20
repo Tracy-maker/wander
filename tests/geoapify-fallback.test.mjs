@@ -51,7 +51,7 @@ function setup({localResponse,quota=1,upstream,status=200,distances}={}){
  return {ledger,regional,requests,fetcher};
 }
 
-test('native fallback does not advertise geography, is preview-only and never uses a key by itself',async()=>{
+test('native fallback does not advertise geography, is disabled in unapproved environments and never uses a key by itself',async()=>{
  const metadata=routeCoverage(withGeo);
  assert.deepEqual(metadata.regions,[]);
  assert.deepEqual(metadata.geoapifyFallback,{maxWaypoints:10});
@@ -158,4 +158,35 @@ test('daily credit notice only follows the explicit shared ledger denial',async(
  const regional=setup({quota:3});
  assert.equal((await resolveRoute(unique(23),'quota-regional',{...withGeo,...local},regional.fetcher)).region,'local-route');
  assert.equal(regional.ledger.length,0);
+});
+
+test('Production fallback is off by default and cannot reuse a Preview approval, wrong build, or separate ledger',async()=>{
+ const sha='c'.repeat(40);
+ const env={...withGeo,VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'main',VERCEL_GIT_COMMIT_SHA:sha,
+  GEOAPIFY_PREVIEW_ROUTING_ENABLED:'false',GEOAPIFY_PILOT_RECONCILED:'false',GEOAPIFY_QUOTA_ACCOUNT:'wanderwhiz-quota',
+  GEOAPIFY_PRODUCTION_ROUTING_ENABLED:'true',GEOAPIFY_PRODUCTION_RELEASE_SHA:sha,
+  GEOAPIFY_PRODUCTION_LEDGER_VERIFIED:'true',GEOAPIFY_PRODUCTION_SHARED_LEDGER_ORIGIN:'https://ledger.upstash.io'};
+ for(const patch of [
+  {GEOAPIFY_PRODUCTION_ROUTING_ENABLED:undefined},{GEOAPIFY_PRODUCTION_LEDGER_VERIFIED:undefined},
+  {GEOAPIFY_PRODUCTION_RELEASE_SHA:undefined},{VERCEL_GIT_COMMIT_SHA:'d'.repeat(40)},
+  {VERCEL_GIT_COMMIT_REF:'quality/unified-remediation'},{VERCEL_ENV:'development'},
+  {GEOAPIFY_QUOTA_ACCOUNT:'independent-budget'},{GEOAPIFY_QUOTA_REDIS_URL:undefined},
+  {GEOAPIFY_QUOTA_REDIS_URL:'https://different.upstash.io/'},{GEOAPIFY_PRODUCTION_SHARED_LEDGER_ORIGIN:undefined},
+  {GEOAPIFY_QUOTA_EXCLUSIVE_ACCOUNT:'false'},{GEOAPIFY_FREE_ACCOUNT_CONFIRMED:'false'},
+  {GEOAPIFY_PREVIEW_PILOT_ENABLED:'true'},{GEOAPIFY_PREVIEW_ROUTING_ENABLED:'true'},
+ ]){
+  const denied={...env,...patch};
+  assert.equal(routeCoverage(denied).geoapifyFallback,undefined);
+  assert.equal((await resolveRoute(unique(51),'unapproved-prod',denied,()=>assert.fail('No external requests without a verified release'))).status,'not_covered');
+ }
+ const regional=setup();
+ assert.equal((await resolveRoute(unique(52),'prod-existing-network',{...env,...local,GEOAPIFY_PRODUCTION_ROUTING_ENABLED:'false'},regional.fetcher)).region,'local-route');
+ assert.equal(regional.requests.length,0);
+ assert.deepEqual(routeCoverage(env).geoapifyFallback,{maxWaypoints:10});
+ const locked=setup({quota:0});
+ assert.equal((await resolveRoute(unique(53),'prod-paused-ledger',env,locked.fetcher)).status,'not_covered');
+ assert.equal(locked.requests.length,0);
+ const enabled=setup();
+ assert.equal((await resolveRoute(unique(54),'prod-approved-fixture',env,enabled.fetcher)).region,'geoapify');
+ assert.deepEqual(enabled.ledger.map(x=>x.action),['reserve','settle']);
 });

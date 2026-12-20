@@ -3,12 +3,14 @@ export const FREE_MODEL='nvidia/nemotron-3.5-lightning:free';
 // Older deployments may still set this value; accept the configuration but never request the retired endpoint.
 const LEGACY_FREE_MODEL='openai/gpt-oss-20b:free';
 export const FREE_ROUTER='openrouter/free';
+const PREVIEW_ITINERARY_MODEL='google/gemma-4-26b-a4b-it:free';
 export type AgentMessage = {role: string; content?: string | null; [key: string]: unknown};
+export type CompletionIntent = 'itinerary';
 export type ToolCall = {id: string; function: {name: string; arguments?: string}};
 export type CompletionMessage = {content?: string | null; tool_calls?: ToolCall[]; reasoning_details?: unknown};
 export type TokenUsage = {input?: number; output?: number; total?: number};
 export type ProviderAttempt = {provider:'openrouter'|'cloudflare'; usage:TokenUsage};
-type CompletionOptions = {env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; attemptTimeoutMs?: number; maxAttempts?: number; onAttempt?: (attempt:ProviderAttempt)=>void};
+type CompletionOptions = {env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; attemptTimeoutMs?: number; intent?: CompletionIntent; maxAttempts?: number; onAttempt?: (attempt:ProviderAttempt)=>void};
 const reportedCount=(value:unknown)=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0&&value<=10_000_000?value:undefined;
 export function reportedUsage(value:unknown):TokenUsage{
  const u=(value&&typeof value==='object'?value:{}) as Record<string,unknown>;
@@ -30,22 +32,26 @@ const retryable=new Set([404,408,500,502,503,504]);
 export function isAgentConfigured(env=process.env){
  return Boolean(env.OPENROUTER_API_KEY&&[FREE_MODEL,FREE_ROUTER,LEGACY_FREE_MODEL].includes(env.OPENROUTER_MODEL!));
 }
-export async function openRouterCompletion(messages: AgentMessage[],tools: unknown[]=[],signal?: AbortSignal,{env=process.env,fetchImpl=fetch,attemptTimeoutMs=10000,maxAttempts=2,onAttempt}: CompletionOptions={}){
+export async function openRouterCompletion(messages: AgentMessage[],tools: unknown[]=[],signal?: AbortSignal,{env=process.env,fetchImpl=fetch,attemptTimeoutMs,intent,maxAttempts=2,onAttempt}: CompletionOptions={}){
  if(!isAgentConfigured(env))throw Object.assign(Error('Free AI service is not configured.'),{status:503});
  const simpleChat=tools.length===0&&!messages.some(m=>m.role==='tool');
  // Prefer a concrete current free chat model, avoiding the router's extra selection latency.
  const configured=env.OPENROUTER_MODEL===LEGACY_FREE_MODEL?FREE_MODEL:env.OPENROUTER_MODEL!;
- const primary=(signal&&preferredByRequest.get(signal))||(simpleChat&&messages.length>=2?FREE_MODEL:configured);
- const candidates=[primary,primary===FREE_MODEL?FREE_ROUTER:FREE_MODEL];
+ const previewItinerary=intent==='itinerary'&&simpleChat&&env.VERCEL_ENV==='preview'&&
+  env.VERCEL_GIT_COMMIT_REF==='quality/unified-remediation'&&env.PIP_PREVIEW_FREE_ITINERARY_MODEL===PREVIEW_ITINERARY_MODEL;
+ const preferred=signal&&preferredByRequest.get(signal);
+ const primary=(previewItinerary?PREVIEW_ITINERARY_MODEL:preferred!==PREVIEW_ITINERARY_MODEL&&preferred)||
+  (simpleChat&&messages.length>=2?FREE_MODEL:configured);
+ const candidates=[primary,previewItinerary?FREE_MODEL:primary===FREE_MODEL?FREE_ROUTER:FREE_MODEL];
  for(let i=0;i<Math.min(maxAttempts,candidates.length);i++){
   signal?.throwIfAborted();
-  const model=candidates[i],deadline=AbortSignal.timeout(attemptTimeoutMs);
+  const model=candidates[i],deadline=AbortSignal.timeout(attemptTimeoutMs??10_000);
   const attempt=signal?(AbortSignal as typeof AbortSignal & {any(signals: AbortSignal[]): AbortSignal}).any([signal,deadline]):deadline;
   let response: Response, upstreamStatus: number, message: CompletionMessage | undefined, usage:TokenUsage={};
   try{
    response=await fetchImpl('https://openrouter.ai/api/v1/chat/completions',{
     method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','HTTP-Referer':'https://wander-liard.vercel.app','X-OpenRouter-Title':'WanderWhiz'},
-    body:JSON.stringify({model,messages,max_tokens:messages.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程|旅行计划/i.test(m.content||''))?3000:simpleChat?600:900,provider:{sort:'latency',allow_fallbacks:true,require_parameters:true,max_price:{prompt:0,completion:0,request:0}},...(tools.length?{tools,tool_choice:'auto'}:{})}),signal:attempt
+    body:JSON.stringify({model,messages,max_tokens:messages.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程|旅行计划/i.test(m.content||''))?3000:simpleChat?600:900,provider:{sort:'latency',allow_fallbacks:true,require_parameters:true,max_price:{prompt:0,completion:0,request:0},...(model===PREVIEW_ITINERARY_MODEL?{only:['google-ai-studio'],data_collection:'deny'}:{})},...(tools.length?{tools,tool_choice:'auto'}:{})}),signal:attempt
    });
    upstreamStatus=response.status;
    if(response.ok){

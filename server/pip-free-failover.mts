@@ -1,8 +1,8 @@
 import {openRouterCompletion,reportedUsage,recordProviderAttempt,retryAfterMs} from './free-ai.mjs';
-import type {AgentMessage,CompletionMessage,ProviderAttempt,TokenUsage} from './free-ai.mjs';
+import type {AgentMessage,CompletionIntent,CompletionMessage,ProviderAttempt,TokenUsage} from './free-ai.mjs';
 
 const MODEL='@cf/openai/gpt-oss-20b';
-type Options={env?:NodeJS.ProcessEnv; fetchImpl?:typeof fetch; primaryMs?:number; backupMs?:number; onAttempt?:(attempt:ProviderAttempt)=>void; now?:()=>number};
+type Options={env?:NodeJS.ProcessEnv; fetchImpl?:typeof fetch; primaryMs?:number; backupMs?:number; intent?:CompletionIntent; onAttempt?:(attempt:ProviderAttempt)=>void; now?:()=>number};
 const transient=new Set([404,408,429,500,502,503,504]);
 type Provider='openrouter'|'cloudflare';
 type Pause={until:number;rateLimited:boolean;quotaPaused?:true};
@@ -49,13 +49,13 @@ function backupInput(messages:AgentMessage[]){
  return normalized;
 }
 export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=[],signal?:AbortSignal,
- {env=process.env,fetchImpl=fetch,primaryMs=6500,backupMs=11000,onAttempt,now=Date.now}:Options={}):Promise<CompletionMessage|undefined>{
+ {env=process.env,fetchImpl=fetch,primaryMs=6500,backupMs=11000,intent,onAttempt,now=Date.now}:Options={}):Promise<CompletionMessage|undefined>{
  const eligible=backupConfigured(env)&&!tools.length&&messages.every(m=>['system','user','assistant'].includes(m.role)&&!m.tool_calls);
  const input=eligible?backupInput(messages):null;
  try{
   signal?.throwIfAborted();
   coolingDown(fetchImpl,'openrouter',now());
-  try{return await openRouterCompletion(messages,tools,signal,{env,fetchImpl,onAttempt,...(input?{maxAttempts:1,attemptTimeoutMs:primaryMs}:{})});}
+  try{return await openRouterCompletion(messages,tools,signal,{env,fetchImpl,intent,onAttempt,...(input?{maxAttempts:1,attemptTimeoutMs:primaryMs}:{})});}
   catch(error){signal?.throwIfAborted();pauseProvider(fetchImpl,'openrouter',now(),error);throw error;}
  }catch(error){
   signal?.throwIfAborted();

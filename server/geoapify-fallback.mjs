@@ -28,12 +28,25 @@ export function estimateGeoapifyReservation(points){
 
 export function geoapifyConfig(env,fetcher=fetch,{pilot=false}={}){
  const apiKey=env.GEOAPIFY_API_KEY?.trim();
- if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!=='quality/unified-remediation'||
-  env.GEOAPIFY_FREE_ACCOUNT_CONFIRMED!=='true'||!apiKey)return null;
+ if(env.GEOAPIFY_FREE_ACCOUNT_CONFIRMED!=='true'||!apiKey)return null;
  const pilotStep=/^(?:[1-9]|10)$/.test(env.GEOAPIFY_PILOT_STEP??'')?Number(env.GEOAPIFY_PILOT_STEP):null;
- if(pilot){
-  if(env.GEOAPIFY_PREVIEW_ROUTING_ENABLED==='true'||env.GEOAPIFY_PREVIEW_PILOT_ENABLED!=='true'||env.GEOAPIFY_PILOT_RECONCILED==='true'||pilotStep===null)return null;
- }else if(env.GEOAPIFY_PREVIEW_PILOT_ENABLED==='true'||env.GEOAPIFY_PREVIEW_ROUTING_ENABLED!=='true'||env.GEOAPIFY_PILOT_RECONCILED!=='true')return null;
+ if(env.VERCEL_ENV==='production'){
+  // Production activation is not a Preview promotion. Pin permission to one
+  // explicitly reviewed Main build and the existing account-wide ledger.
+  const sha=env.VERCEL_GIT_COMMIT_SHA;
+  let ledgerOrigin;
+  try{ledgerOrigin=new URL(env.GEOAPIFY_QUOTA_REDIS_URL).origin;}catch{return null;}
+  if(pilot||env.VERCEL_GIT_COMMIT_REF!=='main'||!/^[0-9a-f]{40}$/.test(sha??'')||
+   sha!==env.GEOAPIFY_PRODUCTION_RELEASE_SHA||env.GEOAPIFY_PRODUCTION_ROUTING_ENABLED!=='true'||
+   env.GEOAPIFY_PRODUCTION_LEDGER_VERIFIED!=='true'||env.GEOAPIFY_QUOTA_ACCOUNT!=='wanderwhiz-quota'||
+   ledgerOrigin!==env.GEOAPIFY_PRODUCTION_SHARED_LEDGER_ORIGIN||
+   env.GEOAPIFY_PREVIEW_PILOT_ENABLED==='true'||env.GEOAPIFY_PREVIEW_ROUTING_ENABLED==='true')return null;
+ }else{
+  if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!=='quality/unified-remediation')return null;
+  if(pilot){
+   if(env.GEOAPIFY_PREVIEW_ROUTING_ENABLED==='true'||env.GEOAPIFY_PREVIEW_PILOT_ENABLED!=='true'||env.GEOAPIFY_PILOT_RECONCILED==='true'||pilotStep===null)return null;
+  }else if(env.GEOAPIFY_PREVIEW_PILOT_ENABLED==='true'||env.GEOAPIFY_PREVIEW_ROUTING_ENABLED!=='true'||env.GEOAPIFY_PILOT_RECONCILED!=='true')return null;
+ }
  const quota=createGeoapifyQuota({env,fetchImpl:fetcher});
  if(!quota)return null;
  return {apiKey,quota,pilot,pilotStep,account:env.GEOAPIFY_QUOTA_ACCOUNT};

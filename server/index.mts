@@ -57,7 +57,7 @@ const server=createServer(async(req,res)=>{
   const now=Date.now();for(const [ip,hit] of hits)if(hit.until<=now)hits.delete(ip);
   const ip=req.socket.remoteAddress||'local';if(!hits.has(ip)&&hits.size>=1000)return respond(res,429,{message:'Service busy.'});
   const hit=hits.get(ip)||{count:0,until:now+60000};hits.set(ip,hit);if(++hit.count>5)return respond(res,429,{message:'Too many requests. Try again in a minute.'});
-  try{const body=await readBody(req);validateRequest(body);return respond(res,200,await runTravelAgent(body,{complete:pipFreeCompletion,signal:AbortSignal.timeout(45000)}));}catch(error){const e=error as HttpError;return respond(res,e.status||502,{message:e.status?e.message:'Travel assistant could not complete the request. Try again.'});}
+  try{const body=await readBody(req);validateRequest(body);return respond(res,200,await runTravelAgent(body,{complete:(messages,tools,signal,intent)=>pipFreeCompletion(messages,tools,signal,{intent}),signal:AbortSignal.timeout(45000)}));}catch(error){const e=error as HttpError;return respond(res,e.status||502,{message:e.status?e.message:'Travel assistant could not complete the request. Try again.'});}
  }
  if(path.startsWith('/api/'))return respond(res,404,{message:'Unknown API route.'});
  if(!['GET','HEAD'].includes(req.method!))return respond(res,405,{message:'Method not allowed.'});

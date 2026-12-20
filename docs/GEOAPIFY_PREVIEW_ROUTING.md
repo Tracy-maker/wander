@@ -130,3 +130,31 @@ Both Upstash secrets are scoped to the exact Preview branch; no values inspected
 ### One-deployment control for attempts 8–10
 
 The isolated control in `api/geoapify-pilot-control.mjs` supersedes build-driven dispatch for steps 8–10 on Dec 20 UTC only. Configure the exact Preview commit and three per-step permit digests (never the raw codes); leave the build step keyed to the previous commit so a build cannot dispatch. Use the existing authenticated unified Preview alias. The control accepts only the three fixed public short pairs and the exact independently observed dashboard split, one at a time. The same Redis-backed route runner still validates the UTC day, the previous attempt, pending reservations, actual settled use and persistent stops. Use the owner-approved automated dashboard check before each POST, never retry a submitted attempt, and wait for the vendor total before advancing. Normal visitor fallback remains off. No Production or other branch can execute the control. After the pilot, remove the temporary control flags and destroy unused local permits. Apply the distinct Preview user release gate above; normal fallback must remain off only until that gate is satisfied. The control expires automatically at UTC day-end.
+
+### Production checklist (preparation only; default off)
+
+Preview testing and a Preview promotion do **not** authorize Production routing.
+No Production setting is changed by this change. After explicit owner approval,
+use a trusted Vercel **Production** build from **main** and pin
+`GEOAPIFY_PRODUCTION_RELEASE_SHA` to that exact Git SHA. Set the two
+Production-only flags `GEOAPIFY_PRODUCTION_ROUTING_ENABLED` and
+`GEOAPIFY_PRODUCTION_LEDGER_VERIFIED` only after verifying the existing
+Geoapify Free account incurs no overage and has no payment method; all
+account-wide usage for the UTC day reconciles, no reservation is pending, and
+the shared ledger is not stopped. Use the very same account/key and primary
+Upstash ledger as Preview, under the existing `wanderwhiz-quota` namespace.
+Pin `GEOAPIFY_PRODUCTION_SHARED_LEDGER_ORIGIN` to the independently checked
+Preview ledger HTTPS origin (no path);
+do not copy into a different database, start a second quota, or reset the day.
+Keep secrets server-only and neither pilot nor Preview switches in Production.
+Confirm the privacy notice accurately describes routing coordinates sent to the
+provider. Do not assign the public domain until the exact staged build, quota
+state, source attribution and retained regional routes are verified.
+
+The 90% mode and 95% stop apply to **new reservations**; a long detour may
+still exceed a reservation and stop subsequent requests for reconciliation.
+The no-overage Free account remains the financial backstop. If any approval,
+plan, ledger or environment evidence is missing, leave Production Geoapify
+off; existing regional routing still works. For rollback, return the public
+alias to the verified previous Production deployment and disable new routing
+on further builds; do not modify or restore the quota ledger or user data.

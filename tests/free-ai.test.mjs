@@ -67,3 +67,34 @@ test('legacy deployment configuration does not call the retired model',async()=>
  await openRouterCompletion([{role:'system',content:'Pip'},{role:'user',content:'but i am blue'}],[],undefined,{env:legacy,fetchImpl:async(url,options)=>{const body=JSON.parse(options.body);models.push(body.model);assert.deepEqual(body.provider.max_price,{prompt:0,completion:0,request:0});return {ok:true,json:async()=>({choices:[{message:{content:"Sorry you're feeling down. Want to talk about it?"}}]})};}});
  assert.deepEqual(models,[FREE_MODEL]);
 });
+
+test('only an explicit unified Preview itinerary chooses the zero-price non-collecting alternative',async t=>{
+ const alternative='google/gemma-4-26b-a4b-it:free';
+ const preview={...env,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'quality/unified-remediation',PIP_PREVIEW_FREE_ITINERARY_MODEL:alternative};
+ const cases=[
+  {input:preview,intent:'itinerary',expected:[alternative,FREE_MODEL]},
+  {input:{...preview,VERCEL_ENV:'production'},intent:'itinerary',expected:[FREE_MODEL,FREE_ROUTER]},
+  {input:{...preview,VERCEL_GIT_COMMIT_REF:'other'},intent:'itinerary',expected:[FREE_MODEL,FREE_ROUTER]},
+  {input:{...preview,PIP_PREVIEW_FREE_ITINERARY_MODEL:'openrouter/auto'},intent:'itinerary',expected:[FREE_MODEL,FREE_ROUTER]},
+  {input:preview,intent:undefined,expected:[FREE_MODEL,FREE_ROUTER]},
+ ];
+ const deadlines=[];
+ t.mock.method(AbortSignal,'timeout',ms=>{const controller=new AbortController();deadlines.push({ms,controller});return controller.signal;});
+ for(const {input,intent,expected} of cases){
+  const models=[],offset=deadlines.length;
+  const result=await openRouterCompletion([],[],undefined,{env:input,intent,fetchImpl:async(_url,options)=>{
+   const body=JSON.parse(options.body);
+   assert.deepEqual(body.provider.max_price,{prompt:0,completion:0,request:0});
+   models.push(body.model);
+   if(body.model===alternative){
+    assert.deepEqual(body.provider.only,['google-ai-studio']);
+    assert.equal(body.provider.data_collection,'deny');
+   }
+   if(models.length===1){deadlines.at(-1).controller.abort(new DOMException('fixture timeout','TimeoutError'));throw options.signal.reason;}
+   return {ok:true,json:async()=>({choices:[{message:{content:'Verified test reply.'}}]})};
+  }});
+  assert.equal(result.content,'Verified test reply.');
+  assert.deepEqual(models,expected);
+  assert.deepEqual(deadlines.slice(offset).map(d=>d.ms),[10_000,10_000]);
+ }
+});
