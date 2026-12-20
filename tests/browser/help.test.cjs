@@ -179,7 +179,7 @@ test('Dock call to action is compact and five station scenes use complete, corre
    const [frame,photo]=await Promise.all([scene.boundingBox(),art.boundingBox()]);
    assert.ok(frame&&photo&&photo.x<=frame.x+.5&&photo.y<=frame.y+.5&&photo.x+photo.width>=frame.x+frame.width-.5&&photo.y+photo.height>=frame.y+frame.height-.5,isle+' fills the scenic frame');
    await art.evaluate(img=>img.decode());
-   assert.equal(await scene.locator('.ww-scene-traveler[aria-hidden="true"] .ww-hiker-pose:not([data-walking])').count(),isle==='My Trip'?1:0,'painted-in traveler never has a duplicate sprite; preserve the My Trip intro');
+   assert.equal(await scene.locator('.ww-scene-traveler[aria-hidden="true"] .ww-hiker-pose:not([data-walking])').count(),0,'each painted-in traveler is part of the artwork without a duplicate sprite');
    assert.equal(await scene.locator('.ww-scene-traveler .ww-painted-pip').count(),1,'each large island painting has a tiny Pip');
    assert.equal(await scene.locator('img[alt=""]').count(),0,'the old separate traveler image is not rendered');
   }
@@ -591,7 +591,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    assert.equal(await dialogue.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
    const pip=stage.locator('.ww-scene-traveler[aria-hidden="true"] .ww-painted-pip');
    const landings=new Set();
-   const faceAreas={'Bad weather':[.12,.42,.22,.54],'Sleep more':[.32,.36,.43,.48],'Walk less':[.31,.32,.39,.40],'Spend less':[.34,.43,.43,.55],'Less time':[.64,.34,.73,.44],'Skip a stop':[.55,.46,.67,.59]};
+   const faceAreas={'My Trip':[.39,.40,.46,.50],'Bad weather':[.12,.42,.22,.54],'Sleep more':[.32,.36,.43,.48],'Walk less':[.31,.32,.39,.40],'Spend less':[.34,.43,.43,.55],'Less time':[.64,.34,.73,.44],'Skip a stop':[.55,.46,.67,.59]};
    const checkPaintedPip=async(sceneLabel)=>{
     assert.equal(await pip.count(),1);
     const size=await pip.evaluate(el=>el.offsetWidth);
@@ -600,7 +600,6 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
     const placement=await pip.evaluate((el,paintedFace)=>{
      const frame=el.closest('.ww-scene-field').getBoundingClientRect();
      const controls=el.closest('.ww-scene-field').querySelector('.ww-scene-choices')?.getBoundingClientRect();
-     const face=el.closest('.ww-scene-field').querySelector('.ww-my-trip-traveler-art')?.getBoundingClientRect();
      const flight=el.getAnimations()[0];
      const wings=[...el.querySelectorAll('.ww-pip-wing')];
      const safe=()=>{
@@ -615,12 +614,12 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
      return {safe:samples.every(Boolean)&&safe(),rest:el.dataset.perch,folded:wings.every(w=>getComputedStyle(w).transform!=='none'),
       x:Math.round(100*(r.left+r.width/2-frame.left)/frame.width),
       y:Math.round(100*(r.bottom-frame.top)/frame.height),pointer:getComputedStyle(el).pointerEvents,
-      animated:Boolean(flight),baseFaceClear:!face||r.right<=face.left||r.left>=face.right||r.bottom<=face.top};
-    },sceneLabel?faceAreas[sceneLabel]:null);
+      animated:Boolean(flight)};
+    },faceAreas[sceneLabel??'My Trip']);
     assert.ok(placement.safe,'Pip stays in the artwork, clear of the painted face and controls throughout its flight');
     assert.equal(placement.pointer,'none','Pip never obstructs interaction');
     assert.equal(placement.animated,width===1120,'reduced motion uses the stationary final position');
-    if(!sceneLabel){assert.ok(placement.baseFaceClear,'the original My Trip traveler is unobstructed');return;}
+    if(!sceneLabel){assert.equal(placement.rest,'bench');assert.ok(placement.folded,'Pip folds both wings on the nearby bench');return;}
     const expectedRest={'Bad weather':'suitcase','Sleep more':'table edge','Walk less':'bridge railing','Less time':'stone ledge','Skip a stop':'branch'};
     assert.equal(placement.rest,expectedRest[sceneLabel]);
     if(placement.rest)assert.ok(placement.folded,'resting Pip folds both wings');

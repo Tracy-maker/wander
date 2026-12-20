@@ -52,7 +52,7 @@ const sceneArt: {alt: string; src: string}[]=[
  {src:'/guide/island-scene-weather-integrated.webp',alt:'A windy island lookout, clouds, birds and a weather station; the traveler rests on a stone bench'},
  {src:'/guide/willowmere-explore-integrated.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop; the traveler studies the map'},
  {src:'/guide/island-scene-agenda-integrated.webp',alt:'Lanterns and a music stage at an evening market; the traveler holds an event programme'},
- {src:'/guide/island-scene-my-trip.webp',alt:'A quiet cove and a travel journal beside a cottage'},
+ {src:'/guide/island-scene-my-trip-integrated.webp',alt:'A quiet cove and a travel journal beside a cottage; the traveler relaxes on the bench'},
  {src:'/guide/coin-cove-arrival-integrated.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea; the traveler holds a coin purse'}
 ];
 const storyScenes=[
@@ -71,7 +71,7 @@ const toolPip:readonly PipPlacement[]=[
  {left:63,top:53,x:-200,y:-14,rest:'railing',duration:1450},
  {left:82,top:60,x:200,y:-20,rest:'map board',duration:1400},
  {left:26,top:38,x:0,y:-185,rest:'market stall',duration:1500},
- {left:36,top:36,x:-180,y:-60,duration:1550,size:'tiny'},
+ {left:50,top:59,x:150,y:-96,rest:'bench',duration:1550,size:'tiny'},
  {left:83,top:45,x:-140,y:-250,rest:'counter',duration:1450}
 ];
 const storyPip:Record<StorySceneId,PipPlacement>={
@@ -163,7 +163,6 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
     :<img className="ww-scene-single" src={art.src} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
    <div className="ww-scene-traveler" aria-hidden="true" style={sceneOverlay}>
-    {!selected&&stop===3&&<span className="ww-my-trip-traveler-art"><WalkingTraveler moving={false} back={false}/></span>}
     <PaintedPip key={selected?.id??label} placement={placement}/>
    </div>
    {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="What if plans change? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“What if plans change?”</button>}
