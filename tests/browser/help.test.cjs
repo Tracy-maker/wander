@@ -195,7 +195,7 @@ test('Pip takes a different clear flight path into each tool painting',async()=>
    await page.goto(base+'/help');
    const stops=page.getByRole('navigation',{name:'Journey stops'});
    const travelerPositions=new Set();
-   const faceAreas={Weather:[.73,.38,.81,.49],Explore:[.63,.48,.71,.56],Agenda:[.33,.33,.39,.42],Currency:[.67,.34,.745,.44]};
+   const faceAreas={Weather:[.73,.38,.81,.49],Explore:[.63,.48,.71,.56],Agenda:[.33,.33,.39,.42],Currency:[.67,.34,.745,.48]};
    for(const [name,x,y] of tools){
     await stops.getByRole('button',{name,exact:true}).click();
     const target=page.getByRole('figure',{name:name+' illustration'}).locator('.ww-scene-traveler .ww-painted-pip');
@@ -591,7 +591,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    assert.equal(await dialogue.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
    const pip=stage.locator('.ww-scene-traveler[aria-hidden="true"] .ww-painted-pip');
    const landings=new Set();
-   const faceAreas={'My Trip':[.39,.40,.46,.50],'Bad weather':[.12,.42,.22,.54],'Sleep more':[.32,.36,.43,.48],'Walk less':[.31,.32,.39,.40],'Spend less':[.34,.43,.43,.55],'Less time':[.64,.34,.73,.44],'Skip a stop':[.55,.46,.67,.59]};
+   const faceAreas={'My Trip':[.39,.40,.46,.50],'Bad weather':[.12,.42,.22,.54],'Sleep more':[.32,.36,.43,.48],'Walk less':[.31,.32,.39,.40],'Spend less':[.34,.43,.48,.55],'Less time':[.64,.34,.73,.44],'Skip a stop':[.55,.46,.67,.59]};
    const checkPaintedPip=async(sceneLabel)=>{
     assert.equal(await pip.count(),1);
     const size=await pip.evaluate(el=>el.offsetWidth);

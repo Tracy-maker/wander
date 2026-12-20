@@ -76,7 +76,7 @@ const toolPip:readonly PipPlacement[]=[
 ];
 const storyPip:Record<StorySceneId,PipPlacement>={
  rain:{left:29,top:59,x:130,y:-75,rest:'suitcase',duration:1600,size:'story'},
- sleep:{left:20,top:64,x:-60,y:-145,rest:'table edge',duration:1800,size:'story'},
+ sleep:{left:25,top:55,x:-60,y:-145,rest:'table edge',duration:1800,size:'story'},
  walk:{left:50,top:44,x:175,y:-45,rest:'bridge railing',duration:1400},
  spend:{left:54,top:43,x:156,y:-28,duration:1350,size:'story'},
  time:{left:55,top:51,x:-125,y:-114,rest:'stone ledge',duration:1550,size:'story'},

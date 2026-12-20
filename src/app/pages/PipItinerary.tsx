@@ -502,7 +502,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <div hidden={!showDay} className="ww-split-plan-day-tools">
    <div className="ww-trip-calendar-controls"><ItineraryCalendar surface="logistics" dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
     onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}
-    staySummary={<StaySummary result={stayResult} date={date} legacy={plan.accommodation}/>} openStayEditor={!archived&&!!incomingStay&&showDay} onStayClose={clearStayHandoff}
+    staySummary={(!stayResult.ok||stayResult.stays.length>0||plan.accommodation)?<StaySummary result={stayResult} date={date} legacy={plan.accommodation}/>:undefined} openStayEditor={!archived&&!!incomingStay&&showDay} onStayClose={clearStayHandoff}
     stayEditor={<AccommodationEditor key={id+':'+(incomingStay?.name??'saved')} result={stayResult} tripId={id} currency={plan.currency} first={dates[0]} last={dates[dates.length-1]} seed={!archived?incomingStay:undefined}
      onSave={preview||archived?undefined:(rows,allowOverlap,revision)=>{
       try{const result=saveTripStays(localStorage,id,rows,{ownerId:null,allowOverlap,expectedRevision:revision});if(result.ok)window.dispatchEvent(new Event(tripStaysChanged));return result;}catch{return {ok:false,reason:'storage'};}
