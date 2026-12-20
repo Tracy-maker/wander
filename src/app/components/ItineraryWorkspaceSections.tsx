@@ -10,6 +10,9 @@ import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {actualExpenseDateError,localDay,money} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import {isRecordedExpense,mixedTripCurrencyNote,tripReportBalanceLabel,tripReportHasOtherCurrencies,tripReportSpending} from '../../utils/tripInsights';
+import {destinationBrief} from '../../utils/destinationBrief';
+import {publicExploreLink} from '../../utils/pipDestination';
+import type {EventCity} from '../../utils/eventCities.mjs';
 import './itinerary-workspace.css';
 
 const workspaceSections=[
@@ -40,11 +43,13 @@ export function ItineraryWorkspaceNav({active}:{active:WorkspaceView}){
  </nav>;
 }
 
-export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers}:{
- plan:SavedItinerary;dates:string[];preview:boolean;stage?:'planning'|'traveling'|'finished';travelers:number;
+export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,city}:{
+ plan:SavedItinerary;dates:string[];preview:boolean;stage?:'planning'|'traveling'|'finished';travelers:number;city:EventCity|null;
 }){
  const {pathname,search}=useLocation();
  const viewLink=(view:string)=>{const next=new URLSearchParams(search);next.set('view',view);return {pathname,search:next.toString()};};
+ const brief=destinationBrief(city);
+ const location=city?{...city,label:plan.destination}:null;
  const stopCount=plan.days.reduce((sum,day)=>sum+day.items.length,0);
  const status=preview?'Sample trip':stage==='finished'?'Archived':stage==='traveling'?'In progress':stage==='planning'?'Planning':'Unavailable on this device';
  return <section className="ww-panel ww-workspace-card ww-workspace-overview" aria-labelledby="trip-overview-heading">
@@ -61,6 +66,17 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers}:
    <Link className="ww-link-button ww-workspace-log" to={viewLink('plan')}>Open My Plan</Link>
    {!preview&&<Link className="ww-link-button ww-workspace-log" to={viewLink('memories')}>Open My Memories</Link>}
   </div>
+  {brief?<section className="ww-trip-inline ww-workspace-date-tools" aria-labelledby="trip-destination-brief">
+   <h3 id="trip-destination-brief">{brief.heading}</h3>
+   <p>{brief.intro}</p>
+   <details className="ww-workspace-breakdown">
+    <summary>Local tips</summary>
+    <dl>{brief.details.map(([label,tip,source])=><div key={label}>
+     <dt><strong>{label}</strong></dt><dd>{tip} <a href={source} target="_blank" rel="noreferrer">Visitor guide</a></dd>
+    </div>)}</dl>
+   </details>
+  </section>:location&&<Link className="ww-workspace-log" to={publicExploreLink(location)}>Explore {city?.name.split(',')[0]}</Link>}
+
  </section>;
 }
 

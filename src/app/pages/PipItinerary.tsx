@@ -446,7 +446,7 @@ function ItineraryWorkspace({id}: {id: string}){
   </div>
   </header>
   <ItineraryWorkspaceNav active={workspace}/>
-  {workspace==='overview'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount}/>}
+  {workspace==='overview'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount} city={mapCity}/>}
   {workspace==='plan'&&<>
   <nav className="ww-view-tabs ww-plan-bookmarks" aria-label="My Plan bookmarks">
    {([{id:'day',label:'Day'},{id:'map',label:'Map'},{id:'places',label:'Find places'},{id:'settings',label:'Settings'}] as const).filter(page=>page.id!=='places'||!preview&&!archived).map(({id,label})=>

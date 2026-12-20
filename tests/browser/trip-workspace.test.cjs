@@ -268,3 +268,33 @@ test('global My Trip labels reflow without clipping at 200% text size on a 320px
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),fragment);
  }
 });
+
+test('verified destination notes appear only in Overview and never borrow another city’s notes',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ for(const width of [390,1280]){
+  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
+  await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue());
+  await page.addInitScript(()=>{
+   const make=(id,destination)=>({id,name:destination,destination,currency:'AUD',budget:200,startDate:'2026-12-28',source:'manual',days:[{id:'d1',day:1,items:[]}]});
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([make('tokyo-brief','Tokyo, Japan'),make('osaka-brief','Osaka, Japan'),make('melbourne-brief','Melbourne, Australia')]));
+  });
+  await page.goto(base+'/trip/pip/tokyo-brief?view=overview');
+  const brief=page.getByRole('region',{name:'A little Tokyo'});
+  await brief.getByText(/Sensō-ji in Asakusa/).waitFor();
+  assert.equal(await brief.getByText('Local food',{exact:true}).isVisible(),false);
+  await brief.getByText('Local tips',{exact:true}).click();
+  await brief.getByText('Local food',{exact:true}).waitFor();
+  assert.equal(await brief.getByRole('link',{name:'Visitor guide'}).count(),3);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Plan',exact:true}).click();
+  await page.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
+  assert.equal(await brief.count(),0);
+  await page.goto(base+'/trip/pip/osaka-brief?view=overview');
+  const others=page.getByRole('region',{name:'Overview',exact:true});
+  await others.getByRole('link',{name:'Explore Osaka',exact:true}).waitFor();
+  assert.equal(await brief.count(),0);
+  await page.goto(base+'/trip/pip/melbourne-brief?view=overview');
+  await page.getByRole('region',{name:'A little Melbourne'}).getByText(/Explore Melbourne through its coffee lanes/).waitFor();
+  await page.close();
+ }
+});
