@@ -506,7 +506,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    await stops.getByRole('button',{name:'My Trip',exact:true}).click();
    assert.equal(await stops.getByRole('button').count(),5);
    const stage=journey.locator('.ww-trail-stage');
-   const dialogue=stage.getByRole('button',{name:/Bad weather\? New plan\?/});
+   const dialogue=stage.getByRole('button',{name:/Bad weather\? Plan B\?/});
    const back=stage.getByRole('button',{name:'Back to My Trip illustration'});
    const card=journey.locator('.ww-journey-story');
    const tryWhatIf=card.getByRole('link',{name:'Try What If',exact:true});
@@ -543,7 +543,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    assert.equal(await tryWhatIf.isVisible(),false);
    const [original,chip,frame]=await Promise.all([dialogue.boundingBox(),stage.locator('.ww-scene-caption').boundingBox(),stage.boundingBox()]);
    assert.ok(original.x>=chip.x+chip.width+4&&original.x+original.width<=frame.x+frame.width&&original.y>=frame.y);
-   assert.ok(original.width<=155&&original.height<=38,'speech is compact without a large button frame');
+   assert.ok(original.width<=155&&original.height<=38,`speech is compact at ${width}px: ${original.width} × ${original.height}`);
    if(width===390){
     fs.mkdirSync('test-reports/screenshots',{recursive:true});
     await stage.screenshot({path:'test-reports/screenshots/quick-start-my-trip-painting-mobile.png'});
