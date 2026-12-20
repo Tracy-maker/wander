@@ -96,3 +96,10 @@
 .ww-what-if-pending{justify-content:start}
 .ww-what-if fieldset{min-width:0;border:0;padding:0;margin:0}
 .ww-what-if fieldset legend{margin-bottom:.25rem;font-weight:650}
+
+.ww-time-head>.ww-what-if-actions{margin-inline-start:auto;justify-content:end}
+.ww-time-issues,.ww-what-if-stage .ww-walk-card .ww-time-issues{list-style:none;margin:0;padding:0}
+.ww-time-issues li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.1rem .7rem;padding:.3rem 0;border-bottom:1px solid var(--ww-line)}
+.ww-time-issues small{color:var(--ww-muted)}
+.ww-what-if-choices{display:grid;justify-items:start;gap:.25rem}
+.ww-what-if-choices button{min-height:44px;text-align:start}

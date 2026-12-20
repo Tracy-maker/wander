@@ -197,7 +197,7 @@ test('all six scenes offer in-place recovery; Sleep more can apply reviewed time
  for(const scene of ['It rains','Walk less','Spend less','Less time','Skip a stop','Sleep more']){
   await panel.getByRole('button',{name:scene,exact:true}).click();
   const help=panel.getByRole('region',{name:'Times in this comparison'});
-  await help.getByText('Art Gallery: start and end time').waitFor();
+  await help.getByRole('region',{name:'Stops that need times'}).getByText('Art Gallery',{exact:true}).waitFor();
   assert.equal(page.url(),base.origin+'/trip/pip/recover?view=what-if');
   assert.equal(await raw(),saved);
   if(scene!=='Sleep more')await panel.getByRole('button',{name:'Back to scenarios'}).first().click();
@@ -264,4 +264,45 @@ test('a missing pin is fixed from What If only after the traveler confirms it',a
  assert.equal(after[0].estimate,35);
  assert.equal(after[1].place.id,'park');
  assert.equal(page.url(),base.origin+'/trip/pip/recover-pin?view=what-if');
+});
+
+test('time actions stay above a short scrollable checklist on phones and desktop',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ for(const width of [390,1440]){
+  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
+  await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
+  await page.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   return url.origin!==base.origin?route.abort():url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
+  });
+  await page.addInitScript(({name,tripDate})=>{
+   const items=[
+    ...Array.from({length:12},(_,i)=>({id:'place'+i,title:'Place '+(i+1),time:'',category:'Activity',estimate:null,place:{id:'poi'+i,name:'Place '+(i+1),latitude:-31.95-i*.002,longitude:115.86}})),
+    {id:'meal',title:'Lunch · place to choose',time:'13:30',category:'Meal',estimate:null},
+    {id:'fixed',title:'Booked concert',time:'18:30',category:'Reservation',estimate:null}
+   ];
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'short-help',name:'Short checklist',destination:name,startDate:tripDate,currency:'AUD',budget:0,source:'manual',days:[{id:'day',day:1,items}]}]));
+   localStorage.setItem('wander.trip.map-city.v1.short-help',JSON.stringify({destination:name,city:{name,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'}}));
+  },{name,tripDate});
+  await page.goto(base.origin+'/trip/pip/short-help?view=what-if');
+  const panel=page.getByRole('region',{name:'What If?',exact:true});
+  await panel.getByRole('button',{name:'It rains',exact:true}).click();
+  const help=panel.getByRole('region',{name:'Times in this comparison'});
+  const rows=help.getByRole('region',{name:'Stops that need times',exact:true});
+  const action=help.getByRole('button',{name:'Review suggested times'});
+  await rows.locator('..').getByText('Scroll to see more').waitFor();
+  const [a,b,c]=await Promise.all([action.boundingBox(),rows.boundingBox(),help.boundingBox()]);
+  assert.ok(a.y<b.y,'the main action appears before the issues');
+  if(width>1000)assert.ok(a.x>c.x+c.width/2,'desktop actions sit on the right');
+  assert.equal(await rows.getByText('Time missing',{exact:true}).count(),12);
+  assert.equal(await rows.evaluate(el=>[...el.querySelectorAll('li')].filter(row=>row.getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1).length),width<851?4:5);
+  assert.equal(await help.getByText('Booked concert',{exact:true}).isVisible(),false);
+  await help.getByText('1 protected stop',{exact:true}).click();
+  await help.getByText('Booked concert',{exact:true}).waitFor();
+  assert.equal(await panel.getByRole('button',{name:/Check map pin: Lunch/}).count(),0);
+  await help.getByRole('button',{name:'Edit missing details',exact:true}).click();
+  await help.getByRole('region',{name:'Edit visit times',exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.close();
+ }
 });
