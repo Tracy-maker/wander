@@ -201,7 +201,7 @@ test('Pip takes a different clear flight path into each tool painting',async()=>
     await target.waitFor();
     if(width===390){
      const sprite=await target.evaluate(el=>getComputedStyle(el).backgroundImage);
-     assert.match(sprite,/pip-storybook\.webp/);
+     assert.match(sprite,/pip-storybook-blue\.webp/);
      await target.evaluate(async el=>{
       const image=new Image();image.src=getComputedStyle(el).backgroundImage.slice(5,-2);await image.decode();
      });
@@ -680,7 +680,7 @@ test('Pip stays off the overview map and appears only as decoration in the small
    assert.ok(icon&&frame&&icon.x>frame.x&&icon.x+icon.width<frame.x+frame.width&&icon.y>frame.y,'Pip is inside the small artwork');
    assert.ok(icon.width>=13&&icon.width<=17,'Pip remains small on the thumbnails');
    const sprite=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).backgroundImage,el.childElementCount]);
-   assert.equal(sprite[0],'none');assert.match(sprite[1],/pip-storybook\.webp/);assert.equal(sprite[2],0,'illustrations use painted Pip, not the button icon');
+   assert.equal(sprite[0],'none');assert.match(sprite[1],/pip-storybook-blue\.webp/);assert.equal(sprite[2],0,'illustrations use painted Pip, not the button icon');
   }
   await topics.getByRole('button',{name:'What If',exact:true}).click();
   fs.mkdirSync('test-reports/screenshots',{recursive:true});
