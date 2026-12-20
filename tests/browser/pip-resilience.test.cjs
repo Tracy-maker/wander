@@ -140,3 +140,20 @@ test('Pip still answers a source-backed forecast during the model quota pause',a
  assert.deepEqual(questions,['Suggest a walking route with museums.','What is the weather here now?']);
  assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),planKey),[oldTrip]);
 });
+
+test('Pip’s free provider timeout opens the existing guided fallback without invoking AI or saving a trip',async t=>{
+ let calls=0;
+ const {page,chat,send,input}=await setup(t,r=>{
+  calls++;
+  return r.fulfill({status:504,json:{error:'provider timeout'}});
+ });
+ const prompt='Create a one-day travel itinerary for Adelaide with a museum.';
+ await send(prompt);
+ await chat.getByText(/No trip draft came back/).waitFor();
+ assert.equal(await input.inputValue(),prompt);
+ await chat.getByRole('link',{name:/Make a plan without Pip/}).waitFor();
+ await chat.getByRole('button',{name:'Continue with guided planning (no AI)',exact:true}).click();
+ await chat.getByRole('region',{name:'Plan a trip with Pip'}).getByRole('combobox',{name:'Departure city'}).waitFor();
+ assert.equal(calls,1);
+ assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),planKey),[oldTrip]);
+});
