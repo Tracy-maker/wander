@@ -65,7 +65,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   await journey.getByRole('heading',{name:'Explore what’s nearby',exact:true}).waitFor();
   await journey.getByRole('img',{name:/willow tree/}).waitFor();
   assert.equal((await journey.locator('.ww-story-eyebrow').textContent()).trim(),'Explore');
-  await page.waitForFunction(()=>document.querySelector('img[src="/guide/willowmere-explore.webp"]')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('img[src="/guide/willowmere-explore-integrated.webp"]')?.naturalWidth>0);
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
   await page.getByRole('heading',{name:'Find places near you',exact:true}).waitFor();
   const topics=page.getByRole('navigation',{name:'Guide topics'});
@@ -75,7 +75,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.equal(await topics.getByRole('button',{name:'Food',exact:true}).count(),0);
   await journey.getByRole('button',{name:'Next stop'}).click();
   await journey.getByRole('heading',{name:'Check the agenda',exact:true}).waitFor();
-  await page.waitForFunction(()=>document.querySelector('img[src="/guide/island-scene-agenda.webp"]')?.naturalWidth===768);
+  await page.waitForFunction(()=>document.querySelector('img[src="/guide/island-scene-agenda-integrated.webp"]')?.naturalWidth===768);
   assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   await page.setViewportSize({width:1120,height:940});
   const desktopScene=await journey.locator('.ww-journey-visual').boundingBox(), desktopStory=await journey.locator('.ww-journey-story').boundingBox();
@@ -179,7 +179,7 @@ test('Dock call to action is compact and five station scenes use complete, corre
    const [frame,photo]=await Promise.all([scene.boundingBox(),art.boundingBox()]);
    assert.ok(frame&&photo&&photo.x<=frame.x+.5&&photo.y<=frame.y+.5&&photo.x+photo.width>=frame.x+frame.width-.5&&photo.y+photo.height>=frame.y+frame.height-.5,isle+' fills the scenic frame');
    await art.evaluate(img=>img.decode());
-   assert.equal(await scene.locator('.ww-scene-traveler[aria-hidden="true"] .ww-hiker-pose:not([data-walking])').count(),1,'one static decorative traveler overlays the painting');
+   assert.equal(await scene.locator('.ww-scene-traveler[aria-hidden="true"] .ww-hiker-pose:not([data-walking])').count(),isle==='My Trip'?1:0,'painted-in traveler never has a duplicate sprite; preserve the My Trip intro');
    assert.equal(await scene.locator('.ww-scene-traveler .ww-painted-pip').count(),1,'each large island painting has a tiny Pip');
    assert.equal(await scene.locator('img[alt=""]').count(),0,'the old separate traveler image is not rendered');
   }
@@ -195,6 +195,7 @@ test('Pip takes a different clear flight path into each tool painting',async()=>
    await page.goto(base+'/help');
    const stops=page.getByRole('navigation',{name:'Journey stops'});
    const travelerPositions=new Set();
+   const faceAreas={Weather:[.73,.38,.81,.49],Explore:[.63,.48,.71,.56],Agenda:[.33,.33,.39,.42],Currency:[.67,.34,.745,.44]};
    for(const [name,x,y] of tools){
     await stops.getByRole('button',{name,exact:true}).click();
     const target=page.getByRole('figure',{name:name+' illustration'}).locator('.ww-scene-traveler .ww-painted-pip');
@@ -206,7 +207,7 @@ test('Pip takes a different clear flight path into each tool painting',async()=>
       const image=new Image();image.src=getComputedStyle(el.querySelector(".ww-pip-body")).backgroundImage.slice(5,-2);await image.decode();
      });
     }
-    const result=await target.evaluate(el=>{
+    const result=await target.evaluate((el,face)=>{
      const flight=el.getAnimations()[0];if(!flight)return null;
      const wings=[...el.querySelectorAll('.ww-pip-wing')];
      const wingMoves=wings.map(wing=>{
@@ -218,28 +219,30 @@ test('Pip takes a different clear flight path into each tool painting',async()=>
       return getComputedStyle(wing).transform!==start;
      });
      const {duration}=flight.effect.getTiming();
-     const {top:hat}=el.parentElement.getBoundingClientRect();
+     
      const frame=el.closest('.ww-scene-field').getBoundingClientRect();
      flight.pause();
      const samples=[0,.25,.5,.75,.99].map(t=>{
       flight.currentTime=duration*t;
       const {left,right,top,bottom}=el.getBoundingClientRect();
-      return {left,top,safe:left>=frame.left&&right<=frame.right&&top>=frame.top&&bottom<=hat};
+      const [x0,y0,x1,y1]=face;
+      const clear=right<=frame.left+x0*frame.width||left>=frame.left+x1*frame.width||bottom<=frame.top+y0*frame.height||top>=frame.top+y1*frame.height;
+      return {left,top,safe:left>=frame.left&&right<=frame.right&&top>=frame.top&&bottom<=frame.bottom&&clear};
      });
      flight.finish();
-     const traveler=el.parentElement.getBoundingClientRect();
-     return {samples,wingMoves,width:el.offsetWidth,travelerX:Math.round(100*(traveler.left-frame.left)/frame.width)};
-    });
+     const landed=el.getBoundingClientRect();
+     return {samples,wingMoves,width:el.offsetWidth,travelerX:Math.round(100*(landed.left+landed.width/2-frame.left)/frame.width)};
+    },faceAreas[name]);
     assert.ok(result,`${name} plays a flight when opened`);
     assert.deepEqual(result.wingMoves,[true,true],name+" flaps both wings separately from the flight path");
     travelerPositions.add(result.travelerX);
     assert.ok(result.width>=(width===1120?24:18)&&result.width<=30,`${name} stays in scale at ${width}px`);
-    assert.ok(result.samples.every(sample=>sample.safe),`${name} stays above the hat and inside the painting at ${width}px`);
+    assert.ok(result.samples.every(sample=>sample.safe),`${name} stays inside the painting and clear of the girl’s face at ${width}px`);
     const dx=result.samples[0].left-result.samples.at(-1).left,dy=result.samples[0].top-result.samples.at(-1).top;
     assert.ok(x?Math.sign(dx)===x&&Math.abs(dx)>result.width:Math.abs(dx)<1,`${name} flies in along the expected horizontal direction`);
     if(y)assert.ok(dy<-result.width,`${name} descends visibly`);
    }
-   assert.equal(travelerPositions.size,4,'the traveler is placed separately for each scene');
+   assert.equal(travelerPositions.size,4,'Pip has its own distinct landing point in each scene');
    await page.emulateMedia({reducedMotion:'reduce'});
    await stops.getByRole('button',{name:'Weather',exact:true}).click();
    const still=page.getByRole('figure',{name:'Weather illustration'}).locator('.ww-painted-pip');
@@ -496,7 +499,7 @@ test('Currency is the optional fifth stop with its own scene and tool link',asyn
   await trail.getByRole('heading',{name:'Check exchange rates'}).waitFor();
   const painting=trail.getByRole('img',{name:/island exchange house/});
   await painting.waitFor();
-  assert.equal(await painting.getAttribute('src'),'/guide/coin-cove-arrival.webp');
+  assert.equal(await painting.getAttribute('src'),'/guide/coin-cove-arrival-integrated.webp');
   await painting.evaluate(img=>img.decode());
   assert.equal(await stops.count(),5);
   await page.getByRole('link',{name:'Open Currency converter'}).click();
@@ -587,45 +590,41 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    await dialogue.hover();
    assert.equal(await dialogue.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
    const pip=stage.locator('.ww-scene-traveler[aria-hidden="true"] .ww-painted-pip');
+   const landings=new Set();
+   const faceAreas={'Bad weather':[.12,.42,.22,.54],'Sleep more':[.32,.36,.43,.48],'Walk less':[.31,.32,.39,.40],'Spend less':[.34,.43,.43,.55],'Less time':[.64,.34,.73,.44],'Skip a stop':[.55,.46,.67,.59]};
    const checkPaintedPip=async(sceneLabel)=>{
     assert.equal(await pip.count(),1);
     const size=await pip.evaluate(el=>el.offsetWidth);
-    const [min,max]=!sceneLabel?[13,20]:sceneLabel==='Walk less'?[18,32]:[21,42];
+    const [min,max]=!sceneLabel?[13,20]:sceneLabel==='Walk less'?[18,30]:[21,42];
     assert.ok(size>=min&&size<=max,`Pip reads clearly and stays in scale on ${sceneLabel??'My Trip'} at ${width}px (${size}px)`);
-    if(sceneLabel&&sceneLabel!=='Walk less'&&width===1120)assert.ok(size>=35,'Pip scales with the larger artwork on desktop');
-    const placement=await pip.evaluate(el=>{
-     const character=el.parentElement.getBoundingClientRect();
-     if(el.dataset.perch!=='hat')el.getAnimations().forEach(a=>a.finish());
-     const pip=el.getBoundingClientRect();
+    const placement=await pip.evaluate((el,paintedFace)=>{
      const frame=el.closest('.ww-scene-field').getBoundingClientRect();
-     const perched=el.dataset.perch==='hat';
-     if(perched){
-      const flight=el.getAnimations()[0];
-      if(flight){
-       flight.pause();flight.currentTime=0;
-       const airborne=el.getBoundingClientRect().bottom;
-       flight.finish();
-       if(el.getBoundingClientRect().bottom-airborne<el.offsetHeight*.8)return {inside:false};
-       const wings=[...el.querySelectorAll('.ww-pip-wing')];
-       for(const wing of wings)wing.getAnimations()[0].finish();
-       if(wings.some(wing=>getComputedStyle(wing).transform==='none'))return {inside:false};
-      }
-      const landed=el.getBoundingClientRect();
-      return {inside:landed.left>=frame.left&&landed.right<=frame.right,perched,
-       hatX:(landed.left+landed.width/2-frame.left)/frame.width,
-       hatY:(landed.bottom-frame.top)/frame.height};
-     }
-     return {inside:pip.left>=frame.left&&pip.right<=frame.right&&pip.top>=frame.top,above:pip.bottom<=character.top+1,side:pip.x+pip.width/2<character.x+character.width/2?'left':'right',flipped:!!el.parentElement.querySelector('.ww-hiker-back')};
-    });
-    assert.ok(placement.inside,'Pip stays inside the artwork');
-    if(sceneLabel==='Bad weather'){
-     assert.ok(placement.perched&&Math.abs(placement.hatX-.17)<.012&&Math.abs(placement.hatY-.44)<.01,'Pip lands on the painted hat without covering the face');
-     return;
-    }
-    assert.ok(placement.above,'Pip hovers above the top of the traveler, with space to the hat');
-    assert.equal(placement.side,placement.flipped?'right':'left');
-    const behavior=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,el.getAnimations().length]);
-    assert.deepEqual(behavior,['none',width===1120?1:0]);
+     const controls=el.closest('.ww-scene-field').querySelector('.ww-scene-choices')?.getBoundingClientRect();
+     const face=el.closest('.ww-scene-field').querySelector('.ww-my-trip-traveler-art')?.getBoundingClientRect();
+     const flight=el.getAnimations()[0];
+     const wings=[...el.querySelectorAll('.ww-pip-wing')];
+     const safe=()=>{
+      const r=el.getBoundingClientRect();
+      const clear=!paintedFace||r.right<=frame.left+paintedFace[0]*frame.width||r.left>=frame.left+paintedFace[2]*frame.width||r.bottom<=frame.top+paintedFace[1]*frame.height||r.top>=frame.top+paintedFace[3]*frame.height;
+      return r.left>=frame.left-1&&r.right<=frame.right+1&&r.top>=frame.top-1&&r.bottom<=(controls?.top??frame.bottom)+1&&clear;
+     };
+     const samples=[];
+     if(flight){flight.pause();const duration=flight.effect.getTiming().duration;for(const f of [0,.25,.5,.75,1]){flight.currentTime=duration*f;samples.push(safe());}flight.finish();}
+     for(const wing of wings)wing.getAnimations()[0]?.finish();
+     const r=el.getBoundingClientRect();
+     return {safe:samples.every(Boolean)&&safe(),rest:el.dataset.perch,folded:wings.every(w=>getComputedStyle(w).transform!=='none'),
+      x:Math.round(100*(r.left+r.width/2-frame.left)/frame.width),
+      y:Math.round(100*(r.bottom-frame.top)/frame.height),pointer:getComputedStyle(el).pointerEvents,
+      animated:Boolean(flight),baseFaceClear:!face||r.right<=face.left||r.left>=face.right||r.bottom<=face.top};
+    },sceneLabel?faceAreas[sceneLabel]:null);
+    assert.ok(placement.safe,'Pip stays in the artwork, clear of the painted face and controls throughout its flight');
+    assert.equal(placement.pointer,'none','Pip never obstructs interaction');
+    assert.equal(placement.animated,width===1120,'reduced motion uses the stationary final position');
+    if(!sceneLabel){assert.ok(placement.baseFaceClear,'the original My Trip traveler is unobstructed');return;}
+    const expectedRest={'Bad weather':'suitcase','Sleep more':'table edge','Walk less':'bridge railing','Less time':'stone ledge','Skip a stop':'branch'};
+    assert.equal(placement.rest,expectedRest[sceneLabel]);
+    if(placement.rest)assert.ok(placement.folded,'resting Pip folds both wings');
+    landings.add(placement.x+','+placement.y);
    };
    await checkPaintedPip();
    assert.deepEqual(await dialogue.evaluate(el=>{const css=getComputedStyle(el);return [css.backgroundColor,css.color];}),['rgba(15, 35, 30, 0.2)','rgb(255, 255, 255)']);
@@ -659,14 +658,15 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
     assert.equal(await button.getAttribute('aria-pressed'),'true');
     assert.equal(await card.getByRole('heading',{name:label,exact:true}).count(),1);
     assert.ok(await card.locator('.ww-whatif-example-line').isVisible());
-    assert.equal(await stage.locator('.ww-whatif-scene .ww-hiker-pose').count(),label==='Walk less'?1:0,'only Walk less keeps the walking sprite');
+    assert.equal(await stage.locator('.ww-whatif-scene .ww-hiker-pose').count(),0,'all six What If figures are part of the painting, without a duplicate sprite');
     await checkPaintedPip(label);
     paths.add(await stage.locator('.ww-whatif-scene img').evaluate(async img=>{await img.decode();return img.getAttribute('src');}));
     if(label==='Skip a stop'&&width!==320)await stage.screenshot({path:`test-reports/screenshots/quick-start-woodland-pip-${width}.png`,animations:'disabled'});
    }
+   assert.equal(landings.size,6,'all six scenes use different nearby resting or hovering positions');
    assert.deepEqual([...paths],[
     '/guide/what-if-bad-weather-bench.webp','/guide/what-if-courtyard-breakfast-seated.webp',
-    '/guide/what-if-riverside-footbridge.webp','/guide/what-if-market-picnic-seated.webp',
+    '/guide/what-if-riverside-footbridge-integrated.webp','/guide/what-if-market-picnic-seated.webp',
     '/guide/what-if-hill-town-watch.webp','/guide/what-if-woodland-map.webp',
    ],'the six What If scenes each open their own setting');
    await selectors.getByRole('button',{name:'Bad weather',exact:true}).click();

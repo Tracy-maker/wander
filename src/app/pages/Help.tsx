@@ -49,28 +49,38 @@ const stations=[
 ];
 
 const sceneArt: {alt: string; src: string}[]=[
- {src:'/guide/island-scene-weather.webp',alt:'A windy island lookout, clouds, birds and a weather station'},
- {src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop'},
- {src:'/guide/island-scene-agenda.webp',alt:'Lanterns and a music stage at an evening market'},
+ {src:'/guide/island-scene-weather-integrated.webp',alt:'A windy island lookout, clouds, birds and a weather station; the traveler rests on a stone bench'},
+ {src:'/guide/willowmere-explore-integrated.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop; the traveler studies the map'},
+ {src:'/guide/island-scene-agenda-integrated.webp',alt:'Lanterns and a music stage at an evening market; the traveler holds an event programme'},
  {src:'/guide/island-scene-my-trip.webp',alt:'A quiet cove and a travel journal beside a cottage'},
- {src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
+ {src:'/guide/coin-cove-arrival-integrated.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea; the traveler holds a coin purse'}
 ];
 const storyScenes=[
  {id:'rain',example:'See how bad weather could change your day.',title:'Bad weather',line:'“Let’s make a plan for this weather.”',image:'/guide/what-if-bad-weather-bench.webp',alt:'A traveler sits on a station bench with a map, beside windows showing a storm, snow and summer haze',Icon:FiCloudLightning},
- {id:'sleep',pipAt:'31% auto auto 29%',example:'See what still fits if you leave an hour later.',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/what-if-courtyard-breakfast-seated.webp',alt:'A traveler sits with a cup at a courtyard breakfast table',Icon:FiMoon},
- {id:'walk',example:'Compare a shorter walking route with the same stops.',title:'Walk less',line:'“That footbridge is a shortcut.”',image:'/guide/what-if-riverside-footbridge.webp',alt:'A footbridge on a short path through a riverside park',Icon:FiNavigation},
- {id:'spend',pipAt:'37% auto auto 30%',example:'See what you could skip or swap to spend less.',title:'Spend less',line:'“A picnic with a view?”',image:'/guide/what-if-market-picnic-seated.webp',alt:'A traveler unwraps a sandwich on a picnic blanket beside a market',Icon:FiDollarSign},
- {id:'time',pipAt:'32% auto auto 63%',example:'See which stops still fit if you need to finish early.',title:'Less time',line:'“We can still make it to the lookout.”',image:'/guide/what-if-hill-town-watch.webp',alt:'A traveler checks her watch at a stone lookout above a railway town',Icon:FiClock},
- {id:'skip',pipAt:'43% auto auto 54%',example:'Compare the rest of your day without the extra stop.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/what-if-woodland-map.webp',alt:'A traveler kneels to read a map at a woodland fork near a waterfall',Icon:FiMapPin}
+ {id:'sleep',example:'See what still fits if you leave an hour later.',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/what-if-courtyard-breakfast-seated.webp',alt:'A traveler sits with a cup at a courtyard breakfast table',Icon:FiMoon},
+ {id:'walk',example:'Compare a shorter walking route with the same stops.',title:'Walk less',line:'“That footbridge is a shortcut.”',image:'/guide/what-if-riverside-footbridge-integrated.webp',alt:'A footbridge on a short path through a riverside park, where the traveler stops to enjoy the view',Icon:FiNavigation},
+ {id:'spend',example:'See what you could skip or swap to spend less.',title:'Spend less',line:'“A picnic with a view?”',image:'/guide/what-if-market-picnic-seated.webp',alt:'A traveler unwraps a sandwich on a picnic blanket beside a market',Icon:FiDollarSign},
+ {id:'time',example:'See which stops still fit if you need to finish early.',title:'Less time',line:'“We can still make it to the lookout.”',image:'/guide/what-if-hill-town-watch.webp',alt:'A traveler checks her watch at a stone lookout above a railway town',Icon:FiClock},
+ {id:'skip',example:'Compare the rest of your day without the extra stop.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/what-if-woodland-map.webp',alt:'A traveler kneels to read a map at a woodland fork near a waterfall',Icon:FiMapPin}
 ] as const;
 type StorySceneId=typeof storyScenes[number]['id'];
 
-type PipFlight={x:number;y:number;land:string;gap:number};
-const toolSetups:Partial<Record<number,{flight:PipFlight;traveler:CSSProperties;back?:boolean}>>={
- 0:{traveler:{left:'38%',bottom:'8%'},flight:{x:-210,y:-18,land:'-14%',gap:5}}, // Coastal path toward the lookout.
- 1:{traveler:{left:'44%',bottom:'12%',width:'clamp(58px,18%,128px)'},flight:{x:210,y:-15,land:'13%',gap:8}}, // Village lane toward the map.
- 2:{traveler:{left:'47%',bottom:'17%',width:'clamp(56px,18%,122px)'},back:true,flight:{x:0,y:-205,land:'61%',gap:5}}, // Turn toward the lantern stalls.
- 4:{traveler:{left:'55%',bottom:'11%',width:'clamp(55px,17%,118px)'},flight:{x:-145,y:-152,land:'9%',gap:10}} // Stone path below the exchange window.
+type PipPlacement={left:number;top:number;x:number;y:number;rest?:string;duration:number;size?:'tiny'|'story'};
+// Scene-relative anchors sit on visible surfaces or in clear air beside the girl.
+const toolPip:readonly PipPlacement[]=[
+ {left:63,top:53,x:-200,y:-14,rest:'railing',duration:1450},
+ {left:82,top:60,x:200,y:-20,rest:'map board',duration:1400},
+ {left:26,top:38,x:0,y:-185,rest:'market stall',duration:1500},
+ {left:36,top:36,x:-180,y:-60,duration:1550,size:'tiny'},
+ {left:83,top:45,x:-140,y:-250,rest:'counter',duration:1450}
+];
+const storyPip:Record<StorySceneId,PipPlacement>={
+ rain:{left:29,top:59,x:130,y:-75,rest:'suitcase',duration:1600,size:'story'},
+ sleep:{left:20,top:64,x:-60,y:-145,rest:'table edge',duration:1800,size:'story'},
+ walk:{left:50,top:44,x:175,y:-45,rest:'bridge railing',duration:1400},
+ spend:{left:54,top:43,x:156,y:-28,duration:1350,size:'story'},
+ time:{left:55,top:51,x:-125,y:-114,rest:'stone ledge',duration:1550,size:'story'},
+ skip:{left:47,top:45,x:-75,y:-135,rest:'branch',duration:1650,size:'story'}
 };
 
 // Reuse the painted sprite as three overlapping pieces so the wings can pivot
@@ -79,11 +89,10 @@ const pipWings=[
  {clipPath:'polygon(0 0,28% 0,35% 42%,45% 62%,31% 88%,0 72%)',transformOrigin:'38% 54%',fold:'rotate(-22deg) scale(.42,.62)'},
  {clipPath:'polygon(62% 52%,74% 40%,100% 37%,100% 82%,56% 82%,59% 65%)',transformOrigin:'63% 60%',fold:'rotate(24deg) scale(.48,.64)'}
 ];
-const hatAnchor={inset:'auto auto 56% 17%',marginLeft:'calc(-1 * clamp(12px,3.2%,21px))',width:'clamp(24px,6.4%,42px)'};
 const sceneOverlay={inset:0,width:'100%',height:'100%',aspectRatio:'auto'};
-function PaintedPip({flight,scene,still=false}: {flight?: PipFlight;scene?: StorySceneId;still?: boolean}){
+function PaintedPip({placement,still=false}:{placement?:PipPlacement;still?:boolean}){
  const pip=useRef<HTMLSpanElement>(null);
- const perch=scene==='rain';
+ const perch=Boolean(placement?.rest);
  useLayoutEffect(()=>{
   const el=pip.current;
   if(still||!el?.animate)return;
@@ -92,15 +101,13 @@ function PaintedPip({flight,scene,still=false}: {flight?: PipFlight;scene?: Stor
   const play=()=>{
    animations.forEach(animation=>animation.cancel());animations=[];
    if(reduced.matches)return;
-   const drift=scene==='spend'||scene==='time'?1:-1;
-   const path=flight?[
-    `translate(${flight.x}%,${flight.y}%)`,
-    `translate(${flight.x*.38}%,${flight.y*.38-25}%)`
-   ]:perch?['translate(-55%,-112%) rotate(-10deg)','translate(13%,-63%) rotate(7deg)','translate(5%,-7%)','scale(1.02,.94)']:[
-    `translate(${36*drift}%,-34%) rotate(${10*drift}deg)`,
-    `translate(${-10*drift}%,-23%) rotate(${-7*drift}deg)`
+   const x=placement?.x??-36,y=placement?.y??-34;
+   const path=[
+    `translate(${x}%,${y}%)`,
+    `translate(${x*.38}%,${y*.38-22}%) rotate(${x>0?5:-5}deg)`,
+    ...(perch?['translate(4%,-8%)','scale(1.02,.94)']:[])
    ];
-   const duration=perch?1600:scene==='sleep'?1800:scene==='time'?1200:flight?1400:1550;
+   const duration=placement?.duration??1550;
    animations.push(el.animate([...path,'translate(0,0)'].map((transform,i)=>({
     transform,offset:perch?[0,.44,.78,.89,1][i]:[0,.48,1][i]
    })),{duration,easing:'cubic-bezier(.24,.62,.36,1)',fill:'both'}));
@@ -109,16 +116,16 @@ function PaintedPip({flight,scene,still=false}: {flight?: PipFlight;scene?: Stor
     const tuck=pipWings[i].fold;
     const frames=perch?['none',beat,'none',beat,'none',tuck]:['none',beat,'none'];
     animations.push(wing.animate(frames.map(transform=>({transform})),{
-     duration:perch?duration:scene==='sleep'?320:scene==='time'?230:280,
+     duration:perch?duration:280,
      delay:perch?0:i*26, iterations:perch?1:4,easing:'ease-in-out',fill:'both'
     }));
    });
   };
   play();reduced.addEventListener('change',play);
   return ()=>{reduced.removeEventListener('change',play);animations.forEach(animation=>animation.cancel());};
- },[flight,scene,still,perch]);
- const style=flight?{inset:`auto auto calc(100% + ${flight.gap}px) ${flight.land}`,width:'clamp(18px,28%,30px)'}:perch?hatAnchor:undefined;
- return <span ref={pip} className="ww-painted-pip" data-perch={perch?'hat':undefined} aria-hidden="true" style={style}>
+ },[placement,still,perch]);
+ const style:CSSProperties|undefined=placement?{inset:'auto',left:placement.left+'%',top:placement.top+'%',width:placement.size==='tiny'?'clamp(13px,3%,20px)':placement.size==='story'?'clamp(21px,6%,42px)':'clamp(18px,4.5%,30px)',translate:'-50% -95%'}:undefined;
+ return <span ref={pip} className="ww-painted-pip" data-perch={placement?.rest} aria-hidden="true" style={style}>
   {pipWings.map(({fold,...shape})=><span key={fold} className="ww-pip-wing" style={{...shape,transform:perch?fold:undefined}}/>)}
   <span className="ww-pip-body" style={{clipPath:'polygon(28% 10%,74% 10%,73% 48%,62% 65%,61% 73%,30% 86%,25% 65%,34% 53%,27% 38%)'}}/>
  </span>;
@@ -148,14 +155,17 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
  }
  const selected=active?storyScenes.find(item=>item.id===story):undefined;
  const sceneLabel=selected?'What If':label;
- const toolSetup=selected?undefined:toolSetups[stop];
+ const placement=selected?storyPip[selected.id]:toolPip[stop];
  return <figure className="ww-big-scene" aria-label={sceneLabel+' illustration'}>
   <div className={'ww-scene-field ww-scene-still'+(selected?' ww-whatif-scene':'')} data-scene={stop+1} data-story={selected?.id}>
    {selected
     ?<img className="ww-scene-single" src={selected.image} alt={selected.alt}/>
     :<img className="ww-scene-single" src={art.src} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
-   <div className="ww-scene-traveler" aria-hidden="true" style={selected?.id==='rain'?sceneOverlay:selected&&'pipAt' in selected?{inset:selected.pipAt}:toolSetup?.traveler}>{(!selected||selected.id==='walk')&&<WalkingTraveler moving={false} back={Boolean(selected||toolSetup?.back)}/>}<PaintedPip key={selected?.id??label} flight={toolSetup?.flight} scene={selected?.id}/></div>
+   <div className="ww-scene-traveler" aria-hidden="true" style={sceneOverlay}>
+    {!selected&&stop===3&&<span className="ww-my-trip-traveler-art"><WalkingTraveler moving={false} back={false}/></span>}
+    <PaintedPip key={selected?.id??label} placement={placement}/>
+   </div>
    {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="What if plans change? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“What if plans change?”</button>}
    {selected&&<>
     <div className="ww-scene-story-tools">

@@ -15,7 +15,7 @@ On another device, sign in with the same verified email and choose **Copy to thi
 - **Read offline:** Download an itinerary from the trip page. The file can contain your dates, stops and notes; share it only with people you intend to have those details. It is a read-only copy, not an importable backup for expenses or favorites.
 - **Remove a synced copy:** In My Trip, sign in to trip sync if you are signed out, find the trip in **In your account**, and choose **Remove cloud copy**. This does not delete local or downloaded copies.
 - **Remove a device copy:** Open that trip under My Trip and choose **Delete plan** in its settings, or remove the relevant expense or favorite in its own view. Downloaded files can be deleted where you saved them.
-- **Current limits:** There is no self-service account deletion screen. Removing a trip copy or a device backup does not close your sign-in account.
+- **Current limits:** Removing a trip copy or a device backup does not close your sign-in account. Where the private travel workspace is enabled, Manage account data allows account and cloud-copy deletion after password confirmation. It does not remove travel data saved on other devices.
 
 ## Back up this device
 
@@ -25,11 +25,15 @@ Restoring may replace matching data on your current device, and keeps keys missi
 
 ## Sync the private travel workspace
 
-In previews where the workspace is available, first review what's on this device and in your account, then confirm. You may opt in to syncing new records and one-sided edits while the workspace panel is open. Plans, favorites, budgets, expenses, and progress are separate records. A plan changed on both sides is reviewed as a whole; this does not merge two edits to different days of that plan. Automatic sync never deletes a record or chooses a winner between competing changes. Review explicitly before replacing or removing a record. Leaving the panel stops this live sync; normal planning continues.
+In previews where the workspace is available, first review what's on this device and in your account, then confirm. You may opt in to syncing new records and conflict-free one-sided edits while WanderWhiz is open, including after leaving the workspace panel. Plans, favorites, budgets, expenses, and progress are separate records. A plan changed on both sides is reviewed as a whole; this does not merge two edits to different days of that plan. Automatic sync never deletes a record or chooses a winner between competing changes. Review explicitly before replacing or removing a record. Automatic sync pauses offline and resumes when the connection returns, subject to account and conflict checks. Signing out stops account sync; a different account requires its own review and consent. Local travel copies remain on this device.
 
 ## When you use connected tools
 
 Explore, maps, weather, events, exchange rates and Pip need network services. For example, destination or place searches may be sent to providers to look them up, and what you send to Pip may be processed by the assistant's configured provider. Do not enter passwords, payment details or private booking references. Sharing browser location is optional; use the manual city search when you prefer.
+
+### Route calculations
+
+When a route needs an external provider, WanderWhiz sends the coordinates of the stops and the requested travel mode to calculate it. Geoapify is used as a backup when our own walking or driving routes are unavailable.
 
 ### Optional Pip backup provider
 
