@@ -143,6 +143,14 @@ test('Pip uses the open itinerary day without forwarding its title, notes or dev
   city:'Osaka',country:'JP',zone:'Asia/Tokyo',lat:'34.6937',lng:'135.5023',from:'2026-12-19',to:'2026-12-19'
  }}]);
  assert.equal(calls.length,3,'Agenda results must not use the model');
+ await ask('Plan my trip around my hotel PRIVATE HOTEL QUERY');
+ const lodgingLink=chat.getByRole('link',{name:/Draft in this trip/});
+ await lodgingLink.waitFor();
+ const lodgingHref=new URL(await lodgingLink.getAttribute('href'),base);
+ assert.equal(lodgingHref.pathname,'/trip/pip/open-osaka');
+ assert.equal(lodgingHref.searchParams.get('page'),'places');
+ assert.equal(lodgingHref.searchParams.get('date'),'2026-12-19');
+ assert.equal(calls.length,3,'existing trip lodging planning stays local');
  await ask('How can I avoid jet lag on a long flight?');
  await chat.getByText('Got the forecast for this check.',{exact:false}).nth(3).waitFor();
  assert.equal(calls.length,4);

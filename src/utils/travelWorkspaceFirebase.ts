@@ -3,7 +3,8 @@ import app,{auth} from '../firebase';
 import {backupFromWorkspace,equalRows,MAX_WORKSPACE_ROWS,readWorkspaceRows,WORKSPACE_SCHEMA} from './travelWorkspace';
 import type {WorkspaceRow} from './travelWorkspace';
 
-export type CloudWorkspace={revision:number;rows:WorkspaceRow[];updatedAt:Timestamp|null};
+export const accommodationWorkspaceEnabled=process.env.REACT_APP_TRIP_STAY_SYNC_ENABLED==='true';
+export type CloudWorkspace={revision:number;rows:WorkspaceRow[];updatedAt:Timestamp|null;stayRevision?:number};
 type WorkspaceHead={revision:number;count:number;updatedAt:Timestamp|null};
 const changed=()=>Object.assign(Error('Your cloud workspace changed on another device. Review it again before saving.'),{code:'aborted'});
 const inconsistent=()=>Error('The cloud workspace is incomplete or uses an unsupported format. Your device is unchanged.');
@@ -12,6 +13,18 @@ const allowed=(uid:string)=>{
  return getFirestore(app);
 };
 const rootFor=(uid:string)=>doc(allowed(uid),'wanderTravelWorkspace',uid);
+const stayFor=(uid:string)=>doc(rootFor(uid),'accommodation','v1');
+// Versioned additive extension is never returned by the legacy records query.
+const stayRows=(data:unknown,root:WorkspaceHead)=>{
+ if(!data)return {revision:0,rows:[] as WorkspaceRow[]};
+ const d=data as {schema?:number;revision?:number;payload?:unknown;updatedAt?:unknown};
+ if(d.schema!==1||!Number.isSafeInteger(d.revision)||d.revision!<1||d.revision!>root.revision||
+  typeof d.payload!=='string'||new TextEncoder().encode(d.payload).length>700_000||!(d.updatedAt instanceof Timestamp))throw inconsistent();
+ let rows:WorkspaceRow[];
+ try{rows=readWorkspaceRows(JSON.parse(d.payload));}catch{throw inconsistent();}
+ if(rows.some(r=>r.kind!=='stay'))throw inconsistent();
+ return {revision:d.revision!,rows};
+};
 function head(data:unknown):WorkspaceHead{
  if(data===undefined)return {revision:0,count:0,updatedAt:null};
  const d=data as {schema?:number;revision?:number;recordCount?:number;updatedAt?:unknown};
@@ -30,6 +43,7 @@ export function watchWorkspaceRevision(uid:string,onRevision:(revision:number)=>
 export async function loadWorkspace(uid:string):Promise<CloudWorkspace>{
  const root=rootFor(uid),first=head((await getDocFromServer(root)).data());
  const docs=await getDocsFromServer(query(collection(root,'records'),limit(MAX_WORKSPACE_ROWS+1)));
+ const stayDoc=accommodationWorkspaceEnabled?await getDocFromServer(stayFor(uid)):null;
  const last=head((await getDocFromServer(root)).data());allowed(uid);
  if(!sameHead(first,last))throw changed();
  if(docs.size!==last.count)throw inconsistent();
@@ -38,28 +52,44 @@ export async function loadWorkspace(uid:string):Promise<CloudWorkspace>{
   if(value.schema!==WORKSPACE_SCHEMA||value.id!==snap.id||!Number.isSafeInteger(value.revision)||value.revision<1||value.revision>last.revision)throw inconsistent();
   return value;
  }));
- backupFromWorkspace(rows);
- return {revision:last.revision,updatedAt:last.updatedAt,rows};
+ if(rows.some(r=>r.kind==='stay'))throw inconsistent();
+ const stays=stayDoc?stayRows(stayDoc.data(),last):null;
+ const combined=readWorkspaceRows([...rows,...(stays?.rows??[])]);
+ backupFromWorkspace(combined);
+ return {revision:last.revision,updatedAt:last.updatedAt,rows:combined,...(stays?{stayRevision:stays.revision}:{})};
 }
 export async function writeWorkspace(uid:string,previous:CloudWorkspace,next:WorkspaceRow[]){
  const root=rootFor(uid),db=allowed(uid);
  const incoming=readWorkspaceRows(next),outgoing=readWorkspaceRows(previous.rows);
  backupFromWorkspace(incoming);
- const old=new Map(outgoing.map(row=>[row.id,row]));
- const current=new Map(incoming.map(row=>[row.id,row]));
- const remove=outgoing.filter(r=>!current.has(r.id)),write=incoming.filter(r=>!equalRows(r,old.get(r.id)));
+ const oldStays=outgoing.filter(r=>r.kind==='stay'),newStays=incoming.filter(r=>r.kind==='stay');
+ if(!accommodationWorkspaceEnabled&&(oldStays.length||newStays.length))throw inconsistent();
+ if(accommodationWorkspaceEnabled&&previous.stayRevision===undefined)throw inconsistent();
+ const oldRecords=outgoing.filter(r=>r.kind!=='stay'),newRecords=incoming.filter(r=>r.kind!=='stay');
+ const old=new Map(oldRecords.map(row=>[row.id,row]));
+ const current=new Map(newRecords.map(row=>[row.id,row]));
+ const remove=oldRecords.filter(r=>!current.has(r.id)),write=newRecords.filter(r=>!equalRows(r,old.get(r.id)));
+ const stayChange=JSON.stringify(oldStays)!==JSON.stringify(newStays)||Boolean(previous.stayRevision&&remove.some(r=>r.kind==='trip'));
+ const stayPayload=JSON.stringify(newStays);
+ if(new TextEncoder().encode(stayPayload).length>700_000)throw Error('These changes are too large to save together. Your data is unchanged.');
  if(remove.length+write.length>450)throw Error('These changes are too large to save together. Your data is unchanged.');
  return runTransaction(db,async tx=>{
   const snapshot=head((await tx.get(root)).data());
+  const staySnapshot=accommodationWorkspaceEnabled?stayRows((await tx.get(stayFor(uid))).data(),snapshot):null;
   allowed(uid);
-  if(!sameHead(snapshot,{revision:previous.revision,count:outgoing.length,updatedAt:previous.updatedAt}))throw changed();
+  if(!sameHead(snapshot,{revision:previous.revision,count:oldRecords.length,updatedAt:previous.updatedAt})||
+   staySnapshot&&staySnapshot.revision!==previous.stayRevision)throw changed();
   // A no-op against Firestore can still replace local records. Validate the
   // reviewed head under the transaction before allowing that device write.
-  if(!remove.length&&!write.length)return snapshot.revision;
+  if(!remove.length&&!write.length&&!stayChange)return snapshot.revision;
   const revision=snapshot.revision+1;
   for(const row of remove)tx.delete(doc(collection(root,'records'),row.id));
   for(const row of write)tx.set(doc(collection(root,'records'),row.id),{...row,schema:WORKSPACE_SCHEMA,revision});
-  tx.set(root,{schema:WORKSPACE_SCHEMA,revision,recordCount:incoming.length,updatedAt:serverTimestamp()});
+  if(stayChange){
+   if(newStays.length)tx.set(stayFor(uid),{schema:1,revision,payload:stayPayload,updatedAt:serverTimestamp()});
+   else if(previous.stayRevision)tx.delete(stayFor(uid));
+  }
+  tx.set(root,{schema:WORKSPACE_SCHEMA,revision,recordCount:newRecords.length,updatedAt:serverTimestamp()});
   return revision;
  });
 }
@@ -69,9 +99,14 @@ export async function eraseAccountCloudData(uid:string){
  const root=rootFor(uid),db=allowed(uid);
  const oldTrips=doc(db,'wanderTripSync',uid),oldBackup=doc(db,'wanderDeviceBackup',uid);
  await runTransaction(db,async tx=>{
-  const snapshot=await tx.get(root),current=head(snapshot.data());allowed(uid);
-  if(!sameHead(current,{revision:previous.revision,count:previous.rows.length,updatedAt:previous.updatedAt}))throw changed();
-  for(const row of previous.rows)tx.delete(doc(collection(root,'records'),row.id));
+  const snapshot=await tx.get(root),current=head(snapshot.data());
+  const stays=accommodationWorkspaceEnabled?await tx.get(stayFor(uid)):null;
+  allowed(uid);
+  const records=previous.rows.filter(r=>r.kind!=='stay');
+  if(!sameHead(current,{revision:previous.revision,count:records.length,updatedAt:previous.updatedAt})||
+   stays&&stayRows(stays.data(),current).revision!==previous.stayRevision)throw changed();
+  for(const row of records)tx.delete(doc(collection(root,'records'),row.id));
+  if(stays?.exists())tx.delete(stayFor(uid));
   if(snapshot.exists())tx.delete(root);
   tx.delete(oldTrips);tx.delete(oldBackup);
  });

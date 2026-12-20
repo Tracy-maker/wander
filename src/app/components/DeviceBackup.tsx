@@ -6,7 +6,9 @@ import app,{auth} from '../../firebase';
 import {appendMissingTripsToBackup,applyBackupTripUpdates,reviewBackupTripUpdates,copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../../utils/deviceBackup.mjs';
 import {Link} from 'react-router-dom';
 import {downloadDeviceBackup} from './downloadDeviceBackup';
-type BackupRecord={schema:1; revision:number; payload:string; updatedAt:{toDate:()=>Date}};
+import {parseTripStaysKey,tripStaysChanged} from '../../utils/stayStorage';
+import {accommodationWorkspaceEnabled} from '../../utils/travelWorkspaceFirebase';
+type BackupRecord={schema:1|2; revision:number; payload:string; updatedAt:{toDate:()=>Date}};
 const noCloudCopy='No trips were found in this account. On the device that has your trips, open this same WanderWhiz address and confirm sync.';
 type Mode='sync-trips'|'upload'|'restore'|'copy-trips'|'update-trips'|'delete'|'import';
 type Props={uid:string; disabled:boolean; plans:ReadonlyArray<unknown>};
@@ -15,7 +17,7 @@ const refFor=(uid:string)=>doc(getFirestore(app!),'wanderDeviceBackup',uid);
 function readRecord(d:unknown):BackupRecord|null{
  if(d===undefined)return null;
  const v=d as Partial<BackupRecord>|null;
- if(v?.schema!==1||!Number.isSafeInteger(v.revision)||typeof v.payload!=='string'||typeof v.updatedAt?.toDate!=='function')throw Error('Cloud backup could not be read.');
+ if(v?.schema!==1&&v?.schema!==2||!Number.isSafeInteger(v.revision)||typeof v.payload!=='string'||typeof v.updatedAt?.toDate!=='function')throw Error('Cloud backup could not be read.');
  return v as BackupRecord;
 }
 function version(d:BackupRecord|null){return d?JSON.stringify([d.revision,d.updatedAt.toDate().valueOf(),d.payload]):'';}
@@ -23,6 +25,8 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
  const [cloud,setCloud]=useState<BackupRecord|null|undefined>(undefined),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState<Mode|null>(null);
  const [exported,setExported]=useState(''),[file,setFile]=useState<File|null>(null),[fileReview,setFileReview]=useState<{file:File;raw?:string}|null>(null);
  const [loadFailed,setLoadFailed]=useState(false),[attempt,setAttempt]=useState(0),[refreshing,setRefreshing]=useState(false);
+ const [stayVersion,setStayVersion]=useState(0);
+ useEffect(()=>{const refresh=()=>setStayVersion(v=>v+1);window.addEventListener(tripStaysChanged,refresh);window.addEventListener('storage',refresh);return()=>{window.removeEventListener(tripStaysChanged,refresh);window.removeEventListener('storage',refresh);};},[]);
  const [tripReview,setTripReview]=useState<null|ReturnType<typeof reviewBackupTripUpdates>>(null);
  const confirmTitle=useRef<HTMLHeadingElement>(null),returnTo=useRef<HTMLElement|null>(null);
  useEffect(()=>{
@@ -78,9 +82,9 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
    setCloud(latest);setLoadFailed(false);
    if(latest){
     if(next==='update-trips'){
-     const comparison=reviewBackupTripUpdates(localStorage,latest.payload);
+     const comparison=reviewBackupTripUpdates(localStorage,latest.payload,uid);
      if(!comparison.changed){
-      const copied=copyMissingBackupTrips(localStorage,latest.payload);
+      const copied=copyMissingBackupTrips(localStorage,latest.payload,uid);
       setNotice(copied?copied+' '+(copied===1?'trip added':'trips added')+' to this device. Existing trips were not changed.':comparison.incomingCount?'Your trips are already up to date.':'The cloud copy contains no trips. Confirm sync on the device that shows your trips.');
       return;
      }
@@ -99,7 +103,7 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
  }
  function exportLocal(){
   try{
-   setExported(downloadDeviceBackup());setNotice('Device copy downloaded. It includes private travel data, so keep it somewhere safe.');
+   setExported(downloadDeviceBackup(uid));setNotice('Device copy downloaded. It includes private travel data, so keep it somewhere safe.');
   }catch(e){setNotice(e instanceof Error?e.message:'Could not download your device copy.');}
  }
  function send(){
@@ -112,9 +116,9 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
   setBusy(true);setNotice('');
   try{await withWorkspaceLock(async()=>{
    let payload:string|undefined;
-   if(action==='upload')payload=encodeDeviceBackup(readDeviceBackup(localStorage));
+   if(action==='upload')payload=encodeDeviceBackup(readDeviceBackup(localStorage,uid,accommodationWorkspaceEnabled));
    if(action==='sync-trips'){
-    const additions=appendMissingTripsToBackup(localStorage,cloud?.payload??null);
+    const additions=appendMissingTripsToBackup(localStorage,cloud?.payload??null,uid,accommodationWorkspaceEnabled);
     if(additions.payload===null){setNotice('There are no new trips to save. Nothing was changed.');return;}
     payload=additions.payload;
    }
@@ -130,23 +134,23 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
     }
     if(!current())return;
     if(action==='copy-trips'){
-     const copied=copyMissingBackupTrips(localStorage,source);
+     const copied=copyMissingBackupTrips(localStorage,source,uid);
      setNotice(copied?copied+' missing trip'+(copied===1?'':'s')+' copied to this device. Existing trips were not changed.':'No missing trips to copy. Existing trips were not changed.');
      return;
     }
     if(action==='update-trips'){
      if(!tripReview){setNotice('Could not review trip updates. Nothing was changed.');return;}
-     const updated=applyBackupTripUpdates(localStorage,source,tripReview.snapshot);
+     const updated=applyBackupTripUpdates(localStorage,source,tripReview.snapshot,uid);
      setNotice(updated?updated+' trip '+(updated===1?'change applied':'changes applied')+'. Other data on this device was not changed.':'These trip plans are already up to date.');
      return;
     }
-    if(!review||reviewDeviceReplacement(localStorage,source).snapshot!==review.snapshot){
+    if(!review||reviewDeviceReplacement(localStorage,source,uid).snapshot!==review.snapshot){
      setNotice('A copy changed since this review. Open the comparison again before restoring. Nothing was changed.');
      return;
     }
     const safe=parseDeviceBackup(source);
-    const conflicts=Object.entries(safe.entries).some(([key,value])=>{const local=localStorage.getItem(key);return local!==null&&local!==value;});
-    if(conflicts&&exported!==encodeDeviceBackup(readDeviceBackup(localStorage))){
+    const conflicts=review.requiresBackup;
+    if(conflicts&&exported!==encodeDeviceBackup(readDeviceBackup(localStorage,uid))){
      setNotice('Download a fresh copy of this device before replacing data that differs here. Nothing was changed.');
      return;
     }
@@ -154,7 +158,7 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
     // Keep it private until the owner reviews and opts in again.
     forgetBackgroundPreference(localStorage);
     window.dispatchEvent(new Event(workspaceManualRestore));
-    restoreDeviceBackup(localStorage,safe);
+    restoreDeviceBackup(localStorage,safe,uid);
     // Existing TripContext and preferences are initialized only when the app loads.
     window.location.reload();
     return;
@@ -163,7 +167,13 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
     const ref=refFor(uid),latest=readRecord((await tx.get(ref)).data());
     if(!current()||version(latest)!==version(cloud??null))throw Error('The cloud copy changed. Review it before trying again.');
     if(action==='delete')tx.delete(ref);
-    else if(payload!==undefined)tx.set(ref,{schema:1,revision:(latest?.revision??0)+1,payload,updatedAt:serverTimestamp()});
+    else if(payload!==undefined){
+     // Legacy readers reject schema 2 and the newer rules forbid downgrading it.
+     // Never overwrite an accommodation-bearing cloud backup from a disabled environment.
+     if(latest?.schema===2&&!accommodationWorkspaceEnabled)throw Error('The cloud copy changed. Accommodation backup requires the compatible service.');
+     const schema=latest?.schema===2||accommodationWorkspaceEnabled&&Object.keys(parseDeviceBackup(payload).entries).some(k=>parseTripStaysKey(k))?2:1;
+     tx.set(ref,{schema,revision:(latest?.revision??0)+1,payload,updatedAt:serverTimestamp()});
+    }
    });
    try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
    setNotice(action==='delete'?'Cloud backup deleted. Your data on this device was not deleted.':action==='upload'?'Device backup saved.':'Trips saved to your account. Open this same WanderWhiz address on your other device and sign in with the same email.');
@@ -179,13 +189,13 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
  const reviewSource=mode==='restore'?cloud?.payload:mode==='import'&&file&&fileReview?.file===file?fileReview.raw:undefined;
  let review:null|ReturnType<typeof reviewDeviceReplacement>=null;
  let reviewFailed=mode==='import'&&!!file&&fileReview?.file===file&&!fileReview.raw;
- if(reviewSource)try{review=reviewDeviceReplacement(localStorage,reviewSource);}catch{reviewFailed=true;}
+ if(reviewSource)try{review=reviewDeviceReplacement(localStorage,reviewSource,uid);}catch{reviewFailed=true;}
 
  const summary=useMemo(()=>{
   if(!cloud)return null;
-  try{return reviewBackupTripUpdates(localStorage,cloud.payload);}
+  try{return reviewBackupTripUpdates(localStorage,cloud.payload,uid);}
   catch{return null;}
- },[cloud,plans]);
+ },[cloud,plans,uid,stayVersion]);
  const checking=!loadFailed&&(cloud===undefined||refreshing);
  const different=!!summary?.changed;
  const canReceive=!!summary?.added;
@@ -196,7 +206,8 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
  const allHere=!!summary?.incomingCount&&!canReceive&&!different&&!canSend;
  return <section aria-label="WanderWhiz cloud backup" className="ww-device-backup">
   <div className="ww-device-backup-heading">
-   <div><h3>Move trips between devices</h3><p>Use this same WanderWhiz address and the same email on both devices.</p></div>
+   <div><h3>Move trips between devices</h3><p>Use this same WanderWhiz address and the same email on both devices.</p>
+    {!accommodationWorkspaceEnabled&&<p className="ww-small">Accommodation is included in your downloadable device copy. This environment’s older cloud backup does not include accommodation.</p>}</div>
    {cloud&&<p className="ww-device-backup-stamp">Account copy saved: {cloud.updatedAt.toDate().toLocaleString()}</p>}
   </div>
   {loadFailed&&<ServiceNotice kind="unavailable" compact title="Cloud backup is not available." message="Your data is still on this device." onRetry={refreshBackup}/>}
@@ -217,7 +228,7 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
   </div>}
   {mode&&<div className="ww-backup-confirm" role="group" aria-label="Confirm device backup action">
    <h4 ref={confirmTitle} tabIndex={-1}>{mode==='upload'?'Replace cloud copy?':mode==='copy-trips'?'Copy missing trips':mode==='update-trips'?'Some trips have different versions':mode==='restore'?'Restore cloud backup':mode==='import'?'Import a device copy':'Delete cloud backup'}</h4>
-   <p>{mode==='upload'?'Replace the existing cloud copy with the data from this device? This won’t remove anything from either device.':mode==='update-trips'?'Keep your edits here, or review and use the trip versions that were sent. Favorites, spending and progress stay as they are.':mode==='copy-trips'?'Copy only trips that are missing on this device? Your existing trips, favorites and spending won’t change.':mode==='restore'?'Restore the cloud copy on this device? For the data in this backup, entire lists can be replaced. This can remove local-only trips, favorites or expenses from those lists. Download a device copy first, or choose Copy missing trips to keep your local plans.':mode==='import'?'Import a WanderWhiz device copy? This can replace entire saved lists of the data in the file. Local-only items in those lists can be removed.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
+   <p>{mode==='upload'?'Replace the existing cloud copy with the data from this device? This won’t remove anything from either device.':mode==='update-trips'?'Keep your edits here, or review and use the trip and accommodation versions that were sent. Favorites, spending and progress stay as they are.':mode==='copy-trips'?'Copy only trips that are missing on this device? Your existing trips, favorites and spending won’t change.':mode==='restore'?'Restore the cloud copy on this device? For the data in this backup, entire lists can be replaced. This can remove local-only trips, favorites or expenses from those lists. Download a device copy first, or choose Copy missing trips to keep your local plans.':mode==='import'?'Import a WanderWhiz device copy? This can replace entire saved lists of the data in the file. Local-only items in those lists can be removed.':'Delete this cloud backup? Copies on your devices will remain.'}</p>
    {mode==='upload'&&<p className="ww-small">Your copy isn’t public. <a href="/privacy" target="_blank" rel="noreferrer">Data Privacy Notice (opens in a new tab)</a></p>}
    {mode==='import'&&<label>Choose a WanderWhiz device copy <input type="file" accept="application/json,.json" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
    {mode==='update-trips'&&<div className="ww-small" aria-label="Trip changes on this device">

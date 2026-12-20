@@ -146,3 +146,34 @@ export function proposeSleepAdjustment(plan:SavedItinerary,life:Scope,c:Simulati
  }
  return first;
 }
+
+/** A hotel return deadline includes the checked final walking leg. Try at most
+ * three retained endings, keeping original order and all protected visits. */
+export async function proposeLessTimeWithStay(plan:SavedItinerary,life:Scope,c:SimulationContext,target:number,lookup:import('./walkLessSimulation.ts').WalkLookup,signal:AbortSignal):Promise<Result & {finishBy?:number}>{
+ const baseline=proposeLessTime(plan,life,c,target);
+ const hotel=c.stay?.return;
+ if(!hotel||!clockValid(target))return baseline;
+ const selected=whatIfDay(plan,life,c);
+ if(!selected)return baseline;
+ const {date,day}=selected;
+ const {hotelLeg}=await import('./whatIfStayEvidence.ts');
+ if(plan.transport.trim()&&!/^(?:walk(?:ing)?|on foot)$/i.test(plan.transport.trim()))return {...baseline,finishBy:target};
+ const stops=day.items.filter(item=>!isUnpinnedMealSlot(item));
+ const candidates=stops.filter(item=>{const t=itinerarySlot(item);return t&&t.until<=target;}).reverse().slice(0,3);
+ for(const last of candidates){
+  signal.throwIfAborted();
+  const time=itinerarySlot(last)!;
+  const after=day.items.slice(day.items.indexOf(last)+1);
+  const removals=after.filter(item=>!isUnpinnedMealSlot(item));
+  if(removals.some(item=>fixed(item,life,c,plan,date)))return no('A protected stop prevents an earlier return to the accommodation. Choose a later finish.');
+  const leg=await hotelLeg(last,hotel,date,lookup,signal,'return');
+  if(!leg)continue;
+  const lastMealEnd=day.items.filter(isUnpinnedMealSlot).reduce((m,item)=>Math.max(m,itinerarySlot(item)?.until??0),0);
+  const returnAt=Math.max(time.until,lastMealEnd,date===c.localToday?c.localMinute!:0)+Math.ceil(leg.seconds/60);
+  if(returnAt>target)continue;
+  if(removals.length===0)return no('The saved plan can return to '+hotel.name+' around '+clock(returnAt)+' by walking. No change is needed.');
+  const candidate=proposeLessTime(plan,life,c,time.until);
+  if(candidate.status==='ready')return {...candidate,finishBy:target,summary:'Return to '+hotel.name+' around '+clock(returnAt)+'.',details:[...(candidate.details??[]),'The final walking leg was checked; opening hours and real travel conditions may vary.']};
+ }
+ return baseline.status==='ready'?{...baseline,finishBy:target,previewOnly:'A return to the accommodation before the requested time could not be verified.'}:no('I couldn’t verify an earlier return without moving protected plans. Try another finish time.');
+}

@@ -35,6 +35,7 @@ const defaultFirebase = Object.freeze({
   REACT_APP_FIREBASE_STORAGE_BUCKET: 'main-fixture-bucket',
   REACT_APP_TRIP_SYNC_ENABLED: 'true',
   REACT_APP_TRIP_WORKSPACE_ENABLED: 'true',
+  REACT_APP_TRIP_STAY_SYNC_ENABLED: 'true',
 });
 const previewFirebase = Object.freeze({
   REACT_APP_PREVIEW_FIREBASE_PROJECT_ID: 'sandbox-fixture',
@@ -56,6 +57,7 @@ test('hosted preview never receives inherited Firebase settings or flags when is
     assert.equal(definitions['process.env.REACT_APP_FIREBASE_PROJECT_ID'], 'undefined');
     assert.equal(definitions['process.env.REACT_APP_TRIP_SYNC_ENABLED'], 'undefined');
     assert.equal(definitions['process.env.REACT_APP_TRIP_WORKSPACE_ENABLED'], 'undefined');
+    assert.equal(definitions['process.env.REACT_APP_TRIP_STAY_SYNC_ENABLED'], 'undefined');
     assert.doesNotMatch(JSON.stringify(definitions), /main-fixture|sandbox-fixture/);
   }
 });
@@ -68,6 +70,8 @@ test('verified isolation can use only preview-specific configuration; production
   assert.equal(definitions['process.env.REACT_APP_FIREBASE_STORAGE_BUCKET'], 'undefined');
   assert.equal(definitions['process.env.REACT_APP_TRIP_SYNC_ENABLED'], '"true"');
   assert.equal(definitions['process.env.REACT_APP_TRIP_WORKSPACE_ENABLED'], '"true"');
+  assert.equal(definitions['process.env.REACT_APP_TRIP_STAY_SYNC_ENABLED'], '"true"');
+  assert.equal(resolveBrowserEnv({ ...env, REACT_APP_TRIP_WORKSPACE_ENABLED: 'false' }, preview).REACT_APP_TRIP_STAY_SYNC_ENABLED, undefined);
   assert.equal(definitions['process.env.REACT_APP_AGENT_URL'], '"/api/travel-agent"');
   assert.doesNotMatch(JSON.stringify(definitions), /main-fixture|PREVIEW_FIREBASE/);
   assert.equal(resolveBrowserEnv({ ...env, REACT_APP_TRIP_SYNC_ENABLED: 'false' }, preview).REACT_APP_TRIP_WORKSPACE_ENABLED, undefined);

@@ -7,9 +7,10 @@ import {itinerariesChanged} from '../../utils/pipItinerary.mjs';
 import {lifecycleEvent} from '../../utils/tripLifecycle.mjs';
 import {encodeDeviceBackup,readDeviceBackup} from '../../utils/deviceBackup.mjs';
 import {backupFromWorkspace,readWorkspaceRows,deviceTravelDataChanged,equalRows,mergeTravelWorkspaces,replaceTravelWorkspace,sameWorkspace,workspaceApplied,workspaceFromBackup} from '../../utils/travelWorkspace';
-import {eraseAccountCloudData,loadWorkspace,watchWorkspaceRevision,writeWorkspace} from '../../utils/travelWorkspaceFirebase';
+import {accommodationWorkspaceEnabled,eraseAccountCloudData,loadWorkspace,watchWorkspaceRevision,writeWorkspace} from '../../utils/travelWorkspaceFirebase';
 import type {WorkspaceRow,WorkspaceConflict} from '../../utils/travelWorkspace';
 import type {CloudWorkspace} from '../../utils/travelWorkspaceFirebase';
+import {tripStaysChanged} from '../../utils/stayStorage';
 
 import {backgroundDelay,backgroundFailure,backgroundPreferenceKey,forgetBackgroundPreference,readBackgroundPreference,reserveBackgroundPass,setBackgroundPreference,withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
 
@@ -18,13 +19,13 @@ import {workspaceManualRestore as pauseEvent} from '../../utils/workspaceSyncPol
 function remembered(uid:string){
  try{
   const pref=readBackgroundPreference(localStorage);
-  return pref?.uid===uid?{revision:pref.revision,rows:readWorkspaceRows(pref.rows)}:null;
+  return pref?.uid===uid?{revision:pref.revision,rows:readWorkspaceRows(pref.rows).filter(row=>accommodationWorkspaceEnabled||row.kind!=='stay')}:null;
  }catch{return null;}
 }
 
 type Review={cloud:CloudWorkspace;local:WorkspaceRow[];merged:WorkspaceRow[];conflicts:WorkspaceConflict[]};
-const noun={trip:'trip plan',favorite:'favorite',expense:'expense',budget:'budget',day:'day',progress:'trip progress'};
-const read=()=>workspaceFromBackup(readDeviceBackup(window.localStorage));
+const noun={trip:'trip plan',favorite:'favorite',expense:'expense',budget:'budget',day:'day',progress:'trip progress',stay:'accommodation'};
+const read=(uid:string)=>workspaceFromBackup(readDeviceBackup(window.localStorage,uid,accommodationWorkspaceEnabled));
 const clear=()=>({revision:0,rows:[]});
 const lookup=(rows:WorkspaceRow[])=>new Map(rows.map(row=>[row.id,row]));
 const replacesExisting=(before:WorkspaceRow[],after:Map<string,WorkspaceRow>)=>
@@ -46,6 +47,7 @@ function brief(row:WorkspaceRow|undefined){
  if(row.kind==='expense')return [value.name,value.day,typeof value.amount==='number'?String(value.currency??'')+' '+value.amount:null].filter(v=>typeof v==='string').join(' · ');
  if(row.kind==='budget'&&typeof value.amount==='number'&&typeof value.currency==='string')return value.currency+' '+value.amount;
  if(row.kind==='trip')return [value.name,value.startDate].filter(v=>typeof v==='string').join(' · ');
+ if(row.kind==='stay')return (Array.isArray(value.stays)?value.stays.length:0)+' accommodation record(s), '+Object.keys(value.dayChoices??{}).length+' custom day route(s)';
  if(row.kind==='favorite'&&typeof value.name==='string')return value.name;
  if(row.kind==='progress'&&typeof value.stage==='string')return 'Status: '+value.stage;
  return 'Saved '+noun[row.kind];
@@ -89,20 +91,20 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
    failures.current=0;watchFailures.current=0;cooldown.current=0;setPausedNotice('');activeRef.current=true;setActive(true);
   }catch{pause();setNotice('Background sync isn’t available in this browser. You can still review and copy manually.');}
  };
- const localBackup=()=>encodeDeviceBackup(readDeviceBackup(localStorage));
+ const localBackup=()=>encodeDeviceBackup(readDeviceBackup(localStorage,uid));
  const status=(text:string)=>{if(mounted.current)setNotice(text);};
  const prepare=useCallback(async()=>{
-  const local=read(),cloud=await loadWorkspace(uid);
+  const local=read(uid),cloud=await loadWorkspace(uid);
   if(!isOwner())throw Error('Sign in again to continue.');
   const {rows,conflicts}=mergeTravelWorkspaces(base.current?.rows??null,local,cloud.rows);
   return {local,cloud,merged:rows,conflicts};
  },[uid,isOwner]);
  const persist=useCallback(async (plan:Review,next:WorkspaceRow[],applyHere:()=>boolean=()=>true)=>{
-  if(!isOwner()||!sameWorkspace(plan.local,read()))throw Error('Your cloud workspace changed before saving. Review this device again.');
+  if(!isOwner()||!sameWorkspace(plan.local,read(uid)))throw Error('Your cloud workspace changed before saving. Review this device again.');
   backupFromWorkspace(next);
   const revision=await writeWorkspace(uid,plan.cloud,next);
   if(!isOwner())return;
-  if(!sameWorkspace(plan.local,read())){
+  if(!sameWorkspace(plan.local,read(uid))){
    // Do not apply remote data over changes typed in while the request was in flight.
    base.current=null;pause();setReview(null);
    setNotice('The cloud workspace was saved. This device changed while saving; review again before copying anything back.');
@@ -110,7 +112,8 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
   }
   if(!sameWorkspace(plan.local,next)){
    if(!applyHere())return; // Retry this incoming copy when the page is visible again.
-   replaceTravelWorkspace(localStorage,next);
+   replaceTravelWorkspace(localStorage,next,uid,accommodationWorkspaceEnabled);
+   window.dispatchEvent(new Event(tripStaysChanged));
    window.dispatchEvent(new Event(workspaceApplied));
    window.dispatchEvent(new Event(itinerariesChanged));
    window.dispatchEvent(new Event(lifecycleEvent));
@@ -168,7 +171,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
      const shared=remembered(uid);
      if(!shared){pause();return true;}
      base.current=shared;
-     if(remote.current===shared.revision&&sameWorkspace(read(),shared.rows))return true;
+     if(remote.current===shared.revision&&sameWorkspace(read(uid),shared.rows))return true;
      if(!reserveBackgroundPass(localStorage)){
       pause();const line='Background sync reached this browser’s daily safety limit. Your records are kept; use manual review or re-enable tomorrow.';setNotice(line);setPausedNotice(line);return true;
      }
@@ -206,7 +209,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
    if(event.key===backgroundPreferenceKey&&readBackgroundPreference(localStorage)?.uid!==uid){pause();return;}
    onChange();
   };
-  const events=['online','focus','pageshow','popstate','hashchange',deviceTravelDataChanged,itinerariesChanged,lifecycleEvent];
+  const events=['online','focus','pageshow','popstate','hashchange',deviceTravelDataChanged,itinerariesChanged,lifecycleEvent,tripStaysChanged];
   schedule();
   for(const event of events)window.addEventListener(event,onChange);
   window.addEventListener('storage',onStorage);
@@ -237,7 +240,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
     status('Download a fresh device copy first so you can recover any earlier version. Nothing has changed.');return;
    }
    await persist(review,next);setReview(null);setExported('');setPausedNotice('');
-   if(base.current&&sameWorkspace(base.current.rows,read()))status('Workspace saved. Other connected devices can get the update.');
+   if(base.current&&sameWorkspace(base.current.rows,read(uid)))status('Workspace saved. Other connected devices can get the update.');
   });
  }
  function eraseData(){
@@ -262,7 +265,8 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
  ]:[];
  return portal?createPortal(<section className="ww-trip-panel" aria-label="Travel workspace">
   <h3>Sync trip edits, favorites and spending</h3>
-  <p className="ww-small">Optional. Keep trip plans, spending, budgets, favorites and trip progress in your verified account. Live location, chats and sign-in information aren’t uploaded. Your other cloud backups remain separate.</p>
+  <p className="ww-small">Optional. Keep trip plans, spending, budgets, favorites and trip progress{accommodationWorkspaceEnabled?' and accommodation':''} in your verified account. Live location, chats and sign-in information aren’t uploaded. Your other cloud backups remain separate.</p>
+  {!accommodationWorkspaceEnabled&&<p className="ww-small">Automatic accommodation sync is not enabled in this environment. Your accommodation stays in its account-scoped browser copy and is included in the regular downloadable device copy.</p>}
   {!opened?<button type="button" className="ww-secondary" disabled={disabled} onClick={()=>setOpened(true)}>Open workspace</button>:<>
    {remoteRevision!==null&&<p className="ww-small" role="status">{remoteRevision?('Account workspace version '+remoteRevision):'No travel records have been saved to this workspace yet.'}</p>}
    <button type="button" className="ww-secondary" disabled={off} onClick={()=>void run(async()=>{pause();setChoices({});setReview(await prepare());})}>Review device and cloud</button>{' '}

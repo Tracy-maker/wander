@@ -4,7 +4,7 @@ import {amountText,money} from '../../utils/tripPlan.mjs';
 
 const utcDate=new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'});
 
-export function TripSpendingFx({currency,rows}:{currency:string;rows:readonly {currency:string;total:number}[]}){
+export function TripSpendingFx({currency,rows,purpose='actual'}:{currency:string;rows:readonly {currency:string;total:number}[];purpose?:'actual'|'planning'}){
  const [open,setOpen]=useState(false);
  const [snapshot,setSnapshot]=useState<RateSnapshot|null>(null);
  const [failed,setFailed]=useState(false);
@@ -24,13 +24,15 @@ export function TripSpendingFx({currency,rows}:{currency:string;rows:readonly {c
  }
  if(!foreign.length)return null;
  const stale=snapshot&&isOldReferenceRate(snapshot);
+ const conversions=snapshot?rows.map(row=>row.currency===currency?Number(amountText(row.total,row.currency)):convertAmount(snapshot.rates,amountText(row.total,row.currency),row.currency,currency)?.total):[];
+ const knownPlanningTotal=purpose==='planning'&&snapshot&&!stale&&snapshot.expires>Date.now()&&conversions.every(value=>typeof value==='number'&&Number.isFinite(value))?conversions.reduce<number>((sum,value)=>sum+(value??0),0):null;
  return <details className="ww-workspace-breakdown" open={open} onToggle={event=>{
   const next=event.currentTarget.open;
   setOpen(next);
   if(next&&(!snapshot||snapshot.expires<=Date.now()))request();
  }}>
-  <summary>Estimate conversion to {currency}</summary>
-  <p className="ww-small">For reference only. These estimates use a current rate snapshot, not your original payment rates. No amounts or totals are changed.</p>
+  <summary>{purpose==='planning'?'Estimate planning costs in ':'Estimate conversion to '}{currency}</summary>
+  <p className="ww-small">{purpose==='planning'?'For planning only. Current reference rates are not a charge or a payment. Original amounts stay unchanged.':'For reference only. These estimates use a current rate snapshot, not your original payment rates. No amounts or totals are changed.'}</p>
   {!snapshot&&!failed&&open&&<p role="status">Loading exchange rates…</p>}
   {failed&&<p role="alert">Exchange rates are unavailable. Your original amounts are unchanged. <button type="button" className="ww-secondary" onClick={request}>Retry rates</button></p>}
   {snapshot&&!failed&&<div>
@@ -42,6 +44,7 @@ export function TripSpendingFx({currency,rows}:{currency:string;rows:readonly {c
      {conversion?<>approximately {new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code'}).format(conversion.total)}</>:<span role="alert">Rate unavailable for {row.currency} to {currency}.</span>}
     </li>;
    })}</ul>
+   {knownPlanningTotal!==null&&<p>Known planning costs ≈ {new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code'}).format(knownPlanningTotal)} (not a full forecast).</p>}
   </div>}
  </details>;
 }

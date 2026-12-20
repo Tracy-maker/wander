@@ -3,12 +3,13 @@ import {CURRENCIES,emptyTrip,sanitizeTrip,STORAGE,validDay} from './tripPlan.mjs
 import {lifecycleKeyPrefix} from './tripLifecycle.mjs';
 import {encodeDeviceBackup,parseDeviceBackup,readDeviceBackup} from './deviceBackup.mjs';
 import type {DeviceBackup} from './deviceBackup.mjs';
+import {decodeTripStays,parseTripStaysKey,tripStaysStorageKey} from './stayStorage.ts';
 
 export const WORKSPACE_SCHEMA=1;
 export const workspaceApplied='wander-workspace-applied';
 export const deviceTravelDataChanged='wander-device-travel-data-changed';
 export const MAX_WORKSPACE_ROWS=350;
-export const workspaceKinds=['trip','favorite','expense','budget','day','progress'] as const;
+export const workspaceKinds=['trip','favorite','expense','budget','day','progress','stay'] as const;
 export type WorkspaceKind=(typeof workspaceKinds)[number];
 export type WorkspaceRow={id:string;kind:WorkspaceKind;key:string;value:Record<string,unknown>};
 export type WorkspaceConflict={id:string;kind:WorkspaceKind;key:string};
@@ -30,7 +31,7 @@ export function sameWorkspace(a:WorkspaceRow[],b:WorkspaceRow[]){
  const right=[...b].sort(order);return [...a].sort(order).every((r,i)=>equalRows(r,right[i]));
 }
 const cap=(rows:WorkspaceRow[])=>{
- if(rows.length>MAX_WORKSPACE_ROWS)throw Error('This device has too many records for one cloud workspace update. Your files are unchanged; use a device backup instead.');
+ if(rows.filter(r=>r.kind!=='stay').length>MAX_WORKSPACE_ROWS||rows.filter(r=>r.kind==='stay').length>DEVICE_TRIP_LIMIT)throw Error('This device has too many records for one cloud workspace update. Your files are unchanged; use a device backup instead.');
  return rows;
 };
 
@@ -44,7 +45,10 @@ export function workspaceFromBackup(backup:DeviceBackup) {
   for(const [currency,amount] of Object.entries(ledger.budgets))rows.push(record('budget',currency,{currency,amount}));
   for(const [day,ids] of Object.entries(ledger.days))rows.push(record('day',day,{day,ids}));
  }
- for(const [key,value] of Object.entries(source))if(key.startsWith(lifecycleKeyPrefix))rows.push(record('progress',key,JSON.parse(value)));
+ for(const [key,value] of Object.entries(source)){
+  if(key.startsWith(lifecycleKeyPrefix))rows.push(record('progress',key,JSON.parse(value)));
+  else {const stay=parseTripStaysKey(key);if(stay?.ownerId===null)rows.push(record('stay',stay.tripId,JSON.parse(value)));}
+ }
  return cap(rows).sort(order);
 }
 export function readWorkspaceRows(value:unknown):WorkspaceRow[]{
@@ -53,6 +57,7 @@ export function readWorkspaceRows(value:unknown):WorkspaceRow[]{
  return cap(value.map(raw=>{
   if(!isMap(raw)||typeof raw.kind!=='string'||!workspaceKinds.includes(raw.kind as WorkspaceKind))throw denied();
   const row=record(raw.kind as WorkspaceKind,raw.key,raw.value);
+  if(row.kind==='stay'&&!decodeTripStays(JSON.stringify(row.value),row.key).ok)throw denied();
   if(raw.id!==row.id||ids.has(row.id))throw denied();
   ids.add(row.id);
   return row;
@@ -81,6 +86,10 @@ export function backupFromWorkspace(rows:WorkspaceRow[],deviceLedger?:unknown):D
   }else if(row.kind==='day'){
    if(row.value.day!==row.key||!validDay(row.key)||!Array.isArray(row.value.ids))throw denied();
    state.days[row.key]=row.value.ids;
+  }else if(row.kind==='stay'){
+   const key=tripStaysStorageKey(row.key);
+   if(!key||row.value.tripId!==row.key)throw denied();
+   entries[key]=JSON.stringify(row.value);
   }else{
    if(!row.key.startsWith(lifecycleKeyPrefix))throw denied();
    entries[row.key]=JSON.stringify(row.value);
@@ -120,20 +129,26 @@ export function mergeTravelWorkspaces(base:WorkspaceRow[]|null,local:WorkspaceRo
  return {rows:cap(rows).sort(order),conflicts};
 }
 
-export function replaceTravelWorkspace(storage:Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>,rows:WorkspaceRow[]){
+export function replaceTravelWorkspace(storage:Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>,rows:WorkspaceRow[],ownerId:string|null=null,includeStays=true){
  // Validate everything independently before any write or remove. Only keys from
  // the curated backup namespace can change, and rollback on storage failure.
  const before:Record<string,string|null>=Object.create(null);
  let ledger:unknown;
  try{ledger=JSON.parse(storage.getItem(STORAGE)??'null');}catch{throw denied();}
  const next=backupFromWorkspace(rows,ledger).entries;
+ for(const key of Object.keys(next)){
+  const stay=parseTripStaysKey(key);
+  if(!stay)continue;
+  const value=next[key];delete next[key];
+  if(includeStays)next[tripStaysStorageKey(stay.tripId,ownerId)!]=value;
+ }
  // A workspace transfer excludes Pip conversation by design. Applying a
  // synced record must not delete the conversation that is on this device.
  // Preserve untouched plans as stored, rather than rewriting their local shape
  // because another plan, favorite or expense was synced.
  const previousPlans=storage.getItem(itineraryKey);
  if(previousPlans!==null){
-  const canonical=workspaceFromBackup(readDeviceBackup(storage));
+  const canonical=workspaceFromBackup(readDeviceBackup(storage,ownerId,includeStays));
   const localById=new Map(canonical.filter(row=>row.kind==='trip').map(row=>[row.key,row]));
   const rawPlans:unknown=JSON.parse(previousPlans);
   if(!Array.isArray(rawPlans))throw denied();
@@ -150,6 +165,9 @@ export function replaceTravelWorkspace(storage:Pick<Storage,'length'|'key'|'getI
  for(let i=0;i<storage.length;i++){
   const key=storage.key(i);
   if(key&&key.startsWith(lifecycleKeyPrefix)&&/^[A-Za-z0-9_:%-]{1,150}$/.test(key.slice(lifecycleKeyPrefix.length)))allowedKeys.add(key);
+  const stay=key?parseTripStaysKey(key):null;
+  if(stay&&includeStays&&stay.ownerId===ownerId&&
+   (JSON.parse(previousPlans??'[]') as {id:string}[]).some(p=>p.id===stay.tripId))allowedKeys.add(key!);
  }
  try{
   for(const key of allowedKeys){

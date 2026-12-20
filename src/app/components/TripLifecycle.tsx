@@ -12,6 +12,8 @@ import {
 import type {TripLifecycle as Lifecycle} from '../../utils/tripLifecycle.mjs';
 import {destinationCountry,tripCityLabel} from '../../utils/itineraryDestination';
 import type {Expense} from '../../utils/tripPlan.mjs';
+import type {StayDraft} from '../../utils/stayDraft';
+import {stayFinanceReportText,summarizeStayFinance} from '../../utils/stayFinance';
 import {money} from '../../utils/tripPlan.mjs';
 import {mixedTripCurrencyNote,plannedBudgetIntentLabel,tripReportBalanceLabel,tripReportHasOtherCurrencies,tripReportSpending,tripReportSpendingText,tripReportVisitMap,type TripReportSpending} from '../../utils/tripInsights';
 import {TripReportDailyCharts,VisitedPlacesOverview} from './TripReportVisuals';
@@ -87,20 +89,22 @@ function DayByDayMemories({memories}:{memories:ReturnType<typeof tripMemories>})
  </details>;
 }
 
-export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen,feedback,error}:{
- plan:SavedItinerary;life:Lifecycle;expenses:Expense[];onStart:()=>boolean;onFinish:()=>boolean;onReopen:()=>boolean;feedback:string;error:string;
+export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish,onReopen,feedback,error}:{
+ plan:SavedItinerary;life:Lifecycle;expenses:Expense[];stays?:readonly StayDraft[];onStart:()=>boolean;onFinish:()=>boolean;onReopen:()=>boolean;feedback:string;error:string;
 }){
  const [confirm,setConfirm]=useState<'finish'|'reopen'|null>(null),[downloadError,setDownloadError]=useState('');
  const memories=tripMemories(plan,life);
  const archived=life.stage==='finished';
  const spending=archived?tripReportSpending(plan,expenses):null;
  const mapped=archived?tripReportVisitMap(plan,life):null;
+ const lodging=summarizeStayFinance(stays,expenses,plan.id);
+ const lodgingText=stayFinanceReportText(lodging);
  const [preparingVisual,setPreparingVisual]=useState(false);
  function apply(action:()=>boolean){if(action())setConfirm(null);}
  async function download(visual=false){
   try{
    if(!spending||!mapped)return;
-   const reportText=buildTripReport(plan.name,plan.destination,life)+'\n\n'+tripReportSpendingText(spending)+'\n';
+   const reportText=buildTripReport(plan.name,plan.destination,life)+'\n\n'+tripReportSpendingText(spending)+(lodgingText?'\n\n'+lodgingText:'')+'\n';
    let content=reportText;
    if(visual){
     setPreparingVisual(true);
@@ -138,6 +142,13 @@ export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen
    <h3>Recorded visits</h3>
    {memories.visits.length>0?<ScrollablePanel label="Recorded visits list" initialItems={4} compactOnMobile><ul>{memories.visits.map(visit=><li data-scroll-item key={visit.id}><time dateTime={visit.date}>{visit.date}</time> · {visit.title}</li>)}</ul></ScrollablePanel>:<p>No visits recorded. Use the day review to mark the stops you visited.</p>}
   </section>}
+  {lodging.rows.length>0&&<details className="ww-trip-inline" aria-label="Accommodation summary"><summary>Accommodation summary</summary>
+   <p className="ww-small">Saved stays, not confirmed visits. Actual payments are already included in spending.</p>
+   <ul>{lodging.rows.map(row=><li key={row.id}><strong>{row.name}</strong> · {row.checkIn??'Check-in not set'} to {row.checkOut??'Checkout not set'}{row.nights!==null?` · ${row.nights} ${row.nights===1?'night':'nights'}`:''}
+    <p>Estimated: {row.estimate?money(row.estimate.total,row.estimate.currency)+' '+row.estimate.currency:'Not set'}. Linked payments: {row.paid.length?row.paid.map(payment=>money(payment.total,payment.currency)+' '+payment.currency).join(' + '):'None recorded'}.</p>
+    {row.missingPaymentIds.length>0&&<small>Some linked payments cannot be verified.</small>}
+   </li>)}</ul>
+  </details>}
   {memories.notes.length>0&&<details className="ww-trip-inline"><summary>Trip notes</summary>
    <ScrollablePanel label="Trip notes list" initialItems={3} compactOnMobile><ul>{memories.notes.map(note=><li data-scroll-item key={note.date}><time dateTime={note.date}>{note.date}</time>{note.title&&<> · <strong>{note.title}</strong></>}<p>{note.text}</p></li>)}</ul></ScrollablePanel>
   </details>}

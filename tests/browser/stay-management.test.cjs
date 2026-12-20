@@ -73,3 +73,59 @@ test('confirmed hotel transfer flows through one shared whole-day route request'
  assert.equal(calls[0].mode,'walk');
  }finally{await browser.close();}
 });
+
+test('hotel return loops respect whole-day supplier limits and stop backup requests at quota',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const count of [8,9,10]){
+   const p=await browser.newPage({viewport:{width:1280,height:900}});p.setDefaultTimeout(10000);
+   const calls=[],date='2030-01-02';
+   await p.route('**/*',r=>{
+    const req=r.request(),u=new URL(req.url());if(u.origin!==origin.origin)return r.abort();
+    if(u.pathname!=='/api/route-estimate')return r.continue();
+    if(req.method()==='GET')return r.fulfill({json:{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}});
+    calls.push(req.postDataJSON());return r.fulfill({json:{status:'not_covered',routes:[],notice:'geoapify_daily_limit'}});
+   });
+   await p.addInitScript(({count,date})=>{
+    if(localStorage.getItem('stay-boundary-fixture'))return;
+    localStorage.setItem('stay-boundary-fixture','1');
+    const items=Array.from({length:count},(_,i)=>({id:'visit-'+i,title:'Lisbon stop '+(i+1),time:'09:00',place:{id:'pin-'+i,name:'Lisbon stop '+(i+1),latitude:38.72+i*.001,longitude:-9.14+i*.001}}));
+    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'lisbon-hotel',destination:'Lisbon, Portugal',currency:'EUR',budget:500,startDate:'2030-01-01',days:[{items:[]},{items},{items:[]}]}]));
+    localStorage.setItem('wander.trip.stays.v1.guest:lisbon-hotel',JSON.stringify({schema:1,kind:'wanderwhiz-accommodation',tripId:'lisbon-hotel',stays:[{id:'hotel',name:'Confirmed Lisbon hotel',checkIn:'2030-01-01',checkOut:'2030-01-03',point:{name:'Confirmed Lisbon hotel',latitude:38.715,longitude:-9.145,confirmation:'user-confirmed'},estimate:null}]}));
+   },{count,date});
+   await p.goto(base+'/trip/pip/lisbon-hotel?date='+date);
+   await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+   await p.getByRole('button',{name:'Walk',exact:true}).click();
+   await p.getByRole('button',{name:'Show route',exact:true}).click();
+   if(count===10){
+    await p.getByText('Whole-day checks currently support up to 11 stops.').waitFor();
+    assert.equal(calls.length,0,'12 stops never exceed the protected whole-day limit');
+   }else{
+    await p.getByText(/Today’s backup routing limit has been reached/).waitFor();
+    assert.equal(calls.length,1,'quota response stops additional fallback calls');
+    assert.deepEqual(calls[0].origin,[38.715,-9.145]);
+    if(count===8){
+     assert.equal(calls[0].waypoints.length,8);
+     assert.deepEqual(calls[0].destination,[38.715,-9.145],'one ordered request returns to the same hotel');
+    }else assert.equal(calls[0].waypoints,undefined,'11 stops use bounded individual legs instead of oversized native request');
+    assert.equal(calls[0].mode,'walk');
+   }
+   if(count===8){
+    // The exact endpoint headings are exposed in the form rather than requiring a per-leg route action.
+    const endpointPanel=p.locator('details').filter({has:p.getByText('Accommodation route endpoints',{exact:true})});
+    await endpointPanel.locator('summary').click();
+    const end=endpointPanel.locator('label').filter({hasText:'Return to'}).locator('select');
+    assert.equal(await end.count(),1);
+    await end.selectOption('off');
+    await p.reload();
+    const afterPanel=p.locator('details').filter({has:p.getByText('Accommodation route endpoints',{exact:true})});
+    await afterPanel.locator('summary').click();
+    const endAfter=afterPanel.locator('label').filter({hasText:'Return to'}).locator('select');
+    assert.equal(await endAfter.inputValue(),'off','the day-specific opt-out survives reload');
+    const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('wander.trip.stays.v1.guest:lisbon-hotel')));
+    assert.equal(saved.dayChoices['2030-01-02'].return,null);
+   }
+   await p.close();
+  }
+ }finally{await browser.close();}
+});

@@ -55,7 +55,7 @@ export async function proposeVerifiedRain(plan:SavedItinerary,life:Life,c:Simula
  lookup:WalkLookup,signal:AbortSignal,findAttractions=fetchAttractions):Promise<WhatIfStopProposal>{
  const {city,forecast,expenses,favorites}=evidence;
  const baseline=proposeRain(plan,life,c,{cityKey:cityKey(city)??undefined,forecast,expenses,outdoorId:evidence.outdoorId,affectedIds:evidence.affectedIds});
- if(baseline.status!=='ready'||!city||plan.accommodation.trim()||
+ if(baseline.status!=='ready'||!city||c.stay?.uncertain||plan.accommodation.trim()&&!c.stay?.structured||
   (plan.transport.trim()&&!/^(?:walk(?:ing)?|on foot)$/i.test(plan.transport.trim())))return baseline;
  const index=plan.days.findIndex(day=>day.id===c.dayId);
  const date=tripDate(plan.startDate,index);
@@ -100,7 +100,8 @@ export async function proposeVerifiedRain(plan:SavedItinerary,life:Life,c:Simula
  const memo=new Map<string,Awaited<ReturnType<WalkLookup>>>();
  let distinct=0;
  const leg=async(a:WalkPoint,b:WalkPoint,gap:number)=>{
-  if(gap<1||same(a,b)||distanceKm({lat:a[0],lng:a[1]},{latitude:b[0],longitude:b[1]})>2)return null;
+  if(gap>=0&&same(a,b))return {metres:0,seconds:0,source:'co-located'};
+  if(gap<1||distanceKm({lat:a[0],lng:a[1]},{latitude:b[0],longitude:b[1]})>2)return null;
   const key=JSON.stringify([a,b]);
   if(!memo.has(key)){
    if(++distinct>6)return null;
@@ -120,7 +121,9 @@ export async function proposeVerifiedRain(plan:SavedItinerary,life:Life,c:Simula
   const point=pin(item);
   return point?distanceKm({lat:point[0],lng:point[1]},p):Infinity;
  }));
- for(const venue of available.sort((a,b)=>Number(b.favorite)-Number(a.favorite)||distanceToTarget(a.place)-distanceToTarget(b.place)).slice(0,8)){
+ const hotel=c.stay?.start??c.stay?.return;
+ const nearHotel=(p:Place)=>hotel?distanceKm({lat:hotel.point[0],lng:hotel.point[1]},p):0;
+ for(const venue of available.sort((a,b)=>Number(b.favorite)-Number(a.favorite)||nearHotel(a.place)-nearHotel(b.place)||distanceToTarget(a.place)-distanceToTarget(b.place)).slice(0,8)){
   const found=venue.place;
   if(evaluated.some(other=>matches(found,other)))continue;
   evaluated.push(found);
@@ -134,18 +137,20 @@ export async function proposeVerifiedRain(plan:SavedItinerary,life:Life,c:Simula
    const previous=original.slice(0,positionInDay).reverse().find(item=>alreadyKept.has(item.id)&&!isUnpinnedMealSlot(item));
    const next=original.slice(positionInDay+1).find(item=>alreadyKept.has(item.id)&&!isUnpinnedMealSlot(item));
    // A venue with no provable neighboring walk is not a verified replacement.
-   if(!previous&&!next)continue;
-   const a=pin(previous),b=pin(next),previousTime=slot(previous),nextTime=slot(next);
+   const startHotel=!previous?c.stay?.start:undefined, endHotel=!next?c.stay?.return:undefined;
+   if(!previous&&!next&&!startHotel&&!endHotel)continue;
+   const a=pin(previous)??startHotel?.point,b=pin(next)??endHotel?.point,
+    previousTime=slot(previous)??(startHotel?{from:0,until:0}:null),nextTime=slot(next)??(endHotel?{from:1439,until:1439}:null);
    if((previous&&(!a||!previousTime))||(next&&(!b||!nextTime)))continue;
    // For an active day, do not guess the user's current location. Require a
    // saved previous anchor and reserve its incoming transfer from now.
    const localMinute=(c as SimulationContext&{localMinute?:number}).localMinute;
    const active=date===c.localToday;
-   if(!previous&&(active||plan.arrival?.date===date))continue;
+   if(!previous&&(!startHotel&&(active||plan.arrival?.date===date)))continue;
    const from=Math.max(previousTime?.until??0,active?localMinute??1440:0);
-   const incoming=a&&previousTime?await leg(a,position,minutesOutsideMeals(original.slice(original.indexOf(previous!)+1,positionInDay),from,visit.from)??0):null;
+   const incoming=a&&previousTime?await leg(a,position,minutesOutsideMeals(original.slice(previous?original.indexOf(previous)+1:0,positionInDay),from,visit.from)??0):null;
    if(a&&!incoming)continue;
-   const outgoing=b&&nextTime?await leg(position,b,minutesOutsideMeals(original.slice(positionInDay+1,original.indexOf(next!)),visit.until,nextTime.from)??0):null;
+   const outgoing=b&&nextTime?await leg(position,b,minutesOutsideMeals(original.slice(positionInDay+1,next?original.indexOf(next):original.length),visit.until,nextTime.from)??0):null;
    if(b&&!outgoing)continue;
    const id=newItineraryItemId();
    // Same shape/order as persisted EditableActivity for exact Undo.

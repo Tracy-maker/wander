@@ -6,7 +6,7 @@ import {tripDate} from '../../utils/pipItinerary.mjs';
 import {tripCityLabel} from '../../utils/itineraryDestination';
 import {fetchGlobalPlaces} from '../../utils/discovery.mjs';
 import {fillSnapshot,fillTripDraft,paces,tripCandidates} from '../../utils/pipFillTrip';
-import type {TripDraftDay,TripPace,TripSlot,TripPreferences} from '../../utils/pipFillTrip';
+import type {TripDraftDay,TripPace,TripSlot,TripPreferences,LodgingAnchor} from '../../utils/pipFillTrip';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -34,7 +34,7 @@ async function checkDraftWeather(city:EventCity,dates:readonly string[],signal:A
 }
 export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex,onApply,autoOpen=false,onClose,draftOnly=false,autoDraftOnOpen=false,preferences,lodgingAnchor}:{
  plan:SavedItinerary;city:EventCity;places:SavedPlace[];notBefore:string;explore:string|null;dayIndex:number;
- onApply:(snapshot:string,slots:TripSlot[])=>boolean;autoOpen?:boolean;onClose?:()=>void;draftOnly?:boolean;autoDraftOnOpen?:boolean;preferences?:TripPreferences;lodgingAnchor?:(date:string)=>{lat:number;lng:number}|null;
+ onApply:(snapshot:string,slots:TripSlot[])=>boolean;autoOpen?:boolean;onClose?:()=>void;draftOnly?:boolean;autoDraftOnOpen?:boolean;preferences?:TripPreferences;lodgingAnchor?:(date:string)=>LodgingAnchor|null;
 }){
  const titleId=useId();
  const displayCity=tripCityLabel(city.name,city.country)||city.name;

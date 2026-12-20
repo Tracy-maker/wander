@@ -9,6 +9,35 @@ Total output lines: 447
 - Unified branch: `quality/unified-remediation`, [draft #159](https://github.com/Tracy-maker/wander/pull/159). Last **application tree tested**: `02101b7bed4c91156666c621120b73de88998fe3` (18 commits ahead, 0 behind the baseline at this review). A documentation-only change still has its own SHA; never apply earlier runtime evidence to subsequently changed application code.
 - Preserve [product requirements](docs/PRODUCT_REQUIREMENTS.md), [protected capabilities](docs/PROTECTED_CAPABILITIES.md), [Main crosswalk](docs/MY_TRIP_MAIN_CROSSWALK.md), [design system](docs/DESIGN_SYSTEM.md), [data standards](docs/DATA_QUALITY_STANDARDS.md), [acceptance checks](docs/ACCEPTANCE_CHECKLIST.md), [release data checks](docs/RELEASE-DATA-CHECKLIST.md), [implementation evidence](docs/UNIFIED_REMEDIATION_EVIDENCE.md), and [changelog](CHANGELOG.md). Conflicts require a documented product decision; do not remove an earlier requirement merely because a new one was added.
 
+## Beta 7.1 收尾整改 · 21 December 2026 AEDT（现行交付要求）
+
+用户指定以 `d77e1b7fcbcf22054150aa38f63285b52d21c88d` 或其最新后继为基础，仅在 `quality/unified-remediation` 与 [PR #161](https://github.com/Tracy-maker/wander/pull/161) 及[原统一预览](https://wander-git-quality-unified-remediation-tracymakers-projects.vercel.app) 工作。当前公开正式版本 `cf28beb25053c96c66b6110aa1a90cc64cb8ad1e` 仅作对照；不合并 Main、不改正式环境、不删用户数据、不新增业务模块、不绑卡、不增加费用。下方历史任务及证据原样保留，旧状态不得覆盖本节最新证据。
+
+| 任务关联 / 优先级 | 本轮范围及可操作验收标准 | 状态 |
+|---|---|---|
+| WW-050/062 P0 住宿与地点 | 多住宿、入住/退房/换店、跨日期；名称/地址搜索或地图确认，坐标由系统处理（高级输入可选）、城市/旅行日期/币种默认；Explore、Favorites、Agenda、My Plan 入口保持，未确认位置允许手动保存，不造坐标/价格/评分/设施。空住宿不占首屏，紧凑摘要按需展开。 | In Progress |
+| WW-011/050 P0 Firebase & 备份 | 结构住宿及每日起终点选择进入版本兼容且账号隔离的持久化；普通备份导入导出恢复含住宿，保留旧备注和历史旅行；登录/退出/访客/切换账号/双设备/断网重连/冲突；删除旅行仅清关联住宿，不误删实际消费；旧版本客户端未知字段不能导致同步整体失效或覆盖数据。若现有共享线上 Rules 禁止新 schema，独立本地/模拟器证据与线上阻塞分别记录，未经授权不得改共享正式 Rules。 | In Progress |
+| WW-050/062 P0 What If 联动 | 有住宿时六场景均可操作，不须关闭住宿：Bad weather 优先可靠附近室内地点；Sleep more 纳入酒店出发与后续；Walk less 真路往返；Spend less 预计住宿费用及固定/已付款/不可取消保护；Less time 结束/返回截止；Skip a stop 重算剩余路程及返程。保留比较、应用、Keep original、撤销和固定项目保护。证据不足提供部分建议、明确限制，禁止伪造或未经确认改计划。 | In Progress |
+| WW-020/050 P1 预算及账务 | 按晚/总价、晚数；预计住宿纳入旅行预算，跨币种经现有汇率并标明来源；预计/已付/待付/实际区分；关联现存消费或用户确认新增，去重且不得重扣预算/重换算，历史消费及汇率快照不改。保留 Daily Spending、月历、分类统计、报告、My Memories；报告只展示必要信息不泄露备注。 | In Progress |
+| WW-012/050/052 P1 全球住宿 | 复用现有地理数据及九类设施筛选；全球通用搜索，地址格式、语言、同名重复、城市边界；仅验证官网、图片，无数据则诚实省略。Geoapify Places API 不启用，除非核实免费额度、账本、成本及路由影响。绝无酒店交易/预订。 | Testing |
+| WW-013/022/054/062 P0 交通 | 保护现有 14 个 Valhalla 区域、Geoapify、OSM、Redis 缓存/去重/预留/并发/90%–95% 防超额。整日一键真实路线含住宿起终点；入住/退房/连续住/换店，跨区城市、多站及供应商上限，分别步行/驾车/公交；无真路线不画假直线，公交不足给官方旅客入口。住宿搜索不挤占路线额度。 | Testing |
+| WW-012/020/052 P1 Events/Holiday | 全国或区域授权源，复用 ICS/RSS/CSV/JSON-LD 注册导入、校验、去重、过期、审核；区分具体场次/持续展期/无数据/失败/额度；Holiday 官方与规则估算分别标识；保留 Weather、Clock、Currency、Food、Sightseeing、Nearby City。覆盖率长期抽样不作全球 100% 发布条件。 | Testing |
+| WW-070/071 P1 UI 与原功能 | 一级二级、展开弹窗表单空/错/加载状态，统一字号按钮边距圆角图标；关键操作先显示，简化说明；320/390 与桌面分别检查第一个行程地点首屏、住宿紧凑；四张 Sleep More/Spend Less/Skip a Stop/Currency 的人物缩小版保留。Clock 四卡同排、Explore Filters 左且 Place type/Distance 右等高、列表内部滚动/日历地图稳定。不得删除或降低原测试标准。 | Testing |
+| WW-015 P0 Pip | 自由输入、草稿生成/保存/重开/修改；读取确认地点、预算、时间及偏好，仅必要坐标和摘要，不传私人备注；失败保留输入与规则/手动入口，不覆盖旧行程，不保存失败草稿，不新增收费模型，模拟不当真实调用。 | Testing |
+| WW-070/071 P0 最终交付 | 首查 [d77e1b7 CI](https://github.com/Tracy-maker/wander/actions/runs/50691617667)；修复真实失败，记录跳过和风险；Main 回归功能数据 API 入口；执行全量单元/服务/Python/Rules/浏览器；手机桌面完整流程、多国家轮换样本；区分 fixture/本地/预览线上/真实设备，保留失败。最终精确 SHA 与统一 Preview 一致，给可操作验收路径、风险和能否发布结论；不重复部署或发布正式站。 | In Progress |
+
+**起始证据：** d77e1b7 统一预览已核对 READY；修复无住宿卡片挤出首屏（6 项定向浏览器通过），四张人物比例插画变更（4 项定向浏览器通过）。[该 SHA 完整 CI](https://github.com/Tracy-maker/wander/actions/runs/50691617667) 于本轮核实通过：671/671 单元服务，主浏览器 573/576（3 个日期专用跳过另行执行 3/3），Firefox/WebKit 2/2，因此实际浏览器执行 578/578；6/6 Rules，合成 Auth/Firestore 双设备通过。条件性失败处理步骤因成功未执行，不是少验收。118/118 本地 Python 单测全部通过，Holiday 规则索引重新生成依赖在本地未安装；新提交须重验。之前 86a5c3b 首轮完整 CI 两项移动布局失败为历史证据，不能计为通过；未验证的 Geoapify 预览配置、真实模型及真实跨设备新住宿同步不冒称通过。
+
+### 21 December 整合实现与验收记录（本地，待精确提交 CI）
+
+- WW-050/062：名称/地址主动检索或地图选点，用户确认后才保存坐标；默认城市、旅行所选日期、当地币种，不能确认的位置允许无 pin 保存。旧住宿备注、多酒店、重叠日期提示保持。新住宿收藏用旧版允许的 record kind + 明确住宿 ID 分类，直接复用住宿编辑入口；不自动猜测或搬运历史未分类收藏，旧记录仍可由用户明确选作住宿。Pip 规则草稿将确认住宿出发/返回纳入地点排序（仅直线近邻筛选，不是道路证据），保存前回读住宿版本。明确针对当前旅行酒店的 Pip 对话转入现有本地规划，无模型、无私人住宿资料外传。
+- WW-011：schema 1 本地住宿迁移到 schema 2（含每日起终点），访客及已验证 UID 分开保存；明确同意才复制本机访客住宿，原副本保留。普通设备文件备份/导入/恢复包含当前范围住宿和选择，旧备注保留；访客 Privacy 可审查恢复，替换前要求下载最新副本。新增独立的 Firestore 住宿扩展与独立修订检查、旧客户端删除/云备份降级防护。**本地隔离 Auth + Firestore 双浏览器完整 E2E 通过**，含既有双向计划/消费、离线重连、住宿及选择双向同步、冲突、切换账号/隐私及清除云副本；Rules 8/8。未部署共享线上 Firebase Rules；`REACT_APP_TRIP_STAY_SYNC_ENABLED` 默认关闭，现有线上云备份仅 v1 不含住宿，统一下载文件含住宿。必须验证隔离线上环境/规则、启用配置及真实跨设备后才可宣称住宿自动云同步；绝不改正式站。旧客户端能继续读取和修改旧旅行；针对存在新住宿的旧版删除会安全拒绝，非静默丢弃。原设备旅行数据的共享本地副本行为保持历史兼容。
+- WW-050/062 Where What If: 六场景均可打开，不再要求关闭住宿；使用确认酒店锚点与现有步行服务核算完整往返、出发/返程时间、截止、换酒店、候选比较；已付款/预约及固定活动保护，比较/确认/原案/撤销。可验证步行证据才允许涉及路线的应用；驾车、公交通行数据和跨日住宿重排没有完整证据时仅允许明确部分建议，不伪造全程；不自动改变酒店或实际支付。Spend less 固定住宿费用单列，不当作节省。
+- WW-020：住宿按晚/总价，原币种标记估计、已确认实际支付、估计待支付金额；跨币种预算参考复用现有汇率一次快照，不重写历史。仅同旅行现有住宿消费可直接关联，独立消费先由用户关联旅行；明确确认新增实际记录、重复提交防重，关联失败可重试已有付款，不删实际账。My Memories 报告包含确认住宿摘要和费用，不含私人备注、地址、坐标、支付 ID。
+- WW-013/054：不变更供货商、14 区、额度账本、保护阈值。整日酒店闭环和换店仍用原路由；超出 10 点供应商限制用受限顺序逐段请求，超过 11 点明示当前整日能力上限。收到备用额度停止信号后，同日不继续请求其他非自建覆盖腿，自建网络仍可用；不以模拟的几何、失败或额度响应宣称真实路线成功。Geoapify 预览专用密钥配置待单独安全确认，不使用正式环境密钥或新调用 Places。
+- WW-052：对比当前 Brisbane/NYC 快照，官方发布方新候选含闭馆日与报名征集误当展期，无更新上线；[审核证据和失败样本](docs/data-audits/2026-12-21-municipal-candidate-review.md)。现行时效门槛保持，其他候选后续逐批审核，不因候选生成而扩大真实覆盖率。
+- WW-070/071：本地最终范围 699/699 单元/服务测试、TypeScript 应用和浏览器类型通过。第一轮合并浏览器 33/34，通过住宿多店、搜索/地图/手动、财务、收藏、Agenda、320/390/1280 首屏、Pip 私有行程及六场景酒店路线 fixture；一项新的酒店闭环/额度/选择重开用例定位隐藏控件失败，按真实展开入口修正测试定位而不降低验收断言，修正后新路线闭环及访客统一文件恢复两个用例 2/2 通过（含 10/11/12 点限制、省去超额度请求、重开后选择持久化、账户住宿不被访客恢复改写）。与首次 33 个已通过的不同用例合计 35 项定向浏览器通过，初始真实失败保留在记录中。第一次最终构建的 Privacy 静态引入 Firestore 使主包 304 KiB 超 280 KiB，隔离为按需加载且移除首页 Firestore 引入后 235 KiB gzip（预算 280），CSS 60 KiB（预算 60），首页图 275 KiB（预算 350），原密钥扫描与性能预算全部通过，未提高预算。以上为本地和模拟器证据，最终整站 CI 与原预览需核实精确后继 SHA；线上真实地理查询、真实外部路线及免费模型、账本账号有效性不得由 fixture 替代。
+
 ## Beta 7 release checkpoint · 20 December 2026 AEDT
 
 仅稳定现有产品；下方既有任务、ID、历史验收和失败记录保持原样。本节记录最新证据及发布门槛，不把同一次测试重复计数。只更新 `quality/unified-remediation` 和[原统一预览](https://wander-git-quality-unified-remediation-tracymakers-projects.vercel.app)；未获最终确认不得合并 Main、改正式环境或对公网发布。

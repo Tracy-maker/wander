@@ -28,7 +28,7 @@ function protectedFromSpendLess(stop:EditableActivity,plan:SavedItinerary,life:L
    (!expense.itineraryId||expense.itineraryId===plan.id)&&
    // Ledger records do not contain a stop ID. A related payment or an
    // ambiguous reservation/ticket from this trip is not evidence of no payment.
-   (sameTitle(name,words(expense.name))||paidCategory.test(expense.category))
+   (sameTitle(name,words(expense.name))||paidCategory.test(expense.category)&&!(expense.category==='Accommodation'&&expense.itineraryId===plan.id&&c.stay?.names?.some(hotel=>sameTitle(words(hotel),words(expense.name)))))
  );
 }
 

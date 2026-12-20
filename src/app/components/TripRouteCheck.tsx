@@ -196,12 +196,17 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   const timer=window.setTimeout(()=>c.abort('timeout'),65000);
   const inputs=[...candidates];
   const records:RouteRecord[]=inputs.map(({from,to})=>({ok:false,reason:eligible(from,to,manifest)?'timed_out':'not_covered'}));
-  let cursor=0;
+  let cursor=0,backupStopped=false;
   const worker=async()=>{
    while(!c.signal.aborted&&cursor<inputs.length){
-    const i=cursor++;
-    if(!eligible(inputs[i].from,inputs[i].to,manifest))continue;
+    const i=cursor++,{from,to}=inputs[i];
+    if(!eligible(from,to,manifest))continue;
+    // A shared quota stop is terminal for this day’s fallback calls. A
+    // verified regional engine remains usable and still gets its own check.
+    if(backupStopped&&!match(from,to,manifest)){records[i]={ok:false,reason:'geoapify_daily_limit'};continue;}
     try{records[i]=await requestLeg(inputs[i],c.signal);}catch{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};}
+    const checked=records[i];
+    if(!checked.ok&&checked.reason==='geoapify_daily_limit')backupStopped=true;
    }
   };
   try{

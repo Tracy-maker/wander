@@ -14,6 +14,7 @@ export const publicClientKeys = Object.freeze([
   'REACT_APP_MAP_TILE_ATTRIBUTION',
   'REACT_APP_MAP_TILE_URL',
   'REACT_APP_TRIP_SYNC_ENABLED',
+  'REACT_APP_TRIP_STAY_SYNC_ENABLED',
   'REACT_APP_TRIP_WORKSPACE_ENABLED',
   'REACT_APP_WEATHER_URL',
 ] as const);
@@ -48,6 +49,8 @@ export function resolveBrowserEnv(env: BuildEnv, platform: BuildEnv): BuildEnv {
     REACT_APP_TRIP_SYNC_ENABLED: ready && env.REACT_APP_TRIP_SYNC_ENABLED === 'true' ? 'true' : undefined,
     REACT_APP_TRIP_WORKSPACE_ENABLED: ready && env.REACT_APP_TRIP_SYNC_ENABLED === 'true' &&
       env.REACT_APP_TRIP_WORKSPACE_ENABLED === 'true' ? 'true' : undefined,
+    REACT_APP_TRIP_STAY_SYNC_ENABLED: ready && env.REACT_APP_TRIP_SYNC_ENABLED === 'true' &&
+      env.REACT_APP_TRIP_WORKSPACE_ENABLED === 'true' && env.REACT_APP_TRIP_STAY_SYNC_ENABLED === 'true' ? 'true' : undefined,
   };
 }
 

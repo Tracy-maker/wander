@@ -26,7 +26,7 @@ test('sidecar backup, scope, overlap and stale revision protection leave unrelat
  const s=storage();s.setItem('trip','old v1');s.setItem('expenses','actual');
  const first=saveTripStays(s,'trip1',[a,b],{expectedRevision:null});assert.ok(first.ok);
  assert.deepEqual(readTripStays(s,'trip1'),first);assert.equal(s.getItem('trip'),'old v1');assert.equal(s.getItem('expenses'),'actual');
- assert.deepEqual(readTripStays(s,'trip2'),{ok:true,stays:[],revision:null});
+ assert.deepEqual(readTripStays(s,'trip2'),{ok:true,stays:[],dayChoices:{},revision:null});
  assert.deepEqual(saveTripStays(s,'trip1',[a],{expectedRevision:null}),{ok:false,reason:'conflict'});
  assert.deepEqual(saveTripStays(s,'trip1',[a,{...b,checkIn:'2030-01-02'}]),{ok:false,reason:'overlap'});
  const backup=exportTripStays(s,'trip1');assert.ok(backup.ok);assert.ok(reviewTripStaysImport(backup.text,'trip1').ok);assert.deepEqual(reviewTripStaysImport(backup.text,'trip2'),{ok:false,reason:'trip-mismatch'});

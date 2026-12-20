@@ -9,7 +9,7 @@ const optionalDate=(v:unknown)=>v==null||v===''?null:validDate(v)?v:undefined;
 
 export type StayPoint={name:string;latitude:number;longitude:number;confirmation:'user-confirmed'};
 export type StayEstimate={kind:'estimate';amountMinor:number;currency:string;basis?:'total'|'night'};
-export type StayDraft={id:string;name:string;checkIn:string|null;checkOut:string|null;point:StayPoint|null;estimate:StayEstimate|null;address?:string;checkInTime?:string;checkOutTime?:string;notes?:string};
+export type StayDraft={id:string;name:string;checkIn:string|null;checkOut:string|null;point:StayPoint|null;estimate:StayEstimate|null;address?:string;checkInTime?:string;checkOutTime?:string;notes?:string;paymentIds?:string[]};
 type Result={ok:true;stays:StayDraft[]}|{ok:false;row?:number;reason:'not-a-list'|'too-many'|'identity'|'dates'|'location'|'estimate'|'details'};
 
 function pointFrom(value:unknown):StayPoint|null|undefined{
@@ -40,7 +40,7 @@ export function validateStayDrafts(value:unknown):Result{
  if(value==null)return {ok:true,stays:[]};
  if(!Array.isArray(value))return {ok:false,reason:'not-a-list'};
  if(value.length>maxRows)return {ok:false,reason:'too-many'};
- const stays:StayDraft[]=[],ids=new Set<string>();
+ const stays:StayDraft[]=[],ids=new Set<string>(),assignedPayments=new Set<string>();
  for(let row=0;row<value.length;row++){
   const input=record(value[row]),id=input?.id,name=named(input?.name,160);
   if(!idOk(id)||!name||ids.has(id))return {ok:false,row,reason:'identity'};
@@ -52,8 +52,16 @@ export function validateStayDrafts(value:unknown):Result{
   if(estimate===undefined)return {ok:false,row,reason:'estimate'};
   const address=optionalDetail(input?.address,320),notes=optionalDetail(input?.notes,1200),checkInTime=optionalDetail(input?.checkInTime,5),checkOutTime=optionalDetail(input?.checkOutTime,5);
   if(address===null||notes===null||checkInTime===null||checkOutTime===null||checkInTime&&!validClock(checkInTime)||checkOutTime&&!validClock(checkOutTime))return {ok:false,row,reason:'details'};
+  const paymentIds: string[]=[];
+  if(input?.paymentIds!==undefined){
+   if(!Array.isArray(input.paymentIds)||input.paymentIds.length>100)return {ok:false,row,reason:'details'};
+   for(const payment of input.paymentIds){
+    if(typeof payment!=='string'||payment.length<1||payment.length>200||payment.trim()!==payment||/[\u0000-\u001f\u007f]/.test(payment)||assignedPayments.has(payment))return {ok:false,row,reason:'details'};
+    assignedPayments.add(payment);paymentIds.push(payment);
+   }
+  }
   ids.add(id);
-  stays.push({id,name,checkIn,checkOut,point,estimate,...(address?{address}:{}),...(notes?{notes}:{}),...(checkInTime?{checkInTime}:{}),...(checkOutTime?{checkOutTime}:{})});
+  stays.push({id,name,checkIn,checkOut,point,estimate,...(address?{address}:{}),...(notes?{notes}:{}),...(checkInTime?{checkInTime}:{}),...(checkOutTime?{checkOutTime}:{}),...(paymentIds.length?{paymentIds}:{})});
  }
  return {ok:true,stays};
 }

@@ -356,3 +356,48 @@ test('severe weather is an official-source safety stop, not a suggested indoor t
  assert.equal(routeCalls.length,0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),before);
 });
+
+test('Confirmed hotel transfer keeps all six scenarios available, checks both hotel legs, saves only activities and undoes at mobile',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:850}});page.setDefaultTimeout(10000);
+ const date='2030-01-02',calls=[];
+ await page.clock.setFixedTime(new Date('2030-01-01T04:00:00Z'));
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());if(url.origin!==base.origin)return route.abort();
+  if(url.pathname==='/api/route-estimate'&&route.request().method()==='POST'){
+   const q=route.request().postDataJSON();calls.push(q);return route.fulfill({json:{status:'ok',coverage:'network',region:'perth',routes:[{totalSeconds:600,arriveAt:q.date+'T09:10:00',legs:[{mode:'WALK',distance:780,geometrySource:'street_network',legGeometry:{points:line([q.origin,q.destination])}}]}]}});
+  }
+  return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
+ });
+ await page.addInitScript(({name,date})=>{
+  const item=(id,title,time,category,latitude)=>({id,title,time,category,estimate:null,place:{id:'poi-'+id,name:title,latitude,longitude:115.86}});
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'what-if-stay',name:'Perth stay QA',destination:name,startDate:'2030-01-01',currency:'AUD',budget:1200,source:'manual',days:[{id:'arrive',day:1,items:[]},{id:'transfer',day:2,items:[item('park','Kings Park','08:00–08:30','Outdoor',-31.96),item('fixed','Fixed museum','11:30–12:10','Reservation',-31.95),item('optional','Optional gallery','15:00–16:00','Indoor',-31.93)]},{id:'end',day:3,items:[]}]}]));
+  const stay=(id,checkIn,checkOut,latitude)=>({id:id.replaceAll(' ','-'),name:id,checkIn,checkOut,point:{name:id,latitude,longitude:115.86,confirmation:'user-confirmed'},estimate:null});
+  localStorage.setItem('wander.trip.stays.v1.guest:what-if-stay',JSON.stringify({schema:1,kind:'wanderwhiz-accommodation',tripId:'what-if-stay',stays:[stay('Hotel A','2030-01-01',date,-31.97),stay('Hotel B',date,'2030-01-03',-31.92)]}));
+ },{name,date});
+ await page.goto(base.origin+'/trip/pip/what-if-stay?view=what-if');
+ const panel=page.getByRole('region',{name:'What If?',exact:true});
+ // Day selector is offered after selecting a scenario.
+ await panel.getByRole('button',{name:'Skip a stop',exact:true}).click();
+ await panel.getByLabel('Day to compare').selectOption('1');
+ await panel.getByRole('button',{name:'Back to scenarios'}).click();
+ const buttons=panel.getByRole('region',{name:'Choose a scenario'}).getByRole('button');
+ assert.deepEqual(await buttons.allTextContents(),['Bad weather','Sleep more','Walk less','Spend less','Less time','Skip a stop']);
+ assert.ok(await buttons.evaluateAll(rows=>rows.every(button=>!button.disabled)));
+ await panel.getByText(/Depart from Hotel A · Return to Hotel B/).waitFor();
+ const read=()=>page.evaluate(()=>({trips:JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')),stays:localStorage.getItem('wander.trip.stays.v1.guest:what-if-stay')}));
+ const before=await read();
+ await panel.getByRole('button',{name:'Skip a stop'}).click();
+ await panel.getByRole('button',{name:'Optional gallery',exact:true}).click();
+ const review=panel.getByRole('region',{name:'Scenario comparison'});
+ await review.getByRole('heading',{name:'Original',exact:true}).waitFor();
+ assert.equal(await review.getByText('Hotel departure (estimated)',{exact:true}).count(),2);
+ assert.equal(await review.getByText('Hotel return (estimated)',{exact:true}).count(),2);
+ assert.ok(calls.some(q=>q.origin[0]===-31.97));assert.ok(calls.some(q=>q.destination[0]===-31.92));
+ assert.deepEqual(await read(),before);
+ await review.getByRole('button',{name:'Use this plan',exact:true}).click();
+ const undo=panel.getByRole('button',{name:'Undo last change'});await undo.waitFor();
+ const after=await read();assert.deepEqual(after.trips[0].days[1].items.map(i=>i.id),['park','fixed']);assert.equal(after.stays,before.stays);
+ await undo.click();assert.deepEqual((await read()).trips[0].days,before.trips[0].days);
+ assert.equal((await read()).stays,before.stays);
+});
