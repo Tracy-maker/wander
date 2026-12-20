@@ -103,7 +103,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
 }){
  const [offset,setOffset]=useState<number|'custom'|null>(null),[custom,setCustom]=useState(''),[target,setTarget]=useState(''),[verified,setVerified]=useState(''),[checkedPrice,setCheckedPrice]=useState('');
  const [rainPreview,setRainPreview]=useState(false);
- const lastRequest=useRef<Request|null>(null);
+ const lastRequest=useRef<Request|null>(null),automatic=useRef(false);
  const [result,setResult]=useState<ScenarioReview|null>(null),[notice,setNotice]=useState(''),[loading,setLoading]=useState(false),[hours,setHours]=useState(false);
  const pending=useRef<AbortController|null>(null),proof=useRef<{raw:string|null;ledger:string|null;selection:Selection;draftOnly:boolean}|null>(null);
  const resultRef=useRef<HTMLElement>(null);
@@ -118,7 +118,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
  const support=(delay:number)=>savedStart!==undefined&&savedStart+delay<1440;
  const start=offset==='custom'?dayTimeSlot(custom)?.from:undefined;
  useEffect(()=>()=>{const controller=pending.current;pending.current=null;controller?.abort();},[]);
- useEffect(()=>{if(result)resultRef.current?.focus();},[result]);
+ useEffect(()=>{if(result&&!automatic.current)resultRef.current?.focus();},[result]);
  const remaining=day.items.filter(item=>!base?.context.lockedIds.includes(item.id));
  const eligible=kind==='spend'&&base?eligibleSpendLessStops(plan,base.life,{...base.context,movableIds:remaining.map(i=>i.id)},base.expenses):[];
  const hasSavedPrices=savedSpendLessChoices(plan,eligible).length>0;
@@ -126,9 +126,9 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
  const checkedAmount=chosen?.estimate??Number(checkedPrice);
  const clear=()=>{setResult(null);setHours(false);setNotice('');proof.current=null;};
  const cancel=()=>{const controller=pending.current;pending.current=null;controller?.abort();onKeep();};
- async function compare(req:Request){
+ async function compare(req:Request,auto=false){
   if(pending.current)return;
-  lastRequest.current=req;
+  lastRequest.current=req;automatic.current=auto;
   clear();setRainPreview(req.type==='rain'&&!!req.outdoor);
   const controller=new AbortController();
   pending.current=controller;setLoading(true);
@@ -173,7 +173,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
     if(controller.signal.aborted)setNotice('The comparison timed out. My Plan is unchanged.');}
   }
  }
- useEffect(()=>{if(kind==='rain')void compare({type:'rain'});},[kind]);
+ useEffect(()=>{if(kind==='rain')void compare({type:'rain'},true);},[kind]);
  function apply(review:ReadyReview){
   const checked=proof.current;
   if(!checked||checked.draftOnly)return;

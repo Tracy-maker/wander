@@ -291,6 +291,8 @@ test('time actions stay above a short scrollable checklist on phones and desktop
   const rows=help.getByRole('region',{name:'Stops that need times',exact:true});
   const action=help.getByRole('button',{name:'Review suggested times'});
   await rows.locator('..').getByText('Scroll to see more').waitFor();
+  await panel.getByRole('region',{name:'Scenario comparison'}).waitFor();
+  assert.ok((await help.getByRole('heading',{name:'Visit times'}).boundingBox()).y>=75,'automatic rain check does not scroll away from the times');
   const [a,b,c]=await Promise.all([action.boundingBox(),rows.boundingBox(),help.boundingBox()]);
   assert.ok(a.y<b.y,'the main action appears before the issues');
   if(width>1000)assert.ok(a.x>c.x+c.width/2,'desktop actions sit on the right');
