@@ -305,10 +305,10 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       </div>}
       <div className={explore?"ww-explore-refinements":undefined}>
       {explore&&<div className="ww-explore-primary-filters ww-discovery-filters" role="group" aria-label="Category filters">
+        {(!essentials||ratings.hasRatings)&&<button type="button" className="ww-explore-filter-toggle" aria-expanded={filtersOpen} aria-controls="explore-filters" onClick={()=>setFiltersOpen(open=>!open)}><FiSliders aria-hidden="true"/> Filters</button>}
         {exploreFood?<label>Cuisine{cuisineInput}</label>:group==='stays'?<label>Accommodation type<select className={field} value={accommodationType} onChange={e=>{setAccommodationType(e.target.value);resetList();}}><option value="">All accommodation</option>{accommodationTypes.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>:<label>Place type<select aria-label="Place type" className={field} value={category} onChange={e=>chooseCategory(e.target.value)}>{EXPLORE_CATEGORIES[placeGroup].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>}
         {attractions&&<label>Distance<select aria-label="Distance radius" className={field} value={radius} onChange={e=>{setRadius(Number(e.target.value));setRating('');setSelected(null);}}>{(essentials?[1,3,5,10]:[10,20,30,40,50]).map(km=><option key={km} value={km}>Within {km} km</option>)}</select></label>}
         {group==='stays'&&<AccommodationFacilityFilter value={accommodationFacility} onChange={value=>{setAccommodationFacility(value);resetList();}} fieldClassName={field}/>}
-        {(!essentials||ratings.hasRatings)&&<button type="button" className="ww-explore-filter-toggle" aria-expanded={filtersOpen} aria-controls="explore-filters" onClick={()=>setFiltersOpen(open=>!open)}><FiSliders aria-hidden="true"/> Filters</button>}
       </div>}
       <div id={explore?'explore-filters':undefined} hidden={explore&&(!filtersOpen||(essentials&&!ratings.hasRatings))}>
         <div className="ww-discovery-filter-row">

@@ -45,6 +45,13 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   assert.equal(chosen.has('category'),false);
   const type=page.getByLabel('Place type',{exact:true});
   const filters=page.getByRole('button',{name:'Filters',exact:true});
+  if(width>=851){
+   const row=page.getByRole('group',{name:'Category filters'});
+   const [left,kind,distance,area]=await Promise.all([filters,type,page.getByLabel('Distance radius'),row].map(item=>item.boundingBox()));
+   assert.ok(Math.abs(left.x-area.x)<1&&Math.abs(distance.x+distance.width-area.x-area.width)<1);
+   assert.ok(left.x+left.width<kind.x&&kind.x+kind.width<distance.x);
+   assert.ok([kind,distance].every(box=>Math.abs(box.y-left.y)<1&&Math.abs(box.height-left.height)<1));
+  }
   const categoryNav=page.getByRole('group',{name:'What are you looking for?'});
   assert.deepEqual(await categoryNav.getByRole('button').allTextContents(),['Sightseeing','Food & Drink','Stays','Transport','Travel Essentials']);
   assert.equal(await categoryNav.getByRole('button',{name:'Supermarkets',exact:true}).count(),0);

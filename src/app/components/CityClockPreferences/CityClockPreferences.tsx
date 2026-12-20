@@ -43,6 +43,14 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
  const [locating,setLocating]=useState(false);
  const [locationStatus,setLocationStatus]=useState('');
  const [searchResult,setSearchResult]=useState<"error"|"empty"|null>(null);
+ const [desktop,setDesktop]=useState(()=>window.matchMedia('(min-width: 851px)').matches);
+ useEffect(()=>{
+  const screen=window.matchMedia('(min-width: 851px)');
+  const sync=()=>setDesktop(screen.matches);
+  sync();
+  screen.addEventListener('change',sync);
+  return ()=>screen.removeEventListener('change',sync);
+ },[]);
  const favoriteLimit=availableFavoriteClocks(preferences);
  useEffect(()=>()=>{request.current?.abort();locationRequest.current?.abort();},[]);
  useEffect(()=>{
@@ -139,7 +147,7 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
   </article>;
  }
  const favorites=preferences.favorites.slice(0,favoriteLimit);
- const localIsMelbourne=!preferences.home&&isMelbourne(localCity);
+ const localIsMelbourne=!desktop&&!preferences.home&&isMelbourne(localCity);
  const homeIsMelbourne=isMelbourne(preferences.home);
  const melbourneFavorite=favorites.find(isMelbourne);
  const otherFavorites=favorites.filter(city=>!isMelbourne(city));
@@ -170,6 +178,10 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
    <span className="ww-pill">{Math.min(preferences.favorites.length,favoriteLimit)+(preferences.home?1:0)}/{MAX_FAVORITES} saved</span>
   </div>
   <div className="ww-search ww-clock-search"><form ref={form} onSubmit={search}><CitySearchInput onCityPick={city=>{locationInteracted.current=true;cancelLocation();request.current?.abort();request.current=null;setBusy(false);setMessage('');setSearchResult(null);setQuery(citySuggestionLabel(city));setResults([city]);}} hideSuggestions={busy||results.length>0} aria-label="Find a clock city" value={query} onChange={e=>{request.current?.abort();request.current=null;setBusy(false);setResults([]);setQuery(e.target.value);setSearchResult(null);}} placeholder="Find any city, e.g. Shenzhen" required maxLength={100}/><ActionButton type="submit" variant="primary" disabled={busy}>{busy?'Searching…':'Find city'}</ActionButton></form>{message&&<p role="status">{message}</p>}{searchResult==='error'&&<ServiceNotice kind="unavailable" compact title="City search is temporarily unavailable." message="Your saved clocks still work." onRetry={()=>form.current?.requestSubmit()}/>}{searchResult==='empty'&&<ServiceNotice kind="empty" compact title="No city found." message="Try a different name."/>}{results.length>0&&<ScrollablePanel label="Matching clock cities" initialItems={4} mobileOnly>{results.map(city=><div data-scroll-item className="ww-city-result" key={cityKey(city)}><div><b>{city.name}</b><small>{city.zone.replaceAll('_',' ')}</small></div><button type="button" className="ww-secondary" onClick={()=>choose(city,'home')}>Set as home</button><button type="button" disabled={preferences.favorites.length>=favoriteLimit||cityKey(preferences.home)===cityKey(city)||preferences.favorites.some(c=>cityKey(c)===cityKey(city))} onClick={()=>choose(city,'add')}>Add favorite</button></div>)}</ScrollablePanel>}</div>
+  {desktop?<div className="ww-saved-grid ww-clock-comparison">
+   {preferences.home?renderCity(preferences.home,true):deviceCard}
+   {favorites.map(city=>renderCity(city,false))}
+  </div>:<>
   <div className="ww-clock-featured-slot" role="region" aria-label="Melbourne clock">{featured}</div>
   {(!homeIsMelbourne&&!localIsMelbourne||otherFavorites.length>0)&&<section aria-labelledby="ww-other-clocks">
    <h3 id="ww-other-clocks">Other clocks</h3>
@@ -180,6 +192,7 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
     </div>
    </ScrollablePanel>
   </section>}
+  </>}
   {preferences.favorites.length>favoriteLimit&&<details><summary>Previously saved favorites</summary><p>These cities are still saved. Remove a favorite from the board to bring the next one onto it.</p><ScrollablePanel label="Previously saved cities" initialItems={4} mobileOnly><ul>{preferences.favorites.slice(favoriteLimit).map(c=><li data-scroll-item key={cityKey(c)}>{c.name} <button className="ww-secondary" type="button" onClick={()=>choose(c,'remove')}>Remove {c.name}</button></li>)}</ul></ScrollablePanel></details>}
   <small>Weather updates every 15 minutes while this page is open.</small>
  </section>;

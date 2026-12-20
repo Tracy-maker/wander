@@ -79,6 +79,9 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
  padding:var(--ww-plans-inset);
  border-radius:14px;
 }
+.ww-trip-overview #trip-plans > .ww-trip-actions {
+ margin-block:var(--ww-plans-gutter) var(--ww-plans-inset);
+}
 .ww-trip-overview #trip-plans .ww-saved-trip-head h3,
 .ww-trip-overview #trip-plans .ww-trip-history-insights summary,
 .ww-trip-overview #trip-plans>.ww-trip-archive>summary,

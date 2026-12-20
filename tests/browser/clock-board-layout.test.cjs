@@ -41,19 +41,22 @@ for(const width of [320,390,768,1024,1440,1920])test('Clock comparison keeps cit
  assert.equal(await board.getByRole('article',{name:'Device local time'}).count(),1);
  assert.equal(await board.getByRole('button',{name:'Update location',exact:true}).count(),1);
  assert.equal(await local.getByText('Update location',{exact:true}).count(),0,'known location offers only a quiet icon, not a repeat prompt');
+ if(width>=851){
+  assert.equal(await board.getByText('Other clocks',{exact:true}).count(),0);
+  assert.ok(metrics.every(card=>Math.abs(card.top-metrics[0].top)<1&&Math.abs(card.height-metrics[0].height)<1));
+  assert.ok(metrics.every(card=>Math.abs(card.readout-metrics[0].readout)<1));
+ }else{
  const featured=board.getByRole('region',{name:'Melbourne clock'});
  const other=board.getByRole('region',{name:'Other city clocks'});
  assert.equal(await featured.getByText('Melbourne',{exact:true}).count(),1);
  assert.equal(await other.getByText('Melbourne',{exact:true}).count(),0);
  assert.ok(metrics[0].top+metrics[0].height<=metrics[1].top,'Melbourne stands apart above comparisons');
- if(width>=1100){
-  assert.ok(metrics.slice(1).every(card=>Math.abs(card.top-metrics[1].top)<1&&Math.abs(card.height-metrics[1].height)<1));
-  assert.ok(metrics.slice(1).every(card=>Math.abs(card.readout-metrics[1].readout)<1));
- }else if(width<=500){
+ if(width<=500){
   await other.locator('..').getByText('Scroll to see more').waitFor();
   await other.press('End');
   await page.waitForFunction(()=>document.activeElement.scrollTop>0);
   assert.equal(await featured.evaluate(el=>el.scrollTop),0);
+ }
  }
  assert.ok((await local.getByRole('button',{name:'Update location'}).boundingBox()).height>=44);
  if(process.env.CLOCK_BOARD_SCREENSHOTS){

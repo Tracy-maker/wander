@@ -54,7 +54,7 @@
 .ww-world .ww-clock-settings .ww-device-clock .ww-small {margin:.15rem 0 0}
 .ww-world .ww-clock-settings .ww-device-clock:not(:has(.ww-clock-identity)) {grid-template-rows:auto 0 auto 1fr}
 .ww-world .ww-clock-settings .ww-device-clock:not(:has(.ww-clock-identity)) .ww-small {grid-row:4}
-@media (600px <= width < 1100px){
+@media (600px <= width < 851px){
  .ww-world .ww-clock-settings .ww-saved-grid:has(> :nth-child(4)) {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:500px){
@@ -98,3 +98,8 @@
 
 .ww-world .ww-clock-feature-actions{display:flex;flex-wrap:wrap;gap:.25rem;justify-content:flex-end}
 .ww-world .ww-clock-settings .ww-clock-featured .ww-saved-top{flex-wrap:wrap}
+
+.ww-world .ww-clock-settings .ww-clock-comparison {
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,max(10.5rem,25% - .75rem)),1fr));
+}
+.ww-world .ww-clock-comparison .ww-saved-top {flex-wrap:wrap}
