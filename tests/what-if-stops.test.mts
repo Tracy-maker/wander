@@ -83,3 +83,17 @@ test('neither scenario changes historic, reviewed, finished or ambiguous plans',
  assert.equal(proposeRain(ambiguous,life,context).status,'unavailable');
  assert.equal(proposeSkip(ambiguous,life,context,'park').status,'unavailable');
 });
+
+test('rain can use the traveler’s outdoor choice without changing saved categories',()=>{
+ const items=plan.days[0].items.map(i=>({...i,category:i.id===plan.days[0].items[0].id?'Activity':'Indoor'}));
+ const chosen=items[0];
+ // This selection still has to pass the same booked/paid/started protections.
+ const editable={...plan,days:plan.days.map((day,i)=>i===0?{...day,items}:day)};
+ const selection={...context,movableIds:[chosen.id]};
+ const result=proposeRain(editable,life,selection,{outdoorId:chosen.id});
+ assert.equal(result.status,'ready');
+ if(result.status==='ready')assert.ok(!result.items.some(item=>item.id===chosen.id));
+ assert.equal(items[0].category,'Activity');
+ const protectedResult=proposeRain(editable,life,{...selection,lockedIds:[chosen.id]},{outdoorId:chosen.id});
+ assert.equal(protectedResult.status,'unavailable');
+});

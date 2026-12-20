@@ -19,7 +19,7 @@ import type {SimulationContext} from './whatIfSimulation.ts';
 
 type Life=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 type Place=Pick<MappedPlace,'id'|'name'|'latitude'|'longitude'|'rainVisit'|'dissolved'|'admission'|'historical'>;
-type Evidence={city:EventCity|null;forecast?:DecisionInput['forecast'];expenses?:readonly Expense[];favorites:SavedPlace[]};
+type Evidence={city:EventCity|null;forecast?:DecisionInput['forecast'];expenses?:readonly Expense[];favorites:SavedPlace[];outdoorId?:string};
 type Venue={place:Place;name:string;hours:OpeningHours;url:string;favorite:boolean;mapped:boolean};
 type Source={title:string;url:string};
 type Proof={plan:string;localToday:string;dayId:string;replacementPositions:Map<string,number>;items:string;sources:Source[]};
@@ -53,7 +53,7 @@ export const rainReplacementSources=(proposal:object):readonly Source[]=>certifi
 export async function proposeVerifiedRain(plan:SavedItinerary,life:Life,c:SimulationContext,evidence:Evidence,
  lookup:WalkLookup,signal:AbortSignal,findAttractions=fetchAttractions):Promise<WhatIfStopProposal>{
  const {city,forecast,expenses,favorites}=evidence;
- const baseline=proposeRain(plan,life,c,{cityKey:cityKey(city)??undefined,forecast,expenses});
+ const baseline=proposeRain(plan,life,c,{cityKey:cityKey(city)??undefined,forecast,expenses,outdoorId:evidence.outdoorId});
  if(baseline.status!=='ready'||!city||plan.accommodation.trim()||
   (plan.transport.trim()&&!/^(?:walk(?:ing)?|on foot)$/i.test(plan.transport.trim())))return baseline;
  const index=plan.days.findIndex(day=>day.id===c.dayId);

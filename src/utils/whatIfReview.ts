@@ -68,7 +68,7 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
  if(nextTimes.some((t,j)=>!t||(j>0&&nextTimes[j-1]&&nextTimes[j-1]!.until>t.from)||
    (t.from===t.until&&(!scheduled(next[j])||j<next.length-1)))||
    (plan.arrival?.date===date&&(!arrival||arrival.until>(nextTimes[0]?.from??-1))))
-  block??='Add exact start and end times in My Plan before applying.';
+  block??=plan.arrival?.date===date&&(!arrival||arrival.until>(nextTimes[0]?.from??-1))?'Check the arrival and first visit times.':'Review the visit times before applying.';
  if(plan.accommodation.trim())block??='The accommodation transfers are not verified for this change.';
  const walking=!plan.transport.trim()||/^(?:walk(?:ing)?|on foot)$/i.test(plan.transport.trim());
  if(!walking)block??='Only walking transfers can be verified for this comparison.';
@@ -107,9 +107,11 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
    sources:[...new Set(found.map(leg=>leg!.source))],paths};
  };
  const before=metric(originalQueries,from),after=metric(nextQueries,to);
- if(to.length>1&&!after)block??='Walking routes couldn’t be verified. Check the map pins and try again.';
+ const withoutPins=to.filter(item=>!coordinate(item.place?.latitude,item.place?.longitude));
+ if(withoutPins.length)block??='Missing map pin: '+withoutPins.map(item=>item.title).join(', ')+'.';
+ if(to.length>1&&!after)block??='Walking routes couldn’t be verified. Try again or review the map locations.';
  if(after&&!after.fits)block??='The suggested schedule doesn’t leave enough verified walking time.';
- if(to.some(item=>!coordinate(item.place?.latitude,item.place?.longitude)))block??='Confirm the remaining stops’ map pins in My Plan.';
+
  const review:ReadyReview={status:'ready',proposal,original:structuredClone(original),suggested:next,before,after,routeItems:{before:from,after:to},remainingOnly:date===c.localToday,block,hoursNeeded:shifts.length>0};
  session.set(review,{before:fingerprint(plan),scope:scope(life,c),dayId:c.dayId,items:JSON.stringify(next),
   validUntil:Date.now()+5*60_000,allowed:!block,hoursNeeded:review.hoursNeeded});

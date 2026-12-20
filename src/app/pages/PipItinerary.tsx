@@ -734,7 +734,9 @@ function ItineraryWorkspace({id}: {id: string}){
 
   </>}
   {(workspace==='what-if'||whatIfOpened)&&<Suspense fallback={workspace==='what-if'?<p role="status">Opening What If…</p>:null}>
-   <ItineraryWhatIf key={plan.id} plan={plan} dayId={active.id} onDayChange={selectDay} sample={preview} visible={workspace==='what-if'}/>
+   <ItineraryWhatIf key={plan.id} plan={plan} dayId={active.id} onDayChange={selectDay} sample={preview} visible={workspace==='what-if'} renderPin={archived?undefined:(stop,save,cancel)=>
+    <StopForm key={stop.id} stop={stop} {...placePicker} locationOnly currency={plan.currency} onCancel={cancel}
+     onSave={entry=>{if(entry.place)save(entry.place);}}/>}/>
   </Suspense>}
   {workspace==='spending'&&<ItinerarySpendingSummary plan={plan} day={date} expenses={preview?[]:storageReadError?null:trip.expenses} sample={preview} editing={paymentEdit?.record.itineraryId===plan.id?paymentEdit:null} setEditing={setPaymentEdit}/>}
   {workspace==='memories'&&<>  <section id="trip-workspace-memories" className="ww-workspace-memories" aria-labelledby="trip-workspace-memories-heading">

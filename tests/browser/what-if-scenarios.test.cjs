@@ -170,3 +170,98 @@ test('A Perth trip already underway uses Perth time, and a stop starting after p
  await panel.getByText(/comparison expired or the trip changed/i).waitFor();
  assert.deepEqual(await state(),restored);
 });
+
+test('all six scenes offer in-place recovery; Sleep more can preview and save reviewed times',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:850}});
+ await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!==base.origin)return route.abort();
+  if(url.pathname==='/api/route-estimate'){
+   const q=route.request().postDataJSON();
+   return route.fulfill({json:{status:'ok',coverage:'network',region:'perth',routes:[{totalSeconds:600,arriveAt:q.date+'T09:10:00',
+    legs:[{mode:'WALK',distance:780,geometrySource:'street_network',legGeometry:{points:line([q.origin,q.destination])}}]}]}});
+  }
+  return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
+ });
+ await page.addInitScript(({name,tripDate})=>{
+  const stops=[['gallery','Art Gallery','', 'Gallery'],['park','Kings Park','12:00–12:40','Outdoor'],['cafe','Cafe','14:00–14:30','Indoor'],['booking','Booked tour','17:00–18:00','Reservation']];
+  const items=stops.map(([id,title,time,category],index)=>({id,title,time,category,estimate:null,place:{id,name:title,latitude:-31.95-index/100,longitude:115.86}}));
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'recover',name:'Recover schedule',destination:name,startDate:tripDate,currency:'AUD',budget:0,source:'manual',days:[{id:'d1',day:1,items}]}]));
+  localStorage.setItem('wander.trip.map-city.v1.recover',JSON.stringify({destination:name,city:{name,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'}}));
+ },{name,tripDate});
+ const raw=()=>page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
+ const saved=await (async()=>{await page.goto(base.origin+'/trip/pip/recover?view=what-if');return raw();})();
+ const panel=page.getByRole('region',{name:'What If?',exact:true});
+ for(const scene of ['It rains','Walk less','Spend less','Less time','Skip a stop','Sleep more']){
+  await panel.getByRole('button',{name:scene,exact:true}).click();
+  const help=panel.getByRole('region',{name:'Times in this comparison'});
+  await help.getByText('Art Gallery: start and end time').waitFor();
+  assert.equal(page.url(),base.origin+'/trip/pip/recover?view=what-if');
+  assert.equal(await raw(),saved);
+  if(scene!=='Sleep more')await panel.getByRole('button',{name:'Back to scenarios'}).first().click();
+ }
+ const help=panel.getByRole('region',{name:'Times in this comparison'});
+ await help.getByRole('button',{name:'09:00',exact:true}).click();
+ await help.getByRole('button',{name:'Review suggested times'}).click();
+ await help.getByRole('group',{name:/Art Gallery · draft time/}).waitFor();
+ assert.equal(await help.locator('input[type=time]').nth(2).inputValue(),'10:30');
+ assert.equal(await raw(),saved);
+ await panel.getByRole('button',{name:'30 min',exact:true}).click();
+ const result=panel.getByRole('region',{name:'Timing comparison'});
+ await result.getByText('Preview with draft times. My Plan is unchanged.').waitFor();
+ assert.equal(await result.getByRole('button',{name:'Apply changes'}).count(),0);
+ assert.equal(await raw(),saved);
+ const save=help.getByRole('button',{name:'Save reviewed times to My Plan'});
+ assert.equal(await save.isDisabled(),true);
+ await help.getByRole('checkbox',{name:/I’ve checked that these visit times/}).check();
+ await save.click();
+ await panel.getByText('Reviewed times saved. You can now compare this day.').waitFor();
+ const items=JSON.parse(await raw())[0].days[0].items;
+ assert.equal(items[0].time,'09:00–10:30');
+ assert.equal(items[3].time,'17:00–18:00');
+ await panel.getByRole('button',{name:'Undo last change'}).click();
+ await panel.getByText('Original plan restored.').waitFor();
+ assert.equal(JSON.parse(await raw())[0].days[0].items[0].time,'');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+test('a missing pin is fixed from What If only after the traveler confirms it',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1360,height:850}});
+ await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  return url.origin!==base.origin?route.abort():url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
+ });
+ await page.addInitScript(({name,tripDate})=>{
+  const items=[
+   {id:'gallery',title:'Art Gallery',time:'09:00–10:30',category:'Gallery',estimate:35},
+   {id:'park',title:'Kings Park',time:'12:00–12:40',category:'Outdoor',estimate:null,place:{id:'park',name:'Kings Park',latitude:-31.965,longitude:115.83}},
+  ];
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'recover-pin',name:'Recover map location',destination:name,startDate:tripDate,currency:'AUD',budget:50,source:'manual',days:[{id:'d1',day:1,items}]}]));
+  localStorage.setItem('wander.trip.map-city.v1.recover-pin',JSON.stringify({destination:name,city:{name,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'}}));
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',saved:[{id:'gallery-favorite',name:'Perth Art Gallery',kind:'attraction',city:{name:'Perth',country:'AU'},latitude:-31.952,longitude:115.861}]}));
+ },{name,tripDate});
+ const raw=()=>page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
+ await page.goto(base.origin+'/trip/pip/recover-pin?view=what-if');
+ const panel=page.getByRole('region',{name:'What If?',exact:true});
+ const back=panel.getByRole('button',{name:'Back to scenarios'});
+ await panel.getByRole('button',{name:'Sleep more',exact:true}).click();
+ const before=await raw();
+ assert.ok((await back.boundingBox()).width<200);
+ assert.ok((await panel.boundingBox()).width<=1025);
+ await panel.getByRole('button',{name:'Check map pin: Art Gallery'}).click();
+ const form=panel.getByRole('form',{name:'Confirm map location'});
+ await form.getByRole('combobox',{name:'Map location'}).selectOption('gallery-favorite');
+ assert.equal(await raw(),before);
+ await form.getByRole('button',{name:'Confirm location',exact:true}).click();
+ await panel.getByText('Map location confirmed. Try the comparison again.').waitFor();
+ const after=JSON.parse(await raw())[0].days[0].items;
+ assert.equal(after[0].place.id,'gallery-favorite');
+ assert.equal(after[0].time,'09:00–10:30');
+ assert.equal(after[0].estimate,35);
+ assert.equal(after[1].place.id,'park');
+ assert.equal(page.url(),base.origin+'/trip/pip/recover-pin?view=what-if');
+});

@@ -90,3 +90,9 @@
 @media(max-width:850px) {
  .ww-walk-timeline[tabindex] {max-block-size:none;overflow:visible}
 }
+
+.ww-workspace-card.ww-what-if{width:100%;max-width:64rem;margin-inline:auto}
+.ww-what-if-stage>.ww-control,.ww-what-if-day :is(input,select){justify-self:start}
+.ww-what-if-pending{justify-content:start}
+.ww-what-if fieldset{min-width:0;border:0;padding:0;margin:0}
+.ww-what-if fieldset legend{margin-bottom:.25rem;font-weight:650}

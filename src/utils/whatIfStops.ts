@@ -9,7 +9,7 @@ import type {SimulationContext} from './whatIfSimulation.ts';
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 type Ready={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string};
 export type WhatIfStopProposal=Ready|{status:'unavailable';reason:string};
-type RainEvidence={cityKey?:string;forecast?:DecisionInput['forecast'];expenses?:readonly Expense[]};
+type RainEvidence={cityKey?:string;forecast?:DecisionInput['forecast'];expenses?:readonly Expense[];outdoorId?:string};
 const protectedLabel=/\b(?:reservations?|bookings?|booked|reserved|appointments?|prepaid|pre[ -]?paid|non[ -]?refundable|paid|fixed|locked|tickets?|check[ -]?in|check[ -]?out)\b/i;
 const fixedCategory=/^(?:events?|lodging|accommodation|hotels?|airport|flights?|transport)$/i;
 const meals=/^(?:breakfast|lunch|dinner|meal|food|snack|restaurant|cafe|café)$/i;
@@ -56,11 +56,14 @@ export function proposeRain(plan:SavedItinerary,life:Scope,c:SimulationContext,e
  const detailWeather=usableForecast
   ?`Rain scenario · ${forecast.probability}% peak hourly chance in the destination forecast. Not a forecast for individual stops.`
   :'Assuming rain for this scenario. No matching forecast has been verified.';
- const knownOutdoor=day.items.filter(item=>stopWeatherSetting(item.category)==='outdoor');
+ const knownOutdoor=day.items.filter(item=>{
+  const setting=stopWeatherSetting(item.category);
+  return setting==='outdoor'||(setting==='unknown'&&item.id===evidence.outdoorId&&c.movableIds.includes(item.id));
+ });
  const optional=knownOutdoor.filter(item=>!meals.test(item.category.trim())&&!stopChangeProtection(item,life,c,plan,date,evidence.expenses));
  if(!optional.length)return {status:'unavailable',reason:knownOutdoor.length
   ?'The outdoor stops are fixed. Keep them or check the venues for wet-weather options.'
-  :'No outdoor stops are identified. In My Plan, mark exposed stops as Outdoor.'};
+  :'No outdoor stops are identified. You can pick one to preview.'};
  // There is no verified opening-hours/category evidence in generic Favorites.
  // Leave time open; do not add an unverified venue or empty the day.
  const omitted=new Set(optional.map(item=>item.id));

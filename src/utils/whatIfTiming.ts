@@ -30,9 +30,9 @@ function readDay(plan:SavedItinerary,life:Scope,c:SimulationContext,requireDurat
  const slots:Slot[]=[];
  for(const item of items){
   const slot=dayTimeSlot(item.time),previous=slots.at(-1);
-  if(!slot||(requireDuration&&slot.from===slot.until))return {reason:'Add start and end times to the stops in My Plan.'};
+  if(!slot||(requireDuration&&slot.from===slot.until))return {reason:'Check '+item.title+': a start and end time are needed.'};
   if(previous&&(previous.from>=slot.from||previous.until>slot.from))
-   return {reason:'Fix the overlapping or out-of-order times in My Plan first.'};
+   return {reason:'Review overlapping or out-of-order visit times here.'};
   slots.push(slot);
  }
  if(plan.arrival?.date===date&&plan.arrival.planThatDay){
@@ -45,7 +45,7 @@ const shiftFailure={
  'invalid-selection':'Choose a later local start time.',
  'protected-day':protectedWhatIfDay,
  'uncertain-clock':'Check the saved activity and arrival times in My Plan.',
- 'existing-conflict':'Fix the overlapping or out-of-order times in My Plan first.',
+ 'existing-conflict':'Review overlapping or out-of-order visit times here.',
  'protected-stop':'That start would move a fixed stop. Try starting a little earlier.',
  'out-of-day':'That start would run past midnight. Try a shorter delay.',
 } as const;
@@ -92,7 +92,7 @@ export function proposeSleep(plan:SavedItinerary,life:Scope,c:SimulationContext,
  return {status:'ready',items:suggested,
   summary:'Start at '+clock(target)+' instead of '+clock(first)+'.',
   details:[fits?'Original gaps between the moved stops are preserved.':'The later start uses available schedule gaps before fixed plans.'],
-  ...(unknownDuration?{previewOnly:'Add start and end times in My Plan before applying.'}:{})};
+  ...(unknownDuration?{previewOnly:'Review the missing start and end times before applying.'}:{})};
 }
 
 /** Keep the saved order and stop durations. Drop only flexible stops whose
