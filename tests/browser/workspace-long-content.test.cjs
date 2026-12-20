@@ -68,6 +68,10 @@ test('Memories keeps many days and stops browseable with local scrolling on phon
   assert.equal(await list.locator('li').count(),18);
   await list.locator('..').getByText('Scroll to see more').waitFor();
   assert.ok(await list.evaluate(el=>el.scrollHeight>el.clientHeight+50&&el.clientHeight<400));
+  assert.equal(await list.evaluate(el=>{
+   const bottom=el.getBoundingClientRect().bottom;
+   return [...el.querySelectorAll('li')].filter(row=>row.getBoundingClientRect().bottom<=bottom+1).length;
+  }),width<851?4:5,'only the requested initial rows fit before scrolling');
   await list.press('End');
   await page.waitForFunction(()=>document.activeElement.scrollTop>0);
   await picker.selectOption('2026-12-30');

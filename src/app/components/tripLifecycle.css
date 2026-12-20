@@ -94,7 +94,7 @@
 .ww-report-map-north-label,.ww-report-map-label{font-size:10px;font-weight:750}.ww-report-map-north-label{fill:#315a52}
 .ww-report-map-pin{fill:#275e55;stroke:white;stroke-width:2}.ww-report-map-label{fill:white}
 
-.ww-trip-lifecycle .ww-scroll-panel{--ww-scroll-cap:min(var(--ww-scroll-item-edge,100vh),21rem,58svh)}
+.ww-trip-lifecycle .ww-scroll-panel-viewport{--ww-scroll-cap:min(var(--ww-scroll-item-edge,100vh),21rem,58svh)}
 .ww-memories-days summary{cursor:pointer}
 .ww-memories-days select{max-width:100%;min-height:44px}
 .ww-memories-days section{display:grid;gap:.45rem}
