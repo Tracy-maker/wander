@@ -186,6 +186,48 @@ test('Dock call to action is compact and five station scenes use complete, corre
  }finally{await browser.close()}
 });
 
+test('Pip takes a different clear flight path into each tool painting',async()=>{
+ const browser=await chromium.launch({headless:true});
+ const tools=[['Weather',-1,0],['Explore',1,0],['Agenda',0,-1],['Currency',-1,-1]];
+ try{
+  for(const width of [320,390,1120]){
+   const page=await browser.newPage({viewport:{width,height:900}});
+   await page.goto(base+'/help');
+   const stops=page.getByRole('navigation',{name:'Journey stops'});
+   for(const [name,x,y] of tools){
+    await stops.getByRole('button',{name,exact:true}).click();
+    const target=page.getByRole('figure',{name:name+' illustration'}).locator('.ww-scene-traveler .ww-painted-pip');
+    await target.waitFor();
+    const result=await target.evaluate(el=>{
+     const flight=el.getAnimations()[0];if(!flight)return null;
+     const {duration}=flight.effect.getTiming();
+     const {top:hat}=el.parentElement.getBoundingClientRect();
+     const frame=el.closest('.ww-scene-field').getBoundingClientRect();
+     flight.pause();
+     const samples=[0,.25,.5,.75,.99].map(t=>{
+      flight.currentTime=duration*t;
+      const {left,right,top,bottom}=el.getBoundingClientRect();
+      return {left,top,safe:left>=frame.left&&right<=frame.right&&top>=frame.top&&bottom<=hat};
+     });
+     flight.finish();
+     return {samples,width:el.offsetWidth};
+    });
+    assert.ok(result,`${name} plays a flight when opened`);
+    assert.ok(result.width>=(width===1120?26:18)&&result.width<=30,`${name} stays in scale at ${width}px`);
+    assert.ok(result.samples.every(sample=>sample.safe),`${name} stays above the hat and inside the painting at ${width}px`);
+    const dx=result.samples[0].left-result.samples.at(-1).left,dy=result.samples[0].top-result.samples.at(-1).top;
+    assert.ok(x?Math.sign(dx)===x&&Math.abs(dx)>result.width:Math.abs(dx)<1,`${name} flies in along the expected horizontal direction`);
+    if(y)assert.ok(dy<-result.width,`${name} descends visibly`);
+   }
+   await page.emulateMedia({reducedMotion:'reduce'});
+   await stops.getByRole('button',{name:'Weather',exact:true}).click();
+   const still=page.getByRole('figure',{name:'Weather illustration'}).locator('.ww-painted-pip');
+   await still.waitFor();assert.equal(await still.evaluate(el=>el.getAnimations().length),0,'reduced motion simply shows Pip at the landing spot');
+   await page.close();
+  }
+ }finally{await browser.close();}
+});
+
 test('My Trip recovers valid records and reflects an explicitly saved Pip draft immediately',async()=>{
  const browser=await chromium.launch({headless:true});
  try{

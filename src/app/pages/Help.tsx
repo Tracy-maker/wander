@@ -1,5 +1,5 @@
 import {AGENDA_LABEL,AGENDA_PATH} from '../../utils/agendaNavigation';
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
 import {FiClock,FiCloudLightning,FiDollarSign,FiMapPin,FiMoon,FiNavigation,FiX} from 'react-icons/fi';
 import {cityNearPoint} from '../../utils/eventCities.mjs';
@@ -66,8 +66,28 @@ const storyScenes=[
 ] as const;
 type StorySceneId=typeof storyScenes[number]['id'];
 
-function PaintedPip(){
- return <span className="ww-painted-pip" aria-hidden="true">
+type PipFlight={x:number;y:number;land:string;gap:number};
+const toolFlights:Partial<Record<number,PipFlight>>={
+ 0:{x:-210,y:-18,land:'-14%',gap:5}, // Weather: across the sky from the left.
+ 1:{x:210,y:-15,land:'13%',gap:8}, // Explore: glide in from the right.
+ 2:{x:0,y:-205,land:'-6%',gap:5}, // Agenda: descend gently from above.
+ 4:{x:-145,y:-135,land:'9%',gap:10} // Currency: a diagonal arrival.
+};
+
+function PaintedPip({flight}: {flight?: PipFlight}){
+ const pip=useRef<HTMLSpanElement>(null);
+ useLayoutEffect(()=>{
+  const el=pip.current;
+  if(!flight||!el?.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const glide=el.animate([
+   {transform:`translate(${flight.x}%,${flight.y}%)`},
+   {transform:`translate(${flight.x*.38}%,${flight.y*.38-25}%)`,offset:.48},
+   {transform:'translate(0,0)'}
+  ],{duration:1400,easing:'cubic-bezier(.24,.62,.36,1)'});
+  return ()=>glide.cancel();
+ },[flight]);
+ const style=flight?{inset:`auto auto calc(100% + ${flight.gap}px) ${flight.land}`,width:'clamp(18px,28%,30px)',animation:'none'}:undefined;
+ return <span ref={pip} className="ww-painted-pip" aria-hidden="true" style={style}>
   <svg className="ww-painted-pip-wings" viewBox="0 0 44 32" aria-hidden="true">
    <path d="M17 23C9 22 3 15 2 8c7 0 14 4 17 11m8 4c8-1 14-8 15-15-7 0-14 4-17 11" fill="#f8eed7" stroke="#705647" strokeWidth="1.6" strokeLinejoin="round"/>
   </svg>
@@ -105,7 +125,7 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
     ?<img className="ww-scene-single" src={selected.image} alt={selected.alt}/>
     :<img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
-   <div className="ww-scene-traveler" aria-hidden="true" style={selected&&'pipAt' in selected?{inset:selected.pipAt}:undefined}>{(!selected||selected.id==='walk')&&<WalkingTraveler moving={false} back={Boolean(selected)}/>}<PaintedPip key={selected?.id??label}/></div>
+   <div className="ww-scene-traveler" aria-hidden="true" style={selected&&'pipAt' in selected?{inset:selected.pipAt}:undefined}>{(!selected||selected.id==='walk')&&<WalkingTraveler moving={false} back={Boolean(selected)}/>}<PaintedPip key={selected?.id??label} flight={selected?undefined:toolFlights[stop]}/></div>
    {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="What if plans change? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“What if plans change?”</button>}
    {selected&&<>
     <div className="ww-scene-story-tools">
