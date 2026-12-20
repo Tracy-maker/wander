@@ -101,7 +101,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
  const [rainPreview,setRainPreview]=useState(false);
  const lastRequest=useRef<Request|null>(null);
  const [result,setResult]=useState<ScenarioReview|null>(null),[notice,setNotice]=useState(''),[loading,setLoading]=useState(false),[hours,setHours]=useState(false);
- const pending=useRef<AbortController|null>(null),proof=useRef<{raw:string|null;ledger:string|null;selection:Selection}|null>(null);
+ const pending=useRef<AbortController|null>(null),proof=useRef<{raw:string|null;ledger:string|null;selection:Selection;draftOnly:boolean}|null>(null);
  const resultRef=useRef<HTMLElement>(null);
  const working=withDraftTimes(plan,day.id,draft).days.find(d=>d.id===day.id)!.items;
  const end=lastEnd(working);
@@ -158,8 +158,9 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
     }
     return {status:'unavailable',reason:'Choose a scenario.'} as const;
    })();
-   const review=await reviewScenario(working,s.life,context,proposal,lookup,controller.signal);
-   if(!controller.signal.aborted){proof.current={raw:s.raw,ledger:s.ledger,selection};setResult(review);}
+   const draftOnly=Object.keys(draft).length>0&&proposal.status==='ready'&&proposal.items.some(item=>!original.items.some(before=>before.id===item.id));
+   const review=await reviewScenario(draftOnly?working:s.latest,s.life,context,proposal,lookup,controller.signal);
+   if(!controller.signal.aborted){proof.current={raw:s.raw,ledger:s.ledger,selection,draftOnly};setResult(review);}
   }catch(error){
    if(!controller.signal.aborted)setNotice(error instanceof Error?error.message:'This day couldn’t be checked. Try again.');
   }finally{
@@ -171,7 +172,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
  useEffect(()=>{if(kind==='rain')void compare({type:'rain'});},[kind]);
  function apply(review:ReadyReview){
   const checked=proof.current;
-  if(!checked||Object.keys(draft).length)return;
+  if(!checked||checked.draftOnly)return;
   try{
    const {raw,ledger}=readForReview(plan,checked.selection);
    if(checked.raw!==raw||checked.ledger!==ledger)throw Error('The trip or spending records changed. Compare again before applying.');
@@ -186,6 +187,8 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
    clear();if(rollback)onApplied(rollback);
   }catch(error){setNotice(error instanceof Error?error.message:'No changes were saved.');}
  }
+ const draftOnly=proof.current?.draftOnly===true;
+ const hasDraft=Object.keys(draft).length>0;
  const rainCandidates=remaining.filter(item=>stopWeatherSetting(item.category)==='unknown');
  const hasForm=kind!=='rain'&&result?.status!=='ready'&&!loading;
  const targetValue=Number(target);
@@ -245,14 +248,15 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
     <h4 className="ww-walk-gain">{result.proposal.summary}</h4>
     {kind==='rain'&&result.proposal.details?.[0]&&<p className="ww-small">{result.proposal.details[0]}</p>}
     <ScenarioComparison review={result} city={plan.destination} kind={kind} currency={plan.currency}/>
-    {!!Object.keys(draft).length&&<p>Preview with draft times. My Plan is unchanged.</p>}
+    {hasDraft&&<p>Preview with draft times. My Plan is unchanged.</p>}
     {rainPreview&&<p>This comparison uses your outdoor selection without changing the saved place category.</p>}
     {result.block&&<p>{result.block} My Plan is unchanged.</p>}
-    {!result.block&&!Object.keys(draft).length&&result.hoursNeeded&&<div className="ww-what-if-stops"><label><input type="checkbox" checked={hours} onChange={e=>setHours(e.target.checked)}/>
-     <span>I’ve checked that the rescheduled places are open at the new times.</span></label></div>}
+    {draftOnly&&<p>Check and save the reviewed times before applying a replacement venue.</p>}
+    {!result.block&&!draftOnly&&result.hoursNeeded&&<div className="ww-what-if-stops"><label><input type="checkbox" checked={hours} onChange={e=>setHours(e.target.checked)}/>
+     <span>{hasDraft?'I’ve reviewed the draft times and checked that the places are open.':'I’ve checked that the rescheduled places are open at the new times.'}</span></label></div>}
     <div className="ww-what-if-actions">
      <ActionButton onClick={onKeep}>Keep original</ActionButton>
-     {!result.block&&!Object.keys(draft).length&&<ActionButton variant="primary" disabled={result.hoursNeeded&&!hours} onClick={()=>apply(result)}>Apply changes</ActionButton>}
+     {!result.block&&!draftOnly&&<ActionButton variant="primary" disabled={result.hoursNeeded&&!hours} onClick={()=>apply(result)}>Apply changes</ActionButton>}
      {(result.block||Object.keys(draft).length>0)&&<ActionButton onClick={openHelp}>Review schedule details</ActionButton>}
      {result.block?.startsWith('Walking routes couldn’t')&&lastRequest.current&&<ActionButton onClick={()=>{if(lastRequest.current)void compare(lastRequest.current);}}>Retry route check</ActionButton>}
      {kind!=='rain'&&<ActionButton onClick={clear}>Change settings</ActionButton>}
@@ -281,7 +285,7 @@ function ScenarioComparison({review,city,kind,currency}:{review:ReadyReview;city
     {(kind==='skip'||kind==='rain')&&metric&&<div><dt>{review.remainingOnly?'Remaining walk':'Walk between stops'}</dt><dd>{km(metric.metres)} · {min(metric.seconds)}</dd></div>}
     {kind!=='sleep'&&kind!=='spend'&&<div><dt>Stops</dt><dd>{items.length}</dd></div>}
    </dl>
-   {kind==='sleep'&&<ul>{shifted.map(item=><li key={item.id}>{item.title}: {i?item.time:review.original.find(x=>x.id===item.id)?.time}</li>)}</ul>}
+   {kind==='sleep'&&<ul>{shifted.map(item=><li key={item.id}>{item.title}: {i?item.time:review.original.find(x=>x.id===item.id)?.time||'Not set'}</li>)}</ul>}
   </section>)}</div>
   {!!added.length&&<p><strong>Suggested indoor stop:</strong> {added.map(item=>item.title).join(', ')}.</p>}
   {kind!=='spend'&&!!removed.length&&<p><strong>Left out:</strong> {removed.map(item=>item.title).join(', ')}.</p>}
@@ -609,7 +613,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    <div className="ww-what-if-actions"><ActionButton onClick={showHelp}>Review schedule details</ActionButton>{walkResult.status==='unavailable'&&walkResult.reason==='coverage'&&<ActionButton onClick={preview}>Retry route check</ActionButton>}{!!flexible.length&&<ActionButton onClick={clear}>Change which stops stay fixed</ActionButton>}</div>
   </div>}
   {!sample&&visible&&scenario&&scenario!=='walk'&&<ScenarioStage key={scenario+':'+day.id+':'+JSON.stringify([day.items.map(i=>[i.time,i.place]),draft])} plan={plan} day={day} date={date} kind={scenario} userLocks={locked} draft={draft} openHelp={showHelp}
-    onKeep={()=>{clear();setScenario(null);setStatus('Original plan kept.');}} onApplied={rollback=>{setUndo(rollback);setScenario(null);setStatus('My Plan is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();}}/>}
+    onKeep={()=>{clear();setScenario(null);setStatus('Original plan kept.');}} onApplied={rollback=>{setDraft({});setUndo(rollback);setScenario(null);setStatus('My Plan is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();}}/>}
   {undo?.selection.dayId===day.id&&<div className="ww-what-if-actions"><ActionButton onClick={restore}>Undo last change</ActionButton></div>}
   {status&&<p role="status">{status}</p>}{error&&<p role="alert">{error}</p>}
  </section>;

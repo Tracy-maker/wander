@@ -171,7 +171,7 @@ test('A Perth trip already underway uses Perth time, and a stop starting after p
  assert.deepEqual(await state(),restored);
 });
 
-test('all six scenes offer in-place recovery; Sleep more can preview and save reviewed times',async t=>{
+test('all six scenes offer in-place recovery; Sleep more can apply reviewed times in one step',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:850}});
  await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
@@ -211,15 +211,15 @@ test('all six scenes offer in-place recovery; Sleep more can preview and save re
  await panel.getByRole('button',{name:'30 min',exact:true}).click();
  const result=panel.getByRole('region',{name:'Timing comparison'});
  await result.getByText('Preview with draft times. My Plan is unchanged.').waitFor();
- assert.equal(await result.getByRole('button',{name:'Apply changes'}).count(),0);
+ const apply=result.getByRole('button',{name:'Apply changes'});
+ assert.equal(await apply.isDisabled(),true);
  assert.equal(await raw(),saved);
- const save=help.getByRole('button',{name:'Save reviewed times to My Plan'});
- assert.equal(await save.isDisabled(),true);
- await help.getByRole('checkbox',{name:/I’ve checked that these visit times/}).check();
- await save.click();
- await panel.getByText('Reviewed times saved. You can now compare this day.').waitFor();
+ await result.getByRole('checkbox',{name:/reviewed the draft times/}).check();
+ assert.equal(await raw(),saved);
+ await apply.click();
+ await panel.getByRole('button',{name:'Undo last change'}).waitFor();
  const items=JSON.parse(await raw())[0].days[0].items;
- assert.equal(items[0].time,'09:00–10:30');
+ assert.equal(items[0].time,'09:30–11:00');
  assert.equal(items[3].time,'17:00–18:00');
  await panel.getByRole('button',{name:'Undo last change'}).click();
  await panel.getByText('Original plan restored.').waitFor();
