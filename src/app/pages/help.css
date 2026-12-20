@@ -188,7 +188,7 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 
 /* The guide swaps paintings in the existing frame; the controls stay small and in the picture. */
 .ww-scene-speech{position:absolute;z-index:2;color:#fff;background:rgb(15 35 30 / 20%);text-shadow:0 1px 2px #102923,0 0 3px #102923;border:0;box-shadow:none;border-radius:4px;text-align:left}
-.ww-quick-start .ww-scene-speech{inset:37% auto auto 47%;padding:4px 6px;font-size:clamp(.67rem,2vw,.78rem);font-weight:550;line-height:1.2;white-space:nowrap;cursor:pointer}
+.ww-quick-start .ww-scene-speech{inset:37% auto auto min(47%,calc(100% - 174px));padding:4px 6px;font-size:clamp(.67rem,2vw,.75rem);font-weight:550;line-height:1.2;white-space:nowrap;cursor:pointer}
 .ww-scene-speech::after{content:"";position:absolute;inset:-12px -8px}
 .ww-quick-start .ww-scene-speech:is(:hover,:active){text-decoration:none}
 .ww-scene-speech-nudge{animation:ww-speech-nudge 230ms ease}
