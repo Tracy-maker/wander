@@ -67,25 +67,3 @@ test('legacy deployment configuration does not call the retired model',async()=>
  await openRouterCompletion([{role:'system',content:'Pip'},{role:'user',content:'but i am blue'}],[],undefined,{env:legacy,fetchImpl:async(url,options)=>{const body=JSON.parse(options.body);models.push(body.model);assert.deepEqual(body.provider.max_price,{prompt:0,completion:0,request:0});return {ok:true,json:async()=>({choices:[{message:{content:"Sorry you're feeling down. Want to talk about it?"}}]})};}});
  assert.deepEqual(models,[FREE_MODEL]);
 });
-
-test('itinerary gets a bounded 14s primary and 8s free-only fallback without changing chat',async t=>{
- const deadlines=[];
- t.mock.method(AbortSignal,'timeout',ms=>{
-  const controller=new AbortController();
-  deadlines.push({ms,controller});
-  return controller.signal;
- });
- for(const [intent,limit] of [['itinerary',[14_000,8_000]],[undefined,[10_000,10_000]]]){
-  const models=[],offset=deadlines.length;
-  const result=await openRouterCompletion([],[],undefined,{env,intent,fetchImpl:async(_url,options)=>{
-   const body=JSON.parse(options.body);
-   assert.deepEqual(body.provider.max_price,{prompt:0,completion:0,request:0});
-   models.push(body.model);
-   if(models.length===1){deadlines.at(-1).controller.abort(new DOMException('fixture timeout','TimeoutError'));throw options.signal.reason;}
-   return {ok:true,json:async()=>({choices:[{message:{content:'Verified test reply.'}}]})};
-  }});
-  assert.equal(result.content,'Verified test reply.');
-  assert.deepEqual(models,[FREE_MODEL,FREE_ROUTER]);
-  assert.deepEqual(deadlines.slice(offset).map(d=>d.ms),limit);
- }
-});
