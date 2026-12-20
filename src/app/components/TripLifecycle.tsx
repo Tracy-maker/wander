@@ -1,6 +1,6 @@
 import ScrollablePanel from './ScrollablePanel';
-import {tripMemories} from '../../utils/tripMemories';
-import {useEffect,useState} from 'react';
+import {memoriesByDay,tripMemories} from '../../utils/tripMemories';
+import {useEffect,useId,useState} from 'react';
 import {Link} from 'react-router-dom';
 import type {EditableDay,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {
@@ -46,6 +46,43 @@ export function useTripLifecycle(id:string,enabled:boolean){
   }
  };
  return {life,change,feedback,error};
+}
+
+const memoryDate=new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const readableDate=(date:string)=>memoryDate.format(new Date(date+'T12:00:00Z'));
+function DayByDayMemories({memories}:{memories:ReturnType<typeof tripMemories>}){
+ const days=memoriesByDay(memories);
+ const [selected,setSelected]=useState('');
+ const label=useId();
+ const day=days.find(item=>item.date===selected)??days.filter(item=>item.recorded.length>0).at(-1)??days[0];
+ const planned=day?.planned.length??0;
+ const offPlan=new Set(memories.offPlanVisits.map(item=>item.id));
+ return <details className="ww-trip-inline ww-memories-days">
+  <summary>Compare the saved plan with recorded visits</summary>
+  {day?<section aria-labelledby={label}>
+   <div className="ww-trip-lifecycle-header">
+    <h3 id={label}>Day by day</h3>
+    {days.length>1&&<label>Day <select aria-label="Memory date" value={day.date} onChange={e=>setSelected(e.target.value)}>
+     {days.map(item=><option key={item.date} value={item.date}>{readableDate(item.date)}</option>)}
+    </select></label>}
+   </div>
+   <p className="ww-small">{days.length===1&&<><time dateTime={day.date}>{readableDate(day.date)}</time> · </>}{planned} planned · {day.recorded.length} recorded that day</p>
+   <ScrollablePanel key={day.date} label="Planned versus visited list" initialItems={5} mobileItems={4} compactOnMobile>
+    <ul className="ww-memory-rows">
+     {day.planned.map(row=><li data-scroll-item key={row.id}>
+      <strong>{row.title}</strong>
+      <small>{row.plannedTime?'Planned '+row.plannedTime+' · ':''}{row.actualVisit
+       ?<>Visited{row.actualVisit.date!==day.date&&<> on <time dateTime={row.actualVisit.date}>{readableDate(row.actualVisit.date)}</time></>}</>
+       :'Not marked visited'}</small>
+     </li>)}
+     {day.otherVisits.map(visit=><li data-scroll-item key={'visit:'+visit.id}>
+      <strong>{visit.title}</strong><small>{offPlan.has(visit.id)?'Recorded visit · Not on the saved plan':'Recorded visit · Planned for another day'}</small>
+     </li>)}
+    </ul>
+   </ScrollablePanel>
+   <p className="ww-small">Not marked visited means unconfirmed, not canceled.</p>
+  </section>:<p>No stops or visits to compare yet.</p>}
+ </details>;
 }
 
 export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen,feedback,error}:{
@@ -97,17 +134,17 @@ export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen
   <p className="ww-small">Trip status and visits stay in this browser. They aren’t synced with your itinerary.</p>
   {!archived&&<section className="ww-trip-inline" aria-label="Recorded visits">
    <h3>Recorded visits</h3>
-   {memories.visits.length>0?<ScrollablePanel label="Recorded visits list" initialItems={4} mobileOnly><ul>{memories.visits.map(visit=><li data-scroll-item key={visit.id}><time dateTime={visit.date}>{visit.date}</time> · {visit.title}</li>)}</ul></ScrollablePanel>:<p>No visits recorded. Use the day review to mark the stops you visited.</p>}
+   {memories.visits.length>0?<ScrollablePanel label="Recorded visits list" initialItems={4} compactOnMobile><ul>{memories.visits.map(visit=><li data-scroll-item key={visit.id}><time dateTime={visit.date}>{visit.date}</time> · {visit.title}</li>)}</ul></ScrollablePanel>:<p>No visits recorded. Use the day review to mark the stops you visited.</p>}
   </section>}
   {memories.notes.length>0&&<details className="ww-trip-inline"><summary>Trip notes</summary>
-   <ScrollablePanel label="Trip notes list" initialItems={3} mobileOnly><ul>{memories.notes.map(note=><li data-scroll-item key={note.date}><time dateTime={note.date}>{note.date}</time>{note.title&&<> · <strong>{note.title}</strong></>}<p>{note.text}</p></li>)}</ul></ScrollablePanel>
+   <ScrollablePanel label="Trip notes list" initialItems={3} compactOnMobile><ul>{memories.notes.map(note=><li data-scroll-item key={note.date}><time dateTime={note.date}>{note.date}</time>{note.title&&<> · <strong>{note.title}</strong></>}<p>{note.text}</p></li>)}</ul></ScrollablePanel>
   </details>}
   {archived&&life.report&&<section className="ww-trip-lifecycle-report" aria-label="Trip summary">
    <h3>Trip summary</h3><p>{life.report.from} to {life.report.to} · {life.report.days} planned {life.report.days===1?'day':'days'} · {life.reviewedDates.length} {life.reviewedDates.length===1?'date':'dates'} reviewed</p>
    <p>{life.visits.length} {life.visits.length===1?'visit':'visits'} recorded · {life.report.unconfirmed} planned {life.report.unconfirmed===1?'stop':'stops'} not marked visited</p>
    <details><summary>See recorded visits</summary>
     <h4>Recorded visits</h4>
-    {life.visits.length>0?<ScrollablePanel label="Archived visits list" initialItems={4} mobileOnly><ul>{memories.visits.map(visit=><li data-scroll-item key={visit.id}><time>{visit.date}</time> · {visit.title}</li>)}</ul></ScrollablePanel>:<p>No visits recorded.</p>}
+    {life.visits.length>0?<ScrollablePanel label="Archived visits list" initialItems={4} compactOnMobile><ul>{memories.visits.map(visit=><li data-scroll-item key={visit.id}><time>{visit.date}</time> · {visit.title}</li>)}</ul></ScrollablePanel>:<p>No visits recorded.</p>}
    </details>
    {mapped&&life.visits.length>0&&<details><summary>Visited places map</summary><VisitedPlacesOverview report={mapped}/></details>}
    {spending&&<ArchiveSpending report={spending}/>}
@@ -117,15 +154,7 @@ export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen
     <Link to={'/trip?plan='+encodeURIComponent(plan.id)+'#trip-budget'}>See linked trip spending</Link></div>
    {downloadError&&<p role="alert">{downloadError}</p>}
   </section>}
-  <details className="ww-trip-inline">
-   <summary>Compare the saved plan with recorded visits</summary>
-   <p className="ww-small">Only confirmed visits count. A stop not marked visited is unconfirmed, not canceled. Cancellation history is not recorded.</p>
-   {memories.rows.length>0?<ScrollablePanel label="Planned versus visited list" initialItems={4} mobileOnly><ul>{memories.rows.map(row=><li data-scroll-item key={row.id}>
-    <strong>{row.title}</strong> · planned <time dateTime={row.plannedDate}>{row.plannedDate}</time>{row.plannedTime?' at '+row.plannedTime:''}
-    {row.actualVisit?<> · visited <time dateTime={row.actualVisit.date}>{row.actualVisit.date}</time></>:' · not marked visited'}
-   </li>)}</ul></ScrollablePanel>:<p>No stops on the saved plan.</p>}
-   {memories.offPlanVisits.length>0&&<><h3>Recorded visits not on the saved plan</h3><ul>{memories.offPlanVisits.map(visit=><li key={visit.id}><time dateTime={visit.date}>{visit.date}</time> · {visit.title}</li>)}</ul></>}
-  </details>
+  <DayByDayMemories key={plan.id} memories={memories}/>
  </section>;
 }
 

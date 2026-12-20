@@ -43,3 +43,40 @@ test('full My Plan and expanded Memories keep long titles within their content a
   await page.close();
  }
 });
+
+test('Memories keeps many days and stops browseable with local scrolling on phone and desktop',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ for(const width of [390,1440]){
+  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
+  await page.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   return url.origin===base.origin&&!url.pathname.startsWith('/api/')?route.continue():route.fulfill({status:503,json:{}});
+  });
+  await page.addInitScript(()=>{
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{
+    id:'memories-long',name:'Long Tokyo trip',destination:'Tokyo, Japan',currency:'AUD',budget:200,startDate:'2026-12-16',source:'manual',
+    days:Array.from({length:15},(_,d)=>({id:'day'+d,day:d+1,items:Array.from({length:18},(_,i)=>({id:d+'-'+i,title:'Day '+(d+1)+' · Stop '+(i+1),time:'10:30',category:'Museum'}))}))
+   }]));
+  });
+  await page.goto(base.origin+'/trip/pip/memories-long?view=memories');
+  const comparison=page.getByText('Compare the saved plan with recorded visits',{exact:true});
+  const list=page.getByRole('region',{name:'Planned versus visited list'});
+  assert.equal(await list.isVisible(),false);
+  await comparison.click();
+  const picker=page.getByRole('combobox',{name:'Memory date'});
+  assert.equal(await picker.locator('option').count(),15);
+  assert.equal(await list.locator('li').count(),18);
+  await list.locator('..').getByText('Scroll to see more').waitFor();
+  assert.ok(await list.evaluate(el=>el.scrollHeight>el.clientHeight+50&&el.clientHeight<400));
+  await list.press('End');
+  await page.waitForFunction(()=>document.activeElement.scrollTop>0);
+  await picker.selectOption('2026-12-30');
+  await list.getByText('Day 15 · Stop 18',{exact:true}).waitFor();
+  assert.equal(await list.getByText('Day 1 · Stop 1',{exact:true}).count(),0);
+  assert.equal(await list.evaluate(el=>el.scrollTop),0);
+  await list.press('End');
+  await page.waitForFunction(()=>document.activeElement.scrollTop>0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.close();
+ }
+});

@@ -21,3 +21,15 @@ test('memories keep plan, dated actual visits, and unconfirmed stops separate',(
  assert.equal(m.cancellationHistory,null);
  assert.equal(JSON.stringify({plan,life}),frozen);
 });
+
+test('day-by-day memory keeps visits on the actual date, including off-plan dates',async()=>{
+ const {memoriesByDay}=await import('../src/utils/tripMemories.ts');
+ const planned={id:'museum',title:'Museum',plannedDate:'2026-12-16',plannedTime:'09:00',actualVisit:{id:'museum',title:'Museum',date:'2026-12-17'}};
+ const missing={id:'park',title:'Park',plannedDate:'2026-12-18',plannedTime:'',actualVisit:null};
+ const offPlan={id:'pier',title:'Pier',date:'2026-12-20'};
+ const m={rows:[planned,missing],visits:[planned.actualVisit,offPlan],offPlanVisits:[offPlan],notes:[],cancellationHistory:null,summary:null};
+ const days=memoriesByDay(m);
+ assert.deepEqual(days.map(d=>[d.date,d.planned.map(r=>r.id),d.recorded.map(r=>r.id),d.otherVisits.map(r=>r.id)]),[
+  ['2026-12-16',['museum'],[],[]],['2026-12-17',[],['museum'],['museum']],['2026-12-18',['park'],[],[]],['2026-12-20',[],['pier'],['pier']],
+ ]);
+});
