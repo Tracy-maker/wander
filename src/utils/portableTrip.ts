@@ -22,6 +22,7 @@ export function toPortableTrip(input: unknown): PortableItinerary {
   travelerCount: value.travelerCount,
   arrival: value.arrival,
   days: value.days,
+  whatIfDeferred: value.whatIfDeferred,
  });
  return {id: value.id, createdAt: new Date(value.createdAt).toISOString(), ...data};
 }

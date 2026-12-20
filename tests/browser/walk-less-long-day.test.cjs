@@ -50,7 +50,7 @@ test('ten-stop Walk less checks only the labeled segment; keep, apply and undo p
  assert.deepEqual(await stored(),before);
  await panel.getByRole('button',{name:'Compare this day',exact:true}).click();
  await compare.getByText(/Checked stops 6–9 only/).waitFor();
- await compare.getByRole('button',{name:'Apply changes',exact:true}).click();
+ await compare.getByRole('button',{name:'Use this plan',exact:true}).click();
  const next=await stored();
  assert.equal(next[0].items[6].id,'stop-7');
  assert.equal(next[0].items[7].id,'stop-6');

@@ -1,3 +1,4 @@
+import {isUnpinnedMealSlot,minutesOutsideMeals} from './whatIfMealWindows.ts';
 import legacyReviews from '../data/reviewed-indoor-visits.json' with {type:'json'};
 import {recentMappedRainHours} from './rainVisitEvidence.ts';
 import {cityKey} from './cityPreferences.mjs';
@@ -19,7 +20,7 @@ import type {SimulationContext} from './whatIfSimulation.ts';
 
 type Life=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 type Place=Pick<MappedPlace,'id'|'name'|'latitude'|'longitude'|'rainVisit'|'dissolved'|'admission'|'historical'>;
-type Evidence={city:EventCity|null;forecast?:DecisionInput['forecast'];expenses?:readonly Expense[];favorites:SavedPlace[];outdoorId?:string};
+type Evidence={city:EventCity|null;forecast?:DecisionInput['forecast'];expenses?:readonly Expense[];favorites:SavedPlace[];outdoorId?:string;affectedIds?:readonly string[]};
 type Venue={place:Place;name:string;hours:OpeningHours;url:string;favorite:boolean;mapped:boolean};
 type Source={title:string;url:string};
 type Proof={plan:string;localToday:string;dayId:string;replacementPositions:Map<string,number>;items:string;sources:Source[]};
@@ -53,7 +54,7 @@ export const rainReplacementSources=(proposal:object):readonly Source[]=>certifi
 export async function proposeVerifiedRain(plan:SavedItinerary,life:Life,c:SimulationContext,evidence:Evidence,
  lookup:WalkLookup,signal:AbortSignal,findAttractions=fetchAttractions):Promise<WhatIfStopProposal>{
  const {city,forecast,expenses,favorites}=evidence;
- const baseline=proposeRain(plan,life,c,{cityKey:cityKey(city)??undefined,forecast,expenses,outdoorId:evidence.outdoorId});
+ const baseline=proposeRain(plan,life,c,{cityKey:cityKey(city)??undefined,forecast,expenses,outdoorId:evidence.outdoorId,affectedIds:evidence.affectedIds});
  if(baseline.status!=='ready'||!city||plan.accommodation.trim()||
   (plan.transport.trim()&&!/^(?:walk(?:ing)?|on foot)$/i.test(plan.transport.trim())))return baseline;
  const index=plan.days.findIndex(day=>day.id===c.dayId);
@@ -130,8 +131,8 @@ export async function proposeVerifiedRain(plan:SavedItinerary,life:Life,c:Simula
   for(const {item,index:positionInDay} of targets){
    const visit=slot(item);
    if(!visit||visit.until-visit.from<30||visit.from<open||visit.until>close)continue;
-   const previous=original.slice(0,positionInDay).reverse().find(item=>alreadyKept.has(item.id));
-   const next=original.slice(positionInDay+1).find(item=>alreadyKept.has(item.id));
+   const previous=original.slice(0,positionInDay).reverse().find(item=>alreadyKept.has(item.id)&&!isUnpinnedMealSlot(item));
+   const next=original.slice(positionInDay+1).find(item=>alreadyKept.has(item.id)&&!isUnpinnedMealSlot(item));
    // A venue with no provable neighboring walk is not a verified replacement.
    if(!previous&&!next)continue;
    const a=pin(previous),b=pin(next),previousTime=slot(previous),nextTime=slot(next);
@@ -142,9 +143,9 @@ export async function proposeVerifiedRain(plan:SavedItinerary,life:Life,c:Simula
    const active=date===c.localToday;
    if(!previous&&(active||plan.arrival?.date===date))continue;
    const from=Math.max(previousTime?.until??0,active?localMinute??1440:0);
-   const incoming=a&&previousTime?await leg(a,position,visit.from-from):null;
+   const incoming=a&&previousTime?await leg(a,position,minutesOutsideMeals(original.slice(original.indexOf(previous!)+1,positionInDay),from,visit.from)??0):null;
    if(a&&!incoming)continue;
-   const outgoing=b&&nextTime?await leg(position,b,nextTime.from-visit.until):null;
+   const outgoing=b&&nextTime?await leg(position,b,minutesOutsideMeals(original.slice(positionInDay+1,original.indexOf(next!)),visit.until,nextTime.from)??0):null;
    if(b&&!outgoing)continue;
    const id=newItineraryItemId();
    // Same shape/order as persisted EditableActivity for exact Undo.

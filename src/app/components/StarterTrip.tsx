@@ -1,3 +1,4 @@
+import {activeJourneysFull,activeJourneyLimitMessage,assertActiveJourneySpace} from '../../utils/journeyCapacity';
 import {CitySearchInput,citySuggestionLabel} from './CitySearchInput';
 import OptionalTripArrival from './OptionalTripArrival';
 import type {OptionalArrivalChoice} from './OptionalTripArrival';
@@ -192,6 +193,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
   const fields=new FormData(event.currentTarget);
   cancelDeparture();
   try{
+   assertActiveJourneySpace(window.localStorage);
    let budget=0;
    if(budgetChoice==='amount'){
     const amount=String(fields.get('planned-budget')??'').trim();
@@ -291,6 +293,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
   try{
    if(reviewedTripOverlapKey(window.localStorage,plan)!==overlapKey)throw Error('Other saved trips changed on these dates. Choose Review trip again before saving.');
    if(savedTripDateOverlaps(window.localStorage,plan).some(item=>!item.canShareBoundary))throw Error('These dates now overlap another city. Change the dates before saving.');
+   assertActiveJourneySpace(window.localStorage);
    const saved=saveItinerary(window.localStorage,plan,{allowConfirmedPlaces:true});
    if(city&&!exactDestinationCity(saved.destination))try{
     sessionStorage.setItem('wander.trip.map-city.v1.'+saved.id,JSON.stringify({destination:saved.destination,city}));
@@ -305,6 +308,10 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
   }catch(e){saving.current=false;setSaveError((e as {message?: string}).message||'This plan could not be saved. Try again.');}
  }
  const perPerson=review?perPersonBudget(review.plan):null;
+ if(isOpen&&activeJourneysFull())return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" className="ww-panel ww-trip-panel">
+  <h3 ref={title} id="trip-starter-title" tabIndex={-1}>Trip limit reached</h3><p>{activeJourneyLimitMessage()}</p>
+  <Link to="/trip#trip-plans" className="ww-secondary">Back to My Journeys</Link>
+ </section>;
  return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" hidden={!isOpen} className="ww-panel ww-trip-panel">
   <h3 id="trip-starter-title" ref={title} tabIndex={-1}>{scopedSeed?'Plan your trip to '+scopedSeed.destination:'Trip details'}</h3>
   {scopedFavorites&&<p className="ww-small">Choose which saved places to include before reviewing.</p>}

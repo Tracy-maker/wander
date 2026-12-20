@@ -1,3 +1,4 @@
+import {isUnpinnedMealSlot,itinerarySlot,minutesOutsideMeals} from './whatIfMealWindows.ts';
 import {coordinate} from './mapData.mjs';
 import {dayTimeSlot} from './tripClockTime.ts';
 import type {EditableActivity, SavedItinerary} from './pipItinerary.ts';
@@ -13,8 +14,8 @@ export type TimeEdits=Readonly<Record<string,string>>;
 export const localClock=(n:number)=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 export function timeIssues(items:EditableActivity[]){
  return items.flatMap((item,index)=>{
-  const slot=dayTimeSlot(item.time);
-  const previous=dayTimeSlot(items[index-1]?.time??'');
+  const slot=itinerarySlot(item);
+  const previous=index>0?itinerarySlot(items[index-1]):null;
   const issue=!slot?'start and end time':slot.from===slot.until?'end time':previous&&Math.max(previous.from+1,previous.until)>slot.from?'overlapping time':null;
   return issue?[{item,issue}]:[];
  });
@@ -45,8 +46,8 @@ export async function suggestTimes(plan:SavedItinerary,life:Life,c:SimulationCon
  let previous:ReturnType<typeof dayTimeSlot>=null, previousEstimated=false;
  const walking=!plan.transport.trim()||/^(?:walk(?:ing)?|on foot)$/i.test(plan.transport.trim());
  const legCache=new Map<string,number|null>();
- async function walk(index:number){
-  const a=coordinate(initial[index-1]?.place?.latitude,initial[index-1]?.place?.longitude),b=coordinate(initial[index].place?.latitude,initial[index].place?.longitude);
+ async function walk(prevIndex:number,index:number){
+  const a=coordinate(initial[prevIndex]?.place?.latitude,initial[prevIndex]?.place?.longitude),b=coordinate(initial[index].place?.latitude,initial[index].place?.longitude);
   if(!walking||!a||!b)return null;
   if(a.lat===b.lat&&a.lng===b.lng)return 0;
   const key=JSON.stringify([a.lat,a.lng,b.lat,b.lng]);
@@ -56,13 +57,25 @@ export async function suggestTimes(plan:SavedItinerary,life:Life,c:SimulationCon
   const minutes=leg&&Number.isFinite(leg.seconds)&&leg.seconds>0?Math.ceil(leg.seconds/60):null;
   legCache.set(key,minutes);return minutes;
  }
+ let priorAnchor:number|undefined;
+ let priorAnchorSlot:ReturnType<typeof dayTimeSlot>=null;
  for(const [i,item] of initial.entries()){
   signal.throwIfAborted();
-  const slot=dayTimeSlot(item.time);
+  const slot=itinerarySlot(item);
   const original=day.items[i];
   const needs=!slot||slot.from===slot.until;
   const changed=Object.hasOwn(manual,item.id)&&item.time!==original.time;
   const fixed=!!stopChangeProtection(original,life,c,plan,date);
+  if(isUnpinnedMealSlot(original)){
+   if(changed){delete edits[item.id];issues.push(item.title+': the saved meal time was kept.');}
+   const meal=itinerarySlot(original);
+   if(!meal)issues.push(item.title+': keep a meal time on the schedule.');
+   else if(previous&&previous.until>meal.from)issues.push(initial[i-1].title+' overlaps '+item.title+'.');
+   previous=meal;
+   continue;
+  }
+  const anchor=priorAnchor,anchorSlot=priorAnchorSlot;
+  priorAnchor=i;priorAnchorSlot=slot;
   if(fixed&&(needs||changed)){
    issues.push(item.title+': '+(!slot?'start and end time':slot.from===slot.until?'end time':'a change')+' could not be drafted for this protected stop.');
    previous=slot;previousEstimated=false;continue;
@@ -72,12 +85,19 @@ export async function suggestTimes(plan:SavedItinerary,life:Life,c:SimulationCon
    previous=slot;continue;
   }
   if(i>0&&!previous){issues.push(item.title+': the previous stop’s time is still missing.');previous=slot;previousEstimated=false;continue;}
-  const travel=i>0?await walk(i):0;
-  if(travel===null){
-   issues.push(initial[i-1].title+' → '+item.title+': '+(!walking?'travel is not set to walking. Enter your own times.':'no verified walk; check the map pins or enter known times.'));
+  const travel=anchor===undefined?0:await walk(anchor,i);
+  if(travel===null||anchor!==undefined&&!anchorSlot){
+   issues.push(initial[anchor??i-1].title+' → '+item.title+': '+(!walking?'travel is not set to walking. Enter your own times.':'no verified walk; check the map pins or enter known times.'));
    previous=slot;previousEstimated=false;continue;
   }
-  const limit=Math.max(arrival?.until??0,date===c.localToday?(c.localMinute??1439)+1:0,previous?Math.max(previous.from+1,previous.until+travel):0);
+  const now=date===c.localToday?(c.localMinute??1439)+1:0;
+  const anchorEnd=Math.max(anchorSlot?.until??0,now);
+  const travelBeforeLastSlot=anchor!==undefined&&previous?minutesOutsideMeals(initial.slice(anchor+1,i),anchorEnd,Math.max(anchorEnd,previous.until)):0;
+  if(travelBeforeLastSlot===null){
+   issues.push(item.title+': a meal time between stops is still missing.');
+   previous=slot;previousEstimated=false;continue;
+  }
+  const limit=Math.max(arrival?.until??0,now,previous?Math.max(previous.from+1,Math.max(anchorEnd,previous.until)+Math.max(0,travel-travelBeforeLastSlot)):0);
   const from=slot?.from??(i>0?limit:start??arrival?.until);
   if(from===undefined){issues.push(item.title+': choose a start time.');previous=null;previousEstimated=false;continue;}
   const until=!needs?slot.until:from+visitMinutes(item.category);
@@ -86,7 +106,7 @@ export async function suggestTimes(plan:SavedItinerary,life:Life,c:SimulationCon
    previous=slot;previousEstimated=false;continue;
   }
   if(needs)edits[item.id]=localClock(from)+'–'+localClock(until);
-  previous={from,until};previousEstimated=needs||changed;
+  previous={from,until};priorAnchorSlot=previous;previousEstimated=needs||changed;
  }
  return {edits,issues};
 }

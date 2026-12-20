@@ -1,3 +1,4 @@
+import {isUnpinnedMealSlot} from './whatIfMealWindows.ts';
 import {type EditableActivity,type SavedItinerary} from './pipItinerary.mjs';
 import {stopWeatherSetting} from './tripDecisionEvidence.ts';
 import type {DecisionInput} from './tripDecisions.ts';
@@ -9,7 +10,7 @@ import type {SimulationContext} from './whatIfSimulation.ts';
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 type Ready={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string};
 export type WhatIfStopProposal=Ready|{status:'unavailable';reason:string};
-type RainEvidence={cityKey?:string;forecast?:DecisionInput['forecast'];expenses?:readonly Expense[];outdoorId?:string};
+type RainEvidence={cityKey?:string;forecast?:DecisionInput['forecast'];expenses?:readonly Expense[];outdoorId?:string;affectedIds?:readonly string[]};
 const protectedLabel=/\b(?:reservations?|bookings?|booked|reserved|appointments?|prepaid|pre[ -]?paid|non[ -]?refundable|paid|fixed|locked|tickets?|check[ -]?in|check[ -]?out)\b/i;
 const fixedCategory=/^(?:events?|lodging|accommodation|hotels?|airport|flights?|transport)$/i;
 const meals=/^(?:breakfast|lunch|dinner|meal|food|snack|restaurant|cafe|café)$/i;
@@ -19,6 +20,7 @@ function evidenceWords(text:string){
 }
 
 export function stopChangeProtection(item:EditableActivity,life:Scope,c:SimulationContext,plan?:SavedItinerary,date?:string,expenses:readonly Expense[]=[]){
+ if(isUnpinnedMealSlot(item))return 'This meal break stays in the plan.';
  if(date&&whatIfStopStarted(item,date,c))return 'This stop has started or has no confirmed local start time.';
  if(c.lockedIds.includes(item.id)||item.eventListing||fixedCategory.test(item.category.trim())||
   protectedLabel.test(item.category)||protectedLabel.test(item.title)||life.visits.some(visit=>visit.id===item.id))return 'This stop is fixed.';
@@ -60,9 +62,9 @@ export function proposeRain(plan:SavedItinerary,life:Scope,c:SimulationContext,e
   const setting=stopWeatherSetting(item.category);
   return setting==='outdoor'||(setting==='unknown'&&item.id===evidence.outdoorId&&c.movableIds.includes(item.id));
  });
- const optional=knownOutdoor.filter(item=>!meals.test(item.category.trim())&&!stopChangeProtection(item,life,c,plan,date,evidence.expenses));
+ const optional=knownOutdoor.filter(item=>(!evidence.affectedIds||evidence.affectedIds.includes(item.id))&&!meals.test(item.category.trim())&&!stopChangeProtection(item,life,c,plan,date,evidence.expenses));
  if(!optional.length)return {status:'unavailable',reason:knownOutdoor.length
-  ?'The outdoor stops are fixed. Keep them or check the venues for wet-weather options.'
+  ?'Keep your current stops. No flexible outdoor visit was identified in the affected time.'
   :'No outdoor stops are identified. You can pick one to preview.'};
  // There is no verified opening-hours/category evidence in generic Favorites.
  // Leave time open; do not add an unverified venue or empty the day.

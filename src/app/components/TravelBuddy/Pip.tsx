@@ -1,3 +1,4 @@
+import {activeJourneysFull,activeJourneyLimitMessage} from '../../../utils/journeyCapacity';
 import {countUsage} from '../../../utils/localUsage';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
@@ -42,6 +43,10 @@ const viewport=()=>({width:window.innerWidth,height:window.innerHeight});
 export default function Pip({children}: {children: ReactNode}){
  const navigate=useNavigate();
  const {pathname,search}=useLocation(),topic=pathname==='/attractions'&&new URLSearchParams(search).get('view')==='food'?topics['/maps']:topics[pathname]||'Explore a destination';
+ const weatherTripLink=/^\/trip\/pip\/(?!preview(?:\/|$))[^/]+\/?$/.test(pathname)?(()=>{
+  const params=new URLSearchParams(search);params.set('view','what-if');params.set('scenario','bad-weather');params.delete('review');
+  return {pathname,search:params.toString()};
+ })():null;
  const [prefs,setPrefs]=useState(()=>readPipPreferences(window.localStorage));
  const [view,setView]=useState(viewport),[open,setOpen]=useState(false),[settings,setSettings]=useState(false);
  const [greetings,setGreetings]=useGreetingPreference(),[dragging,setDragging]=useState(false);
@@ -84,10 +89,11 @@ export default function Pip({children}: {children: ReactNode}){
  },[messages,busy,open,guided,guidedChat]);
  const refuseFullTripPlanning=useCallback((turn:string)=>{
   const capacity=fullDeviceTripStorage();
-  if(!capacity)return false;
+  if(!capacity&&!activeJourneysFull())return false;
+  const chinese=/[\u4e00-\u9fff]/.test(turn);
   setQuestion('');
   setMessages(m=>[...m,{role:'You',text:turn},
-   {role:'Pip',error:true,text:pipTripLimitMessage(capacity,{chinese:/[\u4e00-\u9fff]/.test(turn)}),
+   {role:'Pip',error:true,text:capacity?pipTripLimitMessage(capacity,{chinese}):activeJourneyLimitMessage({chinese}),
     to:'/trip#trip-plans',action:'Manage trips in My Trip'}]);
   return true;
  },[]);

@@ -26,26 +26,18 @@
 .ww-home .ww-feature-strip .ww-feature{background:var(--ww-tool-surface,#fffdf8)}
 .ww-home .ww-feature-strip .ww-feature-icon{background:var(--ww-tool-background);color:var(--ww-tool-ink)}
 .ww-home .ww-feature-strip .ww-feature-icon svg{width:22px;height:22px;stroke-width:1.8}
-.ww-home .ww-feature-strip .ww-feature-weather{--ww-tool-surface:#f6faf9;--ww-tool-background:#dceff0;--ww-tool-ink:#256368}
-.ww-home .ww-feature-strip .ww-feature-explore{--ww-tool-surface:#f8fbf5;--ww-tool-background:#e2eddb;--ww-tool-ink:#48744d}
-.ww-home .ww-feature-strip .ww-feature-clock{--ww-tool-surface:#f7f8fe;--ww-tool-background:#e3e8f7;--ww-tool-ink:#415990}
-.ww-home .ww-feature-strip .ww-feature-events{--ww-tool-surface:#fff9f5;--ww-tool-background:#f8e3d8;--ww-tool-ink:#a85635}
-.ww-home .ww-feature-strip .ww-feature-currency{--ww-tool-surface:#fffaf1;--ww-tool-background:#f5e8c7;--ww-tool-ink:#875520}
+.ww-home .ww-feature-strip .ww-feature-weather{--ww-tool-surface:#e5f2f2;--ww-tool-background:#dceff0;--ww-tool-ink:#256368}
+.ww-home .ww-feature-strip .ww-feature-explore{--ww-tool-surface:#e7f0df;--ww-tool-background:#e2eddb;--ww-tool-ink:#48744d}
+.ww-home .ww-feature-strip .ww-feature-clock{--ww-tool-surface:#e8edf9;--ww-tool-background:#e3e8f7;--ww-tool-ink:#415990}
+.ww-home .ww-feature-strip .ww-feature-events{--ww-tool-surface:#f9e6dc;--ww-tool-background:#f8e3d8;--ww-tool-ink:#a85635}
+.ww-home .ww-feature-strip .ww-feature-currency{--ww-tool-surface:#f7edce;--ww-tool-background:#f5e8c7;--ww-tool-ink:#875520}
 @media(max-width:740px){.ww-home-trip{grid-template-columns:minmax(0,1fr);border-radius:20px;gap:17px}.ww-home-trip h2{max-width:23ch}}
 
 .ww-home-example-link{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;margin-top:.3rem;color:#245c53;font-size:.86rem;font-weight:700;text-decoration:underline;text-underline-offset:.18em}
 .ww-home-example-link:hover{color:#183f39}
 
-/* All six tools fit as two columns on phones without a sideways swipe. */
-@media (max-width:800px) {
- .ww-home .ww-feature-strip {
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  overflow: visible;
-  padding-inline: 0;
- }
- .ww-home .ww-feature-strip .ww-feature {min-height:135px;}
-
-}
+@media(max-width:1000px){.ww-home .ww-feature-strip{grid-template-columns:repeat(6, minmax(164px,1fr))}}
+.ww-feature-strip:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
 
 /* Keep the same composition while giving the above-fold artwork a real,
    eager image request rather than relying on a CSS background paint. */
@@ -63,5 +55,4 @@
  .ww-home .ww-hero-tag{position:static;align-self:start;justify-self:start;margin-top:.7rem}
 }
 
-.ww-home .ww-feature-strip .ww-feature-trip{--ww-tool-surface:#fbf7fd;--ww-tool-background:#eee5f4;--ww-tool-ink:#72558a}
-@media(min-width:801px){.ww-home .ww-feature-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ww-home .ww-feature-strip .ww-feature-trip{--ww-tool-surface:#f1e8f6;--ww-tool-background:#eee5f4;--ww-tool-ink:#72558a}

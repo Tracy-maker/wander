@@ -1,3 +1,4 @@
+import {activeJourneysFull,activeJourneyLimitMessage} from '../../utils/journeyCapacity';
 import '../design/view-tabs.css';
 import {ActionButton} from '../design/ActionButton';
 import TripWeatherNotice,{useTripForecast} from '../components/TripWeatherNotice';
@@ -199,6 +200,7 @@ function ItineraryWorkspace({id}: {id: string}){
  function startWithoutDoubleTravel(reopening=false){
   const fresh=readItineraries(),current=fresh.find(plan=>plan.id===id);
   if(!current)return false;
+  if(reopening&&activeJourneysFull()){setStartConflict(activeJourneyLimitMessage());return false;}
   const unresolved=tripDateOverlaps(current,fresh).filter(({canShareBoundary})=>!canShareBoundary);
   if(unresolved.length){setStartConflict('Change the dates in Plan settings before starting. This plan overlaps '+unresolved.map(({plan})=>plan.destination).join(', ')+'.');return false;}
   const pendingTransfer=tripDateOverlaps(current,fresh).some(({first,canShareBoundary,transfer})=>canShareBoundary&&!transfer&&first===current.startDate);
@@ -744,7 +746,7 @@ function ItineraryWorkspace({id}: {id: string}){
    {lifecycle.life&&<TripLifecyclePanel plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
    onStart={()=>startWithoutDoubleTravel()}
    onFinish={()=>{
-    const saved=lifecycle.change(life=>finishTrip(life,today,dates,plan.days.flatMap(day=>day.items.map(stop=>stop.id))),'Trip moved to Archived trips.');
+    const saved=lifecycle.change(life=>finishTrip(life.stage==='planning'?{...life,stage:'traveling'}:life,today,dates,plan.days.flatMap(day=>day.items.map(stop=>stop.id))),'Trip moved to Archived trips.');
     if(saved)cancelEditor();
     return saved;
    }}

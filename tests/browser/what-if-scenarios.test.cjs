@@ -16,15 +16,16 @@ function line(points){
  return out;
 }
 for(const [scenario,w,setup,removed,priceFallback] of [
- ['It rains',390,async()=>{},'park'],
+ ['Bad weather',390,async()=>{},'park'],
  ['Sleep more',800,async p=>{await p.getByRole('button',{name:'1 hour',exact:true}).click();},null],
- ['Spend less',390,async p=>{assert.equal(await p.getByText('No checked prices yet. Add one').count(),0);await p.getByRole('button',{name:/AUD.*25/}).click();},'optional'],
+ ['Spend less',390,async()=>{},'optional'],
  ['Spend less',390,async p=>{await p.getByRole('spinbutton',{name:'Savings goal (AUD)'}).fill('20');await p.getByText('No checked prices yet. Add one').click();await p.getByLabel('Optional, unpaid stop with a price you’ve checked').selectOption('optional');await p.getByRole('spinbutton',{name:'Checked, unpaid price (AUD)'}).fill('25');await p.getByRole('button',{name:'Preview savings'}).click();},'optional',true],
- ['Less time',390,async p=>{await p.getByLabel('Finish by (local time)').fill('14:00');await p.getByRole('button',{name:'Preview changes'}).click();},'optional'],
- ['Skip a stop',1360,async p=>{assert.equal(await p.getByRole('button',{name:/Fixed museum/}).isDisabled(),true);await p.getByRole('button',{name:'Kings Park',exact:true}).click();},'park'],
+ ['Less time',390,async()=>{},'optional'],
+ ['Skip a stop',1360,async p=>{assert.equal(await p.getByRole('button',{name:/Fixed museum/}).count(),0);await p.getByRole('button',{name:'Kings Park',exact:true}).click();},'park'],
 ])test(scenario+(priceFallback?' with a checked price':'')+' compares, safely applies and undoes at '+w,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:w,height:850}});
+ page.setDefaultTimeout(8000);
  await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
  const calls=[];
  await page.route('**/*',route=>{
@@ -42,7 +43,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
   const saved={id:'six',name:'Perth QA',destination:name,startDate:tripDate,currency:'AUD',budget:120,source:'manual',days:[{id:'d1',day:1,items:[
    make('park','Kings Park','08:00–08:30','Outdoor',null,-31.96),
    make('fixed','Fixed museum','11:30–12:10','Reservation',null,-31.95),
-   make('lunch','Indoor lunch','13:00–13:30','Indoor',null,-31.94),
+   {id:'lunch',title:'Lunch · place to choose',time:'13:00–13:30',category:'Food',estimate:null},
    {...make('optional','Optional gallery','15:00–16:00','Indoor',savedOptionalPrice?25:null,-31.93),...(savedOptionalPrice?{optionalUnpaidEstimateCurrency:'AUD'}:{})},
   ]},{id:'d2',day:2,items:[]}]};
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([saved,{...saved,id:'other',name:'Do not change',days:[{id:'only-day',day:1,items:[]}]}]));
@@ -54,7 +55,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  const panel=page.getByRole('region',{name:'What If?',exact:true});
  await panel.getByRole('heading',{name:'What would you like to change today?'}).waitFor();
  assert.deepEqual(await panel.getByRole('region',{name:'Choose a scenario'}).getByRole('button').allTextContents(),
-  ['It rains','Sleep more','Walk less','Spend less','Less time','Skip a stop']);
+  ['Bad weather','Sleep more','Walk less','Spend less','Less time','Skip a stop']);
  assert.ok(await panel.getByRole('region',{name:'Choose a scenario'}).getByRole('button').evaluateAll(buttons=>buttons.every(button=>{
   const icon=button.querySelector('svg').getBoundingClientRect(),label=button.querySelector('strong').getBoundingClientRect();
   return icon.right<label.left&&Math.abs((icon.top+icon.bottom-label.top-label.bottom)/2)<3;
@@ -65,6 +66,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  await open();
  const review=panel.getByRole('region',{name:scenario==='Sleep more'?'Timing comparison':'Scenario comparison',exact:true});
  await review.getByRole('heading',{name:'Original',exact:true}).waitFor();
+ await review.getByRole('heading',{name:'Pip’s suggestion',exact:true}).waitFor();
  assert.deepEqual(await read(),before,'preview is not a write');
  await review.getByRole('button',{name:'Keep original'}).click();
  await panel.getByRole('heading',{name:'What would you like to change today?'}).waitFor();
@@ -76,10 +78,10 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  await map.waitFor();
  assert.ok((await map.boundingBox()).height>=280,'comparison map needs usable vertical space');
  await review.getByText('Compare on map',{exact:true}).click();
- assert.ok(await review.getByRole('button',{name:'Apply changes',exact:true}).evaluate(el=>el.getBoundingClientRect().height>=44));
+ assert.ok(await review.getByRole('button',{name:'Use this plan',exact:true}).evaluate(el=>el.getBoundingClientRect().height>=44));
 
- assert.ok(calls.length>=3&&calls.every(q=>q.mode==='walk'&&q.date===tripDate));
- if(scenario==='It rains')await review.getByText(/Assuming rain/).waitFor();
+ assert.ok(calls.length>=2&&calls.every(q=>q.mode==='walk'&&q.date===tripDate&&[q.origin,q.destination].every(point=>[-31.96,-31.95,-31.93].includes(point[0]))));
+ if(scenario==='Bad weather')await review.getByText(/Forecast unavailable · assuming rain/).waitFor();
  if(scenario==='Spend less'){
   await review.getByRole('heading',{name:/Save an estimated AUD 25\.00 by skipping Optional gallery/}).waitFor();
   const amounts=await review.locator('section.ww-walk-card dl dd').allTextContents();
@@ -87,7 +89,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
   assert.equal(await review.getByText('Estimated stop cost',{exact:true}).count(),2);
   await review.getByText(/Only the skipped stop is priced here/).waitFor();
  }
- const apply=review.getByRole('button',{name:'Apply changes',exact:true});
+ const apply=review.getByRole('button',{name:'Use this plan',exact:true});
  if(scenario==='Sleep more'){
   assert.equal(await apply.isDisabled(),true);
   await review.getByRole('checkbox',{name:/checked that the rescheduled places/}).check();
@@ -96,9 +98,14 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  await panel.getByRole('button',{name:'Undo last change'}).waitFor();
  const changed=await read();
  const after=changed.trips[0].days[0].items;
- if(removed)assert.ok(!after.some(i=>i.id===removed));
+ if(removed){
+  assert.ok(!after.some(i=>i.id===removed));
+  assert.equal(changed.trips[0].whatIfDeferred[0].stop.id,removed);
+  await panel.getByRole('complementary',{name:'Still want to visit?'}).waitFor();
+ }
  else assert.equal(after[0].time,'09:00–09:30');
  assert.deepEqual(after.find(i=>i.id==='fixed'),before.trips[0].days[0].items[1]);
+ assert.deepEqual(after.find(i=>i.id==='lunch'),before.trips[0].days[0].items[2]);
  assert.equal(changed.trips[0].budget,120);
  assert.equal(changed.ledger,before.ledger);
  assert.deepEqual(changed.trips[0].days[1],before.trips[0].days[1]);
@@ -106,12 +113,14 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  await panel.getByRole('button',{name:'Undo last change'}).click();
  await panel.getByText('Original plan restored.').waitFor();
  assert.deepEqual((await read()).trips[0].days,before.trips[0].days);
+ assert.equal((await read()).trips[0].whatIfDeferred,undefined);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
 
 test('A Perth trip already underway uses Perth time, and a stop starting after preview cannot be removed',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:850},timezoneId:'America/Los_Angeles'});
+ page.setDefaultTimeout(8000);
  await page.clock.setFixedTime(new Date('2027-01-01T02:00:00Z')); // 10:00 Jan 1 Perth; Dec 31 on the device.
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
@@ -146,13 +155,13 @@ test('A Perth trip already underway uses Perth time, and a stop starting after p
  const open=async()=>{
   await panel.getByRole('button',{name:'Skip a stop',exact:true}).click();
   for(const title of ['Breakfast','Morning market','Reserved lunch','Paid exhibition']){
-   assert.equal(await panel.getByRole('button',{name:new RegExp(title)}).isDisabled(),true,title);
+   assert.equal(await panel.getByRole('button',{name:new RegExp(title)}).count(),0,title);
   }
   await panel.getByRole('button',{name:'Optional gallery',exact:true}).click();
   await panel.getByRole('heading',{name:'Skip Optional gallery.',exact:true}).waitFor();
  };
  await open();
- const apply=panel.getByRole('button',{name:'Apply changes',exact:true});
+ const apply=panel.getByRole('button',{name:'Use this plan',exact:true});
  await apply.click();
  const undo=panel.getByRole('button',{name:'Undo last change'});
  await undo.waitFor();
@@ -174,6 +183,7 @@ test('A Perth trip already underway uses Perth time, and a stop starting after p
 test('all six scenes offer in-place recovery; Sleep more can apply reviewed times in one step',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:850}});
+ page.setDefaultTimeout(8000);
  await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
@@ -194,24 +204,22 @@ test('all six scenes offer in-place recovery; Sleep more can apply reviewed time
  const raw=()=>page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
  const saved=await (async()=>{await page.goto(base.origin+'/trip/pip/recover?view=what-if');return raw();})();
  const panel=page.getByRole('region',{name:'What If?',exact:true});
- for(const scene of ['It rains','Walk less','Spend less','Less time','Skip a stop','Sleep more']){
+ for(const scene of ['Bad weather','Walk less','Spend less','Less time','Skip a stop','Sleep more']){
   await panel.getByRole('button',{name:scene,exact:true}).click();
   const help=panel.getByRole('region',{name:'Times in this comparison'});
+  assert.equal(await help.isVisible(),false);
+  await panel.locator('.ww-what-if-diagnostics > summary').click();
   await help.getByRole('region',{name:'Stops that need times'}).getByText('Art Gallery',{exact:true}).waitFor();
+  await panel.locator('.ww-what-if-diagnostics > summary').click();
   assert.equal(page.url(),base.origin+'/trip/pip/recover?view=what-if');
   assert.equal(await raw(),saved);
   if(scene!=='Sleep more')await panel.getByRole('button',{name:'Back to scenarios'}).first().click();
  }
- const help=panel.getByRole('region',{name:'Times in this comparison'});
- await help.getByRole('button',{name:'09:00',exact:true}).click();
- await help.getByRole('button',{name:'Review suggested times'}).click();
- await help.getByRole('group',{name:/Art Gallery · draft time/}).waitFor();
- assert.equal(await help.locator('input[type=time]').nth(2).inputValue(),'10:30');
  assert.equal(await raw(),saved);
  await panel.getByRole('button',{name:'30 min',exact:true}).click();
  const result=panel.getByRole('region',{name:'Timing comparison'});
  await result.getByText('Preview with draft times. My Plan is unchanged.').waitFor();
- const apply=result.getByRole('button',{name:'Apply changes'});
+ const apply=result.getByRole('button',{name:'Use this plan'});
  assert.equal(await apply.isDisabled(),true);
  assert.equal(await raw(),saved);
  await result.getByRole('checkbox',{name:/reviewed the draft times/}).check();
@@ -230,6 +238,7 @@ test('all six scenes offer in-place recovery; Sleep more can apply reviewed time
 test('a missing pin is fixed from What If only after the traveler confirms it',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:1360,height:850}});
+ page.setDefaultTimeout(8000);
  await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
@@ -252,6 +261,7 @@ test('a missing pin is fixed from What If only after the traveler confirms it',a
  const before=await raw();
  assert.ok((await back.boundingBox()).width<200);
  assert.ok((await panel.boundingBox()).width<=1025);
+ await panel.locator('.ww-what-if-diagnostics > summary').click();
  await panel.getByRole('button',{name:'Check map pin: Art Gallery'}).click();
  const form=panel.getByRole('form',{name:'Confirm map location'});
  await form.getByRole('combobox',{name:'Map location'}).selectOption('gallery-favorite');
@@ -270,6 +280,7 @@ test('time actions stay above a short scrollable checklist on phones and desktop
  const browser=await chromium.launch();t.after(()=>browser.close());
  for(const width of [390,1440]){
   const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
+ page.setDefaultTimeout(8000);
   await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
   await page.route('**/*',route=>{
    const url=new URL(route.request().url());
@@ -278,7 +289,7 @@ test('time actions stay above a short scrollable checklist on phones and desktop
   await page.addInitScript(({name,tripDate})=>{
    const items=[
     ...Array.from({length:12},(_,i)=>({id:'place'+i,title:'Place '+(i+1),time:'',category:'Activity',estimate:null,place:{id:'poi'+i,name:'Place '+(i+1),latitude:-31.95-i*.002,longitude:115.86}})),
-    {id:'meal',title:'Lunch · place to choose',time:'13:30',category:'Meal',estimate:null},
+    {id:'meal',title:'Lunch · place to choose',time:'13:30–14:00',category:'Food',estimate:null},
     {id:'fixed',title:'Booked concert',time:'18:30',category:'Reservation',estimate:null}
    ];
    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'short-help',name:'Short checklist',destination:name,startDate:tripDate,currency:'AUD',budget:0,source:'manual',days:[{id:'day',day:1,items}]}]));
@@ -286,13 +297,17 @@ test('time actions stay above a short scrollable checklist on phones and desktop
   },{name,tripDate});
   await page.goto(base.origin+'/trip/pip/short-help?view=what-if');
   const panel=page.getByRole('region',{name:'What If?',exact:true});
-  await panel.getByRole('button',{name:'It rains',exact:true}).click();
+  await panel.getByRole('button',{name:'Bad weather',exact:true}).click();
+  const result=panel.getByRole('region',{name:'Scenario comparison'});
+  await result.getByRole('heading',{name:'Pip’s suggestion',exact:true}).waitFor();
+  assert.equal(await panel.getByRole('region',{name:'Times in this comparison'}).isVisible(),false);
+  await panel.locator('.ww-what-if-diagnostics > summary').click();
   const help=panel.getByRole('region',{name:'Times in this comparison'});
   const rows=help.getByRole('region',{name:'Stops that need times',exact:true});
   const action=help.getByRole('button',{name:'Review suggested times'});
   await rows.locator('..').getByText('Scroll to see more').waitFor();
   await panel.getByRole('region',{name:'Scenario comparison'}).waitFor();
-  assert.ok((await help.getByRole('heading',{name:'Visit times'}).boundingBox()).y>=75,'automatic rain check does not scroll away from the times');
+  assert.ok((await result.boundingBox()).y<(await help.boundingBox()).y,'recommendation precedes technical details');
   const [a,b,c]=await Promise.all([action.boundingBox(),rows.boundingBox(),help.boundingBox()]);
   assert.ok(a.y<b.y,'the main action appears before the issues');
   if(width>1000)assert.ok(a.x>c.x+c.width/2,'desktop actions sit on the right');
@@ -307,4 +322,36 @@ test('time actions stay above a short scrollable checklist on phones and desktop
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.close();
  }
+});
+
+test('severe weather is an official-source safety stop, not a suggested indoor trip',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:850}});
+ page.setDefaultTimeout(8000);
+ const routeCalls=[];
+ await page.clock.setFixedTime(new Date('2026-12-20T03:00:00Z'));
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!==base.origin)return route.abort();
+  if(url.pathname==='/api/route-estimate'){routeCalls.push(url.pathname);return route.fulfill({status:503,json:{}});}
+  return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
+ });
+ await page.addInitScript(({name,tripDate})=>{
+  const items=[{id:'fixed',title:'Museum booking',time:'15:00–16:00',category:'Reservation',estimate:null,place:{id:'m',name:'Museum',latitude:-31.95,longitude:115.86}}];
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'weather-risk',name:'Weather test',destination:name,startDate:tripDate,currency:'AUD',budget:0,source:'manual',days:[{id:'d1',day:1,items}]}]));
+  localStorage.setItem('wander.trip.map-city.v1.weather-risk',JSON.stringify({destination:name,city:{name,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'}}));
+ },{name,tripDate});
+ await page.goto(base.origin+'/trip/pip/weather-risk?view=what-if&scenario=bad-weather');
+ const panel=page.getByRole('region',{name:'What If?',exact:true});
+ const before=await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
+ await panel.getByText('Change weather condition',{exact:true}).click();
+ await panel.getByLabel('Condition to simulate').selectOption('flood');
+ await panel.getByRole('button',{name:'Review weather plan',exact:true}).click();
+ const alert=panel.getByRole('alert');
+ await alert.getByText('Flooding (simulation)',{exact:true}).waitFor();
+ await alert.getByText(/Pause affected travel/).waitFor();
+ assert.match(await alert.getByRole('link').getAttribute('href'),/^https:\/\/www\.bom\.gov\.au\//);
+ assert.equal(await panel.getByRole('button',{name:'Use this plan'}).count(),0);
+ assert.equal(routeCalls.length,0);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),before);
 });

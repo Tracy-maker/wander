@@ -49,12 +49,12 @@ test('rain reuses the nearby culture feed on mobile, checks hours and applies on
  await page.goto(base.origin+'/trip/pip/rain-dynamic?view=what-if');
  const panel=page.getByRole('region',{name:'What If?',exact:true});
  const before=await read();
- await panel.getByRole('button',{name:'It rains',exact:true}).click();
+ await panel.getByRole('button',{name:'Bad weather',exact:true}).click();
  const review=panel.getByRole('region',{name:'Scenario comparison',exact:true});
  await review.getByText(/Swap Kings Park for Riverside Art Museum/).first().waitFor();
  assert.equal(requests.length,1);
  assert.deepEqual(await read(),before);
- await review.getByRole('button',{name:'Apply changes',exact:true}).click();
+ await review.getByRole('button',{name:'Use this plan',exact:true}).click();
  await panel.getByRole('button',{name:'Undo last change'}).waitFor();
  const after=await read();
  assert.equal(after[0].days[0].items[1].title,'Riverside Art Museum');

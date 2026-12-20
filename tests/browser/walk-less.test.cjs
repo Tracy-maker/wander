@@ -103,9 +103,9 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
   return;
  }
  if(outcome==='unavailable'){
-  await review.getByText(/could not verify all paths/).waitFor();
+  await review.getByText(/couldn’t verify a shorter walk/).waitFor();
   assert.equal(calls.length,1);
-  assert.equal(await review.getByRole('button',{name:'Apply changes'}).count(),0);
+  assert.equal(await review.getByRole('button',{name:'Use this plan'}).count(),0);
   assert.deepEqual(await read(),before);
   return;
  }
@@ -116,7 +116,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  if(outcome==='unchanged'){
   await review.getByText(/None of the checked orders cut walking distance/).waitFor();
   assert.equal(await review.getByText(/4\.00 km/).count(),1);
-  assert.equal(await review.getByRole('button',{name:'Apply changes'}).count(),0);
+  assert.equal(await review.getByRole('button',{name:'Use this plan'}).count(),0);
   assert.deepEqual(await read(),before);
   return;
  }
@@ -143,7 +143,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
    const key='wander.pip.itineraries.v1',trips=JSON.parse(localStorage.getItem(key));
    trips[0].budget=200;localStorage.setItem(key,JSON.stringify(trips));
   });
-  await review.getByRole('button',{name:'Apply changes'}).click();
+  await review.getByRole('button',{name:'Use this plan'}).click();
   await panel.getByRole('alert').filter({hasText:'trip changed'}).waitFor();
   assert.deepEqual((await read()).trips[0].days,before.trips[0].days);
   return;
@@ -164,7 +164,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
   await review.getByRole('heading',{name:'Compare walking routes'}).waitFor();
   assert.equal(calls.length,callsBeforeMap);
  }
- await review.getByRole('button',{name:'Apply changes'}).click();
+ await review.getByRole('button',{name:'Use this plan'}).click();
  const changed=await read();
  assert.deepEqual(changed.trips[0].days[0].items.map(i=>i.id),['p0','p1','p3','p2','p4']);
  assert.deepEqual(changed.trips[0].days[0].items[0],before.trips[0].days[0].items[0]);
@@ -223,15 +223,15 @@ for(const width of [390,768])test('Sleep More compares presets and custom times 
  assert.equal(await panel.getByLabel('Start no earlier than (local time)').count(),0);
  assert.equal(await panel.getByRole('checkbox',{name:/Museum booking/}).count(),0);
  await panel.getByRole('button',{name:'1 hour',exact:true}).click();
- await comparison.getByText('Breakfast walk: 09:00–09:30',{exact:true}).waitFor();
+ await comparison.getByRole('region',{name:'Suggested stops'}).getByText('Breakfast walk · 09:00–09:30',{exact:true}).waitFor();
  await comparison.getByText('View details',{exact:true}).click();
  await comparison.getByText('08:00–08:30 · Breakfast walk',{exact:true}).waitFor();
- assert.equal(await comparison.getByRole('button',{name:/Apply/}).count(),0);
+ assert.equal(await comparison.getByRole('button',{name:'Use this plan'}).count(),0);
  await comparison.getByRole('button',{name:'Change settings',exact:true}).click();
  await panel.getByRole('button',{name:'Custom',exact:true}).click();
  await panel.getByLabel('Start no earlier than (local time)').fill('10:15');
  await preview.click();
- await comparison.getByText('Breakfast walk: 10:15–10:45',{exact:true}).waitFor();
+ await comparison.getByRole('region',{name:'Suggested stops'}).getByText('Breakfast walk · 10:15–10:45',{exact:true}).waitFor();
  await comparison.getByRole('button',{name:'Change settings',exact:true}).click();
  await panel.getByLabel('Start no earlier than (local time)').fill('11:01');
  await preview.click();

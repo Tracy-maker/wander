@@ -1,3 +1,4 @@
+import {isUnpinnedMealSlot,itinerarySlot} from './whatIfMealWindows.ts';
 import {coordinate} from './mapData.mjs';
 import {dayTimeSlot} from './tripClockTime.ts';
 import {reviewDayTimeConflicts} from './itineraryEditor.ts';
@@ -75,9 +76,13 @@ export function simulateDay(plan:SavedItinerary,life:Scope,c:SimulationContext,p
  if(plan.arrival?.date===date&&plan.arrival.planThatDay&&!arrival)return {status:'conflict',reason:'uncertain-clock'};
  let until=-1, priorStart=-1, lastOriginal=-1;
  for(const stop of day.items){
-  const original=dayTimeSlot(stop.time)!;
+  const original=itinerarySlot(stop)!;
   if(original.from<lastOriginal)return {status:'conflict',reason:'existing-conflict',stopId:stop.id};
   lastOriginal=original.from;
+  if(isUnpinnedMealSlot(stop)){
+   if(until>original.from||priorStart>=original.from)return {status:'conflict',reason:'protected-stop',stopId:stop.id};
+   until=original.until;priorStart=original.from;continue;
+  }
   if(whatIfStopStarted(stop,date,c)){until=original.until;priorStart=original.from;continue;}
   const earliest=Math.max(sleep?p.startAtOrAfter!:0,arrival?.until??0);
   const gap=slow?p.scheduledGap!:0;

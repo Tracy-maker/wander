@@ -1,3 +1,4 @@
+import {isUnpinnedMealSlot,itinerarySlot,minutesOutsideMeals} from './whatIfMealWindows.ts';
 import {walkingReferenceTime} from './walkingNetworkEvidence.ts';
 import {coordinate} from './mapData.mjs';
 import {dayTimeSlot} from './tripClockTime.ts';
@@ -13,7 +14,7 @@ export type WalkPoint=readonly [number,number];
 export type WalkQuery={origin:WalkPoint;destination:WalkPoint;date:string;time:string};
 export type WalkLeg=Readonly<{metres:number;seconds:number;source:string;paths?:readonly (readonly WalkPoint[])[]}>;
 export type WalkLookup=(query:WalkQuery,signal:AbortSignal)=>Promise<WalkLeg|null>;
-export type WalkMetric=Readonly<{metres:number;seconds:number;fits:boolean;sources:readonly string[];paths?:readonly (readonly WalkPoint[])[]}>;
+export type WalkMetric=Readonly<{mealDetourUnverified?:boolean;metres:number;seconds:number;fits:boolean;sources:readonly string[];paths?:readonly (readonly WalkPoint[])[]}>;
 type StopChange=Readonly<{title:string;before:string;after:string;from:number;to:number}>;
 type Ready=Readonly<{
  status:'ready';date:string;original:WalkMetric;simple:WalkMetric;proposed:WalkMetric;
@@ -40,11 +41,12 @@ function canMoveWalkStop(item:EditableActivity,life:Scope,lockedIds:readonly str
  return !stopChangeProtection(item,life,{dayId:'',localToday:'',movableIds:[],lockedIds});
 }
 export function flexibleWalkingStops(items:readonly EditableActivity[],life:Scope,lockedIds:readonly string[]){
- return items.filter((item,index)=>index>0&&index<items.length-1&&canMoveWalkStop(item,life,lockedIds));
+ const anchors=items.filter(item=>!isUnpinnedMealSlot(item));
+ return anchors.filter((item,index)=>index>0&&index<anchors.length-1&&canMoveWalkStop(item,life,lockedIds));
 }
 function evidenceRows(items:readonly EditableActivity[],c:SimulationContext,life:Scope,plan:SavedItinerary,date:string){
- return items.map(item=>({
-  item, time:dayTimeSlot(item.time),point:coordinate(item.place?.latitude,item.place?.longitude),
+ return items.map((item,index)=>({
+  item,index,time:itinerarySlot(item),point:coordinate(item.place?.latitude,item.place?.longitude),
   movable:c.movableIds.includes(item.id)&&!stopChangeProtection(item,life,c,plan,date),
  }));
 }
@@ -65,33 +67,42 @@ export async function simulateWalkLess(
  // Do not request or claim savings for legs the traveler has already taken.
  const firstRemaining=day.items.findIndex(item=>!whatIfStopStarted(item,date,c));
  if(firstRemaining<0)return {status:'unavailable',reason:'select-stops'};
- const baseIndex=Math.max(0,firstRemaining-1);
+ let beforeFirst=firstRemaining-1;
+ while(beforeFirst>=0&&isUnpinnedMealSlot(day.items[beforeFirst]))beforeFirst--;
+ const baseIndex=Math.max(0,beforeFirst);
  const scoped=day.items.slice(baseIndex);
- if(scoped.length<4)return {status:'unavailable',reason:'select-stops'};
- const rows=evidenceRows(scoped,c,life,plan,date);
+ const timeline=evidenceRows(scoped,c,life,plan,date);
+ const rows=timeline.filter(row=>!isUnpinnedMealSlot(row.item));
+ if(rows.length<4)return {status:'unavailable',reason:'select-stops'};
  if(rows.some(r=>!r.point))return {status:'unavailable',reason:'missing-pins'};
- if(rows.some(({time},i)=>!time||(i<rows.length-1&&time.from===time.until)||
-   (i>0&&rows[i-1].time!.until>=time.from)))return {status:'unavailable',reason:'uncertain-times'};
+ if(timeline.some(({time},i)=>!time||(i<timeline.length-1&&time.from===time.until)||
+   (i>0&&(timeline[i-1].time!.from>=time.from||(isUnpinnedMealSlot(timeline[i-1].item)||isUnpinnedMealSlot(timeline[i].item)?timeline[i-1].time!.until>time.from:timeline[i-1].time!.until>=time.from)))))
+  return {status:'unavailable',reason:'uncertain-times'};
  if(plan.arrival?.date===date&&plan.arrival.planThatDay){
   const arrival=dayTimeSlot(plan.arrival.time??'');
-  if(!arrival||arrival.until>(dayTimeSlot(day.items[0].time)?.from??-1))return {status:'unavailable',reason:'uncertain-times'};
+  if(!arrival||arrival.until>(itinerarySlot(day.items[0])?.from??-1))return {status:'unavailable',reason:'uncertain-times'};
  }
+ const mealsBetween=(i:number,j:number)=>scoped.slice(rows[i].index+1,rows[j].index);
+ const staysWithinMealWindow=(i:number,j:number)=>!mealsBetween(i,j).some(isUnpinnedMealSlot);
  const originalOrder=rows.map((_,i)=>i);
  const points=rows.map(({point})=>[point!.lat,point!.lng] as const);
  const absoluteSegment=(segment?:WalkScope)=>segment
-  ?{from:segment.from+baseIndex,to:segment.to+baseIndex}
+  ?{from:rows[segment.from].index+baseIndex,to:rows[segment.to].index+baseIndex}
   :baseIndex?{from:baseIndex,to:day.items.length-1}:undefined;
  const keepProof=(candidate:{m:WalkMetric;order:number[]},original:WalkMetric,simple:WalkMetric,checked:number,skipped:number,segment?:WalkScope):Ready=>{
   const before=structuredClone(plan.days);
+  const ordered=[...day.items];
   const changes=candidate.order.flatMap((from,to)=>{
-   const item=scoped[from];
-   return from===to?[]:[Object.freeze({title:item.title,before:item.time,after:scoped[to].time,from:baseIndex+from+1,to:baseIndex+to+1})];
+   if(from===to)return [];
+   const source=rows[from],destination=rows[to];
+   const after=destination.item.time;
+   ordered[baseIndex+destination.index]={...source.item,time:after};
+   return [Object.freeze({title:source.item.title,before:source.item.time,after,from:baseIndex+source.index+1,to:baseIndex+destination.index+1})];
   });
-  const after=structuredClone(plan.days.map(d=>d!==day?d:{...d,items:[...d.items.slice(0,baseIndex),...candidate.order.map((from,to)=>
-   from===to?scoped[to]:{...scoped[from],time:scoped[to].time})]}));
+  const after=structuredClone(plan.days.map(d=>d!==day?d:{...d,items:ordered}));
   const review=Object.freeze({status:'ready',date,original,simple,proposed:candidate.m,
-   changes:Object.freeze(changes),order:Object.freeze([...day.items.slice(0,baseIndex).map(i=>i.title),...candidate.order.map(i=>scoped[i].title)]),checked,skipped,...(absoluteSegment(segment)?{segment:absoluteSegment(segment)}:{})} as const);
-  previews.set(review,{original:originalStamp,context:originalContext,scope:originalScope,before,after,expires:Date.now()+300_000});
+   changes:Object.freeze(changes),order:Object.freeze(ordered.map(i=>i.title)),checked,skipped,...(absoluteSegment(segment)?{segment:absoluteSegment(segment)}:{})} as const);
+  previews.set(review,{original:originalStamp,scope:originalScope,context:originalContext,before,after,expires:Date.now()+300_000});
   return review;
  };
  const unchanged=(reason:'no-shorter-option'|'original-time-conflict',original:WalkMetric,alternative:WalkMetric,checked:number,skipped:number,segment?:WalkScope)=>
@@ -123,16 +134,17 @@ export async function simulateWalkLess(
   for(let i=0;i<order.length-1;i++){
    const p=points[order[i]],q=points[order[i+1]];
    const leg=resolved.get(keyOf(p,q))!;
-   const leave=offset+i+baseIndex===firstRemaining-1&&date===c.localToday?Math.max(c.localMinute!,rows[offset+i].time!.until):rows[offset+i].time!.until;
-   const available=(rows[offset+i+1].time!.from-leave)*60;
-   if(leg.seconds>available)fits=false;
+   const slot=rows[offset+i],next=rows[offset+i+1];
+   const leave=slot.index+baseIndex<firstRemaining&&date===c.localToday?Math.max(c.localMinute!,slot.time!.until):slot.time!.until;
+   const available=minutesOutsideMeals(mealsBetween(offset+i,offset+i+1),leave,next.time!.from);
+   if(available===null||leg.seconds>available*60)fits=false;
    metres+=leg.metres;seconds+=leg.seconds;sources.add(leg.source);
    if(leg.paths?.length)geometry.push(...leg.paths);else complete=false;
   }
-  return Object.freeze({metres,seconds,fits,sources:Object.freeze([...sources].sort()),...(complete?{paths:Object.freeze(geometry)}:{})});
+  return Object.freeze({metres,seconds,fits,sources:Object.freeze([...sources].sort()),...(complete?{paths:Object.freeze(geometry)}:{}),...(scoped.some(isUnpinnedMealSlot)?{mealDetourUnverified:true}:{})});
  };
  if(rows.length>8){
-  const windows=rankWalkingWindows(rows.map(({movable,time},i)=>({point:points[i],canSwap:movable,duration:time!.until-time!.from})));
+  const windows=rankWalkingWindows(rows.map(({movable,time},i)=>({point:points[i],canSwap:movable,duration:time!.until-time!.from})),staysWithinMealWindow);
   if(!windows.length)return {status:'unavailable',reason:'select-stops'};
   const comparisons:{segment:WalkScope;original:WalkMetric;m:WalkMetric}[]=[];
   let checked=0,skipped=0;
@@ -174,7 +186,7 @@ export async function simulateWalkLess(
  // The closest selected swap is the simple baseline, even when it is worse.
  for(const gap of [1,2])for(let i=1;i+gap<rows.length-1;i++){
   const j=i+gap,a=rows[i].time!,b=rows[j].time!;
-  if(rows.slice(i,j+1).some(r=>!r.movable)||a.until-a.from!==b.until-b.from)continue;
+  if(!staysWithinMealWindow(i,j)||rows.slice(i,j+1).some(r=>!r.movable)||a.until-a.from!==b.until-b.from)continue;
   const order=[...originalOrder];[order[i],order[j]]=[order[j],order[i]];
   if(add(order))orders.push(order);
  }

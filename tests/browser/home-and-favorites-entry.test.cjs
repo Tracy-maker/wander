@@ -223,7 +223,9 @@ test('home tool icons use six distinct Quick Start-inspired backgrounds without 
  const tools=page.locator('.ww-feature-strip');
  assert.equal(await tools.getByRole('link',{name:/My Trip/}).getAttribute('href'),'/trip');
  const rows=await tools.getByRole('link').evaluateAll(cards=>cards.map(a=>Math.round(a.getBoundingClientRect().top)));
- assert.deepEqual([...new Set(rows)].map(top=>rows.filter(y=>y===top).length),[2,2,2]);
+ assert.equal(new Set(rows).size,1);
+ assert.equal(await tools.evaluate(el=>el.scrollWidth>el.clientWidth+1),true);
+ assert.equal(await tools.getByRole('link').evaluateAll(cards=>new Set(cards.map(card=>getComputedStyle(card).backgroundColor)).size),6);
  assert.equal(new Set(styles.map(s=>s[0])).size,6);
  assert.equal(new Set(styles.map(s=>s[1])).size,6);
  assert.equal(await page.locator('.ww-home-hero').getByRole('link').count(),2);

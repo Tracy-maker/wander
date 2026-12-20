@@ -83,7 +83,10 @@ test('home tools, weather and Events all fit at four widths while keeping the ex
  const tiles=page.locator('.ww-feature-strip .ww-feature');
  assert.equal(await tiles.count(),6);
  assert.equal(await tiles.evaluateAll(links=>new Set(links.map(link=>getComputedStyle(link.querySelector('.ww-feature-icon')).backgroundColor)).size),6);
- assert.equal(await tiles.evaluateAll(links=>links.every(link=>{const r=link.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})),true);
+ assert.equal(await tiles.evaluateAll(links=>new Set(links.map(link=>link.getBoundingClientRect().top)).size),1);
+ assert.equal(await tiles.evaluateAll(links=>new Set(links.map(link=>getComputedStyle(link).backgroundColor)).size),6);
+ assert.equal(await page.locator('.ww-feature-strip').evaluate(el=>el.scrollWidth<=el.clientWidth+1),width>=1024);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  await page.goto(base+'/weather');
  const forecast=page.locator('.ww-forecast-grid');
  const cards=forecast.locator('article');

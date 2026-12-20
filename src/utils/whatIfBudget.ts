@@ -9,7 +9,7 @@ import type {SimulationContext} from './whatIfSimulation.ts';
 
 type Life=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 export type ConfirmedOptionalCost=Readonly<{stopId:string;amount:number;currency:string;optionalAndUnpaid:true}>;
-type Options=Readonly<{confirmed?:ConfirmedOptionalCost;expenses:readonly Expense[]}>;
+type Options=Readonly<{confirmed?:ConfirmedOptionalCost;expenses:readonly Expense[];preferredIds?:readonly string[]}>;
 type Ready=Readonly<{status:'ready';items:EditableActivity[];summary:string;details:string[];affected:string[];
  budget:{currency:string;target:number;savings:number;original:number;suggested:number;tripBudget:number|null}}>;
 export type SpendLessProposal=Ready|Readonly<{status:'unavailable';reason:string}>;
@@ -80,8 +80,10 @@ export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationConte
     costMinor(confirmed.amount,confirmed.currency)===null)return un('Check the exact amount in the trip currency. If a saved estimate exists, it must match.');
   amount=confirmed.amount;
  }else{
-  const known=savedSpendLessChoices(plan,choices).sort((a,b)=>a.amountMinor-b.amountMinor||a.stop.id.localeCompare(b.stop.id));
-  const candidate=known.find(row=>row.amountMinor>=targetMinor)??known.at(-1);
+  const preferred=new Set(options.preferredIds??[]);
+  const known=savedSpendLessChoices(plan,choices).sort((a,b)=>a.amountMinor-b.amountMinor||Number(preferred.has(a.stop.id))-Number(preferred.has(b.stop.id))||a.stop.id.localeCompare(b.stop.id));
+  const reaching=known.filter(row=>row.amountMinor>=targetMinor);
+  const candidate=reaching.find(row=>!preferred.has(row.stop.id))??reaching[0]??[...known].sort((a,b)=>b.amountMinor-a.amountMinor||Number(preferred.has(a.stop.id))-Number(preferred.has(b.stop.id)))[0];
   picked=candidate?.stop;
   amount=candidate?.amount;
   if(!picked||amount===undefined)return un('No checked prices are saved for this day. Add one to compare.');

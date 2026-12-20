@@ -1,3 +1,4 @@
+import {assertActiveJourneySpace} from '../../utils/journeyCapacity';
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import {useEffect,useRef,useState} from 'react';
 import {Link,useNavigate,useParams} from 'react-router-dom';
@@ -111,6 +112,7 @@ function Review({id}:{id:string}){
   }
   saving.current=true;setError('');
   try{
+   assertActiveJourneySpace(window.localStorage,{draft:true});
    const saved=saveItinerary(window.localStorage,matched,{allowConfirmedPlaces:true});
    if(kind==='chat')try{setTrip(t=>saveConfirmedStopFavorites(t,saved.days.flatMap(day=>day.items),saved.destination));}catch{/* Trip already saved. */}
    removePipDraft(id);countUsage('pip_plan_saved');

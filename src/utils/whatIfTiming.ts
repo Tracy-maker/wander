@@ -1,3 +1,4 @@
+import {isUnpinnedMealSlot,itinerarySlot} from './whatIfMealWindows.ts';
 import {coordinate} from './mapData.mjs';
 import {dayTimeSlot} from './tripClockTime.ts';
 import {type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
@@ -29,7 +30,7 @@ function readDay(plan:SavedItinerary,life:Scope,c:SimulationContext,requireDurat
  if(!items.length)return {reason:'Add a stop to this day in My Plan first.'};
  const slots:Slot[]=[];
  for(const item of items){
-  const slot=dayTimeSlot(item.time),previous=slots.at(-1);
+  const slot=itinerarySlot(item),previous=slots.at(-1);
   if(!slot||(requireDuration&&slot.from===slot.until))return {reason:'Check '+item.title+': a start and end time are needed.'};
   if(previous&&(previous.from>=slot.from||previous.until>slot.from))
    return {reason:'Review overlapping or out-of-order visit times here.'};
@@ -59,7 +60,7 @@ export function proposeSleep(plan:SavedItinerary,life:Scope,c:SimulationContext,
  const day=readDay(plan,life,c,false);
  if('reason' in day)return no(day.reason);
  const {items,slots,date}=day;
- const startIndex=items.findIndex(item=>!whatIfStopStarted(item,date,c));
+ const startIndex=items.findIndex(item=>!isUnpinnedMealSlot(item)&&!whatIfStopStarted(item,date,c));
  if(startIndex<0)return no('There are no timed stops left to move today.');
  const first=slots[startIndex].from;
  if(target<=first)return no('Choose a start later than '+clock(first)+'.');
@@ -105,12 +106,43 @@ export function proposeLessTime(plan:SavedItinerary,life:Scope,c:SimulationConte
  if('reason' in day)return no(day.reason);
  const {items,slots,date}=day;
  if(date===c.localToday&&target<=c.localMinute!)return no('Choose a finish time later than now at your destination.');
- const cut=slots.findIndex(slot=>slot.until>target);
+ const cut=slots.findIndex((slot,index)=>!isUnpinnedMealSlot(items[index])&&slot.until>target);
  if(cut===-1)return no('The saved plan already ends by '+clock(target)+'.');
- if(items.slice(cut).some(item=>fixed(item,life,c,plan,date)))
+ const removed=items.slice(cut).filter(item=>!isUnpinnedMealSlot(item));
+ if(removed.some(item=>fixed(item,life,c,plan,date)))
   return no('A fixed stop ends after '+clock(target)+'. Choose a later finish to keep it.');
- if(cut===0)return no('No full stop would fit before '+clock(target)+'. Try a later finish.');
- const kept=items.slice(0,cut);
- return {status:'ready',items:kept,summary:'Finish the last stop at '+clock(slots[cut-1].until)+' and keep '+kept.length+' '+(kept.length===1?'stop.':'stops.'),
-  details:['Leave out: '+items.slice(cut).map(item=>item.title).join(', ')+'.','Saved times and stop order stay the same.']};
+ const visits=items.slice(0,cut).filter(item=>!isUnpinnedMealSlot(item));
+ if(!visits.length)return no('No full stop would fit before '+clock(target)+'. Try a later finish.');
+ const end=slots[items.indexOf(visits[visits.length-1])].until;
+ const kept=items.filter(item=>!removed.includes(item));
+ return {status:'ready',items:kept,summary:'Finish the last stop at '+clock(end)+' and keep '+visits.length+' '+(visits.length===1?'stop.':'stops.'),
+  details:['Leave out: '+removed.map(item=>item.title).join(', ')+'.','Saved times and stop order stay the same.',...(kept.some(isUnpinnedMealSlot)?['Saved meal breaks stay on the schedule.']:[])]};
+}
+
+/** Try the saved order first. If a firm stop makes a later start impossible,
+ * test up to three optional visits before it. A result is still only a draft
+ * until the common verifier checks every real walking leg and opening hours. */
+export function proposeSleepAdjustment(plan:SavedItinerary,life:Scope,c:SimulationContext,target:number,preferredIds:readonly string[]=[]):Result{
+ const first=proposeSleep(plan,life,c,target);
+ const selected=whatIfDay(plan,life,c);
+ if(first.status!=='unavailable'||!selected||!/^That start would move a fixed stop/.test(first.reason))return first;
+ const {date,day}=selected;
+ const firstRemaining=day.items.findIndex(item=>!isUnpinnedMealSlot(item)&&!whatIfStopStarted(item,date,c));
+ const boundary=day.items.findIndex((item,i)=>i>=firstRemaining&&fixed(item,life,c,plan,date));
+ const firstSlot=dayTimeSlot(day.items[firstRemaining]?.time??'');
+ if(boundary<=firstRemaining||!firstSlot)return first;
+ const preferred=new Set(preferredIds);
+ const candidates=day.items.slice(firstRemaining,boundary)
+  .filter(item=>!isUnpinnedMealSlot(item)&&!fixed(item,life,c,plan,date)&&!preferred.has(item.id))
+  .sort((a,b)=>{
+   const x=dayTimeSlot(a.time),y=dayTimeSlot(b.time);
+   return ((y?.until??0)-(y?.from??0))-((x?.until??0)-(x?.from??0))||a.id.localeCompare(b.id);
+  }).slice(0,3);
+ for(const candidate of candidates){
+  const items=day.items.filter(item=>item.id!==candidate.id);
+  const adjusted={...plan,days:plan.days.map(row=>row===day?{...row,items}:row)};
+  const next=proposeSleep(adjusted,life,c,target);
+  if(next.status==='ready')return {...next,summary:'Start at '+clock(target)+' and save '+candidate.title+' for later.'};
+ }
+ return first;
 }

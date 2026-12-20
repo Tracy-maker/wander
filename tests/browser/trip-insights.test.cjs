@@ -34,8 +34,8 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  const original=await snapshot();
  const history=page.getByRole('region',{name:'Trip history',exact:true});
  await history.locator('summary').click();
- await history.getByText('1 of 2 saved trips finished',{exact:true}).waitFor();
- await history.getByRole('list',{name:'Completed trip totals'}).getByText('1 of 2 planned stops marked visited').waitFor();
+ await history.getByText('1 of 2 saved trips archived',{exact:true}).waitFor();
+ await history.getByRole('list',{name:'Archived trip totals'}).getByText('1 of 2 planned stops marked visited').waitFor();
  assert.match(await history.getByRole('link',{name:'Osaka weekend'}).getAttribute('href'),/\/trip\/pip\/osaka$/);
 
  await page.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'Daily Spending',exact:true}).click();

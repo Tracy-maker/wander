@@ -1,10 +1,13 @@
 type MaybeNumber = number | null;
 type ForecastCurrent = {time?: string; temperature: number; feelsLike?: MaybeNumber; humidity?: MaybeNumber; wind?: MaybeNumber; code?: MaybeNumber; isDay?: boolean};
 type ForecastDay = {date?: string; high?: MaybeNumber; low?: MaybeNumber; rain?: MaybeNumber; code?: MaybeNumber; uv?: MaybeNumber; sunrise?: string | null; sunset?: string | null};
-export type WeatherForecast = {timezone?: string; current?: ForecastCurrent; days?: ForecastDay[]};
+export type ForecastHour = {time: string; code: MaybeNumber; rain: MaybeNumber; temperature: MaybeNumber; feelsLike: MaybeNumber; gust: MaybeNumber};
+export type WeatherForecast = {timezone?: string; current?: ForecastCurrent; days?: ForecastDay[]; hours?: ForecastHour[]};
 type ProviderWeather = {
  timezone?: string;
  current?: {time?: string; temperature_2m?: number; apparent_temperature?: unknown; relative_humidity_2m?: unknown; wind_speed_10m?: unknown; weather_code?: unknown; is_day?: number};
+ hourly?: {time?: unknown[]; weather_code?: unknown[]; precipitation_probability?: unknown[]; temperature_2m?: unknown[]; apparent_temperature?: unknown[]; wind_gusts_10m?: unknown[]};
+ hourly_units?: {temperature_2m?: unknown; apparent_temperature?: unknown; wind_gusts_10m?: unknown};
  daily?: {time?: unknown[]; temperature_2m_max?: unknown[]; temperature_2m_min?: unknown[]; precipitation_probability_max?: unknown[]; weather_code?: unknown[]; uv_index_max?: unknown[]; sunrise?: string[]; sunset?: string[]};
 };
 export function describeWeather(code: MaybeNumber | undefined){
@@ -19,6 +22,8 @@ export function describeWeather(code: MaybeNumber | undefined){
 const finite=(v: unknown)=>typeof v==='number'&&Number.isFinite(v)?v:null;
 const isForecastDate=(date: unknown): date is string=>
  typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
+export const isForecastClock=(time:unknown):time is string=>
+ typeof time==='string'&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)&&isForecastDate(time.slice(0,10));
 export function normalizeWeather(raw: unknown){
  const data=raw as ProviderWeather | null | undefined;
  const c=data?.current,d=data?.daily;
@@ -30,8 +35,17 @@ export function normalizeWeather(raw: unknown){
   seen.add(date);
   return [{date,high:finite(d?.temperature_2m_max?.[i]),low:finite(d?.temperature_2m_min?.[i]),rain:finite(d?.precipitation_probability_max?.[i]),code:finite(d?.weather_code?.[i]),uv:finite(d?.uv_index_max?.[i]),sunrise:d?.sunrise?.[i]||null,sunset:d?.sunset?.[i]||null}];
  }).sort((a,b)=>a.date.localeCompare(b.date));
+ const h=data?.hourly,units=data?.hourly_units;
+ const metric=(values:unknown[]|undefined,i:number,unit:unknown,expected:string)=>
+  unit===undefined||unit===expected?finite(Array.isArray(values)?values[i]:null):null;
+ const hours=(Array.isArray(h?.time)?h.time:[]).slice(0,200).flatMap((time,i)=>isForecastClock(time)?[{
+  time,code:finite(h?.weather_code?.[i]),rain:finite(h?.precipitation_probability?.[i]),
+  temperature:metric(h?.temperature_2m,i,units?.temperature_2m,'°C'),
+  feelsLike:metric(h?.apparent_temperature,i,units?.apparent_temperature,'°C'),
+  gust:metric(h?.wind_gusts_10m,i,units?.wind_gusts_10m,'km/h'),
+ }]:[]).sort((a,b)=>a.time.localeCompare(b.time));
  const time=typeof c.time==='string'&&isForecastDate(c.time.slice(0,10))?c.time:undefined;
- return {timezone:typeof data?.timezone==='string'&&data.timezone?data.timezone:'UTC',current:{time,temperature:c.temperature_2m!,feelsLike:finite(c.apparent_temperature),humidity:finite(c.relative_humidity_2m),wind:finite(c.wind_speed_10m),code:finite(c.weather_code),isDay:c.is_day===1},days,discardedDays:dates.length-days.length};
+ return {timezone:typeof data?.timezone==='string'&&data.timezone?data.timezone:'UTC',current:{time,temperature:c.temperature_2m!,feelsLike:finite(c.apparent_temperature),humidity:finite(c.relative_humidity_2m),wind:finite(c.wind_speed_10m),code:finite(c.weather_code),isDay:c.is_day===1},days,...(hours.length?{hours}:{}),discardedDays:dates.length-days.length};
 }
 export function travelAdvice(weather: WeatherForecast | null | undefined){
  if(!weather?.current)return [];

@@ -1,3 +1,5 @@
+import {FiPlus} from 'react-icons/fi';
+import {ACTIVE_JOURNEY_LIMIT,activeJourneyLimitMessage} from '../../utils/journeyCapacity';
 import ScrollablePanel from './ScrollablePanel';
 import {memoriesByDay,tripMemories} from '../../utils/tripMemories';
 import {useEffect,useId,useState} from 'react';
@@ -117,15 +119,15 @@ export function TripLifecyclePanel({plan,life,expenses,onStart,onFinish,onReopen
  }
  return <section className="ww-panel ww-trip-panel ww-trip-lifecycle" aria-label="Trip status">
   <div className="ww-trip-lifecycle-header"><div className="ww-trip-status-label"><h2>Trip status</h2><span className="ww-trip-status-badge">{tripStageName[life.stage]}</span></div>
-   {life.stage==='planning'&&<button type="button" className="ww-secondary" onClick={onStart}>Start trip</button>}
+   {life.stage==='planning'&&!confirm&&<div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={onStart}>Start trip</button><button type="button" className="ww-secondary" onClick={()=>setConfirm('finish')}>Archive trip</button></div>}
    {life.stage==='traveling'&&!confirm&&<button type="button" className="ww-secondary" onClick={()=>setConfirm('finish')}>End trip</button>}
    {archived&&!confirm&&<button type="button" className="ww-secondary" onClick={()=>setConfirm('reopen')}>Reopen trip</button>}
   </div>
   {confirm&&<div className="ww-trip-inline" role="group" aria-label={confirm==='finish'?'Confirm end of trip':'Confirm reopening trip'}>
-   {confirm==='finish'?<p>Finish and move this trip to Archived trips? Stops you haven’t checked won’t count as visited. You can still open the trip or reopen it later.</p>
+   {confirm==='finish'?<p>{life.stage==='planning'?'Move this plan to Archived trips? You can still open it or reopen it later.':'Finish and move this trip to Archived trips? Stops you haven’t checked won’t count as visited. You can still open the trip or reopen it later.'}</p>
     :<p>Move this trip back to your active list? Saved visits stay, and you can edit the plan again.</p>}
    <div className="ww-trip-actions">
-    <button type="button" onClick={()=>apply(confirm==='finish'?onFinish:onReopen)}>{confirm==='finish'?'Finish & archive':'Confirm reopen'}</button>
+    <button type="button" onClick={()=>apply(confirm==='finish'?onFinish:onReopen)}>{confirm==='finish'?(life.stage==='planning'?'Confirm archive':'Finish & archive'):'Confirm reopen'}</button>
     <button type="button" className="ww-secondary" onClick={()=>setConfirm(null)}>Cancel</button>
    </div>
   </div>}
@@ -211,21 +213,25 @@ export function TripPlanList({plans,dateAt}:{
  },[plans]);
  const lifeById=new Map(selections),archived=plans.filter(plan=>lifeById.get(plan.id)?.stage==='finished');
  const active=plans.filter(plan=>lifeById.get(plan.id)?.stage!=='finished');
+ const atLimit=active.length>=ACTIVE_JOURNEY_LIMIT;
  const card=(plan:SavedItinerary)=>{
   const headingId='saved-trip-'+encodeURIComponent(plan.id);
   const continuation=destinationCountry(plan.destination)?tripCityLabel(plan.destination):'';
   const life=lifeById.get(plan.id),stage=life?.stage||'planning';
   return <article key={plan.id} data-scroll-item className="ww-panel ww-saved-trip">
-   <div className="ww-saved-trip-copy"><div className="ww-saved-trip-head"><h3 id={headingId}>{plan.name}</h3><span className="ww-saved-trip-stage">{tripStageName[stage]}</span></div>
+   <div className="ww-saved-trip-copy"><div className="ww-saved-trip-head"><h3 id={headingId}>{plan.name}</h3><span className="ww-saved-trip-stage">{stage==='traveling'?'In progress':tripStageName[stage]}</span></div>
     <p className="ww-small ww-saved-trip-meta">{plan.destination} · {plan.startDate} to {dateAt(plan.startDate,plan.days.length-1)}</p></div>
    <div className="ww-trip-actions">
    <Link className="ww-secondary ww-saved-trip-open" aria-label={plan.destination+' · '+plan.days.length+' days · '+plan.name} to={'/trip/pip/'+encodeURIComponent(plan.id)}>Open plan</Link>
-   {continuation&&<Link className="ww-secondary ww-saved-trip-open" aria-label={'Continue from here: '+continuation} aria-describedby={headingId} to="/trip#trip-starter" state={{continueFrom:plan.id}}>Continue from here</Link>}
+   {continuation&&!atLimit&&<Link className="ww-secondary ww-saved-trip-open" aria-label={'Continue from here: '+continuation} aria-describedby={headingId} to="/trip#trip-starter" state={{continueFrom:plan.id}}>Continue from here</Link>}
    </div>
   </article>;
  };
  return <>
   {active.length>0&&<ScrollablePanel label="Saved trips list" initialItems={3} mobileOnly><section className="ww-saved-trips" aria-label="Saved itineraries">{active.map(card)}</section></ScrollablePanel>}
+  {atLimit
+   ?<p className="ww-small">{activeJourneyLimitMessage()}</p>
+   :<div className="ww-trip-actions"><Link className="ww-control" data-variant="icon" to="/trip#trip-starter" aria-label="Add a trip"><FiPlus aria-hidden="true"/></Link></div>}
   {archived.length>0&&<details className="ww-panel ww-trip-archive">
    <summary>Archived trips ({archived.length})</summary>
    <p className="ww-small">{archived.reduce((total,plan)=>total+(lifeById.get(plan.id)?.visits.length||0),0)} confirmed visits across these trips</p>

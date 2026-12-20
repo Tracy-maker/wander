@@ -31,14 +31,14 @@ export function TripHistoryInsights({plans}:{plans:SavedItinerary[]}){
   <details>
    <summary>Trip history</summary>
    <p className="ww-small">A review of saved trips on this device. Dates passing do not mark a trip complete.</p>
-   <p><strong>{history.archived.length} of {history.saved} saved trips finished</strong> · {history.traveling} in progress · {history.planning} still planning</p>
-   {history.archived.length===0?<p>No trips finished yet. End and archive a trip to review it here.</p>:<>
-    <ul className="ww-insight-facts" aria-label="Completed trip totals">
+   <p><strong>{history.archived.length} of {history.saved} saved trips archived</strong> · {history.traveling} in progress · {history.planning} still planning</p>
+   {history.archived.length===0?<p>No archived trips yet. Archive a trip to review it here.</p>:<>
+    <ul className="ww-insight-facts" aria-label="Archived trip totals">
      <li>{history.confirmedStops} of {history.plannedStops} planned stops marked visited</li>
      <li>{history.reviewed} of {history.days} planned days reviewed</li>
      <li>{count(history.visits,'visit')} recorded</li>
     </ul>
-    <ul className="ww-insight-trips" aria-label="Completed trips">
+    <ul className="ww-insight-trips" aria-label="Archived trip summaries">
      {history.archived.map(row=><li key={row.id}>
       <h4><Link to={'/trip/pip/'+encodeURIComponent(row.id)}>{row.name}</Link></h4>
       <p className="ww-small">{row.destination} · {row.from} to {row.to}</p>
