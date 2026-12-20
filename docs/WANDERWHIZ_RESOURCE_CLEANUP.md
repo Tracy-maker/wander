@@ -24,7 +24,8 @@ promotion, database changes, paid integrations, or live routing charges.
   idealized RGBA backing surface 6 MiB → 1.5 MiB; not measured heap).
 - My Journeys, Pip draft review and the saved-trip editor share one deferred
   route bundle. Home and everyday travel tools do not need to parse that trip
-  editor to start. Keep existing keyboard focus after route loading.
+  editor to start. Keep existing keyboard focus after route loading. Browser assertions await the
+  visible destination before checking its controls, not just the HTML load event.
 - The mobile expense form now clears the previous trip selection before painting after navigation; a focused spending/export regression caught the brief stale selection during code splitting.
 - Identical overlapping walking requests now share one cancellable request.
   A departing caller does not cancel other active consumers; the last caller
@@ -50,7 +51,7 @@ linked by the built HTML, with deterministic Gzip level 6 for comparison.
 | Metric | Before | After | Difference |
 |---|---:|---:|---:|
 | Tracked files (7 removed/replaced, 7 added) | 954 | 954 | +0.00% |
-| Git working tree bytes | 13,219,854 | 11,386,681 | -13.87% |
+| Git working tree bytes | 13,219,854 | 11,387,020 | -13.86% |
 | Front-end production build bytes | 9,103,762 | 7,260,395 | -20.25% |
 | Initial JavaScript (raw) | 896,224 | 633,166 | -29.35% |
 | Initial JavaScript (Gzip) | 279,177 | 204,639 | -26.70% |

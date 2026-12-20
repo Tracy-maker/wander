@@ -60,6 +60,7 @@ test('Plan from Favorites stays in the chosen city and country and only adds pla
  },favoritesKey);
  await page.goto(base+'/trip#trip-favorites');
  const favorites=page.getByRole('region',{name:'Saved places',exact:true});
+ await favorites.waitFor();
  const canada=favorites.getByRole('region',{name:'Canada',exact:true});
  const canadaLink=canada.getByRole('link',{name:'Plan from Favorites in Riverside, Canada',exact:true});
  assert.equal(await canadaLink.count(),1);

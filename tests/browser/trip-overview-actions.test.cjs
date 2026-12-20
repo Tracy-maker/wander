@@ -22,6 +22,7 @@ test('My Trip opens Plans by default and keeps plans, favorites and money indepe
  await p.route('**/api/travel-agent',r=>{agentRequests++;return r.fulfill({status:503,json:{answer:'Not used by these controls.'}});});
  await p.goto(base+'/trip');
  const nav=p.getByRole('navigation',{name:'My Trip sections'});
+ await nav.waitFor();
  const plans=nav.getByRole('link',{name:'My Journeys',exact:true}),favoriteTab=p.getByRole('navigation',{name:'My Trip sections'}).getByRole('link',{name:'My Favorites',exact:true}),spending=nav.getByRole('link',{name:'Daily Spending',exact:true});
  assert.deepEqual(await nav.getByRole('link').allTextContents(),['My Journeys','My Favorites','Daily Spending','My Account / Sync']);
  assert.equal(await plans.getAttribute('aria-current'),'page');
@@ -87,6 +88,7 @@ test('a dated spending link preselects calendar and log form without creating a 
  const day='2030-02-14';
  await p.goto(base+'/trip?spendingDate='+day+'#trip-spending');
  const nav=p.getByRole('navigation',{name:'My Trip sections'});
+ await nav.waitFor();
  assert.equal(await nav.getByRole('link',{name:'Daily Spending',exact:true}).getAttribute('aria-current'),'page');
  assert.equal(await p.getByRole('region',{name:'Ways to plan your trip'}).count(),0);
  assert.equal(await p.getByRole('region',{name:'Saved places'}).count(),0);

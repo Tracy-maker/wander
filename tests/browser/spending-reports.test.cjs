@@ -307,6 +307,7 @@ for(const width of [320,1440])test('finance views are distinct and share My Plan
  const names=['Record Spending','Insights','Reports','Trip Budgets'];
  const panels=['Daily log','Spending insights','Spending reports','Trip budgets'];
  const label=page.getByRole('navigation',{name:'Daily Spending views'});
+ await label.waitFor();
  assert.deepEqual(await label.getByRole('link').allTextContents(),names);
  const style=link=>link.evaluate(el=>{
   const s=getComputedStyle(el);

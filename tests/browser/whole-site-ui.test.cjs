@@ -51,6 +51,7 @@ test('spending calendar keeps archived notes hidden and does not prompt for curr
  await page.goto(base+'/trip?spendingDate='+today+'#trip-spending');
  const calendar=page.getByRole('region',{name:'Monthly spending calendar',exact:true});
  const dialog=page.getByRole('dialog',{name:'Travel-day currency reminder',exact:true});
+ await calendar.waitFor();
  assert.equal(await calendar.getByRole('region',{name:'Travel note for the selected day',exact:true}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Day notes',exact:true}).count(),0);
  assert.equal(await dialog.isVisible(),false);

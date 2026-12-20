@@ -75,7 +75,7 @@ test('Quick Start reveals one island only after arrival and folds it before trav
   assert.equal(await topics.getByRole('button',{name:'Food',exact:true}).count(),0);
   await journey.getByRole('button',{name:'Next stop'}).click();
   await journey.getByRole('heading',{name:'Check the agenda',exact:true}).waitFor();
-  await page.waitForFunction(()=>document.querySelector('.ww-scene-atlas')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('img[src="/guide/island-scene-agenda.webp"]')?.naturalWidth===768);
   assert.ok(await page.locator('.ww-quick-start').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   await page.setViewportSize({width:1120,height:940});
   const desktopScene=await journey.locator('.ww-journey-visual').boundingBox(), desktopStory=await journey.locator('.ww-journey-story').boundingBox();
