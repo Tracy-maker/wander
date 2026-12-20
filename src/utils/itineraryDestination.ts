@@ -1,4 +1,4 @@
-import {countryCodeForName, EVENT_CITIES, normalizeEventCity} from './eventCities.mjs';
+import {countryCodeForName, EVENT_CITIES, normalizeEventCity, searchEventCities} from './eventCities.mjs';
 import type {EventCity} from './eventCities.mjs';
 import {distanceKm} from './discovery.mjs';
 import {coordinate} from './mapData.mjs';
@@ -33,6 +33,46 @@ export function exactDestinationCity(value:string):EventCity|null {
  if(!found.length)return null;
  const chosen=found[0];return found.every(c=>distanceKm(chosen,c)<2)?chosen:null;
 }
+const cityParts=(value:string)=>value.normalize('NFKC').split(',').map(part=>part.trim()).filter(Boolean);
+const cityKey=(value:string)=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const cityNameKey=(name:string)=>cityKey(aliases[normalized(name)]||name);
+
+export function isSavedTripCity(destination:string,city:EventCity,allowCountryOnly=false){
+ const [name,...qualifiers]=cityParts(destination),[candidate,...parts]=cityParts(city.name);
+ if(!name||!candidate||!city.country||!coordinate(city.lat,city.lng))return false;
+ const countryOnly=qualifiers.length===0?countryCodeForName(name):null;
+ if(allowCountryOnly&&countryOnly&&countryOnly!=='SG')return city.country===countryOnly;
+ if(cityNameKey(name)!==cityNameKey(candidate))return false;
+ const country=qualifiers.length?countryCodeForName(qualifiers.at(-1)):null;
+ if(country!==null&&country!==city.country)return false;
+ const regions=country?qualifiers.slice(0,-1):qualifiers;
+ const candidateRegions=parts.filter(part=>countryCodeForName(part)!==city.country).map(cityKey);
+ return regions.every(region=>candidateRegions.includes(cityKey(region)));
+}
+
+export const savedTripCityKey=(id:string)=>'wander.trip.map-city.v1.'+id;
+export function readRememberedTripCity(id:string,destination:string,...stores:(Pick<Storage,'getItem'>|undefined)[]){
+ for(const store of stores){
+  try{
+   const row=JSON.parse(store?.getItem(savedTripCityKey(id))||'null');
+   const city=normalizeEventCity(row?.city);
+   if(row?.destination===destination&&city&&isSavedTripCity(destination,city,true))return city;
+  }catch{/* An invalid/truncated device cache does not prevent fallback. */}
+ }
+ return null;
+}
+
+export async function resolveSavedTripCity(destination:string,signal:AbortSignal,fetchImpl:typeof fetch=fetch){
+ const [name,...qualifiers]=cityParts(destination);
+ if(!name||!/^\p{L}/u.test(name)||(countryCodeForName(name)&&countryCodeForName(name)!=='SG'))return null;
+ const local=exactDestinationCity(destination);
+ if(local&&isSavedTripCity(destination,local))return local;
+ const country=qualifiers.length?countryCodeForName(qualifiers.at(-1)):null;
+ const rows=(await searchEventCities([name,country].filter(Boolean).join(', '),signal,fetchImpl)).filter(city=>isSavedTripCity(destination,city));
+ const first=rows[0];
+ return first&&rows.every(city=>city.country===first.country&&distanceKm(city,first)<2)?first:null;
+}
+
 const countryNames=new Intl.DisplayNames(['en'],{type:'region'});
 
 export function tripCityLabel(value:string, knownCountry?:string){
@@ -54,10 +94,13 @@ export function tripCityLabel(value:string, knownCountry?:string){
 }
 
 export const tripCityFormatHint='Enter a city and country, for example Melbourne, Australia.';
+export function isPlaceNearTripCity(city:EventCity|null,place:SavedPlace){
+ if(!city||!coordinate(place.latitude,place.longitude))return false;
+ return (!place.city?.country||place.city.country===city.country)&&distanceKm(city,place)<=cityRadiusKm;
+}
 export function destinationSavedPlaces(city:EventCity|null, saved:SavedPlace[]) {
  if(!city)return [];
- return saved.map(place=>({place,distance:distanceKm(city,place)}))
-  .filter(row=>row.distance<=cityRadiusKm).sort((a,b)=>a.distance-b.distance).map(row=>row.place);
+ return saved.filter(place=>isPlaceNearTripCity(city,place)).map(place=>({place,distance:distanceKm(city,place)})).sort((a,b)=>a.distance-b.distance).map(row=>row.place);
 }
 // Saved events are selected by their listing city, not by device location or a made-up venue pin.
 export function destinationSavedEvents(city:EventCity|null,saved:SavedPlace[]){

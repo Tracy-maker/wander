@@ -29,6 +29,7 @@ test('confirmed Pip places save to favorites and removal can leave them there',a
  await confirm.getByLabel('Map location',{exact:true}).selectOption('tokyo-temple');
  await b(confirm,'Confirm location').click();
  await p.waitForURL('**/trip/draft/*');
+ await p.getByRole('region',{name:'Trip draft',exact:true}).getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await b(p,'Save to My Trip').click();
  await p.waitForURL('**/trip/pip/*');
  await p.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
@@ -47,12 +48,14 @@ test('confirmed Pip places save to favorites and removal can leave them there',a
  await b(p,'Confirm removal').click();
  assert.equal(await p.getByRole('heading',{name:'Sensō-ji',exact:true}).count(),0);
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).saved.length),1);
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
  await b(p,'Add Sensō-ji Temple to this day').click();
+ await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
  await p.getByLabel('Options for Sensō-ji Temple',{exact:true}).click();
  await b(p,'Edit stop').click();
  await p.getByLabel('Time (optional)',{exact:true}).fill('19:30–21:00');
  await b(p,'Save stop').click();
- await p.getByText(/19:30–21:00/).waitFor();
+ await p.getByRole('region',{name:'Schedule'}).getByText(/19:30–21:00/).waitFor();
  await p.getByLabel('Options for Sensō-ji Temple',{exact:true}).click();
  await b(p,'Remove stop').click();
  await p.getByRole('checkbox',{name:/Also remove Sensō-ji Temple/}).check();
@@ -65,7 +68,7 @@ test('confirmed Pip places save to favorites and removal can leave them there',a
 test('one save pins an exact local favorite but keeps unmatched and ambiguous stops in the itinerary',async t=>{
  const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
  const p=await browser.newPage({viewport:{width:390,height:844}});p.setDefaultTimeout(8000);
- const draft={destination:'Tokyo',currency:'JPY',budget:10000,days:[{items:['Sensō-ji Temple','Riverside café','Sumida River stroll'].map(title=>({title,time:'',estimate:null}))}]};
+ const draft={destination:'Tokyo',departureCity:'New York, United States',currency:'JPY',budget:10000,days:[{items:['Sensō-ji Temple','Riverside café','Sumida River stroll'].map(title=>({title,time:'',estimate:null}))}]};
  await p.addInitScript(()=>{
   const raw=[['temple','Sensō-ji Temple',35.7148,139.7967],['foreign','Sensō-ji Temple',-37.81,144.96],['cafe-a','Riverside café',35.70,139.74],['cafe-b','Riverside café',35.73,139.77]];
   localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',currencyManual:true,saved:raw.map(([id,name,latitude,longitude])=>({id,name,latitude,longitude,kind:'attraction'}))}));
@@ -78,9 +81,17 @@ test('one save pins an exact local favorite but keeps unmatched and ambiguous st
  await pip.getByRole('textbox',{name:'Ask Pip',exact:true}).fill('Draft a 3-day trip to Tokyo with a JPY 10000 budget and temples.');
  await b(pip,'Send').click();
  await p.waitForURL('**/trip/draft/*');
+ const origin=p.getByRole('region',{name:'Trip draft',exact:true}).getByLabel('Departure city',{exact:true});
+ assert.equal(await origin.inputValue(),'','a model-proposed origin must not be accepted');
+ assert.equal(await b(p,'Save to My Trip').isEnabled(),false);
+ await origin.fill('Springfield');
+ assert.equal(await b(p,'Save to My Trip').isEnabled(),false);
+ await origin.fill('Sydney, Australia');
  await b(p,'Save to My Trip').click();
  await p.waitForURL('**/trip/pip/*');
- const result=await p.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items);
+ const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0]);
+ assert.equal(saved.departureCity,'Sydney, Australia');
+ const result=saved.days[0].items;
  assert.equal(result.length,3);
  assert.deepEqual(result.map(stop=>stop.place?.id??null),['temple',null,null]);
 });

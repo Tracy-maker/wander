@@ -63,6 +63,7 @@ export async function directAgenda(question:string,{signal,selectedCity,trip,now
   catch{signal.throwIfAborted();return reply(zh?`现在查不到 ${label} 在 ${date} 的活动资料。`:`I couldn't check listings for ${label} on ${date}.`,to);}
   const sources=[...new Set((Array.isArray(feed.sources)?feed.sources:[]).map(s=>textField(s,70)).filter(Boolean))].slice(0,4).join(' · ');
   const scope=feed.stale?(zh?'这些是上次查到的结果，可能已变。':'These are previously checked listings and may have changed.'):
+   feed.quotaLimited?(zh?'一个活动来源的免费额度已用完，可以在 Agenda 查看当地官方日历。':'An event source reached its free allowance. Open Agenda for the local visitor calendar, where available.'):
    feed.partial||feed.truncated||feed.limitedScope||feed.coverage==='single-source'?(zh?'来源覆盖有限，可能还有其他活动。':'Coverage is limited; other sources may have more events.'):
    (zh?'仅限已接入的来源。':'Only connected sources were checked.');
   const found=feed.events.filter(row=>row&&eventOccursOn(row,date)&&textField(row.title,120)&&(sources||textField(row.source,70)));

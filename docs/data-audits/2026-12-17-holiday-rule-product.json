@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "method": "IANA zone.tab + app city catalog + explicit probes",
+  "claim": "At least one displayed date, not data completeness, accuracy or hosted availability.",
+  "stats": [
+    {
+      "year": 2026,
+      "eligible": 249,
+      "reviewedOrExistingScope": 49,
+      "estimatedInAnyScope": 208,
+      "newlyUsableAsEstimate": 196,
+      "anyRecords": 245,
+      "noRecords": 4
+    },
+    {
+      "year": 2027,
+      "eligible": 249,
+      "reviewedOrExistingScope": 39,
+      "estimatedInAnyScope": 217,
+      "newlyUsableAsEstimate": 206,
+      "anyRecords": 245,
+      "noRecords": 4
+    },
+    {
+      "year": 2028,
+      "eligible": 249,
+      "reviewedOrExistingScope": 2,
+      "estimatedInAnyScope": 242,
+      "newlyUsableAsEstimate": 242,
+      "anyRecords": 244,
+      "noRecords": 5
+    },
+    {
+      "year": 2030,
+      "eligible": 249,
+      "reviewedOrExistingScope": 1,
+      "estimatedInAnyScope": 243,
+      "newlyUsableAsEstimate": 243,
+      "anyRecords": 244,
+      "noRecords": 5
+    },
+    {
+      "year": 2035,
+      "eligible": 249,
+      "reviewedOrExistingScope": 0,
+      "estimatedInAnyScope": 0,
+      "newlyUsableAsEstimate": 0,
+      "anyRecords": 0,
+      "noRecords": 249
+    }
+  ]
+}

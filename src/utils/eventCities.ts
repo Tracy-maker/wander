@@ -1,16 +1,17 @@
+import type {VerifiedSchedule} from './eventHours.ts';
 import {WORLD_CITIES} from './worldTime.mjs';
 import {validCity} from './cityPreferences.mjs';
 import {distanceKm} from './discovery.mjs';
 import {COUNTRY_CODES} from './tripCurrency.mjs';
 import {coordinate} from './mapData.mjs';
 import type {ClockCity} from './cityPreferences.mjs';
-export type EventCity = ClockCity & {country: string};
+export type EventCity = ClockCity & {country: string; holidaySubdivision?: string};
 export interface EventListing {
  id: string; title: string; start: string; end?: string; category?: string; cost?: string;
  venue?: string; address?: string; price?: string; latitude?: number; longitude?: number;
- url?: string; venueWebsite?: string; caution?: string; listedDates?: string[]; source?: string;
+ url?: string; venueWebsite?: string; publisherWebsite?: string; caution?: string; listedDates?: string[]; verifiedSchedule?:VerifiedSchedule; scheduleUnverified?: true; source?: string;
 }
-export interface EventFeed {events: EventListing[]; partial?: boolean; stale?: boolean; staleSources?: string[]; truncated?: boolean; limitedScope?: boolean; sources?: string[]; retrievedAt?: string; coverage?: 'single-source'}
+export interface EventFeed {events: EventListing[]; partial?: boolean; stale?: boolean; staleSources?: string[]; truncated?: boolean; limitedScope?: boolean; sources?: string[]; retrievedAt?: string; coverage?: 'single-source'; quotaLimited?: boolean}
 export interface GuidePlace {
  id: string; name: string; address?: string; kind?: string; admission?: string; source?: string; latitude?: number; longitude?: number;
  website?: string | null; officialWebsite?: string; guideUrl?: string; description?: string; summary?: string; recentViews?: number | null;
@@ -20,6 +21,10 @@ export interface GuidePlace {
 type NearbyPoint = {lat: number; lng: number};
 type SearchResult = {name?: string; admin1?: string; country?: string; latitude?: number; longitude?: number; timezone?: string; country_code?: string};
 const extraCityRows: [string,string,number,number][]=[
+ ['Taipei','Asia/Taipei',25.033,121.5654],['Taichung','Asia/Taipei',24.1477,120.6736],['Kaohsiung','Asia/Taipei',22.6273,120.3014],
+ ['Geneva','Europe/Zurich',46.2044,6.1432],
+ ['Bordeaux','Europe/Paris',44.8378,-0.5792],['Roubaix','Europe/Paris',50.6927,3.1746],['Orléans','Europe/Paris',47.9029,1.9093],['Châtellerault','Europe/Paris',46.817,0.546],
+ ['Rennes','Europe/Paris',48.1147,-1.6794],['Pacé','Europe/Paris',48.148,-1.774],['Lanester','Europe/Paris',47.7649,-3.3426],
  ['Tallinn','Europe/Tallinn',59.4370,24.7536],['Tartu','Europe/Tallinn',58.3780,26.7290],
  ['Thimphu','Asia/Thimphu',27.4728,89.6393],
  ['Kupang','Asia/Makassar',-10.1772,123.6070],['Dili','Asia/Dili',-8.5569,125.5603],
@@ -34,16 +39,17 @@ const extraCityRows: [string,string,number,number][]=[
  ['Toluca','America/Mexico_City',19.2826,-99.6557],['Nonthaburi','Asia/Bangkok',13.8591,100.5217],
  ['Madrid','Europe/Madrid',40.4168,-3.7038],['Moscow','Europe/Moscow',55.7558,37.6176],['Saint Petersburg','Europe/Moscow',59.9343,30.3351]
 ];
-const extra=extraCityRows.map(([name,zone,lat,lng])=>({name,zone,lat,lng,...(name==='Kupang'?{country:'ID'}:name==='Dili'?{country:'TL'}:{})}));
+const extra=extraCityRows.map(([name,zone,lat,lng])=>({name,zone,lat,lng,...(name==='Kupang'?{country:'ID'}:name==='Dili'?{country:'TL'}:name==='Geneva'?{country:'CH'}:zone==='Asia/Taipei'?{country:'TW'}:{})}));
 export const EVENT_CITIES=[...WORLD_CITIES,...extra];
 export const EVENT_STORAGE='wanderwhiz.event.destination.v1';
 // Country metadata for the built-in catalog only. Explicit geocoder country codes
 // take precedence, particularly for territories that use somebody else's time zone.
 const catalogZoneCountry:Record<string,string>={
  'Europe/Tallinn':'EE',
+ 'Europe/Zurich':'CH',
  'Asia/Thimphu':'BT','Asia/Dili':'TL','Asia/Makassar':'ID',
  'Asia/Tokyo':'JP','Europe/Berlin':'DE','Europe/Rome':'IT','Europe/London':'GB','Europe/Paris':'FR','Europe/Moscow':'RU','Europe/Madrid':'ES',
- 'Asia/Hong_Kong':'HK','Asia/Bangkok':'TH','America/Mexico_City':'MX','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
+ 'Asia/Hong_Kong':'HK','Asia/Taipei':'TW','Asia/Bangkok':'TH','America/Mexico_City':'MX','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
  'Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Dubai':'AE','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Africa/Nairobi':'KE','Africa/Lagos':'NG','America/Sao_Paulo':'BR',
  'America/Toronto':'CA','America/Vancouver':'CA','America/New_York':'US','America/Chicago':'US','America/Los_Angeles':'US','Pacific/Honolulu':'US',
 };
@@ -61,12 +67,14 @@ function distinctCityLabel(label:string){
   seen.add(key);return true;
  }).join(', ');
 }
-export function normalizeEventCity(city: unknown): EventCity | null {const c=validCity(city);if(!c)return null;const fields: {country?: unknown} = city && typeof city==='object' ? city : {};const country=fields.country;const name=distinctCityLabel(c.name);if(!name)return null;const explicitCountry=typeof country==='string'&&/^[A-Z]{2}$/.test(country)?country:'';
+export function normalizeEventCity(city: unknown): EventCity | null {const c=validCity(city);if(!c)return null;const fields: {country?: unknown;holidaySubdivision?:unknown} = city && typeof city==='object' ? city : {};const country=fields.country;const name=distinctCityLabel(c.name);if(!name)return null;const explicitCountry=typeof country==='string'&&/^[A-Z]{2}$/.test(country)?country:'';
  // The island crosses a national/timezone boundary. Correct only Indonesian
  // Timor entries; never infer the country of an ambiguous island from Asia/Dili.
  const indonesianTimor=explicitCountry==='ID'&&/^(?:Timor|West Timor|Timor Barat|Kupang|Kota Kupang)(?:,|$)/iu.test(name);
  const zone=indonesianTimor&&c.zone==='Asia/Dili'?'Asia/Makassar':c.zone;
- return {...c,name,zone,country:explicitCountry||countryForZone(zone)};}
+ const subdivision=fields.holidaySubdivision;
+ const holidaySubdivision=explicitCountry&&typeof subdivision==='string'&&subdivision.startsWith(explicitCountry+'-')&&/^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(subdivision)?subdivision:undefined;
+ return {...c,name,zone,country:explicitCountry||countryForZone(zone),...(holidaySubdivision?{holidaySubdivision}:{})};}
 const regionNames=['en','zh'].map(language=>new Intl.DisplayNames([language],{type:'region'}));
 export function countryCodeForName(name: unknown){const q=String(name||'').trim().toLowerCase();if(['turkey','türkiye','土耳其'].includes(q))return 'TR';if(q==='usa'||q==='united states of america')return 'US';if(q==='uk'||q==='great britain')return 'GB';return COUNTRY_CODES.find(c=>c.toLowerCase()===q||regionNames.some(n=>n.of(c)!.toLowerCase()===q))||null;}
 export async function searchEventCities(query: string,signal: AbortSignal | undefined,fetchImpl: typeof fetch=fetch): Promise<EventCity[]> {
@@ -104,12 +112,20 @@ export async function searchEventCities(query: string,signal: AbortSignal | unde
   }
  }
  const p=new URLSearchParams({name,count:'8',language:'en',format:'json'});if(countryCode)p.set('countryCode',countryCode);
- const res=await fetchImpl('https://geocoding-api.open-meteo.com/v1/search?'+p,{signal});if(!res.ok)throw Error('City lookup unavailable.');const d: {results?: SearchResult[]} = await res.json();return (d.results||[]).filter(r=>!countryCode||r.country_code===countryCode).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code})).filter((c): c is EventCity => c !== null);
+ const [res, subdivisions]=await Promise.all([
+  fetchImpl('https://geocoding-api.open-meteo.com/v1/search?'+p,{signal}),
+  // Administrative aliases are only needed for geocoder results, not at startup.
+  // Keep city lookup usable if the optional asset cannot load.
+  import('./holidays/holidaySubdivision.ts').catch(()=>undefined),
+ ]);
+ if(!res.ok)throw Error('City lookup unavailable.');
+ const d: {results?: SearchResult[]} = await res.json();
+ return (d.results||[]).filter(r=>!countryCode||r.country_code===countryCode).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code,holidaySubdivision:subdivisions?.holidaySubdivisionForAdmin1(r.country_code,r.admin1)})).filter((c): c is EventCity => c !== null);
 }
 export function localDate(zone: string,now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function addDays(date: string,days: number){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
 export const eventSearchUrl=(city: EventCity,from: string,to: string)=>'https://www.google.com/search?q='+encodeURIComponent(city.name+' events '+from+' to '+to);
-export async function fetchEvents(city: EventCity,from: string,to: string,signal: AbortSignal,refresh=false): Promise<EventFeed> {const params=new URLSearchParams({city:city.name,lat:String(city.lat),lng:String(city.lng),zone:city.zone,country:city.country||countryForZone(city.zone),from,to});if(refresh)params.set('refresh','1');const r=await fetch('/api/events?'+params,{signal});if(!r.ok)throw Error('Event listings could not be loaded. Try again.');const d=await r.json();if(!Array.isArray(d.events))throw Error('Invalid event data.');return d;}
+export async function fetchEvents(city: EventCity,from: string,to: string,signal: AbortSignal,refresh=false): Promise<EventFeed> {const params=new URLSearchParams({city:city.name,lat:String(city.lat),lng:String(city.lng),zone:city.zone,country:city.country||countryForZone(city.zone),from,to});if(city.holidaySubdivision){params.set('holidaySubdivision',city.holidaySubdivision);params.set('eventSubdivision',city.holidaySubdivision);}if(refresh)params.set('refresh','1');const r=await fetch('/api/events?'+params,{signal});if(!r.ok)throw Error('Event listings could not be loaded. Try again.');const d=await r.json();if(!Array.isArray(d.events))throw Error('Invalid event data.');return d;}
 
 // Only surface verified same-country destinations. The near endpoint uses an
 // explicit national boundary; a timezone inferred from a raw place is not proof.

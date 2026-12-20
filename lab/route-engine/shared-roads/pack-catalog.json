@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "packs": [
+    {"id": "core", "compatibility": true, "footprints": ["djibouti", "liechtenstein", "male", "tokyo-wards"]},
+    {"id": "islands-mainland", "compatibility": true, "footprints": ["fiji", "belize", "suriname"]},
+    {"id": "regional-261216", "footprints": ["mauritius", "isle-of-man", "panama", "uruguay", "new-caledonia"]},
+    {"id": "au-southeast-261212", "footprints": ["victoria-metro"]}
+  ]
+}

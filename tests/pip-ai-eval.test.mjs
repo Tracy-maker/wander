@@ -42,13 +42,15 @@ test('eval: exact current ticket availability is not guessed',async()=>{
  assert.match(r.body.answer,/can't verify live prices.*availability/);
 });
 test('eval: the model cannot create an unsolicited draft',async()=>{
- const r=await request('Tell me about Japanese parks.',{options:{complete:mockOutput(JSON.stringify(draft))}});
+ const r=await request('Tell me about Japanese parks.',{options:{complete:async(_messages,_tools,_signal,options)=>{
+  assert.equal(options?.intent,undefined);return {content:JSON.stringify(draft)};
+ }}});
  assert.match(r.body.answer,/couldn't verify/);
  assert.equal(r.body.itinerary,undefined);
 });
 test('eval: planned activities are editable drafts, with no model-supplied place confirmation, source type or chat history',async()=>{
- const r=await request('Please plan a 1-day trip to Osaka.',{options:{complete:async(_messages,tools)=>{
-  assert.deepEqual(tools,[]);return {content:JSON.stringify(draft)};
+ const r=await request('Please plan a 1-day trip to Osaka.',{options:{complete:async(_messages,tools,_signal,options)=>{
+  assert.deepEqual(tools,[]);assert.equal(options?.intent,'itinerary');return {content:JSON.stringify(draft)};
  }}});
  assert.equal(r.body.itinerary.destination,'Osaka');
  assert.equal(r.body.itinerary.days.length,1);

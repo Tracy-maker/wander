@@ -2,7 +2,7 @@ import {CitySearchInput,citySuggestionLabel} from '../CitySearchInput';
 import OptionalTripArrival from '../OptionalTripArrival';
 import type {OptionalArrivalChoice} from '../OptionalTripArrival';
 import TripTransferDates from '../TripTransferDates';
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,formatTripCity,localDate,MAX_TRIP_DAYS,tripDate,validDate,validateEditableItinerary} from '../../../utils/pipItinerary.mjs';
 import type {TripArrival} from '../../../utils/pipItinerary.mjs';
@@ -24,11 +24,12 @@ export default function PipTripQuestions({initialCity='',initialDays,initialStar
  initialCity?:string;initialDays?:number;initialStart?:string;fromCityChat?:boolean;replaceDraftId?:string;initialDepartureCity?:string;initialTravelerCount?:number;initialPreferences?:TripPreferences;onClose:()=>void;onSave:(draftId:string)=>void;
 }){
  const {trip}=useTrip(), navigate=useNavigate();
- const [step,setStep]=useState<Step>(()=>fromCityChat&&initialCity?'start':'departure');
+ const preselectedDestination=fromCityChat?tripCityLabel(initialCity):'';
+ const [step,setStep]=useState<Step>(()=>replaceDraftId&&preselectedDestination&&tripCityLabel(initialDepartureCity)?'start':'departure');
  const [optionalArrival,setOptionalArrival]=useState<OptionalArrivalChoice>({mode:'',time:''});
  const [departureCity,setDepartureCity]=useState(initialDepartureCity);
  const [city,setCity]=useState(()=>formatTripCity(initialCity)),[start,setStart]=useState(()=>validDate(initialStart)?initialStart:localDate()),[end,setEnd]=useState('');
- const confirmedCity=useRef(formatTripCity(initialCity));
+ const confirmedCity=useRef(preselectedDestination||formatTripCity(initialCity));
  const [days,setDays]=useState(initialDays||0),[mode,setMode]=useState<Budget>('later');
  const [customDates,setCustomDates]=useState(false);
  const [code,setCode]=useState(''),[amount,setAmount]=useState(''),[favorite,setFavorite]=useState('');
@@ -60,7 +61,9 @@ export default function PipTripQuestions({initialCity='',initialDays,initialStar
   if(handingOff.current)return;
   handingOff.current=true;
   try{
-   const plan=buildStarterItinerary({destination:city,departureCity,startDate:start,days,currency:planningCurrency,budget,travelerCount,budgetIntent:choice==='amount'?undefined:choice});
+   const origin=tripCityLabel(departureCity);
+   if(!origin)throw Error('Departure city: '+tripCityFormatHint);
+   const plan=buildStarterItinerary({destination:city,departureCity:origin,startDate:start,days,currency:planningCurrency,budget,travelerCount,budgetIntent:choice==='amount'?undefined:choice});
    const usableArrival=arrival?.date===start?arrival:undefined;
    const withArrival={...plan,...(usableArrival?{arrival:usableArrival}:{})};
    const place=usableArrival?undefined:favorites(choice).find(p=>p.id===placeId);
@@ -86,7 +89,8 @@ export default function PipTripQuestions({initialCity='',initialDays,initialStar
  return <section className="ww-panel pip-trip-questions" aria-label="Plan a trip with Pip">
   <h3 ref={questionHeading} tabIndex={-1}>{questions[step]}</h3>
   {step==='departure'&&<>
-   <form onSubmit={e=>{e.preventDefault();if(!departureCity.trim())return;const full=tripCityLabel(departureCity);if(!full){setError(tripCityFormatHint);return;}setDepartureCity(full);go('destination');}}>
+   {preselectedDestination&&<p>Destination: {confirmedCity.current}</p>}
+   <form onSubmit={e=>{e.preventDefault();if(!departureCity.trim())return;const full=tripCityLabel(departureCity);if(!full){setError(tripCityFormatHint);return;}setDepartureCity(full);if(preselectedDestination)setCity(confirmedCity.current);go(preselectedDestination?'start':'destination');}}>
     <CitySearchInput onCityPick={item=>setDepartureCity(citySuggestionLabel(item))} aria-label="Departure city" maxLength={100} value={departureCity} placeholder="e.g. Melbourne, Australia" onChange={e=>setDepartureCity(e.target.value)}/><button disabled={!departureCity.trim()}>Next</button>
    </form>
   </>}
@@ -167,7 +171,7 @@ export default function PipTripQuestions({initialCity='',initialDays,initialStar
   </form>}
   {error&&<p role="alert">{error}</p>}
   <div className="pip-quick pip-trip-choice-grid" role="group" aria-label="Trip planning actions">
-   {step==='departure'?<button type="button" onClick={()=>{setDepartureCity('');go('destination');}}>Skip departure</button>:
+   {step!=='departure'&&
     <button type="button" onClick={()=>go(({destination:'departure',start:'destination',overlap:'start',arrival:dateCorrected?'transfer-dates':'overlap','transfer-dates':'start','arrival-day':'arrival',days:!overlaps.length&&!dateCorrected?'start':arrival?.time?'arrival-day':arrival?'arrival':'overlap',end:'days',budget:customDates?'end':'days',currency:'budget',amount:'currency',favorite:mode==='amount'?'amount':'budget'} as Record<string,Step>)[step])}>Back</button>}
    <button type="button" onClick={onClose}>Cancel trip planning</button>
   </div>

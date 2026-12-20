@@ -1,0 +1,406 @@
+{
+  "tier": "local-road-graph",
+  "date": "2026-12-19",
+  "endpoint": "/api/route-estimate",
+  "checkedAt": "2026-12-17T06:36:14.899106+00:00",
+  "caseCount": 12,
+  "counts": {
+    "walk": {
+      "verified_geometry": 8,
+      "no_verified_route": 4
+    },
+    "car": {
+      "verified_geometry": 8,
+      "no_verified_route": 4
+    }
+  },
+  "scope": "Sample shape/time validation; not mapping accuracy or global coverage.",
+  "regions": [
+    {
+      "id": "global-road",
+      "modes": [
+        "walk",
+        "car"
+      ],
+      "bounds": null
+    }
+  ],
+  "cases": [
+    {
+      "id": "belize-city-waterfront",
+      "city": "Belize City",
+      "country": "BZ",
+      "continent": "North America",
+      "cohort": "rotation",
+      "zone": "America/Belize",
+      "pairs": [
+        [
+          17.49467,
+          -88.1873
+        ],
+        [
+          17.50604,
+          -88.18857
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 1495,
+          "seconds": 1059,
+          "vertices": 64
+        },
+        "car": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 2299,
+          "seconds": 200,
+          "vertices": 125
+        }
+      }
+    },
+    {
+      "id": "djibouti-city",
+      "city": "Djibouti",
+      "country": "DJ",
+      "continent": "Africa",
+      "cohort": "rotation",
+      "zone": "Africa/Djibouti",
+      "pairs": [
+        [
+          11.59562,
+          43.14786
+        ],
+        [
+          11.58967,
+          43.14149
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 1154,
+          "seconds": 819,
+          "vertices": 40
+        },
+        "car": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 1261,
+          "seconds": 113,
+          "vertices": 59
+        }
+      }
+    },
+    {
+      "id": "suva",
+      "city": "Suva",
+      "country": "FJ",
+      "continent": "Oceania",
+      "cohort": "rotation",
+      "zone": "Pacific/Fiji",
+      "pairs": [
+        [
+          -18.14671,
+          178.42488
+        ],
+        [
+          -18.1416,
+          178.42525
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 1492,
+          "seconds": 1054,
+          "vertices": 44
+        },
+        "car": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 909,
+          "seconds": 66,
+          "vertices": 36
+        }
+      }
+    },
+    {
+      "id": "vaduz-schaan",
+      "city": "Vaduz\u2013Schaan",
+      "country": "LI",
+      "continent": "Europe",
+      "cohort": "rotation",
+      "zone": "Europe/Vaduz",
+      "pairs": [
+        [
+          47.13924,
+          9.52209
+        ],
+        [
+          47.16611,
+          9.50827
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 3457,
+          "seconds": 2441,
+          "vertices": 277
+        },
+        "car": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 3831,
+          "seconds": 279,
+          "vertices": 324
+        }
+      }
+    },
+    {
+      "id": "male",
+      "city": "Mal\u00e9",
+      "country": "MV",
+      "continent": "Asia",
+      "cohort": "rotation",
+      "zone": "Indian/Maldives",
+      "pairs": [
+        [
+          4.17811,
+          73.50998
+        ],
+        [
+          4.17125,
+          73.51558
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 1312,
+          "seconds": 934,
+          "vertices": 47
+        },
+        "car": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 1642,
+          "seconds": 157,
+          "vertices": 57
+        }
+      }
+    },
+    {
+      "id": "paramaribo",
+      "city": "Paramaribo",
+      "country": "SR",
+      "continent": "South America",
+      "cohort": "rotation",
+      "zone": "America/Paramaribo",
+      "pairs": [
+        [
+          5.82662,
+          -55.15756
+        ],
+        [
+          5.83762,
+          -55.16303
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 2076,
+          "seconds": 1467,
+          "vertices": 44
+        },
+        "car": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 2382,
+          "seconds": 259,
+          "vertices": 56
+        }
+      }
+    },
+    {
+      "id": "san-ignacio-santa-elena",
+      "city": "San Ignacio\u2013Santa Elena",
+      "country": "BZ",
+      "continent": "North America",
+      "cohort": "edge",
+      "zone": "America/Belize",
+      "pairs": [
+        [
+          17.15977,
+          -89.06956
+        ],
+        [
+          17.16322,
+          -89.058
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 1767,
+          "seconds": 1253,
+          "vertices": 75
+        },
+        "car": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 1864,
+          "seconds": 150,
+          "vertices": 72
+        }
+      }
+    },
+    {
+      "id": "tadjoura",
+      "city": "Tadjoura",
+      "country": "DJ",
+      "continent": "Africa",
+      "cohort": "edge",
+      "zone": "Africa/Djibouti",
+      "pairs": [
+        [
+          11.78556,
+          42.88611
+        ],
+        [
+          11.78905,
+          42.8797
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 1259,
+          "seconds": 889,
+          "vertices": 58
+        },
+        "car": {
+          "status": "verified_geometry",
+          "region": "global-road",
+          "distanceMetres": 1284,
+          "seconds": 94,
+          "vertices": 72
+        }
+      }
+    },
+    {
+      "id": "male-villingili-ferry",
+      "city": "Mal\u00e9\u2013Villingili",
+      "country": "MV",
+      "continent": "Asia",
+      "cohort": "negative_control",
+      "zone": "Indian/Maldives",
+      "pairs": [
+        [
+          4.17094,
+          73.49989
+        ],
+        [
+          4.17389,
+          73.48459
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "no_verified_route"
+        },
+        "car": {
+          "status": "no_verified_route"
+        }
+      }
+    },
+    {
+      "id": "perth",
+      "city": "Perth",
+      "country": "AU",
+      "continent": "Oceania",
+      "cohort": "fixed",
+      "zone": "Australia/Perth",
+      "pairs": [
+        [
+          -31.9507,
+          115.8603
+        ],
+        [
+          -31.9559,
+          115.8574
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "no_verified_route"
+        },
+        "car": {
+          "status": "no_verified_route"
+        }
+      }
+    },
+    {
+      "id": "melbourne",
+      "city": "Melbourne",
+      "country": "AU",
+      "continent": "Oceania",
+      "cohort": "fixed",
+      "zone": "Australia/Melbourne",
+      "pairs": [
+        [
+          -37.81827,
+          144.96705
+        ],
+        [
+          -37.80765,
+          144.95694
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "no_verified_route"
+        },
+        "car": {
+          "status": "no_verified_route"
+        }
+      }
+    },
+    {
+      "id": "tokyo",
+      "city": "Tokyo",
+      "country": "JP",
+      "continent": "Asia",
+      "cohort": "fixed",
+      "zone": "Asia/Tokyo",
+      "pairs": [
+        [
+          35.68124,
+          139.76712
+        ],
+        [
+          35.68955,
+          139.69171
+        ]
+      ],
+      "modes": {
+        "walk": {
+          "status": "no_verified_route"
+        },
+        "car": {
+          "status": "no_verified_route"
+        }
+      }
+    }
+  ]
+}

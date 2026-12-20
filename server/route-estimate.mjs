@@ -1,63 +1,228 @@
+import {createHash} from 'node:crypto';
+import {packTargets,sharedFootprints} from './shared-road-packs.mjs';
+import {GEOAPIFY_DAILY_LIMIT} from './geoapify-quota.mjs';
+import {fallbackViaGeoapify,geoapifyCapability,geoapifyConfig} from './geoapify-fallback.mjs';
+import {decodeRoutePolyline} from '../src/utils/routePolyline.mjs';
+
 export function validRouteRequest(v){
  if(!v||typeof v!=='object'||!['walk','car','transit'].includes(v.mode))return false;
  if(typeof v.date!=='string'||!/^20\d\d-\d\d-\d\d$/.test(v.date)||typeof v.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.time))return false;
  const date=new Date(v.date+'T00:00:00Z'); if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==v.date)return false;
- return ['origin','destination'].every(k=>Array.isArray(v[k])&&v[k].length===2&&v[k].every(Number.isFinite)&&Math.abs(v[k][0])<=90&&Math.abs(v[k][1])<=180);
+ const coordinate=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
+ if(!coordinate(v.origin)||!coordinate(v.destination))return false;
+ return v.waypoints===undefined||(v.mode!=='transit'&&Array.isArray(v.waypoints)&&v.waypoints.length>=1&&v.waypoints.length<=8&&v.waypoints.every(coordinate));
 }
 export const unavailable=()=>({status:'unavailable',routes:[]});
 const modes=['walk','car','transit'];
+// Every routing mode shares the same graph cold start on the scoped QA deployment.
+const PREVIEW_COLD_QUERY_MS=37000;
 const inside=([lat,lon],[south,north,west,east])=>lat>=south&&lat<=north&&lon>=west&&lon<=east;
 function safeUrl(v){
  try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}
 }
-function providers(env){
+// A platform token is only for the explicitly scoped QA deployments and never follows redirects.
+function isTrustedPreviewTarget(target,value){
+ try{
+  const allowed=new URL(value);
+  return allowed.protocol==='https:'&&allowed.hostname.endsWith('.vercel.app')&&
+   !allowed.username&&!allowed.password&&!allowed.port&&allowed.origin===target.origin;
+ }catch{return false;}
+}
+const isUnifiedPreview=env=>env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF==='quality/unified-remediation';
+function providers(env,ends){
  let rows=[];
+ const packOverrides=new WeakMap();
  try{
   const raw=env.ROUTE_ESTIMATE_REGIONS??'[]';
   if(raw.length<=24000){const data=JSON.parse(raw);if(Array.isArray(data))rows=data.slice(0,80);}
  }catch{/* Invalid optional configuration does not allow arbitrary routing. */}
- if(env.ROUTE_ESTIMATE_WORLD_ROAD_URL)rows.push({id:'global-road',bounds:null,modes:['walk','car'],urlEnv:'ROUTE_ESTIMATE_WORLD_ROAD_URL'});
+ if(isUnifiedPreview(env)&&env.ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED==='true'){
+  const targets=packTargets(env.ROUTE_ESTIMATE_SHARED_PACK_TARGETS);
+  // Only the documented legacy footprints exist on the compatibility image.
+  // Unbound new packs are not exposed as covered or sent to a wrong graph.
+  rows.push(...sharedFootprints(ends).filter(row=>row.compatibility||targets.has(row.packId)).map(({id,bounds,packId})=>{
+   const row={
+   id,bounds,modes:['walk','car'],maxConcurrentLegs:1,
+   urlEnv:'ROUTE_ESTIMATE_SHARED_PILOT_URL',
+   tokenEnv:'ROUTE_ESTIMATE_SHARED_PILOT_TOKEN',
+   previewTrustEnv:'ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL',
+   attributionUrl:'https://www.openstreetmap.org/copyright',
+   };
+   if(targets.has(packId))packOverrides.set(row,targets.get(packId));
+   return row;
+  }));
+ }
+ if(env.ROUTE_ESTIMATE_WORLD_ROAD_URL&&env.ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED==='true'){
+  rows.push({id:'global-road',bounds:null,modes:['walk','car'],urlEnv:'ROUTE_ESTIMATE_WORLD_ROAD_URL',tokenEnv:'ROUTE_ESTIMATE_WORLD_ROAD_TOKEN'});
+ }
  const seen=new Set();
  return rows.flatMap(entry=>{
   if(!entry||typeof entry.id!=='string'||!/^[a-z][a-z0-9-]{0,31}$/.test(entry.id)||seen.has(entry.id))return [];
-  const {id,bounds,modes:entryModes,urlEnv,tokenEnv='ROUTE_ESTIMATE_TOKEN',officialUrl,attributionUrl}=entry;
+  const {id,bounds,modes:entryModes,urlEnv,tokenEnv='ROUTE_ESTIMATE_TOKEN',previewTrustEnv,officialUrl,attributionUrl}=entry;
   if(!Array.isArray(entryModes)||!entryModes.length||!entryModes.every(mode=>modes.includes(mode)))return [];
-  if(bounds===null){if(entryModes.includes('transit'))return [];}
+  if(urlEnv==='ROUTE_ESTIMATE_WORLD_ROAD_URL'&&(bounds!==null||id!=='global-road'))return [];
+  if(bounds===null){
+   if(entryModes.includes('transit')||urlEnv!=='ROUTE_ESTIMATE_WORLD_ROAD_URL'||tokenEnv!=='ROUTE_ESTIMATE_WORLD_ROAD_TOKEN'||env.ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED!=='true')return [];
+  }
   else if(!Array.isArray(bounds)||bounds.length!==4||!bounds.every(Number.isFinite)||bounds[0]<-90||bounds[1]>90||bounds[2]<-180||bounds[3]>180||bounds[0]>=bounds[1]||bounds[2]>=bounds[3])return [];
-  if(typeof urlEnv!=='string'||!/^ROUTE_ESTIMATE_[A-Z0-9_]{1,48}_URL$/.test(urlEnv)||!Object.hasOwn(env,urlEnv))return [];
+  const packOrigin=packOverrides.get(entry);
+  if(!packOrigin&&(typeof urlEnv!=='string'||!/^ROUTE_ESTIMATE_[A-Z0-9_]{1,48}_URL$/.test(urlEnv)||!Object.hasOwn(env,urlEnv)))return [];
   if(typeof tokenEnv!=='string'||!/^ROUTE_ESTIMATE(?:_[A-Z0-9_]{1,48})?_TOKEN$/.test(tokenEnv)||!Object.hasOwn(env,tokenEnv)||!env[tokenEnv])return [];
   try{
-   const target=new URL('/v1/check',env[urlEnv]);
+   const target=new URL('/v1/check',packOrigin??env[urlEnv]);
    if(target.protocol!=='https:'&&!(env.NODE_ENV!=='production'&&['127.0.0.1','localhost'].includes(target.hostname)&&target.protocol==='http:'))return [];
    if(target.username||target.password)return [];
+   let trustedPreview=isTrustedPreviewTarget(target,env.ROUTE_ESTIMATE_PREVIEW_TRUSTED_URL);
+   if(previewTrustEnv!==undefined){
+    // New protected routers must have separate, explicit exact-origin approval and a dedicated regional credential.
+    if(!bounds||typeof previewTrustEnv!=='string'||!/^ROUTE_ESTIMATE_[A-Z0-9_]{1,48}_PREVIEW_TRUSTED_URL$/.test(previewTrustEnv)
+     ||previewTrustEnv===urlEnv||tokenEnv==='ROUTE_ESTIMATE_TOKEN'||tokenEnv==='ROUTE_ESTIMATE_WORLD_ROAD_TOKEN'
+     ||(!packOrigin&&(!Object.hasOwn(env,previewTrustEnv)||!isTrustedPreviewTarget(target,env[previewTrustEnv]))))return [];
+    trustedPreview=true;
+   }
+   if(trustedPreview&&!isUnifiedPreview(env))return [];
    seen.add(id);
-   return [{id,bounds,modes:[...new Set(entryModes)],officialUrl:safeUrl(officialUrl),attributionUrl:safeUrl(attributionUrl),target,token:env[tokenEnv]}];
+   return [{id,bounds,trustedPreview,maxConcurrentLegs:entry.maxConcurrentLegs===1?1:undefined,modes:[...new Set(entryModes)],officialUrl:safeUrl(officialUrl),attributionUrl:safeUrl(attributionUrl),target,token:env[tokenEnv]}];
   }catch{return [];}
  }).sort((a,b)=>Number(a.bounds===null)-Number(b.bounds===null));
 }
 export function routeCoverage(env=process.env){
- return {version:1,regions:providers(env).map(({id,bounds,modes,officialUrl,attributionUrl})=>({id,bounds,modes,officialUrl,attributionUrl}))};
+ const geoapifyFallback=geoapifyCapability(geoapifyConfig(env));
+ return {version:1,...(geoapifyFallback?{geoapifyFallback}:{}),regions:providers(env).map(({id,bounds,modes,officialUrl,attributionUrl,trustedPreview,maxConcurrentLegs})=>({id,bounds,modes,officialUrl,attributionUrl,...(trustedPreview?{coldStart:true}:{}),...(maxConcurrentLegs===1?{maxConcurrentLegs}:{})}))};
 }
 const hits=new Map();
-export async function resolveRoute(body,ip,env=process.env,fetcher=fetch){
+// Process-local coalescing only while the exact route is in flight. A settled
+// route, failure, and precise itinerary coordinates are not kept in this map.
+const inFlightRoutes=new Map();
+const MAX_IN_FLIGHT_ROUTES=64;
+function coalescingKey(body,selected,fallback,geo){
+ const scope=p=>p&&[p.id,p.target.origin,p.token];
+ return createHash('sha256').update(JSON.stringify([body.mode,body.date,body.time,body.origin,body.destination,body.waypoints,scope(selected),scope(fallback),geo&&[geo.account,geo.apiKey]])).digest('hex');
+}
+function eligibleProviders(env,ends,mode){
+ return providers(env,ends).filter(p=>p.modes.includes(mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));
+}
+const missing=()=>({status:'not_covered',routes:[]});
+const verifiedRoadShape=(geometry)=>{
+ if(typeof geometry!=='string'||!geometry)return false;
+ try{
+  const points=decodeRoutePolyline(geometry);
+  return points.length>1&&points.some(([lat,lon])=>lat!==points[0][0]||lon!==points[0][1]);
+ }catch{return false;}
+};
+const usableRoadResult=(result,mode)=>{
+ const route=result?.routes?.[0], expected=mode==='walk'?'WALK':'CAR';
+ return result?.status==='ok'&&Number.isFinite(route?.totalSeconds)&&route.totalSeconds>0&&
+  route.legs?.length>0&&route.legs.every(leg=>leg?.mode===expected&&leg.geometrySource==='street_network'&&
+   Number.isFinite(leg.distance)&&leg.distance>=0&&verifiedRoadShape(leg.legGeometry?.points));
+};
+
+export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidcToken){
  const ends=[body.origin,body.destination];
- const selected=providers(env).find(p=>p.modes.includes(body.mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));
- if(!selected)return {status:'not_covered',routes:[]};
- const {id:region,target,token}=selected;
+ const geo=body.mode==='transit'?null:geoapifyConfig(env,fetcher);
+ const multi=Boolean(body.waypoints?.length);
+ const eligible=multi?[]:eligibleProviders(env,ends,body.mode);
+ const [selected]=eligible;
+ if(!selected&&!geo)return missing();
  const now=Date.now();
  for(const [k,t] of hits)if(t.until<now)hits.delete(k);
  if(!hits.has(ip)&&hits.size>=1000)return unavailable();
  const bucket=hits.get(ip)||{count:0,until:now+60000};hits.set(ip,bucket);
- if(++bucket.count>12)return unavailable();
+ bucket.count+=multi?body.waypoints.length+1:1;
+ if(bucket.count>12)return unavailable();
+ const fallback=selected?.bounds&&eligible.find(p=>p.bounds===null&&p.target.origin!==selected.target.origin);
+ // Do not share an authenticated Vercel Preview request with another caller.
+ if(multi)return planMulti(body,geo,env,fetcher,getOidcToken);
+ if(selected?.trustedPreview||fallback?.trustedPreview)return planRoute(selected,fallback,body,geo,fetcher,getOidcToken);
+ const key=coalescingKey(body,selected,fallback,geo),pending=inFlightRoutes.get(key);
+ if(pending)return pending;
+ if(inFlightRoutes.size>=MAX_IN_FLIGHT_ROUTES)return unavailable();
+ const request=planRoute(selected,fallback,body,geo,fetcher,getOidcToken);
+ inFlightRoutes.set(key,request);
+ try{return await request;}finally{inFlightRoutes.delete(key);}
+}
+
+async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
+ const timeout=selected?.trustedPreview?PREVIEW_COLD_QUERY_MS:25500;
+ // Do not reduce the established cold-start window for a regional graph.
+ const deadline=performance.now()+timeout+(geo?(selected?.trustedPreview?4200:7000):0);
+ const result=selected?await queryProvider(selected,body,timeout,fetcher,getOidcToken):missing();
+ let dailyLimit=false;
+ if(geo&&!usableRoadResult(result,body.mode)){
+  const native=await fallbackViaGeoapify(geo,body,deadline,fetcher);
+  dailyLimit=native===GEOAPIFY_DAILY_LIMIT;
+  if(native&&!dailyLimit)return native;
+ }
+ const base=geo&&result.status==='ok'&&!usableRoadResult(result,body.mode)?unavailable():result;
+ const noRoute=dailyLimit?{...base,notice:'geoapify_daily_limit'}:base;
+ // Keep the explicitly approved legacy /v1/check fallback policy; unlike the
+ // metered native provider, it is not attempted after auth/outage errors.
+ if(!selected?.bounds||!['not_covered','no_verified_route'].includes(result.status)){
+  return noRoute;
+ }
+ const remaining=Math.floor(deadline-performance.now());
+ if(!fallback||remaining<1500)return noRoute;
+ const alternative=await queryProvider(fallback,body,Math.min(25500,remaining),fetcher,getOidcToken);
+ return alternative.status==='ok'&&alternative.routes.length&&(!geo||usableRoadResult(alternative,body.mode))?alternative:noRoute;
+}
+
+async function planMulti(body,geo,env,fetcher,getOidcToken){
+ const points=[body.origin,...body.waypoints,body.destination];
+ const legs=points.slice(1).map((destination,i)=>({origin:points[i],destination,date:body.date,time:body.time,mode:body.mode}));
+ const selected=legs.map(leg=>eligibleProviders(env,[leg.origin,leg.destination],body.mode)[0]);
+ const deadline=performance.now()+(selected.some(p=>p?.trustedPreview)?40000:25500);
+ if(selected.every(Boolean)){
+  // Preserve the existing shared graph's serial load policy. Do not run one
+  // candidate per provider in parallel, or draw a partial route as complete.
+  const results=[];
+  for(let i=0;i<legs.length;i++){
+   const remaining=Math.floor(deadline-performance.now()-(geo?6800:0));
+   if(remaining<1200)break;
+   const result=await queryProvider(selected[i],legs[i],remaining,fetcher,getOidcToken);
+   if(!usableRoadResult(result,body.mode))break;
+   results.push(result);
+  }
+  if(results.length===legs.length){
+   const routes=results.map(result=>result.routes[0]);
+   const totalSeconds=routes.reduce((sum,route)=>sum+route.totalSeconds,0);
+   const region=results.every(result=>result.region===results[0].region)?results[0].region:'regional-road';
+   // No scheduled-transit metadata is fabricated from separately checked legs.
+   return {status:'ok',coverage:'network',region,routes:[{totalSeconds,legs:routes.flatMap(route=>route.legs)}]};
+  }
+ }
+ const native=await fallbackViaGeoapify(geo,body,deadline,fetcher);
+ const base=selected.some(Boolean)?unavailable():missing();
+ return native===GEOAPIFY_DAILY_LIMIT?{...base,notice:'geoapify_daily_limit'}:native??base;
+}
+
+// Diagnostics for the isolated pilot only. Never record URLs, headers,
+ // response bodies, coordinates, dates or bearer/OIDC values.
+function pilotFailure(region,reason,status,edge){
+ if(region.startsWith('shared-'))console.warn('Shared road pilot upstream rejected request', {
+  region,reason,...Number.isInteger(status)?{status}:{},
+  ...typeof edge==='string'&&/^[A-Z0-9_]{1,80}$/.test(edge)?{edge}:{},
+ });
+ return unavailable();
+}
+
+async function queryProvider(selected,body,timeout,fetcher,getOidcToken){
+ const {id:region,target,token}=selected;
  try{
   const {origin,destination,date,time,mode}=body;
-  const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25500),headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({origin,destination,date,time,mode})});
-  if(!res.ok||Number(res.headers.get('Content-Length'))>450000)return unavailable();
+  const headers={'Content-Type':'application/json',Authorization:'Bearer '+token};
+  if(selected.trustedPreview){
+   const oidc=await getOidcToken?.();
+   if(typeof oidc!=='string'||!oidc)return pilotFailure(region,'no_issuer_token');
+   headers['x-vercel-trusted-oidc-idp-token']=oidc;
+  }
+  const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(timeout),headers,body:JSON.stringify({origin,destination,date,time,mode})});
+  if(!res.ok)return pilotFailure(region,'upstream_status',res.status,res.headers.get('x-vercel-error'));
+  if(Number(res.headers.get('Content-Length'))>450000)return pilotFailure(region,'response_too_large');
   const text=await res.text();
   if(text.length>450000)return unavailable();
   const value=JSON.parse(text);
   if(value?.status==='ok'&&Array.isArray(value.routes)&&value.routes.length<=1)return {...value,region};
   if(['not_covered','no_verified_route'].includes(value?.status))return {status:value.status,routes:[]};
-  return unavailable();
- }catch{return unavailable();}
+  return pilotFailure(region,'unusable_payload');
+ }catch(error){return pilotFailure(region,['TimeoutError','AbortError'].includes(error?.name)?'timed_out': 'fetch_or_token_failure');}
 }

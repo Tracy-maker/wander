@@ -1,3 +1,4 @@
+import {municipalBackup} from './municipal-snapshots.mts';
 import {providerJson} from '../provider-reliability.mjs';
 import {coordinate,safeLink} from '../../src/utils/mapData.mjs';
 import {distanceKm} from '../../src/utils/discovery.mjs';
@@ -40,6 +41,12 @@ export function normalizeBrisbaneCouncil(payload:unknown,r:EventRange):FoundEven
    caution:'Check the council listing for exact times, additional dates and availability.'}];
  });
 }
+export function brisbaneCouncilBackup(range:EventRange,now=new Date()):EventBatch{
+ if(!isBrisbaneEventRange(range))return {events:[],partial:true,limitedScope:true};
+ const lookup=range.city.split(',')[0].toLowerCase().trim()==='brisbane city'?{...range,city:'Brisbane'}:range;
+ return {...municipalBackup('brisbane-council',lookup,now),partial:true};
+}
+
 export async function brisbaneCouncilEvents(r:EventRange):Promise<EventBatch>{
  // Start dates only: recurring council entries are individual sessions. Divide
  // the requested month into four bounded queries so early dates cannot consume
@@ -54,7 +61,11 @@ export async function brisbaneCouncilEvents(r:EventRange):Promise<EventBatch>{
  }
  const settled=await Promise.allSettled(requests);
  const valid=settled.flatMap(x=>x.status==='fulfilled'&&Array.isArray(x.value?.results)?[x.value]:[]);
- if(!valid.length)throw Error('Council calendar is unavailable');
+ if(!valid.length){
+  const backup=brisbaneCouncilBackup(r);
+  if(backup.events.length)return backup;
+  throw Error('Council calendar is unavailable');
+ }
  return {events:valid.flatMap(page=>normalizeBrisbaneCouncil(page,r)),partial:valid.length!==settled.length,
   truncated:valid.some(page=>page.results!.length>=100||(page.total_count??0)>page.results!.length)};
 }

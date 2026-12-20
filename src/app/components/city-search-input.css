@@ -16,3 +16,6 @@
 .ww-search form:has(>.ww-city-typeahead),.ww-discovery-search:has(.ww-city-typeahead),.pip-trip-questions form:has(>.ww-city-typeahead){align-items:flex-start}
 .ww-search form:has(>.ww-city-typeahead)>button,.ww-discovery-search:has(.ww-city-typeahead)>button{min-height:44px}
 @media(max-width:600px){.ww-events .ww-search form>.ww-city-typeahead{flex-basis:100%}}
+@media(max-width:850px) {
+ .ww-city-suggestions-panel .ww-city-typeahead-list{max-height:none;overflow:visible}
+}

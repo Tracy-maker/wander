@@ -1,0 +1,702 @@
+{
+  "scope": "Repeat of original cohort with stricter date/venue triage; not original raw rows and not a post-fix outcome.",
+  "counts": {
+    "confirmed_date_in_window": 8,
+    "exact_session_unverified": 44,
+    "confirmed_duplicate": 4,
+    "venue_outside_city": 4,
+    "non_event_service": 1
+  },
+  "cases": [
+    {
+      "id": "quebec",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:32.135Z",
+      "from": "2026-12-24",
+      "to": "2026-12-30",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "brno",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:33.225Z",
+      "from": "2026-12-18",
+      "to": "2026-12-24",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "quito",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:34.453Z",
+      "from": "2026-12-21",
+      "to": "2026-12-27",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "vila",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:35.880Z",
+      "from": "2026-12-22",
+      "to": "2026-12-28",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "gaborone",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:37.099Z",
+      "from": "2026-12-18",
+      "to": "2026-12-24",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "miri",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:38.407Z",
+      "from": "2026-12-20",
+      "to": "2026-12-26",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "longyearbyen",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:39.534Z",
+      "from": "2026-12-22",
+      "to": "2026-12-28",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "singapore",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:40.794Z",
+      "from": "2026-12-21",
+      "to": "2026-12-27",
+      "sources": [
+        "Ticket Fairy",
+        "Come Alone / Meet & Mint"
+      ],
+      "reviews": [
+        {
+          "sourceId": "comealone:ly25-singapore-candlelight-christmas-pop-arts-house",
+          "url": "https://artshousegroup.sg/whats-on/whats-on-details/music/candlelight-christmas-pop-classics",
+          "start": "2026-12-24",
+          "end": "2026-12-24",
+          "reason": "confirmed_date_in_window",
+          "datesInWindow": [
+            "2026-12-24"
+          ]
+        },
+        {
+          "sourceId": "comealone:lq40-singapore-bach-collegium-japan-messiah-esplanade",
+          "url": "https://www.esplanade.com/whats-on/2026/bach-collegium-japan-handels-messiah",
+          "start": "2026-12-26",
+          "end": "2026-12-26",
+          "reason": "confirmed_date_in_window",
+          "datesInWindow": [
+            "2026-12-26"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tijuana",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:41.946Z",
+      "from": "2026-12-18",
+      "to": "2026-12-24",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "bangkok",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:42.989Z",
+      "from": "2026-12-19",
+      "to": "2026-12-25",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "london-ca",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:44.011Z",
+      "from": "2026-12-23",
+      "to": "2026-12-29",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "kupang",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:45.117Z",
+      "from": "2026-12-20",
+      "to": "2026-12-26",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "tallinn",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:46.518Z",
+      "from": "2026-12-18",
+      "to": "2026-12-24",
+      "sources": [
+        "Ticket Fairy",
+        "Visit Estonia (open-data snapshot)"
+      ],
+      "reviews": [
+        {
+          "sourceId": "estonia-open:tallinn-christmas-market-2026",
+          "url": "https://christmasmarket.ee/en/",
+          "start": "2026-11-20",
+          "end": "2027-01-06",
+          "reason": "exact_session_unverified"
+        }
+      ]
+    },
+    {
+      "id": "perth",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:48.062Z",
+      "from": "2026-12-18",
+      "to": "2026-12-24",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": [
+        {
+          "sourceId": "tf:https://www.ticketfairy.com/event/18dec2026",
+          "url": "https://www.ticketfairy.com/event/18dec2026",
+          "start": "2026-12-18",
+          "end": "2026-12-25",
+          "reason": "confirmed_date_in_window",
+          "datesInWindow": [
+            "2026-12-18"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oaxaca",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:49.685Z",
+      "from": "2026-12-20",
+      "to": "2026-12-26",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "tokyo",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:52.537Z",
+      "from": "2026-12-22",
+      "to": "2026-12-28",
+      "sources": [
+        "Ticket Fairy",
+        "joino"
+      ],
+      "reviews": [
+        {
+          "sourceId": "joino:c4c13c04-0289-4060-ac0a-f78cb07bda70",
+          "url": "https://joino.me/en/event/c4c13c04-0289-4060-ac0a-f78cb07bda70/",
+          "start": "2026-11-27",
+          "end": "2026-12-24",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:46357de6-4cfd-43e9-8c6c-9948cae5a133",
+          "url": "https://joino.me/en/event/46357de6-4cfd-43e9-8c6c-9948cae5a133/",
+          "start": "2026-11-28",
+          "end": "2026-12-25",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:624a5b37-c727-41c9-b20e-15ccf997bc8a",
+          "url": "https://joino.me/en/event/624a5b37-c727-41c9-b20e-15ccf997bc8a/",
+          "start": "2026-11-28",
+          "end": "2026-12-25",
+          "reason": "confirmed_duplicate"
+        },
+        {
+          "sourceId": "joino:ce050961-803e-4d85-885f-7825eca70724",
+          "url": "https://joino.me/en/event/ce050961-803e-4d85-885f-7825eca70724/",
+          "start": "2026-11-28",
+          "end": "2026-12-25",
+          "reason": "confirmed_duplicate"
+        },
+        {
+          "sourceId": "joino:d824db62-0b05-4bb9-ac34-4fd2259e759b",
+          "url": "https://joino.me/en/event/d824db62-0b05-4bb9-ac34-4fd2259e759b/",
+          "start": "2026-11-29",
+          "end": "2026-12-25",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:b45559e9-ab7a-46ad-9139-6acbe5afb3c7",
+          "url": "https://joino.me/en/event/b45559e9-ab7a-46ad-9139-6acbe5afb3c7/",
+          "start": "2026-12-01",
+          "end": "2026-12-27",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:7391f5cf-d31d-4c89-abc3-d4c102ce90dd",
+          "url": "https://joino.me/en/event/7391f5cf-d31d-4c89-abc3-d4c102ce90dd/",
+          "start": "2026-12-01",
+          "end": "2026-12-27",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:508ddbbf-be70-4c10-9873-b6de04e7f6c6",
+          "url": "https://joino.me/en/event/508ddbbf-be70-4c10-9873-b6de04e7f6c6/",
+          "start": "2026-12-01",
+          "end": "2026-12-25",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:5e178259-9adf-4873-ae05-775c3d5d6da1",
+          "url": "https://joino.me/en/event/5e178259-9adf-4873-ae05-775c3d5d6da1/",
+          "start": "2026-12-01",
+          "end": "2026-12-25",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:36e7d247-d4ac-4111-874e-02d218a1cf45",
+          "url": "https://joino.me/en/event/36e7d247-d4ac-4111-874e-02d218a1cf45/",
+          "start": "2026-12-01",
+          "end": "2026-12-27",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:4a3fe6ec-25f5-4f95-9345-5eaf093fd883",
+          "url": "https://joino.me/en/event/4a3fe6ec-25f5-4f95-9345-5eaf093fd883/",
+          "start": "2026-12-01",
+          "end": "2026-12-27",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:9dea02d0-9398-45c2-bc7b-bb7abef510d6",
+          "url": "https://joino.me/en/event/9dea02d0-9398-45c2-bc7b-bb7abef510d6/",
+          "start": "2026-12-02",
+          "end": "2026-12-23",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:6ef1aed0-a763-4141-8e0f-cafd5f2e7615",
+          "url": "https://joino.me/en/event/6ef1aed0-a763-4141-8e0f-cafd5f2e7615/",
+          "start": "2026-12-02",
+          "end": "2026-12-25",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:b1c79ea6-073b-4f91-a851-7c2f5d67578b",
+          "url": "https://joino.me/en/event/b1c79ea6-073b-4f91-a851-7c2f5d67578b/",
+          "start": "2026-12-03",
+          "end": "2026-12-30",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:db522341-6cd5-46aa-88ff-8052512cb7b5",
+          "url": "https://joino.me/en/event/db522341-6cd5-46aa-88ff-8052512cb7b5/",
+          "start": "2026-12-03",
+          "end": "2026-12-24",
+          "reason": "confirmed_date_in_window",
+          "datesInWindow": [
+            "2026-12-24"
+          ]
+        },
+        {
+          "sourceId": "joino:f0fc4ccc-004b-44f2-b8fe-8e4c41232e85",
+          "url": "https://joino.me/en/event/f0fc4ccc-004b-44f2-b8fe-8e4c41232e85/",
+          "start": "2026-12-04",
+          "end": "2026-12-25",
+          "reason": "venue_outside_city"
+        },
+        {
+          "sourceId": "joino:0fd34423-1939-42b2-8903-bb29be0dc609",
+          "url": "https://joino.me/en/event/0fd34423-1939-42b2-8903-bb29be0dc609/",
+          "start": "2026-12-04",
+          "end": "2026-12-25",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:fb52746e-64cb-4ad4-9ef3-b17ea5e28c50",
+          "url": "https://joino.me/en/event/fb52746e-64cb-4ad4-9ef3-b17ea5e28c50/",
+          "start": "2026-12-05",
+          "end": "2026-12-25",
+          "reason": "confirmed_date_in_window",
+          "datesInWindow": [
+            "2026-12-22",
+            "2026-12-23",
+            "2026-12-24",
+            "2026-12-25"
+          ]
+        },
+        {
+          "sourceId": "joino:e8a066b8-ab9d-44a6-8dd1-631215027706",
+          "url": "https://joino.me/en/event/e8a066b8-ab9d-44a6-8dd1-631215027706/",
+          "start": "2026-12-05",
+          "end": "2026-12-25",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:38295722-7124-491d-bde6-7bc2ba55f01e",
+          "url": "https://joino.me/en/event/38295722-7124-491d-bde6-7bc2ba55f01e/",
+          "start": "2026-12-05",
+          "end": "2026-12-26",
+          "reason": "confirmed_date_in_window",
+          "datesInWindow": [
+            "2026-12-26"
+          ]
+        },
+        {
+          "sourceId": "joino:3c9ada9a-d26f-46a7-9f59-30126389fb6e",
+          "url": "https://joino.me/en/event/3c9ada9a-d26f-46a7-9f59-30126389fb6e/",
+          "start": "2026-12-05",
+          "end": "2026-12-26",
+          "reason": "confirmed_duplicate"
+        },
+        {
+          "sourceId": "joino:2c451739-3021-464f-a54f-538de81b304a",
+          "url": "https://joino.me/en/event/2c451739-3021-464f-a54f-538de81b304a/",
+          "start": "2026-12-05",
+          "end": "2026-12-26",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:ebc86e60-9fba-4e38-b95c-02fe6edf0744",
+          "url": "https://joino.me/en/event/ebc86e60-9fba-4e38-b95c-02fe6edf0744/",
+          "start": "2026-12-06",
+          "end": "2026-12-25",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:e0cf7cc5-6f1e-434d-951e-1fb6f5ee1a12",
+          "url": "https://joino.me/en/event/e0cf7cc5-6f1e-434d-951e-1fb6f5ee1a12/",
+          "start": "2026-12-08",
+          "end": "2026-12-25",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:6083f728-fdc8-4496-aded-1b9f5a4134fb",
+          "url": "https://joino.me/en/event/6083f728-fdc8-4496-aded-1b9f5a4134fb/",
+          "start": "2026-12-10",
+          "end": "2026-12-28",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:dcb0f4fd-d0cb-4d8c-a8f1-6304b10f427c",
+          "url": "https://joino.me/en/event/dcb0f4fd-d0cb-4d8c-a8f1-6304b10f427c/",
+          "start": "2026-12-10",
+          "end": "2027-01-04",
+          "reason": "confirmed_date_in_window",
+          "datesInWindow": [
+            "2026-12-22",
+            "2026-12-23",
+            "2026-12-24",
+            "2026-12-25",
+            "2026-12-26",
+            "2026-12-27",
+            "2026-12-28"
+          ]
+        },
+        {
+          "sourceId": "joino:4521aeab-a3ff-4c2f-98fe-df460f6485bd",
+          "url": "https://joino.me/en/event/4521aeab-a3ff-4c2f-98fe-df460f6485bd/",
+          "start": "2026-12-11",
+          "end": "2026-12-27",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:f9de05c7-fb96-4292-a91b-98407802ef3a",
+          "url": "https://joino.me/en/event/f9de05c7-fb96-4292-a91b-98407802ef3a/",
+          "start": "2026-12-11",
+          "end": "2026-12-27",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:8004773d-5af1-4015-889f-2002f256a917",
+          "url": "https://joino.me/en/event/8004773d-5af1-4015-889f-2002f256a917/",
+          "start": "2026-12-11",
+          "end": "2026-12-27",
+          "reason": "confirmed_duplicate"
+        },
+        {
+          "sourceId": "joino:d0bf911a-4e5a-4092-acc0-7648967cc691",
+          "url": "https://joino.me/en/event/d0bf911a-4e5a-4092-acc0-7648967cc691/",
+          "start": "2026-12-11",
+          "end": "2026-12-27",
+          "reason": "exact_session_unverified"
+        }
+      ]
+    },
+    {
+      "id": "kanazawa",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:54.076Z",
+      "from": "2026-12-18",
+      "to": "2026-12-24",
+      "sources": [
+        "Ticket Fairy",
+        "joino"
+      ],
+      "reviews": [
+        {
+          "sourceId": "joino:1e1d15e0-e4db-4a10-b0b8-fac662c0b2c9",
+          "url": "https://joino.me/en/event/1e1d15e0-e4db-4a10-b0b8-fac662c0b2c9/",
+          "start": "2026-01-01",
+          "end": "2027-01-07",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:4a940412-00e0-43a3-83ea-a325ccff2969",
+          "url": "https://joino.me/en/event/4a940412-00e0-43a3-83ea-a325ccff2969/",
+          "start": "2026-01-01",
+          "end": "2027-01-07",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:3cb966af-3845-45ec-aed4-56fc51c0c49b",
+          "url": "https://joino.me/en/event/3cb966af-3845-45ec-aed4-56fc51c0c49b/",
+          "start": "2026-01-01",
+          "end": "2027-01-07",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:bb823722-555e-4f6b-ae58-6509c51eedcd",
+          "url": "https://joino.me/en/event/bb823722-555e-4f6b-ae58-6509c51eedcd/",
+          "start": "2026-01-01",
+          "end": "2027-01-07",
+          "reason": "non_event_service"
+        },
+        {
+          "sourceId": "joino:8d9ae5e7-1ecd-4e4f-ae66-2cd47f11fcc6",
+          "url": "https://joino.me/en/event/8d9ae5e7-1ecd-4e4f-ae66-2cd47f11fcc6/",
+          "start": "2026-01-01",
+          "end": "2027-01-07",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:17115efc-a7a9-4a20-b797-29eab8a7f6e0",
+          "url": "https://joino.me/en/event/17115efc-a7a9-4a20-b797-29eab8a7f6e0/",
+          "start": "2026-03-15",
+          "end": "2027-04-19",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:a8329422-7433-4e9a-9c10-6e0c1b02a31d",
+          "url": "https://joino.me/en/event/a8329422-7433-4e9a-9c10-6e0c1b02a31d/",
+          "start": "2026-04-01",
+          "end": "2027-03-31",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:a0aad703-24df-431a-bd7f-36ec3edc7e84",
+          "url": "https://joino.me/en/event/a0aad703-24df-431a-bd7f-36ec3edc7e84/",
+          "start": "2026-05-16",
+          "end": "2027-03-20",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:025afeef-af25-4a22-b80b-6a291011d1f0",
+          "url": "https://joino.me/en/event/025afeef-af25-4a22-b80b-6a291011d1f0/",
+          "start": "2026-06-28",
+          "end": "2027-02-14",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:d300c97c-76f8-43fc-851c-1de9671d0873",
+          "url": "https://joino.me/en/event/d300c97c-76f8-43fc-851c-1de9671d0873/",
+          "start": "2026-07-01",
+          "end": "2026-12-31",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:8cb007f7-d4b5-4146-bd87-f5810871e243",
+          "url": "https://joino.me/en/event/8cb007f7-d4b5-4146-bd87-f5810871e243/",
+          "start": "2026-09-03",
+          "end": "2027-03-31",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:25c5ce46-b116-4921-8499-cfc19dbba92e",
+          "url": "https://joino.me/en/event/25c5ce46-b116-4921-8499-cfc19dbba92e/",
+          "start": "2026-10-01",
+          "end": "2027-02-28",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:e4ee306c-12f1-49a5-91bf-8aa01b27753e",
+          "url": "https://joino.me/en/event/e4ee306c-12f1-49a5-91bf-8aa01b27753e/",
+          "start": "2026-10-01",
+          "end": "2027-02-28",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:06fc2fe1-a110-4e81-a53d-2ad25ca678e0",
+          "url": "https://joino.me/en/event/06fc2fe1-a110-4e81-a53d-2ad25ca678e0/",
+          "start": "2026-10-10",
+          "end": "2026-12-20",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:74adeae8-028c-4b7c-b75c-313c5b981695",
+          "url": "https://joino.me/en/event/74adeae8-028c-4b7c-b75c-313c5b981695/",
+          "start": "2026-10-16",
+          "end": "2027-02-14",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:f17373d3-f187-49ef-8e80-0b903d84aaeb",
+          "url": "https://joino.me/en/event/f17373d3-f187-49ef-8e80-0b903d84aaeb/",
+          "start": "2026-10-27",
+          "end": "2026-12-27",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:b78b2b59-ca04-4ccc-b59e-f0ed8d30fb95",
+          "url": "https://joino.me/en/event/b78b2b59-ca04-4ccc-b59e-f0ed8d30fb95/",
+          "start": "2026-11-01",
+          "end": "2027-02-14",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:53f1a14a-403d-453d-a3a0-749b98c9d11a",
+          "url": "https://joino.me/en/event/53f1a14a-403d-453d-a3a0-749b98c9d11a/",
+          "start": "2026-11-13",
+          "end": "2027-01-29",
+          "reason": "venue_outside_city"
+        },
+        {
+          "sourceId": "joino:3df99583-f767-4e09-80ca-cb605508ffeb",
+          "url": "https://joino.me/en/event/3df99583-f767-4e09-80ca-cb605508ffeb/",
+          "start": "2026-11-13",
+          "end": "2027-01-29",
+          "reason": "venue_outside_city"
+        },
+        {
+          "sourceId": "joino:f1b56078-5712-485f-9eaf-c9f17e1b1f55",
+          "url": "https://joino.me/en/event/f1b56078-5712-485f-9eaf-c9f17e1b1f55/",
+          "start": "2026-11-21",
+          "end": "2026-12-19",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:c24ecc53-3dea-4b01-8481-1499e2398a01",
+          "url": "https://joino.me/en/event/c24ecc53-3dea-4b01-8481-1499e2398a01/",
+          "start": "2026-12-01",
+          "end": "2027-02-28",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:49119b00-4983-4fa6-9bcb-5430ca2a5ec1",
+          "url": "https://joino.me/en/event/49119b00-4983-4fa6-9bcb-5430ca2a5ec1/",
+          "start": "2026-12-01",
+          "end": "2027-02-28",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:17b92a42-7758-4e57-84c0-3d087ca0ec01",
+          "url": "https://joino.me/en/event/17b92a42-7758-4e57-84c0-3d087ca0ec01/",
+          "start": "2026-12-03",
+          "end": "2027-03-28",
+          "reason": "venue_outside_city"
+        },
+        {
+          "sourceId": "joino:ef0c3d9e-2611-4f05-96fe-31f35cea7806",
+          "url": "https://joino.me/en/event/ef0c3d9e-2611-4f05-96fe-31f35cea7806/",
+          "start": "2026-12-17",
+          "end": "2027-01-31",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:2f8784b6-0ecd-4637-a201-4e66caede8e8",
+          "url": "https://joino.me/en/event/2f8784b6-0ecd-4637-a201-4e66caede8e8/",
+          "start": "2026-12-19",
+          "end": "2026-12-27",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:5b8265e6-2859-4373-abd5-43a380b36786",
+          "url": "https://joino.me/en/event/5b8265e6-2859-4373-abd5-43a380b36786/",
+          "start": "2026-12-23",
+          "end": "2027-04-11",
+          "reason": "exact_session_unverified"
+        },
+        {
+          "sourceId": "joino:ece7cb3a-a1ad-4a41-9547-d60eba445334",
+          "url": "https://joino.me/en/event/ece7cb3a-a1ad-4a41-9547-d60eba445334/",
+          "start": "2026-12-24",
+          "end": "2026-12-24",
+          "reason": "confirmed_date_in_window",
+          "datesInWindow": [
+            "2026-12-24"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wellington",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:55.490Z",
+      "from": "2026-12-22",
+      "to": "2026-12-28",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "nairobi",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:58.638Z",
+      "from": "2026-12-22",
+      "to": "2026-12-28",
+      "sources": [
+        "Ticket Fairy",
+        "Come Alone / Meet & Mint"
+      ],
+      "reviews": []
+    },
+    {
+      "id": "curitiba",
+      "status": 200,
+      "retrievedAt": "2026-12-17T21:08:59.724Z",
+      "from": "2026-12-18",
+      "to": "2026-12-24",
+      "sources": [
+        "Ticket Fairy"
+      ],
+      "reviews": []
+    }
+  ]
+}

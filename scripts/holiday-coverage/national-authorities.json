@@ -2,16 +2,46 @@
   "schema": 1,
   "authorities": [
     {
+      "country": "AT",
+      "host": "www.edm.gv.at",
+      "name": "Austria Federal Ministry EDM portal",
+      "authority_url": "https://www.edm.gv.at/"
+    },
+    {
+      "country": "BM",
+      "host": "www.gov.bm",
+      "name": "Bermuda Cabinet Headquarters",
+      "authority_url": "https://www.gov.bm/"
+    },
+    {
       "country": "BT",
       "host": "www.moha.gov.bt",
       "name": "Bhutan Ministry of Home Affairs",
       "authority_url": "https://www.moha.gov.bt/"
     },
     {
+      "country": "CK",
+      "host": "www.transport.gov.ck",
+      "name": "Cook Islands Ministry of Transport",
+      "authority_url": "https://www.transport.gov.ck/"
+    },
+    {
+      "country": "CZ",
+      "host": "www.cnb.cz",
+      "name": "Czech National Bank",
+      "authority_url": "https://www.cnb.cz/"
+    },
+    {
       "country": "EE",
       "host": "www.eesti.ee",
       "name": "Estonian Information System Authority",
       "authority_url": "https://www.eesti.ee/"
+    },
+    {
+      "country": "FJ",
+      "host": "www.fiji.gov.fj",
+      "name": "Fiji Government",
+      "authority_url": "https://www.fiji.gov.fj/"
     },
     {
       "country": "GH",
@@ -24,6 +54,96 @@
       "host": "www.mint.gov.gh",
       "name": "Ghana Ministry of the Interior",
       "authority_url": "https://www.mint.gov.gh/"
+    },
+    {
+      "country": "GI",
+      "host": "gibraltarlaws.gov.gi",
+      "name": "Government of Gibraltar official laws portal",
+      "authority_url": "https://gibraltarlaws.gov.gi/"
+    },
+    {
+      "country": "IM",
+      "host": "www.gov.im",
+      "name": "Isle of Man Government",
+      "authority_url": "https://www.gov.im/"
+    },
+    {
+      "country": "IS",
+      "host": "cb.is",
+      "name": "Central Bank of Iceland",
+      "authority_url": "https://cb.is/"
+    },
+    {
+      "country": "JE",
+      "host": "www.gov.je",
+      "name": "Government of Jersey",
+      "authority_url": "https://www.gov.je/"
+    },
+    {
+      "country": "KY",
+      "host": "gov.ky",
+      "name": "Cayman Islands Government",
+      "authority_url": "https://gov.ky/"
+    },
+    {
+      "country": "LU",
+      "host": "itm.public.lu",
+      "name": "Luxembourg Inspectorate of Labour and Mines",
+      "authority_url": "https://itm.public.lu/"
+    },
+    {
+      "country": "MO",
+      "host": "www.gov.mo",
+      "name": "Macao SAR Government Portal",
+      "authority_url": "https://www.gov.mo/"
+    },
+    {
+      "country": "MT",
+      "host": "www.gov.mt",
+      "name": "Government of Malta",
+      "authority_url": "https://www.gov.mt/"
+    },
+    {
+      "country": "MU",
+      "host": "dha.govmu.org",
+      "name": "Mauritius Prime Minister's Office",
+      "authority_url": "https://dha.govmu.org/"
+    },
+    {
+      "country": "MU",
+      "host": "pmo.govmu.org",
+      "name": "Mauritius Prime Minister's Office",
+      "authority_url": "https://pmo.govmu.org/"
+    },
+    {
+      "country": "SK",
+      "host": "nbs.sk",
+      "name": "National Bank of Slovakia",
+      "authority_url": "https://nbs.sk/"
+    },
+    {
+      "country": "TO",
+      "host": "pmo.gov.to",
+      "name": "Tonga Prime Minister’s Office",
+      "authority_url": "https://pmo.gov.to/"
+    },
+    {
+      "country": "TO",
+      "host": "tonga-gov.pt",
+      "name": "Consulate-General of Tonga in Portugal",
+      "authority_url": "https://tonga-gov.pt/"
+    },
+    {
+      "country": "VU",
+      "host": "pmo.gov.vu",
+      "name": "Vanuatu Prime Minister's Office",
+      "authority_url": "https://pmo.gov.vu/"
+    },
+    {
+      "country": "ZW",
+      "host": "zimlii.org",
+      "name": "Zimbabwe Government Gazette (ZimLII repository)",
+      "authority_url": "https://zimlii.org/"
     }
   ]
 }

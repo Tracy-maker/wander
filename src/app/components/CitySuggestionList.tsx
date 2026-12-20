@@ -1,11 +1,23 @@
-import {useRef} from 'react';
+import {useLayoutEffect,useRef} from 'react';
+import ScrollablePanel from './ScrollablePanel';
 
 type Props={id:string;active:number;options:{key:string;label:string}[];onPick:(index:number)=>void};
 
 export default function CitySuggestionList({id,active,options,onPick}:Props){
  const touchStart=useRef<{id:number;x:number;y:number}|null>(null);
- return <ul role="listbox" aria-label="Suggested cities" id={id} className="ww-city-typeahead-list">
-  {options.map(({key,label},index)=><li role="option" aria-selected={index===active} key={key} id={id+'-'+index}
+ const list=useRef<HTMLUListElement>(null);
+ useLayoutEffect(()=>{
+  const item=list.current?.children[active];
+  if(!item||!list.current)return;
+  const parent=list.current.closest<HTMLElement>('.ww-scroll-panel-viewport');
+  const viewport=parent&&parent.clientHeight&&parent.scrollHeight>parent.clientHeight+1?parent:list.current;
+  const row=item.getBoundingClientRect(),bounds=viewport.getBoundingClientRect();
+  if(row.bottom>bounds.bottom||row.top<bounds.top)
+   viewport.scrollTop+=row.bottom>bounds.bottom?row.bottom-bounds.bottom:row.top-bounds.top;
+ },[active,options.length]);
+ return <ScrollablePanel label="City suggestion list" initialItems={4} className="ww-city-suggestions-panel" mobileOnly>
+ <ul ref={list} role="listbox" aria-label="Suggested cities" id={id} className="ww-city-typeahead-list">
+  {options.map(({key,label},index)=><li data-scroll-item role="option" aria-selected={index===active} key={key} id={id+'-'+index}
    onPointerDown={event=>{
     event.preventDefault();
     if(event.pointerType==='touch')touchStart.current={id:event.pointerId,x:event.clientX,y:event.clientY};
@@ -19,5 +31,5 @@ export default function CitySuggestionList({id,active,options,onPick}:Props){
    onClick={()=>onPick(index)}>
    {label}
   </li>)}
- </ul>;
+ </ul></ScrollablePanel>;
 }

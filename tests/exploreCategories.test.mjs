@@ -89,3 +89,26 @@ test('Explore returns more than 60 category results and retains distinct brand-o
  assert.ok(results.every((p,i)=>!i||p.distance>=results[i-1].distance));
  assert.ok(!results.some(p=>p.name==='Closed'));
 });
+
+test('Accommodation extends the same bounded search with mapped camps and holiday villages only',()=>{
+ const query=exploreQuery(point,3,'lodging');
+ assert.match(query,/camp_site\|caravan_site\|holiday_village/);
+ assert.match(query,/timeout:6/);
+ assert.doesNotMatch(query,/"leisure"/);
+ const rows={elements:[
+  osm(21,{tourism:'camp_site',name:'A Camp',website:'javascript:alert(1)',fee:'yes'}),
+  osm(22,{tourism:'caravan_site',name:'B Caravan'}),
+  osm(23,{tourism:'holiday_village',name:'C Holiday village','contact:website':'https://example.org/stay','addr:street':'Station Street'}),
+  osm(24,{tourism:'hotel',leisure:'resort',name:'D Resort hotel'}),
+  osm(25,{leisure:'resort',name:'E Day resort'}),
+  osm(26,{tourism:'camp_site',name:'F Private camp',access:'private'}),
+  osm(27,{tourism:'holiday_village',name:'G Abandoned',abandoned:'yes'}),
+ ]};
+ const results=normalizeExplore(rows,point,3,'lodging');
+ assert.deepEqual(results.map(p=>p.kind),['camp_site','caravan_site','resort','resort']);
+ assert.equal(results[0].website,undefined);
+ assert.equal(results[0].admission,'unknown');
+ assert.equal(results[2].website,'https://example.org/stay');
+ assert.equal(results[2].address,'Station Street');
+ assert.ok(results.every(p=>p.rating===null&&p.source==='OpenStreetMap'));
+});

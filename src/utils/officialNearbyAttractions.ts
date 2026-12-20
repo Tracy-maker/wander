@@ -16,6 +16,13 @@ const rows: [string,number,number,string,string,string,string][]=[
  ['Dandenong Ranges Botanic Garden',-37.8534,145.3730,'garden','Dandenong Ranges Botanic Garden',nature,'unknown'],
  ['Dandenong Ranges National Park',-37.860,145.340,'nature_reserve','Dandenong Ranges National Park',nature,'unknown']
 ];
+// Keep the destination authority and independently checked map evidence together.
+const reviewed=[{
+ id:'official:bolivia:mirador-la-cruz',name:'Mirador de la Cruz',latitude:-14.4477850,longitude:-67.5252244,
+ kind:'viewpoint',article:'',guideUrl:'https://rurrenabaquemadidipampas.com.bo/atraccion/urbano-rurrenabaque',
+ website:'https://www.openstreetmap.org/node/4281152328',admission:'unknown',rating:null,officialRecommendation:true,
+ landmark:true,source:'Rurrenabaque destination guide · © OpenStreetMap contributors',
+}];
 export function officialNearbyAttractions(point: MapPoint,radius: number){
- return rows.map(([name,latitude,longitude,kind,article,guideUrl,admission],i)=>({id:'official:melbourne:'+i,name,latitude,longitude,kind,article,guideUrl,admission,rating:null,officialRecommendation:true,landmark:true,source:'Visit Victoria tourism guide'})).filter(p=>distanceKm(point,p)<=radius);
+ return [...rows.map(([name,latitude,longitude,kind,article,guideUrl,admission],i)=>({id:'official:melbourne:'+i,name,latitude,longitude,kind,article,guideUrl,admission,rating:null,officialRecommendation:true,landmark:true,source:'Visit Victoria tourism guide'})),...reviewed].filter(p=>distanceKm(point,p)<=radius);
 }

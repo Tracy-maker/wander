@@ -3,20 +3,17 @@ import {canPlan,savedItem} from './tripPlan.mjs';
 import type {SavedPlace,TripState} from './tripPlan.mjs';
 import {MAX_DAY_STOPS,MAX_TRIP_STOPS,scheduledEvent,tripDate} from './pipItinerary.mjs';
 import type {ConfirmedPlace,ItineraryActivity,ItineraryDraft,SavedItinerary} from './pipItinerary.mjs';
-import {destinationCountry,destinationSavedEvents,destinationSavedPlaces,exactDestinationCity} from './itineraryDestination.mjs';
-import {normalizeEventCity} from './eventCities.mjs';
+import {destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,readRememberedTripCity} from './itineraryDestination.mjs';
 import {favoriteCityFromLabel} from './favoriteCities.mjs';
 
 const normalized=(value:string)=>value.normalize('NFKC').trim().toLowerCase();
 // Use only this trip's explicit destination (including a city the traveler chose for it).
 export function favoriteTripCity(plan:Pick<SavedItinerary,'id'|'destination'>,store?:Pick<Storage,'getItem'>){
- const exact=exactDestinationCity(plan.destination);
- if(exact)return exact;
- try{
-  const saved=JSON.parse((store??window.sessionStorage).getItem('wander.trip.map-city.v1.'+plan.id)||'null');
-  const city=normalizeEventCity(saved?.city),country=destinationCountry(plan.destination);
-  return saved?.destination===plan.destination&&city&&(!country||country===city.country)?city:null;
- }catch{return null;}
+ if(store)return readRememberedTripCity(plan.id,plan.destination,store)??exactDestinationCity(plan.destination);
+ let local:Pick<Storage,'getItem'>|undefined,legacy:Pick<Storage,'getItem'>|undefined;
+ try{local=window.localStorage;}catch{/* Anonymous or restricted browser. */}
+ try{legacy=window.sessionStorage;}catch{/* Anonymous or restricted browser. */}
+ return readRememberedTripCity(plan.id,plan.destination,local,legacy)??exactDestinationCity(plan.destination);
 }
 export function stopMatchesFavorite(stop:ItineraryActivity,place:SavedPlace){
  if(stop.eventListing&&place.kind==='event')return stop.eventListing.id===place.id;

@@ -1,0 +1,33 @@
+{
+  "scope": "Public route-source discovery, not registered or verified route coverage",
+  "area": "Suginami, Tokyo, Japan",
+  "neededServiceDate": "2026-12-16",
+  "evidenceUrl": "https://www.tokyo-park.or.jp/park/wadabori/index.html",
+  "ownerRegistrationUrl": "https://developer.odpt.org/",
+  "operators": [
+    {
+      "id": "jp-keio-bus",
+      "operator": "Keio Dentetsu Bus",
+      "catalogueUrl": "https://ckan.odpt.org/dataset/keio_bus_all_lines",
+      "resourceUrl": "https://ckan.odpt.org/dataset/keio_bus_all_lines/resource/856320d8-ce8a-4bab-932d-bf4a2d57f5a0",
+      "publishedWindow": { "starts": "2026-12-01", "ends": "2027-12-31" },
+      "licenseUrl": "https://developer.odpt.org/terms/data_basic_license.html",
+      "status": "requires_independent_odpt_registration_and_operator_terms_review"
+    },
+    {
+      "id": "jp-kanto-bus",
+      "operator": "Kanto-bus Corporation",
+      "catalogueUrl": "https://ckan.odpt.org/dataset/kanto_bus_all_lines",
+      "resourceUrl": "https://ckan.odpt.org/dataset/kanto_bus_all_lines/resource/06500a73-a511-4e6a-954f-970253dccf6c",
+      "publishedWindow": { "starts": "2026-12-01", "ends": null },
+      "licenseUrl": "https://developer.odpt.org/terms/data_basic_license.html",
+      "status": "requires_independent_odpt_registration_and_operator_terms_review"
+    }
+  ],
+  "activationGate": [
+    "Confirm applicable ODPT Basic License and specific operator terms, zero charges and independent Preview-scoped server credential.",
+    "Verify the requested local service date and calendar exceptions using both official ZIP archives; carry feed ID and full trip ID in shape evidence.",
+    "Use confirmed stop pins from the trip; ask for the exact branch or entrance only for an unresolved stop before claiming an all-day route.",
+    "Test all three ordered legs and both supported road modes through the actual unified Preview without changing Production."
+  ]
+}

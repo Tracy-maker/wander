@@ -1,3 +1,4 @@
+import ScrollablePanel from '../components/ScrollablePanel';
 import ServiceNotice from '../components/ServiceNotice';
 import CurrencyTrend from '../components/CurrencyTrend';
 import LocationRecovery from '../components/LocationRecovery';
@@ -5,7 +6,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FiArrowRight, FiCheck, FiChevronDown, FiClock, FiRepeat } from 'react-icons/fi';
 import { Link,useLocation } from 'react-router-dom';
 import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
-import { convertAmount, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
+import { convertAmount, isOldReferenceRate, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
 import { coordinate } from '../../utils/mapData.mjs';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import './Currency.css';
@@ -99,11 +100,11 @@ function CurrencyPicker({ label, local, value, currencies, onSelect, triggerRef 
             if (event.key === 'ArrowDown') { event.preventDefault(); firstOption.current?.focus(); }
             if (event.key === 'Enter') { event.preventDefault(); pick(matches[0]); }
           }} />
-        {matches.length ? <ul className="ww-currency-options">{matches.map((code, index) =>
-          <li key={code}><button type="button" ref={index === 0 ? firstOption : null} onClick={() => pick(code)}
+        {matches.length ? <ScrollablePanel label={label+' currency options'} initialItems={5} resetKey={query} mobileOnly><ul className="ww-currency-options">{matches.map((code, index) =>
+          <li data-scroll-item key={code}><button type="button" ref={index === 0 ? firstOption : null} onClick={() => pick(code)}
             aria-current={code === value ? 'true' : undefined}><strong>{code}</strong><span>{currencyName(code)}</span>
             {code === value && <FiCheck aria-label="Selected" />}</button></li>
-        )}</ul> : <p className="ww-currency-no-results" role="status">No matching currencies.</p>}
+        )}</ul></ScrollablePanel> : <p className="ww-currency-no-results" role="status">No matching currencies.</p>}
       </>}
     </div>
   </div>;
@@ -210,7 +211,7 @@ export default function Currency() {
   const invalidAmount = amount.trim() !== '' && readAmount(amount) === null;
   const result = snapshot && convertAmount(snapshot.rates, amount, from, to);
   const formattedTotal = result ? formatMoney(result.total, to) : '';
-  const stale = snapshot && Date.now() - snapshot.updated > 48 * 3_600_000;
+  const stale = snapshot && isOldReferenceRate(snapshot);
 
   return <main className="ww-page ww-currency"><div className="ww-shell ww-currency-shell">
     <header className="ww-heading"><div>
@@ -221,7 +222,7 @@ export default function Currency() {
 
     <div className="ww-currency-workspace">
     <section className="ww-panel ww-currency-panel" aria-label="Currency conversion">
-      <div className="ww-currency-converter-head"><span className="ww-kicker">TODAY’S ESTIMATE</span><h2>Convert currencies</h2></div>
+      <h2 className="ww-currency-converter-title">Convert currencies</h2>
       <div className="ww-currency-fields">
         <label>Amount <input id="ww-currency-amount" value={amount} onChange={event => setAmount(event.target.value)}
           inputMode="decimal" maxLength={20} aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? 'ww-currency-amount-error' : undefined} /></label>
@@ -231,7 +232,7 @@ export default function Currency() {
         </button>
         <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => setPair(previous => ({ ...previous, to: code }))} />
       </div>
-      {locationState !== 'idle' && locationState !== 'local' && <LocationRecovery
+      {locationState !== 'idle' && locationState !== 'local' && <LocationRecovery compact
         blocked={locationState === 'blocked'} locating={locationState === 'device' || locationState === 'country'}
         failureTitle={locationState === 'device-unavailable' ? 'Couldn’t get your device location'
           : locationState === 'country-unavailable' ? 'Couldn’t find your local currency' : undefined}
@@ -249,7 +250,7 @@ export default function Currency() {
           : 'Enter zero or a positive number without commas.'}
       </p>}
 
-      {failed?<ServiceNotice kind="unavailable" title="Exchange rates are temporarily unavailable."
+      {failed?<ServiceNotice kind="unavailable" compact title="Exchange rates are temporarily unavailable."
         message="Your amount and currencies are still selected." onRetry={()=>{
           setState({snapshot:null,failed:false});setAttempt(value=>value+1);
         }}/>:!invalidAmount && <div className="ww-currency-quote">

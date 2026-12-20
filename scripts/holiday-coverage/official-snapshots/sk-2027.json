@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "country": "SK",
+  "year": 2027,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2027-01-01",
+      "name": "Slovak Republic Establishment Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-01-06",
+      "name": "Epiphany",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-26",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-29",
+      "name": "Easter Monday",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-05-01",
+      "name": "Labour Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-05-08",
+      "name": "Victory over Fascism Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-07-05",
+      "name": "Saints Cyril and Methodius Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-08-29",
+      "name": "Slovak National Uprising Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-09-15",
+      "name": "Our Lady of Sorrows Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-11-01",
+      "name": "All Saints’ Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-24",
+      "name": "Christmas Eve",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-26",
+      "name": "St Stephen’s Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2027 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

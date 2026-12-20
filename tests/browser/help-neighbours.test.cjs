@@ -23,27 +23,19 @@ async function confirmScene(p,i){
  const art=trail.getByRole('figure',{name:label+' illustration'});
  const img=art.getByRole('img');
  await img.waitFor();
- const originalArt=['island-scenes.png','willowmere-explore.webp','island-scenes.png','island-scenes.png','coin-cove-arrival.webp'];
+ const originalArt=['island-scene-weather-integrated.webp','willowmere-explore-integrated.webp','island-scene-agenda-integrated.webp','island-scene-my-trip-integrated.webp','coin-cove-arrival-integrated.webp'];
  assert.equal(await img.getAttribute('src'),'/guide/'+originalArt[i]);
  await img.evaluate(x=>x.decode());
  const traveler=art.locator('.ww-hiker-pose');
- assert.equal(await traveler.count(),1);
+ assert.equal(await traveler.count(),0,'integrated scene paintings do not render the character twice');
  assert.equal(await art.locator('img[alt=""]').count(),0,'the old alternate traveler is absent');
- const actual=await traveler.evaluate(el=>{
-  const style=getComputedStyle(el);
-  return {background:style.backgroundImage,size:style.backgroundSize,position:style.backgroundPosition,width:el.clientWidth,height:el.clientHeight,motion:el.getAnimations().length};
- });
  const mapIdle=trail.locator('.ww-map-hiker .ww-hiker-pose:not([data-walking])');
  await mapIdle.waitFor();
  const map=await mapIdle.evaluate(el=>{
   const style=getComputedStyle(el);
   return {background:style.backgroundImage,size:style.backgroundSize};
  });
- assert.deepEqual({background:actual.background,size:actual.size},map,'the map and painting use the same traveler artwork');
- assert.match(actual.position,/^50% 100%$/,'the painting plants the original character on its baseline');
- assert.match(actual.background,/traveler-straw-original\.webp/);
- assert.ok(actual.width>0&&actual.height>0&&Math.abs(actual.width/actual.height-32/45)<.025);
- assert.equal(actual.motion,0);
+ assert.match(map.background,/traveler-straw-original\.webp/,'overview keeps the original traveler artwork');
  assert.equal(await trail.getByRole('group',{name:'Scene conversation'}).count(),0);
  assert.equal(await trail.locator('.ww-scene-bubble,.ww-face-motion,.ww-speech-leader').count(),0);
  assert.equal(await p.getByText(removedDialogue).count(),0,'dialogue is not relocated under the scene or hidden elsewhere');

@@ -24,7 +24,8 @@ for(const width of [320,390,1280]){
    ]));
   },{key,day1});
   await page.goto(base+'/trip');
-  assert.deepEqual(await page.getByRole('navigation',{name:'My Trip sections'}).locator('strong').allTextContents(),['Trips','Favorites','Spending']);
+  await page.getByRole('navigation',{name:'My Trip sections'}).waitFor();
+  assert.deepEqual(await page.getByRole('navigation',{name:'My Trip sections'}).locator('strong').allTextContents(),['My Journeys','My Favorites','Daily Spending','My Account / Sync']);
   await page.getByRole('link',{name:/Our family trip/}).click();
   const details=page.getByRole('region',{name:'Itinerary',exact:true});
   await page.getByRole('heading',{name:'Our family trip',exact:true}).waitFor();
@@ -32,9 +33,35 @@ for(const width of [320,390,1280]){
   const add=details.getByRole('button',{name:'Add stop',exact:true});
   const first=page.getByRole('list',{name:'Stops for this day'}).getByRole('heading',{name:day1,exact:true});
   assert.ok((await add.boundingBox()).height>=43.9,'primary action must be easy to tap');
+  const stop=first.locator('xpath=ancestor::li[1]');
+  const mapAction=stop.getByRole('button',{name:'Show on map: '+day1,exact:true});
+  const swap=stop.getByRole('button',{name:'Change place for '+day1,exact:true});
+  const headingSize=await first.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+  for(const control of [mapAction,swap]){
+   const style=await control.evaluate(el=>({size:parseFloat(getComputedStyle(el).fontSize),weight:Number(getComputedStyle(el).fontWeight)}));
+   assert.ok(style.size<headingSize&&style.weight<=550,'secondary controls do not compete with the place name');
+  }
+  const firstOptions=stop.getByLabel('Options for '+day1,{exact:true});
+  const menuRect=await firstOptions.boundingBox();assert.ok(menuRect.width>=44&&menuRect.height>=44);
+  assert.equal((await firstOptions.innerText()).trim(),'');
   const firstY=(await first.boundingBox()).y;
-  assert.ok(firstY<780||width>=700,'first stop belongs in the initial phone viewport');
+  assert.ok(firstY<780||width>=700,'first stop belongs in the initial phone viewport: '+firstY);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  if(width<700){
+   const menu=page.locator('summary[aria-label="Options for Town Hall"]');
+   const pip=page.getByRole('button',{name:'Ask Pip',exact:true});
+   const y=(await pip.boundingBox()).y;
+   await menu.evaluate((el,desired)=>window.scrollBy({top:el.getBoundingClientRect().top-desired,behavior:'instant'}),y);
+   const m=await menu.boundingBox(),p=await pip.boundingBox();
+   assert.ok(m&&p&&m.x+m.width<=p.x,'the stop action must stay to the left of the default Pip dock');
+   await menu.click();
+   await page.getByRole('button',{name:'Edit stop',exact:true}).waitFor();
+   await page.getByRole('button',{name:'Edit stop',exact:true}).focus();
+   await page.keyboard.press('Escape');
+   assert.equal(await menu.evaluate(el=>el===document.activeElement),true);
+   assert.equal(await page.getByRole('button',{name:'Edit stop',exact:true}).isVisible(),false);
+   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  }
   const calendar=page.getByRole('region',{name:'Trip calendar'});
   assert.equal(await calendar.isVisible(),false);
   await details.getByText('Choose from calendar',{exact:true}).click();
@@ -43,9 +70,15 @@ for(const width of [320,390,1280]){
   assert.equal(await calendar.isVisible(),false,'choosing a day must not require View Day');
   await page.getByRole('heading',{name:'State Library',exact:true}).waitFor();
   if(width<700){
-   await page.getByRole('button',{name:'Map',exact:true}).click();
-   await page.getByRole('button',{name:'Show a route',exact:true}).waitFor();
-   await page.getByRole('button',{name:'List',exact:true}).click();
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+   await page.getByRole('button',{name:'Show route',exact:true}).waitFor();
+   assert.equal(await page.getByText('Choose from calendar',{exact:true}).count(),0);
+   assert.equal(await calendar.count(),0);
+   await page.getByRole('button',{name:'Previous day',exact:true}).click();
+   await page.getByRole('heading',{name:'Day 1 · 2027-04-15',exact:true}).waitFor();
+   await page.getByRole('button',{name:'Next day',exact:true}).click();
+   await page.getByRole('heading',{name:'Day 2 · 2027-04-16',exact:true}).waitFor();
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
   }
   await add.click();
   assert.equal(await page.getByLabel('Time (optional)',{exact:true}).isVisible(),false);

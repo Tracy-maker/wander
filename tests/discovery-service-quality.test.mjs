@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {discoveryProviderJson,normalizeJoino} from '../server/discovery.mjs';
+import {discoveryProviderJson,normalizeJoino,rapidPlaces} from '../server/discovery.mjs';
 test('a transient GET retries once, preserving bounded deadlines; 429, Retry-After and POST never retry',async()=>{
  for(const {status,method,headers,calls} of [{status:503,method:'GET',calls:2},{status:429,method:'GET',calls:1},{status:503,method:'GET',headers:{'Retry-After':'15'},calls:1},{status:503,method:'POST',calls:1}]){
   let count=0;
@@ -59,4 +59,43 @@ test('an OSM backup is strictly spatial, dated, and used only when live provider
  assert.equal(liveDown.stale,true);assert.equal(liveDown.places[0].id,'known');
  const empty=await findNearbyFood(origin,'coffee',{rapid:async()=>null,photon:fail,open:async()=>[],snapshot:backup});
  assert.deepEqual(empty.places,[]);
+});
+
+test('Travel Advisor returns before any request in every environment, even with a configured key', async()=>{
+ const point={lat:-31.95,lng:115.86};
+ for(const environment of ['production','preview','development',undefined]){
+  const expiredSignal=AbortSignal.abort(Error('No outbound billing traffic allowed in this test'));
+  assert.equal(await rapidPlaces(point,'restaurants','',expiredSignal,{VERCEL_ENV:environment,MAP_RAPIDAPI_KEY:'unused-sentinel'}),null);
+  assert.equal(await rapidPlaces(point,'attractions','',expiredSignal,{VERCEL_ENV:environment,MAP_RAPIDAPI_KEY:'unused-sentinel'}),null);
+ }
+});
+
+test('event leads never become eligible days in Agenda or Pip',async()=>{
+ const {eventOccursOn}=await import('../src/utils/tripPlan.mjs');
+ const range={point:{lat:35.68,lng:139.77},city:'Tokyo',country:'JP',zone:'Asia/Tokyo',from:'2026-12-20',to:'2026-12-31'};
+ const listing={id:'x',title:'Festival',start_date:'2026-12-22',end_date:'2026-12-24',official_url:'https://example.com/fest',location_name:'Main hall'};
+ const rows=normalizeJoino({events:[
+  listing,
+  {...listing,id:'sessions',event_dates:['2026-12-22','2026-12-24','2026-12-24']},
+  {...listing,id:'missing-venue',location_name:'',event_dates:['2026-12-22']},
+  {...listing,id:'out-of-city',latitude:36.56,longitude:136.66},
+  {...listing,id:'bad-day',start_date:'2026-12-32'},
+  {...listing,id:'offset',start_date:'2026-12-21T16:00:00Z',end_date:null},
+  {...listing,id:'ambiguous',start_date:'2026-12-21T16:00:00',end_date:null},
+  {...listing,id:'reversed',start_date:'2026-12-24',end_date:'2026-12-22'}
+ ]},range);
+ assert.deepEqual(rows.map(r=>r.id),['joino:x','joino:sessions','joino:missing-venue','joino:offset']);
+ assert.deepEqual(rows.map(r=>eventOccursOn(r,'2026-12-22')),[false,true,false,true]);
+ assert.equal(eventOccursOn(rows[1],'2026-12-23'),false);
+ assert.equal(eventOccursOn(rows[1],'2026-12-24'),true);
+ assert.equal(rows[3].start,'2026-12-22');
+});
+
+test('event overlap does not merge different explicitly listed sessions',async()=>{
+ const {collectEvents}=await import('../server/discovery.mjs');
+ const row={id:'a',title:'Lantern festival',venue:'Main hall',source:'Fixture',url:'https://example.com/event',start:'2026-12-22',end:'2026-12-24'};
+ const rows=collectEvents([{...row,listedDates:['2026-12-22']},
+  {...row,id:'b',listedDates:['2026-12-24']},
+  {...row,id:'c',listedDates:['2026-12-24','2026-12-24']}]);
+ assert.deepEqual(rows.events.map(r=>r.id),['a','b']);
 });

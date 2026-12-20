@@ -54,7 +54,7 @@ for(const [width,dayCount] of [[320,7],[390,7],[1280,7],[1280,3]])test('Weather 
    return {
     errors:Object.values(rows).map(row=>Math.abs(Math.max(...row)-edge.right)),
     cards:[...el.querySelectorAll('article')].map(card=>getComputedStyle(card.querySelector('h3')||card).textAlign),
-    heading:getComputedStyle(el.parentElement.querySelector('h2')).textAlign
+    heading:getComputedStyle(el.closest('section').querySelector('h2')).textAlign
    };
   });
   assert.equal(layout.heading,'start');

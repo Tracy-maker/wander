@@ -1,22 +1,30 @@
-.ww-currency-trend{margin:16px 0;color:var(--ww-ink);min-width:0}
-.ww-trend-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.ww-trend-head h2{margin:4px 0 9px;font-size:clamp(19px,4vw,24px)}
-.ww-trend-pair{color:#235951;background:#e5f1e9;border-radius:999px;padding:5px 11px;font-weight:700;font-size:.85rem}
-.ww-trend-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin:10px 0}
-.ww-trend-metrics div{padding:10px 12px;border:1px solid var(--ww-line);border-radius:12px;background:#f5f8f2;min-width:0}
-.ww-trend-metrics dt{font-size:.77rem;color:var(--ww-muted)}
-.ww-trend-metrics dd{margin:4px 0 0;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.ww-trend-summary,.ww-trend-source,.ww-trend-dates{font-size:.82rem;color:var(--ww-muted);line-height:1.55;margin-top:9px}
-.ww-trend-chart{display:block;width:100%;max-width:632px;margin:14px auto 7px;font-size:9px;fill:#3a5953}
-.ww-trend-grid{stroke:#d9e5dc}.ww-trend-line{stroke:#276a65;stroke-width:2;stroke-linecap:round}.ww-trend-point{fill:#276a65;stroke:white;stroke-width:1.2}
-.ww-trend-dates summary{width:fit-content;cursor:pointer;text-decoration:underline;font-weight:650}
-.ww-trend-dates table{margin-top:7px;width:100%;text-align:left;font-variant-numeric:tabular-nums}
-.ww-trend-dates th,.ww-trend-dates td{padding:4px;border-bottom:1px solid var(--ww-line)}
-.ww-trend-source a{text-decoration:underline}
-@media(max-width:540px){
- .ww-currency-trend .ww-trend-head h2{font-size:1.18rem;margin-bottom:0}
- .ww-trend-metrics{grid-template-columns:1fr;gap:0;border-block:1px solid var(--ww-line)}
- .ww-trend-metrics div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 0;background:none;border:0;border-radius:0}
- .ww-trend-metrics div+div{border-top:1px solid var(--ww-line)}
- .ww-trend-metrics dd{margin:0;font-size:.9rem}
+.ww-currency-trend {color:var(--ww-ink);min-width:0}
+.ww-trend-head {display:flex;align-items:baseline;justify-content:space-between;gap:.375rem .75rem;flex-wrap:wrap}
+.ww-trend-head h2 {margin:0;font-size:1.125rem;font-weight:650;line-height:1.25}
+.ww-trend-pair {display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--ww-line);border-radius:999px;padding:.2rem .45rem;background:#f4f7f2;font-size:.8125rem;color:var(--ww-teal);font-weight:650;max-inline-size:100%;min-inline-size:0;flex-wrap:wrap;white-space:normal}
+.ww-trend-pair-side {display:inline-flex;align-items:center;gap:.25rem;white-space:nowrap}
+.ww-trend-pair-flag {display:inline-grid;place-items:center;min-width:1.15em;height:1em;line-height:1;font-size:1em;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.ww-trend-pair-flag svg {width:.9em;height:.9em}
+.ww-trend-latest {margin-top:.875rem;padding-bottom:.625rem;border-bottom:1px solid var(--ww-line)}
+.ww-trend-quote-line {margin:0;font-size:clamp(1rem,4.6vw,1.48rem);font-variant-numeric:tabular-nums;line-height:1.3;color:var(--ww-dark)}
+.ww-trend-quote-line strong {font-weight:680}
+.ww-trend-quote-line span {display:inline-block;white-space:nowrap}
+.ww-trend-update,.ww-trend-pending,.ww-trend-source,.ww-trend-dates,.ww-trend-unit {
+ color:var(--ww-muted);font-size:.8125rem;line-height:1.45;margin:.375rem 0 0;
+}
+.ww-trend-update strong {color:var(--ww-ink);font-weight:650;max-inline-size:100%;min-inline-size:0;flex-wrap:wrap;white-space:normal}
+.ww-trend-unit {margin-top:.625rem}
+.ww-trend-chart {display:block;width:100%;max-width:632px;margin:0 auto;font-size:12.5px;font-variant-numeric:tabular-nums;fill:#395e59}
+.ww-trend-grid {stroke:#d9e5dc}
+.ww-trend-axis {stroke:#9eb8ae}
+.ww-trend-line {stroke:var(--ww-teal);stroke-width:2.5;stroke-linecap:round}
+.ww-trend-point {fill:var(--ww-teal);stroke:#fff;stroke-width:1.2}
+.ww-trend-dates summary {display:list-item;width:fit-content;min-height:44px;padding:.7rem .2rem;cursor:pointer;text-decoration:underline;text-underline-offset:.17em;font-weight:650;color:var(--ww-teal)}
+.ww-trend-dates summary:focus-visible,.ww-trend-source a:focus-visible {outline:2px solid var(--ww-teal);outline-offset:2px;border-radius:4px}
+.ww-trend-dates table {width:100%;text-align:left;font-variant-numeric:tabular-nums}
+.ww-trend-dates th,.ww-trend-dates td {padding:.35rem;border-bottom:1px solid var(--ww-line)}
+.ww-trend-dates :is(th,td):last-child {text-align:right}
+.ww-trend-source a {text-decoration:underline;text-underline-offset:.17em}
+@media(max-width:410px) {
+ .ww-trend-chart {font-size:15.5px}
 }

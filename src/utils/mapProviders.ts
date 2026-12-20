@@ -12,7 +12,8 @@ const osmEndpoint = process.env.REACT_APP_MAP_OVERPASS_URL === 'disabled' ? '' :
 const geocoder = process.env.REACT_APP_MAP_GEOCODER_URL;
 export const placesConfigured = Boolean(osmEndpoint);
 const cache = new Map<string, {time: number; result: MappedPlace[]}>();
-const cityCache = new Map<string, SearchLocation[]>();
+const cityCache = new Map<string, {expires: number; result: SearchLocation[]}>();
+const cityCacheTtl=5*60_000;
 const melbourneFallback = process.env.REACT_APP_MAP_MELBOURNE_FALLBACK !== 'disabled';
 const isMelbourne = (p: MapPoint) => p.lat>=-37.92&&p.lat<=-37.70&&p.lng>=144.78&&p.lng<=145.08;
 // Official census data are historical, not a live business directory.
@@ -68,7 +69,9 @@ export async function searchCities(query: string, signal: AbortSignal) : Promise
   const local = localSearch(q);
   if (local.length || !q) return local;
   const suggestions=localCitySuggestions(q);
-  if (cityCache.has(q.toLowerCase())) return cityCache.get(q.toLowerCase())!;
+  const key=q.toLowerCase(),stored=cityCache.get(key);
+  if(stored&&stored.expires>Date.now())return stored.result;
+  if(stored)cityCache.delete(key);
   let result: SearchLocation[] = [];
   // Use the global key-free city service before legacy configured services.
   try{
@@ -82,8 +85,11 @@ export async function searchCities(query: string, signal: AbortSignal) : Promise
     const data=await json<LegacyCityRow[]>(url,{signal});if(!Array.isArray(data))throw Error('City search returned invalid data.');
     result=data.flatMap(row=>{const point=coordinate(row.lat,row.lon);return point&&row.display_name?[{...point,label:row.display_name}]:[];});
   }
+  const hasRemoteResult=result.length>0;
   if(suggestions.length)result=[...suggestions,...result.filter(city=>!suggestions.some(s=>Math.abs(s.lat-city.lat)<.04&&Math.abs(s.lng-city.lng)<.04))].slice(0,8);
-  if (cityCache.size >= 50) cityCache.delete(cityCache.keys().next().value!);
-  cityCache.set(q.toLowerCase(),result);
+  if(hasRemoteResult&&!signal?.aborted){
+    if(cityCache.size>=50)cityCache.delete(cityCache.keys().next().value!);
+    cityCache.set(key,{expires:Date.now()+cityCacheTtl,result});
+  }
   return result;
 }

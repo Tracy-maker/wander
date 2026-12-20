@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "country": "TO",
+  "year": 2027,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2027-01-01",
+      "name": "New Year’s Day",
+      "kind": "public",
+      "source_url": "https://tonga-gov.pt/en/2027-tonga-public-holidays-announced/",
+      "source_locator": "Consular republication of the 4 November 2026 Prime Minister’s Office announcement, observed dates. Boxing Day omitted pending resolution of conflicting registry date",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-26",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://tonga-gov.pt/en/2027-tonga-public-holidays-announced/",
+      "source_locator": "Consular republication of the 4 November 2026 Prime Minister’s Office announcement, observed dates. Boxing Day omitted pending resolution of conflicting registry date",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-29",
+      "name": "Easter Monday",
+      "kind": "public",
+      "source_url": "https://tonga-gov.pt/en/2027-tonga-public-holidays-announced/",
+      "source_locator": "Consular republication of the 4 November 2026 Prime Minister’s Office announcement, observed dates. Boxing Day omitted pending resolution of conflicting registry date",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-04-25",
+      "name": "ANZAC Day",
+      "kind": "public",
+      "source_url": "https://tonga-gov.pt/en/2027-tonga-public-holidays-announced/",
+      "source_locator": "Consular republication of the 4 November 2026 Prime Minister’s Office announcement, observed dates. Boxing Day omitted pending resolution of conflicting registry date",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-06-07",
+      "name": "Emancipation Day (observed)",
+      "kind": "observed",
+      "source_url": "https://tonga-gov.pt/en/2027-tonga-public-holidays-announced/",
+      "source_locator": "Consular republication of the 4 November 2026 Prime Minister’s Office announcement, observed dates. Boxing Day omitted pending resolution of conflicting registry date",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-07-05",
+      "name": "King Tupou VI’s Birthday (observed)",
+      "kind": "observed",
+      "source_url": "https://tonga-gov.pt/en/2027-tonga-public-holidays-announced/",
+      "source_locator": "Consular republication of the 4 November 2026 Prime Minister’s Office announcement, observed dates. Boxing Day omitted pending resolution of conflicting registry date",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-09-17",
+      "name": "Crown Prince’s Birthday",
+      "kind": "public",
+      "source_url": "https://tonga-gov.pt/en/2027-tonga-public-holidays-announced/",
+      "source_locator": "Consular republication of the 4 November 2026 Prime Minister’s Office announcement, observed dates. Boxing Day omitted pending resolution of conflicting registry date",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-11-08",
+      "name": "Constitution Day (observed)",
+      "kind": "observed",
+      "source_url": "https://tonga-gov.pt/en/2027-tonga-public-holidays-announced/",
+      "source_locator": "Consular republication of the 4 November 2026 Prime Minister’s Office announcement, observed dates. Boxing Day omitted pending resolution of conflicting registry date",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-06",
+      "name": "King George Tupou I Coronation Anniversary (observed)",
+      "kind": "observed",
+      "source_url": "https://tonga-gov.pt/en/2027-tonga-public-holidays-announced/",
+      "source_locator": "Consular republication of the 4 November 2026 Prime Minister’s Office announcement, observed dates. Boxing Day omitted pending resolution of conflicting registry date",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://tonga-gov.pt/en/2027-tonga-public-holidays-announced/",
+      "source_locator": "Consular republication of the 4 November 2026 Prime Minister’s Office announcement, observed dates. Boxing Day omitted pending resolution of conflicting registry date",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

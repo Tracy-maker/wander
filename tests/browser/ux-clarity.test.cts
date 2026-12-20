@@ -56,10 +56,11 @@ test('Explore distinguishes keeping a favorite from adding it to a day; hero sti
  assert.equal(await hero.getByRole('link',{name:'Quick Start',exact:true}).getAttribute('href'),'/help');
  assert.equal(await hero.getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');
  await page.goto(base+'/attractions?destination=Tokyo&lat=35.68&lng=139.76');
- await page.getByText(/keeps a place in My Trip → Favorites/).waitFor();
+ await page.getByRole('region',{name:'Nearby places',exact:true}).getByRole('button',{name:/Save Tokyo Trip Garden/}).waitFor();
  await page.getByRole('button',{name:'Explore Tokyo Trip Garden',exact:true}).click();
  const details=page.getByRole('dialog',{name:'Tokyo Trip Garden',exact:true});
  await details.getByText(/lets you choose a day/).waitFor();
+ await details.getByText(/keeps the place in Favorites without adding it to your plan/).waitFor();
  const actions=await details.locator('.ww-detail-actions').getByRole('button').all();
  assert.equal(await actions[0].getAttribute('aria-label'),'Add Tokyo Trip Garden to a trip');
 });

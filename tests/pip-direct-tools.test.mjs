@@ -31,3 +31,9 @@ test('Pip converts an explicit pair using the same dated reference rates as Curr
  assert.match((await directExchangeRate('Convert 100 AUD to IDR',{rates:async()=>{throw Error('Rate unavailable');}})).text,/couldn’t verify/);
  assert.equal(await directExchangeRate('Which country uses AUD?',{rates:()=>assert.fail('Not a conversion')}),null);
 });
+
+test('Pip labels older rates in English and Chinese rather than implying a current conversion',async()=>{
+ const rates=async()=>({rates:{USD:1,AUD:1.5,IDR:15000},updated:Date.now()-72*3_600_000,expires:Date.now()+3_600_000});
+ assert.match((await directExchangeRate('Convert 100 AUD to IDR today',{rates})).text,/more than 48 hours old/);
+ assert.match((await directExchangeRate('100澳元换多少印尼盾',{rates})).text,/已超过 48 小时/);
+});

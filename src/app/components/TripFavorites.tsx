@@ -1,3 +1,4 @@
+import ScrollablePanel from './ScrollablePanel';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Link,useLocation} from 'react-router-dom';
 import {FiCalendar,FiInfo,FiMapPin,FiTrash2} from 'react-icons/fi';
@@ -22,7 +23,7 @@ function FavoriteCard({place:p,onRemove}: {place:SavedPlace; onRemove:(id:string
    return date?[{id:plan.id,name:plan.name,date}]:[];
   }));
  }
- return <article className="ww-favorite-card">
+ return <article className="ww-favorite-card" data-scroll-item>
   <div className="ww-favorite-top"><small>{labels[p.kind]}{p.admission==='free'?' · Free admission':p.admission==='paid'?' · Paid admission':''}</small>
    <button type="button" className="ww-secondary ww-favorite-remove" aria-label={'Remove saved '+p.name} title="Remove favorite" onClick={()=>{if(window.confirm('Remove this favorite?'))onRemove(p.id);}}><FiTrash2 aria-hidden="true"/></button>
   </div>
@@ -55,7 +56,7 @@ export default function TripFavorites({places,onRemove}: {places:SavedPlace[]; o
   .map(group=>({...group,places:group.places.filter(place=>kind==='all'||place.kind===kind)}))
   .filter(group=>group.places.length);
  return <section ref={panel} className="ww-panel ww-trip-panel" id="trip-favorites" aria-label="Saved places" tabIndex={-1}>
-  <h2>Places you’ve saved</h2>
+  <h2 className="ww-section-title">Places you’ve saved</h2>
   {places.length?<><p className="ww-small">Favorites are ideas for later. If you have a saved place with a map pin, you can start a trip from its city.</p><div className="ww-favorite-filters">
    <label>City <select aria-label="Favorite city" value={cityFilter} onChange={e=>setCity(e.target.value)}>
     <option value="all">All cities</option>{groups.map(group=><option key={group.key} value={group.key}>{group.label}</option>)}
@@ -65,18 +66,21 @@ export default function TripFavorites({places,onRemove}: {places:SavedPlace[]; o
    </select></label>
   </div></>:<div className="ww-trip-empty"><p>Something catch your eye? Tap Save while exploring.</p><Link to="/attractions">Explore attractions</Link> · <Link to="/attractions?view=food">Find food</Link> · <Link to="/events">See events</Link></div>}
   {places.length>0&&!visible.length&&<p className="ww-small" role="status">No favorites match these filters.</p>}
-  {groupFavoriteCountries(visible).map(country=><section key={country.key} className="ww-favorite-country" aria-label={country.label}>
+  <ScrollablePanel label="Favorite city groups" initialItems={4} resetKey={cityFilter+':'+kind} mobileOnly>{groupFavoriteCountries(visible).map(country=><section key={country.key} className="ww-favorite-country" aria-label={country.label}>
    <h3 className="ww-favorite-country-title">{country.label}</h3>
    {country.cities.map(group=>{
     const entry=entries.get(group.key);
-    return <section key={group.key} className="ww-favorite-city-group" aria-label={group.label}>
+    return <section key={group.key} data-scroll-item className="ww-favorite-city-group" aria-label={group.label}>
     <div className="ww-favorite-city-head">
      <div className="ww-favorite-city-heading"><h4>{group.name}</h4><span aria-hidden="true">{group.places.length}</span></div>
      {entry&&entry.places.length>0&&<Link className="ww-secondary ww-favorite-plan-link" to="/trip#trip-starter" state={{favoriteCityGroup:group.key}} aria-label={'Plan from Favorites in '+entry.destination}>Plan from Favorites</Link>}
     </div>
     {group.key===OTHER_CITY&&<p className="ww-small">Saved places without a clear city.</p>}
-    {group.places.map(p=><FavoriteCard key={p.id} place={p} onRemove={onRemove}/>)}
+    {group.places.length>3?<details className="ww-favorite-city-disclosure" key={cityFilter+':'+kind} open={cityFilter===group.key||kind!=='all'}>
+     <summary>{group.places.length} saved places in {group.name}</summary>
+     <ScrollablePanel label={group.name+' saved places'} initialItems={3} mobileOnly><div className="ww-favorite-city-items">{group.places.map(p=><FavoriteCard key={p.id} place={p} onRemove={onRemove}/>)}</div></ScrollablePanel>
+    </details>:group.places.map(p=><FavoriteCard key={p.id} place={p} onRemove={onRemove}/>)}
    </section>;})}
-  </section>)}
+  </section>)}</ScrollablePanel>
  </section>;
 }

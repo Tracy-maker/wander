@@ -1,4 +1,4 @@
-import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {RefObject} from 'react';
 import {Link} from 'react-router-dom';
 import {greetingFor,bubblePosition,GREETING_GAP,GREETING_DURATION} from '../../../utils/pipGreetings.mjs';

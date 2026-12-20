@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "country": "MU",
+  "year": 2026,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2026-01-01",
+      "name": "New Year's Day",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-01-02",
+      "name": "New Year Holiday",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-02-01",
+      "name": "Abolition of Slavery and Thaipoosam Cavadee",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-02-15",
+      "name": "Maha Shivaratree",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-02-17",
+      "name": "Chinese Spring Festival",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-03-12",
+      "name": "Independence and Republic Day",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-03-19",
+      "name": "Ugaadi",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-05-01",
+      "name": "Labour Day",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-08-15",
+      "name": "Assumption Day",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-09-15",
+      "name": "Ganesh Chaturthi",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-11-02",
+      "name": "Arrival of Indentured Labourers",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-11-08",
+      "name": "Divali",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://pmo.govmu.org/Communique/GN_No._611-Amendment_to_Public_Holidays_2026.pdf",
+      "source_locator": "General Notice 611 of 2026, amended public holidays (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

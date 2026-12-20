@@ -14,14 +14,14 @@ function planOnly(plan:unknown):EditableItinerary{
  const {conversation:_,...clean}=validateEditableItinerary(plan);
  return clean;
 }
-export function keepPipDraft(plan:ItineraryDraft|EditableItinerary,kind:PipReviewDraft['kind'],preferences?:TripPreferences,id?:string){
+export function keepPipDraft(plan:ItineraryDraft|EditableItinerary,kind:PipReviewDraft['kind'],preferences?:TripPreferences,id?:string,notify=true){
  const key=id??(window.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
  if(!safeId(key))throw Error('Draft could not be opened.');
  const draft={id:key,kind,plan:planOnly(plan),updated:Date.now(),preferences,persistent:true};
  removed.delete(key);
  try{window.localStorage.setItem(pipDraftPrefix+key,JSON.stringify(draft));memory.delete(key);}
  catch{draft.persistent=false;memory.set(key,draft);}
- emit();
+ if(notify)emit();
  return draft;
 }
 export function readPipDraft(id:string):PipReviewDraft|null{

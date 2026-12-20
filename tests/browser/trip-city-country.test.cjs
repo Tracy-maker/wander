@@ -17,7 +17,7 @@ test('manual planning asks for an unknown city’s country and preserves a separ
  const f=p.getByRole('form',{name:'Create a starter itinerary'});
  const input=f.getByLabel('Destination',{exact:true});
  await f.getByText('Optional trip details',{exact:true}).click();
- await f.getByLabel('Departure city (optional)',{exact:true}).fill('adelaide');
+ await f.getByLabel('Departure city',{exact:true}).fill('adelaide');
  await input.fill('Ballina');
  await f.getByLabel('Days',{exact:true}).fill('3');
  await f.getByRole('button',{name:'Review trip',exact:true}).click();
@@ -35,7 +35,8 @@ test('mobile Pip does not accept a country alone, then reviews and saves Melbour
  const p=await setup(t,390);await p.goto(base+'/trip#trip-plans');
  await p.getByRole('button',{name:'Ask Pip to plan',exact:true}).click();
  const g=p.getByRole('region',{name:'Plan a trip with Pip'});
- await g.getByRole('button',{name:'Skip departure',exact:true}).click();
+ await g.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
+ await g.getByRole('button',{name:'Next',exact:true}).click();
  const input=g.getByLabel('Destination',{exact:true});
  await input.fill('Australia');await g.getByRole('button',{name:'Next',exact:true}).click();
  await g.getByText(/Enter a city and country/).waitFor();
@@ -59,16 +60,38 @@ test('Pip chat holds an AI draft until its missing country is supplied',async t=
  await g.getByRole('button',{name:'Send',exact:true}).click();
  await p.waitForURL('**/trip/draft/*');
  const country=p.getByLabel('Destination country',{exact:false});await country.waitFor();
+ await p.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  assert.equal(await p.getByRole('button',{name:'Save to My Trip',exact:true}).isEnabled(),false);
  await country.fill('Ireland');
  await p.getByRole('heading',{name:'Ballina, Ireland',exact:true}).waitFor();
  const save=p.getByRole('button',{name:'Save to My Trip',exact:true});
- await save.scrollIntoViewIfNeeded();
- const box=await save.boundingBox();assert.ok(box);
- await p.mouse.move(box.x+box.width/2,box.y+box.height/2);
- await p.mouse.down();
- assert.equal(await country.inputValue(),'Ireland','saving the country on blur must keep the field and action in place');
- await p.mouse.up();
+ // Capture the real pointer sequence and persisted state on the actual Save
+ // button. Reusing a viewport box after scrolling can click empty space;
+ // a normal locator click still exercises mouse-down -> input blur -> click.
+ const evidence=await save.evaluate(el=>{
+  const control=document.querySelector('input[placeholder="e.g. Australia"]');
+  const priorFocus=document.activeElement===control;
+  const trace={priorFocus,pressed:0,blurred:0,clicked:0,savedBeforeClick:-1,country:'',destinations:[]};
+  control?.addEventListener('blur',()=>trace.blurred++,{once:true});
+  el.addEventListener('pointerdown',()=>trace.pressed++,{once:true});
+  el.addEventListener('click',()=>{
+   trace.clicked++;
+   trace.country=control?.value||'';
+   trace.savedBeforeClick=JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')||'[]').length;
+   trace.destinations=Array.from({length:localStorage.length},(_,i)=>localStorage.key(i))
+    .filter(k=>k?.startsWith('wander.pip.review-draft.v1.')).map(k=>JSON.parse(localStorage.getItem(k)).plan.destination);
+   // Preserve the snapshot even when the draft is removed during navigation.
+   sessionStorage.setItem('test:pip-activation',JSON.stringify(trace));
+  },{capture:true,once:true});
+  return priorFocus;
+ });
+ assert.equal(evidence,true,'country stays focused until the explicit Save press');
+ assert.deepEqual(await saved(p),[],'typing is not approval to save');
+ await save.click();
  await p.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
+ const trace=await p.evaluate(()=>JSON.parse(sessionStorage.getItem('test:pip-activation')));
+ assert.deepEqual(trace,{priorFocus:true,pressed:1,blurred:1,clicked:1,savedBeforeClick:0,country:'Ireland',destinations:['Ballina, Ireland']});
+ await p.reload();
+ await p.getByRole('region',{name:'Schedule',exact:true}).getByRole('heading',{name:'River walk',exact:true}).waitFor();
  assert.equal((await saved(p))[0].destination,'Ballina, Ireland');
 });

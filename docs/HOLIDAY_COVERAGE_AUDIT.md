@@ -26,7 +26,7 @@ The weekly job also writes `holiday-official-review.json`, separate from Events/
 
 For a missing or conflicting date, check an actual national authority publication. Put one reviewed JSON snapshot per country/year in `scripts/holiday-coverage/official-snapshots`, using the Bhutan example. Add explicitly reviewed official domains in `national-authorities.json` before adding a new country. Record the source URL, exact page or table, check date and confirmed type. This stage verifies schema, the approved host, scope and record consistency; it does not fetch the site or prove a manual review happened. A provisional date, city-specific date or unauthorised source cannot pass the national gate. Confirmed collective leave remains a separate type, not a public holiday.
 
-Review the staged rows and deliberately add the official data to the TypeScript calendar with tests for matching and mismatched locations. A green weekly audit does not merge, update, or deploy anything. Live events and tourist festivals follow a separate source path, not these holiday snapshots.
+The publication step is `python scripts/holiday-coverage/generate_reviewed_national_index.py`. It batches the reviewed data by ISO jurisdiction and year into the TypeScript index that both Agenda and the Events gateway use. Commit the reviewed snapshots and generated index together; CI checks reproducibility. The generator only reads reviewed snapshots and the authority registry, never raw Python holiday candidates. A green weekly audit does not merge, update, or deploy anything. Live events and tourist festivals follow a separate source path, not these holiday snapshots.
 
 ### Country and region source inventory
 
@@ -76,3 +76,67 @@ Capture the public manifest unchanged, with its date. `region_code` is optional;
 a region can have multiple explicit jurisdictions. When available add
 `valid_through` (ISO date) and `validity_evidence` (HTTPS source URL) to a mapping.
 No credentials, user coordinates or private trip data belong in the optional file.
+
+### 2026-12-17 AEDT: offline coverage added to the Agenda runtime
+
+Same baseline export before and after, across the 249 ISO entries (not all cities, and not a complete calendar claim):
+
+| App-output measure | 2026 | 2027 |
+|---|---:|---:|
+| At least one entry in a representative location, all app holiday kinds | 33 → 42 | 28 → 34 |
+| At least one public, observed or holiday-period date in a representative location | 32 → 41 | 27 → 33 |
+| Country/territory-only lookup returned an entry, with no city/time zone hint | 7 → 16 | 5 → 11 |
+
+Reviewed additions: Bermuda, Isle of Man, Jersey, Luxembourg, Macao and Mauritius for both years; Cook Islands, Cayman Islands and Malta for 2026. The snapshots retain dates, names, source URLs and review dates, not copied articles. Macao includes the obligatory Article 44 dates only, not public-employee leave, and provisionally announced Eid dates were not promoted from the Mauritius notices. Unresolved substitutions or future dates are not inferred. Existing regional overlays still apply only in scope; a new national index entry does not imply a verified local calendar.
+
+Events measures remain distinct. The source inventory reports the number of sampled city/date windows with a planned additional provider, not how many have events. The separate live spot-check reports payload responses (including partial and stale), cities with structurally usable listings (with both sampled and responded denominators), and matched/assessed/applicable official-positive examples separately for holidays and events. Known-positive matches do not estimate the accuracy of unreviewed rows or imply complete event coverage. New offline snapshots neither consume provider calls nor constitute a live upstream success.
+
+### 2026-12-17 AEDT: second reviewed national batch (local acceptance)
+
+Reused the same national publisher, with dated official calendars and legal
+schedules for Austria, Czechia, Fiji, Gibraltar, Slovakia and Tonga in both
+years, plus Iceland and Zimbabwe’s annual gazetted schedule in 2026. These are
+172 reviewed rows, not a claim of 169 newly displayed holidays (Fiji previously
+had extra entries and matching overlaps). We retain short holiday facts with
+attribution, not copies of the source pages or documents.
+
+| App-output measure, same 249-entry inventory | 2026 | 2027 |
+|---|---:|---:|
+| At least one representative-location entry, any holiday kind | 42 → 49 | 34 → 39 |
+| At least one representative-location public, observed or period date | 41 → 48 | 33 → 38 |
+| At least one entry from country-only lookup | 16 → 24 | 11 → 17 |
+
+No subdivision completeness claim. Fiji gains real calendar dates without
+gaining a place in the first measure because it was already reported there.
+Slovakia’s two 2026 public-holiday working days are excluded and restored for
+2027 only. Gibraltar’s 2026 provisional June date, Iceland’s part-day December
+closures, and Tonga’s disputed 2027 Boxing Day dates are excluded. Zimbabwe’s
+annual schedule does not establish coverage of later special proclamations.
+The shared Agenda gateway test uses actual holiday records and a fixture only
+for the independent events provider, without outbound API calls.
+
+### Offline rules in the Agenda
+
+The existing pinned python-holidays package produces a bounded current-year plus
+five future years calendar. It runs at build/data-review time, not in the
+browser or at request time. Agenda presents these results as **Rule-based
+estimate** when the selected location and year have no existing reviewed
+records. Do not treat estimated days as official confirmations, use them to
+promise closures, or infer that unmarked dates are ordinary business days.
+Existing approved and provisional records, and their review labels, retain
+precedence for their full matching location/year to avoid inserting uncertain
+exceptions or translation duplicates.
+
+The Events API leaves its prior `holidays` field unchanged and separately
+returns `holidayEstimates`. The lookup can use a matching explicit provider
+subdivision code (for example `DE-BE`); it does not infer administrative
+jurisdiction from a name, coordinates, or time zone. Without this metadata the
+estimate is labelled national only. Estimates outside the bundled horizon,
+unavailable countries, warnings and invalid generator data are not emitted.
+
+Regenerate with `python scripts/holiday-coverage/generate_rule_holiday_index.py`
+from the pinned virtual environment, review the data diff and run the runtime
+tests. The read-only Actions workflow checks the committed index and produces
+a fresh rolling candidate artifact for review; it does not auto-promote it to
+either site. The generated names/rules are attributed to
+[python-holidays](https://github.com/vacanza/holidays) ([MIT notice](../public/licenses/python-holidays.txt)).

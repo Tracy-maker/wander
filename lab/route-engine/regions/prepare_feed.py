@@ -1,16 +1,21 @@
 """Filter trips to service dates and a metropolitan coverage window."""
 import csv,io,zipfile,pathlib,datetime,sys
+from itertools import dropwhile
 source,target=map(pathlib.Path,sys.argv[1:3])
 south,north,west,east=map(float,sys.argv[3:7])
 dates=[datetime.date.fromisoformat(v) for v in sys.argv[7:]]
 if not (-90<=south<north<=90 and -180<=west<east<=180):raise ValueError("Invalid region bounds")
 assert dates and len(dates)<=10
 target.mkdir(exist_ok=True)
+def gtfs_rows(stream):
+    rows=dropwhile(lambda line: not line.strip(), io.TextIOWrapper(stream,encoding='utf-8-sig',newline=''))
+    return csv.DictReader(rows,skipinitialspace=True)
+
 for f in source.glob('*-gtfs.zip'):
     with zipfile.ZipFile(f) as zin:
         def records(name):
             with zin.open(name) as fh:
-                yield from csv.DictReader(io.TextIOWrapper(fh,encoding='utf-8-sig'),skipinitialspace=True)
+                yield from gtfs_rows(fh)
         date_str={d.strftime('%Y%m%d'):d for d in dates}
         service=set()
         if 'calendar.txt' in zin.namelist():
@@ -44,16 +49,25 @@ for f in source.glob('*-gtfs.zip'):
         # Retain route definitions for ancillary fare/replacement metadata.
         opts.pop('routes.txt')
         with zipfile.ZipFile(target/f.name,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=3) as zout:
-            zout.writestr('feed_info.txt','feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date\n' + f'WanderWhiz (regional extract),https://wander-liard.vercel.app,en,{min(date_str)},{max(date_str)}\n')
+            # Derive the graph's feed namespace from the reviewed registry
+            # filename, not the operator's potentially reused trip/agency IDs.
+            feed_id=f.name.removesuffix('-gtfs.zip')
+            if not feed_id or not all(c.isascii() and (c.isalnum() or c in '-_') for c in feed_id):
+                raise ValueError('Invalid staged GTFS namespace')
+            zout.writestr('feed_info.txt','feed_id,feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date\n' + f'{feed_id},WanderWhiz (regional extract),https://wander-liard.vercel.app,en,{min(date_str)},{max(date_str)}\n')
             zout.writestr('calendar_dates.txt','service_id,date,exception_type\n'+''.join(f'{s},{d},1\n' for s,d in sorted(service) if s in kept_services))
+            # Clean CSV headers before handing the archive to OTP, including tables
+            # kept in full for ancillary definitions. Preserve unknown extensions.
+            core_tables={'agency.txt','routes.txt','stops.txt','trips.txt','stop_times.txt',
+                         'shapes.txt','frequencies.txt','transfers.txt'}
             for name in zin.namelist():
                 if name in ('calendar.txt','calendar_dates.txt','feed_info.txt'):continue
-                if name not in opts and name not in ('trips.txt','stops.txt'):
+                if name not in core_tables:
                     with zin.open(name) as src,zout.open(name,'w') as dst:
                         __import__('shutil').copyfileobj(src,dst)
                     continue
                 with zin.open(name) as src,zout.open(name,'w') as dst:
-                    reader=csv.DictReader(io.TextIOWrapper(src,encoding='utf-8-sig'),skipinitialspace=True)
+                    reader=gtfs_rows(src)
                     writer=csv.DictWriter(io.TextIOWrapper(dst,encoding='utf-8',write_through=True,newline=''),reader.fieldnames)
                     writer.writeheader()
                     writer.writerows(trips if name=='trips.txt' else (r for r in reader if opts.get(name,lambda _:True)(r)))

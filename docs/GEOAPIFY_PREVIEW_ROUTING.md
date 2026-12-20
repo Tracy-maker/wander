@@ -1,0 +1,160 @@
+# Geoapify road fallback: isolated Preview runbook
+
+Scope: `Tracy-maker/wander` → `quality/unified-remediation` only. The stable link is
+[WanderWhiz Preview](https://wander-git-quality-unified-remediation-tracymakers-projects.vercel.app).
+This code creates no resource/account and does not switch routing on. Do not add a payment
+method, paid feature, paid tier, secondary account to evade limits, or production credentials.
+
+## What the code does
+
+- Keep configured regional engines (including Valhalla) first. For an uncovered road leg,
+  graph outage, or unusable result, optionally call the native Geoapify Routing API from
+  the same server endpoint. The separately approved existing global adapter is preserved.
+  Transit continues to use its existing schedules and official passenger links only.
+- Use the native walking/car profiles and an ordered route of up to 10 confirmed waypoints,
+  with real network geometry, metres and seconds. No stop optimization, paid extras, fabricated
+  geometry or fallback that changes a saved itinerary. Time is a planning estimate, not
+  real-time traffic. No verified path means an external directions option, not success.
+- Whole-day My Plan/Pip checks batch a wholly uncovered day once. A mixed day keeps regional
+  and fallback evidence per leg. What If uses the same gateway with its existing bounded
+  candidate/leg checks. Both providers are attributed beside the results that use them.
+- No browser-to-Geoapify requests or customer names/draft bodies sent to the supplier. The
+  server sends only coordinate pairs, travel mode, format and the query credential required
+  by Geoapify; raw supplier errors, URLs, credentials and metering are not returned or logged.
+  Exact successful responses are eligible for a short, process-local two-minute memory
+  cache (48 entries). No shared CDN or persistent route-result storage. In-flight dedup
+  uses an opaque digest plus a cross-instance short lock.
+- Atomically reserve provisional **credits**, not request counts, before opening the
+  upstream connection. Basic routing bills one credit per adjacent pair plus one per
+  full 500 km of returned road distance. A verifiable response settles using that
+  formula, even if its geometry is unsuitable for display. Unknown metering retains
+  the reservation and persists a stop for reconciliation. Geoapify is not called
+  when the shared ledger is unavailable. A known abnormal result is booked and paused
+  atomically. The request spacing is stricter than the Free plan’s 5 requests/s.
+
+## Activation gates: Preview only
+
+1. Verify the Geoapify account is on Free, without a payment method or paid
+   subscriptions, and that no other project, key or client on the account can
+   consume daily allowance outside this shared ledger. Confirm the current
+   UTC-day dashboard baseline across the account, not just one API key, using
+   **Usage & statistics**. A duplicate Vercel variable is not proof of use.
+2. The no-card Sydney Upstash Free primary is already provisioned and the
+   existing durable hash `{wanderwhiz:geoapify:wanderwhiz-quota}:state:v1`
+   is locked. Do not overwrite it or reset credits. Keep eviction off; keep
+   both Redis secrets and the API key server-only and branch-scoped. Only a
+   verified first pilot with an unused ledger may atomically promote the pending approval
+   marker; it never resets an existing counter.
+3. The owner adopted an **admission stop**, not a guarantee about the final
+   charge of an already-dispatched call. At 2,700 settled or estimated booked
+   credits, allow only ordinary short pairs. Never reserve across 2,850.
+   Estimates are provisional; settle the observed charge even when higher
+   than expected, then stop pending review. The 150-credit headroom is not for
+   intentional use. Unknown charge, vendor refusal or conflicting dashboard
+   evidence pauses new calls; never assume a timeout is free or reset uncertain
+   pending state at midnight. The provider does not supply a verified distance
+   ceiling, and input constraints are not billing ceilings.
+4. For the first **at most ten** attempts, leave general fallback disabled.
+   Use the Preview-only build runner and one exact commit, with verified
+   `GEOAPIFY_FREE_ACCOUNT_CONFIRMED` and account exclusivity, on one UTC date.
+   Set `GEOAPIFY_PILOT_BUILD_SHA`, `GEOAPIFY_PILOT_STEP` (1–10),
+   `GEOAPIFY_PILOT_UTC_DATE`, `GEOAPIFY_PILOT_PUBLIC_PINS` (two confirmed public
+   coordinate pairs at most 2 km apart), and `GEOAPIFY_PILOT_OBSERVED_CREDITS`
+   (accountwide total at last confirmed dashboard reading).
+   Enable only `GEOAPIFY_PREVIEW_PILOT_ENABLED` on the exact branch. Every run
+   accepts only the next stored attempt, no automatic supplier retries;
+   a repeated deployment cannot spend the same step twice. First step expects
+   a confirmed zero or explicitly approved single pre-pilot geocoding credit. After each step, compare provider dashboard
+   credits to the recorded settlement before setting the next step.
+   If the dashboard is delayed, stop and wait; numbers calculated from route
+   response are not dashboard confirmation. If any assumption fails, disable
+   the pilot.
+5. After all ten requests are independently reconciled (ten Routing credits
+   and the one opening Geocoding credit for this pilot), verify the no-card
+   Free plan and Redis guardrails and enable the general fallback for signed-in
+   users of the existing protected Preview. Turn off
+   `GEOAPIFY_PREVIEW_PILOT_ENABLED` and set `GEOAPIFY_PILOT_RECONCILED`
+   and `GEOAPIFY_PREVIEW_ROUTING_ENABLED` only on the
+   `quality/unified-remediation` branch. Use core route, integration and safety
+   regression as the release gate. Global geographic sampling is maintenance,
+   not a prerequisite to Preview access. Do not enable Production or weaken
+   Vercel protection.
+
+Sources: [routing and per-credit formula](https://apidocs.geoapify.com/docs/routing/),
+[why input limits do not bound returned distance](https://apidocs.geoapify.com/how-to/routing/handle-unreachable-waypoints),
+[Free plan and nearby attribution](https://www.geoapify.com/pricing/),
+[Geoapify terms](https://www.geoapify.com/terms-and-conditions/),
+[Upstash Redis Free policy](https://upstash.com/docs/redis/overall/billing),
+[Redis eviction and persistence caveats](https://upstash.com/docs/redis/features/eviction).
+
+## Hosted acceptance after activation
+
+1. Freeze and publish the exact commit, branch alias, date, public pin coordinates, audited
+   route modes, and prior regional baseline. Stratify uncovered Australian main cities
+   first, then international hubs, ordinary destinations, suburbs, and cross-city drives.
+   Rotate a seeded sample from North America, South America, Europe, Africa, Asia and
+   Oceania without replacing empirical failures. Use walkable inner-city pairs for walking,
+   long and short geographically meaningful pairs for drive, and one ordered 3–6-stop
+   itinerary per sampled locality. Run the same cohorts on both candidates where possible.
+2. Validate real provider, requested endpoints/order, positive distance/time, per-leg
+   geometry and city-specific plausibility against independently visible local maps.
+   Log route source/failure type and elapsed time without exposing provider URLs or keys.
+   Test What If with a real feasible alternative (or document justified keep-original),
+   compare its paths and time, then Apply/Undo on a throwaway guest trip. Check My Plan
+   and Pip draft map, no change to the original trip on failures, no drawn synthetic gaps.
+3. Report verified/sampled counts independently for walk, drive, complete ordered route
+   and What If. Use before/after **settled** shared credit delta per isolated non-overlapping
+   test trip, plus total reserved/uncertain amount and dashboard reconciliation, to compute
+   average metered credits per trip. Do not treat settled reservations from failed or
+   still-pending calls as measured charges. Keep failures in the denominator. Report
+   manifest regions separately; do not extrapolate a small cohort to the 98% long-term
+   target. Transit is an independent documented baseline and is not in this rollout.
+
+Until the gates are met, the new Geoapify fallback remains off and simulated results do not count as hosted
+coverage. Main and Production must remain untouched.
+
+### Current acceptance scope
+
+The pilot order is Sydney, Brisbane, Osaka, London and Paris, walking then driving
+in each city. These are ten short two-pin measurements, not a multi-stop or global
+coverage measurement. Record route geometry and distance with its attribution, the
+formula estimate and the authoritative dashboard delta separately. Treat an incomplete
+pilot as incomplete. No more than ten attempts before review and no public fallback
+during those tests. Real multi-stop acceptance and My Plan, What If and Pip are
+subsequent to the reconciled pilot; retain mock results separately.
+
+### Hosted Redis acceptance (2026-12-20)
+
+Both Upstash secrets are scoped to the exact Preview branch; no values inspected. The authorized Vercel build of `7ca5bcdd` ran the production quota adapter with two independent clients sharing a disposable Redis fixture. It verified PING/TIME, one permit granted for two concurrent 2-credit requests at 2,848, settlement/refund and rejection of replay, and confirmed denial after 2,850 settled credits. The disposable namespace was removed. The operational hash was created once under the stable slug `wanderwhiz-quota` in pending state, without TTL set by the app, and was not approved for routing. The temporary verification flag is disabled; the probe is build-only and has no public endpoint. No Geoapify requests were issued. The Preview-wide API key does not override the exact branch's existing key; do not delete it without confirming no other Preview uses it. Existing Valhalla remains unchanged.
+
+### One-deployment control for attempts 8–10
+
+The isolated control in `api/geoapify-pilot-control.mjs` supersedes build-driven dispatch for steps 8–10 on Dec 20 UTC only. Configure the exact Preview commit and three per-step permit digests (never the raw codes); leave the build step keyed to the previous commit so a build cannot dispatch. Use the existing authenticated unified Preview alias. The control accepts only the three fixed public short pairs and the exact independently observed dashboard split, one at a time. The same Redis-backed route runner still validates the UTC day, the previous attempt, pending reservations, actual settled use and persistent stops. Use the owner-approved automated dashboard check before each POST, never retry a submitted attempt, and wait for the vendor total before advancing. Normal visitor fallback remains off. No Production or other branch can execute the control. After the pilot, remove the temporary control flags and destroy unused local permits. Apply the distinct Preview user release gate above; normal fallback must remain off only until that gate is satisfied. The control expires automatically at UTC day-end.
+
+### Production checklist (preparation only; default off)
+
+Preview testing and a Preview promotion do **not** authorize Production routing.
+No Production setting is changed by this change. After explicit owner approval,
+use a trusted Vercel **Production** build from **main** and pin
+`GEOAPIFY_PRODUCTION_RELEASE_SHA` to that exact Git SHA. Set the two
+Production-only flags `GEOAPIFY_PRODUCTION_ROUTING_ENABLED` and
+`GEOAPIFY_PRODUCTION_LEDGER_VERIFIED` only after verifying the existing
+Geoapify Free account incurs no overage and has no payment method; all
+account-wide usage for the UTC day reconciles, no reservation is pending, and
+the shared ledger is not stopped. Use the very same account/key and primary
+Upstash ledger as Preview, under the existing `wanderwhiz-quota` namespace.
+Pin `GEOAPIFY_PRODUCTION_SHARED_LEDGER_ORIGIN` to the independently checked
+Preview ledger HTTPS origin (no path);
+do not copy into a different database, start a second quota, or reset the day.
+Keep secrets server-only and neither pilot nor Preview switches in Production.
+Confirm the privacy notice accurately describes routing coordinates sent to the
+provider. Do not assign the public domain until the exact staged build, quota
+state, source attribution and retained regional routes are verified.
+
+The 90% mode and 95% stop apply to **new reservations**; a long detour may
+still exceed a reservation and stop subsequent requests for reconciliation.
+The no-overage Free account remains the financial backstop. If any approval,
+plan, ledger or environment evidence is missing, leave Production Geoapify
+off; existing regional routing still works. For rollback, return the public
+alias to the verified previous Production deployment and disable new routing
+on further builds; do not modify or restore the quota ledger or user data.

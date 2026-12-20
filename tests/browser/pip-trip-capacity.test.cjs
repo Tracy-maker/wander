@@ -18,6 +18,10 @@ async function setup(t,width,count){
   if(!sessionStorage.getItem('pip-capacity-seeded')){
    sessionStorage.setItem('pip-capacity-seeded','yes');
    localStorage.setItem(key,JSON.stringify(rows));
+   // Preserve the legacy total-storage cases with nine older archived trips.
+   for(const row of rows.slice(2,11))localStorage.setItem('wander.trip.lifecycle.v1.'+row.id,JSON.stringify({
+    stage:'finished',finishedOn:'2027-05-15',report:{from:'2027-05-15',to:'2027-05-15',days:1,planned:0,unconfirmed:0}
+   }));
   }
  },{key:itineraryKey,rows});
  const calls=[];
@@ -41,7 +45,8 @@ async function send(page,question){
 for(const width of [390,1280])test('Pip explains a full trip shelf before planning, preserves city chat, and reopens after a deletion at '+width,async t=>{
  const {page,rows,calls,cap,read}=await setup(t,width,n=>n);
  await page.goto(base+'/trip');
- await button(page,'Ask Pip to plan').click();
+ await button(page,'Ask Pip').click();
+ await send(page,'Plan a trip');
  const limit='You already have '+cap+' saved trips on this device. Delete one in My Trip before planning a new trip.';
  await panel(page).getByText(limit,{exact:false}).waitFor();
  assert.equal(await wizard(page).count(),0);
@@ -61,7 +66,7 @@ for(const width of [390,1280])test('Pip explains a full trip shelf before planni
  assert.deepEqual(await read(),rows);
  await panel(page).getByRole('link',{name:/^Manage trips in My Trip/}).last().click();
  await page.getByRole('link',{name:/QA saved trip 1$/}).click();
- await page.getByText('Plan settings',{exact:true}).click();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  page.once('dialog',dialog=>dialog.accept());
  await button(page,'Delete plan').click();
  await page.waitForURL('**/trip/pip/capacity-2');
@@ -81,6 +86,7 @@ test('Pip preserves a reviewed draft when the last slot is taken before Save',as
  await button(page,'Save to My Trip').waitFor();
  const last=savedTrip(cap);
  await page.evaluate(({key,last})=>localStorage.setItem(key,JSON.stringify([...JSON.parse(localStorage.getItem(key)),last])),{key:itineraryKey,last});
+ await page.getByRole('region',{name:'Trip draft',exact:true}).getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await button(page,'Save to My Trip').click();
  await page.getByRole('alert').filter({hasText:'Your draft is still here.'}).waitFor();
  assert.deepEqual(await read(),[...rows,last]);

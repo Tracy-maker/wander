@@ -1,0 +1,72 @@
+{
+  "source": {
+    "url": "https://download.bbbike.org/osm/bbbike/Melbourne/Melbourne.osm.pbf",
+    "bytes": 90962504,
+    "replicated": "2026-12-12",
+    "sha256": "7f1c4b75cd03246e16de2c161965a019f2c6a73b8ef4e4db3c8118e67a1e3f7b"
+  },
+  "archive": {
+    "sha256": "18e8aea84e3709f25e93e6aaad2ed4e3729049b7a22ee689b756c7b7cdbd59e9",
+    "tiles": 20
+  },
+  "profiles": [
+    {
+      "scope": "local native actor; no network traffic or hosted claims",
+      "valhalla": "3.9.3",
+      "cacheMiB": 32,
+      "archiveBytes": 194590720,
+      "gzipLevel1Bytes": 76264403,
+      "actorAndTimezoneMs": 416.04,
+      "firstRouteMatrixMs": 139.38,
+      "warmRouteMatrixMs": 80.25,
+      "matrixRounds": 3,
+      "processPeakRssKiB": 143788,
+      "completeModeItinerariesPerRound": 2,
+      "routes": [
+        {
+          "id": "melbourne-hotel-museum-market-gardens-return",
+          "mode": "walk",
+          "legs": 4,
+          "metres": 8253,
+          "seconds": 5912
+        },
+        {
+          "id": "melbourne-hotel-museum-market-gardens-return",
+          "mode": "car",
+          "legs": 4,
+          "metres": 12311,
+          "seconds": 1023
+        }
+      ]
+    },
+    {
+      "scope": "local native actor; no network traffic or hosted claims",
+      "valhalla": "3.9.3",
+      "cacheMiB": 128,
+      "archiveBytes": 194590720,
+      "gzipLevel1Bytes": 76264403,
+      "actorAndTimezoneMs": 383.72,
+      "firstRouteMatrixMs": 220.81,
+      "warmRouteMatrixMs": 74.71,
+      "matrixRounds": 3,
+      "processPeakRssKiB": 144684,
+      "completeModeItinerariesPerRound": 2,
+      "routes": [
+        {
+          "id": "melbourne-hotel-museum-market-gardens-return",
+          "mode": "walk",
+          "legs": 4,
+          "metres": 8253,
+          "seconds": 5912
+        },
+        {
+          "id": "melbourne-hotel-museum-market-gardens-return",
+          "mode": "car",
+          "legs": 4,
+          "metres": 12311,
+          "seconds": 1023
+        }
+      ]
+    }
+  ]
+}

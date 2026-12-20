@@ -16,22 +16,27 @@ for(const [width,height] of [[390,844],[1280,900]])test('Melbourne sample walkth
  await page.getByRole('heading',{name:'Melbourne, Australia',level:1,exact:true}).waitFor();
  await page.getByText(/Sample data only. Edits are not saved/).waitFor();
  assert.equal(await page.getByText(/hometown/i).count(),0);
- assert.ok(await page.getByRole('heading',{name:'Melbourne, Australia',level:1,exact:true}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=44));
+ const sampleTitle=page.getByRole('heading',{name:'Melbourne, Australia',level:1,exact:true});
+ const font=()=>sampleTitle.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+ const normal=await font();
+ assert.ok(normal>=26&&normal<=28,'sample uses the same title scale as a working trip');
+ await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+ assert.ok(await font()>=normal*1.85,'sample title follows text zoom');
+ await page.evaluate(()=>{document.documentElement.style.removeProperty('font-size');});
  assert.equal(await saved(),null);
  await page.getByRole('heading',{name:'Federation Square',exact:true}).waitFor();
  await page.getByRole('heading',{name:'National Gallery of Victoria',exact:true}).waitFor();
  await page.getByRole("heading",{name:"Lunch in central Melbourne",exact:true}).waitFor();
- const map=page.getByRole('button',{name:'Map',exact:true});
- if(width===390)await map.tap();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  for(const name of ['Federation Square','National Gallery of Victoria'])await page.getByRole('button',{name:new RegExp('^Stop [12]: '+name+'$')}).waitFor();
  const next=page.getByRole('button',{name:'Next day',exact:true});
  await next.click();
  await page.getByRole('heading',{name:/^Day 2 ·/}).waitFor();
- if(width===390)await map.tap();
+
  for(const name of ['Royal Botanic Gardens Melbourne','St Kilda Pier'])await page.getByRole('button',{name:new RegExp('^Stop [12]: '+name+'$')}).waitFor();
  await next.click();
  await page.getByRole('heading',{name:/^Day 3 ·/}).waitFor();
- if(width===390)await map.tap();
+
  await page.getByRole('button',{name:'Stop 1: Melbourne Museum',exact:true}).waitFor();
  await page.getByRole('button',{name:'Stop 2: Melbourne Zoo',exact:true}).waitFor();
  assert.equal(await saved(),null);

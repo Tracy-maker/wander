@@ -91,3 +91,12 @@ Manual planning does not need model credentials. For the current Pip implementat
 | `src/utils/` | Travel data, location, itinerary and currency rules |
 | `server/`, `api/` | Endpoint handlers and external service adapters |
 | `tests/` | Unit, service and browser checks |
+
+## Product and quality standards
+
+- [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
+- [Protected capabilities](docs/PROTECTED_CAPABILITIES.md)
+- [Design system](docs/DESIGN_SYSTEM.md)
+- [Data quality standards](docs/DATA_QUALITY_STANDARDS.md)
+- [Acceptance checklist](docs/ACCEPTANCE_CHECKLIST.md)
+- [Change log](CHANGELOG.md)

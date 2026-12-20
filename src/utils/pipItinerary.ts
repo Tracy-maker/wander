@@ -1,5 +1,5 @@
-import {coordinate} from './mapData.mjs';
-import {eventDates,eventDatesLabel,eventOccursOn} from './tripPlan.mjs';
+import {coordinate,safeLink} from './mapData.mjs';
+import {eventDates,eventDatesLabel,eventHoursForDate,eventOccursOn} from './tripPlan.mjs';
 import type {EventDates} from './tripPlan.mjs';
 import {assertSmallTripParty,tripTravelerCount} from './tripParty.ts';
 import {dayTimeSlot} from './tripClockTime.ts';
@@ -10,12 +10,14 @@ export interface ConfirmedPlace {
  latitude: number;
  longitude: number;
 }
-export type ScheduledEvent=EventDates&{id:string};
+export type ScheduledEvent=EventDates&{id:string;source?:string;url?:string};
 export interface ItineraryActivity {
  title: string;
  time: string;
  category: string;
  estimate: number | null;
+ /** A traveler explicitly identified this same-currency estimate as optional and unpaid. */
+ optionalUnpaidEstimateCurrency?: string;
  place?: ConfirmedPlace;
  eventListing?:ScheduledEvent;
 }
@@ -33,6 +35,10 @@ export interface ItineraryDraft {
  days: {day: number; items: ItineraryActivity[]}[];
 }
 export type EditableActivity = ItineraryActivity & {id: string};
+export const DEFERRED_KINDS=['rain','sleep','walk','spend','time','skip'] as const;
+export type DeferredKind=typeof DEFERRED_KINDS[number];
+export type DeferredStop={stop:EditableActivity;originalDate:string;kind:DeferredKind;hidden?:true};
+export const MAX_DEFERRED_STOPS=400;
 export type EditableDay = {id: string; day: number; items: EditableActivity[]};
 export type TripArrival = {date:string; planThatDay:boolean; time?:string; departureDate?:string};
 function readTripArrival(value:unknown,startDate:string):TripArrival|undefined{
@@ -49,6 +55,7 @@ export type EditableItinerary = Omit<ItineraryDraft, 'days' | 'conversation'> & 
  travelerCount?: number;
  budgetIntent?: TripBudgetIntent;
  arrival?: TripArrival;
+ whatIfDeferred?: DeferredStop[];
  conversation?: ItineraryDraft['conversation'];
 };
 export type PortableItinerary = Omit<EditableItinerary, 'conversation'> & {id: string; createdAt: string};
@@ -102,7 +109,10 @@ export function scheduledEvent(value:unknown):ScheduledEvent|undefined{
  if(!value||typeof value!=='object')return undefined;
  const row=value as Partial<Record<keyof ScheduledEvent,unknown>>;
  const dates=eventDates(row);
- return dates&&typeof row.id==='string'&&row.id.startsWith('event:')&&row.id.length<=300?{...dates,id:row.id}:undefined;
+ if(!dates||typeof row.id!=='string'||!row.id.startsWith('event:')||row.id.length>300)return undefined;
+ const source=typeof row.source==='string'?row.source.trim().slice(0,160):'';
+ const url=typeof row.url==='string'&&row.url.length<=750?safeLink(row.url):null;
+ return {...dates,id:row.id,...(source?{source}:{}),...(url?{url}:{})};
 }
 function identity(raw: unknown,fallback: string,used: Set<string>){
  let id=typeof raw==='string'&&/^[A-Za-z0-9:_-]{1,64}$/.test(raw)&&!used.has(raw)?raw:fallback;
@@ -112,6 +122,31 @@ function identity(raw: unknown,fallback: string,used: Set<string>){
 }
 export function newItineraryItemId(){
  return globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+':'+Math.random().toString(36).slice(2);
+}
+
+function normalizeActivity(a:RawActivity|null,editable:boolean,allowConfirmedPlaces:boolean){
+ if(typeof a?.title!=='string'||!a.title.trim()||typeof a.time!=='string')throw Error('Invalid activity');
+ const place=allowConfirmedPlaces?confirmedPlace(a.place):undefined;
+ const eventListing=editable?scheduledEvent(a.eventListing):undefined;
+ const estimate=typeof a.estimate==='number'&&Number.isFinite(a.estimate)&&a.estimate>=0?a.estimate:null;
+ const estimateCurrency=a.optionalUnpaidEstimateCurrency;
+ const checkedEstimate=editable&&estimate!==null&&estimate>0&&typeof estimateCurrency==='string'&&/^[A-Z]{3}$/.test(estimateCurrency)?estimateCurrency:undefined;
+ return {rawId:a.id,...(place?{place}:{}),...(eventListing?{eventListing}:{}),title:a.title.slice(0,180),time:a.time.slice(0,30),category:String(a.category||'Activity').slice(0,40),
+  estimate,...(checkedEstimate?{optionalUnpaidEstimateCurrency:checkedEstimate}:{})};
+}
+function readDeferred(value:unknown,activeIds:Set<string>,allowConfirmedPlaces:boolean):DeferredStop[]{
+ if(value===undefined)return [];
+ if(!Array.isArray(value)||value.length>MAX_DEFERRED_STOPS)throw Error('The places for later list could not be read.');
+ const used=new Set(activeIds);
+ return value.map(value=>{
+  const row=value as {stop?:RawActivity;originalDate?:unknown; kind?:unknown; hidden?:unknown}|null;
+  if(!row?.stop||!validDate(row.originalDate)||typeof row.kind!=='string'||!(DEFERRED_KINDS as readonly string[]).includes(row.kind)||
+   (row.hidden!==undefined&&row.hidden!==true))throw Error('A place for later could not be read.');
+  const {rawId,...item}=normalizeActivity(row.stop,true,allowConfirmedPlaces);
+  if(item.eventListing||typeof rawId!=='string'||!/^[A-Za-z0-9:_-]{1,64}$/.test(rawId)||used.has(rawId))throw Error('A place for later could not be read.');
+  used.add(rawId);
+  return {stop:{id:rawId,...item},originalDate:row.originalDate,kind:row.kind as DeferredKind,...(row.hidden?{hidden:true as const}:{})};
+ });
 }
 
 function normalize(value: unknown,{editable=false,allowConfirmedPlaces=false}={}){
@@ -126,13 +161,7 @@ function normalize(value: unknown,{editable=false,allowConfirmedPlaces=false}={}
   if(!d||!Array.isArray(d.items)||(!editable&&!d.items.length)||d.items.length>maxStops)throw Error('Invalid day');
   stopCount+=d.items.length;
   if(editable&&stopCount>MAX_TRIP_STOPS)throw Error('This itinerary has too many stops.');
-  return {rawId:d.id,day:i+1,items:(d.items as (RawActivity | null)[]).map(a=>{
-   if(typeof a?.title!=='string'||!a.title.trim()||typeof a.time!=='string')throw Error('Invalid activity');
-   const place=allowConfirmedPlaces?confirmedPlace(a.place):undefined;
-   const eventListing=editable?scheduledEvent(a.eventListing):undefined;
-   return {rawId:a.id,...(place?{place}:{}),...(eventListing?{eventListing}:{}),title:a.title.slice(0,180),time:a.time.slice(0,30),category:String(a.category||'Activity').slice(0,40),
-    estimate:typeof a.estimate==='number'&&Number.isFinite(a.estimate)&&a.estimate>=0?a.estimate:null};
-  })};
+  return {rawId:d.id,day:i+1,items:(d.items as (RawActivity | null)[]).map(a=>normalizeActivity(a,editable,allowConfirmedPlaces))};
  });
  const conversation: ItineraryDraft['conversation']=Array.isArray(p.conversation)?(p.conversation as ({role?: unknown; text?: unknown} | null)[])
   .slice(-20).flatMap(m=>m&&typeof m.text==='string'?[{role:m.role==='Pip'?'Pip':'You',text:m.text.slice(0,3000)}]:[]):[];
@@ -152,15 +181,18 @@ export function validateItinerary(value: unknown,{allowConfirmedPlaces=false}={}
 // Read/edit/sync/export accept an empty day and longer itineraries.
 export function validateEditableItinerary(value: unknown,{allowConfirmedPlaces=true}={}): EditableItinerary {
  const {days,...trip}=normalize(value,{editable:true,allowConfirmedPlaces});
- const saved=value as {travelerCount?:unknown;budgetIntent?:unknown;arrival?:unknown};
+ const saved=value as {travelerCount?:unknown;budgetIntent?:unknown;arrival?:unknown;whatIfDeferred?:unknown};
  const travelerCount=tripTravelerCount(saved.travelerCount);
  // Old zero budgets did not distinguish these choices. Do not guess for them,
  // and clear a zero-budget choice if the traveler later sets a positive amount.
  const budgetIntent=trip.budget===0&&(saved.budgetIntent==='free'||saved.budgetIntent==='later')?saved.budgetIntent:undefined;
  const arrival=readTripArrival(saved.arrival,trip.startDate);
  const usedDays=new Set<string>(),usedStops=new Set<string>();
- return {...trip,...(arrival?{arrival}:{}),...(travelerCount>1?{travelerCount}:{}),...(budgetIntent?{budgetIntent}:{}),days:days.map(({rawId,day,items},i)=>({id:identity(rawId,'day-'+i,usedDays),day,
-  items:items.map(({rawId: itemId,...item},j)=>({id:identity(itemId,'stop-'+i+'-'+j,usedStops),...item}))}))};
+ const editableDays=days.map(({rawId,day,items},i)=>({id:identity(rawId,'day-'+i,usedDays),day,
+  items:items.map(({rawId:itemId,...item},j)=>({id:identity(itemId,'stop-'+i+'-'+j,usedStops),...item}))}));
+ const deferred=readDeferred(saved.whatIfDeferred,usedStops,allowConfirmedPlaces);
+ return {...trip,...(arrival?{arrival}:{}),...(travelerCount>1?{travelerCount}:{}),...(budgetIntent?{budgetIntent}:{}),
+  days:editableDays,...(deferred.length?{whatIfDeferred:deferred}:{})};
 }
 
 function storedRows(storage: ReadStorage): unknown[]{
@@ -206,6 +238,7 @@ export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | Edit
  const {conversation: _privateConversation,...clean}=validateEditableItinerary(strictDraft,{allowConfirmedPlaces});
  if((strictDraft as Partial<EditableItinerary>).arrival&&!clean.arrival)throw Error('Confirm arrival details before saving this trip.');
  assertArrivalChanges(undefined,clean);
+ assertScheduledEventChanges({...clean,days:[]},clean);
  const plan={...clean,id:newItineraryItemId(),createdAt:new Date().toISOString()};
  writeItineraries(storage,[plan,...rows]);
  return plan;
@@ -225,15 +258,18 @@ export function deleteItinerary(storage: WriteStorage,id: string){
 // Recheck fixed-date events before writing any dates or stops. Keep pre-existing historical
 // rows editable if the change does not move them, and leave every trip intact on failure.
 export function assertScheduledEventChanges(previous:EditableItinerary,next:EditableItinerary){
- const previousDates=new Map(previous.days.flatMap((day,index)=>day.items.map(item=>[item.id,tripDate(previous.startDate,index)] as const)));
+ const previousStops=new Map(previous.days.flatMap((day,index)=>day.items.map(item=>[item.id,{date:tripDate(previous.startDate,index),time:item.time}] as const)));
  for(const [index,day] of next.days.entries()){
   const date=tripDate(next.startDate,index);
   const occurrences=new Map<string,boolean>();
   for(const item of day.items){
    if(!item.eventListing)continue;
-   const changedDate=previousDates.get(item.id)!==date;
+   const previousStop=previousStops.get(item.id),changedDate=previousStop?.date!==date;
    if(changedDate&&!eventOccursOn(item.eventListing,date))
     throw Error('“'+item.title+'” is not listed for '+date+'. Listed dates: '+eventDatesLabel(item.eventListing)+'. No changes were saved.');
+   const hours=eventHoursForDate(item.eventListing,date);
+   if(hours&&item.time&&(changedDate||previousStop?.time!==item.time)&&(item.time<hours.opens||item.time>=hours.closes))
+    throw Error('“'+item.title+'” can be visited '+hours.opens+'–'+hours.closes+' local time. No changes were saved.');
    if(occurrences.has(item.eventListing.id)&&(changedDate||occurrences.get(item.eventListing.id)))
     throw Error('“'+item.title+'” is already planned on '+date+'. No changes were saved.');
    occurrences.set(item.eventListing.id,changedDate);
@@ -281,8 +317,21 @@ export function updateItinerary(storage: WriteStorage,id: string,patch: Itinerar
  writeItineraries(storage,rows);
  return {...next,conversation:old.conversation};
 }
-export function copyItineraryToDevice(storage: WriteStorage,trip: PortableItinerary,limit=DEVICE_TRIP_LIMIT){
- const rows=storedRows(storage),readable=readableRows(rows);
+function tripCopySnapshot(rows: unknown[],id: string): string|null{
+ const matches=rows.filter(row=>row&&typeof row==='object'&&(row as RawTrip).id===id);
+ if(matches.length>1||(matches.length===1&&!readableRows(matches).length))throw Error('This device already has an unreadable copy of this trip. No changes were made.');
+ return matches.length?JSON.stringify(matches[0]):null;
+}
+
+export function inspectTripCopy(storage: ReadStorage,id: string){
+ return tripCopySnapshot(storedRows(storage),id);
+}
+
+export function copyItineraryToDevice(storage: WriteStorage,trip: PortableItinerary,limit=DEVICE_TRIP_LIMIT,expected?:{localCopy:string|null}){
+ const rows=storedRows(storage);
+ if(expected&&tripCopySnapshot(rows,trip.id)!==expected.localCopy)
+  throw Error('This device already has a changed copy of this trip. Check your local trip before trying again. No changes were made.');
+ const readable=readableRows(rows);
  const old=readable.find(({plan})=>plan.id===trip.id);
  if(!old&&readable.length>=limit)throw Error('This device has reached its '+limit+' saved-trip limit. Your existing trips are unchanged.');
  if(old){

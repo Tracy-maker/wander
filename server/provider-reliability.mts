@@ -6,13 +6,15 @@ const transientNetworkCodes = new Set([
   'UND_ERR_BODY_TIMEOUT', 'UND_ERR_SOCKET',
 ]);
 
-class ProviderHttpFailure extends Error {
+export class ProviderHttpFailure extends Error {
   readonly status: number;
   readonly retryAfterMs: number | null;
-  constructor(status: number, retryAfterMs: number | null) {
+  readonly quotaExhausted: boolean;
+  constructor(status: number, retryAfterMs: number | null, quotaExhausted=false) {
     super('Provider unavailable');
     this.status = status;
     this.retryAfterMs = retryAfterMs;
+    this.quotaExhausted = quotaExhausted;
   }
 }
 export class ProviderCoolingDown extends Error {
@@ -138,8 +140,8 @@ function retryAfter(value: string | null): number | null {
 }
 
 export async function providerJson<T>(url: string, options: RequestInit = {}, {
-  fetchImpl = fetch, timeoutMs = 6500, retryGet = false, retryNetwork = false,
-}: {fetchImpl?: typeof fetch; timeoutMs?: number; retryGet?: boolean; retryNetwork?: boolean} = {}): Promise<T> {
+  fetchImpl = fetch, timeoutMs = 6500, retryGet = false, retryNetwork = false, quotaRemainingHeader,
+}: {fetchImpl?: typeof fetch; timeoutMs?: number; retryGet?: boolean; retryNetwork?: boolean; quotaRemainingHeader?: string} = {}): Promise<T> {
   return circuitFor(fetchImpl).run(new URL(url).origin, async () => {
     const start = performance.now();
     const get = (options.method || 'GET').toUpperCase() === 'GET';
@@ -167,7 +169,8 @@ export async function providerJson<T>(url: string, options: RequestInit = {}, {
     }
     if (!response.ok) {
       void response.body?.cancel().catch(() => {});
-      throw new ProviderHttpFailure(response.status, retryAfter(response.headers.get('Retry-After')));
+      const explicitQuotaExhaustion = response.status === 429 && Boolean(quotaRemainingHeader) && response.headers.get(quotaRemainingHeader!)?.trim() === '0';
+      throw new ProviderHttpFailure(response.status, retryAfter(response.headers.get('Retry-After')), explicitQuotaExhaustion);
     }
     return response.json() as Promise<T>;
   }, options.signal ?? undefined);

@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "country": "FJ",
+  "year": 2027,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2027-01-01",
+      "name": "New Year’s Day",
+      "kind": "public",
+      "source_url": "https://www.fiji.gov.fj/public-holidays/",
+      "source_locator": "National public holiday calendar, 2027 rows",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-26",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://www.fiji.gov.fj/public-holidays/",
+      "source_locator": "National public holiday calendar, 2027 rows",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-27",
+      "name": "Easter Saturday",
+      "kind": "public",
+      "source_url": "https://www.fiji.gov.fj/public-holidays/",
+      "source_locator": "National public holiday calendar, 2027 rows",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-29",
+      "name": "Easter Monday",
+      "kind": "public",
+      "source_url": "https://www.fiji.gov.fj/public-holidays/",
+      "source_locator": "National public holiday calendar, 2027 rows",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-05-14",
+      "name": "Girmit Day",
+      "kind": "public",
+      "source_url": "https://www.fiji.gov.fj/public-holidays/",
+      "source_locator": "National public holiday calendar, 2027 rows",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-05-28",
+      "name": "Ratu Sukuna Day",
+      "kind": "public",
+      "source_url": "https://www.fiji.gov.fj/public-holidays/",
+      "source_locator": "National public holiday calendar, 2027 rows",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-08-16",
+      "name": "Prophet Muhammad’s Birthday",
+      "kind": "public",
+      "source_url": "https://www.fiji.gov.fj/public-holidays/",
+      "source_locator": "National public holiday calendar, 2027 rows",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-10-11",
+      "name": "Fiji Day (observed)",
+      "kind": "observed",
+      "source_url": "https://www.fiji.gov.fj/public-holidays/",
+      "source_locator": "National public holiday calendar, 2027 rows",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-10-29",
+      "name": "Diwali",
+      "kind": "public",
+      "source_url": "https://www.fiji.gov.fj/public-holidays/",
+      "source_locator": "National public holiday calendar, 2027 rows",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-27",
+      "name": "Christmas Day (observed)",
+      "kind": "observed",
+      "source_url": "https://www.fiji.gov.fj/public-holidays/",
+      "source_locator": "National public holiday calendar, 2027 rows",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-28",
+      "name": "Boxing Day (observed)",
+      "kind": "observed",
+      "source_url": "https://www.fiji.gov.fj/public-holidays/",
+      "source_locator": "National public holiday calendar, 2027 rows",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

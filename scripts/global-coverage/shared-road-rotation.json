@@ -1,0 +1,14 @@
+[
+  {"id":"belize-city-waterfront","city":"Belize City","country":"BZ","continent":"North America","cohort":"rotation","zone":"America/Belize","pairs":[[17.49467,-88.18730],[17.50604,-88.18857]]},
+  {"id":"djibouti-city","city":"Djibouti","country":"DJ","continent":"Africa","cohort":"rotation","zone":"Africa/Djibouti","pairs":[[11.59562,43.14786],[11.58967,43.14149]]},
+  {"id":"suva","city":"Suva","country":"FJ","continent":"Oceania","cohort":"rotation","zone":"Pacific/Fiji","pairs":[[-18.14671,178.42488],[-18.14160,178.42525]]},
+  {"id":"vaduz-schaan","city":"Vaduz–Schaan","country":"LI","continent":"Europe","cohort":"rotation","zone":"Europe/Vaduz","pairs":[[47.13924,9.52209],[47.16611,9.50827]]},
+  {"id":"male","city":"Malé","country":"MV","continent":"Asia","cohort":"rotation","zone":"Indian/Maldives","pairs":[[4.17811,73.50998],[4.17125,73.51558]]},
+  {"id":"paramaribo","city":"Paramaribo","country":"SR","continent":"South America","cohort":"rotation","zone":"America/Paramaribo","pairs":[[5.82662,-55.15756],[5.83762,-55.16303]]},
+  {"id":"san-ignacio-santa-elena","city":"San Ignacio–Santa Elena","country":"BZ","continent":"North America","cohort":"edge","zone":"America/Belize","pairs":[[17.15977,-89.06956],[17.16322,-89.05800]]},
+  {"id":"tadjoura","city":"Tadjoura","country":"DJ","continent":"Africa","cohort":"edge","zone":"Africa/Djibouti","pairs":[[11.78556,42.88611],[11.78905,42.87970]]},
+  {"id":"male-villingili-ferry","city":"Malé–Villingili","country":"MV","continent":"Asia","cohort":"negative_control","zone":"Indian/Maldives","pairs":[[4.17094,73.49989],[4.17389,73.48459]]},
+  {"id":"perth","city":"Perth","country":"AU","continent":"Oceania","cohort":"fixed","zone":"Australia/Perth","pairs":[[-31.95070,115.86030],[-31.95590,115.85740]]},
+  {"id":"melbourne","city":"Melbourne","country":"AU","continent":"Oceania","cohort":"fixed","zone":"Australia/Melbourne","pairs":[[-37.81827,144.96705],[-37.80765,144.95694]]},
+  {"id":"tokyo","city":"Tokyo","country":"JP","continent":"Asia","cohort":"fixed","zone":"Asia/Tokyo","pairs":[[35.68124,139.76712],[35.68955,139.69171]]}
+]

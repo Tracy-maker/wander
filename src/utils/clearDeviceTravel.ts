@@ -19,7 +19,7 @@ export function clearDeviceTravel(local:TravelStorage,session:TravelStorage){
   }
   return undo;
  };
- const changes=[...entries(local,key=>key===STORAGE||key===itineraryKey||isKey(key,lifecycleKeyPrefix)||isKey(key,dayPrefix)||isKey(key,pipDraftPrefix)),
+ const changes=[...entries(local,key=>key===STORAGE||key===itineraryKey||isKey(key,lifecycleKeyPrefix)||isKey(key,dayPrefix)||isKey(key,mapCityPrefix)||isKey(key,pipDraftPrefix)),
   ...entries(session,key=>isKey(key,dayPrefix)||isKey(key,mapCityPrefix))];
  const removed:typeof changes=[];
  try{

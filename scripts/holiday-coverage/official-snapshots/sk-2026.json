@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "country": "SK",
+  "year": 2026,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2026-01-01",
+      "name": "Slovak Republic Establishment Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2026 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-01-06",
+      "name": "Epiphany",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2026 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-03",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2026 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-06",
+      "name": "Easter Monday",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2026 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-05-01",
+      "name": "Labour Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2026 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-07-05",
+      "name": "Saints Cyril and Methodius Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2026 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-08-29",
+      "name": "Slovak National Uprising Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2026 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-11-01",
+      "name": "All Saints’ Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2026 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-24",
+      "name": "Christmas Eve",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2026 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2026 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-26",
+      "name": "St Stephen’s Day",
+      "kind": "public",
+      "source_url": "https://nbs.sk/en/about-the-bank/holidays-in-slovakia/",
+      "source_locator": "Public holidays in Slovakia, 2026 column. State observances listed as working days are excluded",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

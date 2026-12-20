@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "country": "MU",
+  "year": 2027,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2027-01-01",
+      "name": "New Year's Day",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-01-02",
+      "name": "New Year Holiday",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-01-22",
+      "name": "Thaipoosam Cavadee",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-02-01",
+      "name": "Abolition of Slavery",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-02-06",
+      "name": "Chinese Spring Festival",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-06",
+      "name": "Maha Shivaratree",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-12",
+      "name": "Independence and Republic Day",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-04-07",
+      "name": "Ugaadi",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-05-01",
+      "name": "Labour Day",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-09-05",
+      "name": "Ganesh Chaturthi",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-09-06",
+      "name": "Ganesh Chaturthi",
+      "kind": "observed",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-10-29",
+      "name": "Divali",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-11-01",
+      "name": "All Saints' Day",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-11-02",
+      "name": "Arrival of Indentured Labourers",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://dha.govmu.org/Communique/Public_Holidays_2027.pdf",
+      "source_locator": "General Notice 1088 of 2026, 2027 public holidays and section 3(3) note (provisional Eid excluded)",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

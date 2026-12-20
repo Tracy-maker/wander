@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "country": "IM",
+  "year": 2026,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2026-01-01",
+      "name": "New Year's Day",
+      "kind": "public",
+      "source_url": "https://www.gov.im/categories/working-in-the-isle-of-man/bank-holidays",
+      "source_locator": "Treasury bank holiday list: 2026",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-03",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://www.gov.im/categories/working-in-the-isle-of-man/bank-holidays",
+      "source_locator": "Treasury bank holiday list: 2026",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-04-06",
+      "name": "Easter Monday",
+      "kind": "public",
+      "source_url": "https://www.gov.im/categories/working-in-the-isle-of-man/bank-holidays",
+      "source_locator": "Treasury bank holiday list: 2026",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-05-04",
+      "name": "Early May Bank Holiday",
+      "kind": "public",
+      "source_url": "https://www.gov.im/categories/working-in-the-isle-of-man/bank-holidays",
+      "source_locator": "Treasury bank holiday list: 2026",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-05-25",
+      "name": "Spring Bank Holiday",
+      "kind": "public",
+      "source_url": "https://www.gov.im/categories/working-in-the-isle-of-man/bank-holidays",
+      "source_locator": "Treasury bank holiday list: 2026",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-06-05",
+      "name": "TT Bank Holiday",
+      "kind": "public",
+      "source_url": "https://www.gov.im/categories/working-in-the-isle-of-man/bank-holidays",
+      "source_locator": "Treasury bank holiday list: 2026",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-07-06",
+      "name": "Tynwald Day Bank Holiday",
+      "kind": "public",
+      "source_url": "https://www.gov.im/categories/working-in-the-isle-of-man/bank-holidays",
+      "source_locator": "Treasury bank holiday list: 2026",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-08-31",
+      "name": "Summer Bank Holiday",
+      "kind": "public",
+      "source_url": "https://www.gov.im/categories/working-in-the-isle-of-man/bank-holidays",
+      "source_locator": "Treasury bank holiday list: 2026",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://www.gov.im/categories/working-in-the-isle-of-man/bank-holidays",
+      "source_locator": "Treasury bank holiday list: 2026",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2026-12-28",
+      "name": "Boxing Day",
+      "kind": "observed",
+      "source_url": "https://www.gov.im/categories/working-in-the-isle-of-man/bank-holidays",
+      "source_locator": "Treasury bank holiday list: 2026",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

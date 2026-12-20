@@ -1,0 +1,92 @@
+{
+  "audit": "WW-052",
+  "scope": "One externally planned public synthetic trip. Not installed in WanderWhiz, not a Preview proof, and not a static GTFS archive verification.",
+  "sampleType": "rotated_provider_preflight",
+  "region": "Oslo, Norway",
+  "checkedAt": "2026-12-16T04:31:13Z",
+  "baselineCommit": "25784566575e1cc53d14d6ee9790cf50da4c20b9",
+  "existingSweep": {
+    "path": "docs/data-audits/2026-12-16-route-modes.json",
+    "cities": 14,
+    "modes": 42,
+    "ok": 6,
+    "unavailable": 3,
+    "notCovered": 33,
+    "newSamplesAddedToThoseCounts": 0
+  },
+  "provider": {
+    "name": "Entur",
+    "endpoint": "https://api.entur.io/journey-planner/v3/graphql",
+    "documentation": "https://developer.entur.no/docs/open-services/journey-planner",
+    "terms": "https://developer.entur.no/terms-of-service",
+    "license": "NLOD",
+    "attribution": "Inneholder data under Norsk lisens for offentlige data (NLOD) tilgjengeliggjort av Entur AS.",
+    "changes": "Only selected public response fields retained; no route geometry cached or redistributed.",
+    "http": 200,
+    "requests": 1,
+    "request": {
+      "scope": "synthetic public coordinates only",
+      "origin": [
+        59.9112,
+        10.7509
+      ],
+      "destination": [
+        59.9792,
+        10.6755
+      ],
+      "timezone": "Europe/Oslo",
+      "departure": "2026-12-19T09:00:00+01:00",
+      "transitMode": "metro",
+      "accessMode": "foot",
+      "egressMode": "foot",
+      "requestedTripPatterns": 1
+    },
+    "planned": {
+      "basis": "provider aimed times, not verified actual or current live departures",
+      "tripPatternDurationSeconds": 2519,
+      "legs": [
+        {
+          "mode": "foot",
+          "distanceMetres": 233.34,
+          "plannedStart": "2026-12-19T09:03:25+01:00",
+          "plannedEnd": "2026-12-19T09:07:00+01:00",
+          "from": "Origin",
+          "to": "Jernbanetorget",
+          "line": null
+        },
+        {
+          "mode": "metro",
+          "distanceMetres": 14642.0,
+          "plannedStart": "2026-12-19T09:07:00+01:00",
+          "plannedEnd": "2026-12-19T09:45:00+01:00",
+          "from": "Jernbanetorget",
+          "to": "Frognerseteren",
+          "line": "1"
+        },
+        {
+          "mode": "foot",
+          "distanceMetres": 31.4,
+          "plannedStart": "2026-12-19T09:45:00+01:00",
+          "plannedEnd": "2026-12-19T09:45:24+01:00",
+          "from": "Frognerseteren",
+          "to": "Destination",
+          "line": null
+        }
+      ]
+    }
+  },
+  "separateStaticFeedProbe": {
+    "candidate": "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_ruter-aggregated-gtfs.zip",
+    "http": 404,
+    "status": "candidate_url_not_verified",
+    "meaning": "This previously indexed candidate URL failed; no statement about other valid Entur feeds or service absence."
+  },
+  "notTested": [
+    "WanderWhiz Oslo API or UI",
+    "GTFS archive",
+    "driving",
+    "independent walking route",
+    "other dates",
+    "live disruption and route geometry"
+  ]
+}

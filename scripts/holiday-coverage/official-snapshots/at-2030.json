@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "country": "AT",
+  "year": 2030,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2030-01-01",
+      "name": "New Year’s Day",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-01-06",
+      "name": "Epiphany",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-04-21",
+      "name": "Easter Sunday",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-04-22",
+      "name": "Easter Monday",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-05-01",
+      "name": "Labour Day",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-05-30",
+      "name": "Ascension Day",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-06-09",
+      "name": "Whit Sunday",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-06-10",
+      "name": "Whit Monday",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-06-20",
+      "name": "Corpus Christi",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-08-15",
+      "name": "Assumption Day",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-10-26",
+      "name": "Austrian National Day",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-11-01",
+      "name": "All Saints’ Day",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-12-08",
+      "name": "Immaculate Conception",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-12-25",
+      "name": "Christmas Day",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2030-12-26",
+      "name": "St Stephen’s Day",
+      "kind": "public",
+      "source_url": "https://www.edm.gv.at/edm_portal/redaList.do?event=changePaging&seqCode=c47h8ycd24ybf3&show=all",
+      "source_locator": "Reference list 6487, Austrian public holidays, published 2030 dates",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

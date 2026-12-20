@@ -31,9 +31,10 @@ test('offline keeps the navigation and local plans available anywhere in the app
  await page.goto(base+'/trip');
  await page.getByText(/No internet connection. Trips and other information/).waitFor();
  const nav=page.getByRole('navigation',{name:'My Trip sections'});
- assert.deepEqual(await nav.getByRole('link').allTextContents(),['Trips','Favorites','Spending']);
+ await nav.waitFor();
+ assert.deepEqual(await nav.getByRole('link').allTextContents(),['My Journeys','My Favorites','Daily Spending','My Account / Sync']);
  await page.getByRole('link',{name:'Make a trip',exact:true}).waitFor();
- await nav.getByRole('link',{name:'Favorites'}).click();
+ await nav.getByRole('link',{name:'My Favorites'}).click();
  await page.getByRole('heading',{name:'Places you’ve saved'}).waitFor();
  assert.equal(await page.getByText('Your itineraries',{exact:true}).count(),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

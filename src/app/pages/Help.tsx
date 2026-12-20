@@ -1,6 +1,7 @@
 import {AGENDA_LABEL,AGENDA_PATH} from '../../utils/agendaNavigation';
-import React,{useEffect,useRef,useState} from 'react';
-import {Link} from 'react-router-dom';
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {Link,useSearchParams} from 'react-router-dom';
+import {FiClock,FiCloudLightning,FiDollarSign,FiMapPin,FiMoon,FiNavigation,FiX} from 'react-icons/fi';
 import {cityNearPoint} from '../../utils/eventCities.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
 import './help.css';
@@ -12,13 +13,14 @@ type TrailPoint = {x: number; y: number};
 type TrailStage = {at: number; to: number; phase: 'walking' | 'folding'} | {at: number; to: null; phase: 'dock' | 'revealing' | 'landed'};
 const tripSyncEnabled=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true';
 const guides=[
- {id:'sights',label:'Explore',title:'Find places near you',to:'/attractions',action:'Open Explore',example:'Example: find a place to stay, eat or shop',steps:['Search any city, or choose Current Location. On your phone, tap Filters to see the categories.','Choose Sightseeing, Travel essentials, Transport or Food & drink. Find Accommodation or Supermarkets under Travel essentials.','In Food & drink, pick a cuisine. Under Filters, sort by Recommended or Nearest first.','Open a result for directions, or save it to My Trip → Favorites. A favorite doesn’t have a date yet.']},
- {id:'events',label:AGENDA_LABEL,title:'See local events and holidays',to:AGENDA_PATH,action:'Open '+AGENDA_LABEL,example:'Example: see what’s on near you on the 14th',steps:['Find a city and choose Set travel city.','Pick a date in the calendar. The activity list follows that date.','Open Details to check the organiser’s time and price. Save an event to Favorites. To schedule it, open your plan in My Trip, choose a listed date, then select Add to day under Saved events.']},
- {id:'weather',label:'Weather',title:'Check what to wear',to:'/weather',action:'Open Weather',example:'Example: check whether you’ll need a rain jacket',steps:['Search for your city, or choose Current location.','Look at today or the next seven days.','Scroll to Dress and pack for suggestions.']},
+ {id:'sights',label:'Explore',title:'Find places near you',to:'/attractions',action:'Open Explore',example:'Example: find a place to stay, eat or shop',steps:['Search any city, or choose Current Location. On your phone, tap Filters to see the categories.','Choose Sightseeing, Food & Drink, Stays, Transport or Travel Essentials. Use Stays for accommodation and Travel Essentials for things like supermarkets.','In Food & drink, pick a cuisine. Under Filters, sort by Recommended or Nearest first.','Open a result for directions, or save it to My Trip → Favorites. A favorite doesn’t have a date yet.']},
+ {id:'events',label:AGENDA_LABEL,title:'See local events and holidays',to:AGENDA_PATH,action:'Open '+AGENDA_LABEL,example:'Example: see what’s on near you on the 14th',steps:['Find a city and choose Set travel city.','Pick a date to see its events and public holidays. If the list is long, scroll inside it for more.','Open Details to check the organiser’s time and price. Save an event to Favorites. To schedule it, open your plan in My Trip, choose a listed date, then select Add to day under Saved events.']},
+ {id:'weather',label:'Weather',title:'Check what to wear',to:'/weather',action:'Open Weather',example:'Example: check whether you’ll need a rain jacket',steps:['Search for your city, or choose Current location.','Look at today or the next seven days.','Open Dress and pack for clothing and packing suggestions.']},
  {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Example: compare your local time with another city',steps:['Add a city in My city clocks.','Pick a city to see its time and whether it’s day or night.','Keep your own clock favourites. They don’t change your trip city.']},
  {id:'currency',label:'Currency',title:'Compare exchange rates',to:'/currency',action:'Open Currency converter',example:'Example: see what 1,000 Russian rubles (RUB) is worth in Australian dollars (AUD)',steps:['Enter the amount you want to convert.','Open From or To and search by country, currency name or code. Choose a currency from each list.','Check the estimate and when the rate was updated. Your bank or exchange counter may charge fees.'],tip:'The currency converter gives you an estimate. It does not exchange money or change your My Trip budget.'},
- {id:'budget',label:'My Trip',title:'Build your plan and log what you spend',to:'/trip',action:'Open My Trip',example:'Example: plan a weekend and record what lunch cost',steps:['In Trips, choose Make a trip. Enter a destination, choose dates or use Custom dates. Leaving from is optional.','Pick Free / no spending planned, Decide later, or set an amount. Review the plan, then choose Save to My Trip.','Find saved places and events in Favorites. Pick a day in your plan when you’re ready to add a stop.','In Spending, record what you actually paid. Tap a date to see its entries. Totals stay separate by currency.'],tip:'Plans and expenses stay in this browser until you choose to back them up. Signing in alone does not move or update a trip.'},
- {id:'pip',label:'Pip',title:'Make a trip with Pip, one question at a time',to:'/trip/pip/preview',action:'See a sample plan',example:'Example: make a free two-day plan, then review it',steps:['In My Trip → Trips, choose Ask Pip to plan. Skip your departure city if it doesn’t apply.','Answer one question at a time: destination, start date, trip length and budget. Choose Custom dates or a free trip if that suits you.','Review the draft and choose Save to My Trip only when it’s ready. You can edit it later in Trips.'],tip:'You can plan without Pip: use Make a trip in My Trip. The sample below is only an example and doesn’t send an AI request.'}
+ {id:'budget',label:'My Trip',title:'Build your plan and log what you spend',to:'/trip',action:'Open My Trip',example:'Example: plan a weekend and record what lunch cost',steps:['In Trips, choose Make a trip. Choose where you’re leaving from and where you’re going, then pick your dates.','Pick Free / no spending planned, Decide later, or set an amount. Review the plan, then choose Save to My Trip.','Find saved places and events in Favorites. Pick a day in your plan when you’re ready to add a stop.','In Spending, record what you actually paid. Tap a date to see its entries. Totals stay separate by currency.'],tip:'Plans and expenses stay in this browser until you choose to back them up. Signing in alone does not move or update a trip.'},
+ {id:'what-if',label:'What If',title:'Try a different plan without losing the original',to:'/trip',action:'Open My Trip to try What If',example:'Example: bad weather changes your Melbourne trip.',steps:['In My Trip, open a saved trip, choose a day, then tap What If.','Choose one change: Bad weather, Sleep more, Walk less, Spend less, Less time or Skip a stop.','Compare Original and Suggested. Keep original if you prefer it. On your own trip, choose Use this plan when it’s available, or Undo afterward.'],tip:'Open any of your saved trips to try it. Some changes need checked routes, times or prices before they can be applied.'},
+ {id:'pip',label:'Pip',title:'Make a trip with Pip, one question at a time',to:'/trip/pip/preview',action:'See a sample plan',example:'Example: make a free two-day plan, then review it',steps:['In My Trip → Trips, choose Ask Pip to plan. Choose both your departure city and destination.','Answer one question at a time: destination, start date, trip length and budget. Choose Custom dates or a free trip if that suits you.','Review the draft and choose Save to My Trip only when it’s ready. You can edit it later in Trips.'],tip:'You can plan without Pip: use Make a trip in My Trip. The sample below is only an example and doesn’t send an AI request.'}
 ];
 
 function GuideIllustration({id}: {id: string}){
@@ -27,13 +29,14 @@ function GuideIllustration({id}: {id: string}){
  const blocks: Record<string, React.ReactNode>={
   sights:<><rect x="24" y="44" width="262" height="122" rx="12" fill="#e9efdf"/><path d="M43 128C76 111 103 129 135 104s64-33 125-34M120 49l18 50 64 60" fill="none" stroke="#fff9e9" strokeWidth="9"/><path d="M24 151c37-24 61-21 107 15H24z" fill="#baccaa"/>{[[69,108],[142,89],[232,73],[216,135]].map(([x,y],i)=><g key={x}><circle cx={x} cy={y} r="10" fill="#28665c"/><text x={x} y={y+3.5} textAnchor="middle" fontSize="9" fill="#fff">{i+1}</text></g>)}{t(43,94,'Park',{fontSize:10})}{t(107,73,'Market',{fontSize:10})}{t(239,59,'Inn',{fontSize:10})}{t(230,140,'Station',{fontSize:10})}</>,
   events:<><rect x="24" y="53" width="130" height="103" rx="10" fill="#e9f1e6"/>{t(37,74,'December')}{t(38,103,'12')}{t(75,103,'13')}<rect x="101" y="84" width="32" height="29" rx="7" fill="#28665c"/>{t(110,103,'14',{fill:'#fff'})}{t(38,132,'19')}{t(75,132,'20')}{t(109,132,'21')}{t(171,77,'14 December')}{pill(170,91,112,'Weekend market')}{pill(170,125,80,'Details')}</>,
+  'what-if':<>{pill(25,48,130,'Bad weather')}{pill(25,94,112,'Original')}{pill(171,94,112,'Suggested')}{t(30,151,'Compare before you apply',{fontSize:12})}</>,
   weather:<><circle cx="69" cy="82" r="27" fill="#f1c679"/><path d="M44 110c0-14 13-21 24-17 10-18 37-12 40 6 12 0 18 7 18 16 0 8-7 15-17 15H59c-9 0-15-8-15-20Z" fill="#adc9d3"/><path d="m65 137-6 11m24-11-6 11m24-11-6 11" stroke="#588ba0" strokeWidth="4" strokeLinecap="round"/>{t(155,88,'18°C · Showers')}{pill(155,106,118,'Pack a rain jacket')}</>,
   clock:<>{[74,231].map((x,i)=><g key={x}><circle cx={x} cy="87" r="37" fill={i?'#dbe7ef':'#e4eee0'} stroke="#628b83" strokeWidth="2"/><path d={i?'M231 87v-22m0 22h16':'M74 87V61m0 26 20 8'} stroke="#28665c" strokeWidth="3" strokeLinecap="round"/></g>)}{t(37,146,'Your city')}{t(190,146,'Another city')}</>,
   currency:<>{pill(29,43,252,'From · RUB')}{pill(29,78,252,'To · AUD')}<rect x="29" y="120" width="252" height="44" rx="9" fill="#f5ead7"/>{t(41,147,'Estimated amount')}{t(236,148,'⇄',{fontSize:20})}</>,
   budget:<>{pill(26,46,145,'Trip budget · AUD 250')}<rect x="26" y="88" width="250" height="56" rx="10" fill="#f5ead7"/>{t(39,110,'Lunch')}{t(200,110,'AUD 18')}{t(39,131,'14 Dec',{fontSize:11})}{pill(26,150,131,'View in calendar')}</>,
   pip:<>{pill(29,48,174,'Plan a two-day trip')}<path d="M29 96h204a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10H51l-14 9v-9h-8a10 10 0 0 1-10-10v-18a10 10 0 0 1 10-10" fill="#e0ece0"/>{t(36,119,'Pip · Review your draft')}{pill(151,145,124,'Save to My Trip')}</>
  };
- return <svg className="ww-guide-illustration" viewBox="0 0 310 190" aria-hidden="true" focusable="false"><rect x="4" y="4" width="302" height="182" rx="17" fill="#fbfcf6" stroke="#cadaD0"/><path d="M5 25h300" stroke="#dae7d9"/><circle cx="19" cy="15" r="3" fill="#dbad91"/><circle cx="30" cy="15" r="3" fill="#e1c283"/><circle cx="41" cy="15" r="3" fill="#9abca2"/>{blocks[id]}</svg>;
+ return <div className="ww-guide-art"><svg className="ww-guide-illustration" viewBox="0 0 310 190" aria-hidden="true" focusable="false"><rect x="4" y="4" width="302" height="182" rx="17" fill="#fbfcf6" stroke="#cadaD0"/><path d="M5 25h300" stroke="#dae7d9"/><circle cx="19" cy="15" r="3" fill="#dbad91"/><circle cx="30" cy="15" r="3" fill="#e1c283"/><circle cx="41" cy="15" r="3" fill="#9abca2"/>{blocks[id]}</svg><PaintedPip key={id} still/></div>;
 }
 
 
@@ -45,20 +48,132 @@ const stations=[
  {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Choose the currencies to convert.','Check the conversion estimate.']}
 ];
 
-const sceneArt: {position: string; alt: string; src?: string}[]=[
- {position:'left top',alt:'A windy island lookout, clouds, birds and a weather station'},
- {position:'center',src:'/guide/willowmere-explore.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop'},
- {position:'left bottom',alt:'Lanterns and a music stage at an evening market'},
- {position:'right bottom',alt:'A quiet cove and a travel journal beside a cottage'},
- {position:'center',src:'/guide/coin-cove-arrival.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea'}
+const sceneArt: {alt: string; src: string}[]=[
+ {src:'/guide/island-scene-weather-integrated.webp',alt:'A windy island lookout, clouds, birds and a weather station; the traveler rests on a stone bench'},
+ {src:'/guide/willowmere-explore-integrated.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop; the traveler studies the map'},
+ {src:'/guide/island-scene-agenda-integrated.webp',alt:'Lanterns and a music stage at an evening market; the traveler holds an event programme'},
+ {src:'/guide/island-scene-my-trip-integrated.webp',alt:'A quiet cove and a travel journal beside a cottage; the traveler relaxes on the bench'},
+ {src:'/guide/coin-cove-arrival-integrated.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea; the traveler holds a coin purse'}
 ];
-function JourneyScene({stop,label}: {stop: number; label: string}){
+const storyScenes=[
+ {id:'rain',example:'See how bad weather could change your day.',title:'Bad weather',line:'“Let’s make a plan for this weather.”',image:'/guide/what-if-bad-weather-bench.webp',alt:'A traveler sits on a station bench with a map, beside windows showing a storm, snow and summer haze',Icon:FiCloudLightning},
+ {id:'sleep',example:'See what still fits if you leave an hour later.',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/what-if-courtyard-breakfast-seated.webp',alt:'A traveler sits with a cup at a courtyard breakfast table',Icon:FiMoon},
+ {id:'walk',example:'Compare a shorter walking route with the same stops.',title:'Walk less',line:'“That footbridge is a shortcut.”',image:'/guide/what-if-riverside-footbridge-integrated.webp',alt:'A footbridge on a short path through a riverside park, where the traveler stops to enjoy the view',Icon:FiNavigation},
+ {id:'spend',example:'See what you could skip or swap to spend less.',title:'Spend less',line:'“A picnic with a view?”',image:'/guide/what-if-market-picnic-seated.webp',alt:'A traveler unwraps a sandwich on a picnic blanket beside a market',Icon:FiDollarSign},
+ {id:'time',example:'See which stops still fit if you need to finish early.',title:'Less time',line:'“We can still make it to the lookout.”',image:'/guide/what-if-hill-town-watch.webp',alt:'A traveler checks her watch at a stone lookout above a railway town',Icon:FiClock},
+ {id:'skip',example:'Compare the rest of your day without the extra stop.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/what-if-woodland-map.webp',alt:'A traveler kneels to read a map at a woodland fork near a waterfall',Icon:FiMapPin}
+] as const;
+type StorySceneId=typeof storyScenes[number]['id'];
+
+type PipPlacement={left:number;top:number;x:number;y:number;rest?:string;duration:number;size?:'tiny'|'story'};
+// Scene-relative anchors sit on visible surfaces or in clear air beside the girl.
+const toolPip:readonly PipPlacement[]=[
+ {left:63,top:53,x:-200,y:-14,rest:'railing',duration:1450},
+ {left:82,top:60,x:200,y:-20,rest:'map board',duration:1400},
+ {left:26,top:38,x:0,y:-185,rest:'market stall',duration:1500},
+ {left:50,top:59,x:150,y:-96,rest:'bench',duration:1550,size:'tiny'},
+ {left:83,top:45,x:-140,y:-250,rest:'counter',duration:1450}
+];
+const storyPip:Record<StorySceneId,PipPlacement>={
+ rain:{left:29,top:59,x:130,y:-75,rest:'suitcase',duration:1600,size:'story'},
+ sleep:{left:20,top:64,x:-60,y:-145,rest:'table edge',duration:1800,size:'story'},
+ walk:{left:50,top:44,x:175,y:-45,rest:'bridge railing',duration:1400},
+ spend:{left:54,top:43,x:156,y:-28,duration:1350,size:'story'},
+ time:{left:55,top:51,x:-125,y:-114,rest:'stone ledge',duration:1550,size:'story'},
+ skip:{left:47,top:45,x:-75,y:-135,rest:'branch',duration:1650,size:'story'}
+};
+
+// Reuse the painted sprite as three overlapping pieces so the wings can pivot
+// independently without moving or redrawing Pip's face.
+const pipWings=[
+ {clipPath:'polygon(0 0,28% 0,35% 42%,45% 62%,31% 88%,0 72%)',transformOrigin:'38% 54%',fold:'rotate(-22deg) scale(.42,.62)'},
+ {clipPath:'polygon(62% 52%,74% 40%,100% 37%,100% 82%,56% 82%,59% 65%)',transformOrigin:'63% 60%',fold:'rotate(24deg) scale(.48,.64)'}
+];
+const sceneOverlay={inset:0,width:'100%',height:'100%',aspectRatio:'auto'};
+function PaintedPip({placement,still=false}:{placement?:PipPlacement;still?:boolean}){
+ const pip=useRef<HTMLSpanElement>(null);
+ const perch=Boolean(placement?.rest);
+ useLayoutEffect(()=>{
+  const el=pip.current;
+  if(still||!el?.animate)return;
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let animations:Animation[]=[];
+  const play=()=>{
+   animations.forEach(animation=>animation.cancel());animations=[];
+   if(reduced.matches)return;
+   const x=placement?.x??-36,y=placement?.y??-34;
+   const path=[
+    `translate(${x}%,${y}%)`,
+    `translate(${x*.38}%,${y*.38-22}%) rotate(${x>0?5:-5}deg)`,
+    ...(perch?['translate(4%,-8%)','scale(1.02,.94)']:[])
+   ];
+   const duration=placement?.duration??1550;
+   animations.push(el.animate([...path,'translate(0,0)'].map((transform,i)=>({
+    transform,offset:perch?[0,.44,.78,.89,1][i]:[0,.48,1][i]
+   })),{duration,easing:'cubic-bezier(.24,.62,.36,1)',fill:'both'}));
+   el.querySelectorAll<HTMLElement>('.ww-pip-wing').forEach((wing,i)=>{
+    const beat=`rotate(${i?21:-20}deg) scaleY(.75)`;
+    const tuck=pipWings[i].fold;
+    const frames=perch?['none',beat,'none',beat,'none',tuck]:['none',beat,'none'];
+    animations.push(wing.animate(frames.map(transform=>({transform})),{
+     duration:perch?duration:280,
+     delay:perch?0:i*26, iterations:perch?1:4,easing:'ease-in-out',fill:'both'
+    }));
+   });
+  };
+  play();reduced.addEventListener('change',play);
+  return ()=>{reduced.removeEventListener('change',play);animations.forEach(animation=>animation.cancel());};
+ },[placement,still,perch]);
+ const style:CSSProperties|undefined=placement?{inset:'auto',left:placement.left+'%',top:placement.top+'%',width:placement.size==='tiny'?'clamp(13px,3%,20px)':placement.size==='story'?'clamp(21px,6%,42px)':'clamp(18px,4.5%,30px)',translate:'-50% -95%'}:undefined;
+ return <span ref={pip} className="ww-painted-pip" data-perch={placement?.rest} aria-hidden="true" style={style}>
+  {pipWings.map(({fold,...shape})=><span key={fold} className="ww-pip-wing" style={{...shape,transform:perch?fold:undefined}}/>)}
+  <span className="ww-pip-body" style={{clipPath:'polygon(28% 10%,74% 10%,73% 48%,62% 65%,61% 73%,30% 86%,25% 65%,34% 53%,27% 38%)'}}/>
+ </span>;
+}
+
+function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; label: string; interactive: boolean; story: StorySceneId|null; setStory: (id: StorySceneId|null)=>void}){
  const art=sceneArt[stop];
- return <figure className="ww-big-scene" aria-label={label+' illustration'}>
-  <div className="ww-scene-field ww-scene-still" key={stop} data-scene={stop+1} style={({'--scene-position':art.position} as CSSProperties)}>
-   <img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>
-   <figcaption className="ww-scene-caption"><b>{label}</b></figcaption>
-   <div className="ww-scene-traveler" aria-hidden="true"><WalkingTraveler moving={false} back={false}/></div>
+ const [opening,setOpening]=useState(false);
+ const openButton=useRef<HTMLButtonElement>(null),closeButton=useRef<HTMLButtonElement>(null);
+ const timer=useRef<number | undefined>(undefined),nextFocus=useRef<'open'|'close'>();
+ const active=interactive&&stop===3;
+ useEffect(()=>()=>window.clearTimeout(timer.current),[]);
+ useEffect(()=>{
+  if(!active){window.clearTimeout(timer.current);nextFocus.current=undefined;setOpening(false);return;}
+  const nextImage=new Image();nextImage.src=storyScenes[0].image;
+ },[active]);
+ useEffect(()=>{
+  if(nextFocus.current==='close'&&story){closeButton.current?.focus({preventScroll:true});nextFocus.current=undefined;}
+  if(nextFocus.current==='open'&&!story){openButton.current?.focus({preventScroll:true});nextFocus.current=undefined;}
+ },[story]);
+ function openStory(){
+  if(opening)return;
+  const reveal=()=>{nextFocus.current='close';setStory('rain');setOpening(false);};
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){reveal();return;}
+  setOpening(true);
+  timer.current=window.setTimeout(reveal,230);
+ }
+ const selected=active?storyScenes.find(item=>item.id===story):undefined;
+ const sceneLabel=selected?'What If':label;
+ const placement=selected?storyPip[selected.id]:toolPip[stop];
+ return <figure className="ww-big-scene" aria-label={sceneLabel+' illustration'}>
+  <div className={'ww-scene-field ww-scene-still'+(selected?' ww-whatif-scene':'')} data-scene={stop+1} data-story={selected?.id}>
+   {selected
+    ?<img className="ww-scene-single" src={selected.image} alt={selected.alt}/>
+    :<img className="ww-scene-single" src={art.src} alt={art.alt} {...{fetchPriority:"high"}}/>}
+   <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
+   <div className="ww-scene-traveler" aria-hidden="true" style={sceneOverlay}>
+    <PaintedPip key={selected?.id??label} placement={placement}/>
+   </div>
+   {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="What if plans change? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“What if plans change?”</button>}
+   {selected&&<>
+    <div className="ww-scene-story-tools">
+     <button ref={closeButton} className="ww-scene-back" type="button" aria-label="Back to My Trip illustration" onClick={()=>{nextFocus.current='open';setStory(null);}}><FiX aria-hidden="true"/></button>
+    </div>
+    <div className="ww-scene-choices" role="group" aria-label="What If scenes" aria-controls="ww-my-trip-story">
+     {storyScenes.map(({id,title,Icon})=><button key={id} type="button" aria-pressed={selected.id===id} onClick={()=>setStory(id)}><Icon aria-hidden="true"/><span>{title}</span></button>)}
+    </div>
+   </>}
   </div>
  </figure>;
 }
@@ -162,8 +277,10 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
 }
 
 export default function Help(){
- const [active,setActive]=useState<string | null>(null),[expanded,setExpanded]=useState(false);
- const [visited,setVisited]=useState<number[]>([]),[directGuide,setDirectGuide]=useState(false);
+ const [params]=useSearchParams();
+ const linkedWhatIf=params.get('tool')==='what-if';
+ const [active,setActive]=useState<string | null>(linkedWhatIf?'what-if':null),[expanded,setExpanded]=useState(linkedWhatIf);
+ const [visited,setVisited]=useState<number[]>([]),[directGuide,setDirectGuide]=useState(linkedWhatIf);
  const guideSummary=useRef<HTMLElement>(null);
  const stopNavigation=useRef<HTMLElement>(null);
  useEffect(()=>{if(directGuide)guideSummary.current?.focus();},[directGuide]);
@@ -180,12 +297,14 @@ export default function Help(){
   },()=>setLocationStatus('Location unavailable. You can search for your city in Weather.'),{maximumAge:60000,timeout:8000});
  };
  const [stage,setStage]=useState<TrailStage>({at:-1,to:null,phase:'dock'});
+ const [story,setStory]=useState<StorySceneId|null>(null);
  const stop=stage.at;
  const moving=stage.phase!=='landed'&&stage.phase!=='dock';
  const station=stations[stop],stationGuide=station&&guides.find(g=>g.id===station.tool);
  const showScene=stop>=0&&['revealing','landed','folding'].includes(stage.phase);
  const landed=stage.phase==='landed';
- const visibleGuides=directGuide?guides:guides.filter(g=>g.id==='currency'||visited.some(i=>stations[i].tool===g.id)||(visited.includes(3)&&['sights','clock','pip'].includes(g.id)));
+ const selectedStory=landed&&stop===3?storyScenes.find(scene=>scene.id===story):undefined;
+ const visibleGuides=directGuide?guides:guides.filter(g=>g.id==='currency'||visited.some(i=>stations[i].tool===g.id)||(visited.includes(3)&&['sights','clock','pip','what-if'].includes(g.id)));
  const guide=visibleGuides.find(g=>g.id===active)||stationGuide||visibleGuides[0];
  function arrive(index: number){
   setVisited(old=>old.includes(index)?old:[...old,index]);
@@ -197,6 +316,7 @@ export default function Help(){
   // Keep keyboard focus on a persistent control before the dock or pager unmounts.
   if(keyboard)stopNavigation.current?.querySelectorAll('button')[index]?.focus({preventScroll:true});
   setExpanded(false);
+  setStory(null);
   if(animate)setStage({at:stop,to:index,phase:landed?'folding':'walking'});
   else arrive(index);
  }
@@ -214,7 +334,7 @@ export default function Help(){
  },[stage]);
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
   <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
-   <p>Build a daily itinerary from saved places, or start with just a destination.</p>
+   <p>Save places, plan each day, and see how the plan could change before you commit.</p>
   </div></header>
   <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
    <h2 id="ww-first-trip-guide-title">How it works</h2>
@@ -229,7 +349,7 @@ export default function Help(){
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
      <TrailOverview stage={stage} visited={visited} onCurrency={keyboard=>goTo(4,true,keyboard)}/>
-     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label}/></div>}
+     {showScene&&<div className={'ww-scene-layer ww-scene-'+stage.phase}><JourneyScene key={stop} stop={stop} label={stationGuide!.label} interactive={landed} story={story} setStory={setStory}/></div>}
     </div>
     <nav ref={stopNavigation} className="ww-journey-stops" aria-label="Journey stops">{stations.map((s,i)=><button key={s.tool} type="button" aria-current={landed&&stop===i?'step':undefined} onClick={()=>goTo(i,!moving)}><span className="ww-stop-name">{guides.find(g=>g.id===s.tool)?.label}</span></button>)}</nav>
    </div>
@@ -243,7 +363,14 @@ export default function Help(){
     </div>}
     {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
     {landed&&<>
-     <div className="ww-story-content">
+     <div className="ww-story-content" id={station.tool==='budget'?'ww-my-trip-story':undefined}>
+     {selectedStory?<div className="ww-whatif-example">
+      <p className="ww-story-eyebrow">My Trip · What If</p>
+      <h2>{selectedStory.title}</h2>
+      <p className="ww-whatif-example-line">{selectedStory.line}</p>
+      <p className="ww-story-intro">{selectedStory.example}</p>
+      <div className="ww-whatif-example-links"><Link className="ww-secondary" to="/trip#trip-plans">Try What If</Link>{selectedStory.id==='rain'&&<Link to="/weather" aria-label="Check the weather">Weather</Link>}</div>
+     </div>:<>
      <p className="ww-story-eyebrow">{stationGuide!.label}</p>
      <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
      <div className="ww-journey-links"><Link to={stationGuide!.to}>{stationGuide!.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
@@ -251,6 +378,7 @@ export default function Help(){
      <ol className="ww-landing-steps">{(tripSyncEnabled&&station.tool==='budget'?station.quickSteps.slice(0,2):station.quickSteps).map(step=><li key={step}>{step}</li>)}
       {tripSyncEnabled&&station.tool==='budget'&&<li><span><Link to="/trip#trip-sync">Back up or copy trips</Link> (optional).</span></li>}
      </ol>
+     </>}
      </div>
      <div className="ww-journey-pager"><button type="button" disabled={stop===0} onClick={e=>goTo(stop-1,true,e.detail===0)}>Previous stop</button><button type="button" disabled={stop===stations.length-1} onClick={e=>goTo(stop+1,true,e.detail===0)}>{stop===3?'Go to Currency':'Next stop'}</button></div>
     </>}

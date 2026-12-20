@@ -1,10 +1,11 @@
-import React,{useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut} from 'firebase/auth';
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
 import DeviceBackup from './DeviceBackup';
-import TravelWorkspacePanel from './TravelWorkspacePanel';
-import {readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
+import {withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
+import {WorkspaceSyncSlot} from './WorkspaceSyncGate';
+import {inspectTripCopy,readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
 import './trip-sync.css';
 
 import type { FormEvent } from 'react';
@@ -13,7 +14,8 @@ import type { SavedItinerary } from '../../utils/pipItinerary.mjs';
 import type { CloudTrips } from '../../utils/tripSync.mjs';
 type SyncKind = 'upload' | 'download' | 'remove';
 type SyncMode = 'sign-in' | 'create' | 'reset';
-type SyncAction = { kind: SyncKind; id: string; revision: number };
+type SyncAction = {kind:'download';id:string;revision:number;localCopy:string|null}|{kind:'upload'|'remove';id:string;revision:number};
+const canUseCloud=(token:Awaited<ReturnType<User['getIdTokenResult']>>)=>token.signInProvider==='password'&&token.claims.email_verified===true;
 type TripSyncProps = {itineraries: SavedItinerary[]; signInRequest: string};
 const accountDoc = (uid: string) => doc(getFirestore(app!),'wanderTripSync',uid);
 
@@ -21,24 +23,51 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
  const [user,setUser]=useState<User | null>(null),[ready,setReady]=useState(false),[cloud,setCloud]=useState<(CloudTrips & { uid: string }) | null>(null);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[action,setAction]=useState<SyncAction | null>(null);
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[mode,setMode]=useState<SyncMode | null>(()=>signInRequest?'sign-in':null);
- const [verified,setVerified]=useState(false);
+ const emailField=useRef<HTMLInputElement>(null),openSignIn=useRef<HTMLButtonElement>(null);
+ const focusOnModeChange=useRef(false);
+ const changeForm=(next:SyncMode|null)=>{focusOnModeChange.current=true;setMode(next);};
+ useEffect(()=>{
+  if(!focusOnModeChange.current)return;
+  focusOnModeChange.current=false;
+  (mode?emailField.current:openSignIn.current)?.focus();
+ },[mode]);
+ const [verifiedUid,setVerifiedUid]=useState<string|null>(null);
+ const verified=Boolean(user&&verifiedUid===user.uid);
+ const [online,setOnline]=useState(()=>navigator.onLine!==false);
+ const [check,setCheck]=useState<{uid:string;time?:number;failed?:true}|null>(null);
+ useEffect(()=>{
+  const update=()=>setOnline(navigator.onLine!==false);
+  window.addEventListener('offline',update);window.addEventListener('online',update);
+  return()=>{window.removeEventListener('offline',update);window.removeEventListener('online',update);};
+ },[]);
  useEffect(()=>{if(signInRequest)setMode(current=>current||'sign-in');},[signInRequest]);
  useEffect(()=>{
   if(!auth)return;
-  return onIdTokenChanged(auth,value=>{
+  const firebaseAuth=auth;
+  let generation=0;
+  const unsubscribe=onIdTokenChanged(firebaseAuth,value=>{
+   const sequence=++generation;
    const current=value?.providerData?.some(p=>p.providerId==='password')?value:null;
-   setUser(current);setVerified(Boolean(current?.emailVerified));
-   setCloud(old=>old?.uid===current?.uid?old:null);setAction(null);setReady(true);
-  },()=>{setReady(true);setNotice('Sign-in is unavailable. Your trips are still on this device.');});
+   setUser(current);
+   setVerifiedUid(previous=>current?.emailVerified&&current.uid===previous?previous:null);
+   setCloud(old=>old?.uid===current?.uid?old:null);setCheck(old=>old?.uid===current?.uid?old:null);setAction(null);setReady(true);
+   if(!current?.emailVerified)return;
+   // reload() can publish newer profile fields while Firestore still sees the
+   // old token. Only expose cloud tools once the token has the rule's claim.
+   const same=()=>sequence===generation&&firebaseAuth.currentUser?.uid===current.uid;
+   current.getIdTokenResult().then(token=>{if(same())setVerifiedUid(canUseCloud(token)?current.uid:null);})
+    .catch(()=>{if(same())setVerifiedUid(null);});
+  },()=>{++generation;setVerifiedUid(null);setReady(true);setNotice('Sign-in is unavailable. Your trips are still on this device.');});
+  return ()=>{++generation;unsubscribe();};
  },[]);
  useEffect(()=>{
   if(!user||!verified)return;
   const uid=user.uid;
   return onSnapshot(accountDoc(uid),{includeMetadataChanges:true},snapshot=>{
    if(snapshot.metadata.fromCache)return;
-   try{setCloud({...readCloudTrips(snapshot.data()),uid});}
-   catch{setCloud(null);setNotice('Could not read your cloud trips. Your local trips haven’t changed.');}
-  },()=>{setCloud(null);setNotice('Could not connect to trip sync. Your local trips haven’t changed.');});
+   try{setCloud({...readCloudTrips(snapshot.data()),uid});if(!snapshot.metadata.hasPendingWrites)setCheck({uid,time:Date.now()});}
+   catch{setCloud(null);setCheck(old=>({uid,time:old?.uid===uid?old.time:undefined,failed:true}));setNotice('Could not read your cloud trips. Your local trips haven’t changed.');}
+  },()=>{setCloud(null);setCheck(old=>({uid,time:old?.uid===uid?old.time:undefined,failed:true}));setNotice('Could not connect to trip sync. Your local trips haven’t changed.');});
  },[user,verified]);
  async function login(e: FormEvent<HTMLFormElement>){
   e.preventDefault();
@@ -71,9 +100,9 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    if(resend){await sendEmailVerification(account);setNotice('Verification email sent. Check your inbox.');}
    else{
     await reload(account);
-    await account.getIdToken(true);
-    setVerified(account.emailVerified);
-    if(!account.emailVerified)setNotice('Your email is not verified yet. Open the link in your inbox first.');
+    const token=await account.getIdTokenResult(true);
+    if(auth!.currentUser?.uid!==account.uid)return;
+    if(!account.emailVerified||!canUseCloud(token))setNotice('Your email is not verified yet. Open the link in your inbox first.');
    }
   }catch{setNotice('Could not check your email right now. Try again shortly.');}
   finally{setBusy(false);}
@@ -88,11 +117,11 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
   if(!user||!verified||!action||busy||cloud?.uid!==user.uid)return;
   const selected=action;
   setBusy(true);setNotice('');
-  try{
+  try{await withWorkspaceLock(async()=>{
    if(selected.kind==='download'){
     const trip=cloud.trips.find(t=>t.id===selected.id);
     if(!trip||cloud.revision!==selected.revision){setNotice('The cloud copy changed. Check it and try again.');return;}
-    saveTripToDevice(window.localStorage,trip);
+    saveTripToDevice(window.localStorage,trip,{localCopy:selected.localCopy});
     setNotice('Trip copied to this device. It will still be here after signing out.');
    }else{
     const local=itineraries.find(t=>t.id===selected.id);
@@ -112,13 +141,19 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     });
     setNotice(outcome==='changed'?'Your cloud trips changed. Review them and try again.':outcome==='full'?'You already have three cloud trips. Remove one before adding another.':outcome==='large'?'That set of trips is too large to sync. Your local trips haven’t changed.':selected.kind==='remove'?'Cloud copy removed. Local copies are unchanged.':'Trip copied to your account. On another device, sign in to the same account and choose “Copy to this device.”');
    }
-  }catch(e){
+  });}catch(e){
    setNotice(selected.kind==='download'&&e instanceof Error&&e.message.startsWith('This device already has')?e.message:'Could not finish syncing. Your local trips are still on this device.');
   }finally{setAction(null);setBusy(false);}
  }
  if(!auth||(!ready&&!user))return <section className="ww-panel ww-trip-panel ww-trip-backup-panel" aria-label="Trip sync"><h2>Back up and move trips</h2><p className="ww-small" role="status">{auth?'Opening email sign-in…':'Email sign-in is unavailable. You can still plan and save trips on this device.'}</p></section>;
  const mine=cloud?.uid===user?.uid?cloud:null;
- const discuss=(kind: SyncKind,id: string)=>setAction({kind,id,revision:mine!.revision});
+ const accountCheck=user&&verified&&check?.uid===user.uid?check:null;
+ const discuss=(kind: SyncKind,id: string)=>{
+  if(!mine)return;
+  if(kind!=='download'){setAction({kind,id,revision:mine.revision});return;}
+  try{setAction({kind,id,revision:mine.revision,localCopy:inspectTripCopy(window.localStorage,id)});}
+  catch{setNotice('Could not review the local copy of this trip. Nothing was changed.');}
+ };
  return <section className="ww-panel ww-trip-panel ww-trip-backup-panel" aria-label="Trip sync">
   <header className="ww-backup-account">
    <div>
@@ -127,19 +162,28 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    </div>
    {user&&<button className="ww-secondary" type="button" disabled={busy} onClick={logout}>Sign out</button>}
   </header>
-  {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} onClick={()=>setMode('sign-in')}>Sign in to manage backups</button>:
+  {user&&verified&&<DeviceBackup key={user.uid} uid={user.uid} plans={itineraries} disabled={busy||!!action||!online}/>}
+  <dl className="ww-sync-summary" role="group" aria-label="Account and storage status">
+   <div><dt>Account</dt><dd>{!user?'Signed out':verified?'Signed in · email verified':'Email verification needed'}</dd></div>
+   <div><dt>Data location</dt><dd>This device{user&&verified?' · cloud tools below':''}</dd></div>
+   <div><dt>Cloud connection</dt><dd>{!online?'Offline':!user?'Sign in to check':!verified?'Verify your email to check':accountCheck?.failed?'Could not connect':accountCheck?.time?'Account checked':'Checking account…'}</dd>
+    {accountCheck?.time&&<small>Last account check: <time dateTime={new Date(accountCheck.time).toISOString()}>{new Date(accountCheck.time).toLocaleString()}</time></small>}
+   </div>
+  </dl>
+  {!online&&<p className="ww-small" role="status">You’re offline. You can still use the trips on this device. Reconnect before moving cloud copies.</p>}
+  {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} ref={openSignIn} onClick={()=>changeForm('sign-in')}>Sign in to manage backups</button>:
    <form className="ww-trip-form" onSubmit={login}>
-    <label>Email <input type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
+    <label>Email <input ref={emailField} type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
     {mode!=='reset'&&<label>Password <input type="password" minLength={mode==='create'?8:undefined} maxLength={128} autoComplete={mode==='create'?'new-password':'current-password'} required value={password} onChange={e=>setPassword(e.target.value)}/></label>}
     <button type="submit" disabled={busy}>{mode==='create'?'Create an account':mode==='reset'?'Send reset email':'Sign in'}</button>
-    {mode==='sign-in'&&<><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode('create');}}>Create an account</button><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode('reset');}}>Forgot password?</button></>}
-    <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');setMode(mode==='sign-in'?null:'sign-in');}}>Back</button>
+    {mode==='sign-in'&&<><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('create');}}>Create an account</button><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('reset');}}>Forgot password?</button></>}
+    <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm(mode==='sign-in'?null:'sign-in');}}>Back</button>
    </form>):<>
    {!verified&&<div><p>Verify your email before backing up or copying trips.</p>
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
    </div>}
-   {verified&&<DeviceBackup key={user.uid} uid={user.uid} disabled={busy||!!action}/> }
+   {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<WorkspaceSyncSlot key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
    {verified&&(!mine?<p className="ww-small">Checking for individual trips saved to your account.</p>:
     <details className="ww-backup-tools ww-individual-copies">
      <summary>Manage individual trip copies</summary>
@@ -171,7 +215,6 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
      </div>
     </details>
    )}
-   {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<TravelWorkspacePanel key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
   </>}
   {action&&<div className="ww-backup-confirm" role="group" aria-label="Confirm trip sync">
    <p>{action.kind==='upload'?'Copy this version of the trip to your account? This replaces any earlier cloud copy.':action.kind==='download'?'Save the cloud version on this device? It replaces any local copy of the same trip.':'Remove this trip from your account? Copies on your devices will stay.'}</p>

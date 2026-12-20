@@ -13,16 +13,16 @@ export interface ApiResponse {
  setHeader(name: string, value: string): unknown;
  status(code: number): {json(value: unknown): unknown};
 }
-type HttpError = {name?: string; status?: number; upstreamStatus?: number; message?: string};
+type HttpError = {name?: string; status?: number; upstreamStatus?: number; retryAfterMs?: number; code?: string; message?: string};
 type HandlerOptions = {env?: NodeJS.ProcessEnv; run?: typeof runTravelAgent; complete?: typeof pipFreeCompletion; now?: () => number; requestTimeoutMs?: number};
 // Public model access is deliberately opt-in. In-memory throttling is not a global quota.
 export function createAgentHandler({env=process.env,run=runTravelAgent,complete=pipFreeCompletion,now=Date.now,requestTimeoutMs=24000}: HandlerOptions={}){
  const hits=new Map<string,{count:number;until:number}>();let active=0;
  return async function handler(req: ApiRequest,res: ApiResponse){
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
-  const send=(status: number,message: string,retrySeconds=60)=>{
+  const send=(status: number,message: string,retrySeconds=60, code?:'free_quota_paused')=>{
    if(status===429)res.setHeader('Retry-After',String(Math.max(1,retrySeconds)));
-   return res.status(status).json({message});
+   return res.status(status).json({message,...(code?{code}:{})});
   };
   if(req.method!=='POST'){res.setHeader('Allow','POST');return send(405,'POST required.');}
   if(env.AGENT_ENABLED!=='true'||!isAgentConfigured(env)||(env.VERCEL_ENV!=='preview'&&env.AGENT_PUBLIC_ENABLED!=='true'))return send(503,'Pip’s chat is not available yet. You can still use the travel tips.');
@@ -67,7 +67,7 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
   });
   try{
    // The adapter still finishes on time if a provider never settles or ignores its signal.
-   const result: AgentResult=await Promise.race([deadline,run(body,{complete:(messages,tools,signal)=>complete(messages,tools,signal,{env,...(metricsEnabled?{onAttempt}:{})}),signal:controller.signal})]);
+   const result: AgentResult=await Promise.race([deadline,run(body,{complete:(messages,tools,signal,intent)=>complete(messages,tools,signal,{env,intent,...(metricsEnabled?{onAttempt}:{})}),signal:controller.signal})]);
    outcome=result.itineraryIncomplete?'draft_incomplete':result.unverified?'unverified':'ok';
    return res.status(200).json({answer:result.answer,...(result.itinerary?{itinerary:result.itinerary}:{}),...(result.replanOrder?{replanOrder:result.replanOrder}:{}),...(result.itineraryIncomplete?{itineraryIncomplete:true}:{})});
   }
@@ -75,7 +75,11 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
    const e=(error||{}) as HttpError,timeout=controller.signal.aborted||e.name==='TimeoutError'||e.name==='AbortError';
    outcome=timeout?'timeout':e.status===429?'rate_limited':'unavailable';
    console.warn('Pip chat failure',{timeout,status:e.status??null,upstreamStatus:e.upstreamStatus??null});
-   return send(timeout?504:e.status===429?429:502,timeout?'Pip took too long to respond. Please try again.':'Pip is temporarily unavailable. Please try again.');
+   const retrySeconds=e.status===429&&typeof e.retryAfterMs==='number'&&Number.isFinite(e.retryAfterMs)?Math.ceil(e.retryAfterMs/1000):60;
+   if(!timeout&&e.status===429&&e.code==='free_quota_paused'){
+    return send(429,'Pip’s free allowance is temporarily paused. Try again after it refreshes.',retrySeconds,'free_quota_paused');
+   }
+   return send(timeout?504:e.status===429?429:502,timeout?'Pip took too long to respond. Please try again.':'Pip is temporarily unavailable. Please try again.',retrySeconds);
   }
   finally{
    done=true;clearTimeout(timer);active--;

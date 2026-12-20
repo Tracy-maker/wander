@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "country": "GI",
+  "year": 2027,
+  "scope": "national",
+  "rows": [
+    {
+      "date": "2027-01-01",
+      "name": "New Year’s Day",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-02-15",
+      "name": "Winter Midterm Holiday",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-26",
+      "name": "Good Friday",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-03-29",
+      "name": "Easter Monday",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-04-28",
+      "name": "Workers’ Memorial Day",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-05-03",
+      "name": "May Day (observed)",
+      "kind": "observed",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-05-31",
+      "name": "Spring Bank Holiday",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-06-14",
+      "name": "King’s Birthday",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-08-30",
+      "name": "Late Summer Bank Holiday",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-09-10",
+      "name": "Gibraltar National Day",
+      "kind": "public",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-27",
+      "name": "Christmas Day (observed)",
+      "kind": "observed",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    },
+    {
+      "date": "2027-12-28",
+      "name": "Boxing Day (observed)",
+      "kind": "observed",
+      "source_url": "https://gibraltarlaws.gov.gi/legislations/bank-and-public-holidays-order-2026-9073",
+      "source_locator": "LN.2026/349 2027 Schedule, consolidated with 10 December 2026 amendment",
+      "checked_on": "2026-12-16",
+      "review_status": "official_verified"
+    }
+  ]
+}

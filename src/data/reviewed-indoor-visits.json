@@ -1,0 +1,29 @@
+{
+  "notes": "Previously reviewed general entry. Temporary fallback only; new replacements use the existing live discovery feed and dated map evidence.",
+  "entries": [
+    {
+      "country": "AU",
+      "name": "NGV International",
+      "names": ["ngv international", "national gallery of victoria", "national gallery of victoria international"],
+      "point": {"lat": -37.82261, "lng": 144.96927},
+      "schedule": {
+        "kind": "recurring", "zone": "Australia/Melbourne", "sourceUrl": "https://www.ngv.vic.gov.au/plan-your-visit/",
+        "checkedOn": "2026-12-19", "from": "2026-12-20", "to": "2027-01-01",
+        "hours": [{"days": [0,1,2,3,4,5,6], "opens": "10:00", "closes": "17:00"}],
+        "exceptions": {"2026-12-25": null}
+      }
+    },
+    {
+      "country": "AU",
+      "name": "Art Gallery of Western Australia",
+      "names": ["art gallery of western australia", "the art gallery of western australia", "agwa"],
+      "point": {"lat": -31.950588, "lng": 115.860943},
+      "schedule": {
+        "kind": "recurring", "zone": "Australia/Perth", "sourceUrl": "https://artgallery.wa.gov.au/plan-your-visit/",
+        "checkedOn": "2026-12-19", "from": "2026-12-20", "to": "2027-01-01",
+        "hours": [{"days": [0,1,2,3,4,5,6], "opens": "10:00", "closes": "17:00"}],
+        "exceptions": {"2026-12-25": null}
+      }
+    }
+  ]
+}

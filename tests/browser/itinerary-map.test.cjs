@@ -25,20 +25,27 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
   assert.equal(await page.locator('.ww-itinerary-map').count(),0);
   for(const id of ['manual','pip']){
    await page.goto(base+'/trip/pip/'+id);
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
    await page.getByRole('heading',{name:'No stops pinned yet'}).waitFor();
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
    for(const [title,place] of [['Go for a walk','park'],['Find lunch','cafe']]){
     await page.getByLabel('Options for '+title,{exact:true}).click();
     await page.getByRole('button',{name:'Edit stop',exact:true}).click();
     await page.getByRole('combobox',{name:'Map location'}).selectOption(place);
     await page.getByRole('button',{name:'Save stop',exact:true}).click();
    }
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
    const pins=page.locator('.ww-itinerary-pin');
    await pins.nth(1).waitFor();
    assert.equal(await pins.count(),2);
    await pins.nth(0).click();
    await page.getByRole('status').filter({hasText:'Stop 1: Royal Park'}).waitFor();
-   const map=await page.locator('.ww-itinerary-map').boundingBox(), list=await page.getByRole('list',{name:'Stops for this day'}).boundingBox();
-   assert.ok(map.x>list.x+list.width);
+   const map=await page.locator('.ww-itinerary-map').boundingBox();
+   const dock=await page.getByRole('region',{name:'Travel estimate',exact:true}).boundingBox();
+   const pane=await page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true}).boundingBox();
+   assert.ok(map&&dock&&pane&&map.width>=pane.width*.60&&map.width>dock.width*1.5
+    &&dock.x>=map.x+map.width-1,'map is the primary canvas with route controls alongside');
+   assert.equal(await page.getByRole('list',{name:'Stops for this day'}).isVisible(),false);
    await page.getByRole('button',{name:'Next day',exact:true}).click();
    await page.getByRole('heading',{name:'No stops pinned yet'}).waitFor();
    assert.equal(await pins.count(),0);
@@ -51,16 +58,16 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
   await page.goto(base+'/trip/pip/manual');
   await page.getByRole('heading',{name:'Day 2 · 2027-04-11',exact:true}).waitFor();
   await page.getByRole('button',{name:'Previous day',exact:true}).click();
-  await page.getByRole('button',{name:'Map',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   const pin=page.locator('.ww-itinerary-pin').first();
   await pin.waitFor();
   assert.equal(await page.getByRole('list',{name:'Stops for this day'}).isVisible(),false);
   assert.equal(await page.locator('.ww-itinerary-map').isVisible(),true);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await page.getByRole('button',{name:'List',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
   await page.getByRole('list',{name:'Stops for this day'}).waitFor();
   await page.getByRole('button',{name:'Next day',exact:true}).click();
-  await page.getByRole('button',{name:'Map',exact:true}).click();
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   await page.locator('.leaflet-tile-loaded').first().waitFor();
   await page.getByText(/Showing the Melbourne city map/).waitFor();
   assert.equal(await page.locator('.ww-itinerary-pin').count(),0);
@@ -89,17 +96,20 @@ test('an old Tokyo stop pinned in Australia stays in the plan but never plots or
   ]}]}]));
  });
  await page.goto(base+'/trip/pip/legacy-tokyo');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  const pins=page.locator('.ww-itinerary-pin');
  await pins.first().waitFor();
  assert.deepEqual(await pins.allTextContents(),['2']);
  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
  const original=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0].place);
  assert.equal(original.id,'wrong-melbourne');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  const saved=page.waitForEvent('download');
  await page.getByRole('button',{name:'Download trip plan',exact:true}).click();
  const file=await saved;
  const html=await require('node:fs/promises').readFile(await file.path(),'utf8');
  assert.match(html,/Sensō-ji Temple/);assert.doesNotMatch(html,/-37\.81360|144\.96310/);
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
  await page.getByRole('button',{name:'Confirm map location for Sensō-ji Temple',exact:true}).click();
  const select=page.getByRole('combobox',{name:'Map location'});
  assert.equal(await select.inputValue(),'');
@@ -108,6 +118,7 @@ test('an old Tokyo stop pinned in Australia stays in the plan but never plots or
  assert.equal(await select.locator('option[value=wrong-melbourne]').count(),0);
  await select.selectOption('tokyo-temple');
  await page.getByRole('button',{name:'Confirm location',exact:true}).click();
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  await pins.nth(1).waitFor();
  assert.deepEqual((await pins.allTextContents()).sort(),['1','2']);
  const corrected=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0].place);
@@ -125,6 +136,7 @@ test('nearby confirmed stops are individually visible and the fourth pin selects
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'four-pins',destination:'Tokyo',currency:'JPY',budget:30000,startDate:'2027-04-10',days:[{items}]}]));
  });
  await page.goto(base+'/trip/pip/four-pins');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  const pins=page.locator('.ww-itinerary-pin');
  await pins.nth(3).waitFor();
  const third=pins.filter({hasText:/^3$/}),fourth=pins.filter({hasText:/^4$/});
@@ -179,7 +191,8 @@ test('Osaka empty favorites link has readable text and both failed lookups leave
   await p.route('https://photon.komoot.io/**',r=>r.fulfill({status:503,json:{}}));
   await p.route('**/api/city-guide?*',r=>r.fulfill({status:503,json:{}}));
   await p.goto(base+'/trip/pip/osaka');
-  const link=p.getByRole('region',{name:'Saved places for this city'}).getByRole('link',{name:'Explore Osaka',exact:true});
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ const link=p.getByRole('region',{name:'Saved places for this city'}).getByRole('link',{name:'Explore Osaka',exact:true});
   await link.waitFor();
   const contrast=await link.evaluate(node=>{
    const style=getComputedStyle(node);
@@ -188,13 +201,15 @@ test('Osaka empty favorites link has readable text and both failed lookups leave
    return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
   });
   assert.ok(contrast>=4.5,'link must be readable at '+width+'px, actual ratio '+contrast);
-  await p.getByRole('button',{name:'Confirm map location for A riverside walk',exact:true}).click();
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
+ await p.getByRole('button',{name:'Confirm map location for A riverside walk',exact:true}).click();
   await p.getByRole('status').filter({hasText:'Your stop is already saved'}).waitFor();
   await p.getByRole('link',{name:'Explore Osaka instead',exact:true}).waitFor();
   assert.equal(await p.getByRole('button',{name:'Confirm location',exact:true}).isDisabled(),true);
   await p.getByRole('button',{name:'Keep stop as-is',exact:true}).click();
   await p.getByRole('heading',{name:'A riverside walk',exact:true}).waitFor();
-  await link.click();
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ await link.click();
   await p.waitForURL(/attractions.*destination=Osaka/);
   await p.close();
  }

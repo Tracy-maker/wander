@@ -28,6 +28,9 @@ for(const [label,engine,width,height,mobile,path] of cases){
    return route.continue();
   });
   await page.goto(base+path);
+  // The shared footer is visible while lazy Quick Start is still loading.
+  // Wait for its real content before scrolling against the document height.
+  if(path==='/help')await page.getByRole('heading',{name:'Plan your first trip.',exact:true}).waitFor();
   const footer=page.getByRole('contentinfo');
   await footer.getByRole('link',{name:'Explore',exact:true}).waitFor();
   await page.getByRole('button',{name:/ask pip/i}).waitFor();

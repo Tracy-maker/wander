@@ -15,7 +15,7 @@ function pending(range:string):AgendaMonthFeed{
 
 // A retry can keep this month's evidence. A new month never inherits it.
 function hasSnapshot(feed:AgendaMonthFeed,range:string):boolean{
- return feed.range===range && (feed.events.length>0||feed.partial===true||feed.stale===true||feed.coverage==='single-source');
+ return feed.range===range && (feed.events.length>0||feed.partial===true||feed.quotaLimited===true||feed.stale===true||feed.coverage==='single-source');
 }
 
 export function agendaFeedForMonth(feed:AgendaMonthFeed,range:string):AgendaMonthFeed{
@@ -42,5 +42,5 @@ export function normalizeAgendaFeed(data:EventFeed,first:string,last:string):Age
  const sources=Array.isArray(data.sources)?data.sources.filter(s=>typeof s==='string'&&s.trim()):[];
  const staleSources=Array.isArray(data.staleSources)?data.staleSources.filter(s=>typeof s==='string'&&s.trim()):[];
  return {range:first,loading:false,events:listings,partial:data.partial===true||listings.length!==data.events.length,
-  stale:data.stale===true,truncated:data.truncated,limitedScope:data.limitedScope===true,coverage:data.coverage==='single-source'?data.coverage:undefined,sources,staleSources,retrievedAt:data.retrievedAt,error:false};
+  quotaLimited:data.quotaLimited===true,stale:data.stale===true,truncated:data.truncated,limitedScope:data.limitedScope===true,coverage:data.coverage==='single-source'?data.coverage:undefined,sources,staleSources,retrievedAt:data.retrievedAt,error:false};
 }

@@ -50,8 +50,7 @@ for(const width of [390,1280])test('City autocomplete starts after 3 characters 
   if(path==='/trip'){
    await melbourne.click();
    assert.equal(await input.inputValue(),'Melbourne, Australia');
-   await page.getByText('Optional trip details',{exact:true}).click();
-   const departure=page.getByRole('combobox',{name:'Departure city (optional)'});
+   const departure=page.getByRole('combobox',{name:'Departure city'});
    await departure.fill('Dal');
    await list.getByRole('option',{name:'Dalian, China',exact:true}).click();
    assert.equal(await departure.inputValue(),'Dalian, China');

@@ -1,0 +1,339 @@
+{
+  "test": "Loopback WanderWhiz route HTTP gateway to one shared Valhalla engine",
+  "inputScope": "Three selected previously cached OSM clips; no hosted tests or nationwide inference",
+  "asOfUtc": "2026-12-16",
+  "evidence": [
+    {
+      "name": "Perth",
+      "country": "AU",
+      "purpose": "fixed",
+      "request": {
+        "origin": [
+          -31.9507,
+          115.8603
+        ],
+        "destination": [
+          -31.9559,
+          115.8574
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "walk"
+      },
+      "status": "ok",
+      "region": "global-road",
+      "distanceMetres": 943,
+      "seconds": 673,
+      "geometry": "street_network",
+      "depart": "2026-12-17T09:00:00+08:00",
+      "arrive": "2026-12-17T09:11:13+08:00"
+    },
+    {
+      "name": "Perth",
+      "country": "AU",
+      "purpose": "fixed",
+      "request": {
+        "origin": [
+          -31.9507,
+          115.8603
+        ],
+        "destination": [
+          -31.9559,
+          115.8574
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "car"
+      },
+      "status": "ok",
+      "region": "global-road",
+      "distanceMetres": 1166,
+      "seconds": 123,
+      "geometry": "street_network",
+      "depart": "2026-12-17T09:00:00+08:00",
+      "arrive": "2026-12-17T09:02:03+08:00"
+    },
+    {
+      "name": "Perth",
+      "country": "AU",
+      "purpose": "fixed",
+      "request": {
+        "origin": [
+          -31.9507,
+          115.8603
+        ],
+        "destination": [
+          -31.9559,
+          115.8574
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "transit"
+      },
+      "status": "not_covered"
+    },
+    {
+      "name": "Singapore",
+      "country": "SG",
+      "purpose": "regional",
+      "request": {
+        "origin": [
+          1.29668,
+          103.84895
+        ],
+        "destination": [
+          1.2921,
+          103.845
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "walk"
+      },
+      "status": "ok",
+      "region": "global-road",
+      "distanceMetres": 1191,
+      "seconds": 843,
+      "geometry": "street_network",
+      "depart": "2026-12-17T09:00:00+08:00",
+      "arrive": "2026-12-17T09:14:03+08:00"
+    },
+    {
+      "name": "Singapore",
+      "country": "SG",
+      "purpose": "regional",
+      "request": {
+        "origin": [
+          1.29668,
+          103.84895
+        ],
+        "destination": [
+          1.2921,
+          103.845
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "car"
+      },
+      "status": "ok",
+      "region": "global-road",
+      "distanceMetres": 1153,
+      "seconds": 192,
+      "geometry": "street_network",
+      "depart": "2026-12-17T09:00:00+08:00",
+      "arrive": "2026-12-17T09:03:12+08:00"
+    },
+    {
+      "name": "Singapore",
+      "country": "SG",
+      "purpose": "regional",
+      "request": {
+        "origin": [
+          1.29668,
+          103.84895
+        ],
+        "destination": [
+          1.2921,
+          103.845
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "transit"
+      },
+      "status": "not_covered"
+    },
+    {
+      "name": "Bedugul",
+      "country": "ID",
+      "purpose": "regional",
+      "request": {
+        "origin": [
+          -8.275,
+          115.167
+        ],
+        "destination": [
+          -8.2758,
+          115.1554
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "walk"
+      },
+      "status": "ok",
+      "region": "global-road",
+      "distanceMetres": 3115,
+      "seconds": 2234,
+      "geometry": "street_network",
+      "depart": "2026-12-17T09:00:00+08:00",
+      "arrive": "2026-12-17T09:37:14+08:00"
+    },
+    {
+      "name": "Bedugul",
+      "country": "ID",
+      "purpose": "regional",
+      "request": {
+        "origin": [
+          -8.275,
+          115.167
+        ],
+        "destination": [
+          -8.2758,
+          115.1554
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "car"
+      },
+      "status": "ok",
+      "region": "global-road",
+      "distanceMetres": 5368,
+      "seconds": 405,
+      "geometry": "street_network",
+      "depart": "2026-12-17T09:00:00+08:00",
+      "arrive": "2026-12-17T09:06:45+08:00"
+    },
+    {
+      "name": "Bedugul",
+      "country": "ID",
+      "purpose": "regional",
+      "request": {
+        "origin": [
+          -8.275,
+          115.167
+        ],
+        "destination": [
+          -8.2758,
+          115.1554
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "transit"
+      },
+      "status": "not_covered"
+    },
+    {
+      "name": "Reykjavík",
+      "country": "IS",
+      "purpose": "outside snapshot",
+      "request": {
+        "origin": [
+          64.1454,
+          -21.9425
+        ],
+        "destination": [
+          64.1419,
+          -21.9266
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "walk"
+      },
+      "status": "no_verified_route"
+    },
+    {
+      "name": "Reykjavík",
+      "country": "IS",
+      "purpose": "outside snapshot",
+      "request": {
+        "origin": [
+          64.1454,
+          -21.9425
+        ],
+        "destination": [
+          64.1419,
+          -21.9266
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "car"
+      },
+      "status": "no_verified_route"
+    },
+    {
+      "name": "Reykjavík",
+      "country": "IS",
+      "purpose": "outside snapshot",
+      "request": {
+        "origin": [
+          64.1454,
+          -21.9425
+        ],
+        "destination": [
+          64.1419,
+          -21.9266
+        ],
+        "date": "2026-12-17",
+        "time": "09:00",
+        "mode": "transit"
+      },
+      "status": "not_covered"
+    }
+  ],
+  "build": {
+    "manifest": {
+      "schema": 1,
+      "engine": "Valhalla",
+      "engineVersion": "3.9.3",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "attributionUrl": "https://www.openstreetmap.org/copyright",
+      "sources": [
+        {
+          "file": "perth.osm.pbf",
+          "sha256": "526601833122b9728869ca43eae9d7c35d954c52a336dc6a722ee75807a7f44e"
+        },
+        {
+          "file": "singapore.osm.pbf",
+          "sha256": "6bc1dc3ac10e9ae91fa2a855ad8579162a6f37182e9cd1e85be18a180edfbbf0"
+        },
+        {
+          "file": "west-central.osm.pbf",
+          "sha256": "46502461917e7cc00c36e7933a236a4bee64c2c0d31ccb39f33f24e85a5ccfe2"
+        }
+      ],
+      "tileCount": 55,
+      "tileBytes": 139387984
+    },
+    "elapsedSeconds": 18.9,
+    "buildChildPeakRSSKiB": 607564
+  },
+  "concurrentEvidence": {
+    "exactSimultaneousGatewayCalls": 12,
+    "upstreamLoopbackCalls": 1,
+    "verified": 12,
+    "case": "Bedugul walk",
+    "cachedAfterCompletion": false
+  },
+  "browserEvidence": {
+    "path": "My Plan, Bedugul, 2026-12-17",
+    "mode": "walk",
+    "service": "actual local Valhalla via app gateway; no stubbed estimates",
+    "results": [
+      {
+        "width": 390,
+        "stopCount": 3,
+        "verifiedMapPaths": 2,
+        "issued": 2,
+        "maxParallel": 1
+      },
+      {
+        "width": 1260,
+        "stopCount": 3,
+        "verifiedMapPaths": 2,
+        "issued": 2,
+        "maxParallel": 1
+      }
+    ]
+  },
+  "packagingExperiment": {
+    "runtimeOnlyBytes": 316839706,
+    "combinedWithThreeRegionGraphBytes": 456248924,
+    "tarGzipBytes": 116761004,
+    "excluded": "Valhalla graph-build command binaries, pip, Python bytecode caches; no interpreter or host image included",
+    "verifiedLocalWalk": {
+      "city": "Bedugul",
+      "metres": 3115,
+      "geometrySource": "street_network"
+    },
+    "limits": "Isolated runtime-only tar.gz measurement, not actual Vercel bundle size, cold boot, memory profile or free national hosting proof."
+  }
+}
