@@ -29,7 +29,7 @@ type Pair={from:Stop;to:Stop};
 type RouteFailure='geoapify_daily_limit'|'not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified';
 type RouteRecord={ok:true;route:Estimate;paths:RoutePath[];incomplete:boolean;requestedTime:string}|{ok:false;reason:RouteFailure};
 const failureText:Record<RouteFailure,string>={
- geoapify_daily_limit:backupLimitText,
+ geoapify_daily_limit:'Backup routing limit reached.',
  not_covered:'This leg is outside the connected routing coverage.',
  no_verified_route:'The routing service could not confirm a path. Check whether both map pins are at reachable entrances.',
  unavailable:'The routing service did not return a usable answer for this leg.',
@@ -433,7 +433,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      {mode==='transit'&&source&&<RouteSource source={source}/>}
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}</li>)}</ul></details>
     </div>}
-    {checked&&!estimate&&!dayEstimate&&<p className="ww-route-no-result ww-reading-note" role="status">{dock&&<><strong>{pair.from.title} → {pair.to.title}</strong><br/></>}{routeFailureText(failure??'unavailable',mode)}</p>}
+    {checked&&!estimate&&!dayEstimate&&<p className="ww-route-no-result ww-reading-note" role="status">{dock&&<><strong>{pair.from.title} → {pair.to.title}</strong><br/></>}{failure==='geoapify_daily_limit'?backupLimitText:routeFailureText(failure??'unavailable',mode)}</p>}
     {checked&&!estimate&&!dayEstimate&&officialLink}
     {checked&&!estimate&&!dayEstimate&&failure==='geoapify_daily_limit'&&<p><a href={outside} target="_blank" rel="noopener noreferrer">Open directions in Google Maps</a></p>}
     {checked&&!dayEstimate&&<ActionButton onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</ActionButton>}
