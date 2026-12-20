@@ -524,15 +524,19 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    await dialogue.hover();
    assert.equal(await dialogue.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
    const pip=stage.locator('.ww-scene-traveler[aria-hidden="true"] .ww-painted-pip');
-   const checkPaintedPip=async()=>{
+   const checkPaintedPip=async(sceneLabel)=>{
     assert.equal(await pip.count(),1);
     const size=await pip.evaluate(el=>el.offsetWidth);
-    assert.ok(size>=13&&size<=20,'Pip stays tiny');
+    const [min,max]=!sceneLabel?[13,20]:sceneLabel==='Walk less'?[18,32]:[21,42];
+    assert.ok(size>=min&&size<=max,`Pip reads clearly and stays in scale on ${sceneLabel??'My Trip'} at ${width}px (${size}px)`);
+    if(sceneLabel&&sceneLabel!=='Walk less'&&width===1120)assert.ok(size>=35,'Pip scales with the larger artwork on desktop');
     const placement=await pip.evaluate(el=>{
      const character=el.parentElement.getBoundingClientRect();
      const pip=el.getBoundingClientRect();
-     return {above:pip.bottom<=character.top+1,side:pip.x+pip.width/2<character.x+character.width/2?'left':'right',flipped:!!el.parentElement.querySelector('.ww-hiker-back')};
+     const frame=el.closest('.ww-scene-field').getBoundingClientRect();
+     return {inside:pip.left>=frame.left&&pip.right<=frame.right&&pip.top>=frame.top,above:pip.bottom<=character.top+1,side:pip.x+pip.width/2<character.x+character.width/2?'left':'right',flipped:!!el.parentElement.querySelector('.ww-hiker-back')};
     });
+    assert.ok(placement.inside,'Pip stays inside the artwork');
     assert.ok(placement.above,'Pip hovers above the top of the traveler, with space to the hat');
     assert.equal(placement.side,placement.flipped?'right':'left');
     const css=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).animationName]);
@@ -571,8 +575,9 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
     assert.equal(await card.getByRole('heading',{name:label,exact:true}).count(),1);
     assert.ok(await card.locator('.ww-whatif-example-line').isVisible());
     assert.equal(await stage.locator('.ww-whatif-scene .ww-hiker-pose').count(),label==='Walk less'?1:0,'only Walk less keeps the walking sprite');
-    await checkPaintedPip();
+    await checkPaintedPip(label);
     paths.add(await stage.locator('.ww-whatif-scene img').evaluate(async img=>{await img.decode();return img.getAttribute('src');}));
+    if(label==='Skip a stop'&&width!==320)await stage.screenshot({path:`test-reports/screenshots/quick-start-woodland-pip-${width}.png`,animations:'disabled'});
    }
    assert.deepEqual([...paths],[
     '/guide/what-if-bad-weather-bench.webp','/guide/what-if-courtyard-breakfast-seated.webp',
