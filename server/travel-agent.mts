@@ -2,7 +2,7 @@ import {isPipTripCreationRequest,validateItinerary} from '../src/utils/pipItiner
 import {WORLD_CITIES,clock,solarPosition,solarAltitude,daylight} from '../src/utils/worldTime.mjs';
 import {normalizeWeather,packingTips,describeWeather} from '../src/utils/weatherData.mjs';
 import {directClock,looksLikeToolCall} from '../src/utils/pipDirectTools.mjs';
-import type {AgentMessage, CompletionMessage} from './free-ai.mjs';
+import type {AgentMessage, CompletionIntent, CompletionMessage} from './free-ai.mjs';
 import {isDirectWeather} from '../src/utils/pipDestination.mjs';
 import {reportWeather} from './pip-weather.mjs';
 import type {ItineraryDraft} from '../src/utils/pipItinerary.mjs';
@@ -18,7 +18,7 @@ type ForecastOptions = {fetchImpl?: typeof fetch; signal?: AbortSignal};
 export type AgentResult = {answer: string; trace: string[]; itinerary?: ItineraryDraft; itineraryIncomplete?: boolean; replanOrder?:number[]; unverified?:boolean};
 type ToolDefinition = {function: {name: string}; [key: string]: unknown};
 type AgentOptions = {
- complete?: (messages: AgentMessage[], tools: ToolDefinition[], signal?: AbortSignal) => Promise<CompletionMessage | undefined>;
+ complete?: (messages: AgentMessage[], tools: ToolDefinition[], signal?: AbortSignal, intent?: CompletionIntent) => Promise<CompletionMessage | undefined>;
  handlers?: Record<string,ToolHandler>;
  signal?: AbortSignal;
  weather?: typeof loadForecast;
@@ -135,7 +135,7 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
  const trace: string[]=[],successful=new Set<string>();
  const groundedRequired=production&&selected.length>0;
  for(let round=0;round<5;round++){
-  const response=await complete(history,round===4?[]:selected,signal);
+  const response=await complete(history,round===4?[]:selected,signal,planAllowed?'itinerary':undefined);
   if(!response?.tool_calls?.length){
    if(typeof response?.content!=='string'||!response.content.trim())throw Error('AI did not return a response.');
    const content=response.content.trim(),raw=content.replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');

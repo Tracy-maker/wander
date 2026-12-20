@@ -4,11 +4,12 @@ export const FREE_MODEL='nvidia/nemotron-3.5-lightning:free';
 const LEGACY_FREE_MODEL='openai/gpt-oss-20b:free';
 export const FREE_ROUTER='openrouter/free';
 export type AgentMessage = {role: string; content?: string | null; [key: string]: unknown};
+export type CompletionIntent = 'itinerary';
 export type ToolCall = {id: string; function: {name: string; arguments?: string}};
 export type CompletionMessage = {content?: string | null; tool_calls?: ToolCall[]; reasoning_details?: unknown};
 export type TokenUsage = {input?: number; output?: number; total?: number};
 export type ProviderAttempt = {provider:'openrouter'|'cloudflare'; usage:TokenUsage};
-type CompletionOptions = {env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; attemptTimeoutMs?: number; maxAttempts?: number; onAttempt?: (attempt:ProviderAttempt)=>void};
+type CompletionOptions = {env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; attemptTimeoutMs?: number; intent?: CompletionIntent; maxAttempts?: number; onAttempt?: (attempt:ProviderAttempt)=>void};
 const reportedCount=(value:unknown)=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0&&value<=10_000_000?value:undefined;
 export function reportedUsage(value:unknown):TokenUsage{
  const u=(value&&typeof value==='object'?value:{}) as Record<string,unknown>;
@@ -30,16 +31,19 @@ const retryable=new Set([404,408,500,502,503,504]);
 export function isAgentConfigured(env=process.env){
  return Boolean(env.OPENROUTER_API_KEY&&[FREE_MODEL,FREE_ROUTER,LEGACY_FREE_MODEL].includes(env.OPENROUTER_MODEL!));
 }
-export async function openRouterCompletion(messages: AgentMessage[],tools: unknown[]=[],signal?: AbortSignal,{env=process.env,fetchImpl=fetch,attemptTimeoutMs=10000,maxAttempts=2,onAttempt}: CompletionOptions={}){
+export async function openRouterCompletion(messages: AgentMessage[],tools: unknown[]=[],signal?: AbortSignal,{env=process.env,fetchImpl=fetch,attemptTimeoutMs,intent,maxAttempts=2,onAttempt}: CompletionOptions={}){
  if(!isAgentConfigured(env))throw Object.assign(Error('Free AI service is not configured.'),{status:503});
  const simpleChat=tools.length===0&&!messages.some(m=>m.role==='tool');
  // Prefer a concrete current free chat model, avoiding the router's extra selection latency.
  const configured=env.OPENROUTER_MODEL===LEGACY_FREE_MODEL?FREE_MODEL:env.OPENROUTER_MODEL!;
  const primary=(signal&&preferredByRequest.get(signal))||(simpleChat&&messages.length>=2?FREE_MODEL:configured);
  const candidates=[primary,primary===FREE_MODEL?FREE_ROUTER:FREE_MODEL];
+ // Free itinerary drafts can exceed the chat budget. Keep two bounded attempts
+ // inside the HTTP guard (24 seconds), without extending chat or paid access.
+ const budgets=intent==='itinerary'?[14_000,8_000]:[10_000,10_000];
  for(let i=0;i<Math.min(maxAttempts,candidates.length);i++){
   signal?.throwIfAborted();
-  const model=candidates[i],deadline=AbortSignal.timeout(attemptTimeoutMs);
+  const model=candidates[i],deadline=AbortSignal.timeout(attemptTimeoutMs??budgets[i]);
   const attempt=signal?(AbortSignal as typeof AbortSignal & {any(signals: AbortSignal[]): AbortSignal}).any([signal,deadline]):deadline;
   let response: Response, upstreamStatus: number, message: CompletionMessage | undefined, usage:TokenUsage={};
   try{
