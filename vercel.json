@@ -13,7 +13,7 @@
       "maxDuration": 30
     }
   },
-  "buildCommand": "npm run build:api && npm run build",
+  "buildCommand": "node scripts/verify-geoapify-quota-preview.mjs && npm run build:api && npm run build",
   "framework": "vite",
   "outputDirectory": "build"
 }
