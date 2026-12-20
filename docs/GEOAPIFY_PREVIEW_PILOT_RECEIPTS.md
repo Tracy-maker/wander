@@ -5,3 +5,5 @@
 Attempt 2 (Sydney, same endpoints, drive, 1.92 km) settled one credit on `6dd41f9`. On Dec 20 UTC, all keys, dashboard reconciled exactly 3 total: 1 Geocoding and 2 Routing. The next numbered attempt is Brisbane walk, using two public street kerb pins on Adelaide Street at Wharf Street and Alice Street at George Street, from the [Brisbane City Council bus stop data](https://data.brisbane.qld.gov.au/explore/dataset/brisbane-bus-stops/table/). General traffic remains disabled.
 
 Attempt 3 (Brisbane, walk, 1.54 km) settled one Routing credit on `7efedf8a`. Geoapify Statistics for Dec 20 UTC and all keys reconciled 4 requests and 4 credits: 3 Routing plus the 1 opening Geocoding credit. The next isolated build is ordinal 4 (Brisbane drive, same two public street pins). General traffic remains disabled.
+
+Attempt 4 (Brisbane, drive, 1.40 km) settled one Routing credit on `7a5496ee`. Geoapify Statistics for Dec 20 UTC and all keys reconciled 5 requests and 5 credits: 4 Routing plus the 1 opening Geocoding credit. The next isolated build is ordinal 5 (Osaka walk, Midosuji between Yodoyabashi and Hommachi). General traffic remains disabled.
