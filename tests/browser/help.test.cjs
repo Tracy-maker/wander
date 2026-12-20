@@ -506,12 +506,21 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    await stops.getByRole('button',{name:'My Trip',exact:true}).click();
    assert.equal(await stops.getByRole('button').count(),5);
    const stage=journey.locator('.ww-trail-stage');
-   const dialogue=stage.getByRole('button',{name:/Bad weather. Let’s rethink today/});
+   const dialogue=stage.getByRole('button',{name:/Bad weather\? New plan\?/});
    const back=stage.getByRole('button',{name:'Back to My Trip illustration'});
    const card=journey.locator('.ww-journey-story');
    const tryWhatIf=card.getByRole('link',{name:'Try What If',exact:true});
    await dialogue.waitFor();
    assert.equal(await dialogue.count(),1);
+   for(const button of await stops.getByRole('button').all()){
+    await button.hover();
+    assert.equal(await button.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
+   }
+   assert.equal(await stops.getByRole('button',{name:'My Trip',exact:true}).getAttribute('aria-current'),'step');
+   assert.equal(await dialogue.evaluate(el=>{
+    const range=document.createRange();range.selectNodeContents(el);
+    return range.getClientRects().length;
+   }),1,'speech must fit on one visible line');
    await dialogue.hover();
    assert.equal(await dialogue.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
    const pip=stage.locator('.ww-scene-traveler[aria-hidden="true"] .ww-painted-pip');

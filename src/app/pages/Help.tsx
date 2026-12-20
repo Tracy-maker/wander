@@ -106,7 +106,7 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
     :<img className={art.src?"ww-scene-single":"ww-scene-atlas"} src={art.src||"/guide/island-scenes.png"} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
    <div className="ww-scene-traveler" aria-hidden="true"><WalkingTraveler moving={false} back={Boolean(selected)}/><PaintedPip key={selected?.id??label}/></div>
-   {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="Bad weather? Let’s rethink today. Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“Bad weather? Let’s rethink today.”</button>}
+   {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="Bad weather? New plan? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“Bad weather? New plan?”</button>}
    {selected&&<>
     <div className="ww-scene-story-tools">
      <button ref={closeButton} className="ww-scene-back" type="button" aria-label="Back to My Trip illustration" onClick={()=>{nextFocus.current='open';setStory(null);}}><FiX aria-hidden="true"/></button>
