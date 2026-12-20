@@ -66,3 +66,16 @@ dpl_F6AJxEJnMp7ZLnRKdPQmNSfy4MQw
 dpl_25TDFGxzHMxR94uFuRh3ZXSWwG3Q
 dpl_9HLKCj19LfQ47Si5vXzrbu98Whzp
 ```
+
+## Approved cleanup: pre-deletion evidence (2026-12-20 15:23 AEDT)
+
+The owner authorized only the 34 exact failures/cancellations listed above. Fresh team/project inventory, current alias listing and per-deployment alias checks matched all 34: failed or canceled app Preview, no active alias, no rollback marker, no tracked ID or deployment hostname dependencies outside this review at `6bd5539`. The production and stable Preview IDs and all independent router deployments are excluded.
+
+Build-event tails were checked before removal, up to 25 per entry. The first error showed an adjacent-JSX syntax error in the CityClockPreferences component. For other errors the bounded evidence does not establish a root cause; no memory, disk or quota issue was identified in the sampled tails. For the cancellations the metadata confirms status; one retained six events and the others had empty tails. No raw logs or environment values are retained here. Original Git revisions (in order of the two lists):
+
+- ERROR: `fbe1fad84ebe c270748d0e2d 2bb2c62e09a4 f1ffb27966aa a39b0461fefb 9a22527698b8 662e3a1c17b6 361329a218e0 7f7549f12e35 f9d455368561 8a30d94acf1a 1d452309b946 9ea7ae48b14a 515b62cf7fc5 3e9889402c94 3078bd27baa8 c11089327a47`.
+- CANCELED: `989c69d30c20 25a9754452d9 926d547fe95e 8f3e7f8b4043 4a3a06d58b01 f41882f3cff3 792eb49aa8ea b692180eb10f a3384cbc0549 78db9aacd44e 500a469f8dee 46143992408c a726df062149 b7b47e91e46f 325329772dc3 78b838b8e21a f0ebe1a3baf4`.
+
+### Ongoing retention rule
+
+Five later successes brought the ready, unaliased/non-rollback inventory to 308: 115 unified-branch, 193 other Git branches; 203 less than 7 days old and 105 aged 7–14 days. 26 matched tracked evidence by deployment ID, hostname or commit. No READY deployment is authorized for removal in this pass. Keep permanent production/Preview entry points, known-good rollback checkpoints, open work and linked audit evidence, and all independent router endpoints even when unaliased. Reassess disposable READY app-only previews after 30 days, keeping the latest green build per active branch and at least two verified unified rollback builds; verify direct usage/references before proposing exact IDs separately. Do not apply broad automated deletion policy to this project or routing services.
