@@ -7,3 +7,5 @@ Attempt 2 (Sydney, same endpoints, drive, 1.92 km) settled one credit on `6dd41f
 Attempt 3 (Brisbane, walk, 1.54 km) settled one Routing credit on `7efedf8a`. Geoapify Statistics for Dec 20 UTC and all keys reconciled 4 requests and 4 credits: 3 Routing plus the 1 opening Geocoding credit. The next isolated build is ordinal 4 (Brisbane drive, same two public street pins). General traffic remains disabled.
 
 Attempt 4 (Brisbane, drive, 1.40 km) settled one Routing credit on `7a5496ee`. Geoapify Statistics for Dec 20 UTC and all keys reconciled 5 requests and 5 credits: 4 Routing plus the 1 opening Geocoding credit. The next isolated build is ordinal 5 (Osaka walk, Midosuji between Yodoyabashi and Hommachi). General traffic remains disabled.
+
+Attempt 5 (Osaka, walk, 0.99 km) settled one Routing credit on `93e2ebd9`. Geoapify Statistics for Dec 20 UTC and all keys reconciled 6 requests and 6 credits: 5 Routing plus the 1 opening Geocoding credit. The next isolated build is ordinal 6 (Osaka drive, same public Midosuji endpoints). General traffic remains disabled.
