@@ -97,7 +97,7 @@ const inFlightRoutes=new Map();
 const MAX_IN_FLIGHT_ROUTES=64;
 function coalescingKey(body,selected,fallback,geo){
  const scope=p=>p&&[p.id,p.target.origin,p.token];
- return createHash('sha256').update(JSON.stringify([body.mode,body.date,body.time,body.origin,body.destination,body.waypoints,scope(selected),scope(fallback),geo&&[geo.account,geo.apiKey,geo[body.mode]]])).digest('hex');
+ return createHash('sha256').update(JSON.stringify([body.mode,body.date,body.time,body.origin,body.destination,body.waypoints,scope(selected),scope(fallback),geo&&[geo.account,geo.apiKey]])).digest('hex');
 }
 function eligibleProviders(env,ends,mode){
  return providers(env,ends).filter(p=>p.modes.includes(mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGeoapifyQuota, GEOAPIFY_DAILY_CREDIT_LIMIT } from '../server/geoapify-quota.mjs';
+import { createGeoapifyQuota, GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT, GEOAPIFY_DAILY_CREDIT_LIMIT, GEOAPIFY_DAILY_LIMIT } from '../server/geoapify-quota.mjs';
 
 const env = {
  GEOAPIFY_QUOTA_EXCLUSIVE_ACCOUNT:'true',
@@ -20,7 +20,7 @@ test('require dedicated account and allow only a bare HTTPS Upstash REST origin'
  assert.ok(createGeoapifyQuota({env}));
 });
 
-test('reserve actual upper-bound credits, deduplicate by digest, settle once and never include credentials in commands',async()=>{
+test('reserve provisional credits, deduplicate by digest, settle once and never include credentials in commands',async()=>{
  const calls=[];
  const guard=createGeoapifyQuota({env,fetchImpl:async (url,opts)=>{
   calls.push([url,opts,JSON.parse(opts.body)]);
@@ -46,6 +46,8 @@ test('reserve actual upper-bound credits, deduplicate by digest, settle once and
   assert.equal(command[5],'{wanderwhiz:geoapify:preview-qa}:d:'+fingerprint);
   assert.equal(command[9],GEOAPIFY_DAILY_CREDIT_LIMIT);
   assert.equal(command[10],500);
+  assert.equal(command[14],GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT);
+  assert.equal(command[15],'0');
  }
  assert.equal(calls[0][2][6],'reserve');
  assert.equal(calls[0][2][8],10);
@@ -62,27 +64,42 @@ test('fail closed on backend rejection, timeout, invalid acknowledgement and sta
   const guard=createGeoapifyQuota({env,fetchImpl});
   assert.equal(await guard.reserve(1),null);
  }
- let now=0;
- const guard=createGeoapifyQuota({env,monotonicNow:()=>now,fetchImpl:async()=>{now+=401;return ok();}});
+ let now=0;const actions=[];
+ const guard=createGeoapifyQuota({env,monotonicNow:()=>now,fetchImpl:async (_u, opts)=>{
+  now+=401;actions.push(JSON.parse(opts.body)[6]);return ok();
+ }});
  assert.equal(await guard.reserve(1),null);
+ assert.deepEqual(actions,['reserve','cancel-unsent']);
 });
 
-test('the quota backend mediates separate instances; an ambiguity is never a refund',async()=>{
- let issued=0;
- const fakeAtomicStore=async (_url,opts)=>{
-  const [, , , , , , action,,credits,limit]=JSON.parse(opts.body);
-  const allowed=action==='reserve' && issued+credits<=limit;
-  if(allowed)issued+=credits;
-  return ok(Number(allowed));
- };
- const instances=Array.from({length:50},()=>createGeoapifyQuota({env,fetchImpl:fakeAtomicStore}));
- const results=await Promise.all(instances.map(instance=>instance.reserve(60)));
- assert.equal(results.filter(Boolean).length,47);
- assert.equal(issued,2820);
- assert.equal(await instances[0].reserve(31),null);
+test('confirmed cap preserves its notice and conservative band is explicit on each backend request',async()=>{
+ const decisions=[0,1,3,3];
+ const calls=[];
+ const guard=createGeoapifyQuota({env,fetchImpl:async (_u, opts)=>{
+  calls.push(JSON.parse(opts.body));
+  return ok(decisions.shift());
+ }});
+ assert.equal(await guard.reserve(1,fingerprint),null);
+ assert.ok(await guard.reserve(1,fingerprint,{conservativeEligible:true}));
+ assert.equal(await guard.reserve(1,fingerprint,{reportDailyLimit:true}),GEOAPIFY_DAILY_LIMIT);
+ assert.equal(await guard.reserve(1,fingerprint),null);
+ assert.deepEqual(calls.map(args=>args.slice(14,16)),[[2700,'0'],[2700,'1'],[2700,'0'],[2700,'0']]);
 });
 
-test('suspend forwards a shared daily stop and cannot recycle the same permit',async()=>{
+test('known-unsent cancellation is explicit, owner-checked, and single use',async()=>{
+ const actions=[];
+ const fetchImpl=async (_u,opts)=>{actions.push(JSON.parse(opts.body)[6]);return ok();};
+ const a=createGeoapifyQuota({env,fetchImpl}),b=createGeoapifyQuota({env,fetchImpl});
+ const permit=await a.reserve(4,fingerprint);
+ assert.ok(permit);
+ assert.equal(await b.cancelUnsent(permit),false);
+ assert.equal(await a.cancelUnsent(permit),true);
+ assert.equal(await a.cancelUnsent(permit),false);
+ assert.equal(await a.settle(permit,2),false);
+ assert.deepEqual(actions,['reserve','cancel-unsent']);
+});
+
+test('suspend forwards a persistent shared stop and cannot recycle the same permit',async()=>{
  const actions=[];
  const guard=createGeoapifyQuota({env,fetchImpl:async (_url,opts)=>{
   actions.push(JSON.parse(opts.body)[6]);
@@ -125,4 +142,29 @@ test('three simultaneous What If checks get separately paced permits with bounde
  assert.ok(reservationTimes.at(-1)-start<1550);
  assert.ok(reservationTimes[1]-reservationTimes[0]>=500);
  assert.ok(reservationTimes[2]-reservationTimes[1]>=500);
+});
+
+test('controlled pilot rejects malformed steps and forwards exact operator-approved attempt number',async()=>{
+ const args=[];
+ const guard=createGeoapifyQuota({env,fetchImpl:async (_url, opts)=>{args.push(JSON.parse(opts.body));return ok();}});
+ for(const options of [{pilot:true},{pilot:true,pilotStep:0},{pilot:true,pilotStep:11},
+  {pilot:true,pilotStep:1.5},{pilot:true,pilotStep:'1'},{pilot:false,pilotStep:1},{pilot:'true',pilotStep:1}]){
+  assert.equal(await guard.reserve(2,fingerprint,options),null);
+ }
+ assert.equal(args.length,0);
+ assert.ok(await guard.reserve(2,fingerprint,{pilot:true,pilotStep:1}));
+ assert.deepEqual(args[0].slice(16),['1',1]);
+});
+
+test('measured excess remains booked with an atomic safety pause receipt',async()=>{
+ const calls=[];
+ const guard=createGeoapifyQuota({env,fetchImpl:async(_url,{body})=>{
+   const data=JSON.parse(body);
+   calls.push([data[6],data[8]]);
+   return ok(data[6]==='settle-pause'?4:1);
+ }});
+ const permit=await guard.reserve(2,fingerprint);
+ assert.ok(await guard.settleAndPause(permit,9));
+ assert.equal(await guard.settleAndPause(permit,9),false);
+ assert.deepEqual(calls,[['reserve',2],['settle-pause',9]]);
 });

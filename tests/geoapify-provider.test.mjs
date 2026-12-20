@@ -92,10 +92,10 @@ test('rejects missing, reordered, distant, malformed, degenerate or inconsistent
   v=>v.features[0].properties.legs[1].time=10,
   v=>v.features[0].properties.distance_units='miles'
  ];
- for(const change of broken){
+ for(const [index,change] of broken.entries()){
   const value=shape(); change(value);
   const result=await queryGeoapify(sample,{apiKey:key,fetcher:async()=>Response.json(value)});
-  assert.deepEqual(result,{result:{status:'no_verified_route',routes:[]},actualCredits:null,upstreamStatus:200});
+  assert.deepEqual(result,{result:{status:'no_verified_route',routes:[]},actualCredits:[1,2,3,4,7].includes(index)?2:null,upstreamStatus:200});
  }
 });
 

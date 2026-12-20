@@ -8,69 +8,103 @@ const MAX_ENTRIES=48;
 const routes=new Map();
 const inFlight=new Map();
 
-function positiveInteger(value){
- return /^\d{1,9}$/.test(value??'')&&Number(value)>0?Number(value):null;
+const RADIANS=Math.PI/180;
+const SHORT_ROAD_METERS=2000;
+// The estimate controls admission; it is not Geoapify's maximum return distance.
+// Four times great-circle length plus 500 km per hop reserves at least one
+// additional billed credit per hop without pretending a bounded detour.
+export function estimateGeoapifyReservation(points){
+ const hops=points.length-1;
+ let lowerBound=0;
+ for(let i=1;i<points.length;i++){
+  const [latA,lonA]=points[i-1], [latB,lonB]=points[i];
+  const a=Math.sin((latB-latA)*RADIANS/2)**2+
+   Math.cos(latA*RADIANS)*Math.cos(latB*RADIANS)*Math.sin((lonB-lonA)*RADIANS/2)**2;
+  lowerBound+=12_742_000*Math.asin(Math.sqrt(Math.max(0,Math.min(1,a))));
+ }
+ return {credits:geoapifyCredits(hops,500_000*hops+Math.ceil(4*lowerBound)),
+  conservativeEligible:hops===1&&lowerBound>0&&lowerBound<=SHORT_ROAD_METERS};
 }
 
-export function geoapifyConfig(env,fetcher=fetch){
- // These limits must be vendor-confirmed upper bounds on returned roadway
- // distance PER LEG, not great-circle input limits or estimated detours.
- const walk=positiveInteger(env.GEOAPIFY_MAX_BILLABLE_WALK_LEG_METERS);
- const car=positiveInteger(env.GEOAPIFY_MAX_BILLABLE_DRIVE_LEG_METERS);
+export function geoapifyConfig(env,fetcher=fetch,{pilot=false}={}){
  const apiKey=env.GEOAPIFY_API_KEY?.trim();
  if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!=='quality/unified-remediation'||
-  env.GEOAPIFY_PREVIEW_ROUTING_ENABLED!=='true'||!apiKey||!walk||!car)return null;
+  env.GEOAPIFY_FREE_ACCOUNT_CONFIRMED!=='true'||!apiKey)return null;
+ const pilotStep=/^(?:[1-9]|10)$/.test(env.GEOAPIFY_PILOT_STEP??'')?Number(env.GEOAPIFY_PILOT_STEP):null;
+ if(pilot){
+  if(env.GEOAPIFY_PREVIEW_ROUTING_ENABLED==='true'||env.GEOAPIFY_PREVIEW_PILOT_ENABLED!=='true'||env.GEOAPIFY_PILOT_RECONCILED==='true'||pilotStep===null)return null;
+ }else if(env.GEOAPIFY_PREVIEW_PILOT_ENABLED==='true'||env.GEOAPIFY_PREVIEW_ROUTING_ENABLED!=='true'||env.GEOAPIFY_PILOT_RECONCILED!=='true')return null;
  const quota=createGeoapifyQuota({env,fetchImpl:fetcher});
  if(!quota)return null;
- return {apiKey,quota,walk,car,account:env.GEOAPIFY_QUOTA_ACCOUNT};
+ return {apiKey,quota,pilot,pilotStep,account:env.GEOAPIFY_QUOTA_ACCOUNT};
 }
 
 const digest=(...parts)=>createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 export function geoapifyCapability(config){
- return config?{maxWaypoints:APP_MAX_STOPS}:undefined;
+ return config&&!config.pilot?{maxWaypoints:APP_MAX_STOPS}:undefined;
 }
 
 export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  const now=performance.now();
- if(!config||!['walk','car'].includes(body.mode)||deadline-now<2000)return null;
+ if(!config||!['walk','car'].includes(body.mode)||deadline-now<2000||
+  (config.pilot&&(!Number.isSafeInteger(config.pilotStep)||config.pilotStep<1||config.pilotStep>10)))return null;
  const points=geoapifyWaypoints(body);
  if(!points||points.length<2||points.length>APP_MAX_STOPS)return null;
  const hops=points.length-1;
- const maxMeters=config[body.mode]*hops;
- const reserved=geoapifyCredits(hops,maxMeters);
- if(!Number.isSafeInteger(reserved)||reserved<=0||reserved>2850)return null;
+ const {credits:reserved,conservativeEligible}=estimateGeoapifyReservation(points);
+ if(!Number.isSafeInteger(reserved)||reserved<=0||reserved>2850||(config.pilot&&!conservativeEligible))return null;
  // No persistence, no raw waypoint cache keys, no shared/public HTTP caches.
  // A successful fractional/unavailable reply never becomes a cache entry.
  const vendorFingerprint=digest(body.mode,points);
- const memo=digest(config.account,config.apiKey,config[body.mode],vendorFingerprint,body.date,body.time);
+ const memo=digest(config.account,config.apiKey,config.pilot?config.pilotStep:0,vendorFingerprint,body.date,body.time);
  for(const [k,v] of routes)if(v.expires<=now)routes.delete(k);
- if(routes.has(memo))return routes.get(memo).result;
+ if(!config.pilot&&routes.has(memo))return routes.get(memo).result;
  if(inFlight.has(memo))return inFlight.get(memo);
  if(inFlight.size>=MAX_ENTRIES)return null;
+ const pilotOutcome=(outcome,actualCredits=null,settled=false)=>{
+  if(config.pilot){
+   try{config.onPilotOutcome?.({outcome,actualCredits,reserved,settled});}catch{/* Only diagnostics. */}
+  }
+ };
  const request=(async()=>{
-  const permit=await config.quota.reserve(reserved,vendorFingerprint,{retryRate:true,reportDailyLimit:true});
-  if(permit===GEOAPIFY_DAILY_LIMIT)return permit;
+  const permit=await config.quota.reserve(reserved,vendorFingerprint,{retryRate:!config.pilot,reportDailyLimit:true,conservativeEligible,...(config.pilot?{pilot:true,pilotStep:config.pilotStep}:{})});
+  if(permit===GEOAPIFY_DAILY_LIMIT){pilotOutcome('daily-limit');return permit;}
   const remaining=Math.floor(deadline-performance.now());
-  if(!permit||remaining<1800||!config.quota.isFresh(permit))return null;
+  if(!permit){pilotOutcome('not-admitted');return null;}
+  if(remaining<1800||!config.quota.isFresh(permit)){
+   await config.quota.cancelUnsent(permit);
+   pilotOutcome('expired-permit');
+   return null;
+  }
   const native=await queryGeoapify(body,{apiKey:config.apiKey,fetcher,timeout:Math.min(4800,remaining-800)});
   const actual=native.actualCredits;
-  if(Number.isSafeInteger(actual)&&actual>reserved){
-   // Ledger puts the entire account in a persistent safety stop.
-   await config.quota.settle(permit,actual);
-   return null;
-  }
-  if(native.upstreamStatus===429||native.upstreamStatus===402){
+  if(!Number.isSafeInteger(actual)||actual<hops){
+   // Unknown billed usage retains the reservation and pauses the ledger.
    await config.quota.suspend(permit);
+   pilotOutcome('unknown-billing');
    return null;
   }
-  if(native.result?.status!=='ok'||!Number.isSafeInteger(actual)||actual<hops)return null;
-  // A failed settlement leaves the original reservation intact; never credit
-  // back failed or indeterminate requests. Do not publish unaccounted routes.
-  if(!await config.quota.settle(permit,actual))return null;
-  if(routes.size>=MAX_ENTRIES)routes.delete(routes.keys().next().value);
-  routes.set(memo,{result:native.result,expires:performance.now()+CACHE_TTL_MS});
+  // Charge known usage even when geometry cannot be shared or usage was
+  // unexpected, and persist the pause in that same transaction.
+  const unusualPilot=config.pilot&&(actual!==1||
+   (native.result?.routes?.[0]?.totalDistanceMeters??Infinity)>20_000);
+  if(actual>reserved||unusualPilot||native.result?.status!=='ok'){
+   const booked=await config.quota.settleAndPause(permit,actual);
+   pilotOutcome(booked?(actual>reserved?'overspend-paused':unusualPilot?'pilot-anomaly-paused':'invalid-route-paused'):'settlement-unconfirmed',actual,booked);
+   return null;
+  }
+  if(!await config.quota.settle(permit,actual)){
+   // An uncertain write leaves the shared pending guard in place if it did not commit.
+   pilotOutcome('settlement-unconfirmed',actual);
+   return null;
+  }
+  if(!config.pilot){
+   if(routes.size>=MAX_ENTRIES)routes.delete(routes.keys().next().value);
+   routes.set(memo,{result:native.result,expires:performance.now()+CACHE_TTL_MS});
+  }
+  pilotOutcome('verified',actual,true);
   return native.result;
- })().catch(()=>null);
+ })().catch(()=>{pilotOutcome('quota-or-provider-error');return null;});
  inFlight.set(memo,request);
  try{return await request;}finally{inFlight.delete(memo);}
 }

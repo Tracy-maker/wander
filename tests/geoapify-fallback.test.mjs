@@ -6,9 +6,7 @@ const withGeo={
  VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'quality/unified-remediation',
  GEOAPIFY_API_KEY:'synthetic-key-not-real',
  GEOAPIFY_PREVIEW_ROUTING_ENABLED:'true',
- // Synthetic verified ceilings for tests only; not live supplier limits.
- GEOAPIFY_MAX_BILLABLE_WALK_LEG_METERS:'600000',
- GEOAPIFY_MAX_BILLABLE_DRIVE_LEG_METERS:'900000',
+ GEOAPIFY_FREE_ACCOUNT_CONFIRMED:'true',GEOAPIFY_PILOT_RECONCILED:'true',
  GEOAPIFY_QUOTA_EXCLUSIVE_ACCOUNT:'true',GEOAPIFY_QUOTA_ACCOUNT:'preview-qa',
  GEOAPIFY_QUOTA_REDIS_URL:'https://ledger.upstash.io/',
  GEOAPIFY_QUOTA_REDIS_TOKEN:'synthetic-redis-secret',
@@ -30,7 +28,7 @@ function setup({localResponse,quota=1,upstream,status=200,distances}={}){
    const args=JSON.parse(init.body);
    ledger.push({action:args[6],credits:args[8],fingerprint:args[5]});
    assert.ok(!init.body.includes('synthetic-key-not-real'));
-   return Response.json({result:quota});
+   return Response.json({result:args[6]==='settle-pause'&&quota===1?4:quota});
   }
   if(target.hostname==='regional.example'){
    regional.push(JSON.parse(init.body));
@@ -60,7 +58,7 @@ test('native fallback does not advertise geography, is preview-only and never us
  assert.doesNotMatch(JSON.stringify(metadata),/synthetic|ledger|upstash/);
  for(const env of [{GEOAPIFY_API_KEY:'test-key'},{...withGeo,VERCEL_ENV:'production'},
   {...withGeo,VERCEL_GIT_COMMIT_REF:'main'},{...withGeo,GEOAPIFY_QUOTA_REDIS_TOKEN:''},
-  {...withGeo,GEOAPIFY_MAX_BILLABLE_WALK_LEG_METERS:''}]){
+  {...withGeo,GEOAPIFY_FREE_ACCOUNT_CONFIRMED:''}]){
   assert.equal(routeCoverage(env).geoapifyFallback,undefined);
   assert.equal((await resolveRoute(car,'scope-test',env,()=>assert.fail('unapproved native call'))).status,'not_covered');
  }
@@ -119,8 +117,8 @@ test('budget denial, provider 429, unknown outcomes and unexpected billed distan
  for(const [i,setupArgs,expected] of [
   [12,{quota:0},['reserve']],
   [13,{status:429},['reserve','suspend']],
-  [14,{upstream:()=>{throw Error('never reflected');}},['reserve']],
-  [15,{distances:[1000010]},['reserve','settle']],
+  [14,{upstream:()=>{throw Error('never reflected');}},['reserve','suspend']],
+  [15,{distances:[1000010]},['reserve','settle-pause']],
  ]){
   const h=setup(setupArgs);
   const result=await resolveRoute(unique(i),'fail-'+i,withGeo,h.fetcher);

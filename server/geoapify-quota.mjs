@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export const GEOAPIFY_DAILY_CREDIT_LIMIT = 2850;
+export const GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT = 2700;
 const PERMIT_WINDOW_MS = 400;
 export const GEOAPIFY_DAILY_LIMIT = Symbol('geoapify-daily-limit');
 const RATE_SPACING_MS = 500; // Allow headroom below the supplier's 5 requests/second.
@@ -18,28 +19,35 @@ local action, id = ARGV[1], ARGV[2]
 local credits, limit, spacing = tonumber(ARGV[3]), tonumber(ARGV[4]), tonumber(ARGV[5])
 local tokenTtl, flightTtl = tonumber(ARGV[6]), tonumber(ARGV[7])
 local dedup = ARGV[8] == '1'
-local function integer(n) return n and n == math.floor(n) end
+local conservativeLimit = tonumber(ARGV[9])
+local conservativeEligible = ARGV[10] == '1'
+local pilot = ARGV[11] == '1'
+local pilotStep = tonumber(ARGV[12])
+local maxSafe = 9007199254740991
+local function integer(n) return n and n <= maxSafe and n == math.floor(n) end
 
-local found = redis.call('HMGET',state,'approval','day','used','pending','last_ms','stopped')
+local found = redis.call('HMGET',state,'approval','day','used','pending','last_ms','stopped','active_id','pilot_attempts')
 if found[1] ~= 'exclusive-free-v1' then return 0 end
 local day, used, pending, last, stopped = tonumber(found[2]),tonumber(found[3]),tonumber(found[4]),tonumber(found[5]),tonumber(found[6])
+local active = found[7] or ''
+local pilotAttempts = tonumber(found[8] or '0')
 if not integer(day) or not integer(used) or not integer(pending) or not integer(last) or
-   not integer(stopped) or day < 0 or used < 0 or used > limit or pending < 0 or pending > used or
-   last < 0 or stopped < 0 or stopped > 2 then return 0 end
+   not integer(stopped) or day < 0 or used < 0 or (used > limit and stopped ~= 2) or pending < 0 or pending > used or
+   last < 0 or stopped < 0 or stopped > 2 or
+   (not integer(pilotAttempts) or pilotAttempts < 0 or pilotAttempts > 10) or
+   (pending == 0 and active ~= '') or (pending > 0 and active == '') then return 0 end
 local clock = redis.call('TIME')
 local seconds = tonumber(clock[1])
 local ms = seconds * 1000 + math.floor(tonumber(clock[2]) / 1000)
 local today = math.floor(seconds / 86400)
 local timeOfDay = seconds % 86400
-if today < day or ms < last then return 0 end
+if today < day or ms < last or stopped == 2 and today > day then return 0 end
 
-if today > day then
-  if stopped == 2 then return 0 end
-  -- A timed-out response can have been billed. Conservatively carry the full
-  -- unsettled amount forward at an adjacent UTC boundary; do not refund it later.
-  used = (today == day + 1) and pending or 0
-  pending, day, stopped = 0, today, 0
-  redis.call('HSET',state,'used',used,'pending',pending,'day',day,'stopped',stopped)
+-- An unresolved outcome can still have been billed. Do not carry a guessed debit
+-- into a new admission window or reactivate after a rest day.
+if today > day and pending == 0 then
+  used, day, stopped = 0, today, 0
+  redis.call('HSET',state,'used',0,'day',day,'stopped',0)
 end
 
 local function release()
@@ -48,45 +56,63 @@ local function release()
 end
 
 if action == 'reserve' then
-  if stopped ~= 0 or not integer(credits) or credits < 1 or
+  if today ~= day or not integer(credits) or credits < 1 or
      timeOfDay < 30 or timeOfDay >= 86370 then return 0 end
   if redis.call('EXISTS',ticket) ~= 0 or (dedup and redis.call('EXISTS',flight) ~= 0) then return 0 end
-  -- Booked credits exclude outstanding reservations on this UTC day.
+  -- A reservation is not booked supplier usage. Only confirmed spend gets a cap notice.
   if used - pending >= limit then return 3 end
-  if used + credits > limit then return 0 end
+  if stopped ~= 0 or used + credits > limit then return 0 end
+  if not conservativeEligible and (used >= conservativeLimit or used + credits > conservativeLimit) then return 0 end
+  -- Admit just one supplier call account-wide. A briefly busy permit can use the
+  -- existing bounded rate retry, but an unresolved old permit fails closed.
+  if pending ~= 0 then
+    if ms - last < 5500 then return 2 end
+    return 0
+  end
+  if pilot and (not integer(pilotStep) or pilotStep ~= pilotAttempts + 1 or pilotStep > 10) then return 0 end
   if ms - last < spacing then return 2 end
-  -- Write the charge first. If any later write fails, the permit isn't returned,
-  -- and we retain the debit rather than risk an unaccounted supplier request.
-  redis.call('HSET',state,'used',used+credits,'pending',pending+credits,'last_ms',ms)
+  -- Debit before creating the receipt/permit. An ambiguous write never grants a permit.
+  redis.call('HSET',state,'used',used+credits,'pending',credits,'last_ms',ms,'active_id',id,'pilot_attempts',pilot and pilotStep or pilotAttempts)
   redis.call('SET',ticket,day..':'..credits,'EX',tokenTtl)
   if dedup then redis.call('SET',flight,id,'EX',flightTtl) end
   return 1
 end
 
+if stopped ~= 0 or pending < 1 or active ~= id then return 0 end
 local raw = redis.call('GET',ticket)
 if not raw then return 0 end
 local ticketDay, maximum = string.match(raw,'^(%d+):(%d+)$')
 ticketDay, maximum = tonumber(ticketDay),tonumber(maximum)
-if not maximum or ticketDay > day then return 0 end
+if ticketDay ~= day or maximum ~= pending then return 0 end
 
 if action == 'suspend' then
-  if stopped < 1 then redis.call('HSET',state,'stopped',1) end
+  redis.call('HSET',state,'stopped',2)
   release()
   return 1
 end
-if action ~= 'settle' or not integer(credits) or credits < 1 then return 0 end
-if credits > maximum then
-  -- Our metering assumptions no longer hold. An operator must investigate and
-  -- reconcile with the Geoapify dashboard before rearming this account.
+if action == 'cancel-unsent' then
+  -- The owning caller invokes this only before dispatch. Never use it to
+  -- refund an uncertain vendor outcome, timeout, invalid fare or refusal.
+  redis.call('HSET',state,'used',used-maximum,'pending',0,'active_id','')
+  release()
+  return 1
+end
+if (action ~= 'settle' and action ~= 'settle-pause') or not integer(credits) or credits < 1 then return 0 end
+local total = used - maximum + credits
+if not integer(total) then
   redis.call('HSET',state,'stopped',2)
   release()
   return 0
 end
-if ticketDay ~= day then release(); return 1 end
-if pending < maximum or used < maximum then return 0 end
--- Consume the permit before refunding, so ambiguous retries cannot double-refund.
+-- Book measured credits even when unexpectedly over reserve, then persist
+-- the stop for reconciliation. A cross-UTC response is conservatively stopped
+-- as well, since supplier billing attribution is no longer known.
+local safety = (action == 'settle-pause' or credits > maximum or today ~= day) and 2 or 0
+-- Clear active ownership in the same atomic state write as the debit. Even a
+-- receipt cleanup failure cannot replay the settlement against a new permit.
+redis.call('HSET',state,'used',total,'pending',0,'active_id','','stopped',safety)
 release()
-redis.call('HSET',state,'used',used-maximum+credits,'pending',pending-maximum)
+if safety ~= 0 then return 4 end
 return 1
 `;
 
@@ -108,8 +134,8 @@ function configuration(env) {
  * Dedicated account only: no other projects/keys/clients on the same Geoapify
  * account, and the same Redis primary/account slug for every deployment using it.
  * Before enabling, verify the Free plan, no payment/upgrade and zero usage for
- * the current UTC day; seed the state hash exactly once, out of band:
- * HSET {wanderwhiz:geoapify:ACCOUNT}:state:v1 approval exclusive-free-v1 day 0 used 0 pending 0 last_ms 0 stopped 0
+ * the current UTC day. Never seed over an existing account. The controlled
+ * build-only pilot can promote a verified empty, pending ledger once.
  * Never restore a stale snapshot, change the account slug, or reset a live day
  * to repair configuration. Do not set TTL on state:v1 or allow Redis eviction.
  */
@@ -117,19 +143,20 @@ export function createGeoapifyQuota({env=process.env,fetchImpl=fetch,monotonicNo
  const cfg = configuration(env);
  if(!cfg || typeof fetchImpl!=='function')return null;
  const permits = new WeakSet();
- async function command(action,{id,fingerprint},credits) {
+ async function command(action,{id,fingerprint},credits,conservativeEligible=false,pilot=false,pilotStep=0) {
   try{
    const res = await fetchImpl(cfg.url,{
     method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(REST_TIMEOUT_MS),
     headers:{Authorization:`Bearer ${cfg.secret}`,'Content-Type':'application/json'},
     body:JSON.stringify([
      'EVAL',QUOTA_SCRIPT,3,cfg.prefix+'state:v1',cfg.prefix+'r:'+id,cfg.prefix+'d:'+(fingerprint||id),
-     action,id,credits,GEOAPIFY_DAILY_CREDIT_LIMIT,RATE_SPACING_MS,KEY_TTL_SECONDS,DEDUP_SECONDS,fingerprint?'1':'0'
+     action,id,credits,GEOAPIFY_DAILY_CREDIT_LIMIT,RATE_SPACING_MS,KEY_TTL_SECONDS,DEDUP_SECONDS,fingerprint?'1':'0',
+     GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT,conservativeEligible?'1':'0',pilot?'1':'0',pilotStep
     ])
    });
    if(!res.ok)return 0;
    const value=await res.json();
-   return !value?.error && [1,2,3].includes(value?.result)?value.result:0;
+   return !value?.error && [1,2,3,4].includes(value?.result)?value.result:0;
   }catch{return 0;}
  }
  function isFresh(permit) {
@@ -137,18 +164,26 @@ export function createGeoapifyQuota({env=process.env,fetchImpl=fetch,monotonicNo
   const elapsed = monotonicNow()-permit.start;
   return elapsed>=0 && elapsed<PERMIT_WINDOW_MS;
  }
+ async function cancelUnsent(permit) {
+  if(!permit || !permits.has(permit))return false;
+  permits.delete(permit);
+  return (await command('cancel-unsent',permit,permit.credits))===1;
+ }
  return {
-  async reserve(credits,fingerprint,{retryRate=false,reportDailyLimit=false}={}) {
-   if(!Number.isSafeInteger(credits)||credits<1||credits>GEOAPIFY_DAILY_CREDIT_LIMIT ||
+  async reserve(credits,fingerprint,{retryRate=false,reportDailyLimit=false,conservativeEligible=false,pilot=false,pilotStep}={}) {
+   if((pilot!==true && (pilot!==false || pilotStep!==undefined)) ||
+      (pilot===true && (!Number.isSafeInteger(pilotStep)||pilotStep<1||pilotStep>10)) ||
+      !Number.isSafeInteger(credits)||credits<1||credits>GEOAPIFY_DAILY_CREDIT_LIMIT ||
       (fingerprint!==undefined && (typeof fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(fingerprint))))return null;
    const maxAttempts=retryRate?3:1;
    for(let attempt=0;attempt<maxAttempts;attempt++){
     const permit=Object.freeze({id:randomUUID(),fingerprint,credits,start:monotonicNow()});
-    const decision=await command('reserve',permit,credits);
+    const decision=await command('reserve',permit,credits,conservativeEligible===true,pilot,pilotStep??0);
     if(decision===3)return reportDailyLimit?GEOAPIFY_DAILY_LIMIT:null;
     if(decision===1){
      permits.add(permit);
      if(isFresh(permit))return permit;
+     await cancelUnsent(permit); // stale before any upstream dispatch
      break;
     }
     if(decision!==2 || attempt===maxAttempts-1)break;
@@ -157,10 +192,16 @@ export function createGeoapifyQuota({env=process.env,fetchImpl=fetch,monotonicNo
    return null;
   },
   isFresh,
+  cancelUnsent,
   async settle(permit,actualCredits) {
    if(!permit || !permits.has(permit) || !Number.isSafeInteger(actualCredits)||actualCredits<1)return false;
    permits.delete(permit);
    return (await command('settle',permit,actualCredits))===1;
+  },
+  async settleAndPause(permit,actualCredits) {
+   if(!permit || !permits.has(permit) || !Number.isSafeInteger(actualCredits)||actualCredits<1)return false;
+   permits.delete(permit);
+   return (await command('settle-pause',permit,actualCredits))===4;
   },
   async suspend(permit) {
    if(!permit || !permits.has(permit))return false;

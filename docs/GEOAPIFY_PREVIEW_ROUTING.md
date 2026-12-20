@@ -24,47 +24,55 @@ method, paid feature, paid tier, secondary account to evade limits, or productio
   Exact successful responses are eligible for a short, process-local two-minute memory
   cache (48 entries). No shared CDN or persistent route-result storage. In-flight dedup
   uses an opaque digest plus a cross-instance short lock.
-- Atomically reserve upper-bound **credits**, not requests, before opening the upstream
-  connection. Basic Routing bills one credit per adjacent pair, plus one per full 500 km
-  of returned road distance. A checked success settles against the documented formula.
-  Failed/ambiguous requests retain the full reservation. Unavailable or stale ledger,
-  missing configuration, midnight reconciliation, or budget exhaustion block new calls
-  with no fallback spend. 429 or unavailable billing pauses further requests that day.
-  A billed result above the verified reservation trips the persistent account stop.
-  A global request-spacing guard is stricter than the Free plan’s 5 requests/s.
+- Atomically reserve provisional **credits**, not request counts, before opening the
+  upstream connection. Basic routing bills one credit per adjacent pair plus one per
+  full 500 km of returned road distance. A verifiable response settles using that
+  formula, even if its geometry is unsuitable for display. Unknown metering retains
+  the reservation and persists a stop for reconciliation. Geoapify is not called
+  when the shared ledger is unavailable. A known abnormal result is booked and paused
+  atomically. The request spacing is stricter than the Free plan’s 5 requests/s.
 
-## Activation gates: all required
+## Activation gates: Preview only
 
-1. Owner adds **`GEOAPIFY_API_KEY`** as a sensitive server variable on this exact Preview
-   branch in the existing Vercel project, not to Production/Development, source, or chat.
-   This uses a Free account with no payment method. Verify account daily usage is zero
-   before initialization and that all projects/keys on that account are exclusive to this
-   limiter. A separate key on an already shared account does not isolate the daily budget.
-2. Verify an existing or separately approved **Free, no-card, single-primary** Upstash Redis
-   database. No storage has been provisioned. Use Preview-only `GEOAPIFY_QUOTA_REDIS_URL`,
-   `GEOAPIFY_QUOTA_REDIS_TOKEN`, a stable `GEOAPIFY_QUOTA_ACCOUNT` slug, and
-   `GEOAPIFY_QUOTA_EXCLUSIVE_ACCOUNT=true` only after verification. Eviction must be off.
-   The stable ledger was provisioned with a **locked pending-verification-v1** marker.
-   It grants no permits. Never replay an unconditional initialization or reset a live,
-   missing, expired or ambiguous counter. Only after documenting verified account
-   exclusivity, zero current UTC-day usage, Free/no-card and no eviction, and resolving
-   gate 3, an operator may atomically promote the existing verified empty pending
-   marker to `exclusive-free-v1` without altering counters. Do not use replicas,
-   change the stable account slug or restore stale quota data. A missing state or
-   exhausted Redis Free allowance must stop new provider calls.
-3. Obtain an authoritative hard upper bound on the **returned billable route distance
-   per leg**, including how failed/malformed requests are metered, separately for walk
-   and drive. Public Geoapify profile limits are for straight-line waypoint separation,
-   which their documentation explicitly says can be smaller than the returned distance;
-   they are not suitable for budgeting. Do not invent values or substitute typical route
-   lengths. Set `GEOAPIFY_MAX_BILLABLE_WALK_LEG_METERS` and
-   `GEOAPIFY_MAX_BILLABLE_DRIVE_LEG_METERS` only with documented vendor confirmation.
-4. Once the above is confirmed, enable `GEOAPIFY_PREVIEW_ROUTING_ENABLED=true` for the
-   same Preview branch. Confirm the coverage endpoint still publishes existing regions
-   and offers only `geoapifyFallback.maxWaypoints` as a **capability**, not coverage.
-   Before commissioning, verify the live Redis state and compare dashboard and reservations
-   on a small, isolated public-point panel. Remove the enable flag if an assumption fails.
-   Never reuse the valuable regional/production credentials on the new provider.
+1. Verify the Geoapify account is on Free, without a payment method or paid
+   subscriptions, and that no other project, key or client on the account can
+   consume daily allowance outside this shared ledger. Confirm the current
+   UTC-day dashboard baseline across the account, not just one API key, using
+   **Usage & statistics**. A duplicate Vercel variable is not proof of use.
+2. The no-card Sydney Upstash Free primary is already provisioned and the
+   existing durable hash `{wanderwhiz:geoapify:wanderwhiz-quota}:state:v1`
+   is locked. Do not overwrite it or reset credits. Keep eviction off; keep
+   both Redis secrets and the API key server-only and branch-scoped. Only a
+   verified, empty first pilot may atomically promote the pending approval
+   marker; it never resets an existing counter.
+3. The owner adopted an **admission stop**, not a guarantee about the final
+   charge of an already-dispatched call. At 2,700 settled or estimated booked
+   credits, allow only ordinary short pairs. Never reserve across 2,850.
+   Estimates are provisional; settle the observed charge even when higher
+   than expected, then stop pending review. The 150-credit headroom is not for
+   intentional use. Unknown charge, vendor refusal or conflicting dashboard
+   evidence pauses new calls; never assume a timeout is free or reset uncertain
+   pending state at midnight. The provider does not supply a verified distance
+   ceiling, and input constraints are not billing ceilings.
+4. For the first **at most ten** attempts, leave general fallback disabled.
+   Use the Preview-only build runner and one exact commit, with verified
+   `GEOAPIFY_FREE_ACCOUNT_CONFIRMED` and account exclusivity, on one UTC date.
+   Set `GEOAPIFY_PILOT_BUILD_SHA`, `GEOAPIFY_PILOT_STEP` (1–10),
+   `GEOAPIFY_PILOT_UTC_DATE`, `GEOAPIFY_PILOT_PUBLIC_PINS` (two confirmed public
+   coordinate pairs at most 2 km apart), and `GEOAPIFY_PILOT_OBSERVED_CREDITS`
+   (accountwide total at last confirmed dashboard reading).
+   Enable only `GEOAPIFY_PREVIEW_PILOT_ENABLED` on the exact branch. Every run
+   accepts only the next stored attempt, no automatic supplier retries;
+   a repeated deployment cannot spend the same step twice. First step expects
+   a confirmed zero baseline. After each step, compare provider dashboard
+   credits to the recorded settlement before setting the next step.
+   If the dashboard is delayed, stop and wait; numbers calculated from route
+   response are not dashboard confirmation. If any assumption fails, disable
+   the pilot.
+5. Only after the pilot is independently reconciled consider enabling the
+   normal Preview fallback using the two separate controls
+   `GEOAPIFY_PILOT_RECONCILED` and `GEOAPIFY_PREVIEW_ROUTING_ENABLED`. Do not
+   enable production or open the pilot to visitor traffic.
 
 Sources: [routing and per-credit formula](https://apidocs.geoapify.com/docs/routing/),
 [why input limits do not bound returned distance](https://apidocs.geoapify.com/how-to/routing/handle-unreachable-waypoints),
@@ -99,52 +107,15 @@ Sources: [routing and per-credit formula](https://apidocs.geoapify.com/docs/rout
 Until the gates are met, routing remains off and simulated results do not count as hosted
 coverage. Main and Production must remain untouched.
 
-### Ledger and metering decision
+### Current acceptance scope
 
-- The existing trip/backup Firestore is not a quota database. Firestore
-  transactions are atomic, but server authentication uses IAM rather than app
-  security rules and competes for that database's Spark read/write limits. Do
-  not mix quota writes or a new privileged server identity with traveler data.
-  An isolated Spark project or an isolated Cloudflare Durable Object on a
-  verified Workers Free account is technically possible, but needs its own
-  access setup and acceptance. Do not repurpose Pip's AI runtime.
-- The existing Upstash adapter is the shortest route to an isolated ledger
-  if approved. The owner has since created the Sydney Free database. In [Upstash Console](https://console.upstash.com/), create one
-  Redis database on Free with eviction off and no additional read regions.
-  [Upstash Free](https://upstash.com/docs/redis/overall/billing) currently
-  includes 1 database, 250 MB, 500,000 commands and 10 GB bandwidth per month.
-  [Do not add a payment method](https://upstash.com/docs/redis/howto/upgrade-database):
-  it can upgrade a free database. Enter the HTTPS REST URL and write-capable
-  REST token as `GEOAPIFY_QUOTA_REDIS_URL` and `GEOAPIFY_QUOTA_REDIS_TOKEN`
-  on the exact Preview branch only; the token must be a Vercel Secret. Do not
-  paste credentials into a chat or GitHub. A short-lived trial DB is not a
-  reliable daily ledger. Account exclusivity, initialization and enabling
-  remain the separate steps above.
-- **Vendor:** one base credit per consecutive pair and a credit per completed
-  500 km actually returned, plus charges for selected extras, no extras requested
-  by WanderWhiz. The 3,000-credit Free allowance is shared across the account;
-  a soft limit or an after-the-fact Usage graph is not an admission guarantee.
-  **WanderWhiz:** atomic reservation before dispatch, 2,850 ceiling, 150 credits
-  deliberately unused as headroom, and no retries of provider calls. A small
-  straight-line input is *not* a reliable upper bound on charged road length.
-  Settle only accepted, measured responses. Retain the reservation on
-  incomplete or uncertain responses. The cap notice appears only after the
-  ledger confirms its daily stopping point, not on plain outages or
-  temporary reservations.
-- The alternative to a provider-confirmed returned-distance upper bound is a
-  verified vendor-side **account-wide hard admission cap at 2,850** that
-  considers the entire next route's cost and concurrent requests before
-  admitting any charge. This was not found in public documentation. If it
-  exists, verify semantics before revisiting the gate; no estimate or headroom
-  alone substitutes for either assurance. Until then, do not enable the flag.
-- First approved Preview smoke: only two known public pins less than 2 km
-  apart (a project pilot input limit, never a billing bound), one request at
-  a time, no extras, and an isolated no-card Free account. Check expected vs
-  reserved and charged credits, route geometry and observed dashboard
-  before expanding to another pair. The [official no-registration playground](https://apidocs.geoapify.com/playground/routing/)
-  can show sample route behavior without the Preview project's key, but it
-  proves neither the integrated quota protection nor the Preview account's
-  actual charge. Never use it for application traffic.
+The pilot order is Sydney, Brisbane, Osaka, London and Paris, walking then driving
+in each city. These are ten short two-pin measurements, not a multi-stop or global
+coverage measurement. Record route geometry and distance with its attribution, the
+formula estimate and the authoritative dashboard delta separately. Treat an incomplete
+pilot as incomplete. No more than ten attempts before review and no public fallback
+during those tests. Real multi-stop acceptance and My Plan, What If and Pip are
+subsequent to the reconciled pilot; retain mock results separately.
 
 ### Hosted Redis acceptance (2026-12-20)
 

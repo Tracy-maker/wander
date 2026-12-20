@@ -116,8 +116,8 @@ async function boundedJson(response) {
 }
 
 // No retries, redirects, raw URLs, remote errors, or raw payloads escape this adapter.
-// Reserve shared credits before calling; only a successful validated result reports
-// exact calculated credits. Network/vendor/malformed outcomes retain reservation.
+// Route geometry and metering evidence are independent. A well-formed billing
+// response may still have unusable geometry; meter it without publishing a route.
 export async function queryGeoapify(body,{apiKey,fetcher=fetch,timeout=5000}={}) {
  const points=geoapifyWaypoints(body), departure=departureClock(body);
  if (!points || departure === null || typeof apiKey !== 'string' || !apiKey.trim() ||
@@ -134,8 +134,15 @@ export async function queryGeoapify(body,{apiKey,fetcher=fetch,timeout=5000}={})
   if (!response.ok) return fail(response.status);
   const value=await boundedJson(response);
   const route=parse(value,points,body,departure);
-  if (!route) return fail(response.status,'no_verified_route');
-  const actualCredits=geoapifyCredits(points.length-1,route.totalDistanceMeters);
+  const feature=value?.type==='FeatureCollection'&&value.features?.length===1?value.features[0]:null;
+  const props=feature?.properties;
+  const billed=feature?.type==='Feature'&&props?.mode===modes[body.mode]&&
+   props.distance_units==='meters'&&positive(props.distance)&&
+   Number.isSafeInteger(Math.floor(props.distance))&&Array.isArray(props.legs)&&
+   props.legs.length===points.length-1&&props.legs.every(leg=>positive(leg?.distance))&&
+   Math.abs(props.legs.reduce((sum,leg)=>sum+leg.distance,0)-props.distance)<=Math.max(2,points.length-1);
+  const actualCredits=billed?geoapifyCredits(points.length-1,props.distance):null;
+  if (!route) return {...fail(response.status,'no_verified_route'),actualCredits};
   if (actualCredits===null) return fail(response.status);
   return {
    result:{status:'ok',coverage:'network',region:'geoapify',scheduleBased:false,realtime:false,routes:[route]},

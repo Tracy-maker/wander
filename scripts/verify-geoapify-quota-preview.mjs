@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
-import { createGeoapifyQuota, GEOAPIFY_DAILY_LIMIT, GEOAPIFY_DAILY_CREDIT_LIMIT } from '../server/geoapify-quota.mjs';
+import { createGeoapifyQuota, GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT, GEOAPIFY_DAILY_LIMIT, GEOAPIFY_DAILY_CREDIT_LIMIT } from '../server/geoapify-quota.mjs';
 
 const env=process.env;
 // Build-only maintenance. Never run this in Production, local CI, or for a different branch.
 if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='quality/unified-remediation' &&
-    env.GEOAPIFY_REDIS_PREVIEW_CHECK==='bootstrap-2026-12-v1' &&
+    env.GEOAPIFY_REDIS_PREVIEW_CHECK==='revised-quota-2026-12-v1' &&
     env.GEOAPIFY_PREVIEW_ROUTING_ENABLED!=='true') {
   await verify();
 }
@@ -50,7 +50,7 @@ async function verify() {
       "redis.call('HSET',KEYS[1],'approval','exclusive-free-v1','day',ARGV[1],'used',ARGV[2],'pending',0,'last_ms',0,'stopped',0)",
       "redis.call('EXPIRE',KEYS[1],300)",
       "return 1"
-    ].join('\n'),1,state,Math.floor(now/86400),GEOAPIFY_DAILY_CREDIT_LIMIT-2);
+    ].join('\n'),1,state,Math.floor(now/86400),GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT);
     ensure(seeded===1);
     const fetchImpl=(input,options)=>{
       for(const key of JSON.parse(options.body).slice(3,6)) {
@@ -62,8 +62,14 @@ async function verify() {
     const fixture={...env,GEOAPIFY_QUOTA_ACCOUNT:slug,GEOAPIFY_QUOTA_EXCLUSIVE_ACCOUNT:'true'};
     const first=createGeoapifyQuota({env:fixture,fetchImpl});
     const second=createGeoapifyQuota({env:fixture,fetchImpl});
+    stage='conservative-band';
+    ensure(await first.reserve(1,'e'.repeat(64))===null);
+    const shortPermit=await second.reserve(1,'f'.repeat(64),{conservativeEligible:true});
+    ensure(shortPermit && await second.cancelUnsent(shortPermit));
+    // Reset only this never-funded disposable fixture between assertions.
+    await command('HSET',state,'used',GEOAPIFY_DAILY_CREDIT_LIMIT-2,'last_ms',0);
     stage='concurrent-reserve';
-    const results=await Promise.all([first.reserve(2,'a'.repeat(64)),second.reserve(2,'b'.repeat(64))]);
+    const results=await Promise.all([first.reserve(2,'a'.repeat(64),{conservativeEligible:true}),second.reserve(2,'b'.repeat(64),{conservativeEligible:true})]);
     ensure(results.filter(Boolean).length===1);
     const winner=results[0] ? first : second;
     stage='verify-reserve';
@@ -77,10 +83,17 @@ async function verify() {
     const settled=await listen();
     ensure(settled[0]===GEOAPIFY_DAILY_CREDIT_LIMIT-1 && settled[1]===0);
     await wait(535);
-    const final=await second.reserve(1,'c'.repeat(64));
+    const final=await second.reserve(1,'c'.repeat(64),{conservativeEligible:true});
     ensure(final && await second.settle(final,1));
     stage='daily-stop';
     ensure(await first.reserve(1,'d'.repeat(64),{reportDailyLimit:true})===GEOAPIFY_DAILY_LIMIT);
+    stage='actual-overrun';
+    await command('HSET',state,'used',GEOAPIFY_DAILY_CREDIT_LIMIT-2,'last_ms',0);
+    const overrun=await first.reserve(2,'0'.repeat(64),{conservativeEligible:true,pilot:true,pilotStep:1});
+    ensure(overrun && await first.settleAndPause(overrun,3));
+    const persisted=(await command('HMGET',state,'used','pending','stopped','pilot_attempts')).map(Number);
+    ensure(persisted[0]===GEOAPIFY_DAILY_CREDIT_LIMIT+1 && persisted[1]===0 &&
+      persisted[2]===2 && persisted[3]===1);
     stage='clean-fixture';
     await command('DEL',...temporary);
     temporary.clear();
@@ -94,7 +107,7 @@ async function verify() {
       "return 1"
     ].join('\n'),1,'{wanderwhiz:geoapify:wanderwhiz-quota}:state:v1');
     ensure(boot===1 || boot===2);
-    console.info('WANDER_GEO_REDIS_PREVIEW PASS ping atomic-reserve settle replay-rejected daily-stop locked-seed-'+(boot===1?'created':'retained'));
+    console.info('WANDER_GEO_REDIS_PREVIEW PASS ping conservative-band measured-overrun atomic-reserve settle replay-rejected daily-stop locked-seed-'+(boot===1?'created':'retained'));
   } catch {
     // Never print values, full exceptions, endpoint URLs, upstream bodies or keys.
     console.info('WANDER_GEO_REDIS_PREVIEW BLOCKED '+stage+' '+transport);
