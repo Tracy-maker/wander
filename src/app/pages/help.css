@@ -188,7 +188,7 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 
 /* The guide swaps paintings in the existing frame; the controls stay small and in the picture. */
 .ww-scene-speech{position:absolute;z-index:2;color:#fff;background:rgb(15 35 30 / 20%);text-shadow:0 1px 2px #102923,0 0 3px #102923;border:0;box-shadow:none;border-radius:4px;text-align:left}
-.ww-quick-start .ww-scene-speech{inset:37% auto auto 47%;padding:4px 7px;font-size:clamp(.67rem,2vw,.78rem);font-weight:550;line-height:1.2;white-space:nowrap;cursor:pointer}
+.ww-quick-start .ww-scene-speech{inset:37% auto auto 47%;padding:4px 6px;font-size:clamp(.67rem,2vw,.78rem);font-weight:550;line-height:1.2;white-space:nowrap;cursor:pointer}
 .ww-scene-speech::after{content:"";position:absolute;inset:-12px -8px}
 .ww-quick-start .ww-scene-speech:is(:hover,:active){text-decoration:none}
 .ww-scene-speech-nudge{animation:ww-speech-nudge 230ms ease}
@@ -207,15 +207,11 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-painted-pip>svg{position:absolute;display:block;overflow:visible}
 .ww-painted-pip>.ww-painted-pip-wings{inset:0;width:100%;height:100%}
 .ww-painted-pip>svg:not(.ww-painted-pip-wings){inset:-10% 7%;width:86%;height:117%}
-.ww-whatif-scene .ww-scene-traveler .ww-painted-pip{left:auto;right:0}
+.ww-whatif-scene[data-story=walk] .ww-painted-pip{left:auto;right:0}
 .ww-guide-art .ww-painted-pip{inset:3% 6% auto auto;width:clamp(13px,6%,17px)}
 @keyframes ww-painted-pip-flight{0%,100%{transform:translate(0,0)}48%{transform:translate(8%,-20%) rotate(-6deg)}}
 @media(prefers-reduced-motion:reduce){.ww-painted-pip{animation:none}}
 .ww-scene-layer .ww-whatif-scene .ww-scene-traveler{left:auto;right:20%;bottom:29%;width:clamp(46px,16%,106px)}
 .ww-scene-layer :is(button,a):focus-visible{outline:2px solid #265e5b;outline-offset:1px}
 @media(prefers-reduced-motion:reduce){.ww-scene-speech-nudge{animation:none}}
-.ww-scene-layer .ww-whatif-scene[data-story=sleep] .ww-scene-traveler{bottom:27%}
 .ww-scene-layer .ww-whatif-scene[data-story=walk] .ww-scene-traveler{right:47%;bottom:24%}
-.ww-scene-layer .ww-whatif-scene[data-story=spend] .ww-scene-traveler{right:18%;bottom:27%}
-.ww-scene-layer .ww-whatif-scene[data-story=time] .ww-scene-traveler{right:34%;bottom:23%}
-.ww-scene-layer .ww-whatif-scene[data-story=skip] .ww-scene-traveler{right:23%;bottom:24%}

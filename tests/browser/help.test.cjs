@@ -506,7 +506,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    await stops.getByRole('button',{name:'My Trip',exact:true}).click();
    assert.equal(await stops.getByRole('button').count(),5);
    const stage=journey.locator('.ww-trail-stage');
-   const dialogue=stage.getByRole('button',{name:/Bad weather\? Plan B\?/});
+   const dialogue=stage.getByRole('button',{name:/What if plans change\?/});
    const back=stage.getByRole('button',{name:'Back to My Trip illustration'});
    const card=journey.locator('.ww-journey-story');
    const tryWhatIf=card.getByRole('link',{name:'Try What If',exact:true});
@@ -570,13 +570,14 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
     assert.equal(await button.getAttribute('aria-pressed'),'true');
     assert.equal(await card.getByRole('heading',{name:label,exact:true}).count(),1);
     assert.ok(await card.locator('.ww-whatif-example-line').isVisible());
+    assert.equal(await stage.locator('.ww-whatif-scene .ww-hiker-pose').count(),label==='Walk less'?1:0,'only Walk less keeps the walking sprite');
     await checkPaintedPip();
     paths.add(await stage.locator('.ww-whatif-scene img').evaluate(async img=>{await img.decode();return img.getAttribute('src');}));
    }
    assert.deepEqual([...paths],[
-    '/guide/what-if-bad-weather.webp','/guide/what-if-courtyard-breakfast.webp',
-    '/guide/what-if-riverside-footbridge.webp','/guide/what-if-market-lunch.webp',
-    '/guide/what-if-hill-town-lookout.webp','/guide/what-if-woodland-fork.webp',
+    '/guide/what-if-bad-weather-bench.webp','/guide/what-if-courtyard-breakfast-seated.webp',
+    '/guide/what-if-riverside-footbridge.webp','/guide/what-if-market-picnic-seated.webp',
+    '/guide/what-if-hill-town-watch.webp','/guide/what-if-woodland-map.webp',
    ],'the six What If scenes each open their own setting');
    await selectors.getByRole('button',{name:'Bad weather',exact:true}).click();
    assert.equal(await card.getByRole('link',{name:'Check the weather',exact:true}).getAttribute('href'),'/weather');
