@@ -55,11 +55,13 @@ for(const configured of [false,true])test('Singapore seven-stop drive '+(configu
  if(!configured){
   await estimate.getByText('No route could be verified for the day',{exact:true}).waitFor();
   const missing=estimate.getByRole('list',{name:'Unverified connections'});
+  assert.equal(await missing.isVisible(),false);
+  await estimate.getByRole('link',{name:'Check in Google Maps',exact:true}).first().waitFor();
+  await estimate.getByText('Route details',{exact:true}).click();
   assert.equal(await missing.getByRole('listitem').count(),6);
   await missing.getByText('Botanic Gardens → Central Catchment Nature Reserve',{exact:true}).waitFor();
   assert.equal(posts.length,0);
   assert.equal(await estimate.getByRole('combobox',{name:'Route stops'}).count(),0);
-  await estimate.getByText('Route details',{exact:true}).click();
   const leg=estimate.getByRole('listitem').filter({hasText:'5. Botanic Gardens → 6. Central Catchment Nature Reserve'}).getByRole('link',{name:'Check in Google Maps',exact:true});
   assert.match(await leg.getAttribute('href'),/destination=1.351%2C103.806.*travelmode=driving/);
   return;

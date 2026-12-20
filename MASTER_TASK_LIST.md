@@ -459,3 +459,31 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 - **WW-050 (phase 1)**: structured optional multi-stay editing, explicit overlapping-date review, device-local sidecar with optimistic revision, companion backup/restore, retained legacy text and independent actual payments. Explore handoff and Agenda return state; nightly/whole-stay estimates shown separately. No change to v1 cloud schema or account rules. Existing production and Main remain untouched.
 - **WW-013 / WW-062 (phase 1)**: locked confirmed stay anchors inserted into the existing day map route request; check-in, normal nights, transfer day, checkout, opt-out, ambiguous-date controls. No duplicate routing provider or fabricated geometry. Six What If scenarios remain available for activities-only plans; hotel-aware comparison and deferred travel-day rescheduling are explicitly gated until the shared route-aware implementation is verified. Pip local fill uses confirmed anchor when available.
 - **Remaining**: Firebase versioned sync and integrated portable backup migration, account isolation/mixed-client acceptance, hotel-aware six-scenario calculations, actual-payment association/dedup across stays, converted estimate snapshots, broader real-route and cross-device acceptance. Do not treat local mocked acceptance as provider success. No paid API, card, hotel booking platform or production changes.
+
+### Beta 7.1 follow-up: global Transit and compact route fallback (2026-12-21)
+
+- Preserve the regional GTFS/operator timetable providers and existing Walk/Drive
+  ordering. One shared route service accepts general coordinates. Optional
+  Geoapify official `transit` mode requires explicit Preview activation and the
+  same reconciled account-wide Redis quota; no `approximated_transit` or `bus`
+  road-mode substitution. Reserve before request, settle, cache/deduplicate,
+  keep anomaly pause; new native transit requests are not conservative-mode
+  eligible. No changes to Main or production.
+- Geoapify does not document date/time input for its routing API; only publish
+  validated provider geometry with actual boarding-maneuver evidence and a
+  labeled planning estimate, never invented departure/arrival times, platform,
+  fare or guaranteed daily connections. Independently checked native legs are
+  not a scheduled day total. Regional timetable results remain preferred.
+- When no reliable route is returned, show a short reason and direct Google
+  Maps directions link. For transit use the first unresolved pair, not a
+  multi-stop link that silently loses visits or returns hotel to the same hotel;
+  optional collapsed connections preserve other per-leg and official links.
+  No external routing call until the traveler clicks the link.
+- References: https://apidocs.geoapify.com/docs/routing/ ;
+  https://www.geoapify.com/how-to-make-travel-time-maps-for-public-transport/ ;
+  https://developers.google.com/maps/documentation/urls/get-started .
+- Release/real-provider gate: current Preview has a scoped Geoapify key but
+  the shared Redis URL and token are production-only. Do not copy or move
+  production credentials, bypass shared metering or enable the experimental
+  transit capability before a verified safe Preview configuration and actual
+  response evidence. Synthetic provider/browser checks are not live coverage.

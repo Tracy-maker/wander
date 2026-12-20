@@ -49,17 +49,18 @@ export function geoapifyConfig(env,fetcher=fetch,{pilot=false}={}){
  }
  const quota=createGeoapifyQuota({env,fetchImpl:fetcher});
  if(!quota)return null;
- return {apiKey,quota,pilot,pilotStep,account:env.GEOAPIFY_QUOTA_ACCOUNT};
+ return {apiKey,quota,pilot,pilotStep,account:env.GEOAPIFY_QUOTA_ACCOUNT,
+  transit:!pilot&&env.VERCEL_ENV==='preview'&&env.GEOAPIFY_PREVIEW_TRANSIT_ENABLED==='true'};
 }
 
 const digest=(...parts)=>createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 export function geoapifyCapability(config){
- return config&&!config.pilot?{maxWaypoints:APP_MAX_STOPS}:undefined;
+ return config&&!config.pilot?{maxWaypoints:APP_MAX_STOPS,...(config.transit?{transit:true}:{})}:undefined;
 }
 
 export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  const now=performance.now();
- if(!config||!['walk','car'].includes(body.mode)||deadline-now<2000||
+ if(!config||!(['walk','car'].includes(body.mode)||(body.mode==='transit'&&config.transit&&!config.pilot))||deadline-now<2000||
   (config.pilot&&(!Number.isSafeInteger(config.pilotStep)||config.pilotStep<1||config.pilotStep>10)))return null;
  const points=geoapifyWaypoints(body);
  if(!points||points.length<2||points.length>APP_MAX_STOPS)return null;
@@ -69,7 +70,7 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  // No persistence, no raw waypoint cache keys, no shared/public HTTP caches.
  // A successful fractional/unavailable reply never becomes a cache entry.
  const vendorFingerprint=digest(body.mode,points);
- const memo=digest(config.account,config.apiKey,config.pilot?config.pilotStep:0,vendorFingerprint,body.date,body.time);
+ const memo=digest(config.account,config.apiKey,config.pilot?config.pilotStep:0,vendorFingerprint,...(body.mode==='transit'?[]:[body.date,body.time]));
  for(const [k,v] of routes)if(v.expires<=now)routes.delete(k);
  if(!config.pilot&&routes.has(memo))return routes.get(memo).result;
  if(inFlight.has(memo))return inFlight.get(memo);
@@ -80,7 +81,7 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   }
  };
  const request=(async()=>{
-  const permit=await config.quota.reserve(reserved,vendorFingerprint,{retryRate:!config.pilot,reportDailyLimit:true,conservativeEligible,...(config.pilot?{pilot:true,pilotStep:config.pilotStep}:{})});
+  const permit=await config.quota.reserve(reserved,vendorFingerprint,{retryRate:!config.pilot,reportDailyLimit:true,conservativeEligible:body.mode!=='transit'&&conservativeEligible,...(config.pilot?{pilot:true,pilotStep:config.pilotStep}:{})});
   if(permit===GEOAPIFY_DAILY_LIMIT){pilotOutcome('daily-limit');return permit;}
   const remaining=Math.floor(deadline-performance.now());
   if(!permit){pilotOutcome('not-admitted');return null;}

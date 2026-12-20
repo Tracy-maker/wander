@@ -119,7 +119,8 @@ const usableRoadResult=(result,mode)=>{
 
 export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidcToken){
  const ends=[body.origin,body.destination];
- const geo=body.mode==='transit'?null:geoapifyConfig(env,fetcher);
+ const configuredGeo=geoapifyConfig(env,fetcher);
+ const geo=body.mode==='transit'&&!configuredGeo?.transit?null:configuredGeo;
  const multi=Boolean(body.waypoints?.length);
  const eligible=multi?[]:eligibleProviders(env,ends,body.mode);
  const [selected]=eligible;
@@ -142,18 +143,26 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidc
  try{return await request;}finally{inFlightRoutes.delete(key);}
 }
 
+// Keep trusted schedule-based services first. A provider transit estimate
+// must never replace a valid local timetable just because a map shape is absent.
+const usableTransitResult=result=>{
+ const route=result?.routes?.[0];
+ return result?.status==='ok'&&Number.isFinite(route?.totalSeconds)&&route.totalSeconds>0&&
+  Array.isArray(route.legs)&&route.legs.some(leg=>leg?.mode&&leg.mode!=='WALK'&&leg.mode!=='CAR');
+};
 async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
  const timeout=selected?.trustedPreview?PREVIEW_COLD_QUERY_MS:25500;
  // Do not reduce the established cold-start window for a regional graph.
  const deadline=performance.now()+timeout+(geo?(selected?.trustedPreview?4200:7000):0);
  const result=selected?await queryProvider(selected,body,timeout,fetcher,getOidcToken):missing();
  let dailyLimit=false;
- if(geo&&!usableRoadResult(result,body.mode)){
+ const usable=result=>body.mode==='transit'?usableTransitResult(result):usableRoadResult(result,body.mode);
+ if(geo&&!usable(result)){
   const native=await fallbackViaGeoapify(geo,body,deadline,fetcher);
   dailyLimit=native===GEOAPIFY_DAILY_LIMIT;
   if(native&&!dailyLimit)return native;
  }
- const base=geo&&result.status==='ok'&&!usableRoadResult(result,body.mode)?unavailable():result;
+ const base=geo&&result.status==='ok'&&!usable(result)?unavailable():result;
  const noRoute=dailyLimit?{...base,notice:'geoapify_daily_limit'}:base;
  // Keep the explicitly approved legacy /v1/check fallback policy; unlike the
  // metered native provider, it is not attempted after auth/outage errors.
@@ -163,7 +172,7 @@ async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
  const remaining=Math.floor(deadline-performance.now());
  if(!fallback||remaining<1500)return noRoute;
  const alternative=await queryProvider(fallback,body,Math.min(25500,remaining),fetcher,getOidcToken);
- return alternative.status==='ok'&&alternative.routes.length&&(!geo||usableRoadResult(alternative,body.mode))?alternative:noRoute;
+ return alternative.status==='ok'&&alternative.routes.length&&(!geo||usable(alternative))?alternative:noRoute;
 }
 
 async function planMulti(body,geo,env,fetcher,getOidcToken){
