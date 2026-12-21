@@ -522,3 +522,14 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
   usage or remove reservations. Only resume after the fix deploys and a
   matching provider receipt is independently verified. Do not claim all
   cities have transit data.
+
+- Additional conservative accounting: the project-level aggregate dashboard
+  changed by two routing credits after the first short transit request, while
+  its distance-based estimate was one. The UTC-day filter was still delayed
+  at its prior value. Until the transit-specific charging evidence is stable,
+  retain the entire pre-reserved amount for each transit result (typically two
+  for short pairs); never refund a transit reservation on the basis of the
+  distance formula alone. This overestimates debit rather than undercounting
+  and leaves verified road settlement unchanged. Resume the paused ledger
+  only after independent reconciliation of the entire account/day; never
+  guess lower usage or clear an unresolved pending permit.

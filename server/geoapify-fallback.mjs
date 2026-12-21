@@ -114,7 +114,13 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
    pilotOutcome(booked?(actual>reserved?'overspend-paused':unusualPilot?'pilot-anomaly-paused':'invalid-route-paused'):'settlement-unconfirmed',actual,booked);
    return null;
   }
-  if(!await config.quota.settle(permit,actual)){
+  // The first live short transit probe's aggregate billing changed by two
+  // credits while the distance formula reported one. Keep the full original
+  // reservation for transit until provider-specific billing is reconciled;
+  // never refund the conservative buffer based only on a transit response.
+  // Road-mode reconciliation is unchanged.
+  const bookedCredits=body.mode==='transit'?Math.max(actual,reserved):actual;
+  if(!await config.quota.settle(permit,bookedCredits)){
    // An uncertain write leaves the shared pending guard in place if it did not commit.
    pilotOutcome('settlement-unconfirmed',actual);
    return null;
