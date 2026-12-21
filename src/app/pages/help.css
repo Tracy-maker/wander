@@ -14,8 +14,6 @@
 .ww-guide-section ol{margin:0 0 9px;padding-left:20px}
 .ww-guide-section li{padding:2px 0}
 .ww-guide-section a{display:inline-block;margin-top:5px;color:#21615a;font-weight:700;text-decoration:underline}
-.ww-guide-practice{text-align:center;margin-top:8px}.ww-guide-practice p{margin:5px 0 0}
-.ww-start-bottom{margin:12px 0}
 @media(max-width:680px){.ww-guide-section{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}.ww-guide-art{width:min(100%,245px)}}
 
 .ww-journey-pager button{min-height:38px;padding:6px 9px;border:1px solid #cddfd2;border-radius:8px;background:#fbfdf9;color:#21615a;font-weight:600;text-align:left}
