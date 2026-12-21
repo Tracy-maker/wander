@@ -1,3 +1,4 @@
+const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -99,7 +100,7 @@ test('a dated spending link preselects calendar and log form without creating a 
  assert.equal(await budget.getByLabel('Log date',{exact:true}).inputValue(),day);
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).expenses?.length??0,key),0);
  assert.equal(await p.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
- await form.getByLabel('Purchase name',{exact:true}).fill('Trail shoes');
+ await revealReceiptDetails(form);await form.getByLabel('Purchase name',{exact:true}).fill('Trail shoes');
  await form.getByLabel('Expense category',{exact:true}).selectOption('Other');
  await form.getByLabel('Expense amount',{exact:true}).fill('60');
  await form.getByRole('button',{name:'Add expense',exact:true}).click();
@@ -143,7 +144,7 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('link',{name:'Daily Spending',exact:true}).click();
  await p.getByRole('link',{name:'Log an expense',exact:true}).click();
  const entry=p.getByRole('form',{name:'Log an expense',exact:true});
- await entry.getByLabel('Purchase name',{exact:true}).fill('A coffee');
+ await revealReceiptDetails(entry);await entry.getByLabel('Purchase name',{exact:true}).fill('A coffee');
  await entry.getByLabel('Expense amount',{exact:true}).fill('6');
  await entry.getByRole('button',{name:'Add expense',exact:true}).click();
  await p.getByRole('button',{name:'Edit expense A coffee',exact:true}).waitFor();

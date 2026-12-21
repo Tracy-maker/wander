@@ -96,12 +96,14 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const currentLeg=pair?routeLegKey(pair.from,pair.to):null;
  const estimate=result?.leg===currentLeg?result?.estimate??null:null;
  const requested=useRef<{fromId:string;leg:string}|null>(null);
- const stopsKey=JSON.stringify([totalStops,stops.map(({id,point,index})=>({id,point,index}))]);
+ const topology=JSON.stringify([totalStops,stops.map(({id,point,index})=>({id,point,index}))]);
+ // A timetable and an order proposal depend on the visit schedule, not only pins.
+ const stopsKey=JSON.stringify([topology,stops.map(({title,time,locked})=>[title,time??'',locked===true])]);
  const dayEstimate=day?.signature===stopsKey?day:null;
  const dayQuotaReached=dayResults.some(row=>!row.ok&&row.reason==='geoapify_daily_limit');
  const nativeTransit=mode==='transit'&&dayResults.some(row=>row.ok&&row.route.source==='geoapify');
  const noDayRoute=dayEstimate?.checked===0;
- const previousStops=useRef(stopsKey);
+ const previousStops=useRef(stopsKey),previousTopology=useRef(topology);
  const [refreshing,setRefreshing]=useState(false);
  const proposed=canEstimate&&onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
  useEffect(()=>()=>pending.current?.abort(),[]);
@@ -118,6 +120,11 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  useEffect(()=>{
   if(!visible||previousStops.current===stopsKey)return;
   previousStops.current=stopsKey;
+  const schedulingOnly=previousTopology.current===topology;
+  previousTopology.current=topology;
+  // Editing a time or lock invalidates the old result/proposal. Do not make
+  // a paid/quota-bearing route call merely because the schedule was edited.
+  if(schedulingOnly){const hadRoute=Boolean(requested.current||pending.current);reset();if(hadRoute)setDayNote('Schedule changed. Check the route again.');return;}
   const active=requested.current;
   setOrder(null);setOrderNote('');setOrderGeoapify(false);
   if(orderBusy)reset();
@@ -138,7 +145,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const officialLink=confirm&&<a href={confirm.href} target="_blank" rel="noopener noreferrer"
   title={confirm.authority}>Official transport information <span aria-hidden="true">↗</span></a>;
  const outside=mapsDirections(pair.from.point,pair.to.point,mode);
- const firstMissing=candidates.find((_,i)=>dayResults[i]?.ok===false)??pair;
+ const firstMissing=candidates.find((_,i)=>{const row=dayResults[i];return row&&(!row.ok||row.incomplete);})??pair;
  const wholeExternal=tripDirectionsFallback(stops,totalStops,mode);
  // For transit a start-to-finish link silently skips visits (and may have
  // identical endpoints at the hotel). Link to the first unresolved leg instead.
@@ -148,6 +155,15 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
 
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
+ const exceedsDayLimit=candidates.length>maxDayLegs;
+ // When an ordered route cannot be verified, always provide specific known
+ // adjacent pairs. Never link across an unconfirmed pin as a full itinerary.
+ const externalPairs=<details className="ww-route-options">
+  <summary>Other connections</summary>
+  <ol className="ww-route-day-details">{candidates.map(({from,to})=><li key={routeLegKey(from,to)}>
+   <a href={mapsDirections(from.point,to.point,mode)} target="_blank" rel="noopener noreferrer">{from.title} → {to.title} in Google Maps</a></li>)}</ol>
+  <ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>
+ </details>;
  const modeName={car:'Driving',walk:'Walking',transit:'Public transport'}[mode];
  const arrivalIso=estimate?.source!=='geoapify'&&typeof estimate?.arriveAt==='string'?estimate.arriveAt:'';
  const start=nextStart(pair.to.time),arrival=minutes(arrivalIso);
@@ -381,14 +397,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      {fallbackLink}
      {confirm&&<details><summary>Local transport information</summary>{officialLink}</details>}
     </div>}
-    {expanded&&!dayEstimate&&!dayBusy&&!loadingCoverage&&!canEstimate&&<details className="ww-route-options">
-     <summary>Other connections</summary>
-     <ol className="ww-route-day-details">
-      {candidates.map(({from,to})=><li key={routeLegKey(from,to)}><a
-       href={mapsDirections(from.point,to.point,mode)} target="_blank" rel="noopener noreferrer">{from.title} → {to.title} in Google Maps</a></li>)}
-     </ol>
-     <ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>
-    </details>}
+    {!dayEstimate&&!dayBusy&&!loadingCoverage&&(hiddenStops||exceedsDayLimit||expanded&&!canEstimate)&&externalPairs}
     {!dock&&(!loadingCoverage&&hiddenStops||checked&&!dayEstimate&&!estimate)&&
      <ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
     {hiddenStops&&<p className="ww-route-caption">Confirm each stop's map location to check the whole day.</p>}

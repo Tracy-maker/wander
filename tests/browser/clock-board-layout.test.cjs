@@ -5,7 +5,7 @@ const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname));
 const forecast={timezone:'Australia/Melbourne',current:{time:'2026-12-16T22:00',temperature_2m:19,apparent_temperature:18,relative_humidity_2m:60,weather_code:61,wind_speed_10m:20,is_day:0},daily:{time:['2026-12-16'],temperature_2m_max:[22],temperature_2m_min:[14],precipitation_probability_max:[80],weather_code:[61]}};
 
-for(const width of [320,390,768,1024,1440,1920])test('Clock comparison keeps city, time and actions readable at '+width,async t=>{
+for(const width of [320,375,390,430,768,1024,1280,1440,1920])test('Clock comparison keeps city, time and actions readable at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:1050},timezoneId:'Australia/Melbourne',hasTouch:width<600});
  await page.clock.setFixedTime(new Date('2026-12-16T11:35:06Z'));

@@ -128,3 +128,29 @@ test('date-specific event questions do not trigger speculative model listings',a
   assert.match(result.answer,/Explore|Events/);
  }
 });
+
+
+test('private details never reach either model; harmless public names and travel dates pass',async()=>{
+ const blocked=['My booking reference ABC123 is for Tokyo','Email me at person@example.test','Hotel room number: 203','My credit card number is 4111 1111 1111 1111','password: superSecret','password: abc','我的预订号ABC123'];
+ for(const question of blocked){
+  const result=await runTravelAgent({question},{complete:async()=>assert.fail('Private text reached the model')});
+  assert.equal(result.unverified,true);assert.equal(result.itinerary,undefined);assert.ok(!result.answer.includes(question));
+ }
+ const history=[{role:'user',content:'Booking reference: ABC123'},{role:'assistant',content:'Understood'},{role:'user',content:'General travel tips'},{role:'assistant',content:'Which city?'}];
+ await runTravelAgent({question:'Tokyo',history},{complete:async messages=>{
+  assert.deepEqual(messages.slice(1,-1),history.slice(2));assert.doesNotMatch(JSON.stringify(messages),/ABC123|Understood/);return {content:'Tokyo ideas.'};
+ }});
+ for(const question of ['Plan a 3-day trip for 2026-12-25 with AUD 1500','What is a booking reference?','Find Hotel 1881 Tokyo']){
+  let called=0;await runTravelAgent({question},{complete:async()=>{called++;return {content:'Travel advice.'};}});assert.equal(called,1,question);
+ }
+ const privatePlace={question:'Suggest a stop order',dayReplan:{destination:'Tokyo',style:'food',places:['Museum','Hotel room number: 203']}};
+ const reply=await runTravelAgent(privatePlace,{complete:async()=>assert.fail('Private room reached model from a replan')});
+ assert.equal(reply.unverified,true);assert.equal(reply.replanOrder,undefined);
+});
+
+test('clear requests to modify existing plans cannot create a new model draft',async()=>{
+ for(const question of ['Make changes to my current trip','Revise our existing itinerary','Reschedule my saved plan','更新我的现有行程']){
+  const reply=await runTravelAgent({question},{complete:async()=>assert.fail('Saved trip edits must use My Trip')});
+  assert.equal(reply.unverified,true);assert.equal(reply.itinerary,undefined);assert.match(reply.answer,/My Trip/);
+ }
+});

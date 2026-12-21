@@ -1,3 +1,4 @@
+const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -290,8 +291,8 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  const currencyPrompt=page.getByRole('dialog',{name:'Travel-day currency reminder',exact:true});
  await currencyPrompt.getByRole('button',{name:/^JPY ·/}).click();
  assert.equal(await expense.getByLabel('Expense currency',{exact:true}).inputValue(),'JPY');
- await expense.getByLabel('Expense itinerary',{exact:true}).selectOption('fixture-tokyo');
- await expense.getByLabel('Purchase name',{exact:true}).fill('Station lunch');
+ await revealReceiptDetails(expense);await expense.getByLabel('Expense itinerary',{exact:true}).selectOption('fixture-tokyo');
+ await revealReceiptDetails(expense);await expense.getByLabel('Purchase name',{exact:true}).fill('Station lunch');
  await expense.getByLabel('Expense amount',{exact:true}).fill('650');
  await expense.getByRole('button',{name:'Add expense',exact:true}).click();
  await page.getByLabel('Budget currency',{exact:true}).selectOption('AUD');

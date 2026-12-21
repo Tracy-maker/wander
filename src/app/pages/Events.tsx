@@ -21,7 +21,7 @@ import {curatedAttractions,mergeRecommendations} from '../../utils/curatedCityGu
 import '../../wander.css';
 import './events-calendar.css';
 import {agendaEventCredits,linkedLocalCalendar,singaporeAgendaSources,kualaLumpurAgendaSources} from '../../utils/regionalEventCalendars';
-import {agendaFeedForMonth,failAgendaFeed,normalizeAgendaFeed,startAgendaFeed} from '../../utils/agendaMonthFeed';
+import {agendaFeedForMonth,agendaListingKey,failAgendaFeed,normalizeAgendaFeed,startAgendaFeed} from '../../utils/agendaMonthFeed';
 import type {AgendaMonthFeed} from '../../utils/agendaMonthFeed';
 import type {AgendaLink} from '../../utils/regionalEventCalendars';
 import type { FormEvent, Ref } from 'react';
@@ -209,11 +209,11 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
      </article>)}
      <p className="ww-small">Check local opening hours before visiting.</p>
     </section>}
-    {state.loading?<ServiceNotice kind="loading" title={'Loading '+city.name+' events…'}/>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="We couldn’t check the event sources." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<ul className="ww-month-agenda-list">{filtered.map(event=><li data-scroll-item key={JSON.stringify([event.id,event.start,event.end])}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'} message={emptyMessage}/>:
+    {state.loading?<ServiceNotice kind="loading" title={'Loading '+city.name+' events…'}/>:state.error?<ServiceNotice kind="unavailable" title={city.name+" event listings are unavailable."} message="We couldn’t check the event sources." retryLabel="Retry" onRetry={retryListings}/>:filtered.length?<ul className="ww-month-agenda-list">{filtered.map(event=><li data-scroll-item key={agendaListingKey(event)}><EventCard key={selected} event={event} city={city} date={selected}/></li>)}</ul>:emptyDay?<ServiceNotice kind="empty" compact title={'No verified listings for '+(selected===today?'today':'this date')+'.'} message={emptyMessage}/>:
      <ServiceNotice kind="empty" compact title="No listings match these filters." message="Choose another filter or date."/>}
     {!state.loading&&!state.error&&dateReferences.length>0&&<details className="ww-small">
      <summary>More leads · dates or venue not verified</summary>
-     <ul>{dateReferences.map(event=><li data-scroll-item key={JSON.stringify([event.id,event.start,event.end])}><a href={safeLink(event.url)??undefined} target="_blank" rel="noreferrer">{event.title}</a></li>)}</ul>
+     <ul>{dateReferences.map(event=><li data-scroll-item key={agendaListingKey(event)}><a href={safeLink(event.url)??undefined} target="_blank" rel="noreferrer">{event.title}</a></li>)}</ul>
     </details>}
     {!state.loading&&!state.quotaLimited&&(state.error||emptyDay)&&nearbyGuideAllowed(city)&&<NearbyAgendaEvents key={selected} city={city} day={selected}/>}
     {state.quotaLimited&&daily.length>0&&<ServiceNotice kind="unavailable" compact title="An event source has reached its free allowance." message="Available listings are still shown."/>}

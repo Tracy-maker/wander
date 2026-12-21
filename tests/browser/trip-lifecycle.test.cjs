@@ -1,3 +1,4 @@
+const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises');
@@ -248,7 +249,7 @@ test('future days are for planning: Daily log blocks new actual records and acce
  await editor.getByRole('button',{name:'Save changes',exact:true}).click();
  assert.equal((await read())[0].day,'2026-12-13');
  const form=tracker.getByRole('form',{name:'Log an expense',exact:true});
- await form.getByLabel('Purchase name',{exact:true}).fill('Coffee today');
+ await revealReceiptDetails(form);await form.getByLabel('Purchase name',{exact:true}).fill('Coffee today');
  await form.getByLabel('Expense amount',{exact:true}).fill('4');
  await form.getByRole('button',{name:'Add expense',exact:true}).click();
  assert.deepEqual((await read()).map(e=>e.day),['2026-12-13','2026-12-13']);

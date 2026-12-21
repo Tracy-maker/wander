@@ -1,3 +1,4 @@
+const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises');
@@ -23,9 +24,9 @@ test('roadmap finance compares only explicitly linked amounts and preserves curr
  await box.getByText('No linked spending in AUD yet.',{exact:true}).waitFor();
  await tab('Record Spending').click();
  const log=p.getByRole('form',{name:'Log an expense',exact:true});
- await log.getByLabel('Expense itinerary',{exact:true}).selectOption('osaka');
+ await revealReceiptDetails(log);await log.getByLabel('Expense itinerary',{exact:true}).selectOption('osaka');
  await log.getByLabel('Expense currency',{exact:true}).selectOption('AUD');
- await log.getByLabel('Purchase name',{exact:true}).fill('Lunch');
+ await revealReceiptDetails(log);await log.getByLabel('Purchase name',{exact:true}).fill('Lunch');
  await log.getByLabel('Expense amount',{exact:true}).fill('25');
  await log.getByRole('button',{name:'Add expense',exact:true}).click();
  await tab('Trip Budgets').click();

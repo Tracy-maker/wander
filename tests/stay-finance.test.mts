@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {validateStayDrafts,type StayDraft} from '../src/utils/stayDraft.ts';
 import {duplicateStayPayment,eligibleStayPayments,linkStayPayment,summarizeStayFinance,stayFinanceReportText,unlinkStayPayment} from '../src/utils/stayFinance.ts';
-import type {Expense} from '../src/utils/tripPlan.mjs';
+import {minorUnits,type Expense} from '../src/utils/tripPlan.mjs';
 const stay=(id:string,currency='AUD',amountMinor=10000):StayDraft=>({id,name:id,checkIn:'2026-10-01',checkOut:'2026-10-04',point:null,estimate:{kind:'estimate',currency,amountMinor,basis:'night'},address:'Private lodging address',notes:'Private booking notes'});
 const paid=(id:string,amount=10000,currency='AUD',trip='trip'):Expense=>({id,name:'Hotel',amount,currency,itineraryId:trip,day:'2026-10-01',category:'Accommodation'});
 const today='2026-10-10';
@@ -50,4 +50,22 @@ test('reports never expose lodging notes, address, map pin details or reference 
  assert.match(text,/Hotel A/);assert.match(text,/3 nights/);assert.match(text,/Linked actual payments/);
  assert.doesNotMatch(text,/Private lodging address|Private booking notes|private-stay-id|private-payment-id/);
  assert.match(text,/not additional charges/);
+});
+
+test('nightly and total lodging estimates preserve exact minor units in AUD, JPY, USD, EUR and CNY',()=>{
+ for(const currency of ['AUD','JPY','USD','EUR','CNY']){
+  const amount=minorUnits(currency==='JPY'?'1025':'10.25',currency)!;
+  assert.equal(amount,1025,currency);
+  const payment=paid('p',25,currency);
+  const nightly=linkStayPayment([stay('Hotel',currency,amount)],'Hotel',payment,'trip',today)!;
+  const total=nightly.map(row=>({...row,estimate:{...row.estimate!,basis:'total' as const}}));
+  const n=summarizeStayFinance(nightly,[payment],'trip',today);
+  const t=summarizeStayFinance(total,[payment],'trip',today);
+  assert.deepEqual(n.estimatedPending,[{currency,total:3050}]);
+  assert.deepEqual(t.estimatedPending,[{currency,total:1000}]);
+  assert.deepEqual(n.recorded,t.recorded);
+  assert.deepEqual(n.recorded,[{currency,total:25}]);
+ }
+ assert.equal(minorUnits('1025.01','JPY'),null,'JPY has no decimal minor units');
+ assert.equal(minorUnits('10.257','AUD'),null);
 });

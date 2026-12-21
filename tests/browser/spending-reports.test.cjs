@@ -1,3 +1,4 @@
+const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {readFile}=require('node:fs/promises');
@@ -27,7 +28,7 @@ for(const width of [390,1280])test('expense attribution, compact save actions an
  const date=daily.getByLabel('Log date'),currency=form.getByLabel('Expense currency');
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses);
  async function input(name,code,amount){
-  await currency.selectOption(code);await form.getByLabel('Purchase name').fill(name);await form.getByLabel('Expense amount').fill(amount);
+  await currency.selectOption(code);await revealReceiptDetails(form);await form.getByLabel('Purchase name').fill(name);await form.getByLabel('Expense amount').fill(amount);
  }
  const add=form.getByRole('button',{name:'Add expense'});
  await date.fill('2026-12-15');
@@ -44,13 +45,13 @@ for(const width of [390,1280])test('expense attribution, compact save actions an
  await add.click();
  await form.getByRole('alert').filter({hasText:'Choose a trip or everyday spending.'}).waitFor();
  assert.equal((await read()).length,2);
- await trip.selectOption('osaka');await add.click();
+ await revealReceiptDetails(form);await trip.selectOption('osaka');await add.click();
  assert.equal((await read()).at(-1).itineraryId,'osaka');
  assert.equal((await read()).at(-1).currency,'CNY');
  assert.equal(await trip.inputValue(),'@choose');
 
  await date.fill('2026-12-16');assert.equal(await trip.inputValue(),'dalian');
- await trip.selectOption('');await input('Personal coffee','CNY','22');await add.click();
+ await revealReceiptDetails(form);await trip.selectOption('');await input('Personal coffee','CNY','22');await add.click();
  assert.equal((await read()).at(-1).itineraryId,undefined);
  await date.fill('2026-12-03');assert.equal(await trip.inputValue(),'');
  await input('Regular coffee','AUD','12');await add.click();
@@ -172,7 +173,7 @@ test('monthly total, open breakdown, report and selected calendar day update tog
  }
  await shown('20\\.00');
  const form=page.getByRole('form',{name:'Log an expense'});
- await form.getByLabel('Purchase name').fill('Lunch');
+ await revealReceiptDetails(form);await form.getByLabel('Purchase name').fill('Lunch');
  await form.getByLabel('Expense amount').fill('10.25');
  await form.getByRole('button',{name:'Add expense'}).click();
  await shown('30\\.25');
@@ -205,8 +206,8 @@ test('same-currency overlapping trips require a choice and moving a receipt upda
  assert.equal(await receiptTrip.inputValue(),'@choose');
  await log.getByLabel('Expense currency').selectOption('JPY');
  assert.equal(await receiptTrip.inputValue(),'@choose');
- await receiptTrip.selectOption('osaka');
- await log.getByLabel('Purchase name').fill('Train receipt');
+ await revealReceiptDetails(log);await receiptTrip.selectOption('osaka');
+ await revealReceiptDetails(log);await log.getByLabel('Purchase name').fill('Train receipt');
  await log.getByLabel('Expense amount').fill('180');
  const reports=page.getByRole('region',{name:'Spending reports'});
  await showReports(page);

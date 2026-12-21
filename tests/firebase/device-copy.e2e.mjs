@@ -393,6 +393,45 @@ try{
   await view.getByText('Fixture Osaka hotel',{exact:false}).first().waitFor();
  });
  console.log('Verified account-scoped accommodation and custom day choices sync both ways after offline reconnect, via emulator workspace extension.');
+ // Actual browser review: an offline deletion must not orphan the other
+ // device's edited accommodation. A single choice retains both records.
+ const tripBeforeDeletion=JSON.parse(await read(phone)).find(row=>row.id==='shared');
+ const cloudVersionBeforeConflict=await deskWorkspace.getByText(/Account workspace version /).innerText();
+ await phone.context().setOffline(true);
+ await phone.evaluate(({tripKey,stayKey})=>{
+  localStorage.setItem(tripKey,JSON.stringify(JSON.parse(localStorage.getItem(tripKey)).filter(row=>row.id!=='shared')));
+  localStorage.removeItem(stayKey);
+  window.dispatchEvent(new Event('wander:itineraries-changed'));
+  window.dispatchEvent(new Event('wander-trip-stays-changed'));
+ },{tripKey:key,stayKey});
+ const conflictHotel={...stayEdited,stays:[{...stayEdited.stays[0],name:'Fixture hotel edited while offline'}]};
+ await desktop.evaluate(({k,value})=>{
+  localStorage.setItem(k,JSON.stringify(value));
+  window.dispatchEvent(new Event('wander-trip-stays-changed'));
+ },{k:stayKey,value:conflictHotel});
+ await desktop.waitForFunction(before=>[...document.querySelectorAll('[role=status]')].some(el=>el.textContent?.startsWith('Account workspace version ')&&el.textContent!==before),cloudVersionBeforeConflict);
+ await phone.context().setOffline(false);
+ await phoneWorkspace.getByText(/Sync paused. Review conflicting edits or removals/).waitFor();
+ const related=phoneWorkspace.getByLabel(/Choose a version for trip and accommodation/);
+ assert.equal(await related.count(),1);
+ assert.equal(await accommodationRead(phone),null);
+ assert.deepEqual(await accommodationRead(desktop),conflictHotel);
+ await related.selectOption('cloud');
+ await phoneWorkspace.getByRole('button',{name:'Download a device copy',exact:true}).click();
+ await phoneWorkspace.getByText('Device copy downloaded.',{exact:false}).waitFor();
+ await phoneWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
+ await phoneWorkspace.getByText(/Workspace saved\. Other connected devices/).waitFor();
+ assert.equal(JSON.parse(await read(phone)).find(row=>row.id==='shared')?.id,tripBeforeDeletion.id);
+ assert.deepEqual(await accommodationRead(phone),conflictHotel);
+ assert.equal((await readSpending(phone)).some(row=>row.id===fixtureExpense.id),true);
+ await phoneWorkspace.getByRole('checkbox',{name:/Sync new records/}).check();
+ await desktop.evaluate(({k,value})=>{
+  localStorage.setItem(k,JSON.stringify(value));
+  window.dispatchEvent(new Event('wander-trip-stays-changed'));
+ },{k:stayKey,value:stayEdited});
+ await phone.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'null')?.stays?.[0]?.name==='Fixture Osaka hotel',stayKey);
+ assert.deepEqual(await accommodationRead(phone),stayEdited);
+ console.log('Verified offline trip deletion versus edited lodging pauses and restores a single consistent trip-and-stay version without changing payment records.');
  // Even a one-sided removal must never be applied by the opted-in path.
  await phone.evaluate(({key,id})=>{
   const ledger=JSON.parse(localStorage.getItem(key));

@@ -1,3 +1,4 @@
+const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -91,7 +92,7 @@ test('Daily Spending keeps calendar and shared totals stable from zero to many a
   await page.close();
  }
 });
-for(const width of [320,390,768,1024,1440,1920])test('Daily Spending responsive form and expense list at '+width,async t=>{
+for(const width of [320,375,390,430,768,1024,1280,1440,1920])test('Daily Spending responsive form and expense list at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const {page,records}=await openLedger(browser,width,6);
  await records.getByText('Ledger payment 0',{exact:true}).waitFor();
@@ -111,7 +112,7 @@ for(const width of [320,390,768,1024,1440,1920])test('Daily Spending responsive 
   await page.evaluate(()=>document.documentElement.style.fontSize='100%');
   await form.getByLabel('Expense currency').selectOption('JPY');
   await form.getByLabel('Expense amount').fill('250');
-  await form.getByLabel('Purchase name').fill('Everyday train');
+  await revealReceiptDetails(form);await form.getByLabel('Purchase name').fill('Everyday train');
   await form.getByRole('button',{name:'Add expense'}).click();
   await records.getByText('Everyday train',{exact:true}).waitFor();
   const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).expenses.find(e=>e.name==='Everyday train'),key);
@@ -122,4 +123,26 @@ for(const width of [320,390,768,1024,1440,1920])test('Daily Spending responsive 
    await page.screenshot({path:process.env.DAILY_LEDGER_SCREENSHOTS+'/daily-390.png',fullPage:true,animations:'disabled'});
   }
  }
+});
+
+test('quick receipt entry keeps optional purchase information collapsed and accessible by keyboard',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const {page,records}=await openLedger(browser,390,0);
+ const form=page.getByRole('form',{name:'Log an expense'});
+ const details=form.locator('.ww-receipt-details');
+ assert.equal(await details.evaluate(el=>el.open),false);
+ const name=form.getByLabel('Purchase name',{exact:true});
+ assert.equal(await name.isVisible(),false);
+ assert.equal(await form.getByLabel('Expense amount').isVisible(),true);
+ assert.equal(await form.getByLabel('Expense category').isVisible(),true);
+ await details.locator('summary').focus();
+ await page.keyboard.press('Enter');
+ assert.equal(await name.isVisible(),true);
+ await name.fill('Keyboard receipt');
+ await form.getByLabel('Expense amount').fill('12.34');
+ await form.getByRole('button',{name:'Add expense',exact:true}).click();
+ await records.getByText('Keyboard receipt',{exact:true}).waitFor();
+ const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).expenses[0],key);
+ assert.equal(saved.amount,1234);
+ assert.equal(saved.currency,'AUD');
 });

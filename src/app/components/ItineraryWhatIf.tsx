@@ -323,11 +323,11 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
     <div className="ww-what-if-actions"><ActionButton onClick={onKeep}>Keep original</ActionButton>{!helpVisible&&!chooseOutdoor&&!severe&&<ActionButton onClick={openHelp}>Review schedule details</ActionButton>}</div>
    </>:<SuggestedLayout aside={deferred.length?<LaterStops stops={deferred} draft/>:undefined}>
     <h4 className="ww-walk-gain">{result.proposal.summary}</h4>
-    <p className="ww-small">{result.original.length-deferred.length} kept · {changed} adjusted · {deferred.length} set aside</p>
+    <p className="ww-small"><strong>{result.original.length-deferred.length}</strong> kept · <strong>{changed}</strong> adjusted · <strong>{deferred.length}</strong> set aside</p>
     {result.mealDetourUnverified&&<p className="ww-small">{mealDetourNote}</p>}
     {weather&&kind==='rain'&&<p className="ww-small">{weather.source==='scenario'?weather.label+' · simulation':weather.source==='forecast'?weather.label+' · destination forecast':'Forecast unavailable · assuming rain for this preview'}{weather.windows[0]?' from about '+clockLabel(weather.windows[0].start):''}</p>}
     {kind==='rain'&&result.proposal.details?.[0]&&weather?.source!=='forecast'&&<p className="ww-small">{result.proposal.details[0]}</p>}
-    {kind==='rain'&&weather?.risk===2&&<p>Check local warnings, transport and opening hours before travelling. The route is not a safety clearance.</p>}
+    {kind==='rain'&&weather?.risk===2&&<p>Check <a href={weather.official.url} target="_blank" rel="noreferrer">official warnings</a> and local closures before travelling. The route is not a safety clearance.</p>}
     {hasDraft&&<p className="ww-small">Preview with draft times. My Plan is unchanged.</p>}
     {result.block&&<p>I can show this idea, but I can’t verify it well enough to save.</p>}
     {draftOnly&&<p>Check and save the reviewed times before applying a replacement venue.</p>}
@@ -336,7 +336,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
     <div className="ww-what-if-actions">
      {!result.block&&!draftOnly&&<ActionButton variant="primary" disabled={result.hoursNeeded&&!hours} onClick={()=>apply(result)}>Use this plan</ActionButton>}
      <ActionButton onClick={onKeep}>Keep original</ActionButton>
-     {kind!=='rain'&&<ActionButton onClick={clear}>Change settings</ActionButton>}
+     {kind!=='rain'&&<ActionButton className="ww-what-if-quiet" onClick={clear}>Change settings</ActionButton>}
     </div>
     <SuggestedDay items={result.suggested}/>
     <ScenarioComparison review={result} city={plan.destination} kind={kind} currency={plan.currency}/>
@@ -509,12 +509,24 @@ function WalkComparison({review,items,city,currency,fixed,onApply,onKeep,draftPr
  </>;
 }
 
-export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,renderPin,stayAnchors,stayChoice,stayEstimates,readCurrentStaySimulation,hasStructuredStays=false}:{stayAnchors?:StayDayAnchors;stayChoice?:StayDayChoice;stayEstimates?:readonly StayDraft[];readCurrentStaySimulation?:()=>StaySimulation|undefined;hasStructuredStays?:boolean;plan:SavedItinerary;dayId:string;onDayChange:(index:number)=>void;sample:boolean;visible:boolean;renderPin?:(stop:EditableActivity,save:(pin:NonNullable<EditableActivity['place']>)=>void,cancel:()=>void)=>ReactNode}){
+function DeferredDateChoice({dates,disabled,onCheck}:{dates:string[];disabled:boolean;onCheck:(date:string)=>void}){
+ const [chosen,setChosen]=useState('');
+ const date=dates.includes(chosen)?chosen:dates[0];
+ return <details className="ww-walk-detail"><summary>Choose a date</summary>
+  <label className="ww-what-if-day">New visit date<select value={date} onChange={e=>setChosen(e.target.value)}>
+   {dates.map(date=><option key={date} value={date}>{date}</option>)}
+  </select></label>
+  <ActionButton disabled={disabled} onClick={()=>onCheck(date)}>Check selected date</ActionButton>
+ </details>;
+}
+
+export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,renderPin,stayAnchors,stayChoice,stayEstimates,readCurrentStaySimulation}:{stayAnchors?:StayDayAnchors;stayChoice?:StayDayChoice;stayEstimates?:readonly StayDraft[];readCurrentStaySimulation?:(date?:string)=>StaySimulation|undefined;plan:SavedItinerary;dayId:string;onDayChange:(index:number)=>void;sample:boolean;visible:boolean;renderPin?:(stop:EditableActivity,save:(pin:NonNullable<EditableActivity['place']>)=>void,cancel:()=>void)=>ReactNode}){
  const dayIndex=Math.max(0,plan.days.findIndex(day=>day.id===dayId));
  const day=plan.days[dayIndex],date=tripDate(plan.startDate,dayIndex);
  const stay=staySimulation(date,stayAnchors,stayEstimates,stayChoice)??readCurrentStaySimulation?.();
  const accommodationStamp=JSON.stringify(stay??null);
- const staySelection:StaySelection={stay,readCurrentStaySimulation};
+ const staySelection:StaySelection={stay,readCurrentStaySimulation:readCurrentStaySimulation?()=>readCurrentStaySimulation(date):undefined};
+ const forStayDate=(checkDate:string):StaySelection=>({stay:readCurrentStaySimulation?.(checkDate),readCurrentStaySimulation:readCurrentStaySimulation?()=>readCurrentStaySimulation(checkDate):undefined});
  const [scenario,setScenario]=useState<ScenarioId|null>(null);
  const [walkDailyLimit,setWalkDailyLimit]=useState(false);
  const {search}=useLocation();
@@ -536,9 +548,10 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const [locked,setLocked]=useState<string[]>([]);
  const [comparison,setComparison]=useState<{result:WalkLessResult;items:EditableActivity[];fixed:string[];source:{raw:string|null;ledger:string|null};estimated?:boolean}|null>(null),[walking,setWalking]=useState(false);
  const walkResult=comparison?.result;
- const [move,setMove]=useState<{review:DeferredMove;weatherOk?:(date:string,from:number,until:number)=>boolean;raw:string|null;ledger:string|null}|null>(null);
+ const [move,setMove]=useState<{review:DeferredMove;weatherOk?:(date:string,from:number,until:number)=>boolean;sourceDate:string;sourceStay?:StaySimulation;stay?:StaySimulation;raw:string|null;ledger:string|null}|null>(null);
+ const [moveWarning,setMoveWarning]=useState<WhatIfWeather|null>(null);
  const [moving,setMoving]=useState(false), moveRequest=useRef<AbortController|null>(null);
- const [moveUndo,setMoveUndo]=useState<{before:SavedItinerary;after:string|null;move:DeferredMove;ledger:string|null}|null>(null);
+ const [moveUndo,setMoveUndo]=useState<{before:SavedItinerary;after:string|null;move:DeferredMove;sourceDate:string;sourceStay?:StaySimulation;stay?:StaySimulation;ledger:string|null}|null>(null);
  useEffect(()=>()=>moveRequest.current?.abort(),[]);
  const [undo,setUndo]=useState<Undo|null>(null),[status,setStatus]=useState(''),[error,setError]=useState('');
  const pendingWalk=useRef<AbortController|null>(null);
@@ -646,54 +659,58 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    setUndo(null);clear();setStatus(undo.kind==='walk'?'Original stop order restored.':'Original plan restored.');
   }catch(e){setError(e instanceof Error?e.message:'The original stop order could not be restored.');}
  }
- async function findLater(entry:DeferredStop,when:'afternoon'|'tomorrow'){
-  if(moving||!current||hasStructuredStays)return;
-  setMove(null);setError('');
+ async function findLater(entry:DeferredStop,targetDate:string,afternoon=false){
+  if(moving||!current)return;
+  setMove(null);setMoveWarning(null);setError('');setStatus('');
   const controller=new AbortController();
   moveRequest.current=controller;setMoving(true);
   const timer=window.setTimeout(()=>controller.abort(),45_000);
   try{
-   const {context:clock}=current;
-   const first=when==='afternoon'?entry.originalDate:tripDate(entry.originalDate,1);
-   const target=plan.days.find((_,i)=>tripDate(plan.startDate,i)===first);
+   const target=plan.days.find((_,i)=>tripDate(plan.startDate,i)===targetDate);
    if(!target)throw Error('No matching day in this trip. The place is saved for later.');
-   const s=readForReview(plan,{dayId:target.id,movableIds:[],userLocks:locked});
+   const targetStay=forStayDate(targetDate),sourceStay=readCurrentStaySimulation?.(entry.originalDate);
+   if(targetStay.stay?.uncertain)throw Error('Confirm this date’s hotel location or choice in My Plan. Other dates can still be checked.');
+   const s=readForReview(plan,{dayId:target.id,movableIds:[],userLocks:locked,...targetStay});
+   if(targetDate<s.context.localToday||!whatIfDay(s.latest,s.life,s.context))throw Error('Choose today or another future, unreviewed trip date.');
    const city=favoriteTripCity(s.latest);
-   if(!city)throw Error('The destination could not be verified. The place is saved for later.');
+   if(!city)throw Error('Confirm the destination before checking a new visit time.');
    let weatherOk:((date:string,from:number,until:number)=>boolean)|undefined;
-   if(inTripForecastWindow(city,first,first)){
+   if(inTripForecastWindow(city,targetDate,targetDate)){
     try{
      const raw=await fetchWeather({lat:city.lat,lng:city.lng},AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),{hourly:true});
      const received=Date.now();
-     const evidence=whatIfWeather(city,first,raw,new Date());
+     const evidence=whatIfWeather(city,targetDate,raw,new Date());
+     if(evidence.risk>=2)setMoveWarning(evidence);
      if(evidence.risk===3)throw Error('Pause affected travel and check local official warnings.');
-     if(evidence.source==='forecast')weatherOk=(date,from,until)=>date===first&&
-      Date.now()-received<20*60_000&&
+     if(evidence.source==='forecast'&&(entry.kind==='rain'||evidence.risk>=2))weatherOk=(date,from,until)=>
+      date===targetDate&&Date.now()-received<20*60_000&&
+      (evidence.risk<2||evidence.windows.length>0)&&
       evidence.windows.every(window=>window.start>=until||window.end<=from)&&
-      (raw.hours??[]).some(hour=>hour.time.startsWith(date+'T'+String(Math.floor(from/60)).padStart(2,'0'))) &&
-      (raw.hours??[]).some(hour=>hour.time.startsWith(date+'T'+String(Math.floor((until-1)/60)).padStart(2,'0')));
+      Array.from({length:Math.ceil(until/60)-Math.floor(from/60)},(_,i)=>Math.floor(from/60)+i)
+      .every(hour=>raw.hours?.some(row=>row.time===date+'T'+String(hour).padStart(2,'0')+':00'&&
+       (typeof row.code==='number'||typeof row.rain==='number'||typeof row.gust==='number')));
     }catch(e){if(controller.signal.aborted||(e instanceof Error&&e.message.startsWith('Pause')))throw e;}
    }
-   if(first<clock.localToday)throw Error('That date has passed. The place is saved for later.');
-   const review=await suggestDeferredMove(s.latest,s.life,s.context,entry.stop.id,{city,expenses:s.expenses,notBefore:when==='afternoon'?12*60:undefined,isWeatherSuitable:weatherOk},comparisonLookup(),controller.signal);
-   if(!review)throw Error('I couldn’t verify a time, opening hours and a walking route together. The place is saved for later.');
-   controller.signal.throwIfAborted();setMove({review,weatherOk,raw:s.raw,ledger:s.ledger});
+   const review=await suggestDeferredMove(s.latest,s.life,s.context,entry.stop.id,{city,expenses:s.expenses,sourceStay,notBefore:afternoon?12*60:undefined,isWeatherSuitable:weatherOk},comparisonLookup(),controller.signal);
+   if(!review)throw Error('I couldn’t verify a time, opening hours and a walking route together. Try another date; the place is saved for later.');
+   controller.signal.throwIfAborted();setMove({review,weatherOk,sourceDate:entry.originalDate,sourceStay,stay:targetStay.stay,raw:s.raw,ledger:s.ledger});
   }catch(e){setStatus(controller.signal.aborted?'The check timed out. The place is saved for later.':e instanceof Error?e.message:'No verified time found. The place is saved for later.');}
   finally{window.clearTimeout(timer);if(moveRequest.current===controller){moveRequest.current=null;setMoving(false);}}
  }
  function saveMove(){
-  if(!move||hasStructuredStays)return;
+  if(!move)return;
   try{
-   const selection={dayId:move.review.dayId,movableIds:[],userLocks:locked};
+   const targetDate=move.review.date;
+   const selection={dayId:move.review.dayId,movableIds:[],userLocks:locked,stay:move.stay,readCurrentStaySimulation:readCurrentStaySimulation?()=>readCurrentStaySimulation(targetDate):undefined};
    const s=readForReview(plan,selection);
    if(s.raw!==move.raw||s.ledger!==move.ledger)throw Error('The trip changed. Check the time again.');
    updateItinerary(window.localStorage,plan.id,latest=>{
     const {life,context,expenses}=freshContext(latest,selection);
-    const next=confirmDeferredMove(latest,life,context,expenses,move.review,true,move.weatherOk);
+    const next=confirmDeferredMove(latest,life,context,expenses,move.review,true,move.weatherOk,readCurrentStaySimulation?.(move.sourceDate));
     if(!next)throw Error('That time is no longer confirmed. Check it again.');
     return next;
    });
-   setMoveUndo({before:s.latest,after:inspectTripCopy(window.localStorage,plan.id),move:move.review,ledger:s.ledger});
+   setMoveUndo({before:s.latest,after:inspectTripCopy(window.localStorage,plan.id),move:move.review,sourceDate:move.sourceDate,sourceStay:move.sourceStay,stay:move.stay,ledger:s.ledger});
    setMove(null);setStatus('Visit added to the checked date.');
   }catch(e){setError(e instanceof Error?e.message:'The place could not be moved.');}
  }
@@ -701,8 +718,9 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   if(!moveUndo)return;
   try{
    if(inspectTripCopy(window.localStorage,plan.id)!==moveUndo.after||window.localStorage.getItem(STORAGE)!==moveUndo.ledger)throw Error('The trip changed. Nothing was undone.');
+   if(JSON.stringify(readCurrentStaySimulation?.(moveUndo.sourceDate)??null)!==JSON.stringify(moveUndo.sourceStay??null))throw Error('Accommodation changed. Nothing was undone.');
    updateItinerary(window.localStorage,plan.id,latest=>{
-    const {life,context,expenses}=freshContext(latest,{dayId:moveUndo.move.dayId,movableIds:[],userLocks:locked});
+    const {life,context,expenses}=freshContext(latest,{dayId:moveUndo.move.dayId,movableIds:[],userLocks:locked,stay:moveUndo.stay,readCurrentStaySimulation:readCurrentStaySimulation?()=>readCurrentStaySimulation(moveUndo.move.date):undefined});
     const day=whatIfDay(latest,life,context);
     const stop=day?.day.items.find(stop=>stop.id===moveUndo.move.stopId);
     if(!stop||stopChangeProtection(stop,life,context,latest,day!.date,expenses))throw Error('The visit is now protected. Nothing was undone.');
@@ -835,20 +853,27 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    const entry=later.find(item=>item.stop.id===id)!;
    const first=entry.originalDate,next=tripDate(first,1);
    const dates=plan.days.map((_,i)=>tripDate(plan.startDate,i));
+   const eligible=current?dates.filter((date,i)=>date>=first&&whatIfDay(plan,current.life,{...current.context,dayId:plan.days[i].id})): [];
    return <div className="ww-what-if-actions">
-    {!hasStructuredStays&&current&&(first>current.context.localToday||first===current.context.localToday&&(current.context.localMinute??1439)<17*60)&&dates.includes(first)&&<ActionButton disabled={moving} onClick={()=>void findLater(entry,'afternoon')}>{first===current.context.localToday?'Check this afternoon':'Check afternoon'}</ActionButton>}
-    {!hasStructuredStays&&current&&next>=current.context.localToday&&dates.includes(next)&&<ActionButton disabled={moving} onClick={()=>void findLater(entry,'tomorrow')}>{next===tripDate(current.context.localToday,1)?'Check tomorrow':'Check next day'}</ActionButton>}
-    {hasStructuredStays&&<span className="ww-small">Hotel-aware rescheduling is not yet available.</span>}<ActionButton onClick={()=>hideLater(id)}>Skip</ActionButton>
+    {current&&(first>current.context.localToday||first===current.context.localToday&&(current.context.localMinute??1439)<17*60)&&eligible.includes(first)&&<ActionButton disabled={moving} onClick={()=>void findLater(entry,first,true)}>{first===current.context.localToday?'Check this afternoon':'Check afternoon'}</ActionButton>}
+    {current&&eligible.includes(next)&&<ActionButton disabled={moving} onClick={()=>void findLater(entry,next)}>{next===tripDate(current.context.localToday,1)?'Check tomorrow':'Check next day'}</ActionButton>}
+    {eligible.length>0&&<DeferredDateChoice dates={eligible} disabled={moving} onCheck={date=>void findLater(entry,date)}/>}
+    {!eligible.length&&<span className="ww-small">No future, unreviewed date is available in this trip.</span>}<ActionButton onClick={()=>hideLater(id)}>Skip</ActionButton>
    </div>;
   }}/>}
   {moving&&<p role="status">Checking opening hours and walking time…</p>}
+  {moveWarning&&<p className="ww-small" role="status">{moveWarning.label}. Check <a href={moveWarning.official.url} target="_blank" rel="noreferrer">{moveWarning.official.label}</a> before travelling.</p>}
   {move&&<section className="ww-walk-card" aria-label="Review a new visit time">
    <h4>{move.review.stopTitle}</h4>
    <p>{move.review.date} · {move.review.from}–{move.review.until} · {move.review.walkingMinutes} min on the two checked legs · free admission</p>
+   {move.review.departHotel&&<p className="ww-small">Leave {move.review.departHotel} by {move.review.departAt}.</p>}
+   {move.review.returnHotel&&<p className="ww-small">Return to {move.review.returnHotel} around {move.review.returnAt}.{move.review.checkInAt&&<> Check-in from {move.review.checkInAt}.</>}</p>}
+   <p className="ww-small">Checked remaining walk: {move.review.beforeWalkingMinutes!==undefined?move.review.beforeWalkingMinutes+' → ':''}{move.review.dayWalkingMinutes} min. Existing stops are unchanged.</p>
+   {move.review.mealDetourUnverified&&<p className="ww-small">{mealDetourNote}</p>}
    {move.review.geoapify&&<GeoapifyAttribution/>}
-   <p className="ww-small">Check local conditions before going. Existing stops are unchanged.</p>
+   <p className="ww-small">Check local conditions before going.</p>
    <a href={move.review.hoursSource} target="_blank" rel="noreferrer">Venue information</a>
-   <div className="ww-what-if-actions"><ActionButton variant="primary" onClick={saveMove}>Use this time</ActionButton><ActionButton onClick={()=>setMove(null)}>Keep for later</ActionButton></div>
+   <div className="ww-what-if-actions"><ActionButton variant="primary" onClick={saveMove}>Use this time</ActionButton><ActionButton onClick={()=>{setMove(null);setMoveWarning(null);}}>Keep for later</ActionButton></div>
   </section>}
   {moveUndo&&<ActionButton onClick={undoMove}>Undo rescheduled visit</ActionButton>}
   {!sample&&!scenario&&hidden.length>0&&<details className="ww-walk-detail"><summary>Skipped places</summary>

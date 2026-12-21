@@ -1,3 +1,4 @@
+const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
@@ -80,13 +81,13 @@ for(const width of [390,1280])test('Dalian city choices and overlapping Osaka ar
  await prompt.getByRole('button',{name:'CNY · Dalian, China',exact:true}).waitFor();
  await prompt.getByRole('button',{name:'JPY · Osaka, Japan',exact:true}).click();
  const expense=p.getByRole('form',{name:'Log an expense'});
- await expense.getByLabel('Expense itinerary').selectOption('osaka');
- await expense.getByLabel('Purchase name').fill('Osaka station lunch');
+ await revealReceiptDetails(expense);await expense.getByLabel('Expense itinerary').selectOption('osaka');
+ await revealReceiptDetails(expense);await expense.getByLabel('Purchase name').fill('Osaka station lunch');
  await expense.getByLabel('Expense amount').fill('900');
  await expense.getByRole('button',{name:'Add expense'}).click();
  await expense.getByLabel('Expense currency').selectOption('CNY');
- await expense.getByLabel('Expense itinerary').selectOption(dalian.id);
- await expense.getByLabel('Purchase name').fill('Dalian dinner');
+ await revealReceiptDetails(expense);await expense.getByLabel('Expense itinerary').selectOption(dalian.id);
+ await revealReceiptDetails(expense);await expense.getByLabel('Purchase name').fill('Dalian dinner');
  await expense.getByLabel('Expense amount').fill('52.40');
  await expense.getByRole('button',{name:'Add expense'}).click();
  const paid=await p.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses);

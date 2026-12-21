@@ -1,3 +1,4 @@
+const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -60,7 +61,7 @@ for(const width of [320,390,768,1280]){
    const global=page.getByRole('form',{name:'Log an expense'});
    const target=global.getByLabel('Expense itinerary');
    assert.equal(await target.inputValue(),'first');
-   await target.selectOption({label:'Everyday spending'});
+   await revealReceiptDetails(global);await target.selectOption({label:'Everyday spending'});
    await global.getByLabel('Expense currency').selectOption('AUD');
    await global.getByLabel('Expense amount').fill('13');
    await global.getByRole('button',{name:'Add expense',exact:true}).click();

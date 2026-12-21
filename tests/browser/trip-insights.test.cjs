@@ -1,3 +1,4 @@
+const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -87,8 +88,8 @@ test('mobile My Trip reviews explicit archives and charts locally recorded amoun
  await page.getByRole('link',{name:'Log an expense',exact:true}).click();
  const form=page.getByRole('form',{name:'Log an expense'});
  await form.getByLabel('Expense currency').selectOption('AUD');
- await form.getByLabel('Expense itinerary').selectOption('');
- await form.getByLabel('Purchase name').fill('Offline fixture snack');
+ await revealReceiptDetails(form);await form.getByLabel('Expense itinerary').selectOption('');
+ await revealReceiptDetails(form);await form.getByLabel('Purchase name').fill('Offline fixture snack');
  await form.getByLabel('Expense amount').fill('12.34');
  await form.evaluate(element=>{element.requestSubmit();element.requestSubmit();});
  await page.getByText('Expense added.',{exact:true}).waitFor();
@@ -151,7 +152,7 @@ test('browser write refusal keeps expense input and does not say saved',async t=
  });
  await page.goto(base+'/trip#trip-spending');
  const form=page.getByRole('form',{name:'Log an expense'});
- await form.getByLabel('Purchase name').fill('Fixture receipt');
+ await revealReceiptDetails(form);await form.getByLabel('Purchase name').fill('Fixture receipt');
  await form.getByLabel('Expense amount').fill('12.34');
  await form.getByRole('button',{name:'Add expense'}).click();
  await page.getByText('Expense could not be saved. Your input is still here.',{exact:true}).waitFor();

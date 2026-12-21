@@ -8,6 +8,7 @@ import {reportWeather} from './pip-weather.mjs';
 import type {ItineraryDraft} from '../src/utils/pipItinerary.mjs';
 import {parseReplanOrder,replanStyles} from '../src/utils/pipDayReplan.mjs';
 import {validateRequest} from './travel-agent-request.mts';
+import {containsPrivatePipDetail,isSavedPipTripWrite,pipPrivateReply,pipSavedTripReply} from '../src/utils/pipPrivacy.ts';
 import type {Destination} from './travel-agent-request.mts';
 
 export {validateRequest} from './travel-agent-request.mts';
@@ -91,7 +92,12 @@ function plainItineraryWording(text: string){
   .replace(/(?:以|用|采用)?\s*JSON\s*格式(?:的)?\s*/gi,'');
 }
 export async function runTravelAgent(input: unknown,{complete,handlers,signal,weather=loadForecast,toolDefinitions}: AgentOptions={}): Promise<AgentResult> {
- const {question,location,history:prior=[],tripDate,dayReplan}=validateRequest(input);
+ const {question,location,history:rawPrior=[],tripDate,dayReplan}=validateRequest(input);
+ const chinese=chosenLocale(question);
+ if([question,location?.label,dayReplan?.destination,...(dayReplan?.places??[])].some(containsPrivatePipDetail))return {answer:pipPrivateReply(chinese),trace:[],unverified:true};
+ if(isSavedPipTripWrite(question))return {answer:pipSavedTripReply(chinese),trace:[],unverified:true};
+ // Remove detected sensitive historical content before model context is assembled.
+ const prior=rawPrior.filter((m,i,all)=>!containsPrivatePipDetail(m.content)&&!((m.role==='assistant'&&containsPrivatePipDetail(all[i-1]?.content))||(m.role==='user'&&containsPrivatePipDetail(all[i+1]?.content))));
  if(dayReplan){
   if(typeof complete!=='function')throw Error('AI completion service unavailable.');
   const spots=dayReplan.places.map((name,index)=>({number:index+1,name}));
@@ -104,7 +110,6 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
    {answer:'Pip couldn’t suggest a usable order for these places.',trace:[],unverified:true};
  }
  const production=!handlers&&!toolDefinitions;
- const chinese=chosenLocale(question);
  const requestedPlan=isPipTripCreationRequest(question);
  const last=prior.at(-1);
  const earlierRequest=prior.slice(0,-1).reverse().find(turn=>turn.role==='user'&&isPipTripCreationRequest(turn.content));

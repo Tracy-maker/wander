@@ -19,9 +19,9 @@ function evidenceWords(text:string){
  return text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ')??'';
 }
 
-export function stopChangeProtection(item:EditableActivity,life:Scope,c:SimulationContext,plan?:SavedItinerary,date?:string,expenses:readonly Expense[]=[]){
+export function stopChangeProtection(item:EditableActivity,life:Scope,c:SimulationContext,plan?:SavedItinerary,date?:string,expenses:readonly Expense[]=[],options:{ignoreElapsed?:boolean}={}){
  if(isUnpinnedMealSlot(item))return 'This meal break stays in the plan.';
- if(date&&whatIfStopStarted(item,date,c))return 'This stop has started or has no confirmed local start time.';
+ if(date&&!options.ignoreElapsed&&whatIfStopStarted(item,date,c))return 'This stop has started or has no confirmed local start time.';
  if(c.lockedIds.includes(item.id)||item.eventListing||fixedCategory.test(item.category.trim())||
   protectedLabel.test(item.category)||protectedLabel.test(item.title)||life.visits.some(visit=>visit.id===item.id))return 'This stop is fixed.';
  if(plan&&date&&expenses.some(e=>{

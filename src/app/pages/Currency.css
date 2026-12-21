@@ -1,16 +1,16 @@
 .ww-currency .ww-currency-shell{max-width:1200px}
 .ww-currency .ww-heading{margin-bottom:clamp(.875rem,2vw,1.25rem)}
-.ww-currency .ww-heading h1{margin:.25rem 0 0;font-size:var(--ww-page-title-size);font-weight:720;line-height:1.2;letter-spacing:-.03em}
+.ww-currency .ww-heading h1{margin:.25rem 0 0;font-size:var(--ww-page-title-size);font-weight:650;line-height:1.2;letter-spacing:-.02em}
 .ww-currency-fields{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:8px;align-items:end}
 .ww-currency-fields label:first-child{grid-column:1/-1}
-.ww-currency-fields label,.ww-currency-picker{display:grid;gap:5px;font-size:.8125rem;font-weight:650;min-width:0}
+.ww-currency-fields label,.ww-currency-picker{display:grid;gap:5px;font-size:var(--ww-note-size);font-weight:550;min-width:0}
 .ww-currency-picker{position:relative}
 .ww-currency-field-label{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px}
 .ww-currency-local{font-weight:600;font-size:.72rem;color:#276555;background:#e9f4ee;padding:1px 5px;border-radius:5px}
 .ww-currency-fields input,.ww-currency-trigger{width:100%;box-sizing:border-box;min-width:0;min-height:44px;padding:8px 11px;border:1px solid var(--ww-line);border-radius:10px;background:#f7faf8;color:var(--ww-ink);font-weight:500}
 .ww-currency-fields input{font-size:1rem;font-variant-numeric:tabular-nums}
 .ww-currency-fields #ww-currency-amount{font-size:1rem;font-weight:600}
-.ww-currency-fields .ww-currency-trigger{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;font-size:.94rem;font-weight:650;cursor:pointer}
+.ww-currency-fields .ww-currency-trigger{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;font-size:var(--ww-control-size);font-weight:600;cursor:pointer}
 .ww-currency-trigger-name{font-weight:450;color:#496564}
 .ww-currency-trigger:hover,.ww-currency-fields input:hover{border-color:#7aa79d}
 .ww-currency-trigger>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -29,7 +29,7 @@
 .ww-currency-fields .ww-currency-swap:enabled:hover{background:#dceee6;border-color:#7aa79d}
 .ww-currency-quote{
  margin-top:.875rem;padding:clamp(.625rem,1.5vw,.95rem);background:#edf6f1;
- border-radius:10px;text-align:center;color:var(--ww-dark);font-variant-numeric:tabular-nums
+ border-radius:12px;text-align:center;color:var(--ww-dark);font-variant-numeric:tabular-nums
 }
 .ww-currency-result{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-content:center;overflow-wrap:anywhere;container-type:inline-size}
 .ww-currency-result strong{
@@ -38,20 +38,19 @@
  font-weight:690;letter-spacing:-.025em;line-height:1.18
 }
 .ww-currency-result span,.ww-currency-result p{margin:0;color:#395e59;font-size:.91rem}
-.ww-currency-meta{display:flex;justify-content:center;gap:5px;align-items:center;color:#506b66;font-size:.78rem;line-height:1.4;margin:.4rem 0 0}
+.ww-currency-meta{display:flex;justify-content:center;gap:5px;align-items:center;color:#506b66;font-size:var(--ww-note-size);line-height:1.4;margin:.4rem 0 0}
 .ww-currency-meta svg{flex:none}
 .ww-currency-meta[data-stale]{color:#89420b;font-weight:650}
 .ww-currency-notes{color:var(--ww-muted);font-size:.91rem}
 .ww-currency-error{color:#9a2525;margin:8px 0 0;font-size:.9rem}
 .ww-currency-fields input[aria-invalid=true]{border-color:#ab4039}
-.ww-currency-retry{margin-top:12px}
 .ww-currency-pairs{margin-top:.875rem}
 .ww-currency-pairs>p{margin:0 0 .375rem;font-size:.8125rem;font-weight:650}
 .ww-currency-pairs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:6px}
 .ww-currency-pairs-grid button{
  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px;
  border:1px solid #cfdfd8;border-radius:8px;background:#fff;color:#204c47;
- font-size:.8125rem;font-weight:650;line-height:1.2;white-space:nowrap;cursor:pointer
+ font-size:var(--ww-note-size);font-weight:550;line-height:1.2;white-space:nowrap;cursor:pointer
 }
 .ww-currency-pairs-grid svg{width:15px;height:15px;flex:none;color:var(--ww-teal)}
 .ww-currency-pairs-grid button:hover{background:#e7f1e9}
@@ -73,7 +72,7 @@
 .ww-currency-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(.75rem,1.8vw,1rem);align-items:start}
 .ww-currency-workspace>.ww-panel{min-width:0;margin:0;padding:clamp(.875rem,2vw,1.25rem)}
 .ww-currency-panel{container-type:inline-size}
-.ww-currency-panel .ww-currency-converter-title{margin:0 0 .75rem;font-size:1.125rem;font-weight:650;line-height:1.25}
+.ww-currency-panel .ww-currency-converter-title{margin:0 0 .75rem;font-size:var(--ww-section-title-size);font-weight:600;line-height:1.3}
 @media(min-width:1024px){
  .ww-currency-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }

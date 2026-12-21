@@ -110,3 +110,61 @@ test('workspace separates stay rows and merges independent edits; same stay simu
  replaceTravelWorkspace(target,old,owner,false);
  assert.ok(target.getItem(tripStaysStorageKey(trip.id,owner)!)); // disabled cloud extension can't wipe selected owner
 });
+test('legacy schema-1 workspace sidecar migrates to v2 without inventing route choices or dropping lodging',()=>{
+ const d=device(),legacy=JSON.stringify({schema:1,kind:'wanderwhiz-accommodation',tripId:trip.id,stays:[stay]});
+ d.setItem(tripStaysStorageKey(trip.id,owner)!,legacy);
+ const rows=workspaceFromBackup(readDeviceBackup(d,owner));
+ const old=rows.map(r=>r.kind==='stay'?{...r,value:JSON.parse(legacy)}:r);
+ const restored=storage();
+ replaceTravelWorkspace(restored,old,owner,true);
+ const result=readTripStays(restored,trip.id,owner);assert.ok(result.ok);
+ assert.deepEqual(result.stays,[stay]);assert.deepEqual(result.dayChoices,{});
+ assert.equal(JSON.parse(restored.getItem(tripStaysStorageKey(trip.id,owner)!)!).schema,2);
+ assert.equal(JSON.parse(restored.getItem(tripKey)!)[0].accommodation,'Old free text');
+ assert.throws(()=>backupFromWorkspace(old.map(r=>r.kind==='stay'?{...r,value:{...r.value,schema:3}}:r)),/unsupported record/);
+ assert.throws(()=>backupFromWorkspace(old.map(r=>r.kind==='stay'?{...r,value:{...r.value,stays:[{...stay,unknownFutureField:'preserve'}]}}:r)),/unsupported record/);
+});
+test('trip deletion versus lodging edit is one dependent conflict, retaining the chosen trip and stay together',()=>{
+ const d=device();saved(d);
+ const base=workspaceFromBackup(readDeviceBackup(d,owner));
+ const keep=device();restoreDeviceBackup(keep,backupFromWorkspace(base),owner);
+ assert.ok(saveTripStays(keep,trip.id,[{...stay,name:'Edited on other browser'}],{ownerId:owner}).ok);
+ const retained=workspaceFromBackup(readDeviceBackup(keep,owner));
+ const deleted=base.filter(row=>row.kind!=='trip'&&row.kind!=='stay');
+ for(const [local,remote] of [[deleted,retained],[retained,deleted]]){
+  const result=mergeTravelWorkspaces(base,local,remote);
+  assert.deepEqual(result.conflicts,[{id:'trip_trip1',kind:'trip',key:'trip1',related:['stay_trip1']}]);
+  assert.ok(result.rows.every(row=>row.kind!=='trip'&&row.kind!=='stay'));
+  assert.equal(result.rows.find(row=>row.kind==='expense')?.key,'payment');
+  const coupled=result.conflicts[0];
+  const keepBoth=[...result.rows,...retained.filter(row=>[coupled.id,...coupled.related!].includes(row.id))];
+  const restored=storage();
+  replaceTravelWorkspace(restored,keepBoth,owner,true);
+  const lodging=readTripStays(restored,trip.id,owner);assert.ok(lodging.ok);assert.equal(lodging.stays[0].name,'Edited on other browser');
+  assert.equal(JSON.parse(restored.getItem(tripKey)!)[0].id,trip.id);
+  assert.match(restored.getItem(ledger)!,/payment/);
+  replaceTravelWorkspace(restored,result.rows,owner,true);
+  assert.equal(restored.getItem(tripStaysStorageKey(trip.id,owner)!),null);
+  assert.equal(JSON.parse(restored.getItem(tripKey)!).length,0);
+  assert.match(restored.getItem(ledger)!,/payment/);
+ }
+});
+test('a trip edit versus deletion retains unchanged lodging with that trip; unedited removals are still normal review candidates',()=>{
+ const d=device();saved(d);
+ const base=workspaceFromBackup(readDeviceBackup(d,owner));
+ const edited=base.map(row=>row.kind==='trip'?{...row,value:{...row.value,name:'New title'}}:row);
+ const removed=base.filter(row=>row.kind!=='trip'&&row.kind!=='stay');
+ const grouped=mergeTravelWorkspaces(base,edited,removed);
+ assert.deepEqual(grouped.conflicts,[{id:'trip_trip1',kind:'trip',key:'trip1',related:['stay_trip1']}]);
+ assert.equal(mergeTravelWorkspaces(base,base,removed).conflicts.length,0);
+});
+test('copy-missing and reviewed update cannot silently reattach orphan lodging from the same browser',()=>{
+ const d=device();saved(d);
+ const ownerKey=tripStaysStorageKey(trip.id,owner)!;
+ const target=storage({[tripKey]:'[]',[ownerKey]:d.getItem(ownerKey)!});
+ const legacy=encodeDeviceBackup(readDeviceBackup(d,owner,false));
+ assert.throws(()=>copyMissingBackupTrips(target,legacy,owner),/saved record/);
+ const review=reviewBackupTripUpdates(target,legacy,owner);assert.equal(review.added,1);
+ assert.throws(()=>applyBackupTripUpdates(target,legacy,review.snapshot,owner),/saved record/);
+ assert.equal(target.getItem(tripKey),'[]');assert.equal(target.getItem(ownerKey),d.getItem(ownerKey));
+});

@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useLayoutEffect,useState} from 'react';
 import type { FormEvent } from 'react';
 import ScrollablePanel from './ScrollablePanel';
+import './spending-refinement.css';
 import type { Expense, ExpenseCategory, TripState } from '../../utils/tripPlan.mjs';
 import {localDay,monthCells,shiftMonth,shiftDay,spendingByDay,spendingForMonth,money,dailyCategories,CATEGORY_ICONS,CATEGORIES,CURRENCIES,amountText,minorUnits,amountError,validDay,actualExpenseDateError} from '../../utils/tripPlan.mjs';
 const expenseStyles = `
@@ -55,15 +56,19 @@ export function ExpenseEditor({expense,defaultCurrency,itineraries,onSave,onCanc
 const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 function Amounts({values}: {values?: Record<string, number>}){const rows=Object.entries(values||{});return rows.length?<>{rows.map(([currency,amount])=><span key={currency} className="ww-calendar-amount">{money(amount,currency)} <small>{currency}</small></span>)}</>:<span className="ww-calendar-none">—</span>;}
 function monthTitle(month:string){return new Intl.DateTimeFormat('en',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z'));}
-export function SpendingSummary({daily,trip,month,today,limitStatus}: {daily:ReturnType<typeof spendingByDay>;trip:TripState;month:string;today:string;limitStatus?:{currency:string;remaining:number}}){
+export function SpendingSummary({daily,trip,month,today,limitStatus}: {daily:ReturnType<typeof spendingByDay>;trip:TripState;month:string;today:string;limitStatus?:{currency:string;remaining:number;planned:number;spent:number}}){
  const monthly=useMemo(()=>spendingForMonth(trip,month,today),[trip,month,today]);
- const overLimit=Boolean(limitStatus&&limitStatus.remaining<0);
+ const hasBudget=Boolean(limitStatus&&limitStatus.planned>0),overLimit=Boolean(hasBudget&&limitStatus&&limitStatus.remaining<0);
  return <section className="ww-calendar-summary ww-daily-summary" aria-label="Spending totals">
-  <div><small>Today</small><Amounts values={daily[today]}/></div>
-  <div><small>Yesterday</small><Amounts values={daily[shiftDay(today,-1)]}/></div>
-  <div><small>This Month · {monthTitle(month)}</small><div role="group" aria-label="Recorded totals in original currencies"><Amounts values={monthly}/></div></div>
-  <div data-over-limit={overLimit}><small>{overLimit?'Over spending limit':'Remaining Budget'}</small>
-   {limitStatus?<Amounts values={{[limitStatus.currency]:Math.abs(limitStatus.remaining)}}/>:<span className="ww-calendar-none">Not set</span>}
+  <div className="ww-money-primary"><small>Spending limit {limitStatus?.currency? '· '+limitStatus.currency:''}</small>{hasBudget&&limitStatus?<Amounts values={{[limitStatus.currency]:limitStatus.planned}}/>:<span className="ww-calendar-none">Not set</span>}</div>
+  <div className="ww-money-primary"><small>Recorded spending · all dates</small>{limitStatus?<Amounts values={{[limitStatus.currency]:limitStatus.spent}}/>:<span className="ww-calendar-none">Choose currency</span>}</div>
+  <div className="ww-money-primary" data-over-limit={overLimit}><small>{overLimit?'Over spending limit':'Remaining Budget'}</small>
+   {hasBudget&&limitStatus?<Amounts values={{[limitStatus.currency]:Math.abs(limitStatus.remaining)}}/>:<span className="ww-calendar-none">Not set</span>}
+  </div>
+  <div className="ww-money-periods">
+   <div><small>Today</small><Amounts values={daily[today]}/></div>
+   <div><small>Yesterday</small><Amounts values={daily[shiftDay(today,-1)]}/></div>
+   <div><small>This Month · {monthTitle(month)}</small><div role="group" aria-label="Recorded totals in original currencies"><Amounts values={monthly}/></div></div>
   </div>
  </section>;
 }
@@ -90,7 +95,7 @@ export default function SpendingCalendar({trip,daily,today,month,onMonthChange,s
   <details key={selected} className="ww-ledger-breakdown"><summary>By category</summary>{categories[selected]&&<div className="ww-calendar-category-detail">{categories[selected].map(r=><div key={r.category+r.currency}><span>{CATEGORY_ICONS[r.category]} {r.category}</span><b>{money(r.amount,r.currency)} {r.currency}</b></div>)}</div>}{!categories[selected]?.length&&<p className="ww-small">No recorded payments to group.</p>}</details>
   <ScrollablePanel label="Expense records" initialItems={3} compactOnMobile reserveHint className="ww-ledger-records" resetKey={selected}>
    {(!selectedExpenses.length||correctionDates.has(selected))&&<p className="ww-calendar-no-expenses">{correctionDates.has(selected)?'No actual expenses counted.':'No expenses recorded.'}</p>}
-   {selectedExpenses.map(e=><article className="ww-expense-entry" data-scroll-item key={e.id}>{editing===e.id?<ExpenseEditor expense={e} defaultCurrency={currency} itineraries={itineraries} onSave={next=>{if(!onUpdateExpense(next))return false;setEditing(null);onSelectDay(next.day);return true;}} onCancel={()=>setEditing(null)}/>:<><div className="ww-expense-line"><button type="button" aria-expanded={expanded===e.id} onClick={()=>setExpanded(expanded===e.id?null:e.id)} className="ww-expense-row"><span aria-hidden="true" className="ww-expense-icon">{CATEGORY_ICONS[e.category]}</span><span className="ww-expense-description"><strong className="ww-expense-name">{e.name}</strong><small className="ww-expense-meta">{e.category} · {e.currency||currency}</small>{e.day>today&&<small className="ww-expense-meta">Future-dated · correct the date to keep it as actual spending</small>}<small className="ww-expense-meta">{e.itineraryId?(itineraries.find(plan=>plan.id===e.itineraryId)?.name||'Linked trip'):'Not linked to a trip'}</small></span><strong className="ww-expense-amount">{money(e.amount,e.currency||currency)}</strong><span className="ww-expense-chevron" aria-hidden="true">{expanded===e.id?'⌃':'⌄'}</span></button><button type="button" className="ww-expense-action ww-expense-show-edit" aria-label={'Edit expense '+e.name} onClick={()=>{setExpanded(null);setEditing(e.id);}}>Edit</button></div>{expanded===e.id&&<div className="ww-expense-actions"><button type="button" className="ww-expense-action ww-expense-delete" aria-label={'Delete expense '+e.name} onClick={()=>{if(window.confirm('Delete this expense?')&&onDeleteExpense(e.id))setExpanded(null);}}>Delete</button></div>}</>}</article>)}
+   {selectedExpenses.map(e=><article className="ww-expense-entry" data-scroll-item key={e.id}>{editing===e.id?<ExpenseEditor expense={e} defaultCurrency={currency} itineraries={itineraries} onSave={next=>{if(!onUpdateExpense(next))return false;setEditing(null);onSelectDay(next.day);return true;}} onCancel={()=>setEditing(null)}/>:<><div className="ww-expense-line"><button type="button" aria-expanded={expanded===e.id} onClick={()=>setExpanded(expanded===e.id?null:e.id)} className="ww-expense-row"><span aria-hidden="true" className="ww-expense-icon">{CATEGORY_ICONS[e.category]}</span><span className="ww-expense-description"><strong className="ww-expense-name">{e.name}</strong><small className="ww-expense-meta">{e.category} · {e.currency||currency}</small>{e.day>today&&<small className="ww-expense-meta">Future-dated · correct the date to keep it as actual spending</small>}<small className="ww-expense-meta">{e.itineraryId?(itineraries.find(plan=>plan.id===e.itineraryId)?.name||'Linked trip'):'Not linked to a trip'}</small></span><strong className="ww-expense-amount">{money(e.amount,e.currency||currency)}</strong><span className="ww-expense-chevron" aria-hidden="true">{expanded===e.id?'⌃':'⌄'}</span></button><button type="button" className="ww-expense-action ww-expense-show-edit" aria-label={'Edit expense '+e.name} onClick={()=>{setExpanded(null);setEditing(e.id);}}>Edit</button></div>{expanded===e.id&&<div className="ww-expense-actions"><button type="button" className="ww-expense-action ww-expense-delete" aria-label={'Delete expense '+e.name} onClick={()=>{if(window.confirm('Delete this expense? It will be removed from your spending totals and linked trip, if any.')&&onDeleteExpense(e.id))setExpanded(null);}}>Delete</button></div>}</>}</article>)}
   </ScrollablePanel>
  </div>
   </div>

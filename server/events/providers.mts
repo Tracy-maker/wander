@@ -2,6 +2,7 @@ import {southTyrolEvents,southTyrolEventsName} from './south-tyrol.mts';
 import {quebecTourismProvider} from './quebec-tourism.mts';
 import {reviewedVisitScheduleProvider} from './reviewed-visit-schedules.mts';
 import type {VerifiedSchedule} from '../../src/utils/eventHours.ts';
+import {verifiedSchedule} from '../../src/utils/eventHours.ts';
 import {taiwanCultureBatch,taiwanCultureName} from './taiwan-culture.mts';
 import {municipalEventBatch,municipalEventSourceName} from './municipal-snapshots.mts';
 import {franceTourismBatch,franceTourismName} from './france-tourism.mts';
@@ -41,19 +42,27 @@ type MusicRow = {id?: unknown; name?: string; status?: string; date?: unknown; v
 const dateOk=(s: unknown): s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
 export function validateEvents(q: Query): EventRange {const point=coordinate(q.lat,q.lng),city=typeof q.city==='string'?q.city.trim():'',country=q.country||'',zone=q.zone||'UTC';if(!point||!city||city.length>180||!dateOk(q.from)||!dateOk(q.to)||q.from>q.to||q.to>addDays(q.from,90)||typeof country!=='string'||!/^([A-Z]{2})?$/.test(country))throw fail('Invalid event search.');try{if(typeof zone!=='string')throw Error();new Intl.DateTimeFormat('en',{timeZone:zone}).format();}catch{throw fail('Invalid city time zone.');}const admin=typeof q.eventSubdivision==='string'&&/^[A-Z]{2}-[A-Z0-9]{1,4}$/.test(q.eventSubdivision)&&q.eventSubdivision.startsWith(country+'-')?q.eventSubdivision:undefined;return {point,city,country,zone,from:q.from,to:q.to,...(admin?{admin}:{})};}
 const short=(s: unknown)=>typeof s==='string'?s.slice(0,240):'';
-const eventDay=(s: unknown,zone: string)=>{if(typeof s!=='string')return '';if(dateOk(s))return s;const d=new Date(s);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(d):'';};
+const eventDay=(s: unknown,zone: string)=>{
+ if(dateOk(s))return s;
+ if(typeof s!=='string')return '';
+ const parts=/^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.\d{1,9})?)?(Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(s);
+ if(!parts||!dateOk(parts[1])||parts[5]==='-00:00'||/^[+-]14:(?!00$)/.test(parts[5]))return '';
+ const d=new Date(s);
+ return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(d):'';
+};
+const eventWithdrawn=(row:object)=>{
+ const e=row as Record<string,unknown>;
+ return [e.status,e.event_status,e.eventStatus].some(value=>typeof value==='string'&&
+  /^(?:event)?(?:cancelled|canceled|postponed|rescheduled|tentative|withdrawn)$/i.test(value.trim().replace(/^https?:\/\/schema\.org\//i,'')));
+};
 export function normalizeJoino(input: unknown,range: EventRange): FoundEvent[] {
  const data=input as {events?: (JoinoRow|null)[]} | null | undefined;
  if(!Array.isArray(data?.events))throw Error('Invalid Joino response');
  // A local civil date stays local. Only explicit offsets may convert instants;
  // a missing offset, malformed date or reversed span must not be guessed.
- const sourceDay=(input:unknown)=>{
-  if(dateOk(input))return input;
-  return typeof input==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(input)
-   &&dateOk(input.slice(0,10))&&!input.endsWith('-00:00')?eventDay(input,range.zone):'';
- };
+ const sourceDay=(input:unknown)=>eventDay(input,range.zone);
  return data.events.flatMap(e=>{
-  if(!e||typeof e!=='object'||!['string','number'].includes(typeof e.id)||!String(e.id).trim())return [];
+  if(!e||typeof e!=='object'||eventWithdrawn(e)||!['string','number'].includes(typeof e.id)||!String(e.id).trim())return [];
   const start=sourceDay(e.start_date),end=e.end_date==null||e.end_date===''?start:sourceDay(e.end_date);
   const url=safeLink(e.joino_url_en)||safeLink(e.official_url)||safeLink(e.source_url);
   const title=short(e.translations?.en?.title||e.title).trim();
@@ -79,11 +88,11 @@ export function normalizeTicketFairy(input: unknown,range: EventRange): FoundEve
  if(!Array.isArray(events))throw Error('Invalid Ticket Fairy response');
  const city=range.city.split(',')[0].toLowerCase().trim();
  return events.flatMap(e=>{
-  if(!e||typeof e!=='object')return [];
+  if(!e||typeof e!=='object'||eventWithdrawn(e))return [];
   const v=e.venue||{},p=coordinate(v.latitude,v.longitude),cityMatch=String(v.city||'').toLowerCase().trim()===city;
   if(range.country&&typeof v.country==='string'&&v.country&&v.country.toUpperCase()!==range.country)return [];
   if(p?distanceKm(range.point,p)>30:!cityMatch)return [];
-  const start=eventDay(e.startDate,range.zone),rawEnd=eventDay(e.endDate,range.zone)||start,url=safeLink(e.url);
+  const start=eventDay(e.startDate,range.zone),rawEnd=e.endDate==null||e.endDate===''?start:eventDay(e.endDate,range.zone),url=safeLink(e.url);
   // Ticket Fairy has returned one-night shows with an end year one year later.
   // Do not paint unsupported daily occurrences from abnormally long ranges.
   const end=rawEnd>start&&start&&rawEnd>addDays(start,31)?start:rawEnd;
@@ -162,7 +171,7 @@ export function normalizeComeAloneEvents(input:unknown,r:EventRange,now=Date.now
   const row=entry as ComeAloneRow;
   const title=short(row.title).trim(),venue=short(row.venue).trim(),id=short(row.id).trim();
   const url=safeLink(row.source_url);
-  if(row.city_slug!==city.slug||row.country_code!==city.country||row.timezone!==city.zone||!id||!title||!venue||
+  if(eventWithdrawn(row)||row.city_slug!==city.slug||row.country_code!==city.country||row.timezone!==city.zone||!id||!title||!venue||
     !url||!url.startsWith('https://')||!approvedComeAloneLink(url,city)||typeof row.start!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/.test(row.start))return [];
   const start=eventDay(row.start,city.zone);
   if(!dateOk(row.start.slice(0,10))||!start||start<today||start<r.from||start>r.to)return [];
@@ -237,9 +246,9 @@ export function normalizeHeadliner(input: unknown,range: EventRange): FoundEvent
  const events=data?.events;
  if(!Array.isArray(events))throw Error('Invalid Headliner response');
  return events.flatMap(e=>{if(!e||typeof e!=='object')return [];const start=e.starts_on,end=e.ends_on||start,url=safeLink(e.url),v=e.venue||{},p=coordinate(v.lat,v.lng);
- if(!e.id||!e.title||!url||!dateOk(start)||!dateOk(end)||end<start||end<range.from||start>range.to||!p||distanceKm(range.point,p)>30||e.status!=='scheduled')return [];
+ if(!e.id||!e.title||!url||!dateOk(start)||!dateOk(end)||end<start||start<range.from||start>range.to||!p||distanceKm(range.point,p)>30||e.status!=='scheduled')return [];
  const price=short(e.price_text),free=/^(free|free entry|free admission)$/i.test(price.trim()),paid=!free&&/\d/.test(price)&&/[$£€¥]|\bAUD\b/i.test(price);
- return [{id:'headliner:'+e.id,title:short(e.title),start,end,venue:short([v.name,v.address].filter(Boolean).join(' · ')),address:short(v.address),latitude:p.lat,longitude:p.lng,venueWebsite:safeLink(v.website),category:short(e.types?.[0]||e.genre||'Event'),cost:free?'free':paid?'paid':'unknown',price,url,source:'Headliner',image:eventImageUrl(e.image?.url),imageCredit:short(e.image?.credit||'Headliner'),caution:'Check exact opening days, ticket availability and times with the organiser.'}];
+ return [{id:'headliner:'+e.id,title:short(e.title),start,end,venue:short([v.name,v.address].filter(Boolean).join(' · ')),address:short(v.address),latitude:p.lat,longitude:p.lng,venueWebsite:safeLink(v.website),category:short(e.types?.[0]||e.genre||'Event'),cost:free?'free':paid?'paid':'unknown',price,...(end>start?{listedDates:[start]}:{}),url,source:'Headliner',image:eventImageUrl(e.image?.url),imageCredit:short(e.image?.credit||'Headliner'),caution:'Check exact opening days, ticket availability and times with the organiser.'}];
  });
 }
 async function headliner(r: EventRange): Promise<FoundEvent[]> {const p=new URLSearchParams({from:r.from,to:r.to,limit:'200'});const data=await eventJson('https://headliner.guide/api/feeds/v1/headliner-melbourne/events.json?'+p);return normalizeHeadliner(data,r);}
@@ -311,9 +320,9 @@ const melbourneVenuePhotos=[
 export function liveMusicVenuePhoto(name: unknown,point: MapPoint | null | undefined){if(!point)return null;const match=melbourneVenuePhotos.find(p=>p.names.includes(String(name||'').trim().toLowerCase())&&distanceKm(p.point,point)<0.5);if(!match)return null;const {url,source,author,license,licenseUrl}=match;return {url,source,author,license,licenseUrl};}
 export function normalizeLiveMusic(data: unknown,range: EventRange): FoundEvent[] {
  if(!Array.isArray(data))throw Error('Invalid Live Music Locator response');
- return (data as MusicRow[]).flatMap(e=>{const v=e.venue||{},p=coordinate(v.latitude,v.longitude),start=e.date,url=safeLink(e.short_url)||safeLink(e.ticketing_url);
+ return (data as MusicRow[]).flatMap(e=>{if(!e||typeof e!=='object')return [];const v=e.venue||{},p=coordinate(v.latitude,v.longitude),start=e.date,url=safeLink(e.short_url)||safeLink(e.ticketing_url);
  if(!e.id||!e.name||!url||e.status!=='confirmed'||!dateOk(start)||start<range.from||start>range.to||!p||distanceKm(range.point,p)>30)return [];
- const prices=(Array.isArray(e.prices)?e.prices:[]).map(p=>String(p.amount??'').trim()).filter(s=>/^\$?\d+(?:\.\d{1,2})?$/.test(s)).map(s=>Number(s.replace('$','')));
+ const prices=(Array.isArray(e.prices)?e.prices:[]).map(p=>String(p?.amount??'').trim()).filter(s=>/^\$?\d+(?:\.\d{1,2})?$/.test(s)).map(s=>Number(s.replace('$','')));
  const min=prices.length?Math.min(...prices):null,freeTag=(Array.isArray(e.information_tags)?e.information_tags:[]).some(t=>/^(free|free entry|free admission)$/i.test(String(t).trim()));
  const cost=min!==null?(min===0?'free':'paid'):(freeTag?'free':'unknown');
  return [{id:'lml:'+e.id,title:short(e.name),start,end:start,venue:short([v.name,v.address].filter(Boolean).join(' · ')),address:short(v.address),latitude:p.lat,longitude:p.lng,venueWebsite:safeLink(v.website),category:'Live music',cost,price:cost==='paid'&&min!==null?'AUD '+min.toFixed(2):'',url,source:'Live Music Locator',image:eventImageUrl(e.image_url)||'',imageCredit:'Live Music Locator',venuePhoto:liveMusicVenuePhoto(v.name,p),caution:'Confirm times, admission and availability with the organiser.'}];
@@ -345,7 +354,11 @@ export function collectEvents(rows: FoundEvent[],limit=1200){
  const unique=rows.filter(e=>{
   // Some providers append the full street address to the same venue name.
   const title=keyText(e.title),venue=keyText(e.venue?.split(' · ')[0]||e.address),url=canonicalLink(e.url);
-  const schedule=JSON.stringify([e.start,e.end||e.start,[...new Set(e.listedDates??[])].sort(),e.scheduleUnverified===true]);
+  const verified=verifiedSchedule(e.verifiedSchedule);
+  const hours=verified?[verified.kind,verified.from,verified.to,verified.zone,
+   verified.hours.map(h=>[...h.days].sort().join(',')+':'+h.opens+'-'+h.closes).sort(),
+   Object.entries(verified.exceptions).sort(([a],[b])=>a.localeCompare(b))]:null;
+  const schedule=JSON.stringify([e.start,e.end||e.start,[...new Set(e.listedDates??[])].sort(),e.scheduleUnverified===true,hours]);
   const idKey=JSON.stringify([e.id,schedule]),point=coordinate(e.latitude,e.longitude);
   const placeKeys=[...(venue?[JSON.stringify(['venue',title,schedule,venue])]:[]),
    ...(url?[JSON.stringify(['link',title,schedule,url])]:[])];

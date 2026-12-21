@@ -5,7 +5,7 @@ const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname));
 const day='2026-12-16',fewDay='2026-12-17';
 const children=(list)=>list.locator(':scope > li');
-for(const width of [320,390,768,1024,1440,1920])test('Agenda reflows and keeps date switching, panel access and nearby city filters at '+width,async t=>{
+for(const width of [320,375,390,430,768,1024,1280,1440,1920])test('Agenda reflows and keeps date switching, panel access and nearby city filters at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:920},isMobile:width<600,hasTouch:width<600,reducedMotion:'reduce',timezoneId:'Asia/Tokyo'});
  await page.clock.setFixedTime(new Date(day+'T02:00:00Z'));
@@ -85,9 +85,9 @@ for(const width of [320,390,768,1024,1440,1920])test('Agenda reflows and keeps d
  assert.equal(await nearby.getByText('Nearby City',{exact:true}).count(),1,'the section heading is the only visible Nearby City label');
  const windowShape=await cityCards.evaluate(el=>{
   const view=el.getBoundingClientRect(),cards=Array.from(el.querySelectorAll('[data-scroll-item]'),item=>item.getBoundingClientRect());
-  return {hideThumb:getComputedStyle(el).scrollbarWidth,position:el.scrollTop,three:cards[2].bottom<=view.bottom+1,four:cards[3].top>=view.bottom-1};
+  return {hideThumb:getComputedStyle(el).scrollbarWidth,position:el.scrollTop,two:cards[1].bottom<=view.bottom+1,three:cards[2].top>=view.bottom-1};
  });
- assert.deepEqual(windowShape,{hideThumb:'none',position:0,three:true,four:true});
+ assert.deepEqual(windowShape,{hideThumb:'none',position:0,two:true,three:true});
  await cityCards.focus();
  await cityCards.press('End');
  await page.waitForFunction(()=>document.activeElement.scrollTop>0);

@@ -30,24 +30,13 @@ html:has(.ww-trip-route-check[data-route-visible="true"][data-route-engaged="tru
 .ww-route-side-heading{margin:12px 0 9px}
 .ww-route-side-heading h4{margin:0;font-size:1rem;font-weight:700;color:var(--ww-dark)}
 .ww-route-side-heading p{margin:3px 0 0;font-size:.78rem;color:#49665e}
-.ww-route-submit-row{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:end;gap:8px}
-.ww-route-submit-row label input{width:100%;box-sizing:border-box}
-.ww-route-primary{box-sizing:border-box;min-width:0;min-height:39px;border:1px solid #205851;border-radius:8px;padding:7px 8px;background:#216360;color:white;font-size:.84rem;font-weight:700;cursor:pointer}
-.ww-route-primary:disabled{opacity:.65;cursor:default}
-.ww-route-primary:focus-visible{outline:2px solid #246e67;outline-offset:2px}
+
 .ww-route-result-top{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:0}
 .ww-route-result-top strong{font-size:var(--ww-card-title-size);line-height:1.4;color:#194a40}
 .ww-route-result-top span{font-size:.8rem;color:#375a51}
 .ww-route-no-result{padding:9px 10px;border-left:3px solid #baa26e;background:#f8f5eb;color:#60472b}
-.ww-route-verify{margin-top:3px}
-@media(min-width:760px){
- /* Expanded route planning is an explicit view: the itinerary comes back on Close. */
-}
+
 .ww-route-map-layout{scroll-margin-top:90px}
-@media(max-width:430px){
- .ww-route-submit-row{grid-template-columns:minmax(110px,1fr) minmax(0,1.05fr)}
- .ww-route-submit-row input{font-size:.8rem;padding-inline:5px}
-}
 
 /* High contrast over the street map; the action reads as an action, not a label. */
 .ww-route-open{display:inline-flex;align-items:center;justify-content:center;gap:.56rem;min-height:44px;padding:8px 16px;border:1px solid #124943;border-radius:9px;background:#185650;color:white;font:inherit;font-weight:750;cursor:pointer}

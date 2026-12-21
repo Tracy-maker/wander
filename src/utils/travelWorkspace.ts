@@ -3,7 +3,7 @@ import {CURRENCIES,emptyTrip,sanitizeTrip,STORAGE,validDay} from './tripPlan.mjs
 import {lifecycleKeyPrefix} from './tripLifecycle.mjs';
 import {encodeDeviceBackup,parseDeviceBackup,readDeviceBackup} from './deviceBackup.mjs';
 import type {DeviceBackup} from './deviceBackup.mjs';
-import {decodeTripStays,parseTripStaysKey,tripStaysStorageKey} from './stayStorage.ts';
+import {decodeTripStays,encodeTripStays,parseTripStaysKey,tripStaysStorageKey} from './stayStorage.ts';
 
 export const WORKSPACE_SCHEMA=1;
 export const workspaceApplied='wander-workspace-applied';
@@ -12,7 +12,7 @@ export const MAX_WORKSPACE_ROWS=350;
 export const workspaceKinds=['trip','favorite','expense','budget','day','progress','stay'] as const;
 export type WorkspaceKind=(typeof workspaceKinds)[number];
 export type WorkspaceRow={id:string;kind:WorkspaceKind;key:string;value:Record<string,unknown>};
-export type WorkspaceConflict={id:string;kind:WorkspaceKind;key:string};
+export type WorkspaceConflict={id:string;kind:WorkspaceKind;key:string;related?:string[]};
 const denied=()=>Error('The cloud workspace contains an unsupported record. Nothing was changed.');
 const isMap=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const order=(a:WorkspaceRow,b:WorkspaceRow)=>a.id.localeCompare(b.id);
@@ -57,7 +57,21 @@ export function readWorkspaceRows(value:unknown):WorkspaceRow[]{
  return cap(value.map(raw=>{
   if(!isMap(raw)||typeof raw.kind!=='string'||!workspaceKinds.includes(raw.kind as WorkspaceKind))throw denied();
   const row=record(raw.kind as WorkspaceKind,raw.key,raw.value);
-  if(row.kind==='stay'&&!decodeTripStays(JSON.stringify(row.value),row.key).ok)throw denied();
+  if(row.kind==='stay'){
+   const decoded=decodeTripStays(JSON.stringify(row.value),row.key);
+   if(!decoded.ok)throw denied();
+   // A schema-1 accommodation can be read from an older private workspace.
+   // Normalize it before comparison, rather than rejecting the otherwise-valid
+   // legacy record when backupFromWorkspace validates its round trip.
+   if(row.value.schema===1){
+    const supported=(value:unknown,allowed:string[])=>isMap(value)&&Object.keys(value).every(key=>allowed.includes(key));
+    if(!supported(row.value,['schema','kind','tripId','stays'])||
+     !(row.value.stays as unknown[]).every(stay=>supported(stay,['id','name','checkIn','checkOut','point','estimate','address','checkInTime','checkOutTime','notes','paymentIds'])&&
+      isMap(stay)&&(stay.point==null||supported(stay.point,['name','latitude','longitude','confirmation']))&&
+      (stay.estimate==null||supported(stay.estimate,['kind','amountMinor','currency','basis']))))throw denied();
+    row.value=JSON.parse(encodeTripStays(row.key,decoded.stays,decoded.dayChoices));
+   }
+  }
   if(raw.id!==row.id||ids.has(row.id))throw denied();
   ids.add(row.id);
   return row;
@@ -125,6 +139,22 @@ export function mergeTravelWorkspaces(base:WorkspaceRow[]|null,local:WorkspaceRo
   else if(equalRows(theirs,before))chosen=mine;
   else{const member=mine??theirs??before!;conflicts.push({id,kind:member.kind,key:member.key});continue;}
   if(chosen)rows.push(chosen);
+ }
+ // A trip and its accommodation form one dependency for a deletion
+ // conflict. Choosing the retained trip must also retain its stay version;
+ // choosing the deleted trip must not leave an orphan lodging row.
+ if(base)for(const [id,beforeTrip] of b){
+  if(beforeTrip.kind!=='trip'||l.has(id)===r.has(id))continue;
+  const survivor=l.has(id)?l:r;
+  const stayId=rowId('stay',beforeTrip.key);
+  const beforeStay=b.get(stayId),survivorStay=survivor.get(stayId);
+  if(!beforeStay&&!survivorStay)continue;
+  if(equalRows(survivor.get(id),beforeTrip)&&equalRows(survivorStay,beforeStay))continue;
+  // The surviving device edited the trip or lodging while the other removed
+  // the trip. Treat both records as a single explicit version choice.
+  for(let i=rows.length-1;i>=0;i--)if(rows[i].id===id||rows[i].id===stayId)rows.splice(i,1);
+  for(let i=conflicts.length-1;i>=0;i--)if(conflicts[i].id===id||conflicts[i].id===stayId)conflicts.splice(i,1);
+  conflicts.push({id,kind:'trip',key:beforeTrip.key,related:[stayId]});
  }
  return {rows:cap(rows).sort(order),conflicts};
 }

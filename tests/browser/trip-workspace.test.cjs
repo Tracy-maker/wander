@@ -221,7 +221,19 @@ for(const width of [320,390,768,1024,1440,1920])test('computed My Trip type role
   const key='wander.pip.itineraries.v1';
   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify([{id:'type-fixture',name:'Melbourne manual',destination:'Melbourne, Australia',currency:'AUD',budget:50,startDate:'2026-12-16',days:[{id:'d1',items:[{id:'ticket',title:'Gallery ticket',time:'10:00',category:'Tickets',estimate:12.5}]}]}]));
  });
- const values=loc=>loc.evaluate(el=>{const s=getComputedStyle(el);return {size:parseFloat(s.fontSize),weight:Number(s.fontWeight),line:parseFloat(s.lineHeight)}});
+ // Navigating among lazy workspaces may replace headings after the first one
+ // becomes visible. Read all three connected, rendered headings in one frame,
+ // without waiting for the expected font-size or weight thresholds.
+ const values=async(section,card)=>{
+  const snapshot=await page.waitForFunction(({section,card})=>{
+   const patterns=['^Melbourne manual$',section,card];
+   const headings=patterns.map((pattern,index)=>Array.from(document.querySelectorAll('h'+(index+1))).filter(el=>el.isConnected&&el.getClientRects().length>0&&new RegExp(pattern).test(el.textContent.trim())));
+   if(headings.some(matches=>matches.length!==1))return null;
+   const result=headings.map(([el])=>{const s=getComputedStyle(el);return {size:parseFloat(s.fontSize),weight:Number(s.fontWeight),line:parseFloat(s.lineHeight)}});
+   return result.every(v=>Number.isFinite(v.size)&&v.size>0&&Number.isFinite(v.weight)&&v.weight>0&&Number.isFinite(v.line)&&v.line>0)?result:null;
+  },{section:section.source,card:card.source});
+  try{return await snapshot.jsonValue();}finally{await snapshot.dispose();}
+ };
  for(const [view,section,card] of [
   ['plan',/^Day 1 ·/,/^Gallery ticket$/],
   ['spending',/^My Spending$/,/^Planned budget$/],
@@ -231,15 +243,15 @@ for(const width of [320,390,768,1024,1440,1920])test('computed My Trip type role
   const h1=page.getByRole('heading',{name:'Melbourne manual',exact:true});
   const h2=page.getByRole('heading',{level:2,name:section});
   const h3=page.getByRole('heading',{level:3,name:card});
-  await h3.waitFor();
-  const normal=await Promise.all([h1,h2,h3].map(values));
+  await Promise.all([h1,h2,h3].map(heading=>heading.waitFor()));
+  const normal=await values(section,card);
   assert.ok(normal[0].size>=26&&normal[0].size<=28,JSON.stringify({view,normal}));
   assert.ok(normal[1].size>=18&&normal[1].size<=20,JSON.stringify({view,normal}));
   assert.equal(normal[2].size,16,JSON.stringify({view,normal}));
   assert.equal(normal[2].weight,650);
   assert.ok(normal.every(value=>value.line>=value.size));
   await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
-  const zoom=await Promise.all([h1,h2,h3].map(values));
+  const zoom=await values(section,card);
   assert.ok(zoom.every((v,i)=>v.size>=1.85*normal[i].size),JSON.stringify({view,normal,zoom}));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),view+' fits the viewport at 200%');
   if(view==='spending'){

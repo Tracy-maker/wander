@@ -7,6 +7,9 @@ import type {MapPoint,MappedPlace} from './discovery.mjs';
 import {isAccommodationFavorite} from './tripPlan.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
 import type {TripWeatherByDate} from './tripWeather';
+import {resolveStayDayAnchors} from './stayRouting.ts';
+import type {StayDayChoice} from './stayRouting.ts';
+import type {StayDraft} from './stayDraft';
 
 export const paces={relaxed:'Relaxed',balanced:'Balanced',full:'Full day'} as const;
 export const foodPreferences={'':'Anything','seafood':'Seafood','local':'Local food','cafes':'Cafés & bakeries','vegetarian':'Vegetarian options','skip':'Skip food suggestions'} as const;
@@ -41,7 +44,8 @@ function arrivalSlots(at:number):Slot[]{
 }
 type Candidate={id:string;name:string;point:MapPoint;kind:'food'|'sight';tag:string;source:string;favorite:boolean;rating?:number;admission?:string;wikidata?:string;hours?:string;cuisine?:string};
 export type TripSlot={id:string;dayId:string;label:string;source:string;activity:ItineraryActivity;open?:true;mealPlaceholder?:true};
-export type TripDraftDay={id:string;date:string;day:number;slots:TripSlot[]};
+export type LodgingLocalityIssue='unconfirmed-stay'|'different-locality';
+export type TripDraftDay={id:string;date:string;day:number;slots:TripSlot[];localityIssue?:LodgingLocalityIssue};
 export const fillSnapshot=(plan:SavedItinerary)=>JSON.stringify([plan.id,plan.destination,plan.startDate,plan.budgetIntent,plan.arrival,plan.days]);
 const placeKey=(name:string)=>name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const foodTag=/restaurant|food|cafe|café|coffee|bakery|diner/i;
@@ -77,7 +81,7 @@ function knownOpenAt(hours:string|undefined,date:string,at:number):boolean|null{
 export function tripCandidates(city:MapPoint,favorites:SavedPlace[],sights:MappedPlace[],food:MappedPlace[]):Candidate[]{
  const candidate=(id:string,name:string,lat:unknown,lng:unknown,kind:Candidate['kind'],tag:string,source:string,favorite:boolean,wikidata?:string,rating?:number,admission?:string,hours?:string,cuisine?:string):Candidate[]=>{
   const point=coordinate(lat,lng);
-  return point&&name.trim()&&source.trim()&&distanceKm(city,point)<=12?[{id,name,point,kind,tag,source,favorite,wikidata,rating,admission,hours,cuisine}]:[];
+  return point&&name.trim()&&source.trim()&&distanceKm(city,point)<=PIP_LOCALITY_RADIUS_KM?[{id,name,point,kind,tag,source,favorite,wikidata,rating,admission,hours,cuisine}]:[];
  };
  const input=[
   ...favorites.filter(p=>p.kind!=='event'&&!isAccommodationFavorite(p)).flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,p.kind==='food'?'food':'sight',p.kind,'Your favorites',true,undefined,undefined,p.admission)),
@@ -92,7 +96,30 @@ export function tripCandidates(city:MapPoint,favorites:SavedPlace[],sights:Mappe
  }
  return picked;
 }
-export type LodgingAnchor=MapPoint&{returnPoint?:MapPoint};
+// Catalog searches use the verified trip-city point; a distant hotel needs a
+// separately verified day destination, not a fabricated city or forecast.
+const PIP_LOCALITY_RADIUS_KM=12;
+export type LodgingAnchor=(MapPoint&{returnPoint?:MapPoint})|{unresolved:true};
+export function lodgingAnchorForPip(stays:StayDraft[],date:string,choice:StayDayChoice={}) : LodgingAnchor|null{
+ const anchors=resolveStayDayAnchors(stays,date,choice);
+ if(anchors.needsChoice)return {unresolved:true};
+ // A single eligible stay without a confirmed point is not the same as no stay.
+ // Deliberately disabled endpoints remain disabled; unrelated dates stay usable.
+ const eligible=(direction:'start'|'return')=>stays.some(s=>s.checkIn&&s.checkOut&&
+  (direction==='start'?s.checkIn<date&&date<=s.checkOut:s.checkIn<=date&&date<s.checkOut));
+ if((choice.start!==null&&eligible('start')&&!anchors.start)||(choice.return!==null&&eligible('return')&&!anchors.return))return {unresolved:true};
+ const point=(anchors.start??anchors.return)?.point,end=anchors.return?.point;
+ return point?{lat:point[0],lng:point[1],...(end?{returnPoint:{lat:end[0],lng:end[1]}}:{})}:null;
+}
+export function pipLodgingLocalityIssue(city:MapPoint,lodging:LodgingAnchor|null|undefined):LodgingLocalityIssue|null{
+ if(!lodging)return null;
+ if('unresolved' in lodging)return 'unconfirmed-stay';
+ const start=coordinate(lodging.lat,lodging.lng),end=lodging.returnPoint?coordinate(lodging.returnPoint.lat,lodging.returnPoint.lng):null;
+ if(!start||lodging.returnPoint&&!end)return 'unconfirmed-stay';
+ // Both endpoints must be in the catalog locality, including on a hotel change day.
+ if([start,end].some(point=>point&&distanceKm(city,point)>PIP_LOCALITY_RADIUS_KM))return 'different-locality';
+ return null;
+}
 export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string},candidates:Candidate[],pace:TripPace,nightOut:boolean,fromIndex=0,fromDate='',showOpenSightSlots=false,preferences?:TripPreferences,weather?:TripWeatherByDate,lodgingAnchor?:(date:string)=>LodgingAnchor|null):TripDraftDay[]{
  const freeOnly=plan.budgetIntent==='free';
  const localTags:Record<string,RegExp>={CN:/chinese|dalian|东北|中餐/i,AU:/australian/i,JP:/japanese|washoku/i,KR:/korean/i,IN:/indian/i,TH:/thai/i,VN:/vietnamese/i,MY:/malaysian|malay/i,SG:/singaporean|peranakan/i,NZ:/new zealand|kiwi/i,IT:/italian/i,FR:/french/i,MX:/mexican/i};
@@ -112,9 +139,12 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
  return plan.days.flatMap((day,index)=>{
   const date=tripDate(plan.startDate,index);
   if(index<fromIndex||date<fromDate)return [];
-  const pins=day.items.flatMap(item=>{const p=coordinate(item.place?.latitude,item.place?.longitude);return p&&distanceKm(city,p)<=12?[p]:[];});
   const lodging=lodgingAnchor?.(date);
-  const start=coordinate(lodging?.lat,lodging?.lng),end=coordinate(lodging?.returnPoint?.lat,lodging?.returnPoint?.lng);
+  const localityIssue=pipLodgingLocalityIssue(city,lodging);
+  if(localityIssue)return [{id:day.id,date,day:index+1,slots:[],localityIssue}];
+  const pins=day.items.flatMap(item=>{const p=coordinate(item.place?.latitude,item.place?.longitude);return p&&distanceKm(city,p)<=PIP_LOCALITY_RADIUS_KM?[p]:[];});
+  const confirmed=lodging&&!('unresolved' in lodging)?lodging:null;
+  const start=coordinate(confirmed?.lat,confirmed?.lng),end=coordinate(confirmed?.returnPoint?.lat,confirmed?.returnPoint?.lng);
   const anchor=pins[0]??start??end??candidates.filter(eligibleSights).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||distanceKm(city,a.point)-distanceKm(city,b.point))[0]?.point??city;
   // Spatial ranking is only a shortlist heuristic, not a road distance or
   // travel-time estimate. Keep confirmed existing activities as the strongest
@@ -138,7 +168,7 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
   const slots=risk?normalOrArrival.filter(slot=>slot.kind==='food'):normalOrArrival;
   // Share a short city catalog across the remaining days before adding extras.
   // Empty blocks remain open rather than repeating a place to fill the grid.
-  const remaining=plan.days.slice(index).filter(d=>d.items.length<MAX_DAY_STOPS).length||1;
+  const remaining=plan.days.slice(index).filter((d,offset)=>d.items.length<MAX_DAY_STOPS&&!pipLodgingLocalityIssue(city,lodgingAnchor?.(tripDate(plan.startDate,index+offset)))).length||1;
   const sightAllowance=Math.ceil(candidates.filter(eligibleSights).length/remaining);
   let namedSights=0,addedPlaces=0;
   // An undated stop may already occupy a free block. Leave space instead of assigning a time for it.
