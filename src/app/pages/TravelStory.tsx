@@ -1,5 +1,6 @@
 import {useEffect,useRef} from 'react';
 import {Link} from 'react-router-dom';
+import './home-start.css';
 import './travel-story.css';
 
 export type TravelChapter={
@@ -31,16 +32,16 @@ export default function TravelStory({id,title,intro,chapters}:{
    <p>{intro}</p>
   </header>
   <nav className="ww-chapter-nav" aria-label="Travel story chapters">
-   {chapters.map((chapter,index)=><a key={chapter.id} href={'#'+id+'-'+chapter.id}><span aria-hidden="true">{String(index+1).padStart(2,'0')}</span>{chapter.label}</a>)}
+   {chapters.map((chapter,index)=><a className="ww-story-nav-link" key={chapter.id} href={'#'+id+'-'+chapter.id}><span aria-hidden="true">{String(index+1).padStart(2,'0')}</span>{chapter.label}</a>)}
   </nav>
   <ol className="ww-chapter-list">
    {chapters.map((chapter,index)=><li data-story-chapter key={chapter.id} className="ww-story-chapter" id={id+'-'+chapter.id}>
     <figure className="ww-chapter-art">
      <img src={chapter.src} alt={chapter.alt} width={1200} height={800} loading="lazy" decoding="async"/>
-     <figcaption aria-hidden="true"><span>CHAPTER {String(index+1).padStart(2,'0')}</span><strong>{chapter.label}</strong></figcaption>
+     
     </figure>
     <div className="ww-chapter-copy">
-     <span className="ww-chapter-number" aria-hidden="true">{String(index+1).padStart(2,'0')}<small> / {String(chapters.length).padStart(2,'0')}</small></span>
+     <span className="ww-kicker" aria-hidden="true">CHAPTER {String(index+1).padStart(2,'0')} / {String(chapters.length).padStart(2,'0')} · {chapter.label}</span>
      <h3>{chapter.title}</h3>
      <p>{chapter.text}</p>
      {chapter.steps&&<ul>{chapter.steps.map(step=><li key={step}>{step}</li>)}</ul>}
