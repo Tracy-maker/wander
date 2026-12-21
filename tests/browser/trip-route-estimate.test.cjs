@@ -558,7 +558,7 @@ test('editing a stop time invalidates a timetable without consuming another requ
  assert.deepEqual(requests.map(r=>r.time),['09:00','10:00','09:00','12:00']);
 });
 
-test('over-limit or partly unpinned day retains direct links only for known adjacent pairs',async t=>{
+test('over-limit walking day and partly unpinned transit day retain safe adjacent links',async t=>{
  const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
  t.after(()=>browser.close());
  for(const missing of [false,true]){
@@ -576,7 +576,7 @@ test('over-limit or partly unpinned day retains direct links only for known adja
   await page.goto(base+'/trip/pip/safe-links');
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   const planner=page.getByRole('region',{name:'Travel estimate'});
-  await planner.getByRole('button',{name:'Walk',exact:true}).click();
+  if(!missing)await planner.getByRole('button',{name:'Walk',exact:true}).click();
   const show=planner.getByRole('button',{name:'Show route',exact:true});
   if(missing)assert.equal(await show.isEnabled(),false);
   else {await show.click();await planner.getByText('Whole-day checks currently support up to 11 stops.',{exact:true}).waitFor();}
@@ -589,5 +589,50 @@ test('over-limit or partly unpinned day retains direct links only for known adja
   await planner.getByText('This link skips intermediate stops. Your full itinerary stays in WanderWhiz.',{exact:true}).waitFor();
   assert.equal(calls,0,'fallback affordances never call the routing API');
   assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
+ }
+});
+
+test('missing intermediate pin preserves separate confirmed Walk and Drive connections',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const requests=[];
+ await page.route('**/*',r=>{
+  const req=r.request(),url=new URL(req.url());
+  if(url.origin!==new URL(base).origin)return r.abort();
+  if(url.pathname!=='/api/route-estimate')return r.continue();
+  // Native batch coverage is deliberately present, but cannot span the missing pin.
+  if(req.method()==='GET')return r.fulfill({json:{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}});
+  const payload=req.postDataJSON();requests.push(payload);
+  return r.fulfill({json:{status:'ok',routes:[{totalSeconds:365,legs:[{
+   mode:payload.mode==='walk'?'WALK':'CAR',distance:350,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}
+  }]}]}});
+ });
+ await page.addInitScript(()=>{
+  const items=Array.from({length:5},(_,i)=>{
+   const id='pin-'+i,title='Stop '+(i+1);
+   return {id,title,time:'Morning',...(i===2?{}:{place:{id,name:title,latitude:35.65+i*.001,longitude:139.67}})};
+  });
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'partial-day',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2027-03-20',days:[{items}]}]));
+ });
+ await page.goto(base+'/trip/pip/partial-day');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ const planner=page.getByRole('region',{name:'Travel estimate'});
+ const initial=planner.getByRole('button',{name:'Show route',exact:true});
+ await initial.waitFor();assert.equal(await initial.isEnabled(),false,'scheduled Transit must not bridge missing locations');
+ for(const [i,mode,line] of [[0,'Walk','walk'],[1,'Drive','drive']]){
+  await planner.getByRole('button',{name:mode,exact:true}).click();
+  await planner.getByRole('button',{name:'Check known connections',exact:true}).click();
+  await planner.getByText('2 of 4 legs verified. A full-day travel time isn’t available.',{exact:true}).waitFor();
+  await page.waitForFunction(line=>document.querySelectorAll('path.ww-route-line-'+line).length===2,line);
+  assert.equal(await planner.getByText('Route for all 5 stops',{exact:true}).count(),0);
+  assert.equal(await planner.getByText(/min total travel/).count(),0);
+  assert.equal(await planner.getByRole('button',{name:'Suggest stop order',exact:true}).count(),0);
+  assert.equal(requests.length,(i+1)*2);
+  const pairs=requests.slice(i*2).map(p=>{
+   assert.equal(p.waypoints,undefined,'no batch request can traverse the gap');
+   return [p.origin[0].toFixed(3),p.destination[0].toFixed(3)];
+  }).sort((a,b)=>a[0].localeCompare(b[0]));
+  assert.deepEqual(pairs,[['35.650','35.651'],['35.653','35.654']]);
  }
 });

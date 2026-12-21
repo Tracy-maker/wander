@@ -68,6 +68,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  await review.getByRole('heading',{name:'Original',exact:true}).waitFor();
  await review.getByRole('heading',{name:'Pip’s suggestion',exact:true}).waitFor();
  if(scenario==='Bad weather')assert.equal(await review.getByRole('link',{name:'Geoapify',exact:true}).getAttribute('href'),'https://www.geoapify.com/');
+ if(scenario==='Sleep more')await review.getByText('3 kept · 1 adjusted · 0 set aside',{exact:true}).waitFor();
  assert.deepEqual(await read(),before,'preview is not a write');
  await review.getByRole('button',{name:'Keep original'}).click();
  await panel.getByRole('heading',{name:'What would you like to change today?'}).waitFor();

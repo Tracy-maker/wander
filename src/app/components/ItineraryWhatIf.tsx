@@ -29,7 +29,7 @@ import type {StayDraft} from '../../utils/stayDraft';
 import {proposeSkip,stopChangeProtection} from '../../utils/whatIfStops';
 import {proposeVerifiedRain,rainReplacementSources} from '../../utils/whatIfRainPlaces';
 import {eligibleSpendLessStops,proposeSpendLess,savedSpendLessChoices} from '../../utils/whatIfBudget';
-import {reviewScenario,confirmScenario,undoScenario,type ReadyReview,type ScenarioUndo,type ScenarioReview} from '../../utils/whatIfReview';
+import {scenarioImpact,reviewScenario,confirmScenario,undoScenario,type ReadyReview,type ScenarioUndo,type ScenarioReview} from '../../utils/whatIfReview';
 import {formatReferenceCurrency} from '../../utils/tripCurrency.ts';
 import {fetchWeather} from '../../utils/travelWeather.ts';
 import {inTripForecastWindow} from '../../utils/tripWeather';
@@ -254,8 +254,8 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
  const hasDraft=Object.keys(draft).length>0||autoEstimates;
  const rainCandidates=remaining.filter(item=>stopWeatherSetting(item.category)==='unknown'&&!isOpenMeal(item));
  const severe=kind==='rain'&&weather?.risk===3;
- const deferred=result?.status==='ready'?result.original.filter(stop=>!result.suggested.some(item=>item.id===stop.id)).map(stop=>({stop,kind})):[];
- const changed=result?.status==='ready'?result.suggested.filter(stop=>!result.original.some(item=>item.id===stop.id&&item.time===stop.time)).length:0;
+ const impact=result?.status==='ready'?scenarioImpact(result.original,result.suggested):null;
+ const deferred=impact?.setAside.map(stop=>({stop,kind}))??[];
  const chooseOutdoor=kind==='rain'&&!severe&&!loading&&result?.status==='unavailable'&&rainCandidates.length>0;
  const hasForm=kind!=='rain'&&result?.status!=='ready'&&!loading;
  const targetValue=Number(target);
@@ -323,7 +323,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
     <div className="ww-what-if-actions"><ActionButton onClick={onKeep}>Keep original</ActionButton>{!helpVisible&&!chooseOutdoor&&!severe&&<ActionButton onClick={openHelp}>Review schedule details</ActionButton>}</div>
    </>:<SuggestedLayout aside={deferred.length?<LaterStops stops={deferred} draft/>:undefined}>
     <h4 className="ww-walk-gain">{result.proposal.summary}</h4>
-    <p className="ww-small"><strong>{result.original.length-deferred.length}</strong> kept · <strong>{changed}</strong> adjusted · <strong>{deferred.length}</strong> set aside</p>
+    <p className="ww-small">{impact?.kept} kept · {impact?.adjusted.length} adjusted · {deferred.length} set aside{impact?.added.length?' · '+impact.added.length+' added':null}</p>
     {result.mealDetourUnverified&&<p className="ww-small">{mealDetourNote}</p>}
     {weather&&kind==='rain'&&<p className="ww-small">{weather.source==='scenario'?weather.label+' · simulation':weather.source==='forecast'?weather.label+' · destination forecast':'Forecast unavailable · assuming rain for this preview'}{weather.windows[0]?' from about '+clockLabel(weather.windows[0].start):''}</p>}
     {kind==='rain'&&result.proposal.details?.[0]&&weather?.source!=='forecast'&&<p className="ww-small">{result.proposal.details[0]}</p>}
@@ -339,7 +339,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
      {kind!=='rain'&&<ActionButton className="ww-what-if-quiet" onClick={clear}>Change settings</ActionButton>}
     </div>
     <SuggestedDay items={result.suggested}/>
-    <ScenarioComparison review={result} city={plan.destination} kind={kind} currency={plan.currency}/>
+    <ScenarioComparison review={result} city={plan.destination} kind={kind} currency={plan.currency} impact={impact!}/>
     {(result.block||rainPreview||weather)&&<details className="ww-walk-detail"><summary>Check constraints and sources</summary>
       {result.block&&<p>{result.block}</p>}
       {weather&&<p>{weather.note} <a href={weather.official.url} target="_blank" rel="noreferrer">{weather.official.label}</a></p>}
@@ -360,12 +360,10 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
  </div>;
 }
 
-function ScenarioComparison({review,city,kind,currency}:{review:ReadyReview;city:string;kind:Exclude<ScenarioId,'walk'>;currency:string}){
+function ScenarioComparison({review,city,kind,currency,impact}:{review:ReadyReview;city:string;kind:Exclude<ScenarioId,'walk'>;currency:string;impact:ReturnType<typeof scenarioImpact>}){
  const [map,setMap]=useState<'Original'|'Suggested'>('Suggested'),[showMap,setShowMap]=useState(false);
  const groups=[{name:'Original' as const,items:review.original,metric:review.before},{name:'Suggested' as const,items:review.suggested,metric:review.after}];
- const added=review.suggested.filter(item=>!review.original.some(previous=>previous.id===item.id));
- const removed=review.original.filter(item=>!review.suggested.some(next=>next.id===item.id));
- const shifted=review.suggested.filter(item=>review.original.some(before=>before.id===item.id&&before.time!==item.time));
+ const {added,setAside:removed,adjusted:shifted}=impact;
  const spend=kind==='spend'?(review.proposal as typeof review.proposal & {budget?:{original:number;suggested:number;savings:number;tripBudget:number|null}}).budget:undefined;
  const mapped=groups[map==='Suggested'?1:0];
  const shiftedStart=(items:EditableActivity[])=>dayTimeSlot(items.find(item=>item.id===shifted[0]?.id)?.time??'')?.from;

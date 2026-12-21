@@ -723,3 +723,43 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 - My Journeys 的独立建行程表单、独立加载/错误/404 页面应用同一规则；保持双栏地图、财务布局、列表和六场景的原有阅读节奏。清理已证实重复或不再使用的路由控件 CSS，保留布局、算法和原性能阈值。
 - 实测 320/375/390/430/768/820/834/1024/1180/1194/1280/1366/1440/1920px，Chromium 和 WebKit，含 iPad 尺寸横竖屏。登录 820px 左右空白 0/222→111/111，1180px 0/582→291/291，1440px 0/682→341/341。浏览器使用隔离测试数据，不把模拟布局当作真机 Safari 或真实账号同步。
 - 沿用 design/natural-travelers 原预览；Homepage、User Guide、现有照片和品牌不改，业务、数据和配置未改。沿用此前所有未完成事项。
+
+## 22 Dec 2026 · Beta 7 Product Maturity & Stabilisation（10:47 AEDT，当前轮次）
+
+本节追加，不替换上方未完成事项、旧编号、历史证据或失败记录。历史分支/上线约定仅对其对应批次生效。新需求继续追加到本文件，状态只用 **Not Started / In Progress / Implemented / Verified / Blocked / Deferred**。Verified 仅限文字写明的精确范围、版本及证据等级，不代表同一轨道所有项目通过。
+
+### BM-00 · P0 基线、范围与发布边界
+
+- 修改前核对：Main 与正式网址均为 `8c74dd5ac349820cfa4264d9b2587b7b59bcdaa5`，正式部署 `dpl_B9VtwYC7Zn57XpRr4DbgJRuQBz1K` READY，#166 全分支迭代已发布；发布时首页、指南和两张定稿文件实测 200。此次只续用已领先 Main、无落后提交的 `cleanup/beta7-housekeeping`（起点 `8aeeccaf7435ffab67404c1a99f55540cf081d79`），[原草稿 #167](https://github.com/Tracy-maker/wander/pull/167) 和[固定预览](https://wander-git-cleanup-beta7-housekeeping-tracymakers-projects.vercel.app/)；不另开发布线，不反复部署，不合入 Main，不修改正式站。
+- 停新增独立功能。保留全部有效功能、用户数据、品牌设计、已确认人物和摄影、Logo、Pip、配色、回滚路径及测试标准。优先现有 API、数据源、组件和架构；不新增付费服务、绑卡或自动升级。不擅自删除历史部署、分支或云资源。
+- 不逐项停等：独立可做事项持续推进；受阻记录原因和发布影响，其余继续。证据分别记录 **本地 / 模拟 / 独立 Preview 实测 / 正式环境核对 / 实体设备**，不互相替代。以下表格为摘要与可追溯入口；后续每项追加问题、实际修改、路径、测试、风险和发布影响。
+
+| 编号/优先级 | 状态 | 问题、改动或验收范围；代码/证据位置 | 剩余风险及发布影响 |
+|---|---|---|---|
+| BM-01 P0 · 数据边界 | In Progress | 审查最小权限、Firestore Rules、云端和本机删除、显式上传同意、同账号设备授权、冲突暂停、旧版兼容、API 密钥/Redis Token 不进前端；既有 `trip-sync.firestore.rules`、`WorkspaceSyncGate.tsx`、`RELEASE-DATA-CHECKLIST.md`。 | 跨账号、静默覆盖或实际数据丢失为阻断。仅模拟证据不能复用为生产判定。 |
+| BM-02 P0 · Firebase 实体设备 | Blocked | 以独立 QA、授权测试账号测电脑新建→手机收到→手机改→电脑收到；单日隔离；收藏、消费、预算、住宿；断网重连、关开应用、退出再登录；同记录编辑及删除冲突；旧版数据。保留访客本机、主动启用、手动备份、恢复、版本管理及冲突保护。既有隔离账号双浏览器和 `tests/firebase/device-copy.e2e.mjs` 不是实体设备。 | 该固定 Preview 不沿用其他分支的 QA 认证和配置；需两个可用实体设备、独立账号和 Rules/住宿开关核对，不使用用户真数据。RC 关键门槛。 |
+| BM-03 P0 · My Trip | In Progress | 第一层 My Journeys / My Favorites / Daily Spending / My Account / Sync；第二层 Overview / My Plan / What If / My Spending / My Memories，禁止堆叠。显示当前旅行、日期、目的地、状态与进度；历史折叠、编辑/导入/导出/删除入口统一，删除显示影响并确认。Day/Map、全屏地图、有效地点可视面积；改行程后地图路线更新、仅修改本日/本旅行；收藏指定旅行/日期、防重，取消收藏不影响行程；Daily Spending 无需建立旅行。`TripPlanner.tsx`、`PipItinerary.tsx`、`PROTECTED_CAPABILITIES.md`。 | 全流程回归及删除隔离失败会阻断。 |
+| BM-04 P1 · Accommodation | In Progress | 酒店名称、地址、入住退房、连续住宿、跨日期、途中换酒店、抵达与离开日；保存重开、实际同步；每日路线起终点、改期、What If、预算和实际支付联动。缺数据可手填；不造价格、库存、预订状态。 `AccommodationEditor.tsx`、`stayRouting.ts`、`tests/browser/stay-*.test.cjs`。 | 夹具与实际住宿同步分开；涉及数据丢失升 P0。 |
+| BM-05 P0 · What If | In Progress | 保留 Bad Weather / Sleep More / Walk Less / Spend Less / Less Time / Skip a Stop；选项→自动建议→Pip’s suggestion→影响→应用/保留→撤销。真实显示保留/调整/搁置/新增与节省时间、距离、费用；Review/Apply/Keep/Undo；可估算则标 Estimated，原地修复，部分数据允许可靠部分建议。固定预约、必去、已付款、进行中、已完成优先保护；核对目的地时间、营业、路程、余额、住宿和时间；可建议下午或改日，不永久删。降雨、暴雨、雪、雷暴、冰雹、高温、强风、沙尘、洪水及权威安全信息；局部/整天步行范围明确，估计不写账。六场景测正常、无改善、缺数据、应用/取消/撤销、跨日期/旅行/时区及进行中，写入前重查版本。 `ItineraryWhatIf.tsx`、`whatIfReview.ts` 和 `tests/browser/what-if-*.test.cjs`。 | 数据缺失不宣称完整建议；未经确认写入或覆盖阻断。 |
+| BM-06 P0 · 全球路线 | In Progress | Valhalla/OSM/Leaflet 自建真实几何优先，已授权 Geoapify + Upstash Redis 通用经纬度后备，不逐城硬编码。一天一键，保留 Walk/Transit/Drive 同宽高；距离、预计耗时及真实轨迹优先，部分成功标范围、不跨缺失地点、不画假直线；公交无数据提供旅客官网/线路/时刻表，非开发者后台。保护去重、缓存、并发、预留/结算、异常、90% 保守/95% 停止；生产、预览分开核对。 `TripRouteCheck.tsx`、`server/geoapify-{fallback,quota}.mjs`、`tests/geoapify-*.test.mjs`。 | 本预览不继承旧分支的额度审批，未启用新服务。真实核心路线与额度保护是门槛；全球 95%/98% 不再是发布门槛。 |
+| BM-07 P0 · Pip | In Progress | OpenRouter 免费、Cloudflare Workers AI 免费备用资格/超时；多轮目的地、天数、偏好、预算；创建→草稿→预览→确认→保存→重开；使用可靠天气、住宿、收藏、路线、活动、预算。问别城不改全局目的地，不造事实；失败保留输入、不存坏草稿、不显示技术堆栈，手动规划和非 AI 引导可用。 `server/pip-free-failover.mts`、`server/travel-agent.mts`、`tests/pip-free-failover.test.mjs`。 | 本地模拟已验证部分降级；真实免费账户和隔离主备切换未证实，未放宽或打开任何额度。 |
+| BM-08 P1 · 全站 UI/UX | In Progress | 所有一级/二级/展开/弹窗/表单/设置/登录注册及加载空错状态。共享字体字号字重行高、色间距、圆角阴影、输入按钮及容器：主标题 26–32、模块 18–22、正文 15–16、辅助 13–14、按钮 14–16、触控 44–48px；独立登录/注册、Account/Sync、Create Trip、Edit Trip、What If 容器居中，标签左齐，主按钮和输入等宽、同组等高及图标文字垂直对齐；去左重右空、无效留白/拉伸、说明/边框/卡套卡；一个主操作，Primary/Secondary/Danger 统一。Agenda 约三卡、Nearby 两卡、Memories 四至五条，内滚动不分页/拉长 Calendar/Map；滚动条弱化，鼠标触控键盘提示保持。Clock 桌面四卡，Explore Filters 左/Place type 与 Distance 右对齐，Weather 双栏均衡，无可靠图不占位，Pip 不遮控件；保留定稿摄影。 `src/app/design`、`DESIGN_SYSTEM.md`。 | 320/375/390/430/768/820/1024/1180/1280/1440/1920，电脑/手机/iPad 横竖屏、放大、键盘/触控/输入法；仿真不算真实 IME。 |
+| BM-09 P1 · Events、Holiday、其他数据 | In Progress | 统一跨国来源注册表、保留 Ticketmaster、官方开放数据、JSON-LD、CSV；修跨源/异名去重、日期时区场地城市分页过期，区分场次/展期，无日期证据不加行程，无可靠结果给官方日历；区分无匹配、覆盖不足、失败、额度。Python Holidays 与官方记录、规则估算明确分列；国家/州省地方、补休跨年可变日期。复测 Weather/Currency/World Clock/Food/Sightseeing/Accommodation/Nearby City 的空、超时、变更、过期、重复、无坐标/图、服务不可用。 `server/events`、`scripts/events`、`docs/DATA_QUALITY_STANDARDS.md`。 | 不把配置/候选当真实覆盖；虚构或误导应先修。 |
+| BM-10 P1 · 预算消费汇率 | In Progress | 两种记账；手填消费、分类币种日期、编辑删除、日历月统计；预算/AI 估算/实际支付分离；估算不自动写账，汇率不改历史原始金额及币种，不直接相加异币；缺率原币/过期标识；防重复点击、同步重复；删旅行前明确关联支出；Spending、预算、月报与 Memories 同规则。已有 PR #167 仅收敛参考金额格式，未改账本。 | 误记、重复或历史数据丢失升 P0。 |
+| BM-11 P1 · 性能和维护 | In Progress | TripPlanner 职责、重复业务/函数/请求/CSS、废弃模块/依赖、硬编码长条件；小步提共享组件、hooks、服务、规则、校验与工具，不重写；量首屏/JS/CSS/图/按需/地图/监听/定时器/内存/重复请求/慢网。历史 CSS 61432/61440 B，复测精确字节和同配置前后，预算不提高。安全清理确证无用项，保留用户数据、路网、回滚、配置、测试；永久删除仅列候选。 `scripts/client-performance-budget.mts`、`docs/WANDERWHIZ_RESOURCE_CLEANUP.md`。 | 不凭源码数量推断线上性能或成本；超预算不可掩盖。 |
+| BM-12 P1 · 文档及 BA | In Progress | 优先更新现有 README、Product Requirements/Business Rules/User Stories/AC、Architecture、Data Dictionary、API、Process Flow、Exception Handling、UAT、RTM、Release Notes、Maintenance、Known Limitations；核对 Firebase 收藏/消费/住宿范围，说明技术取舍与真实限制；新增一份独立中文学习/维护/BA 面试资料（不建第二任务表）。 | 不能虚构用户、商业成果、技术或覆盖。 |
+| BM-13 P0 · 整体回归 | In Progress | Unit/Integration/E2E/API/Regression/Responsive/Accessibility/Security/Performance/Data Quality/Recovery/Production Configuration Review 及 Chromium/Firefox/WebKit。完整流程：搜索目的地→景点餐饮活动→收藏→建多日旅行→住宿预算→每日计划→真实路线→What If 应用/撤销→消费→跨币种→旅行报告→登录同步→另设备恢复修改。正常/空/断网/额度用尽/外部失败；历史入口都要通过。 `.github/workflows/verification.yml`、`docs/ACCEPTANCE_CHECKLIST.md`。 | 核心路径、真实同步或配置未验证不标 RC；模拟不得冒充现场。 |
+| BM-14 P2 · 覆盖与维护 | Deferred | 六洲轮换热门/非首都/中小/郊区/跨区/特殊地理；步行、驾车、整日多站、公交、外查分开算，失败留分母，不反复仅选同地点；其余长期数据扩展、非必需视觉细节和后续保养。 | 非关键缺口不停止其他任务，地区覆盖不是全球发布硬门槛。 |
+
+**最终一次性交付：** 固定可体验预览、分支和精确 SHA、全任务状态、修复清单、未解决及原因、真实修改前后界面和性能对比、完整 CI/回归、实际数据覆盖和免费额度状态、旧功能保护、RC 结论与理由。仅写入清单不算完成；核心保护优先、独立事项持续执行。
+
+### 本轮实证和实施记录
+
+- BM-05：原摘要会将改期计入「保留」，还会将替代地点计为旧地点「调整」。已改为互斥的保留、调整、搁置、另计新增，摘要与详情共用同一计算；不改路线请求、适用条件、应用与撤销保护。位置：`whatIfReview.ts#scenarioImpact`、`ItineraryWhatIf.tsx`，关联 `tests/what-if-impact.test.mts` 及 `tests/browser/what-if-scenarios.test.cjs`。
+- BM-12：README 与发布检查表区分单条云副本、可选账号空间和设备备份；住宿开关、同设备启用、前台同步和真实设备证据分别说明。此修订不改变 Firebase 配置。
+- BM-06/07 起始隔离证据：`pip-free-failover`、`geoapify-fallback`、`geoapify-quota`、`agent-http` 合计 42/42 mock 测试。这个数字不计为真实免费调用或线上 failover；不复制其他分支密钥、环境变量、账本配置。
+- BM-06：修复中间站缺地图点导致整天无法查路。Walk/Drive 仅由用户手动触发已确认的相邻路段，缺口不跳站、不做跨缺口的 waypoint 批量、不显示全日总计；Transit 延续原时刻安全限制。路线限额、请求预留和自建优先未改。测试验证 5 站中只发 1→2 与 4→5、只画 2/4，旧整日、超站限及预览中变更保护保持。
+- BM-08 素材追加要求（22 Dec）：User Guide 的 My Trip 咖啡馆照片只局部矫正久坐时膝盖与腿部比例，鞋不固定颜色、不刻意入画。保留人物上半身、手账、桌椅、街景、Pip、原 3:2 构图；首页两张已验收资产不改。路径 `public/guide/user-guide/trip.webp`。
+- BM-11：移除 `src/wander.css` 中已无原组件、动态类生成或测试引用的旧 Clock 卡片与旧路线按钮样式，保留当前 World Clock 卡和 CSS 预算。BM-12 中文笔记：[业务流程、技术及 BA 验收](docs/WANDERWHIZ_BA_LEARNING_ZH.md)。
+- 本批中间证据：728/728 本地单元，30/30 本地道路 Python；首阶段 Chromium 52/52（含首页、天气、Agenda、World Clock、账户十四宽度），WebKit 账户十四宽度通过；第二阶段路线、六场景、住宿和雨天关键浏览器 29/29。均为隔离 fixture，未连真实供应商、未改正式站。照片及 CSS 加入后的精确版本重新跑定向检查和完整 GitHub CI。
+- 同配置 Vite 实测，相对本轮开发起点：全 CSS gzip 61,413→61,352 B（预算 61,440）；主入口 JS gzip 245,525→245,530 B（预算 286,720）；咖啡馆图片 241,974→223,672 B（仍是 1500×1000 WebP）；这不是实际手机首屏耗时或内存结果。Sleep 更正前后用同一合成行程各拍 390/834/1440：四个原地点只出现一次，旧版 4 kept + 1 adjusted，修为 3 kept + 1 adjusted，已确认的保护提示不变。
