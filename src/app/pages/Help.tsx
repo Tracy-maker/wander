@@ -5,6 +5,8 @@ import {FiClock,FiCloudLightning,FiDollarSign,FiMapPin,FiMoon,FiNavigation,FiX} 
 import {cityNearPoint} from '../../utils/eventCities.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
 import './help.css';
+import TravelStory from './TravelStory';
+import type {TravelChapter} from './TravelStory';
 
 
 
@@ -64,6 +66,12 @@ const storyScenes=[
  {id:'skip',example:'Compare the rest of your day without the extra stop.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/what-if-woodland-map.webp',alt:'A traveler kneels to read a map at a woodland fork near a waterfall',Icon:FiMapPin}
 ] as const;
 type StorySceneId=typeof storyScenes[number]['id'];
+const chapterTitles=['Before we set off.','Where shall we go?','What’s happening today?','Our day, our way.','A little travel money.'];
+const journeyChapters:TravelChapter[]=stations.map((station,index)=>{
+ const guide=guides.find(item=>item.id===station.tool)!;
+ return {id:station.tool,label:guide.label,title:chapterTitles[index],text:station.story,
+  ...sceneArt[index],steps:station.quickSteps,to:guide.to,action:'Continue to '+guide.label};
+});
 
 type PipPlacement={left:number;top:number;x:number;y:number;rest?:string;duration:number;size?:'tiny'|'story'};
 // Scene-relative anchors sit on visible surfaces or in clear air beside the girl.
@@ -335,6 +343,7 @@ export default function Help(){
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
   <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
    <p>Save places, plan each day, and see how the plan could change before you commit.</p>
+   <a className="ww-story-jump" href="#guide-travel-story">Read the island journey <span aria-hidden="true">↓</span></a>
   </div></header>
   <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
    <h2 id="ww-first-trip-guide-title">How it works</h2>
@@ -400,5 +409,6 @@ export default function Help(){
     </div></div>
    </section>
   </details>}
+  <TravelStory id="guide-travel-story" title="From the dock to the next adventure." intro="Scroll from island to island at your own pace. Each chapter shows a little of what you can do on your trip." chapters={journeyChapters}/>
  </div></main>;
 }
