@@ -18,8 +18,8 @@
 @media(max-width:920px){.ww-trip-overview .ww-spending-record-view{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:390px){.ww-trip-section-nav{gap:6px}.ww-trip-section-nav a{gap:5px;padding-inline:5px;font-size:.86rem}.ww-trip-section-nav svg{width:14px;height:14px}}
 
-.ww-trip-sync-anchor{scroll-margin-top:96px;margin-bottom:14px}
-.ww-trip-sync-anchor:focus-visible{outline:2px solid var(--ww-teal);outline-offset:4px;border-radius:14px}
+:is(.ww-account-view,#trip-starter){scroll-margin-top:96px}.ww-trip-sync-anchor{margin-bottom:14px}
+.ww-account-view:focus-visible{outline:2px solid var(--ww-teal);outline-offset:4px;border-radius:14px}
 .ww-landing-steps a[href="/trip#trip-sync"]{color:var(--ww-teal);font-weight:700;text-decoration:underline;text-underline-offset:2px}
 
 .ww-trip-sync-anchor .ww-trip-panel{padding:14px 16px}
@@ -75,7 +75,7 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 .ww-trip-overview #trip-plans>.ww-trip-history-insights,
 .ww-trip-overview #trip-plans>.ww-trip-archive,
 .ww-trip-overview #trip-plans>#trip-starter{
- margin:0 0 var(--ww-plans-gutter);
+ margin-block:0 var(--ww-plans-gutter);
  padding:var(--ww-plans-inset);
  border-radius:14px;
 }

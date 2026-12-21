@@ -308,11 +308,11 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
   }catch(e){saving.current=false;setSaveError((e as {message?: string}).message||'This plan could not be saved. Try again.');}
  }
  const perPerson=review?perPersonBudget(review.plan):null;
- if(isOpen&&!review&&activeJourneysFull())return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" className="ww-panel ww-trip-panel">
+ if(isOpen&&!review&&activeJourneysFull())return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" className="ww-panel ww-trip-panel ww-balance">
   <h3 ref={title} id="trip-starter-title" tabIndex={-1}>Trip limit reached</h3><p>{activeJourneyLimitMessage()}</p>
   <Link to="/trip#trip-plans" className="ww-secondary">Back to My Journeys</Link>
  </section>;
- return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" hidden={!isOpen} className="ww-panel ww-trip-panel">
+ return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" hidden={!isOpen} className="ww-panel ww-trip-panel ww-balance">
   <h3 id="trip-starter-title" ref={title} tabIndex={-1}>{scopedSeed?'Plan your trip to '+scopedSeed.destination:'Trip details'}</h3>
   {scopedFavorites&&<p className="ww-small">Choose which saved places to include before reviewing.</p>}
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
