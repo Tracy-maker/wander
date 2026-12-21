@@ -1,3 +1,4 @@
+const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -49,10 +50,10 @@ test('a Melbourne to Bali travel day asks again for each payment and keeps both 
    assert.equal(await tracker.inputValue(),code);
    const attribution=form.getByLabel('Expense itinerary',{exact:true});
    assert.equal(await attribution.inputValue(),'@choose');
-   await attribution.selectOption(code==='AUD'?'melb':'bali');
+   await revealReceiptDetails(form);await attribution.selectOption(code==='AUD'?'melb':'bali');
    await category.selectOption(code==='AUD'?'Fuel':'Groceries');
-   await kind.selectOption(code==='AUD'?'Petrol':'Supermarket');
-   await form.getByLabel('Purchase name',{exact:true}).fill(place);
+   await revealReceiptDetails(form);await kind.selectOption(code==='AUD'?'Petrol':'Supermarket');
+   await revealReceiptDetails(form);await form.getByLabel('Purchase name',{exact:true}).fill(place);
    await form.getByLabel('Expense amount',{exact:true}).fill(amount);
    await form.getByRole('button',{name:'Add expense',exact:true}).click();
    assert.equal(await paid.inputValue(),'');

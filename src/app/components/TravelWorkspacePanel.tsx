@@ -27,6 +27,7 @@ type Review={cloud:CloudWorkspace;local:WorkspaceRow[];merged:WorkspaceRow[];con
 const noun={trip:'trip plan',favorite:'favorite',expense:'expense',budget:'budget',day:'day',progress:'trip progress',stay:'accommodation'};
 const read=(uid:string)=>workspaceFromBackup(readDeviceBackup(window.localStorage,uid,accommodationWorkspaceEnabled));
 const clear=()=>({revision:0,rows:[]});
+const conflictIds=(conflicts:WorkspaceConflict[])=>new Set(conflicts.flatMap(c=>[c.id,...(c.related??[])]));
 const lookup=(rows:WorkspaceRow[])=>new Map(rows.map(row=>[row.id,row]));
 const replacesExisting=(before:WorkspaceRow[],after:Map<string,WorkspaceRow>)=>
  before.some(old=>!equalRows(old,after.get(old.id)));
@@ -71,6 +72,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
  },[uid]);
  const [remoteRevision,setRemoteRevision]=useState<number|null>(null),[notice,setNotice]=useState(''),[review,setReview]=useState<Review|null>(null);
  const [pausedNotice,setPausedNotice]=useState('');
+ const [lastSyncAt,setLastSyncAt]=useState<number|null>(null);
  const [choices,setChoices]=useState<Record<string,'local'|'cloud'>>({}),[exported,setExported]=useState('');
  const [erase,setErase]=useState<'cloud'|'account'|null>(null),[phrase,setPhrase]=useState(''),[password,setPassword]=useState('');
  const base=useRef<Pick<CloudWorkspace,'revision'|'rows'>|null>(initial),running=useRef(false),mounted=useRef(true);
@@ -118,7 +120,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
    window.dispatchEvent(new Event(itinerariesChanged));
    window.dispatchEvent(new Event(lifecycleEvent));
   }
-  base.current={revision,rows:next};setRemoteRevision(revision);
+  base.current={revision,rows:next};setRemoteRevision(revision);setLastSyncAt(Date.now());
   if(activeRef.current&&readBackgroundPreference(localStorage)?.uid===uid){
    try{setBackgroundPreference(localStorage,{uid,...base.current});}catch{pause();}
   }
@@ -229,7 +231,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
  }
  function resolved(plan:Review){
   const l=lookup(plan.local),r=lookup(plan.cloud.rows);
-  return [...plan.merged,...plan.conflicts.flatMap(c=>{const item=(choices[c.id]==='local'?l:r).get(c.id);return item?[item]:[];})];
+  return [...plan.merged,...plan.conflicts.flatMap(c=>[c.id,...(c.related??[])].flatMap(id=>{const item=(choices[c.id]==='local'?l:r).get(id);return item?[item]:[];}))];
  }
  function saveReview(){
   if(!review||review.conflicts.some(c=>!choices[c.id]))return;
@@ -259,14 +261,18 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
   });
  }
  const off=disabled||busy||!!erase;
+ const conflicting=conflictIds(review?.conflicts??[]);
+ const versionBrief=(c:WorkspaceConflict,rows:WorkspaceRow[])=>[c.id,...(c.related??[])].map(id=>brief(rows.find(r=>r.id===id))).join(' · ');
  const changes=review?[
-  ...describedReplacements(review.local.filter(row=>!review.conflicts.some(c=>c.id===row.id)),lookup(review.merged)).map(item=>({...item,scope:'This device'})),
-  ...describedReplacements(review.cloud.rows.filter(row=>!review.conflicts.some(c=>c.id===row.id)),lookup(review.merged)).map(item=>({...item,scope:'Cloud'})),
+  ...describedReplacements(review.local.filter(row=>!conflicting.has(row.id)),lookup(review.merged)).map(item=>({...item,scope:'This device'})),
+  ...describedReplacements(review.cloud.rows.filter(row=>!conflicting.has(row.id)),lookup(review.merged)).map(item=>({...item,scope:'Cloud'})),
  ]:[];
- return portal?createPortal(<section className="ww-trip-panel" aria-label="Travel workspace">
+ return portal?createPortal(<section className="ww-trip-panel ww-account-workspace" aria-label="Travel workspace">
   <h3>Sync trip edits, favorites and spending</h3>
   <p className="ww-small">Optional. Keep trip plans, spending, budgets, favorites and trip progress{accommodationWorkspaceEnabled?' and accommodation':''} in your verified account. Live location, chats and sign-in information aren’t uploaded. Your other cloud backups remain separate.</p>
   {!accommodationWorkspaceEnabled&&<p className="ww-small">Automatic accommodation sync is not enabled in this environment. Your accommodation stays in its account-scoped browser copy and is included in the regular downloadable device copy.</p>}
+  <p className="ww-account-sync-state" role="status"><strong>{review?'Review changes needed':pausedNotice?'Sync paused':active?(foreground?'Automatic sync enabled':'Automatic sync waiting for connection'):'Automatic sync off'}</strong>
+   {lastSyncAt!==null&&<small>Last completed sync here: <time dateTime={new Date(lastSyncAt).toISOString()}>{new Date(lastSyncAt).toLocaleString()}</time></small>}</p>
   {!opened?<button type="button" className="ww-secondary" disabled={disabled} onClick={()=>setOpened(true)}>Open workspace</button>:<>
    {remoteRevision!==null&&<p className="ww-small" role="status">{remoteRevision?('Account workspace version '+remoteRevision):'No travel records have been saved to this workspace yet.'}</p>}
    <button type="button" className="ww-secondary" disabled={off} onClick={()=>void run(async()=>{pause();setChoices({});setReview(await prepare());})}>Review device and cloud</button>{' '}
@@ -277,7 +283,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
     {changes.length>0&&<ul aria-label="Updates to existing records">{changes.map(change=><li key={change.scope+':'+change.id}>
      {change.scope}: {change.after===null?'Remove':'Replace'} {change.label} ({change.before}){change.after!==null&&' with '+change.after}.
     </li>)}</ul>}
-    {review.conflicts.map((c,i)=><label key={c.id}>Choose a version for {noun[c.kind]} {i+1}<small>This device: {brief(review.local.find(r=>r.id===c.id))} · Cloud: {brief(review.cloud.rows.find(r=>r.id===c.id))}</small><select value={choices[c.id]??''} disabled={off} onChange={e=>{const v=e.target.value;if(v==='local'||v==='cloud')setChoices(old=>({...old,[c.id]:v}));}}>
+    {review.conflicts.map((c,i)=><label key={c.id}>Choose a version for {c.related?.length?'trip and accommodation':noun[c.kind]} {i+1}<small>This device: {versionBrief(c,review.local)} · Cloud: {versionBrief(c,review.cloud.rows)}</small><select value={choices[c.id]??''} disabled={off} onChange={e=>{const v=e.target.value;if(v==='local'||v==='cloud')setChoices(old=>({...old,[c.id]:v}));}}>
       <option value="" disabled>Choose a version</option>
       <option value="local">Keep this device’s version{review.local.some(r=>r.id===c.id)?'':' (remove record)'}</option>
       <option value="cloud">Keep the cloud version{review.cloud.rows.some(r=>r.id===c.id)?'':' (remove record)'}</option>
@@ -288,14 +294,14 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
     <button type="button" className="ww-link-button" disabled={off||review.conflicts.some(c=>!choices[c.id])} onClick={saveReview}>Confirm workspace changes</button>{' '}
     <button type="button" className="ww-secondary" disabled={off} onClick={()=>setReview(null)}>Cancel</button>
    </div>}
-   <details><summary>Manage account data</summary>
+   <details className="ww-account-data"><summary>Manage account data</summary>
     <p>Export or remove the cloud data tied to this account. Removing cloud data does not erase files saved on other devices.</p>
     <button type="button" className="ww-secondary" disabled={off} onClick={()=>void run(async()=>{
      const cloud=await loadWorkspace(uid);if(!isOwner())return;
      download(encodeDeviceBackup(backupFromWorkspace(cloud.rows)),'wanderwhiz-account-workspace.json');status('Workspace downloaded. Keep it private.');
     })}>Download workspace data</button>{' '}
-    <button type="button" className="ww-secondary" disabled={off} onClick={()=>{pause();setReview(null);setPhrase('');setErase('cloud');}}>Delete cloud copies</button>{' '}
-    <button type="button" className="ww-secondary" disabled={off} onClick={()=>{pause();setReview(null);setPhrase('');setErase('account');}}>Delete account and cloud copies</button>
+    <div className="ww-backup-danger-zone"><h4>Remove account data</h4><button type="button" className="ww-secondary ww-backup-danger" disabled={off} onClick={()=>{pause();setReview(null);setPhrase('');setErase('cloud');}}>Delete cloud copies</button>{' '}
+    <button type="button" className="ww-secondary ww-backup-danger" disabled={off} onClick={()=>{pause();setReview(null);setPhrase('');setErase('account');}}>Delete account and cloud copies</button></div>
     {erase&&<div className="ww-panel" role="group" aria-label="Confirm account data deletion">
      <p>This removes the account’s cloud workspace and both kinds of cloud backup. Local device records and downloaded files stay in place.</p>
      {erase==='account'&&<p>Your WanderWhiz sign-in will also be removed. You can still plan as a guest.</p>}

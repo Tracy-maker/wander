@@ -1,3 +1,4 @@
+import {ActionButton} from '../design/ActionButton';
 import {useEffect,useRef,useState} from 'react';
 import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut} from 'firebase/auth';
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
@@ -145,7 +146,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    setNotice(selected.kind==='download'&&e instanceof Error&&e.message.startsWith('This device already has')?e.message:'Could not finish syncing. Your local trips are still on this device.');
   }finally{setAction(null);setBusy(false);}
  }
- if(!auth||(!ready&&!user))return <section className="ww-panel ww-trip-panel ww-trip-backup-panel" aria-label="Trip sync"><h2>Back up and move trips</h2><p className="ww-small" role="status">{auth?'Opening email sign-in…':'Email sign-in is unavailable. You can still plan and save trips on this device.'}</p></section>;
+ if(!auth||(!ready&&!user))return <section className="ww-panel ww-trip-panel ww-trip-backup-panel" aria-label="Trip sync"><div className="ww-balance"><h2>Back up and move trips</h2><p className="ww-small" role="status">{auth?'Opening email sign-in…':'Email sign-in is unavailable. You can still plan and save trips on this device.'}</p></div></section>;
  const mine=cloud?.uid===user?.uid?cloud:null;
  const accountCheck=user&&verified&&check?.uid===user.uid?check:null;
  const discuss=(kind: SyncKind,id: string)=>{
@@ -162,7 +163,6 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    </div>
    {user&&<button className="ww-secondary" type="button" disabled={busy} onClick={logout}>Sign out</button>}
   </header>
-  {user&&verified&&<DeviceBackup key={user.uid} uid={user.uid} plans={itineraries} disabled={busy||!!action||!online}/>}
   <dl className="ww-sync-summary" role="group" aria-label="Account and storage status">
    <div><dt>Account</dt><dd>{!user?'Signed out':verified?'Signed in · email verified':'Email verification needed'}</dd></div>
    <div><dt>Data location</dt><dd>This device{user&&verified?' · cloud tools below':''}</dd></div>
@@ -171,23 +171,24 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    </div>
   </dl>
   {!online&&<p className="ww-small" role="status">You’re offline. You can still use the trips on this device. Reconnect before moving cloud copies.</p>}
-  {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} ref={openSignIn} onClick={()=>changeForm('sign-in')}>Sign in to manage backups</button>:
-   <form className="ww-trip-form ww-balance ww-account-form" onSubmit={login}>
+  {!user?<div className="ww-balance ww-account-access">{!mode?<ActionButton variant="primary" disabled={busy} ref={openSignIn} onClick={()=>changeForm('sign-in')}>Sign in to manage backups</ActionButton>:
+   <form className="ww-trip-form" onSubmit={login}>
     <label>Email <input ref={emailField} type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
     {mode!=='reset'&&<label>Password <input type="password" minLength={mode==='create'?8:undefined} maxLength={128} autoComplete={mode==='create'?'new-password':'current-password'} required value={password} onChange={e=>setPassword(e.target.value)}/></label>}
     <button type="submit" disabled={busy}>{mode==='create'?'Create an account':mode==='reset'?'Send reset email':'Sign in'}</button>
-    <div className="ww-account-form-actions">{mode==='sign-in'&&<><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('create');}}>Create an account</button><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('reset');}}>Forgot password?</button></>}
-    <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm(mode==='sign-in'?null:'sign-in');}}>Back</button></div>
-   </form>):<>
+    <div className="ww-account-form-actions">{mode==='sign-in'&&<><ActionButton variant="text" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('create');}}>Create an account</ActionButton><ActionButton variant="text" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('reset');}}>Forgot password?</ActionButton></>}
+    <ActionButton variant="text" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm(mode==='sign-in'?null:'sign-in');}}>Back</ActionButton></div>
+   </form>}{notice&&<p role="status">{notice}</p>}</div>:<>
    {!verified&&<div><p>Verify your email before backing up or copying trips.</p>
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
    </div>}
    {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<WorkspaceSyncSlot key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
+   {user&&verified&&<DeviceBackup key={user.uid} uid={user.uid} plans={itineraries} disabled={busy||!!action||!online}/>}
    {verified&&(!mine?<p className="ww-small">Checking for individual trips saved to your account.</p>:
     <details className="ww-backup-tools ww-individual-copies">
      <summary>Manage individual trip copies</summary>
-     <p className="ww-small">Move or remove one trip at a time. These copies are separate from your device backup.</p>
+     <p className="ww-small">Move or remove one trip at a time. Individual copies contain the itinerary only; use a full device copy to include accommodation and day-route choices.</p>
      <div className="ww-backup-tool-grid">
       <section aria-label="Trips on this device">
        <h3>On this device <span>{itineraries.length}</span></h3>
@@ -223,6 +224,6 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     <button type="button" disabled={busy} className="ww-secondary" onClick={()=>setAction(null)}>Cancel</button>
    </div>
   </div>}
-  {notice&&<p role="status">{notice}</p>}
+  {user&&notice&&<p role="status">{notice}</p>}
  </section>;
 }

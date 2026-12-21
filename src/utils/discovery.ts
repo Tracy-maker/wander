@@ -23,6 +23,7 @@ export interface MappedPlace {
   admission?: string;
   feeChecked?: string | null;
   rainVisit?: MappedRainVisit;
+  deferredVisit?: MappedRainVisit;
   num_reviews?: string | number;
   cuisine?: (string | {name: string})[] | string;
   historical?: boolean;

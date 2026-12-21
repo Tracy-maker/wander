@@ -1,5 +1,6 @@
 import {validDay} from './tripPlan.mjs';
-import type {EventFeed} from './eventCities.mjs';
+import {verifiedSchedule} from './eventHours.ts';
+import type {EventFeed,EventListing} from './eventCities.mjs';
 
 export type AgendaMonthFeed=EventFeed & {
  range:string;
@@ -30,11 +31,22 @@ export function failAgendaFeed(feed:AgendaMonthFeed,range:string):AgendaMonthFee
  return hasSnapshot(feed,range)?{...feed,refreshing:false,retryFailed:true}:{range,loading:false,events:[],error:true};
 }
 
+// Listing identity includes actual sessions: a provider may reuse an ID for a
+// date range but return distinct sets of published occurrences.
+export function agendaListingKey(e:EventListing):string{
+ const schedule=verifiedSchedule(e.verifiedSchedule);
+ const hours=schedule?[
+  schedule.kind,schedule.from,schedule.to,schedule.zone,
+  schedule.hours.map(h=>[...h.days].sort().join(',')+':'+h.opens+'-'+h.closes).sort(),
+  Object.entries(schedule.exceptions).sort(([a],[b])=>a.localeCompare(b))
+ ]:null;
+ return JSON.stringify([e.id,e.start,e.end??e.start,[...new Set(Array.isArray(e.listedDates)?e.listedDates.filter(validDay):[])].sort(),e.scheduleUnverified===true,hours]);
+}
 export function normalizeAgendaFeed(data:EventFeed,first:string,last:string):AgendaMonthFeed{
  const seen=new Set<string>();
  const listings=data.events.filter(e=>{
   if(!e||typeof e.id!=='string'||!e.id.trim()||!validDay(e.start)||typeof e.title!=='string'||!e.title.trim())return false;
-  const end=e.end??e.start,key=JSON.stringify([e.id,e.start,end]);
+  const end=e.end??e.start,key=agendaListingKey(e);
   if(!validDay(end)||end<e.start||end<first||e.start>last||seen.has(key))return false;
   seen.add(key);
   return true;

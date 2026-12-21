@@ -1,3 +1,4 @@
+import {ActionButton} from '../design/ActionButton';
 import ScrollablePanel from './ScrollablePanel';
 import {summarizeStayFinance} from '../../utils/stayFinance';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
@@ -105,7 +106,7 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
   setEditing(null);setFeedback(editing.creating?'Payment added.':'Payment updated.');return true;
  }
  function deleteExpense(record:Expense){
-  if(sample||expenses===null||!exists()||record.itineraryId!==plan.id||!window.confirm('Delete this expense?'))return;
+  if(sample||expenses===null||!exists()||record.itineraryId!==plan.id||!window.confirm('Delete this expense? It will be removed from this trip and Daily Spending.'))return;
   let applied=false;
   const saved=persistTrip(current=>{
    if(!current.expenses.some(row=>same(row,record)))return current;
@@ -130,22 +131,32 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
  const balance=tripReportBalanceLabel(report??{currencies:[]});
  const log='/trip?'+new URLSearchParams({plan:plan.id,expenseTrip:plan.id,spendingDate:day})+'#trip-log';
  return <section id="trip-workspace-spending" className="ww-panel ww-workspace-card" aria-labelledby="trip-workspace-spending-heading">
-  <h2 id="trip-workspace-spending-heading" data-workspace-heading tabIndex={-1}>My Spending</h2>
-  <p>Actual payments shown here are linked to this trip. Daily Spending in My Trip includes all payments.</p>
+  <div className="ww-spend-workspace-header">
+   <h2 id="trip-workspace-spending-heading" data-workspace-heading tabIndex={-1}>My Spending</h2>
+   {!sample&&expenses!==null&&!editing&&<ActionButton variant="primary" onClick={()=>{setFeedback('');setEditing({creating:true,draft:{current:null},record:{id:globalThis.crypto?.randomUUID?.()||Date.now()+':'+Math.random(),name:'',day:actualExpenseDateError(day)?localDay():day,amount:0,currency:plan.currency,category:'Food',itineraryId:plan.id}});}}>Add a payment</ActionButton>}
+  </div>
+  <p>Actual payments for this trip. See all payments in Daily Spending.</p>
   <div className="ww-workspace-spending">
    <div><h3>Planned budget</h3>
     <p>{report?.budget?money(report.budget.planned,report.budget.currency)+" "+report.budget.currency:plan.budgetIntent==='free'?'No spending planned':report===null?'See budget in My Trip':plan.budgetIntent==='later'?'Decide later':'Not set'}</p>
-   </div>
-   <div><h3>Estimated activity costs</h3>
-    {priced.length?<p>{displayEstimate.format(estimate)}{priced.length<activities.length?' · partial estimate':''}</p>:<p>No activity estimates recorded.</p>}
-    {priced.length>0&&<small>{priced.length} of {activities.length} activities priced. Not a full trip forecast.</small>}
    </div>
    <div><h3>Actual spending</h3>
     {report===null?<p>Spending is unavailable on this device right now.</p>:report.currencies.length?
       <ul aria-label="Actual spending for this trip">{report.currencies.map(row=><li key={row.currency}>{money(row.total,row.currency)} <small>{row.currency} · {row.count} {row.count===1?'payment':'payments'}</small></li>)}</ul>:
       <p>No payments linked to this trip yet.</p>}
    </div>
+   <div className="ww-trip-balance-metric" data-over-limit={Boolean(report?.budget&&report.budget.balance!==undefined&&report.budget.balance<0)}>
+    <h3>{balance||'Remaining budget'}</h3>
+    {balance&&report?.budget&&report.budget.balance!==undefined?<p>{money(Math.abs(report.budget.balance),report.budget.currency)} {report.budget.currency}</p>:<p>{report?.budget?'No payments in budget currency':'Not available'}</p>}
+   </div>
   </div>
+  {!sample&&expenses!==null&&editing&&<div className="ww-workspace-expense-form">
+   <ExpenseEditor key={editing.record.id} creating={editing.creating} draft={editing.draft} fixedTrip expense={editing.record} defaultCurrency={plan.currency} itineraries={[]} onSave={saveExpense} onCancel={()=>setEditing(null)}/>
+  </div>}
+  <section className="ww-trip-inline ww-spend-estimate" aria-label="Activity cost estimates"><div><h3>Estimated activity costs</h3>
+    {priced.length?<p>{displayEstimate.format(estimate)}{priced.length<activities.length?' · partial estimate':''}</p>:<p>No activity estimates recorded.</p>}
+    {priced.length>0&&<small>{priced.length} of {activities.length} activities priced. Not a full trip forecast.</small>}
+   </div></section>
   {stays.length>0&&<>
    <section className="ww-trip-inline" aria-label="Budget planning estimates">
     <h3>Known trip cost estimates</h3>
@@ -156,7 +167,6 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
    </section>
    <StaySpending key={plan.id} stays={stays} expenses={expenses} tripId={plan.id} currency={plan.currency} revision={stayRevision} canWriteScope={canWriteStays} onSave={!sample&&!editing?onSaveStays:undefined}/>
   </>}
-  {balance&&report?.budget&&report.budget.balance!==undefined&&<p>{balance}: {money(Math.abs(report.budget.balance),report.budget.currency)} {report.budget.currency}</p>}
   {report&&tripReportHasOtherCurrencies(report)&&<p className="ww-small">{mixedTripCurrencyNote}</p>}
   {!sample&&report&&<TripSpendingFx currency={plan.currency} rows={report.currencies}/>}
   {report?.currencies.length?<details className="ww-workspace-breakdown"><summary>Spending by category</summary>
@@ -164,12 +174,10 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
     {row.categories.map(([name,amount])=><div key={name}><dt>{name}</dt><dd>{money(amount,row.currency)}</dd></div>)}
    </dl>)}
   </details>:null}
-  {!sample&&expenses!==null&&!editing&&<button type="button" className="ww-link-button" onClick={()=>{setFeedback('');setEditing({creating:true,draft:{current:null},record:{id:globalThis.crypto?.randomUUID?.()||Date.now()+':'+Math.random(),name:'',day:actualExpenseDateError(day)?localDay():day,amount:0,currency:plan.currency,category:'Food',itineraryId:plan.id}});}}>Add a payment</button>}
-  {!sample&&expenses!==null&&editing&&<div className="ww-workspace-expense-form">
-   <ExpenseEditor key={editing.record.id} creating={editing.creating} draft={editing.draft} fixedTrip expense={editing.record} defaultCurrency={plan.currency} itineraries={[]} onSave={saveExpense} onCancel={()=>setEditing(null)}/>
-  </div>}
+
+
   {feedback&&<p role="status">{feedback}</p>}
-  {sample?<p>This sample doesn’t record any spending.</p>:<Link className="ww-link-button ww-workspace-log" to={log}>Log an expense for this trip</Link>}
+  {sample?<p>This sample doesn’t record any spending.</p>:<Link className="ww-workspace-log ww-spend-secondary-link" to={log}>Log an expense for this trip</Link>}
   <p className="ww-small">Payments retain their original currency. <Link to="/currency">Estimate a currency conversion</Link> without changing a payment.</p>
   {recorded.length>0&&<div className="ww-workspace-receipts">
    <h3>Recorded payments</h3>

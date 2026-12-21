@@ -74,3 +74,15 @@ test('choosing a milder simulation cannot bypass an existing high-impact forecas
  assert.equal(evidence.source,'forecast');
  assert.equal(evidence.risk,3);
 });
+
+test('extreme apparent heat and cold, and a severe daily signal on a future day, require an official safety stop',()=>{
+ for(const feelsLike of [46,-36]){
+  const evidence=whatIfWeather(tokyo,date,forecast([hour('13:00',0,{feelsLike})]),now);
+  assert.equal(evidence.risk,3);
+  assert.equal(evidence.source,'forecast');
+  assert.equal(evidence.condition,feelsLike>0?'heat':'cold');
+ }
+ const future='2026-12-21';
+ const day=forecast([hour('13:00',0,{time:future+'T13:00',feelsLike:25})],{days:[{date:future,code:0,high:46,low:25}]});
+ assert.equal(whatIfWeather(tokyo,future,day,now).risk,3);
+});

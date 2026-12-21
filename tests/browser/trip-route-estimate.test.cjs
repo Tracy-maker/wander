@@ -519,3 +519,75 @@ test('global provider transit is a path estimate, not a timetable; checks each o
  await page.getByText('Directions and transfers',{exact:true}).click();
  assert.equal(await page.getByText('Take the train',{exact:true}).count(),2);
 });
+
+test('editing a stop time invalidates a timetable without consuming another request until Show route',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());
+ const requests=[];
+ await page.route('**/*',r=>{
+  const req=r.request(),u=new URL(req.url());if(u.origin!==new URL(base).origin)return r.abort();
+  if(u.pathname!=='/api/route-estimate')return r.continue();
+  if(req.method()==='GET')return r.fulfill({json:pilotManifest});
+  const request=req.postDataJSON();requests.push(request);
+  return r.fulfill({json:{status:'ok',routes:[{arriveAt:'2027-03-20T'+(request.origin[0]===35.66?'09:25:10':'12:30:00')+'+09:00',totalSeconds:1200,legs:[{mode:'RAIL',from:{name:'A'},to:{name:'B'},route:{shortName:'Fixture Line'},geometrySource:'operator_shape',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}]}]}});
+ });
+ await page.addInitScript(()=>{
+  const items=[0,1,2].map(i=>({id:'time-'+i,title:'Timed stop '+(i+1),time:i===1?'10:00':'',place:{id:'time-'+i,name:'Timed stop '+(i+1),latitude:35.66+i*.004,longitude:139.67+i*.004}}));
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'time-route',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2027-03-20',days:[{items}]}]));
+ });
+ await page.goto(base+'/trip/pip/time-route');
+ const nav=page.getByRole('navigation',{name:'My Plan bookmarks'});
+ await nav.getByRole('link',{name:'Map',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
+ assert.deepEqual(requests.map(r=>r.time),['09:00','10:00']);
+ assert.equal(await page.locator('path.ww-route-line-transit').count(),2);
+ await nav.getByRole('link',{name:'Day',exact:true}).click();
+ await page.getByLabel('Options for Timed stop 2',{exact:true}).click();
+ await page.getByRole('button',{name:'Edit stop',exact:true}).click();
+ await page.getByLabel('Time (optional)').fill('12:00');
+ await page.getByRole('button',{name:'Save stop',exact:true}).click();
+ await nav.getByRole('link',{name:'Map',exact:true}).click();
+ await page.getByText('Schedule changed. Check the route again.',{exact:true}).waitFor();
+ assert.equal(await page.getByText('Route for all 3 stops',{exact:true}).count(),0);
+ assert.equal(await page.locator('path.ww-route-line-transit').count(),0);
+ assert.equal(requests.length,2,'editing a planned time must not issue another route request');
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
+ assert.deepEqual(requests.map(r=>r.time),['09:00','10:00','09:00','12:00']);
+});
+
+test('over-limit or partly unpinned day retains direct links only for known adjacent pairs',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
+ t.after(()=>browser.close());
+ for(const missing of [false,true]){
+  const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());
+  let calls=0;
+  await page.route('**/*',r=>{
+   const req=r.request(),u=new URL(req.url());if(u.origin!==new URL(base).origin)return r.abort();
+   if(u.pathname!=='/api/route-estimate')return r.continue();
+   calls++;return r.fulfill({json:pilotManifest});
+  });
+  await page.addInitScript(({missing})=>{
+   const items=Array.from({length:missing?4:12},(_,i)=>({id:'limit-'+i,title:'Safe stop '+(i+1),time:'',...(!missing||i!==1?{place:{id:'limit-'+i,name:'Safe stop '+(i+1),latitude:35.65+i*.001,longitude:139.67+i*.001}}:{})}));
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'safe-links',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2027-03-20',days:[{items}]}]));
+  },{missing});
+  await page.goto(base+'/trip/pip/safe-links');
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  const planner=page.getByRole('region',{name:'Travel estimate'});
+  await planner.getByRole('button',{name:'Walk',exact:true}).click();
+  const show=planner.getByRole('button',{name:'Show route',exact:true});
+  if(missing)assert.equal(await show.isEnabled(),false);
+  else {await show.click();await planner.getByText('Whole-day checks currently support up to 11 stops.',{exact:true}).waitFor();}
+  await planner.getByText('Other connections',{exact:true}).click();
+  const links=planner.locator('ol.ww-route-day-details a');
+  assert.equal(await links.count(),missing?1:11);
+  if(missing)assert.match(await links.first().innerText(),/Safe stop 3 → Safe stop 4/);
+  else assert.match(await links.last().innerText(),/Safe stop 11 → Safe stop 12/);
+  assert.equal(await planner.getByRole('link',{name:'Open whole route in Google Maps',exact:true}).count(),0);
+  await planner.getByText('This link skips intermediate stops. Your full itinerary stays in WanderWhiz.',{exact:true}).waitFor();
+  assert.equal(calls,0,'fallback affordances never call the routing API');
+  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
+ }
+});

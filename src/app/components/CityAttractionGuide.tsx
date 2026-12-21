@@ -93,7 +93,7 @@ function NearbyListings({city,day,tab,cache}: {city:EventCity;day:string;tab:Nea
   {phase==='ready'&&data.stale&&<p className="ww-small" role="status">Live listings unavailable. Check details before you go.</p>}
   {phase==='ready'&&!records&&<p className="ww-small" role="status">{data.stale?'No results in the cached listings.':tab==='events'?'No verified events found for this date in the sources checked.':'No matching listings found in the sources checked.'}</p>}
   {phase==='ready'&&data.partial&&<p className="ww-small">Event coverage is limited; other listings may be available.</p>}
-  {records>0&&<ScrollablePanel label={caption+' cards'} initialItems={3} compactOnMobile>
+  {records>0&&<ScrollablePanel label={caption+' cards'} initialItems={2} compactOnMobile>
    {tab==='events'?<ul aria-label="Nearby events">{data.events.map(event=><li data-scroll-item key={JSON.stringify([event.source,event.id,event.url])}>
     <EventCard event={event} city={city} date={day}/>
    </li>)}</ul>:<ul aria-label="Nearby places">{places.map(place=><li data-scroll-item key={place.id}><NearbyPlaceCard key={place.guidePhoto?.url} place={place} city={city} tab={tab}/></li>)}</ul>}

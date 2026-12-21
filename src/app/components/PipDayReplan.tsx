@@ -8,6 +8,7 @@ import {MAX_DAY_STOPS,newItineraryItemId} from '../../utils/pipItinerary.mjs';
 import {closestReplanOrder,dayReplanSnapshot,lockedForReplan,parseReplanOrder,proposedDayItems,replanningLimit} from '../../utils/pipDayReplan';
 import type {ReplanChoice,ReplanStyle} from '../../utils/pipDayReplan';
 import type {EventCity} from '../../utils/eventCities';
+import {containsPrivatePipDetail} from '../../utils/pipPrivacy';
 
 export type DayReplanReview={snapshot:string;items:EditableActivity[];added:SavedPlace[]};
 const safeName=(value:string,n:number)=>value.replace(/[\n\r\t\[\]{}]/g,' ').trim().slice(0,n);
@@ -56,9 +57,14 @@ export default function PipDayReplan({plan,day,life,city,places,onApply}:{
    let order:number[]|null=null;
    if(choices.length===1)order=[0];
    else try{
-    const places=choices.map(({activity})=>safeName(activity.place?.name||activity.title,64));
+    const names=choices.map(({activity})=>activity.place?.name||activity.title);
+    const places=names.map(name=>safeName(name,64));
+    const destination=safeName(city.name,80);
+    // A user-created name can itself contain a private booking or room identifier.
+    // In that case use the existing local ordering, without sending any names.
+    if([city.name,...names,destination,...places].some(containsPrivatePipDetail))throw Error('Private place details');
     const response=await fetch(process.env.REACT_APP_AGENT_URL||'/api/travel-agent',{method:'POST',headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({question:'Suggest a stop order',dayReplan:{destination:safeName(city.name,80),style,places}}),signal:c.signal});
+     body:JSON.stringify({question:'Suggest a stop order',dayReplan:{destination,style,places}}),signal:c.signal});
     if(response.ok){
      const ids:unknown=(await response.json())?.replanOrder;
      if(Array.isArray(ids)&&ids.every(id=>typeof id==='number'))order=parseReplanOrder(JSON.stringify(ids.map(id=>id+1)),choices.length);

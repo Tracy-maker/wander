@@ -157,3 +157,23 @@ test('Pip’s free provider timeout opens the existing guided fallback without i
  assert.equal(calls,1);
  assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),planKey),[oldTrip]);
 });
+
+
+test('Pip keeps private detail input local, excludes it from later chat and does not edit saved trips',async t=>{
+ const calls=[];
+ const {page,chat,send,input}=await setup(t,r=>{
+  calls.push(r.request().postDataJSON());return r.fulfill({json:{answer:'General travel advice'}});
+ });
+ const privateQuestion='Please use booking reference ABC123 for my hotel.';
+ await send(privateQuestion);
+ await chat.getByText(/For your privacy, remove booking/).waitFor();
+ assert.equal(await input.inputValue(),privateQuestion);
+ assert.equal(calls.length,0);
+ await send('Give me ideas for a city museum.');
+ await chat.getByText('General travel advice',{exact:false}).waitFor();
+ assert.equal(calls.length,1);assert.doesNotMatch(JSON.stringify(calls),/ABC123/);
+ await send('Make changes to my current trip');
+ await chat.getByText(/haven’t changed your saved trip/).waitFor();
+ assert.equal(calls.length,1);
+ assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),planKey),[oldTrip]);
+});

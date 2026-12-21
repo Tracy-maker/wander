@@ -129,3 +129,40 @@ test('hotel return loops respect whole-day supplier limits and stop backup reque
   }
  }finally{await browser.close();}
 });
+
+test('a saved day endpoint whose hotel location changes needs review rather than silently reverting to automatic',async()=>{
+ const browser=await chromium.launch();try{
+  const p=await browser.newPage({viewport:{width:390,height:844}});p.setDefaultTimeout(10000);
+  await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==origin.origin)return r.abort();if(u.pathname.startsWith('/api/'))return r.fulfill({status:503,json:{error:'fixture offline'}});return r.continue();});
+  const key='wander.trip.stays.v1.guest:stay-reviewed',date='2030-01-02';
+  await p.addInitScript(({key,date})=>{
+   if(localStorage.getItem('stay-review-fixture'))return;localStorage.setItem('stay-review-fixture','1');
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'stay-reviewed',destination:'Kyoto, Japan',currency:'JPY',budget:50000,startDate:'2030-01-01',days:[{items:[]},{items:[{id:'museum',title:'Museum',time:'10:00',place:{id:'museum',name:'Museum',latitude:35.01,longitude:135.75}}]},{items:[]}]}]));
+   localStorage.setItem(key,JSON.stringify({schema:2,kind:'wanderwhiz-accommodation',tripId:'stay-reviewed',stays:[{id:'hotel',name:'Kyoto Hotel',address:'Kyoto, Japan',checkIn:'2030-01-01',checkOut:'2030-01-03',point:{name:'Kyoto Hotel',latitude:35.01,longitude:135.77,confirmation:'user-confirmed'},estimate:null,paymentIds:['paid']}],dayChoices:{[date]:{return:'hotel'}}}));
+   localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'JPY',expenses:[{id:'paid',name:'Hotel deposit',amount:1234,currency:'JPY',category:'Accommodation',day:'2026-10-10',itineraryId:'stay-reviewed'}]}));
+  },{key,date});
+  await p.goto(base+'/trip/pip/stay-reviewed?date='+date);
+  await p.getByRole('button',{name:/^(?:Add )?stay & transport$/i}).click();
+  const dialog=p.getByRole('dialog',{name:'Stay & transport'});
+  await dialog.getByText('Kyoto Hotel · 2030-01-01 to 2030-01-03',{exact:true}).click();
+  await dialog.getByRole('button',{name:'Edit stay'}).click();
+  const form=dialog.getByRole('form',{name:'Edit accommodation'});
+  await form.getByText('Times, map, estimate and notes',{exact:true}).click();
+  await form.getByLabel('Address (optional)').fill('New Kyoto location, Japan');
+  await form.getByRole('button',{name:'Save accommodation'}).click();
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();
+  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  const panel=p.locator('details').filter({has:p.getByText('Accommodation route endpoints',{exact:true})});
+  await panel.getByText(/Route totals do not include that endpoint/).waitFor();
+  const select=panel.locator('label').filter({hasText:'Return to'}).locator('select');
+  assert.equal(await select.inputValue(),'hotel');
+  assert.equal(await select.locator('option:checked').textContent(),'Previously selected stay needs review');
+  await select.selectOption('off');
+  await p.reload();
+  const data=await p.evaluate(key=>({stay:JSON.parse(localStorage.getItem(key)),expenses:JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses}),key);
+  assert.equal(data.stay.dayChoices[date].return,null);
+  assert.equal(data.stay.stays[0].point,null);
+  assert.deepEqual(data.stay.stays[0].paymentIds,['paid']);
+  assert.equal(data.expenses[0].amount,1234);
+ }finally{await browser.close();}
+});

@@ -410,3 +410,27 @@ test('the My Trip planning button responds even while Pip is waiting for a chat 
  assert.deepEqual(await plans(page),[]);
  assert.equal(await panel.getByText('Stale test response must not interrupt planning.').count(),0);
 });
+
+test('a distant hotel only restricts its affected days while keeping the original plan',async t=>{
+ const {page}=await setup(t,390);
+ const legacy={id:'dalian-tokyo',destination:'Dalian',currency:'CNY',budget:0,startDate:start,days:[{items:[]},{items:[]},{items:[]}]};
+ await page.addInitScript(({key,legacy})=>{
+  if(localStorage.getItem(key))return;
+  localStorage.setItem(key,JSON.stringify([legacy]));
+  localStorage.setItem('wander.trip.stays.v1.guest:dalian-tokyo',JSON.stringify({schema:1,kind:'wanderwhiz-accommodation',tripId:legacy.id,stays:[{id:'hotel',name:'Tokyo hotel',checkIn:'2031-02-11',checkOut:'2031-02-12',point:{name:'Tokyo hotel',latitude:35.68,longitude:139.76,confirmation:'user-confirmed'},estimate:null}]}));
+ },{key:storage,legacy});
+ await page.goto(base+'/trip/pip/dalian-tokyo');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ await page.getByRole('button',{name:'Draft with Pip',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+ await dialog.getByRole('button',{name:'Make a draft'}).click();
+ await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
+ assert.ok(await dialog.getByRole('region',{name:'Draft for Day 1'}).getByRole('checkbox').count()>0);
+ for(const day of [2,3]){
+  const region=dialog.getByRole('region',{name:'Draft for Day '+day});
+  await region.getByText(/accommodation is outside the confirmed trip-city area/).waitFor();
+  assert.equal(await region.getByRole('checkbox').count(),0);
+ }
+ await dialog.getByRole('button',{name:'Close Pip draft'}).click();
+ assert.deepEqual(await plans(page),[legacy]);
+});

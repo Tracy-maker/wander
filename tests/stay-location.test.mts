@@ -31,3 +31,17 @@ test('single explicit lookup reuses Photon with trip-city bias; sends no booking
  await assert.rejects(searchStayLocations('Hotel',c,'hotel',signal,async()=>new Response('',{status:503})),/unavailable/);
  assert.throws(()=>stayLocationResults({},c,'hotel'),/invalid data/);
 });
+
+test('an accommodation-specific search scope is independent of the journey and rejects conflicting country metadata',async()=>{
+ const {validatedStaySearchScope,staySearchScopeLabel}=await import('../src/utils/stayLocation.ts');
+ const france=cities[2],japan=cities[1];
+ assert.equal(validatedStaySearchScope({...france,country:'JP'}),null);
+ assert.equal(validatedStaySearchScope({...france,lat:NaN}),null);
+ const scope=validatedStaySearchScope({name:'Tokyo',country:'JP',lat:japan.lat,lng:japan.lng})!;
+ assert.equal(staySearchScopeLabel(scope),'Tokyo, Japan');
+ const fixture=await searchStayLocations('Same Name Hotel',scope,'hotel',new AbortController().signal,async url=>{
+  const p=new URL(String(url));assert.equal(p.searchParams.get('q'),'Same Name Hotel Tokyo');assert.equal(p.searchParams.get('lat'),String(japan.lat));
+  return Response.json({features:[hotel(france,1),hotel(japan,2)]});
+ });
+ assert.deepEqual(fixture.map(x=>x.id),['stay-photon:N:2']);
+});

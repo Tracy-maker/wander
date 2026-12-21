@@ -53,8 +53,8 @@ function signals(row:Observed):Hazard[]{
  else if([71,73,77,85].includes(c))out.push({condition:'snow',risk:1});
  if([45,48].includes(c))out.push({condition:'fog',risk:2});
  if(gust>=65)out.push({condition:'wind',risk:gust>=105?3:2});
- if(isNumber(row.high,38,70))out.push({condition:'heat',risk:2});
- if(isNumber(row.low,-85,-20))out.push({condition:'cold',risk:2});
+ if(isNumber(row.high,38,70))out.push({condition:'heat',risk:row.high>=45?3:2});
+ if(isNumber(row.low,-85,-20))out.push({condition:'cold',risk:row.low<=-35?3:2});
  return out;
 }
 const priority=(condition:WeatherConditionId)=>['flood','wildfire','cyclone','hail','thunder','wind','heavy-snow','heavy-rain','dust','smoke','fog','heat','cold','rain','snow'].indexOf(condition);
@@ -107,7 +107,7 @@ export function whatIfWeather(city:EventCity|null,date:string,forecast:WeatherFo
  // assigning the day's worst weather to a specific future time.
  const daily=signals({code:day.code,rain:day.rain,high:day.high,low:day.low,
   gust:date===local.date?current?.wind:undefined});
- const match=strongest(checked?windows:daily);
+ const match=strongest(checked?[...windows,...(date!==local.date?daily.filter(row=>row.risk===3):[])]:daily);
  if(!checked&&!match&&!validWeatherCode(day.code)&&!isNumber(day.rain,0,100)&&!isNumber(day.high,-85,70)&&!isNumber(day.low,-85,70))
   return {...fallback,windows:[]};
  return {source:'forecast',risk:match?.risk??0,condition:match?.condition??null,

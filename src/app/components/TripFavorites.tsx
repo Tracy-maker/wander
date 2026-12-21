@@ -8,7 +8,8 @@ import {eventDatesLabel,isAccommodationFavorite} from '../../utils/tripPlan.mjs'
 import {readItineraries} from '../../utils/pipItinerary.mjs';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 import {favoriteTripDay,favoriteTripCity} from '../../utils/itineraryFavorites';
-import {isPlaceNearTripCity} from '../../utils/itineraryDestination';
+import {isPlaceNearTripCity,exactDestinationCity} from '../../utils/itineraryDestination';
+import {validatedStaySearchScope} from '../../utils/stayLocation';
 import {coordinate} from '../../utils/mapData.mjs';
 import {favoriteTripEntry} from '../../utils/favoriteTripEntry';
 import './trip-favorites-entry.css';
@@ -24,6 +25,8 @@ function FavoriteCard({place:p,onRemove}: {place:SavedPlace; onRemove:(id:string
  const [matching,setMatching]=useState<{id:string;name:string;date:string}[]>([]);
  const [stayMatching,setStayMatching]=useState<{id:string;name:string;date:string}[]>([]);
  const point=coordinate(p.latitude,p.longitude);
+ const scopedCity=p.city?.country?(point?validatedStaySearchScope({...point,name:p.city.name,country:p.city.country}):exactDestinationCity(p.city.name+', '+p.city.country)):null;
+ const staySeed={name:p.name,address:p.address,...(point?{latitude:point.lat,longitude:point.lng}:{}),searchScope:scopedCity??undefined};
  function findDays(){
   const plans=readItineraries().filter(plan=>readTripLifecycle(plan.id).stage!=='finished');
   setMatching(isStay?[]:plans.flatMap(plan=>{
@@ -36,7 +39,7 @@ function FavoriteCard({place:p,onRemove}: {place:SavedPlace; onRemove:(id:string
   setStayMatching(p.kind==='attraction'&&(point||isStay)?plans.flatMap(plan=>{
    const city=favoriteTripCity(plan);
    const near=point?isPlaceNearTripCity(city,p):!!(city&&p.city?.country&&p.city.country===city.country&&cityKey(p.city.name)===cityKey(city.name.split(',')[0]));
-   return near?[{id:plan.id,name:plan.name,date:plan.startDate}]:[];
+   return near||isStay?[{id:plan.id,name:plan.name,date:plan.startDate}]:[];
   }):[]);
  }
  return <article className="ww-favorite-card" data-scroll-item>
@@ -54,8 +57,8 @@ function FavoriteCard({place:p,onRemove}: {place:SavedPlace; onRemove:(id:string
    {!isStay&&(matching.length?<><p className="ww-small">Open a matching day, then decide whether to add it.</p><ul>{matching.map(({id,name,date})=>
     <li key={id}><Link to={'/trip/pip/'+encodeURIComponent(id)+'?date='+date} state={{favoriteId:p.id}}>Open {name} · {date}</Link></li>)}</ul></>:
     <p className="ww-small">No matching day in your current trips. <Link to="/trip#trip-plans">Find or make a trip</Link>.</p>)}
-   {isStay?(stayMatching.length?<><p className="ww-small">Review dates and confirm the accommodation location.</p><ul>{stayMatching.map(({id,name,date})=><li key={id}><Link to={'/trip/pip/'+encodeURIComponent(id)+'?date='+encodeURIComponent(date)} state={{accommodationSeed:{name:p.name,address:p.address,...(point?{latitude:point.lat,longitude:point.lng}:{})}}}>Review as stay in {name}</Link></li>)}</ul></>:<p className="ww-small">No matching trip in this area. <Link to="/trip#trip-plans">Find or make a trip</Link>.</p>):
-    stayMatching.length>0&&point&&<details><summary>Use as accommodation</summary><p className="ww-small">For a hotel or other stay, review its dates and confirm its location. This does not add a sightseeing stop.</p><ul>{stayMatching.map(({id,name,date})=><li key={id}><Link to={'/trip/pip/'+encodeURIComponent(id)+'?date='+encodeURIComponent(date)} state={{accommodationSeed:{name:p.name,address:p.address,latitude:point.lat,longitude:point.lng}}}>Review as stay in {name}</Link></li>)}</ul></details>}
+   {isStay?(stayMatching.length?<><p className="ww-small">Review dates and confirm the accommodation location.</p><ul>{stayMatching.map(({id,name,date})=><li key={id}><Link to={'/trip/pip/'+encodeURIComponent(id)+'?date='+encodeURIComponent(date)} state={{accommodationSeed:staySeed}}>Review as stay in {name}</Link></li>)}</ul></>:<p className="ww-small">No active trip available. <Link to="/trip#trip-plans">Find or make a trip</Link>.</p>):
+    stayMatching.length>0&&point&&<details><summary>Use as accommodation</summary><p className="ww-small">For a hotel or other stay, review its dates and confirm its location. This does not add a sightseeing stop.</p><ul>{stayMatching.map(({id,name,date})=><li key={id}><Link to={'/trip/pip/'+encodeURIComponent(id)+'?date='+encodeURIComponent(date)} state={{accommodationSeed:staySeed}}>Review as stay in {name}</Link></li>)}</ul></details>}
 
   </details>
  </article>;

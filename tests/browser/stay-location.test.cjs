@@ -64,3 +64,62 @@ test('a user can explicitly select an accommodation map position without geocodi
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.trip.stays.v1.guest:map-pick-stay')).stays[0]);assert.equal(saved.point.confirmation,'user-confirmed');assert.ok(Number.isFinite(saved.point.latitude)&&Number.isFinite(saved.point.longitude));assert.ok(Math.abs(saved.point.latitude-initial[0])>0.00001||Math.abs(saved.point.longitude-initial[1])>0.00001,'map position can move from the initial city centre');assert.equal(geocodes,0);
  }finally{await browser.close();}
 });
+
+test('a hotel in another country uses an independently selected city and local currency, and location changes invalidate its confirmed pin',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const p=await browser.newPage({viewport:{width:390,height:844}});p.setDefaultTimeout(15000);
+  const queries=[];
+  await p.route('**/*',r=>{
+   const u=new URL(r.request().url());
+   if(u.hostname==='photon.komoot.io'){
+    queries.push([u.searchParams.get('q'),Number(u.searchParams.get('lat'))]);
+    return r.fulfill({json:{features:[
+      {geometry:{type:'Point',coordinates:[2.35,48.85]},properties:{osm_type:'N',osm_id:51,osm_key:'tourism',osm_value:'hotel',name:'Cross-border hotel',countrycode:'FR',city:'Paris',country:'France'}},
+      {geometry:{type:'Point',coordinates:[135.7681,35.0116]},properties:{osm_type:'N',osm_id:52,osm_key:'tourism',osm_value:'hotel',name:'Cross-border hotel',countrycode:'JP',city:'Kyoto',country:'Japan'}}
+    ]},headers:{'Access-Control-Allow-Origin':'*'}});
+   }
+   if(u.origin!==origin.origin)return r.abort();
+   if(u.pathname.startsWith('/api/'))return r.fulfill({status:503,json:{error:'fixture offline'}});
+   return r.continue();
+  });
+  await p.addInitScript(()=>{
+   if(localStorage.getItem('stay-cross-border-fixture'))return;
+   localStorage.setItem('stay-cross-border-fixture','1');
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'cross-border',name:'Paris then Kyoto',destination:'Paris, France',startDate:'2030-01-01',budget:500,currency:'EUR',days:[{items:[]},{items:[]},{items:[]}]}]));
+  });
+  await p.goto(base+'/trip/pip/cross-border?date=2030-01-02');
+  await p.getByRole('button',{name:/^(?:Add )?stay & transport$/i}).click();
+  const dialog=p.getByRole('dialog',{name:'Stay & transport'});
+  await dialog.getByRole('button',{name:'Add accommodation',exact:true}).click();
+  let form=dialog.getByRole('form',{name:'Add accommodation'});
+  await form.getByLabel('Hotel name').fill('Cross-border hotel');
+  const city=form.getByRole('combobox',{name:'Accommodation search city'});
+  await city.fill('Kyoto');await form.getByRole('option',{name:'Kyoto, Japan',exact:true}).click();
+  await form.getByText('Times, map, estimate and notes',{exact:true}).click();
+  assert.equal(await form.getByLabel('Currency').inputValue(),'JPY');
+  await form.getByLabel('Estimated amount').fill('8500');
+  await form.getByRole('button',{name:'Find hotel'}).click();
+  const options=form.getByLabel('Location search results');await options.getByRole('button').waitFor();
+  assert.equal(await options.getByRole('button').count(),1);
+  await options.getByRole('button',{name:/Kyoto, Japan/}).click();
+  await form.getByRole('button',{name:'Save accommodation'}).click();
+  const key='wander.trip.stays.v1.guest:cross-border';
+  const saved=()=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)).stays[0],key);
+  const first=await saved();assert.equal(first.estimate.currency,'JPY');assert.equal(first.estimate.amountMinor,8500);assert.equal(first.point.latitude,35.0116);assert.equal(first.point.longitude,135.7681);
+  assert.deepEqual(queries,[['Cross-border hotel Kyoto',35.0116]]);
+  await dialog.getByText('Cross-border hotel · 2030-01-02 to 2030-01-03',{exact:true}).click();
+  await dialog.getByRole('button',{name:'Edit stay'}).click();
+  form=dialog.getByRole('form',{name:'Edit accommodation'});
+  await form.getByText('Times, map, estimate and notes',{exact:true}).click();
+  assert.equal(await form.getByLabel('Currency').inputValue(),'JPY');
+  await form.getByLabel('Address (optional)').fill('New address, Kyoto, Japan');
+  assert.equal(await form.getByRole('button',{name:'Remove confirmed location'}).count(),0);
+  await form.getByLabel('Checkout date').fill('2030-01-05');
+  await form.getByRole('button',{name:'Save accommodation'}).click();
+  const edited=await saved();assert.equal(edited.point,null);assert.equal(edited.estimate.currency,'JPY');assert.equal(edited.estimate.amountMinor,8500);
+  await dialog.getByText('Cross-border hotel · 2030-01-02 to 2030-01-05',{exact:true}).click();
+  await dialog.getByText('Outside current trip dates. Check the booking before changing it.').waitFor();
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }finally{await browser.close();}
+});

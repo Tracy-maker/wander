@@ -23,7 +23,7 @@
 .ww-world .ww-clock-settings .ww-saved-top {min-height:2.75rem;gap:.375rem}
 .ww-world .ww-clock-badge {
  display:inline-flex;border-radius:999px;background:var(--clock-chip);color:var(--clock-accent);
- padding:.18rem .5rem;font-size:.75rem;font-weight:650;line-height:1.35;
+ padding:.18rem .5rem;font-size:var(--ww-note-size);font-weight:550;line-height:1.35;
 }
 .ww-world .ww-clock-settings .ww-clock-quiet {
  color:var(--clock-accent);background:transparent;border-color:transparent;
@@ -37,7 +37,7 @@
 .ww-world .ww-clock-settings .ww-clock-location {display:inline-flex;align-items:center;gap:.3rem;padding-inline:.35rem}
 .ww-world .ww-clock-settings .ww-device-clock:not(:has(.ww-clock-identity)) .ww-clock-readout {grid-column:1/-1;grid-row:3;justify-self:start;text-align:left}
 .ww-world .ww-clock-settings .ww-clock-identity {grid-row:2;min-width:0;align-self:center}
-.ww-world .ww-clock-settings .ww-city-name {font-size:1rem;font-weight:650;overflow-wrap:anywhere}
+.ww-world .ww-clock-settings .ww-city-name {font-size:var(--ww-card-title-size);font-weight:600;overflow-wrap:anywhere}
 .ww-world .ww-clock-settings .ww-clock-identity button.ww-city-name {
  min-height:44px;max-width:100%;padding-inline:.35rem;margin-inline-start:-.35rem;
  border-radius:.45rem;text-decoration:underline;text-underline-offset:.18rem;
@@ -46,7 +46,7 @@
 .ww-world .ww-clock-settings :is(.ww-city-name,.ww-clock-quiet):focus-visible {outline:2px solid var(--clock-focus);outline-offset:2px}
 .ww-world .ww-clock-settings .ww-clock-identity small {display:block;overflow-wrap:anywhere}
 .ww-world .ww-clock-settings .ww-clock-readout {grid-row:3;display:grid;gap:.2rem;min-width:0}
-.ww-world .ww-clock-settings .ww-clock-readout strong {font-size:clamp(1.65rem,3vw,2.05rem);line-height:1.08;font-weight:700;color:var(--clock-copy)}
+.ww-world .ww-clock-settings .ww-clock-readout strong {font-size:clamp(1.65rem,3vw,2.05rem);line-height:1.15;font-weight:650;color:var(--clock-copy);font-variant-numeric:tabular-nums}
 .ww-world .ww-clock-settings .ww-clock-readout strong span {font-size:.65em;font-weight:600;color:var(--clock-muted)}
 .ww-world .ww-clock-settings .ww-clock-weather {margin-top:.35rem;padding-top:.5rem;border-top:1px solid var(--clock-rule)}
 .ww-world .ww-clock-settings .ww-clock-weather p {margin:0;color:var(--clock-muted)}
