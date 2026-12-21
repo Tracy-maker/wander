@@ -1,15 +1,11 @@
-.ww-trip-backup-panel .ww-backup-account,
-.ww-trip-backup-panel .ww-device-backup-heading {
+.ww-trip-backup-panel :is(.ww-backup-account,.ww-device-backup-heading) {
  display:flex;
  flex-wrap:wrap;
  align-items:flex-start;
  justify-content:space-between;
  gap:10px 20px;
 }
-.ww-trip-backup-panel .ww-backup-account p,
-.ww-trip-backup-panel .ww-device-backup-heading p,
-.ww-trip-backup-panel .ww-backup-step p,
-.ww-trip-backup-panel .ww-backup-tool-grid p {
+.ww-trip-backup-panel :is(.ww-backup-account,.ww-device-backup-heading,.ww-backup-step,.ww-backup-tool-grid) p {
  margin:4px 0 0;
  color:var(--ww-muted);
  font-size:.88rem;
@@ -17,9 +13,7 @@
 }
 .ww-trip-backup-panel .ww-backup-account{margin-bottom:8px;}
 .ww-trip-backup-panel .ww-device-backup {display:grid;gap:12px;border-top:1px solid var(--ww-line);padding-top:16px;}
-.ww-trip-backup-panel .ww-device-backup h3,
-.ww-trip-backup-panel .ww-device-backup h4,
-.ww-trip-backup-panel .ww-backup-tool-grid h3 {margin:0;font-weight:600;color:var(--ww-dark);}
+.ww-trip-backup-panel :is(.ww-device-backup h3,.ww-device-backup h4,.ww-backup-tool-grid h3) {margin:0;font-weight:600;color:var(--ww-dark);}
 .ww-trip-backup-panel .ww-device-backup-heading .ww-device-backup-stamp {
  margin:0;
  white-space:normal;
@@ -54,9 +48,7 @@
 }
 .ww-trip-backup-panel .ww-backup-step p {flex:1;margin-bottom:12px;}
 .ww-trip-backup-panel .ww-backup-actions {display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-top:10px;}
-.ww-trip-backup-panel .ww-backup-account>button,
-.ww-trip-backup-panel .ww-backup-step>button,
-.ww-trip-backup-panel .ww-backup-actions>button {
+.ww-trip-backup-panel :is(.ww-backup-account,.ww-backup-step,.ww-backup-actions)>button {
  display:inline-flex;
  justify-content:center;
  align-items:center;
@@ -109,7 +101,9 @@
 .ww-backup-danger-zone button{margin-top:8px}
 .ww-account-view .ww-account-workspace label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:44px}
 
-.ww-account-view .ww-trip-backup-panel form{max-width:32rem;gap:12px}
-.ww-account-view .ww-trip-backup-panel form>button{min-height:44px;font-size:var(--ww-control-size,.875rem)}
-.ww-account-form-actions{display:flex;flex-wrap:wrap;gap:4px 8px}
-@media(max-width:560px){.ww-account-view .ww-sync-summary>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:baseline;gap:4px 8px}.ww-account-view .ww-sync-summary dd{margin:0}.ww-account-view .ww-sync-summary small{grid-column:1/-1}}
+.ww-account-access{--ww-balance-width:32rem;display:grid;gap:12px;margin-block:1.5rem}
+.ww-account-access form{gap:12px}
+.ww-account-access>button{justify-self:center}
+.ww-account-access form>button{min-height:44px;font-size:var(--ww-control-size)}
+.ww-account-form-actions{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px}
+@media(max-width:560px){.ww-account-view .ww-sync-summary{grid-template-columns:1fr}.ww-account-view .ww-sync-summary>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:baseline;gap:4px 8px}.ww-account-view .ww-sync-summary dd{margin:0}.ww-account-view .ww-sync-summary small{grid-column:1/-1}}

@@ -65,7 +65,7 @@ export default function TripPlanner(){
  const [limitOpen,setLimitOpen]=useState(false),[limitMessage,setLimitMessage]=useState('');
  const logDateInput=useRef<HTMLInputElement>(null),paidInput=useRef<HTMLSelectElement>(null),expenseTripInput=useRef<HTMLSelectElement>(null),expenseAmountInput=useRef<HTMLInputElement>(null);
  const currencyLookup=useRef<AbortController|null>(null),limitInput=useRef<HTMLInputElement>(null),limitToggle=useRef<HTMLButtonElement>(null);
- const syncSection=useRef<HTMLDivElement>(null),logHeading=useRef<HTMLHeadingElement>(null),lastExpenseSave=useRef<{key:string,time:number}|null>(null);
+ const syncSection=useRef<HTMLElement>(null),logHeading=useRef<HTMLHeadingElement>(null),lastExpenseSave=useRef<{key:string,time:number}|null>(null);
  useEffect(()=>{if(linkedDay)setDay(linkedDay);},[linkedDay]);
  useEffect(()=>{
   if(route.hash!=='#trip-log'&&!(linkedDay&&route.hash==='#trip-spending'&&!params.has('spendingView')&&!route.state?.spendingViewSwitch))return;
@@ -255,13 +255,13 @@ export default function TripPlanner(){
    <button type="button" className="ww-secondary" aria-label="Meet Pip, your travel companion" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><img src="/guide/pip-storybook-blue.webp" width={192} height={142} alt=""/> <strong>Meet Pip</strong></button></div><figcaption>Different journeys. One little travel companion.</figcaption>
   </figure>}
  </section>
- {active==='account'&&<section className="ww-panel ww-trip-panel ww-account-view" aria-labelledby="trip-account-title">
+ {active==='account'&&<section ref={syncSection} id="trip-sync" tabIndex={-1} className="ww-panel ww-trip-panel ww-account-view" aria-labelledby="trip-account-title">
   <h2 id="trip-account-title" className="ww-section-title">My Account / Sync</h2>
-  <div ref={syncSection} id="trip-sync" className="ww-trip-sync-anchor" tabIndex={-1} aria-label="Email sign-in and trip sync">
-   {tripSyncEnabled?<Suspense fallback={<p className="ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense>:
+  <div className="ww-trip-sync-anchor">
+   {tripSyncEnabled?<Suspense fallback={<p className="ww-balance ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense>:
     <div className="ww-sync-unavailable" aria-label="Cloud status">
      <dl className="ww-sync-summary"><div><dt>Account</dt><dd>Not connected in this build</dd></div><div><dt>Data location</dt><dd>This device</dd></div><div><dt>Cloud connection</dt><dd>Unavailable</dd></div></dl>
-     <p className="ww-small">Email sign-in and cloud sync are unavailable in this build. You can still use your local trips and download an offline plan from My Plan.</p>
+     <p className="ww-balance ww-small">Email sign-in and cloud sync are unavailable in this build. You can still use your local trips and download an offline plan from My Plan.</p>
     </div>}
   </div>
   <p className="ww-small">Trips and spending stay on this device unless you explicitly copy or back them up.</p>

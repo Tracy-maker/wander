@@ -1,5 +1,5 @@
-.ww-trip-route-check{padding:8px 12px;border-bottom:1px solid var(--ww-line);background:#fff}
-.ww-trip-route-check .ww-route-fields{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px}
+.ww-trip-route-check{box-sizing:border-box;min-width:0;padding:10px 12px;border-bottom:1px solid var(--ww-line);background:#fff}
+.ww-trip-route-check .ww-route-fields{display:grid;gap:8px;align-items:end;margin-top:10px}
 .ww-trip-route-check .ww-route-fields label{display:grid;gap:2px;font-size:.82rem;max-width:100%}
 .ww-trip-route-check .ww-route-fields select,.ww-trip-route-check .ww-route-fields input{padding:6px 8px;max-width:100%;min-width:0}
 .ww-trip-route-check p{margin:6px 0}
@@ -7,14 +7,12 @@
 .ww-route-dialog::backdrop{background:rgba(13,31,31,.48)}
 .ww-route-dialog h3{font-size:1.18rem;margin:0 0 10px}
 .ww-route-dialog p{margin:8px 0}
-.ww-route-dialog .ww-route-links{display:grid;gap:8px;margin:12px 0}
+.ww-route-dialog .ww-route-links{display:grid;gap:8px;margin:12px 0;padding:9px 0;border-block:1px solid var(--ww-line)}
 .ww-route-dialog .ww-route-links a{color:#15544f;text-decoration:underline}
 .ww-route-dialog form{display:flex;justify-content:flex-end}
-.ww-route-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;flex-basis:100%;max-width:100%;order:-1}
+.ww-route-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;flex-basis:100%;max-width:100%}
 .ww-route-modes button{min-width:0;min-height:44px;padding:6px 4px;font-size:.85rem;white-space:normal;text-align:center}
 .ww-route-modes button[aria-pressed="true"]{background:#216360;color:white;border-color:#216360}
-.ww-trip-route-check{padding:10px 12px}
-.ww-trip-route-check .ww-route-fields{gap:8px;margin-top:10px}
 .ww-route-fields select,.ww-route-fields input{border:1px solid var(--ww-line);border-radius:8px;color:var(--ww-dark);background:white}
 .ww-route-modes button{border:1px solid var(--ww-line);border-radius:9px;background:#f4f7f2;font-weight:650}
 .ww-route-modes button:focus-visible,.ww-route-dialog a:focus-visible{outline:2px solid #246e67;outline-offset:2px}
@@ -25,18 +23,13 @@
 .ww-route-estimate-card summary{cursor:pointer;color:#21564f}
 .ww-route-dialog-tag{display:block;margin-bottom:6px;color:#24605a;font-size:.77rem;font-weight:650;letter-spacing:.04em}
 .ww-route-dialog-leg{font-weight:650}
-.ww-route-dialog .ww-route-links{padding:9px 0;border-block:1px solid var(--ww-line)}
 /* Keep the nonessential greeting from covering the picker or its estimate.
    The Pip launcher and any chat the traveler opened stay available. */
 html:has(.ww-trip-route-check[data-route-visible="true"][data-route-engaged="true"] .ww-route-fields) .pip-greeting{display:none}
-@media(max-width:430px){.ww-route-modes{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.ww-trip-route-check{box-sizing:border-box;min-width:0;padding:10px 12px}
 .ww-trip-route-check:has(.ww-route-fields){padding:14px;background:#fbfcf9}
 .ww-route-side-heading{margin:12px 0 9px}
 .ww-route-side-heading h4{margin:0;font-size:1rem;font-weight:700;color:var(--ww-dark)}
 .ww-route-side-heading p{margin:3px 0 0;font-size:.78rem;color:#49665e}
-.ww-trip-route-check .ww-route-fields{display:grid;gap:10px}
-.ww-route-modes{order:0}
 
 .ww-route-result-top{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:0}
 .ww-route-result-top strong{font-size:var(--ww-card-title-size);line-height:1.4;color:#194a40}
@@ -64,7 +57,6 @@ html:has(.ww-trip-route-check[data-route-visible="true"][data-route-engaged="tru
 .ww-route-external a{color:#15544f;text-decoration:underline;font-weight:650;min-height:26px}
 .ww-route-external a:focus-visible{outline:2px solid #064fa1;outline-offset:2px}
 
-.ww-trip-route-check .ww-route-fields {gap:8px;}
 .ww-route-stop-order {font-size:.875rem;font-weight:650;color:var(--ww-teal);overflow-wrap:anywhere;}
 .ww-route-options {min-width:0;font-size:.85rem;}
 .ww-route-options > summary {cursor:pointer;min-height:44px;align-content:center;color:var(--ww-teal);font-weight:650;}

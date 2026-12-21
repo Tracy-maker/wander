@@ -24,8 +24,6 @@
 @media(max-width:700px){
  .ww-itinerary-view-toggle{display:flex;gap:8px}
  .ww-itinerary-workspace{display:block}
- .ww-itinerary-show-map .ww-itinerary-list-pane{display:none}
- .ww-itinerary-show-list .ww-itinerary-map-pane{margin-top:12px}
  .ww-itinerary-list-pane{height:auto}
  .ww-itinerary-stops{overflow:visible}
 
