@@ -487,3 +487,19 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
   production credentials, bypass shared metering or enable the experimental
   transit capability before a verified safe Preview configuration and actual
   response evidence. Synthetic provider/browser checks are not live coverage.
+
+#### 2026-12-21 follow-up configuration and CI repair
+
+- 975b6d1 deployed and the Suva Transit no-coverage response displayed a compact
+  reason and a first-leg Google Maps link. GitHub verification found one
+  mobile Explore/Agenda handoff bounding-box assertion failure; 584 other
+  browser checks passed, three scheduled-date cases skipped. Three local
+  diagnostic runs measured the final link at 44px with no overflow. Keep
+  the same acceptance threshold, enforce the 44px CSS minimum and wait for
+  the lazy-loaded target to achieve its interactive geometry before asserting.
+- Owner explicitly authorized a new preview-only ACL credential restricted
+  to the existing Geoapify quota ledger key prefix and required Redis commands.
+  Added three Secret variables exclusively to quality/unified-remediation;
+  verified the shared ledger origin matches production and production Secret
+  IDs/values have not been edited. No card, no plan change. Real provider
+  readiness and usage must be checked on the next exact Preview deployment.
