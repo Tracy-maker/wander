@@ -244,6 +244,8 @@ for(const width of [390,1440])test('Home reveals the four photographic acts with
  const page=await openLocal(t,{width,height:900});
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto(base);
+ assert.equal(await page.locator('.ww-home-scene-number').count(),0,'photographs are not obscured by numeric overlays');
+ assert.deepEqual(await page.locator('.ww-home-scene-caption .ww-kicker').allTextContents(),['DISCOVER','PLAN','ADAPT','ALONG THE WAY']);
  const art=page.locator('.ww-home-scene-art').first();
  const motion=async fraction=>{
   await art.evaluate((el,f)=>window.scrollTo(0,window.scrollY+el.getBoundingClientRect().top-innerHeight*(1-f*.72)),fraction);

@@ -37,3 +37,7 @@ Home only: retain the approved cinematic cover and replace the four Home chapter
 Native scroll now drives a conspicuous camera-like reveal: each scene expands out from an inset crop at up to 1.32× zoom with alternating lateral movement, the chapter numeral rises, and the heading and copy enter from opposite sides. Pip travels across its own dotted inspiration path rather than staying near the same spot. Reduced motion and keyboard navigation preserve fully readable static content. The automatic greeting cannot cover the inspiration sequence or final buttons; the Ask Pip control remains.
 
 Local evidence: TypeScript, Vite production build, and unchanged performance budget pass (61,122/61,440 CSS gzip bytes; 237/280 KiB entry; unchanged 236/350 KiB hero). Actual Chromium at 1440, 390 and 320px loaded all four 1600px-wide images without horizontal overflow; sampled near-entry zoom 1.243× settles to 1.00×, lateral movement about ±95/25/20px, and Pip horizontal travel approximately 303/259/210px respectively. Added 390px and 1440px regression checks for scroll-linked movement, all chapter image decodes, and reduced motion. Local UI testing is not a claim of live-device or full CI acceptance.
+
+### Uncluttered story chapter imagery
+
+Removed the large 01–04 overlays and numeric prefixes from Home's four photographic story captions; the approved five photographs, cinematic transitions, chapter titles, navigation, final actions and Quick Start artwork remain unchanged.
