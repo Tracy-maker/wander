@@ -41,3 +41,13 @@ Local evidence: TypeScript, Vite production build, and unchanged performance bud
 ### Uncluttered story chapter imagery
 
 Removed the large 01–04 overlays and numeric prefixes from Home's four photographic story captions; the approved five photographs, cinematic transitions, chapter titles, navigation, final actions and Quick Start artwork remain unchanged.
+
+## User Guide: photographic manual and retained interaction
+
+The existing /help route is now named User Guide (including Home's final button, footer and page metadata). Home's approved cover, chapter photographs and all existing visual motion remain unchanged. The guide retains the How it works workflow, the interactive five-tool trail, direct Currency stop, eight detailed tool topics, local weather location lookup, example trip, and all six What If scenarios with keyboard focus restoration. The map is explicitly an illustrative teaching route, not actual navigation.
+
+A single fictional East Asian woman appears throughout twelve original generated photographic assets, matching the cinematic coast imagery while retaining the established Pip mascot. These are illustrative creations, not real destinations or photographs of the site owner. Images are optimized WebP (3,239,464 bytes total). No dependencies, providers or paid features were added. Former large cartoon artwork remains in repository history; its prior files are not destructively removed. Five editorial chapters now use the existing native-scroll 1.32× scale/alternating lateral reveal with reduced-motion support and ordinary functional links; the guide cover uses the approved scroll retreat.
+
+Local evidence: app and browser TypeScript checks, Vite production build, unchanged budget (60,967 / 61,440 CSS gzip bytes, main entry 237 / 280 KiB, Home cover 236 / 350 KiB) passed. Browser preflight at 1280, 390 and 320px loaded the guide cover, overview and five station photos, with no horizontal viewport overflow. Regression coverage retains the original focus, map animation, route-coordinate, tool access and What If checks, and adds five-photo chapter motion and reduced-motion tests. This does not claim hosted or full CI success.
+
+Final targeted local Chromium: 33 unique checks passed across serial and pre-extracted browser runs (including all five station controls at four viewport widths, real animated traversal and gait, keyboard focus, six What If scenes and Pip face clearance, guide direct topics, currency route, Home labels/entry, five photographic chapter scroll and reduced motion, and lazy page recovery). An initial parallel test-runner executable extraction conflict was resolved before retesting; no test was skipped or lowered.

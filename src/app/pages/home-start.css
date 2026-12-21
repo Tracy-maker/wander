@@ -4,7 +4,7 @@
 }
 .ww-home-actions .ww-hero-button:hover { background: #ffd486; }
 
-.ww-home-trip,.ww-story-chapter{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);align-items:center;gap:clamp(20px,4vw,54px);margin-top:clamp(16px,3vw,30px);padding:clamp(22px,4.25vw,54px);background:#ebf1e8;border:1px solid #d1dfd3;border-radius:26px}
+.ww-home-trip{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);align-items:center;gap:clamp(20px,4vw,54px);margin-top:clamp(16px,3vw,30px);padding:clamp(22px,4.25vw,54px);background:#ebf1e8;border:1px solid #d1dfd3;border-radius:26px}
 .ww-home-trip-copy,.ww-chapter-copy{min-width:0}
 .ww-home-trip-label{display:inline-flex;align-items:center;gap:.45rem;color:#315e53;font-size:.88rem;font-weight:750;letter-spacing:.02em}
 .ww-home-trip h2,.ww-chapter-copy h3{margin:.55rem 0 .7rem;max-width:19ch;color:var(--ww-dark);font-size:clamp(27px,4vw,49px);line-height:1.08;letter-spacing:-.045em;font-weight:750;text-wrap:balance}
@@ -22,7 +22,7 @@
 .ww-home-trip-example li strong{font-size:.9rem;color:var(--ww-dark)}
 .ww-home-trip-example li div>span{margin-top:.16rem;font-size:.83rem;color:#45665d;overflow-wrap:anywhere}
 /* Match the Quick Start island markers, with a separate blue for World clock. */
-@media(max-width:740px){.ww-home-trip,.ww-story-chapter{grid-template-columns:minmax(0,1fr);border-radius:20px;gap:17px}.ww-home-trip h2{max-width:23ch}}
+@media(max-width:740px){.ww-home-trip{grid-template-columns:minmax(0,1fr);border-radius:20px;gap:17px}.ww-home-trip h2{max-width:23ch}}
 
 .ww-home-example-link,.ww-story-nav-link{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;margin-top:.3rem;color:#245c53;font-size:.86rem;font-weight:700;text-decoration:underline;text-underline-offset:.18em}
 .ww-home-example-link:hover,.ww-story-nav-link:hover{color:#183f39}

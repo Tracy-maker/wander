@@ -50,23 +50,23 @@ const stations=[
  {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Choose the currencies to convert.','Check the conversion estimate.']}
 ];
 
-const sceneArt: {alt: string; src: string}[]=[
- {src:'/guide/island-scene-weather-integrated.webp',alt:'A windy island lookout, clouds, birds and a weather station; the traveler rests on a stone bench'},
- {src:'/guide/willowmere-explore-integrated.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop; the traveler studies the map'},
- {src:'/guide/island-scene-agenda-integrated.webp',alt:'Lanterns and a music stage at an evening market; the traveler holds an event programme'},
- {src:'/guide/island-scene-my-trip-integrated.webp',alt:'A quiet cove and a travel journal beside a cottage; the traveler relaxes on the bench'},
- {src:'/guide/coin-cove-arrival-integrated.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea; the traveler holds a coin purse'}
+const sceneArt: {alt: string; src: string; width:number; height:number}[]=[
+ {src:'/guide/user-guide/weather.webp',width:1600,height:900,alt:'A woman checks the weather at a coastal lookout'},
+ {src:'/guide/user-guide/explore.webp',width:1500,height:1000,alt:'A woman explores a coastal village with a map'},
+ {src:'/guide/user-guide/agenda.webp',width:1500,height:1000,alt:'A woman visits an illuminated evening market'},
+ {src:'/guide/user-guide/trip.webp',width:1500,height:1000,alt:'A woman plans a journey using a map and notebook at a coastal terrace'},
+ {src:'/guide/user-guide/currency.webp',width:1500,height:1000,alt:'A woman checks travel money at a coastal market'}
 ];
 const storyScenes=[
- {id:'rain',example:'See how bad weather could change your day.',title:'Bad weather',line:'“Let’s make a plan for this weather.”',image:'/guide/what-if-bad-weather-bench.webp',alt:'A traveler sits on a station bench with a map, beside windows showing a storm, snow and summer haze',Icon:FiCloudLightning},
- {id:'sleep',example:'See what still fits if you leave an hour later.',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/what-if-courtyard-breakfast-seated.webp',alt:'A traveler sits with a cup at a courtyard breakfast table',Icon:FiMoon},
- {id:'walk',example:'Compare a shorter walking route with the same stops.',title:'Walk less',line:'“That footbridge is a shortcut.”',image:'/guide/what-if-riverside-footbridge-integrated.webp',alt:'A footbridge on a short path through a riverside park, where the traveler stops to enjoy the view',Icon:FiNavigation},
- {id:'spend',example:'See what you could skip or swap to spend less.',title:'Spend less',line:'“A picnic with a view?”',image:'/guide/what-if-market-picnic-seated.webp',alt:'A traveler unwraps a sandwich on a picnic blanket beside a market',Icon:FiDollarSign},
- {id:'time',example:'See which stops still fit if you need to finish early.',title:'Less time',line:'“We can still make it to the lookout.”',image:'/guide/what-if-hill-town-watch.webp',alt:'A traveler checks her watch at a stone lookout above a railway town',Icon:FiClock},
- {id:'skip',example:'Compare the rest of your day without the extra stop.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/what-if-woodland-map.webp',alt:'A traveler kneels to read a map at a woodland fork near a waterfall',Icon:FiMapPin}
+ {id:'rain',example:'See how bad weather could change your day.',title:'Bad weather',line:'“Let’s make a plan for this weather.”',image:'/guide/user-guide/rain.webp',alt:'A woman reviews her plan from shelter during the rain',Icon:FiCloudLightning},
+ {id:'sleep',example:'See what still fits if you leave an hour later.',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/user-guide/sleep.webp',alt:'A woman enjoys a leisurely breakfast before leaving',Icon:FiMoon},
+ {id:'walk',example:'Compare a shorter walking route with the same stops.',title:'Walk less',line:'“That footbridge is a shortcut.”',image:'/guide/user-guide/walk.webp',alt:'A woman explores a short riverside walking route',Icon:FiNavigation},
+ {id:'spend',example:'See what you could skip or swap to spend less.',title:'Spend less',line:'“A picnic with a view?”',image:'/guide/user-guide/spend.webp',alt:'A woman enjoys an inexpensive picnic outdoors',Icon:FiDollarSign},
+ {id:'time',example:'See which stops still fit if you need to finish early.',title:'Less time',line:'“We can still make it to the lookout.”',image:'/guide/user-guide/time.webp',alt:'A woman checks her watch at a scenic lookout',Icon:FiClock},
+ {id:'skip',example:'Compare the rest of your day without the extra stop.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/user-guide/skip.webp',alt:'A woman reads a map at a fork in a woodland path',Icon:FiMapPin}
 ] as const;
 type StorySceneId=typeof storyScenes[number]['id'];
-const chapterTitles=['Before we set off.','Where shall we go?','What’s happening today?','Our day, our way.','A little travel money.'];
+const chapterTitles=['Check the weather.','Find places to explore.','See what’s on.','Plan your day, your way.','Check exchange rates.'];
 const journeyChapters:TravelChapter[]=stations.map((station,index)=>{
  const guide=guides.find(item=>item.id===station.tool)!;
  return {id:station.tool,label:guide.label,title:chapterTitles[index],text:station.story,
@@ -79,16 +79,16 @@ const toolPip:readonly PipPlacement[]=[
  {left:63,top:53,x:-200,y:-14,rest:'railing',duration:1450},
  {left:82,top:60,x:200,y:-20,rest:'map board',duration:1400},
  {left:26,top:38,x:0,y:-185,rest:'market stall',duration:1500},
- {left:50,top:59,x:150,y:-96,rest:'bench',duration:1550,size:'tiny'},
- {left:83,top:45,x:-140,y:-250,rest:'counter',duration:1450}
+ {left:66,top:62,x:150,y:-96,rest:'table edge',duration:1550,size:'tiny'},
+ {left:67,top:58,x:-140,y:-250,rest:'counter',duration:1450}
 ];
 const storyPip:Record<StorySceneId,PipPlacement>={
- rain:{left:29,top:59,x:130,y:-75,rest:'suitcase',duration:1600,size:'story'},
+ rain:{left:57,top:56,x:130,y:-75,rest:'table edge',duration:1600,size:'story'},
  sleep:{left:25,top:55,x:-60,y:-145,rest:'table edge',duration:1800,size:'story'},
  walk:{left:50,top:44,x:175,y:-45,rest:'bridge railing',duration:1400},
  spend:{left:54,top:43,x:156,y:-28,duration:1350,size:'story'},
  time:{left:55,top:51,x:-125,y:-114,rest:'stone ledge',duration:1550,size:'story'},
- skip:{left:47,top:45,x:-75,y:-135,rest:'branch',duration:1650,size:'story'}
+ skip:{left:64,top:43,x:-75,y:-135,rest:'branch',duration:1650,size:'story'}
 };
 
 // Reuse the painted sprite as three overlapping pieces so the wings can pivot
@@ -254,9 +254,9 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   const turn=node.querySelector('.ww-hiker-stride')?.animate(facing,timing);
   return ()=>{animation.cancel();turn?.cancel();};
  },[moving,stage.at,stage.to,back]);
- return <div className="ww-trail-overview" aria-label="Route map">
-  <img className="ww-trail-landscape" src="/guide/archipelago.webp" alt="" {...{fetchPriority:"high"}} draggable={false}/>
-  <img className="ww-coin-island-paint" src="/guide/coin-cove-island.webp" alt="" draggable={false}/>
+ return <div className="ww-trail-overview" aria-label="Illustrative tool route map">
+  <img className="ww-trail-landscape" src="/guide/user-guide/overview.webp" alt="" {...{fetchPriority:"high"}} draggable={false}/>
+
   <svg viewBox="0 0 600 400" className="ww-trail-chart" aria-hidden="true" preserveAspectRatio="none">
    <polyline points={svgRoute} fill="none" stroke="#183939" strokeOpacity=".7" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/>
    <polyline points={svgRoute} fill="none" stroke="#fff6d6" strokeWidth="2.4" strokeDasharray="2 5" strokeLinejoin="round" strokeLinecap="round"/>
@@ -341,10 +341,10 @@ export default function Help(){
   return ()=>clearTimeout(timer);
  },[stage]);
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
-  <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
+  <header className="ww-home-hero ww-guide-cover" data-cinema-cover><div><span className="ww-kicker">EXPLORE YOUR WAY</span><h1>User Guide</h1><h2>Plan your first trip.</h2>
    <p>Save places, plan each day, and see how the plan could change before you commit.</p>
-   <a className="ww-story-jump" href="#guide-travel-story">Read the island journey <span aria-hidden="true">↓</span></a>
-  </div></header>
+   <a className="ww-story-jump" href="#guide-travel-story">Browse the illustrated guide <span aria-hidden="true">↓</span></a>
+  </div><img className="ww-home-hero-art" src="/guide/user-guide/trip.webp" alt="" aria-hidden="true" loading="eager"/></header>
   <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
    <h2 id="ww-first-trip-guide-title">How it works</h2>
    <div className="ww-first-trip-actions"><Link to="/attractions">Start with Explore <span aria-hidden="true">→</span></Link><Link to="/trip#trip-starter">Make a trip instead</Link><Link to="/trip/pip/preview">Open the Melbourne example</Link></div>
@@ -354,7 +354,7 @@ export default function Help(){
     <li><span aria-hidden="true">03</span><div><h3>Track your trip</h3><p>Open your daily map. Record expenses as you go.</p></div></li>
    </ol>
   </section>
-  <section className="ww-journey" aria-label="The island trail">
+  <section className="ww-journey" aria-label="Interactive tool trail">
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
      <TrailOverview stage={stage} visited={visited} onCurrency={keyboard=>goTo(4,true,keyboard)}/>
@@ -364,13 +364,13 @@ export default function Help(){
    </div>
    <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
     {stage.phase==='dock'&&<div className="ww-dock-entry">
-     <p className="ww-story-eyebrow">The island trail</p>
-     <h2>Start at the dock</h2>
-     <p className="ww-story-intro">Start at the dock or choose an island.</p>
+     <p className="ww-story-eyebrow">Interactive tool trail</p>
+     <h2>Choose your first tool</h2>
+     <p className="ww-story-intro">Follow the guided trail or select any tool below. This is an illustrated example, not a real road route.</p>
      <button className="ww-secondary" type="button" onClick={e=>goTo(0,true,e.detail===0)}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}
-    {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
+    {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Moving to the next tool…':'Arriving…'}</p>}
     {landed&&<>
      <div className="ww-story-content" id={station.tool==='budget'?'ww-my-trip-story':undefined}>
      {selectedStory?<div className="ww-whatif-example">
@@ -409,6 +409,6 @@ export default function Help(){
     </div></div>
    </section>
   </details>}
-  <TravelStory id="guide-travel-story" title="From the dock to the next adventure." intro="Scroll from island to island at your own pace. Each chapter shows a little of what you can do on your trip." chapters={journeyChapters}/>
+  <TravelStory id="guide-travel-story" title="Your travel tools, step by step." intro="Follow each chapter at your own pace, or jump straight to the tool you need." chapters={journeyChapters}/>
  </div></main>;
 }

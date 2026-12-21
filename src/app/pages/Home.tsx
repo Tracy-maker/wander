@@ -112,7 +112,7 @@ export default function Home(){
    <p>Start with one place that makes you curious.<br/>The rest of the journey is yours.</p>
    <div className="ww-home-actions">
     <Link className="ww-hero-button" to="/attractions">Start Exploring <span aria-hidden="true">→</span></Link>
-    <Link className="ww-home-quick-start" to="/help">Quick Start</Link>
+    <Link className="ww-home-quick-start" to="/help">User Guide</Link>
    </div>
   </section>
  </div></main>;

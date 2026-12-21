@@ -19,11 +19,11 @@ async function launch(t,width,reducedMotion='no-preference'){
 }
 async function confirmScene(p,i){
  const [label,key,target]=stations[i];
- const trail=p.getByRole('region',{name:'The island trail'});
+ const trail=p.getByRole('region',{name:'Interactive tool trail'});
  const art=trail.getByRole('figure',{name:label+' illustration'});
  const img=art.getByRole('img');
  await img.waitFor();
- const originalArt=['island-scene-weather-integrated.webp','willowmere-explore-integrated.webp','island-scene-agenda-integrated.webp','island-scene-my-trip-integrated.webp','coin-cove-arrival-integrated.webp'];
+ const originalArt=['user-guide/weather.webp','user-guide/explore.webp','user-guide/agenda.webp','user-guide/trip.webp','user-guide/currency.webp'];
  assert.equal(await img.getAttribute('src'),'/guide/'+originalArt[i]);
  await img.evaluate(x=>x.decode());
  const traveler=art.locator('.ww-hiker-pose');
@@ -53,8 +53,8 @@ for(const width of [320,390,768,1280])test('direct stations show clean artwork w
  }
 });
 test('clicking a station walks along the map without extra playback controls',async t=>{
- const p=await launch(t,390);const trail=p.getByRole('region',{name:'The island trail'});
- const stops=trail.getByRole('navigation',{name:'Journey stops'}),status=trail.getByText('Walking to the next island…');
+ const p=await launch(t,390);const trail=p.getByRole('region',{name:'Interactive tool trail'});
+ const stops=trail.getByRole('navigation',{name:'Journey stops'}),status=trail.getByText('Moving to the next tool…');
  await stops.getByRole('button',{name:'Weather',exact:true}).click();await status.waitFor();
  const walker=trail.locator('.ww-map-hiker');
  const before=await walker.boundingBox();
@@ -71,21 +71,21 @@ test('clicking a station walks along the map without extra playback controls',as
 
 test('the original straw-hat map traveler decodes with transparency and stays aligned with the island path in both directions',async t=>{
  const p=await launch(t,390);
- const trail=p.getByRole('region',{name:'The island trail'});
+ const trail=p.getByRole('region',{name:'Interactive tool trail'});
  const sprite=trail.locator('.ww-hiker-pose');
  const file='/guide/traveler-straw-original.webp';
  assert.ok((await sprite.evaluate(el=>getComputedStyle(el).backgroundImage)).includes(file));
  assert.equal(await sprite.getAttribute('data-walking'),null);
  assert.match(await sprite.evaluate(el=>getComputedStyle(el).backgroundPosition),/^50% 100%$/,'the resting map traveler starts with the same pose as the painting');
  const chart=trail.locator('.ww-trail-landscape');
- assert.equal(await chart.getAttribute('src'),'/guide/archipelago.webp');
+ assert.equal(await chart.getAttribute('src'),'/guide/user-guide/overview.webp');
  const dimensions=await chart.evaluate(async img=>{
   await img.decode();
   return {native:[img.naturalWidth,img.naturalHeight],rendered:img.clientWidth/img.clientHeight};
  });
  assert.deepEqual(dimensions.native,[1440,960]);
  assert.ok(Math.abs(dimensions.rendered-1.5)<.02);
- assert.equal(await trail.locator('.ww-coin-island-paint').getAttribute('src'),'/guide/coin-cove-island.webp');
+ assert.equal(await trail.locator('.ww-coin-island-paint').count(),0,'photographic overview has no hand-painted overlay');
  assert.equal(await trail.locator('.ww-trail-bridge').count(),0);
  const alpha=await sprite.evaluate(async (_,url)=>{
   const img=new Image();img.src=url;await img.decode();
@@ -100,7 +100,7 @@ test('the original straw-hat map traveler decodes with transparency and stays al
  assert.deepEqual(alpha.size,[512,768]);
  assert.ok(alpha.feet>=740,'the original traveler remains planted near its baseline');
  const nav=trail.getByRole('navigation',{name:'Journey stops'});
- const walking=trail.getByText('Walking to the next island…',{exact:true});
+ const walking=trail.getByText('Moving to the next tool…',{exact:true});
  await nav.getByRole('button',{name:'Explore',exact:true}).click();
  await walking.waitFor();
  assert.equal(await sprite.getAttribute('data-walking'),'true');
@@ -151,7 +151,7 @@ test('the original straw-hat map traveler decodes with transparency and stays al
 
 test('keyboard focus follows the destination when an animated dock or pager control disappears',async t=>{
  const p=await launch(t,1200,'reduce');
- const trail=p.getByRole('region',{name:'The island trail'});
+ const trail=p.getByRole('region',{name:'Interactive tool trail'});
  const nav=trail.getByRole('navigation',{name:'Journey stops'});
  const expectFocused=async label=>assert.equal(await nav.getByRole('button',{name:label,exact:true}).evaluate(el=>el===document.activeElement),true);
  const start=trail.getByRole('button',{name:'Start the trail'});
@@ -166,15 +166,46 @@ test('keyboard focus follows the destination when an animated dock or pager cont
 test('the traveler changes walking direction when the Currency bridge turns back toward My Trip',async t=>{
  const p=await launch(t,390);
  await p.emulateMedia({reducedMotion:'reduce'});
- const trail=p.getByRole('region',{name:'The island trail'}),nav=trail.getByRole('navigation',{name:'Journey stops'});
+ const trail=p.getByRole('region',{name:'Interactive tool trail'}),nav=trail.getByRole('navigation',{name:'Journey stops'});
  await nav.getByRole('button',{name:'Currency',exact:true}).click();await confirmScene(p,4);
  await p.emulateMedia({reducedMotion:'no-preference'});
  await nav.getByRole('button',{name:'My Trip',exact:true}).click();
- await trail.getByText('Walking to the next island…',{exact:true}).waitFor();
+ await trail.getByText('Moving to the next tool…',{exact:true}).waitFor();
  const walker=trail.locator('.ww-hiker-stride:has(.ww-hiker-pose[data-walking=true])');await walker.waitFor();
  await p.waitForFunction(()=>document.querySelector('.ww-hiker-stride:has(.ww-hiker-pose[data-walking=true])')?.getAnimations().length>0);
  const direction=await walker.evaluate(el=>el.getAnimations().flatMap(a=>a.effect.getKeyframes()).map(f=>f.transform));
  assert.equal(direction[0],'scaleX(-1)');
  assert.ok(direction.includes('scaleX(1)'),'the traveler turns to face the rising bridge after the fork');
  await confirmScene(p,3);
+});
+
+for(const width of [390,1280])test('User Guide has five photographic scroll chapters and accessible manual instructions at '+width,async t=>{
+ const p=await launch(t,width);
+ await p.getByRole('heading',{name:'User Guide',exact:true}).waitFor();
+ assert.equal(await p.getByText('Quick Start',{exact:true}).count(),0);
+ const art=p.locator('.ww-story-chapter .ww-chapter-art');
+ assert.equal(await art.count(),5);
+ assert.deepEqual(await p.getByRole('navigation',{name:'Travel story chapters'}).getByRole('link').allTextContents(),['Weather','Explore','Agenda','My Trip','Currency']);
+ const photo=art.first();
+ const scroll=async fraction=>{
+  await photo.evaluate((el,f)=>scrollTo(0,scrollY+el.getBoundingClientRect().top-innerHeight*(1-.72*f)),fraction);
+  await photo.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  return photo.evaluate(el=>({scale:new DOMMatrix(getComputedStyle(el.querySelector('img')).transform).a,clip:getComputedStyle(el).clipPath}));
+ };
+ const entering=await scroll(.15),settled=await scroll(1);
+ assert.ok(entering.scale>1.22&&settled.scale<1.02&&entering.clip!==settled.clip);
+ for(const img of await art.locator('img').all()){
+  await img.scrollIntoViewIfNeeded();
+  await img.evaluate(el=>el.decode());
+  assert.ok(await img.evaluate(el=>el.naturalWidth>=1200));
+ }
+ await p.emulateMedia({reducedMotion:'reduce'});
+ await p.waitForFunction(()=>getComputedStyle(document.querySelector('.ww-story-chapter .ww-chapter-art img')).transform==='none');
+ assert.equal(await photo.evaluate(el=>getComputedStyle(el).clipPath),'none');
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await p.getByRole('navigation',{name:'Travel story chapters'}).getByRole('link',{name:'Currency',exact:true}).click();
+ const last=p.locator('#guide-travel-story-currency');
+ await last.getByText('Check the conversion estimate.').waitFor();
+ await last.getByRole('link',{name:'Continue to Currency'}).click();
+ await p.waitForURL('**/currency');
 });

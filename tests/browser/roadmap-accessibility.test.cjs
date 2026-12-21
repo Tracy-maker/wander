@@ -167,7 +167,7 @@ for(const [label,segment,destination] of [['Currency','Currency','currency'],['A
 }
 
 for(const width of [390,1280]){
-  test('Quick Start loads only when opened and restores keyboard focus at '+width+'px',async t=>{
+  test('User Guide loads only when opened and restores keyboard focus at '+width+'px',async t=>{
     const page=await openPage(t,{width,height:900});
     let requested=0,release;
     const pending=new Promise(resolve=>{release=resolve;});
@@ -178,12 +178,12 @@ for(const width of [390,1280]){
       await route.continue();
     });
     await page.goto(base);
-    assert.equal(requested,0,'the homepage does not load the Quick Start script');
-    const link=page.locator('.ww-home-actions').getByRole('link',{name:'Quick Start',exact:true});
+    assert.equal(requested,0,'the homepage does not load the User Guide script');
+    const link=page.locator('.ww-home-actions').getByRole('link',{name:'User Guide',exact:true});
     await link.focus();
     await page.keyboard.press('Enter');
     try{
-      await page.getByRole('status').filter({hasText:'Opening Quick Start…'}).waitFor();
+      await page.getByRole('status').filter({hasText:'Opening User Guide…'}).waitFor();
       assert.equal(await page.getByRole('main').count(),1);
     }finally{release();}
     const heading=page.getByRole('main').getByRole('heading',{level:1});

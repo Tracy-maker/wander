@@ -33,9 +33,9 @@
 .ww-home-finale .ww-home-actions{justify-content:center;margin:24px auto 0}
 body:has(.ww-home[data-home-finale-visible]) .pip-greeting{display:none}
 @media(prefers-reduced-motion:no-preference){
- .ww-home .ww-home-hero{transform:scale(calc(1 - .13 * var(--retreat,0)));transform-origin:center top}
- .ww-home .ww-home-hero-art{animation:ww-cover-open 3.8s ease-out both}
- .ww-home .ww-home-hero h1{animation:ww-title-open .8s ease-out}
+ .ww-home .ww-home-hero,.ww-guide-cover{transform:scale(calc(1 - .13 * var(--retreat,0)));transform-origin:center top}
+ .ww-home .ww-home-hero-art,.ww-guide-cover .ww-home-hero-art{animation:ww-cover-open 3.8s ease-out both}
+ .ww-home .ww-home-hero h1,.ww-guide-cover h1{animation:ww-title-open .8s ease-out}
  .ww-home [data-cinema-left],.ww-home [data-cinema-right]{transform:translateX(calc(var(--sign) * (1 - var(--arrival,1))));opacity:calc(.72 + .28 * var(--arrival,1))}
  .ww-home [data-cinema-left]{--sign:-155px}.ww-home [data-cinema-right]{--sign:155px}
  .ww-home [data-cinema-row]:has(:focus-visible)>*{transform:none;opacity:1}

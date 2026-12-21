@@ -2,9 +2,10 @@ import {useEffect,useRef} from 'react';
 import {Link} from 'react-router-dom';
 import './home-start.css';
 import './travel-story.css';
+import './home-cinema.css';
 
 export type TravelChapter={
- id:string;label:string;title:string;text:string;src:string;alt:string;
+ id:string;label:string;title:string;text:string;src:string;alt:string;width:number;height:number;
  to:string;action:string;steps?:readonly string[];
 };
 
@@ -14,38 +15,41 @@ export default function TravelStory({id,title,intro,chapters}:{
  const trail=useRef<HTMLElement>(null);
  useEffect(()=>{
   const el=trail.current;
-  if(!el||typeof IntersectionObserver==='undefined'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
-  const observer=new IntersectionObserver(entries=>{
-   for(const entry of entries){
-    if(!entry.isIntersecting)continue;
-    entry.target.setAttribute('data-arrived','true');
-    observer.unobserve(entry.target);
-   }
-  },{threshold:.2});
-  el.querySelectorAll('[data-story-chapter]').forEach(chapter=>observer.observe(chapter));
-  return ()=>observer.disconnect();
+  if(!el)return;
+  const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const rows=Array.from(el.querySelectorAll<HTMLElement>('[data-cinema-row]'));
+  const cover=el.closest('.ww-quick-start')?.querySelector<HTMLElement>('[data-cinema-cover]');
+  let frame:number|null=null;
+  const paint=()=>{
+   frame=null;
+   if(cover){if(media.matches)cover.style.removeProperty('--retreat');else cover.style.setProperty('--retreat',String(Math.min(1,scrollY/Math.max(1,cover.offsetHeight*.8))));}
+   const positions=rows.map(row=>Math.max(0,Math.min(1,(innerHeight-row.getBoundingClientRect().top)/(innerHeight*.72))));
+   rows.forEach((row,i)=>media.matches?row.style.removeProperty('--arrival'):row.style.setProperty('--arrival',String(positions[i])));
+  };
+  const update=()=>{if(frame===null)frame=requestAnimationFrame(paint);};
+  update();window.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);media.addEventListener('change',update);
+  return ()=>{if(frame!==null)cancelAnimationFrame(frame);window.removeEventListener('scroll',update);window.removeEventListener('resize',update);media.removeEventListener('change',update);};
  },[]);
- return <section ref={trail} className="ww-travel-story" id={id} aria-labelledby={id+'-title'}>
+ return <section ref={trail} className="ww-travel-story ww-home" id={id} aria-labelledby={id+'-title'}>
   <header className="ww-story-opening">
-   <span className="ww-kicker">THE JOURNEY</span>
+   <span className="ww-kicker">THE USER GUIDE</span>
    <h2 id={id+'-title'}>{title}</h2>
    <p>{intro}</p>
   </header>
   <nav className="ww-chapter-nav" aria-label="Travel story chapters">
-   {chapters.map((chapter,index)=><a className="ww-story-nav-link" key={chapter.id} href={'#'+id+'-'+chapter.id}><span aria-hidden="true">{String(index+1).padStart(2,'0')}</span>{chapter.label}</a>)}
+   {chapters.map(chapter=><a className="ww-story-nav-link" key={chapter.id} href={'#'+id+'-'+chapter.id}>{chapter.label}</a>)}
   </nav>
   <ol className="ww-chapter-list">
-   {chapters.map((chapter,index)=><li data-story-chapter key={chapter.id} className="ww-story-chapter" id={id+'-'+chapter.id}>
-    <figure className="ww-chapter-art">
-     <img src={chapter.src} alt={chapter.alt} width={1200} height={800} loading="lazy" decoding="async"/>
+   {chapters.map(chapter=><li data-story-chapter key={chapter.id} className="ww-story-chapter ww-home-scene" id={id+'-'+chapter.id}>
+    <figure className="ww-chapter-art ww-home-scene-art" data-cinema-row>
+     <img src={chapter.src} alt={chapter.alt} width={chapter.width} height={chapter.height} loading="lazy" decoding="async"/>
      
     </figure>
-    <div className="ww-chapter-copy">
-     <span className="ww-kicker" aria-hidden="true">CHAPTER {String(index+1).padStart(2,'0')} / {String(chapters.length).padStart(2,'0')} · {chapter.label}</span>
-     <h3>{chapter.title}</h3>
-     <p>{chapter.text}</p>
+    <div className="ww-chapter-copy ww-home-scene-caption" data-cinema-row>
+     <div data-cinema-left><span className="ww-kicker">{chapter.label}</span><h3>{chapter.title}</h3></div>
+     <div data-cinema-right><p>{chapter.text}</p>
      {chapter.steps&&<ul>{chapter.steps.map(step=><li key={step}>{step}</li>)}</ul>}
-     <Link className="ww-chapter-link" to={chapter.to}>{chapter.action}<span aria-hidden="true">→</span></Link>
+     <Link className="ww-chapter-link" to={chapter.to}>{chapter.action}<span aria-hidden="true">→</span></Link></div>
     </div>
    </li>)}
   </ol>

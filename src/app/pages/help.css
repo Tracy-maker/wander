@@ -1,4 +1,4 @@
-.ww-quick-start .ww-heading p{max-width:62ch}
+.ww-guide-cover{min-height:clamp(390px,72svh,750px);margin-bottom:32px}.ww-guide-cover h2{font-size:clamp(24px,4vw,42px)}.ww-guide-cover a{color:#fff;text-underline-offset:4px}.ww-guide-cover .ww-home-hero-art{object-position:65% center}@media(max-width:740px){.ww-guide-cover{align-items:flex-end}.ww-guide-cover .ww-home-hero-art{object-position:42% center}.ww-guide-cover::before{background:linear-gradient(0deg,#123d37ed,#123d3728)}}
 
 .ww-quick-start #explore-guide{font-size:clamp(19px,2vw,24px);margin:0 0 9px}
 .ww-guide-nav{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
@@ -142,14 +142,12 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
  .ww-quick-start .ww-journey-story[data-phase=dock]{justify-content:center;padding-inline:clamp(22px,3.1vw,44px)}
 }
 
-.ww-coin-island-paint{position:absolute;left:63.8889%;top:42.1875%;width:36.1111%;height:57.8125%;pointer-events:none;mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%);-webkit-mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%)}
 @media(max-width:600px){
  .ww-scene-caption{left:6px;top:6px;padding:3px 6px;border-radius:6px;font-size:.71rem}
 }
 .ww-scene-single{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ww-quick-start .ww-coin-cove{position:absolute;z-index:1;left:86.5%;top:80.4%;transform:translate(-50%,-50%);width:44px;height:44px;display:block;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#324a43;touch-action:manipulation;cursor:pointer}
-.ww-quick-start .ww-coin-cove span{position:absolute;right:85%;top:12%;padding:5px 8px;background:#fff6de;border:1px solid #9a8b63;border-radius:7px;box-shadow:0 2px 7px #30474040;font-size:12px;font-weight:750;white-space:nowrap;opacity:0;pointer-events:none}
-.ww-quick-start .ww-coin-cove:hover span,.ww-quick-start .ww-coin-cove:focus-visible span{opacity:1}
+.ww-quick-start .ww-coin-cove span{position:absolute;right:85%;top:12%;padding:5px 8px;background:#fff6de;border:1px solid #9a8b63;border-radius:7px;box-shadow:0 2px 7px #30474040;font-size:12px;font-weight:750;white-space:nowrap;pointer-events:none}
 .ww-quick-start .ww-coin-cove:focus-visible{outline:2px solid #123e40;outline-offset:2px}
 
 /* Give the places on the map a practical second label without crowding the artwork. */

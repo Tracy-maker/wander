@@ -54,7 +54,7 @@ test('Explore distinguishes keeping a favorite from adding it to a day; home kee
  assert.equal(await page.locator('.ww-home-hero').getByRole('link').count(),0);
  assert.equal(await page.locator('.ww-home-finale').getByRole('link').count(),2);
  const hero=page.locator('.ww-home-finale');
- assert.equal(await hero.getByRole('link',{name:'Quick Start',exact:true}).getAttribute('href'),'/help');
+ assert.equal(await hero.getByRole('link',{name:'User Guide',exact:true}).getAttribute('href'),'/help');
  assert.equal(await hero.getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');
  await page.goto(base+'/attractions?destination=Tokyo&lat=35.68&lng=139.76');
  await page.getByRole('region',{name:'Nearby places',exact:true}).getByRole('button',{name:/Save Tokyo Trip Garden/}).waitFor();

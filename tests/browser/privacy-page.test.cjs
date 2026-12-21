@@ -87,7 +87,7 @@ test('device travel clear needs confirmation and preserves unrelated browser dat
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
 
-test('the existing About deep link opens the dialog over Quick Start and clears on close',async t=>{
+test('the existing About deep link opens the dialog over User Guide and clears on close',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:850}});
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());

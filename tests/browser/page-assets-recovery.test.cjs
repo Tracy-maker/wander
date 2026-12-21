@@ -22,7 +22,7 @@ test('a failed lazy page gives a true reload rather than retrying the rejected m
   await page.evaluate(()=>localStorage.setItem('wander.qa.page-assets','saved guest data'));
   block=false;
   await reload.click();
-  await page.getByRole('heading',{name:'Start at the dock',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Choose your first tool',exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('wander.qa.page-assets')),'saved guest data');
   assert.match(page.url(),/\/help$/);
  }finally{await browser.close()}
