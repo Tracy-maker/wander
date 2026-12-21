@@ -5,7 +5,7 @@ import PipMascot from './TravelBuddy/PipMascot';
 import {tripDate} from '../../utils/pipItinerary.mjs';
 import {tripCityLabel} from '../../utils/itineraryDestination';
 import {fetchGlobalPlaces} from '../../utils/discovery.mjs';
-import {fillSnapshot,fillTripDraft,paces,tripCandidates} from '../../utils/pipFillTrip';
+import {fillSnapshot,fillTripDraft,paces,pipLodgingLocalityIssue,tripCandidates} from '../../utils/pipFillTrip';
 import type {TripDraftDay,TripPace,TripSlot,TripPreferences,LodgingAnchor} from '../../utils/pipFillTrip';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
@@ -16,7 +16,7 @@ import type {TripWeatherByDate} from '../../utils/tripWeather';
 import TripWeatherNotice from './TripWeatherNotice';
 import {reliableCityForecastDay} from '../../utils/tripDecisionEvidence';
 
-type Draft={days:TripDraftDay[];snapshot:string;partial:boolean;weather:TripWeatherByDate;weatherUnavailable:boolean};
+type Draft={days:TripDraftDay[];snapshot:string;lodgingSnapshot:string;partial:boolean;weather:TripWeatherByDate;weatherUnavailable:boolean};
 
 async function checkDraftWeather(city:EventCity,dates:readonly string[],signal:AbortSignal){
  if(!inTripForecastWindow(city,dates[0]??'',dates.at(-1)??''))return {weather:new Map(),weatherUnavailable:false};
@@ -43,6 +43,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
  const [loading,setLoading]=useState(false),[applyError,setApplyError]=useState(false),[draftError,setDraftError]=useState('');
  const request=useRef<AbortController|null>(null),panel=useRef<HTMLDialogElement>(null),heading=useRef<HTMLElement|null>(null);
  const currentSnapshot=fillSnapshot(plan);
+ const lodgingSnapshot=JSON.stringify(plan.days.map((_,index)=>lodgingAnchor?.(tripDate(plan.startDate,index))??null));
  const freeOnly=plan.budgetIntent==='free';
  useEffect(()=>()=>request.current?.abort(),[]);
  useEffect(()=>{if(autoOpen&&!panel.current?.open)panel.current?.showModal();},[autoOpen]);
@@ -58,7 +59,14 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
   const scope=fromHere?dayIndex:0;
   try{
    const dates=plan.days.flatMap((_,i)=>{const date=tripDate(plan.startDate,i);return i>=scope&&date>=notBefore?[date]:[];});
-   const forecast=checkDraftWeather(city,dates,ctrl.signal);
+   const eligibleDates=dates.filter(date=>!pipLodgingLocalityIssue(city,lodgingAnchor?.(date)));
+   // Do not query initial-city places or weather for a trip whose selected
+   // days only have unresolved or distant accommodation endpoints.
+   if(!eligibleDates.length&&dates.length){
+    setDraft({days:fillTripDraft(plan,city,[],pace,night,scope,notBefore,draftOnly,preferences,undefined,lodgingAnchor),snapshot:currentSnapshot,lodgingSnapshot,partial:false,weather:new Map(),weatherUnavailable:false});
+    requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));return;
+   }
+   const forecast=checkDraftWeather(city,eligibleDates,ctrl.signal);
    const [sights,food]=await Promise.allSettled([
     preferences?.sight==='skip'?Promise.resolve([]):fetchGlobalPlaces('attractions',city,'',ctrl.signal,10,city.name),
     preferences?.food==='skip'?Promise.resolve([]):fetchGlobalPlaces('restaurants',city,'',ctrl.signal),
@@ -71,7 +79,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
     requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
     return;
    }
-   setDraft({days:fillTripDraft(plan,city,candidates,pace,night,scope,notBefore,draftOnly,preferences,weather.weather,lodgingAnchor),snapshot:currentSnapshot,...weather,
+   setDraft({days:fillTripDraft(plan,city,candidates,pace,night,scope,notBefore,draftOnly,preferences,weather.weather,lodgingAnchor),snapshot:currentSnapshot,lodgingSnapshot,...weather,
     partial:sights.status==='rejected'||food.status==='rejected'});
    requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
   }catch{
@@ -113,12 +121,12 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
      {draft.days.some(day=>day.slots.some(slot=>slot.mealPlaceholder))&&<p className="ww-small">Meal times without a venue can be saved. They appear on the map after you choose a place.</p>}
      {draft.days.some(day=>day.slots.some(slot=>slot.open))&&<p className="ww-pip-draft-intro">Open time is a suggestion, not a stop. Add your own places later.</p>}
      {draft.days.length>0&&!draft.days.some(day=>day.slots.some(slot=>!slot.open))&&<p role="status">No suitable places to add. Close the draft to plan your open days manually.</p>}
-     {draft.snapshot!==currentSnapshot&&<p role="alert">The trip changed. Make a new draft before adding stops.</p>}
+     {(draft.snapshot!==currentSnapshot||draft.lodgingSnapshot!==lodgingSnapshot)&&<p role="alert">The trip changed. Make a new draft before adding stops.</p>}
      {!draft.days.length&&<p>No upcoming days to fill.</p>}
      {draft.days.map(day=><section className="ww-pip-fill-day" key={day.id} aria-label={'Draft for Day '+day.day}>
       <h4>Day {day.day} <span>{day.date}</span></h4>
       {draft.weather.has(day.date)&&<TripWeatherNotice city={displayCity} date={day.date} risk={draft.weather.get(day.date)!} draft/>}
-      {day.slots.length?<ul>{day.slots.map(slot=><li key={slot.id}>{slot.open?<div className="ww-pip-fill-open-slot">
+      {day.localityIssue?<p role="status">{day.localityIssue==='unconfirmed-stay'?'Confirm this day’s accommodation location or endpoints before drafting nearby places.':'This day’s accommodation is outside the confirmed trip-city area. Choose places for this day manually; no initial-city suggestions were added.'}</p>:day.slots.length?<ul>{day.slots.map(slot=><li key={slot.id}>{slot.open?<div className="ww-pip-fill-open-slot">
        <small>{slot.activity.time} · {slot.label}</small><strong>{slot.activity.title}</strong><small>{slot.source}</small>
       </div>:<label>
        <input type="checkbox" checked={!omitted.has(slot.id)} onChange={e=>{const checked=e.currentTarget.checked;
@@ -131,7 +139,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
    <footer className="ww-pip-fill-foot">
     {explore&&<Link to={explore}>{draft?'Choose different places in Explore':'Browse Explore'} <FiArrowUpRight aria-hidden="true"/></Link>}
     {draft?.partial&&<button type="button" className="ww-secondary" disabled={loading} onClick={()=>void build()}>Retry place listings</button>}
-    {draft&&draft.snapshot===currentSnapshot?
+    {draft&&draft.snapshot===currentSnapshot&&draft.lodgingSnapshot===lodgingSnapshot?
      <button type="button" className="ww-pip-fill-primary" disabled={!selected.length} onClick={()=>{if(onApply(draft.snapshot,selected))panel.current?.close();else setApplyError(true);}}>Add {selected.length} selected{draftOnly?' to draft':''}</button>:
      <button type="button" className="ww-pip-fill-primary" disabled={loading||!hasUpcoming} onClick={()=>void build()}>{draftError?'Try again':'Make a draft'}</button>}
    </footer>

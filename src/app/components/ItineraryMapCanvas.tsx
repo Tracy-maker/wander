@@ -97,13 +97,14 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
   const expandButton=useRef<HTMLButtonElement>(null);
   const [route,setRoute]=useState<{key:string;layers:RouteLayer[]}|null>(null);
   const key=JSON.stringify([routeDate,cityName]);
-  const topology=JSON.stringify([key,totalStops,stops.map(({id,index,point})=>[id,index,point])]);
+  const topology=JSON.stringify([key,totalStops,stops.map(({id,index,point,time,locked})=>[id,index,point,time??'',locked===true])]);
   const onPaths=useCallback((layers:RouteLayer[])=>setRoute(layers.length?{key:topology,layers}:null),[topology]);
   const paths=useMemo(()=>{
    if(comparisonPaths)return comparisonPaths;
+   if(routeBlocked)return [];
    const validLegs=new Set(stops.flatMap((to,i)=>i>0&&stops[i-1].index+1===to.index?[routeLegKey(stops[i-1],to)]:[]));
    return route?.key===topology?route.layers.flatMap(layer=>validLegs.has(layer.leg)?layer.paths:[]):[];
-  },[comparisonPaths,route,stops,topology]);
+  },[comparisonPaths,route,stops,topology,routeBlocked]);
   const routePoints=useMemo(()=>paths.flatMap(path=>path.points),[paths]);
   const visibleKinds=[...new Set(paths.map(leg=>routeKind(leg.mode)))];
   const canCheck=Boolean(routeDate)&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);

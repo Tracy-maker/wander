@@ -187,7 +187,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    {verified&&(!mine?<p className="ww-small">Checking for individual trips saved to your account.</p>:
     <details className="ww-backup-tools ww-individual-copies">
      <summary>Manage individual trip copies</summary>
-     <p className="ww-small">Move or remove one trip at a time. These copies are separate from your device backup.</p>
+     <p className="ww-small">Move or remove one trip at a time. Individual copies contain the itinerary only; use a full device copy to include accommodation and day-route choices.</p>
      <div className="ww-backup-tool-grid">
       <section aria-label="Trips on this device">
        <h3>On this device <span>{itineraries.length}</span></h3>

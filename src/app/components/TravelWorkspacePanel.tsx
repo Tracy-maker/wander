@@ -27,6 +27,7 @@ type Review={cloud:CloudWorkspace;local:WorkspaceRow[];merged:WorkspaceRow[];con
 const noun={trip:'trip plan',favorite:'favorite',expense:'expense',budget:'budget',day:'day',progress:'trip progress',stay:'accommodation'};
 const read=(uid:string)=>workspaceFromBackup(readDeviceBackup(window.localStorage,uid,accommodationWorkspaceEnabled));
 const clear=()=>({revision:0,rows:[]});
+const conflictIds=(conflicts:WorkspaceConflict[])=>new Set(conflicts.flatMap(c=>[c.id,...(c.related??[])]));
 const lookup=(rows:WorkspaceRow[])=>new Map(rows.map(row=>[row.id,row]));
 const replacesExisting=(before:WorkspaceRow[],after:Map<string,WorkspaceRow>)=>
  before.some(old=>!equalRows(old,after.get(old.id)));
@@ -229,7 +230,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
  }
  function resolved(plan:Review){
   const l=lookup(plan.local),r=lookup(plan.cloud.rows);
-  return [...plan.merged,...plan.conflicts.flatMap(c=>{const item=(choices[c.id]==='local'?l:r).get(c.id);return item?[item]:[];})];
+  return [...plan.merged,...plan.conflicts.flatMap(c=>[c.id,...(c.related??[])].flatMap(id=>{const item=(choices[c.id]==='local'?l:r).get(id);return item?[item]:[];}))];
  }
  function saveReview(){
   if(!review||review.conflicts.some(c=>!choices[c.id]))return;
@@ -259,9 +260,11 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
   });
  }
  const off=disabled||busy||!!erase;
+ const conflicting=conflictIds(review?.conflicts??[]);
+ const versionBrief=(c:WorkspaceConflict,rows:WorkspaceRow[])=>[c.id,...(c.related??[])].map(id=>brief(rows.find(r=>r.id===id))).join(' · ');
  const changes=review?[
-  ...describedReplacements(review.local.filter(row=>!review.conflicts.some(c=>c.id===row.id)),lookup(review.merged)).map(item=>({...item,scope:'This device'})),
-  ...describedReplacements(review.cloud.rows.filter(row=>!review.conflicts.some(c=>c.id===row.id)),lookup(review.merged)).map(item=>({...item,scope:'Cloud'})),
+  ...describedReplacements(review.local.filter(row=>!conflicting.has(row.id)),lookup(review.merged)).map(item=>({...item,scope:'This device'})),
+  ...describedReplacements(review.cloud.rows.filter(row=>!conflicting.has(row.id)),lookup(review.merged)).map(item=>({...item,scope:'Cloud'})),
  ]:[];
  return portal?createPortal(<section className="ww-trip-panel" aria-label="Travel workspace">
   <h3>Sync trip edits, favorites and spending</h3>
@@ -277,7 +280,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
     {changes.length>0&&<ul aria-label="Updates to existing records">{changes.map(change=><li key={change.scope+':'+change.id}>
      {change.scope}: {change.after===null?'Remove':'Replace'} {change.label} ({change.before}){change.after!==null&&' with '+change.after}.
     </li>)}</ul>}
-    {review.conflicts.map((c,i)=><label key={c.id}>Choose a version for {noun[c.kind]} {i+1}<small>This device: {brief(review.local.find(r=>r.id===c.id))} · Cloud: {brief(review.cloud.rows.find(r=>r.id===c.id))}</small><select value={choices[c.id]??''} disabled={off} onChange={e=>{const v=e.target.value;if(v==='local'||v==='cloud')setChoices(old=>({...old,[c.id]:v}));}}>
+    {review.conflicts.map((c,i)=><label key={c.id}>Choose a version for {c.related?.length?'trip and accommodation':noun[c.kind]} {i+1}<small>This device: {versionBrief(c,review.local)} · Cloud: {versionBrief(c,review.cloud.rows)}</small><select value={choices[c.id]??''} disabled={off} onChange={e=>{const v=e.target.value;if(v==='local'||v==='cloud')setChoices(old=>({...old,[c.id]:v}));}}>
       <option value="" disabled>Choose a version</option>
       <option value="local">Keep this device’s version{review.local.some(r=>r.id===c.id)?'':' (remove record)'}</option>
       <option value="cloud">Keep the cloud version{review.cloud.rows.some(r=>r.id===c.id)?'':' (remove record)'}</option>

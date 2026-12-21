@@ -606,3 +606,80 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 - Original Preview d13d1ef: 27/27 focused local Chromium checks; hosted 320/390/1280 Home, User Guide, My Trip, five journey stops, six What If views, eight topic links, actual Currency navigation, and synthetic local-trip first-stop visibility passed. GitHub verification 50867704207: 702 unit/server passed; 586 browser passed, four failed, three skipped; Firestore rules, isolated cross-device emulator, build, budgets, Holiday audit passed. No claim of complete CI or hosted account acceptance.
 - Three footer failures used a broad name matching both the fixed launcher and the new guide-specific entry. Target the fixed launcher exactly and assert the guide entry still exists; retain footer geometry, unobstructed controls and keyboard checks. Fourth failure: center medallion at 320px could exceed 30% of image width in CI. Constrain its width to 27% (max 106px), preserve 44px minimum height, center and both travelers. All seven targeted local Chromium cases now pass, with unchanged TypeScript/build/budget checks. WebKit and complete CI must pass on the exact successor.
 - Owner approved formal release; do not promote until exact full gates, compatible Main merge, retained Production Firebase and routing configuration/rollback are checked. Preview-only transit remains separate. No paid service, fee changes or user-data deletion.
+
+## Beta 7 最终稳定化与发布验收 · 22 December 2026 AEDT（最新现行范围）
+
+**产品决策（06:11–06:12 用户指示，覆盖旧范围但不删除历史台账）：** f9481eb 已完整 CI 通过，是本轮已核验功能树；随后 a65dc52 将它合并至 Main，PR #161 保留为历史记录。用户明确将本轮所有新增整改（包括现代旅行者姿态及衣着微调）放在已创建的独立 `design/natural-travelers`，仍共用一个开发分支和该分支唯一预览。不得擅自合并新的整改或覆盖正式站。对外版本名统一 **Beta 7**，不使用 Beta 7.1；历史版本名与测试记录保留原样。暂停扩张业务范围，不推翻现有架构、首页摄影叙事、品牌色或满意的页面；不删除现有功能。先核查实际代码、正式及预览配置、现有测试及本清单，有有效证据不重复开发。免费长期维护、不新增付费服务、不绑卡、不清空数据，不未经授权修改共享正式 Rules。
+
+### A. P0 · What If 与住宿改期（WW-050/062）
+
+- 移除整趟旅行因 `hasStructuredStays` 而关闭 Check this afternoon / Check tomorrow 等改期的 blanket restriction。错过景点时检查当天下午、次日及旅行范围其他合理日期。住宿与该日无关则按正常机制；有住宿时检查实际每日出发/返回地点和换酒店、营业时间、停留、真实路线及预约约束，缺数据仅禁受影响操作并简短说明。
+- 原日与目标日同时验证，无重复、时间冲突、数据丢失。保留比较、用户确认、应用、撤销、原方案保护；不静默删除、不改已付/固定预约/已开始/已完成活动。
+- Bad weather 覆盖降雨、暴雨、雷暴、降雪、冰雹、高温、强风、沙尘、洪水等，区分普通天气和危险天气；严重风险优先官方预警/安全信息，不推荐冒险。Sleep more 自动算可行行程、错过地点、保留安排；Walk less 酒店出发、返回、换酒店及全部有效点真实距离；Spend less 来源明确且不把已付款或不可避免住宿计作节省；Less time 考虑真实交通、预约和回酒店截止；Skip a stop 重算路线并可检查稍后改期。
+- 六场景建议优先、详细按需展开，减少额外表单、技术错误、长解释和步骤。
+
+### B. P0 · Accommodation（WW-050/062）
+
+- 保留多酒店、名称/地址搜索、地图选点和手动保存；普通用户不输经纬度；搜索可覆盖实际多城市/国家旅行，不能只用初始城市；默认币种按实际住宿所在地或用户选择。
+- 验收入住、退房、换酒店、跨日期、重叠、提前退房、修改旅行日期；改地点后必须重新核实，不沿用旧坐标；每日自定义起终点和偏好刷新后保留。
+- 无可靠地图数据也可存，不画假路线；无住宿功能完整。核对 Explore、Favorites、Agenda、My Plan、Pip、What If 同一住宿记录一致性。
+
+### C. P0 · Firebase / 用户数据安全（WW-011/050）
+
+- 独立核实正式/预览配置、Firestore Rules、住宿同步开关和实际上云；同一测试账号真实电脑/手机双向同步（新增、修改、删除、断网重连、刷新/重登）及冲突不静默覆盖；账号隔离、访客隐私。
+- 旅行、住宿、收藏、消费、预算、笔记、路线偏好完整性；普通备份、导入/导出/恢复含住宿；旧 Beta7 升级不丢数据；删除住宿不误删实际消费；兼容历史数据。
+- 本地模拟器通过不是线上验收。仅用授权隔离环境、合成账号；不得擅改生产数据库 Rules、删除用户数据、覆盖正式环境。若新分支隔离配置或账号待授权，记录具体阻塞，继续其他工作。
+
+### D. P0 · Transport（WW-013/022/054/062）
+
+- 保留 Valhalla、Geoapify、OSM、Upstash Redis 和自建网络；全局统一坐标查询，核验自建区外 Walk/Drive 真实备用。检查共享账本未结算、暂停及计费异常，公共交通试验是否影响正常道路模式；禁止清空、猜扣费、降保护、绕保护。
+- 有可靠公交真实线路；无可靠数据则简洁原因与当地官方乘客网站或 Google Maps；不要开发文档、内部错误、技术长文；查询失败不等于没有公交，不画未核实直线。
+- 保留 Show route 整日一次显示、多站、酒店往返、跨区域及供应商站限，部分失败如实提示；不要求逐段选择；外部地图无法保留全部中间点则说明。全球公交全覆盖不作为发布前提。
+
+### E. P1 · Events & Holiday（WW-012/020/052）
+
+- 保留 Ticketmaster、官方数据、注册表、批量导入更新；评估 OpenAgenda 等合法免费统一源；不依短期试用或收费订阅，优先全国/区域开放源。
+- 去重、跨源异名、过期取消、日期区间及不明确场次；区别活动、长期展期、节假日、公告/招募；无可靠活动给当地官方日历或游客网站，Events 故障不影响 Holiday；保留全球节假日官方与估算标识。
+- Pip 不擅自安排未确认场次；活动加入 My Plan 保留可靠日期、地点、来源、费用。覆盖长期分层抽查、不无限测试个别小城市。
+
+### F. P0 · Pip（WW-015）
+
+- 真实免费模型自然语言、草稿生成、保存/重开/修改；核实 OpenRouter、Cloudflare Workers AI 实际配置和免费条件，仅确认不收费后试备用。超时、故障、额度不足保留输入与手动入口；不覆盖既有旅行、不存失败草稿，新建与修改区分。
+- 确认住宿、日期、预算、偏好、真实活动正确关联；不发私人住宿备注、账号或不必要个人数据；保留手动规划；临时聊天城市不自动更改全站目的地。
+
+### G. P1 · Spending / Budget / Currency / Memories（WW-020/021/050）
+
+- 保留日常及旅行关联记账、日历、类别、预算、月度统计和报表。预计、实际付款、待付、退款明确区分；住宿按晚/总价准确，不重复记录或预算扣减。
+- AUD/JPY/USD/EUR/CNY及小数精度；保留历史汇率快照，不因汇率变化改历史消费，无实时汇率说明不可猜。My Memories 展示真实到访/支付/住宿摘要；导出默认保护私人笔记、详细住宿地址和敏感信息。
+
+### H. P1 · UI/UX（WW-070/071）
+
+- 全站首页、User Guide、Explore、Agenda、Weather、World Clock、Currency、My Trip、二级页、展开、弹窗、表单、空/错/加载状态；统一控件高度/字号、行距、间距、圆角、图标；避免大标题/图/说明挤操作，优先结果和下一步，复杂说明放详情。
+- 保留摄影、独立男女旅行者、现代版 Pip、品牌色与首页结构；Guide 节奏有所区别；Pip 自然、不是贴纸、不遮控件。用户前一指示的动作/现代衣着调整在此新分支评审，不重新推翻设计。
+- World Clock 桌面四同排；Explore Filters 左、Place type/Distance 右；My Trip 地图可视面积、内部滚动、日历相邻稳定等高；消费收藏活动行程增长不无限拉长页面；320/390/平板/桌面宽度，键盘触控对比度及减少动画偏好，避免重复大图和冗文。
+
+### I. P1 · 性能、资源、维护
+
+- 新摄影素材移动网络加载、关键图优先、其他懒加载；核查重复图、废资源/CSS/组件、重复API，地图切换、动画、监听、定时、内存释放。保持原性能预算，不提高阈值掩盖。
+- API/Token/Secret 环境范围，前端无服务端密钥；不删用途不明 env、正式部署、回滚、路网依赖；不无收益大重构；大型组件仅明确收益与充分测试后安全拆分。已删除旧图不重删，引用和历史证据先核对。
+
+### J. 全量验收及最终交付
+
+- f9481eb exact CI [50873246724](https://github.com/Tracy-maker/wander/actions/runs/50873246724)：702 unit/server, 590 browser pass/0 fail，3 日期条件跳过随后独立 5/5；Firestore Rules/隔离 Auth+Firestore 双设备、TS、Vite/预算、[Holiday 50873246736](https://github.com/Tracy-maker/wander/actions/runs/50873246736) 全通过。旧失败已修复，不当现行失败。f9481eb 原预览 320/390/1280 浏览器通过；a65dc52生产暂存同树，签出状态登录入口、3区域和 Geoapify manifest 复验通过；真实账号双设备及真实模型不是本地测试证明。
+- 每次后续候选重新执行 TS、unit/service、Python 数据/节假日、全量浏览器 Firefox/WebKit/mobile、Firestore Rules/双设备、build预算；对照 Main 功能、数据、API、入口；核对两个环境、额度、上线数据兼容和可执行回滚。
+- 状态类别必须明确：真实线上已验收；仅本地/模拟；已实现待账号/外部条件；未实现；费用/供应商限制不做；发布后持续维护。新修改未完整验收不得标 Verified。
+- 持续按优先级真实修复，外部阻塞只限受影响项，其他继续；不只改清单、不只测试、不逐个小问题确认或重复汇报。保留所有历史和未完成任务；新开发只一个已选分支及单一预览，不增收费；新修改未经明确授权不得合并 Main。
+- 最终一次汇报实际修复、可直接使用、遗留原因、准确 SHA/全量测试、统一预览链接、用户必要配合、是否达到稳定发布条件。历史预览/正式站证据不可相互混用。
+
+### 22 Dec · 本轮实施与证据（当前仍待统一候选完整 CI）
+
+- **What If / A：已实现并通过隔离本地测试。** 从 blanket hotel block 改按日期选择及独立可靠证据，验证源/目标快照、酒店锚点、完整步行段、退房/入住与固定费用、重复/冲突/已访问保护；确认再应用，保留撤销。遗留：自动改期证明限已确认步行、匹配目的地、可核实免费开放场所及已有时间位置；非步行、跨城时区、未核实营业或安全条件仅留待安排，不能声称都可自动改期。14/14 本地 Chromium What If（fixture 路线、场所证据），独立单元 709/709，非线上数据证明。
+- **B/G：已实现并通过本地单元及 Chromium。** 允许从其他旅行城市/国家搜索和审阅酒店，默认币种按酒店所在地（保留已有金额币种），编辑位置清除旧已确认坐标，旅行日期改动保留订房日期及警告；无效每日住宿端点需明确重新选择，保留历史已付和原币、估算/付款分离，费用报告默认不外泄地址备注。专门的退款账目与持久历史 FX 快照现未支持（Expense 仍为非负原币金额）；安全 schema/旧读者迁移需后续处理，不伪造或重写历史。33/33 目标单元，17/17 独立 Chromium。
+- **C：代码及隔离 Firebase 测试通过，真实线上待配合。** schema1→2 住宿迁移，旅行删除与并发改住宿在同一冲突审阅中保护，避免孤立酒店错误关联，原子本地删除失败回滚，不删实际支付/其他账号。33/33 定向单元、8/8 Firestore Rules 合成身份、3/3 Chromium、本地双 Chromium 桌面和手机配置+Auth/Firestore 模拟器完整脚本（包括 group conflict、重连、账号隔离和真实支出保留）脚本 exit 0；CLI 退出清理/configstore 另报2，不与实际脚本结果混淆。生产 TRIP_SYNC/WORKSPACE enabled，但无 TRIP_STAY_SYNC_ENABLED；新设计分支缺经确认的独立 Preview Firebase 配置；不得宣称线上住宿同步或真实设备。上线前需核对隔离项目的真实 Rules 版本、同一授权测试身份双设备与 stay gate，禁止复制生产密钥或未经授权修改生产规则。
+- **D/E：已修代码，真实新预览数据尚待验证。** 时刻变更失效旧公交结果不自动发新请求，超站限/部分缺坐标的相邻 Google Maps 真实入口与限制提示，精确 branch-scoped 备用路由保护；保留原共享账本和缓存、并发、限制，不开新 transit/paid。OpenAgenda 只接受授权、来源权利/更新、有效时间数据；保留原 reviewed 批次，未新增密钥/服务；日期解析、取消撤回过滤，避免不同场次被错合并；活动来源原日期、地址、地图点保留。Agenda 导入后可读的票价文本持久化仍需旧 schema 安全迁移，不自动记成支出。121/121 扩展、54/54 定向关联测试（重叠不相加），Route Chromium 13/14 初次＋1/1 独立重试（并发 Vite 构建导航超时），未降低测试标准。最新集成 CI 单独计。
+- **F/H：Pip 处理显式私人凭证、账号/订房信息前置拒绝、过滤敏感历史，保留输入与手动；修改已有旅行请求不误建新草稿；跨地区住宿日期仅限制无法验证相关日期，其他天继续，住宿端点变化需复核草稿。** 67/67 定向单元；追加安全拒绝话术回归37/37，隔离 38/38 Chromium（现有草稿/重新打开、超时取消、保留输入、无覆盖、World Clock与移动内部滚动）。无真实免费模型调用，外部免费账号/配额未验证。保留首页和 Guide 结构、颜色和现有设计，素材审计不任意删除有引用图。
+- **J：精确集成树本地 724/724 单元/服务、两种 TypeScript 和 Vite 原预算通过（主入口 240/280 KiB、CSS 60/60 KiB、原 hero 211/350 KiB）**。第一次完整本地集成暴露一个 Pip 原安全措辞断言失败，保留原断言并恢复一致安全措辞后全过。追加视觉资产时重新核验原预算及完整 CI。本地各模块独立测试证据不能替代最新集成候选的 CI、线上服务及真实设备。
+- 集成源码（尚未加入本轮视觉资源）的独立 Chromium 关键回归 63/63，零失败或跳过：住宿编辑与跨国搜索、无效端点重新确认、实际付款保护、原子删除失败回滚、Pip 隐私及跨区选择、整日多段/站限/失效、六场景及酒店改期确认/撤销。均为隔离 fixture；不是实际线上免费 API 或真实手机账号验收。
+- 视觉微调：保留首页封面布局与电影叙事、城市/海岸各自的旅程及现代 Pip；重新生成并视觉核查四幅关键摄影素材：Home 封面、Discover 拍考拉、User Guide 封面、My Trip 双分镜。现代轻户外、牛仔/宽直筒裤，姿态自然，人物仍为同一设计；其余原已批准图保持。图像工具运行时中途中断导致未保存的其他改图不可用，不能声称全场景重绘。资源逐项审计，现有上线图及文档引用图均有用途；之前清理21个旧图在 Git 历史可恢复。没有删除唯一原图或用户数据；新图沿用现有路径，不额外堆放开发资源。
+- 最终四幅替换图保留原尺寸；Vite 原性能预算再次通过（主入口 240/280 KiB、CSS 60/60 KiB、hero 215/350 KiB），浏览器构建无私钥 canary；Python Events 37/37、Holiday 25/25、shared roads 30/30，本地共92/92。没有更改阈值或增加依赖。
+- 最终四幅摄影替换后，Home、User Guide、My Trip 与页脚 Chromium 关键回归 47/47 零失败；包含 320/390/768/1280/1440、原有动画与可达性、图片解码、六场景、五站、保存/恢复、原计划及首屏。与前述核心63项合计本地重点110项独立测试，正式完整 CI 仍以本轮部署精确 SHA 为准。

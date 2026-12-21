@@ -16,6 +16,7 @@ import {searchCities} from '../../../utils/mapProviders.mjs';
 import {asksDeviceLocation,hasPipWeatherTime,readPipTripContext,refersToActiveTrip} from '../../../utils/pipTripContext';
 import {keepPipDraft,pipDraftUrl} from '../../../utils/pipDraftReview';
 import {tripDiscoveryLink} from '../../../utils/discoveryTrip';
+import {containsPrivatePipDetail,isSavedPipTripWrite,pipPrivateReply,pipSavedTripReply} from '../../../utils/pipPrivacy';
 import {isDirectWeather,pipPlaceIntent,wantsNearby,isNearbyDiscovery,publicExploreLink,publicDestinationLink,getPipLocalPosition} from '../../../utils/pipDestination.mjs';
 import type {CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode} from 'react';
 import type {PipPreferences} from '../../../utils/pipPosition.mjs';
@@ -30,7 +31,6 @@ type DragTarget = 'launcher' | 'panel';
 type DragGesture = {kind: DragTarget; id: number; x: number; y: number; left: number; top: number; width: number; height: number; moved: boolean};
 const topics: Record<string,string>={'/':'Plan a trip','/maps':'Find local food','/attractions':'Discover things to do','/weather':'What should I pack?','/events':'Find events','/time':'Understand local time','/trip':'Plan my trip'};
 const planRequest=(text: string)=>/\b(?:itinerary|(?:plan|make|create).{0,45}(?:trip|travel)|travel plan)\b|行程|旅行计划/i.test(text);
-const savedTripWrite=(s: string)=>/^(?:(?:please|can you|could you|would you)\s+)*(?:delete|remove|cancel|edit|change|rename|update|move|reorder|add).{0,60}\b(?:my|the)\s+(?:saved\s+)?(?:plan|trip|itinerary)\b|^(?:(?:请|帮我|麻烦你)\s*)?(?:删(?:除|掉)?|修改|更改|取消|重排|编辑).{0,24}(?:已保存|我的).{0,12}(?:行程|旅行|计划)/iu.test(s);
 const planTerm=/\bitinerar(?:y|ies)\b/i;
 function everydayPlanWords(answer:string){
  return answer.replace(/https?:\/\/[^\s<>]+|\b(?:(?:travel|trip) )?itinerar(?:y|ies)\b/gi,match=>{
@@ -119,6 +119,11 @@ export default function Pip({children}: {children: ReactNode}){
  },[guided,guidedChat,refuseFullTripPlanning]);
  const ask=useCallback(async(text: string,location: Destination | null=null,confirmed=false,typed=false)=>{
   const q=text.trim();if(!q||request.current)return;
+  const chinese=/[\u4e00-\u9fff]/.test(q);
+  if(containsPrivatePipDetail(q)||containsPrivatePipDetail(location?.label)){
+   setQuestion(current=>current||q);
+   setMessages(m=>[...m,{role:'Pip',error:true,directData:true,text:pipPrivateReply(chinese)}]);return;
+  }
   const shortPlan=q.match(/^(?:(?:please|(?:can|could|would) you)\s+)*(?:(?:help me\s+)?(?:plan|make|create)\s+(?:(?:a|my)\s+)?(?:(\d{1,3})[- ]day\s+)?(?:trip|travel plan))(?:\s+to\s+([\p{L}\p{M} .,'’-]{2,80}))?[.!?]?$/iu);
   const chinesePlan=/^(?:请|帮我|请帮我)?(?:规划|安排|计划)(?:一下)?(?:一次|一趟|我的)?(?:旅行|行程)[。！!？?]?$/u.test(q);
   if(typed&&(shortPlan||chinesePlan)){
@@ -126,10 +131,9 @@ export default function Pip({children}: {children: ReactNode}){
    startPlanning(null,shortPlan?.[2]?.replace(/[.]+$/,'').trim()||'',days>=1&&days<=180?days:undefined,q);
    return;
   }
-  const chinese=/[\u4e00-\u9fff]/.test(q);
   // Saved trips are never a writable model tool. Take the user to the controls they can review.
-  if(savedTripWrite(q)){
-   setQuestion('');setMessages(m=>[...m,{role:'You',text:q},{role:'Pip',text:chinese?'我没有改动已保存的行程。你可以到 My Trip 看清楚再修改。':'I haven’t changed your saved trip. You can review and edit it in My Trip.',to:'/trip',action:chinese?'打开行程':'Open My Trip'}]);return;
+  if(isSavedPipTripWrite(q)){
+   setQuestion('');setMessages(m=>[...m,{role:'You',text:q},{role:'Pip',text:pipSavedTripReply(chinese),directData:true,to:'/trip',action:chinese?'打开行程':'Open My Trip'}]);return;
   }
   const namedCity=typed&&!conversation.current.at(-1)?.weatherFollowUp?exactDestinationCity(q.replace(/，/g,',')):null;
   const cityLabel=namedCity&&tripCityLabel(namedCity.name,namedCity.country);
@@ -151,7 +155,7 @@ export default function Pip({children}: {children: ReactNode}){
   const historyAtRequest=startIndex<0?conversation.current:conversation.current.slice(startIndex);
   const askedForForecastCity=historyAtRequest.at(-1)?.weatherFollowUp;
   let agentQuestion=q;
-  const prior=historyAtRequest.filter((m,i,all)=>!m.error&&!m.directData&&!(m.role==='You'&&(all[i+1]?.error||all[i+1]?.directData))).slice(-6).map(m=>({role:m.role==='You'?'user':'assistant',content:m.text.slice(0,500)}));
+  const prior=historyAtRequest.filter((m,i,all)=>!m.error&&!m.directData&&!containsPrivatePipDetail(m.text)&&!(m.role==='You'&&(all[i+1]?.error||all[i+1]?.directData||containsPrivatePipDetail(all[i+1]?.text)))).slice(-6).map(m=>({role:m.role==='You'?'user':'assistant',content:m.text.slice(0,500)}));
   const controller=new AbortController(),turn: Message={role:'You',text:q};
   request.current={controller,turn};
   const timer=setTimeout(()=>controller.abort(new DOMException('Pip request deadline','TimeoutError')),30000);

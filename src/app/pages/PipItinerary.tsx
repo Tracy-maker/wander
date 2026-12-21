@@ -12,7 +12,7 @@ import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import type {KeyboardEvent,MouseEvent} from 'react';
 import {Link,useLocation,useParams,Navigate,useNavigate} from 'react-router-dom';
 import {FiCalendar,FiChevronLeft,FiChevronRight,FiMoreHorizontal,FiPlus,FiMapPin,FiRepeat,FiEdit2,FiArrowRight,FiTrash2} from 'react-icons/fi';
-import {readItineraries,tripDate,localDate,validDate,scheduledEvent,updateItinerary,deleteItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged,fullDeviceTripStorage,pipTripLimitMessage} from '../../utils/pipItinerary.mjs';
+import {readItineraries,tripDate,localDate,validDate,scheduledEvent,updateItinerary,validateEditableItinerary,newItineraryItemId,MAX_TRIP_DAYS,itineraryKey,itinerariesChanged,fullDeviceTripStorage,pipTripLimitMessage} from '../../utils/pipItinerary.mjs';
 import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary,TripArrival} from '../../utils/pipItinerary.mjs';
 import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTripStops,reorderTripStop} from '../../utils/itineraryEditor.mjs';
 import {useTrip} from '../components/TripContext';
@@ -20,8 +20,10 @@ import {tripDiscoveryLink} from '../../utils/discoveryTrip';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import ItineraryCalendar from '../components/ItineraryCalendar';
 import AccommodationEditor,{accommodationSeed,StaySummary,type StayRead} from '../components/AccommodationEditor';
-import {adoptGuestTripStays,exportTripStays,readTripStays,removeTripStays,saveTripStayChoice,saveTripStays,tripStaysChanged,tripStaysStorageKey} from '../../utils/stayStorage';
+import {adoptGuestTripStays,exportTripStays,readTripStays,saveTripStayChoice,saveTripStays,tripStaysChanged,tripStaysStorageKey} from '../../utils/stayStorage';
 import {useStayScope} from '../components/useStayScope';
+import {deleteTripWithStays} from '../../utils/deviceTripDeletion';
+import {withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
 import {auth} from '../../firebase';
 import type {StayDraft} from '../../utils/stayDraft';
 import {resolveStayDayAnchors} from '../../utils/stayRouting';
@@ -50,7 +52,7 @@ import {tripTravelerCount} from '../../utils/tripParty';
 import PipMascot from '../components/TravelBuddy/PipMascot';
 import PipTripQuestions from '../components/TravelBuddy/PipTripQuestions';
 import {applyTripTimeRepair} from '../../utils/tripTimeRepair';
-import {applyTripFill} from '../../utils/pipFillTrip';
+import {applyTripFill,lodgingAnchorForPip} from '../../utils/pipFillTrip';
 import {dayReplanSnapshot} from '../../utils/pipDayReplan';
 import './trip-itinerary.css';
 import './my-trip-clarity.css';
@@ -262,6 +264,12 @@ function ItineraryWorkspace({id}: {id: string}){
  const stayChoiceKey=JSON.stringify([id,date]);
  const stayChoice=stayChoices[date];
  const stayAnchors=stayResult.ok?resolveStayDayAnchors(stayResult.stays,date,stayChoice):undefined;
+ const unconfirmedStayEndpoint=stayResult.ok&&(['start','return'] as const).some(direction=>{
+  if(stayChoice?.[direction]===null)return false;
+  return stayResult.stays.some(stay=>!stay.point&&stay.checkIn&&stay.checkOut&&
+   (stayChoice?.[direction]===undefined||stayChoice[direction]===stay.id)&&
+   (direction==='start'?stay.checkIn<date&&date<=stay.checkOut:stay.checkIn<=date&&date<stay.checkOut));
+ });
  const chooseStay=(direction:'start'|'return',value:string)=>{
   if(!currentScope()||!stayResult.ok)return;
   const result=saveTripStayChoice(localStorage,id,date,direction,value===''?undefined:value==='off'?null:value,{ownerId,expectedRevision:stayResult.revision});
@@ -426,13 +434,14 @@ function ItineraryWorkspace({id}: {id: string}){
    setDownloadNote('Open the file from Files or Downloads. Confirmed stops are shown in an offline overview, not a street map.');
   }catch{setDownloadNote('Could not download this trip. Try again before you go offline.');}
  }
- function removePlan(){
+ async function removePlan(){
   if(!window.confirm('Permanently delete '+(plan?.name||'this trip')+' from this device? This cannot be undone. Separate backups are not deleted.'))return;
   try{
    if(preview){navigate('/trip');return;}
-   if(!currentScope())throw Error('Wait for account verification before deleting the trip.');
-   deleteItinerary(window.localStorage,id);
-   try{removeTripStays(localStorage,id,ownerId);window.dispatchEvent(new Event(tripStaysChanged));}catch{setError('Trip deleted, but its accommodation could not be removed from this browser.');}
+   await withWorkspaceLock(async()=>{
+    if(!currentScope())throw Error('Wait for account verification before deleting the trip.');
+    deleteTripWithStays(localStorage,id,ownerId);
+   });
    try{localStorage.removeItem(exploreDayKey);localStorage.removeItem(cityKey);sessionStorage.removeItem(cityKey);}catch{/* Do not block removal over navigation metadata. */}
    try{removeTripLifecycle(id);}catch{/* Do not block removal over local trip status. */}
    const other=readItineraries()[0];
@@ -462,7 +471,7 @@ function ItineraryWorkspace({id}: {id: string}){
   return selectedMoves.every(stop=>!stop.eventListing||eventOccursOn(stop.eventListing,targetDate));
  }):selectOptions;
  const emptyTrip=!plan.days.some(day=>day.items.length);
- const fillGaps=(!preview&&!archived&&(mapCity?<PipFillTrip key={plan.destination+':'+mapCity.lat+':'+mapCity.lng+':'+stayScopeKey+':'+stayRevisionKey} plan={plan} city={mapCity} lodgingAnchor={day=>{const anchors=stayResult.ok?resolveStayDayAnchors(stayResult.stays,day,stayChoices[day]):null;const point=anchors&&!anchors.needsChoice?(anchors.start??anchors.return)?.point:null;const end=anchors&&!anchors.needsChoice?anchors.return?.point:null;return point?{lat:point[0],lng:point[1],...(end?{returnPoint:{lat:end[0],lng:end[1]}}:{})}:null;}}
+ const fillGaps=(!preview&&!archived&&(mapCity?<PipFillTrip key={plan.destination+':'+mapCity.lat+':'+mapCity.lng+':'+stayScopeKey+':'+stayRevisionKey} plan={plan} city={mapCity} lodgingAnchor={day=>stayResult.ok?lodgingAnchorForPip(stayResult.stays,day,stayChoices[day]):{unresolved:true}}
     places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex} autoOpen={openPipAfterCity} autoDraftOnOpen={emptyTrip&&Boolean(plan.arrival&&!plan.arrival.planThatDay)} onClose={()=>setOpenPipAfterCity(false)}
     onApply={(snapshot,slots)=>changeDays((_,current)=>{
      if(readTripLifecycle(current.id).stage==='finished')throw Error('This trip was archived.');
@@ -538,7 +547,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <div hidden={!showDay} className="ww-split-plan-day-tools">
    <div className="ww-trip-calendar-controls"><ItineraryCalendar surface="logistics" dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
     onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}
-    staySummary={usableStayScope&&(!stayResult.ok||stayResult.stays.length>0||plan.accommodation)?<StaySummary result={stayResult} date={date} legacy={plan.accommodation}/>:undefined} openStayEditor={!archived&&!!incomingStay&&showDay} onStayClose={clearStayHandoff}
+    staySummary={usableStayScope&&(!stayResult.ok||stayResult.stays.length>0||plan.accommodation)?<StaySummary result={stayResult} date={date} legacy={plan.accommodation} first={dates[0]} last={dates[dates.length-1]}/>:undefined} openStayEditor={!archived&&!!incomingStay&&showDay} onStayClose={clearStayHandoff}
     stayEditor={!usableStayScope?<p role="status">{stayScope.unavailable?'Verify your account to open saved accommodation.':'Checking accommodation access…'}</p>:<><AccommodationEditor key={id+':'+stayScopeKey+':'+(incomingStay?.name??'saved')} result={stayResult} tripId={id} currency={plan.currency} first={dates[0]} last={dates[dates.length-1]} city={mapCity} destination={plan.destination} selectedDate={date} seed={!archived?incomingStay:undefined}
      onSave={preview||archived?undefined:saveStays}
      onExport={preview||archived?undefined:()=>{
@@ -604,12 +613,14 @@ function ItineraryWorkspace({id}: {id: string}){
    </div>
    {error&&(showDay||showMap)&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
    {message&&(showDay||showMap)&&<p role="status" className="ww-trip-feedback">{message}</p>}
-   {showMap&&stayAnchors&&(stayAnchors.needsChoice||stayAnchors.options.start.length>0||stayAnchors.options.return.length>0)&&<details className="ww-trip-inline" key={stayChoiceKey} open={stayAnchors.needsChoice||undefined}>
+   {showMap&&stayAnchors&&(unconfirmedStayEndpoint||stayAnchors.needsChoice||stayAnchors.options.start.length>0||stayAnchors.options.return.length>0)&&<details className="ww-trip-inline" key={stayChoiceKey} open={stayAnchors.needsChoice||unconfirmedStayEndpoint||undefined}>
     <summary>Accommodation route endpoints</summary><p className="ww-small">Your choices are saved for this day.</p>
     {stayAnchors.needsChoice&&<p className="ww-small">More than one stay may match, or the chosen location has changed. Choose a hotel or turn off the endpoint.</p>}
+    {unconfirmedStayEndpoint&&<p className="ww-small">A stay has no confirmed map location. Route totals do not include that endpoint. Set its location in Stay &amp; transport, or turn it off.</p>}
     <p className="ww-small">{stayAnchors.start?'Depart: '+stayAnchors.start.name:'No accommodation departure'} · {stayAnchors.return?'Return: '+stayAnchors.return.name:'No accommodation return'}</p>
     <div className="ww-trip-settings-fields">{(['start','return'] as const).map(direction=><label key={direction}>{direction==='start'?'Depart from':'Return to'}<select value={stayChoice?.[direction]===null?'off':stayChoice?.[direction]??''} onChange={e=>chooseStay(direction,e.target.value)}>
      <option value="">Automatic (one matching confirmed stay)</option><option value="off">Do not use a stay</option>
+     {stayChoice?.[direction]&& !stayAnchors.options[direction].some(option=>option.id===stayChoice[direction])&&<option value={stayChoice[direction]} disabled>Previously selected stay needs review</option>}
      {stayAnchors.options[direction].map(({id,name})=><option key={id} value={id}>{name}</option>)}
     </select></label>)}</div>
    </details>}
@@ -812,7 +823,7 @@ function ItineraryWorkspace({id}: {id: string}){
 
   </>}
   {(workspace==='what-if'||whatIfOpened)&&<Suspense fallback={workspace==='what-if'?<p role="status">Opening What If…</p>:null}>
-   <ItineraryWhatIf stayAnchors={stayAnchors} stayChoice={stayChoice} stayEstimates={stayResult.ok?stayResult.stays:undefined} readCurrentStaySimulation={()=>{const fresh=readStays();return fresh.ok?staySimulation(date,resolveStayDayAnchors(fresh.stays,date,fresh.dayChoices[date]),fresh.stays,fresh.dayChoices[date]):{start:null,return:null,uncertain:true,structured:true,estimates:[]};}} hasStructuredStays={stayResult.ok&&stayResult.stays.length>0} key={plan.id} plan={plan} dayId={active.id} onDayChange={selectDay} sample={preview} visible={workspace==='what-if'} renderPin={archived?undefined:(stop,save,cancel)=>
+   <ItineraryWhatIf stayAnchors={stayAnchors} stayChoice={stayChoice} stayEstimates={stayResult.ok?stayResult.stays:undefined} readCurrentStaySimulation={(checkDate=date)=>{const fresh=readStays();return fresh.ok?staySimulation(checkDate,resolveStayDayAnchors(fresh.stays,checkDate,fresh.dayChoices[checkDate]),fresh.stays,fresh.dayChoices[checkDate]):{start:null,return:null,uncertain:true,structured:true,estimates:[]};}} key={plan.id} plan={plan} dayId={active.id} onDayChange={selectDay} sample={preview} visible={workspace==='what-if'} renderPin={archived?undefined:(stop,save,cancel)=>
     <StopForm key={stop.id} stop={stop} {...placePicker} locationOnly currency={plan.currency} onCancel={cancel}
      onSave={entry=>{if(entry.place)save(entry.place);}}/>}/>
   </Suspense>}

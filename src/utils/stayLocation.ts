@@ -2,18 +2,34 @@ import {accommodationTypes} from './accommodationTypes.ts';
 import {coordinate} from './mapData.mjs';
 import {distanceKm,type MapPoint} from './discovery.mjs';
 import type {EventCity} from './eventCities.mjs';
+import {countryCodeForName} from './eventCities.mjs';
+import {COUNTRY_CODES} from './tripCurrency.mjs';
 
 export type StayLocationMode='hotel'|'address';
+export type StaySearchScope=Pick<EventCity,'name'|'country'|'lat'|'lng'>;
+/** Search scope is a bias and filter, never a confirmed hotel coordinate. */
+export function validatedStaySearchScope(input:unknown):StaySearchScope|null{
+ const row=input as Partial<StaySearchScope>|null;
+ if(!row||typeof row.name!=='string'||!/^\p{L}/u.test(row.name.trim())||row.name.length>100||/^(?:choose a city|current location|selected location|nearby(?: places)?|(?:selected )?map area|coordinates|unknown|other)$/i.test(row.name.trim())||typeof row.country!=='string'||!COUNTRY_CODES.includes(row.country)||typeof row.lat!=='number'||typeof row.lng!=='number')return null;
+ const point=coordinate(row.lat,row.lng),parts=row.name.split(',').map(piece=>piece.trim());
+ const namedCountry=parts.length>1?countryCodeForName(parts.at(-1)):null;
+ return point&&(!namedCountry||namedCountry===row.country)?{name:row.name.trim(),country:row.country,...point}:null;
+}
+export function staySearchScopeLabel(scope:StaySearchScope){
+ const parts=scope.name.split(',').map(piece=>piece.trim());
+ const country=countryCodeForName(parts.at(-1));
+ return country===scope.country?scope.name:scope.name+', '+new Intl.DisplayNames(['en'],{type:'region'}).of(scope.country);
+}
 export type StayLocationCandidate={id:string;name?:string;address:string;point:MapPoint;kind:StayLocationMode;distanceKm:number};
 const types=new Set<string>(accommodationTypes.map(([value])=>value));
 const field=(v:unknown,max=120)=>typeof v==='string'?v.trim().slice(0,max):'';
 const key=(v:string)=>v.normalize('NFKC').trim().toLowerCase();
-const searchRadiusKm=40;
+export const staySearchRadiusKm=40;
 const recent=new Map<string,{expires:number;rows:StayLocationCandidate[]}>();
 type Feature={geometry?:{type?:unknown;coordinates?:unknown[]};properties?:Record<string,unknown>};
 
 /** Use only an explicitly identified lodging or a precise, provider-reported address. A city/street centroid cannot confirm a hotel. */
-export function stayLocationResults(body:unknown,city:EventCity,mode:StayLocationMode):StayLocationCandidate[]{
+export function stayLocationResults(body:unknown,city:StaySearchScope,mode:StayLocationMode):StayLocationCandidate[]{
  const features=(body as {features?:unknown}|null)?.features;
  if(!Array.isArray(features))throw Error('Place lookup returned invalid data.');
  const result:StayLocationCandidate[]=[],seen=new Set<string>();
@@ -21,7 +37,7 @@ export function stayLocationResults(body:unknown,city:EventCity,mode:StayLocatio
   const p=item?.properties,g=item?.geometry;
   if(!p||g?.type!=='Point'||!Array.isArray(g.coordinates)||g.coordinates.length<2||typeof g.coordinates[0]!=='number'||typeof g.coordinates[1]!=='number')continue;
   const point=coordinate(g.coordinates[1],g.coordinates[0]);
-  if(!point||distanceKm(city,point)>searchRadiusKm)continue;
+  if(!point||distanceKm(city,point)>staySearchRadiusKm)continue;
   const cc=field(p.countrycode,2).toUpperCase();
   if(cc!==city.country.toUpperCase())continue; // Never silently choose a same-name result from another country or an unidentified country.
   const id=field(p.osm_type,1)+':'+(typeof p.osm_id==='number'||typeof p.osm_id==='string'?String(p.osm_id):'');
@@ -41,7 +57,7 @@ export function stayLocationResults(body:unknown,city:EventCity,mode:StayLocatio
 }
 
 /** Low-volume, explicit lookup using the existing key-free place provider. No paid route or AI request, retries, or device persistence. */
-export async function searchStayLocations(query:string,city:EventCity,mode:StayLocationMode,signal:AbortSignal,fetchImpl:typeof fetch=fetch){
+export async function searchStayLocations(query:string,city:StaySearchScope,mode:StayLocationMode,signal:AbortSignal,fetchImpl:typeof fetch=fetch){
  const q=query.trim().slice(0,180);
  if(q.length<3||!coordinate(city.lat,city.lng)||!city.country)return [];
  if(signal.aborted)throw signal.reason;

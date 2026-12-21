@@ -159,10 +159,10 @@ export function copyMissingBackupTrips(storage:Pick<DeviceStorage,'getItem'|'set
  const writes=new Map<string,string|null>([[itineraryKey,JSON.stringify([...existing,...missing])]]);
  for(const row of missing){
   const local=stayKey(row.id,ownerId),incoming=safe.entries[stayKey(row.id)];
-  if(incoming!==undefined){
-   if(storage.getItem(local)!==null)throw Error('A saved record could not be read. Nothing was changed.');
-   writes.set(local,incoming);
-  }
+  // An orphan lodging record for this ID must not be silently reattached
+  // to a restored trip (including older files that have no stay field).
+  if(storage.getItem(local)!==null)throw Error('A saved record could not be read. Nothing was changed.');
+  if(incoming!==undefined)writes.set(local,incoming);
  }
  atomicEntries(storage,writes);
  if(typeof window!=='undefined'){window.dispatchEvent(new Event(itinerariesChanged));window.dispatchEvent(new Event(tripStaysChanged));}
@@ -239,8 +239,9 @@ export function applyBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'|'set
  });
  const writes=new Map<string,string|null>([[itineraryKey,JSON.stringify([...next,...changes.values()])]]);
  for(const change of review.changes){
-  const raw=safe.entries[stayKey(change.id)];
-  if(raw!==undefined)writes.set(stayKey(change.id,ownerId),raw);
+  const key=stayKey(change.id,ownerId),raw=safe.entries[stayKey(change.id)];
+  if(change.action==='Add'&&storage.getItem(key)!==null)throw Error('A saved record could not be read. Nothing was changed.');
+  if(raw!==undefined)writes.set(key,raw);
  }
  atomicEntries(storage,writes);
  if(typeof window!=='undefined'){window.dispatchEvent(new Event(itinerariesChanged));window.dispatchEvent(new Event(tripStaysChanged));}

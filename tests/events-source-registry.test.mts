@@ -99,3 +99,19 @@ test('Busan is searchable offline without borrowing Seoul and offers its officia
  });
  assert.deepEqual(mistaken,[]);
 });
+
+test('event adapters reject withdrawn and malformed listings and do not invent intermediate Headliner sessions',async()=>{
+ const {normalizeTicketFairy,normalizeJoino,normalizeHeadliner,normalizeLiveMusic}=await import('../server/events/providers.mts');
+ const r={point:{lat:-37.8136,lng:144.9631},from:'2026-12-06',to:'2027-01-05',city:'Melbourne',country:'AU',zone:'Australia/Melbourne'};
+ const tf={url:'https://example.com/event',displayName:'Local event',startDate:'2026-12-10T18:00:00+11:00',venue:{city:'Melbourne',country:'AU',latitude:-37.81,longitude:144.96}};
+ const tfRun=(...events:unknown[])=>normalizeTicketFairy({data:{events}},r);
+ assert.equal(tfRun(tf).length,1);
+ assert.deepEqual(tfRun({...tf,startDate:'2026-12-10T18:00:00'},{...tf,endDate:'2026-12-10T24:00:00+11:00'},{...tf,endDate:'2026-12-30T18:00:00+14:30'},{...tf,eventStatus:'https://schema.org/EventCancelled'}),[]);
+ const joino={id:'j',title:'Gallery',start_date:'2026-12-10',location_name:'Gallery',official_url:'https://example.com/j'};
+ assert.equal(normalizeJoino({events:[joino,{...joino,id:'cancel',status:'postponed'},{...joino,id:'clock',start_date:'2026-12-10T24:00:00Z'}]},r).length,1);
+ const h={id:'h',title:'Show',starts_on:'2026-12-10',ends_on:'2026-12-15',status:'scheduled',url:'https://example.com/h',venue:{name:'Hall',lat:-37.81,lng:144.96}};
+ assert.deepEqual(normalizeHeadliner({events:[h]},r)[0].listedDates,['2026-12-10']);
+ assert.deepEqual(normalizeHeadliner({events:[h]},{...r,from:'2026-12-11'}),[]);
+ const music={id:'music',name:'Jazz',date:'2026-12-10',status:'confirmed',short_url:'https://example.com/m',venue:{name:'Hall',latitude:-37.81,longitude:144.96},prices:[null,{amount:'10'}]};
+ assert.equal(normalizeLiveMusic([null,music],r)[0].price,'AUD 10.00');
+});

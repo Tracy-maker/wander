@@ -228,3 +228,26 @@ test('a billed transit coverage gap retains the full conservative debit and cach
  await resolveRoute({...input,destination:[-33.89,151.21]},'transit-unknown-debit',env,bad.fetcher);
  assert.deepEqual(bad.ledger.map(x=>x.action),['reserve','suspend'],'unknown actual charge must still pause');
 });
+
+test('exact separately approved design preview shares account ledger; other branches, pilot and transit remain closed',async()=>{
+ const env={...withGeo,VERCEL_GIT_COMMIT_REF:'design/natural-travelers',
+  GEOAPIFY_APPROVED_PREVIEW_REF:'design/natural-travelers',GEOAPIFY_PREVIEW_LEDGER_VERIFIED:'true',
+  GEOAPIFY_PREVIEW_SHARED_LEDGER_ORIGIN:'https://ledger.upstash.io',GEOAPIFY_QUOTA_ACCOUNT:'wanderwhiz-quota'};
+ for(const patch of [
+  {VERCEL_GIT_COMMIT_REF:'design/other'},{VERCEL_ENV:'development'},
+  {GEOAPIFY_APPROVED_PREVIEW_REF:undefined},{GEOAPIFY_APPROVED_PREVIEW_REF:'quality/unified-remediation'},
+  {GEOAPIFY_PREVIEW_LEDGER_VERIFIED:'false'},{GEOAPIFY_QUOTA_ACCOUNT:'preview-qa'},
+  {GEOAPIFY_PREVIEW_SHARED_LEDGER_ORIGIN:undefined},{GEOAPIFY_QUOTA_REDIS_URL:'https://other.upstash.io/'},
+  {GEOAPIFY_FREE_ACCOUNT_CONFIRMED:'false'},{GEOAPIFY_QUOTA_EXCLUSIVE_ACCOUNT:'false'},
+  {GEOAPIFY_PREVIEW_PILOT_ENABLED:'true'},{GEOAPIFY_PILOT_RECONCILED:'false'},
+  {GEOAPIFY_PREVIEW_TRANSIT_ENABLED:'true'}
+ ]) assert.equal(routeCoverage({...env,...patch}).geoapifyFallback,undefined);
+ assert.deepEqual(routeCoverage(env).geoapifyFallback,{maxWaypoints:10});
+ const scope=setup();
+ assert.equal((await resolveRoute(unique(56),'new-preview-approved',env,scope.fetcher)).region,'geoapify');
+ assert.equal(scope.requests.length,1);
+ assert.equal(scope.ledger.length,2);
+ const paused=setup({quota:0});
+ assert.equal((await resolveRoute(unique(57),'new-preview-paused',env,paused.fetcher)).status,'not_covered');
+ assert.equal(paused.requests.length,0);
+});

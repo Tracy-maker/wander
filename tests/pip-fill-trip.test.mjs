@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {applyTripFill,fillSnapshot,fillTripDraft,tripCandidates} from '../src/utils/pipFillTrip.ts';
+import {applyTripFill,fillSnapshot,fillTripDraft,tripCandidates,lodgingAnchorForPip,pipLodgingLocalityIssue} from '../src/utils/pipFillTrip.ts';
 const city={lat:38.914,lng:121.6147};
 const sight=(id,props={})=>({id,name:id,latitude:38.915,longitude:121.616,source:'Map listings',kind:'park',...props});
 const plan={id:'test',destination:'Dalian',startDate:'2031-04-01',days:[{id:'a',day:1,items:[]},{id:'b',day:2,items:[]}]};
@@ -90,4 +90,21 @@ test('confirmed different return accommodation biases late open slots without in
  const [onlyHotel]=fillTripDraft(trip,city,rows,'balanced',false,0,'',false,undefined,undefined,()=>returnPoint);
  assert.equal(onlyHotel.slots.find(s=>s.activity.place)?.activity.title,'East garden');
  assert.equal(trip.days[0].items.length,0);
+});
+
+test('cross-city and unresolved stay endpoints restrict only the affected days',()=>{
+ const trip={...plan,days:[...plan.days,{id:'c',day:3,items:[]}]};
+ const stay=(id,checkIn,checkOut,lat,lng)=>({id,name:id,checkIn,checkOut,point:{name:id,latitude:lat,longitude:lng,confirmation:'user-confirmed'},estimate:null});
+ const local=stay('Local','2031-04-01','2031-04-02',38.914,121.6147);
+ const far=stay('Far','2031-04-02','2031-04-03',35.68,139.76);
+ const anchors=date=>lodgingAnchorForPip([local,far],date);
+ const rows=tripCandidates(city,[],[sight('Local museum')],[]);
+ const result=fillTripDraft(trip,city,rows,'balanced',false,0,'',true,undefined,undefined,anchors);
+ assert.equal(result[0].localityIssue,undefined);
+ assert.ok(result[0].slots.some(s=>s.activity.title==='Local museum'));
+ assert.deepEqual(result.slice(1).map(d=>[d.localityIssue,d.slots]),[['different-locality',[]],['different-locality',[]]]);
+ assert.deepEqual(applyTripFill(trip,fillSnapshot(trip),result.flatMap(d=>d.slots)).slice(1),trip.days.slice(1));
+ assert.equal(pipLodgingLocalityIssue(city,anchors('2031-04-04')),null);
+ assert.equal(pipLodgingLocalityIssue(city,lodgingAnchorForPip([far],'2031-04-02',{start:null,return:null})),null);
+ assert.equal(pipLodgingLocalityIssue(city,lodgingAnchorForPip([{...far,point:null}],'2031-04-02')),'unconfirmed-stay');
 });

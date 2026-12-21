@@ -42,7 +42,18 @@ export function geoapifyConfig(env,fetcher=fetch,{pilot=false}={}){
    ledgerOrigin!==env.GEOAPIFY_PRODUCTION_SHARED_LEDGER_ORIGIN||
    env.GEOAPIFY_PREVIEW_PILOT_ENABLED==='true'||env.GEOAPIFY_PREVIEW_ROUTING_ENABLED==='true')return null;
  }else{
-  if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!=='quality/unified-remediation')return null;
+  if(env.VERCEL_ENV!=='preview')return null;
+  const ref=env.VERCEL_GIT_COMMIT_REF;
+  if(ref==='design/natural-travelers'){
+   // A new branch is not implicitly trusted by the existing Preview approval.
+   // Require explicit approval tied to this exact ref and account-wide ledger.
+   let ledgerOrigin;
+   try{ledgerOrigin=new URL(env.GEOAPIFY_QUOTA_REDIS_URL).origin;}catch{return null;}
+   if(pilot||env.GEOAPIFY_APPROVED_PREVIEW_REF!==ref||
+    env.GEOAPIFY_PREVIEW_LEDGER_VERIFIED!=='true'||env.GEOAPIFY_QUOTA_ACCOUNT!=='wanderwhiz-quota'||
+    ledgerOrigin!==env.GEOAPIFY_PREVIEW_SHARED_LEDGER_ORIGIN||
+    env.GEOAPIFY_PREVIEW_TRANSIT_ENABLED==='true')return null;
+  }else if(ref!=='quality/unified-remediation')return null;
   if(pilot){
    if(env.GEOAPIFY_PREVIEW_ROUTING_ENABLED==='true'||env.GEOAPIFY_PREVIEW_PILOT_ENABLED!=='true'||env.GEOAPIFY_PILOT_RECONCILED==='true'||pilotStep===null)return null;
   }else if(env.GEOAPIFY_PREVIEW_PILOT_ENABLED==='true'||env.GEOAPIFY_PREVIEW_ROUTING_ENABLED!=='true'||env.GEOAPIFY_PILOT_RECONCILED!=='true')return null;

@@ -31,3 +31,10 @@ test('preserves prior evidence during a same-month retry, never between months',
  assert.deepEqual(failAgendaFeed(previous,next),{...pending,loading:false,error:true});
  assert.deepEqual(failAgendaFeed(feed(),first),{range:first,loading:false,events:[],error:true});
 });
+
+test('preserves different listed sessions under a reused ID and range',()=>{
+ const sessionA={...upcoming,listedDates:['2026-12-20','2026-12-22']};
+ const sessionB={...upcoming,listedDates:['2026-12-21']};
+ const duplicate={...sessionA,listedDates:['2026-12-22','2026-12-20']};
+ assert.deepEqual(normalizeAgendaFeed({events:[sessionA,sessionB,duplicate]},first,last).events,[sessionA,sessionB]);
+});
