@@ -12,10 +12,10 @@ const inspirations=['Instagram','Facebook','TikTok','Reddit','Xiaohongshu / RED'
 const scatter=[[-34,-13,-7],[8,16,9],[22,-16,-8],[-14,12,5],[32,-8,6],[-22,10,-5],[26,19,8],[-8,-15,-7],[20,-10,5]];
 
 const scenes=[
- {id:'discover',chapter:'01 · DISCOVER',title:'Save the places you love.',description:'A little café you’d love to return to, a garden down a quiet lane, a place to stay. Find those corners of a new city and keep what catches your eye in Favorites.',src:'/guide/willowmere-explore-integrated.webp',alt:'A traveler studies a village map under a willow tree, beside markets, an inn and a railway stop',links:[{to:'/attractions',label:'Find a place'}]},
- {id:'plan',chapter:'02 · PLAN',title:'Make every day your own.',description:'Set your dates, see the places you’ve saved together on a map, and leave yourself time for an unhurried lunch. Make your own plan, or let Pip help with a draft.',src:'/guide/island-scene-my-trip-integrated.webp',alt:'A traveler relaxes on a bench beside a cottage and a travel journal overlooking a quiet cove',links:[{to:'/trip#trip-starter',label:'Make a trip'}]},
- {id:'adapt',chapter:'03 · ADAPT',title:'What if the day changes?',description:'The clouds roll in. You stay for another cup of coffee. Plans can change without ruining the day. Try What If to compare an alternative before changing your original.',src:'/guide/what-if-bad-weather-bench.webp',alt:'A traveler sits on a station bench with a map while the weather changes outside',links:[{to:'/help?tool=what-if',label:'See how What If works'}]},
- {id:'along',chapter:'04 · ALONG THE WAY',title:'Enjoy the journey, not just the plan.',description:'An evening market, a call home across time zones, a souvenir and a little loose change. Check local events, weather, the time back home and exchange rates, then record what you spend. It’s the little moments you’ll remember.',src:'/guide/island-scene-agenda-integrated.webp',alt:'Lanterns and a music stage at an evening market; the traveler holds an event programme',links:[]}
+ {id:'discover',chapter:'01 · DISCOVER',title:'Save the places you love.',description:'A little café you’d love to return to, a garden down a quiet lane, a place to stay. Find those corners of a new city and keep what catches your eye in Favorites.',src:'/guide/home-photo/discover.webp',alt:'A backpacker looks at a map on a sunny coastal village lane beside a café and market',links:[{to:'/attractions',label:'Find a place'}]},
+ {id:'plan',chapter:'02 · PLAN',title:'Make every day your own.',description:'Set your dates, see the places you’ve saved together on a map, and leave yourself time for an unhurried lunch. Make your own plan, or let Pip help with a draft.',src:'/guide/home-photo/plan.webp',alt:'A traveler reads a paper map at a wooden terrace table overlooking the coast',links:[{to:'/trip#trip-starter',label:'Make a trip'}]},
+ {id:'adapt',chapter:'03 · ADAPT',title:'What if the day changes?',description:'The clouds roll in. You stay for another cup of coffee. Plans can change without ruining the day. Try What If to compare an alternative before changing your original.',src:'/guide/home-photo/adapt.webp',alt:'A traveler reviews a map under shelter while rain falls over the coast',links:[{to:'/help?tool=what-if',label:'See how What If works'}]},
+ {id:'along',chapter:'04 · ALONG THE WAY',title:'Enjoy the journey, not just the plan.',description:'An evening market, a call home across time zones, a souvenir and a little loose change. Check local events, weather, the time back home and exchange rates, then record what you spend. It’s the little moments you’ll remember.',src:'/guide/home-photo/journey.webp',alt:'A traveler enjoys an illuminated coastal evening market',links:[]}
 ];
 
 export default function Home(){
@@ -27,16 +27,17 @@ export default function Home(){
   if(!root||!cover)return;
   const rows=Array.from(root.querySelectorAll<HTMLElement>('[data-cinema-row]'));
   const finale=root.querySelector<HTMLElement>('.ww-home-finale');
+  const inspiration=root.querySelector<HTMLElement>('.ww-source-cloud');
   let frame:number|null=null;
   const clamp=(n:number)=>Math.max(0,Math.min(1,n));
   function paint(){
    frame=null;
-   const ending=finale?.getBoundingClientRect();
-   root!.toggleAttribute('data-home-finale-visible',Boolean(ending&&ending.top<innerHeight&&ending.bottom>80));
+   const visible=(el:HTMLElement|null)=>{const r=el?.getBoundingClientRect();return Boolean(r&&r.top<innerHeight&&r.bottom>80);};
+   root!.toggleAttribute('data-home-finale-visible',visible(finale)||visible(inspiration));
    if(media.matches){cover!.style.removeProperty('--retreat');rows.forEach(row=>row.style.removeProperty('--arrival'));return;}
    // Layout stays in normal document flow; only the drawn cover and lettering move.
    const progress=clamp(window.scrollY/Math.max(1,cover!.offsetHeight*.8));
-   const positions=rows.map(row=>clamp((innerHeight-row.getBoundingClientRect().top)/(innerHeight*.43)));
+   const positions=rows.map(row=>clamp((innerHeight-row.getBoundingClientRect().top)/(innerHeight*.72)));
    cover!.style.setProperty('--retreat',String(progress));
    rows.forEach((row,index)=>row.style.setProperty('--arrival',String(positions[index])));
   }
@@ -65,8 +66,8 @@ export default function Home(){
      <div className="ww-source-tags" aria-label="Places we find travel inspiration">
       {inspirations.map((source,i)=><span key={source} style={{'--x':scatter[i][0]+'px','--y':scatter[i][1]+'px','--angle':scatter[i][2]+'deg'} as CSSProperties}>{source}</span>)}
      </div>
-     <div className="ww-inspiration-flight">
-      <svg viewBox="0 0 250 58" aria-hidden="true"><path d="M16 8C76 62 123 0 169 29S205 48 234 48" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 6" strokeLinecap="round"/></svg>
+     <div className="ww-inspiration-flight" data-cinema-row>
+      <svg viewBox="0 0 400 112" preserveAspectRatio="none" aria-hidden="true"><path d="M26 15C113 7 224 105 374 97" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 6" strokeLinecap="round"/></svg>
       <img src="/guide/pip-storybook-blue.webp" width={192} height={142} alt="" aria-hidden="true" loading="lazy"/>
      </div>
      <p className="ww-inspiration-route">Saved places <span aria-hidden="true">→</span> Daily plan <span aria-hidden="true">→</span> One map</p>
@@ -98,7 +99,7 @@ export default function Home(){
   </section>
   <section className="ww-home-reel" id="home-travel-story" aria-label="A journey through WanderWhiz">
    {scenes.map((scene,i)=><article className="ww-home-scene" id={'home-scene-'+scene.id} key={scene.id}>
-    <div className="ww-home-scene-art" data-cinema-row><img src={scene.src} alt={scene.alt} width={1200} height={800} loading="lazy" decoding="async"/><span className="ww-home-scene-number" aria-hidden="true">{String(i+1).padStart(2,'0')}</span></div>
+    <div className="ww-home-scene-art" data-cinema-row><img src={scene.src} alt={scene.alt} width={1600} height={900} loading="lazy" decoding="async"/><span className="ww-home-scene-number" aria-hidden="true">{String(i+1).padStart(2,'0')}</span></div>
     <div className="ww-home-scene-caption" data-cinema-row>
      <div data-cinema-left><span className="ww-kicker">{scene.chapter}</span><h2>{scene.title}</h2></div>
      <div data-cinema-right><p>{scene.description}</p>{scene.links.length>0&&<div className="ww-home-example-actions">{scene.links.map(link=><Link key={link.to} to={link.to} className="ww-home-example-link">{link.label} <FiArrowRight aria-hidden="true"/></Link>)}</div>}</div>

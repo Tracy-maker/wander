@@ -12,12 +12,12 @@
 .ww-home-purpose{text-align:center;margin-bottom:clamp(45px,9vh,100px)}
 .ww-home-purpose h2{max-width:none;margin-inline:auto}
 .ww-home-purpose>p{max-width:65ch;margin:auto;color:var(--ww-muted);line-height:1.65}
-.ww-source-cloud{max-width:790px;margin:40px auto 14px;--spread:.42}
-.ww-source-tags{display:flex;flex-wrap:wrap;justify-content:center;gap:20px;min-height:100px}
+.ww-source-cloud{max-width:790px;margin:40px auto 14px;--spread:.7}
+.ww-source-tags{display:flex;flex-wrap:wrap;justify-content:center;gap:28px;min-height:100px}
 .ww-source-tags span{border:1px solid #d4d8bc;white-space:nowrap;background:#fffaf0}
-.ww-inspiration-flight{position:relative;width:260px;max-width:100%;height:65px;margin:42px auto 8px;color:#9b8050}
+.ww-inspiration-flight{position:relative;width:400px;max-width:100%;height:112px;margin:44px auto 8px;color:#9b8050}
 .ww-inspiration-flight svg{width:100%;height:100%}
-.ww-inspiration-flight img{position:absolute;right:0;bottom:4px;width:66px;height:auto;pointer-events:none}
+.ww-inspiration-flight img{position:absolute;right:0;bottom:0;width:76px;height:auto;pointer-events:none}
 .ww-inspiration-route{font-weight:750;color:var(--ww-teal);line-height:1.5}
 .ww-inspiration-route span{margin-inline:5px;color:#ad844b}
 .ww-home-purpose small{color:var(--ww-muted)}
@@ -37,12 +37,15 @@ body:has(.ww-home[data-home-finale-visible]) .pip-greeting{display:none}
  .ww-home .ww-home-hero{transform:scale(calc(1 - .13 * var(--retreat,0)));transform-origin:center top}
  .ww-home .ww-home-hero-art{animation:ww-cover-open 3.8s ease-out both}
  .ww-home .ww-home-hero h1{animation:ww-title-open .8s ease-out}
- .ww-home [data-cinema-left],.ww-home [data-cinema-right]{transform:translateX(calc(var(--sign) * (1 - var(--arrival,1))));opacity:calc(.55 + .45 * var(--arrival,1))}
- .ww-home [data-cinema-left]{--sign:-55px}.ww-home [data-cinema-right]{--sign:55px}
- .ww-home [data-cinema-row]:focus-within>*{transform:none;opacity:1}
+ .ww-home [data-cinema-left],.ww-home [data-cinema-right]{transform:translateX(calc(var(--sign) * (1 - var(--arrival,1))));opacity:calc(.72 + .28 * var(--arrival,1))}
+ .ww-home [data-cinema-left]{--sign:-155px}.ww-home [data-cinema-right]{--sign:155px}
+ .ww-home [data-cinema-row]:has(:focus-visible)>*{transform:none;opacity:1}
  .ww-source-tags span{transform:translate(calc(var(--x)*(1 - var(--arrival,1))*var(--spread)),calc(var(--y)*(1 - var(--arrival,1))*var(--spread))) rotate(calc(var(--angle)*(1 - var(--arrival,1))*var(--spread)))}
- .ww-inspiration-flight img{transform:translate(calc(-100px*(1 - var(--arrival,1))),calc(-42px*(1 - var(--arrival,1)))) rotate(calc(-17deg*(1 - var(--arrival,1))))}
- .ww-home-scene-art img{transform:scale(calc(1.03 - .03 * var(--arrival,1)))}
+ .ww-inspiration-flight img{right:calc(84%*(1 - var(--arrival,1)));bottom:calc(60%*(1 - var(--arrival,1)));transform:rotate(calc(-24deg*(1 - var(--arrival,1))))}
+ .ww-home-scene-art{clip-path:inset(calc(4%*(1 - var(--arrival,1))) calc(14%*(1 - var(--arrival,1))) round 24px)}
+ .ww-home-scene-art img{transform:translateX(calc(9%*(1 - var(--arrival,1)))) scale(calc(1.32 - .32*var(--arrival,1)))}
+ .ww-home-scene:nth-child(even) .ww-home-scene-art img{transform:translateX(calc(-9%*(1 - var(--arrival,1)))) scale(calc(1.32 - .32*var(--arrival,1)))}
+ .ww-home-scene-number{transform:translateY(calc(80px*(1 - var(--arrival,1))));opacity:var(--arrival,1)}
  @keyframes ww-cover-open{from{transform:scale(1.06) translateX(1%)}}
  @keyframes ww-title-open{from{transform:translateX(-35px);opacity:.5}}
 }
@@ -53,9 +56,11 @@ body:has(.ww-home[data-home-finale-visible]) .pip-greeting{display:none}
  .ww-home .ww-home-hero h1{font-size:clamp(3rem,13vw,5rem)}
  .ww-hero-glimpse{display:none}
  .ww-home-down{left:24px;bottom:18px;font-size:10px}
- .ww-source-cloud{--spread:.24;margin-top:28px}
+ .ww-source-cloud{--spread:.32;margin-top:28px}
  .ww-source-tags{gap:10px}
  .ww-home-scene-art{height:auto;aspect-ratio:3/2}
  .ww-home-plan,.ww-home-scene-caption{grid-template-columns:minmax(0,1fr);gap:12px}
- .ww-home [data-cinema-left]{--sign:-15px}.ww-home [data-cinema-right]{--sign:15px}
+ .ww-home [data-cinema-left]{--sign:-42px}.ww-home [data-cinema-right]{--sign:42px}
+ .ww-inspiration-flight{height:85px}
+ .ww-inspiration-flight img{width:58px}
 }

@@ -239,3 +239,38 @@ test('home keeps all six global tools reachable without duplicate tiles and intr
  await finale.getByRole('link',{name:'Quick Start',exact:true}).click();
  await page.getByRole('heading',{name:'Plan your first trip.'}).waitFor();
 });
+
+for(const width of [390,1440])test('Home reveals the four photographic acts with substantial native scroll motion at '+width,async t=>{
+ const page=await openLocal(t,{width,height:900});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.goto(base);
+ const art=page.locator('.ww-home-scene-art').first();
+ const motion=async fraction=>{
+  await art.evaluate((el,f)=>window.scrollTo(0,window.scrollY+el.getBoundingClientRect().top-innerHeight*(1-f*.72)),fraction);
+  await art.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  return art.evaluate(el=>{
+   const image=el.querySelector('img'),matrix=new DOMMatrix(getComputedStyle(image).transform);
+   return {scale:matrix.a,x:matrix.e,clip:getComputedStyle(el).clipPath,arrival:Number(el.style.getPropertyValue('--arrival'))};
+  });
+ };
+ const entering=await motion(.15),settled=await motion(1);
+ assert.ok(entering.scale>1.22,'approaching chapter uses noticeable camera scale');
+ assert.ok(Math.abs(entering.x)>20,'approaching chapter has noticeable lateral movement');
+ assert.ok(settled.scale<1.02);
+ assert.ok(entering.clip!==settled.clip);
+ for(const img of await page.locator('.ww-home-scene-art img').all()){
+  await img.evaluate(image=>image.decode());
+  assert.ok(await img.evaluate(image=>image.naturalWidth>=1200));
+ }
+ const flight=page.locator('.ww-inspiration-flight'),pip=flight.locator('img');
+ const flightX=async fraction=>{
+  await flight.evaluate((el,f)=>window.scrollTo(0,scrollY+el.getBoundingClientRect().top-innerHeight*(1-f*.72)),fraction);
+  await flight.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  return pip.evaluate(el=>el.getBoundingClientRect().x);
+ };
+ assert.ok(await flightX(1)-await flightX(.15)>130,'Pip leads visibly across the source path');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('.ww-home-scene-art img')).transform==='none');
+ assert.equal(await art.evaluate(el=>getComputedStyle(el).clipPath),'none');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
