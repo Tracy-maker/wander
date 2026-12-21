@@ -130,4 +130,4 @@
  .ww-explore-refinements .ww-explore-primary-filters > label {flex:0 0 auto;width:clamp(7.75rem,12vw,11rem)}
 }
 
-.ww-explore-agenda-link { display: inline-flex; align-items: center; min-block-size: max(44px, 2.75rem); max-inline-size: 100%; overflow-wrap: anywhere; text-decoration: underline; }
+.ww-explore-agenda-link { display: inline-flex; align-items: center; min-block-size: max(46px, 2.875rem); max-inline-size: 100%; overflow-wrap: anywhere; text-decoration: underline; }
