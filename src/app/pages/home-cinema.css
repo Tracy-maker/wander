@@ -17,7 +17,7 @@
 .ww-source-tags span{border:1px solid #d4d8bc;white-space:nowrap;background:#fffaf0}
 .ww-inspiration-flight{position:relative;width:400px;max-width:100%;height:112px;margin:44px auto 8px;color:#9b8050}
 .ww-inspiration-flight svg{width:100%;height:100%}
-.ww-inspiration-flight img{position:absolute;right:0;bottom:0;width:76px;height:auto;pointer-events:none}
+.ww-inspiration-flight img{position:absolute;right:0;bottom:0;width:84px;height:auto;pointer-events:none}
 .ww-inspiration-route{font-weight:750;color:var(--ww-teal);line-height:1.5}
 .ww-inspiration-route span{margin-inline:5px;color:#ad844b}
 .ww-home-purpose small{color:var(--ww-muted)}
@@ -60,5 +60,5 @@ body:has(.ww-home[data-home-finale-visible]) .pip-greeting{display:none}
  .ww-home-plan,.ww-home-scene-caption{grid-template-columns:minmax(0,1fr);gap:12px}
  .ww-home [data-cinema-left]{--sign:-42px}.ww-home [data-cinema-right]{--sign:42px}
  .ww-inspiration-flight{height:85px}
- .ww-inspiration-flight img{width:58px}
+ .ww-inspiration-flight img{width:66px}
 }

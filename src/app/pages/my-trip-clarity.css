@@ -30,7 +30,6 @@
 }
 .ww-trip-overview .ww-trip-start-actions button{font-size:.875rem}
 .ww-trip-overview .ww-saved-trip-meta{font-size:.875rem}
-.ww-trip-overview .ww-my-trip-sync-quick{margin-top:8px}
 .ww-trip-overview :is(#trip-plans,#trip-spending) :is(h2,h3),
 .ww-trip-detail-page .ww-trip-section-heading h2{color:var(--ww-trip-text)}
 .ww-trip-overview .ww-daily-log{align-self:start}
@@ -65,3 +64,5 @@
 .ww-trip-overview #trip-spending .ww-card-title {
  font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4;
 }
+
+.ww-trip-companions{margin:24px 0 0;text-align:center}.ww-companion-art{position:relative}.ww-companion-art>img{display:block;width:100%;height:auto;border-radius:18px}.ww-companion-art button{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;background:#fffaf0;border-radius:999px;padding:4px 10px}.ww-companion-art button img{width:clamp(42px,7vw,86px);height:auto}.ww-trip-companions figcaption{padding-top:9px}

@@ -56,14 +56,14 @@ test('User Guide reveals one island only after arrival and folds it before trave
   assert.equal(await journey.getByText(/Melbourne/).count(),0);
   await journey.getByRole('button',{name:'Use my location'}).click();
   await journey.getByText(/Near Perth/).waitFor();
-  await journey.getByRole('img',{name:/checks the weather at a coastal lookout/}).waitFor();
+  await journey.getByRole('img',{name:/checks the weather on her phone under the arches/}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),1);
   await journey.getByRole('button',{name:'Next stop'}).click();
   await journey.locator('.ww-scene-folding').waitFor();
   await journey.getByText('Moving to the next tool…',{exact:true}).waitFor();
   assert.equal(await journey.locator('.ww-scene-field').count(),0);
   await journey.getByRole('heading',{name:'Explore what’s nearby',exact:true}).waitFor();
-  await journey.getByRole('img',{name:/explores a coastal village/}).waitFor();
+  await journey.getByRole('img',{name:/checks her phone along a flower-lined shopping street/}).waitFor();
   assert.equal((await journey.locator('.ww-story-eyebrow').textContent()).trim(),'Explore');
   await page.waitForFunction(()=>document.querySelector('img[src="/guide/user-guide/explore.webp"]')?.naturalWidth>0);
   await journey.getByRole('link',{name:'Show me how',exact:true}).click();
@@ -180,73 +180,46 @@ test('Dock call to action is compact and five station scenes use complete, corre
    assert.ok(frame&&photo&&photo.x<=frame.x+.5&&photo.y<=frame.y+.5&&photo.x+photo.width>=frame.x+frame.width-.5&&photo.y+photo.height>=frame.y+frame.height-.5,isle+' fills the scenic frame');
    await art.evaluate(img=>img.decode());
    assert.equal(await scene.locator('.ww-scene-traveler[aria-hidden="true"] .ww-hiker-pose:not([data-walking])').count(),0,'each painted-in traveler is part of the artwork without a duplicate sprite');
-   assert.equal(await scene.locator('.ww-scene-traveler .ww-painted-pip').count(),1,'each large island painting has a tiny Pip');
+   assert.equal(await scene.locator('.ww-painted-pip,.ww-scene-traveler').count(),0,'photographic scene has no sticker overlay');
+   assert.equal(await journey.getByRole('button',{name:'Ask Pip about this tool',exact:true}).count(),1);
    assert.equal(await scene.locator('img[alt=""]').count(),0,'the old separate traveler image is not rendered');
   }
  }finally{await browser.close()}
 });
 
-test('Pip takes a different clear flight path into each tool painting',async()=>{
+test('Pip stays in the guide panel, never on a photo, and opens the real assistant without a model call',async()=>{
  const browser=await chromium.launch({headless:true});
- const tools=[['Weather',-1,0],['Explore',1,0],['Agenda',0,-1],['Currency',-1,-1]];
  try{
   for(const width of [320,390,1120]){
-   const page=await browser.newPage({viewport:{width,height:900}});
+   const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+   let requests=0;page.on('request',request=>{if(request.url().includes('/api/travel-agent'))requests++});
    await page.goto(base+'/help');
-   const stops=page.getByRole('navigation',{name:'Journey stops'});
-   const travelerPositions=new Set();
-   const faceAreas={Weather:[.25,.12,.35,.25],Explore:[.53,.18,.60,.29],Agenda:[.41,.15,.49,.29],Currency:[.42,.12,.53,.31]};
-   for(const [name,x,y] of tools){
+   const trail=page.getByRole('region',{name:'Interactive tool trail'});
+   const dockPip=trail.getByRole('button',{name:'Ask Pip about this tool',exact:true});
+   await dockPip.waitFor();
+   assert.ok(await dockPip.locator('img').evaluate(img=>img.decode().then(()=>img.naturalWidth===192)));
+   assert.equal(await trail.locator('.ww-trail-overview .ww-guide-pip').count(),0);
+   const stops=trail.getByRole('navigation',{name:'Journey stops'});
+   for(const name of ['Weather','Explore','Agenda','My Trip','Currency']){
     await stops.getByRole('button',{name,exact:true}).click();
-    const target=page.getByRole('figure',{name:name+' illustration'}).locator('.ww-scene-traveler .ww-painted-pip');
-    await target.waitFor();
-    if(width===390){
-     const sprite=await target.evaluate(el=>getComputedStyle(el.querySelector(".ww-pip-body")).backgroundImage);
-     assert.match(sprite,/pip-storybook-blue\.webp/);
-     await target.evaluate(async el=>{
-      const image=new Image();image.src=getComputedStyle(el.querySelector(".ww-pip-body")).backgroundImage.slice(5,-2);await image.decode();
-     });
-    }
-    const result=await target.evaluate((el,face)=>{
-     const flight=el.getAnimations()[0];if(!flight)return null;
-     const wings=[...el.querySelectorAll('.ww-pip-wing')];
-     const wingMoves=wings.map(wing=>{
-      const motion=wing.getAnimations()[0];
-      if(!motion)return false;
-      motion.pause();motion.currentTime=motion.effect.getTiming().delay;
-      const start=getComputedStyle(wing).transform;
-      motion.currentTime=motion.effect.getTiming().delay+motion.effect.getTiming().duration*.5;
-      return getComputedStyle(wing).transform!==start;
-     });
-     const {duration}=flight.effect.getTiming();
-     
-     const frame=el.closest('.ww-scene-field').getBoundingClientRect();
-     flight.pause();
-     const samples=[0,.25,.5,.75,.99].map(t=>{
-      flight.currentTime=duration*t;
-      const {left,right,top,bottom}=el.getBoundingClientRect();
-      const [x0,y0,x1,y1]=face;
-      const clear=right<=frame.left+x0*frame.width||left>=frame.left+x1*frame.width||bottom<=frame.top+y0*frame.height||top>=frame.top+y1*frame.height;
-      return {left,top,safe:left>=frame.left&&right<=frame.right&&top>=frame.top&&bottom<=frame.bottom&&clear};
-     });
-     flight.finish();
-     const landed=el.getBoundingClientRect();
-     return {samples,wingMoves,width:el.offsetWidth,travelerX:Math.round(100*(landed.left+landed.width/2-frame.left)/frame.width)};
-    },faceAreas[name]);
-    assert.ok(result,`${name} plays a flight when opened`);
-    assert.deepEqual(result.wingMoves,[true,true],name+" flaps both wings separately from the flight path");
-    travelerPositions.add(result.travelerX);
-    assert.ok(result.width>=(width===1120?24:18)&&result.width<=30,`${name} stays in scale at ${width}px`);
-    assert.ok(result.samples.every(sample=>sample.safe),`${name} stays inside the painting and clear of the girl’s face at ${width}px`);
-    const dx=result.samples[0].left-result.samples.at(-1).left,dy=result.samples[0].top-result.samples.at(-1).top;
-    assert.ok(x?Math.sign(dx)===x&&Math.abs(dx)>result.width:Math.abs(dx)<1,`${name} flies in along the expected horizontal direction`);
-    if(y)assert.ok(dy<-result.width,`${name} descends visibly`);
+    const art=trail.getByRole('figure',{name:name+' illustration'});
+    await art.waitFor();
+    await art.getByRole('img').evaluate(img=>img.decode());
+    assert.equal(await art.locator('.ww-painted-pip,.ww-scene-traveler,.ww-guide-pip').count(),0);
+    const chip=trail.getByRole('button',{name:'Ask Pip about this tool',exact:true});
+    const [button,photo,panel]=await Promise.all([chip.boundingBox(),art.boundingBox(),trail.locator('.ww-journey-story').boundingBox()]);
+    assert.ok(button&&photo&&panel);
+    assert.ok(button.x>=panel.x&&button.x+button.width<=panel.x+panel.width+1&&button.y>=panel.y&&button.y+button.height<=panel.y+panel.height+1);
+    assert.ok(button.x>=photo.x+photo.width||button.y>=photo.y+photo.height,'Pip guide control never overlaps the photo');
+    assert.ok(button.height>=(width<=600?44:30));
+    assert.equal(await chip.locator('img').evaluate(img=>img.decode().then(()=>img.naturalWidth)),192);
    }
-   assert.equal(travelerPositions.size,4,'Pip has its own distinct landing point in each scene');
-   await page.emulateMedia({reducedMotion:'reduce'});
-   await stops.getByRole('button',{name:'Weather',exact:true}).click();
-   const still=page.getByRole('figure',{name:'Weather illustration'}).locator('.ww-painted-pip');
-   await still.waitFor();assert.equal(await still.evaluate(el=>el.getAnimations({subtree:true}).length),0,'reduced motion simply shows Pip at the landing spot');
+   const chip=trail.getByRole('button',{name:'Ask Pip about this tool',exact:true});
+   await chip.click();
+   const assistant=page.getByRole('complementary',{name:'Pip travel assistant'});
+   await assistant.waitFor();
+   await assistant.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
+   assert.equal(requests,0,'opening guide assistance never sends a model request');
    await page.close();
   }
  }finally{await browser.close();}
@@ -590,43 +563,14 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    }),1,'speech must fit on one visible line');
    await dialogue.hover();
    assert.equal(await dialogue.evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
-   const pip=stage.locator('.ww-scene-traveler[aria-hidden="true"] .ww-painted-pip');
-   const landings=new Set();
-   const faceAreas={'My Trip':[.39,.15,.52,.35],'Bad weather':[.32,.17,.42,.31],'Sleep more':[.37,.13,.46,.28],'Walk less':[.51,.14,.59,.27],'Spend less':[.33,.12,.43,.30],'Less time':[.42,.12,.49,.26],'Skip a stop':[.44,.18,.51,.31]};
-   const checkPaintedPip=async(sceneLabel)=>{
-    assert.equal(await pip.count(),1);
-    const size=await pip.evaluate(el=>el.offsetWidth);
-    const [min,max]=!sceneLabel?[13,20]:sceneLabel==='Walk less'?[18,30]:[21,42];
-    assert.ok(size>=min&&size<=max,`Pip reads clearly and stays in scale on ${sceneLabel??'My Trip'} at ${width}px (${size}px)`);
-    const placement=await pip.evaluate((el,paintedFace)=>{
-     const frame=el.closest('.ww-scene-field').getBoundingClientRect();
-     const controls=el.closest('.ww-scene-field').querySelector('.ww-scene-choices')?.getBoundingClientRect();
-     const flight=el.getAnimations()[0];
-     const wings=[...el.querySelectorAll('.ww-pip-wing')];
-     const safe=()=>{
-      const r=el.getBoundingClientRect();
-      const clear=!paintedFace||r.right<=frame.left+paintedFace[0]*frame.width||r.left>=frame.left+paintedFace[2]*frame.width||r.bottom<=frame.top+paintedFace[1]*frame.height||r.top>=frame.top+paintedFace[3]*frame.height;
-      return r.left>=frame.left-1&&r.right<=frame.right+1&&r.top>=frame.top-1&&r.bottom<=(controls?.top??frame.bottom)+1&&clear;
-     };
-     const samples=[];
-     if(flight){flight.pause();const duration=flight.effect.getTiming().duration;for(const f of [0,.25,.5,.75,1]){flight.currentTime=duration*f;samples.push(safe());}flight.finish();}
-     for(const wing of wings)wing.getAnimations()[0]?.finish();
-     const r=el.getBoundingClientRect();
-     return {safe:samples.every(Boolean)&&safe(),rest:el.dataset.perch,folded:wings.every(w=>getComputedStyle(w).transform!=='none'),
-      x:Math.round(100*(r.left+r.width/2-frame.left)/frame.width),
-      y:Math.round(100*(r.bottom-frame.top)/frame.height),pointer:getComputedStyle(el).pointerEvents,
-      animated:Boolean(flight)};
-    },faceAreas[sceneLabel??'My Trip']);
-    assert.ok(placement.safe,'Pip stays in the artwork, clear of the painted face and controls throughout its flight');
-    assert.equal(placement.pointer,'none','Pip never obstructs interaction');
-    assert.equal(placement.animated,width===1120,'reduced motion uses the stationary final position');
-    if(!sceneLabel){assert.equal(placement.rest,'table edge');assert.ok(placement.folded,'Pip folds both wings on the nearby table edge');return;}
-    const expectedRest={'Bad weather':'table edge','Sleep more':'table edge','Walk less':'bridge railing','Less time':'stone ledge','Skip a stop':'branch'};
-    assert.equal(placement.rest,expectedRest[sceneLabel]);
-    if(placement.rest)assert.ok(placement.folded,'resting Pip folds both wings');
-    landings.add(placement.x+','+placement.y);
+   const checkGuidePip=async()=>{
+    assert.equal(await stage.locator('.ww-painted-pip,.ww-scene-traveler,.ww-guide-pip').count(),0);
+    const button=card.getByRole('button',{name:'Ask Pip about this tool',exact:true});
+    assert.equal(await button.count(),1);
+    const [chip,photo]=await Promise.all([button.boundingBox(),stage.boundingBox()]);
+    assert.ok(chip&&photo&&(chip.x>=photo.x+photo.width||chip.y>=photo.y+photo.height),'Pip stays outside the photographic scene');
    };
-   await checkPaintedPip();
+   await checkGuidePip();
    assert.deepEqual(await dialogue.evaluate(el=>{const css=getComputedStyle(el);return [css.backgroundColor,css.color];}),['rgba(15, 35, 30, 0.2)','rgb(255, 255, 255)']);
    assert.equal(await tryWhatIf.isVisible(),false);
    const [original,chip,frame]=await Promise.all([dialogue.boundingBox(),stage.locator('.ww-scene-caption').boundingBox(),stage.boundingBox()]);
@@ -659,11 +603,10 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
     assert.equal(await card.getByRole('heading',{name:label,exact:true}).count(),1);
     assert.ok(await card.locator('.ww-whatif-example-line').isVisible());
     assert.equal(await stage.locator('.ww-whatif-scene .ww-hiker-pose').count(),0,'all six What If figures are part of the painting, without a duplicate sprite');
-    await checkPaintedPip(label);
+    await checkGuidePip();
     paths.add(await stage.locator('.ww-whatif-scene img').evaluate(async img=>{await img.decode();return img.getAttribute('src');}));
     if(label==='Skip a stop'&&width!==320)await stage.screenshot({path:`test-reports/screenshots/quick-start-woodland-pip-${width}.png`,animations:'disabled'});
    }
-   assert.equal(landings.size,6,'all six scenes use different nearby resting or hovering positions');
    assert.deepEqual([...paths],[
     '/guide/user-guide/rain.webp','/guide/user-guide/sleep.webp',
     '/guide/user-guide/walk.webp','/guide/user-guide/spend.webp',
@@ -671,7 +614,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
    ],'the six What If scenes each open their own setting');
    await selectors.getByRole('button',{name:'Bad weather',exact:true}).click();
    assert.equal(await card.getByRole('link',{name:'Check the weather',exact:true}).getAttribute('href'),'/weather');
-   assert.equal(await stage.locator('.ww-scene-traveler').count(),1);
+   assert.equal(await stage.locator('.ww-scene-traveler').count(),0);
    const after=await stage.boundingBox();
    assert.equal(after.height,frame.height);
    assert.equal(after.width,frame.width);
@@ -712,7 +655,7 @@ test('Pip stays off the overview map and appears only as decoration in the small
    assert.ok(icon&&frame&&icon.x>frame.x&&icon.x+icon.width<frame.x+frame.width&&icon.y>frame.y,'Pip is inside the small artwork');
    assert.ok(icon.width>=13&&icon.width<=17,'Pip remains small on the thumbnails');
    const sprite=await pip.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el.querySelector(".ww-pip-body")).backgroundImage,el.querySelectorAll("img,svg").length]);
-   assert.equal(sprite[0],'none');assert.match(sprite[1],/pip-storybook-blue\.webp/);assert.equal(sprite[2],0,'illustrations use painted Pip, not the button icon');
+   assert.equal(sprite[0],'none');assert.match(sprite[1],/pip-storybook-blue\.webp/);assert.equal(sprite[2],0,'small diagrams use a decorative rendering of the shared mascot, not an interactive overlay');
   }
   await topics.getByRole('button',{name:'What If',exact:true}).click();
   fs.mkdirSync('test-reports/screenshots',{recursive:true});

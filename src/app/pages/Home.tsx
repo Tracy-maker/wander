@@ -12,10 +12,10 @@ const inspirations=['Instagram','Facebook','TikTok','Reddit','Xiaohongshu / RED'
 const scatter=[[-34,-13,-7],[8,16,9],[22,-16,-8],[-14,12,5],[32,-8,6],[-22,10,-5],[26,19,8],[-8,-15,-7],[20,-10,5]];
 
 const scenes=[
- {id:'discover',chapter:'DISCOVER',title:'Save the places you love.',description:'A little café you’d love to return to, a garden down a quiet lane, a place to stay. Find those corners of a new city and keep what catches your eye in Favorites.',src:'/guide/home-photo/discover.webp',alt:'A backpacker looks at a map on a sunny coastal village lane beside a café and market',links:[{to:'/attractions',label:'Find a place'}]},
- {id:'plan',chapter:'PLAN',title:'Make every day your own.',description:'Set your dates, see the places you’ve saved together on a map, and leave yourself time for an unhurried lunch. Make your own plan, or let Pip help with a draft.',src:'/guide/home-photo/plan.webp',alt:'A traveler reads a paper map at a wooden terrace table overlooking the coast',links:[{to:'/trip#trip-starter',label:'Make a trip'}]},
- {id:'adapt',chapter:'ADAPT',title:'What if the day changes?',description:'The clouds roll in. You stay for another cup of coffee. Plans can change without ruining the day. Try What If to compare an alternative before changing your original.',src:'/guide/home-photo/adapt.webp',alt:'A traveler reviews a map under shelter while rain falls over the coast',links:[{to:'/help?tool=what-if',label:'See how What If works'}]},
- {id:'along',chapter:'ALONG THE WAY',title:'Enjoy the journey, not just the plan.',description:'An evening market, a call home across time zones, a souvenir and a little loose change. Check local events, weather, the time back home and exchange rates, then record what you spend. It’s the little moments you’ll remember.',src:'/guide/home-photo/journey.webp',alt:'A traveler enjoys an illuminated coastal evening market',links:[]}
+ {id:'discover',chapter:'DISCOVER',title:'Save the places you love.',description:'A little café you’d love to return to, a garden down a quiet lane, a place to stay. Find those corners of a new city and keep what catches your eye in Favorites.',src:'/guide/home-photo/discover.webp',alt:'A traveler photographs a koala resting high in a eucalyptus tree from the forest path with Pip nearby',links:[{to:'/attractions',label:'Find a place'}]},
+ {id:'plan',chapter:'PLAN',title:'Make every day your own.',description:'Set your dates, see the places you’ve saved together on a map, and leave yourself time for an unhurried lunch. Make your own plan, or let Pip help with a draft.',src:'/guide/home-photo/plan.webp',alt:'A traveler writes in a journal at a coastal terrace table with an itinerary on his phone with Pip nearby',links:[{to:'/trip#trip-starter',label:'Make a trip'}]},
+ {id:'adapt',chapter:'ADAPT',title:'What if the day changes?',description:'The clouds roll in. You stay for another cup of coffee. Plans can change without ruining the day. Try What If to compare an alternative before changing your original.',src:'/guide/home-photo/adapt.webp',alt:'A traveler checks a travel app on his phone in a sheltered café while rain falls over the coast with Pip nearby',links:[{to:'/help?tool=what-if',label:'See how What If works'}]},
+ {id:'along',chapter:'ALONG THE WAY',title:'Enjoy the journey, not just the plan.',description:'An evening market, a call home across time zones, a souvenir and a little loose change. Check local events, weather, the time back home and exchange rates, then record what you spend. It’s the little moments you’ll remember.',src:'/guide/home-photo/journey.webp',alt:'A traveler enjoys an illuminated coastal evening market with Pip nearby',links:[]}
 ];
 
 export default function Home(){
@@ -70,7 +70,7 @@ export default function Home(){
       <svg viewBox="0 0 400 112" preserveAspectRatio="none" aria-hidden="true"><path d="M26 15C113 7 224 105 374 97" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 6" strokeLinecap="round"/></svg>
       <img src="/guide/pip-storybook-blue.webp" width={192} height={142} alt="" aria-hidden="true" loading="lazy"/>
      </div>
-     <p className="ww-inspiration-route">Saved places <span aria-hidden="true">→</span> Daily plan <span aria-hidden="true">→</span> One map</p>
+     <p className="ww-inspiration-route"><strong>Meet Pip, your travel companion.</strong><br/>Saved places <span aria-hidden="true">→</span> Daily plan <span aria-hidden="true">→</span> One map</p>
     </div>
     <small>Ideas are yours to choose and add. WanderWhiz does not import your social or map accounts.</small>
    </div>

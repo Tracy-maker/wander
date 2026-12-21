@@ -35,7 +35,7 @@ async function confirmScene(p,i){
   const style=getComputedStyle(el);
   return {background:style.backgroundImage,size:style.backgroundSize};
  });
- assert.match(map.background,/traveler-straw-original\.webp/,'overview keeps the original traveler artwork');
+ assert.match(map.background,/guide-walker-still\.webp/,'overview uses the photographic traveler artwork');
  assert.equal(await trail.getByRole('group',{name:'Scene conversation'}).count(),0);
  assert.equal(await trail.locator('.ww-scene-bubble,.ww-face-motion,.ww-speech-leader').count(),0);
  assert.equal(await p.getByText(removedDialogue).count(),0,'dialogue is not relocated under the scene or hidden elsewhere');
@@ -69,11 +69,11 @@ test('clicking a station walks along the map without extra playback controls',as
  assert.equal(await status.count(),0);
 });
 
-test('the original straw-hat map traveler decodes with transparency and stays aligned with the island path in both directions',async t=>{
+test('the photographic map traveler decodes with transparency and stays aligned with the island path in both directions',async t=>{
  const p=await launch(t,390);
  const trail=p.getByRole('region',{name:'Interactive tool trail'});
  const sprite=trail.locator('.ww-hiker-pose');
- const file='/guide/traveler-straw-original.webp';
+ const file='/guide/user-guide/guide-walker-still.webp';
  assert.ok((await sprite.evaluate(el=>getComputedStyle(el).backgroundImage)).includes(file));
  assert.equal(await sprite.getAttribute('data-walking'),null);
  assert.match(await sprite.evaluate(el=>getComputedStyle(el).backgroundPosition),/^50% 100%$/,'the resting map traveler starts with the same pose as the painting');
@@ -87,6 +87,9 @@ test('the original straw-hat map traveler decodes with transparency and stays al
  assert.ok(Math.abs(dimensions.rendered-1.5)<.02);
  assert.equal(await trail.locator('.ww-coin-island-paint').count(),0,'photographic overview has no hand-painted overlay');
  assert.equal(await trail.locator('.ww-trail-bridge').count(),0);
+ const bridgeCrossings=await trail.locator('.ww-trail-chart polyline[stroke-dasharray]').evaluateAll(lines=>lines.flatMap(line=>{const points=line.getAttribute('points').split(' ').map(pair=>pair.split(',').map(Number));return points.slice(1).flatMap(([x,y],i)=>{const [px,py]=points[i];return (px<300&&x>=300)?[py+(y-py)*(300-px)/(x-px)]:[];});}));
+ assert.equal(bridgeCrossings.length,1,'illustrative route crosses the central river once');
+ assert.ok(bridgeCrossings[0]>=210&&bridgeCrossings[0]<=224,'dotted route meets the visible central bridge');
  const alpha=await sprite.evaluate(async (_,url)=>{
   const img=new Image();img.src=url;await img.decode();
   const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
@@ -105,7 +108,7 @@ test('the original straw-hat map traveler decodes with transparency and stays al
  await walking.waitFor();
  assert.equal(await sprite.getAttribute('data-walking'),'true');
  await trail.locator('.ww-hiker-pose[data-gait=ready]').waitFor();
- const gait='/guide/traveler-straw-walk.webp';
+ const gait='/guide/user-guide/guide-walker-walk.webp';
  const phases=await sprite.evaluate(el=>{
   const cycle=el.getAnimations()[0];cycle.pause();
   const period=cycle.effect.getTiming().duration;
@@ -193,7 +196,9 @@ for(const width of [390,1280])test('User Guide has five photographic scroll chap
   return photo.evaluate(el=>({scale:new DOMMatrix(getComputedStyle(el.querySelector('img')).transform).a,clip:getComputedStyle(el).clipPath}));
  };
  const entering=await scroll(.15),settled=await scroll(1);
- assert.ok(entering.scale>1.22&&settled.scale<1.02&&entering.clip!==settled.clip);
+ assert.equal(entering.scale,1);assert.equal(settled.scale,1);
+ assert.notEqual(entering.clip,settled.clip);
+ assert.ok(parseFloat(entering.clip.match(/inset\(0(?:px|%) ([\d.]+)%/)?.[1]??'0')>45,'photo unfolds visibly across most of its width');
  for(const img of await art.locator('img').all()){
   await img.scrollIntoViewIfNeeded();
   await img.evaluate(el=>el.decode());
@@ -208,4 +213,32 @@ for(const width of [390,1280])test('User Guide has five photographic scroll chap
  await last.getByText('Check the conversion estimate.').waitFor();
  await last.getByRole('link',{name:'Continue to Currency'}).click();
  await p.waitForURL('**/currency');
+});
+
+test('interactive guide opens from the selected route pin and never shifts the frame',async t=>{
+ const p=await launch(t,1280);
+ const trail=p.getByRole('region',{name:'Interactive tool trail'});
+ const stage=trail.locator('.ww-trail-stage');
+ const before=await stage.evaluate(el=>({w:el.offsetWidth,h:el.offsetHeight}));
+ await trail.getByRole('button',{name:'Weather',exact:true}).click();
+ const reveal=trail.locator('.ww-scene-revealing');
+ await reveal.waitFor();
+ const frames=await reveal.evaluate(el=>{
+  const animation=el.getAnimations()[0];
+  if(!animation)return null;
+  animation.pause();
+  const end=animation.effect.getTiming().duration;
+  animation.currentTime=end*.05;const opened=getComputedStyle(el).clipPath;
+  animation.currentTime=end*.95;const unfolded=getComputedStyle(el).clipPath;
+  animation.play();
+  return {opened,unfolded,name:animation.animationName};
+ });
+ assert.ok(frames&&frames.name==='ww-guide-open'&&frames.opened!==frames.unfolded);
+ assert.ok(frames.opened.includes('inset(')&&frames.unfolded.includes('inset('));
+ await trail.getByRole('heading',{name:'Check the weather',exact:true}).waitFor();
+ assert.deepEqual(await stage.evaluate(el=>({w:el.offsetWidth,h:el.offsetHeight})),before);
+ await p.emulateMedia({reducedMotion:'reduce'});
+ await trail.getByRole('button',{name:'Explore',exact:true}).click();
+ await trail.getByRole('heading',{name:'Explore what’s nearby',exact:true}).waitFor();
+ assert.equal(await trail.locator('.ww-scene-layer').evaluate(el=>el.getAnimations().length),0);
 });

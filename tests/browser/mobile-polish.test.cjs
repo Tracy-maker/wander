@@ -9,6 +9,9 @@ test('compact Pip keeps separate finger drag and tap interactions',async()=>{
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   await page.goto(base);
   const launcher=page.getByRole('button',{name:'Ask Pip',exact:true});
+  const mascot=launcher.locator('svg image');
+  assert.equal(await mascot.getAttribute('href'),'/guide/pip-storybook-blue.webp');
+  assert.deepEqual(await mascot.evaluate(async node=>{const img=new Image();img.src=node.getAttribute('href');await img.decode();return [img.naturalWidth,img.naturalHeight];}),[192,142],'the actual launcher loads the same modern Pip graphic used in the guide');
   const before=await launcher.boundingBox();
   assert.ok(before&&before.width>=44&&before.width<=58);
   const cdp=await page.context().newCDPSession(page);
@@ -23,6 +26,7 @@ test('compact Pip keeps separate finger drag and tap interactions',async()=>{
   await launcher.tap();
   const panel=page.getByRole('complementary',{name:'Pip travel assistant'});
   await panel.waitFor();
+  assert.equal(await panel.locator('.pip-panel-name svg image').getAttribute('href'),'/guide/pip-storybook-blue.webp');
   await panel.getByRole('button',{name:'Minimise Pip'}).click();
   await launcher.press('Enter');
   await panel.waitFor();

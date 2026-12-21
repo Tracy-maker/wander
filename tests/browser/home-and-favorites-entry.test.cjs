@@ -264,6 +264,7 @@ for(const width of [390,1440])test('Home reveals the four photographic acts with
   await img.evaluate(image=>image.decode());
   assert.ok(await img.evaluate(image=>image.naturalWidth>=1200));
  }
+ await page.getByText('Meet Pip, your travel companion.',{exact:true}).waitFor();
  const flight=page.locator('.ww-inspiration-flight'),pip=flight.locator('img');
  const flightX=async fraction=>{
   await flight.evaluate((el,f)=>window.scrollTo(0,scrollY+el.getBoundingClientRect().top-innerHeight*(1-f*.72)),fraction);
