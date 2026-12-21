@@ -242,7 +242,7 @@ test('a slow attraction response cannot appear after switching travel cities',as
 });
 
 
-for(const width of [320,390,1280])test('Bangkok and Auckland show three aligned Nearby rows with readable details at '+width,async t=>{
+for(const width of [320,390,1280])test('Bangkok and Auckland show aligned Nearby rows with readable details at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:830},hasTouch:width<600,reducedMotion:'reduce'});
  await page.clock.setFixedTime(new Date('2026-12-14T03:00:00Z'));

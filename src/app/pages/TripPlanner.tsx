@@ -309,7 +309,7 @@ export default function TripPlanner(){
     <label>Category <select aria-label="Expense category" value={category} onChange={e=>{setCategory((e.target.value as ExpenseCategory));setDetail('');setMessage('');}}>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></label>
     {needsTripChoice&&receiptTripPicker}
     <details className="ww-receipt-details" open={receiptDetailsOpen} onToggle={e=>setReceiptDetailsOpen(e.currentTarget.open)}>
-     <summary>Receipt details <span className="ww-receipt-attribution">{needsTripChoice?'Optional notes':expensePlanId?(itineraries.find(plan=>plan.id===expensePlanId)?.name||'Linked trip'):'Everyday spending'}</span></summary>
+     <summary>Receipt details <span className="ww-receipt-attribution">{needsTripChoice?'Optional notes':expensePlanId?(itineraries.find(plan=>plan.id===expensePlanId)?.name||'Linked trip'):itineraries.length?'Everyday spending':'Recorded as everyday spending.'}</span></summary>
      <div className="ww-receipt-detail-fields">
     {!needsTripChoice&&receiptTripPicker}
     <label className="ww-daily-field-wide">What did you buy? (optional) <input aria-label="Purchase name" value={purchaseName} maxLength={100} placeholder="e.g. Walking shoes" onChange={e=>{setPurchaseName(e.target.value);setMessage('');}}/></label>

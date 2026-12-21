@@ -69,12 +69,10 @@
  grid-template-columns:minmax(0,1fr) min(25%,96px);
  grid-template-areas:"copy picture" "actions actions" "details details";
 }
-/* Keep long place names readable; cards scroll independently. */
+/* Compact preview; Details exposes the complete name and address. */
 .ww-events .ww-nearby-sight-copy{grid-area:copy;min-width:0;min-height:54px}
-.ww-events .ww-nearby-sight-copy h4{
- margin:0;font-size:var(--ww-card-title-size);font-weight:600;line-height:1.35;overflow-wrap:anywhere
-}
-.ww-events .ww-nearby-sight-copy p{margin:4px 0 0;font-size:var(--ww-note-size);line-height:1.4;overflow-wrap:anywhere}
+.ww-events .ww-nearby-sight-copy h4{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-height:2.6em;margin:0;font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.ww-events .ww-nearby-sight-copy p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:2px 0 0;font-size:12px;line-height:1.3}
 .ww-events .ww-nearby-image{grid-area:picture;align-self:center;min-width:0}
 .ww-events .ww-nearby-picture{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
 .ww-events .ww-nearby-guide-places .ww-nearby-place-card .ww-card-action-row{
