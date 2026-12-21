@@ -65,4 +65,4 @@
  font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4;
 }
 
-.ww-trip-companions{margin:24px 0 0;text-align:center}.ww-companion-art{position:relative}.ww-companion-art>img{display:block;width:100%;height:auto;border-radius:18px}.ww-companion-art button{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;background:#fffaf0;border-radius:999px;padding:4px 10px}.ww-companion-art button img{width:clamp(42px,7vw,86px);height:auto}.ww-trip-companions figcaption{padding-top:9px}
+.ww-trip-companions{margin:24px 0 0;text-align:center}.ww-companion-art{position:relative}.ww-companion-art>img{display:block;width:100%;height:auto;border-radius:18px}.ww-companion-art button{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;background:#fffaf0;border-radius:999px;box-sizing:border-box;width:min(27%,106px);padding:4px}.ww-companion-art button img{width:clamp(42px,7vw,86px);height:auto}.ww-trip-companions figcaption{padding-top:9px}

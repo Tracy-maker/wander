@@ -601,3 +601,8 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 - Restored the previously truncated backlog passage from the matching
   untruncated ancestor 54a5f6f (matching surrounding text), without removing
   subsequent acceptance records.
+
+#### Beta 7.1 release preflight — 2026-12-22 (Melbourne)
+- Original Preview d13d1ef: 27/27 focused local Chromium checks; hosted 320/390/1280 Home, User Guide, My Trip, five journey stops, six What If views, eight topic links, actual Currency navigation, and synthetic local-trip first-stop visibility passed. GitHub verification 50867704207: 702 unit/server passed; 586 browser passed, four failed, three skipped; Firestore rules, isolated cross-device emulator, build, budgets, Holiday audit passed. No claim of complete CI or hosted account acceptance.
+- Three footer failures used a broad name matching both the fixed launcher and the new guide-specific entry. Target the fixed launcher exactly and assert the guide entry still exists; retain footer geometry, unobstructed controls and keyboard checks. Fourth failure: center medallion at 320px could exceed 30% of image width in CI. Constrain its width to 27% (max 106px), preserve 44px minimum height, center and both travelers. All seven targeted local Chromium cases now pass, with unchanged TypeScript/build/budget checks. WebKit and complete CI must pass on the exact successor.
+- Owner approved formal release; do not promote until exact full gates, compatible Main merge, retained Production Firebase and routing configuration/rollback are checked. Preview-only transit remains separate. No paid service, fee changes or user-data deletion.
