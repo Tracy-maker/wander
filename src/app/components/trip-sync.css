@@ -110,3 +110,7 @@
 }
 
 .ww-trip-backup-panel .ww-backup-extra {margin:0 12px 12px;}
+
+.ww-account-form{--ww-balance-width:32rem;gap:12px;margin-block:1rem}
+.ww-account-form :is(input,button){min-block-size:44px}
+.ww-account-form-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}

@@ -89,6 +89,7 @@ jobs:
           curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/api/health
           npm run test:browser | tee test-reports/browser.tap
           LOCATION_TEST_BROWSERS=firefox,webkit node --test tests/browser/location-permission-card.test.cjs | tee test-reports/location-cross-browser.tap
+          LAYOUT_TEST_BROWSER=webkit node --test tests/browser/layout-alignment.test.cjs | tee test-reports/layout-webkit.tap
       - name: Verify dated open Events through the real local page and gateway
         shell: bash
         run: |
