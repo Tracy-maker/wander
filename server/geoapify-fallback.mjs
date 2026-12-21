@@ -102,7 +102,14 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   // unexpected, and persist the pause in that same transaction.
   const unusualPilot=config.pilot&&(actual!==1||
    (native.result?.routes?.[0]?.totalDistanceMeters??Infinity)>20_000);
-  if(actual>reserved||unusualPilot||native.result?.status!=='ok'){
+  // A billed, in-reservation transit result may legitimately contain no
+  // public-transport boarding evidence or usable geometry. That is a data
+  // coverage gap, not unaccounted spend. Settle its verified credits and
+  // publish no path, rather than stopping unrelated production road routing.
+  // Unknown/mismatched billing, an overrun, pilot anomaly or failed settlement
+  // still fails closed across the entire account as before.
+  const normalTransitGap=body.mode==='transit'&&native.result?.status==='no_verified_route'&&actual<=reserved&&!config.pilot;
+  if(actual>reserved||unusualPilot||native.result?.status!=='ok'&&!normalTransitGap){
    const booked=await config.quota.settleAndPause(permit,actual);
    pilotOutcome(booked?(actual>reserved?'overspend-paused':unusualPilot?'pilot-anomaly-paused':'invalid-route-paused'):'settlement-unconfirmed',actual,booked);
    return null;

@@ -503,3 +503,22 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
   verified the shared ledger origin matches production and production Secret
   IDs/values have not been edited. No card, no plan change. Real provider
   readiness and usage must be checked on the next exact Preview deployment.
+
+#### 2026-12-21 live transit coverage and shared ledger recovery
+
+- Original unified Preview 510fb23 advertised `geoapifyFallback.transit:true`
+  with all 14 regional footprints; no Main or production configuration changed.
+- One real Tokyo itinerary transit request returned billed evidence but no
+  verified public-transport path. The UI drew no fake line and showed Google
+  Maps. Account ledger moved from used=2 to used=3, pending=0, stopped=2.
+- A billed native transit data gap with actual credit evidence within the
+  pre-reservation is a normal coverage result, not a billing anomaly. Settle
+  the verified debit and cache a short-lived negative answer without stopping
+  unrelated road requests. Preserve global pause for unknown/mismatched
+  credits, over-reservation, unconfirmed settlement and pilot anomalies.
+  Test the normal negative/cache and unknown-billing pause separately.
+- Recovery gate: reconcile the provider's current UTC-day actual credit total
+  against settled ledger usage with zero pending/active permit. Never reset
+  usage or remove reservations. Only resume after the fix deploys and a
+  matching provider receipt is independently verified. Do not claim all
+  cities have transit data.
