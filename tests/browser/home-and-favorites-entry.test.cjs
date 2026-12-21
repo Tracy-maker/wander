@@ -17,14 +17,15 @@ async function openLocal(t,viewport){
  return page;
 }
 
-test('home keeps just its two cover links and a single introductory sentence, without exposing saved trip names',async t=>{
+test('home keeps two final actions and a single introductory cover sentence, without exposing saved trip names',async t=>{
  const page=await openLocal(t,{width:320,height:790});
  const hero=page.locator('.ww-home-hero');
  await page.goto(base);
  const checkHero=async()=>{
-  assert.deepEqual(await hero.getByRole('link').allTextContents(),['Start Exploring →','Quick Start']);
-  assert.equal(await hero.getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');
-  assert.equal(await hero.getByRole('link',{name:'Quick Start',exact:true}).getAttribute('href'),'/help');
+  assert.equal(await hero.getByRole('link').count(),0);
+  assert.deepEqual(await page.locator('.ww-home-finale').getByRole('link').allTextContents(),['Start Exploring →','Quick Start']);
+  assert.equal(await page.locator('.ww-home-finale').getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');
+  assert.equal(await page.locator('.ww-home-finale').getByRole('link',{name:'Quick Start',exact:true}).getAttribute('href'),'/help');
   await hero.getByText('Find places you love and plan a trip that can change with you.',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  };
@@ -39,7 +40,7 @@ test('home keeps just its two cover links and a single introductory sentence, wi
  const returning=page.locator('.ww-home-trip').getByRole('link',{name:'Open My Trip',exact:true});
  assert.equal(await returning.getAttribute('href'),'/trip#trip-plans');
  assert.equal(await page.getByText('Private sample name',{exact:true}).count(),0);
- const guide=hero.getByRole('link',{name:'Quick Start',exact:true});
+ const guide=page.locator('.ww-home-finale').getByRole('link',{name:'Quick Start',exact:true});
  await guide.focus();await page.keyboard.press('Enter');
  await page.waitForURL('**/help');
 });
@@ -164,7 +165,8 @@ for(const width of [390,1440])test('home requests one small hero image at viewpo
  assert.equal(requests.length,1);
  const bytes=(await response.body()).length;
  assert.ok(bytes>0&&bytes<350000,'homepage hero fits the asset budget');
- assert.equal(await hero.getByRole('link').count(),2);
+ assert.equal(await hero.getByRole('link').count(),0);
+ assert.equal(await page.locator('.ww-home-finale').getByRole('link').count(),2);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
 
@@ -172,7 +174,8 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  const page=await openLocal(t,{width,height:900});
  await page.goto(base);
  const hero=page.locator('.ww-home-hero'),feature=page.getByRole('region',{name:'Plan your trip.'});
- assert.equal(await hero.getByRole('link').count(),2);
+ assert.equal(await hero.getByRole('link').count(),0);
+ assert.equal(await page.locator('.ww-home-finale').getByRole('link').count(),2);
  assert.equal(await hero.getByText('My Trip',{exact:true}).count(),0);
  assert.equal(await hero.evaluate(el=>el.nextElementSibling?.className),'ww-home-trip');
  const steps=feature.getByRole('listitem');
@@ -196,7 +199,7 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  await page.getByRole('heading',{name:'My Trip',exact:true}).waitFor();
  await page.goBack();
- await hero.getByRole('link',{name:'Quick Start',exact:true}).click();
+ await page.locator('.ww-home-finale').getByRole('link',{name:'Quick Start',exact:true}).click();
  const guide=page.getByRole('region',{name:'How it works'});
  await guide.getByRole('heading',{name:'Plan each day'}).waitFor();
  assert.equal(await guide.getByRole('listitem').count(),3);
@@ -215,19 +218,24 @@ for(const width of [390,1280])test('My Trip is the main home feature and Quick S
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
 });
 
-test('home tool icons use six distinct Quick Start-inspired backgrounds without changing cover navigation',async t=>{
+test('home keeps all six global tools reachable without duplicate tiles and introduces the journey',async t=>{
  const page=await openLocal(t,{width:390,height:844});
  await page.goto(base);
- const icons=page.locator('.ww-feature-strip .ww-feature-icon');
- const styles=await icons.evaluateAll(nodes=>nodes.map(node=>[getComputedStyle(node).backgroundColor,node.querySelector('svg')?.outerHTML]));
- assert.equal(styles.length,6);
- const tools=page.locator('.ww-feature-strip');
- assert.equal(await tools.getByRole('link',{name:/My Trip/}).getAttribute('href'),'/trip');
- const rows=await tools.getByRole('link').evaluateAll(cards=>cards.map(a=>Math.round(a.getBoundingClientRect().top)));
- assert.equal(new Set(rows).size,1);
- assert.equal(await tools.evaluate(el=>el.scrollWidth>el.clientWidth+1),true);
- assert.equal(await tools.getByRole('link').evaluateAll(cards=>new Set(cards.map(card=>getComputedStyle(card).backgroundColor)).size),6);
- assert.equal(new Set(styles.map(s=>s[0])).size,6);
- assert.equal(new Set(styles.map(s=>s[1])).size,6);
- assert.equal(await page.locator('.ww-home-hero').getByRole('link').count(),2);
+ const hero=page.locator('.ww-home-hero'), finale=page.locator('.ww-home-finale');
+ assert.equal(await hero.getByRole('link').count(),0);
+ assert.deepEqual(await finale.getByRole('link').allTextContents(),['Start Exploring →','Quick Start']);
+ assert.equal(await page.locator('.ww-feature-strip').count(),0);
+ const menu=page.getByRole('button',{name:'Open navigation',exact:true});
+ await menu.click();
+ const nav=page.getByRole('navigation',{name:'Main navigation'});
+ assert.deepEqual(await nav.getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),['/','/attractions','/events','/weather','/time','/currency','/trip']);
+ for(const link of await nav.getByRole('link').all())assert.equal(await link.isVisible(),true);
+ await page.getByRole('button',{name:'Close navigation',exact:true}).click();
+ const tags=page.locator('.ww-source-tags span');
+ assert.deepEqual(await tags.allTextContents(),['Instagram','Facebook','TikTok','Reddit','Xiaohongshu / RED','Google Maps saved pins','Travel blogs','Screenshots','Guidebooks']);
+ const pip=page.locator('.ww-inspiration-flight img');await pip.evaluate(img=>img.decode());
+ assert.equal(await pip.evaluate(img=>img.naturalWidth),192);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await finale.getByRole('link',{name:'Quick Start',exact:true}).click();
+ await page.getByRole('heading',{name:'Plan your first trip.'}).waitFor();
 });
