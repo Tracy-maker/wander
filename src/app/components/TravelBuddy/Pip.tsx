@@ -164,6 +164,14 @@ export default function Pip({children}: {children: ReactNode}){
   };
   const quotaNotice=()=>tryAgain(chinese?'Pip 的免费额度暂时用完了，先休息一下。等额度刷新后再试，现有行程不受影响。':'Pip has reached its free limit and is taking a short break. Try again after it refreshes. Your trips aren’t affected.',wantsPlan,true);
   try{
+   // A request to plan around lodging in the open saved trip belongs to its
+   // reviewed local planner. Do not send hotel details or notes to a model.
+   const activeHotelPlan=wantsPlan&&(/\b(?:hotel|accommodation|lodging)\b|酒店|住宿/iu.test(q))&&
+    (refersToActiveTrip(q)||/\b(?:my|our) (?:hotel|accommodation|lodging)\b|我的酒店|我的住宿/iu.test(q))?
+    readPipTripContext(pathname,search,window.localStorage,window.sessionStorage):null;
+   if(activeHotelPlan){
+    setMessages(m=>[...m,{role:'Pip',directData:true,text:chinese?'可以在当前行程里按已确认的住宿地点安排景点。先看建议，再由你决定是否保存；不发送私人住宿资料给 AI。':'Let’s draft around the confirmed accommodation in your saved trip. Review the places before adding anything; private stay details stay on this device.',to:'/trip/pip/'+encodeURIComponent(activeHotelPlan.tripId)+'?view=plan&page=places&date='+encodeURIComponent(activeHotelPlan.date)+'#trip-pip-actions',action:chinese?'在当前行程继续规划':'Draft in this trip'}]);return;
+   }
    const cityClock=await globalClock(q,{signal:controller.signal});
    checkRequest();
    if(cityClock){setMessages(m=>[...m,{role:'Pip',...cityClock}]);return;}

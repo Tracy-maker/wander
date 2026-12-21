@@ -9,20 +9,21 @@ import type {SimulationContext} from './whatIfSimulation.ts';
 import {checkedRainReplacement} from './whatIfRainPlaces.ts';
 import {walkingReferenceTime} from './walkingNetworkEvidence.ts';
 import type {WalkLookup,WalkMetric,WalkPoint} from './walkLessSimulation.ts';
+import {stayRouteRows,stayIncomplete,stayStamp} from './whatIfStayEvidence.ts';
 
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
-export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string}|{status:'unavailable';reason:string};
+export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string;finishBy?:number}|{status:'unavailable';reason:string};
 export type ReadyReview={
  status:'ready'; proposal:Extract<ScenarioProposal,{status:'ready'}>; original:EditableActivity[]; suggested:EditableActivity[];
  before:WalkMetric|null;after:WalkMetric|null;block:string|null;hoursNeeded:boolean;
- routeItems:{before:EditableActivity[];after:EditableActivity[]};remainingOnly:boolean;mealDetourUnverified?:boolean;
+ routeItems:{before:EditableActivity[];after:EditableActivity[]};remainingOnly:boolean;mealDetourUnverified?:boolean; accommodation?:{start?:string;return?:string;beforeDeparture?:number;afterDeparture?:number;beforeReturn?:number;afterReturn?:number;checkinAt?:number};
 };
 export type ScenarioReview=ReadyReview|Extract<ScenarioProposal,{status:'unavailable'}>;
 export type ScenarioUndo=Readonly<{tripId:string;dayId:string}>;
 const fingerprint=(plan:SavedItinerary)=>JSON.stringify(plan);
-const scope=(life:Scope,c:SimulationContext)=>JSON.stringify([life.stage,life.visits,life.reviewedDates,c.dayId,c.localToday,[...c.lockedIds].sort(),[...c.movableIds].sort()]);
-const session=new WeakMap<ReadyReview,{before:string;scope:string;dayId:string;items:string;validUntil:number;allowed:boolean;hoursNeeded:boolean}>();
-const undoProof=new WeakMap<ScenarioUndo,{after:string;scope:string;original:EditableActivity[]}>();
+const scope=(life:Scope,c:SimulationContext)=>JSON.stringify([life.stage,life.visits,life.reviewedDates,c.dayId,c.localToday,[...c.lockedIds].sort(),[...c.movableIds].sort(),stayStamp(c)]);
+const session=new WeakMap<ReadyReview,{before:string;scope:string;dayId:string;items:string;validUntil:number;allowed:boolean;hoursNeeded:boolean;latestDeparture?:number;originalDeparture?:number}>();
+const undoProof=new WeakMap<ScenarioUndo,{after:string;scope:string;original:EditableActivity[];latestDeparture?:number}>();
 const scheduled=(item:EditableActivity)=>Boolean(item.eventListing||/\b(?:events?|tickets?|reservations?|bookings?|appointments?|paid|prepaid|locked|fixed|hotel|accommodation|check.in|check.out|flight)\b/i.test(item.category));
 export const canAdjust=(item:EditableActivity,life:Scope,locked:readonly string[])=>!locked.includes(item.id)&&!life.visits.some(v=>v.id===item.id)&&!scheduled(item);
 const unavailable=(reason:string):ScenarioReview=>({status:'unavailable',reason});
@@ -70,23 +71,32 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
    (t.from===t.until&&(!scheduled(next[j])||j<next.length-1)))||
    (plan.arrival?.date===date&&(!arrival||arrival.until>(nextTimes[0]?.from??-1))))
   block??=plan.arrival?.date===date&&(!arrival||arrival.until>(nextTimes[0]?.from??-1))?'Check the arrival and first visit times.':'Review the visit times before applying.';
- if(plan.accommodation.trim())block??='The accommodation transfers are not verified for this change.';
+ if(c.stay?.uncertain)block??=stayIncomplete;
+ if(plan.accommodation.trim()&&!c.stay?.structured)block??='The accommodation transfers are not verified for this change.';
  const walking=!plan.transport.trim()||/^(?:walk(?:ing)?|on foot)$/i.test(plan.transport.trim());
  if(!walking)block??='Only walking transfers can be verified for this comparison.';
  const legs=new Map<string,Awaited<ReturnType<WalkLookup>>>();
  const remaining=(rows:EditableActivity[])=>{
   const first=rows.findIndex(item=>!whatIfStopStarted(item,date,c));
-  if(first<0)return [];
+  if(first<0){
+   if(c.stay?.return&&rows.length){
+    let last=rows.length-1;while(last>=0&&isUnpinnedMealSlot(rows[last]))last--;
+    if(last>=0)return stayRouteRows(rows.slice(last),c.stay,false);
+   }
+   return {items:[],start:null,return:null};
+  }
   let anchor=first-1;
   while(anchor>=0&&isUnpinnedMealSlot(rows[anchor]))anchor--;
-  return rows.slice(Math.max(0,anchor));
+  return stayRouteRows(rows.slice(Math.max(0,anchor)),c.stay,first===0);
  };
- const from=remaining(original),to=remaining(next);
+ const fromRoute=remaining(original),toRoute=remaining(next);
+ const from=fromRoute.items,to=toRoute.items;
  const spatial=(rows:EditableActivity[])=>rows.flatMap((item,index)=>isUnpinnedMealSlot(item)?[]:[{item,index}]);
  const fromSpatial=spatial(from),toSpatial=spatial(to);
+ const hotelRows=new Set([fromRoute.start,fromRoute.return,toRoute.start,toRoute.return].filter(Boolean));
  const queries=(rows:ReturnType<typeof spatial>)=>rows.slice(1).map(({item},index)=>{
   const a=coordinate(rows[index].item.place?.latitude,rows[index].item.place?.longitude),b=coordinate(item.place?.latitude,item.place?.longitude);
-  return a&&b?{origin:[a.lat,a.lng] as WalkPoint,destination:[b.lat,b.lng] as WalkPoint,date,time:walkingReferenceTime}:null;
+  return a&&b?{origin:[a.lat,a.lng] as WalkPoint,destination:[b.lat,b.lng] as WalkPoint,date,time:walkingReferenceTime,hotelEdge:hotelRows.has(rows[index].item)||hotelRows.has(item)}:null;
  });
  const originalQueries=queries(fromSpatial), nextQueries=queries(toSpatial);
  const key=(value:NonNullable<ReturnType<typeof queries>[number]>)=>JSON.stringify([value.origin,value.destination]);
@@ -104,47 +114,71 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
  signal.throwIfAborted();
  const metric=(qs:ReturnType<typeof queries>,items:EditableActivity[],anchors:ReturnType<typeof spatial>):WalkMetric|null=>{
   if(!qs.length)return null;
-  const found=qs.map(q=>q?legs.get(key(q)):null);
-  if(found.some(leg=>!leg||!Number.isFinite(leg.metres)||leg.metres<=0||!Number.isFinite(leg.seconds)||leg.seconds<=0))return null;
-  const paths=found.flatMap(leg=>leg!.paths??[]);
+  const found=qs.map(q=>q?(equal(q.origin,q.destination)&&q.hotelEdge?{metres:0,seconds:0,source:'co-located' as const,paths:undefined}:legs.get(key(q))):null);
+  if(found.some(leg=>!leg||!Number.isFinite(leg.metres)||leg.metres<0||!Number.isFinite(leg.seconds)||leg.seconds<0||(leg.source!=='co-located'&&(leg.metres===0||leg.seconds===0))))return null;
+  const complete=found.every(leg=>leg!.source==='co-located'||leg!.paths?.length);
+  const paths=complete?found.flatMap(leg=>leg!.paths??[]):undefined;
   const times=anchors.map(({item})=>exactTime(item));
   return {metres:found.reduce((n,leg)=>n+leg!.metres,0),seconds:found.reduce((n,leg)=>n+leg!.seconds,0),
    fits:found.every((leg,index)=>{
     if(!times[index]||!times[index+1])return false;
     const begin=Math.max(times[index]!.until,date===c.localToday?c.localMinute!:0);
     const available=minutesOutsideMeals(items.slice(anchors[index].index+1,anchors[index+1].index),begin,times[index+1]!.from);
+    // A check-out constraint bounds the latest feasible departure, not an invented visit time.
     return available!==null&&Math.ceil(leg!.seconds/60)<=available;
    }),
    sources:[...new Set(found.map(leg=>leg!.source))],paths,
    ...(items.some(isUnpinnedMealSlot)?{mealDetourUnverified:true}:{})};
  };
  const before=metric(originalQueries,from,fromSpatial),after=metric(nextQueries,to,toSpatial);
+ const transfer=(route:typeof fromRoute,qs:ReturnType<typeof queries>,rows:ReturnType<typeof spatial>)=>{
+  const duration=(q:typeof qs[number]|undefined)=>q?(equal(q.origin,q.destination)?0:legs.get(key(q))?.seconds):undefined;
+  const incoming=route.start?duration(qs[0]):undefined,outgoing=route.return?duration(qs.at(-1)):undefined;
+  const first=route.start?exactTime(rows[1]?.item??route.start):null,last=route.return?exactTime(rows.at(-2)?.item??route.return):null;
+  const latestDeparture=incoming!==undefined&&first?first.from-Math.ceil(incoming/60):undefined;
+  const departure=latestDeparture===undefined?undefined:Math.min(latestDeparture,c.stay?.checkoutBy??1439);
+  const depart=route.start&&route.items.slice(1,rows[1]?.index).some(isUnpinnedMealSlot)?undefined:departure;
+  // A meal after the last spatial stop still consumes part of the day. A meal detour is unverified.
+  const lastMealEnd=route.return?route.items.filter(isUnpinnedMealSlot).reduce((m,item)=>Math.max(m,exactTime(item)?.until??0),0):0;
+  const returnAt=outgoing!==undefined&&last?Math.max(last.until,lastMealEnd,date===c.localToday?c.localMinute!:0)+Math.ceil(outgoing/60):undefined;
+  return {depart,returnAt};
+ };
+ const bt=transfer(fromRoute,originalQueries,fromSpatial),at=transfer(toRoute,nextQueries,toSpatial);
+ if(toRoute.start&&c.stay?.checkoutBy!==undefined&&date===c.localToday&&c.localMinute!>c.stay.checkoutBy)block??='The saved checkout time has passed. Confirm the departure location before applying.';
+ if(toRoute.start&&at.depart!==undefined&&at.depart<Math.max(0,date===c.localToday?c.localMinute!:0))block??='There is not enough time to leave the selected accommodation before the first stop.';
+ if(toRoute.return&&at.returnAt!==undefined&&at.returnAt>1439)block??='The suggested route would return after midnight.';
+ if(c.stay?.return&&!toRoute.return)block??='The return route could not be verified without a confirmed remaining or last visited location.';
+ if(toRoute.return&&proposal.finishBy!==undefined&&(at.returnAt===undefined||at.returnAt>proposal.finishBy))block??='The suggested plan cannot be verified to return to the accommodation before the requested time.';
+ const accommodation=fromRoute.start||fromRoute.return||toRoute.start||toRoute.return?{
+  start:(toRoute.start??fromRoute.start)?.title,return:(toRoute.return??fromRoute.return)?.title,
+  beforeDeparture:bt.depart,afterDeparture:at.depart,beforeReturn:bt.returnAt,afterReturn:at.returnAt,checkinAt:c.stay?.checkinAt}:undefined;
  const withoutPins=toSpatial.filter(({item})=>!coordinate(item.place?.latitude,item.place?.longitude));
  if(withoutPins.length)block??='Missing map pin: '+withoutPins.map(({item})=>item.title).join(', ')+'.';
  if(toSpatial.length>1&&!after)block??='Walking routes couldn’t be verified. Try again or review the map locations.';
  if(after&&!after.fits)block??='The suggested schedule doesn’t leave enough verified walking time.';
  const review:ReadyReview={status:'ready',proposal,original:structuredClone(original),suggested:next,before,after,
-  routeItems:{before:fromSpatial.map(({item})=>item),after:toSpatial.map(({item})=>item)},remainingOnly:date===c.localToday,
+  routeItems:{before:fromSpatial.map(({item})=>item),after:toSpatial.map(({item})=>item)},remainingOnly:date===c.localToday,accommodation,
   ...(to.some(isUnpinnedMealSlot)?{mealDetourUnverified:true}:{}),block,hoursNeeded:shifts.length>0};
  session.set(review,{before:fingerprint(plan),scope:scope(life,c),dayId:c.dayId,items:JSON.stringify(next),
-  validUntil:Date.now()+5*60_000,allowed:!block,hoursNeeded:review.hoursNeeded});
+  validUntil:Date.now()+5*60_000,allowed:!block,hoursNeeded:review.hoursNeeded,...(date===c.localToday&&toRoute.start&&at.depart!==undefined?{latestDeparture:at.depart}:{}) ,...(date===c.localToday&&fromRoute.start&&bt.depart!==undefined?{originalDeparture:bt.depart}:{})});
  return review;
 }
 export function confirmScenario(plan:SavedItinerary,life:Scope,c:SimulationContext,review:ReadyReview,confirmed:boolean,userCheckedHours:boolean){
  const proof=session.get(review);
  if(!confirmed||!proof?.allowed||(proof.hoursNeeded&&!userCheckedHours)||proof.validUntil<Date.now()||
-  proof.before!==fingerprint(plan)||proof.scope!==scope(life,c)||proof.items!==JSON.stringify(review.suggested))return null;
+  proof.before!==fingerprint(plan)||proof.scope!==scope(life,c)||proof.items!==JSON.stringify(review.suggested)||
+  (proof.latestDeparture!==undefined&&c.localMinute!>proof.latestDeparture))return null;
  const day=plan.days.find(day=>day.id===proof.dayId)!;
  const items=JSON.parse(proof.items) as EditableActivity[];
  if(!whatIfTransitionOpen(plan,life,c,day.items,items))return null;
  const days=plan.days.map(d=>d===day?{...d,items}:d);
  const token=Object.freeze({tripId:plan.id,dayId:day.id});
- undoProof.set(token,{after:fingerprint({...plan,days}),scope:proof.scope,original:structuredClone(day.items)});
+ undoProof.set(token,{after:fingerprint({...plan,days}),scope:proof.scope,original:structuredClone(day.items),latestDeparture:proof.originalDeparture});
  return {days,token};
 }
 export function undoScenario(plan:SavedItinerary,life:Scope,c:SimulationContext,token:ScenarioUndo){
  const proof=undoProof.get(token);
- if(!proof||proof.scope!==scope(life,c)||proof.after!==fingerprint(plan))return null;
+ if(!proof||proof.scope!==scope(life,c)||proof.after!==fingerprint(plan)||(proof.latestDeparture!==undefined&&c.localMinute!>proof.latestDeparture))return null;
  const selected=whatIfDay(plan,life,c);
  if(!selected||!whatIfTransitionOpen(plan,life,c,selected.day.items,proof.original))return null;
  return {days:plan.days.map(day=>day.id===token.dayId?{...day,items:structuredClone(proof.original)}:day)};

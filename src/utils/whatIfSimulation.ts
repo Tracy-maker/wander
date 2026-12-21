@@ -19,6 +19,8 @@ export type SimulationContext={
  movableIds:readonly string[];
  /** Include all known bookings or user locks, including any not stored on the activity. */
  lockedIds:readonly string[];
+ /** User-confirmed accommodation context for this comparison, never saved as itinerary activities. */
+ stay?:import('./whatIfStayEvidence.ts').StaySimulation;
 };
 export type Preferences={scenarios:readonly Scenario[]; startAtOrAfter?:number; scheduledGap?:number};
 const pendingEvidence={

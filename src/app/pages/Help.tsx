@@ -1,10 +1,12 @@
 import {AGENDA_LABEL,AGENDA_PATH} from '../../utils/agendaNavigation';
-import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
 import {FiClock,FiCloudLightning,FiDollarSign,FiMapPin,FiMoon,FiNavigation,FiX} from 'react-icons/fi';
 import {cityNearPoint} from '../../utils/eventCities.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
 import './help.css';
+import TravelStory from './TravelStory';
+import type {TravelChapter} from './TravelStory';
 
 
 
@@ -36,7 +38,7 @@ function GuideIllustration({id}: {id: string}){
   budget:<>{pill(26,46,145,'Trip budget · AUD 250')}<rect x="26" y="88" width="250" height="56" rx="10" fill="#f5ead7"/>{t(39,110,'Lunch')}{t(200,110,'AUD 18')}{t(39,131,'14 Dec',{fontSize:11})}{pill(26,150,131,'View in calendar')}</>,
   pip:<>{pill(29,48,174,'Plan a two-day trip')}<path d="M29 96h204a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10H51l-14 9v-9h-8a10 10 0 0 1-10-10v-18a10 10 0 0 1 10-10" fill="#e0ece0"/>{t(36,119,'Pip · Review your draft')}{pill(151,145,124,'Save to My Trip')}</>
  };
- return <div className="ww-guide-art"><svg className="ww-guide-illustration" viewBox="0 0 310 190" aria-hidden="true" focusable="false"><rect x="4" y="4" width="302" height="182" rx="17" fill="#fbfcf6" stroke="#cadaD0"/><path d="M5 25h300" stroke="#dae7d9"/><circle cx="19" cy="15" r="3" fill="#dbad91"/><circle cx="30" cy="15" r="3" fill="#e1c283"/><circle cx="41" cy="15" r="3" fill="#9abca2"/>{blocks[id]}</svg><PaintedPip key={id} still/></div>;
+ return <div className="ww-guide-art"><svg className="ww-guide-illustration" viewBox="0 0 310 190" aria-hidden="true" focusable="false"><rect x="4" y="4" width="302" height="182" rx="17" fill="#fbfcf6" stroke="#cadaD0"/><path d="M5 25h300" stroke="#dae7d9"/><circle cx="19" cy="15" r="3" fill="#dbad91"/><circle cx="30" cy="15" r="3" fill="#e1c283"/><circle cx="41" cy="15" r="3" fill="#9abca2"/>{blocks[id]}</svg><PaintedPip/></div>;
 }
 
 
@@ -48,87 +50,40 @@ const stations=[
  {tool:'currency',name:'Check exchange rates',story:'See what your travel money is worth before you exchange it.',quickSteps:['Enter an amount.','Choose the currencies to convert.','Check the conversion estimate.']}
 ];
 
-const sceneArt: {alt: string; src: string}[]=[
- {src:'/guide/island-scene-weather-integrated.webp',alt:'A windy island lookout, clouds, birds and a weather station; the traveler rests on a stone bench'},
- {src:'/guide/willowmere-explore-integrated.webp',alt:'A village under a willow tree with a map stand, market, inn and railway stop; the traveler studies the map'},
- {src:'/guide/island-scene-agenda-integrated.webp',alt:'Lanterns and a music stage at an evening market; the traveler holds an event programme'},
- {src:'/guide/island-scene-my-trip-integrated.webp',alt:'A quiet cove and a travel journal beside a cottage; the traveler relaxes on the bench'},
- {src:'/guide/coin-cove-arrival-integrated.webp',alt:'A painted island exchange house beside a wooden footbridge and turquoise sea; the traveler holds a coin purse'}
+const sceneArt: {alt: string; src: string; width:number; height:number}[]=[
+ {src:'/guide/user-guide/weather.webp',width:1600,height:900,alt:'A woman checks the weather on her phone under the arches of a city square with Pip nearby'},
+ {src:'/guide/user-guide/explore.webp',width:1500,height:1000,alt:'A woman checks her phone along a flower-lined shopping street in the old city with Pip nearby'},
+ {src:'/guide/user-guide/agenda.webp',width:1500,height:1000,alt:'A woman checks an event programme at an evening city-square festival with Pip nearby'},
+ {src:'/guide/user-guide/trip.webp',width:1500,height:1000,alt:'A woman writes in her travel journal at a sidewalk café with her phone and coffee with Pip nearby'},
+ {src:'/guide/user-guide/currency.webp',width:1500,height:1000,alt:'A woman checks travel money on her phone while buying bread at a city market with Pip nearby'}
 ];
 const storyScenes=[
- {id:'rain',example:'See how bad weather could change your day.',title:'Bad weather',line:'“Let’s make a plan for this weather.”',image:'/guide/what-if-bad-weather-bench.webp',alt:'A traveler sits on a station bench with a map, beside windows showing a storm, snow and summer haze',Icon:FiCloudLightning},
- {id:'sleep',example:'See what still fits if you leave an hour later.',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/what-if-courtyard-breakfast-seated.webp',alt:'A traveler sits with a cup at a courtyard breakfast table',Icon:FiMoon},
- {id:'walk',example:'Compare a shorter walking route with the same stops.',title:'Walk less',line:'“That footbridge is a shortcut.”',image:'/guide/what-if-riverside-footbridge-integrated.webp',alt:'A footbridge on a short path through a riverside park, where the traveler stops to enjoy the view',Icon:FiNavigation},
- {id:'spend',example:'See what you could skip or swap to spend less.',title:'Spend less',line:'“A picnic with a view?”',image:'/guide/what-if-market-picnic-seated.webp',alt:'A traveler unwraps a sandwich on a picnic blanket beside a market',Icon:FiDollarSign},
- {id:'time',example:'See which stops still fit if you need to finish early.',title:'Less time',line:'“We can still make it to the lookout.”',image:'/guide/what-if-hill-town-watch.webp',alt:'A traveler checks her watch at a stone lookout above a railway town',Icon:FiClock},
- {id:'skip',example:'Compare the rest of your day without the extra stop.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/what-if-woodland-map.webp',alt:'A traveler kneels to read a map at a woodland fork near a waterfall',Icon:FiMapPin}
+ {id:'rain',example:'See how bad weather could change your day.',title:'Bad weather',line:'“Let’s make a plan for this weather.”',image:'/guide/user-guide/rain.webp',alt:'A woman reads a paperback with a coffee inside a café while rain falls outside with Pip nearby',Icon:FiCloudLightning},
+ {id:'sleep',example:'See what still fits if you leave an hour later.',title:'Sleep more',line:'“Let’s take the morning slowly.”',image:'/guide/user-guide/sleep.webp',alt:'A woman takes an unhurried morning in a sunlit guesthouse room with Pip nearby',Icon:FiMoon},
+ {id:'walk',example:'Compare a shorter walking route with the same stops.',title:'Walk less',line:'“Could a shorter route save some walking?”',image:'/guide/user-guide/walk.webp',alt:'A woman checks her phone at a city tram stop with Pip nearby',Icon:FiNavigation},
+ {id:'spend',example:'See what you could skip or swap to spend less.',title:'Spend less',line:'“Let’s try the local bakery.”',image:'/guide/user-guide/spend.webp',alt:'A woman chooses an inexpensive snack at a city bakery with Pip nearby',Icon:FiDollarSign},
+ {id:'time',example:'See which stops still fit if you need to finish early.',title:'Less time',line:'“Let’s leave enough time for the train.”',image:'/guide/user-guide/time.webp',alt:'A woman checks her watch and ticket inside a grand railway station with Pip nearby',Icon:FiClock},
+ {id:'skip',example:'Compare the rest of your day without the extra stop.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/user-guide/skip.webp',alt:'A woman holding a camera notices a small ginger cat at a cobblestone street fork with Pip nearby',Icon:FiMapPin}
 ] as const;
 type StorySceneId=typeof storyScenes[number]['id'];
+const chapterTitles=['Check the weather.','Find places to explore.','See what’s on.','Plan your day, your way.','Check exchange rates.'];
+const journeyChapters:TravelChapter[]=stations.map((station,index)=>{
+ const guide=guides.find(item=>item.id===station.tool)!;
+ return {id:station.tool,label:guide.label,title:chapterTitles[index],text:station.story,
+  ...sceneArt[index],steps:station.quickSteps,to:guide.to,action:'Continue to '+guide.label};
+});
 
-type PipPlacement={left:number;top:number;x:number;y:number;rest?:string;duration:number;size?:'tiny'|'story'};
-// Scene-relative anchors sit on visible surfaces or in clear air beside the girl.
-const toolPip:readonly PipPlacement[]=[
- {left:63,top:53,x:-200,y:-14,rest:'railing',duration:1450},
- {left:82,top:60,x:200,y:-20,rest:'map board',duration:1400},
- {left:26,top:38,x:0,y:-185,rest:'market stall',duration:1500},
- {left:50,top:59,x:150,y:-96,rest:'bench',duration:1550,size:'tiny'},
- {left:83,top:45,x:-140,y:-250,rest:'counter',duration:1450}
-];
-const storyPip:Record<StorySceneId,PipPlacement>={
- rain:{left:29,top:59,x:130,y:-75,rest:'suitcase',duration:1600,size:'story'},
- sleep:{left:20,top:64,x:-60,y:-145,rest:'table edge',duration:1800,size:'story'},
- walk:{left:50,top:44,x:175,y:-45,rest:'bridge railing',duration:1400},
- spend:{left:54,top:43,x:156,y:-28,duration:1350,size:'story'},
- time:{left:55,top:51,x:-125,y:-114,rest:'stone ledge',duration:1550,size:'story'},
- skip:{left:47,top:45,x:-75,y:-135,rest:'branch',duration:1650,size:'story'}
-};
+// Pip remains a small visual accent in the technical diagrams, never on the photos.
+function PaintedPip(){
+ return <span className="ww-painted-pip" aria-hidden="true"><span className="ww-pip-body"/></span>;
+}
 
-// Reuse the painted sprite as three overlapping pieces so the wings can pivot
-// independently without moving or redrawing Pip's face.
-const pipWings=[
- {clipPath:'polygon(0 0,28% 0,35% 42%,45% 62%,31% 88%,0 72%)',transformOrigin:'38% 54%',fold:'rotate(-22deg) scale(.42,.62)'},
- {clipPath:'polygon(62% 52%,74% 40%,100% 37%,100% 82%,56% 82%,59% 65%)',transformOrigin:'63% 60%',fold:'rotate(24deg) scale(.48,.64)'}
-];
-const sceneOverlay={inset:0,width:'100%',height:'100%',aspectRatio:'auto'};
-function PaintedPip({placement,still=false}:{placement?:PipPlacement;still?:boolean}){
- const pip=useRef<HTMLSpanElement>(null);
- const perch=Boolean(placement?.rest);
- useLayoutEffect(()=>{
-  const el=pip.current;
-  if(still||!el?.animate)return;
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-  let animations:Animation[]=[];
-  const play=()=>{
-   animations.forEach(animation=>animation.cancel());animations=[];
-   if(reduced.matches)return;
-   const x=placement?.x??-36,y=placement?.y??-34;
-   const path=[
-    `translate(${x}%,${y}%)`,
-    `translate(${x*.38}%,${y*.38-22}%) rotate(${x>0?5:-5}deg)`,
-    ...(perch?['translate(4%,-8%)','scale(1.02,.94)']:[])
-   ];
-   const duration=placement?.duration??1550;
-   animations.push(el.animate([...path,'translate(0,0)'].map((transform,i)=>({
-    transform,offset:perch?[0,.44,.78,.89,1][i]:[0,.48,1][i]
-   })),{duration,easing:'cubic-bezier(.24,.62,.36,1)',fill:'both'}));
-   el.querySelectorAll<HTMLElement>('.ww-pip-wing').forEach((wing,i)=>{
-    const beat=`rotate(${i?21:-20}deg) scaleY(.75)`;
-    const tuck=pipWings[i].fold;
-    const frames=perch?['none',beat,'none',beat,'none',tuck]:['none',beat,'none'];
-    animations.push(wing.animate(frames.map(transform=>({transform})),{
-     duration:perch?duration:280,
-     delay:perch?0:i*26, iterations:perch?1:4,easing:'ease-in-out',fill:'both'
-    }));
-   });
-  };
-  play();reduced.addEventListener('change',play);
-  return ()=>{reduced.removeEventListener('change',play);animations.forEach(animation=>animation.cancel());};
- },[placement,still,perch]);
- const style:CSSProperties|undefined=placement?{inset:'auto',left:placement.left+'%',top:placement.top+'%',width:placement.size==='tiny'?'clamp(13px,3%,20px)':placement.size==='story'?'clamp(21px,6%,42px)':'clamp(18px,4.5%,30px)',translate:'-50% -95%'}:undefined;
- return <span ref={pip} className="ww-painted-pip" data-perch={placement?.rest} aria-hidden="true" style={style}>
-  {pipWings.map(({fold,...shape})=><span key={fold} className="ww-pip-wing" style={{...shape,transform:perch?fold:undefined}}/>)}
-  <span className="ww-pip-body" style={{clipPath:'polygon(28% 10%,74% 10%,73% 48%,62% 65%,61% 73%,30% 86%,25% 65%,34% 53%,27% 38%)'}}/>
- </span>;
+function GuideVoice({label}:{label:string}){
+ return <div className="ww-guide-eyebrow"><p className="ww-story-eyebrow">{label}</p>
+  <button type="button" className="ww-guide-pip" aria-label="Ask Pip about this tool" onClick={e=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:e.currentTarget}}))}>
+   <img src="/guide/pip-storybook-blue.webp" alt="" aria-hidden="true" width={192} height={142}/> Ask Pip
+  </button>
+ </div>;
 }
 
 function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; label: string; interactive: boolean; story: StorySceneId|null; setStory: (id: StorySceneId|null)=>void}){
@@ -155,16 +110,12 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
  }
  const selected=active?storyScenes.find(item=>item.id===story):undefined;
  const sceneLabel=selected?'What If':label;
- const placement=selected?storyPip[selected.id]:toolPip[stop];
  return <figure className="ww-big-scene" aria-label={sceneLabel+' illustration'}>
   <div className={'ww-scene-field ww-scene-still'+(selected?' ww-whatif-scene':'')} data-scene={stop+1} data-story={selected?.id}>
    {selected
-    ?<img className="ww-scene-single" src={selected.image} alt={selected.alt}/>
-    :<img className="ww-scene-single" src={art.src} alt={art.alt} {...{fetchPriority:"high"}}/>}
+    ?<img key={selected.id} className="ww-scene-single ww-guide-slide" src={selected.image} alt={selected.alt}/>
+    :<img key={label} className="ww-scene-single" src={art.src} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
-   <div className="ww-scene-traveler" aria-hidden="true" style={sceneOverlay}>
-    <PaintedPip key={selected?.id??label} placement={placement}/>
-   </div>
    {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="What if plans change? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“What if plans change?”</button>}
    {selected&&<>
     <div className="ww-scene-story-tools">
@@ -180,14 +131,15 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
 
 
 const WALK_MS=3800, REVEAL_MS=780, FOLD_MS=660;
-const points=[{x:10,y:70},{x:24,y:52},{x:49,y:37},{x:64,y:57},{x:86,y:36},{x:86.5,y:80.4}];
+// Schematic tutorial trail across the fictional city's squares and central bridge.
+const points=[{x:14,y:89},{x:22,y:77},{x:29,y:52},{x:62,y:53},{x:80,y:36},{x:83,y:58}];
 const legs=[
- [points[0],{x:17,y:67},{x:22,y:61},points[1]],
- [points[1],{x:32,y:51},{x:39,y:45},points[2]],
- [points[2],{x:49,y:45},{x:53,y:50},points[3]],
- [points[3],{x:70,y:52},{x:79,y:47},points[4]]
+ [points[0],{x:17,y:84},{x:19,y:80},points[1]],
+ [points[1],{x:24,y:68},{x:27,y:60},points[2]],
+ [points[2],{x:27,y:62},{x:32,y:66},{x:39,y:62},{x:46.5,y:55.5},{x:49,y:53.7},{x:57,y:53.4},points[3]],
+ [points[3],{x:65,y:51},{x:69,y:46},{x:74,y:40},points[4]]
 ];
-const coinLeg=[points[3],{x:68.5,y:66.3},{x:73.7,y:75.5},{x:77.4,y:74.8},{x:81.5,y:77.5},points[5]];
+const coinLeg=[points[3],{x:66,y:55},{x:73,y:59},{x:79,y:60},points[5]];
 const stopColors=['#256368','#48744d','#a85635','#725074','#98622c'];
 const route=legs.flatMap((leg,i)=>i?leg.slice(1):leg);
 const routePoints=(points: TrailPoint[])=>points.map(p=>[p.x*6,p.y*4].join(',')).join(' ');
@@ -200,7 +152,7 @@ function walkingRoute(start: number,end: number): TrailPoint[] {
  return legs.slice(start,end).flatMap((leg,i)=>i?leg.slice(1):leg);
 }
 
-const STRAW_GAIT='/guide/traveler-straw-walk.webp';
+const GUIDE_GAIT='/guide/user-guide/guide-walker-walk.webp';
 
 function WalkingTraveler({moving,back,gaitReady}: {moving: boolean; back: boolean; gaitReady?: boolean}){
  return <div className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} aria-hidden="true">
@@ -219,7 +171,7 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
  useEffect(()=>{
   const gait=new Image();
   gait.onload=()=>setGaitReady(true);
-  gait.src=STRAW_GAIT;
+  gait.src=GUIDE_GAIT;
   return ()=>{gait.onload=null;};
  },[]);
  useEffect(()=>{
@@ -246,9 +198,9 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   const turn=node.querySelector('.ww-hiker-stride')?.animate(facing,timing);
   return ()=>{animation.cancel();turn?.cancel();};
  },[moving,stage.at,stage.to,back]);
- return <div className="ww-trail-overview" aria-label="Route map">
-  <img className="ww-trail-landscape" src="/guide/archipelago.webp" alt="" {...{fetchPriority:"high"}} draggable={false}/>
-  <img className="ww-coin-island-paint" src="/guide/coin-cove-island.webp" alt="" draggable={false}/>
+ return <div className="ww-trail-overview" aria-label="Illustrative tool route map">
+  <img className="ww-trail-landscape" src="/guide/user-guide/overview.webp" alt="" {...{fetchPriority:"high"}} draggable={false}/>
+
   <svg viewBox="0 0 600 400" className="ww-trail-chart" aria-hidden="true" preserveAspectRatio="none">
    <polyline points={svgRoute} fill="none" stroke="#183939" strokeOpacity=".7" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/>
    <polyline points={svgRoute} fill="none" stroke="#fff6d6" strokeWidth="2.4" strokeDasharray="2 5" strokeLinejoin="round" strokeLinecap="round"/>
@@ -333,9 +285,10 @@ export default function Help(){
   return ()=>clearTimeout(timer);
  },[stage]);
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
-  <header className="ww-heading"><div><span className="ww-kicker">QUICK START</span><h1>Plan your first trip.</h1>
+  <header className="ww-home-hero ww-guide-cover" data-cinema-cover><div><span className="ww-kicker">EXPLORE YOUR WAY</span><h1>User Guide</h1><h2>Plan your first trip.</h2>
    <p>Save places, plan each day, and see how the plan could change before you commit.</p>
-  </div></header>
+   <a className="ww-story-jump" href="#guide-travel-story">Browse the illustrated guide <span aria-hidden="true">↓</span></a>
+  </div><img className="ww-home-hero-art" src="/guide/user-guide/trip.webp" alt="" aria-hidden="true" loading="eager"/></header>
   <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
    <h2 id="ww-first-trip-guide-title">How it works</h2>
    <div className="ww-first-trip-actions"><Link to="/attractions">Start with Explore <span aria-hidden="true">→</span></Link><Link to="/trip#trip-starter">Make a trip instead</Link><Link to="/trip/pip/preview">Open the Melbourne example</Link></div>
@@ -345,7 +298,7 @@ export default function Help(){
     <li><span aria-hidden="true">03</span><div><h3>Track your trip</h3><p>Open your daily map. Record expenses as you go.</p></div></li>
    </ol>
   </section>
-  <section className="ww-journey" aria-label="The island trail">
+  <section className="ww-journey" aria-label="Interactive tool trail">
    <div className="ww-journey-visual">
     <div className="ww-trail-stage" style={({'--walk-ms':WALK_MS+'ms','--fold-ms':FOLD_MS+'ms','--reveal-ms':REVEAL_MS+'ms','--focus-x':points[stop+1].x+'%','--focus-y':points[stop+1].y+'%'} as CSSProperties)}>
      <TrailOverview stage={stage} visited={visited} onCurrency={keyboard=>goTo(4,true,keyboard)}/>
@@ -355,23 +308,23 @@ export default function Help(){
    </div>
    <div className="ww-journey-copy"><div className="ww-journey-story" data-tool={landed?station.tool:"overview"} data-phase={stage.phase} aria-live="polite">
     {stage.phase==='dock'&&<div className="ww-dock-entry">
-     <p className="ww-story-eyebrow">The island trail</p>
-     <h2>Start at the dock</h2>
-     <p className="ww-story-intro">Start at the dock or choose an island.</p>
+     <GuideVoice label="Interactive tool trail"/>
+     <h2>Choose your first tool</h2>
+     <p className="ww-story-intro">Follow the guided trail or select any tool below. This is an illustrated example, not a real road route.</p>
      <button className="ww-secondary" type="button" onClick={e=>goTo(0,true,e.detail===0)}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}
-    {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Walking to the next island…':'Arriving…'}</p>}
+    {moving&&<p className="ww-small" role="status">{stage.phase==='folding'?'Back to the map…':stage.phase==='walking'?'Moving to the next tool…':'Arriving…'}</p>}
     {landed&&<>
-     <div className="ww-story-content" id={station.tool==='budget'?'ww-my-trip-story':undefined}>
+     <div className="ww-story-content" key={selectedStory?.id??station.tool} id={station.tool==='budget'?'ww-my-trip-story':undefined}>
      {selectedStory?<div className="ww-whatif-example">
-      <p className="ww-story-eyebrow">My Trip · What If</p>
+      <GuideVoice label="My Trip · What If"/>
       <h2>{selectedStory.title}</h2>
       <p className="ww-whatif-example-line">{selectedStory.line}</p>
       <p className="ww-story-intro">{selectedStory.example}</p>
       <div className="ww-whatif-example-links"><Link className="ww-secondary" to="/trip#trip-plans">Try What If</Link>{selectedStory.id==='rain'&&<Link to="/weather" aria-label="Check the weather">Weather</Link>}</div>
      </div>:<>
-     <p className="ww-story-eyebrow">{stationGuide!.label}</p>
+     <GuideVoice label={stationGuide!.label}/>
      <h2>{station.name}</h2><p className="ww-story-intro">{station.tool==='weather'&&localCity?`Near ${localCity}? Check the forecast before you head out.`:station.story}</p>
      <div className="ww-journey-links"><Link to={stationGuide!.to}>{stationGuide!.action}</Link><a href="#guide-tools" onClick={()=>{setActive(station.tool);setExpanded(true);}}>Show me how</a></div>
      {station.tool==='weather'&&!localCity&&<div className="ww-story-locate"><button type="button" onClick={lookUpLocalCity} disabled={locationStatus==='Finding your city…'}>Use my location</button>{locationStatus&&<p role="status">{locationStatus}</p>}</div>}
@@ -400,5 +353,6 @@ export default function Help(){
     </div></div>
    </section>
   </details>}
+  <TravelStory id="guide-travel-story" title="Your travel tools, step by step." intro="Follow each chapter at your own pace, or jump straight to the tool you need." chapters={journeyChapters}/>
  </div></main>;
 }

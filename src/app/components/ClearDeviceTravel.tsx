@@ -33,8 +33,8 @@ export default function ClearDeviceTravel(){
   <button ref={trigger} type="button" className="ww-secondary" aria-expanded={open} aria-controls="ww-device-clear-confirm" onClick={()=>{setDone(false);setOpen(true);}}>Clear travel data on this device</button>
   {open&&<div id="ww-device-clear-confirm" className="ww-device-clear-confirm" role="group" aria-labelledby="ww-device-clear-title">
    <h3 id="ww-device-clear-title" ref={title} tabIndex={-1}>Clear saved travel data from this browser?</h3>
-   <p>This removes local trips, trip drafts, favorites, spending, budgets and notes. Data not backed up cannot be recovered. Cloud copies, other devices and downloaded files are not deleted.</p>
-   <p>Close other WanderWhiz tabs first. Download a device copy above if you want to keep one.{(process.env.REACT_APP_TRIP_SYNC_ENABLED==='true'||process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true')&&<> If you’re signed in, <Link to="/trip#trip-sync">open My Trip</Link> to sign out.</>}</p>
+   <p>This removes all local trips, trip drafts, favorites, spending, budgets, accommodation (including guest and account copies in this browser) and notes. Data not backed up cannot be recovered. Cloud copies, other devices and downloaded files are not deleted.</p>
+   <p>Close other WanderWhiz tabs first. Download a device copy above while signed in to each relevant account, and a guest copy after signing out if needed. These include accommodation.{(process.env.REACT_APP_TRIP_SYNC_ENABLED==='true'||process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true')&&<> If you’re signed in, <Link to="/trip#trip-sync">open My Trip</Link> to sign out.</>}</p>
    {error&&<p role="alert">{error}</p>}
    <div className="ww-device-clear-actions"><button type="button" className="ww-secondary" disabled={busy} onClick={close}>Cancel</button><button type="button" className="ww-device-clear-danger" disabled={busy} onClick={clear}>{busy?'Checking…':'Clear this browser'}</button></div>
   </div>}

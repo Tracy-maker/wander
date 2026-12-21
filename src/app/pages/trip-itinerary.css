@@ -418,3 +418,12 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
  .ww-trip-detail-page .ww-stop-options > summary{position:static;inset:auto;width:44px;min-height:44px}
  .ww-trip-detail-page .ww-stop-options button{min-height:44px}
 }
+
+/* Accommodation stays use the existing Stay & transport entry and a compact day summary. */
+.ww-stay-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:var(--ww-surface,#f3f6f0);border-radius:10px;padding:8px 10px;overflow-wrap:anywhere}
+.ww-stay-card p{margin:0}.ww-stay-editor ul{display:grid;gap:8px;margin:8px 0;padding:0;list-style:none}.ww-stay-editor details>summary{cursor:pointer}.ww-stay-editor textarea,.ww-stay-editor select{width:100%;min-width:0}.ww-stay-editor fieldset{min-width:0}
+.ww-stay-editor .ww-trip-settings-fields input[type=checkbox]{width:auto}.ww-stay-editor .ww-trip-actions button{min-height:44px}
+
+/* Keep the optional lodging entry reachable without displacing the first stop on phones. */
+.ww-split-plan-day-tools .ww-trip-calendar-controls{margin-bottom:0}
+.ww-split-plan-day-tools .ww-trip-notes-indicator{margin-top:0;min-width:0;max-width:100%}

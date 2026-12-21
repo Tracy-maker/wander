@@ -56,12 +56,12 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.equal(seen.length,0);
   await page.getByRole('button',{name:'Show route',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Route could not be confirmed'});
-  await page.getByText(/No public transport route could be verified for these stops at this time/).waitFor();
+  await page.getByText('Route unavailable: no reliable route found.',{exact:false}).waitFor();
+  const direct=page.getByRole('link',{name:'Check in Google Maps',exact:true});
+  await direct.waitFor();
+  assert.match(await direct.getAttribute('href'),/travelmode=transit/);
   assert.equal(await greeting.isVisible(),false);
   assert.equal(await dialog.isVisible(),false,'an unverified route must not hide the map with an automatic dialog');
-  const official=page.getByRole('link',{name:'Official transport information',exact:true});
-  await official.waitFor();
-  assert.equal(await official.getAttribute('href'),'https://www.gotokyo.org/en/plan/getting-around/');
   await page.getByRole('button',{name:'Where to verify'}).click();
   await dialog.waitFor();
   assert.equal(await dialog.getByRole('link',{name:'Official transport information'}).getAttribute('href'),'https://www.gotokyo.org/en/plan/getting-around/');
@@ -219,15 +219,20 @@ test('international stops expose per-mode external directions without inventing 
   await page.getByRole('button',{name:'Show route',exact:true}).click();
   await page.getByText('No route could be verified for the day',{exact:true}).waitFor();
   const missing=page.getByRole('list',{name:'Unverified connections'});
-  assert.equal(await missing.getByRole('listitem').count(),3);
-  await missing.getByText('Test place 1 → Test place 2',{exact:true}).waitFor();
+  assert.equal(await missing.isVisible(),false,'technical details are not shown by default');
+  const direct=page.getByRole('link',{name:'Check in Google Maps',exact:true}).first();
+  await direct.waitFor();
+  const initial=new URL(await direct.getAttribute('href'));
+  assert.equal(initial.searchParams.get('travelmode'),'transit');
+  assert.ok(Math.abs(Number(initial.searchParams.get('destination').split(',')[0])-(lat+.002))<.00001,'direct link must not skip the first visit');
   assert.equal(await page.getByRole('combobox',{name:'Route stops',exact:true}).count(),0);
   const info=page.getByRole('link',{name:'Official transport information',exact:true});
+  const details=page.getByText('Directions and transfers',{exact:true});
+  await details.click();
+  assert.equal(await missing.getByRole('listitem').count(),3);
+  await missing.getByText('Test place 1 → Test place 2',{exact:true}).waitFor();
   if(official){await info.waitFor();assert.equal(new URL(await info.getAttribute('href')).hostname,official);}
   else assert.equal(await info.count(),0);
-  const details=page.getByText('Directions and transfers',{exact:true});
-  assert.equal(await page.getByRole('link',{name:'Check in Google Maps',exact:true}).first().isVisible(),false);
-  await details.click();
   const startToFinish=page.getByRole('link',{name:'Open start to finish in Google Maps',exact:true});
   const external=new URL(await startToFinish.getAttribute('href'));
   const [startLat,startLng]=external.searchParams.get('origin').split(',').map(Number);
@@ -479,4 +484,38 @@ for(const [label,mode,dailyLimit] of [['Walk','walk',false],['Drive','car',false
  assert.equal(await planner.getByRole('link',{name:'Geoapify',exact:true}).getAttribute('href'),'https://www.geoapify.com/');
  assert.equal(await planner.getByRole('link',{name:'OpenStreetMap contributors',exact:true}).getAttribute('href'),'https://www.openstreetmap.org/copyright');
  assert.deepEqual(calls,[{origin:[-31.95,115.86],destination:[-31.97,115.88],waypoints:[[-31.96,115.87]],date,time:'09:00',mode}]);
+});
+
+test('global provider transit is a path estimate, not a timetable; checks each ordered leg including hotel loop',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const calls=[];
+ await page.route('**/*',async r=>{
+  const req=r.request(),url=new URL(req.url());
+  if(url.hostname==='tile.openstreetmap.org')return r.fulfill({status:200,contentType:'image/png',body:tile});
+  if(url.origin!==new URL(base).origin)return r.abort();
+  if(url.pathname!=='/api/route-estimate')return r.continue();
+  if(req.method()==='GET')return r.fulfill({json:{version:1,regions:[],geoapifyFallback:{maxWaypoints:10,transit:true}}});
+  calls.push(req.postDataJSON());
+  return r.fulfill({json:{status:'ok',region:'geoapify',scheduleBased:false,routes:[{totalSeconds:420,legs:[{
+   mode:'TRANSIT',distance:1400,from:{name:'Start'},to:{name:'Destination'},route:null,
+   transitInstructions:['Take the train'],geometrySource:'transit_provider',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}
+  }]}]}});
+ });
+ await page.addInitScript(()=>{
+  const items=[['Start',45.50,-73.56],['Museum',45.51,-73.57],['Return',45.50,-73.56]].map(([name,latitude,longitude],i)=>({id:'i'+i,title:name,time:'Morning',place:{id:'i'+i,name,latitude,longitude}}));
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'transit-global',destination:'Montréal, Canada',currency:'CAD',budget:500,startDate:'2027-03-20',days:[{items}]}]));
+ });
+ await page.goto(base+'/trip/pip/transit-global');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByText('Transit paths for all 3 stops',{exact:true}).waitFor();
+ await page.getByText(/planning estimates, not verified timetables/).waitFor();
+ assert.equal(await page.getByText(/total travel, not counting stops/).count(),0);
+ assert.equal(await page.getByText(/Arrive around/).count(),0);
+ assert.equal(await page.locator('path.ww-route-line-transit').count(),2);
+ assert.deepEqual(calls.map(r=>r.mode),['transit','transit']);
+ assert.deepEqual(calls[0].origin,calls[1].destination);
+ await page.getByText('Directions and transfers',{exact:true}).click();
+ assert.equal(await page.getByText('Take the train',{exact:true}).count(),2);
 });

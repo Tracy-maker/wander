@@ -2,6 +2,7 @@ import {countryCodeForName, EVENT_CITIES, normalizeEventCity, searchEventCities}
 import type {EventCity} from './eventCities.mjs';
 import {distanceKm} from './discovery.mjs';
 import {coordinate} from './mapData.mjs';
+import {isAccommodationFavorite} from './tripPlan.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
 import {formatTripCity} from './pipItinerary.mjs';
 
@@ -100,7 +101,7 @@ export function isPlaceNearTripCity(city:EventCity|null,place:SavedPlace){
 }
 export function destinationSavedPlaces(city:EventCity|null, saved:SavedPlace[]) {
  if(!city)return [];
- return saved.filter(place=>isPlaceNearTripCity(city,place)).map(place=>({place,distance:distanceKm(city,place)})).sort((a,b)=>a.distance-b.distance).map(row=>row.place);
+ return saved.filter(place=>!isAccommodationFavorite(place)&&isPlaceNearTripCity(city,place)).map(place=>({place,distance:distanceKm(city,place)})).sort((a,b)=>a.distance-b.distance).map(row=>row.place);
 }
 // Saved events are selected by their listing city, not by device location or a made-up venue pin.
 export function destinationSavedEvents(city:EventCity|null,saved:SavedPlace[]){

@@ -4,27 +4,43 @@ import {Link,useLocation} from 'react-router-dom';
 import {FiCalendar,FiInfo,FiMapPin,FiTrash2} from 'react-icons/fi';
 import {groupFavoriteCities,groupFavoriteCountries,OTHER_CITY} from '../../utils/favoriteCities.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
-import {eventDatesLabel} from '../../utils/tripPlan.mjs';
+import {eventDatesLabel,isAccommodationFavorite} from '../../utils/tripPlan.mjs';
 import {readItineraries} from '../../utils/pipItinerary.mjs';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
-import {favoriteTripDay} from '../../utils/itineraryFavorites';
+import {favoriteTripDay,favoriteTripCity} from '../../utils/itineraryFavorites';
+import {isPlaceNearTripCity} from '../../utils/itineraryDestination';
+import {coordinate} from '../../utils/mapData.mjs';
 import {favoriteTripEntry} from '../../utils/favoriteTripEntry';
 import './trip-favorites-entry.css';
 
 const labels={food:'Food',attraction:'Attraction',event:'Event'};
+const visibleKind=(p:SavedPlace)=>isAccommodationFavorite(p)?'accommodation':p.kind;
+const cityKey=(value:string)=>value.normalize('NFKC').toLowerCase().trim();
+
 const directions=(p: SavedPlace)=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)?p.latitude+','+p.longitude:[p.name,p.address].filter(Boolean).join(' '));
 function FavoriteCard({place:p,onRemove}: {place:SavedPlace; onRemove:(id:string)=>void}){
  const dates=p.kind==='event'?eventDatesLabel(p):'';
+ const isStay=isAccommodationFavorite(p);
  const [matching,setMatching]=useState<{id:string;name:string;date:string}[]>([]);
+ const [stayMatching,setStayMatching]=useState<{id:string;name:string;date:string}[]>([]);
+ const point=coordinate(p.latitude,p.longitude);
  function findDays(){
-  setMatching(readItineraries().flatMap(plan=>{
-   if(readTripLifecycle(plan.id).stage==='finished')return [];
+  const plans=readItineraries().filter(plan=>readTripLifecycle(plan.id).stage!=='finished');
+  setMatching(isStay?[]:plans.flatMap(plan=>{
    const date=favoriteTripDay(plan,p);
    return date?[{id:plan.id,name:plan.name,date}]:[];
   }));
+  // Legacy attractions can be used as accommodation only by explicit user
+  // choice. A newly tagged stay needs no free sightseeing slot. Match the
+  // confirmed nearby pin, or its explicit city/country when saved without a pin.
+  setStayMatching(p.kind==='attraction'&&(point||isStay)?plans.flatMap(plan=>{
+   const city=favoriteTripCity(plan);
+   const near=point?isPlaceNearTripCity(city,p):!!(city&&p.city?.country&&p.city.country===city.country&&cityKey(p.city.name)===cityKey(city.name.split(',')[0]));
+   return near?[{id:plan.id,name:plan.name,date:plan.startDate}]:[];
+  }):[]);
  }
  return <article className="ww-favorite-card" data-scroll-item>
-  <div className="ww-favorite-top"><small>{labels[p.kind]}{p.admission==='free'?' · Free admission':p.admission==='paid'?' · Paid admission':''}</small>
+  <div className="ww-favorite-top"><small>{isStay?'Accommodation':labels[p.kind]}{!isStay&&(p.admission==='free'?' · Free admission':p.admission==='paid'?' · Paid admission':'')}</small>
    <button type="button" className="ww-secondary ww-favorite-remove" aria-label={'Remove saved '+p.name} title="Remove favorite" onClick={()=>{if(window.confirm('Remove this favorite?'))onRemove(p.id);}}><FiTrash2 aria-hidden="true"/></button>
   </div>
   <h5>{p.name}</h5><p className="ww-event-location"><FiMapPin aria-hidden="true"/><span>{p.address||'Street address unavailable'}</span></p>
@@ -34,10 +50,13 @@ function FavoriteCard({place:p,onRemove}: {place:SavedPlace; onRemove:(id:string
    {(p.address||(Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)))&&<a href={directions(p)} target="_blank" rel="noreferrer"><FiMapPin aria-hidden="true"/>Directions</a>}
   </div>
   <details className="ww-favorite-plan" onToggle={event=>{if(event.currentTarget.open)findDays();}}>
-   <summary>Find a trip day<span className="sr-only"> for {p.name}</span></summary>
-   {matching.length?<><p className="ww-small">Open a matching day, then decide whether to add it.</p><ul>{matching.map(({id,name,date})=>
+   <summary>{isStay?'Add to accommodation':'Find a trip day'}<span className="sr-only"> for {p.name}</span></summary>
+   {!isStay&&(matching.length?<><p className="ww-small">Open a matching day, then decide whether to add it.</p><ul>{matching.map(({id,name,date})=>
     <li key={id}><Link to={'/trip/pip/'+encodeURIComponent(id)+'?date='+date} state={{favoriteId:p.id}}>Open {name} · {date}</Link></li>)}</ul></>:
-    <p className="ww-small">No matching day in your current trips. <Link to="/trip#trip-plans">Find or make a trip</Link>.</p>}
+    <p className="ww-small">No matching day in your current trips. <Link to="/trip#trip-plans">Find or make a trip</Link>.</p>)}
+   {isStay?(stayMatching.length?<><p className="ww-small">Review dates and confirm the accommodation location.</p><ul>{stayMatching.map(({id,name,date})=><li key={id}><Link to={'/trip/pip/'+encodeURIComponent(id)+'?date='+encodeURIComponent(date)} state={{accommodationSeed:{name:p.name,address:p.address,...(point?{latitude:point.lat,longitude:point.lng}:{})}}}>Review as stay in {name}</Link></li>)}</ul></>:<p className="ww-small">No matching trip in this area. <Link to="/trip#trip-plans">Find or make a trip</Link>.</p>):
+    stayMatching.length>0&&point&&<details><summary>Use as accommodation</summary><p className="ww-small">For a hotel or other stay, review its dates and confirm its location. This does not add a sightseeing stop.</p><ul>{stayMatching.map(({id,name,date})=><li key={id}><Link to={'/trip/pip/'+encodeURIComponent(id)+'?date='+encodeURIComponent(date)} state={{accommodationSeed:{name:p.name,address:p.address,latitude:point.lat,longitude:point.lng}}}>Review as stay in {name}</Link></li>)}</ul></details>}
+
   </details>
  </article>;
 }
@@ -53,7 +72,7 @@ export default function TripFavorites({places,onRemove}: {places:SavedPlace[]; o
  const [city,setCity]=useState('all'),[kind,setKind]=useState('all');
  const cityFilter=groups.some(group=>group.key===city)?city:'all';
  const visible=groups.filter(group=>cityFilter==='all'||group.key===cityFilter)
-  .map(group=>({...group,places:group.places.filter(place=>kind==='all'||place.kind===kind)}))
+  .map(group=>({...group,places:group.places.filter(place=>kind==='all'||visibleKind(place)===kind)}))
   .filter(group=>group.places.length);
  return <section ref={panel} className="ww-panel ww-trip-panel" id="trip-favorites" aria-label="Saved places" tabIndex={-1}>
   <h2 className="ww-section-title">Places you’ve saved</h2>
@@ -62,7 +81,7 @@ export default function TripFavorites({places,onRemove}: {places:SavedPlace[]; o
     <option value="all">All cities</option>{groups.map(group=><option key={group.key} value={group.key}>{group.label}</option>)}
    </select></label>
    <label>Type <select aria-label="Favorite type" value={kind} onChange={e=>setKind(e.target.value)}>
-    <option value="all">All types</option><option value="food">Food</option><option value="attraction">Attractions</option><option value="event">Events</option>
+    <option value="all">All types</option><option value="food">Food</option><option value="attraction">Attractions</option><option value="accommodation">Accommodation</option><option value="event">Events</option>
    </select></label>
   </div></>:<div className="ww-trip-empty"><p>Something catch your eye? Tap Save while exploring.</p><Link to="/attractions">Explore attractions</Link> · <Link to="/attractions?view=food">Find food</Link> · <Link to="/events">See events</Link></div>}
   {places.length>0&&!visible.length&&<p className="ww-small" role="status">No favorites match these filters.</p>}

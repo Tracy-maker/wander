@@ -155,3 +155,19 @@ test('regular mapped opening windows require local holiday coverage and honor a 
  assert.deepEqual(recentMappedRainHours(place.rainVisit,city,'2027-03-24','2027-03-26')?.hours,{opens:'11:00',closes:'14:00'});
  assert.equal(recentMappedRainHours(place.rainVisit,{...city,country:'ZZ'},'2027-03-24','2027-03-26'),undefined);
 });
+
+test('Bad weather ranks near confirmed hotel and checks hotel route at both boundaries',async()=>{
+ const start={stayId:'hotel-a',name:'Hotel A',point:[-31.951,115.861] as [number,number]}, end={stayId:'hotel-b',name:'Hotel B',point:[-31.953,115.866] as [number,number]};
+ const withStay={...context,stay:{start,return:end,uncertain:false,structured:true,estimates:[]}};
+ const plan={...itinerary,accommodation:'Legacy hotel note',days:[{...itinerary.days[0],items:[outdoor,fixed,final].map((item,i)=>i===0?{...item,time:'08:00–09:00'}:item)},itinerary.days[1]]};
+ // The verified gallery opens at 10:00; use a later first outdoor visit with room before the booking.
+ plan.days[0].items[0]={...outdoor,time:'10:30–11:00'};plan.days[0].items[1]={...fixed,time:'11:30–12:00'};
+ const calls:import('../src/utils/walkLessSimulation.ts').WalkQuery[]=[];
+ const lookup:WalkLookup=async q=>{calls.push(q);return walk(q,signal);};
+ const proposal=await proposeVerifiedRain(plan,life,withStay,{city,favorites:[favorite]},lookup,signal,noNetwork);
+ assert.equal(proposal.status,'ready');if(proposal.status!=='ready')return;
+ assert.equal(proposal.items[0].title,'Art Gallery of Western Australia');
+ const r=await reviewScenario(plan,life,withStay,proposal,lookup,signal);assert.equal(r.status,'ready');if(r.status!=='ready')return;
+ assert.equal(r.block,null);assert.ok(calls.some(q=>q.origin[0]===start.point[0]&&q.origin[1]===start.point[1]));
+ assert.ok(calls.some(q=>q.destination[0]===end.point[0]&&q.destination[1]===end.point[1]));
+});

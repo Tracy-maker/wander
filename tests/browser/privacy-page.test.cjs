@@ -10,7 +10,7 @@ test('footer privacy notice explains backup and removal without sign-in',async t
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
  await page.goto(base);
  const footer=page.getByRole('contentinfo');
- await footer.getByText('v0.1 · Beta 7',{exact:true}).waitFor();
+ await footer.getByText(require('../../src/app/release.ts').releaseLabel,{exact:true}).waitFor();
  const about=footer.getByRole('button',{name:'About WanderWhiz',exact:true});
  const homeURL=page.url();
  await about.click();
@@ -87,7 +87,7 @@ test('device travel clear needs confirmation and preserves unrelated browser dat
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
 
-test('the existing About deep link opens the dialog over Quick Start and clears on close',async t=>{
+test('the existing About deep link opens the dialog over User Guide and clears on close',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:850}});
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());

@@ -26,8 +26,19 @@ for(const width of [390,1280])test('Explore opens Agenda for the selected public
   await page.goto(base+'/attractions?destination=Tokyo%2C+Japan&lat=35.6762&lng=139.6503');
   await openAgenda.waitFor();
   assert.equal(queries.length,0);
+  // The route enters with a fractional translateY animation. Playwright's
+  // bounding box and the DOM rect can differ during the transform. Wait for
+  // the finite route animation and layout, then measure the actual hit target.
+  // Do not round dimensions or relax the 44px minimum/viewport assertions.
+  await openAgenda.evaluate(async link=>{
+   const outlet=link.closest('.ww-route-enter');
+   const animations=outlet?.getAnimations()??[];
+   await Promise.all(animations.map(animation=>animation.finished.catch(()=>{})));
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
   const onPage=await openAgenda.boundingBox();
-  assert.ok(onPage&&onPage.x>=0&&onPage.x+onPage.width<=width&&onPage.height>=44);
+  assert.ok(onPage&&onPage.x>=0&&onPage.x+onPage.width<=width&&onPage.height>=44,
+   `Expected an in-viewport 44px touch target at ${width}px; got ${JSON.stringify(onPage)}`);
   const request=page.waitForRequest(req=>new URL(req.url()).pathname==='/api/events');
   await openAgenda.click();
   const city=new URL((await request).url()).searchParams;

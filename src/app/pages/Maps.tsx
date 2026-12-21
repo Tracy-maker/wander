@@ -1,5 +1,5 @@
 import {accommodationTypeLabel, accommodationTypes} from '../../utils/accommodationTypes';
-import {accommodationFacilityStatus, type AccommodationFacility} from '../../utils/accommodationFacilities';
+import {accommodationFacilityOptions, accommodationFacilityStatus, type AccommodationFacility} from '../../utils/accommodationFacilities';
 import AccommodationFacilityFilter from '../components/AccommodationFacilityFilter';
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import ServiceNotice from '../components/ServiceNotice';
@@ -15,8 +15,10 @@ import {locationInputError} from '../../utils/locationValidation.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {FiInfo,FiMapPin,FiSearch,FiNavigation,FiSliders,FiSun,FiCompass,FiCoffee,FiHome,FiBriefcase,FiTruck} from 'react-icons/fi';
 import {SavePlace} from '../components/TripContext';
+import SaveAccommodationFavorite from '../components/SaveAccommodationFavorite';
+import AddStayToTrip from '../components/AddStayToTrip';
 import AddDiscoveryTripStop from '../components/AddDiscoveryTripStop';
-import {placeItem,weatherPreference,weatherOrder} from '../../utils/tripPlan.mjs';
+import {accommodationFavorite,placeItem,weatherPreference,weatherOrder} from '../../utils/tripPlan.mjs';
 import {fetchWeather} from '../../utils/travelWeather.mjs';
 import {describeWeather} from '../../utils/weatherData.mjs';
 import Map from '../components/Map/Map';
@@ -41,10 +43,15 @@ function ExploreResultCards({enabled,revision,children}: {enabled:boolean;revisi
 function directionsUrl(p: MappedPlace){const point=coordinate(p.latitude,p.longitude);return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(point?point.lat+','+point.lng:[p.name,p.address].filter(Boolean).join(' '));}
 function FoodDirections({place}: {place: MappedPlace}){return <a className="ww-food-directions" href={directionsUrl(place)} target="_blank" rel="noreferrer" aria-label={'Get directions to '+place.name}><FiMapPin aria-hidden="true"/><span>Directions</span></a>;}
 
-function PlacePhoto({place,failedUrls=[],onPhotoError}: {place: MappedPlace; failedUrls?: string[]; onPhotoError?: (id: string, url: string) => void}){
+function StayFacts({place,stale}:{place:MappedPlace;stale:boolean}){
+ const facilities=accommodationFacilityOptions.filter(([id])=>accommodationFacilityStatus(place.accommodationFacilities,id,stale)==='yes').map(([,label])=>label);
+ const official=safeLink(place.officialWebsite),listed=!place.source?.includes('Photon')?safeLink(place.website):null;
+ return <>{facilities.length>0&&<p className="ww-small">Listed facilities: {facilities.join(', ')}</p>}{(official||listed)&&<a className="ww-small" href={official||listed||undefined} target="_blank" rel="noreferrer">{official?'Official website':'Listed website'}</a>}</>;
+}
+function PlacePhoto({place,failedUrls=[],onPhotoError,reusableOnly=false}: {reusableOnly?:boolean;place: MappedPlace; failedUrls?: string[]; onPhotoError?: (id: string, url: string) => void}){
  const [localFailed,setLocalFailed]=useState<string[]>([]);
  const candidates=placePhotoCandidates(place);
- const candidate=candidates.find(c=>!localFailed.includes(c.url)&&!failedUrls.includes(c.url));
+ const candidate=candidates.find(c=>(!reusableOnly||!!c.credit)&&!localFailed.includes(c.url)&&!failedUrls.includes(c.url));
  const photo=candidate?.credit,url=candidate?.url;
  useEffect(()=>setLocalFailed([]),[place.id]);
  function failed(){if(!url)return;setLocalFailed(previous=>previous.includes(url)?previous:[...previous,url]);onPhotoError?.(place.id,url);}
@@ -54,6 +61,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const explore=mode==='attractions';
   const [params,setParams]=useSearchParams();
   const route=useLocation(),navigate=useNavigate();
+  const agendaStayReturn=route.state?.agendaStayReturn;
   const exploreFood=explore&&params.get('view')==='food';
   const type=exploreFood?'restaurants':mode;
   const linkedLodging=explore&&!exploreFood&&params.get('category')==='lodging';
@@ -290,6 +298,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   }:undefined;
   const moved=center && searchedArea && (Math.abs(center.lat-searchedArea.lat)>0.002 || Math.abs(center.lng-searchedArea.lng)>0.002);
   return <main className={explore?"ww-page ww-explore ww-explore-directory":"ww-page ww-explore"}>
+    {linkedLodging&&agendaStayReturn?.city&&<Link className="ww-small" to={{pathname:"/events",search:agendaStayReturn.search,hash:agendaStayReturn.hash}} state={{agendaStayCity:agendaStayReturn.city,agendaStayDate:agendaStayReturn.agendaStayDate,agendaStayFilter:agendaStayReturn.agendaStayFilter}}>Back to Agenda</Link>}
     <header className="ww-heading max-w-7xl mx-auto"><div><span className="ww-kicker">{explore?'EXPLORE THE WORLD':'FOOD & DINING'}</span><h1>{explore?'Find a little wonder.':'A taste of somewhere.'}</h1><p>{explore?'Find places to visit, eat and stay.':'Find your favorite food nearby. Choose a cuisine and find your next bite.'}</p></div></header>
     <section className={"max-w-7xl mx-auto ww-map-toolbar ww-discovery-toolbar mb-4"+(explore?" ww-explore-toolbar":"")} aria-label={explore?"Explore search and filters":"Food search and filters"}
     >
@@ -342,23 +351,23 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       {Number.isFinite(p.distance)&&<span className="ww-nearby-distance">{p.distance.toFixed(1)} km</span>}
       {p.rating!==null&&<span>★ {p.rating} / 5{p.num_reviews?` · ${p.num_reviews} reviews`:''}</span>}
     </p>:<p className="text-sm">{p.rating!==null?`★ ${p.rating} / 5 · `:''}{p.rating!==null&&p.num_reviews?`${p.num_reviews} reviews · `:''}{Number.isFinite(p.distance)?p.distance.toFixed(1)+' km':''}</p>}
-    {essentials&&!p.hours&&<span className="ww-nearby-kind ww-nearby-hours">Opening hours not confirmed.</span>}</div>{!explore&&<PlacePhoto place={p} failedUrls={failedPhotos[p.id]} onPhotoError={reportPhotoError}/>}</div>{Array.isArray(p.cuisine)&&p.cuisine.length>0&&<p className="text-sm">{p.cuisine.map(c=>typeof c==='string'?c:c.name).filter(Boolean).join(', ')}</p>}{!explore&&!attractions&&typeof p.description==='string'&&p.description.trim()&&<p className="ww-food-description">{p.description.slice(0,240)}{p.description.length>240?'…':''}</p>}{!explore&&attractions&&(safeLink(p.web_url)!||(safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon'))||safeLink(p.guideUrl)!)&&<div className="ww-place-route-links">{safeLink(p.web_url)!&&<a href={safeLink(p.web_url)!} target="_blank" rel="noreferrer">Tripadvisor</a>}{safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon')&&<a href={safeLink(p.officialWebsite||p.website)!} target="_blank" rel="noreferrer">Website</a>}{attractions&&safeLink(p.guideUrl)!&&<a href={safeLink(p.guideUrl)!} target="_blank" rel="noreferrer">Visitor guide</a>}</div>}<div className="ww-food-actions ww-card-action-row"><button type="button" className="ww-place-details-link" aria-label={"Explore "+p.name} onClick={()=>showDetails(p)}><FiInfo aria-hidden="true"/><span>Details</span></button><FoodDirections place={p}/><SavePlace item={placeItem(p,attractions?'attraction':'food',favoriteCityFromSearch(activeLocationLabel,cityAnchor,p))}/></div></article>)}
+    {essentials&&!p.hours&&<span className="ww-nearby-kind ww-nearby-hours">Opening hours not confirmed.</span>}</div>{(!explore||category==='lodging')&&<PlacePhoto reusableOnly={category==='lodging'} place={p} failedUrls={failedPhotos[p.id]} onPhotoError={reportPhotoError}/>}</div>{Array.isArray(p.cuisine)&&p.cuisine.length>0&&<p className="text-sm">{p.cuisine.map(c=>typeof c==='string'?c:c.name).filter(Boolean).join(', ')}</p>}{!explore&&!attractions&&typeof p.description==='string'&&p.description.trim()&&<p className="ww-food-description">{p.description.slice(0,240)}{p.description.length>240?'…':''}</p>}{!explore&&attractions&&(safeLink(p.web_url)!||(safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon'))||safeLink(p.guideUrl)!)&&<div className="ww-place-route-links">{safeLink(p.web_url)!&&<a href={safeLink(p.web_url)!} target="_blank" rel="noreferrer">Tripadvisor</a>}{safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon')&&<a href={safeLink(p.officialWebsite||p.website)!} target="_blank" rel="noreferrer">Website</a>}{attractions&&safeLink(p.guideUrl)!&&<a href={safeLink(p.guideUrl)!} target="_blank" rel="noreferrer">Visitor guide</a>}</div>}{category==='lodging'&&<StayFacts place={p} stale={staleResults}/>}<div className="ww-food-actions ww-card-action-row"><button type="button" className="ww-place-details-link" aria-label={"Explore "+p.name} onClick={()=>showDetails(p)}><FiInfo aria-hidden="true"/><span>Details</span></button><FoodDirections place={p}/>{category==='lodging'?<SaveAccommodationFavorite item={accommodationFavorite(p,favoriteCityFromSearch(activeLocationLabel,cityAnchor,p))}/>:<SavePlace item={placeItem(p,attractions?'attraction':'food',favoriteCityFromSearch(activeLocationLabel,cityAnchor,p))}/>}</div></article>)}
     </ExploreResultCards>
     </section></div>}<details className="ww-explore-map-credits max-w-7xl mx-auto"><summary>Map credits & visiting tips</summary><p>© <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Some listings use Photon, Tripadvisor or city open data. Distances are straight-line estimates. Check reviews and opening hours before visiting.</p></details>
     <dialog ref={detailDialog} className="ww-place-detail" aria-labelledby="ww-place-title" onClose={()=>setDetailPlace(null)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close();}}>
       {detailPlace&&<div className="ww-place-detail-inner"><div className="ww-detail-heading"><div><span className="ww-kicker">{group==='transport'&&attractions?'TRANSPORT':group==='stays'?'STAYS':essentials?'TRAVEL ESSENTIALS':attractions?'A LITTLE ADVENTURE':'YOUR NEXT BITE'}</span><h2 id="ww-place-title">{detailPlace.name}</h2></div><button type="button" className="ww-detail-close" aria-label="Close place details" autoFocus onClick={()=>detailDialog.current!.close()}>×</button></div>
-      {!explore&&<PlacePhoto place={detailPlace} failedUrls={failedPhotos[detailPlace.id]} onPhotoError={reportPhotoError}/>}
+      {(!explore||category==='lodging')&&<PlacePhoto reusableOnly={category==='lodging'} place={detailPlace} failedUrls={failedPhotos[detailPlace.id]} onPhotoError={reportPhotoError}/>}
       <p>{detailPlace.rating!==null?'★ '+detailPlace.rating+' / 5 · ':''}{Number.isFinite(detailPlace.distance)?detailPlace.distance.toFixed(1)+' km straight-line distance':''}</p>
       <p>{detailPlace.address||'See map for address'}</p>
       {Array.isArray(detailPlace.cuisine)&&detailPlace.cuisine.length>0&&<p>{detailPlace.cuisine.map(c=>typeof c==='string'?c:c.name).join(', ')}</p>}
       {detailPlace.summary&&<p>{detailPlace.summary}</p>}{!attractions&&typeof detailPlace.description==='string'&&<p>{detailPlace.description.slice(0,500)}</p>}{detailPlace.hours&&<p>Listed hours: {detailPlace.hours}</p>}{detailPlace.source&&<p className="ww-small">Listing source: {detailPlace.source}</p>}{detailPlace.feeChecked&&<p className="ww-small">Listed admission last checked: {detailPlace.feeChecked}</p>}
-      {explore&&<div className="ww-place-route-links">
+      {category==='lodging'&&<StayFacts place={detailPlace} stale={staleResults}/>} {explore&&category!=='lodging'&&<div className="ww-place-route-links">
         {safeLink(detailPlace.web_url)&&<a href={safeLink(detailPlace.web_url)??undefined} target="_blank" rel="noreferrer">Tripadvisor</a>}
         {safeLink(detailPlace.officialWebsite||detailPlace.website)&&!detailPlace.source?.includes('Photon')&&<a href={safeLink(detailPlace.officialWebsite||detailPlace.website)??undefined} target="_blank" rel="noreferrer">Website</a>}
         {safeLink(detailPlace.guideUrl)&&<a href={safeLink(detailPlace.guideUrl)??undefined} target="_blank" rel="noreferrer">Visitor guide</a>}
       </div>}
-      {explore&&tripLocation&&<p className="ww-small"><strong>Add to trip</strong> lets you choose a day. <strong>Save</strong> keeps the place in Favorites without adding it to your plan.</p>}
-      <div className="ww-detail-actions">{explore&&tripLocation&&<AddDiscoveryTripStop item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(activeLocationLabel,cityAnchor,detailPlace))} location={tripLocation}/>}<SavePlace item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(activeLocationLabel,cityAnchor,detailPlace))}/><FoodDirections place={detailPlace}/></div><p className="ww-small">{essentials?'Check access and opening hours before visiting.':'Check opening hours and prices before visiting.'}</p></div>}
+      {explore&&tripLocation&&category!=='lodging'&&<p className="ww-small"><strong>Add to trip</strong> lets you choose a day. <strong>Save</strong> keeps the place in Favorites without adding it to your plan.</p>}
+      <div className="ww-detail-actions">{explore&&tripLocation&&category==='lodging'&&<AddStayToTrip place={detailPlace} location={tripLocation}/>} {explore&&tripLocation&&category!=='lodging'&&<AddDiscoveryTripStop item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(activeLocationLabel,cityAnchor,detailPlace))} location={tripLocation}/>}{category==='lodging'?<SaveAccommodationFavorite item={accommodationFavorite(detailPlace,favoriteCityFromSearch(activeLocationLabel,cityAnchor,detailPlace))}/>:<SavePlace item={placeItem(detailPlace,attractions?'attraction':'food',favoriteCityFromSearch(activeLocationLabel,cityAnchor,detailPlace))}/>}<FoodDirections place={detailPlace}/></div><p className="ww-small">{essentials?'Check access and opening hours before visiting.':'Check opening hours and prices before visiting.'}</p></div>}
     </dialog>
   </main>;
 }

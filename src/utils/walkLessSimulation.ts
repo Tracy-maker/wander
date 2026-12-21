@@ -8,6 +8,7 @@ import {stopChangeProtection} from './whatIfStops.ts';
 import {rankWalkingWindows,type WalkScope} from './boundedWalkingSearch.ts';
 import {whatIfDay,whatIfStopStarted,whatIfTransitionOpen} from './whatIfDay.ts';
 import type {SimulationContext} from './whatIfSimulation.ts';
+import {hotelLeg,stayStamp} from './whatIfStayEvidence.ts';
 
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 export type WalkPoint=readonly [number,number];
@@ -18,17 +19,17 @@ export type WalkMetric=Readonly<{mealDetourUnverified?:boolean;metres:number;sec
 type StopChange=Readonly<{title:string;before:string;after:string;from:number;to:number}>;
 type Ready=Readonly<{
  status:'ready';date:string;original:WalkMetric;simple:WalkMetric;proposed:WalkMetric;
- changes:readonly StopChange[];order:readonly string[];checked:number;skipped:number;segment?:WalkScope;
+ changes:readonly StopChange[];order:readonly string[];checked:number;skipped:number;segment?:WalkScope; includesAccommodation?:boolean; accommodationIncomplete?:boolean; includeHotelDeparture?:boolean; remainingOnly?:boolean;
 }>;
 export type WalkLessResult=Ready|
- {status:'unavailable';reason:'protected-day'|'missing-pins'|'uncertain-times'|'select-stops'|'coverage'}|
- Readonly<{status:'unchanged';reason:'no-shorter-option'|'original-time-conflict';original:WalkMetric;alternative:WalkMetric;checked:number;skipped:number;segment?:WalkScope}>;
+ {status:'unavailable';reason:'protected-day'|'missing-pins'|'uncertain-times'|'select-stops'|'coverage'|'accommodation'}|
+ Readonly<{status:'unchanged';reason:'no-shorter-option'|'original-time-conflict';original:WalkMetric;alternative:WalkMetric;checked:number;skipped:number;segment?:WalkScope;includesAccommodation?:boolean;accommodationIncomplete?:boolean;includeHotelDeparture?:boolean;remainingOnly?:boolean}>;
 type Undo=Readonly<{tripId:string;dayId:string}>;
-type Proof={original:string;scope:string;context:string;before:SavedItinerary['days'];after:SavedItinerary['days'];expires:number};
+type Proof={original:string;scope:string;context:string;before:SavedItinerary['days'];after:SavedItinerary['days'];expires:number;latestDeparture?:number;allowed:boolean};
 const previews=new WeakMap<Ready,Proof>();
 const undos=new WeakMap<Undo,Omit<Proof,'original'|'expires'>&{applied:string}>();
 const scopeOf=(life:Scope)=>JSON.stringify([life.stage,life.visits,life.reviewedDates]);
-const contextOf=(c:SimulationContext)=>JSON.stringify([c.dayId,c.localToday,[...new Set(c.movableIds)].sort(),[...new Set(c.lockedIds)].sort()]);
+const contextOf=(c:SimulationContext)=>JSON.stringify([c.dayId,c.localToday,[...new Set(c.movableIds)].sort(),[...new Set(c.lockedIds)].sort(),stayStamp(c)]);
 const stamp=(plan:SavedItinerary)=>JSON.stringify(plan);
 const isValidLeg=(leg:WalkLeg|null):leg is WalkLeg=>Boolean(leg&&Number.isFinite(leg.metres)&&leg.metres>0&&
  Number.isFinite(leg.seconds)&&leg.seconds>0&&typeof leg.source==='string'&&/^[a-z0-9-]{1,32}$/.test(leg.source));
@@ -61,6 +62,8 @@ export async function simulateWalkLess(
  const selected=whatIfDay(plan,life,c);
  if(!selected)return {status:'unavailable',reason:'protected-day'};
  const {day,date}=selected;
+ const uncertainHotel=Boolean(c.stay?.uncertain||plan.accommodation.trim()&&!c.stay?.structured);
+ const nonWalkingHotel=Boolean(c.stay&&(c.stay.start||c.stay.return)&&plan.transport.trim()&&!/^(?:walk(?:ing)?|on foot)$/i.test(plan.transport.trim()));
  if(day.items.length<4||new Set(plan.days.map(d=>d.id)).size!==plan.days.length||
   new Set(plan.days.flatMap(d=>d.items.map(stop=>stop.id))).size!==plan.days.reduce((n,d)=>n+d.items.length,0))
   return {status:'unavailable',reason:'select-stops'};
@@ -84,6 +87,19 @@ export async function simulateWalkLess(
  }
  const mealsBetween=(i:number,j:number)=>scoped.slice(rows[i].index+1,rows[j].index);
  const staysWithinMealWindow=(i:number,j:number)=>!mealsBetween(i,j).some(isUnpinnedMealSlot);
+ const start=firstRemaining===0?c.stay?.start:null, end=c.stay?.return;
+ // Longer plans retain the bounded section-only optimization; no claim of a full
+ // hotel-inclusive route is made unless every leg was checked.
+ const checkHotels=rows.length<=8&&!nonWalkingHotel;
+ let incoming:WalkLeg|null=null,outgoing:WalkLeg|null=null;
+ let includesAccommodation=false,accommodationIncomplete=uncertainHotel||nonWalkingHotel||!checkHotels&&Boolean(start||end);
+ async function verifyHotels(){
+  if(!checkHotels)return;
+  incoming=start?await hotelLeg(rows[0].item,start,date,lookup,signal,'start'):null;
+  outgoing=end?await hotelLeg(rows.at(-1)!.item,end,date,lookup,signal,'return'):null;
+  if(start&&!incoming||end&&!outgoing){accommodationIncomplete=true;incoming=null;outgoing=null;return;}
+  includesAccommodation=Boolean(start||end);
+ }
  const originalOrder=rows.map((_,i)=>i);
  const points=rows.map(({point})=>[point!.lat,point!.lng] as const);
  const absoluteSegment=(segment?:WalkScope)=>segment
@@ -101,12 +117,13 @@ export async function simulateWalkLess(
   });
   const after=structuredClone(plan.days.map(d=>d!==day?d:{...d,items:ordered}));
   const review=Object.freeze({status:'ready',date,original,simple,proposed:candidate.m,
-   changes:Object.freeze(changes),order:Object.freeze(ordered.map(i=>i.title)),checked,skipped,...(absoluteSegment(segment)?{segment:absoluteSegment(segment)}:{})} as const);
-  previews.set(review,{original:originalStamp,scope:originalScope,context:originalContext,before,after,expires:Date.now()+300_000});
+   changes:Object.freeze(changes),order:Object.freeze(ordered.map(i=>i.title)),checked,skipped,...(includesAccommodation?{includesAccommodation:true,includeHotelDeparture:!!incoming}:{}),...(firstRemaining>0?{remainingOnly:true}:{}),...(accommodationIncomplete?{accommodationIncomplete:true}:{}),...(absoluteSegment(segment)?{segment:absoluteSegment(segment)}:{})} as const);
+  const latestDeparture=firstRemaining===0&&date===c.localToday&&incoming?Math.min(rows[0].time!.from-Math.ceil(incoming.seconds/60),c.stay?.checkoutBy??1439):undefined;
+  previews.set(review,{original:originalStamp,scope:originalScope,context:originalContext,before,after,expires:Date.now()+300_000,latestDeparture,allowed:!accommodationIncomplete});
   return review;
  };
  const unchanged=(reason:'no-shorter-option'|'original-time-conflict',original:WalkMetric,alternative:WalkMetric,checked:number,skipped:number,segment?:WalkScope)=>
-  Object.freeze({status:'unchanged' as const,reason,original,alternative,checked,skipped,...(absoluteSegment(segment)?{segment:absoluteSegment(segment)}:{})});
+  Object.freeze({status:'unchanged' as const,reason,original,alternative,checked,skipped,...(includesAccommodation?{includesAccommodation:true,includeHotelDeparture:!!incoming}:{}),...(firstRemaining>0?{remainingOnly:true}:{}),...(accommodationIncomplete?{accommodationIncomplete:true}:{}),...(absoluteSegment(segment)?{segment:absoluteSegment(segment)}:{})});
  const current=()=>stamp(plan)===originalStamp&&scopeOf(life)===originalScope&&contextOf(c)===originalContext;
  const resolved=new Map<string,WalkLeg|null>();
  async function verify(order:number[]){
@@ -131,6 +148,12 @@ export async function simulateWalkLess(
   const sources=new Set<string>();
   const geometry:(readonly WalkPoint[])[]=[];
   let complete=true;
+  if(includesAccommodation&&incoming){
+   metres+=incoming.metres;seconds+=incoming.seconds;sources.add(incoming.source);
+   if(incoming.paths?.length)geometry.push(...incoming.paths);else if(incoming.metres>0)complete=false;
+   const available=minutesOutsideMeals(scoped.slice(0,rows[0].index),date===c.localToday?c.localMinute!:0,rows[0].time!.from);
+   if(available===null||incoming.seconds>available*60||c.stay?.checkoutBy!==undefined&&date===c.localToday&&c.localMinute!>c.stay.checkoutBy)fits=false;
+  }
   for(let i=0;i<order.length-1;i++){
    const p=points[order[i]],q=points[order[i+1]];
    const leg=resolved.get(keyOf(p,q))!;
@@ -140,6 +163,12 @@ export async function simulateWalkLess(
    if(available===null||leg.seconds>available*60)fits=false;
    metres+=leg.metres;seconds+=leg.seconds;sources.add(leg.source);
    if(leg.paths?.length)geometry.push(...leg.paths);else complete=false;
+  }
+  if(includesAccommodation&&outgoing){
+   metres+=outgoing.metres;seconds+=outgoing.seconds;sources.add(outgoing.source);
+   if(outgoing.paths?.length)geometry.push(...outgoing.paths);else if(outgoing.metres>0)complete=false;
+   const available=minutesOutsideMeals(scoped.slice(rows.at(-1)!.index+1),rows.at(-1)!.time!.until,1439);
+   if(available===null||outgoing.seconds>available*60)fits=false;
   }
   return Object.freeze({metres,seconds,fits,sources:Object.freeze([...sources].sort()),...(complete?{paths:Object.freeze(geometry)}:{}),...(scoped.some(isUnpinnedMealSlot)?{mealDetourUnverified:true}:{})});
  };
@@ -191,6 +220,7 @@ export async function simulateWalkLess(
   if(add(order))orders.push(order);
  }
  if(orders.length<2)return {status:'unavailable',reason:'select-stops'};
+ await verifyHotels();
  const checkedOrders:number[][]=[];
  for(const order of orders){
   // A comparison always needs a complete baseline. A gap specific to a
@@ -212,12 +242,12 @@ export async function simulateWalkLess(
 
 export function confirmWalkLess(plan:SavedItinerary,life:Scope,c:SimulationContext,review:Ready,confirmed:boolean){
  const proof=previews.get(review);
- if(!confirmed||!proof||Date.now()>=proof.expires||stamp(plan)!==proof.original||scopeOf(life)!==proof.scope||contextOf(c)!==proof.context)return null;
+ if(!confirmed||!proof||!proof.allowed||Date.now()>=proof.expires||stamp(plan)!==proof.original||scopeOf(life)!==proof.scope||contextOf(c)!==proof.context||(proof.latestDeparture!==undefined&&c.localMinute!>proof.latestDeparture))return null;
  const current=plan.days.find(d=>d.id===c.dayId), after=proof.after.find(d=>d.id===c.dayId);
  if(!current||!after||!whatIfTransitionOpen(plan,life,c,current.items,after.items))return null;
  const days=structuredClone(proof.after);
  const undo=Object.freeze({tripId:plan.id,dayId:c.dayId});
- undos.set(undo,{before:proof.before,after:proof.after,context:proof.context,scope:proof.scope,applied:stamp({...plan,days})});
+ undos.set(undo,{before:proof.before,after:proof.after,context:proof.context,scope:proof.scope,applied:stamp({...plan,days}),allowed:true});
  return {days,undo};
 }
 export function undoWalkLess(plan:SavedItinerary,life:Scope,c:SimulationContext,undo:Undo,confirmed:boolean){

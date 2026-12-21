@@ -73,3 +73,11 @@
  .ww-workspace-receipts .ww-scroll-panel-hint{display:none}
 }
 }
+.ww-stay-spending-record{border-block-start:1px solid var(--ww-line);padding:4px 0 10px;overflow-wrap:anywhere}
+.ww-stay-spending-record>summary{font-size:var(--ww-control-size,.875rem)}
+.ww-stay-spending-record ul{margin:.4rem 0;padding-inline-start:1.25rem}
+.ww-stay-spending-record li{margin:.3rem 0}
+.ww-workspace-stay-link{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:.5rem 0}
+.ww-workspace-stay-link label{display:grid;gap:4px;flex:1 1 180px;min-width:0}
+.ww-workspace-stay-link select{max-width:100%;min-width:0;width:100%;min-height:44px}
+.ww-stay-spending-record button{min-height:var(--ww-target-min,44px)}

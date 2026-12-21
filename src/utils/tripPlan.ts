@@ -111,6 +111,28 @@ export function savedItem(input: unknown): SavedPlace | null {const p=input as R
  const source=p.kind==='event'?str(p.source,160):'';
  return {...(schedule?{verifiedSchedule:schedule}:{}),...(city?{city}:{}),...(listedDates.length?{listedDates}:{}),...(source?{source}:{}),id:str(p.id,300),kind:p.kind as PlaceKind,name:str(p.name),address:str(p.address,350),url:safeLink(p.url),latitude:q?.lat??null,longitude:q?.lng??null,admission:cost(p.admission),start:validDay(p.start)?p.start:null,end:validDay(p.end)?p.end:null};}
 export const placeItem=(p: DiscoveryPlace,kind: 'food' | 'attraction',city?: FavoriteCity)=>savedItem({city,id:kind+':'+p.id,kind,name:p.name,address:p.address,latitude:p.latitude,longitude:p.longitude,url:p.officialWebsite||p.web_url||p.website||p.guideUrl,admission:p.admission});
+// Keep the v1 wire kind and all existing fields intact. New lodging favorites
+// reserve a distinct ID namespace; old attraction favorites are never guessed.
+const accommodationFavoritePrefix='accommodation:';
+export const isAccommodationFavorite=(p:Pick<SavedPlace,'id'|'kind'>|undefined|null)=>
+ Boolean(p?.kind==='attraction'&&p.id.startsWith(accommodationFavoritePrefix)&&p.id.length>accommodationFavoritePrefix.length);
+export function accommodationFavorite(p:DiscoveryPlace,city?:FavoriteCity){
+ const legacy=placeItem(p,'attraction',city),id=String(p.id).trim();
+ if(!legacy||!id||accommodationFavoritePrefix.length+id.length>300)return null;
+ return savedItem({...legacy,id:accommodationFavoritePrefix+id,admission:'unknown'});
+}
+const favoriteIdentity=(s:string)=>s.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
+/** Only a witnessed exact legacy provider ID + same place is counted as already saved. */
+export function matchingLegacyAccommodation(saved:readonly SavedPlace[],stay:SavedPlace|null|undefined){
+ if(!stay||!isAccommodationFavorite(stay))return undefined;
+ const legacyId='attraction:'+stay.id.slice(accommodationFavoritePrefix.length);
+ return saved.find(p=>{
+  if(p.id!==legacyId||p.kind!=='attraction'||favoriteIdentity(p.name)!==favoriteIdentity(stay.name))return false;
+  if(p.city?.country&&stay.city?.country&&p.city.country!==stay.city.country)return false;
+  const a=coordinate(p.latitude,p.longitude),b=coordinate(stay.latitude,stay.longitude);
+  return a&&b?distanceKm(a,b)<=0.02:!a&&!b&&!!p.address&&favoriteIdentity(p.address)===favoriteIdentity(stay.address);
+ });
+}
 export const eventItem=(e: DiscoveryEvent,city: {name: string; country?: string})=>savedItem({city:favoriteCityFromLabel(city.name,city.country),id:'event:'+e.id,kind:'event',name:e.title,address:[e.venue,e.address&&!String(e.venue||'').includes(e.address)?e.address:'',city.name].filter(Boolean).join(' · '),latitude:e.latitude,longitude:e.longitude,url:e.url,source:e.source,admission:e.cost,start:e.start,end:e.end,listedDates:e.listedDates,verifiedSchedule:e.verifiedSchedule});
 const decimals=currencyDecimals;
 export function minorUnits(value: unknown,c='AUD'){const s=String(value??'').trim(),d=decimals(c);if(!/^\d{1,10}(\.\d{1,4})?$/.test(s)||((s.split('.')[1]||'').length>d))return null;const [w,f='']=s.split('.');const n=Number(w)*10**d+Number(f.padEnd(d,'0')||0);return validAmount(n)?n:null;}
@@ -142,7 +164,7 @@ export function parseStoredTrip(raw:string|null):{record:Record<string,unknown>;
 }
 export function removeSaved(t: TripState,id: string){return {...t,saved:t.saved.filter(p=>p.id!==id),days:Object.fromEntries(Object.entries(t.days).map(([d,a])=>[d,a.filter(x=>x!==id)]))};}
 export function toggleSaved(t: TripState,item: unknown){const p=savedItem(item);if(!p)return t;if(t.saved.some(x=>x.id===p.id))return removeSaved(t,p.id);return t.saved.length>=200?t:{...t,saved:[...t.saved,p]};}
-export const canPlan=(item: SavedPlace | undefined,day: string)=>validDay(day)&&!!item&&(item.kind!=='event'||eventOccursOn(item,day));
+export const canPlan=(item: SavedPlace | undefined,day: string)=>validDay(day)&&!!item&&!isAccommodationFavorite(item)&&(item.kind!=='event'||eventOccursOn(item,day));
 export function addStop(t: TripState,day: string,id: string){const p=t.saved.find(x=>x.id===id),ids=t.days[day]||[];if(!canPlan(p,day)||ids.includes(id)||ids.length>=20||(!t.days[day]&&Object.keys(t.days).length>=180))return t;return {...t,days:{...t.days,[day]:[...ids,id]}};}
 export function removeStop(t: TripState,day: string,id: string){return {...t,days:{...t.days,[day]:(t.days[day]||[]).filter(x=>x!==id)}};}
 export function moveStop(t: TripState,day: string,id: string,delta: number){const ids=[...(t.days[day]||[])],i=ids.indexOf(id),j=i+delta;if(i<0||j<0||j>=ids.length||![-1,1].includes(delta))return t;[ids[i],ids[j]]=[ids[j],ids[i]];return {...t,days:{...t.days,[day]:ids}};}

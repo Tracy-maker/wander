@@ -75,3 +75,19 @@ test('unverified evening hours and missing meals remain review-only open time ev
  assert.ok(draft.every(day=>day.slots.length===6&&day.slots.every(slot=>slot.open&&!slot.activity.place)));
  assert.deepEqual(applyTripFill(trip,fillSnapshot(trip),draft.flatMap(day=>day.slots)),days);
 });
+
+test('confirmed different return accommodation biases late open slots without inventing travel times',()=>{
+ const trip={...plan,days:[plan.days[0]]};
+ const depart={lat:38.914,lng:121.5847},returnPoint={lat:38.914,lng:121.6447};
+ const rows=tripCandidates(city,[],[
+  sight('West garden',{latitude:depart.lat,longitude:depart.lng}),
+  sight('East garden',{latitude:returnPoint.lat,longitude:returnPoint.lng}),
+ ],[]);
+ const [day]=fillTripDraft(trip,city,rows,'balanced',false,0,'',false,undefined,undefined,()=>({...depart,returnPoint}));
+ const named=day.slots.filter(s=>s.activity.place);
+ assert.deepEqual(named.map(s=>s.activity.title),['West garden','East garden']);
+ assert.deepEqual(named.map(s=>[s.activity.time,s.activity.estimate]),[['10:30',null],['14:30',null]]);
+ const [onlyHotel]=fillTripDraft(trip,city,rows,'balanced',false,0,'',false,undefined,undefined,()=>returnPoint);
+ assert.equal(onlyHotel.slots.find(s=>s.activity.place)?.activity.title,'East garden');
+ assert.equal(trip.days[0].items.length,0);
+});

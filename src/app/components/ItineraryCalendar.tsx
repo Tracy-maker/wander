@@ -1,12 +1,15 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
+import type {ReactNode} from 'react';
 import {FiCalendar,FiFileText} from 'react-icons/fi';
 import {StayTransportForm} from './ItineraryControls';
 
-export default function ItineraryCalendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview,surface='all'}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean;surface?:'all'|'calendar'|'logistics'}){
+export default function ItineraryCalendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview,surface='all',staySummary,stayEditor,openStayEditor,onStayClose}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean;surface?:'all'|'calendar'|'logistics';staySummary?:ReactNode;stayEditor?:ReactNode;openStayEditor?:boolean;onStayClose?:()=>void}){
  const logisticsDialog=useRef<HTMLDialogElement>(null);
  const calendarDisclosure=useRef<HTMLDetailsElement>(null);
  const [browsingMonth,setBrowsingMonth]=useState<string|null>(null);
  const [editingLogistics,setEditingLogistics]=useState(false);
+ const [logisticsOpen,setLogisticsOpen]=useState(false);
+ useEffect(()=>{if(openStayEditor&&logisticsDialog.current&&!logisticsDialog.current.open){setEditingLogistics(false);setLogisticsOpen(true);logisticsDialog.current.showModal();}},[openStayEditor]);
  const hasLogistics=Boolean(accommodation||transport);
  const date=dates[active],displayMonth=browsingMonth??date.slice(0,7),[year,month]=displayMonth.split('-').map(Number);
  const first=new Date(displayMonth+'-01T12:00:00Z');
@@ -26,12 +29,14 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
     return <button type="button" key={d} disabled={index<0} aria-pressed={d===date} onClick={()=>{onSelect(index);if(calendarDisclosure.current)calendarDisclosure.current.open=false;onDayPicked();}}>{i+1}{index>=0&&<small>Day {index+1}</small>}</button>;
    })}</div>
    </section></details>}
-  {surface!=='calendar'&&(hasLogistics||onSaveLogistics)&&<div className="ww-trip-notes-indicator">
-   <button type="button" className="ww-secondary" onClick={()=>{setEditingLogistics(!hasLogistics&&Boolean(onSaveLogistics));logisticsDialog.current?.showModal();}} aria-haspopup="dialog">
+  {surface!=='calendar'&&(hasLogistics||onSaveLogistics||stayEditor)&&<div className="ww-trip-notes-indicator">
+   {staySummary&&<div className="ww-stay-card">{staySummary}</div>}
+   <button type="button" className="ww-secondary" onClick={()=>{setEditingLogistics(!hasLogistics&&Boolean(onSaveLogistics));setLogisticsOpen(true);logisticsDialog.current?.showModal();}} aria-haspopup="dialog">
     {hasLogistics?<><FiFileText aria-hidden="true"/> Stay &amp; transport</>:'Add stay & transport'}
    </button>
-   <dialog className="ww-panel ww-trip-note-summary ww-trip-notes-dialog" ref={logisticsDialog} aria-labelledby="trip-travel-notes" onClose={()=>setEditingLogistics(false)}>
+   <dialog className="ww-panel ww-trip-note-summary ww-trip-notes-dialog" ref={logisticsDialog} aria-labelledby="trip-travel-notes" onClose={()=>{setEditingLogistics(false);setLogisticsOpen(false);onStayClose?.();}}>
     <div><h3 id="trip-travel-notes">Stay &amp; transport</h3><p className="ww-small">For the whole trip</p></div>
+    {logisticsOpen&&stayEditor}
     {!editingLogistics&&<dl>{accommodation&&<div><dt>Staying near</dt><dd>{accommodation}</dd></div>}
      {transport&&<div><dt>Getting around</dt><dd>{transport}</dd></div>}</dl>}
     {editingLogistics&&onSaveLogistics&&<StayTransportForm accommodation={accommodation} transport={transport} preview={preview} onSave={onSaveLogistics}/>}

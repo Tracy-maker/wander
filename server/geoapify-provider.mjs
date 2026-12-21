@@ -1,4 +1,4 @@
-const modes = { walk: 'walk', car: 'drive' };
+const modes = { walk: 'walk', car: 'drive', transit: 'transit' };
 const MAX_BYTES = 450_000;
 const MAX_SNAP_METERS = 250;
 const labels = { walk: 'WALK', car: 'CAR' };
@@ -15,7 +15,7 @@ export function geoapifyCredits(hops, meters) {
 export function geoapifyWaypoints(body) {
  if (!body || !Object.hasOwn(modes, body.mode)) return null;
  const stops = body.waypoints === undefined ? [] : body.waypoints;
- if (!Array.isArray(stops) || stops.length > 8) return null;
+ if (!Array.isArray(stops) || stops.length > 8 || (body.mode==='transit'&&stops.length)) return null;
  const points = [body.origin, ...stops, body.destination];
  return points.every(validPoint) ? points : null;
 }
@@ -72,17 +72,29 @@ function parse(value, points, body, departure) {
     !positions.some(p => p.some((n,k) => n !== positions[0][k]))) return null;
   const encoded = encodePolyline(positions);
   if (encoded.length > 250_000) return null;
-  const start = formatted(departure + elapsed * 1000);
+  // Transit has no date/time input in the documented provider API. Require
+  // an actual boarding maneuver (not a walk-only result) and publish only
+  // provider geometry and planning duration, never inferred timetable data.
+  const transit=body.mode==='transit';
+  if(transit&&(!Array.isArray(leg.steps)||!leg.steps.some(step=>
+    ['Transit','TransitTransfer','TransitRemainOn'].includes(step?.instruction?.type)&&
+    Number.isInteger(step.from_index)&&Number.isInteger(step.to_index)&&
+    step.from_index>=0&&step.to_index>step.from_index&&step.to_index<positions.length)))return null;
+  const start = transit?null:formatted(departure + elapsed * 1000);
   elapsed += leg.time; distance += leg.distance;
   if (!Number.isFinite(elapsed) || elapsed > 8.64e12 || !Number.isFinite(distance)) return null;
   legs.push({
-   mode:labels[body.mode],
+   mode:transit?'TRANSIT':labels[body.mode],
    from:{name:i===0?'Start':'Stop '+i},
    to:{name:i===hops-1?'Destination':'Stop '+(i+1)},
    route:null,
-   start:{scheduledTime:start}, end:{scheduledTime:formatted(departure + elapsed*1000)},
+   ...(transit?{}:{start:{scheduledTime:start}, end:{scheduledTime:formatted(departure + elapsed*1000)}}),
    durationSeconds:leg.time, distance:leg.distance, distanceMeters:leg.distance,
-   geometrySource:'street_network', legGeometry:{points:encoded}
+   geometrySource:transit?'transit_provider':'street_network', legGeometry:{points:encoded},
+   ...(transit?{transitInstructions:leg.steps.flatMap(step=>{
+    const text=step?.instruction?.text;
+    return typeof text==='string'&&text.length<=240&&!/[<>]|https?:|api.?key/i.test(text)?[text]:[];
+   }).slice(0,30)}:{})
   });
  }
  // Small rounding differences across individual legs are expected.
@@ -90,8 +102,8 @@ function parse(value, points, body, departure) {
      Math.abs(elapsed-props.time)>Math.max(2,hops)) return null;
  return {
   totalSeconds:props.time,totalDistanceMeters:props.distance,
-  leaveAt:formatted(departure),arriveAt:formatted(departure+props.time*1000),
-  waitBeforeDepartureSeconds:0,transferCount:0,legs
+  ...(body.mode==='transit'?{}:{leaveAt:formatted(departure),arriveAt:formatted(departure+props.time*1000),
+  waitBeforeDepartureSeconds:0,transferCount:0}),legs
  };
 }
 
@@ -125,7 +137,7 @@ export async function queryGeoapify(body,{apiKey,fetcher=fetch,timeout=5000}={})
  try {
   const target=new URL('https://api.geoapify.com/v1/routing');
   target.search=new URLSearchParams({
-   waypoints:points.map(p=>p.join(',')).join('|'),mode:modes[body.mode],units:'metric',format:'geojson',apiKey
+   waypoints:points.map(p=>p.join(',')).join('|'),mode:modes[body.mode],units:'metric',format:'geojson',...(body.mode==='transit'?{details:'instruction_details'}:{}),apiKey
   }).toString();
   const response=await fetcher(target,{
    method:'GET',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(timeout),

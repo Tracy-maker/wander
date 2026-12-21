@@ -190,3 +190,41 @@ test('Production fallback is off by default and cannot reuse a Preview approval,
  assert.equal((await resolveRoute(unique(54),'prod-approved-fixture',env,enabled.fetcher)).region,'geoapify');
  assert.deepEqual(enabled.ledger.map(x=>x.action),['reserve','settle']);
 });
+
+test('transit fallback is preview opt-in, regional timetable first, shared ledger before provider',async()=>{
+ const env={...withGeo,GEOAPIFY_PREVIEW_TRANSIT_ENABLED:'true'};
+ assert.deepEqual(routeCoverage(env).geoapifyFallback,{maxWaypoints:10,transit:true});
+ const input=unique(55,{mode:'transit'});
+ const trusted={status:'ok',routes:[{totalSeconds:800,legs:[{mode:'RAIL'}]}]};
+ const primary=setup({localResponse:trusted});
+ assert.equal((await resolveRoute(input,'transit-primary',{...env,...local},primary.fetcher)).region,'local-route');
+ assert.equal(primary.ledger.length,0);
+ const denied=setup({quota:3});
+ const no=await resolveRoute(input,'transit-shared-limit',env,denied.fetcher);
+ assert.equal(no.notice,'geoapify_daily_limit');assert.equal(denied.requests.length,0);
+ const h=setup({upstream:()=>Response.json({type:'FeatureCollection',features:[{type:'Feature',
+  properties:{mode:'transit',distance_units:'meters',distance:1200,time:360,legs:[{distance:1200,time:360,steps:[{from_index:0,to_index:1,instruction:{type:'Transit',text:'Take the train'}}]}]},
+  geometry:{type:'MultiLineString',coordinates:[[[151.20,-33.87],[151.21,-33.88]]]},
+ }]})});
+ const actual=await resolveRoute(input,'transit-fallback-enabled',env,h.fetcher);
+ assert.equal(actual.region,'geoapify');assert.equal(actual.scheduleBased,false);
+ assert.equal(actual.routes[0].arriveAt,undefined);
+ assert.deepEqual(h.ledger.map(x=>[x.action,x.credits]),[['reserve',2],['settle',2]]);
+ assert.equal(h.requests[0].mode,'transit');
+});
+
+test('a billed transit coverage gap retains the full conservative debit and caches no route without pausing road routing',async()=>{
+ const env={...withGeo,GEOAPIFY_PREVIEW_TRANSIT_ENABLED:'true'};
+ const input=unique(56,{mode:'transit',destination:[-33.881,151.211]});
+ // Valid metering but no boarding evidence: a normal coverage gap.
+ const h=setup();
+ const result=await resolveRoute(input,'transit-known-gap',env,h.fetcher);
+ assert.equal(result.status,'no_verified_route');
+ assert.deepEqual(result.routes,[]);
+ assert.deepEqual(h.ledger.map(x=>[x.action,x.credits]),[['reserve',2],['settle',2]]);
+ await resolveRoute({...input,time:'09:57'},'transit-known-gap-repeat',env,h.fetcher);
+ assert.equal(h.requests.length,1,'date-independent negative response is briefly cached');
+ const bad=setup({status:429});
+ await resolveRoute({...input,destination:[-33.89,151.21]},'transit-unknown-debit',env,bad.fetcher);
+ assert.deepEqual(bad.ledger.map(x=>x.action),['reserve','suspend'],'unknown actual charge must still pause');
+});

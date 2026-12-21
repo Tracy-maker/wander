@@ -147,3 +147,47 @@ test('structured account workspace requires the owner and a versioned atomic upd
   await assertSucceeds(remove.commit());
   assert.equal((await assertSucceeds(getDoc(root))).exists(),false);
 });
+
+test('accommodation extension requires an atomic owner update and leaves legacy workspace record queries unchanged',async()=>{
+ const uid='fixture-stay-owner',owner=passwordUser(uid),other=passwordUser('fixture-stay-stranger');
+ const path=['wanderTravelWorkspace',uid],root=doc(owner,...path);
+ const item=doc(owner,...path,'records','trip_synthetic'),stay=doc(owner,...path,'accommodation','v1');
+ const head=(revision,count=1)=>({schema:1,revision,recordCount:count,updatedAt:serverTimestamp()});
+ const payload=JSON.stringify([{id:'stay_synthetic',kind:'stay',key:'synthetic',value:{schema:2,kind:'wanderwhiz-accommodation',tripId:'synthetic',stays:[],dayChoices:{}}}]);
+ const extension=(revision,body=payload)=>({schema:1,revision,payload:body,updatedAt:serverTimestamp()});
+ await assertFails(setDoc(stay,extension(1)));
+ const initial=writeBatch(owner);
+ initial.set(root,head(1));initial.set(item,{schema:1,id:'trip_synthetic',kind:'trip',key:'synthetic',value:{id:'synthetic'},revision:1});
+ initial.set(stay,extension(1));await assertSucceeds(initial.commit());
+ assert.equal((await assertSucceeds(getDocs(query(collection(root,'records'),limit(351))))).size,1);
+ assert.equal((await assertSucceeds(getDoc(stay))).data().payload,payload);
+ for(const db of [other,passwordUser(uid,false),emulator.unauthenticatedContext().firestore()]){
+  const ref=doc(db,...path,'accommodation','v1');
+  await assertFails(getDoc(ref));await assertFails(setDoc(ref,extension(2)));await assertFails(deleteDoc(ref));
+ }
+ await assertFails(getDocs(collection(root,'accommodation')));
+ await assertFails(setDoc(stay,extension(1)));
+ const wrongRevision=writeBatch(owner);wrongRevision.set(root,head(2));wrongRevision.set(stay,extension(1));await assertFails(wrongRevision.commit());
+ const tooLarge=writeBatch(owner);tooLarge.set(root,head(2));tooLarge.set(stay,extension(2,'x'.repeat(700001)));await assertFails(tooLarge.commit());
+ // A legacy client can edit a trip while staying unaware of the extension.
+ const edit=writeBatch(owner);edit.set(root,head(2));edit.set(item,{schema:1,id:'trip_synthetic',kind:'trip',key:'synthetic',value:{id:'synthetic',name:'Legacy edit'},revision:2});await assertSucceeds(edit.commit());
+ assert.equal((await assertSucceeds(getDoc(stay))).data().payload,payload);
+ // A legacy deletion cannot orphan a stay or erase the account root without it.
+ const removeOld=writeBatch(owner);removeOld.set(root,head(3,0));removeOld.delete(item);await assertFails(removeOld.commit());
+ const eraseOld=writeBatch(owner);eraseOld.delete(item);eraseOld.delete(root);await assertFails(eraseOld.commit());
+ const removeNew=writeBatch(owner);removeNew.set(root,head(3,0));removeNew.delete(item);removeNew.delete(stay);await assertSucceeds(removeNew.commit());
+ assert.equal((await assertSucceeds(getDoc(stay))).exists(),false);
+ await assertSucceeds(deleteDoc(root));
+});
+
+test('legacy cloud backup cannot downgrade the newer version and silently overwrite accommodation',async()=>{
+ const uid='fixture-backup-stay-owner',owner=passwordUser(uid),ref=doc(owner,'wanderDeviceBackup',uid);
+ const docVersion=(schema,revision)=>({schema,revision,payload:'fixture',updatedAt:serverTimestamp()});
+ await assertSucceeds(setDoc(ref,docVersion(1,1)));
+ await assertSucceeds(setDoc(ref,docVersion(2,2)));
+ await assertFails(setDoc(ref,docVersion(1,3)));
+ await assertFails(setDoc(ref,docVersion(3,3)));
+ assert.equal((await assertSucceeds(getDoc(ref))).data().schema,2);
+ await assertSucceeds(setDoc(ref,docVersion(2,3)));
+ await assertSucceeds(deleteDoc(ref));
+});

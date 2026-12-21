@@ -4,6 +4,7 @@ import {MAX_DAY_STOPS,MAX_TRIP_STOPS,assertArrivalChanges,tripDate} from './pipI
 import {addTripStop,dayTimeSlot,slotsOverlap} from './itineraryEditor.mjs';
 import type {ItineraryActivity,SavedItinerary} from './pipItinerary.mjs';
 import type {MapPoint,MappedPlace} from './discovery.mjs';
+import {isAccommodationFavorite} from './tripPlan.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
 import type {TripWeatherByDate} from './tripWeather';
 
@@ -79,7 +80,7 @@ export function tripCandidates(city:MapPoint,favorites:SavedPlace[],sights:Mappe
   return point&&name.trim()&&source.trim()&&distanceKm(city,point)<=12?[{id,name,point,kind,tag,source,favorite,wikidata,rating,admission,hours,cuisine}]:[];
  };
  const input=[
-  ...favorites.filter(p=>p.kind!=='event').flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,p.kind==='food'?'food':'sight',p.kind,'Your favorites',true,undefined,undefined,p.admission)),
+  ...favorites.filter(p=>p.kind!=='event'&&!isAccommodationFavorite(p)).flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,p.kind==='food'?'food':'sight',p.kind,'Your favorites',true,undefined,undefined,p.admission)),
   ...sights.filter(p=>!p.dissolved&&!p.historical).flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,'sight',p.kind||'',p.source||'',false,p.wikidata,p.rating??undefined,p.admission,p.hours)),
   ...food.flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,'food',p.kind||'',p.source||'',false,p.wikidata,p.rating??undefined,p.admission,p.hours,Array.isArray(p.cuisine)?p.cuisine.map(value=>typeof value==='string'?value:value.name).join(' '):p.cuisine)),
  ];
@@ -91,7 +92,8 @@ export function tripCandidates(city:MapPoint,favorites:SavedPlace[],sights:Mappe
  }
  return picked;
 }
-export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string},candidates:Candidate[],pace:TripPace,nightOut:boolean,fromIndex=0,fromDate='',showOpenSightSlots=false,preferences?:TripPreferences,weather?:TripWeatherByDate):TripDraftDay[]{
+export type LodgingAnchor=MapPoint&{returnPoint?:MapPoint};
+export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string},candidates:Candidate[],pace:TripPace,nightOut:boolean,fromIndex=0,fromDate='',showOpenSightSlots=false,preferences?:TripPreferences,weather?:TripWeatherByDate,lodgingAnchor?:(date:string)=>LodgingAnchor|null):TripDraftDay[]{
  const freeOnly=plan.budgetIntent==='free';
  const localTags:Record<string,RegExp>={CN:/chinese|dalian|东北|中餐/i,AU:/australian/i,JP:/japanese|washoku/i,KR:/korean/i,IN:/indian/i,TH:/thai/i,VN:/vietnamese/i,MY:/malaysian|malay/i,SG:/singaporean|peranakan/i,NZ:/new zealand|kiwi/i,IT:/italian/i,FR:/french/i,MX:/mexican/i};
  const preferred=(p:Candidate)=>{
@@ -111,7 +113,21 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
   const date=tripDate(plan.startDate,index);
   if(index<fromIndex||date<fromDate)return [];
   const pins=day.items.flatMap(item=>{const p=coordinate(item.place?.latitude,item.place?.longitude);return p&&distanceKm(city,p)<=12?[p]:[];});
-  const anchor=pins[0]??candidates.filter(eligibleSights).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||distanceKm(city,a.point)-distanceKm(city,b.point))[0]?.point??city;
+  const lodging=lodgingAnchor?.(date);
+  const start=coordinate(lodging?.lat,lodging?.lng),end=coordinate(lodging?.returnPoint?.lat,lodging?.returnPoint?.lng);
+  const anchor=pins[0]??start??end??candidates.filter(eligibleSights).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||distanceKm(city,a.point)-distanceKm(city,b.point))[0]?.point??city;
+  // Spatial ranking is only a shortlist heuristic, not a road distance or
+  // travel-time estimate. Keep confirmed existing activities as the strongest
+  // reference, with the morning weighted toward departure and evening toward
+  // the return accommodation (including a different hotel on transfer days).
+  const nearAnchor=(p:MapPoint)=>Math.min(distanceKm(anchor,p),...(start?[distanceKm(start,p)]:[]),...(end?[distanceKm(end,p)]:[]));
+  const proximity=(p:MapPoint,minute:number)=>{
+   const from=start??end,to=end??start;
+   if(!from||!to)return distanceKm(anchor,p);
+   const returning=Math.max(.15,Math.min(.85,(minute-480)/780));
+   const lodgingDistance=distanceKm(from,p)*(1-returning)+distanceKm(to,p)*returning;
+   return pins.length ? .7*distanceKm(anchor,p)+.3*lodgingDistance : lodgingDistance;
+  };
   const suggestions:TripSlot[]=[];
   const arrival=plan.arrival?.date===date?plan.arrival:undefined;
   const arrivalAt=arrival?.time?dayTimeSlot(arrival.time)?.from:undefined;
@@ -146,7 +162,7 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
     (slot.kind!=='food'&&openActivities<=0))continue;
    if(slot.kind!=='food')openActivities--;
    const nearby=room>0&&day.items.length+addedPlaces<MAX_DAY_STOPS?candidates.filter(c=>{
-    if((freeOnly&&(c.kind!=='sight'||c.admission!=='free'))||!distinct(c)||distanceKm(anchor,c.point)>(pace==='relaxed'?4:6))return false;
+    if((freeOnly&&(c.kind!=='sight'||c.admission!=='free'))||!distinct(c)||nearAnchor(c.point)>(pace==='relaxed'?4:6))return false;
     const opens=knownOpenAt(c.hours,date,at);
     if(risk)return c.kind==='food'&&opens===true&&foodTag.test(c.tag+' '+c.name)&&!/outdoor|open.air|food.truck|kiosk|street.food|market/i.test(c.tag+' '+c.name);
     return slot.kind==='evening'?opens===true:opens!==false;
@@ -154,7 +170,7 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
    const options=nearby.filter(c=>slot.kind==='food'?c.kind==='food'&&(slot.label!==breakfast.label||/cafe|café|coffee|bakery/i.test(c.tag+' '+c.name)):
     c.kind==='sight'&&namedSights<sightAllowance&&(slot.kind!=='evening'||/viewpoint|park|promenade|square|waterfront/i.test(c.tag+' '+c.name)));
    const best=options.sort((a,b)=>{
-    const score=(p:Candidate)=>distanceKm(anchor,p.point)-(p.favorite?1.25:0)-
+    const score=(p:Candidate)=>proximity(p.point,at)-(p.favorite?1.25:0)-
      (p.kind==='food'&&(p.rating??0)>=4?1.5+(p.rating??0)-4:0)-
      (slot.label===breakfast.label&&/cafe|café|coffee|bakery/i.test(p.tag+' '+p.name)?1:0);
     return Number(preferred(b))-Number(preferred(a))||score(a)-score(b);

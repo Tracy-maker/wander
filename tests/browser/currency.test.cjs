@@ -131,10 +131,13 @@ test('the Currency journey stop opens the converter from the fifth island', asyn
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
     await page.goto(base + '/help');
-    await page.getByRole('navigation', { name: 'Journey stops' }).getByRole('button', { name: 'Currency', exact: true }).click();
-    await page.getByRole('heading', { name: 'Check exchange rates' }).waitFor();
-    assert.equal(await page.getByRole('navigation', { name: 'Journey stops' }).getByRole('button').count(), 5);
-    await page.getByRole('link', { name: 'Open Currency converter' }).click();
+    const trail = page.getByRole('region', { name: 'Interactive tool trail' });
+    const stops = trail.getByRole('navigation', { name: 'Journey stops' });
+    await stops.getByRole('button', { name: 'Currency', exact: true }).click();
+    await trail.getByRole('heading', { name: 'Check exchange rates', exact: true }).waitFor();
+    assert.ok(await page.getByRole('heading', { name: 'Check exchange rates.', exact: true }).isVisible());
+    assert.equal(await stops.getByRole('button').count(), 5);
+    await trail.getByRole('link', { name: 'Open Currency converter', exact: true }).click();
     await page.waitForURL('**/currency');
     await page.getByRole('heading', { name: 'Know what it’s worth.' }).waitFor();
   } finally { await browser.close(); }

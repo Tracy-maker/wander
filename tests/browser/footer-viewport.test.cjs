@@ -28,12 +28,13 @@ for(const [label,engine,width,height,mobile,path] of cases){
    return route.continue();
   });
   await page.goto(base+path);
-  // The shared footer is visible while lazy Quick Start is still loading.
+  // The shared footer is visible while lazy User Guide is still loading.
   // Wait for its real content before scrolling against the document height.
   if(path==='/help')await page.getByRole('heading',{name:'Plan your first trip.',exact:true}).waitFor();
   const footer=page.getByRole('contentinfo');
   await footer.getByRole('link',{name:'Explore',exact:true}).waitFor();
-  await page.getByRole('button',{name:/ask pip/i}).waitFor();
+  await page.getByRole('button',{name:'Ask Pip',exact:true}).waitFor();
+  if(path==='/help')await page.getByRole('button',{name:'Ask Pip about this tool',exact:true}).waitFor();
   await page.evaluate(()=>window.scrollTo(0,document.scrollingElement.scrollHeight));
   await page.waitForFunction(()=>document.scrollingElement.scrollHeight-window.innerHeight-window.scrollY<=2);
   const fit=await footer.evaluate(el=>{

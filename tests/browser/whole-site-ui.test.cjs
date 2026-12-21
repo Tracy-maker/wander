@@ -78,15 +78,20 @@ test('spending calendar keeps archived notes hidden and does not prompt for curr
 test('home tools, weather and Events all fit at four widths while keeping the existing controls',async t=>open(t,async(page,width)=>{
  await page.goto(base);
  const hero=page.locator('.ww-home-hero');
- assert.deepEqual((await hero.getByRole('link').allTextContents()).map(x=>x.trim()),['Start Exploring →','Quick Start']);
+ assert.equal(await hero.getByRole('link').count(),0);
+ assert.deepEqual((await page.locator('.ww-home-finale').getByRole('link').allTextContents()).map(x=>x.trim()),['Start Exploring →','User Guide']);
  assert.match(await hero.innerText(),/Find places you love and plan a trip that can change with you\./);
  assert.equal(await page.getByRole('link',{name:'Open My Trip'}).isVisible(),true);
- const tiles=page.locator('.ww-feature-strip .ww-feature');
- assert.equal(await tiles.count(),6);
- assert.equal(await tiles.evaluateAll(links=>new Set(links.map(link=>getComputedStyle(link.querySelector('.ww-feature-icon')).backgroundColor)).size),6);
- assert.equal(await tiles.evaluateAll(links=>new Set(links.map(link=>link.getBoundingClientRect().top)).size),1);
- assert.equal(await tiles.evaluateAll(links=>new Set(links.map(link=>getComputedStyle(link).backgroundColor)).size),6);
- assert.equal(await page.locator('.ww-feature-strip').evaluate(el=>el.scrollWidth<=el.clientWidth+1),width>=1024);
+ assert.equal(await page.locator('.ww-feature-strip').count(),0);
+ const menu=page.getByRole('button',{name:'Open navigation',exact:true});
+ if(await menu.isVisible())await menu.click();
+ const nav=page.getByRole('navigation',{name:'Main navigation'});
+ assert.deepEqual(await nav.getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),['/','/attractions','/events','/weather','/time','/currency','/trip']);
+ for(const link of await nav.getByRole('link').all())assert.equal(await link.isVisible(),true);
+ const closeMenu=page.getByRole('button',{name:'Close navigation',exact:true});
+ if(await closeMenu.isVisible())await closeMenu.click();
+ assert.equal(await page.locator('.ww-home-scene').count(),4);
+ assert.ok(await page.locator('.ww-home-scene').evaluateAll(els=>els.every(el=>el.getBoundingClientRect().right<=innerWidth+1)));
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  await page.goto(base+'/weather');
  const forecast=page.locator('.ww-forecast-grid');

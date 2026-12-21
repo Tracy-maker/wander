@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 32570)
-Total output lines: 447
-
 # WanderWhiz — MASTER_TASK_LIST
 
 **唯一开发清单 / Single delivery backlog.** Updated 2026-12-16 (Melbourne). Scope: Rita’s dated product instructions, screenshots and prior evidence through the consolidated task brief of 16 December, 11:58 AEDT. Use the linked requirements and test records for detailed specifications; do not create a second backlog. This is a draft-branch ledger, not authorization to release.
@@ -8,6 +5,35 @@ Total output lines: 447
 - Stable baseline: `main` = `47a441dec15d382ec2380bd5b59d336269e52435`. The existing [production site](https://wander-liard.vercel.app) resolves to that same commit in Vercel production deployment `dpl_2sgmChmjBDiBFBZvgAyrVXmgUEhf`. This snapshot does not assert all production providers are continuously healthy.
 - Unified branch: `quality/unified-remediation`, [draft #159](https://github.com/Tracy-maker/wander/pull/159). Last **application tree tested**: `02101b7bed4c91156666c621120b73de88998fe3` (18 commits ahead, 0 behind the baseline at this review). A documentation-only change still has its own SHA; never apply earlier runtime evidence to subsequently changed application code.
 - Preserve [product requirements](docs/PRODUCT_REQUIREMENTS.md), [protected capabilities](docs/PROTECTED_CAPABILITIES.md), [Main crosswalk](docs/MY_TRIP_MAIN_CROSSWALK.md), [design system](docs/DESIGN_SYSTEM.md), [data standards](docs/DATA_QUALITY_STANDARDS.md), [acceptance checks](docs/ACCEPTANCE_CHECKLIST.md), [release data checks](docs/RELEASE-DATA-CHECKLIST.md), [implementation evidence](docs/UNIFIED_REMEDIATION_EVIDENCE.md), and [changelog](CHANGELOG.md). Conflicts require a documented product decision; do not remove an earlier requirement merely because a new one was added.
+
+## Beta 7.1 收尾整改 · 21 December 2026 AEDT（现行交付要求）
+
+用户指定以 `d77e1b7fcbcf22054150aa38f63285b52d21c88d` 或其最新后继为基础，仅在 `quality/unified-remediation` 与 [PR #161](https://github.com/Tracy-maker/wander/pull/161) 及[原统一预览](https://wander-git-quality-unified-remediation-tracymakers-projects.vercel.app) 工作。当前公开正式版本 `cf28beb25053c96c66b6110aa1a90cc64cb8ad1e` 仅作对照；不合并 Main、不改正式环境、不删用户数据、不新增业务模块、不绑卡、不增加费用。下方历史任务及证据原样保留，旧状态不得覆盖本节最新证据。
+
+| 任务关联 / 优先级 | 本轮范围及可操作验收标准 | 状态 |
+|---|---|---|
+| WW-050/062 P0 住宿与地点 | 多住宿、入住/退房/换店、跨日期；名称/地址搜索或地图确认，坐标由系统处理（高级输入可选）、城市/旅行日期/币种默认；Explore、Favorites、Agenda、My Plan 入口保持，未确认位置允许手动保存，不造坐标/价格/评分/设施。空住宿不占首屏，紧凑摘要按需展开。 | In Progress |
+| WW-011/050 P0 Firebase & 备份 | 结构住宿及每日起终点选择进入版本兼容且账号隔离的持久化；普通备份导入导出恢复含住宿，保留旧备注和历史旅行；登录/退出/访客/切换账号/双设备/断网重连/冲突；删除旅行仅清关联住宿，不误删实际消费；旧版本客户端未知字段不能导致同步整体失效或覆盖数据。若现有共享线上 Rules 禁止新 schema，独立本地/模拟器证据与线上阻塞分别记录，未经授权不得改共享正式 Rules。 | In Progress |
+| WW-050/062 P0 What If 联动 | 有住宿时六场景均可操作，不须关闭住宿：Bad weather 优先可靠附近室内地点；Sleep more 纳入酒店出发与后续；Walk less 真路往返；Spend less 预计住宿费用及固定/已付款/不可取消保护；Less time 结束/返回截止；Skip a stop 重算剩余路程及返程。保留比较、应用、Keep original、撤销和固定项目保护。证据不足提供部分建议、明确限制，禁止伪造或未经确认改计划。 | In Progress |
+| WW-020/050 P1 预算及账务 | 按晚/总价、晚数；预计住宿纳入旅行预算，跨币种经现有汇率并标明来源；预计/已付/待付/实际区分；关联现存消费或用户确认新增，去重且不得重扣预算/重换算，历史消费及汇率快照不改。保留 Daily Spending、月历、分类统计、报告、My Memories；报告只展示必要信息不泄露备注。 | In Progress |
+| WW-012/050/052 P1 全球住宿 | 复用现有地理数据及九类设施筛选；全球通用搜索，地址格式、语言、同名重复、城市边界；仅验证官网、图片，无数据则诚实省略。Geoapify Places API 不启用，除非核实免费额度、账本、成本及路由影响。绝无酒店交易/预订。 | Testing |
+| WW-013/022/054/062 P0 交通 | 保护现有 14 个 Valhalla 区域、Geoapify、OSM、Redis 缓存/去重/预留/并发/90%–95% 防超额。整日一键真实路线含住宿起终点；入住/退房/连续住/换店，跨区城市、多站及供应商上限，分别步行/驾车/公交；无真路线不画假直线，公交不足给官方旅客入口。住宿搜索不挤占路线额度。 | Testing |
+| WW-012/020/052 P1 Events/Holiday | 全国或区域授权源，复用 ICS/RSS/CSV/JSON-LD 注册导入、校验、去重、过期、审核；区分具体场次/持续展期/无数据/失败/额度；Holiday 官方与规则估算分别标识；保留 Weather、Clock、Currency、Food、Sightseeing、Nearby City。覆盖率长期抽样不作全球 100% 发布条件。 | Testing |
+| WW-070/071 P1 UI 与原功能 | 一级二级、展开弹窗表单空/错/加载状态，统一字号按钮边距圆角图标；关键操作先显示，简化说明；320/390 与桌面分别检查第一个行程地点首屏、住宿紧凑；四张 Sleep More/Spend Less/Skip a Stop/Currency 的人物缩小版保留。Clock 四卡同排、Explore Filters 左且 Place type/Distance 右等高、列表内部滚动/日历地图稳定。不得删除或降低原测试标准。 | Testing |
+| WW-015 P0 Pip | 自由输入、草稿生成/保存/重开/修改；读取确认地点、预算、时间及偏好，仅必要坐标和摘要，不传私人备注；失败保留输入与规则/手动入口，不覆盖旧行程，不保存失败草稿，不新增收费模型，模拟不当真实调用。 | Testing |
+| WW-070/071 P0 最终交付 | 首查 [d77e1b7 CI](https://github.com/Tracy-maker/wander/actions/runs/50691617667)；修复真实失败，记录跳过和风险；Main 回归功能数据 API 入口；执行全量单元/服务/Python/Rules/浏览器；手机桌面完整流程、多国家轮换样本；区分 fixture/本地/预览线上/真实设备，保留失败。最终精确 SHA 与统一 Preview 一致，给可操作验收路径、风险和能否发布结论；不重复部署或发布正式站。 | In Progress |
+
+**起始证据：** d77e1b7 统一预览已核对 READY；修复无住宿卡片挤出首屏（6 项定向浏览器通过），四张人物比例插画变更（4 项定向浏览器通过）。[该 SHA 完整 CI](https://github.com/Tracy-maker/wander/actions/runs/50691617667) 于本轮核实通过：671/671 单元服务，主浏览器 573/576（3 个日期专用跳过另行执行 3/3），Firefox/WebKit 2/2，因此实际浏览器执行 578/578；6/6 Rules，合成 Auth/Firestore 双设备通过。条件性失败处理步骤因成功未执行，不是少验收。118/118 本地 Python 单测全部通过，Holiday 规则索引重新生成依赖在本地未安装；新提交须重验。之前 86a5c3b 首轮完整 CI 两项移动布局失败为历史证据，不能计为通过；未验证的 Geoapify 预览配置、真实模型及真实跨设备新住宿同步不冒称通过。
+
+### 21 December 整合实现与验收记录（本地，待精确提交 CI）
+
+- WW-050/062：名称/地址主动检索或地图选点，用户确认后才保存坐标；默认城市、旅行所选日期、当地币种，不能确认的位置允许无 pin 保存。旧住宿备注、多酒店、重叠日期提示保持。新住宿收藏用旧版允许的 record kind + 明确住宿 ID 分类，直接复用住宿编辑入口；不自动猜测或搬运历史未分类收藏，旧记录仍可由用户明确选作住宿。Pip 规则草稿将确认住宿出发/返回纳入地点排序（仅直线近邻筛选，不是道路证据），保存前回读住宿版本。明确针对当前旅行酒店的 Pip 对话转入现有本地规划，无模型、无私人住宿资料外传。
+- WW-011：schema 1 本地住宿迁移到 schema 2（含每日起终点），访客及已验证 UID 分开保存；明确同意才复制本机访客住宿，原副本保留。普通设备文件备份/导入/恢复包含当前范围住宿和选择，旧备注保留；访客 Privacy 可审查恢复，替换前要求下载最新副本。新增独立的 Firestore 住宿扩展与独立修订检查、旧客户端删除/云备份降级防护。**本地隔离 Auth + Firestore 双浏览器完整 E2E 通过**，含既有双向计划/消费、离线重连、住宿及选择双向同步、冲突、切换账号/隐私及清除云副本；Rules 8/8。未部署共享线上 Firebase Rules；`REACT_APP_TRIP_STAY_SYNC_ENABLED` 默认关闭，现有线上云备份仅 v1 不含住宿，统一下载文件含住宿。必须验证隔离线上环境/规则、启用配置及真实跨设备后才可宣称住宿自动云同步；绝不改正式站。旧客户端能继续读取和修改旧旅行；针对存在新住宿的旧版删除会安全拒绝，非静默丢弃。原设备旅行数据的共享本地副本行为保持历史兼容。
+- WW-050/062 Where What If: 六场景均可打开，不再要求关闭住宿；使用确认酒店锚点与现有步行服务核算完整往返、出发/返程时间、截止、换酒店、候选比较；已付款/预约及固定活动保护，比较/确认/原案/撤销。可验证步行证据才允许涉及路线的应用；驾车、公交通行数据和跨日住宿重排没有完整证据时仅允许明确部分建议，不伪造全程；不自动改变酒店或实际支付。Spend less 固定住宿费用单列，不当作节省。
+- WW-020：住宿按晚/总价，原币种标记估计、已确认实际支付、估计待支付金额；跨币种预算参考复用现有汇率一次快照，不重写历史。仅同旅行现有住宿消费可直接关联，独立消费先由用户关联旅行；明确确认新增实际记录、重复提交防重，关联失败可重试已有付款，不删实际账。My Memories 报告包含确认住宿摘要和费用，不含私人备注、地址、坐标、支付 ID。
+- WW-013/054：不变更供货商、14 区、额度账本、保护阈值。整日酒店闭环和换店仍用原路由；超出 10 点供应商限制用受限顺序逐段请求，超过 11 点明示当前整日能力上限。收到备用额度停止信号后，同日不继续请求其他非自建覆盖腿，自建网络仍可用；不以模拟的几何、失败或额度响应宣称真实路线成功。Geoapify 预览专用密钥配置待单独安全确认，不使用正式环境密钥或新调用 Places。
+- WW-052：对比当前 Brisbane/NYC 快照，官方发布方新候选含闭馆日与报名征集误当展期，无更新上线；[审核证据和失败样本](docs/data-audits/2026-12-21-municipal-candidate-review.md)。现行时效门槛保持，其他候选后续逐批审核，不因候选生成而扩大真实覆盖率。
+- WW-070/071：本地最终范围 699/699 单元/服务测试、TypeScript 应用和浏览器类型通过。第一轮合并浏览器 33/34，通过住宿多店、搜索/地图/手动、财务、收藏、Agenda、320/390/1280 首屏、Pip 私有行程及六场景酒店路线 fixture；一项新的酒店闭环/额度/选择重开用例定位隐藏控件失败，按真实展开入口修正测试定位而不降低验收断言，修正后新路线闭环及访客统一文件恢复两个用例 2/2 通过（含 10/11/12 点限制、省去超额度请求、重开后选择持久化、账户住宿不被访客恢复改写）。与首次 33 个已通过的不同用例合计 35 项定向浏览器通过，初始真实失败保留在记录中。第一次最终构建的 Privacy 静态引入 Firestore 使主包 304 KiB 超 280 KiB，隔离为按需加载且移除首页 Firestore 引入后 235 KiB gzip（预算 280），CSS 60 KiB（预算 60），首页图 275 KiB（预算 350），原密钥扫描与性能预算全部通过，未提高预算。以上为本地和模拟器证据，最终整站 CI 与原预览需核实精确后继 SHA；线上真实地理查询、真实外部路线及免费模型、账本账号有效性不得由 fixture 替代。
 
 ## Beta 7 release checkpoint · 20 December 2026 AEDT
 
@@ -190,7 +216,36 @@ Every row records ID, priority/state, dependency, area, implemented versus outst
 **Walk Less refresh acceptance (2026-12-16):** Compared synthetic trips using the existing isolated local OSM/OpenTripPlanner graph, not production. Perth: six verified walk legs, 2.48 km / 36 min → 1.65 km / 24 min; two reservations and all four activities preserved; no write before Apply, same checked geometry rendered without more routing requests, and Undo restored the full schedule. Singapore: six verified local walk legs; the starting schedule missed its walking gaps and the redesigned view correctly offered no Apply. Singapore local graph evidence does not imply hosted Preview routing there. Perth, Tokyo, Helsinki and Singapore also cover distinct UI fixture outcomes; mocked coverage is not live service verification.
 
 
-**Comparison-first follow-up (2026-12-17 AEDT):** Browser fixtures verify complete Original/Proposed timelines, changed times, cached My Plan route reuse (four baseline legs, five new candidate legs), no comparison API call when opening the page or switching the map, Keep Original, Apply, and stale-s…2570 tokens truncated…government-confirmed, reviewed calculated, and unconfirmed inventories separate. Only publish reviewed records offline. Validate that Agenda and other consumers read the same index.
+**Comparison-first follow-up (2026-12-17 AEDT):** Browser fixtures verify complete Original/Proposed timelines, changed times, cached My Plan route reuse (four baseline legs, five new candidate legs), no comparison API call when opening the page or switching the map, Keep Original, Apply, and stale-safe Undo. 26 scoped workspace and comparison browser cases and 15 simulation unit cases passed; 4–8-stop bound verified by fixture, not global live coverage. In an isolated Perth OSM/OpenTripPlanner browser run: six successful real route legs, 2.98 km / 42 min → 2.06 km / 29 min; two fixed appointments, four activities, exact Undo. Neither prices nor Firebase cloud sync were reverified. Other scenarios, stay endpoints and FX comparisons remain in WW-062.
+
+| ID / priority / state | Requires; area | Done → next | Acceptance, evidence, SHA |
+|---|---|---|---|
+| WW-060 · P1 · Verified | WW-012; `ItineraryWhatIf`, walking network evidence and simulation | Independently compare original, simple swap and best bounded option against a real network. Start with the saved day: stop order, fixed stops, saved estimates and matching cached walking evidence without a request. One Walk Less comparison for 4–8 stops within the existing ten-leg lookup budget. Keep first/last, bookings and user-locked stops fixed. Show both complete timelines and mark the changed slots. Only same-duration middle stops can move within the verified walking gaps. Compare plans, show the changed stops and real route shapes using the shared map without additional route calls, preserve until Apply and keep guarded Undo available across My Trip tabs. Prices and opening hours stay unverified. | Local actual route comparison across nine gateway requests, no phantom data, unchanged receipts/visits/other trip, verified consent and Undo. See E5; `f62bb94…`, included in E1. |
+| WW-061 · P1 · Verified | WW-060 & WW-013; bounded hosted Walk Less | E15 verified no false improvement; E16 found and fixed cold-start timeout; E17 on `9d91378` verified real walking improvement, Apply and Undo in one four-stop Perth case. | Verified only for this approved isolated case; WW-013 and WW-052 cover wider routing availability. Redesigned interface: test original/proposed route rendering, optional locks, no changes before Apply, stale write rejection and exact Undo across My Plan. City-rotated fixture cases are not live evidence. Record isolated real-network rechecks separately. |
+| WW-062 · P0 · Testing | WW-061; What If scenario adapters and shared review | Scope explicitly expanded to six independent scenarios only: Bad weather, Sleep more, Walk less, Spend less, Less time, and Skip a stop. Allow future and same-day changes in planning or underway, using the destination clock. Preserve started, completed, visited, fixed and paid activities, history, and other dates/trips. Recheck the destination clock on Apply and Undo, including stops removed by the comparison. Keep full-day search for 4–8 stops; for longer days compare at most two sections with fixed endpoints and label the checked scope. Verify every changed leg with the same street-network evidence. Show a recommendation before diagnostics and keep confirmed meals off the road graph. Bad weather distinguishes a date-matched forecast from a simulation, defers severe cases to official warnings, and never promises safe travel; prefer indoor matches from existing discovery or favorites with dated hours, admission, pin, and route evidence. Leave a gap if no safe match exists. A later start needs established durations, transfers and checked opening hours. Use saved same-currency optional/unpaid estimates automatically, or offer manual price confirmation only when no reliable price is saved. Keep budgets and actual spending separate. Keep original, explicit Apply and exact guarded Undo. | Verify cross-time-zone local dates, ongoing and completed stops, fixed bookings and paid items, no writes during comparison, real route evidence, stale Apply and Undo, and individual hosted user flows in the existing Preview. A mocked API response or responsive browser viewport is not live acceptance or a physical device. |
+| WW-063 · P1 · Testing | WW-020, WW-011 where cloud-supported; `TripLifecycle`, reviews/insights/export | Confirmed visits, timeline/archives, optional planned-vs-recorded below report/actual visits; preserve existing lifecycle and export. Legacy has no cancellation history; do not infer cancellation from unconfirmed. | Compare visit footprints, unconfirmed/cancelled distinction, report export, preserving local history and verifying supported synchronization. Stage two and any missing explicit cancellation provenance remain open. E1; `02101b7…`. Photos and diaries stay P3, not a prerequisite unless explicitly requested. |
+
+## Stage 7 — Unified user acceptance and handoff
+
+| ID / priority / state | Requires; area | Done → next | Acceptance, evidence, SHA |
+|---|---|---|---|
+| WW-070 · P0 · Testing | WW-002, WW-011/013/015, WW-030–035, WW-050–053/061/063; [acceptance gates](docs/ACCEPTANCE_CHECKLIST.md) | Full exact candidate automation done (E1). Verify live integrations and rotated global cases, native representative desktop/tablet/mobile, keyboard, accessibility, long/large lists, empty/error, performance and comparison against stable. Record effective CSS and screenshots with provenance rather than an overall unsupported “passes”. | Matrix with separate fixture, genuine local integration, hosted and unverified findings; approved exceptions only via recorded product decision. No core regression or open release gate passed by proxy. |
+| WW-071 · P0 · Blocked | WW-070 and Rita’s authorization for anything beyond preview | One integrated draft in the existing Vercel project; no partial preview as the finished product. Full acceptance remains blocked by hosted dependencies. | Deliver once: unified Preview Link, branch and exact deployed SHA, delta and protected-capability checklist, linked test results, before/after screenshots and outstanding risks. Do not merge, promote, change domain or prod data without separate approval. E3; `02101b7…`. |
+
+## Global data and cross-module acceptance (owner addition, 2026-12-16)
+
+This is additive to WW-011/013/015 and the other existing obligations. It is not a replacement backlog or permission to modify production. The named cities are witnesses, not allowlists. A new city or operator should be added by source/region configuration when the existing adapter can handle it; justify and bound any provider-specific parser or local rule.
+
+- **WW-052, shared source architecture:** Reuse the existing Events Gateway, place resolution, Python audit and regional sources. Normalize a Location Context (stable city/country/region IDs, coordinates and IANA time zone), then route through a provider registry (coverage geometry, capability, validity dates/time zone, priority, license, attribution, cache/refresh policy). Reuse feed adapters for JSON/XML/CSV/RSS/iCalendar when justified. Validate geographic/date fit and distinguish stale, failed, not covered, confirmed empty and not tested. Deduplicate by canonical ID or reviewed place/date evidence, keep provenance and update time, and fall back within the same capability without overwriting stronger evidence.
+- **WW-052, events and holidays:** Use global, jurisdictional and lawful local datasets (governments, tourism/cultural institutions) plus official lookup links when machine access is absent. Validate actual dates, location, category and cancellation status. National, regional and local holidays must match jurisdiction and year. A holiday is never an invented event, and an empty provider response must not be presented as proof there are no events.
+- **WW-012/013, transportation:** Select on endpoint coordinates, local date and mode, not city name. Walking and driving must use real road graphs and must stay independent of GTFS failures. Scheduled transit requires a verified, date-valid agency feed; clear mode-specific unavailability is preferable to fake paths. Preserve multi-stop routing, local/full recalculation on edits, appropriate lodging endpoints and OSM/GTFS attribution. Register data-driven regions and test at least one unfamiliar region before promoting a shared change. Test within one region, outside all regions, boundary crossings and provider unavailability separately.
+- **WW-020/022/050/051/060–063, shared trip context:** My Plan, Pip and What If should consume the same destination/country/local dates/time zone, party, stays, budget/currency, preferences and progress. Reuse Agenda/events/holidays, Weather, Transport, Currency, World Clock, Explore, Favorites, Spending and My Memories only when the action needs them; cache/dedupe requests by location/day and avoid fan-out to every API. Preserve existing independent views, local/manual operation and recorded visits/expenses.
+- **WW-051/062, cost and simulation:** Apply shared FX to budget, activities, accommodation, known fares, expenses, Pip estimates and reports. Preserve original amount/currency/date and rate provenance; compare scenarios with one snapshot and keep unknown cost unknown. Walk Less needs actual network evidence; subsequent Save Money, Rainy Day, Sleep More and accommodation comparisons need independently verified costs, weather/opening/indoor evidence, and fixed-time constraints. Prove the first hosted walk scenario before expanding.
+- **WW-052/070, test and repair loop:** Reproduce → classify cause (input, adapter, source, provider, policy, product behavior) → look for same fault in other regions/modules → fix the shared layer → retest the original and a new region → check regressions → update this ledger. Keep the normal 30/50/20 rotation plus targeted baselines; report execution counts by country/city/feature/date/mode/provider and separate successes, unverified routes, not-covered results, failures and untested cells. A manifest entry, healthy endpoint, test fixture and opening a browser are different evidence. Do not treat a few city successes as worldwide coverage.
+
+### Global infrastructure acceptance addendum (owner, 2026-12-17)
+
+- **WW-052 — Holiday:** Current representative app-export baseline: 42/249 (2026), 34/249 (2027) have at least one record. Target: at least 175/249 with reliable national baseline data in **each** year, not merely one matching date. Batch-generate 2026/2027 candidates; review legal scope, national/subdivision rules, observed days and exceptions; keep government-confirmed, reviewed calculated, and unconfirmed inventories separate. Only publish reviewed records offline. Validate that Agenda and other consumers read the same index.
 - **WW-052 — Events:** Re-run the unchanged 130-city cohort before broadening the rotating sample; baseline 26/130 with an additional planned adapter, target at least 66/130 (strictly over 50%). An official link is not an adapter and an active adapter is not effective event coverage. Separately measure current, correctly dated, geolocated, deduplicated listings (with licensing, provenance, attendance price/unknown and cancellation status), fetch outcomes and reception in Agenda/Explore. Prefer shared adapters and offline refresh to per-city code and live polling.
 - **WW-013/052 — Transportation:** One reusable pedestrian/driving network service independent of scheduled GTFS/OTP; automatic geography/mode/date matching. Keep Melbourne, Perth and Tokyo baseline cases. Finish Australian national acceptance (capital/regional/remote and cross-border) and prove reuse internationally. Count configured matches, executed successes and independently checked route/timetable facts separately for walk/car/transit. Exercise My Plan, Pip, What If and overnight/multiple-accommodation endpoints. Keep untested cases visible and do not silently downgrade to straight lines.
 - **WW-054 — Shared quota and provenance gate:** A source registration must state licence/attribution, dates and refresh limits, safe runtime/request scope, and why it cannot create unapproved charges. Cache and bound repeat calls. Do not allow automatic paid failover or probe billing-risk endpoints to find out whether a quota is exhausted. Keep missing service, absence of data, not tested, error and quota stops distinct.
@@ -424,3 +479,130 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
   [Vercel retention review](docs/WANDERWHIZ_DEPLOYMENT_RETENTION_REVIEW.md). Resume
   [Geoapify commissioning](docs/GEOAPIFY_PREVIEW_ROUTING.md) only with the existing
   dedicated no-card account, reliable shared credit ledger and supplier billing bounds.
+
+### Beta 7.1 · Accommodation interlinking — 2026-12-21 AEDT · original unified Preview only
+
+- **WW-050 (phase 1)**: structured optional multi-stay editing, explicit overlapping-date review, device-local sidecar with optimistic revision, companion backup/restore, retained legacy text and independent actual payments. Explore handoff and Agenda return state; nightly/whole-stay estimates shown separately. No change to v1 cloud schema or account rules. Existing production and Main remain untouched.
+- **WW-013 / WW-062 (phase 1)**: locked confirmed stay anchors inserted into the existing day map route request; check-in, normal nights, transfer day, checkout, opt-out, ambiguous-date controls. No duplicate routing provider or fabricated geometry. Six What If scenarios remain available for activities-only plans; hotel-aware comparison and deferred travel-day rescheduling are explicitly gated until the shared route-aware implementation is verified. Pip local fill uses confirmed anchor when available.
+- **Remaining**: Firebase versioned sync and integrated portable backup migration, account isolation/mixed-client acceptance, hotel-aware six-scenario calculations, actual-payment association/dedup across stays, converted estimate snapshots, broader real-route and cross-device acceptance. Do not treat local mocked acceptance as provider success. No paid API, card, hotel booking platform or production changes.
+
+### Beta 7.1 follow-up: global Transit and compact route fallback (2026-12-21)
+
+- Preserve the regional GTFS/operator timetable providers and existing Walk/Drive
+  ordering. One shared route service accepts general coordinates. Optional
+  Geoapify official `transit` mode requires explicit Preview activation and the
+  same reconciled account-wide Redis quota; no `approximated_transit` or `bus`
+  road-mode substitution. Reserve before request, settle, cache/deduplicate,
+  keep anomaly pause; new native transit requests are not conservative-mode
+  eligible. No changes to Main or production.
+- Geoapify does not document date/time input for its routing API; only publish
+  validated provider geometry with actual boarding-maneuver evidence and a
+  labeled planning estimate, never invented departure/arrival times, platform,
+  fare or guaranteed daily connections. Independently checked native legs are
+  not a scheduled day total. Regional timetable results remain preferred.
+- When no reliable route is returned, show a short reason and direct Google
+  Maps directions link. For transit use the first unresolved pair, not a
+  multi-stop link that silently loses visits or returns hotel to the same hotel;
+  optional collapsed connections preserve other per-leg and official links.
+  No external routing call until the traveler clicks the link.
+- References: https://apidocs.geoapify.com/docs/routing/ ;
+  https://www.geoapify.com/how-to-make-travel-time-maps-for-public-transport/ ;
+  https://developers.google.com/maps/documentation/urls/get-started .
+- Release/real-provider gate: current Preview has a scoped Geoapify key but
+  the shared Redis URL and token are production-only. Do not copy or move
+  production credentials, bypass shared metering or enable the experimental
+  transit capability before a verified safe Preview configuration and actual
+  response evidence. Synthetic provider/browser checks are not live coverage.
+
+#### 2026-12-21 follow-up configuration and CI repair
+
+- 975b6d1 deployed and the Suva Transit no-coverage response displayed a compact
+  reason and a first-leg Google Maps link. GitHub verification found one
+  mobile Explore/Agenda handoff bounding-box assertion failure; 584 other
+  browser checks passed, three scheduled-date cases skipped. Three local
+  diagnostic runs measured the final link at 44px with no overflow. Keep
+  the same acceptance threshold, enforce the 44px CSS minimum and wait for
+  the lazy-loaded target to achieve its interactive geometry before asserting.
+- Owner explicitly authorized a new preview-only ACL credential restricted
+  to the existing Geoapify quota ledger key prefix and required Redis commands.
+  Added three Secret variables exclusively to quality/unified-remediation;
+  verified the shared ledger origin matches production and production Secret
+  IDs/values have not been edited. No card, no plan change. Real provider
+  readiness and usage must be checked on the next exact Preview deployment.
+
+#### 2026-12-21 live transit coverage and shared ledger recovery
+
+- Original unified Preview 510fb23 advertised `geoapifyFallback.transit:true`
+  with all 14 regional footprints; no Main or production configuration changed.
+- One real Tokyo itinerary transit request returned billed evidence but no
+  verified public-transport path. The UI drew no fake line and showed Google
+  Maps. Account ledger moved from used=2 to used=3, pending=0, stopped=2.
+- A billed native transit data gap with actual credit evidence within the
+  pre-reservation is a normal coverage result, not a billing anomaly. Settle
+  the verified debit and cache a short-lived negative answer without stopping
+  unrelated road requests. Preserve global pause for unknown/mismatched
+  credits, over-reservation, unconfirmed settlement and pilot anomalies.
+  Test the normal negative/cache and unknown-billing pause separately.
+- Recovery gate: reconcile the provider's current UTC-day actual credit total
+  against settled ledger usage with zero pending/active permit. Never reset
+  usage or remove reservations. Only resume after the fix deploys and a
+  matching provider receipt is independently verified. Do not claim all
+  cities have transit data.
+
+- Additional conservative accounting: the project-level aggregate dashboard
+  changed by two routing credits after the first short transit request, while
+  its distance-based estimate was one. The UTC-day filter was still delayed
+  at its prior value. Until the transit-specific charging evidence is stable,
+  retain the entire pre-reserved amount for each transit result (typically two
+  for short pairs); never refund a transit reservation on the basis of the
+  distance formula alone. This overestimates debit rather than undercounting
+  and leaves verified road settlement unchanged. Resume the paused ledger
+  only after independent reconciliation of the entire account/day; never
+  guess lower usage or clear an unresolved pending permit.
+
+#### Live transit limitation and operational safety stop
+
+- After conservative charging was deployed at 1d1f059, the verified prior
+  short-route cost was reconciled monotonically (used 3 -> 4, pending 0),
+  resuming shared routing. The second actual Tokyo five-stop day check
+  produced no verified transit lines; three billed gaps settled normally,
+  the fourth outcome could not be safely metered, so the existing account-wide
+  unknown-billing guard stopped it. A raw provider response is not a verified
+  passenger itinerary. We must not weaken this guard to advertise global
+  public transport.
+- The preview-only native-transit flag was disabled as an operational safety
+  measure. Keep the existing unified geocoordinate routing service for
+  walking/driving, local verified timetable providers and the compact
+  external Google Maps/official passenger link for unavailable transit.
+  Native adapter and tests remain for future verified provider integration.
+- Recover the shared ledger only after observing the provider usage increment,
+  including any in-flight retained reservation; do not refund a pending
+  amount, reset usage, or clear ambiguity. The Main deployment and existing
+  production variables remain untouched; no new payment or subscription.
+
+#### Exact candidate CI follow-up
+
+- Verification 50699935154 on 21efe4c: 702/702 unit/server tests,
+  Firestore rules, TypeScript, build and local emulator verification passed;
+  browser regression 584 passed, one failed, three date-specific skips.
+  The sole failure was the Explore → Agenda 390px target rectangle; desktop
+  passed. The prior DOM rectangle gate succeeded but Playwright's immediately
+  subsequent bounding-box assertion failed. The route entry has a finite
+  fractional translateY animation; this is a plausible measurement race,
+  not independently proven as the only cause. Reserve two extra CSS pixels
+  and let the animation and layout finish before capturing the browser
+  bounding box. Retain the exact 44px and viewport bounds plus click/data
+  assertions, and include the measured rectangle on failure.
+- Local production build and test syntax check passed; this resumed cloud
+  worker lacked its Chromium executable, and the browser download returned
+  HTTP 403. The final full GitHub verification is required; no local browser
+  success is claimed for this patch. No route calls or quota changes.
+
+- Restored the previously truncated backlog passage from the matching
+  untruncated ancestor 54a5f6f (matching surrounding text), without removing
+  subsequent acceptance records.
+
+#### Beta 7.1 release preflight — 2026-12-22 (Melbourne)
+- Original Preview d13d1ef: 27/27 focused local Chromium checks; hosted 320/390/1280 Home, User Guide, My Trip, five journey stops, six What If views, eight topic links, actual Currency navigation, and synthetic local-trip first-stop visibility passed. GitHub verification 50867704207: 702 unit/server passed; 586 browser passed, four failed, three skipped; Firestore rules, isolated cross-device emulator, build, budgets, Holiday audit passed. No claim of complete CI or hosted account acceptance.
+- Three footer failures used a broad name matching both the fixed launcher and the new guide-specific entry. Target the fixed launcher exactly and assert the guide entry still exists; retain footer geometry, unobstructed controls and keyboard checks. Fourth failure: center medallion at 320px could exceed 30% of image width in CI. Constrain its width to 27% (max 106px), preserve 44px minimum height, center and both travelers. All seven targeted local Chromium cases now pass, with unchanged TypeScript/build/budget checks. WebKit and complete CI must pass on the exact successor.
+- Owner approved formal release; do not promote until exact full gates, compatible Main merge, retained Production Firebase and routing configuration/rollback are checked. Preview-only transit remains separate. No paid service, fee changes or user-data deletion.

@@ -19,7 +19,7 @@ Object.assign(process.env,{
  REACT_APP_FIREBASE_API_KEY:'emulator-fixture-not-a-real-key',
  REACT_APP_FIREBASE_AUTH_DOMAIN:project+'.invalid',REACT_APP_FIREBASE_PROJECT_ID:project,
  REACT_APP_FIREBASE_APP_ID:'emulated-client-app',REACT_APP_TRIP_SYNC_ENABLED:'true',
- REACT_APP_TRIP_WORKSPACE_ENABLED:'true',
+ REACT_APP_TRIP_WORKSPACE_ENABLED:'true',REACT_APP_TRIP_STAY_SYNC_ENABLED:'true',
 });
 const email='transfer-'+randomUUID()+'@example.invalid',password=randomUUID()+'!local-fixture';
 const key='wander.pip.itineraries.v1';
@@ -362,6 +362,37 @@ try{
  const copiedFavorite=await desktop.evaluate(({key,id})=>JSON.parse(localStorage.getItem(key)??'{}').saved.find(row=>row.id===id),{key:ledgerKey,id:fixtureFavorite.id});
  assert.deepEqual(copiedFavorite,fixtureFavorite);
  console.log("Verified favorite and expense records sync together across two isolated profiles.");
+ // The stay extension uses the same account revision and background opt-in,
+ // but is separate from the legacy workspace-record query.
+ const verifiedFixture=await auth('signInWithPassword',{email,password,returnSecureToken:true});
+ const stayKey='wander.trip.stays.v1.user:'+encodeURIComponent(verifiedFixture.localId)+':shared';
+ const stayFixture={schema:2,kind:'wanderwhiz-accommodation',tripId:'shared',stays:[{
+  id:'fixture-hotel',name:'Fixture Osaka hotel',checkIn:day,checkOut:'2026-12-16',
+  point:{name:'Fixture Osaka hotel',latitude:34.6937,longitude:135.5023,confirmation:'user-confirmed'},estimate:null
+ }],dayChoices:{[day]:{return:null},'2026-12-13':{start:'fixture-hotel',return:'fixture-hotel'}}};
+ const accommodationRead=p=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)??'null'),stayKey);
+ await phone.context().setOffline(true);
+ await phone.evaluate(({k,value})=>{
+  localStorage.setItem(k,JSON.stringify(value));
+  window.dispatchEvent(new Event('wander-trip-stays-changed'));
+ },{k:stayKey,value:stayFixture});
+ assert.equal(await accommodationRead(desktop),null,'offline accommodation edits must not appear on a second device prematurely');
+ await phone.context().setOffline(false);
+ await desktop.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'null')?.stays?.[0]?.id==='fixture-hotel',stayKey);
+ assert.deepEqual(await accommodationRead(desktop),stayFixture);
+ // A second browser's accommodation update reaches the first browser, including choices.
+ const stayEdited={...stayFixture,dayChoices:{...stayFixture.dayChoices,'2026-12-13':{start:null,return:'fixture-hotel'}}};
+ await desktop.evaluate(({k,value})=>{
+  localStorage.setItem(k,JSON.stringify(value));
+  window.dispatchEvent(new Event('wander-trip-stays-changed'));
+ },{k:stayKey,value:stayEdited});
+ await phone.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'null')?.dayChoices?.['2026-12-13']?.start===null,stayKey);
+ assert.deepEqual(await accommodationRead(phone),stayEdited);
+ await inspectJourneys(desktop,async view=>{
+  await view.goto(origin+'/trip/pip/shared');
+  await view.getByText('Fixture Osaka hotel',{exact:false}).first().waitFor();
+ });
+ console.log('Verified account-scoped accommodation and custom day choices sync both ways after offline reconnect, via emulator workspace extension.');
  // Even a one-sided removal must never be applied by the opted-in path.
  await phone.evaluate(({key,id})=>{
   const ledger=JSON.parse(localStorage.getItem(key));
@@ -434,12 +465,24 @@ try{
  await switchIdentity(otherEmail);
  const otherWorkspace=await openWorkspace(desktop);
  await otherWorkspace.getByText(/Cloud: 0 records\. Nothing changes until you confirm\./).waitFor();
+ const otherStay=otherWorkspace.getByText(/accommodation record/);
+ assert.equal(await otherStay.count(),0,'other account review must not expose previous account accommodation');
+ // Existing local key remains for the original owner; UI may not display it.
+ assert.deepEqual(await accommodationRead(desktop),stayEdited);
+ await inspectJourneys(desktop,async view=>{
+  await view.goto(origin+'/trip/pip/shared');
+  await view.getByRole('heading',{name:'Phone edit',exact:false}).first().waitFor();
+  await view.getByRole('button',{name:/stay & transport/i}).click();
+  await view.getByRole('button',{name:'Add accommodation',exact:true}).waitFor();
+  assert.equal(await view.getByText('Fixture Osaka hotel',{exact:false}).count(),0);
+ });
  await otherWorkspace.getByRole('button',{name:'Cancel',exact:true}).click();
  assert.equal(await read(desktop),switchLocal);
  await switchIdentity(email);
  const originalWorkspace=await openWorkspace(desktop);
  await originalWorkspace.getByText(/Cloud: [1-9]\d* records\. Nothing changes until you confirm\./).waitFor();
  await originalWorkspace.getByRole('button',{name:'Cancel',exact:true}).click();
+ assert.deepEqual(await accommodationRead(desktop),stayEdited);
  console.log('Verified same-browser Firebase account switching does not inherit cloud records or background opt-in.');
  console.log('firebase-e2e-stage: erasure');
  await staleWorkspace.getByText('Manage account data',{exact:true}).click();

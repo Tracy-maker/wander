@@ -1,5 +1,5 @@
 import {coordinate} from './mapData.mjs';
-import {canPlan,savedItem} from './tripPlan.mjs';
+import {canPlan,savedItem,isAccommodationFavorite} from './tripPlan.mjs';
 import type {SavedPlace,TripState} from './tripPlan.mjs';
 import {MAX_DAY_STOPS,MAX_TRIP_STOPS,scheduledEvent,tripDate} from './pipItinerary.mjs';
 import type {ConfirmedPlace,ItineraryActivity,ItineraryDraft,SavedItinerary} from './pipItinerary.mjs';
@@ -66,7 +66,7 @@ export function saveConfirmedStopFavorites(state:TripState,stops:ItineraryActivi
 export function matchDraftStopFavorites(draft:ItineraryDraft,nearby:SavedPlace[]):ItineraryDraft {
  return {...draft,days:draft.days.map(day=>({...day,items:day.items.map(stop=>{
   if(stop.place)return stop;
-  const matches=nearby.filter(place=>normalized(place.name)===normalized(stop.title));
+  const matches=nearby.filter(place=>!isAccommodationFavorite(place)&&normalized(place.name)===normalized(stop.title));
   if(matches.length!==1)return stop;
   const p=matches[0],point=coordinate(p.latitude,p.longitude);
   return point?{...stop,place:{id:p.id,name:p.name,latitude:point.lat,longitude:point.lng}}:stop;

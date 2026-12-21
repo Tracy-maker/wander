@@ -49,17 +49,18 @@ export function geoapifyConfig(env,fetcher=fetch,{pilot=false}={}){
  }
  const quota=createGeoapifyQuota({env,fetchImpl:fetcher});
  if(!quota)return null;
- return {apiKey,quota,pilot,pilotStep,account:env.GEOAPIFY_QUOTA_ACCOUNT};
+ return {apiKey,quota,pilot,pilotStep,account:env.GEOAPIFY_QUOTA_ACCOUNT,
+  transit:!pilot&&env.VERCEL_ENV==='preview'&&env.GEOAPIFY_PREVIEW_TRANSIT_ENABLED==='true'};
 }
 
 const digest=(...parts)=>createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 export function geoapifyCapability(config){
- return config&&!config.pilot?{maxWaypoints:APP_MAX_STOPS}:undefined;
+ return config&&!config.pilot?{maxWaypoints:APP_MAX_STOPS,...(config.transit?{transit:true}:{})}:undefined;
 }
 
 export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  const now=performance.now();
- if(!config||!['walk','car'].includes(body.mode)||deadline-now<2000||
+ if(!config||!(['walk','car'].includes(body.mode)||(body.mode==='transit'&&config.transit&&!config.pilot))||deadline-now<2000||
   (config.pilot&&(!Number.isSafeInteger(config.pilotStep)||config.pilotStep<1||config.pilotStep>10)))return null;
  const points=geoapifyWaypoints(body);
  if(!points||points.length<2||points.length>APP_MAX_STOPS)return null;
@@ -69,7 +70,7 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  // No persistence, no raw waypoint cache keys, no shared/public HTTP caches.
  // A successful fractional/unavailable reply never becomes a cache entry.
  const vendorFingerprint=digest(body.mode,points);
- const memo=digest(config.account,config.apiKey,config.pilot?config.pilotStep:0,vendorFingerprint,body.date,body.time);
+ const memo=digest(config.account,config.apiKey,config.pilot?config.pilotStep:0,vendorFingerprint,...(body.mode==='transit'?[]:[body.date,body.time]));
  for(const [k,v] of routes)if(v.expires<=now)routes.delete(k);
  if(!config.pilot&&routes.has(memo))return routes.get(memo).result;
  if(inFlight.has(memo))return inFlight.get(memo);
@@ -80,7 +81,7 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   }
  };
  const request=(async()=>{
-  const permit=await config.quota.reserve(reserved,vendorFingerprint,{retryRate:!config.pilot,reportDailyLimit:true,conservativeEligible,...(config.pilot?{pilot:true,pilotStep:config.pilotStep}:{})});
+  const permit=await config.quota.reserve(reserved,vendorFingerprint,{retryRate:!config.pilot,reportDailyLimit:true,conservativeEligible:body.mode!=='transit'&&conservativeEligible,...(config.pilot?{pilot:true,pilotStep:config.pilotStep}:{})});
   if(permit===GEOAPIFY_DAILY_LIMIT){pilotOutcome('daily-limit');return permit;}
   const remaining=Math.floor(deadline-performance.now());
   if(!permit){pilotOutcome('not-admitted');return null;}
@@ -101,12 +102,25 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   // unexpected, and persist the pause in that same transaction.
   const unusualPilot=config.pilot&&(actual!==1||
    (native.result?.routes?.[0]?.totalDistanceMeters??Infinity)>20_000);
-  if(actual>reserved||unusualPilot||native.result?.status!=='ok'){
+  // A billed, in-reservation transit result may legitimately contain no
+  // public-transport boarding evidence or usable geometry. That is a data
+  // coverage gap, not unaccounted spend. Settle its verified credits and
+  // publish no path, rather than stopping unrelated production road routing.
+  // Unknown/mismatched billing, an overrun, pilot anomaly or failed settlement
+  // still fails closed across the entire account as before.
+  const normalTransitGap=body.mode==='transit'&&native.result?.status==='no_verified_route'&&actual<=reserved&&!config.pilot;
+  if(actual>reserved||unusualPilot||native.result?.status!=='ok'&&!normalTransitGap){
    const booked=await config.quota.settleAndPause(permit,actual);
    pilotOutcome(booked?(actual>reserved?'overspend-paused':unusualPilot?'pilot-anomaly-paused':'invalid-route-paused'):'settlement-unconfirmed',actual,booked);
    return null;
   }
-  if(!await config.quota.settle(permit,actual)){
+  // The first live short transit probe's aggregate billing changed by two
+  // credits while the distance formula reported one. Keep the full original
+  // reservation for transit until provider-specific billing is reconciled;
+  // never refund the conservative buffer based only on a transit response.
+  // Road-mode reconciliation is unchanged.
+  const bookedCredits=body.mode==='transit'?Math.max(actual,reserved):actual;
+  if(!await config.quota.settle(permit,bookedCredits)){
    // An uncertain write leaves the shared pending guard in place if it did not commit.
    pilotOutcome('settlement-unconfirmed',actual);
    return null;

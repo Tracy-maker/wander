@@ -1,4 +1,4 @@
-.ww-quick-start .ww-heading p{max-width:62ch}
+.ww-guide-cover{min-height:clamp(390px,72svh,750px);margin-bottom:32px}.ww-guide-cover h2{font-size:clamp(24px,4vw,42px)}.ww-guide-cover a{color:#fff;text-underline-offset:4px}.ww-guide-cover .ww-home-hero-art{object-position:65% center}@media(max-width:740px){.ww-guide-cover{align-items:flex-end}.ww-guide-cover .ww-home-hero-art{object-position:42% center}.ww-guide-cover::before{background:linear-gradient(0deg,#123d37ed,#123d3728)}}
 
 .ww-quick-start #explore-guide{font-size:clamp(19px,2vw,24px);margin:0 0 9px}
 .ww-guide-nav{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
@@ -14,8 +14,6 @@
 .ww-guide-section ol{margin:0 0 9px;padding-left:20px}
 .ww-guide-section li{padding:2px 0}
 .ww-guide-section a{display:inline-block;margin-top:5px;color:#21615a;font-weight:700;text-decoration:underline}
-.ww-guide-practice{text-align:center;margin-top:8px}.ww-guide-practice p{margin:5px 0 0}
-.ww-start-bottom{margin:12px 0}
 @media(max-width:680px){.ww-guide-section{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}.ww-guide-art{width:min(100%,245px)}}
 
 .ww-journey-pager button{min-height:38px;padding:6px 9px;border:1px solid #cddfd2;border-radius:8px;background:#fbfdf9;color:#21615a;font-weight:600;text-align:left}
@@ -46,24 +44,22 @@
 .ww-map-hiker{position:absolute;left:var(--from-x);top:var(--from-y);width:clamp(26px,6.5%,54px);transform:translate(-50%,-98%)}
 .ww-landing-steps{margin:8px 0 10px;padding-inline-start:20px}
 .ww-landing-steps li{padding:2px 0}
-.ww-journey-stops button:disabled:not([aria-current="step"]){opacity:.62}
-.ww-journey-stops button[aria-current=step]{opacity:1}
 
 /* Illustrated map and desktop split view. */
 .ww-trail-landscape{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
 .ww-quick-start .ww-journey{display:grid;margin-inline:auto}
 .ww-quick-start .ww-journey-story{margin:0}
 
-/* Both the route and the paintings use the archived straw-hat traveler. */
+/* The miniature route traveler matches the photographic guide. */
 .ww-map-hiker{aspect-ratio:32/45;pointer-events:none;isolation:isolate}
 .ww-hiker-stride,.ww-hiker-pose{position:absolute;inset:0;display:block}
-.ww-hiker-pose{background:url('/guide/traveler-straw-original.webp') center bottom/contain no-repeat;filter:drop-shadow(0 1px 2px #162b2aaa)}
+.ww-hiker-pose{background:url('/guide/user-guide/guide-walker-still.webp') center bottom/contain no-repeat;filter:drop-shadow(0 1px 2px #162b2aaa)}
 .ww-hiker-shadow{position:absolute;z-index:-1;left:20%;right:20%;height:6%;bottom:0;border-radius:50%;background:#253d3d60;filter:blur(1.3px)}
 .ww-hiker-back{transform:scaleX(-1)}
 @media(prefers-reduced-motion:no-preference){
- .ww-hiker-pose[data-gait=ready]{background-image:url('/guide/traveler-straw-walk.webp');background-size:600% 100%;background-position:0 100%;animation:ww-straw-gait var(--stride-ms,950ms) steps(6,jump-none) infinite}
+ .ww-hiker-pose[data-gait=ready]{background-image:url('/guide/user-guide/guide-walker-walk.webp');background-size:600% 100%;background-position:0 100%;animation:ww-guide-gait var(--stride-ms,950ms) steps(6,jump-none) infinite}
 }
-@keyframes ww-straw-gait{from{background-position-x:0%}to{background-position-x:100%}}
+@keyframes ww-guide-gait{from{background-position-x:0%}to{background-position-x:100%}}
 
 /* An editorial guide panel, with one quiet color accent per destination. */
 .ww-quick-start .ww-journey-story{--story-ink:#28616a;--story-paper:#f4f9f7;--story-stroke:#d8e8e3;position:relative;align-self:start;min-width:0;box-sizing:border-box;padding:clamp(18px,2.5vw,30px);border:1px solid var(--story-stroke);border-radius:18px;background:linear-gradient(145deg,var(--story-paper),#fff 88%);color:#263b36}
@@ -144,14 +140,12 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
  .ww-quick-start .ww-journey-story[data-phase=dock]{justify-content:center;padding-inline:clamp(22px,3.1vw,44px)}
 }
 
-.ww-coin-island-paint{position:absolute;left:63.8889%;top:42.1875%;width:36.1111%;height:57.8125%;pointer-events:none;mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%);-webkit-mask-image:radial-gradient(ellipse 59% 46% at 64% 64%,#000 63%,transparent 98%)}
 @media(max-width:600px){
  .ww-scene-caption{left:6px;top:6px;padding:3px 6px;border-radius:6px;font-size:.71rem}
 }
 .ww-scene-single{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ww-quick-start .ww-coin-cove{position:absolute;z-index:1;left:86.5%;top:80.4%;transform:translate(-50%,-50%);width:44px;height:44px;display:block;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#324a43;touch-action:manipulation;cursor:pointer}
-.ww-quick-start .ww-coin-cove span{position:absolute;right:85%;top:12%;padding:5px 8px;background:#fff6de;border:1px solid #9a8b63;border-radius:7px;box-shadow:0 2px 7px #30474040;font-size:12px;font-weight:750;white-space:nowrap;opacity:0;pointer-events:none}
-.ww-quick-start .ww-coin-cove:hover span,.ww-quick-start .ww-coin-cove:focus-visible span{opacity:1}
+.ww-quick-start .ww-coin-cove{position:absolute;z-index:1;left:83%;top:58%;transform:translate(-50%,-50%);width:44px;height:44px;display:block;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#324a43;touch-action:manipulation;cursor:pointer}
+.ww-quick-start .ww-coin-cove span{position:absolute;right:85%;top:12%;padding:5px 8px;background:#fff6de;border:1px solid #9a8b63;border-radius:7px;box-shadow:0 2px 7px #30474040;font-size:12px;font-weight:750;white-space:nowrap;pointer-events:none}
 .ww-quick-start .ww-coin-cove:focus-visible{outline:2px solid #123e40;outline-offset:2px}
 
 /* Give the places on the map a practical second label without crowding the artwork. */
@@ -175,7 +169,6 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 @media(max-width:735px){.ww-first-trip-guide ol{grid-template-columns:minmax(0,1fr)}}
 
 /* Beta 6 station paintings; leave the route map and its motion unchanged. */
-.ww-scene-layer .ww-scene-traveler{position:absolute;display:block;left:27%;bottom:7%;width:clamp(62px,21%,146px);aspect-ratio:32/45;pointer-events:none}
 @media(736px <= width < 1040px){.ww-first-trip-guide ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){
  .ww-quick-start .ww-guide-nav button{min-height:44px;max-width:100%;white-space:normal}
@@ -200,13 +193,28 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-whatif-example-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:12px}
 .ww-journey-story .ww-whatif-example-links .ww-secondary{margin:0;min-height:44px}
 .ww-whatif-example-links a:not(.ww-secondary){color:var(--story-ink);text-underline-offset:3px}
-/* The same painted art is split into three render layers; only the wings pivot. */
-.ww-painted-pip{--pip-art:url('/guide/pip-storybook-blue.webp');position:absolute;z-index:1;inset:-15% auto auto 0;display:block;width:clamp(13px,21%,20px);aspect-ratio:192/142;pointer-events:none;filter:drop-shadow(0 1px 1px #38231955)}
+/* Pip belongs to the technical guide and the dedicated Ask Pip control. */
+.ww-painted-pip{--pip-art:url('/guide/pip-storybook-blue.webp');position:absolute;z-index:1;display:block;aspect-ratio:192/142;pointer-events:none;filter:drop-shadow(0 1px 1px #38231955)}
 .ww-painted-pip>span{position:absolute;inset:0;display:block;background:var(--pip-art) center/100% 100% no-repeat}
-.ww-whatif-scene .ww-painted-pip{inset:auto auto calc(100% + 3px) 0;width:clamp(21px,40%,42px)}
-.ww-whatif-scene[data-story=walk] .ww-painted-pip{left:auto;right:0;width:clamp(18px,30%,32px)}
 .ww-guide-art .ww-painted-pip{inset:3% 6% auto auto;width:clamp(13px,6%,17px)}
-.ww-scene-layer .ww-whatif-scene .ww-scene-traveler{left:auto;right:20%;bottom:29%;width:clamp(46px,16%,106px)}
 .ww-scene-layer :is(button,a):focus-visible{outline:2px solid #265e5b;outline-offset:1px}
 @media(prefers-reduced-motion:reduce){.ww-scene-speech-nudge{animation:none}}
 
+
+.ww-guide-eyebrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+.ww-journey-story .ww-guide-eyebrow p{margin:0}
+.ww-page .ww-guide-pip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--story-stroke);border-radius:999px;padding:3px 9px 3px 5px;background:#fffaf0;color:var(--story-ink);font-size:.75rem;font-weight:750;white-space:nowrap;min-height:30px}
+.ww-guide-pip img{width:27px;height:auto}.ww-dock-entry .ww-guide-pip img{width:38px}
+.ww-journey-stops button[aria-current=step]{box-shadow:inset 0 -3px #ab864d}
+@media(max-width:600px){.ww-page .ww-guide-pip{min-height:44px}}
+@media(prefers-reduced-motion:no-preference){
+ .ww-scene-revealing{animation:ww-guide-open var(--reveal-ms) cubic-bezier(.2,.72,.3,1) both}
+ .ww-scene-folding{animation:ww-guide-open var(--fold-ms) ease-in reverse both}
+ .ww-guide-slide{animation:ww-guide-page .42s ease-out both}
+ .ww-story-content>*{animation:ww-guide-copy .4s ease-out both}
+ .ww-story-content>*:nth-child(2){animation-delay:.1s}
+ .ww-story-content>*:nth-child(3){animation-delay:.18s}
+ @keyframes ww-guide-open{from{clip-path:inset(0 calc(100% - var(--focus-x)) 0 var(--focus-x))}to{clip-path:inset(0)}}
+ @keyframes ww-guide-page{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+ @keyframes ww-guide-copy{from{transform:translateY(14px);opacity:.65}}
+}

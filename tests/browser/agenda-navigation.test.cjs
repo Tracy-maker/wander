@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test server required.');
 
-test('Agenda is the global tool name, including the Quick Start traveler',async t=>{
+test('Agenda is the global tool name, including the User Guide traveler',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const p=await browser.newPage({viewport:{width:1280,height:820},reducedMotion:'reduce'});
  await p.route('**/*',r=>new URL(r.request().url()).origin!==new URL(base).origin?r.abort():r.continue());

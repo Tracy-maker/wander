@@ -95,7 +95,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const country=/^[A-Z]{2}$/.test(city.country)?countryNames.of(city.country):undefined;
  const stayLabel=country&&!city.name.toLowerCase().includes(country.toLowerCase())?city.name+', '+country:city.name;
  const stayLink=publicAccommodationLink({label:stayLabel,lat:city.lat,lng:city.lng});
- const [selected,setSelected]=useState(resumeDate||initialDate||today),[feed,setState]=useState<AgendaMonthFeed>({range:'',loading:true,events:[],error:false}),[retry,setRetry]=useState<{range:string;attempt:number}|null>(null),[eventFilter,setEventFilter]=useState('all');
+ const [selected,setSelected]=useState(resumeDate||initialDate||today),[feed,setState]=useState<AgendaMonthFeed>({range:'',loading:true,events:[],error:false}),[retry,setRetry]=useState<{range:string;attempt:number}|null>(null),[eventFilter,setEventFilter]=useState(resumeDate&&['all','free','paid','unknown'].includes(location.state?.agendaStayFilter)?String(location.state.agendaStayFilter):'all');
  const month=selected.slice(0,7),cells=monthCells(month),days=cells.filter((day): day is string => day !== null);
  const first=days[0],last=days.at(-1)!;
  const monthHolidays=useMemo(()=>publicHolidays(city,first,last),[city,first,last]);
@@ -236,20 +236,21 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
      <p className="ww-small" role="status">{state.refreshing?'Keeping this month’s available listings while checking again.':state.retryFailed?'Couldn’t refresh. The last check is still shown.':''}</p>
     </div>}
     {!regional&&!showLocalLinks&&!(city.name==='Melbourne'&&city.zone==='Australia/Melbourne')&&<a className="ww-month-guide" href={(localCalendar||guide).url} target="_blank" rel="noreferrer">{(localCalendar||guide).label} <span aria-hidden="true">↗</span></a>}
-   {stayLink&&<p className="ww-small ww-agenda-stay-link"><Link to={stayLink}>Find a stay near {city.name}</Link></p>}
+   {stayLink&&<p className="ww-small ww-agenda-stay-link"><Link to={stayLink} state={{agendaStayReturn:{search:location.search,hash:location.hash,city,agendaStayDate:{context:dateContext,day:selected},agendaStayFilter:eventFilter}}}>Find a stay near {city.name}</Link></p>}
    </div>
    <NearbyCityGuide primary={city} day={selected}/>
   </div>
  </section>;
 }
 export default function Events(){
- const linkedSearch=useLocation().search;
+ const route=useLocation(),linkedSearch=route.search;
+ const returnedCity=useMemo(()=>normalizeEventCity(route.state?.agendaStayCity),[route.state?.agendaStayCity]);
  const linkedParams=new URLSearchParams(linkedSearch);
  const linked=publicExploreDestination(linkedParams),requestedDate=linkedParams.get('date'),tripReturn=linked&&discoveryTripReturn(linkedParams);
  const [prefs,setPrefs]=useState(loadPrefs),[query,setQuery]=useState(''),[choices,setChoices]=useState<EventCity[]>([]),[searching,setSearching]=useState(false),[status,setStatus]=useState(''),[locating,setLocating]=useState(false);
  const cityChoiceId=useId(),calendarHeading=useRef<HTMLHeadingElement>(null);
  const afterChoice=useRef(false);
- const [visit,setVisit]=useState<{search:string;city:EventCity|null}|null>(null);
+ const [visit,setVisit]=useState<{search:string;city:EventCity|null}|null>(()=>returnedCity?{search:linkedSearch,city:returnedCity}:null);
  const activeTripCity=visit?.search===linkedSearch?visit.city:null;
  const shownCity=activeTripCity||(linked&&visit?.search!==linkedSearch?null:prefs.primary);
  const lifecycle=useRef<{geo: number; search: AbortController | null; location: AbortController | null; active: boolean}>({geo:0,search:null,location:null,active:true}).current;
@@ -290,6 +291,7 @@ export default function Events(){
   lifecycle.active=true;
   const linked=publicExploreDestination(new URLSearchParams(linkedSearch));
   let timer: ReturnType<typeof setTimeout> | undefined;
+  if(returnedCity){cancelLocation();setVisit({search:linkedSearch,city:returnedCity});setLocating(false);setStatus('');return;}
   if(linked){
    cancelLocation();
    const exact=exactDestinationCity(linked.label);
@@ -307,7 +309,7 @@ export default function Events(){
    }).finally(()=>{clearTimeout(timer);if(lifecycle.location===request){lifecycle.location=null;setLocating(false);}});
   }else if(autoLocate)locate();
   return()=>{clearTimeout(timer);lifecycle.active=false;cancelLocation();lifecycle.search?.abort();};
- },[autoLocate,cancelLocation,lifecycle,linkedSearch,locate,setPrimary]);
+ },[autoLocate,cancelLocation,lifecycle,linkedSearch,locate,setPrimary,returnedCity]);
  useEffect(()=>{
   try{
    // Retire the old shortcut without reading it into active state or erasing

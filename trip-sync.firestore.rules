@@ -30,7 +30,7 @@ service cloud.firestore {
    }
    function validBackup() {
     return request.resource.data.keys().hasOnly(['schema', 'revision', 'payload', 'updatedAt'])
-      && request.resource.data.schema == 1
+      && request.resource.data.schema in [1, 2]
       && request.resource.data.revision is int
       && request.resource.data.payload is string
       && request.resource.data.payload.size() <= 700000
@@ -39,6 +39,7 @@ service cloud.firestore {
    allow get: if owner();
    allow create: if owner() && validBackup() && request.resource.data.revision == 1;
    allow update: if owner() && validBackup()
+     && request.resource.data.schema >= resource.data.schema
      && request.resource.data.revision == resource.data.revision + 1;
    allow delete: if owner();
   }
@@ -58,7 +59,30 @@ service cloud.firestore {
    allow get: if owner();
    allow create: if owner() && validWorkspace() && request.resource.data.revision == 1;
    allow update: if owner() && validWorkspace() && request.resource.data.revision == resource.data.revision + 1;
-   allow delete: if owner();
+   // Releasing a newer account workspace requires deleting its accommodation extension too.
+   // Older clients cannot silently leave an account's lodging data behind.
+   allow delete: if owner() && !existsAfter(/databases/$(database)/documents/wanderTravelWorkspace/$(uid)/accommodation/v1);
+   match /accommodation/{version} {
+    function rootPath() { return /databases/$(database)/documents/wanderTravelWorkspace/$(uid); }
+    function bumped() {
+      return existsAfter(rootPath())
+        && ((!exists(rootPath()) && getAfter(rootPath()).data.revision == 1)
+          || (exists(rootPath()) && getAfter(rootPath()).data.revision == get(rootPath()).data.revision + 1));
+    }
+    function validExtension() {
+      return request.resource.data.keys().hasOnly(['schema','revision','payload','updatedAt'])
+        && request.resource.data.schema == 1
+        && request.resource.data.revision is int
+        && request.resource.data.revision == getAfter(rootPath()).data.revision
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() <= 700000
+        && request.resource.data.updatedAt == request.time;
+    }
+    allow get: if owner() && version == 'v1';
+    allow list: if false;
+    allow create, update: if owner() && version == 'v1' && bumped() && validExtension();
+    allow delete: if owner() && version == 'v1' && (bumped() || !existsAfter(rootPath()));
+   }
    match /records/{id} {
     function rootPath() { return /databases/$(database)/documents/wanderTravelWorkspace/$(uid); }
     function bumped() {
@@ -78,7 +102,12 @@ service cloud.firestore {
     allow get: if owner();
     allow list: if owner() && request.query.limit <= 351;
     allow create, update: if owner() && bumped() && validRow();
-    allow delete: if owner() && (bumped() || !existsAfter(rootPath()));
+    function checkedStayDeletion() {
+      let p = /databases/$(database)/documents/wanderTravelWorkspace/$(uid)/accommodation/v1;
+      return resource.data.kind != 'trip' || !exists(p) || !existsAfter(p)
+        || getAfter(p).data.revision == getAfter(rootPath()).data.revision;
+    }
+    allow delete: if owner() && (bumped() || !existsAfter(rootPath())) && checkedStayDeletion();
    }
   }
 
