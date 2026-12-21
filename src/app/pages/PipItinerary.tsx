@@ -17,7 +17,7 @@ import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary,TripArri
 import {addTripDay,removeTripDay,addTripStop,editTripStop,removeTripStop,moveTripStops,reorderTripStop} from '../../utils/itineraryEditor.mjs';
 import {useTrip} from '../components/TripContext';
 import {tripDiscoveryLink} from '../../utils/discoveryTrip';
-import {currencyDecimals} from '../../utils/tripCurrency.mjs';
+import {currencyDecimals} from '../../utils/tripCurrency.ts';
 import ItineraryCalendar from '../components/ItineraryCalendar';
 import AccommodationEditor,{accommodationSeed,StaySummary,type StayRead} from '../components/AccommodationEditor';
 import {adoptGuestTripStays,exportTripStays,readTripStays,saveTripStayChoice,saveTripStays,tripStaysChanged,tripStaysStorageKey} from '../../utils/stayStorage';

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fetchWeather} from '../src/utils/travelWeather.mjs';
+import {fetchWeather} from '../src/utils/travelWeather.ts';
 // Use default demo providers in tests, regardless of the developer's local configuration.
 delete process.env.REACT_APP_MAP_RAPIDAPI_KEY;
 delete process.env.REACT_APP_MAP_OVERPASS_URL;

@@ -1,5 +1,5 @@
 import {validDate} from './pipItinerary.mjs';
-import {LOCAL_CURRENCIES} from './tripCurrency.mjs';
+import {LOCAL_CURRENCIES} from './tripCurrency.ts';
 
 const maxRows=30, maxMinor=1_000_000_000_000;
 const record=(value:unknown):Record<string,unknown>|null=>value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;

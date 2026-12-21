@@ -2,7 +2,7 @@ import {lazy,Suspense,useEffect,useId,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {FiMapPin} from 'react-icons/fi';
 import {minorUnits} from '../../utils/tripPlan.mjs';
-import {LOCAL_CURRENCIES,currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
+import {LOCAL_CURRENCIES,currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.ts';
 import {validateStayDrafts,type StayDraft} from '../../utils/stayDraft';
 import {reviewTripStaysImport,type readTripStays,type saveTripStays,stayCostEstimate} from '../../utils/stayStorage';
 import {coordinate} from '../../utils/mapData.mjs';

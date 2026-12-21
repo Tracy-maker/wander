@@ -3,7 +3,7 @@ import {coordinate} from './mapData.mjs';
 import {distanceKm,type MapPoint} from './discovery.mjs';
 import type {EventCity} from './eventCities.mjs';
 import {countryCodeForName} from './eventCities.mjs';
-import {COUNTRY_CODES} from './tripCurrency.mjs';
+import {COUNTRY_CODES} from './tripCurrency.ts';
 
 export type StayLocationMode='hotel'|'address';
 export type StaySearchScope=Pick<EventCity,'name'|'country'|'lat'|'lng'>;

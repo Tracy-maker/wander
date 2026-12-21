@@ -1,4 +1,4 @@
-import {currencyDecimals} from './tripCurrency.mjs';
+import {currencyDecimals} from './tripCurrency.ts';
 
 export const MAX_TRAVELERS=6;
 const MAX_LEGACY_TRAVELERS=30;

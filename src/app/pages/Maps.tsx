@@ -19,7 +19,7 @@ import SaveAccommodationFavorite from '../components/SaveAccommodationFavorite';
 import AddStayToTrip from '../components/AddStayToTrip';
 import AddDiscoveryTripStop from '../components/AddDiscoveryTripStop';
 import {accommodationFavorite,placeItem,weatherPreference,weatherOrder} from '../../utils/tripPlan.mjs';
-import {fetchWeather} from '../../utils/travelWeather.mjs';
+import {fetchWeather} from '../../utils/travelWeather.ts';
 import {describeWeather} from '../../utils/weatherData.mjs';
 import Map from '../components/Map/Map';
 import '../../wander.css';

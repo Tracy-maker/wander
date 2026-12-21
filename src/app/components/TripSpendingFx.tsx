@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {convertAmount,isOldReferenceRate,loadExchangeRates,type RateSnapshot} from '../../utils/exchangeRates.mjs';
+import {formatReferenceCurrency} from '../../utils/tripCurrency.ts';
 import {amountText,money} from '../../utils/tripPlan.mjs';
 
 const utcDate=new Intl.DateTimeFormat('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'});
@@ -41,10 +42,10 @@ export function TripSpendingFx({currency,rows,purpose='actual'}:{currency:string
    <ul aria-label="Estimated currency conversions">{foreign.map(row=>{
     const conversion=convertAmount(snapshot.rates,amountText(row.total,row.currency),row.currency,currency);
     return <li key={row.currency}>{money(row.total,row.currency)} {row.currency} {' → '}
-     {conversion?<>approximately {new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code'}).format(conversion.total)}</>:<span role="alert">Rate unavailable for {row.currency} to {currency}.</span>}
+     {conversion?<>approximately {formatReferenceCurrency(conversion.total,currency)}</>:<span role="alert">Rate unavailable for {row.currency} to {currency}.</span>}
     </li>;
    })}</ul>
-   {knownPlanningTotal!==null&&<p>Known planning costs ≈ {new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code'}).format(knownPlanningTotal)} (not a full forecast).</p>}
+   {knownPlanningTotal!==null&&<p>Known planning costs ≈ {formatReferenceCurrency(knownPlanningTotal,currency)} (not a full forecast).</p>}
   </div>}
  </details>;
 }

@@ -1,5 +1,5 @@
 import {actualExpenseDateError,CATEGORIES,CURRENCIES,localDay,money,shiftMonth,validDay} from './tripPlan.mjs';
-import {currencyDecimals} from './tripCurrency.mjs';
+import {currencyDecimals} from './tripCurrency.ts';
 import type {Expense,ExpenseCategory} from './tripPlan.mjs';
 import type {SavedItinerary} from './pipItinerary.mjs';
 import type {TripLifecycle} from './tripLifecycle.mjs';

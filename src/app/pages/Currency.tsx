@@ -5,7 +5,7 @@ import LocationRecovery from '../components/LocationRecovery';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FiArrowRight, FiCheck, FiChevronDown, FiClock, FiRepeat } from 'react-icons/fi';
 import { Link,useLocation } from 'react-router-dom';
-import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
+import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry, formatReferenceCurrency } from '../../utils/tripCurrency.ts';
 import { convertAmount, isOldReferenceRate, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
 import { coordinate } from '../../utils/mapData.mjs';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
@@ -16,7 +16,6 @@ const names = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['
 const amountFormat = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 6 });
 const rateFormat = new Intl.NumberFormat('en-AU', { maximumSignificantDigits: 6 });
 const dateFormat = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
-const formatMoney = (amount: number, currency: string) => new Intl.NumberFormat('en-AU', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
 const quickPairs = [['AUD', 'USD'], ['CNY', 'USD'], ['CAD', 'USD'], ['RUB', 'AUD'], ['KRW', 'AUD'], ['INR', 'AUD'], ['AUD', 'JPY'], ['USD', 'EUR']];
 const DEVICE_LOCATION_DEADLINE = 14_000;
 const COUNTRY_LOOKUP_DEADLINE = 8_000;
@@ -210,7 +209,7 @@ export default function Currency() {
   const supportedPairs = snapshot ? quickPairs.filter(([left, right]) => snapshot.rates[left] && snapshot.rates[right]) : [];
   const invalidAmount = amount.trim() !== '' && readAmount(amount) === null;
   const result = snapshot && convertAmount(snapshot.rates, amount, from, to);
-  const formattedTotal = result ? formatMoney(result.total, to) : '';
+  const formattedTotal = result ? formatReferenceCurrency(result.total, to) : '';
   const stale = snapshot && isOldReferenceRate(snapshot);
 
   return <main className="ww-page ww-currency"><div className="ww-shell ww-currency-shell">

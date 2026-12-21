@@ -19,7 +19,7 @@ import {locationInputError} from '../../utils/locationValidation.mjs';
 import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import {coordinate} from '../../utils/mapData.mjs';
 import {searchCities} from '../../utils/mapProviders.mjs';
-import {fetchWeather} from '../../utils/travelWeather.mjs';
+import {fetchWeather} from '../../utils/travelWeather.ts';
 import {describeWeather,travelAdvice} from '../../utils/weatherData.mjs';
 import TravelBuddy from '../components/TravelBuddy/TravelBuddy';
 import '../../wander.css';

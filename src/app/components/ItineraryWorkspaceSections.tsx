@@ -1,7 +1,7 @@
 import {ActionButton} from '../design/ActionButton';
 import ScrollablePanel from './ScrollablePanel';
 import {summarizeStayFinance} from '../../utils/stayFinance';
-import {currencyDecimals} from '../../utils/tripCurrency.mjs';
+import {currencyDecimals,formatReferenceCurrency} from '../../utils/tripCurrency.ts';
 import StaySpending,{type SaveStayFinance} from './StaySpending';
 import type {StayDraft} from '../../utils/stayDraft';
 import {TripSpendingFx} from './TripSpendingFx';
@@ -120,7 +120,6 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
  const activities=plan.days.flatMap(x=>x.items);
  const priced=activities.filter(x=>typeof x.estimate==='number'&&Number.isFinite(x.estimate)&&x.estimate>=0);
  const estimate=priced.reduce((sum,x)=>sum+(x.estimate??0),0);
- const displayEstimate=new Intl.NumberFormat('en-AU',{style:'currency',currency:plan.currency,currencyDisplay:'code'});
  const lodging=summarizeStayFinance(stays,expenses,plan.id);
  const forecast=new Map(lodging.estimated.map(row=>[row.currency,row.total]));
  const activityMinor=Math.round(estimate*10**currencyDecimals(plan.currency));
@@ -154,7 +153,7 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
    <ExpenseEditor key={editing.record.id} creating={editing.creating} draft={editing.draft} fixedTrip expense={editing.record} defaultCurrency={plan.currency} itineraries={[]} onSave={saveExpense} onCancel={()=>setEditing(null)}/>
   </div>}
   <section className="ww-trip-inline ww-spend-estimate" aria-label="Activity cost estimates"><div><h3>Estimated activity costs</h3>
-    {priced.length?<p>{displayEstimate.format(estimate)}{priced.length<activities.length?' · partial estimate':''}</p>:<p>No activity estimates recorded.</p>}
+    {priced.length?<p>{formatReferenceCurrency(estimate,plan.currency)}{priced.length<activities.length?' · partial estimate':''}</p>:<p>No activity estimates recorded.</p>}
     {priced.length>0&&<small>{priced.length} of {activities.length} activities priced. Not a full trip forecast.</small>}
    </div></section>
   {stays.length>0&&<>

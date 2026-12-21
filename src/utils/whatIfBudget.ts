@@ -1,6 +1,6 @@
 import {compareEstimatedCosts} from './exchangeRates.ts';
 import {type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
-import {currencyDecimals} from './tripCurrency.mjs';
+import {currencyDecimals} from './tripCurrency.ts';
 import {minorUnits,type Expense} from './tripPlan.mjs';
 import type {TripLifecycle} from './tripLifecycle.ts';
 import {stopChangeProtection} from './whatIfStops.ts';

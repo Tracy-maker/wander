@@ -2,7 +2,7 @@ import type {StayDraft} from './stayDraft.ts';
 import type {StayDayAnchors,StayDayChoice,StayEndpoint} from './stayRouting.ts';
 import type {EditableActivity} from './pipItinerary.ts';
 import {dayTimeSlot} from './tripClockTime.ts';
-import {currencyDecimals} from './tripCurrency.mjs';
+import {currencyDecimals} from './tripCurrency.ts';
 import {coordinate} from './mapData.mjs';
 import type {SimulationContext} from './whatIfSimulation.ts';
 import type {WalkLookup,WalkPoint,WalkLeg} from './walkLessSimulation.ts';

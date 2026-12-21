@@ -1,6 +1,6 @@
 import {useMemo,useState} from 'react';
 import {money,localDay,validDay,CATEGORIES} from '../../utils/tripPlan.mjs';
-import {currencyDecimals} from '../../utils/tripCurrency.mjs';
+import {currencyDecimals} from '../../utils/tripCurrency.ts';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {spendingReport} from '../../utils/spendingReports';

@@ -9,7 +9,7 @@ import {cityKey,findClockCities,availableFavoriteClocks,MAX_FAVORITES,updatePref
 import {clock,WORLD_CITIES} from '../../../utils/worldTime.mjs';
 import {requestDeviceLocation} from '../../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../../utils/eventCities.mjs';
-import {fetchWeather} from '../../../utils/travelWeather.mjs';
+import {fetchWeather} from '../../../utils/travelWeather.ts';
 import {describeWeather} from '../../../utils/weatherData.mjs';
 import type {Dispatch, FormEvent, SetStateAction} from 'react';
 import type {ClockAction, ClockCity, ClockPreferences} from '../../../utils/cityPreferences.mjs';
