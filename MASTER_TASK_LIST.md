@@ -533,3 +533,23 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
   and leaves verified road settlement unchanged. Resume the paused ledger
   only after independent reconciliation of the entire account/day; never
   guess lower usage or clear an unresolved pending permit.
+
+#### Live transit limitation and operational safety stop
+
+- After conservative charging was deployed at 1d1f059, the verified prior
+  short-route cost was reconciled monotonically (used 3 -> 4, pending 0),
+  resuming shared routing. The second actual Tokyo five-stop day check
+  produced no verified transit lines; three billed gaps settled normally,
+  the fourth outcome could not be safely metered, so the existing account-wide
+  unknown-billing guard stopped it. A raw provider response is not a verified
+  passenger itinerary. We must not weaken this guard to advertise global
+  public transport.
+- The preview-only native-transit flag was disabled as an operational safety
+  measure. Keep the existing unified geocoordinate routing service for
+  walking/driving, local verified timetable providers and the compact
+  external Google Maps/official passenger link for unavailable transit.
+  Native adapter and tests remain for future verified provider integration.
+- Recover the shared ledger only after observing the provider usage increment,
+  including any in-flight retained reservation; do not refund a pending
+  amount, reset usage, or clear ambiguity. The Main deployment and existing
+  production variables remain untouched; no new payment or subscription.
