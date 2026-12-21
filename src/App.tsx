@@ -26,7 +26,7 @@ const Help=lazy(()=>import('./app/pages/Help'));
 const Events=lazy(()=>import('./app/pages/Events'));
 const Currency=lazy(()=>import('./app/pages/Currency'));
 function RouteContent({label,children}:{label:string;children:React.ReactNode}){
- return <Suspense fallback={<main className="ww-page" data-ww-route-loading><div className="ww-shell"><p role="status">Opening {label}…</p></div></main>}>{children}</Suspense>;
+ return <Suspense fallback={<main className="ww-page" data-ww-route-loading><div className="ww-shell"><ServiceNotice kind="loading" compact title={'Opening '+label+'…'}/></div></main>}>{children}</Suspense>;
 }
 function UtilityPage({kind,heading,title,message}:{kind:'maintenance'|'not-found';heading:string;title:string;message:string}){
  return <main className="ww-page"><div className="ww-shell">

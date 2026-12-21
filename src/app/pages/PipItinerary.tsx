@@ -435,7 +435,7 @@ function ItineraryWorkspace({id}: {id: string}){
   }catch{setDownloadNote('Could not download this trip. Try again before you go offline.');}
  }
  async function removePlan(){
-  if(!window.confirm('Permanently delete '+(plan?.name||'this trip')+' from this device? This cannot be undone. Separate backups are not deleted.'))return;
+  if(!window.confirm('Permanently delete '+(plan?.name||'this trip')+' from this device? This cannot be undone. The plan, its accommodation and recorded trip progress are removed; separate payments, favorites and backups are kept.'))return;
   try{
    if(preview){navigate('/trip');return;}
    await withWorkspaceLock(async()=>{
@@ -798,7 +798,7 @@ function ItineraryWorkspace({id}: {id: string}){
    {archived&&<p>Reopen this trip to change the plan.</p>}
    {!preview&&<div className="ww-trip-settings-actions">
     <button type="button" className="ww-secondary ww-trip-delete-link" aria-describedby="delete-trip-warning" onClick={removePlan}>Delete plan</button>
-    <span id="delete-trip-warning" className="ww-trip-settings-warning">Deletes this device’s copy. Can’t be undone.</span>
+    <span id="delete-trip-warning" className="ww-trip-settings-warning">Deletes this trip’s plan, accommodation and progress from this device. Payments and favorites are kept. Can’t be undone.</span>
    </div>}
   </div>
   </section>

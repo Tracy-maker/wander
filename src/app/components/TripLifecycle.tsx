@@ -127,7 +127,12 @@ export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish
    {life.stage==='traveling'&&!confirm&&<button type="button" className="ww-secondary" onClick={()=>setConfirm('finish')}>End trip</button>}
    {archived&&!confirm&&<button type="button" className="ww-secondary" onClick={()=>setConfirm('reopen')}>Reopen trip</button>}
   </div>
-  {confirm&&<div className="ww-trip-inline" role="group" aria-label={confirm==='finish'?'Confirm end of trip':'Confirm reopening trip'}>
+  <dl className="ww-memory-summary" aria-label="Travel memories at a glance">
+   <div><dt>Visits recorded</dt><dd>{memories.visits.length}</dd></div>
+   <div><dt>Days reviewed</dt><dd>{life.reviewedDates.length}</dd></div>
+   <div><dt>Travel notes</dt><dd>{memories.notes.length}</dd></div>
+  </dl>
+  {confirm&&<div className="ww-trip-inline ww-memory-confirm" role="group" aria-label={confirm==='finish'?'Confirm end of trip':'Confirm reopening trip'}>
    {confirm==='finish'?<p>{life.stage==='planning'?'Move this plan to Archived trips? You can still open it or reopen it later.':'Finish and move this trip to Archived trips? Stops you haven’t checked won’t count as visited. You can still open the trip or reopen it later.'}</p>
     :<p>Move this trip back to your active list? Saved visits stay, and you can edit the plan again.</p>}
    <div className="ww-trip-actions">
@@ -140,7 +145,7 @@ export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish
   <p className="ww-small">Trip status and visits stay in this browser. They aren’t synced with your itinerary.</p>
   {!archived&&<section className="ww-trip-inline" aria-label="Recorded visits">
    <h3>Recorded visits</h3>
-   {memories.visits.length>0?<ScrollablePanel label="Recorded visits list" initialItems={4} compactOnMobile><ul>{memories.visits.map(visit=><li data-scroll-item key={visit.id}><time dateTime={visit.date}>{visit.date}</time> · {visit.title}</li>)}</ul></ScrollablePanel>:<p>No visits recorded. Use the day review to mark the stops you visited.</p>}
+   {memories.visits.length>0?<ScrollablePanel label="Recorded visits list" initialItems={4} compactOnMobile><ul className="ww-memory-rows">{memories.visits.map(visit=><li data-scroll-item key={visit.id}><strong>{visit.title}</strong><small><time dateTime={visit.date}>{readableDate(visit.date)}</time></small></li>)}</ul></ScrollablePanel>:<p>No visits recorded. Use the day review to mark the stops you visited.</p>}
   </section>}
   {lodging.rows.length>0&&<details className="ww-trip-inline" aria-label="Accommodation summary"><summary>Accommodation summary</summary>
    <p className="ww-small">Saved stays, not confirmed visits. Actual payments are already included in spending.</p>
@@ -150,19 +155,19 @@ export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish
    </li>)}</ul>
   </details>}
   {memories.notes.length>0&&<details className="ww-trip-inline"><summary>Trip notes</summary>
-   <ScrollablePanel label="Trip notes list" initialItems={3} compactOnMobile><ul>{memories.notes.map(note=><li data-scroll-item key={note.date}><time dateTime={note.date}>{note.date}</time>{note.title&&<> · <strong>{note.title}</strong></>}<p>{note.text}</p></li>)}</ul></ScrollablePanel>
+   <ScrollablePanel label="Trip notes list" initialItems={3} compactOnMobile><ul className="ww-memory-rows">{memories.notes.map(note=><li data-scroll-item key={note.date}>{note.title&&<strong>{note.title}</strong>}<small><time dateTime={note.date}>{readableDate(note.date)}</time></small><p>{note.text}</p></li>)}</ul></ScrollablePanel>
   </details>}
   {archived&&life.report&&<section className="ww-trip-lifecycle-report" aria-label="Trip summary">
    <h3>Trip summary</h3><p>{life.report.from} to {life.report.to} · {life.report.days} planned {life.report.days===1?'day':'days'} · {life.reviewedDates.length} {life.reviewedDates.length===1?'date':'dates'} reviewed</p>
    <p>{life.visits.length} {life.visits.length===1?'visit':'visits'} recorded · {life.report.unconfirmed} planned {life.report.unconfirmed===1?'stop':'stops'} not marked visited</p>
    <details><summary>See recorded visits</summary>
     <h4>Recorded visits</h4>
-    {life.visits.length>0?<ScrollablePanel label="Archived visits list" initialItems={4} compactOnMobile><ul>{memories.visits.map(visit=><li data-scroll-item key={visit.id}><time>{visit.date}</time> · {visit.title}</li>)}</ul></ScrollablePanel>:<p>No visits recorded.</p>}
+    {life.visits.length>0?<ScrollablePanel label="Archived visits list" initialItems={4} compactOnMobile><ul className="ww-memory-rows">{memories.visits.map(visit=><li data-scroll-item key={visit.id}><strong>{visit.title}</strong><small><time dateTime={visit.date}>{readableDate(visit.date)}</time></small></li>)}</ul></ScrollablePanel>:<p>No visits recorded.</p>}
    </details>
    {mapped&&life.visits.length>0&&<details><summary>Visited places map</summary><VisitedPlacesOverview report={mapped}/></details>}
    {spending&&<ArchiveSpending report={spending}/>}
    <p className="ww-small">Both summaries are saved on this device. The visual copy is an HTML file that opens offline. Nothing is uploaded.</p>
-   <div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={()=>void download()}>Download trip summary</button>
+   <div className="ww-trip-actions"><button type="button" className="ww-link-button" onClick={()=>void download()}>Download trip summary</button>
     <button type="button" className="ww-secondary" disabled={preparingVisual} onClick={()=>void download(true)}>{preparingVisual?'Preparing visual summary…':'Download visual summary'}</button>
     <Link to={'/trip?plan='+encodeURIComponent(plan.id)+'#trip-budget'}>See linked trip spending</Link></div>
    {downloadError&&<p role="alert">{downloadError}</p>}
@@ -223,18 +228,22 @@ export function TripPlanList({plans,dateAt}:{
   return()=>{window.removeEventListener('storage',refresh);window.removeEventListener(lifecycleEvent,refresh);};
  },[plans]);
  const lifeById=new Map(selections),archived=plans.filter(plan=>lifeById.get(plan.id)?.stage==='finished');
- const active=plans.filter(plan=>lifeById.get(plan.id)?.stage!=='finished');
+ const active=plans.filter(plan=>lifeById.get(plan.id)?.stage!=='finished').sort((a,b)=>Number(lifeById.get(b.id)?.stage==='traveling')-Number(lifeById.get(a.id)?.stage==='traveling'));
  const atLimit=active.length>=ACTIVE_JOURNEY_LIMIT;
  const card=(plan:SavedItinerary)=>{
   const headingId='saved-trip-'+encodeURIComponent(plan.id);
   const continuation=destinationCountry(plan.destination)?tripCityLabel(plan.destination):'';
   const life=lifeById.get(plan.id),stage=life?.stage||'planning';
-  return <article key={plan.id} data-scroll-item className="ww-panel ww-saved-trip">
+  const stops=plan.days.flatMap(day=>day.items),visited=new Set(life?.visits.map(visit=>visit.id));
+  const confirmed=stops.filter(stop=>visited.has(stop.id)).length;
+  return <article key={plan.id} data-scroll-item data-stage={stage} className="ww-panel ww-saved-trip">
    <div className="ww-saved-trip-copy"><div className="ww-saved-trip-head"><h3 id={headingId}>{plan.name}</h3><span className="ww-saved-trip-stage">{stage==='traveling'?'In progress':tripStageName[stage]}</span></div>
-    <p className="ww-small ww-saved-trip-meta">{plan.destination} · {plan.startDate} to {dateAt(plan.startDate,plan.days.length-1)}</p></div>
+    <p className="ww-small ww-saved-trip-meta"><span>{plan.destination}</span> · {plan.startDate} to {dateAt(plan.startDate,plan.days.length-1)}</p>
+    <p className="ww-saved-trip-progress">{plan.days.length} {plan.days.length===1?'day':'days'} · {stops.length?confirmed+' of '+stops.length+' planned stops visited':'No stops planned yet'}</p>
+    {stops.length>0&&<progress className="ww-journey-progress" max={stops.length} value={confirmed} aria-label={'Confirmed visits for '+plan.name}/>}</div>
    <div className="ww-trip-actions">
    <Link className="ww-secondary ww-saved-trip-open" aria-label={plan.destination+' · '+plan.days.length+' days · '+plan.name} to={'/trip/pip/'+encodeURIComponent(plan.id)}>Open plan</Link>
-   {continuation&&!atLimit&&<Link className="ww-secondary ww-saved-trip-open" aria-label={'Continue from here: '+continuation} aria-describedby={headingId} to="/trip#trip-starter" state={{continueFrom:plan.id}}>Continue from here</Link>}
+   {continuation&&!atLimit&&<Link className="ww-secondary ww-saved-trip-open ww-saved-trip-continuation" aria-label={'Continue from here: '+continuation} aria-describedby={headingId} to="/trip#trip-starter" state={{continueFrom:plan.id}}>Continue from here</Link>}
    </div>
   </article>;
  };

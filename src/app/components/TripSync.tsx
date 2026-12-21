@@ -1,3 +1,4 @@
+import {ActionButton} from '../design/ActionButton';
 import {useEffect,useRef,useState} from 'react';
 import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut} from 'firebase/auth';
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
@@ -162,7 +163,6 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    </div>
    {user&&<button className="ww-secondary" type="button" disabled={busy} onClick={logout}>Sign out</button>}
   </header>
-  {user&&verified&&<DeviceBackup key={user.uid} uid={user.uid} plans={itineraries} disabled={busy||!!action||!online}/>}
   <dl className="ww-sync-summary" role="group" aria-label="Account and storage status">
    <div><dt>Account</dt><dd>{!user?'Signed out':verified?'Signed in · email verified':'Email verification needed'}</dd></div>
    <div><dt>Data location</dt><dd>This device{user&&verified?' · cloud tools below':''}</dd></div>
@@ -171,19 +171,20 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    </div>
   </dl>
   {!online&&<p className="ww-small" role="status">You’re offline. You can still use the trips on this device. Reconnect before moving cloud copies.</p>}
-  {!user?(!mode?<button className="ww-link-button" type="button" disabled={busy} ref={openSignIn} onClick={()=>changeForm('sign-in')}>Sign in to manage backups</button>:
+  {!user?(!mode?<ActionButton variant="primary" disabled={busy} ref={openSignIn} onClick={()=>changeForm('sign-in')}>Sign in to manage backups</ActionButton>:
    <form className="ww-trip-form" onSubmit={login}>
     <label>Email <input ref={emailField} type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
     {mode!=='reset'&&<label>Password <input type="password" minLength={mode==='create'?8:undefined} maxLength={128} autoComplete={mode==='create'?'new-password':'current-password'} required value={password} onChange={e=>setPassword(e.target.value)}/></label>}
     <button type="submit" disabled={busy}>{mode==='create'?'Create an account':mode==='reset'?'Send reset email':'Sign in'}</button>
-    {mode==='sign-in'&&<><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('create');}}>Create an account</button><button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('reset');}}>Forgot password?</button></>}
-    <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm(mode==='sign-in'?null:'sign-in');}}>Back</button>
+    <div className="ww-account-form-actions">{mode==='sign-in'&&<><ActionButton variant="text" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('create');}}>Create an account</ActionButton><ActionButton variant="text" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('reset');}}>Forgot password?</ActionButton></>}
+    <ActionButton variant="text" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm(mode==='sign-in'?null:'sign-in');}}>Back</ActionButton></div>
    </form>):<>
    {!verified&&<div><p>Verify your email before backing up or copying trips.</p>
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
    </div>}
    {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<WorkspaceSyncSlot key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
+   {user&&verified&&<DeviceBackup key={user.uid} uid={user.uid} plans={itineraries} disabled={busy||!!action||!online}/>}
    {verified&&(!mine?<p className="ww-small">Checking for individual trips saved to your account.</p>:
     <details className="ww-backup-tools ww-individual-copies">
      <summary>Manage individual trip copies</summary>

@@ -323,7 +323,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
     <div className="ww-what-if-actions"><ActionButton onClick={onKeep}>Keep original</ActionButton>{!helpVisible&&!chooseOutdoor&&!severe&&<ActionButton onClick={openHelp}>Review schedule details</ActionButton>}</div>
    </>:<SuggestedLayout aside={deferred.length?<LaterStops stops={deferred} draft/>:undefined}>
     <h4 className="ww-walk-gain">{result.proposal.summary}</h4>
-    <p className="ww-small">{result.original.length-deferred.length} kept · {changed} adjusted · {deferred.length} set aside</p>
+    <p className="ww-small"><strong>{result.original.length-deferred.length}</strong> kept · <strong>{changed}</strong> adjusted · <strong>{deferred.length}</strong> set aside</p>
     {result.mealDetourUnverified&&<p className="ww-small">{mealDetourNote}</p>}
     {weather&&kind==='rain'&&<p className="ww-small">{weather.source==='scenario'?weather.label+' · simulation':weather.source==='forecast'?weather.label+' · destination forecast':'Forecast unavailable · assuming rain for this preview'}{weather.windows[0]?' from about '+clockLabel(weather.windows[0].start):''}</p>}
     {kind==='rain'&&result.proposal.details?.[0]&&weather?.source!=='forecast'&&<p className="ww-small">{result.proposal.details[0]}</p>}
@@ -336,7 +336,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
     <div className="ww-what-if-actions">
      {!result.block&&!draftOnly&&<ActionButton variant="primary" disabled={result.hoursNeeded&&!hours} onClick={()=>apply(result)}>Use this plan</ActionButton>}
      <ActionButton onClick={onKeep}>Keep original</ActionButton>
-     {kind!=='rain'&&<ActionButton onClick={clear}>Change settings</ActionButton>}
+     {kind!=='rain'&&<ActionButton className="ww-what-if-quiet" onClick={clear}>Change settings</ActionButton>}
     </div>
     <SuggestedDay items={result.suggested}/>
     <ScenarioComparison review={result} city={plan.destination} kind={kind} currency={plan.currency}/>

@@ -266,7 +266,6 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
      <div className="ww-backup-actions">
       <button type="button" className="ww-secondary" disabled={cloudOff||!!mode} onClick={()=>openLatest('restore')}>Restore cloud backup</button>
       <button type="button" className="ww-secondary" disabled={off||!!mode} onClick={()=>openLatest('copy-trips')}>Copy missing trips only</button>
-      <button type="button" className="ww-secondary ww-backup-danger" disabled={cloudOff||!!mode} onClick={()=>choose('delete')}>Delete cloud backup</button>
      </div>
     </div>}
     <div>
@@ -278,6 +277,8 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
      </div>
     </div>
    </div>
+   {cloud&&<div className="ww-backup-danger-zone"><h4>Remove cloud backup</h4><p className="ww-small">Device copies will remain on your devices.</p>
+    <button type="button" className="ww-secondary ww-backup-danger" disabled={cloudOff||!!mode} onClick={()=>choose('delete')}>Delete cloud backup</button></div>}
    <p className="ww-small">Backups don’t include Pip chats, live location or sign-in details.</p>
   </details>
  </section>;

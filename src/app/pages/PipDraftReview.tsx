@@ -2,6 +2,7 @@ import {assertActiveJourneySpace} from '../../utils/journeyCapacity';
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import {useEffect,useRef,useState} from 'react';
 import {Link,useNavigate,useParams} from 'react-router-dom';
+import ServiceNotice from '../components/ServiceNotice';
 import PipFillTrip from '../components/PipFillTrip';
 import TripDateOverlapNotice from '../components/TripDateOverlapNotice';
 import TripPartyPicker from '../components/TripPartyPicker';
@@ -183,7 +184,7 @@ function Review({id}:{id:string}){
   </section>
   <section className="ww-panel ww-trip-panel ww-pip-review-actions" aria-label="Draft actions">
    {status&&<p role="status">{status}</p>}
-   {error&&<p role="alert">{error} <Link to="/trip#trip-plans">Manage trips in My Trip</Link></p>}
+   {error&&<ServiceNotice kind="unavailable" compact title={error} link={{to:'/trip#trip-plans',label:'Manage trips in My Trip'}}/>}
    {discard?<section className="ww-pip-review-discard" aria-label="Discard this draft?" onKeyDown={event=>{if(event.key==='Escape')cancelDiscard();}}>
     <h3>Discard this draft?</h3><p>Your saved trips will not change.</p>
     <div className="ww-pip-review-primary-row">

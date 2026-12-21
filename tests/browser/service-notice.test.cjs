@@ -17,9 +17,15 @@ test('a failed data section offers retry; empty results are not maintenance',asy
  await page.goto(base+'/events');
  const error=page.locator('[data-service-state=unavailable]');
  await error.getByText(/event listings are unavailable/).waitFor();
- assert.equal(await error.locator('svg').count(),2);
+ assert.equal(await error.locator('svg').count(),1);
+ assert.equal(await error.getByRole('alert').count(),1);
+ const retry=error.getByRole('button',{name:'Retry'});
+ assert.equal(await retry.count(),1);
+ assert.ok((await retry.boundingBox()).height>=44);
+ assert.equal(await error.getByText('Synthetic failure').count(),0);
+ await retry.focus();assert.equal(await retry.evaluate(el=>el===document.activeElement),true);
  assert.equal(await page.getByText(/No verified listings for (?:today|this date)/).count(),0);
- working=true;await error.getByRole('button',{name:'Retry'}).click();
+ working=true;await retry.press('Enter');
  const empty=page.locator('[data-service-state=empty]');
  await empty.getByText(/No verified listings for (?:today|this date)/).waitFor();
  assert.equal(await empty.locator('svg').count(),1);

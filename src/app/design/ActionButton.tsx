@@ -1,7 +1,7 @@
 import {forwardRef} from 'react';
 import type {ButtonHTMLAttributes} from 'react';
 
-export type ActionVariant = 'primary' | 'secondary' | 'icon' | 'tab' | 'filter';
+export type ActionVariant = 'primary' | 'secondary' | 'icon' | 'tab' | 'filter' | 'text' | 'danger';
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ActionVariant};
 
 export const ActionButton = forwardRef<HTMLButtonElement, Props>(function ActionButton(

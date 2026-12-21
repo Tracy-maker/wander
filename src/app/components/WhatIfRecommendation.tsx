@@ -4,7 +4,7 @@ import ScrollablePanel from './ScrollablePanel';
 
 export const pipSuggestion="Pip’s suggestion";
 export function SuggestedDay({items}:{items:EditableActivity[]}){
- return <details className="ww-walk-detail" open><summary>Suggested itinerary</summary>
+ return <details className="ww-walk-detail"><summary>Suggested itinerary</summary>
   <ScrollablePanel label="Suggested stops" initialItems={5} mobileItems={4} compactOnMobile><ol>
    {items.map(stop=><li data-scroll-item key={stop.id}><strong>{stop.title}</strong>{stop.time?' · '+stop.time:''}</li>)}
   </ol></ScrollablePanel>

@@ -81,7 +81,8 @@ export default function TripPlanner(){
  },[signInRequest]);
  const [storedPlans,setStoredPlans]=useState(()=>inspectSavedItineraries());
  const [expenseLink,setExpenseLink]=useState<{date:string;id:string}|null>(()=>explicitExpenseTrip?{date:linkedDay||localDay(),id:explicitExpenseTrip}:null);
- const [attemptLink,setAttemptLink]=useState(false);
+ const [attemptLink,setAttemptLink]=useState(false),[receiptDetailsOpen,setReceiptDetailsOpen]=useState(Boolean(explicitExpenseTrip));
+ useEffect(()=>{if(explicitExpenseTrip)setReceiptDetailsOpen(true);},[explicitExpenseTrip]);
  const itineraries=storedPlans.plans;
  const {candidates:tripCandidates,selection:expensePlanId,needsChoice:needsTripChoice,automatic:autoTrip}=expenseAttribution(itineraries,day,expenseLink?.date===day?expenseLink.id:null,!storedPlans.unreadable);
  const otherTrips=itineraries.filter(plan=>!tripCandidates.some(match=>match.id===plan.id));
@@ -208,7 +209,7 @@ export default function TripPlanner(){
   const fresh=inspectSavedItineraries();
   const current=expenseAttribution(fresh.plans,day,expenseLink?.date===day?expenseLink.id:null,!fresh.unreadable);
   if(current.needsChoice||current.selection!==expensePlanId){
-   setStoredPlans(fresh);setAttemptLink(true);if(current.needsChoice)expenseTripInput.current?.focus();else setMessage('Saved trips changed. Check the trip selection and try again.');return;
+   setStoredPlans(fresh);setAttemptLink(true);if(current.needsChoice){setReceiptDetailsOpen(true);requestAnimationFrame(()=>expenseTripInput.current?.focus());}else setMessage('Saved trips changed. Check the trip selection and try again.');return;
   }
   const n=minorUnits(amount,paidCurrency);
   if(expenseInputError||amountError(amount,paidCurrency)){expenseAmountInput.current?.focus();return;}
@@ -226,6 +227,14 @@ export default function TripPlanner(){
   countUsage('expense_logged');setMessage('Expense added.');
  }
 
+ const receiptTripPicker=itineraries.length>0?(<label className="ww-daily-field-wide">Spending for <select ref={expenseTripInput} aria-label="Expense itinerary" value={needsTripChoice?'@choose':expensePlanId} aria-invalid={attemptLink&&needsTripChoice} aria-describedby="expense-trip-help" onChange={event=>{
+     setExpenseLink({date:day,id:event.target.value});setAttemptLink(false);setMessage('');if(needsTripChoice){setReceiptDetailsOpen(true);requestAnimationFrame(()=>expenseTripInput.current?.focus());}
+    }}>
+     {needsTripChoice&&<option value="@choose" disabled>Choose a trip or everyday spending</option>}
+     <option value="">Everyday spending</option>
+     {tripCandidates.length>0&&<optgroup label="Trips on this date">{tripCandidates.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.destination}</option>)}</optgroup>}
+     {otherTrips.length>0&&<optgroup label="Other trips · e.g. advance payments">{otherTrips.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.destination}</option>)}</optgroup>}
+    </select><small id="expense-trip-help" role={expenseTripError?"alert":undefined}>{expenseTripError||(autoTrip?'The trip on this date is selected by default.':needsTripChoice?(storedPlans.unreadable?'Not all saved trips could be checked. Choose where this payment belongs.':'More than one trip falls on this date. Choose where this payment belongs.'):tripCandidates.length?'Choose Everyday spending for purchases outside your trips.':'No trip is planned for this date.')}</small></label>):null;
  return <main className="ww-page ww-trip-overview"><div className="ww-shell"><header className="ww-heading ww-my-trip-intro"><div><h1>My Trip</h1><p>Open a trip, find a saved place, or record what you paid.</p></div></header>
  <nav className="ww-trip-section-nav" aria-label="My Trip sections">
   {sections.map(({id,label,to,Icon})=><Link key={id} to={to} aria-current={active===id?'page':undefined}><Icon aria-hidden="true"/><strong>{label}</strong></Link>)}
@@ -233,7 +242,7 @@ export default function TripPlanner(){
 
  <section id="trip-plans" aria-labelledby="trip-plans-title" tabIndex={-1} hidden={active!=='plans'}>
   <section className="ww-trip-start" aria-label="Ways to plan your trip">
-   <div className="ww-trip-start-copy"><h2 id="trip-plans-title" className="ww-section-title">{storedPlans.unreadable?'Saved trips':itineraries.length?'Your trips':'Plan your first trip'}</h2><p>{storedPlans.unreadable?'Some plans could not be loaded.':itineraries.length?'Open the trip you want to work on.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
+   <div className="ww-trip-start-copy"><h2 id="trip-plans-title" className="ww-section-title">{storedPlans.unreadable?'Saved trips':itineraries.length?'Your trips':'Plan your first trip'}</h2><p>{storedPlans.unreadable?'Some plans could not be loaded.':itineraries.length?'Pick up where you left off.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
    {!storedPlans.unreadable&&activeJourneyCount(itineraries)<ACTIVE_JOURNEY_LIMIT&&<div className="ww-trip-start-actions"><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip',trigger:event.currentTarget}}))}>Ask Pip to plan</button></div>}
   </section>
   {storedPlans.unreadable&&<p role="alert">This browser couldn’t read all saved trips. Nothing was deleted. Check the original browser and website address before clearing or restoring any data.</p>}
@@ -246,10 +255,8 @@ export default function TripPlanner(){
    <button type="button" className="ww-secondary" aria-label="Meet Pip, your travel companion" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><img src="/guide/pip-storybook-blue.webp" width={192} height={142} alt=""/> <strong>Meet Pip</strong></button></div><figcaption>Different journeys. One little travel companion.</figcaption>
   </figure>}
  </section>
- {active==='account'&&<section className="ww-panel ww-trip-panel" aria-labelledby="trip-account-title">
+ {active==='account'&&<section className="ww-panel ww-trip-panel ww-account-view" aria-labelledby="trip-account-title">
   <h2 id="trip-account-title" className="ww-section-title">My Account / Sync</h2>
-  <p>Trips and spending stay on this device unless you explicitly copy or back them up.</p>
-  <p><Link to="/privacy">Download a local device copy</Link></p>
   <div ref={syncSection} id="trip-sync" className="ww-trip-sync-anchor" tabIndex={-1} aria-label="Email sign-in and trip sync">
    {tripSyncEnabled?<Suspense fallback={<p className="ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense>:
     <div className="ww-sync-unavailable" aria-label="Cloud status">
@@ -257,16 +264,18 @@ export default function TripPlanner(){
      <p className="ww-small">Email sign-in and cloud sync are unavailable in this build. You can still use your local trips and download an offline plan from My Plan.</p>
     </div>}
   </div>
+  <p className="ww-small">Trips and spending stay on this device unless you explicitly copy or back them up.</p>
+  <p><Link to="/privacy">Download a local device copy</Link></p>
  </section>}
  <div className="ww-trip-favorites-view" hidden={active!=='favorites'}>
   <TripFavorites places={trip.saved} onRemove={id=>setTrip(t=>removeSaved(t,id))}/>
  </div>
  <section id="trip-spending" aria-labelledby="trip-spending-title" tabIndex={-1} hidden={active!=='spending'}>
-  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title" className="ww-section-title">Budget &amp; spending</h2><p className="ww-small">Daily Spending includes purchases across all trips and unassigned purchases. A trip’s My Spending shows only payments linked to that trip.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button">Log an expense</Link></div></div>
+  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title" className="ww-section-title">Budget &amp; spending</h2><p className="ww-small">All your recorded payments, whether linked to a trip or not.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button" aria-label="Log an expense">Add expense</Link></div></div>
  <nav className="ww-view-tabs ww-spending-view-nav" aria-label="Daily Spending views">
   {spendingTabs.map(([key,label])=><Link key={key} to={spendingTo(key)} state={{spendingViewSwitch:true}} aria-current={spendingView===key?'page':undefined}>{label}</Link>)}
  </nav>
- <SpendingSummary trip={trip} daily={dailyTotals} month={spendingToday.slice(0,7)} today={spendingToday} limitStatus={trackerReady&&limit?{currency:trackerCurrency,remaining}:undefined}/>
+ <SpendingSummary trip={trip} daily={dailyTotals} month={spendingToday.slice(0,7)} today={spendingToday} limitStatus={trackerReady?{currency:trackerCurrency,remaining,planned:limit,spent}:undefined}/>
  <div className="ww-spending-record-view" hidden={spendingView!=='record'}>
  <section className="ww-panel ww-trip-panel ww-daily-log" aria-label="Daily log">
  {canChooseExpenseCurrency&&<dialog className="ww-panel ww-spending-currency-reminder" ref={currencyDialog} aria-label="Travel-day currency reminder" onClose={dismissCurrencyReminder}>
@@ -278,7 +287,7 @@ export default function TripPlanner(){
   }}>{row.code} · {row.names.join(', ')}</button>)}
   <button type="button" className="ww-secondary" onClick={()=>currencyDialog.current?.close()}>Choose later</button></div>
  </dialog>}
-  <header className="ww-daily-log-header"><h2 id="trip-log" tabIndex={-1} ref={logHeading}>Daily log</h2><p className="ww-small">Record what you paid for this date.</p></header>
+  <header className="ww-daily-log-header"><h2 id="trip-log" tabIndex={-1} ref={logHeading}>Daily log</h2><p className="ww-small">What did you pay on this day?</p></header>
   <label className="ww-daily-log-date"><FiCalendar aria-hidden="true"/> Date <input ref={logDateInput} aria-label="Log date" aria-invalid={!!dateError||futureLogDay} aria-describedby={dateError?"log-date-error":futureLogDay?"log-future-date":undefined} type="date" value={day} onChange={e=>selectDay(e.target.value)} required/></label>
   {dateError&&<small id="log-date-error" role="alert" className="ww-daily-log-date-error">{dateError}</small>}
   {futureLogDay&&<p id="log-future-date" className="ww-small ww-daily-log-future" role="status">This date hasn’t happened yet. You can still edit future plans and budgets in My Trip. Add actual spending on the day or later.</p>}
@@ -286,7 +295,7 @@ export default function TripPlanner(){
   <div className="ww-daily-log-expenses" aria-labelledby="ww-daily-log-expenses-title">
    <div className="ww-daily-log-expense-heading">
     <h3 id="ww-daily-log-expenses-title" className="ww-card-title">Log spending</h3>
-    <button type="button" className="ww-secondary" onClick={useLocalCurrency}>◎ Use local currency</button>
+    <button type="button" className="ww-secondary" onClick={useLocalCurrency}>Use local currency</button>
    </div>
    {locationNote&&<p className="ww-small" role="status">{locationNote}</p>}
    <form noValidate hidden={futureLogDay} onSubmit={addExpense} className="ww-trip-form ww-daily-expense-form" aria-label="Log an expense">
@@ -297,18 +306,16 @@ export default function TripPlanner(){
      <optgroup label={suggestions.length?'Other currencies':'Currencies'}>{CURRENCIES.filter(code=>!suggestions.some(row=>row.code===code)).map(code=><option key={code}>{code}</option>)}</optgroup>
     </select><small id="expense-payment-hint" role={paidError?"alert":undefined}>{paidError||"Use the currency on your receipt."}</small></label>
     {canChooseExpenseCurrency&&!paidReady&&<p className="ww-paid-currency-help"><button type="button" className="ww-secondary" aria-haspopup="dialog" onClick={()=>currencyDialog.current?.showModal()}>See the currencies for this day</button></p>}
-    {itineraries.length>0&&<label className="ww-daily-field-wide">Spending for <select ref={expenseTripInput} aria-label="Expense itinerary" value={needsTripChoice?'@choose':expensePlanId} aria-invalid={attemptLink&&needsTripChoice} aria-describedby="expense-trip-help" onChange={event=>{
-     setExpenseLink({date:day,id:event.target.value});setAttemptLink(false);setMessage('');
-    }}>
-     {needsTripChoice&&<option value="@choose" disabled>Choose a trip or everyday spending</option>}
-     <option value="">Everyday spending</option>
-     {tripCandidates.length>0&&<optgroup label="Trips on this date">{tripCandidates.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.destination}</option>)}</optgroup>}
-     {otherTrips.length>0&&<optgroup label="Other trips · e.g. advance payments">{otherTrips.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.destination}</option>)}</optgroup>}
-    </select><small id="expense-trip-help" role={expenseTripError?"alert":undefined}>{expenseTripError||(autoTrip?'The trip on this date is selected by default.':needsTripChoice?(storedPlans.unreadable?'Not all saved trips could be checked. Choose where this payment belongs.':'More than one trip falls on this date. Choose where this payment belongs.'):tripCandidates.length?'Choose Everyday spending for purchases outside your trips.':'No trip is planned for this date.')}</small></label>}
-    {itineraries.length===0&&<p className="ww-small ww-daily-field-wide">Recorded as everyday spending.</p>}
-    <label className="ww-daily-field-wide">What did you buy? (optional) <input aria-label="Purchase name" value={purchaseName} maxLength={100} placeholder="e.g. Walking shoes" onChange={e=>{setPurchaseName(e.target.value);setMessage('');}}/></label>
     <label>Category <select aria-label="Expense category" value={category} onChange={e=>{setCategory((e.target.value as ExpenseCategory));setDetail('');setMessage('');}}>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></label>
+    {needsTripChoice&&receiptTripPicker}
+    <details className="ww-receipt-details" open={receiptDetailsOpen} onToggle={e=>setReceiptDetailsOpen(e.currentTarget.open)}>
+     <summary>Receipt details <span className="ww-receipt-attribution">{needsTripChoice?'Optional notes':expensePlanId?(itineraries.find(plan=>plan.id===expensePlanId)?.name||'Linked trip'):'Everyday spending'}</span></summary>
+     <div className="ww-receipt-detail-fields">
+    {!needsTripChoice&&receiptTripPicker}
+    <label className="ww-daily-field-wide">What did you buy? (optional) <input aria-label="Purchase name" value={purchaseName} maxLength={100} placeholder="e.g. Walking shoes" onChange={e=>{setPurchaseName(e.target.value);setMessage('');}}/></label>
     <label>Expense type (optional) <select aria-label="Expense type" value={detail} onChange={e=>{setDetail((e.target.value as ExpenseCategory));setMessage('');}}><option value="">Default · {expenseTypeName(category,'')}</option>{EXPENSE_TYPES[category].map(t=><option key={t}>{t}</option>)}</select><small>Used as the name if you leave it blank.</small></label>
+     </div>
+    </details>
     <div className="ww-expense-submit"><button disabled={storageReadError}>Add expense</button><p role="status" className="ww-small">{message}</p></div>
    </form>
   </div>

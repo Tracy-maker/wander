@@ -72,6 +72,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
  },[uid]);
  const [remoteRevision,setRemoteRevision]=useState<number|null>(null),[notice,setNotice]=useState(''),[review,setReview]=useState<Review|null>(null);
  const [pausedNotice,setPausedNotice]=useState('');
+ const [lastSyncAt,setLastSyncAt]=useState<number|null>(null);
  const [choices,setChoices]=useState<Record<string,'local'|'cloud'>>({}),[exported,setExported]=useState('');
  const [erase,setErase]=useState<'cloud'|'account'|null>(null),[phrase,setPhrase]=useState(''),[password,setPassword]=useState('');
  const base=useRef<Pick<CloudWorkspace,'revision'|'rows'>|null>(initial),running=useRef(false),mounted=useRef(true);
@@ -119,7 +120,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
    window.dispatchEvent(new Event(itinerariesChanged));
    window.dispatchEvent(new Event(lifecycleEvent));
   }
-  base.current={revision,rows:next};setRemoteRevision(revision);
+  base.current={revision,rows:next};setRemoteRevision(revision);setLastSyncAt(Date.now());
   if(activeRef.current&&readBackgroundPreference(localStorage)?.uid===uid){
    try{setBackgroundPreference(localStorage,{uid,...base.current});}catch{pause();}
   }
@@ -266,10 +267,12 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
   ...describedReplacements(review.local.filter(row=>!conflicting.has(row.id)),lookup(review.merged)).map(item=>({...item,scope:'This device'})),
   ...describedReplacements(review.cloud.rows.filter(row=>!conflicting.has(row.id)),lookup(review.merged)).map(item=>({...item,scope:'Cloud'})),
  ]:[];
- return portal?createPortal(<section className="ww-trip-panel" aria-label="Travel workspace">
+ return portal?createPortal(<section className="ww-trip-panel ww-account-workspace" aria-label="Travel workspace">
   <h3>Sync trip edits, favorites and spending</h3>
   <p className="ww-small">Optional. Keep trip plans, spending, budgets, favorites and trip progress{accommodationWorkspaceEnabled?' and accommodation':''} in your verified account. Live location, chats and sign-in information aren’t uploaded. Your other cloud backups remain separate.</p>
   {!accommodationWorkspaceEnabled&&<p className="ww-small">Automatic accommodation sync is not enabled in this environment. Your accommodation stays in its account-scoped browser copy and is included in the regular downloadable device copy.</p>}
+  <p className="ww-account-sync-state" role="status"><strong>{review?'Review changes needed':pausedNotice?'Sync paused':active?(foreground?'Automatic sync enabled':'Automatic sync waiting for connection'):'Automatic sync off'}</strong>
+   {lastSyncAt!==null&&<small>Last completed sync here: <time dateTime={new Date(lastSyncAt).toISOString()}>{new Date(lastSyncAt).toLocaleString()}</time></small>}</p>
   {!opened?<button type="button" className="ww-secondary" disabled={disabled} onClick={()=>setOpened(true)}>Open workspace</button>:<>
    {remoteRevision!==null&&<p className="ww-small" role="status">{remoteRevision?('Account workspace version '+remoteRevision):'No travel records have been saved to this workspace yet.'}</p>}
    <button type="button" className="ww-secondary" disabled={off} onClick={()=>void run(async()=>{pause();setChoices({});setReview(await prepare());})}>Review device and cloud</button>{' '}
@@ -291,14 +294,14 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
     <button type="button" className="ww-link-button" disabled={off||review.conflicts.some(c=>!choices[c.id])} onClick={saveReview}>Confirm workspace changes</button>{' '}
     <button type="button" className="ww-secondary" disabled={off} onClick={()=>setReview(null)}>Cancel</button>
    </div>}
-   <details><summary>Manage account data</summary>
+   <details className="ww-account-data"><summary>Manage account data</summary>
     <p>Export or remove the cloud data tied to this account. Removing cloud data does not erase files saved on other devices.</p>
     <button type="button" className="ww-secondary" disabled={off} onClick={()=>void run(async()=>{
      const cloud=await loadWorkspace(uid);if(!isOwner())return;
      download(encodeDeviceBackup(backupFromWorkspace(cloud.rows)),'wanderwhiz-account-workspace.json');status('Workspace downloaded. Keep it private.');
     })}>Download workspace data</button>{' '}
-    <button type="button" className="ww-secondary" disabled={off} onClick={()=>{pause();setReview(null);setPhrase('');setErase('cloud');}}>Delete cloud copies</button>{' '}
-    <button type="button" className="ww-secondary" disabled={off} onClick={()=>{pause();setReview(null);setPhrase('');setErase('account');}}>Delete account and cloud copies</button>
+    <div className="ww-backup-danger-zone"><h4>Remove account data</h4><button type="button" className="ww-secondary ww-backup-danger" disabled={off} onClick={()=>{pause();setReview(null);setPhrase('');setErase('cloud');}}>Delete cloud copies</button>{' '}
+    <button type="button" className="ww-secondary ww-backup-danger" disabled={off} onClick={()=>{pause();setReview(null);setPhrase('');setErase('account');}}>Delete account and cloud copies</button></div>
     {erase&&<div className="ww-panel" role="group" aria-label="Confirm account data deletion">
      <p>This removes the account’s cloud workspace and both kinds of cloud backup. Local device records and downloaded files stay in place.</p>
      {erase==='account'&&<p>Your WanderWhiz sign-in will also be removed. You can still plan as a guest.</p>}

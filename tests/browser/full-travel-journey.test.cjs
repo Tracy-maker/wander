@@ -1,3 +1,4 @@
+const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -59,9 +60,9 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await ledgerNav.getByRole('link',{name:'Record Spending'}).click();
  const log=page.getByRole('form',{name:'Log an expense',exact:true});
  await log.getByLabel('Expense currency',{exact:true}).selectOption('JPY');
- await log.getByLabel('Expense itinerary',{exact:true}).selectOption({label:'Tokyo adventure · Tokyo, Japan'});
+ await revealReceiptDetails(log);await log.getByLabel('Expense itinerary',{exact:true}).selectOption({label:'Tokyo adventure · Tokyo, Japan'});
  await log.getByLabel('Expense category',{exact:true}).selectOption('Tickets');
- await log.getByLabel('Expense type',{exact:true}).selectOption('Park admission');
+ await revealReceiptDetails(log);await log.getByLabel('Expense type',{exact:true}).selectOption('Park admission');
  await log.getByLabel('Expense amount',{exact:true}).fill('150');
  await log.getByRole('button',{name:'Add expense',exact:true}).click();
  await ledgerNav.getByRole('link',{name:'Trip Budgets'}).click();
