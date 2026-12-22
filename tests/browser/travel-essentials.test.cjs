@@ -1,3 +1,4 @@
+const {firebaseVisual}=require('./fixtures/firebase-visual.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -111,30 +112,21 @@ test('legacy links retain the right tool, exact weather query and trip-date cont
  assert.equal(reports.forecast,checked);
 });
 
-test('Essentials chapters transition, respond to scroll, and lead into the active real tool',async t=>{
+test('Essentials switches the real workbench instead of an extra decorative stage',async t=>{
  const {page}=await open(t,390);
- await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto(base+'/travel-essentials');
- const chapter=page.locator('[data-essentials-chapter]');
- await chapter.getByText('Read the sky.',{exact:true}).waitFor();
- assert.equal(await chapter.getAttribute('data-essentials-chapter'),'weather');
  const tools=page.getByRole('navigation',{name:'Travel Essentials tools'});
+ const weather=page.locator('.ww-weather-hero');
+ await weather.getByRole('heading',{name:'Weather for your journey.'}).waitFor();
+ assert.equal(await weather.getByLabel('City or coordinates').count(),1);
+ assert.equal(await weather.locator('canvas[data-weather-scene]').count(),1);
  await tools.getByRole('link',{name:'World Clock',exact:true}).click();
- await chapter.getByText('Find your moment.',{exact:true}).waitFor();
- assert.equal(await chapter.getAttribute('data-essentials-chapter'),'clock');
- await page.waitForFunction(()=>document.querySelector('[data-essentials-art]')?.getAnimations().length>0);
- const target=page.getByRole('heading',{name:/Good .*traveler!/});
- await chapter.getByRole('button',{name:'Explore world time'}).click();
- assert.equal(await target.evaluate(el=>el===document.activeElement),true);
- await page.waitForFunction(()=>window.scrollY>100);
- await page.waitForFunction(()=>document.querySelector('[data-essentials-art]')?.style.transform.includes('translateY('));
+ await page.getByRole('region',{name:'My city clocks'}).waitFor();
+ assert.equal(await page.locator('.ww-weather-hero').count(),0);
  await tools.getByRole('link',{name:'Currency',exact:true}).click();
- await chapter.getByText('Make the little things count.',{exact:true}).waitFor();
- assert.equal(await chapter.getAttribute('data-essentials-chapter'),'currency');
- await page.emulateMedia({reducedMotion:'reduce'});
- await page.waitForFunction(()=>document.querySelector('[data-essentials-art]')?.getAnimations().length===0);
  await page.getByLabel('Amount',{exact:true}).waitFor();
  assert.equal(await page.locator('main').count(),1);
+ assert.equal(await page.locator('canvas[data-weather-scene]').count(),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
 
@@ -144,7 +136,7 @@ test('weather scenery follows real forecast codes, including storm and reduced-m
  await page.route('**/*',r=>{
   const url=new URL(r.request().url());
   if(url.hostname==='api.open-meteo.com')return r.fulfill({json:{timezone:'Asia/Tokyo',current:{time:'2026-12-15T09:00',temperature_2m:6,weather_code:code,is_day:1},daily:{time:['2026-12-15'],temperature_2m_max:[8],temperature_2m_min:[2],precipitation_probability_max:[80],weather_code:[code]}}});
-  return url.origin===origin?r.continue():r.abort();
+  return firebaseVisual(r)||(url.origin===origin?r.continue():r.abort());
  });
  const url=base+'/travel-essentials?destination=Tokyo&lat=35.68&lng=139.69';
  const scenes=[[95,'storm'],[61,'rain'],[0,'clear'],[71,'snow'],[45,'fog']];
@@ -153,13 +145,11 @@ test('weather scenery follows real forecast codes, including storm and reduced-m
   code=next;await page.goto(url);
   const canvas=page.locator('canvas[data-weather-scene="'+scene+'"]');
   await canvas.waitFor();
-  await page.waitForFunction(({scene})=>{
-   const canvas=document.querySelector('canvas[data-weather-scene="'+scene+'"]');return canvas?.getContext('2d')?.getImageData(120,70,1,1).data[3]===255;
-  },{scene});
+  await page.waitForFunction(()=>{const img=document.querySelector('.ww-weather-hero img');return img?.complete&&img.naturalWidth>0;});
   const first=await canvas.evaluate(c=>c.toDataURL());
   await page.waitForTimeout(200);
   assert.equal(await canvas.evaluate(c=>c.toDataURL()),first,'reduced motion produces a still scene');
-  renders.add(first.slice(-1200));
+  renders.add(await page.locator('.ww-weather-hero img').getAttribute('src'));
   if(process.env.ESSENTIALS_SCREENSHOTS)await page.screenshot({path:process.env.ESSENTIALS_SCREENSHOTS+'/scene-'+scene+'.png'});
  }
  assert.ok(renders.size>=4);
@@ -168,6 +158,6 @@ test('weather scenery follows real forecast codes, including storm and reduced-m
  const frozen=await fog.evaluate(c=>c.toDataURL());
  await page.waitForFunction(frozen=>document.querySelector('canvas[data-weather-scene="fog"]').toDataURL()!==frozen,frozen);
  await page.getByRole('navigation',{name:'Travel Essentials tools'}).getByRole('link',{name:'World Clock',exact:true}).click();
- await page.locator('[data-essentials-chapter="clock"]').waitFor();
+ await page.getByRole('region',{name:'My city clocks'}).waitFor();
  assert.equal(await page.locator('canvas[data-weather-scene]').count(),0);
 });

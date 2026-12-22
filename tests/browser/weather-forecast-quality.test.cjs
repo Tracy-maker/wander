@@ -1,3 +1,4 @@
+const {firebaseVisual}=require('./fixtures/firebase-visual.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -16,7 +17,7 @@ async function open(t,width,getDaily){
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
   if(url.hostname==='api.open-meteo.com')return route.fulfill({json:payload(getDaily())});
-  return url.origin===base.origin?route.continue():route.abort();
+  return firebaseVisual(route)||(url.origin===base.origin?route.continue():route.abort());
  });
  await page.goto(destination);
  await page.getByRole('heading',{name:'Tokyo',exact:true}).waitFor();
@@ -49,7 +50,7 @@ test('Weather retains current conditions, the chosen city and search when all da
  });
  await page.getByText('Daily forecast unavailable.',{exact:true}).waitFor();
  await page.getByRole('combobox',{name:'City or coordinates'}).waitFor();
- await page.getByRole('heading',{name:'Chase the sunshine.'}).waitFor();
+ await page.getByRole('heading',{name:'Weather for your journey.'}).waitFor();
  assert.match(await page.locator('.ww-weather-hero').innerText(),/Tokyo[\s\S]*18°/);
  assert.equal(await page.locator('.ww-forecast-grid article').count(),0);
  recovered=true;
@@ -72,7 +73,8 @@ for(const width of [390,1280])test('Weather keeps section headings left, forecas
   const align=sel=>Array.from(document.querySelectorAll(sel),el=>getComputedStyle(el).textAlign);
   const edges=selector=>{
    const cells=Array.from(document.querySelectorAll(selector),el=>el.getBoundingClientRect());
-   return {first:cells[0].left,last:cells.at(-1).right};
+   const bounds=document.querySelector(selector).parentElement.getBoundingClientRect();
+   return {first:Math.min(...cells.map(c=>c.left))-bounds.left,last:Math.max(...cells.map(c=>c.right))-bounds.right};
   };
   return {
    headings:align('.ww-forecast>h2,.ww-forecast [data-service-state=partial] .ww-service-title,.ww-packing>h2,.ww-packing>p'),
@@ -88,8 +90,8 @@ for(const width of [390,1280])test('Weather keeps section headings left, forecas
  assert.deepEqual(result.forecast,Array(7).fill('center'));
  assert.deepEqual(result.cardHeadings,Array(4).fill('center'));
  assert.deepEqual(result.paragraphs,Array(4).fill('start'));
- assert.ok(Math.abs(result.forecastEdges.first-result.adviceEdges.first)<1);
- assert.ok(Math.abs(result.forecastEdges.last-result.adviceEdges.last)<1);
+ assert.ok(Math.abs(result.forecastEdges.first)<1&&Math.abs(result.forecastEdges.last)<1);
+ assert.ok(Math.abs(result.adviceEdges.first)<1&&Math.abs(result.adviceEdges.last)<1);
  assert.equal(result.overflow,false);
 });
 
@@ -101,7 +103,7 @@ for(const width of [320,834,1440])test('Weather atmosphere follows the reported 
  await page.route('**/*',r=>{
   const u=new URL(r.request().url());
   if(u.hostname==='api.open-meteo.com')return r.fulfill({json:{timezone:'Asia/Tokyo',current:{...current,weather_code:code,is_day:isDay},daily:{time:['2026-12-13'],temperature_2m_max:[22],temperature_2m_min:[14],weather_code:[code],precipitation_probability_max:[code===0?0:90]}}});
-  return u.origin===base.origin?r.continue():r.abort();
+  return firebaseVisual(r)||(u.origin===base.origin?r.continue():r.abort());
  });
  const looks=new Set();
  for(const [next,day,sky] of [[0,1,'clear'],[61,1,'rain'],[3,1,'cloud'],[71,1,'snow'],[0,0,'night']]){
@@ -109,11 +111,67 @@ for(const width of [320,834,1440])test('Weather atmosphere follows the reported 
   await page.goto(destination);
   const card=page.locator('.ww-weather-hero[data-sky="'+sky+'"]');
   await card.waitFor();
-  assert.equal(await page.locator('.ww-heading img,.ww-weather-hero img').count(),0);
-  looks.add(await card.evaluate(el=>getComputedStyle(el).backgroundImage));
+  assert.equal(await page.locator('.ww-heading img').count(),0);
+  const photo=card.locator('img');
+  await photo.waitFor();
+  await page.waitForFunction(()=>{const img=document.querySelector('.ww-weather-hero img');return img?.complete&&img.naturalWidth>0;});
+  const canvas=card.locator('canvas[data-weather-scene="'+sky+'"]');
+  await canvas.waitFor();
+  looks.add(await photo.getAttribute('src'));
   assert.ok(await page.getByRole('combobox',{name:'City or coordinates'}).isVisible());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   if(process.env.WEATHER_STORY_SCREENSHOTS)await page.screenshot({path:process.env.WEATHER_STORY_SCREENSHOTS+'/'+sky+'-'+width+'.png',fullPage:true});
  }
  assert.equal(looks.size,5);
+});
+
+
+test('The actual forecast canvas can preview a selected future day without another request',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:850},reducedMotion:'reduce'});
+ let calls=0;
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==='api.open-meteo.com'){
+   calls++;
+   return route.fulfill({json:{timezone:'Asia/Tokyo',current:{...current,weather_code:0},daily:{time:['2026-12-13','2026-12-14'],temperature_2m_max:[22,10],temperature_2m_min:[14,5],weather_code:[0,95],precipitation_probability_max:[0,90]}}});
+  }
+  return firebaseVisual(route)||(url.origin===base.origin?route.continue():route.abort());
+ });
+ await page.goto(destination);
+ await page.locator('.ww-weather-hero canvas[data-weather-scene="clear"]').waitFor();
+ const before=calls;
+ const next=page.locator('.ww-forecast-grid article').nth(1).getByRole('button');
+ await next.click();
+ assert.equal(await next.getAttribute('aria-pressed'),'true');
+ await page.locator('.ww-weather-hero canvas[data-weather-scene="storm"]').waitFor();
+ await page.locator('.ww-weather-hero').getByText(/Rain 90%/).waitFor();
+ await page.getByRole('button',{name:'Back to current weather'}).click();
+ await page.locator('.ww-weather-hero canvas[data-weather-scene="clear"]').waitFor();
+ assert.equal(calls,before);
+});
+
+test('Dalian uses real matched city photos only for eligible daylight and falls back on failed image or storms',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:834,height:850},reducedMotion:'reduce'});
+ let code=0,day=1,fail=false;
+ await page.route('**/*',r=>{
+  const u=new URL(r.request().url());
+  if(u.hostname==='api.open-meteo.com')return r.fulfill({json:{timezone:'Asia/Shanghai',current:{...current,weather_code:code,is_day:day},daily:{time:['2026-12-13'],temperature_2m_max:[22],temperature_2m_min:[14],weather_code:[code],precipitation_probability_max:[0]}}});
+  if(fail&&u.pathname.includes('/cities/'))return r.abort();
+  return firebaseVisual(r)||(u.origin===base.origin?r.continue():r.abort());
+ });
+ const url=new URL('/weather?destination=Dalian&lat=38.914&lng=121.614',base).href;
+ await page.goto(url);
+ const photo=page.locator('.ww-weather-hero img');await page.waitForFunction(()=>document.querySelector('.ww-weather-hero img')?.getAttribute('src')?.endsWith('dalian-day.webp'));
+ assert.match(await page.locator('.ww-weather-hero').innerText(),/Dalian · archival photo/);
+ assert.match(await page.getByRole('link',{name:'NASA satellite view ↗'}).getAttribute('href'),/^https:\/\/worldview.earthdata.nasa.gov/);
+ day=0;await page.goto(url);
+ await page.waitForFunction(()=>document.querySelector('.ww-weather-hero img')?.getAttribute('src')?.endsWith('dalian-night.webp'));
+ fail=true;await page.goto(url);
+ await page.waitForFunction(()=>document.querySelector('.ww-weather-hero img')?.getAttribute('src')?.endsWith('/weather/night.webp'));
+ assert.doesNotMatch(await page.locator('.ww-weather-hero').innerText(),/Dalian · archival photo/);
+ fail=false;code=95;await page.goto(url);
+ await page.waitForFunction(()=>document.querySelector('.ww-weather-hero img')?.getAttribute('src')?.endsWith('/weather/storm.webp'));
+ assert.doesNotMatch(await page.locator('.ww-weather-hero').innerText(),/Dalian · archival photo/);
 });

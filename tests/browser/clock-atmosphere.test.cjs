@@ -12,10 +12,10 @@ for(const width of [390,1440])test('Clock chapter follows the selected city and 
  await page.clock.install({time:new Date('2026-03-20T09:08:00Z')});
  await page.route('**/*',route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());
  await page.goto(base+'/travel-essentials/world-clock');
- const scene=page.locator('[data-essentials-chapter="clock"] svg[data-clock-scene]');
+ const scene=page.locator('.ww-solar-observatory');
  const verify=async (phase,minute)=>{
-  await page.waitForFunction(({phase,minute})=>{const svg=document.querySelector('[data-essentials-chapter="clock"] svg[data-clock-scene]');return svg?.dataset.clockScene===phase&&svg.dataset.clockMinute===String(minute);},{phase,minute});
-  assert.equal(await scene.evaluate(svg=>svg.getAnimations({subtree:true}).length),0,'Reduced motion keeps the chapter still');
+  await page.waitForFunction(({phase,minute})=>{const stage=document.querySelector('.ww-solar-observatory');const time=stage?.querySelector('.ww-solar-time')?.textContent?.split(':').map(Number);return stage?.dataset.clockPhase===phase&&time?.[0]*60+time?.[1]===minute;},{phase,minute});
+  assert.equal(await scene.evaluate(stage=>stage.getAnimations({subtree:true}).length),0,'Reduced motion keeps the chapter still');
  };
  const board=page.getByRole('region',{name:'My city clocks'});
  await board.getByRole('button',{name:'Tokyo',exact:true}).click();
