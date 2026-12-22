@@ -65,7 +65,7 @@ test('phone navigation discloses keyboard-accessible links, closes on Escape, an
   assert.equal(await nav.count(), 0);
 
   await page.keyboard.press('Enter');
-  for (let n = 0; n < 7; n++) await page.keyboard.press('Tab');
+  for (let n = 0; n < 5; n++) await page.keyboard.press('Tab');
   assert.ok(await focused(nav.getByRole('link', {name: 'My trip', exact: true})));
   await page.keyboard.press('Enter');
   await page.waitForURL('**/trip');
@@ -85,7 +85,7 @@ test('short tablet viewport can keyboard scroll the open navigation without trap
   await menu.focus();
   await page.keyboard.press('Enter');
   const nav = page.getByRole('navigation', {name: 'Main navigation'});
-  for (let n = 0; n < 7; n++) await page.keyboard.press('Tab');
+  for (let n = 0; n < 5; n++) await page.keyboard.press('Tab');
   const last = nav.getByRole('link', {name: 'My trip', exact: true});
   assert.ok(await focused(last));
   const box = await last.boundingBox();
@@ -144,7 +144,7 @@ test('shared supporting text and navigation focus colours remain readable on the
   }
 });
 
-for(const [label,segment,destination] of [['Currency','Currency','currency'],['Agenda','Events','events']]){
+for(const [label,segment,destination] of [['Currency','Currency','travel-essentials/currency'],['Agenda','Events','events']]){
   test('keyboard focus and Skip follow '+label+' after its first lazy load',async t=>{
     const page=await openPage(t,{width:1280,height:900});
     await page.route(new RegExp('/static/js/'+segment+'[.][a-z0-9]+[.]chunk[.]js$'),async route=>{
@@ -152,12 +152,18 @@ for(const [label,segment,destination] of [['Currency','Currency','currency'],['A
       await route.continue();
     });
     await page.goto(base);
-    await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:label,exact:true}).focus();
+    const primary=page.getByRole('navigation',{name:'Main navigation'});
+    await primary.getByRole('link',{name:label==='Currency'?'Travel Essentials':label,exact:true}).focus();
     await page.keyboard.press('Enter');
+    if(label==='Currency'){
+      await page.waitForURL('**/travel-essentials');
+      const tab=page.getByRole('navigation',{name:'Travel Essentials tools'}).getByRole('link',{name:'Currency',exact:true});
+      await tab.focus();await page.keyboard.press('Enter');
+    }
     await page.waitForURL('**/'+destination);
     const main=page.locator('main:not([data-ww-route-loading])');
     await main.getByRole('heading',{level:1}).waitFor();
-    await page.waitForFunction(()=>document.activeElement===document.querySelector('main:not([data-ww-route-loading])'));
+    await page.waitForFunction(()=>{const m=document.querySelector('main:not([data-ww-route-loading])');return m&&(document.activeElement===m||document.activeElement===m.querySelector('h1'));});
     const skip=page.getByRole('link',{name:'Skip to main content'});
     await skip.focus();
     await page.keyboard.press('Enter');

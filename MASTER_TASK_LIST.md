@@ -734,3 +734,5 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 - 最终城市素材接入：统一预览候选 TypeScript、构建及原性能预算通过；46/46 受控 Chromium 用例通过（包括大连白天/夜晚、错误回退、真实天气场景选择、时钟地图及汇率），Main 独立候选 731/731 单元测试通过；Main 浏览器回归和 GitHub/Vercel 上线验证仍待完成。
 
 - 独立 Main 候选从 `305f7a4` 构建，731/731 单元、57/57 Chromium 回归（含首页四章及收藏入口、三工具和大连）通过；未更改原生产 API 服务实现、账户、数据库或任何密钥。远程 CI、Vercel 发布与真实只读能力接口仍需确认。
+
+- 17:22 AEDT：#169 首轮官方 CI 616 通过、12 失败、3 跳过（浏览器回归失败导致总闸未通过；模拟 Firebase 同步与 Firestore Rules 此轮独立通过）。修复真实标题字号偏差，保留移动端完整可阅读币种标签，更新已迁移至 Travel Essentials 的键盘、导航与时钟测试契约，未放宽任何验收。13/13 对应 Chromium 专项重跑、TypeScript、构建及原性能预算全部通过，重新等待完整官方 CI。

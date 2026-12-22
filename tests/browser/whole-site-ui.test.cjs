@@ -132,7 +132,7 @@ test('World clock cards and the narrow currency picker remain readable and keybo
  const picker=page.getByRole('button',{name:'From Choose currency',exact:true});
  await picker.focus();
  const words=picker.locator('.ww-currency-trigger-empty');
- assert.equal((await words.innerText()).trim(),width<=560?'Choose':'Choose currency');
+ assert.equal((await words.innerText()).trim(),'Choose currency');
  assert.equal(await words.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
  await page.keyboard.press('Enter');
  await page.getByRole('searchbox',{name:'Search from currencies',exact:true}).waitFor();

@@ -40,7 +40,8 @@ test('mobile currency shows full codes and My Trip leads with creation',async()=
   await page.goto(base+'/currency');
   const usd=page.getByRole('button',{name:/^To USD/});
   assert.equal(await usd.locator('strong').innerText(),'USD');
-  assert.equal(await usd.locator('.ww-currency-trigger-name').isVisible(),false);
+  assert.equal(await usd.locator('.ww-currency-trigger-name').isVisible(),true);
+  assert.ok(await usd.locator('.ww-currency-trigger-name').evaluate(el=>el.parentElement.scrollWidth<=el.parentElement.clientWidth+1),'full currency label fits its expanded mobile field');
   assert.ok(await usd.locator('strong').evaluate(el=>el.parentElement.scrollWidth<=el.parentElement.clientWidth));
   await usd.click();
   await page.getByRole('searchbox',{name:'Search to currencies'}).fill('USD');
