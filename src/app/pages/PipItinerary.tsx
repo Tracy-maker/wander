@@ -1,3 +1,5 @@
+import {tripDatesPassed} from '../../utils/tripDatesPassed';
+import {useTripDateNow} from '../components/useTripDateNow';
 import {activeJourneysFull,activeJourneyLimitMessage} from '../../utils/journeyCapacity';
 import {useTripForecast} from '../components/TripWeatherNotice';
 import {tripWeatherForDate} from '../../utils/tripWeather';
@@ -67,6 +69,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const {stayScope,usableStayScope,stayScopeKey,ownerId,currentScope,readStays,stayResult,stayChoices,stayRevisionKey,saveStays,
   hasGuestStayCopy,copyGuestStays,incomingStay,clearStayHandoff,downloadStayBackup}=
   useItineraryAccommodation({id,preview,onError:setError});
+ const now=useTripDateNow();
  const workspace=itineraryWorkspaceView(location.search,location.hash);
  const [whatIfOpened,setWhatIfOpened]=useState(workspace==='what-if');
  useEffect(()=>{if(workspace==='what-if')setWhatIfOpened(true);},[workspace]);
@@ -443,6 +446,8 @@ function ItineraryWorkspace({id}: {id: string}){
   </div>
   </header>
   <ItineraryWorkspaceNav active={workspace}/>
+  {!preview&&!archived&&workspace!=='memories'&&tripDatesPassed(dates.at(-1)??'',mapCity?.zone,now)&&
+   <p className="ww-trip-inline"><strong>Your travel dates have passed.</strong> Your itinerary is still here. <Link to="?view=memories" style={{textDecoration:"underline"}}>Review your memories</Link> whenever you’re ready.</p>}
   {workspace==='overview'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount} city={mapCity}/>}
   {workspace==='plan'&&<>
   <nav className="ww-view-tabs ww-plan-bookmarks" aria-label="My Plan bookmarks">
