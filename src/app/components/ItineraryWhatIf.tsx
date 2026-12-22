@@ -33,6 +33,7 @@ import {km,min,usesGeoapify} from '../../utils/whatIfPresentation';
 import {ChoiceList,ScenarioStage} from './WhatIfScenarioStage';
 import {freshContext,comparisonLookup,readForReview,type Undo,type StaySelection} from '../../utils/whatIfContext';
 import './what-if-workspace.css';
+import WhatIfParallelJourney from './WhatIfParallelJourney';
 
 const scenarios=[
  ['rain','Bad weather',FiCloudLightning],['sleep','Sleep more',FiMoon],['walk','Walk less',FiMapPin],
@@ -68,6 +69,9 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const accommodationStamp=JSON.stringify(stay??null);
  const staySelection:StaySelection={stay,readCurrentStaySimulation:readCurrentStaySimulation?()=>readCurrentStaySimulation(date):undefined};
  const forStayDate=(checkDate:string):StaySelection=>({stay:readCurrentStaySimulation?.(checkDate),readCurrentStaySimulation:readCurrentStaySimulation?()=>readCurrentStaySimulation(checkDate):undefined});
+ const [autoScenarioPreview,setAutoScenarioPreview]=useState(true);
+ const [parallel,setParallel]=useState(false);
+ const parallelButton=useRef<HTMLButtonElement>(null);
  const [scenario,setScenario]=useState<ScenarioId|null>(null);
  const [walkDailyLimit,setWalkDailyLimit]=useState(false);
  const {search}=useLocation();
@@ -81,7 +85,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const scenarioTitle=useRef<HTMLHeadingElement>(null),returnFocus=useRef<ScenarioId|null>(null);
  const ActiveIcon=scenarios.find(([id])=>id===scenario)?.[2];
  const choices=useRef<Partial<Record<ScenarioId,HTMLButtonElement|null>>>({});
- const choose=(next:ScenarioId)=>{returnFocus.current=next;setScenario(next);setHelp(false);setPinId(null);if(next==='walk')preview();else clear();};
+ const choose=(next:ScenarioId,autoPreview=true)=>{returnFocus.current=next;setScenario(next);setAutoScenarioPreview(autoPreview);setHelp(false);setPinId(null);if(next==='walk'&&autoPreview)preview();else clear();};
  useEffect(()=>{
   if(scenario)scenarioTitle.current?.focus();
   else if(returnFocus.current)choices.current[returnFocus.current]?.focus();
@@ -314,7 +318,8 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   {sample&&<p className="ww-what-if-note">This sample is read-only. Open one of your trips to try a comparison.</p>}
   {!sample&&stay?.uncertain&&<p className="ww-small" role="status">You can compare your ideas. Confirm the hotel's location or selected endpoint in My Plan before saving a change that needs hotel-route evidence.</p>}
   {!sample&&!stay?.uncertain&&(stay?.start||stay?.return)&&<p className="ww-small">{[stay.start&&'Depart from '+stay.start.name,stay.return&&'Return to '+stay.return.name].filter(Boolean).join(' · ')}. Hotel reservations and payments are unchanged.</p>}
-  {!scenario&&!sample&&<section className="ww-what-if-stage" aria-label="Choose a scenario">
+  {!scenario&&!sample&&!parallel&&<ActionButton ref={parallelButton} onClick={()=>setParallel(true)}>Compare parallel journeys</ActionButton>}
+  {!scenario&&!sample&&!parallel&&<section className="ww-what-if-stage" aria-label="Choose a scenario">
    <h3>What would you like to change today?</h3>
    <div className="ww-what-if-scenarios">
     {scenarios.map(([value,title,Icon])=><button ref={node=>{choices.current[value]=node;}} key={value} type="button" onClick={()=>choose(value)} className="ww-what-if-choice">
@@ -322,6 +327,9 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     </button>)}
    </div>
   </section>}
+  {parallel&&!sample&&visible&&<WhatIfParallelJourney key={day.id+':'+accommodationStamp} plan={plan} day={day} date={date} dayIndex={dayIndex} onDayChange={onDayChange} staySelection={staySelection} userLocks={locked}
+   onBack={()=>{setParallel(false);requestAnimationFrame(()=>parallelButton.current?.focus());}}
+   onOpenScenario={next=>{setParallel(false);choose(next,false);}}/>}
   {scenario&&!sample&&<div className="ww-what-if-stage">
    <div className="ww-what-if-steps">
     <ActionButton onClick={()=>{clear();setHelp(false);setPinId(null);setScenario(null);}}><FiArrowLeft aria-hidden="true"/> Back to scenarios</ActionButton>
@@ -403,9 +411,9 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    </>}
    <div className="ww-what-if-actions"><ActionButton onClick={showHelp}>Review schedule details</ActionButton>{walkResult.status==='unavailable'&&walkResult.reason==='coverage'&&<ActionButton onClick={preview}>Retry route check</ActionButton>}{!!flexible.length&&<ActionButton onClick={clear}>Change which stops stay fixed</ActionButton>}</div>
   </div>}
-  {!sample&&visible&&scenario&&scenario!=='walk'&&<ScenarioStage key={scenario+':'+day.id+':'+JSON.stringify([day.items.map(i=>[i.time,i.place]),draft,accommodationStamp])} plan={plan} day={day} date={date} kind={scenario} userLocks={locked} draft={draft} staySelection={staySelection} openHelp={showHelp} helpVisible={helpVisible}
+  {!sample&&visible&&scenario&&scenario!=='walk'&&<ScenarioStage key={scenario+':'+day.id+':'+JSON.stringify([day.items.map(i=>[i.time,i.place]),draft,accommodationStamp])} plan={plan} day={day} date={date} kind={scenario} userLocks={locked} draft={draft} staySelection={staySelection} openHelp={showHelp} helpVisible={helpVisible} autoPreview={autoScenarioPreview}
     onKeep={()=>{clear();setScenario(null);setStatus('Original plan kept.');}} onApplied={rollback=>{setDraft({});setUndo(rollback);setScenario(null);setStatus('My Plan is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();}}/>}
-  {!sample&&!scenario&&later.length>0&&<LaterStops stops={later} actions={id=>{
+  {!sample&&!scenario&&!parallel&&later.length>0&&<LaterStops stops={later} actions={id=>{
    const entry=later.find(item=>item.stop.id===id)!;
    const first=entry.originalDate,next=tripDate(first,1);
    const dates=plan.days.map((_,i)=>tripDate(plan.startDate,i));
@@ -432,7 +440,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    <div className="ww-what-if-actions"><ActionButton variant="primary" onClick={saveMove}>Use this time</ActionButton><ActionButton onClick={()=>{setMove(null);setMoveWarning(null);}}>Keep for later</ActionButton></div>
   </section>}
   {moveUndo&&<ActionButton onClick={undoMove}>Undo rescheduled visit</ActionButton>}
-  {!sample&&!scenario&&hidden.length>0&&<details className="ww-walk-detail"><summary>Skipped places</summary>
+  {!sample&&!scenario&&!parallel&&hidden.length>0&&<details className="ww-walk-detail"><summary>Skipped places</summary>
    <ChoiceList label="Skipped places list">{hidden.map(row=><ActionButton data-scroll-item key={row.stop.id} onClick={()=>restoreLater(row.stop.id)}>Keep for later: {row.stop.title}</ActionButton>)}</ChoiceList>
   </details>}
   {undo?.selection.dayId===day.id&&<div className="ww-what-if-actions"><ActionButton onClick={restore}>Undo last change</ActionButton></div>}

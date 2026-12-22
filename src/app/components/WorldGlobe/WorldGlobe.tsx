@@ -8,7 +8,7 @@ import {visualAsset} from '../../../utils/visualAssets';
 import {globePosition,solarVector,nearestGlobeCity} from './globeGeometry';
 
 export type GlobeCity={key:string;name:string;lat:number;lng:number;label:string;selected:boolean;zone:string;time:string;date:string;offset:string;light:string;priority:boolean;overview:boolean};
-export type GlobeProps={cities:GlobeCity[];focus:{lat:number;lng:number}|null;sun:SolarPosition;onSelect:(key:string)=>void;onFailure:()=>void;onReady:()=>void;active:boolean};
+export type GlobeProps={cities:GlobeCity[];focus:{lat:number;lng:number}|null;sun:SolarPosition;onSelect:(key:string)=>void;onFailure:()=>void;onReady:()=>void;active:boolean;reducedMotion:boolean};
 
 const vertexShader=`
  varying vec2 vUv;
@@ -103,11 +103,11 @@ function Planet({sun,onPoint,earthRef,textures}:Pick<GlobeProps,'sun'>&{onPoint:
  </mesh></>;
 }
 
-function Scene({cities,focus,sun,onSelect,onFailure,onReady,onInspect,inspecting,textures,active}:GlobeProps&{onInspect:(key:string|null,km?:number)=>void;inspecting:boolean;textures:EarthTextures}){
+function Scene({cities,focus,sun,onSelect,onFailure,onReady,onInspect,inspecting,textures,active,reducedMotion,onDprChange}:GlobeProps&{onInspect:(key:string|null,km?:number)=>void;inspecting:boolean;textures:EarthTextures;onDprChange:(dpr:number)=>void}){
  const orbit=useRef<OrbitControlsImpl|null>(null);
  const earthRef=useRef<Mesh>(null);
  const moving=useRef(false),resumeAt=useRef(0),visibleRef=useRef(true),focusHold=useRef(false),hovering=useRef(false);
- const slow=useRef({samples:0,elapsed:0,failed:false,lastActive:false});
+ const slow=useRef({samples:0,elapsed:0,lastActive:false});
  const wakeTimer=useRef<number|undefined>();
  const desired=useRef<Vector3|null>(null);
  const {camera,gl,setDpr,invalidate}=useThree();
@@ -140,13 +140,13 @@ function Scene({cities,focus,sun,onSelect,onFailure,onReady,onInspect,inspecting
    if(desired.current&&!moving.current){
      const current=camera.position.clone().normalize();
      const q=new Quaternion().setFromUnitVectors(current,desired.current);
-     const step=new Quaternion().slerp(q,1-Math.exp(-Math.min(delta,.05)*5));
+     const step=reducedMotion?q:new Quaternion().slerp(q,1-Math.exp(-Math.min(delta,.05)*5));
      const next=current.applyQuaternion(step);
      const distance=camera.position.length();
      camera.position.copy(next.multiplyScalar(distance));controls.update();
      if(current.angleTo(desired.current)<.008)desired.current=null;
    }
-   controls.autoRotate=visibleRef.current&&!inspecting&&!focusHold.current&&!hovering.current&&!desired.current&&!moving.current&&performance.now()>resumeAt.current;
+   controls.autoRotate=visibleRef.current&&!reducedMotion&&!inspecting&&!focusHold.current&&!hovering.current&&!desired.current&&!moving.current&&performance.now()>resumeAt.current;
    const time=performance.now();
    if(time-densityAt.current>180){
      densityAt.current=time;
@@ -163,20 +163,24 @@ function Scene({cities,focus,sun,onSelect,onFailure,onReady,onInspect,inspecting
      }
      setVisibleExtra(prev=>prev.join('|')===keys.join('|')?prev:keys);
    }
-   // Lower resolution on sustained slow rendering; retain the 2D fallback for
-   // devices that still cannot sustain interactive rendering.
+   // Reduce rendering cost on sustained slow frames. Fall back only on a
+   // real context/renderer/texture failure, not a device or FPS heuristic.
    const s=slow.current;
    const motionActive=controls.autoRotate||!!desired.current||moving.current;
    // A paused frame does not count as a slow GPU frame. OrbitControls
    // invalidates its own damping changes; automatic motion is requested here.
    if(motionActive)invalidate();
-   if(motionActive&&s.lastActive&&!s.failed&&delta>0){
+   if(motionActive&&s.lastActive&&delta>0){
      s.samples++;s.elapsed+=Math.min(delta,.2);
      if(s.samples===90){
        if(s.elapsed/s.samples>1/24){
-         if(gl.getPixelRatio()>1){setDpr(1);s.samples=0;s.elapsed=0;}
-         else {s.failed=true;onFailure();}
-       }else{s.samples=0;s.elapsed=0;}
+         // Slow but functioning WebGL remains interactive; progressively lower
+         // pixel density before the user ever needs the voluntary 2D option.
+         const ratio=gl.getPixelRatio();
+         const next=ratio>1?1:ratio>.8?.8:ratio>.65?.65:ratio;
+         if(next<ratio){setDpr(next);onDprChange(next);}
+       }
+       s.samples=0;s.elapsed=0;
      }
    }
    if(!motionActive){s.samples=0;s.elapsed=0;}
@@ -190,7 +194,7 @@ function Scene({cities,focus,sun,onSelect,onFailure,onReady,onInspect,inspecting
        onClick={()=>{focusHold.current=true;desired.current=new Vector3(...globePosition(city.lat,city.lng));resumeAt.current=performance.now()+4000;invalidate();onInspect(city.key);onSelect(city.key);}}
        title={city.name}><span aria-hidden="true" style={{width:7,height:7,borderRadius:'50%',background:'#fff3dc',outline:city.selected?'2px solid #ffcf9a':undefined}}/></button>
    </Html>)}
-   <OrbitControls ref={orbit} enablePan={false} enableDamping dampingFactor={.09} minDistance={2.15} maxDistance={5}
+   <OrbitControls ref={orbit} enablePan={false} enableDamping={!reducedMotion} dampingFactor={.09} minDistance={2.15} maxDistance={5}
      autoRotateSpeed={.26} rotateSpeed={.6} zoomSpeed={.6}
      onStart={()=>{moving.current=true;focusHold.current=false;hovering.current=false;desired.current=null;if(orbit.current)orbit.current.autoRotate=false;invalidate();}}
      onEnd={()=>{moving.current=false;wakeAfter(3500);}}/>
@@ -198,15 +202,20 @@ function Scene({cities,focus,sun,onSelect,onFailure,onReady,onInspect,inspecting
 }
 function WorldGlobe(props:GlobeProps){
  const textures=useEarthTextures(props.onFailure);
+ const [dpr,setDpr]=useState<number|[number,number]>(()=>{
+  const memory=(navigator as Navigator&{deviceMemory?:number}).deviceMemory;
+  if(memory!==undefined&&memory<=2)return .8;
+  return (memory!==undefined&&memory<=4)||(matchMedia('(pointer:coarse)').matches&&matchMedia('(max-width:600px)').matches)?[1,1.25]:[1,1.5];
+ });
  const [inspection,setInspection]=useState<{key:string|null;km?:number}|null>(null);
  const city=inspection?.key?props.cities.find(c=>c.key===inspection.key):null;
  const selected=props.cities.find(c=>c.selected)?.key;
  useEffect(()=>{setInspection(current=>current?.key&&current.key!==selected?null:current);},[selected]);
  const card:React.CSSProperties={position:'absolute',top:'.6rem',left:'.6rem',maxWidth:'min(145px,44%)',borderRadius:'.7rem',padding:'.45rem .6rem',backgroundColor:'var(--clock-panel)',background:'color-mix(in srgb,var(--clock-panel),var(--ww-ink) 9%)',color:'var(--ww-ink)',border:'1px solid var(--ww-line)',boxShadow:'0 2px 12px #23444118',transition:'background-color .35s,color .35s',fontSize:'.72rem',lineHeight:1.4,zIndex:4};
  if(!textures)return null;
- return <><Canvas frameloop={props.active?'demand':'never'} camera={{position:[2.9,0,0],fov:43,near:.1,far:20}} dpr={[1,1.5]}
+ return <><Canvas frameloop={props.active?'demand':'never'} camera={{position:[2.9,0,0],fov:43,near:.1,far:20}} dpr={dpr}
   gl={{alpha:true,antialias:true,powerPreference:'low-power'}} aria-label="Interactive three-dimensional Earth">
-  <Scene {...props} textures={textures} inspecting={inspection!==null} onInspect={(key,km)=>setInspection({key,km})}/>
+  <Scene {...props} textures={textures} onDprChange={setDpr} inspecting={inspection!==null} onInspect={(key,km)=>setInspection({key,km})}/>
  </Canvas>{inspection&&<aside style={card} aria-label="Globe city details"><button type="button" onClick={()=>setInspection(null)} aria-label="Close city details" style={{float:'right',padding:'.1rem .3rem'}}>×</button>{city?<><strong>{city.name}</strong><div style={{fontSize:'1.15rem',fontWeight:700,fontVariantNumeric:'tabular-nums'}}>{city.time.slice(0,5)}</div><div>{city.date} · {city.offset}</div><div>{city.zone.replaceAll('_',' ')}</div><div>{city.light}{inspection.km!==undefined&&' · ' + Math.round(inspection.km) + ' km nearby'}</div></>:<span>No known city within 350 km. Try another location or search for a city.</span>}</aside>}</>;
 }
 

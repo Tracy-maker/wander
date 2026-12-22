@@ -100,3 +100,12 @@
 .ww-what-if-diagnostics{order:3}
 .ww-what-if-suggestion{display:grid;align-items:start;gap:1rem}
 @media(min-width:851px){.ww-what-if-suggestion{grid-template-columns:minmax(0,13fr) minmax(0,7fr)}}
+
+.ww-what-if>.ww-control{justify-self:start}
+@media(prefers-reduced-motion:no-preference){.ww-parallel-pair{animation:ww-parallel-reveal .2s ease-out}@keyframes ww-parallel-reveal{from{opacity:.65}}}
+.ww-parallel-switch{display:none}
+@media(max-width:620px){
+ .ww-parallel-switch{display:flex;max-width:18rem}
+ .ww-parallel-switch button[aria-pressed=true]{background:var(--ww-dark);color:white}
+ .ww-parallel-pair>[data-active=false]{display:none}
+}

@@ -2,6 +2,14 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
+## Unreleased — Beta 7 Parallel Journey experience and World Clock recovery
+
+- Compare an original day with one alternative in the existing What If workspace using a shared-scale saved-location overview, responsive side switcher, local budget/time/weather rules, walking tolerance, activity changes and clearly labelled estimates.
+- Route checking is explicit, uses the existing bounded cache and shared quota protection; no new provider, dependency, basemap request, or AI call while adjusting parameters. The overview is not a street map; full scenario map and apply/undo remain in the existing workflow.
+- Preserve fixed, paid, booked, started and completed stops; local comparison is read-only. Open the full scenario and review settings before applying, with existing undo guard.
+- Restore the default interactive 3D Earth on WebGL2-capable devices regardless of reduced-motion preferences or low reported memory. Lower render density adaptively; disable automatic motion when requested, preserve manual gestures and offer retry after genuine renderer or texture failure. GPU cleanup and 2D fallback remain.
+- Release after verification; synthetic route evidence is not a claim of newly verified live provider coverage. Browser-engine/mobile-emulation checks are not physical iPhone acceptance.
+
 ## Unreleased — Beta 7 final closure candidate
 
 - Lazy-load tool routes and map resources; cancel hidden obsolete map/What If work and coalesce identical in-flight weather requests.

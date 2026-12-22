@@ -4,10 +4,9 @@ const {chromium}=require('playwright');
 const {firebaseVisual}=require('./fixtures/firebase-visual.cjs');
 const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 if(!['127.0.0.1','localhost'].includes(base.hostname))throw Error('Loopback only.');
-for(const scenario of ['no WebGL','reduced motion','low memory','texture failure'])test('World Clock retains the selectable 2D map with '+scenario,async t=>{
+for(const scenario of ['no WebGL','texture failure'])test('World Clock retains the selectable 2D map with '+scenario,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
- const page=await browser.newPage({viewport:{width:390,height:850},reducedMotion:scenario==='reduced motion'?'reduce':'no-preference'});
- if(scenario==='low memory')await page.addInitScript(()=>Object.defineProperty(navigator,'deviceMemory',{get:()=>2}));
+ const page=await browser.newPage({viewport:{width:390,height:850},reducedMotion:'no-preference'});
  if(scenario==='no WebGL')await page.addInitScript(()=>{
   const original=HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext=function(type,...args){return type.startsWith('webgl')?null:original.call(this,type,...args);};
@@ -22,6 +21,7 @@ for(const scenario of ['no WebGL','reduced motion','low memory','texture failure
  await page.goto(new URL('/time',base).href);
  const map=page.getByRole('group',{name:/World map with approximate daylight/});
  await map.waitFor();
+ await page.getByRole('button',{name:'Retry 3D globe',exact:true}).waitFor();
  await page.getByRole('navigation',{name:'Quick world clocks'}).getByRole('button',{name:'Tokyo',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.ww-solar-time')?.textContent==='21:00:00');
  await map.getByRole('button',{name:/London 13:00:00/}).press('Enter');

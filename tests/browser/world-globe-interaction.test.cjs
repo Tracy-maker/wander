@@ -17,7 +17,7 @@ test('real Earth canvas, mouse/touch navigation, 2D fallback and live UTC select
    await page.clock.setFixedTime(new Date('2026-06-21T12:00:00Z'));
    // Software WebGL is permitted for this functional witness, not for runtime
    // capability gating in production. Rendering remains genuine WebGL.
-   await page.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,opts){return original.call(this,type,opts?{...opts,failIfMajorPerformanceCaveat:false}:opts);};});
+   await page.addInitScript(before=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,opts){return before&&type.startsWith('webgl')?null:original.call(this,type,opts?{...opts,failIfMajorPerformanceCaveat:false}:opts);};},mode==='before');
    const providerRequests=[];
    page.on('request',request=>{const u=new URL(request.url());if(/geoapify|geocoding-api|open-meteo/.test(u.hostname)||u.pathname.startsWith('/api/city-guide'))providerRequests.push(u.href);});
    await page.route('**/*',route=>{
