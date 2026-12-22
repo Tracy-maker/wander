@@ -1,15 +1,16 @@
+import {TravelEssentialsVisitContext} from '../TravelEssentialsVisit';
 import ScrollablePanel from '../ScrollablePanel';
 import {ActionButton} from '../../design/ActionButton';
 import {CitySearchInput,citySuggestionLabel} from '../CitySearchInput';
 import ServiceNotice from '../ServiceNotice';
-import {useEffect,useState,useRef} from 'react';
+import {useContext,useEffect,useState,useRef} from 'react';
 import {FiNavigation,FiX} from 'react-icons/fi';
 import './clock-board.css';
 import {cityKey,findClockCities,availableFavoriteClocks,MAX_FAVORITES,updatePreferences} from '../../../utils/cityPreferences.mjs';
 import {clock,WORLD_CITIES} from '../../../utils/worldTime.mjs';
 import {requestDeviceLocation} from '../../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../../utils/eventCities.mjs';
-import {fetchWeather} from '../../../utils/travelWeather.mjs';
+import {fetchWeather} from '../../../utils/travelWeather.ts';
 import {describeWeather} from '../../../utils/weatherData.mjs';
 import type {Dispatch, FormEvent, SetStateAction} from 'react';
 import type {ClockAction, ClockCity, ClockPreferences} from '../../../utils/cityPreferences.mjs';
@@ -37,6 +38,7 @@ function ClockReadout({value}: {value:ReturnType<typeof clock>}){
 }
 
 export default function CityClockPreferences({preferences,setPreferences,now,local,localCity,onLocalCity,selectedKey,onSelect,cityDetail}: CityClockPreferencesProps){
+ const visit=useContext(TravelEssentialsVisitContext);
  const [query,setQuery]=useState(''),[results,setResults]=useState<ClockCity[]>([]),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[conditions,setConditions]=useState<Record<string, Awaited<ReturnType<typeof fetchWeather>>['current'] | null>>({});
  const request=useRef<AbortController | null>(null), form=useRef<HTMLFormElement>(null);
  const locationRequest=useRef<AbortController|null>(null), locationInteracted=useRef(false);
@@ -54,7 +56,7 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
  const favoriteLimit=availableFavoriteClocks(preferences);
  useEffect(()=>()=>{request.current?.abort();locationRequest.current?.abort();},[]);
  useEffect(()=>{
-  if(preferences.home||!navigator.permissions?.query)return;
+  if(preferences.home||localCity||!navigator.permissions?.query)return;
   let active=true;
   // Reuse existing permission without prompting or guessing a city from a time zone.
   void navigator.permissions.query({name:'geolocation'}).then(permission=>{
@@ -69,12 +71,21 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
    controller?.abort();const c=new AbortController();controller=c;
    const timer=setTimeout(()=>c.abort('timeout'),15000);
    const cities=[preferences.home,...preferences.favorites.slice(0,favoriteLimit)].filter((city): city is ClockCity => city !== null);
-   const entries=await Promise.all(cities.map(async city=>{try{const w=await fetchWeather(city,c.signal);return ([cityKey(city),w.current] as const);}catch{return ([cityKey(city),null] as const);}}));
+   const cache=visit?(visit.clockWeather??=new Map()):undefined;
+   const entries=await Promise.all(cities.map(async city=>{
+    const key=cityKey(city),saved=cache?.get(key);
+    if(saved&&Date.now()-saved.fetchedAt<15*60_000)return [key,saved.current] as const;
+    try{
+     const w=await fetchWeather(city,c.signal);
+     if(active&&!c.signal.aborted&&cache){if(cache.size>=16&&!cache.has(key))cache.delete(cache.keys().next().value!);cache.set(key,{current:w.current,fetchedAt:Date.now()});}
+     return [key,w.current] as const;
+    }catch{return [key,null] as const;}
+   }));
    clearTimeout(timer);if(active&&controller===c)setConditions(Object.fromEntries(entries));
   }
   refresh();const interval=setInterval(refresh,15*60000);
   return()=>{active=false;clearInterval(interval);controller?.abort();};
- },[favoriteLimit,preferences]);
+ },[favoriteLimit,preferences,visit]);
  function cancelLocation(){
   locationRequest.current?.abort();
   locationRequest.current=null;

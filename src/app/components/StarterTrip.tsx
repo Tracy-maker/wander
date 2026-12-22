@@ -10,7 +10,7 @@ import type {FormEvent} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,formatTripCity,inspectSavedItineraries,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity,tripCityFormatHint,tripCityLabel} from '../../utils/itineraryDestination';
-import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
+import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.ts';
 
 import {CURRENCIES,amountError,canPlan,eventDatesLabel} from '../../utils/tripPlan.mjs';
 import {coordinate} from '../../utils/mapData.mjs';

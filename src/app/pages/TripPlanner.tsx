@@ -19,7 +19,7 @@ import {TripPlanList} from '../components/TripLifecycle';
 import {SpendingInsights,TripBudgetComparison,TripHistoryInsights} from '../components/TripInsights';
 import TripBudget,{expenseDayCurrencies,TripDayLinks} from '../components/TripBudget';
 import {CURRENCIES,CATEGORIES,localDay,shiftDay,validDay,removeSaved,minorUnits,money,spendingByDay,totalSpent,amountText,budgetFor,changeTripCurrency,setCurrencyBudget,amountError,actualExpenseDateError} from '../../utils/tripPlan.mjs';
-import {currencyDecimals,EXPENSE_TYPES,expenseTypeName} from '../../utils/tripCurrency.mjs';
+import {currencyDecimals,EXPENSE_TYPES,expenseTypeName} from '../../utils/tripCurrency.ts';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import type {FormEvent} from 'react';
 import type {ExpenseCategory} from '../../utils/tripPlan.mjs';

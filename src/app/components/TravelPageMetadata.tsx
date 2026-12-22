@@ -1,6 +1,7 @@
 import {AGENDA_LABEL,AGENDA_PATH} from '../../utils/agendaNavigation';
 import {useEffect} from 'react';
 import {useLocation} from 'react-router-dom';
+import {ESSENTIALS_CLOCK_PATH,ESSENTIALS_CURRENCY_PATH,ESSENTIALS_LABEL,ESSENTIALS_PATH} from '../../utils/travelEssentialsNavigation';
 
 const publicPages:Record<string,[string,string]>={
  '/':['Explore your way','Find places worth visiting, plan your days on a map, and keep track of what your trip costs.'],
@@ -8,6 +9,9 @@ const publicPages:Record<string,[string,string]>={
  '/maps':['Food and places','Find places to eat and things to do by city.'],
  [AGENDA_PATH]:[AGENDA_LABEL,'Find local events and holidays by city and date.'],
  '/weather':['Weather','See local weather and forecasts for your selected city.'],
+ [ESSENTIALS_PATH]:[ESSENTIALS_LABEL,'Check the forecast, world time and reference exchange rates.'],
+ [ESSENTIALS_CLOCK_PATH]:['World Clock · '+ESSENTIALS_LABEL,'Compare local times in different cities.'],
+ [ESSENTIALS_CURRENCY_PATH]:['Currency · '+ESSENTIALS_LABEL,'Check exchange rates and compare currencies.'],
  '/time':['World Clock','Compare local times in different cities.'],
  '/currency':['Currency','Check exchange rates and compare currencies.'],
  '/privacy':['Data Privacy Notice','See what stays on your device, what you can back up, and how to remove your copy.'],

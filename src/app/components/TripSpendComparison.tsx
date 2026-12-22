@@ -2,7 +2,7 @@ import {Link} from 'react-router-dom';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {localDay,money} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
-import {currencyDecimals} from '../../utils/tripCurrency.mjs';
+import {currencyDecimals} from '../../utils/tripCurrency.ts';
 import {isRecordedExpense} from '../../utils/tripInsights';
 
 export function spendRows(entries:Expense[],field:'day'|'category'){

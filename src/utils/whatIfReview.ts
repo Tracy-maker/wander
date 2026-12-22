@@ -18,6 +18,20 @@ export type ReadyReview={
  before:WalkMetric|null;after:WalkMetric|null;block:string|null;hoursNeeded:boolean;
  routeItems:{before:EditableActivity[];after:EditableActivity[]};remainingOnly:boolean;mealDetourUnverified?:boolean; accommodation?:{start?:string;return?:string;beforeDeparture?:number;afterDeparture?:number;beforeReturn?:number;afterReturn?:number;checkinAt?:number};
 };
+// The review already enforces that a retained ID may only change in time.
+export function scenarioImpact(original:readonly EditableActivity[],suggested:readonly EditableActivity[]){
+ const previous=new Map(original.map(item=>[item.id,item]));
+ const next=new Set(suggested.map(item=>item.id));
+ const added:EditableActivity[]=[],adjusted:EditableActivity[]=[];
+ let kept=0;
+ for(const item of suggested){
+  const before=previous.get(item.id);
+  if(!before)added.push(item);
+  else if(before.time!==item.time)adjusted.push(item);
+  else kept++;
+ }
+ return {kept,adjusted,added,setAside:original.filter(item=>!next.has(item.id))};
+}
 export type ScenarioReview=ReadyReview|Extract<ScenarioProposal,{status:'unavailable'}>;
 export type ScenarioUndo=Readonly<{tripId:string;dayId:string}>;
 const fingerprint=(plan:SavedItinerary)=>JSON.stringify(plan);

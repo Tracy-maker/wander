@@ -1,6 +1,6 @@
 import {providerJson} from './provider-reliability.mjs';
 import {coordinate} from '../src/utils/mapData.mjs';
-import {currencyForCountry} from '../src/utils/tripCurrency.mjs';
+import {currencyForCountry} from '../src/utils/tripCurrency.ts';
 type LocationQuery = {lat?: unknown; lng?: unknown};
 type LocationHeaders = Record<string, unknown>;
 type LocationResult = {

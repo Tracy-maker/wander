@@ -5,7 +5,7 @@ import {Link} from 'react-router-dom';
 import type {EditableActivity,ItineraryActivity} from '../../utils/pipItinerary.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import {amountError,minorUnits} from '../../utils/tripPlan.mjs';
-import {currencyDecimals} from '../../utils/tripCurrency.mjs';
+import {currencyDecimals} from '../../utils/tripCurrency.ts';
 import {coordinate} from '../../utils/mapData.mjs';
 import {countryCodeForName,searchEventCities} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';

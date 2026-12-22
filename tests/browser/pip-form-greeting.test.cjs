@@ -21,6 +21,10 @@ test("Pip's automatic greeting stays off trip forms while its launcher remains a
   await page.clock.runFor(2300);
   assert.equal(await greeting.count(),0,fragment+' must not be obscured by the optional greeting');
  }
+ for(const path of ['/currency','/travel-essentials/currency']){
+  await page.goto(base+path);await launcher.waitFor();await page.clock.runFor(2300);
+  assert.equal(await greeting.count(),0,path+' must not obscure money controls');
+ }
  await launcher.click();
  await page.getByRole('complementary',{name:'Pip travel assistant'}).waitFor();
 });

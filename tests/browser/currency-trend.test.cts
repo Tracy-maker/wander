@@ -4,12 +4,12 @@ const assert:typeof import('node:assert/strict')=require('node:assert/strict');
 const {chromium}=require('playwright') as {chromium:BrowserType};
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname)) throw Error('Local test server required');
-for(const width of [320,390,768,1024,1440,1920])test('centered currency trend shows date gaps and follows the pair at '+width,async()=>{
+for(const width of [320,390,768,1024,1440,1920])test('currency trend shows date gaps and follows the pair at '+width,async()=>{
  const browser=await chromium.launch();try{
   const page=await browser.newPage({viewport:{width,height:820}});
   await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_ok:PositionCallback,fail:PositionErrorCallback)=>fail({code:1} as GeolocationPositionError)}}));
   const urls:URL[]=[];
-  await page.route('https://open.er-api.com/**',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},json:{result:'success',base_code:'USD',time_last_update_unix:1797010800,rates:{AUD:1.5,USD:1,CNY:7.1}}}));
+  await page.route('https://open.er-api.com/**',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},json:{result:'success',base_code:'USD',time_last_update_unix:1797010800,rates:{AUD:1.5,USD:1,CNY:7.1, CAD:1.4, RUB:80, KRW:1600, INR:86, JPY:160, EUR:.92}}}));
   await page.route('https://api.frankfurter.dev/**',r=>{
    const u=new URL(r.request().url());urls.push(u);
    const from=u.searchParams.get('base'), to=u.searchParams.get('quotes'), today=u.searchParams.get('to');
@@ -31,39 +31,47 @@ for(const width of [320,390,768,1024,1440,1920])test('centered currency trend sh
   await trend.getByRole('link',{name:'Frankfurter'}).waitFor();
   await trend.getByText('1 AUD = 0.647 USD').waitFor();
   const badge=trend.locator('.ww-trend-pair');
-  const flags=badge.locator('[data-flag]');
-  assert.deepEqual(await flags.evaluateAll(nodes=>nodes.map(node=>[node.getAttribute('data-flag'),node.textContent])),[['AU','🇦🇺'],['US','🇺🇸']]);
   assert.match(await badge.innerText(),/AUD.*→.*USD/s);
-  assert.ok(await flags.evaluateAll(nodes=>nodes.every(node=>node.getAttribute('aria-hidden')==='true')));
-  const graph=await trend.getByRole('img').boundingBox(),card=await trend.boundingBox();
-  assert.ok(graph&&card);
-  assert.ok(Math.abs((graph.x+graph.width/2)-(card.x+card.width/2))<=2);
-  const available=await trend.evaluate(el=>{
-   const style=getComputedStyle(el);
-   return el.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-  });
-  assert.ok(graph.width<=available+2 && graph.width>=Math.min(available,632)-2,'chart fills usable card width without overflow');
+  const inspector=trend.getByRole('group',{name:/Inspect daily rates/});
+  await inspector.focus();
+  assert.match(await inspector.innerText(),/No quote/);
+  await inspector.press('ArrowLeft');
+  assert.match(await inspector.innerText(),/0\.647/);
+  await inspector.press('ArrowLeft');
+  assert.match(await inspector.innerText(),/No quote/);
+  if (width===390 || width===768 || width===1440) {
+   await trend.locator('svg rect').nth(1).hover();
+   assert.match(await inspector.innerText(),/0\.66/);
+   if (process.env.CURRENCY_SCREEN_DIR) {
+    await inspector.evaluate(el=>(el as HTMLElement).blur());
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:process.env.CURRENCY_SCREEN_DIR+'/currency-'+width+'.png',fullPage:true});
+   }
+  }
+  const graph=await trend.getByRole('img').boundingBox(), plot=await trend.locator('.ww-trend-plot').boundingBox();
+  assert.ok(graph&&plot);
+  assert.ok(graph.width<=plot.width+2 && graph.width>=Math.min(plot.width,632)-2,'chart fills usable plot width without overflow');
   await trend.getByText('View daily rates').click();
   assert.equal(await trend.getByRole('row').count(),8);
   assert.equal(await trend.getByRole('cell',{name:'No quote',exact:true}).count(),4);
-  const [amount,from,swap,to]=await page.locator('.ww-currency-fields :is(input[inputmode=decimal],.ww-currency-trigger,.ww-currency-swap)').evaluateAll(elements=>elements.map(el=>{
-   const box=el.getBoundingClientRect();return {y:box.y,height:box.height};
+  const [from,to]=await page.locator('.ww-currency-trigger').evaluateAll(elements=>elements.map(el=>{
+   const box=el.getBoundingClientRect();return {y:box.y,height:box.height,width:box.width};
   }));
-  assert.ok([amount,from,swap,to].every(box=>box.height>=44&&Math.abs(box.height-from.height)<=1));
-  assert.ok([swap,to].every(box=>Math.abs(box.y-from.y)<=1));
-  assert.ok(amount.y<=from.y);
+  assert.ok(from.height>=44&&Math.abs(from.height-to.height)<=1);
+  assert.ok(Math.abs(from.width-to.width)<=1);
+  assert.ok(width>600?Math.abs(from.y-to.y)<=1:to.y>from.y);
   await page.getByTestId('currency-total').waitFor();
   await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
   assert.ok(await badge.evaluate(el=>el.getBoundingClientRect().right<=el.parentElement!.getBoundingClientRect().right+1));
   const zoomed=await page.locator('.ww-currency-fields :is(.ww-currency-trigger,.ww-currency-swap)').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().height));
   assert.equal(zoomed.length,3);
-  assert.ok(zoomed.every(height=>height>=44&&Math.abs(height-zoomed[0])<=1));
+  assert.ok(zoomed.every(height=>height>=44));
   assert.deepEqual(await page.locator('.ww-currency-trigger>span>strong').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().right<=node.parentElement!.getBoundingClientRect().right+1)),[true,true]);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
   await page.evaluate(()=>{document.documentElement.style.fontSize='100%';});
   await page.getByRole('button',{name:'CNY to USD',exact:true}).click();
   await trend.getByText(/No recent reference quotes/).waitFor();
-  assert.deepEqual(await flags.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-flag'))),['CN','US']);
+  assert.match(await badge.innerText(),/CNY.*→.*USD/s);
   await page.getByTestId('currency-total').waitFor();
   assert.ok(urls.every(u=>!u.searchParams.has('amount')));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));

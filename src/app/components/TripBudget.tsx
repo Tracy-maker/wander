@@ -9,7 +9,7 @@ import type {Expense} from '../../utils/tripPlan.mjs';
 import TripSpendComparison from './TripSpendComparison';
 import {perPersonBudget,tripTravelerCount} from '../../utils/tripParty';
 import {destinationCountry,exactDestinationCity} from '../../utils/itineraryDestination';
-import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
+import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.ts';
 import {editTripStop} from '../../utils/itineraryEditor.mjs';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 

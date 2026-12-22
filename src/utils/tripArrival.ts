@@ -1,6 +1,6 @@
 import {destinationCountry,exactDestinationCity,tripCityLabel} from './itineraryDestination';
 import {inspectSavedItineraries,tripDate,validDate} from './pipItinerary.mjs';
-import {currencyForCountry} from './tripCurrency.mjs';
+import {currencyForCountry} from './tripCurrency.ts';
 
 type ReadStorage=Pick<Storage,'getItem'>;
 const cityIdentity=(label:string)=>{

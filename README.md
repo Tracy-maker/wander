@@ -11,7 +11,7 @@ The footer shows the public product series and its beta milestone (for example, 
 ## Product rules
 
 - **The traveller chooses the destination.** If they choose a city, use that city. Otherwise, location-aware tools can use an authorised device location. If there is no location, offer manual search instead of assuming a city.
-- **Plan first, sign in only to sync.** My Trip keeps favourites, itineraries and expenses in the current browser by default. Optional email sign-in lets the traveller choose an itinerary to sync. Favourites, spending and Pip chat are not included in trip sync.
+- **Plan first, sign in only to sync.** My Trip keeps favourites, itineraries and expenses in the current browser by default. A single-itinerary cloud copy contains that itinerary only. A separately enabled, opt-in account workspace can sync plans, favourites, spending and budgets after review. Device backup and restore are separate; accommodation has its own compatibility flag and rules. Pip chat is not synced by either cloud path. See the [release data checklist](docs/RELEASE-DATA-CHECKLIST.md) for verification boundaries.
 - **Keep budgets distinct from spending.** Planned budget and actual expenses serve different purposes. Existing expenses retain their recorded currency; the converter provides reference estimates, not exchange quotes.
 - **Show only known locations.** An itinerary stop without verified coordinates stays in the list instead of receiving an invented map pin. A draft does not become a saved trip until the traveller confirms it.
 - **Keep manual planning independent.** A slow or unavailable model must not block creating, editing or saving a trip. Listings and place coverage vary by source; confirm live details with the organiser or venue.
@@ -31,7 +31,7 @@ flowchart LR
     API --> Places["Place, event and location providers"]
     API --> Pip["Pip conversation and travel tools"]
     Pip --> OR["OpenRouter · approved free models"]
-    Web -. "Optional verified email and selected trip" .-> Sync["Firebase Authentication · Cloud Firestore"]
+    Web -. "Optional verified email, reviewed cloud copies or workspace" .-> Sync["Firebase Authentication · Cloud Firestore"]
 ```
 
 | Boundary | Responsibility |
@@ -39,7 +39,7 @@ flowchart LR
 | Browser | Search and display travel information, render maps, keep guest plans, calculate time and currency, and let the traveller review a draft. |
 | Vercel API | Validate requests and normalise provider data. `/api/discover` handles places; `/api/events` serves event listings; `/api/trip-location` looks up currency; `/api/travel-agent` handles Pip. Provider credentials stay on the server. |
 | External data | Supply factual answers or results. Weather comes from Open-Meteo, not from a model's memory. Rates are reference data; the entered amount is calculated locally. |
-| User data | Store records locally unless the traveller explicitly asks to sync an itinerary. Pip should not receive a traveller's saved expenses, payment details or booking references. |
+| User data | Store records locally unless the traveller explicitly chooses a cloud copy or enables the account workspace after review. Pip should not receive a traveller's saved expenses, payment details or booking references. |
 
 ## Which tools and models fit Pip?
 

@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import type {EventCity} from '../../utils/eventCities.mjs';
-import {fetchWeather} from '../../utils/travelWeather.mjs';
+import {fetchWeather} from '../../utils/travelWeather.ts';
 import {DAY_FORECAST_TTL_MS} from '../../utils/tripDecisionEvidence';
 import {inTripForecastWindow} from '../../utils/tripWeather';
 import type {TripWeatherRisk} from '../../utils/tripWeather';

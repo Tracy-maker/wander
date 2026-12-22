@@ -2,7 +2,7 @@ import type {VerifiedSchedule} from './eventHours.ts';
 import {WORLD_CITIES} from './worldTime.mjs';
 import {validCity} from './cityPreferences.mjs';
 import {distanceKm} from './discovery.mjs';
-import {COUNTRY_CODES} from './tripCurrency.mjs';
+import {COUNTRY_CODES} from './tripCurrency.ts';
 import {coordinate} from './mapData.mjs';
 import type {ClockCity} from './cityPreferences.mjs';
 export type EventCity = ClockCity & {country: string; holidaySubdivision?: string};

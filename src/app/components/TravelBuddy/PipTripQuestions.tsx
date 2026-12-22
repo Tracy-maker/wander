@@ -7,7 +7,7 @@ import {useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,formatTripCity,localDate,MAX_TRIP_DAYS,tripDate,validDate,validateEditableItinerary} from '../../../utils/pipItinerary.mjs';
 import type {TripArrival} from '../../../utils/pipItinerary.mjs';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity,tripCityFormatHint,tripCityLabel} from '../../../utils/itineraryDestination';
-import {currencyDecimals,currencyForCountry} from '../../../utils/tripCurrency.mjs';
+import {currencyDecimals,currencyForCountry} from '../../../utils/tripCurrency.ts';
 import {CURRENCIES,minorUnits} from '../../../utils/tripPlan.mjs';
 import {coordinate} from '../../../utils/mapData.mjs';
 import {useTrip} from '../TripContext';

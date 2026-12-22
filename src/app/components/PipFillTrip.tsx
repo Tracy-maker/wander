@@ -10,7 +10,7 @@ import type {TripDraftDay,TripPace,TripSlot,TripPreferences,LodgingAnchor} from 
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
-import {fetchWeather} from '../../utils/travelWeather.mjs';
+import {fetchWeather} from '../../utils/travelWeather.ts';
 import {inTripForecastWindow,tripWeatherByDate} from '../../utils/tripWeather';
 import type {TripWeatherByDate} from '../../utils/tripWeather';
 import TripWeatherNotice from './TripWeatherNotice';

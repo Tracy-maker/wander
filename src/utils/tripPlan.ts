@@ -2,7 +2,7 @@ import {verifiedSchedule,localEventHours,verifiedScheduleDates} from './eventHou
 import type {VerifiedSchedule} from './eventHours.ts';
 import {coordinate,safeLink} from './mapData.mjs';
 import {distanceKm} from './discovery.mjs';
-import {LOCAL_CURRENCIES,currencyDecimals} from './tripCurrency.mjs';
+import {LOCAL_CURRENCIES,currencyDecimals} from './tripCurrency.ts';
 import {favoriteCityFromLabel,normalizeFavoriteCity} from './favoriteCities.mjs';
 import type {FavoriteCity} from './favoriteCities.mjs';
 export type PlaceKind = 'food' | 'attraction' | 'event';

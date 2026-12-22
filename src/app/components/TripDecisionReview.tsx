@@ -5,7 +5,7 @@ import {addDays,localDate} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
 import {money,validDay} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
-import {fetchWeather} from '../../utils/travelWeather.mjs';
+import {fetchWeather} from '../../utils/travelWeather.ts';
 import {reviewTripDecisions} from '../../utils/tripDecisions.ts';
 import type {DecisionInput} from '../../utils/tripDecisions.ts';
 import {DAY_FORECAST_TTL_MS,decisionRainForecast,savedDayDecisionInput} from '../../utils/tripDecisionEvidence.ts';

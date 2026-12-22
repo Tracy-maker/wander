@@ -228,7 +228,7 @@ test('home keeps all six global tools reachable without duplicate tiles and intr
  const menu=page.getByRole('button',{name:'Open navigation',exact:true});
  await menu.click();
  const nav=page.getByRole('navigation',{name:'Main navigation'});
- assert.deepEqual(await nav.getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),['/','/attractions','/events','/weather','/time','/currency','/trip']);
+ assert.deepEqual(await nav.getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),['/','/attractions','/events','/travel-essentials','/trip']);
  for(const link of await nav.getByRole('link').all())assert.equal(await link.isVisible(),true);
  await page.getByRole('button',{name:'Close navigation',exact:true}).click();
  const tags=page.locator('.ww-source-tags span');

@@ -22,15 +22,16 @@ import {lifecycleKey,readTripLifecycleForWrite} from '../../utils/tripLifecycle.
 import {dayTimeSlot} from '../../utils/tripClockTime';
 import {whatIfDay,whatIfStopStarted,protectedWhatIfDay} from '../../utils/whatIfDay';
 import type {SimulationContext} from '../../utils/whatIfSimulation';
-import {proposeSleepAdjustment,proposeLessTimeWithStay} from '../../utils/whatIfTiming';
+import {proposeSleep,proposeSleepAdjustment,proposeLessTimeWithStay} from '../../utils/whatIfTiming';
 import {staySimulation,stayEstimateLabels,stayRouteRows,stayIncomplete,hotelClock,type StaySimulation} from '../../utils/whatIfStayEvidence';
 import type {StayDayAnchors,StayDayChoice} from '../../utils/stayRouting';
 import type {StayDraft} from '../../utils/stayDraft';
 import {proposeSkip,stopChangeProtection} from '../../utils/whatIfStops';
 import {proposeVerifiedRain,rainReplacementSources} from '../../utils/whatIfRainPlaces';
 import {eligibleSpendLessStops,proposeSpendLess,savedSpendLessChoices} from '../../utils/whatIfBudget';
-import {reviewScenario,confirmScenario,undoScenario,type ReadyReview,type ScenarioUndo,type ScenarioReview} from '../../utils/whatIfReview';
-import {fetchWeather} from '../../utils/travelWeather.mjs';
+import {scenarioImpact,reviewScenario,confirmScenario,undoScenario,type ReadyReview,type ScenarioUndo,type ScenarioReview} from '../../utils/whatIfReview';
+import {formatReferenceCurrency} from '../../utils/tripCurrency.ts';
+import {fetchWeather} from '../../utils/travelWeather.ts';
 import {inTripForecastWindow} from '../../utils/tripWeather';
 import {decisionRainForecast,stopWeatherSetting} from '../../utils/tripDecisionEvidence';
 import {destinationClock} from './TripAdjustment';
@@ -101,7 +102,6 @@ function comparisonLookup(onDailyLimit?:()=>void):WalkLookup{
 const sleepOffsets=[[30,'30 min'],[60,'1 hour'],[120,'2 hours']] as const;
 const lastEnd=(items:EditableActivity[])=>dayTimeSlot(items.filter(item=>!isUnpinnedMealSlot(item)).at(-1)?.time??'')?.until;
 const clockLabel=(value:number)=>[Math.floor(value/60),value%60].map(part=>String(part).padStart(2,'0')).join(':');
-const amountLabel=(value:number,currency:string)=>new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code'}).format(value);
 function readForReview(plan:SavedItinerary,selection:Selection){
  const raw=inspectTripCopy(window.localStorage,plan.id);
  const latest=readItineraries().find(item=>item.id===plan.id);
@@ -254,14 +254,25 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
  const hasDraft=Object.keys(draft).length>0||autoEstimates;
  const rainCandidates=remaining.filter(item=>stopWeatherSetting(item.category)==='unknown'&&!isOpenMeal(item));
  const severe=kind==='rain'&&weather?.risk===3;
- const deferred=result?.status==='ready'?result.original.filter(stop=>!result.suggested.some(item=>item.id===stop.id)).map(stop=>({stop,kind})):[];
- const changed=result?.status==='ready'?result.suggested.filter(stop=>!result.original.some(item=>item.id===stop.id&&item.time===stop.time)).length:0;
+ const impact=result?.status==='ready'?scenarioImpact(result.original,result.suggested):null;
+ const deferred=impact?.setAside.map(stop=>({stop,kind}))??[];
  const chooseOutdoor=kind==='rain'&&!severe&&!loading&&result?.status==='unavailable'&&rainCandidates.length>0;
  const hasForm=kind!=='rain'&&result?.status!=='ready'&&!loading;
+ // The opening suggestion uses saved times only. Don't check routes, estimate
+ // missing times or offer a removed stop until a traveller asks to compare.
+ const suggestedDelay=sleepOffsets[0][0];
+ const initialSleep=hasForm&&!result&&offset===null&&kind==='sleep'&&base&&savedStart!==undefined&&!Object.keys(draft).length
+  ?proposeSleep(plan,base.life,{...base.context,movableIds:remaining.map(item=>item.id)},savedStart+suggestedDelay):null;
+ const sleepSuggestion=initialSleep?.status==='ready'&&!initialSleep.previewOnly?initialSleep.summary:null;
  const targetValue=Number(target);
  const hotelEstimates=stayEstimateLabels(staySelection.stay);
  return <div className="ww-what-if-stage">
   {hasForm&&kind==='sleep'&&<>
+   {sleepSuggestion&&<section className="ww-what-if-note" aria-label="Suggested later start">
+    <strong>{pipSuggestion}</strong><p>{sleepSuggestion}</p>
+    <p className="ww-small">Based on your saved times. Walking routes and opening hours are not checked yet.</p>
+    <ActionButton variant="primary" onClick={()=>{setOffset(suggestedDelay);void compare({type:'sleep',delay:suggestedDelay});}}>Review suggested start</ActionButton>
+   </section>}
    <p>{base?.context.localToday===date?'How much later should the next stop start?':'How much later?'}</p>
    <div className="ww-what-if-actions" role="group" aria-label="Start later by">
     {sleepOffsets.map(([delay,title])=><ActionButton key={delay} aria-pressed={offset===delay&&support(delay)} disabled={!support(delay)} onClick={()=>{if(support(delay)){setOffset(delay);void compare({type:'sleep',delay});}}}>{title}</ActionButton>)}
@@ -288,7 +299,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
    {eligible.length===0?<p>No stop on this day can be safely removed to save money. Fixed and paid stops stay in your plan.</p>:<>
     <p>How much would you like to save?</p>
     <div className="ww-what-if-actions" role="group" aria-label="Savings target">
-     {[10,25,50].map(value=><ActionButton key={value} aria-pressed={target===String(value)} onClick={()=>{setTarget(String(value));if(hasSavedPrices)void compare({type:'spend',target:value});else clear();}}>{amountLabel(value,plan.currency)}</ActionButton>)}
+     {[10,25,50].map(value=><ActionButton key={value} aria-pressed={target===String(value)} onClick={()=>{setTarget(String(value));if(hasSavedPrices)void compare({type:'spend',target:value});else clear();}}>{formatReferenceCurrency(value,plan.currency)}</ActionButton>)}
     </div>
     <label className="ww-what-if-day">Savings goal ({plan.currency})<input type="number" min="0" inputMode="decimal" step="any" value={target} onChange={e=>{setTarget(e.target.value);clear();}}/></label>
     {hasSavedPrices&&<div className="ww-what-if-actions"><ActionButton variant="primary" disabled={!Number.isFinite(targetValue)||targetValue<=0} onClick={()=>void compare({type:'spend',target:targetValue})}>Preview savings</ActionButton></div>}
@@ -296,7 +307,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
     <summary>{hasSavedPrices?'Check another optional price':'No checked prices yet. Add one'}</summary>
     <label className="ww-what-if-day">Optional, unpaid stop with a price you’ve checked
      <select value={verified} onChange={e=>{setVerified(e.target.value);setCheckedPrice('');clear();}}>
-      <option value="">Choose a stop</option>{eligible.map(item=><option key={item.id} value={item.id}>{item.title}{item.estimate!==null?' · '+amountLabel(item.estimate,plan.currency):''}</option>)}
+      <option value="">Choose a stop</option>{eligible.map(item=><option key={item.id} value={item.id}>{item.title}{item.estimate!==null?' · '+formatReferenceCurrency(item.estimate,plan.currency):''}</option>)}
      </select></label>
     {chosen?.estimate===null&&<label className="ww-what-if-day">Checked, unpaid price ({plan.currency})<input type="number" min="0" inputMode="decimal" step="any" value={checkedPrice} onChange={e=>{setCheckedPrice(e.target.value);clear();}}/></label>}
     <div className="ww-what-if-actions"><ActionButton variant="primary" disabled={!chosen||!Number.isFinite(targetValue)||targetValue<=0||!Number.isFinite(checkedAmount)||checkedAmount<=0} onClick={()=>void compare({type:'spend',target:targetValue,confirmed:{id:verified,amount:checkedAmount}})}>Preview savings</ActionButton></div>
@@ -323,7 +334,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
     <div className="ww-what-if-actions"><ActionButton onClick={onKeep}>Keep original</ActionButton>{!helpVisible&&!chooseOutdoor&&!severe&&<ActionButton onClick={openHelp}>Review schedule details</ActionButton>}</div>
    </>:<SuggestedLayout aside={deferred.length?<LaterStops stops={deferred} draft/>:undefined}>
     <h4 className="ww-walk-gain">{result.proposal.summary}</h4>
-    <p className="ww-small"><strong>{result.original.length-deferred.length}</strong> kept · <strong>{changed}</strong> adjusted · <strong>{deferred.length}</strong> set aside</p>
+    <p className="ww-small">{impact?.kept} kept · {impact?.adjusted.length} adjusted · {deferred.length} set aside{impact?.added.length?' · '+impact.added.length+' added':null}</p>
     {result.mealDetourUnverified&&<p className="ww-small">{mealDetourNote}</p>}
     {weather&&kind==='rain'&&<p className="ww-small">{weather.source==='scenario'?weather.label+' · simulation':weather.source==='forecast'?weather.label+' · destination forecast':'Forecast unavailable · assuming rain for this preview'}{weather.windows[0]?' from about '+clockLabel(weather.windows[0].start):''}</p>}
     {kind==='rain'&&result.proposal.details?.[0]&&weather?.source!=='forecast'&&<p className="ww-small">{result.proposal.details[0]}</p>}
@@ -339,7 +350,7 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
      {kind!=='rain'&&<ActionButton className="ww-what-if-quiet" onClick={clear}>Change settings</ActionButton>}
     </div>
     <SuggestedDay items={result.suggested}/>
-    <ScenarioComparison review={result} city={plan.destination} kind={kind} currency={plan.currency}/>
+    <ScenarioComparison review={result} city={plan.destination} kind={kind} currency={plan.currency} impact={impact!}/>
     {(result.block||rainPreview||weather)&&<details className="ww-walk-detail"><summary>Check constraints and sources</summary>
       {result.block&&<p>{result.block}</p>}
       {weather&&<p>{weather.note} <a href={weather.official.url} target="_blank" rel="noreferrer">{weather.official.label}</a></p>}
@@ -360,12 +371,10 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
  </div>;
 }
 
-function ScenarioComparison({review,city,kind,currency}:{review:ReadyReview;city:string;kind:Exclude<ScenarioId,'walk'>;currency:string}){
+function ScenarioComparison({review,city,kind,currency,impact}:{review:ReadyReview;city:string;kind:Exclude<ScenarioId,'walk'>;currency:string;impact:ReturnType<typeof scenarioImpact>}){
  const [map,setMap]=useState<'Original'|'Suggested'>('Suggested'),[showMap,setShowMap]=useState(false);
  const groups=[{name:'Original' as const,items:review.original,metric:review.before},{name:'Suggested' as const,items:review.suggested,metric:review.after}];
- const added=review.suggested.filter(item=>!review.original.some(previous=>previous.id===item.id));
- const removed=review.original.filter(item=>!review.suggested.some(next=>next.id===item.id));
- const shifted=review.suggested.filter(item=>review.original.some(before=>before.id===item.id&&before.time!==item.time));
+ const {added,setAside:removed,adjusted:shifted}=impact;
  const spend=kind==='spend'?(review.proposal as typeof review.proposal & {budget?:{original:number;suggested:number;savings:number;tripBudget:number|null}}).budget:undefined;
  const mapped=groups[map==='Suggested'?1:0];
  const shiftedStart=(items:EditableActivity[])=>dayTimeSlot(items.find(item=>item.id===shifted[0]?.id)?.time??'')?.from;
@@ -377,7 +386,7 @@ function ScenarioComparison({review,city,kind,currency}:{review:ReadyReview;city
     {review.accommodation?.start&&<div><dt>Hotel departure (estimated)</dt><dd>{(i?review.accommodation.afterDeparture:review.accommodation.beforeDeparture)!==undefined?hotelClock((i?review.accommodation.afterDeparture:review.accommodation.beforeDeparture)!):'Not verified'}</dd></div>}
     {review.accommodation?.return&&<div><dt>Hotel return (estimated)</dt><dd>{(i?review.accommodation.afterReturn:review.accommodation.beforeReturn)!==undefined?hotelClock((i?review.accommodation.afterReturn:review.accommodation.beforeReturn)!):'Not verified'}</dd></div>}
     {kind==='time'&&<div><dt>Finish</dt><dd>{lastEnd(items)!==undefined?clockLabel(lastEnd(items)!):'Not set'}</dd></div>}
-    {kind==='spend'&&spend&&<div><dt>Estimated stop cost</dt><dd>{amountLabel(i?spend.suggested:spend.original,currency)}</dd></div>}
+    {kind==='spend'&&spend&&<div><dt>Estimated stop cost</dt><dd>{formatReferenceCurrency(i?spend.suggested:spend.original,currency)}</dd></div>}
     {(kind==='skip'||kind==='rain'||review.accommodation)&&<div><dt>{review.remainingOnly?'Remaining walk':review.accommodation?'Walk with hotel endpoints':'Walk between stops'}</dt><dd>{metric?km(metric.metres)+' · '+min(metric.seconds):'Not verified'}</dd></div>}
     {kind!=='sleep'&&kind!=='spend'&&<div><dt>Stops</dt><dd>{items.length}</dd></div>}
    </dl>
@@ -409,7 +418,7 @@ const min=(seconds:number)=>Math.ceil(seconds/60)+' min';
 function knownEstimates(items:EditableActivity[],currency:string){
  const amounts=items.flatMap(item=>typeof item.estimate==='number'&&Number.isFinite(item.estimate)&&item.estimate>=0?[item.estimate]:[]);
  if(!amounts.length)return 'Not recorded';
- const value=new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code'}).format(amounts.reduce((total,amount)=>total+amount,0));
+ const value=formatReferenceCurrency(amounts.reduce((total,amount)=>total+amount,0),currency);
  return amounts.length<items.length?value+' · '+(items.length-amounts.length)+' unpriced':value;
 }
 
