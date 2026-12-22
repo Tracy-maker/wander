@@ -744,3 +744,5 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 ### 22 Dec · Weather 搜索栏上线后小幅视觉精修（18:38 AEDT）
 
 - 已发布 #169（Main 1f5402b，官方 732 单元/630 浏览器通过，零失败、3 跳过；正式域名与只读路线能力验证成功）。用户现场指出搜索和定位两大按钮突兀。仅调整 Weather 搜索为 44px 可访问图标 + 同行城市输入 + 44px 定位图标一体式圆角控件；保留中英文/键盘联想、定位、错误提示和屏幕阅读器原提示，其他页面、图像、业务与服务不动。TypeScript、构建、原性能预算及 18/18 Chromium 专项通过（含 320/390/834/1280/1440）。桌面与手机按真实已验证东京素材、模拟天气截图验收。新候选待独立发布 CI；不覆盖当前正式站。
+
+- 18:50 AEDT：同一 #170 加入 Rita 明确确认的首页三段英语（Remember that place you wanted to visit? / Wake up somewhere new. / Stay for another coffee.）、User Guide 更像朋友的旅行叙事及引导（保留操作名称、准确步骤、图片和布局），以及单次旅行 Overview 主按钮 Open My Plan、次按钮 Open My Memories / Explore city 共用 44px 以上可访问控件、手机端自然换行。局部首次 67 项浏览器测试 65 通过，发现 Guide 窄桌面文案高度和旧测试文案锚点各一项；缩短实际文案并保留明确分类选项，最终相关复测 7/7、8/8（包括 320/390/834/1280 Overview、可点击路径与无溢出、首页新标题和链接、Guide 直接入口/面板高度）通过。TypeScript、构建、原性能预算通过。无用户数据或 API 权限改动；统一正式 CI 待完成。其他旧分支必须以新 Main 为基准核对，禁止把旧设计直接覆盖。

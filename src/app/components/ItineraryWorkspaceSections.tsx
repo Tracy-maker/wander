@@ -67,9 +67,10 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
   </dl>
   <p>{dates.length} {dates.length===1?'day':'days'} · {stopCount} planned {stopCount===1?'stop':'stops'}</p>
   {preview&&<p>Explore this sample before creating your own trip.</p>}
-  <div className="ww-trip-actions">
-   <Link className="ww-link-button ww-workspace-log" to={viewLink('plan')}>Open My Plan</Link>
-   {!preview&&<Link className="ww-link-button ww-workspace-log" to={viewLink('memories')}>Open My Memories</Link>}
+  <div className="ww-overview-actions">
+   <Link className="ww-control" data-variant="primary" to={viewLink('plan')}><FiCalendar aria-hidden="true"/>Open My Plan</Link>
+   {!preview&&<Link className="ww-control" data-variant="secondary" to={viewLink('memories')}><FiBookOpen aria-hidden="true"/>Open My Memories</Link>}
+   {!brief&&location&&<Link className="ww-control" data-variant="secondary" to={publicExploreLink(location)}><FiCompass aria-hidden="true"/>Explore {city?.name.split(',')[0]}</Link>}
   </div>
   {brief?<section className="ww-trip-inline ww-workspace-date-tools" aria-labelledby="trip-destination-brief">
    <h3 id="trip-destination-brief">{brief.heading}</h3>
@@ -80,7 +81,7 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
      <dt><strong>{label}</strong></dt><dd>{tip} <a href={source} target="_blank" rel="noreferrer">Visitor guide</a></dd>
     </div>)}</dl>
    </details>
-  </section>:location&&<Link className="ww-workspace-log" to={publicExploreLink(location)}>Explore {city?.name.split(',')[0]}</Link>}
+  </section>:null}
 
  </section>;
 }

@@ -277,3 +277,9 @@ for(const width of [390,1440])test('Home reveals the four photographic acts with
  assert.equal(await art.evaluate(el=>getComputedStyle(el).clipPath),'none');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
+
+for(const width of [390,1280])test('approved home travel story invites discovery, planning and adapting at '+width,async t=>{
+ const page=await openLocal(t,{width,height:844});await page.goto(base);
+ for(const [id,title,link,href] of [['discover','Remember that place you wanted to visit?','Find somewhere new','/attractions'],['plan','Wake up somewhere new.','Make a plan','/trip#trip-starter'],['adapt','Stay for another coffee.','See what could change','/help?tool=what-if']]){const scene=page.locator('#home-scene-'+id);await scene.getByRole('heading',{name:title,exact:true}).waitFor();assert.equal(await scene.getByRole('link',{name:link,exact:true}).getAttribute('href'),href);assert.equal(await scene.locator('img').count(),1);}
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
