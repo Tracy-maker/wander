@@ -60,51 +60,65 @@ function parse(value, points, body, departure) {
   props?.distance_units !== 'meters' || !positive(props.distance) || !positive(props.time) ||
   !Array.isArray(props.legs) || props.legs.length !== hops) return null;
 
- let elapsed=0, distance=0;
- const legs=[];
+ // Reconcile all reported legs independent of their map geometry. An unknown
+ // position in the array or inconsistent duration cannot support a partial.
+ if(!props.legs.every(leg=>positive(leg?.time)&&positive(leg?.distance)))return null;
+ const totalTime=props.legs.reduce((sum,leg)=>sum+leg.time,0);
+ const totalDistance=props.legs.reduce((sum,leg)=>sum+leg.distance,0);
+ if(!Number.isFinite(totalTime)||totalTime>8.64e12||!Number.isFinite(totalDistance)||
+  Math.abs(totalDistance-props.distance)>Math.max(2,hops)||Math.abs(totalTime-props.time)>Math.max(2,hops))return null;
+
+ const transit=body.mode==='transit';
+ let elapsed=0;
+ const segments=[];
  for (const [i, line] of geom.coordinates.entries()) {
-  const leg = props.legs[i];
-  if (!Array.isArray(line) || line.length < 2 || !positive(leg?.distance) || !positive(leg?.time)) return null;
-  const positions = line.map(p => Array.isArray(p) && p.length === 2 ? [p[1], p[0]] : null);
-  if (!positions.every(validPoint) ||
-    haversine(positions[0], points[i]) > MAX_SNAP_METERS ||
-    haversine(positions.at(-1), points[i+1]) > MAX_SNAP_METERS ||
-    !positions.some(p => p.some((n,k) => n !== positions[0][k]))) return null;
-  const encoded = encodePolyline(positions);
-  if (encoded.length > 250_000) return null;
-  // Transit has no date/time input in the documented provider API. Require
-  // an actual boarding maneuver (not a walk-only result) and publish only
-  // provider geometry and planning duration, never inferred timetable data.
-  const transit=body.mode==='transit';
+  const leg=props.legs[i],startSeconds=elapsed;
+  elapsed+=leg.time;
+  const hidden={index:i,status:'no_verified_route'};
+  const positions=Array.isArray(line)?line.map(p=>Array.isArray(p)&&p.length===2?[p[1],p[0]]:null):[];
+  if(positions.length<2||!positions.every(validPoint)||
+    haversine(positions[0],points[i])>MAX_SNAP_METERS||
+    haversine(positions.at(-1),points[i+1])>MAX_SNAP_METERS||
+    !positions.some(p=>p.some((n,k)=>Math.round(n*1e5)!==Math.round(positions[0][k]*1e5)))){
+   segments.push(hidden);continue;
+  }
+  const encoded=encodePolyline(positions);
+  if(encoded.length>250_000){segments.push(hidden);continue;}
+  // Transit has no date/time input. Only publish an actual boarding
+  // maneuver with a provider path; it is not a verified timetable.
   if(transit&&(!Array.isArray(leg.steps)||!leg.steps.some(step=>
     ['Transit','TransitTransfer','TransitRemainOn'].includes(step?.instruction?.type)&&
     Number.isInteger(step.from_index)&&Number.isInteger(step.to_index)&&
     step.from_index>=0&&step.to_index>step.from_index&&step.to_index<positions.length)))return null;
-  const start = transit?null:formatted(departure + elapsed * 1000);
-  elapsed += leg.time; distance += leg.distance;
-  if (!Number.isFinite(elapsed) || elapsed > 8.64e12 || !Number.isFinite(distance)) return null;
-  legs.push({
+  const evidence={
    mode:transit?'TRANSIT':labels[body.mode],
    from:{name:i===0?'Start':'Stop '+i},
    to:{name:i===hops-1?'Destination':'Stop '+(i+1)},
    route:null,
-   ...(transit?{}:{start:{scheduledTime:start}, end:{scheduledTime:formatted(departure + elapsed*1000)}}),
-   durationSeconds:leg.time, distance:leg.distance, distanceMeters:leg.distance,
-   geometrySource:transit?'transit_provider':'street_network', legGeometry:{points:encoded},
+   durationSeconds:leg.time,distance:leg.distance,distanceMeters:leg.distance,
+   geometrySource:transit?'transit_provider':'street_network',legGeometry:{points:encoded},
    ...(transit?{transitInstructions:leg.steps.flatMap(step=>{
     const text=step?.instruction?.text;
     return typeof text==='string'&&text.length<=240&&!/[<>]|https?:|api.?key/i.test(text)?[text]:[];
    }).slice(0,30)}:{})
-  });
+  };
+  segments.push({index:i,status:'ok',region:'geoapify',route:{totalSeconds:leg.time,legs:[evidence]},startSeconds,endSeconds:elapsed});
  }
- // Small rounding differences across individual legs are expected.
- if (Math.abs(distance-props.distance)>Math.max(2,hops) ||
-     Math.abs(elapsed-props.time)>Math.max(2,hops)) return null;
- return {
+ if(segments.some(row=>row.status!=='ok')){
+  if(transit||hops<2||!segments.some(row=>row.status==='ok'))return null;
+  // Individual durations apply only to each verified segment. Do not
+  // publish an arrival/departure chain across the unverified connection.
+  return {segments:segments.map(({startSeconds,endSeconds,...row})=>row)};
+ }
+ const legs=segments.map(({route,startSeconds,endSeconds})=>({
+  ...route.legs[0],
+  ...(transit?{}:{start:{scheduledTime:formatted(departure+startSeconds*1000)},end:{scheduledTime:formatted(departure+endSeconds*1000)}})
+ }));
+ return {route:{
   totalSeconds:props.time,totalDistanceMeters:props.distance,
-  ...(body.mode==='transit'?{}:{leaveAt:formatted(departure),arriveAt:formatted(departure+props.time*1000),
+  ...(transit?{}:{leaveAt:formatted(departure),arriveAt:formatted(departure+props.time*1000),
   waitBeforeDepartureSeconds:0,transferCount:0}),legs
- };
+ }};
 }
 
 const fail = (upstreamStatus=null,status='unavailable') => ({
@@ -129,7 +143,7 @@ async function boundedJson(response) {
 
 // No retries, redirects, raw URLs, remote errors, or raw payloads escape this adapter.
 // Route geometry and metering evidence are independent. A well-formed billing
-// response may still have unusable geometry; meter it without publishing a route.
+// response may contain unusable geometry; only publish independently verified legs.
 export async function queryGeoapify(body,{apiKey,fetcher=fetch,timeout=5000}={}) {
  const points=geoapifyWaypoints(body), departure=departureClock(body);
  if (!points || departure === null || typeof apiKey !== 'string' || !apiKey.trim() ||
@@ -145,7 +159,7 @@ export async function queryGeoapify(body,{apiKey,fetcher=fetch,timeout=5000}={})
   });
   if (!response.ok) return fail(response.status);
   const value=await boundedJson(response);
-  const route=parse(value,points,body,departure);
+  const parsed=parse(value,points,body,departure);
   const feature=value?.type==='FeatureCollection'&&value.features?.length===1?value.features[0]:null;
   const props=feature?.properties;
   const billed=feature?.type==='Feature'&&props?.mode===modes[body.mode]&&
@@ -154,10 +168,12 @@ export async function queryGeoapify(body,{apiKey,fetcher=fetch,timeout=5000}={})
    props.legs.length===points.length-1&&props.legs.every(leg=>positive(leg?.distance))&&
    Math.abs(props.legs.reduce((sum,leg)=>sum+leg.distance,0)-props.distance)<=Math.max(2,points.length-1);
   const actualCredits=billed?geoapifyCredits(points.length-1,props.distance):null;
-  if (!route) return {...fail(response.status,'no_verified_route'),actualCredits};
+  if (!parsed) return {...fail(response.status,'no_verified_route'),actualCredits};
   if (actualCredits===null) return fail(response.status);
   return {
-   result:{status:'ok',coverage:'network',region:'geoapify',scheduleBased:false,realtime:false,routes:[route]},
+   result:parsed.route
+    ?{status:'ok',coverage:'network',region:'geoapify',scheduleBased:false,realtime:false,routes:[parsed.route]}
+    :{status:'partial',coverage:'partial',region:'geoapify',scheduleBased:false,realtime:false,routes:[],segments:parsed.segments},
    actualCredits,upstreamStatus:response.status
   };
  } catch {return fail();}

@@ -73,3 +73,16 @@ test('one-credit but exceptional pilot detours pause the next numbered call',asy
  assert.deepEqual(calls[1],['settle-pause',1]);
  assert.equal(reported?.outcome,'pilot-anomaly-paused');
 });
+
+test('metered road geometry gap uses full reservation without stopping other routes; unknown/overrun still stop',async()=>{
+ const {calls,config}=mock();
+ const badShape=await result().json();
+ badShape.features[0].geometry.coordinates[0][1]=[-123,48];
+ const gap=await fallbackViaGeoapify(config,body,soon(),async()=>Response.json(badShape));
+ assert.deepEqual(gap,{status:'no_verified_route',routes:[]});
+ assert.deepEqual(calls.map(row=>row[0]),['reserve','settle']);
+ assert.deepEqual(calls[1],['settle',2],'no credit refund for a rejected shape');
+ const safe=await fallbackViaGeoapify(config,{...body,destination:[47.618,-122.324]},soon(),async()=>result());
+ assert.equal(safe?.status,'ok');
+ assert.equal(calls.at(-1)[0],'settle');
+});

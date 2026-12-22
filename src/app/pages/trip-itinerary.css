@@ -371,6 +371,8 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
  .ww-trip-detail-page .ww-myplan-toolbar > .ww-trip-actions > button {height:auto}
 }
 @media(max-width:360px) {
+ .ww-trip-detail-page .ww-myplan-toolbar {grid-template-columns:minmax(0,1fr)}
+ .ww-trip-detail-page .ww-myplan-toolbar .ww-workspace-date-tools:has([open]) {grid-row:auto}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker > summary > svg {display:none}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker .ww-calendar-copy {text-transform:capitalize}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker .ww-calendar-prefix {
