@@ -93,27 +93,27 @@ for(const width of [390,1280])test('Weather keeps section headings left, forecas
  assert.equal(result.overflow,false);
 });
 
-for(const width of [320,834,1440])test('Weather uses the original guide travel photography without covering the forecast at '+width,async t=>{
+for(const width of [320,834,1440])test('Weather atmosphere follows the reported conditions without decorative people at '+width,async t=>{
  const browser=await chromium.launch();
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
- let code=0;
+ let code=0,isDay=1;
  await page.route('**/*',r=>{
   const u=new URL(r.request().url());
-  if(u.hostname==='api.open-meteo.com')return r.fulfill({json:{timezone:'Asia/Tokyo',current:{...current,weather_code:code},daily:{time:['2026-12-13'],temperature_2m_max:[22],temperature_2m_min:[14],weather_code:[code],precipitation_probability_max:[code===0?0:90]}}});
+  if(u.hostname==='api.open-meteo.com')return r.fulfill({json:{timezone:'Asia/Tokyo',current:{...current,weather_code:code,is_day:isDay},daily:{time:['2026-12-13'],temperature_2m_max:[22],temperature_2m_min:[14],weather_code:[code],precipitation_probability_max:[code===0?0:90]}}});
   return u.origin===base.origin?r.continue():r.abort();
  });
- for(const [next,scene] of [[0,'weather'],[61,'rain']]){
-  code=next;
+ const looks=new Set();
+ for(const [next,day,sky] of [[0,1,'clear'],[61,1,'rain'],[3,1,'cloud'],[71,1,'snow'],[0,0,'night']]){
+  code=next;isDay=day;
   await page.goto(destination);
-  await page.locator('.ww-weather-hero').getByText(next===0?'Clear sky':'Rain or showers',{exact:true}).waitFor();
-  const photo=page.locator('.ww-weather-story img');
-  await page.waitForFunction(({scene})=>{const img=document.querySelector('.ww-weather-story img');return img?.complete&&img.naturalWidth>0&&img.getAttribute('src').endsWith('/'+scene+'.webp');},{scene});
-  assert.equal(await photo.getAttribute('alt'),'');
-  const photoBox=await photo.boundingBox(),search=await page.getByRole('combobox',{name:'City or coordinates'}).boundingBox(),title=await page.getByRole('heading',{name:'Chase the sunshine.'}).boundingBox();
-  assert.ok(photoBox.height>85&&photoBox.y+photoBox.height<=search.y);
-  assert.ok(width>700?title.x+title.width<=photoBox.x+1:title.y+title.height<=photoBox.y);
+  const card=page.locator('.ww-weather-hero[data-sky="'+sky+'"]');
+  await card.waitFor();
+  assert.equal(await page.locator('.ww-heading img,.ww-weather-hero img').count(),0);
+  looks.add(await card.evaluate(el=>getComputedStyle(el).backgroundImage));
+  assert.ok(await page.getByRole('combobox',{name:'City or coordinates'}).isVisible());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  if(process.env.WEATHER_STORY_SCREENSHOTS)await page.screenshot({path:process.env.WEATHER_STORY_SCREENSHOTS+'/'+scene+'-'+width+'.png',fullPage:true});
+  if(process.env.WEATHER_STORY_SCREENSHOTS)await page.screenshot({path:process.env.WEATHER_STORY_SCREENSHOTS+'/'+sky+'-'+width+'.png',fullPage:true});
  }
+ assert.equal(looks.size,5);
 });

@@ -246,5 +246,3 @@
 .ww-discovery-map-surface .ww-map-controls{flex-wrap:wrap}
 .ww-discovery-map-surface .ww-map-btn{min-height:44px;display:inline-flex;align-items:center;gap:.35rem}
 @media(max-width:1023px){.ww-map-frame .ww-discovery-map-surface .ww-map-canvas{height:clamp(290px,46svh,390px)}}
-
-.ww-weather-story{align-items:center}.ww-weather-story img{width:min(61%,720px);aspect-ratio:2.45;object-fit:cover;object-position:center 48%;border-radius:22px}@media(max-width:700px){.ww-weather-story{display:grid}.ww-weather-story img{width:100%;aspect-ratio:2.2}}

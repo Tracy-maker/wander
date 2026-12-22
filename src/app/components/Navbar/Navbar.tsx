@@ -3,8 +3,9 @@ import React, {useLayoutEffect, useRef, useState} from 'react';
 import {Link, NavLink, useLocation} from 'react-router-dom';
 import '../../../wander.css';
 import './navigation.css';
+import {ESSENTIALS_LABEL,ESSENTIALS_PATH,essentialsTool} from '../../../utils/travelEssentialsNavigation';
 
-const items = [['/','Home'], ['/attractions','Explore'], [AGENDA_PATH,AGENDA_LABEL], ['/weather','Weather'], ['/time','World clock'], ['/currency','Currency'], ['/trip','My trip']];
+const items = [['/','Home'], ['/attractions','Explore'], [AGENDA_PATH,AGENDA_LABEL], [ESSENTIALS_PATH,ESSENTIALS_LABEL], ['/trip','My trip']];
 const mainId = 'ww-main-content';
 const navigationId = 'ww-primary-navigation';
 
@@ -83,7 +84,9 @@ export default function Navbar() {
         <span aria-hidden="true">{open ? '×' : '☰'}</span>
       </button>
       <nav id={navigationId} aria-label="Main navigation" className={`ww-nav-links${open ? ' ww-nav-open' : ''}`}>
-        {items.map(([to, label]) => <NavLink key={to} end={to === '/'} to={to} onClick={activateLink}>{label}</NavLink>)}
+        {items.map(([to, label]) => to===ESSENTIALS_PATH
+          ? <Link key={to} to={to} onClick={activateLink} className={essentialsTool(pathname)?'active':undefined} aria-current={essentialsTool(pathname)?'page':undefined}>{label}</Link>
+          : <NavLink key={to} end={to === '/'} to={to} onClick={activateLink}>{label}</NavLink>)}
       </nav>
     </div>
   </header>;

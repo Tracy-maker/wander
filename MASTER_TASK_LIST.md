@@ -784,3 +784,10 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 - BM-07 预览实测：Pip 免费模型在网页完成一次对话；未验证真实备用切换或整个跨模块行程保存，未激活付费备用。
 - BM-02 预览实测：独立 Firebase Spark 项目登录、云端恢复 1 条东京测试行程以及刷新后打开通过；电脑新增站点使云端版本 1→2，用户确认手机收到。手机保存另一站点后电脑仍未收到、云端仍显示版本 2；受用户当时指示，手机回传复测暂缓，不影响其他整改继续，也不记为 Verified。没有用真实行程验收。
 - BM-01/13 发布门检查：正式域名目前仍映射 Main `8c74dd5`（#166），首页、My Trip、User Guide 与只读路线能力接口均回 HTTP 200。正式环境接口只声明 3 个地区路网，未声明 Geoapify 后备；现有正式后备精确 SHA 授权也不匹配当前 Main 或预览。客户已要求验收后发布；正式环境必须用独立 Production 配置、核对指定发布 SHA 和原共享免费账本，不能直接推广 QA 预览，不能带入 QA Firebase 或放宽额度。全站仍未达到 RC，不将上述抽测当全球覆盖或完整回归。
+
+### 22 Dec · Travel Essentials — simplify the primary navigation
+
+- 用户新增要求：将 Weather、World Clock、Currency 合并为同一 Travel Essentials 工具页，三个切换标签；不合并到 My Plan 或 My Spending。统一现有品牌配色、间距和成熟旅行风格，禁止重复使用人物照片与幼稚天气插画。保留三项全部功能、旧 URL 和行程日期深链，不改任何供应商、账户、免费额度或生产配置。
+- Weather：撤回人物照片，按当前真实返回的晴、阴、雨、雪及夜间条件使用不同的背景光色和统一线性图标；没有天气数据不推断。保留搜索、定位、降级、七日预报、Pip 和 Trip-day。页面内缓存仅短期复用最新成功的数据，不伪造或覆盖原始天气。
+- Travel Essentials：仅加载并执行当前工具，切换期间保留选择城市、货币对和金额及世界时钟选择；旧 /weather、/time、/currency 仍指向正确工具，保留原查询、Trip-day 及预算引用。具体位置 `src/app/pages/TravelEssentials.tsx`、`src/app/components/TravelEssentialsVisit.ts`、`src/utils/travelEssentialsNavigation.ts`、`tests/browser/travel-essentials.test.cjs`；继续原 `cleanup/beta7-housekeeping` Preview，不动 Main 或生产。
+- 本地：天气独立构建 26/26 浏览器用例通过（含 320/834/1440 与五种天气、定位、Pip、Trip-day）；合并工具首次本地 Chromium 回归 4/4（320/390/1440，键盘标签、输入保持、不重复查天气/汇率和旧链接）。证据均使用受控数据，不代表真实供应商覆盖。整体发布状态仍 In Progress。

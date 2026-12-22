@@ -2,7 +2,8 @@ import ScrollablePanel from '../components/ScrollablePanel';
 import ServiceNotice from '../components/ServiceNotice';
 import CurrencyTrend from '../components/CurrencyTrend';
 import LocationRecovery from '../components/LocationRecovery';
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useContext, useLayoutEffect, useEffect, useId, useRef, useState } from 'react';
+import {TravelEssentialsVisitContext,type CurrencyLocationState} from '../components/TravelEssentialsVisit';
 import { FiArrowRight, FiCheck, FiChevronDown, FiClock, FiRepeat } from 'react-icons/fi';
 import { Link,useLocation } from 'react-router-dom';
 import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry, formatReferenceCurrency } from '../../utils/tripCurrency.ts';
@@ -109,15 +110,18 @@ function CurrencyPicker({ label, local, value, currencies, onSelect, triggerRef 
   </div>;
 }
 
-export default function Currency() {
+export default function Currency({switcher}: {switcher?: React.ReactNode}) {
   const route=useLocation();
   const reference=route.state?.budgetReference as {from?:unknown;to?:unknown;amount?:unknown}|undefined;
   const requestedFrom=typeof reference?.from==='string'&&LOCAL_CURRENCIES.includes(reference.from)?reference.from:'';
   const requestedTo=typeof reference?.to==='string'&&LOCAL_CURRENCIES.includes(reference.to)?reference.to:'USD';
   const requestedAmount=readAmount(reference?.amount);
-  const [amount, setAmount] = useState(requestedFrom&&requestedAmount!==null?String(requestedAmount):'100');
-  const [pair, setPair] = useState<{from: string; to: string}>({ from: requestedFrom, to: requestedFrom?requestedTo:'USD' });
-  const [locationState, setLocationState] = useState<'idle' | 'device' | 'country' | 'local' | 'blocked' | 'device-unavailable' | 'country-unavailable'>('idle');
+  const visit=useContext(TravelEssentialsVisitContext);
+  const restored=useRef(!requestedFrom?visit?.currency:undefined).current;
+  const [amount, setAmount] = useState(requestedFrom&&requestedAmount!==null?String(requestedAmount):restored?.amount??'100');
+  const [pair, setPair] = useState(restored?.pair??{from:requestedFrom,to:requestedFrom?requestedTo:'USD'});
+  const [locationState, setLocationState] = useState<CurrencyLocationState>(restored?.locationState??'idle');
+  useLayoutEffect(()=>{if(visit)visit.currency={amount,pair,locationState:locationState==='device'||locationState==='country'?'idle':locationState};},[visit,amount,pair,locationState]);
   const fromPicker = useRef<HTMLButtonElement>(null);
   const locationRequest = useRef<AbortController | null>(null);
   const cancelLocation = useCallback(() => {
@@ -163,14 +167,14 @@ export default function Currency() {
     }, error => finish(error.code === 1 ? 'blocked' : 'device-unavailable'), active);
   }, [cancelLocation]);
   useEffect(() => {
-    if (!requestedFrom) locateCurrency();
+    if (!requestedFrom) {if(!restored)locateCurrency();}
     else {
       setLocationState('idle');
       setPair({from: requestedFrom, to: requestedTo});
       if (requestedAmount !== null) setAmount(String(requestedAmount));
     }
     return cancelLocation;
-  }, [cancelLocation, locateCurrency, requestedAmount, requestedFrom, requestedTo]);
+  }, [cancelLocation, locateCurrency, requestedAmount, requestedFrom, requestedTo, restored]);
 
   function choosePair(update: React.SetStateAction<{from: string; to: string}>) {
     cancelLocation();
@@ -213,6 +217,7 @@ export default function Currency() {
   const stale = snapshot && isOldReferenceRate(snapshot);
 
   return <main className="ww-page ww-currency"><div className="ww-shell ww-currency-shell">
+    {switcher}
     <header className="ww-heading"><div>
       <span className="ww-kicker">TRAVEL MONEY</span>
       <h1>Know what it’s worth.</h1>

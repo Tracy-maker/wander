@@ -1,5 +1,6 @@
-import React, {useEffect,useMemo,useState} from 'react';
+import React, {useContext,useEffect,useLayoutEffect,useMemo,useState} from 'react';
 import {solarPosition,solarAltitude,daylight,project,clock,shadePaths,worldClockGreeting} from '../../utils/worldTime.mjs';
+import {TravelEssentialsVisitContext} from '../components/TravelEssentialsVisit';
 import type {ClockCity} from '../../utils/cityPreferences.mjs';
 import CityClockPreferences from '../components/CityClockPreferences/CityClockPreferences';
 import {CITY_STORAGE,cityKey,availableFavoriteClocks,sanitizePreferences} from '../../utils/cityPreferences.mjs';
@@ -7,11 +8,13 @@ import worldLand from '../../assets/world-land.svg';
 import '../../wander.css';
 const symbols={Daylight:'☀',Twilight:'◒',Night:'☾'};
 const labels: Record<string,[number,number]>={'Honolulu':[-8,18],'Los Angeles':[-8,-9],'New York':[8,-10],'São Paulo':[8,17],'London':[-8,-10],'Cairo':[9,15],'Delhi':[10,-8],'Tokyo':[-8,-10],'Melbourne':[-9,19],'Auckland':[-8,-9]};
-export default function TimeDisplay(){
+export default function TimeDisplay({switcher}: {switcher?: React.ReactNode}){
  const [now,setNow]=useState(()=>new Date());
  const [preferences,setPreferences]=useState(()=>{try{return sanitizePreferences(JSON.parse(localStorage.getItem(CITY_STORAGE)!));}catch{return sanitizePreferences(null);}});
- const [localCity,setLocalCity]=useState<ClockCity|null>(null);
- const [selected,setSelected]=useState(()=>cityKey(preferences.home));
+ const visit=useContext(TravelEssentialsVisitContext);
+ const [localCity,setLocalCity]=useState<ClockCity|null>(()=>visit?.clockLocalCity??null);
+ const [selected,setSelected]=useState(()=>visit?.clockSelection??cityKey(preferences.home));
+ useLayoutEffect(()=>{if(visit){visit.clockSelection=selected;visit.clockLocalCity=localCity;}},[visit,selected,localCity]);
  useEffect(()=>{try{localStorage.setItem(CITY_STORAGE,JSON.stringify(preferences));}catch{}},[preferences]);
  useEffect(()=>{const id=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(id);},[]);
  const minute=Math.floor(now.getTime()/60000);
@@ -45,6 +48,7 @@ export default function TimeDisplay(){
  const [sx,sy]=project(sun.declination*180/Math.PI,sun.longitude);
  const local=clock(now,localCity?.zone);
  return <main className="ww-page ww-world"><div className="ww-shell">
+ {switcher}
  <header className="ww-heading"><div><span className="ww-kicker">THE WORLD, TOGETHER</span><h1>{worldClockGreeting(now)}</h1><p>{worldClockGreeting(now).startsWith('Good morning')?'Ready to begin a new journey today? ':''}Follow the sun across the world. Every clock updates live.</p></div>{preferences.home&&<div className="ww-local"><span>{localCity?localCity.name+' local time':'Your local time'}</span><strong>{local.time}</strong><small>{local.date} · {local.offset}</small></div>}</header>
  <CityClockPreferences preferences={preferences} setPreferences={setPreferences} now={now} local={local} localCity={localCity} onLocalCity={setLocalCity} selectedKey={activeKey} onSelect={setSelected} cityDetail={cityDetail}/>
  <div className="ww-world-layout"><section className="ww-map-card"><div className="ww-map-top"><div><span className="ww-kicker">LIVE WORLD CLOCK</span><h2>One planet. Many moments.</h2></div><span className="ww-live"><i/> LIVE · UTC {clock(now,'UTC').time}</span></div>

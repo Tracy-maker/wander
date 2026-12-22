@@ -1,3 +1,4 @@
+import {essentialsTool} from '../../../utils/travelEssentialsNavigation';
 import {activeJourneysFull,activeJourneyLimitMessage} from '../../../utils/journeyCapacity';
 import {countUsage} from '../../../utils/localUsage';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
@@ -42,14 +43,14 @@ function everydayPlanWords(answer:string){
 const viewport=()=>({width:window.innerWidth,height:window.innerHeight});
 export default function Pip({children}: {children: ReactNode}){
  const navigate=useNavigate();
- const {pathname,search,hash}=useLocation(),topic=pathname==='/attractions'&&new URLSearchParams(search).get('view')==='food'?topics['/maps']:topics[pathname]||'Explore a destination';
+ const {pathname,search,hash}=useLocation(),tool=essentialsTool(pathname),topic=pathname==='/attractions'&&new URLSearchParams(search).get('view')==='food'?topics['/maps']:tool==='weather'?topics['/weather']:tool==='clock'?topics['/time']:tool==='currency'?'Check exchange rates':topics[pathname]||'Explore a destination';
  const [prefs,setPrefs]=useState(()=>readPipPreferences(window.localStorage));
  const [view,setView]=useState(viewport),[open,setOpen]=useState(false),[settings,setSettings]=useState(false);
  const [greetings,setGreetings]=useGreetingPreference(),[dragging,setDragging]=useState(false);
  // Keep the time-based hello on lighter pages; it can cover Agenda’s day and card controls.
  const onAgenda=/^\/events\/?$/.test(pathname);
  const editingTrip=pathname==='/trip'&&['#trip-sync','#trip-starter','#trip-log','#trip-spending','#trip-budget'].includes(hash);
- const showGreeting=greetings&&!onAgenda&&pathname!=='/time'&&!editingTrip;
+ const showGreeting=greetings&&!onAgenda&&tool!=='clock'&&!editingTrip;
  const openNow=useRef(open),currentPath=useRef(pathname);
  openNow.current=open;currentPath.current=pathname;
  const [question,setQuestion]=useState(''),[messages,setMessages]=useState<Message[]>([]),[busy,setBusy]=useState(false),[destination,setDestination]=useState<Destination | null>(null);
