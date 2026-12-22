@@ -14,7 +14,7 @@ export default class PageServiceBoundary extends React.Component<React.PropsWith
   const {failure}=this.state;
   if(!failure)return this.props.children;
   const reload=failure==='page-assets';
-  return <main className="ww-page"><div className="ww-balance"><h1>This page couldn’t open</h1>
+  return <main className="ww-page"><div className="ww-balance"><header className="ww-heading"><h1>This page couldn’t open</h1></header>
    <ServiceNotice kind="unavailable" title="This page is temporarily unavailable."
     message={reload?'Reload to try loading the current version. Saved trips stay on this device.':'Try opening it again, or return home. This message does not mean your saved trips were deleted.'}
     retryLabel={reload?'Reload page':'Try again'}

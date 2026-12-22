@@ -577,8 +577,8 @@ test('over-limit or partly unpinned day retains direct links only for known adja
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   const planner=page.getByRole('region',{name:'Travel estimate'});
   await planner.getByRole('button',{name:'Walk',exact:true}).click();
-  const show=planner.getByRole('button',{name:'Show route',exact:true});
-  if(missing)assert.equal(await show.isEnabled(),false);
+  const show=planner.getByRole('button',{name:missing?'Check known connections':'Show route',exact:true});
+  if(missing)assert.equal(await show.isEnabled(),true,'known connections are checked only on explicit user action');
   else {await show.click();await planner.getByText('Whole-day checks currently support up to 11 stops.',{exact:true}).waitFor();}
   await planner.getByText('Other connections',{exact:true}).click();
   const links=planner.locator('ol.ww-route-day-details a');

@@ -61,7 +61,7 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
  const local=clock(now,localCity?.zone);
  const [hours,minutes,seconds]=(active??local).time.split(':');
  const phase=sceneCity?scene.phase:'local';
- return <main className="ww-page ww-world"><div className="ww-shell">
+ return <main className="ww-page ww-world ww-essentials-page"><div className="ww-shell">
  {switcher}
  <section ref={cinemaHero} className="ww-solar-observatory ww-essentials-cinema" style={{'--ww-earth-backdrop':'url("'+visualAsset('earth/night.webp')+'")'} as React.CSSProperties} data-clock-phase={phase} aria-labelledby="ww-solar-title">
   <header className="ww-solar-head">

@@ -106,7 +106,7 @@ export function cachedWalkingDay(points:readonly (readonly [number,number])[],da
 
 export function walkNetworkLookup(fetcher:typeof fetch=fetch,onDailyLimit?:()=>void):WalkLookup{
  return async (query,signal)=>{
-  const raw=await fetchWalkingRoute(query,AbortSignal.any([signal,AbortSignal.timeout(40_000)]),fetcher);
+  const raw=await fetchWalkingRoute(query,AbortSignal.any([signal,AbortSignal.timeout(43_000)]),fetcher);
   const route=raw as RoutedResponse|null;
   if(route?.status!=='ok'&&route?.notice==='geoapify_daily_limit'&&!signal.aborted)onDailyLimit?.();
   return walkingNetworkEvidence(raw,query);

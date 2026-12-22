@@ -61,3 +61,30 @@ Measure whether repeated records grow the surrounding page indefinitely. For Dai
 
 ### Secondary navigation
 My Plan and Daily Spending share `ww-view-tabs`: quiet text links with a green underline, soft tint and stronger text for the active view. Keep primary workspace navigation visually distinct. Use 44 px minimum touch targets and allow the links to reflow on narrow screens; identify the active page programmatically and keep direct links working.
+
+
+## WanderWhiz Beta 7 — Global Design Unification & Visual Polish
+
+The current product is a travel companion, not a dashboard. This guide describes the shared presentation layer; it does **not** change route, account, itinerary, spending, provider, or synchronization rules.
+
+## Shared layout and visual grammar
+
+- Main navigation: the same fixed brand header and five primary destinations on every page. `--ww-header-height`, `--ww-shell-width` and `--ww-page-gutter` establish the common edge and page rhythm. The core shell is 1240px maximum, with responsive 20/12px gutters. Long-form legal/guide reading and task forms may use a narrower centered measure, with naturally left-aligned labels.
+- Existing brand ink, teal, warm cream and coral are unchanged. Main actions use `ActionButton` / `.ww-control[data-variant=primary]`; secondary and dangerous controls retain their respective semantics. Primary action, secondary action, and navigation are distinct. Focus indicators remain visible.
+- Tokens in `src/app/design/primitives.css` define headings (26–28px page and 18–20px section), 15px body, 13px note, 14px controls, 44px minimum target, spacing, control radius and panel radius. Existing successful editorial display typography in Home and Guide is a deliberate exception; large temperature/clock/converted-value numerals are data, not headings.
+- `src/app/design/view-tabs.css` defines the shared navigation link treatment: one continuous region, a subtle current-view indicator and keyboard focus, not independently boxed primary buttons. Travel Essentials has three equal segments directly under the main header and a consistent position between all three tools. My Trip retains the first and second layer structure and responsive grouping; Day/Map and spending views use the same link treatment.
+- Cards represent useful content or operations, not decorative nesting. Shared panels use the quiet border, radius, spacing and existing low shadow; data cards and immersive scenes use distinct surface treatments only when content requires it. Leave calendars and maps at stable sizes; do not convert their independent scrolling into page overflow.
+- Mobile: do not shrink body or category text merely to fit a row. Wrap grouped controls into an even grid, retaining all targets. Desktop/tablet calendar and Add stop layout avoids a row of empty narrow columns. Use the same visible heading hierarchy for loading, 404, or error states; do not remove warnings or actions.
+
+## Page identities
+
+| Area | Preserved visual intent | Shared rules |
+| --- | --- | --- |
+| Home | Approved full-scale editorial photography, storytelling, Pip | Shared header, capped editorial axes, restrained movement without clipped text |
+| User Guide | Existing illustrated tour, character, photos and text | Same visual grammar, visible touch targets and keyboard controls |
+| Explore / Agenda | Exploratory map and calendar, locality and real data | Equal shell width, readable filter text, section hierarchy, stable results/map/calendar |
+| Travel Essentials | Weather natural scenery, World Clock real satellite/time, Currency precision | Equal tabs/width/top, unchanged data, full-image scroll stays below the shared navigation |
+| My Trip / Account | Practical workspace and readable form | Shared secondary navigation styling, compact responsive controls and explicit focus, no workflow changes |
+| Privacy / recovery / errors | Calm, accessible, readable | Shared section hierarchy, narrower measure, clear acceptable actions |
+
+Design comparisons must use the actual rendered application at multiple widths; an isolated fixture demonstrates layout but is not production service verification. Never change the existing free-service quota, credentials, user data, authenticity of media, or acceptance thresholds to obtain a visual pass.

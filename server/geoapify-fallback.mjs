@@ -79,7 +79,8 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  const {credits:reserved,conservativeEligible}=estimateGeoapifyReservation(points);
  if(!Number.isSafeInteger(reserved)||reserved<=0||reserved>2850||(config.pilot&&!conservativeEligible))return null;
  // No persistence, no raw waypoint cache keys, no shared/public HTTP caches.
- // A successful fractional/unavailable reply never becomes a cache entry.
+ // A verified, fully accounted data gap may be cached briefly by exact request;
+ // its status remains partial/unavailable and never becomes a full route.
  const vendorFingerprint=digest(body.mode,points);
  const memo=digest(config.account,config.apiKey,config.pilot?config.pilotStep:0,vendorFingerprint,...(body.mode==='transit'?[]:[body.date,body.time]));
  for(const [k,v] of routes)if(v.expires<=now)routes.delete(k);
@@ -89,6 +90,10 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  const pilotOutcome=(outcome,actualCredits=null,settled=false)=>{
   if(config.pilot){
    try{config.onPilotOutcome?.({outcome,actualCredits,reserved,settled});}catch{/* Only diagnostics. */}
+  } else if(outcome!=='verified'){
+   // Operational evidence only; never log coordinates, request fingerprints,
+   // API keys, response payloads, identities, or raw provider error messages.
+   console.warn('Geoapify routing guard', {outcome,mode:body.mode,hops,reserved,actualCredits,settled});
   }
  };
  const request=(async()=>{
@@ -113,14 +118,14 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   // unexpected, and persist the pause in that same transaction.
   const unusualPilot=config.pilot&&(actual!==1||
    (native.result?.routes?.[0]?.totalDistanceMeters??Infinity)>20_000);
-  // A billed, in-reservation transit result may legitimately contain no
-  // public-transport boarding evidence or usable geometry. That is a data
-  // coverage gap, not unaccounted spend. Settle its verified credits and
-  // publish no path, rather than stopping unrelated production road routing.
+  // A successful provider response with independently verified, in-reserve
+  // billing may contain unusable geometry or no transit boarding evidence.
+  // Never publish that geometry or refund its reserve. This is a data gap,
+  // distinct from an unaccounted supplier charge.
   // Unknown/mismatched billing, an overrun, pilot anomaly or failed settlement
   // still fails closed across the entire account as before.
-  const normalTransitGap=body.mode==='transit'&&native.result?.status==='no_verified_route'&&actual<=reserved&&!config.pilot;
-  if(actual>reserved||unusualPilot||native.result?.status!=='ok'&&!normalTransitGap){
+  const meteredGeometryGap=['no_verified_route','partial'].includes(native.result?.status)&&actual<=reserved&&!config.pilot;
+  if(actual>reserved||unusualPilot||native.result?.status!=='ok'&&!meteredGeometryGap){
    const booked=await config.quota.settleAndPause(permit,actual);
    pilotOutcome(booked?(actual>reserved?'overspend-paused':unusualPilot?'pilot-anomaly-paused':'invalid-route-paused'):'settlement-unconfirmed',actual,booked);
    return null;
@@ -130,7 +135,10 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   // reservation for transit until provider-specific billing is reconciled;
   // never refund the conservative buffer based only on a transit response.
   // Road-mode reconciliation is unchanged.
-  const bookedCredits=body.mode==='transit'?Math.max(actual,reserved):actual;
+  // A well-metered but unusable shape is a route-data gap, not proof of an
+  // accounting anomaly. Keep the **entire** reservation for it (no refund),
+  // never publish geometry, and retain the shared 90%/95% admission policy.
+  const bookedCredits=body.mode==='transit'||meteredGeometryGap?Math.max(actual,reserved):actual;
   if(!await config.quota.settle(permit,bookedCredits)){
    // An uncertain write leaves the shared pending guard in place if it did not commit.
    pilotOutcome('settlement-unconfirmed',actual);
@@ -140,7 +148,7 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
    if(routes.size>=MAX_ENTRIES)routes.delete(routes.keys().next().value);
    routes.set(memo,{result:native.result,expires:performance.now()+CACHE_TTL_MS});
   }
-  pilotOutcome('verified',actual,true);
+  pilotOutcome(meteredGeometryGap?'metered-geometry-gap':'verified',actual,true);
   return native.result;
  })().catch(()=>{pilotOutcome('quota-or-provider-error');return null;});
  inFlight.set(memo,request);

@@ -80,7 +80,7 @@ test('rejects unsupported transit, surplus stops, invalid coordinates and time w
  assert.deepEqual(geoapifyWaypoints({...sample,waypoints:undefined}),[sample.origin,sample.destination]);
 });
 
-test('rejects missing, reordered, distant, malformed, degenerate or inconsistent path data',async()=>{
+test('invalid paths never become a complete route; preserve only individually checked billable positions',async()=>{
  const broken=[
   v=>v.features.length=0,
   v=>v.features[0].geometry.coordinates.reverse(),
@@ -95,7 +95,18 @@ test('rejects missing, reordered, distant, malformed, degenerate or inconsistent
  for(const [index,change] of broken.entries()){
   const value=shape(); change(value);
   const result=await queryGeoapify(sample,{apiKey:key,fetcher:async()=>Response.json(value)});
-  assert.deepEqual(result,{result:{status:'no_verified_route',routes:[]},actualCredits:[1,2,3,4,7].includes(index)?2:null,upstreamStatus:200});
+  const single=[2,3,4].includes(index);
+  assert.equal(result.actualCredits,[1,2,3,4,7].includes(index)?2:null);
+  assert.equal(result.upstreamStatus,200);
+  assert.equal(result.result.status,single?'partial':'no_verified_route');
+  assert.deepEqual(result.result.routes,[]);
+  if(single){
+   const failing=index===3?1:0;
+   const segments=result.result.segments;
+   assert.deepEqual(segments[failing],{index:failing,status:'no_verified_route'});
+   assert.equal(segments[1-failing].index,1-failing);
+   assert.deepEqual(decode(segments[1-failing].route.legs[0].legGeometry.points),paths[1-failing]);
+  }
  }
 });
 
@@ -135,4 +146,50 @@ test('official transit profile requires boarding evidence; returns a provider pa
  props.legs[0].steps[0].instruction.type='Straight';
  const rejected=await queryGeoapify(input,{apiKey:key,fetcher});
  assert.equal(rejected.result.status,'no_verified_route');assert.equal(rejected.actualCredits,1);
+});
+
+
+test('native Singapore seven-stop driving returns independently snapped real segments and full reconciled credits',async()=>{
+ const sg=Array.from({length:7},(_,i)=>[1.29+i*.002,103.85+i*.002]);
+ const coords=sg.slice(1).map(([lat,lon],i)=>[
+  [sg[i][1],sg[i][0]],[sg[i][1]+.001,lat-.00025],[lon,lat]
+ ]);
+ const input={origin:sg[0],waypoints:sg.slice(1,6),destination:sg[6],date:'2026-12-22',time:'09:00',mode:'car'};
+ const value={type:'FeatureCollection',features:[{type:'Feature',
+  properties:{mode:'drive',distance_units:'meters',distance:1800,time:360,legs:Array.from({length:6},()=>({time:60,distance:300}))},
+  geometry:{type:'MultiLineString',coordinates:coords.map((line,i)=>i===3?null:line)}
+ }]};
+ const fetcher=async url=>{assert.equal(url.searchParams.get('mode'),'drive');return Response.json(value)};
+ const {result,actualCredits}=await queryGeoapify(input,{apiKey:key,fetcher});
+ assert.equal(actualCredits,6);
+ assert.equal(result.status,'partial');
+ assert.equal(result.region,'geoapify');
+ assert.deepEqual(result.routes,[]);
+ assert.equal(result.totalSeconds,undefined);
+ assert.equal(result.totalDistanceMeters,undefined);
+ for(const [i,row] of result.segments.entries()){
+  assert.equal(row.index,i);
+  if(i===3)assert.deepEqual(row,{index:i,status:'no_verified_route'});
+  else{
+   assert.equal(row.status,'ok');
+   assert.equal(row.region,'geoapify');
+   assert.equal(row.route.totalSeconds,60);
+   assert.equal(row.route.arriveAt,undefined);
+   assert.equal(row.route.legs[0].start,undefined);
+   assert.equal(row.route.legs[0].mode,'CAR');
+   assert.equal(row.route.legs[0].geometrySource,'street_network');
+   assert.deepEqual(decode(row.route.legs[0].legGeometry.points),coords[i].map(point=>point.map(n=>Number(n.toFixed(5)))));
+  }
+ }
+ // A missing indexed member loses proof of correspondence, unlike an
+ // explicit null placeholder. Invalid full billing metadata never publishes.
+ value.features[0].geometry.coordinates.splice(3,1);
+ let invalid=await queryGeoapify(input,{apiKey:key,fetcher});
+ assert.deepEqual(invalid.result,{status:'no_verified_route',routes:[]});
+ assert.equal(invalid.actualCredits,6);
+ value.features[0].geometry.coordinates.splice(3,0,null);
+ value.features[0].properties.distance=7000;
+ invalid=await queryGeoapify(input,{apiKey:key,fetcher});
+ assert.equal(invalid.actualCredits,null);
+ assert.deepEqual(invalid.result,{status:'no_verified_route',routes:[]});
 });

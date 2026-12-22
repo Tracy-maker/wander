@@ -13,6 +13,7 @@ import {TripProvider} from './app/components/TripContext';
 import TravelPageMetadata from './app/components/TravelPageMetadata';
 import './wander.css';
 import './app/design/primitives.css';
+import './app/design/view-tabs.css';
 import './app/pages/service-notice.css';
 import './app/pages/travel-tool-layout.css';
 import PageServiceBoundary from './app/components/PageServiceBoundary';

@@ -124,7 +124,8 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidc
  const multi=Boolean(body.waypoints?.length);
  const eligible=multi?[]:eligibleProviders(env,ends,body.mode);
  const [selected]=eligible;
- if(!selected&&!geo)return missing();
+ const pairs=multi?roadLegRequests(body,env):null;
+ if(!selected&&!geo&&!pairs?.some(pair=>pair.providers.length))return missing();
  const now=Date.now();
  for(const [k,t] of hits)if(t.until<now)hits.delete(k);
  if(!hits.has(ip)&&hits.size>=1000)return unavailable();
@@ -133,7 +134,7 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidc
  if(bucket.count>12)return unavailable();
  const fallback=selected?.bounds&&eligible.find(p=>p.bounds===null&&p.target.origin!==selected.target.origin);
  // Do not share an authenticated Vercel Preview request with another caller.
- if(multi)return planMulti(body,geo,env,fetcher,getOidcToken);
+ if(pairs)return planMulti(body,pairs,geo,fetcher,getOidcToken);
  if(selected?.trustedPreview||fallback?.trustedPreview)return planRoute(selected,fallback,body,geo,fetcher,getOidcToken);
  const key=coalescingKey(body,selected,fallback,geo),pending=inFlightRoutes.get(key);
  if(pending)return pending;
@@ -175,33 +176,67 @@ async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
  return alternative.status==='ok'&&alternative.routes.length&&(!geo||usable(alternative))?alternative:noRoute;
 }
 
-async function planMulti(body,geo,env,fetcher,getOidcToken){
+function roadLegRequests(body,env){
  const points=[body.origin,...body.waypoints,body.destination];
- const legs=points.slice(1).map((destination,i)=>({origin:points[i],destination,date:body.date,time:body.time,mode:body.mode}));
- const selected=legs.map(leg=>eligibleProviders(env,[leg.origin,leg.destination],body.mode)[0]);
- const deadline=performance.now()+(selected.some(p=>p?.trustedPreview)?40000:25500);
- if(selected.every(Boolean)){
-  // Preserve the existing shared graph's serial load policy. Do not run one
-  // candidate per provider in parallel, or draw a partial route as complete.
-  const results=[];
-  for(let i=0;i<legs.length;i++){
-   const remaining=Math.floor(deadline-performance.now()-(geo?6800:0));
-   if(remaining<1200)break;
-   const result=await queryProvider(selected[i],legs[i],remaining,fetcher,getOidcToken);
-   if(!usableRoadResult(result,body.mode))break;
-   results.push(result);
+ return points.slice(1).map((destination,i)=>{
+  const origin=points[i];
+  return {request:{origin,destination,date:body.date,time:body.time,mode:body.mode},
+   providers:eligibleProviders(env,[origin,destination],body.mode)};
+ });
+}
+
+async function planMulti(body,pairs,geo,fetcher,getOidcToken){
+ const deadline=performance.now()+(pairs.some(pair=>pair.providers.some(provider=>provider.trustedPreview))?40000:25500);
+ const rows=[];
+ // Regional engines may share a one-worker process. Preserve serial load,
+ // then use at most one pre-existing, quota-guarded native whole-day fallback.
+ for(const [index,{request,providers:[selected,...others]}] of pairs.entries()){
+  if(!selected){rows.push({index,status:'not_covered'});continue;}
+  let remaining=Math.floor(deadline-performance.now()-(geo?6800:0));
+  if(remaining<1200){rows.push({index,status:'timed_out'});continue;}
+  let result=await queryProvider(selected,request,remaining,fetcher,getOidcToken);
+  const fallback=selected.bounds&&others.find(p=>p.bounds===null&&p.target.origin!==selected.target.origin);
+  if(fallback&&['not_covered','no_verified_route'].includes(result.status)){
+   remaining=Math.floor(deadline-performance.now()-(geo?6800:0));
+   if(remaining>=1500){
+    const alternative=await queryProvider(fallback,request,remaining,fetcher,getOidcToken);
+    if(usableRoadResult(alternative,body.mode))result=alternative;
+   }
   }
-  if(results.length===legs.length){
-   const routes=results.map(result=>result.routes[0]);
-   const totalSeconds=routes.reduce((sum,route)=>sum+route.totalSeconds,0);
-   const region=results.every(result=>result.region===results[0].region)?results[0].region:'regional-road';
-   // No scheduled-transit metadata is fabricated from separately checked legs.
-   return {status:'ok',coverage:'network',region,routes:[{totalSeconds,legs:routes.flatMap(route=>route.legs)}]};
-  }
+  if(usableRoadResult(result,body.mode))rows.push({index,status:'ok',region:result.region,route:result.routes[0]});
+  else rows.push({index,status:['not_covered','no_verified_route'].includes(result.status)?result.status:'unavailable'});
  }
+ if(rows.every(row=>row.status==='ok'))return completeRoadDay(rows);
  const native=await fallbackViaGeoapify(geo,body,deadline,fetcher);
- const base=selected.some(Boolean)?unavailable():missing();
- return native===GEOAPIFY_DAILY_LIMIT?{...base,notice:'geoapify_daily_limit'}:native??base;
+ if(native&&native!==GEOAPIFY_DAILY_LIMIT&&native.status!=='partial')return native;
+ if(native?.status==='partial')return mergePartialRoadDay(rows,native,body.mode);
+ const base=partialRoadDay(rows)??(pairs.some(pair=>pair.providers.length)?unavailable():missing());
+ return native===GEOAPIFY_DAILY_LIMIT?{...base,notice:'geoapify_daily_limit'}:base;
+}
+
+function completeRoadDay(rows,withSegments=false){
+ const totalSeconds=rows.reduce((sum,row)=>sum+row.route.totalSeconds,0);
+ const region=rows.every(row=>row.region===rows[0].region)?rows[0].region:
+  rows.some(row=>row.region==='geoapify')?'mixed-road':'regional-road';
+ return {status:'ok',coverage:'network',region,routes:[{totalSeconds,legs:rows.flatMap(row=>row.route.legs)}],
+  ...(withSegments?{segments:rows}:{})};
+}
+function partialRoadDay(rows){
+ return rows.some(row=>row.status==='ok')?{status:'partial',coverage:'partial',routes:[],segments:rows}:null;
+}
+
+// A settled native partial can be complemented by already checked regional
+// paths for that exact index. No additional provider request is needed.
+export function mergePartialRoadDay(regional,native,mode){
+ if(!['walk','car'].includes(mode)||native?.status!=='partial'||native.region!=='geoapify'||
+  !Array.isArray(native.segments)||native.segments.length!==regional.length||
+  !native.segments.every((row,i)=>row?.index===i)||!native.segments.some(row=>row.status!=='ok'))return partialRoadDay(regional)??unavailable();
+ const rows=native.segments.map((row,i)=>{
+  if(row.status==='ok'&&row.region==='geoapify'&&usableRoadResult({status:'ok',routes:[row.route]},mode))return row;
+  if(regional[i].status==='ok')return regional[i];
+  return regional[i].status==='not_covered'?{index:i,status:'no_verified_route'}:regional[i];
+ });
+ return rows.every(row=>row.status==='ok')?completeRoadDay(rows,true):partialRoadDay(rows)??unavailable();
 }
 
 // Diagnostics for the isolated pilot only. Never record URLs, headers,

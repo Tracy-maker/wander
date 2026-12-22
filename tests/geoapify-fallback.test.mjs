@@ -277,3 +277,17 @@ test('a new exact Preview ref needs the existing shared ledger, not a code chang
  assert.equal(first.region,'geoapify');assert.deepEqual(second,first);
  assert.equal(h.requests.length,1);assert.deepEqual(h.ledger.map(row=>row.action),['reserve','settle']);
 });
+
+test('a reconciled Singapore seven-stop partial response reserves all six legs and releases no unused reserve',async()=>{
+ const points=Array.from({length:7},(_,i)=>[1.29+i*.002,103.85+i*.002]);
+ const input={origin:points[0],destination:points.at(-1),waypoints:points.slice(1,-1),mode:'car',date:'2027-01-02',time:'10:01'};
+ const h=setup({upstream:()=>Response.json({type:'FeatureCollection',features:[{type:'Feature',
+  properties:{mode:'drive',distance_units:'meters',distance:7200,time:1080,legs:Array.from({length:6},()=>({distance:1200,time:180}))},
+  geometry:{type:'MultiLineString',coordinates:points.slice(1).map((p,i)=>i===2?null:[points[i].slice().reverse(),p.slice().reverse()])}}]})});
+ const data=await resolveRoute(input,'singapore-native-partial-metered',withGeo,h.fetcher);
+ assert.equal(data.status,'partial');
+ assert.equal(data.segments.filter(row=>row.status==='ok').length,5);
+ assert.deepEqual(data.routes,[]);
+ assert.deepEqual(h.ledger.map(x=>[x.action,x.credits]),[['reserve',12],['settle',12]]);
+ assert.equal(h.requests.length,1);
+});

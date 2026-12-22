@@ -7,28 +7,18 @@ export function useTravelCinema(enabled=true){
   const hero=ref.current,shell=hero?.parentElement;
   if(!enabled||!hero||!shell)return;
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-  const tabs=shell.querySelector<HTMLElement>('nav[aria-label="Travel Essentials tools"]'),page=hero.closest<HTMLElement>('main'),navStyle=tabs?.getAttribute('style'),pagePad=page?.style.paddingTop??'',heroTop=hero.style.marginTop,heroPadding=hero.style.paddingTop,label=tabs?.querySelector<HTMLElement>('.ww-kicker'),labelStyle=label?.getAttribute('style');
+  const tabs=shell.querySelector<HTMLElement>('nav[aria-label="Travel Essentials tools"]');
   let frame:number|null=null,previousEdge=-1,previousProgress=-1;
   let next:Element|null=null;
-  const restore=()=>{hero.style.removeProperty('--ww-cinema-edge');hero.style.removeProperty('--ww-cinema-progress');hero.style.removeProperty('--ww-cinema-top');hero.style.marginTop=heroTop;hero.style.paddingTop=heroPadding;if(label){if(labelStyle==null)label.removeAttribute('style');else label.setAttribute('style',labelStyle);}if(page)page.style.paddingTop=pagePad;if(tabs){if(navStyle==null)tabs.removeAttribute('style');else tabs.setAttribute('style',navStyle);delete tabs.dataset.cinemaRevealed;}if(next instanceof HTMLElement){next.style.removeProperty('opacity');next.style.removeProperty('translate');}};
+  const restore=()=>{hero.style.removeProperty('--ww-cinema-edge');hero.style.removeProperty('--ww-cinema-progress');hero.style.removeProperty('--ww-cinema-top');if(next instanceof HTMLElement){next.style.removeProperty('opacity');next.style.removeProperty('translate');}};
   const paint=()=>{
    frame=null;
    if(motion.matches){restore();previousEdge=-1;previousProgress=-1;return;}
    const viewport=document.documentElement.clientWidth;
    const gutter=Math.max(0,(viewport-shell.clientWidth)/2);
    const scroll=Math.max(0,window.scrollY);
-   if(tabs&&page){
-    const top=Math.max(0,document.querySelector('.ww-nav')?.getBoundingClientRect().bottom??74);
-    const opening=scroll<104;
-    Object.assign(tabs.style,{position:'fixed',top:top+'px',left:'0',right:'0',zIndex:'900',margin:'0',padding:'8px '+Math.max(12,(viewport-1240)/2)+'px',background:opening?'linear-gradient(180deg,#10242de8,#10242d85)':'var(--ww-cream)',borderBottomColor:opening?'transparent':'var(--ww-line)',justifyContent:viewport<720?'center':'space-between'});
-    if(label){label.style.color=opening?'#fff': 'var(--ww-teal)';label.style.display=viewport<720?'none':'';}
-    // The switcher sits over the full-width photograph, never over its reading/interaction area.
-    const navHeight=tabs.getBoundingClientRect().height;
-    hero.style.setProperty('--ww-cinema-top',top+'px');hero.style.marginTop='0';page.style.paddingTop=top+'px';
-    hero.style.paddingTop=`calc(clamp(18px, 4vw, 45px) + ${navHeight}px)`;
-    tabs.dataset.cinemaRevealed='true';
-   }
-
+   const top=(document.querySelector('.ww-nav')?.getBoundingClientRect().height??75)+(tabs?.offsetHeight??0);
+   hero.style.setProperty('--ww-cinema-top',top+'px');
    const linear=Math.min(1,scroll/Math.max(160,Math.min(350,window.innerHeight*.42)));
    const progress=linear*linear*(3-2*linear),edge=Math.round(gutter*(1-progress)*10)/10;
    if(edge!==previousEdge){hero.style.setProperty('--ww-cinema-edge',edge+'px');previousEdge=edge;}

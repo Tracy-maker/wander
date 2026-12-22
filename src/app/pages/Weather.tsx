@@ -158,7 +158,7 @@ export default function Weather({switcher,onSkyChange}:{switcher?:ReactNode;onSk
  })}</div></>:<ServiceNotice kind="unavailable" compact title="Daily forecast unavailable." message="Current conditions are shown above. Try again for the daily forecast." onRetry={()=>{if(location)setLocation({...location});}}/>}</section></>}
  {weather&&<section className="ww-panel ww-packing" style={{marginTop:18}}><h2>Dress and pack for your day</h2><p className="ww-small">Based on today’s temperatures, rain, wind and UV when available.</p><ScrollablePanel label="Packing advice" initialItems={3} mobileOnly><div className="ww-advice-grid">{travelAdvice(weather,adviceSeed).map((t,i)=><article key={t.title} data-scroll-item id={'weather-advice-'+i} tabIndex={-1}><h3><span aria-hidden="true">{t.icon}</span> {t.title}</h3><p>{t.text}</p></article>)}</div></ScrollablePanel></section>}
  </>;
- return <main className="ww-page ww-weather"><div className="ww-shell">{switcher}
+ return <main className="ww-page ww-weather ww-essentials-page"><div className="ww-shell">{switcher}
  {tripDate&&<Suspense fallback={<p role="status">Opening trip-day forecast…</p>}><TripDayWeather
   title={locationTitle||'Trip destination'} dateLabel={dateLabel} tripReturn={tripReturn}
   canReplan={Boolean(alternatives?.eligible.length)} pending={busy||(!weather&&!error)} failed={!!error}

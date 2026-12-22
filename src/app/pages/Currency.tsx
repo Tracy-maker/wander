@@ -216,7 +216,7 @@ export default function Currency({switcher}: {switcher?: React.ReactNode}) {
   const formattedTotal = result ? formatReferenceCurrency(result.total, to) : '';
   const stale = snapshot && isOldReferenceRate(snapshot);
 
-  return <main className="ww-page ww-currency"><div className="ww-shell ww-currency-shell">
+  return <main className="ww-page ww-currency ww-essentials-page"><div className="ww-shell ww-currency-shell">
     {switcher}
     <header className="ww-heading"><div>
       <span className="ww-kicker">TRAVEL MONEY</span>

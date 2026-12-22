@@ -95,6 +95,8 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const pair=candidates[selectedIndex];
  const currentLeg=pair?routeLegKey(pair.from,pair.to):null;
  const estimate=result?.leg===currentLeg?result?.estimate??null:null;
+ const hasPinGaps=totalStops!==stops.length||candidates.length!==totalStops-1;
+ const canCheckKnownConnections=hasPinGaps&&mode!=='transit'&&candidates.length>0&&totalStops<=maxDayLegs+1;
  const requested=useRef<{fromId:string;leg:string}|null>(null);
  const topology=JSON.stringify([totalStops,stops.map(({id,point,index})=>({id,point,index}))]);
  // A timetable and an order proposal depend on the visit schedule, not only pins.
@@ -105,7 +107,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const noDayRoute=dayEstimate?.checked===0;
  const previousStops=useRef(stopsKey),previousTopology=useRef(topology);
  const [refreshing,setRefreshing]=useState(false);
- const proposed=canEstimate&&onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
+ const proposed=canEstimate&&!hasPinGaps&&onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
  useEffect(()=>()=>pending.current?.abort(),[]);
  useEffect(()=>{
   if(visible&&warning&&!dialog.current?.open)dialog.current?.showModal();
@@ -126,6 +128,8 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   // a paid/quota-bearing route call merely because the schedule was edited.
   if(schedulingOnly){const hadRoute=Boolean(requested.current||pending.current);reset();if(hadRoute)setDayNote('Schedule changed. Check the route again.');return;}
   const active=requested.current;
+  // A new gap invalidates prior geometry; only an explicit click may recheck the known connections.
+  if(hasPinGaps&&(active||pending.current)){reset();setDayNote('Stop locations changed. Check the known connections again.');return;}
   setOrder(null);setOrderNote('');setOrderGeoapify(false);
   if(orderBusy)reset();
   if(!expanded||!canEstimate){
@@ -155,7 +159,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
 
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
- const exceedsDayLimit=candidates.length>maxDayLegs;
+ const exceedsDayLimit=totalStops-1>maxDayLegs;
  // When an ordered route cannot be verified, always provide specific known
  // adjacent pairs. Never link across an unconfirmed pin as a full itinerary.
  const externalPairs=<details className="ww-route-options">
@@ -212,10 +216,10 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   const next=candidates[nextIndex]??candidates[0];
   if(!next)return;
   requested.current={fromId:next.from.id,leg:routeLegKey(next.from,next.to)};
-  if(totalStops!==stops.length||candidates.length!==totalStops-1){
+  if(hasPinGaps&&!canCheckKnownConnections){
    setDayNote('Confirm each stop’s map location before checking the whole day.');return;
   }
-  if(candidates.length>maxDayLegs){
+  if(totalStops-1>maxDayLegs){
    setDayNote('Whole-day checks currently support up to 11 stops.');return;
   }
   setDayBusy(true);
@@ -239,7 +243,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   try{
    // Use one ordered request for wholly uncovered days. Where local legs
    // are available, keep per-pair selection and preserve partial evidence.
-   if(inputs.length>1&&inputs.length+1<=fallbackCapacity(manifest)&&inputs.every(({from,to})=>!match(from,to,manifest))){
+   if(!hasPinGaps&&inputs.length>1&&inputs.length+1<=fallbackCapacity(manifest)&&inputs.every(({from,to})=>!match(from,to,manifest))){
     const request={origin:inputs[0].from.point,destination:inputs[inputs.length-1].to.point,
      waypoints:inputs.slice(0,-1).map(({to})=>to.point),date,time,mode};
     try{
@@ -260,7 +264,27 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
          paths:[{mode:leg.mode,points}],incomplete:false,requestedTime:time};
        }catch{return {ok:false,reason:'unavailable'};}
       }):null;
-     records.forEach((_,i)=>{records[i]=rows?.[i]??{ok:false,reason:data?.status!=='ok'&&data?.notice==='geoapify_daily_limit'?'geoapify_daily_limit':data?.status==='not_covered'||data?.status==='no_verified_route'?data.status:'unavailable'};});
+     const segments:unknown=data?.status==='partial'||data?.status==='ok'?data.segments:null;
+     const partial=Array.isArray(segments)&&segments.length===inputs.length&&segments.every((row,i)=>row?.index===i)&&
+       (data.status==='partial'?segments.some(row=>row.status!=='ok'):segments.every(row=>row.status==='ok'))
+      ?segments.map((row):RouteRecord=>{
+       if(row.status!=='ok')return {ok:false,reason:data.notice==='geoapify_daily_limit'?'geoapify_daily_limit':
+        row.status==='not_covered'||row.status==='no_verified_route'||row.status==='timed_out'?row.status:'unavailable'};
+       const segment:Estimate|undefined=row.route;
+       if(!segment||typeof row.region!=='string'||!Number.isFinite(segment.totalSeconds)||segment.totalSeconds<=0||
+        !Array.isArray(segment.legs)||!segment.legs.length)return {ok:false,reason:'unavailable'};
+       const paths=segment.legs.flatMap((leg):RoutePath[]=>{
+        if(leg?.mode!==(mode==='walk'?'WALK':'CAR')||leg.geometrySource!=='street_network'||!leg.legGeometry?.points)return [];
+        try{
+         const points=decodeRoutePolyline(leg.legGeometry.points);
+         return points.length>1&&points.some(([lat,lon])=>lat!==points[0][0]||lon!==points[0][1])?[{mode:leg.mode,points}]:[];
+        }catch{return [];}
+       });
+       return paths.length===segment.legs.length
+        ?{ok:true,route:{...segment,source:row.region},paths,incomplete:false,requestedTime:time}
+        :{ok:false,reason:'no_verified_route'};
+      }):null;
+     records.forEach((_,i)=>{records[i]=partial?.[i]??rows?.[i]??{ok:false,reason:data?.status!=='ok'&&data?.notice==='geoapify_daily_limit'?'geoapify_daily_limit':data?.status==='not_covered'||data?.status==='no_verified_route'?data.status:'unavailable'};});
     }catch{records.forEach((_,i)=>{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};});}
    }else if(mode==='transit'){
     let departure:string|null=time;
@@ -288,8 +312,9 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    if(pending.current!==c)return;
    const checked=records.filter(row=>row.ok).length;
    setDayResults(records);
-   const distanceMetres=checked===inputs.length?routeDistance(records.flatMap(row=>row.ok?row.route.legs:[])):null;
-   setDay({signature:stopsKey,checked,expected:inputs.length,distanceMetres,drawn:records.filter(row=>row.ok&&!row.incomplete&&row.paths.length).length,travelSeconds:records.reduce((sum,row)=>sum+(row.ok?row.route.totalSeconds:0),0)});
+   const expected=totalStops-1;
+   const distanceMetres=checked===expected?routeDistance(records.flatMap(row=>row.ok?row.route.legs:[])):null;
+   setDay({signature:stopsKey,checked,expected,distanceMetres,drawn:records.filter(row=>row.ok&&!row.incomplete&&row.paths.length).length,travelSeconds:records.reduce((sum,row)=>sum+(row.ok?row.route.totalSeconds:0),0)});
    onPaths(records.flatMap((row,i)=>row.ok&&row.paths.length?[{leg:routeLegKey(inputs[i].from,inputs[i].to),paths:row.paths}]:[]));
    const current=records[nextIndex];
    if(current?.ok){setResult({leg:routeLegKey(next.from,next.to),estimate:current.route});setMissingShape(current.incomplete);}
@@ -302,7 +327,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   const leg=routeLegKey(from,to);requested.current={fromId:from.id,leg};
   setRefreshing(updated);
   const c=new AbortController();pending.current=c;setLoading(true);
-  const timeout=match(from,to,manifest)?.coldStart===true?40000:28000;
+  const timeout=match(from,to,manifest)?.coldStart===true?43000:34000;
   const timer=window.setTimeout(()=>c.abort('timeout'),timeout);
   try{
    const entry=await requestLeg({from,to},c.signal);
@@ -348,8 +373,8 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    return;
   }
   reset();setExpanded(true);
-  if(hiddenStops||!pair)return;
-  if(candidates.length>maxDayLegs){setDayNote('Whole-day checks currently support up to 11 stops.');return;}
+  if((hasPinGaps&&!canCheckKnownConnections)||!pair)return;
+  if(totalStops-1>maxDayLegs){setDayNote('Whole-day checks currently support up to 11 stops.');return;}
   let manifest=coverage;
   if(!manifest){
    const control=new AbortController();pending.current=control;setLoadingCoverage(true);
@@ -384,7 +409,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();void showRoute();}}>
     {!dock&&modePicker}
     {!dock&&<p className="ww-route-stop-order" aria-label="Stop order">{wholeDayFirst?Array.from({length:totalStops},(_,i)=>i+1).join(' → '):[pair.from.index+1,pair.to.index+1].join(' → ')}</p>}
-    {(dock||canEstimate&&!hiddenStops)&&<ActionButton type="submit" variant="primary" ref={details} disabled={busy||dock&&hiddenStops}>{dock?'Show route':wholeDayFirst?'Check whole day':'Check route'}</ActionButton>}
+    {(dock||canEstimate&&(!hasPinGaps||canCheckKnownConnections))&&<ActionButton type="submit" variant="primary" ref={details} disabled={busy||hasPinGaps&&!canCheckKnownConnections}>{canCheckKnownConnections?'Check known connections':dock?'Show route':wholeDayFirst?'Check whole day':'Check route'}</ActionButton>}
     {(dock||canEstimate)&&!hiddenStops&&<details className="ww-route-options" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
      <summary>{mode==='transit'?'Departure time · '+time:'Route options'}</summary>
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
@@ -400,9 +425,9 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     {!dayEstimate&&!dayBusy&&!loadingCoverage&&(hiddenStops||exceedsDayLimit||expanded&&!canEstimate)&&externalPairs}
     {!dock&&(!loadingCoverage&&hiddenStops||checked&&!dayEstimate&&!estimate)&&
      <ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
-    {hiddenStops&&<p className="ww-route-caption">Confirm each stop's map location to check the whole day.</p>}
+    {hasPinGaps&&<p className="ww-route-caption">Confirm each stop's map location to check the whole day.{canCheckKnownConnections?' You can still check the connections with two confirmed locations.':''}</p>}
    </form>
-   {dayBusy&&<p role="status">Checking the whole day in your stop order…</p>}
+   {dayBusy&&<p role="status">{hasPinGaps?'Checking connections with confirmed locations…':'Checking the whole day in your stop order…'}</p>}
    {dayNote&&<p role="status">{dayNote}</p>}
    {dayEstimate&&<div className="ww-route-estimate-card" role="status">
     <strong>{dayEstimate.checked===dayEstimate.expected?(nativeTransit?'Transit paths for all '+totalStops+' stops':'Route for all '+totalStops+' stops'):dayEstimate.checked>0?'Only part of the day could be verified':'No route could be verified for the day'}</strong>

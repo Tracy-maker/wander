@@ -2,7 +2,7 @@
 
 .ww-quick-start #explore-guide{font-size:clamp(19px,2vw,24px);margin:0 0 9px}
 .ww-guide-nav{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
-.ww-guide-nav button{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid #cbddd1;border-radius:999px;background:#fafcf8;color:#21615a;font-weight:650}
+.ww-guide-nav button{display:inline-flex;align-items:center;min-height:var(--ww-target-min);padding:6px 12px;border:1px solid #cbddd1;border-radius:999px;background:#fafcf8;color:#21615a;font-weight:650}
 .ww-guide-nav button[aria-pressed=true]{color:#fff;background:#276a65;border-color:#276a65}
 .ww-guide-nav button:focus-visible,.ww-guide-section a:focus-visible{outline:3px solid #bd8b46;outline-offset:2px}
 .ww-guide-section{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1fr);gap:20px;align-items:start;padding:17px}
@@ -25,7 +25,7 @@
 .ww-guide-details{margin-top:13px;scroll-margin-top:75px}
 .ww-guide-details summary{cursor:pointer;font-weight:700;padding:12px 0}
 
-.ww-journey-stops button,.ww-journey-stops button[aria-current=step]{border:0;border-radius:6px;background:transparent;color:#2b625a;padding:3px 2px;min-height:34px;text-decoration:none}
+.ww-journey-stops button,.ww-journey-stops button[aria-current=step]{border:0;border-radius:6px;background:transparent;color:#2b625a;padding:3px 2px;min-height:var(--ww-target-min);text-decoration:none}
 .ww-journey-stops button:is(:hover,[aria-current=step]){background:#e6efe7;text-decoration:none}
 
 /* Show one full-size island illustration; not four miniatures or bordered cards. */
@@ -79,7 +79,7 @@
 .ww-journey-story :is(a,button):focus-visible{outline:2px solid var(--story-ink);outline-offset:3px}
 
 .ww-story-locate{margin-top:9px}
-.ww-story-locate button{display:inline-flex;align-items:center;min-height:34px;padding:3px 0;border:0;background:none;color:var(--story-ink);font:inherit;font-size:.88rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.ww-story-locate button{display:inline-flex;align-items:center;min-height:var(--ww-target-min);padding:3px 0;border:0;background:none;color:var(--story-ink);font:inherit;font-size:.88rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .ww-story-locate p{font-size:.85rem;margin:4px 0 0}
 @media(min-width:900px){
  .ww-quick-start .ww-journey{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:stretch}
