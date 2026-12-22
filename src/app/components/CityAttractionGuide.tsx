@@ -125,7 +125,7 @@ function NearbyCityPicker({primary,day}: {primary:EventCity;day:string}){
  const city=choices.find(choice=>key(choice)===selected)??choices[0];
  if(!city)return null;
  return <aside className="ww-calendar-nearby" aria-label="Nearby City attractions, food, events and stays">
-  <header className="ww-month-heading"><h2>Nearby City</h2></header>
+  <header className="ww-month-heading"><div><h2>Nearby City</h2><p className="ww-nearby-subtitle">Go a little further.</p></div><p className="ww-small">Explore a different place without going too far.</p></header>
   <div className="ww-calendar-nearby-panel">
    <div className="ww-nearby-filters">
     <select aria-label="Nearby city" className="ww-map-input" value={key(city)} aria-controls={resultsId} onChange={event=>setSelected(event.target.value)}>

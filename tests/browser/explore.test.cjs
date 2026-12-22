@@ -48,7 +48,8 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   if(width>=851){
    const row=page.getByRole('group',{name:'Category filters'});
    const [left,kind,distance,area]=await Promise.all([filters,type,page.getByLabel('Distance radius'),row].map(item=>item.boundingBox()));
-   assert.ok(Math.abs(left.x-area.x)<1&&Math.abs(distance.x+distance.width-area.x-area.width)<1);
+   // Filters now form one compact, left-aligned row over the city canvas.
+   assert.ok(Math.abs(left.x-area.x)<1&&distance.x+distance.width<=area.x+area.width+1);
    assert.ok(left.x+left.width<kind.x&&kind.x+kind.width<distance.x);
    assert.ok([kind,distance].every(box=>Math.abs(box.y-left.y)<1&&Math.abs(box.height-left.height)<1));
   }
@@ -164,7 +165,7 @@ for(const manual of [false,true])test('Explore '+(manual?'keeps a manual city wh
  }finally{await browser.close();}
 });
 
-for(const width of [390,1280])test('Explore keeps all cards and pins without pagination or extra requests at '+width,async()=>{
+for(const width of [390,1280])test('Explore keeps the full continuous directory and pins without pagination or extra requests at '+width,async()=>{
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage({viewport:{width,height:950}});
@@ -196,18 +197,19 @@ for(const width of [390,1280])test('Explore keeps all cards and pins without pag
    const frame=document.querySelector('.ww-explore-map').getBoundingClientRect();
    const list=document.querySelector('.ww-place-list').getBoundingClientRect();
    const viewport=document.querySelector('.ww-scroll-panel-viewport');
-   const card=viewport.querySelector('article').getBoundingClientRect();
-   return {alignment:Math.max(Math.abs(frame.top-list.top),Math.abs(frame.bottom-list.bottom)),
-    gutters:[card.left-list.left,list.right-card.right], overflow:getComputedStyle(viewport).overflowY,
-    scrollBar:getComputedStyle(viewport).scrollbarWidth,overflowPx:viewport.scrollHeight-viewport.clientHeight};
+   const items=[...viewport.querySelectorAll('article')].map(node=>node.getBoundingClientRect());
+   return {separation:list.top-frame.bottom,mapWidth:frame.width,
+    allWithin:items.every(card=>card.left>=list.left+11&&card.right<=list.right-11),
+    overflow:getComputedStyle(viewport).overflowY,scrollBar:getComputedStyle(viewport).scrollbarWidth,overflowPx:viewport.scrollHeight-viewport.clientHeight};
   });
   const initial=await metrics();
-  assert.ok(Math.abs(initial.gutters[0]-initial.gutters[1])<2);
-  assert.ok(initial.gutters.every(gutter=>gutter>=12));
+  // The approved map-first layout has the entire directory underneath the full-width canvas.
+  assert.ok(initial.separation>=-1&&initial.mapWidth>=width-2);
+  assert.ok(initial.allWithin);
   assert.equal(await cards.getByRole('heading',{name:'Market 01'}).evaluate(el=>getComputedStyle(el).textAlign),'left');
   const last=cards.getByRole('heading',{name:'Market 25',exact:true});
   if(width>=1024){
-   assert.ok(initial.alignment<2);
+   assert.ok(initial.separation>=-1);
    assert.equal(initial.overflow,'auto');
    assert.equal(initial.scrollBar,'none');
    assert.ok(initial.overflowPx>0);
@@ -216,7 +218,7 @@ for(const width of [390,1280])test('Explore keeps all cards and pins without pag
    await cards.hover();
    await page.mouse.wheel(0,540);
    await page.waitForFunction(()=>document.querySelector('.ww-explore-results-panel .ww-scroll-panel-viewport').scrollTop>0);
-   assert.ok((await metrics()).alignment<2);
+   assert.ok((await metrics()).separation>=-1);
   }else{
    assert.equal(initial.overflow,'auto');
    assert.ok(initial.overflowPx>0);

@@ -3,7 +3,7 @@ import {accommodationFacilityStatus, type AccommodationFacility} from '../../uti
 import AccommodationFacilityFilter from '../components/AccommodationFacilityFilter';
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import LocationRecovery from '../components/LocationRecovery';
-import {ExplorePlaceResults,ExplorePlaceDetails} from '../components/ExplorePlaceResults';
+import {ExplorePlaceResults,ExplorePlaceDetails,ExploreFocus} from '../components/ExplorePlaceResults';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
 import {EXPLORE_GROUPS, EXPLORE_CATEGORIES} from '../../utils/exploreCategories.mjs';
@@ -12,7 +12,7 @@ import {Link,useLocation,useNavigate,useSearchParams} from 'react-router-dom';
 import {publicDestinationLink,publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {FiMapPin,FiSearch,FiNavigation,FiSliders,FiSun,FiCompass,FiCoffee,FiHome,FiBriefcase,FiTruck} from 'react-icons/fi';
+import {FiMapPin,FiSearch,FiArrowRight,FiNavigation,FiSliders,FiSun,FiCompass,FiCoffee,FiHome,FiBriefcase,FiTruck} from 'react-icons/fi';
 import {weatherPreference,weatherOrder} from '../../utils/tripPlan.mjs';
 import {fetchWeather} from '../../utils/travelWeather.mjs';
 import {describeWeather} from '../../utils/weatherData.mjs';
@@ -103,6 +103,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const reportPhotoError=useCallback((id: string,url: string)=>setFailedPhotos(old=>(old[id]||[]).includes(url)?old:{...old,[id]:[...(old[id]||[]),url]}),[]);
   const [listRevision,setListRevision]=useState(0);
   const [selected,setSelected]=useState<string | null>(null);
+  const [pinFocus,setPinFocus]=useState<MapPoint|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [hasSearched,setHasSearched]=useState(false);
@@ -124,18 +125,18 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     : prioritizePlacePhotos(ranked,{sort:effectiveSort,failed:failedPhotos}),
     [explore,category,accommodationType,accommodationFacility,staleResults,ranked,effectiveSort,failedPhotos]);
   useEffect(()=>{if(!attractions||essentials||!searchedArea)return;const c=new AbortController();setWeather(null);const timer=setTimeout(()=>c.abort(),10000);fetchWeather(searchedArea,c.signal).then(w=>{if(!c.signal.aborted)setWeather(w);}).catch(()=>{}).finally(()=>clearTimeout(timer));return()=>{clearTimeout(timer);c.abort();};},[attractions,essentials,searchedArea]);
-  function resetList(){setListRevision(revision=>revision+1);setSelected(null);}
+  function resetList(){setListRevision(revision=>revision+1);setSelected(null);setPinFocus(null);}
   const load=useCallback(async (point: MapPoint,searchType: SearchMode,food='',range=10,city='',filter='')=>{
     placesRequest.current?.abort();
     const controller=new AbortController(); placesRequest.current=controller;
-    setBusy(true); setError(''); setPlaces([]);setStaleResults(false);setFailedPhotos({}); setSelected(null); setListRevision(revision=>revision+1); setHasSearched(true); setSearchedArea(point);
+    setBusy(true); setError(''); setPlaces([]);setStaleResults(false);setFailedPhotos({}); setSelected(null);setPinFocus(null); setListRevision(revision=>revision+1); setHasSearched(true); setSearchedArea(point);
     const timer=setTimeout(()=>controller.abort('timeout'),35000);
     try { let result: MappedPlace[] | undefined,stale=false;try{const feed=await fetchGlobalPlaceFeed(searchType,point,food,controller.signal,range,city,filter);result=feed.places;stale=feed.stale;}catch(e){if(controller.signal.aborted||filter)throw e;}if(!filter&&(!result||(searchType!=='restaurants'&&!result.length))){result=await searchPlaces(searchType,point,controller.signal);stale=false;}if(placesRequest.current===controller&&!controller.signal.aborted){setPlaces(result ?? []);setStaleResults(stale);} }
     catch(err){if(placesRequest.current===controller && (!controller.signal.aborted || controller.signal.reason==='timeout')) setError('Search unavailable. Try again.');}
     finally {clearTimeout(timer);if(placesRequest.current===controller) setBusy(false);}
   },[]);
   const clearResults=useCallback(()=>{
-    placesRequest.current?.abort(); placesRequest.current=null; setBusy(false);setPlaces([]);setStaleResults(false);setSelected(null);setListRevision(revision=>revision+1);setHasSearched(false);setSearchedArea(null);setError('');setRating('');
+    placesRequest.current?.abort(); placesRequest.current=null; setBusy(false);setPlaces([]);setStaleResults(false);setSelected(null);setPinFocus(null);setListRevision(revision=>revision+1);setHasSearched(false);setSearchedArea(null);setError('');setRating('');
   },[]);
   const locate=useCallback(()=>{
     const request=++geoRequest.current;
@@ -228,6 +229,12 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
       list.scrollBy({top:item.top-view.top-4,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
     }
   }
+  function selectFromDirectory(place:RankedPlace){
+    setSelected(place.id);
+    setPinFocus(coordinate(place.latitude,place.longitude));
+    document.querySelector<HTMLElement>('.ww-atlas-focus')?.focus({preventScroll:true});
+    document.getElementById('explore-atlas')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
   function showDetails(place: RankedPlace){setDetailPlace(place);}
   useEffect(()=>{if(detailPlace&&!available.some(p=>p.id===detailPlace.id)&&detailDialog.current!?.open)detailDialog.current!.close();},[detailPlace,available]);
   useEffect(()=>{if(detailPlace&&detailDialog.current!&&!detailDialog.current!.open)detailDialog.current!.showModal();},[detailPlace]);
@@ -277,22 +284,30 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     href:mapsSearchLink(externalFoodPoint,'restaurants',nearbyCuisine),
   }:undefined;
   const moved=center && searchedArea && (Math.abs(center.lat-searchedArea.lat)>0.002 || Math.abs(center.lng-searchedArea.lng)>0.002);
-  return <main className={explore?"ww-page ww-explore ww-explore-directory":"ww-page ww-explore"}>
-    {linkedLodging&&agendaStayReturn?.city&&<div className="ww-shell"><Link className="ww-small" to={{pathname:"/events",search:agendaStayReturn.search,hash:agendaStayReturn.hash}} state={{agendaStayCity:agendaStayReturn.city,agendaStayDate:agendaStayReturn.agendaStayDate,agendaStayFilter:agendaStayReturn.agendaStayFilter}}>Back to Agenda</Link></div>}
-    <header className="ww-heading ww-shell"><div><span className="ww-kicker">{explore?'EXPLORE THE WORLD':'FOOD & DINING'}</span><h1>{explore?'Find a little wonder.':'A taste of somewhere.'}</h1><p>{explore?'Find places to visit, eat and stay.':'Find your favorite food nearby. Choose a cuisine and find your next bite.'}</p></div></header>
-    <section className={"ww-shell ww-map-toolbar ww-discovery-toolbar mb-4"+(explore?" ww-explore-toolbar":"")} aria-label={explore?"Explore search and filters":"Food search and filters"}
-    >
-      <div className="ww-discovery-search-row"><div className="ww-discovery-area"><span className="ww-discovery-location-icon"><FiMapPin aria-hidden="true"/></span><div><span className="ww-discovery-label">Exploring</span><p className="ww-discovery-area-name"> <span className="sr-only">Map area: </span>{!searchOrigin&&locating?'Finding your location…':activeLocationLabel==='Current location'?(localCityName||'Nearby places'):activeLocationLabel}<span className="sr-only">.</span></p>{agendaDestination&&<Link className="ww-small ww-explore-agenda-link" to={publicDestinationLink('/events',agendaDestination)}>Events &amp; holidays</Link>}{locationStatus&&(!outsideNamedArea||locationStatus!=='Location found.')&&(searchOrigin||!locating)&&<p role="status" className="ww-discovery-location-status">{locationStatus}</p>}</div></div>
-      <form noValidate onSubmit={findCity} className="ww-discovery-search"><label className="sr-only" htmlFor="map-city">City or coordinates</label><div className="ww-discovery-search-field"><FiSearch aria-hidden="true"/><CitySearchInput onCityPick={city=>{cityRequest.current?.abort();cityRequest.current=null;setSearching(false);setCities([]);setCityError('');const label=citySuggestionLabel(city);setQuery(label);chooseManualCity({...city,label});}} hideSuggestions={searching||cities.length>0} id="map-city" ref={cityInput} className={field} value={query} onChange={e=>{cityRequest.current?.abort();cityRequest.current=null;setSearching(false);setCities([]);setQuery(e.target.value);setCityError('');}} aria-invalid={!!cityError} aria-describedby={cityError?"map-city-error":undefined} maxLength={100} placeholder={explore?"Search any city or coordinates":"Find a city or coordinates"} required/></div><button className={button+' ww-discovery-search-button'} disabled={searching}>{searching?'Searching…':'Search'}</button><button type="button" className={button+' ww-discovery-locate'} disabled={locating} onClick={locate}><FiNavigation aria-hidden="true"/>{locating?'Locating…':'Use my location'}</button></form></div>
-      {cityError&&<p id="map-city-error" role="alert" className="text-red-700 text-sm">{cityError}</p>}
-      {cities.length>0&&<ul className="border rounded-lg divide-y">{cities.map(c=><li key={c.label}><button className="w-full text-left p-3 hover:bg-green-50" onClick={()=>chooseManualCity(c)}>{c.label}</button></li>)}</ul>}
-      {explore&&<div className="ww-explore-options" role="group" aria-label="What are you looking for?">
+  const focus=explore&&!busy&&!error?(visible.find(place=>place.id===selected)??visible[0]):undefined;
+  const area=<div className="ww-discovery-area">{!explore&&<span className="ww-discovery-location-icon"><FiMapPin aria-hidden="true"/></span>}<div>{!explore&&<span className="ww-discovery-label">Exploring</span>}<p className="ww-discovery-area-name"> <span className="sr-only">Map area: </span>{!searchOrigin&&locating?'Finding your location…':activeLocationLabel==='Current location'?(localCityName||'Nearby places'):activeLocationLabel}<span className="sr-only">.</span></p>{agendaDestination&&<Link className="ww-small ww-explore-agenda-link" to={publicDestinationLink('/events',agendaDestination)}>Events &amp; holidays</Link>}{locationStatus&&(!outsideNamedArea||locationStatus!=='Location found.')&&(searchOrigin||!locating)&&<p role="status" className="ww-discovery-location-status">{locationStatus}</p>}</div></div>;
+  const search=<form noValidate onSubmit={findCity} className="ww-discovery-search"><label className="sr-only" htmlFor="map-city">City or coordinates</label><div className="ww-discovery-search-field"><FiSearch aria-hidden="true"/><CitySearchInput onCityPick={city=>{cityRequest.current?.abort();cityRequest.current=null;setSearching(false);setCities([]);setCityError('');const label=citySuggestionLabel(city);setQuery(label);chooseManualCity({...city,label});}} hideSuggestions={searching||cities.length>0} id="map-city" ref={cityInput} className={field} value={query} onChange={e=>{cityRequest.current?.abort();cityRequest.current=null;setSearching(false);setCities([]);setQuery(e.target.value);setCityError('');}} aria-invalid={!!cityError} aria-describedby={cityError?"map-city-error":undefined} maxLength={100} placeholder={explore?"City or coordinates":"Find a city or coordinates"} required/></div><button className={button+' ww-discovery-search-button'} aria-label={searching?'Searching…':'Search'} title="Search" disabled={searching}>{explore?<FiArrowRight aria-hidden="true"/>:searching?'Searching…':'Search'}</button><button type="button" className={button+' ww-discovery-locate'} disabled={locating} onClick={locate} aria-label={locating?'Locating…':'Use my location'} title="Use my location"><FiNavigation aria-hidden="true"/>{!explore&&(locating?'Locating…':'Use my location')}</button></form>;
+  const tabs=<div className="ww-explore-options" role="group" aria-label="What are you looking for?">
         {EXPLORE_GROUPS.map(([id,label])=>{
           const Icon=groupIcons[id];
           return <button type="button" key={id} aria-pressed={group===id} onClick={()=>chooseGroup(id)}><Icon aria-hidden="true"/><span>{label}</span></button>;
         })}
+      </div>;
+  const scope=<>{attractions&&!essentials&&searchOrigin&&<div className="ww-sight-scope ww-shell">
+      {namedSightCity&&<div className="ww-sight-scope-controls" role="group" aria-label="Sights search area">
+        <button type="button" aria-pressed={citySights} onClick={()=>chooseSightScope('city')}>City &amp; surrounds</button>
+        <button type="button" aria-pressed={!citySights} onClick={()=>chooseSightScope('map')}>Near map center</button>
       </div>}
-      <div className={explore?"ww-explore-refinements":undefined}>
+      <p className="ww-small">{citySights?
+        <>Searching within {radius} km of the selected city center, including beyond the visible map.</>:
+        <>Within {radius} km of the last search point. Move the map to search another area.</>}</p>
+    </div>}</>;
+  const toolbar=<section className={"ww-shell ww-discovery-toolbar"+(explore?" ww-explore-toolbar":" ww-map-toolbar mb-4")} aria-label={explore?"Explore search and filters":"Food search and filters"}>
+    {explore?<div className="ww-atlas-nav">{search}{tabs}</div>:<div className="ww-discovery-search-row">{area}{search}</div>}
+    {cityError&&<p id="map-city-error" role="alert" className="text-red-700 text-sm">{cityError}</p>}
+      {cities.length>0&&<ul className="border rounded-lg divide-y">{cities.map(c=><li key={c.label}><button className="w-full text-left p-3 hover:bg-green-50" onClick={()=>chooseManualCity(c)}>{c.label}</button></li>)}</ul>}
+    {explore&&<header className="ww-atlas-title"><h1 className="ww-kicker">Find a little wonder.</h1>{area}<p>Take a different turn. See what’s around the corner.</p></header>}
+    <div className={explore?"ww-explore-refinements":undefined}>
       {explore&&<div className="ww-explore-primary-filters ww-discovery-filters" role="group" aria-label="Category filters">
         {(!essentials||ratings.hasRatings)&&<button type="button" className="ww-explore-filter-toggle" aria-expanded={filtersOpen} aria-controls="explore-filters" onClick={()=>setFiltersOpen(open=>!open)}><FiSliders aria-hidden="true"/> Filters</button>}
         {exploreFood?<label>Cuisine{cuisineInput}</label>:group==='stays'?<label>Accommodation type<select className={field} value={accommodationType} onChange={e=>{setAccommodationType(e.target.value);resetList();}}><option value="">All accommodation</option>{accommodationTypes.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>:<label>Place type<select aria-label="Place type" className={field} value={category} onChange={e=>chooseCategory(e.target.value)}>{EXPLORE_CATEGORIES[placeGroup].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>}
@@ -310,24 +325,24 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
         </div>
       </div>
       </div>
-    </section>
-    {attractions&&!essentials&&searchOrigin&&<div className="ww-sight-scope ww-shell">
-      {namedSightCity&&<div className="ww-sight-scope-controls" role="group" aria-label="Sights search area">
-        <button type="button" aria-pressed={citySights} onClick={()=>chooseSightScope('city')}>City &amp; surrounds</button>
-        <button type="button" aria-pressed={!citySights} onClick={()=>chooseSightScope('map')}>Near map center</button>
-      </div>}
-      <p className="ww-small">{citySights?
-        <>Searching within {radius} km of the selected city center, including beyond the visible map.</>:
-        <>Within {radius} km of the last search point. Move the map to search another area.</>}</p>
-    </div>}
-    {explore&&searchOrigin&&<div className="ww-results-jump ww-shell"><a href="#explore-results" onClick={event=>{event.preventDefault();const result=document.getElementById('explore-results');result?.focus({preventScroll:true});result?.scrollIntoView({block:'start'});}}>Jump to place results</a></div>}
-    {!searchOrigin?<div className="ww-shell">{searching?<p className="ww-small" role="status">Searching for a city…</p>:<LocationRecovery compact blocked={locationStatus.startsWith('Location permission denied')} locating={locating} purpose="Use your location to see places nearby, or search any city." onLocate={locate} onManual={()=>cityInput.current?.focus()}/>}</div>:<div className={`ww-explore-layout ww-shell${explore?" ww-explore-aligned":""}`}><div className="ww-explore-map"><Map target={target??searchOrigin} onMove={onMove} userLocation={userLocation} places={visible} selectedId={selected} onSelect={selectMarker} onSearchArea={moved?searchMapArea:undefined} searchingArea={busy}/></div><ExplorePlaceResults visible={visible} explore={explore} type={type} category={category} essentials={essentials}
+  </section>;
+  const map=searchOrigin&&<div className="ww-explore-map"><Map target={target??searchOrigin} onMove={onMove} userLocation={userLocation} places={visible} selectedId={focus?.id??selected} focusPoint={pinFocus} atlas={explore} onSelect={selectMarker} onSearchArea={moved?searchMapArea:undefined} searchingArea={busy}/></div>;
+  const results=searchOrigin&&<ExplorePlaceResults visible={visible} explore={explore} type={type} category={category} essentials={essentials}
       busy={busy} error={error} staleResults={staleResults} hasSearched={hasSearched}
       accommodationFiltered={Boolean(accommodationType||accommodationFacility)}
       externalFood={externalFood} onRetry={()=>load(searchedArea||searchOrigin,type,cuisine,radius,providerCity,category)}
-      listRevision={listRevision} selected={selected} registerCard={(id,el)=>{cards.current[id]=el;}}
+      listRevision={listRevision} selected={focus?.id??selected} onSelect={selectFromDirectory} registerCard={(id,el)=>{cards.current[id]=el;}}
       activeLocationLabel={activeLocationLabel} cityAnchor={cityAnchor} onOpen={showDetails}
-      failedPhotos={failedPhotos} reportPhotoError={reportPhotoError}/></div>}<details className="ww-explore-map-credits ww-shell"><summary>Map credits & visiting tips</summary><p>© <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Some listings use Photon, Tripadvisor or city open data. Distances are straight-line estimates. Check reviews and opening hours before visiting.</p></details>
+      failedPhotos={failedPhotos} reportPhotoError={reportPhotoError}/>;
+  const recovery=<div className="ww-shell">{searching?<p className="ww-small" role="status">Searching for a city…</p>:<LocationRecovery compact blocked={locationStatus.startsWith('Location permission denied')} locating={locating} purpose="Use your location to see places nearby, or search any city." onLocate={locate} onManual={()=>cityInput.current?.focus()}/>}</div>;
+  return <main className={explore?"ww-page ww-explore ww-explore-directory ww-explore-aligned":"ww-page ww-explore"}>
+    {linkedLodging&&agendaStayReturn?.city&&<div className="ww-shell"><Link className="ww-small" to={{pathname:"/events",search:agendaStayReturn.search,hash:agendaStayReturn.hash}} state={{agendaStayCity:agendaStayReturn.city,agendaStayDate:agendaStayReturn.agendaStayDate,agendaStayFilter:agendaStayReturn.agendaStayFilter}}>Back to Agenda</Link></div>}
+    {explore?<><div id="explore-atlas" className={"ww-atlas"+(searchOrigin?" ww-atlas-active":"")}>{toolbar}{scope}
+      {searchOrigin&&<><div className="ww-atlas-map">{map}</div><div className="ww-atlas-focus-slot">{focus&&<ExploreFocus place={focus} position={visible.indexOf(focus)+1} total={visible.length} category={category} attractions={attractions} activeLocationLabel={activeLocationLabel} cityAnchor={cityAnchor} onOpen={showDetails}/>}</div></>}
+    </div>{searchOrigin?<>{explore&&searchOrigin&&<div className="ww-results-jump ww-shell"><a href="#explore-results" onClick={event=>{event.preventDefault();const result=document.getElementById('explore-results');result?.focus({preventScroll:true});result?.scrollIntoView({block:'start'});}}>Jump to place results</a></div>}<div className="ww-shell">{results}</div></>:recovery}</>:
+    <><header className="ww-heading ww-shell"><div><span className="ww-kicker">FOOD &amp; DINING</span><h1>A taste of somewhere.</h1><p>Find your favorite food nearby. Choose a cuisine and find your next bite.</p></div></header>{toolbar}{searchOrigin?<div className="ww-explore-layout ww-shell">{map}{results}</div>:recovery}</>}
+    <details className="ww-explore-map-credits ww-shell"><summary>Map credits & visiting tips</summary><p>© <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Some listings use Photon, Tripadvisor or city open data. Distances are straight-line estimates. Check reviews and opening hours before visiting.</p></details>
+
     <ExplorePlaceDetails detailDialog={detailDialog} detailPlace={detailPlace} onClose={()=>setDetailPlace(null)}
       explore={explore} attractions={attractions} category={category} group={group} essentials={essentials}
       staleResults={staleResults} failedPhotos={failedPhotos} reportPhotoError={reportPhotoError}
