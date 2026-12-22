@@ -1,3 +1,4 @@
+import {isPipItineraryPreviewApproved} from './preview-authorization.mjs';
 // Free models only. Never fall back to a billable model.
 export const FREE_MODEL='nvidia/nemotron-3.5-lightning:free';
 // Older deployments may still set this value; accept the configuration but never request the retired endpoint.
@@ -37,8 +38,7 @@ export async function openRouterCompletion(messages: AgentMessage[],tools: unkno
  const simpleChat=tools.length===0&&!messages.some(m=>m.role==='tool');
  // Prefer a concrete current free chat model, avoiding the router's extra selection latency.
  const configured=env.OPENROUTER_MODEL===LEGACY_FREE_MODEL?FREE_MODEL:env.OPENROUTER_MODEL!;
- const previewItinerary=intent==='itinerary'&&simpleChat&&env.VERCEL_ENV==='preview'&&
-  env.VERCEL_GIT_COMMIT_REF==='quality/unified-remediation'&&env.PIP_PREVIEW_FREE_ITINERARY_MODEL===PREVIEW_ITINERARY_MODEL;
+ const previewItinerary=intent==='itinerary'&&simpleChat&&isPipItineraryPreviewApproved(env)&&env.PIP_PREVIEW_FREE_ITINERARY_MODEL===PREVIEW_ITINERARY_MODEL;
  const preferred=signal&&preferredByRequest.get(signal);
  const primary=(previewItinerary?PREVIEW_ITINERARY_MODEL:preferred!==PREVIEW_ITINERARY_MODEL&&preferred)||
   (simpleChat&&messages.length>=2?FREE_MODEL:configured);

@@ -1,3 +1,4 @@
+import {isPipPreviewApproved} from './preview-authorization.mjs';
 import {runTravelAgent,isAgentConfigured,validateRequest} from './travel-agent.mjs';
 import {pipFreeCompletion} from './pip-free-failover.mjs';
 import type {ProviderAttempt,TokenUsage} from './free-ai.mjs';
@@ -25,7 +26,7 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
    return res.status(status).json({message,...(code?{code}:{})});
   };
   if(req.method!=='POST'){res.setHeader('Allow','POST');return send(405,'POST required.');}
-  if(env.AGENT_ENABLED!=='true'||!isAgentConfigured(env)||(env.VERCEL_ENV!=='preview'&&env.AGENT_PUBLIC_ENABLED!=='true'))return send(503,'Pip’s chat is not available yet. You can still use the travel tips.');
+  if(env.AGENT_ENABLED!=='true'||!isAgentConfigured(env)||(env.VERCEL_ENV==='preview'?!isPipPreviewApproved(env):env.AGENT_PUBLIC_ENABLED!=='true'))return send(503,'Pip’s chat is not available yet. You can still use the travel tips.');
   // Same-origin browser check mitigates cross-site misuse; it is not authentication.
   try{const u=new URL(req.headers.origin as string);if(u.protocol!=='https:'||u.host!==req.headers.host)return send(403,'Please open WanderWhiz to ask Pip.');}catch{return send(403,'Please open WanderWhiz to ask Pip.');}
   if(!/^application\/json(?:\s*;|$)/i.test((req.headers['content-type']||'') as string))return send(415,'Send a JSON question.');

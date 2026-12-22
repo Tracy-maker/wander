@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {isLegacySharedPreview,isProtectedRouterPreviewApproved} from './preview-authorization.mjs';
 import {packTargets,sharedFootprints} from './shared-road-packs.mjs';
 import {GEOAPIFY_DAILY_LIMIT} from './geoapify-quota.mjs';
 import {fallbackViaGeoapify,geoapifyCapability,geoapifyConfig} from './geoapify-fallback.mjs';
@@ -28,7 +29,6 @@ function isTrustedPreviewTarget(target,value){
    !allowed.username&&!allowed.password&&!allowed.port&&allowed.origin===target.origin;
  }catch{return false;}
 }
-const isUnifiedPreview=env=>env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF==='quality/unified-remediation';
 function providers(env,ends){
  let rows=[];
  const packOverrides=new WeakMap();
@@ -36,7 +36,7 @@ function providers(env,ends){
   const raw=env.ROUTE_ESTIMATE_REGIONS??'[]';
   if(raw.length<=24000){const data=JSON.parse(raw);if(Array.isArray(data))rows=data.slice(0,80);}
  }catch{/* Invalid optional configuration does not allow arbitrary routing. */}
- if(isUnifiedPreview(env)&&env.ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED==='true'){
+ if(isLegacySharedPreview(env)&&env.ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED==='true'){
   const targets=packTargets(env.ROUTE_ESTIMATE_SHARED_PACK_TARGETS);
   // Only the documented legacy footprints exist on the compatibility image.
   // Unbound new packs are not exposed as covered or sent to a wrong graph.
@@ -80,7 +80,7 @@ function providers(env,ends){
      ||(!packOrigin&&(!Object.hasOwn(env,previewTrustEnv)||!isTrustedPreviewTarget(target,env[previewTrustEnv]))))return [];
     trustedPreview=true;
    }
-   if(trustedPreview&&!isUnifiedPreview(env))return [];
+   if(trustedPreview&&!isProtectedRouterPreviewApproved(env))return [];
    seen.add(id);
    return [{id,bounds,trustedPreview,maxConcurrentLegs:entry.maxConcurrentLegs===1?1:undefined,modes:[...new Set(entryModes)],officialUrl:safeUrl(officialUrl),attributionUrl:safeUrl(attributionUrl),target,token:env[tokenEnv]}];
   }catch{return [];}

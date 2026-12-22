@@ -23,7 +23,8 @@
     "typecheck": "tsc --noEmit",
     "typecheck:browser": "tsc --noEmit --project tsconfig.browser-tests.json",
     "build:api": "node scripts/build-vercel-api.mts",
-    "vercel-build": "npm run build:api"
+    "vercel-build": "npm run build:api",
+    "check:preview-services": "node scripts/check-preview-services.mts"
   },
   "browserslist": {
     "production": [

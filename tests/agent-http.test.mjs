@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createAgentHandler} from '../server/agent-http.mjs';
-const env={AGENT_ENABLED:'true',OPENROUTER_API_KEY:'test-not-real',OPENROUTER_MODEL:'openai/gpt-oss-20b:free',VERCEL_ENV:'preview'};
+const env={AGENT_ENABLED:'true',OPENROUTER_API_KEY:'test-not-real',OPENROUTER_MODEL:'openai/gpt-oss-20b:free',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'quality/unified-remediation'};
 const req={method:'POST',headers:{origin:'https://wander.example','host':'wander.example','content-type':'application/json','x-vercel-forwarded-for':'192.0.2.5'},body:{question:'What time is Tokyo?',location:null}};
 async function call(handler,r=req){const out={headers:{}};const res={setHeader:(k,v)=>out.headers[k]=v,status:s=>{out.status=s;return res;},json:b=>{out.body=b;return res;}};await handler(r,res);return out;}
 test('missing key and public production disabled fail closed without model requests',async()=>{let n=0;const run=async()=>{n++;return {answer:'test'};};for(const v of [{...env,OPENROUTER_API_KEY:''},{...env,VERCEL_ENV:'production'},{...env,VERCEL_ENV:undefined},{...env,AGENT_ENABLED:'false'}])assert.equal((await call(createAgentHandler({env:v,run}))).status,503);assert.equal(n,0);});
@@ -48,4 +48,20 @@ test('verified free allowance pause exposes only a safe code and retry window',a
  assert.equal(reply.status,429);
  assert.equal(reply.headers['Retry-After'],'120');
  assert.deepEqual(reply.body,{message:'Pip’s free allowance is temporarily paused. Try again after it refreshes.',code:'free_quota_paused'});
+});
+
+test('an inherited free Pip key cannot activate an unapproved Preview branch',async()=>{
+ const ref='fix/provider-environment-authorization';
+ let n=0;
+ const run=async()=>{n++;return {answer:'preview ok'};};
+ for(const v of [
+  {...env,VERCEL_GIT_COMMIT_REF:ref},
+  {...env,VERCEL_GIT_COMMIT_REF:undefined},
+  {...env,VERCEL_GIT_COMMIT_REF:ref,PIP_APPROVED_PREVIEW_REF:'*',AGENT_PUBLIC_ENABLED:'true'},
+  {...env,PIP_APPROVED_PREVIEW_REF:'different-preview'},
+ ])assert.equal((await call(createAgentHandler({env:v,run}))).status,503);
+ assert.equal(n,0);
+ assert.deepEqual((await call(createAgentHandler({env:{...env,VERCEL_GIT_COMMIT_REF:ref,PIP_APPROVED_PREVIEW_REF:ref},run}))).body,{answer:'preview ok'});
+ assert.equal(n,1);
+ assert.equal((await call(createAgentHandler({env:{...env,VERCEL_GIT_COMMIT_REF:'design/natural-travelers'},run}))).status,200);
 });

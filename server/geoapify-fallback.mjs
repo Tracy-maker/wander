@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {approvedPreviewRef,isLegacySharedPreview} from './preview-authorization.mjs';
 import {geoapifyCredits,geoapifyWaypoints,queryGeoapify} from './geoapify-provider.mjs';
 import {createGeoapifyQuota,GEOAPIFY_DAILY_LIMIT} from './geoapify-quota.mjs';
 
@@ -43,17 +44,16 @@ export function geoapifyConfig(env,fetcher=fetch,{pilot=false}={}){
    env.GEOAPIFY_PREVIEW_PILOT_ENABLED==='true'||env.GEOAPIFY_PREVIEW_ROUTING_ENABLED==='true')return null;
  }else{
   if(env.VERCEL_ENV!=='preview')return null;
-  const ref=env.VERCEL_GIT_COMMIT_REF;
-  if(ref==='design/natural-travelers'){
-   // A new branch is not implicitly trusted by the existing Preview approval.
-   // Require explicit approval tied to this exact ref and account-wide ledger.
+  // Existing pilot/reconciliation approvals stay on their historical deployment.
+  const legacy=isLegacySharedPreview(env)&&env.GEOAPIFY_APPROVED_PREVIEW_REF===undefined;
+  if(!legacy){
    let ledgerOrigin;
    try{ledgerOrigin=new URL(env.GEOAPIFY_QUOTA_REDIS_URL).origin;}catch{return null;}
-   if(pilot||env.GEOAPIFY_APPROVED_PREVIEW_REF!==ref||
+   if(pilot||!approvedPreviewRef(env,'GEOAPIFY_APPROVED_PREVIEW_REF')||
     env.GEOAPIFY_PREVIEW_LEDGER_VERIFIED!=='true'||env.GEOAPIFY_QUOTA_ACCOUNT!=='wanderwhiz-quota'||
     ledgerOrigin!==env.GEOAPIFY_PREVIEW_SHARED_LEDGER_ORIGIN||
     env.GEOAPIFY_PREVIEW_TRANSIT_ENABLED==='true')return null;
-  }else if(ref!=='quality/unified-remediation')return null;
+  }
   if(pilot){
    if(env.GEOAPIFY_PREVIEW_ROUTING_ENABLED==='true'||env.GEOAPIFY_PREVIEW_PILOT_ENABLED!=='true'||env.GEOAPIFY_PILOT_RECONCILED==='true'||pilotStep===null)return null;
   }else if(env.GEOAPIFY_PREVIEW_PILOT_ENABLED==='true'||env.GEOAPIFY_PREVIEW_ROUTING_ENABLED!=='true'||env.GEOAPIFY_PILOT_RECONCILED!=='true')return null;

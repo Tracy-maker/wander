@@ -158,3 +158,19 @@ plan, ledger or environment evidence is missing, leave Production Geoapify
 off; existing regional routing still works. For rollback, return the public
 alias to the verified previous Production deployment and disable new routing
 on further builds; do not modify or restore the quota ledger or user data.
+
+## Branch onboarding: independent, exact environment approvals
+
+A branch created from a working commit does not inherit another branch's service grants. Do not copy production settings into Preview or use a preview-wide approval. Use the existing provider account only where the applicable scoped secret can be linked without exposing it. Leave a service off when its isolation, free entitlement or account-wide ledger cannot be verified.
+
+| Service | Exact preview setup and boundary |
+| --- | --- |
+| Geoapify Walk/Drive | In **Vercel Preview scoped to the exact Git branch**, set `GEOAPIFY_APPROVED_PREVIEW_REF` to that literal ref. The branch also needs confirmed Free status and exclusive quota accounting, the same `wanderwhiz-quota` Redis ledger, a matching verified Preview ledger origin, enabled routing, and an already reconciled account. A key alone, a missing ref/token, a mismatched origin, wildcard or comma list cannot allow routing. This grant never starts a new pilot or Transit. The separate historical pilot/reconciliation flow stays scoped to its original branch. The production release SHA, ledger proof, 90% conservative and 95% stop rules are unchanged. |
+| Trusted regional road service | An existing approved regional endpoint can use `ROUTE_ESTIMATE_APPROVED_PREVIEW_REF` for one Preview ref. Keep the exact trusted origin, dedicated route credential and target-side OIDC policy. An origin check still applies. This does not activate shared pilot footprints or add hosted regions. |
+| Pip | Use `PIP_APPROVED_PREVIEW_REF` for one Preview ref, with existing `AGENT_ENABLED` and an allowlisted free OpenRouter model/key. Existing designated previews retain compatibility only when no explicit ref override is present. Wrong ref, wildcard or disabled switch does not call a model. The optional itinerary-model override is separate; no Cloudflare activation is included. Use the same-origin default, not a production endpoint override. |
+| Firebase | No Git-ref gate in application logic. Set isolated Preview project/app/auth metadata, production comparison metadata and the intended preview sync/workspace/stay flags. Verify the isolated Spark project's rules and exact preview auth hostname before allowing test users; confusing production Firebase and Preview fails closed. |
+| Events / other data | Reviewed/static and public sources continue without a Git-ref check. Ticketmaster needs independently verified, narrowly scoped entitlement; the readiness script flags key presence, not permission or quota. Weather/FX/public lookup have no newly added keys. The unverified metered discovery provider remains off. |
+
+Run `npm run check:preview-services -- --require=geoapify,pip,firebase` **inside the target's already provided Preview environment**, requiring only the services intended for that branch. It reports booleans and does not print any variable values or make a network request. Omit `--require` for a non-blocking inventory; production/invalid targets are rejected. Configuration readiness is not an actual provider request, Firebase login, verified budget or rollout. Test fixtures first; only perform bounded live verification after the account and quotas are independently confirmed.
+
+Vercel branch-scoped write-only Secrets cannot be recovered from old deployments or copied by this checklist. Do not move an old grant or widen a Redis/API token's scope to make a new branch pass. Leave the new provider disabled if the platform cannot link the existing grant without changing scope; do not ask the owner to open another account.
