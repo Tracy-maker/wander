@@ -2,7 +2,7 @@
 
 WanderWhiz is a travel-planning beta for independent travellers. It brings nearby discovery, daily itineraries, travel information and spending together. You can make and save a trip without using AI or creating an account.
 
-[Live site](https://wander-liard.vercel.app/) · [Explore](https://wander-liard.vercel.app/attractions) · [My Trip](https://wander-liard.vercel.app/trip) · [Quick Start](https://wander-liard.vercel.app/help)
+[Live site](https://wander-liard.vercel.app/) · [Explore](https://wander-liard.vercel.app/attractions) · [My Trip](https://wander-liard.vercel.app/trip) · [User Guide](https://wander-liard.vercel.app/help)
 
 The footer shows the public product series and its beta milestone (for example, **v0.1 · Beta 7**). [The release module](src/app/release.ts) keeps the exact product version used to derive that label. The private npm package has its own version, and old branch evidence in `docs/` describes historical candidates, not the live release.
 
@@ -11,7 +11,7 @@ The footer shows the public product series and its beta milestone (for example, 
 ## Product rules
 
 - **The traveller chooses the destination.** If they choose a city, use that city. Otherwise, location-aware tools can use an authorised device location. If there is no location, offer manual search instead of assuming a city.
-- **Plan first, sign in only to sync.** My Trip keeps favourites, itineraries and expenses in the current browser by default. Optional email sign-in lets the traveller choose an itinerary to sync. Favourites, spending and Pip chat are not included in trip sync.
+- **Plan first, sign in only to sync.** My Trip keeps favourites, itineraries, accommodation and expenses in the browser by default. Signing in does not upload existing data. Where enabled, users may explicitly copy individual trips, back up a device, or opt into the private travel workspace for individual trip, favourite, budget and expense records. The workspace pauses conflicting edits and deletions for review rather than silently choosing a winner. Pip chat and unrelated browser data are excluded. See the [data guide](docs/DATA_PRIVACY.md) for differences between these modes.
 - **Keep budgets distinct from spending.** Planned budget and actual expenses serve different purposes. Existing expenses retain their recorded currency; the converter provides reference estimates, not exchange quotes.
 - **Show only known locations.** An itinerary stop without verified coordinates stays in the list instead of receiving an invented map pin. A draft does not become a saved trip until the traveller confirms it.
 - **Keep manual planning independent.** A slow or unavailable model must not block creating, editing or saving a trip. Listings and place coverage vary by source; confirm live details with the organiser or venue.
@@ -22,24 +22,31 @@ These are the application's components. The [live site](https://wander-liard.ver
 
 ```mermaid
 flowchart LR
-    User["Traveller"] --> Web["React · React Router · Leaflet"]
+    User["Traveller"] --> Web["React · TypeScript · React Router · Leaflet · optional Three.js globe"]
     Web <--> Local["Browser storage: itineraries, favourites, spending"]
     Web --> Device["Local time zone and currency calculations"]
     Web --> Weather["Open-Meteo forecast"]
-    Web --> FX["ExchangeRate-API reference rates"]
+    Web --> FX["Exchange-rate reference data"]
+    Web --> Art["Firebase Hosting · public immutable artwork"]
     Web --> API["Node.js API · Vercel Functions"]
     API --> Places["Place, event and location providers"]
     API --> Pip["Pip conversation and travel tools"]
     Pip --> OR["OpenRouter · approved free models"]
-    Web -. "Optional verified email and selected trip" .-> Sync["Firebase Authentication · Cloud Firestore"]
+    Web -. "Verified email and explicit backup / sync consent" .-> Sync["Firebase Authentication · Cloud Firestore"]
+    API --> Route["Regional road engines · guarded Geoapify backup"]
+    Pip -. "Optional gated free failover" .-> CF["Cloudflare Workers AI"]
 ```
 
 | Boundary | Responsibility |
 | --- | --- |
 | Browser | Search and display travel information, render maps, keep guest plans, calculate time and currency, and let the traveller review a draft. |
-| Vercel API | Validate requests and normalise provider data. `/api/discover` handles places; `/api/events` serves event listings; `/api/trip-location` looks up currency; `/api/travel-agent` handles Pip. Provider credentials stay on the server. |
+| Vercel API | Validate requests and normalise provider data. `/api/discover` handles places; `/api/events` serves event listings; `/api/trip-location` looks up currency; `/api/travel-agent` handles Pip. Provider credentials stay on the server. `/api/route-estimate` handles real road and transit estimates; a regional engine is preferred, and metered Geoapify admission is account-quota guarded. |
 | External data | Supply factual answers or results. Weather comes from Open-Meteo, not from a model's memory. Rates are reference data; the entered amount is calculated locally. |
-| User data | Store records locally unless the traveller explicitly asks to sync an itinerary. Pip should not receive a traveller's saved expenses, payment details or booking references. |
+| User data | Store records locally unless the traveller explicitly chooses a supported backup or sync operation. Pip should not receive a traveller's saved expenses, payment details or booking references. |
+
+## Travel Essentials and imagery
+
+Weather, World Clock and Currency are grouped under Travel Essentials. The optional interactive 3D globe uses historical NASA textures (not a live satellite feed) and keeps an accessible 2D fallback. Approved decorative photos are served from versioned Firebase Hosting URLs; critical branding and interactive assets have same-origin fallbacks. See [asset maintenance](docs/FIREBASE_ARTWORK_WORKFLOW.md) and [credits](docs/FIREBASE_VISUAL_CREDITS.md). There is no requirement to create an account, enable live sync, or use AI for manual travel planning.
 
 ## Which tools and models fit Pip?
 
@@ -49,23 +56,24 @@ The point of multiple providers is to fit the task, not to rate one provider as 
 | --- | --- |
 | Current weather, local time or exchange rates | Use a data API or device rules first. A model may explain a verified result but must not invent it. |
 | General conversation and trip clarifications | Use OpenRouter, an inference gateway rather than a model itself. The current configuration routes through approved free models. |
-| A complete day-by-day itinerary | Use a model suited to producing an editable draft. Cloudflare Workers AI hosting `gpt-oss-20b` is the proposed specialist for this route; it is not a live provider. |
-| The drafting route cannot produce a valid result | Proposed: give OpenRouter one bounded fallback attempt, then offer manual planning. Keep the total wait short rather than cycling through providers. |
+| A complete day-by-day itinerary | Use a model suited to producing an editable draft. OpenRouter remains primary. The implementation contains a server-only Cloudflare Workers AI `gpt-oss-20b` fallback for eligible requests; it is disabled by default and must only be enabled in an approved, verified free environment. |
+| The drafting route cannot produce a valid result | Eligible transient OpenRouter failures may use the single configured Cloudflare fallback; input, timing and free-provider guards apply. When neither route can return a valid draft, manual planning remains available. |
 | Alternative drafting model | Gemini 3.5 Flash-Lite is a separate design candidate, not a public route. [Google's Gemini terms](https://aistudio.google.com/docs/terms) distinguish private unpaid use from serving an application in certain regions. |
 
-**Proposed drafting flow (separate from the current production diagram):**
+**Gated drafting design (availability depends on the environment):**
 
 ```mermaid
 flowchart TD
     Q["Traveller request"] --> K{"What does the traveller need?"}
     K --> |"A fact"| D["Data API or device rules"]
     K --> |"Chat or missing trip details"| O["OpenRouter conversation"]
-    K --> |"Complete trip request"| C["Cloudflare drafting candidate"]
-    C --> V{"Draft passes app rules?"}
-    V --> |"Yes"| R["Review and explicitly save"]
-    V --> |"No"| F["One bounded OpenRouter attempt"]
-    F --> |"Valid draft"| R
-    F --> |"Still no usable draft"| M["Continue with manual planning"]
+    K --> |"Complete trip request"| O
+    O --> V{"Usable response?"}
+    V --> |"Yes"| R["Review and explicitly save a valid draft"]
+    V --> |"Eligible transient failure"| C["One gated Cloudflare backup attempt"]
+    V --> |"Unavailable or invalid"| M["Continue with manual planning"]
+    C --> |"Valid draft"| R
+    C --> |"Unavailable or invalid"| M
 ```
 
 Draft validation checks the destination, days, budget, currency and required activity fields. A model proposes activities; unverified ticket prices, opening hours or transit details remain unknown. The same My Trip workflow handles confirmation and saving.
@@ -91,6 +99,21 @@ Manual planning does not need model credentials. For the current Pip implementat
 | `src/utils/` | Travel data, location, itinerary and currency rules |
 | `server/`, `api/` | Endpoint handlers and external service adapters |
 | `tests/` | Unit, service and browser checks |
+
+## Service limits and lifecycle
+
+For this personal/non-commercial case study, keep the existing Vercel Hobby hosting and functions and Firebase Spark services inside their current limits. Static public images use **Firebase Hosting**, not Firebase App Hosting or Cloud Storage for Firebase. Firestore app-level copies are stored as application records, not paid managed database backups or point-in-time recovery. Never add billing, upgrade plans, enable a new paid service, or widen provider authorization to work around a limit. These are configuration and operating constraints, not a claim that all accounts have current unused quota.
+
+Use official quota references for [Firebase pricing](https://firebase.google.com/pricing/), [Firebase Auth limits](https://firebase.google.com/docs/auth/limits), [Firestore free quotas](https://firebase.google.com/docs/firestore/pricing), [Firebase Hosting limits](https://firebase.google.com/docs/hosting/usage-quotas-pricing) and [Vercel Hobby](https://vercel.com/docs/plans/hobby). Account-specific billing plans and remaining quota must be checked in the relevant dashboards before enabling or testing a provider. Vercel Hobby is for [personal/non-commercial use](https://vercel.com/legal/terms).
+
+- **Runtime/configured** does not mean tested or globally available. Inspect the actual environment and returned data.
+- **Fallback/gated** requires explicit environment authorization and free-quota safety; preserve shared Redis reservations and stop thresholds for metered Geoapify requests.
+- **Historical/experimental**: archived [Geoapify pilot receipts](docs/GEOAPIFY_PREVIEW_PILOT_RECEIPTS.md), [preview routing notes](docs/GEOAPIFY_PREVIEW_ROUTING.md), release evidence and old candidate descriptions document their own test dates and branches. They are not live usage reports or permission to restart a pilot.
+- The scheduled source-audit workflow stages candidate event/holiday evidence as artifacts; global live samples require the explicit default-branch dispatch input. Review and regression are required before incorporating data.
+
+## Release and recovery
+
+The release label is independent of the npm package version. Main commits, ready previews and the production domain are separate facts; verify the exact deployed revision before describing anything as released. Keep the last known-good deployment and immutable artwork versions for rollback; never reset provider usage ledgers or delete user data as a rollback step. The [acceptance checklist](docs/ACCEPTANCE_CHECKLIST.md) and [release data checks](docs/RELEASE-DATA-CHECKLIST.md) distinguish synthetic test data, previews and production checks.
 
 ## Product and quality standards
 

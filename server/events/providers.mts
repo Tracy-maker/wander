@@ -116,8 +116,14 @@ export function eventProviderCapped(value:unknown,requested:number,total?:unknow
 async function ticketFairy(r:EventRange):Promise<EventBatch>{
  const size=50,p=new URLSearchParams({search:r.city.split(',')[0],section_type:'upcoming',from:r.from,to:r.to,timezone:r.zone,sort:'start_date',order:'asc',size:String(size)});
  if(r.country)p.set('country',r.country);
- const payload=await eventJson<{data?:{events?:unknown[];pagination?:{total?:number}};pagination?:{total?:number}}>('https://www.ticketfairy.com/api/v1/events/listing?'+p);
- return {events:normalizeTicketFairy(payload,r),partial:false,truncated:eventProviderCapped(payload?.data?.events,size,payload?.data?.pagination?.total??payload?.pagination?.total)};
+ type FairyPagination={total?:number;totalCount?:number;totalPages?:number;nextCursor?:unknown};
+ const payload=await eventJson<{data?:{events?:unknown[];pagination?:FairyPagination};pagination?:FairyPagination}>('https://www.ticketfairy.com/api/v1/events/listing?'+p);
+ const pagination=payload?.data?.pagination??payload?.pagination;
+ // The current v1 contract exposes totalCount and nextCursor. Retain the
+ // legacy total field, but never request another page or increase the cap.
+ const hasNext=typeof pagination?.nextCursor==='string'&&pagination.nextCursor.trim().length>0;
+ const morePages=typeof pagination?.totalPages==="number"&&Number.isSafeInteger(pagination.totalPages)&&pagination.totalPages>1;
+ return {events:normalizeTicketFairy(payload,r),partial:false,truncated:hasNext||morePages||eventProviderCapped(payload?.data?.events,size,pagination?.totalCount??pagination?.total??payload?.pagination?.total)};
 }
 async function joino(r:EventRange):Promise<EventBatch>{
  const limit=30,p=new URLSearchParams({lat:String(r.point.lat),lng:String(r.point.lng),radius_km:'15',date_from:r.from,date_to:r.to,limit:String(limit)});

@@ -25,9 +25,14 @@ test('Pip converts an explicit pair using the same dated reference rates as Curr
  const en=await directExchangeRate('Convert 100 AUD to IDR',{rates});
  assert.match(en.text,/100 AUD ≈ 1,000,000 IDR.*2026-12-12/);
  assert.equal(en.to,'/currency');
- assert.match((await directExchangeRate('100澳元换多少印尼盾',{rates})).text,/1,000,000 IDR.*实际到账/);
+ assert.equal(en.exchangeRateSource,true);
+ const zh=await directExchangeRate('100澳元换多少印尼盾',{rates});
+ assert.match(zh.text,/1,000,000 IDR.*实际到账/);
+ assert.equal(zh.exchangeRateSource,true);
  assert.match((await directExchangeRate('Exchange rate AUD to IDR',{rates})).text,/1 AUD ≈ 10,000 IDR/);
- assert.match((await directExchangeRate('Convert 100 ZZZ to IDR',{rates})).text,/couldn’t verify/);
+ const unavailable=await directExchangeRate('Convert 100 ZZZ to IDR',{rates});
+ assert.match(unavailable.text,/couldn’t verify/);
+ assert.equal(unavailable.exchangeRateSource,undefined);
  assert.match((await directExchangeRate('Convert 100 AUD to IDR',{rates:async()=>{throw Error('Rate unavailable');}})).text,/couldn’t verify/);
  assert.equal(await directExchangeRate('Which country uses AUD?',{rates:()=>assert.fail('Not a conversion')}),null);
 });

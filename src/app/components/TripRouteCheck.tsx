@@ -1,5 +1,5 @@
 import {officialTransport,type TransportLocation} from '../../utils/officialTransport';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {FiNavigation} from 'react-icons/fi';
 import {backupLimitText,fetchWalkingRoute,walkingReferenceTime} from '../../utils/walkingNetworkEvidence';
 import {decodeRoutePolyline} from '../../utils/routePolyline';
@@ -26,7 +26,7 @@ function routeDistance(legs:Leg[]){
 }
 type Warning='unverified'|'partial';
 type Pair={from:Stop;to:Stop};
-type RouteFailure='geoapify_daily_limit'|'not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified';
+type RouteFailure='geoapify_daily_limit'|'not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified'|'cancelled';
 type RouteRecord={ok:true;route:Estimate;paths:RoutePath[];incomplete:boolean;requestedTime:string}|{ok:false;reason:RouteFailure};
 const failureText:Record<RouteFailure,string>={
  geoapify_daily_limit:'Backup routing limit reached.',
@@ -34,6 +34,7 @@ const failureText:Record<RouteFailure,string>={
  no_verified_route:'The routing service could not confirm a path. Check whether both map pins are at reachable entrances.',
  unavailable:'The routing service did not return a usable answer for this leg.',
  timed_out:'The check ran out of time before this leg was verified.',
+ cancelled:'This leg was not checked after you left the map.',
  connection_unverified:'The previous leg did not confirm a usable same-day connection. This leg was not checked.',
 };
 function routeFailureText(reason:RouteFailure,mode:Mode){
@@ -109,6 +110,14 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const [refreshing,setRefreshing]=useState(false);
  const proposed=canEstimate&&!hasPinGaps&&onApplyOrder&&mode!=='transit'?orderCandidate(stops):null;
  useEffect(()=>()=>pending.current?.abort(),[]);
+ // Hiding the retained map stops unfinished work without clearing verified
+ // paths or resetting the selected travel mode.
+ useLayoutEffect(()=>{
+  if(visible||!pending.current)return;
+  requested.current=null;
+  pending.current.abort('view_hidden');
+ },[visible]);
+
  useEffect(()=>{
   if(visible&&warning&&!dialog.current?.open)dialog.current?.showModal();
  },[visible,warning]);
@@ -155,7 +164,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  // identical endpoints at the hotel). Link to the first unresolved leg instead.
  const fallbackHref=mode!=='transit'&&wholeExternal?.includesAll?wholeExternal.href:mapsDirections(firstMissing.from.point,firstMissing.to.point,mode);
  const fallbackLink=<a href={fallbackHref} target="_blank" rel="noopener noreferrer">{mode!=='transit'&&wholeExternal?.includesAll&&totalStops>2?'Open whole route in Google Maps':'Check in Google Maps'}</a>;
- const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? 'Today’s backup routing limit has been reached.':reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='no_verified_route'?'Route unavailable: no reliable route found.':reason==='timed_out'?'Route unavailable: the check timed out.':'Route temporarily unavailable.';
+ const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? 'Today’s backup routing limit has been reached.':reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='no_verified_route'?'Route unavailable: no reliable route found.':reason==='timed_out'?'Route unavailable: the check timed out.':reason==='cancelled'?'Route check stopped when you left the map.':'Route temporarily unavailable.';
 
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
@@ -185,6 +194,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    no_verified_route:'No route verified',
    unavailable:'Service unavailable',
    timed_out:'Check timed out',
+   cancelled:'Check stopped',
    connection_unverified:'Connection not verified',
   } satisfies Record<RouteFailure,string>)[row.reason];
   return [{from,to,label}];
@@ -196,6 +206,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    const data=mode==='walk'?await fetchWalkingRoute(query,signal):await fetch('/api/route-estimate',{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...query,mode}),signal
    }).then(response=>response.ok?response.json():null);
+   signal.throwIfAborted();
    if(!data)return {ok:false,reason:'unavailable'};
    if(data.status!=='ok'&&data.notice==='geoapify_daily_limit')return {ok:false,reason:'geoapify_daily_limit'};
    if(data.status==='no_verified_route'||data.status==='not_covered')return {ok:false,reason:data.status};
@@ -310,6 +321,9 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     await worker();
    }else await Promise.all([worker(),worker()]);
    if(pending.current!==c)return;
+   if(c.signal.reason==='view_hidden'){
+    records.forEach((row,i)=>{if(!row.ok&&row.reason==='timed_out')records[i]={ok:false,reason:'cancelled'};});
+   }
    const checked=records.filter(row=>row.ok).length;
    setDayResults(records);
    const expected=totalStops-1;
@@ -331,7 +345,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   const timer=window.setTimeout(()=>c.abort('timeout'),timeout);
   try{
    const entry=await requestLeg({from,to},c.signal);
-   if(pending.current!==c)return;
+   if(pending.current!==c||c.signal.reason==='view_hidden')return;
    if(!entry.ok){setFailure(entry.reason);return;}
    setMissingShape(entry.incomplete);setResult({leg,estimate:entry.route});
    if(entry.paths.length)onPaths([{leg,paths:entry.paths}]);
@@ -339,7 +353,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    if(pending.current===c&&(!c.signal.aborted||c.signal.reason==='timeout'))setFailure(c.signal.aborted?'timed_out':'unavailable');
   }finally{
    window.clearTimeout(timer);
-   if(pending.current===c){setChecked(true);setLoading(false);pending.current=null;}
+   if(pending.current===c){if(c.signal.reason!=='view_hidden')setChecked(true);setLoading(false);setRefreshing(false);pending.current=null;}
   }
  }
 
@@ -358,12 +372,12 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     if(payload.region==='geoapify')usedGeoapify=true;
     return item.totalSeconds;
    });
-   if(pending.current!==c)return;
+   if(pending.current!==c||c.signal.reason==='view_hidden')return;
    setOrderGeoapify(usedGeoapify);
    if(checkedOrder.status==='improvement')setOrder({ids:candidate.map(s=>s.id),names:candidate.map(s=>s.title),
     minutes:Math.floor((checkedOrder.original-checkedOrder.suggested)/60)});
    else setOrderNote(checkedOrder.status==='no_improvement'?'This alternative did not save travel time. Your order stays as it is.':'Could not verify every leg. Your order stays as it is.');
-  }catch{if(pending.current===c)setOrderNote('Could not verify every leg. Your order stays as it is.');}
+  }catch{if(pending.current===c&&c.signal.reason!=='view_hidden')setOrderNote('Could not verify every leg. Your order stays as it is.');}
   finally{window.clearTimeout(timer);if(pending.current===c){setOrderBusy(false);pending.current=null;}}
  }
 
@@ -381,6 +395,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    manifest=await loadCoverage(control.signal).catch(()=>null);
    if(pending.current!==control)return;
    pending.current=null;setLoadingCoverage(false);
+   if(control.signal.aborted)return;
    if(manifest)setCoverage(manifest);
   }
   if(!manifest)return;

@@ -4,7 +4,7 @@
 
 Your trips, favorites and expense records stay in this browser by default. Clearing this site's browser data also clears its local copies; only do this after saving any itinerary you want to keep. That does not remove synced copies or downloaded files. Signing out of sync does not clear local trip copies from a shared device.
 
-## Choose which trips to copy
+## Copy an individual trip (where available)
 
 My Trip offers optional email sign-in. After verifying your email, select a trip and confirm **Sync this trip**. Signing in by itself does not upload your plans. The selected itinerary snapshot can include its trip name, destination, dates, stops, notes and planned budget. It does not include your favorites collection, spending ledger or Pip messages.
 
@@ -25,7 +25,7 @@ Restoring may replace matching data on your current device, and keeps keys missi
 
 ## Sync the private travel workspace
 
-In previews where the workspace is available, first review what's on this device and in your account, then confirm. You may opt in to syncing new records and conflict-free one-sided edits while WanderWhiz is open, including after leaving the workspace panel. Plans, favorites, budgets, expenses, and progress are separate records. A plan changed on both sides is reviewed as a whole; this does not merge two edits to different days of that plan. Automatic sync never deletes a record or chooses a winner between competing changes. Review explicitly before replacing or removing a record. Automatic sync pauses offline and resumes when the connection returns, subject to account and conflict checks. Signing out stops account sync; a different account requires its own review and consent. Local travel copies remain on this device.
+Where the optional private travel workspace is enabled, first review what's on this device and in your account, then confirm. You may opt in to syncing new records and conflict-free one-sided edits while WanderWhiz is open, including after leaving the workspace panel. Plans, favorites, budgets, expenses, and progress are separate records. A plan changed on both sides is reviewed as a whole; this does not merge two edits to different days of that plan. Automatic sync never deletes a record or chooses a winner between competing changes. Review explicitly before replacing or removing a record. Automatic sync pauses offline and resumes when the connection returns, subject to account and conflict checks. Signing out stops account sync; a different account requires its own review and consent. Local travel copies remain on this device.
 
 ## When you use connected tools
 

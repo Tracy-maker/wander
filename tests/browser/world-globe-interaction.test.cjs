@@ -39,11 +39,25 @@ test('real Earth canvas, mouse/touch navigation, 2D fallback and live UTC select
    await capture(mode+'-'+width);
    if(mode==='after'){
     const canvas=page.locator('.ww-globe-stage canvas'),stage=page.locator('.ww-globe-stage');
-    const box=await canvas.boundingBox();assert.ok(box);
+    // Quick city buttons are below the fold. Playwright may scroll the hero
+    // under the sticky navigation, and locator.screenshot() may scroll again.
+    // Derive input coordinates from the live visible canvas, never a stale box.
+    const visiblePoint=async()=>{
+     await page.evaluate(()=>window.scrollTo(0,0));
+     await page.waitForFunction(()=>window.scrollY<=1);
+     const box=await canvas.boundingBox();assert.ok(box);
+     for(const [dx,dy] of [[-45,25],[0,60],[45,25],[-60,-40]]){
+      const x=box.x+box.width/2+dx,y=box.y+box.height/2+dy;
+      const hits=await page.evaluate(({x,y,mobile})=>(mobile?[x-20,x,x+20]:[x]).every(px=>document.elementFromPoint(px,y)?.tagName==='CANVAS'),{x,y,mobile});
+      if(hits)return {box,x,y};
+     }
+     throw Error('No unobstructed visible globe input point');
+    };
+    const {box,x,y}=await visiblePoint();
     if(!mobile){const grid=await page.locator('.ww-solar-grid').boundingBox();assert.ok(box.width/grid.width>=.74&&box.width/grid.width<=.81,JSON.stringify({box,grid}));assert.ok(box.height<=900*.69);}
     const initialPins=await page.locator('.ww-globe-pin').count();
     const marker=page.getByRole('button',{name:/London 13:00:00/});assert.ok(await marker.isVisible());
-    const x=box.x+box.width/2,y=box.y+box.height/2,prev=await marker.boundingBox();
+    const prev=await marker.boundingBox();assert.ok(prev);
     if(!mobile){
      await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+80,y+35,{steps:8});await page.mouse.up();
     }else{
@@ -53,24 +67,27 @@ test('real Earth canvas, mouse/touch navigation, 2D fallback and live UTC select
      await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     }
     await page.waitForTimeout(350);
-    const next=await marker.boundingBox();assert.ok(!next||Math.abs(prev.x-next.x)>2||Math.abs(prev.y-next.y)>2,'drag actually changes city projection');
+    const next=await marker.boundingBox(),afterDragBox=await canvas.boundingBox();assert.ok(afterDragBox);
+    assert.ok(!next||Math.abs((prev.x-box.x)-(next.x-afterDragBox.x))>2||Math.abs((prev.y-box.y)-(next.y-afterDragBox.y))>2,'drag actually changes city projection relative to globe');
     assert.equal(await page.locator('.ww-solar-observatory').getAttribute('data-clock-tone'),'day','camera motion does not change city theme');
     assert.equal(await page.locator('.ww-solar-observatory').evaluate(e=>getComputedStyle(e).backgroundColor),dayBackground);
     const beforeZoom=await stage.screenshot();
-    if(!mobile){await page.mouse.move(x,y);for(let i=0;i<5;i++){await page.mouse.wheel(0,-130);await page.waitForTimeout(80);}}
+    const {x:zoomX,y:zoomY}=await visiblePoint();
+    if(!mobile){await page.mouse.move(zoomX,zoomY);for(let i=0;i<5;i++){await page.mouse.wheel(0,-130);await page.waitForTimeout(80);}}
     else{
      const session=await page.context().newCDPSession(page);
-     await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-20,y,id:0},{x:x+20,y,id:1}]});
-     for(let i=1;i<=5;i++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-20-i*5,y,id:0},{x:x+20+i*5,y,id:1}]});
+     await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:zoomX-20,y:zoomY,id:0},{x:zoomX+20,y:zoomY,id:1}]});
+     for(let i=1;i<=5;i++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:zoomX-20-i*5,y:zoomY,id:0},{x:zoomX+20+i*5,y:zoomY,id:1}]});
      await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     }
     await page.waitForTimeout(350);
     assert.notDeepEqual(await stage.screenshot(),beforeZoom,'zoom changes rendered globe');
     await capture('drag-zoom-'+width,stage);
-    await quick.getByRole('button',{name:'Tokyo',exact:true}).click();await page.waitForTimeout(1400);
+    await quick.getByRole('button',{name:'Tokyo',exact:true}).click();await visiblePoint();await page.waitForTimeout(1400);
     assert.equal(await page.locator('.ww-solar-time').innerText(),'21:00:00');
     assert.equal(await page.locator('.ww-solar-observatory').getAttribute('data-clock-tone'),'night');
     assert.notEqual(await page.locator('.ww-solar-observatory').evaluate(e=>getComputedStyle(e).backgroundColor),dayBackground);
+    await page.waitForFunction(initial=>document.querySelectorAll('.ww-globe-pin').length>initial,initialPins,{timeout:8000});
     assert.ok(await page.locator('.ww-globe-pin').count()>initialPins,'close zoom exposes additional nearby pins');
     await capture('night-'+width);
     const tokyo=page.getByRole('button',{name:/Tokyo 21:00:00/});
@@ -80,7 +97,7 @@ test('real Earth canvas, mouse/touch navigation, 2D fallback and live UTC select
     await capture('city-popup-'+width);
     await page.getByRole('button',{name:'Close city details'}).click();assert.equal(await details.count(),0);
     if(!mobile){
-     await quick.getByRole('button',{name:'London',exact:true}).click();await page.waitForTimeout(1400);
+     await quick.getByRole('button',{name:'London',exact:true}).click();await visiblePoint();await page.waitForTimeout(1400);
      const previousProviderCalls=providerRequests.length;
      await stage.scrollIntoViewIfNeeded();
      const bounds=await canvas.boundingBox();

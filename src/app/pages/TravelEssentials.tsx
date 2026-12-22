@@ -2,8 +2,8 @@ import {lazy,useContext,useLayoutEffect} from 'react';
 import {Link,useLocation} from 'react-router-dom';
 import {ESSENTIALS_CLOCK_PATH,ESSENTIALS_CURRENCY_PATH,ESSENTIALS_PATH,essentialsTool} from '../../utils/travelEssentialsNavigation';
 import {TravelEssentialsVisitContext} from '../components/TravelEssentialsVisit';
-import Weather from './Weather';
-import TimeDisplay from './TimeDisplay';
+const Weather=lazy(()=>import('./Weather'));
+const TimeDisplay=lazy(()=>import('./TimeDisplay'));
 const Currency=lazy(()=>import('./Currency'));
 const tools=[
  {id:'weather',label:'Weather',path:ESSENTIALS_PATH},

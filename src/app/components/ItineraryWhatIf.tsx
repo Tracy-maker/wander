@@ -7,7 +7,7 @@ import ScrollablePanel from './ScrollablePanel';
 import WhatIfTimeHelp from './WhatIfTimeHelp';
 import GeoapifyAttribution from './GeoapifyAttribution';
 import {suggestTimes,timeIssues,withDraftTimes,type TimeEdits} from '../../utils/whatIfTimeDraft';
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import {useLocation} from 'react-router-dom';
 import {ActionButton} from '../design/ActionButton';
 import {FiArrowLeft,FiCloudLightning,FiMapPin,FiMoon,FiClock,FiTag,FiXCircle} from 'react-icons/fi';
@@ -92,8 +92,19 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const [move,setMove]=useState<{review:DeferredMove;weatherOk?:(date:string,from:number,until:number)=>boolean;sourceDate:string;sourceStay?:StaySimulation;stay?:StaySimulation;raw:string|null;ledger:string|null}|null>(null);
  const [moveWarning,setMoveWarning]=useState<WhatIfWeather|null>(null);
  const [moving,setMoving]=useState(false), moveRequest=useRef<AbortController|null>(null);
+ const moveScope=useRef<{dayId:string;date:string;accommodationStamp:string;targetDate:string;sourceDate:string;stays:string}|null>(null);
  const [moveUndo,setMoveUndo]=useState<{before:SavedItinerary;after:string|null;move:DeferredMove;sourceDate:string;sourceStay?:StaySimulation;stay?:StaySimulation;ledger:string|null}|null>(null);
- useEffect(()=>()=>moveRequest.current?.abort(),[]);
+ useLayoutEffect(()=>{
+  // This workspace is retained across tabs; keep a completed offer, but
+  // do not let old deferred work publish under a different scope.
+  const request=moveRequest.current,scope=moveScope.current;
+  if(!request||!scope)return;
+  if(visible&&scope.dayId===dayId&&scope.date===date&&scope.accommodationStamp===accommodationStamp&&scope.stays===JSON.stringify([
+   readCurrentStaySimulation?.(scope.targetDate),readCurrentStaySimulation?.(scope.sourceDate),
+  ]))return;
+  moveRequest.current=null;moveScope.current=null;request.abort();setMoving(false);setMoveWarning(null);
+ },[dayId,date,visible,accommodationStamp,readCurrentStaySimulation]);
+ useEffect(()=>()=>{const request=moveRequest.current;moveRequest.current=null;request?.abort();},[]);
  const [undo,setUndo]=useState<Undo|null>(null),[status,setStatus]=useState(''),[error,setError]=useState('');
  const pendingWalk=useRef<AbortController|null>(null);
  const resultRef=useRef<HTMLDivElement>(null);
@@ -201,7 +212,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   }catch(e){setError(e instanceof Error?e.message:'The original stop order could not be restored.');}
  }
  async function findLater(entry:DeferredStop,targetDate:string,afternoon=false){
-  if(moving||!current)return;
+  if(!visible||moving||moveRequest.current||!current)return;
   setMove(null);setMoveWarning(null);setError('');setStatus('');
   const controller=new AbortController();
   moveRequest.current=controller;setMoving(true);
@@ -210,6 +221,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    const target=plan.days.find((_,i)=>tripDate(plan.startDate,i)===targetDate);
    if(!target)throw Error('No matching day in this trip. The place is saved for later.');
    const targetStay=forStayDate(targetDate),sourceStay=readCurrentStaySimulation?.(entry.originalDate);
+   moveScope.current={dayId,date,accommodationStamp,targetDate,sourceDate:entry.originalDate,stays:JSON.stringify([targetStay.stay,sourceStay])};
    if(targetStay.stay?.uncertain)throw Error('Confirm this date’s hotel location or choice in My Plan. Other dates can still be checked.');
    const s=readForReview(plan,{dayId:target.id,movableIds:[],userLocks:locked,...targetStay});
    if(targetDate<s.context.localToday||!whatIfDay(s.latest,s.life,s.context))throw Error('Choose today or another future, unreviewed trip date.');
@@ -219,6 +231,8 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    if(inTripForecastWindow(city,targetDate,targetDate)){
     try{
      const raw=await fetchWeather({lat:city.lat,lng:city.lng},AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),{hourly:true});
+     controller.signal.throwIfAborted();
+     if(moveRequest.current!==controller)return;
      const received=Date.now();
      const evidence=whatIfWeather(city,targetDate,raw,new Date());
      if(evidence.risk>=2)setMoveWarning(evidence);
@@ -234,9 +248,10 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    }
    const review=await suggestDeferredMove(s.latest,s.life,s.context,entry.stop.id,{city,expenses:s.expenses,sourceStay,notBefore:afternoon?12*60:undefined,isWeatherSuitable:weatherOk},comparisonLookup(),controller.signal);
    if(!review)throw Error('I couldn’t verify a time, opening hours and a walking route together. Try another date; the place is saved for later.');
-   controller.signal.throwIfAborted();setMove({review,weatherOk,sourceDate:entry.originalDate,sourceStay,stay:targetStay.stay,raw:s.raw,ledger:s.ledger});
-  }catch(e){setStatus(controller.signal.aborted?'The check timed out. The place is saved for later.':e instanceof Error?e.message:'No verified time found. The place is saved for later.');}
-  finally{window.clearTimeout(timer);if(moveRequest.current===controller){moveRequest.current=null;setMoving(false);}}
+   controller.signal.throwIfAborted();if(moveRequest.current!==controller)return;
+   setMove({review,weatherOk,sourceDate:entry.originalDate,sourceStay,stay:targetStay.stay,raw:s.raw,ledger:s.ledger});
+  }catch(e){if(moveRequest.current===controller)setStatus(controller.signal.aborted?'The check timed out. The place is saved for later.':e instanceof Error?e.message:'No verified time found. The place is saved for later.');}
+  finally{window.clearTimeout(timer);if(moveRequest.current===controller){moveRequest.current=null;moveScope.current=null;setMoving(false);}}
  }
  function saveMove(){
   if(!move)return;

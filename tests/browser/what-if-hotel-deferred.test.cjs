@@ -21,7 +21,15 @@ test('confirmed lodging no longer hides date checks, reviews both hotels and pre
  const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(10000);
  await page.clock.setFixedTime(new Date('2027-04-06T00:00:00Z'));
  const calls=[];
- await page.route('**/*',route=>{
+ let gate;
+ function holdNext(){
+  let entered,release;
+  const pending=new Promise(resolve=>{entered=resolve;});
+  const wait=new Promise(resolve=>{release=resolve;});
+  gate={entered,wait};
+  return {pending,release:()=>{gate=undefined;release();}};
+ }
+ await page.route('**/*',async route=>{
   const url=new URL(route.request().url());if(url.origin!==base.origin)return route.abort();
   if(url.pathname==='/api/discover'&&url.searchParams.get('category')==='culture'){
    return route.fulfill({json:{places:[{id:'way/456',name:'Art Museum',latitude:-31.955,longitude:115.86,admission:'free',
@@ -29,7 +37,8 @@ test('confirmed lodging no longer hides date checks, reviews both hotels and pre
   }
   if(url.pathname==='/api/route-estimate'&&route.request().method()==='POST'){
    const q=route.request().postDataJSON();calls.push(q);
-   return route.fulfill({json:{status:'ok',coverage:'network',region:'perth',routes:[{totalSeconds:600,arriveAt:q.date+'T09:10:00',legs:[{mode:'WALK',distance:780,geometrySource:'street_network',legGeometry:{points:line([q.origin,q.destination])}}]}]}});
+   const held=gate;if(held){held.entered();await held.wait;}
+   return route.fulfill({json:{status:'ok',coverage:'network',region:'perth',routes:[{totalSeconds:600,arriveAt:q.date+'T09:10:00',legs:[{mode:'WALK',distance:780,geometrySource:'street_network',legGeometry:{points:line([q.origin,q.destination])}}]}]}}).catch(error=>{if(!held)throw error;});
   }
   return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
  });
@@ -57,9 +66,36 @@ test('confirmed lodging no longer hides date checks, reviews both hotels and pre
  await panel.getByLabel('New visit date').selectOption('2027-04-08');
  assert.equal(await panel.getByRole('button',{name:'Check selected date'}).isEnabled(),true);
  await panel.getByText('Choose a date',{exact:true}).click();
- await next.click();
+ const nav=page.getByRole('navigation',{name:'Trip workspace'});
+ const hidden=holdNext();
+ await next.click();await hidden.pending;
+ await nav.getByRole('link',{name:'Overview',exact:true}).click();
+ hidden.release();
+ await nav.getByRole('link',{name:'What If',exact:true}).click();
  const review=panel.getByRole('region',{name:'Review a new visit time',exact:true});
+ await next.waitFor();
+ assert.equal(await next.isEnabled(),true,'a hidden request must release the pending check');
+ assert.equal(await review.count(),0,'a canceled request never creates a review');
+ assert.equal(await panel.getByText(/The check timed out/).count(),0);
+ const movedHotel=holdNext();
+ await next.click();await movedHotel.pending;
+ await page.evaluate(key=>{
+  const data=JSON.parse(localStorage.getItem(key));
+  data.stays.find(stay=>stay.id==='new').point.latitude=-31.925;
+  localStorage.setItem(key,JSON.stringify(data));
+  window.dispatchEvent(new Event('wander-trip-stays-changed'));
+ },stayKey);
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(button=>button.textContent.trim()==='Check tomorrow'&&!button.disabled));
+ movedHotel.release();
+ assert.equal(await review.count(),0,'changing the target hotel cancels outstanding evidence');
+ await page.evaluate(({key,original})=>{
+  localStorage.setItem(key,original);window.dispatchEvent(new Event('wander-trip-stays-changed'));
+ },{key:stayKey,original:before.stays});
+ await next.click();
  await review.getByText(/Leave Old hotel by 09:50/).waitFor();
+ await review.getByText(/Return to New hotel around 17:10/).waitFor();
+ await nav.getByRole('link',{name:'Overview',exact:true}).click();
+ await nav.getByRole('link',{name:'What If',exact:true}).click();
  await review.getByText(/Return to New hotel around 17:10/).waitFor();
  assert.ok(calls.some(q=>q.origin[0]===-31.97&&q.date===tomorrow));
  assert.ok(calls.some(q=>q.destination[0]===-31.92&&q.date===tomorrow));

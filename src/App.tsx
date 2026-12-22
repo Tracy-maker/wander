@@ -5,13 +5,21 @@ import Navbar from './app/components/Navbar/Navbar';
 import Footer from './app/components/Footer/Footer';
 import {ESSENTIALS_CLOCK_PATH,ESSENTIALS_CURRENCY_PATH,ESSENTIALS_LABEL,ESSENTIALS_PATH,essentialsTool} from './utils/travelEssentialsNavigation';
 import Privacy from './app/pages/Privacy';
-import Maps from './app/pages/Maps';
+// Preserve the shared cascade and compression of the existing route styles.
+import './app/components/LocationRecovery.css';
+import './app/components/scrollable-panel.css';
+import './app/components/add-discovery-trip-stop.css';
+import 'leaflet/dist/leaflet.css';
+import './wander.css';
+import './app/pages/explore-ui.css';
 import Home from './app/pages/Home';
 import TravelEssentials from './app/pages/TravelEssentials';
+import './app/pages/travel-cinema.css';
+import './app/components/CityClockPreferences/clock-board.css';
+import './app/pages/solar-clock.css';
 import {WorkspaceSyncGate} from './app/components/WorkspaceSyncGate';
 import {TripProvider} from './app/components/TripContext';
 import TravelPageMetadata from './app/components/TravelPageMetadata';
-import './wander.css';
 import './app/design/primitives.css';
 import './app/design/view-tabs.css';
 import './app/pages/service-notice.css';
@@ -26,6 +34,7 @@ const PipDraftReview=lazy(()=>openTripViews().then(views=>({default:views.PipDra
 const PipItinerary=lazy(()=>openTripViews().then(views=>({default:views.PipItinerary})));
 const Help=lazy(()=>import('./app/pages/Help'));
 const Events=lazy(()=>import('./app/pages/Events'));
+const Maps=lazy(()=>import('./app/pages/Maps'));
 function RouteContent({label,children}:{label:string;children:React.ReactNode}){
  return <Suspense fallback={<main className="ww-page" data-ww-route-loading><div className="ww-balance"><ServiceNotice kind="loading" compact title={'Opening '+label+'…'}/></div></main>}>{children}</Suspense>;
 }
@@ -64,4 +73,4 @@ function Layout(){
  },[pathname,hash,tool]);
  return <><Navbar/><OfflineTravelBanner/><Pip><div className="ww-route-enter" ref={route} key={pathname}><TravelEssentialsVisitContext.Provider value={tool?visit.current:null}><PageServiceBoundary><Outlet/></PageServiceBoundary></TravelEssentialsVisitContext.Provider></div><Footer/></Pip></>;
 }
-export default function App(){return <TripProvider><BrowserRouter><WorkspaceSyncGate><TravelPageMetadata/><Routes><Route element={<Layout/>}><Route index element={<Home/>}/><Route path="help" element={<RouteContent label="User Guide"><Help/></RouteContent>}/><Route path="privacy" element={<Privacy/>}/><Route path="maintenance" element={<UtilityPage kind="maintenance" heading="WanderWhiz maintenance" title="This page is being worked on." message="Please check again in a little while. You can return home to try a different tool."/>}/>{[ESSENTIALS_PATH,ESSENTIALS_CLOCK_PATH,ESSENTIALS_CURRENCY_PATH,'/weather','/currency','/time'].map(path=><Route key={path} path={path} element={<RouteContent label={ESSENTIALS_LABEL}><TravelEssentials/></RouteContent>}/>)}<Route path="maps" element={<Maps key="food" mode="restaurants"/>}/><Route path="attractions" element={<Maps key="attractions" mode="attractions"/>}/><Route path="events" element={<RouteContent label="Agenda"><Events/></RouteContent>}/><Route path="trip" element={<RouteContent label="My Trip"><TripPlanner/></RouteContent>}/><Route path="trip/draft/:id" element={<RouteContent label="Pip’s draft"><PipDraftReview/></RouteContent>}/><Route path="trip/pip/:id" element={<RouteContent label="My Trip"><PipItinerary/></RouteContent>}/>{['Login','Signup','forgetPassword','profile','update-profile'].map(path=><Route key={path} path={path} element={<Navigate to="/events" replace/>}/>)}<Route path="*" element={<UtilityPage kind="not-found" heading="We took a wrong turn." title="This page wasn’t found." message="The address may have changed. The rest of WanderWhiz is still available."/>}/></Route></Routes></WorkspaceSyncGate></BrowserRouter></TripProvider>;}
+export default function App(){return <TripProvider><BrowserRouter><WorkspaceSyncGate><TravelPageMetadata/><Routes><Route element={<Layout/>}><Route index element={<Home/>}/><Route path="help" element={<RouteContent label="User Guide"><Help/></RouteContent>}/><Route path="privacy" element={<Privacy/>}/><Route path="maintenance" element={<UtilityPage kind="maintenance" heading="WanderWhiz maintenance" title="This page is being worked on." message="Please check again in a little while. You can return home to try a different tool."/>}/>{[ESSENTIALS_PATH,ESSENTIALS_CLOCK_PATH,ESSENTIALS_CURRENCY_PATH,'/weather','/currency','/time'].map(path=><Route key={path} path={path} element={<RouteContent label={ESSENTIALS_LABEL}><TravelEssentials/></RouteContent>}/>)}<Route path="maps" element={<RouteContent label="Explore"><Maps key="food" mode="restaurants"/></RouteContent>}/><Route path="attractions" element={<RouteContent label="Explore"><Maps key="attractions" mode="attractions"/></RouteContent>}/><Route path="events" element={<RouteContent label="Agenda"><Events/></RouteContent>}/><Route path="trip" element={<RouteContent label="My Trip"><TripPlanner/></RouteContent>}/><Route path="trip/draft/:id" element={<RouteContent label="Pip’s draft"><PipDraftReview/></RouteContent>}/><Route path="trip/pip/:id" element={<RouteContent label="My Trip"><PipItinerary/></RouteContent>}/>{['Login','Signup','forgetPassword','profile','update-profile'].map(path=><Route key={path} path={path} element={<Navigate to="/events" replace/>}/>)}<Route path="*" element={<UtilityPage kind="not-found" heading="We took a wrong turn." title="This page wasn’t found." message="The address may have changed. The rest of WanderWhiz is still available."/>}/></Route></Routes></WorkspaceSyncGate></BrowserRouter></TripProvider>;}

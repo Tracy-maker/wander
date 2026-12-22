@@ -149,7 +149,7 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidc
 const usableTransitResult=result=>{
  const route=result?.routes?.[0];
  return result?.status==='ok'&&Number.isFinite(route?.totalSeconds)&&route.totalSeconds>0&&
-  Array.isArray(route.legs)&&route.legs.some(leg=>leg?.mode&&leg.mode!=='WALK'&&leg.mode!=='CAR');
+  Array.isArray(route.legs)&&route.legs.some(leg=>['TRAM','SUBWAY','RAIL','BUS','FERRY','COACH'].includes(leg?.mode));
 };
 async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
  const timeout=selected?.trustedPreview?PREVIEW_COLD_QUERY_MS:25500;
@@ -163,7 +163,7 @@ async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
   dailyLimit=native===GEOAPIFY_DAILY_LIMIT;
   if(native&&!dailyLimit)return native;
  }
- const base=geo&&result.status==='ok'&&!usable(result)?unavailable():result;
+ const base=result.status==='ok'&&!usable(result)?unavailable():result;
  const noRoute=dailyLimit?{...base,notice:'geoapify_daily_limit'}:base;
  // Keep the explicitly approved legacy /v1/check fallback policy; unlike the
  // metered native provider, it is not attempted after auth/outage errors.
@@ -173,7 +173,7 @@ async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
  const remaining=Math.floor(deadline-performance.now());
  if(!fallback||remaining<1500)return noRoute;
  const alternative=await queryProvider(fallback,body,Math.min(25500,remaining),fetcher,getOidcToken);
- return alternative.status==='ok'&&alternative.routes.length&&(!geo||usable(alternative))?alternative:noRoute;
+ return usable(alternative)?alternative:noRoute;
 }
 
 function roadLegRequests(body,env){
