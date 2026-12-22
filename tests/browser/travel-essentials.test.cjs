@@ -157,7 +157,7 @@ test('weather scenery follows real forecast codes, including storm and reduced-m
  const fog=page.locator('canvas[data-weather-scene="fog"]');
  const frozen=await fog.evaluate(c=>c.toDataURL());
  await page.waitForFunction(frozen=>document.querySelector('canvas[data-weather-scene="fog"]').toDataURL()!==frozen,frozen);
- await page.getByRole('navigation',{name:'Travel Essentials tools'}).getByRole('link',{name:'World Clock',exact:true}).click();
+ await page.getByRole('navigation',{name:'Travel Essentials tools'}).getByRole('link',{name:'World Clock',exact:true}).focus();await page.getByRole('navigation',{name:'Travel Essentials tools'}).getByRole('link',{name:'World Clock',exact:true}).click();
  await page.getByRole('region',{name:'My city clocks'}).waitFor();
  assert.equal(await page.locator('canvas[data-weather-scene]').count(),0);
 });
