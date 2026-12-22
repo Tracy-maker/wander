@@ -9,10 +9,13 @@ import worldLand from '../../assets/world-land.svg';
 import {visualAsset} from '../../utils/visualAssets';
 import '../../wander.css';
 import './solar-clock.css';
+import {useTravelCinema} from './useTravelCinema';
+import './travel-cinema.css';
 const referenceCities=WORLD_CITIES.filter(c=>['New York','London','Tokyo','Melbourne'].includes(c.name));
 const DEVICE='device-local';
 const labels: Record<string,[number,number]>={'Honolulu':[-8,18],'Los Angeles':[-8,-9],'New York':[8,-10],'São Paulo':[8,17],'London':[-8,-10],'Cairo':[9,15],'Delhi':[10,-8],'Tokyo':[-8,-10],'Melbourne':[-9,19],'Auckland':[-8,-9]};
 export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: React.ReactNode;onAtmosphereChange?:(scene:ClockAtmosphereScene)=>void}){
+ const cinemaHero=useTravelCinema();
  const [now,setNow]=useState(()=>new Date());
  const [preferences,setPreferences]=useState(()=>{try{return sanitizePreferences(JSON.parse(localStorage.getItem(CITY_STORAGE)!));}catch{return sanitizePreferences(null);}});
  const visit=useContext(TravelEssentialsVisitContext);
@@ -60,7 +63,7 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
  const phase=sceneCity?scene.phase:'local';
  return <main className="ww-page ww-world"><div className="ww-shell">
  {switcher}
- <section className="ww-solar-observatory" data-clock-phase={phase} aria-labelledby="ww-solar-title">
+ <section ref={cinemaHero} className="ww-solar-observatory ww-essentials-cinema" style={{'--ww-earth-backdrop':'url("'+visualAsset('earth/night.webp')+'")'} as React.CSSProperties} data-clock-phase={phase} aria-labelledby="ww-solar-title">
   <header className="ww-solar-head">
    <div><span className="ww-solar-kicker">The world at this moment</span><h1 id="ww-solar-title">World Clock</h1><p>Follow daylight around the world, then choose a city to see its time.</p></div>
    <div className="ww-solar-utc"><i aria-hidden="true"/> UTC <time>{clock(now,'UTC').time.slice(0,5)}</time></div>
@@ -109,6 +112,6 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
    <a href="#ww-solar-saved">Manage clocks ↓</a>
   </nav>
  </section>
- <div id="ww-solar-saved"><CityClockPreferences preferences={preferences} setPreferences={setPreferences} now={now} local={local} localCity={localCity} onLocalCity={setLocalCity} selectedKey={activeKey} onSelect={key=>setSelected(key??DEVICE)} cityDetail={cityDetail}/></div>
+ <div id="ww-solar-saved" data-cinema-next><CityClockPreferences preferences={preferences} setPreferences={setPreferences} now={now} local={local} localCity={localCity} onLocalCity={setLocalCity} selectedKey={activeKey} onSelect={key=>setSelected(key??DEVICE)} cityDetail={cityDetail}/></div>
  </div></main>;
 }

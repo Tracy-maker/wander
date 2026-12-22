@@ -38,7 +38,7 @@ export default function WeatherAtmosphere({sky,cityPhoto,onCityPhotoError}:{sky:
   return()=>{stop();observer.disconnect();pref.removeEventListener('change',refresh);document.removeEventListener('visibilitychange',refresh);};
  },[sky]);
  return <div style={{position:'absolute',inset:0,overflow:'hidden',background:skies[sky]}} data-weather-scene={sky}>
- {sky!=='neutral'&&<img key={cityPhoto||sky} src={visualAsset(cityPhoto||'weather/'+sky+'.webp')} alt="" onError={e=>{e.currentTarget.hidden=true;if(cityPhoto)onCityPhotoError?.();}} style={{position:'absolute',right:0,top:0,width:'min(100%, max(76%, 540px))',height:'100%',objectFit:'cover',objectPosition:'center'}}/>}
+ {sky!=='neutral'&&<img key={cityPhoto||sky} src={visualAsset(cityPhoto||'weather/'+sky+'.webp')} alt="" onError={e=>{e.currentTarget.hidden=true;if(cityPhoto)onCityPhotoError?.();}} style={{position:'absolute',right:0,top:0,width:'100%',height:'100%',objectFit:'cover',objectPosition:'center'}}/>}
  <canvas ref={ref} width={W} height={H} data-weather-scene={sky} aria-hidden="true" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',objectPosition:'right center'}}/>
  </div>;
 }
