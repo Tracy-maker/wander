@@ -162,5 +162,9 @@
   "/v1/wanderwhiz.svg": {
     "sha256": "e989421c52eb6919c75359223d65e3a1b476263b996d4bbd06a4f6d910a60c4d",
     "bytes": 342
+  },
+  "/v1/guide/user-guide/trip-8cf375fa.webp": {
+    "sha256": "8cf375fac24fc06ba14c382b7d3fd08b60d273c23b15a797d72fea570ddf8d17",
+    "bytes": 241974
   }
 }

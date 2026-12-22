@@ -1,3 +1,4 @@
+const {installArtworkFixture}=require('./fixtures/artwork-fixture.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -13,6 +14,7 @@ async function openLocal(t,viewport){
   if(url.pathname==='/api/trip-location')return route.fulfill({json:{currency:'AUD'}});
   return route.continue();
  });
+ await installArtworkFixture(page);
  page.setDefaultTimeout(8000);
  return page;
 }

@@ -1,3 +1,5 @@
+import PublicArtwork, {useArtworkBackground} from "../components/PublicArtwork";
+import {runtimeArtworkUrl} from "../../utils/visualAssets";
 import {AGENDA_LABEL,AGENDA_PATH} from '../../utils/agendaNavigation';
 import React,{useEffect,useRef,useState} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
@@ -75,13 +77,14 @@ const journeyChapters:TravelChapter[]=stations.map((station,index)=>{
 
 // Pip remains a small visual accent in the technical diagrams, never on the photos.
 function PaintedPip(){
- return <span className="ww-painted-pip" aria-hidden="true"><span className="ww-pip-body"/></span>;
+ const artwork=useArtworkBackground("/guide/pip-storybook-blue.webp");
+ return <span className="ww-painted-pip" style={{"--pip-art":artwork} as React.CSSProperties} aria-hidden="true"><span className="ww-pip-body"/></span>;
 }
 
 function GuideVoice({label}:{label:string}){
  return <div className="ww-guide-eyebrow"><p className="ww-story-eyebrow">{label}</p>
   <button type="button" className="ww-guide-pip" aria-label="Ask Pip about this tool" onClick={e=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:e.currentTarget}}))}>
-   <img src="/guide/pip-storybook-blue.webp" alt="" aria-hidden="true" width={192} height={142}/> Ask Pip
+   <PublicArtwork src="/guide/pip-storybook-blue.webp" alt="" aria-hidden="true" width={192} height={142}/> Ask Pip
   </button>
  </div>;
 }
@@ -95,7 +98,7 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
  useEffect(()=>()=>window.clearTimeout(timer.current),[]);
  useEffect(()=>{
   if(!active){window.clearTimeout(timer.current);nextFocus.current=undefined;setOpening(false);return;}
-  const nextImage=new Image();nextImage.src=storyScenes[0].image;
+  const nextImage=new Image();nextImage.onerror=()=>{nextImage.onerror=null;nextImage.src=storyScenes[0].image;};nextImage.src=runtimeArtworkUrl(storyScenes[0].image)??storyScenes[0].image;
  },[active]);
  useEffect(()=>{
   if(nextFocus.current==='close'&&story){closeButton.current?.focus({preventScroll:true});nextFocus.current=undefined;}
@@ -113,8 +116,8 @@ function JourneyScene({stop,label,interactive,story,setStory}: {stop: number; la
  return <figure className="ww-big-scene" aria-label={sceneLabel+' illustration'}>
   <div className={'ww-scene-field ww-scene-still'+(selected?' ww-whatif-scene':'')} data-scene={stop+1} data-story={selected?.id}>
    {selected
-    ?<img key={selected.id} className="ww-scene-single ww-guide-slide" src={selected.image} alt={selected.alt}/>
-    :<img key={label} className="ww-scene-single" src={art.src} alt={art.alt} {...{fetchPriority:"high"}}/>}
+    ?<PublicArtwork key={selected.id} className="ww-scene-single ww-guide-slide" src={selected.image} alt={selected.alt}/>
+    :<PublicArtwork key={label} className="ww-scene-single" src={art.src} alt={art.alt} {...{fetchPriority:"high"}}/>}
    <figcaption className="ww-scene-caption"><b>{sceneLabel}</b></figcaption>
    {active&&!selected&&<button ref={openButton} type="button" className={'ww-scene-speech'+(opening?' ww-scene-speech-nudge':'')} aria-label="What if plans change? Open What If scene" aria-controls="ww-my-trip-story" aria-expanded={false} onClick={openStory}>“What if plans change?”</button>}
    {selected&&<>
@@ -154,9 +157,10 @@ function walkingRoute(start: number,end: number): TrailPoint[] {
 
 const GUIDE_GAIT='/guide/user-guide/guide-walker-walk.webp';
 
-function WalkingTraveler({moving,back,gaitReady}: {moving: boolean; back: boolean; gaitReady?: boolean}){
+function WalkingTraveler({moving,back,gaitReady,gaitSource}: {moving: boolean; back: boolean; gaitReady?: boolean;gaitSource:string}){
+ const still=useArtworkBackground("/guide/user-guide/guide-walker-still.webp");
  return <div className={'ww-hiker-stride'+(back?' ww-hiker-back':'')} aria-hidden="true">
-  <span className="ww-hiker-pose" data-walking={moving?'true':undefined} data-gait={moving&&gaitReady?'ready':undefined}/>
+  <span className="ww-hiker-pose" style={{"--ww-hiker-still":still,"--ww-hiker-gait":'url("'+gaitSource+'")'} as React.CSSProperties} data-walking={moving?'true':undefined} data-gait={moving&&gaitReady?'ready':undefined}/>
  </div>;
 }
 
@@ -168,11 +172,13 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
  const back=Boolean(firstHorizontal&&firstHorizontal.x<from.x);
  const traveler=React.useRef<HTMLDivElement>(null);
  const [gaitReady,setGaitReady]=useState(false);
+ const [gaitSource,setGaitSource]=useState(GUIDE_GAIT);
  useEffect(()=>{
   const gait=new Image();
-  gait.onload=()=>setGaitReady(true);
-  gait.src=GUIDE_GAIT;
-  return ()=>{gait.onload=null;};
+  gait.onload=()=>{setGaitSource(gait.src);setGaitReady(true);};
+  gait.onerror=()=>{gait.onerror=null;gait.src=GUIDE_GAIT;};
+  gait.src=runtimeArtworkUrl(GUIDE_GAIT)??GUIDE_GAIT;
+  return ()=>{gait.onload=null;gait.onerror=null;};
  },[]);
  useEffect(()=>{
   const node=traveler.current;
@@ -199,7 +205,7 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   return ()=>{animation.cancel();turn?.cancel();};
  },[moving,stage.at,stage.to,back]);
  return <div className="ww-trail-overview" aria-label="Illustrative tool route map">
-  <img className="ww-trail-landscape" src="/guide/user-guide/overview.webp" alt="" {...{fetchPriority:"high"}} draggable={false}/>
+  <PublicArtwork className="ww-trail-landscape" src="/guide/user-guide/overview.webp" alt="" {...{fetchPriority:"high"}} draggable={false}/>
 
   <svg viewBox="0 0 600 400" className="ww-trail-chart" aria-hidden="true" preserveAspectRatio="none">
    <polyline points={svgRoute} fill="none" stroke="#183939" strokeOpacity=".7" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/>
@@ -220,7 +226,7 @@ function TrailOverview({stage,visited,onCurrency}: {stage: TrailStage; visited: 
   </svg>
   <div ref={traveler} className="ww-map-hiker" aria-hidden="true" style={({'--from-x':from.x+'%','--from-y':from.y+'%'} as CSSProperties)}>
    <div className="ww-hiker-shadow"/>
-   <WalkingTraveler moving={moving} back={back} gaitReady={gaitReady}/>
+   <WalkingTraveler moving={moving} back={back} gaitReady={gaitReady} gaitSource={gaitSource}/>
   </div>
   {stage.phase==='dock'&&<button className="ww-coin-cove" type="button" aria-label="Open the Currency stop" onClick={e=>onCurrency(e.detail===0)}>
    <span aria-hidden="true">Currency</span>
@@ -288,7 +294,7 @@ export default function Help(){
   <header className="ww-home-hero ww-guide-cover" data-cinema-cover><div><span className="ww-kicker">EXPLORE YOUR WAY</span><h1>User Guide</h1><h2>Plan your first trip.</h2>
    <p>Somewhere new on your mind? Let’s start with the places you’d love to visit and make a trip that feels like yours.</p>
    <a className="ww-story-jump" href="#guide-travel-story">Browse the illustrated guide <span aria-hidden="true">↓</span></a>
-  </div><img className="ww-home-hero-art" src="/guide/user-guide/trip.webp" alt="" aria-hidden="true" loading="eager"/></header>
+  </div><PublicArtwork className="ww-home-hero-art" src="/guide/user-guide/trip.webp" alt="" aria-hidden="true" loading="eager"/></header>
   <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
    <h2 id="ww-first-trip-guide-title">How it works</h2>
    <div className="ww-first-trip-actions"><Link to="/attractions">Start with Explore <span aria-hidden="true">→</span></Link><Link to="/trip#trip-starter">Make a trip instead</Link><Link to="/trip/pip/preview">Open the Melbourne example</Link></div>

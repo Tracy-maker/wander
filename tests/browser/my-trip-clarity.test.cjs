@@ -1,3 +1,4 @@
+const {installArtworkFixture}=require('./fixtures/artwork-fixture.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -13,6 +14,7 @@ for(const width of [320,390,1280]){
   const page=await browser.newPage({viewport:{width,height:width<700?780:900}});
   await page.route('**/v1/forecast*',r=>r.abort());
   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+  await installArtworkFixture(page);
   await page.addInitScript(({key,day1})=>{
    if(localStorage.getItem(key))return;
    const saved=(id,title,latitude,longitude)=>({id,title,time:'Morning',category:'Sightseeing',estimate:null,place:{id,name:title,latitude,longitude}});

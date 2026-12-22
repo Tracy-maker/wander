@@ -1,3 +1,4 @@
+import PublicArtwork from "../components/PublicArtwork";
 import {activeJourneyCount,ACTIVE_JOURNEY_LIMIT} from '../../utils/journeyCapacity';
 import {countUsage} from '../../utils/localUsage';
 import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -250,8 +251,8 @@ export default function TripPlanner(){
   <PipDraftList/>
   <TripHistoryInsights plans={itineraries}/>
   {active==='plans'&&<figure className="ww-trip-companions" aria-label="Two travel stories, one companion">
-   <div className="ww-companion-art"><img src="/guide/my-trip-companions.webp" alt="Two separate travel scenes: a woman raises her camera at an old-city viewpoint on the left and a man looks over the coast on the right" width={1600} height={600} loading="lazy" decoding="async"/>
-   <button type="button" className="ww-secondary" aria-label="Meet Pip, your travel companion" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><img src="/guide/pip-storybook-blue.webp" width={192} height={142} alt=""/> <strong>Meet Pip</strong></button></div><figcaption>Different journeys. One little travel companion.</figcaption>
+   <div className="ww-companion-art"><PublicArtwork src="/guide/my-trip-companions.webp" alt="Two separate travel scenes: a woman raises her camera at an old-city viewpoint on the left and a man looks over the coast on the right" width={1600} height={600} loading="lazy" decoding="async"/>
+   <button type="button" className="ww-secondary" aria-label="Meet Pip, your travel companion" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><PublicArtwork src="/guide/pip-storybook-blue.webp" width={192} height={142} alt=""/> <strong>Meet Pip</strong></button></div><figcaption>Different journeys. One little travel companion.</figcaption>
   </figure>}
  </section>
  {active==='account'&&<section ref={syncSection} id="trip-sync" tabIndex={-1} className="ww-panel ww-trip-panel ww-account-view" aria-labelledby="trip-account-title">

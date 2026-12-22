@@ -19,18 +19,6 @@
 .pip-trip-questions [role=alert] {overflow-wrap:anywhere;}
 .pip-trip-questions .pip-trip-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;}
 .pip-trip-questions .pip-trip-choice-grid button{min-width:0;min-height:44px;padding:.5rem .35rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere;}
-.pip-trip-review-info{text-align:left}
-.pip-trip-review-note{text-align:center;text-wrap:balance}
-.pip-trip-draft-preview{padding:.75rem;margin-block:.6rem;border:1px solid var(--ww-line);border-radius:10px;background:#f9fbf7;overflow-wrap:anywhere;}
-.pip-trip-draft-preview h4{margin:0;text-align:center;font-size:1rem;font-weight:750;scroll-margin-block:.5rem;}
-.pip-trip-draft-preview ol,.pip-trip-draft-preview ul{padding-inline-start:1rem;}
-.pip-trip-draft-preview ol{margin-top:.5rem;}
-.pip-trip-draft-preview ol>li+li{margin-top:.4rem;}
-.pip-trip-questions .pip-trip-review-actions .pip-trip-save{grid-column:1/-1;background:var(--ww-teal,#246763);color:#fff;font-weight:700}
-@media(min-width:700px){
- .pip-trip-questions .pip-trip-review-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
- .pip-trip-questions .pip-trip-review-actions .pip-trip-save{grid-column:auto}
-}
 .pip-city-choices{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.55rem;white-space:normal;}
 .pip-city-choices a{display:inline-flex;align-items:center;min-height:44px;padding:.35rem .6rem;}
 .pip-city-choices button{min-height:44px;}

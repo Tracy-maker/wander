@@ -1,3 +1,4 @@
+const {installArtworkFixture}=require('./fixtures/artwork-fixture.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -7,7 +8,7 @@ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Test
 test('User Guide reveals one island only after arrival and folds it before travel',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:1120,height:940},geolocation:{latitude:-31.9523,longitude:115.8613},permissions:['geolocation']});
+  const page=await browser.newPage({viewport:{width:1120,height:940},geolocation:{latitude:-31.9523,longitude:115.8613},permissions:['geolocation']});await installArtworkFixture(page);
   await page.goto(base);
   fs.mkdirSync('test-reports/screenshots',{recursive:true});
   const actions=page.locator('.ww-home-actions');
@@ -97,7 +98,7 @@ test('User Guide reveals one island only after arrival and folds it before trave
 test('Desktop picture stays still and the story never overlaps during island travel',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:1024,height:850}});
+  const page=await browser.newPage({viewport:{width:1024,height:850}});await installArtworkFixture(page);
   await page.goto(base+'/help');
   const journey=page.getByRole('region',{name:'Interactive tool trail'});
   const picture=journey.locator('.ww-trail-stage'),visual=journey.locator('.ww-journey-visual'),story=journey.locator('.ww-journey-story');
@@ -131,7 +132,7 @@ test('Desktop picture stays still and the story never overlaps during island tra
 test('My Trip keeps saved places, budget and Pip without the intro panel',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage();
+  const page=await browser.newPage();await installArtworkFixture(page);
   await page.goto(base+'/trip');
   assert.equal(await page.getByRole('region',{name:'Plan your way'}).count(),0);
   const sections=page.getByRole('navigation',{name:'My Trip sections'});
@@ -147,7 +148,7 @@ test('My Trip keeps saved places, budget and Pip without the intro panel',async(
 test('All five right-side guides fit without a scrollbar at normal desktop sizes',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:900,height:900}});
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:900,height:900}});await installArtworkFixture(page);
   await page.goto(base+'/help');
   const journey=page.getByRole('region',{name:'Interactive tool trail'});
   const guide=journey.locator('.ww-story-content');
@@ -167,7 +168,7 @@ test('All five right-side guides fit without a scrollbar at normal desktop sizes
 test('Dock call to action is compact and five station scenes use complete, correctly sized illustrations',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1120,height:900}});
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1120,height:900}});await installArtworkFixture(page);
   await page.goto(base+'/help');const journey=page.getByRole('region',{name:'Interactive tool trail'});
   const start=journey.getByRole('button',{name:'Start the trail'});await start.waitFor();
   const [cta,panel]=await Promise.all([start.boundingBox(),journey.locator('.ww-journey-story').boundingBox()]);
@@ -191,7 +192,7 @@ test('Pip stays in the guide panel, never on a photo, and opens the real assista
  const browser=await chromium.launch({headless:true});
  try{
   for(const width of [320,390,1120]){
-   const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+   const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});await installArtworkFixture(page);
    let requests=0;page.on('request',request=>{if(request.url().includes('/api/travel-agent'))requests++});
    await page.goto(base+'/help');
    const trail=page.getByRole('region',{name:'Interactive tool trail'});
@@ -228,7 +229,7 @@ test('Pip stays in the guide panel, never on a photo, and opens the real assista
 test('My Trip recovers valid records and reflects an explicitly saved Pip draft immediately',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage();
+  const page=await browser.newPage();await installArtworkFixture(page);
   const itineraryKey='wander.pip.itineraries.v1';
   const draft={destination:'Tokyo',currency:'JPY',budget:50000,days:[{items:[{title:'Visit a museum',time:'10:00'}]}]};
   await page.addInitScript(({key,draft})=>{if(!sessionStorage.getItem('seeded')){localStorage.setItem(key,JSON.stringify([null,{id:'bad',days:[null]},{...draft,id:'existing',name:'Existing itinerary'}]));sessionStorage.setItem('seeded','1');}},{key:itineraryKey,draft});
@@ -268,7 +269,7 @@ test('Pip shows a waiting hint only while generating a reply',async()=>{
  let release;
  const pending=new Promise(resolve=>{release=resolve;});
  try{
-  const page=await browser.newPage();
+  const page=await browser.newPage();await installArtworkFixture(page);
   await page.route('**/api/travel-agent',async route=>{await pending;await route.fulfill({json:{answer:'Try the Tokyo National Museum.'}});});
   await page.goto(base+'/trip');
   await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
@@ -287,7 +288,7 @@ test('Pip shows a waiting hint only while generating a reply',async()=>{
 test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage();let agentRequests=0;
+  const page=await browser.newPage();await installArtworkFixture(page);let agentRequests=0;
   await page.route('**/api/travel-agent',route=>{agentRequests++;return route.fulfill({status:503,json:{message:'Pip offline'}});});
   await page.goto(base+'/trip');
   await page.getByRole('button',{name:'Ask Pip',exact:true}).waitFor();
@@ -326,7 +327,7 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
 test('Pip keeps the question after a failed plan and lets the user resend or switch to manual',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:390,height:840}});
+  const page=await browser.newPage({viewport:{width:390,height:840}});await installArtworkFixture(page);
   const reqs=[];
   await page.route('**/api/travel-agent',route=>{
    reqs.push(route.request().postDataJSON());
@@ -357,7 +358,7 @@ test('Pip keeps the question after a failed plan and lets the user resend or swi
 test('the compact footer keeps essentials and uses one font size on mobile and desktop',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage();
+  const page=await browser.newPage();await installArtworkFixture(page);
   for(const [width,year] of [[390,2026],[1280,2028]]){
    await page.clock.setFixedTime(new Date(year,5,15,12));
    await page.setViewportSize({width,height:840});await page.goto(base);
@@ -404,7 +405,7 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
 test('User Guide offers a direct tool guide without starting the trail',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const page=await browser.newPage({viewport:{width:390,height:844}});await installArtworkFixture(page);
   await page.goto(base+'/help');
   await page.getByRole('button',{name:'Skip to the tool guide'}).click();
   await page.getByRole('navigation',{name:'Guide topics'}).getByRole('button',{name:'Explore',exact:true}).click();
@@ -420,7 +421,7 @@ test('User Guide offers a direct tool guide without starting the trail',async()=
 test('My Trip opens Pip directly into planning without an extra send',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const page=await browser.newPage({viewport:{width:390,height:844}});await installArtworkFixture(page);
   let requests=0;page.on('request',request=>{if(request.url().includes('/api/travel-agent'))requests++;});
   await page.goto(base+'/trip');
   await page.getByRole('link',{name:'Make a trip'}).click();
@@ -452,7 +453,7 @@ test('My Trip opens Pip directly into planning without an extra send',async()=>{
 test('Currency is the optional fifth stop with its own scene and tool link',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:1120,height:900},reducedMotion:'reduce'});
+  const page=await browser.newPage({viewport:{width:1120,height:900},reducedMotion:'reduce'});await installArtworkFixture(page);
   await page.goto(base+'/help');
   const trail=page.getByRole('region',{name:'Interactive tool trail'});
   const cove=trail.getByRole('button',{name:'Open the Currency stop'});
@@ -483,7 +484,7 @@ test('Currency is the optional fifth stop with its own scene and tool link',asyn
 
 test('User Guide explains the current trip workflow and local data without promising automatic sync',async t=>{
  const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
- const page=await browser.newPage({viewport:{width:320,height:850},reducedMotion:'reduce'});
+ const page=await browser.newPage({viewport:{width:320,height:850},reducedMotion:'reduce'});await installArtworkFixture(page);
  await page.goto(base+'/help');
  const trail=page.getByRole('region',{name:'Interactive tool trail'});
  await trail.getByRole('button',{name:'Skip to the tool guide',exact:true}).waitFor();
@@ -508,9 +509,10 @@ test('User Guide explains the current trip workflow and local data without promi
 test('Pip quota pause explains the wait without retrying or losing manual planning',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:390,height:840}});
+  const page=await browser.newPage({viewport:{width:390,height:840}});await installArtworkFixture(page);
   let requests=0;
   await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+  await installArtworkFixture(page);
   await page.route('**/api/travel-agent',route=>{
    requests++;
    return route.fulfill({status:429,headers:{'Retry-After':'120'},json:{code:'free_quota_paused'}});
@@ -537,7 +539,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
  const browser=await chromium.launch({headless:true});
  try{
   for(const width of [320,390,1120]){
-   const page=await browser.newPage({viewport:{width,height:820},reducedMotion:width===1120?'no-preference':'reduce'});
+   const page=await browser.newPage({viewport:{width,height:820},reducedMotion:width===1120?'no-preference':'reduce'});await installArtworkFixture(page);
    await page.goto(base+'/help');
    const guide=page.getByRole('region',{name:'How it works'});
    assert.equal(await guide.getByRole('heading',{name:'Try What If',exact:true}).count(),0);
@@ -641,7 +643,7 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
 test('Pip stays off the overview map and appears only as decoration in the small tool-guide illustrations',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:390,height:820},reducedMotion:'reduce'});
+  const page=await browser.newPage({viewport:{width:390,height:820},reducedMotion:'reduce'});await installArtworkFixture(page);
   await page.goto(base+'/help?tool=what-if');
   const mapPip=page.locator('.ww-trail-overview .ww-painted-pip');
   await page.locator('.ww-trail-overview .ww-map-hiker').waitFor();

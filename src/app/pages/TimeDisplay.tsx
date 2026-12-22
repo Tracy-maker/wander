@@ -7,8 +7,10 @@ import CityClockPreferences from '../components/CityClockPreferences/CityClockPr
 import {CITY_STORAGE,cityKey,availableFavoriteClocks,sanitizePreferences} from '../../utils/cityPreferences.mjs';
 import worldLand from '../../assets/world-land.svg';
 import {visualAsset} from '../../utils/visualAssets';
+import {EVENT_CITIES} from '../../utils/eventCities';
 import '../../wander.css';
 import './solar-clock.css';
+import GlobeViewport from '../components/WorldGlobe/GlobeViewport';
 import {useTravelCinema} from './useTravelCinema';
 import './travel-cinema.css';
 const referenceCities=WORLD_CITIES.filter(c=>['New York','London','Tokyo','Melbourne'].includes(c.name));
@@ -29,9 +31,22 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
  const sun=useMemo(()=>solarPosition(new Date(minute*60000)),[minute]);
  const shade=useMemo(()=>shadePaths(sun),[sun]);
  const allCities=useMemo(()=>Array.from(new Map([...referenceCities,preferences.home,...preferences.favorites.slice(0,availableFavoriteClocks(preferences))].filter((city): city is ClockCity => city !== null).map(c=>[cityKey(c),c])).values()),[preferences]);
- const cities=allCities.map(c=>({...c,...clock(now,c.zone),light:daylight(solarAltitude(c.lat,c.lng,sun))}));
- const active=selected===DEVICE?null:cities.find(c=>cityKey(c)===selected)??cities.find(c=>cityKey(c)===cityKey(preferences.home));
- const activeKey=cityKey(active);
+ const catalog=useMemo(()=>{
+  const result:ClockCity[]=[...allCities];
+  for(const c of EVENT_CITIES){
+   const duplicate=result.some(r=>r.zone===c.zone&&r.name.split(',')[0].trim().toLowerCase()===c.name.toLowerCase()&&Math.hypot(r.lat-c.lat,r.lng-c.lng)<.12);
+   if(!duplicate)result.push(c);
+  }
+  return result;
+ },[allCities]);
+ const selectedCity=selected===DEVICE?null:catalog.find(c=>cityKey(c)===selected)??preferences.home;
+ const activeKey=cityKey(selectedCity);
+ const mapCities=Array.from(new Map([...allCities,...(selectedCity?[selectedCity]:[])].map(c=>[cityKey(c),c])).values()).map(c=>({...c,...clock(now,c.zone),light:daylight(solarAltitude(c.lat,c.lng,sun))}));
+ const active=mapCities.find(c=>cityKey(c)===activeKey)??null;
+ // The large catalog's times are minute-precise until selected; existing
+ // quick and saved displayed clocks keep updating every second.
+ const catalogMinutes=useMemo(()=>catalog.map(c=>({...c,...clock(new Date(minute*60000),c.zone),light:daylight(solarAltitude(c.lat,c.lng,sun))})),[catalog,minute,sun]);
+ const cities=catalogMinutes.map(c=>mapCities.find(m=>cityKey(m)===cityKey(c))??c);
  const sceneCity=active??localCity;
  const sceneName=sceneCity?.name,sceneZone=sceneCity?.zone,sceneLat=sceneCity?.lat,sceneLng=sceneCity?.lng;
  const scene=useMemo(()=>clockAtmosphere(new Date(minute*60000),sceneName&&sceneZone&&sceneLat!==undefined&&sceneLng!==undefined?{name:sceneName,zone:sceneZone,lat:sceneLat,lng:sceneLng}:null),[minute,sceneName,sceneZone,sceneLat,sceneLng]);
@@ -50,27 +65,29 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
   const transform=event.currentTarget.getScreenCTM();
   if(!transform)return;
   let nearest='', best=15**2;
-  for(const city of cities){
+  for(const city of mapCities){
    const [x,y]=project(city.lat,city.lng), point=new DOMPoint(x,y).matrixTransform(transform);
    const distance=(point.x-event.clientX)**2+(point.y-event.clientY)**2;
    if(distance<=best){nearest=cityKey(city);best=distance;}
   }
   if(nearest)setSelected(nearest);
  }
+ const globePoints=useMemo(()=>catalogMinutes.map(c=>({key:cityKey(c),name:c.name,lat:c.lat,lng:c.lng,zone:c.zone,time:c.time,date:c.date,offset:c.offset,light:c.light,priority:allCities.some(a=>cityKey(a)===cityKey(c)),overview:WORLD_CITIES.some(a=>cityKey(a)===cityKey(c)),label:c.name+(cityDetail(c)?', '+cityDetail(c):'')+' '+c.time+', '+c.light,selected:cityKey(c)===activeKey})),[catalogMinutes,allCities,activeKey]);
+ const globeFocus=useMemo(()=>sceneLat!==undefined&&sceneLng!==undefined?{lat:sceneLat,lng:sceneLng}:null,[sceneLat,sceneLng]);
  const [sx,sy]=project(sun.declination*180/Math.PI,sun.longitude);
  const local=clock(now,localCity?.zone);
  const [hours,minutes,seconds]=(active??local).time.split(':');
  const phase=sceneCity?scene.phase:'local';
  return <main className="ww-page ww-world ww-essentials-page"><div className="ww-shell">
  {switcher}
- <section ref={cinemaHero} className="ww-solar-observatory ww-essentials-cinema" style={{'--ww-earth-backdrop':'url("'+visualAsset('earth/night.webp')+'")'} as React.CSSProperties} data-clock-phase={phase} aria-labelledby="ww-solar-title">
+ <section ref={cinemaHero} className="ww-solar-observatory ww-essentials-cinema" data-clock-phase={phase} data-clock-tone={scene.phase} aria-labelledby="ww-solar-title">
   <header className="ww-solar-head">
    <div><span className="ww-solar-kicker">The world at this moment</span><h1 id="ww-solar-title">World Clock</h1><p>Follow daylight around the world, then choose a city to see its time.</p></div>
    <div className="ww-solar-utc"><i aria-hidden="true"/> UTC <time>{clock(now,'UTC').time.slice(0,5)}</time></div>
   </header>
   <div className="ww-solar-grid">
    <figure className="ww-solar-figure">
-    <svg className="ww-world-svg" viewBox="0 0 1000 500" role="group" onClick={selectMapCity} aria-label="World map with approximate daylight, twilight and night regions">
+    <GlobeViewport cities={globePoints} focus={globeFocus} sun={sun} onSelect={setSelected} fallback={<svg className="ww-world-svg" viewBox="0 0 1000 500" role="group" onClick={selectMapCity} aria-label="World map with approximate daylight, twilight and night regions">
      <defs>
       <clipPath id="ww-world-clip"><rect width="1000" height="500" rx="10"/></clipPath>
       <filter id="ww-solar-edge"><feGaussianBlur stdDeviation="3.2"/></filter>
@@ -83,7 +100,7 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
       {Array.from({length:11},(_,i)=><path key={'v'+i} d={'M'+(i+1)*1000/12+' 0V500'} stroke="#fff" strokeOpacity=".06" strokeWidth=".8"/>)}
       {Array.from({length:5},(_,i)=><path key={'h'+i} d={'M0 '+(i+1)*500/6+'H1000'} stroke="#fff" strokeOpacity=".06" strokeWidth=".8"/>)}
       <circle cx={sx} cy={sy} r="67" fill="url(#ww-solar-glow)"/><circle cx={sx} cy={sy} r="5" fill="#fff0b8"/>
-      {cities.map(c=>{
+      {mapCities.map(c=>{
        const [x,y]=project(c.lat,c.lng),key=cityKey(c),current=key===activeKey;
        const detail=cityDetail(c),[labelX,labelY]=labels[c.name]||[9,-12];
        return <g className="ww-solar-pin" key={key} role="button" tabIndex={0} aria-label={c.name+(detail?', '+detail:'')+' '+c.time+', '+c.light} aria-pressed={current} onClick={e=>{if(!e.detail)setSelected(key);}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(key);}}}>
@@ -93,7 +110,7 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
        </g>;
       })}
      </g>
-    </svg>
+    </svg>}/>
     <figcaption className="ww-solar-legend"><span>Daylight</span><span>Twilight</span><span>Night</span><small>NASA Blue Marble / Black Marble · estimated daylight</small></figcaption>
    </figure>
    <div className="ww-city-spotlight ww-solar-readout">

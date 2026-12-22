@@ -1,3 +1,4 @@
+import PublicArtwork from "./PublicArtwork";
 import {useSyncExternalStore} from 'react';
 import {Link} from 'react-router-dom';
 import {ActionButton} from '../design/ActionButton';
@@ -29,7 +30,7 @@ export default function ServiceNotice({kind,title,message,compact,onRetry,retryL
  const Icon=offline?FiWifiOff:kind==='empty'?FiSearch:kind==='not-found'?FiCompass:kind==='loading'?FiClock:FiAlertCircle;
  return <div className={'ww-service-notice'+(compact?' ww-service-notice-compact':'')} data-service-state={offline?'offline':kind}>
   <span className={'ww-service-pip'+(kind==='maintenance'?' ww-service-crew':'')} aria-hidden="true">
-   {kind==='maintenance'?<img src="/wander-repair-crew.svg" alt=""/>:<Icon/>}
+   {kind==='maintenance'?<PublicArtwork src="/wander-repair-crew.svg" alt=""/>:<Icon/>}
   </span>
   <div className="ww-service-body">
    <div role={kind==='unavailable'?'alert':'status'}>

@@ -1,3 +1,4 @@
+const {installArtworkFixture}=require('./fixtures/artwork-fixture.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -15,6 +16,7 @@ async function launch(t,width,reducedMotion='no-preference'){
  const b=await chromium.launch();t.after(()=>b.close());
  const p=await b.newPage({viewport:{width,height:900},reducedMotion,isMobile:width<600,hasTouch:width<600});p.setDefaultTimeout(10000);
  await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await installArtworkFixture(p);
  await p.goto(base+'/help');return p;
 }
 async function confirmScene(p,i){

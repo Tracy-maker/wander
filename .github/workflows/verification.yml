@@ -77,6 +77,10 @@ jobs:
             exit 1
           fi
           echo 'Synthetic Auth/Firestore browser verification passed. No external mail or cloud records.'
+      - name: Prepare hash-verified artwork browser fixtures
+        env:
+          WW_ARTWORK_FIXTURE_SOURCE: firebase
+        run: node scripts/prepare-artwork-fixtures.mjs
       - name: Start built application and run browser regression
         shell: bash
         env:

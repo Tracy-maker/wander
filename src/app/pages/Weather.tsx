@@ -20,6 +20,7 @@ import {locationInputError} from '../../utils/locationValidation.mjs';
 import {lazy,Suspense,useCallback,useContext,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {coordinate} from '../../utils/mapData.mjs';
 import {searchCities} from '../../utils/mapProviders.mjs';
+import {classifyCityMatches,withCitySearchDeadline} from '../../utils/citySearchFlow';
 import {fetchWeather} from '../../utils/travelWeather.ts';
 import {describeWeather,travelAdvice} from '../../utils/weatherData.mjs';
 import {TravelEssentialsVisitContext} from '../components/TravelEssentialsVisit';
@@ -118,7 +119,22 @@ export default function Weather({switcher,onSkyChange}:{switcher?:ReactNode;onSk
   return()=>{clearTimeout(timeout);c.abort();};
  },[location,restored]);
  function select(city: SearchLocation){setTripDate(null);setTripReturn(null);setPermissionDenied(false);lifecycle.geo++;lifecycle.cityName?.abort();setLocating(false);setLocation(city);setStatus('');setResults([]);}
- async function find(e: FormEvent<HTMLFormElement>){e.preventDefault();lifecycle.search?.abort();lifecycle.search=null;setSearching(false);setResults([]);const invalid=locationInputError(query,{coordinates:true});if(invalid){setStatus(invalid);return;}lifecycle.geo++;lifecycle.cityName?.abort();setLocating(false);const c=new AbortController();lifecycle.search=c;setSearching(true);setStatus('');setResults([]);const timer=setTimeout(()=>c.abort('timeout'),12000);try{const cities=await searchCities(query,c.signal);if(c.signal.aborted)return;if(cities.length===1&&!cities[0].suggestion)select(cities[0]);else if(cities.length)setResults(cities);else setStatus('No city found. Try another city name.');}catch(e){if(lifecycle.live&&lifecycle.search===c&&(!c.signal.aborted||c.signal.reason==='timeout'))setStatus(c.signal.reason==='timeout'?'City search is taking longer than usual. Try again.':e instanceof Error?e.message:'We couldn’t find that city right now. Try again.');}finally{clearTimeout(timer);if(lifecycle.search===c&&lifecycle.live)setSearching(false);}}
+ async function find(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();lifecycle.search?.abort();lifecycle.search=null;setSearching(false);setResults([]);
+  const invalid=locationInputError(query,{coordinates:true});if(invalid){setStatus(invalid);return;}
+  lifecycle.geo++;lifecycle.cityName?.abort();setLocating(false);
+  const c=new AbortController();lifecycle.search=c;setSearching(true);setStatus('');
+  try{
+   const cities=await withCitySearchDeadline(c,signal=>searchCities(query,signal));
+   if(c.signal.aborted)return;
+   const match=classifyCityMatches(cities);
+   if(match.kind==='exact')select(match.city);
+   else if(match.kind==='choices')setResults(match.cities);
+   else setStatus('No city found. Try another city name.');
+  }catch(e){
+   if(lifecycle.live&&lifecycle.search===c&&(!c.signal.aborted||c.signal.reason==='timeout'))setStatus(c.signal.reason==='timeout'?'City search is taking longer than usual. Try again.':e instanceof Error?e.message:'We couldn’t find that city right now. Try again.');
+  }finally{if(lifecycle.search===c&&lifecycle.live)setSearching(false);}
+ }
  const locationTitle=location?.deviceLocation?(localCityName||location.label):location?.label;
  const current=weather?.current,condition=describeWeather(current?.code);
  const [previewDate,setPreviewDate]=useState<string|null>(null);
