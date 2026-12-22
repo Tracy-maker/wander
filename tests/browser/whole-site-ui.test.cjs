@@ -99,7 +99,7 @@ test('home tools, weather and Events all fit at four widths while keeping the ex
  await forecast.getByText('Today',{exact:true}).waitFor();
  assert.equal(await cards.count(),7);
  assert.equal(await forecast.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
- assert.equal(await cards.evaluateAll(els=>new Set(els.map(el=>el.getBoundingClientRect().y)).size===1),width>=1280);
+ assert.equal(await cards.evaluateAll(els=>new Set(els.map(el=>el.getBoundingClientRect().y)).size===1),true);
  await page.goto(base+'/events');
  const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
  const eventGrid=calendar.locator('.ww-month-picker');

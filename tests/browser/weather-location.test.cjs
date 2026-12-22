@@ -58,7 +58,7 @@ for(const [width,dayCount] of [[320,7],[390,7],[1280,7],[1280,3]])test('Weather 
    };
   });
   assert.equal(layout.heading,'start');
-  assert.ok(layout.cards.length>0&&layout.cards.every(value=>value==='center'));
+  assert.ok(layout.cards.length>0&&layout.cards.every(value=>value===(selector==='.ww-forecast-grid'?'center':'start')));
   assert.ok(layout.errors.every(distance=>distance<2),JSON.stringify(layout));
  }
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
