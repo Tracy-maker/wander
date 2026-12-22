@@ -1,5 +1,4 @@
-/node_modules
-**/node_modules/
+node_modules
 /.pnp
 .pnp.js
 /coverage
@@ -21,14 +20,13 @@ tailwind.config.js
 .idea/
 .vscode/
 .history/
-/test-reports/
 
 # Vercel API JavaScript bundles, generated before Vercel function tracing.
 /server/runtime/
 
-# Browser runner dependencies
-/tests/browser/node_modules/
-
 # Generated Python routing and data-tool caches.
 __pycache__/
 *.py[cod]
+
+# Hash-pinned public artwork cache used only by browser tests.
+/.artwork-test-fixtures/

@@ -2,6 +2,7 @@ import {TravelEssentialsVisitContext} from '../TravelEssentialsVisit';
 import ScrollablePanel from '../ScrollablePanel';
 import {ActionButton} from '../../design/ActionButton';
 import {CitySearchInput,citySuggestionLabel} from '../CitySearchInput';
+import {withCitySearchDeadline} from '../../../utils/citySearchFlow';
 import ServiceNotice from '../ServiceNotice';
 import {useContext,useEffect,useState,useRef} from 'react';
 import {FiNavigation,FiX} from 'react-icons/fi';
@@ -133,10 +134,9 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
  }
  async function search(e: FormEvent<HTMLFormElement>){
   e.preventDefault();locationInteracted.current=true;cancelLocation();request.current?.abort();const c=new AbortController();request.current=c;setBusy(true);setMessage('');setSearchResult(null);setResults([]);
-  const timer=setTimeout(()=>c.abort('timeout'),12000);
-  try{const found=await findClockCities(query,c.signal);if(request.current===c&&!c.signal.aborted){setResults(found);if(!found.length)setSearchResult('empty');}}
+  try{const found=await withCitySearchDeadline(c,signal=>findClockCities(query,signal));if(request.current===c&&!c.signal.aborted){setResults(found);if(!found.length)setSearchResult('empty');}}
   catch(err){if(request.current===c&&(!c.signal.aborted||c.signal.reason==='timeout'))setSearchResult('error');}
-  finally{clearTimeout(timer);if(request.current===c)setBusy(false);}
+  finally{if(request.current===c)setBusy(false);}
  }
  function choose(city: ClockCity,action: ClockAction){if(action==='home')cancelLocation();setPreferences(p=>updatePreferences(p,city,action));setMessage(action==='home'?'Home city updated.':action==='add'?'City added.':'City removed.');if(action!=='remove'){setResults([]);setQuery('');onSelect(cityKey(city));}}
  function resetToLocal(){cancelLocation();onLocalCity(null);setPreferences(p=>updatePreferences(p,null,'local'));setMessage('Using local time.');onSelect(null);}

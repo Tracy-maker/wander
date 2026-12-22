@@ -17,3 +17,6 @@ await check(list(/^main\.[0-9a-f]+\.js$/),js,280,'Main entry');
 await check(styles.filter(name=>name.endsWith('.css')),css,60,'Styles');
 const image=join(build,'static','webp');
 await check((await readdir(image)).filter(name=>/^Home\./.test(name)),image,350,'Home illustration',false);
+// Only World Clock loads the separate real WebGL globe runtime.
+const globe=list(/^WorldGlobe\.[0-9a-f]+\.chunk\.js$/);
+if(globe.length)await check(globe,js,225,'World Clock optional globe');

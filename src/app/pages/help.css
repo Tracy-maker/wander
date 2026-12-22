@@ -53,11 +53,11 @@
 /* The miniature route traveler matches the photographic guide. */
 .ww-map-hiker{aspect-ratio:32/45;pointer-events:none;isolation:isolate}
 .ww-hiker-stride,.ww-hiker-pose{position:absolute;inset:0;display:block}
-.ww-hiker-pose{background:url('/guide/user-guide/guide-walker-still.webp') center bottom/contain no-repeat;filter:drop-shadow(0 1px 2px #162b2aaa)}
+.ww-hiker-pose{background:var(--ww-hiker-still,url('/guide/user-guide/guide-walker-still.webp')) center bottom/contain no-repeat;filter:drop-shadow(0 1px 2px #162b2aaa)}
 .ww-hiker-shadow{position:absolute;z-index:-1;left:20%;right:20%;height:6%;bottom:0;border-radius:50%;background:#253d3d60;filter:blur(1.3px)}
 .ww-hiker-back{transform:scaleX(-1)}
 @media(prefers-reduced-motion:no-preference){
- .ww-hiker-pose[data-gait=ready]{background-image:url('/guide/user-guide/guide-walker-walk.webp');background-size:600% 100%;background-position:0 100%;animation:ww-guide-gait var(--stride-ms,950ms) steps(6,jump-none) infinite}
+ .ww-hiker-pose[data-gait=ready]{background-image:var(--ww-hiker-gait,url('/guide/user-guide/guide-walker-walk.webp'));background-size:600% 100%;background-position:0 100%;animation:ww-guide-gait var(--stride-ms,950ms) steps(6,jump-none) infinite}
 }
 @keyframes ww-guide-gait{from{background-position-x:0%}to{background-position-x:100%}}
 

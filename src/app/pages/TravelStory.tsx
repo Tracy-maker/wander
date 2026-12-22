@@ -1,3 +1,4 @@
+import PublicArtwork from "../components/PublicArtwork";
 import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import './home-start.css';
@@ -45,7 +46,7 @@ export default function TravelStory({id,title,intro,chapters}:{
   <ol className="ww-chapter-list">
    {chapters.map(chapter=><li data-story-chapter key={chapter.id} className="ww-story-chapter" id={id+'-'+chapter.id}>
     <figure className="ww-chapter-art ww-home-scene-art" data-cinema-row>
-     <img src={chapter.src} alt={chapter.alt} width={chapter.width} height={chapter.height} loading="lazy" decoding="async"/>
+     <PublicArtwork src={chapter.src} alt={chapter.alt} width={chapter.width} height={chapter.height} loading="lazy" decoding="async"/>
      
     </figure>
     <div className="ww-chapter-copy ww-home-scene-caption" data-cinema-row>

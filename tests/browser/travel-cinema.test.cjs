@@ -5,6 +5,7 @@ if(!['127.0.0.1','localhost'].includes(base.hostname))throw Error('Use isolated 
 const forecast={timezone:'Asia/Tokyo',current:{time:'2026-12-22T15:00',temperature_2m:9,weather_code:0,apparent_temperature:7,is_day:1},daily:{time:['2026-12-22','2026-12-23'],temperature_2m_max:[10,12],temperature_2m_min:[4,5],weather_code:[0,2],precipitation_probability_max:[0,10]}};
 for(const width of [320,390,834,1440])for(const clock of [false,true])test((clock?'Clock':'Weather')+' full-bleed cinematic hero contracts through normal scrolling at '+width,async t=>{
  const b=await chromium.launch();t.after(()=>b.close());const p=await b.newPage({viewport:{width,height:900},reducedMotion:'no-preference'});
+ if(clock)await p.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type.startsWith('webgl')?null:original.call(this,type,...args);};});
  await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname==='api.open-meteo.com')return r.fulfill({json:forecast});return firebaseVisual(r)||(u.origin===base.origin?r.continue():r.abort());});
  await p.goto(new URL(clock?'/time':'/weather?destination=Tokyo&lat=35.68&lng=139.77',base).href);
  const hero=p.locator('.ww-essentials-cinema');await hero.waitFor();
@@ -16,7 +17,15 @@ for(const width of [320,390,834,1440])for(const clock of [false,true])test((cloc
  assert.ok(Math.abs(band.top-band.header)<2&&Math.abs(band.left-band.shellLeft)<2&&Math.abs(band.width-band.shellWidth)<2,JSON.stringify(band));
  assert.ok(band.links.every(l=>Math.abs(l.w-band.width/3)<2&&l.h>=44&&Math.abs(l.y-band.top)<2),JSON.stringify(band));
  const a=await geom();assert.ok(Math.abs(a.width-a.viewport)<2&&Math.abs(a.left)<2,JSON.stringify(a));assert.equal(a.scroll<=a.viewport+1,true);
- if(clock)assert.match(await hero.evaluate(el=>getComputedStyle(el).backgroundImage),/earth\/night.webp/);
+ if(clock){
+  // The approved interactive globe replaces the old full-hero Earth photograph;
+  // retain real NASA textures in the map and verify the selected city tone.
+  assert.equal(await hero.evaluate(el=>getComputedStyle(el).backgroundImage),'none');
+  assert.match(await hero.getAttribute('data-clock-tone'),/^(dawn|day|dusk|night)$/);
+  const map=hero.locator('.ww-world-svg');await map.waitFor({state:'attached'});
+  const hrefs=await map.locator('image').evaluateAll(images=>images.map(i=>i.getAttribute('href')));
+  assert.ok(hrefs.some(h=>/earth\/day\.webp/.test(h))&&hrefs.some(h=>/earth\/night\.webp/.test(h)),JSON.stringify(hrefs));
+ }
  else {const img=hero.locator('img').first();await img.waitFor({state:'attached'});assert.match(await img.getAttribute('src'),/wanderwhiz-assets.web.app/);}
  await p.evaluate(()=>window.scrollTo(0,170));await p.waitForFunction(()=>{const p=Number(getComputedStyle(document.querySelector('.ww-essentials-cinema')).getPropertyValue('--ww-cinema-progress'));return p>0&&p<1;});
  assert.equal(await tabs.evaluate(el=>getComputedStyle(el).opacity),'1');

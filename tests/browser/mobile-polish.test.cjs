@@ -1,3 +1,4 @@
+const {installArtworkFixture}=require('./fixtures/artwork-fixture.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -6,7 +7,7 @@ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Loca
 
 test('compact Pip keeps separate finger drag and tap interactions',async()=>{
  const browser=await chromium.launch();try{
-  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});await installArtworkFixture(page);
   await page.goto(base);
   const launcher=page.getByRole('button',{name:'Ask Pip',exact:true});
   const mascot=launcher.locator('svg image');
@@ -35,7 +36,7 @@ test('compact Pip keeps separate finger drag and tap interactions',async()=>{
 
 test('mobile currency shows full codes and My Trip leads with creation',async()=>{
  const browser=await chromium.launch();try{
-  const page=await browser.newPage({viewport:{width:360,height:820},hasTouch:true});
+  const page=await browser.newPage({viewport:{width:360,height:820},hasTouch:true});await installArtworkFixture(page);
   await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_,fail)=>fail({code:1})}}));
   await page.goto(base+'/currency');
   const usd=page.getByRole('button',{name:/^To USD/});

@@ -1,5 +1,6 @@
 import type {Holiday} from '../../utils/holidays/types';
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
+import {withCitySearchDeadline} from '../../utils/citySearchFlow';
 import {holidayLabel,publicHolidays} from '../../utils/publicHolidays';
 import ScrollablePanel from '../components/ScrollablePanel';
 import NearbyAgendaEvents from '../components/NearbyAgendaEvents';
@@ -334,14 +335,12 @@ export default function Events(){
   cancelLocation();setLocating(false);
   const request=new AbortController();lifecycle.search=request;setSearching(true);setStatus('');
   const isCurrent=()=>lifecycle.active&&lifecycle.search===request;
-  const timer=setTimeout(()=>request.abort('timeout'),12000);
   try{
-   const found=await searchEventCities(query,request.signal);
+   const found=await withCitySearchDeadline(request,signal=>searchEventCities(query,signal));
    if(isCurrent()&&!request.signal.aborted){setChoices(found);if(!found.length)setStatus('No matching city found. Try a different name.');}
   }catch{
    if(isCurrent()&&(!request.signal.aborted||request.signal.reason==='timeout'))setStatus('We couldn’t find that city right now. Try again.');
   }finally{
-   clearTimeout(timer);
    if(isCurrent()){lifecycle.search=null;setSearching(false);}
   }
  }

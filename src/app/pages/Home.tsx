@@ -1,3 +1,4 @@
+import PublicArtwork from "../components/PublicArtwork";
 import {Link} from 'react-router-dom';
 import {useEffect,useRef} from 'react';
 import type {CSSProperties} from 'react';
@@ -54,7 +55,7 @@ export default function Home(){
     <p>Find places you love and plan a trip that can change with you.</p>
     <span className="ww-hero-glimpse" aria-hidden="true"><span>Saved pins</span><span>Instagram ideas</span><span>Travel notes</span></span>
    </div><div className="ww-hero-tag"><span>✦</span> Made for curious minds.</div>
-   <img className="ww-home-hero-art" src={home} alt="" aria-hidden="true" loading="eager"/>
+   <PublicArtwork className="ww-home-hero-art" src={home} assetPath="/assets/Home.webp" alt="" aria-hidden="true" loading="eager"/>
    <span className="ww-home-down" aria-hidden="true">SCROLL TO EXPLORE ↓</span>
   </section>
   <section className="ww-home-trip" aria-labelledby="ww-home-trip-title">
@@ -68,7 +69,7 @@ export default function Home(){
      </div>
      <div className="ww-inspiration-flight" data-cinema-row>
       <svg viewBox="0 0 400 112" preserveAspectRatio="none" aria-hidden="true"><path d="M26 15C113 7 224 105 374 97" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 6" strokeLinecap="round"/></svg>
-      <img src="/guide/pip-storybook-blue.webp" width={192} height={142} alt="" aria-hidden="true" loading="lazy"/>
+      <PublicArtwork src="/guide/pip-storybook-blue.webp" width={192} height={142} alt="" aria-hidden="true" loading="lazy"/>
      </div>
      <p className="ww-inspiration-route"><strong>Meet Pip, your travel companion.</strong><br/>Saved places <span aria-hidden="true">→</span> Daily plan <span aria-hidden="true">→</span> One map</p>
     </div>
@@ -99,7 +100,7 @@ export default function Home(){
   </section>
   <section className="ww-home-reel" id="home-travel-story" aria-label="A journey through WanderWhiz">
    {scenes.map(scene=><article className="ww-home-scene" id={'home-scene-'+scene.id} key={scene.id}>
-    <div className="ww-home-scene-art" data-cinema-row><img src={scene.src} alt={scene.alt} width={1600} height={900} loading="lazy" decoding="async"/></div>
+    <div className="ww-home-scene-art" data-cinema-row><PublicArtwork src={scene.src} alt={scene.alt} width={1600} height={900} loading="lazy" decoding="async"/></div>
     <div className="ww-home-scene-caption" data-cinema-row>
      <div data-cinema-left><span className="ww-kicker">{scene.chapter}</span><h2>{scene.title}</h2></div>
      <div data-cinema-right><p>{scene.description}</p>{scene.links.length>0&&<div className="ww-home-example-actions">{scene.links.map(link=><Link key={link.to} to={link.to} className="ww-home-example-link">{link.label} <FiArrowRight aria-hidden="true"/></Link>)}</div>}</div>

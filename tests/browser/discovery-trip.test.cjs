@@ -324,7 +324,10 @@ for(const mobile of [true,false])test('first Explore stop carries its city and e
  assert.equal(await form.getByLabel('Days',{exact:true}).inputValue(),'1');
  await form.getByRole('link',{name:'Cancel',exact:true}).click();
  await page.waitForURL('**/attractions');
- assert.match(await page.locator('.ww-discovery-area-name').innerText(),/Tokyo, Japan/);
+ // URL settles before Explore's city restoration effect. Wait for the rendered evidence, not a transient placeholder.
+ const restoredArea=page.locator('.ww-discovery-area-name').filter({hasText:/Tokyo, Japan/});
+ await restoredArea.waitFor();
+ assert.match(await restoredArea.innerText(),/Tokyo, Japan/);
  const snapshot=()=>page.evaluate(()=>({itineraries:JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')||'[]'),saved:JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')||'{}').saved||[]}));
  assert.deepEqual(await snapshot(),{itineraries:[],saved:[]});
  await page.goto(base+'/trip');
