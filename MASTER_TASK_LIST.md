@@ -776,3 +776,11 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 - 现有普通 Geoapify/受保护地区道路/Pip 规则用服务专属的单个精确 Git ref，拒绝空/通配/错误环境；常规 Geoapify 预览仍须通过已验证的同一 Redis 原子账本、免费帐号及其原额度门槛，新分支不继承历史试点或 Transit 权限。生产独立精确版本保护保持。Pip 现有免费 key 保留，当前整改分支只配置了一个非敏感的确切 Preview ref，不启用 Cloudflare 或付费替代。
 - Firebase 保持不同隔离项目、配置完整及独立 Rules/开关；Events 区分无需新凭证的现有来源与被动存在的 Ticketmaster key。链接 [分支检查器](docs/GEOAPIFY_PREVIEW_ROUTING.md#branch-onboarding-independent-exact-environment-approvals)；`npm run check:preview-services -- --require=...` 只检查配置，不发请求、不输出密钥。
 - 暂无安全的多分支 Redis Secret 共享绑定：两个旧预览的现有 Redis Secret 不读取、不复制、不扩大范围、不移动；当前固定预览的只读路线清单为 0 个地区路网、无 Geoapify 后备。Preview Firebase 仍缺该分支独立 QA 绑定与实体设备证据。以上仍 Blocked，不能用配置或 mock 结果代替真实服务；无需注册新帐号，保留原账号与原范围。
+
+### 22 Dec · 预览真实服务与正式站发布检查（13:50 AEDT）
+
+- 本条补充并覆盖上条过时的“未恢复”现状，不删除历史证据。预览代码 `5c07d65e56d6e9e775f9f322c097d0725c7f9e7e` 的 [Verification](https://github.com/Tracy-maker/wander/actions/runs/50933537070) 和 [Holiday coverage audit](https://github.com/Tracy-maker/wander/actions/runs/50933537068) 均通过。#168 单独进 Main（`305f7a4`）；#167 的全站整改尚未发布。将当前 Main 与当前预览在本地合并无冲突，合并后的代码树与预览相同；732/732 单元测试、TypeScript、Vite 构建、原性能预算通过。这是本地合并演练，不算发布。
+- BM-06 预览实测：恢复原来的 Upstash 免费 Redis 账本，Redis 和 Geoapify 授权只绑定 `cleanup/beta7-housekeeping`，原 90% 保守及 95% 停止线不变。Melbourne Federation Square → NGV 的步行约 10 分钟，画出真实轨迹；下一站无坐标，正确不声称覆盖全日。未新增账户、数据库、付费服务或分支通配权限。
+- BM-07 预览实测：Pip 免费模型在网页完成一次对话；未验证真实备用切换或整个跨模块行程保存，未激活付费备用。
+- BM-02 预览实测：独立 Firebase Spark 项目登录、云端恢复 1 条东京测试行程以及刷新后打开通过；电脑新增站点使云端版本 1→2，用户确认手机收到。手机保存另一站点后电脑仍未收到、云端仍显示版本 2；受用户当时指示，手机回传复测暂缓，不影响其他整改继续，也不记为 Verified。没有用真实行程验收。
+- BM-01/13 发布门检查：正式域名目前仍映射 Main `8c74dd5`（#166），首页、My Trip、User Guide 与只读路线能力接口均回 HTTP 200。正式环境接口只声明 3 个地区路网，未声明 Geoapify 后备；现有正式后备精确 SHA 授权也不匹配当前 Main 或预览。客户已要求验收后发布；正式环境必须用独立 Production 配置、核对指定发布 SHA 和原共享免费账本，不能直接推广 QA 预览，不能带入 QA Firebase 或放宽额度。全站仍未达到 RC，不将上述抽测当全球覆盖或完整回归。
