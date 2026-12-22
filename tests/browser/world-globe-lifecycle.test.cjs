@@ -43,7 +43,7 @@ test('repeated World Clock visits dispose WebGL ownership and idle rendering is 
  page.on('request',r=>{if(/WorldGlobe\.[a-f0-9]+\.chunk\.js/.test(r.url()))globeScripts.push(r.url());});
  await page.route('**/*',route=>{
   const u=new URL(route.request().url());
-  if(u.hostname==='wanderwhiz-assets.web.app'&&/\/earth\/(day|night)\.webp$/.test(u.pathname))
+  if((u.hostname==='wanderwhiz-assets.web.app'||u.origin===base.origin&&u.pathname.startsWith('/earth-textures/v1/'))&&/\/earth\/(day|night)\.webp$/.test(u.pathname))
    return route.fulfill({path:join(textures,u.pathname.split('/').pop()),contentType:'image/webp',headers:{'access-control-allow-origin':'*'}});
   return u.origin===base.origin?route.continue():route.abort();
  });
@@ -99,8 +99,8 @@ test('leaving World Clock while textures are in flight never mounts a late canva
  const parked=[];
  await page.route('**/*',route=>{
   const u=new URL(route.request().url());
-  if(u.hostname==='wanderwhiz-assets.web.app'&&/\/earth\/(day|night)\.webp$/.test(u.pathname)){
-   if(route.request().resourceType()==='image'&&route.request().headers().origin)parked.push({route,u});
+  if((u.hostname==='wanderwhiz-assets.web.app'||u.origin===base.origin&&u.pathname.startsWith('/earth-textures/v1/'))&&/\/earth\/(day|night)\.webp$/.test(u.pathname)){
+   if(u.origin===base.origin&&u.pathname.startsWith('/earth-textures/v1/'))parked.push({route,u});
    else return route.fulfill({path:join(textures,u.pathname.split('/').pop()),contentType:'image/webp',headers:{'access-control-allow-origin':'*'}});
    return;
   }
@@ -108,7 +108,7 @@ test('leaving World Clock while textures are in flight never mounts a late canva
  });
  await page.goto(new URL('/time',base).href,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('.ww-globe-stage')!==null);
- // Cross-origin TextureLoader requests carry Origin; allow time for its load.
+ // Park the same-origin TextureLoader request, not the 2D map imagery.
  for(let i=0;i<50&&!parked.length;i++)await page.waitForTimeout(50);
  assert.ok(parked.length>0);assert.equal(await page.locator('.ww-globe-stage canvas').count(),0);
  await page.getByRole('navigation',{name:'Travel Essentials tools'}).getByRole('link',{name:'Weather',exact:true}).click();

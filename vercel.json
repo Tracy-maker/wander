@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/earth-textures/v1/earth/day.webp",
+      "destination": "https://wanderwhiz-assets.web.app/v1/visuals/earth/day.webp"
+    },
+    {
+      "source": "/earth-textures/v1/earth/night.webp",
+      "destination": "https://wanderwhiz-assets.web.app/v1/visuals/earth/night.webp"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

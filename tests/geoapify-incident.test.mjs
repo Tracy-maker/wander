@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {queryGeoapify,geoapifyWaypoints} from '../server/geoapify-provider.mjs';
+import {resolveRoute} from '../server/route-estimate.mjs';
+import {fallbackViaGeoapify} from '../server/geoapify-fallback.mjs';
+const stops=Array.from({length:7},(_,i)=>[1.29+i*.002,103.85+i*.002]);
+const input={origin:stops[0],waypoints:stops.slice(1,-1),destination:stops.at(-1),date:'2026-12-22',time:'09:00',mode:'car'};
+const shape=()=>({type:'FeatureCollection',features:[{type:'Feature',properties:{mode:'drive',distance_units:'meters',distance:1800,time:360,legs:Array.from({length:6},()=>({time:60,distance:300}))},geometry:{type:'MultiLineString',coordinates:stops.slice(1).map((p,i)=>[stops[i].slice().reverse(),p.slice().reverse()])}}]});
+const key='fixture-only-not-real';
+test('legitimate large multi-stop GeoJSON and optional altitude remain bounded and meter correctly',async()=>{
+ const value=shape();
+ value.features[0].properties.legs[0].steps=[{instruction:{text:'x'.repeat(470000)}}];
+ value.features[0].geometry.coordinates[0][0].push(3);
+ const verified=await queryGeoapify(input,{apiKey:key,fetcher:async()=>Response.json(value)});
+ assert.equal(verified.result.status,'ok');assert.equal(verified.actualCredits,6);
+ assert.equal(verified.result.routes[0].legs.length,6);
+ value.features[0].properties.legs[0].steps[0].instruction.text='x'.repeat(910000);
+ const blocked=await queryGeoapify(input,{apiKey:key,fetcher:async()=>Response.json(value)});
+ assert.equal(blocked.actualCredits,null);assert.equal(blocked.diagnostic.reason,'response_too_large');
+});
+test('bounded diagnostic separates a paid geometry gap from unknown billing with no raw response',async()=>{
+ const invalid=shape();invalid.features[0].properties.legs[0].time=100;
+ const time=await queryGeoapify(input,{apiKey:key,fetcher:async()=>Response.json(invalid)});
+ assert.equal(time.actualCredits,6);assert.equal(time.diagnostic.reason,'geometry_total');
+ const endpoint=shape();endpoint.features[0].geometry.coordinates[2][0]=[0,0];
+ const partial=await queryGeoapify(input,{apiKey:key,fetcher:async()=>Response.json(endpoint)});
+ assert.equal(partial.result.status,'partial');assert.equal(partial.actualCredits,6);
+ assert.deepEqual(partial.diagnostic,{reason:'geometry_endpoint',failedLegs:1});
+ const billing=shape();billing.features[0].properties.legs[0].distance=0;
+ const unknown=await queryGeoapify(input,{apiKey:key,fetcher:async()=>Response.json(billing)});
+ assert.equal(unknown.actualCredits,null);assert.equal(unknown.diagnostic.reason,'billing_legs');
+ const bad=await queryGeoapify(input,{apiKey:key,fetcher:async()=>new Response(key,{status:429})});
+ assert.equal(bad.diagnostic.reason,'http_error');assert.equal(bad.upstreamStatus,429);
+ assert.equal(bad.actualCredits,null);assert.doesNotMatch(JSON.stringify(bad),/fixture-only/);
+ const malformed=await queryGeoapify(input,{apiKey:key,fetcher:async()=>new Response(key)});
+ assert.equal(malformed.diagnostic.reason,'response_json');assert.equal(malformed.actualCredits,null);
+});
+test('exact repeated adjacent pins never reserve or dispatch native routing; unrelated regional evidence retained',async()=>{
+ const duplicate={...input,waypoints:[input.origin,...input.waypoints.slice(1)]};
+ assert.equal(geoapifyWaypoints(duplicate),null);
+ const config={apiKey:key,account:'dummy',quota:{reserve:async()=>assert.fail('no ledger reservation')}};
+ assert.equal(await fallbackViaGeoapify(config,duplicate,performance.now()+20000,()=>assert.fail('no provider call')),null);
+ assert.deepEqual(await resolveRoute({...input,waypoints:undefined,destination:input.origin},'dup-single',{},()=>assert.fail('no provider call')),{status:'no_verified_route',routes:[]});
+ const env={ROUTE_ESTIMATE_REGIONS:JSON.stringify([{id:'fixture',bounds:[1.1,1.5,103.5,104],modes:['car'],urlEnv:'ROUTE_ESTIMATE_TEST_URL'}]),ROUTE_ESTIMATE_TEST_URL:'https://example.invalid',ROUTE_ESTIMATE_TOKEN:'fixture'};
+ const calls=[];
+ const route=await resolveRoute(duplicate,'dup-multi',env,async(_url,init)=>{
+  const body=JSON.parse(init.body);calls.push(body);
+  assert.notDeepEqual(body.origin,body.destination);
+  return Response.json({status:'ok',routes:[{totalSeconds:45,legs:[{mode:'CAR',distance:300,geometrySource:'street_network',legGeometry:{points:'o}zFoskxRkKfI'}}]}]});
+ });
+ assert.equal(calls.length,5);assert.equal(route.status,'partial');assert.equal(route.segments[0].status,'no_verified_route');assert.equal(route.segments.filter(s=>s.status==='ok').length,5);
+});

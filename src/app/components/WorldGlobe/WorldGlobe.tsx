@@ -4,11 +4,11 @@ import {Html,OrbitControls} from '@react-three/drei';
 import {BackSide,Color,LinearFilter,Quaternion,SRGBColorSpace,TextureLoader,Vector3,type Mesh,type Texture} from 'three';
 import type {OrbitControls as OrbitControlsImpl} from 'three-stdlib';
 import type {SolarPosition} from '../../../utils/worldTime';
-import {visualAsset} from '../../../utils/visualAssets';
 import {globePosition,solarVector,nearestGlobeCity} from './globeGeometry';
 
 export type GlobeCity={key:string;name:string;lat:number;lng:number;label:string;selected:boolean;zone:string;time:string;date:string;offset:string;light:string;priority:boolean;overview:boolean};
-export type GlobeProps={cities:GlobeCity[];focus:{lat:number;lng:number}|null;sun:SolarPosition;onSelect:(key:string)=>void;onFailure:()=>void;onReady:()=>void;active:boolean;reducedMotion:boolean};
+export type GlobeFailure='webgl'|'renderer'|'texture'|'context'|'timeout';
+export type GlobeProps={cities:GlobeCity[];focus:{lat:number;lng:number}|null;sun:SolarPosition;onSelect:(key:string)=>void;onFailure:(reason:GlobeFailure)=>void;onReady:()=>void;active:boolean;reducedMotion:boolean;textureRevision:number};
 
 const vertexShader=`
  varying vec2 vUv;
@@ -58,7 +58,7 @@ type EarthTextures=[Texture,Texture];
 // Textures belong to this mounted globe, not the global useLoader cache.
 // Browser HTTP caching remains in effect across visits, but GPU ownership
 // ends on unmount; late image callbacks cannot revive a departed scene.
-function useEarthTextures(onFailure:()=>void){
+function useEarthTextures(onFailure:(reason:GlobeFailure)=>void,revision:number){
  const [textures,setTextures]=useState<EarthTextures|null>(null);
  useEffect(()=>{
   let cancelled=false,loaded=0;
@@ -76,12 +76,12 @@ function useEarthTextures(onFailure:()=>void){
    if(++loaded===2)setTextures(owned as EarthTextures);
   };
   for(const filename of ['day.webp','night.webp']){
-   const texture=loader.load(visualAsset('earth/'+filename),complete,undefined,()=>{if(!cancelled)onFailure();});
+   const texture=loader.load('/earth-textures/v1/earth/'+filename+(revision?'?retry='+revision:''),complete,undefined,()=>{if(!cancelled)onFailure('texture');});
    texture.colorSpace=SRGBColorSpace;texture.minFilter=LinearFilter;texture.generateMipmaps=false;
    owned.push(texture);
   }
   return()=>{cancelled=true;for(const texture of owned)texture.dispose();};
- },[onFailure]);
+ },[onFailure,revision]);
  return textures;
 }
 
@@ -124,7 +124,7 @@ function Scene({cities,focus,sun,onSelect,onFailure,onReady,onInspect,inspecting
    invalidate();
  },[targetLat,targetLng]); // Only a city change moves the user's camera.
  useEffect(()=>{
-   const lost=(e:Event)=>{e.preventDefault();onFailure();};
+   const lost=(e:Event)=>{e.preventDefault();onFailure('context');};
    gl.domElement.addEventListener('webglcontextlost',lost);
    return()=>{window.clearTimeout(wakeTimer.current);gl.domElement.removeEventListener('webglcontextlost',lost);};
  },[gl,onFailure]);
@@ -201,7 +201,7 @@ function Scene({cities,focus,sun,onSelect,onFailure,onReady,onInspect,inspecting
  </>;
 }
 function WorldGlobe(props:GlobeProps){
- const textures=useEarthTextures(props.onFailure);
+ const textures=useEarthTextures(props.onFailure,props.textureRevision);
  const [dpr,setDpr]=useState<number|[number,number]>(()=>{
   const memory=(navigator as Navigator&{deviceMemory?:number}).deviceMemory;
   if(memory!==undefined&&memory<=2)return .8;

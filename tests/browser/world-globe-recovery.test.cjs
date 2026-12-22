@@ -17,14 +17,18 @@ for(const [engine,kind] of engines)for(const mobile of [false,true])test(engine+
   Object.defineProperty(navigator,'deviceMemory',{configurable:true,get:()=>2});
   window.auditAllowWebGL=true;
   const original=HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext=function(type,opts){return type.startsWith('webgl')&&!window.auditAllowWebGL?null:original.call(this,type,opts);};
+  HTMLCanvasElement.prototype.getContext=function(type,opts){
+   if(type.startsWith('webgl')&&!window.auditAllowWebGL)return null;
+   return original.call(this,type,opts);
+  };
  });
- let failTextures=false;
- await page.route('**/*',route=>{
+ let failTextures=false;let delayTextures=false;
+ await page.route('**/*',async route=>{
   const u=new URL(route.request().url());
-  if(u.hostname==='wanderwhiz-assets.web.app'&&/\/earth\/(day|night)\.webp$/.test(u.pathname)){
-   if(failTextures)return route.abort();
-   return route.fulfill({path:join(textures,u.pathname.split('/').pop()),contentType:'image/webp',headers:{'access-control-allow-origin':'*'}});
+  if((u.hostname==='wanderwhiz-assets.web.app'||u.origin===base.origin&&u.pathname.startsWith('/earth-textures/v1/'))&&/\/earth\/(day|night)\.webp$/.test(u.pathname)){
+   if(delayTextures&&u.origin===base.origin)await new Promise(resolve=>setTimeout(resolve,700));
+   if(failTextures&&u.origin===base.origin)return route.abort();
+   return route.fulfill({path:join(textures,u.pathname.split('/').pop()),contentType:'image/webp',headers:{}});
   }
   return u.origin===base.origin?route.continue():route.abort();
  });
@@ -55,13 +59,19 @@ for(const [engine,kind] of engines)for(const mobile of [false,true])test(engine+
  await retry.waitFor();
  assert.equal(await page.locator('[data-globe]').getAttribute('data-globe'),'2d');
  assert.equal(await page.locator('.ww-world-svg').count(),1);
+ assert.equal(await page.locator('[data-globe]').getAttribute('data-globe-status'),'webgl');
+ assert.match(await page.getByRole('status').filter({hasText:'3D graphics unavailable'}).innerText(),/hardware acceleration/);
  await page.evaluate(()=>{window.auditAllowWebGL=true;});
- failTextures=true;await retry.click();await retry.waitFor();
+ failTextures=true;delayTextures=true;await retry.click();
+ await page.getByRole('status').filter({hasText:'Loading 3D globe'}).waitFor();
+ await retry.waitFor();
+ assert.equal(await page.locator('[data-globe]').getAttribute('data-globe-status'),'texture');
+ delayTextures=false;
  failTextures=false;await retry.click();
  await page.locator('[data-globe="3d"]').waitFor({timeout:45000});
  // Genuine context-lost fallback remains recoverable.
  const canLose=await canvas.evaluate(e=>{const x=e.getContext('webgl2')?.getExtension('WEBGL_lose_context');if(!x)return false;x.loseContext();return true;});
- if(canLose){await retry.waitFor();await retry.click();await page.locator('[data-globe="3d"]').waitFor({timeout:45000});}
+ if(canLose){await retry.waitFor();assert.equal(await page.locator('[data-globe]').getAttribute('data-globe-status'),'context');await retry.click();await page.locator('[data-globe="3d"]').waitFor({timeout:45000});}
  await page.getByRole('button',{name:'2D map',exact:true}).click();
  assert.equal(await page.locator('[data-globe]').getAttribute('data-globe'),'2d');
  await page.getByRole('button',{name:'3D globe',exact:true}).click();

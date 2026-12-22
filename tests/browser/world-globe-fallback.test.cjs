@@ -14,7 +14,7 @@ for(const scenario of ['no WebGL','texture failure'])test('World Clock retains t
  const lazyRequests=[];
  page.on('request',request=>{if(/WorldGlobe\.[a-f0-9]+\.chunk\.js/.test(request.url()))lazyRequests.push(request.url());});
  await page.route('**/*',route=>{
-  if(scenario==='texture failure'&&route.request().url().includes('/visuals/earth/'))return route.abort();
+  if(scenario==='texture failure'&&route.request().url().includes('/earth-textures/v1/earth/'))return route.abort();
   return firebaseVisual(route)||(new URL(route.request().url()).origin===base.origin?route.continue():route.abort());
  });
  await page.clock.setFixedTime(new Date('2026-06-21T12:00:00Z'));
