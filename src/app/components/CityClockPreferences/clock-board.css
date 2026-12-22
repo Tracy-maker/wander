@@ -1,49 +1,47 @@
-.ww-clock-settings{padding:clamp(.875rem,2.5vw,1.5rem)}
-.ww-world .ww-clock-settings .ww-section-head,.ww-world .ww-clock-search{margin:0 0 .875rem}
+.ww-clock-settings{container-type:inline-size;padding:clamp(.875rem,2.5vw,1.5rem)}
+.ww-clock-settings .ww-section-head{margin:0 0 1.2rem;align-items:flex-start}
 .ww-clock-settings .ww-section-head p{margin:.25rem 0 0}
-.ww-world .ww-saved-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,12.75rem),1fr));margin:.875rem 0}
-.ww-world .ww-clock-comparison{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(10.5rem,25% - .75rem)),1fr))}
-.ww-world .ww-saved-city{--clock-ink:var(--ww-ink);--clock-tone:var(--ww-muted);--clock-band:#e3eae2;--clock-line:var(--ww-line);color:var(--clock-ink);padding:.5rem .875rem .875rem;gap:.375rem;min-width:0;grid-template-rows:auto minmax(2.75rem,auto) auto 1fr;align-content:start}
-.ww-world :is(.ww-device-clock,.ww-saved-home,.ww-clock-featured){--clock-ink:white;--clock-tone:#d7eee1;--clock-band:#285559;--clock-line:#547477;background:#183f43;border-color:#183f43}
-.ww-world .ww-clock-selected{border-color:var(--ww-teal)}
-.ww-world .ww-saved-top{min-height:44px;gap:.375rem;flex-wrap:wrap}
-.ww-clock-badge{background:var(--clock-band);color:var(--clock-ink);border-radius:99px;padding:.18rem .5rem;font-size:var(--ww-note-size)}
-.ww-world .ww-clock-settings .ww-clock-quiet{color:var(--clock-tone);background:transparent;border-color:transparent;min-height:44px;box-shadow:none;font-size:.8125rem}
-.ww-world .ww-clock-location svg,.ww-clock-quiet svg{width:1rem;height:1rem;flex:none}
-.ww-world .ww-clock-settings .ww-clock-quiet:is(:hover,:focus-visible),.ww-world .ww-city-name:is(:hover,[aria-pressed=true]){background:var(--clock-band);color:var(--clock-ink)}
-.ww-world .ww-clock-settings button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-.ww-world .ww-saved-top button[data-variant=icon]{width:44px;flex:0 0 44px;padding:0}
-.ww-clock-identity{grid-row:2;min-width:0;align-self:center}
-.ww-world .ww-city-name{font-size:1rem;font-weight:650;overflow-wrap:anywhere}
-.ww-world button.ww-city-name{text-align:left;min-height:44px;max-width:100%;padding-inline:.35rem;margin-inline-start:-.35rem;border-radius:.45rem;text-decoration:underline;text-underline-offset:.18rem}
-.ww-clock-identity small{display:block}
-.ww-clock-readout{grid-row:3;min-width:0;display:grid;gap:.2rem}
-.ww-world .ww-clock-readout strong{font-size:clamp(1.65rem,3vw,2.05rem);line-height:1.15;color:var(--clock-ink);font-variant-numeric:tabular-nums}
-.ww-clock-readout strong span{font-size:.65em;color:var(--clock-tone)}
-.ww-clock-weather{border-top:1px solid var(--clock-line);padding-top:.5rem}
-.ww-world .ww-saved-city :is(small,.ww-small,.ww-clock-weather p){color:var(--clock-tone);overflow-wrap:anywhere;margin:0}
-.ww-world .ww-device-clock:not(:has(.ww-clock-identity)){grid-template-rows:auto 0 auto 1fr}
-.ww-clock-featured-slot{margin-bottom:.9rem}
-.ww-world .ww-clock-featured{grid-template-columns:minmax(0,1fr) minmax(0,max-content);grid-template-rows:auto auto auto;align-items:center}
-.ww-clock-featured :is(.ww-saved-top,.ww-clock-weather,.ww-small){grid-column:1/-1}
-.ww-clock-featured .ww-clock-readout{grid-area:2/2;text-align:end;justify-self:end}
-.ww-clock-feature-actions{display:flex;flex-wrap:wrap;gap:.25rem}
-@media(600px <= width < 851px){.ww-world .ww-saved-grid:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ww-world .ww-clock-search{flex:0 1 23rem;min-width:min(100%,18rem);margin:0}
+.ww-world .ww-clock-search form{display:grid;grid-template-columns:2rem minmax(0,1fr) 44px;align-items:center;gap:4px;border:1px solid var(--ww-line);border-radius:2rem;padding:3px;background:#fffef9}
+.ww-clock-search form>svg{place-self:center;color:var(--ww-teal)}
+.ww-world .ww-clock-search .ww-city-typeahead-field>input{background:transparent;border:0;padding:.55rem .1rem;min-height:44px;box-shadow:none}
+.ww-clock-search .ww-city-typeahead-hint{position:absolute;clip-path:inset(50%)}
+.ww-clock-search .ww-city-typeahead-list{position:absolute;inset:100% 0 auto;z-index:5}
+.ww-world .ww-clock-search form>button.ww-control{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%}
+.ww-clock-atlas{display:flex;flex-direction:column;margin:1rem 0 .5rem;gap:0}
+.ww-atlas-connector{display:none}
+.ww-atlas-scale{min-width:0}
+.ww-world .ww-atlas-note{padding:.7rem 0 .7rem .8rem;border:0;border-bottom:1px solid var(--ww-line);border-radius:0;background:none;display:grid;gap:.15rem;position:relative;min-width:0;overflow-wrap:anywhere}
+.ww-atlas-note::before{content:"";position:absolute;left:0;top:1.05rem;width:6px;height:6px;border-radius:50%;background:#bd8548}
+.ww-device-clock::before{background:var(--ww-teal)}
+.ww-world .ww-city-name{min-height:44px;font-weight:650;text-align:left;max-width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ww-ink);padding-inline:.2rem}
+.ww-world .ww-city-name[aria-pressed=true]{color:var(--ww-teal);text-decoration:underline;text-underline-offset:.18em}
+.ww-world .ww-clock-settings .ww-clock-quiet{background:transparent;border-color:transparent;box-shadow:none;padding:.35rem;color:var(--ww-muted);min-height:44px;font-size:.75rem}
+.ww-world .ww-clock-quiet[data-variant=icon]{width:44px;min-width:44px;padding:0}
+.ww-clock-quiet svg{width:1rem;height:1rem}
+.ww-clock-readout{min-width:0;display:grid;gap:.2rem}
+.ww-device-clock .ww-clock-readout strong{color:var(--ww-teal)}
+.ww-world .ww-atlas-note p{margin:0;font-size:.8125rem}
+.ww-atlas-caption,.ww-clock-settings>small{color:var(--ww-muted);font-size:.75rem}
+.ww-world .ww-clock-search .ww-city-result>button{min-height:44px;white-space:normal}
+@container (min-width:52rem){
+ .ww-clock-atlas{display:grid;grid-template-columns:repeat(100,minmax(0,1fr));grid-template-rows:auto 1.8rem auto 2.4rem auto;margin-inline:.5rem}
+ .ww-atlas-scale{grid-column:1/-1;grid-row:3}
+ .ww-atlas-connector{display:block;grid-column:1/-1;width:100%;height:100%;color:#a9b8ac;pointer-events:none}
+ .ww-world .ww-atlas-note{grid-column:var(--clock-start)/span 25;grid-row:var(--clock-row);align-self:end;border:0;padding:.25rem .35rem}
+ .ww-world .ww-atlas-note[data-lane="1"]{align-self:start}
+ .ww-atlas-note::before{display:none}
+}
+@container (max-width:51.99rem){
+ .ww-clock-settings .ww-section-head{display:block}
+ .ww-world .ww-clock-search{margin-top:1rem}
+ .ww-atlas-scale{margin-bottom:.8rem}
+ .ww-atlas-note{grid-template-columns:minmax(0,1fr) auto}
+ .ww-atlas-role,.ww-clock-weather,.ww-atlas-note>small,.ww-atlas-note>p{grid-column:1/-1}
+ .ww-clock-readout{text-align:right;align-self:center}
+}
 @media(max-width:520px){
- .ww-world .ww-clock-search form{display:grid;grid-template-columns:minmax(0,1fr)}
  .ww-world .ww-clock-search .ww-city-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .ww-world .ww-clock-search .ww-city-result>div{min-width:0;grid-column:1/-1}
- .ww-world .ww-city-result>button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
 }
-@media(360px <= width <= 500px){
- .ww-world .ww-saved-city:not(.ww-clock-featured){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr auto}
- .ww-saved-city :is(.ww-saved-top,.ww-clock-weather,.ww-small){grid-column:1/-1}
- .ww-saved-city:not(.ww-clock-featured) .ww-clock-readout{grid-area:2/2;text-align:end;justify-self:end}
- .ww-saved-city.ww-device-clock:not(:has(.ww-clock-identity)) .ww-clock-readout{grid-area:3/1;justify-self:start;text-align:left}
-}
-@media(max-width:365px){
- .ww-world .ww-clock-featured{grid-template-columns:minmax(0,1fr)}
- .ww-clock-featured .ww-clock-readout{grid-area:3/1;text-align:start;justify-self:start}
-}
-
-.ww-device-clock:not(:has(.ww-clock-identity)) .ww-small{grid-row:4}
+@media(max-width:365px){.ww-atlas-note{grid-template-columns:minmax(0,1fr)}.ww-clock-readout{text-align:left}}

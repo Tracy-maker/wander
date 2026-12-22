@@ -8,6 +8,7 @@ import {CITY_STORAGE,cityKey,availableFavoriteClocks,sanitizePreferences} from '
 import worldLand from '../../assets/world-land.svg';
 import {visualAsset} from '../../utils/visualAssets';
 import {EVENT_CITIES} from '../../utils/eventCities';
+import {clockCityLabel} from '../../utils/clockCityLabel';
 import '../../wander.css';
 import './solar-clock.css';
 import GlobeViewport from '../components/WorldGlobe/GlobeViewport';
@@ -48,6 +49,7 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
  const catalogMinutes=useMemo(()=>catalog.map(c=>({...c,...clock(new Date(minute*60000),c.zone),light:daylight(solarAltitude(c.lat,c.lng,sun))})),[catalog,minute,sun]);
  const cities=catalogMinutes.map(c=>mapCities.find(m=>cityKey(m)===cityKey(c))??c);
  const sceneCity=active??localCity;
+ const sceneLabel=sceneCity?clockCityLabel(sceneCity):null;
  const sceneName=sceneCity?.name,sceneZone=sceneCity?.zone,sceneLat=sceneCity?.lat,sceneLng=sceneCity?.lng;
  const scene=useMemo(()=>clockAtmosphere(new Date(minute*60000),sceneName&&sceneZone&&sceneLat!==undefined&&sceneLng!==undefined?{name:sceneName,zone:sceneZone,lat:sceneLat,lng:sceneLng}:null),[minute,sceneName,sceneZone,sceneLat,sceneLng]);
  useEffect(()=>{onAtmosphereChange?.(scene);},[scene,onAtmosphereChange]);
@@ -115,7 +117,7 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
    </figure>
    <div className="ww-city-spotlight ww-solar-readout">
     <span className="ww-solar-kicker">{sceneCity?clockPhaseLabel[scene.phase]:'Device clock'}</span>
-    <h2>{sceneCity?.name??'Your local time'}</h2>
+    <h2 title={sceneCity?.name} aria-label={sceneCity?.name??'Your local time'}>{sceneLabel?.name??'Your local time'}{sceneLabel?.country&&<small aria-hidden="true"> {sceneLabel.country}</small>}</h2>
     {active&&cityDetail(active)&&<small>{cityDetail(active)}</small>}
     <strong className="ww-solar-time">{hours}:{minutes}<span>:{seconds}</span></strong>
     <p>{(active??local).date} · {(active??local).offset}</p>
