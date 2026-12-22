@@ -20,7 +20,7 @@ test('repeated World Clock visits dispose WebGL ownership and idle rendering is 
     seen.add(ctx);
     // Capability probes request a context on a detached canvas. They are
     // released immediately and should not be counted as scene ownership.
-    if(opts?.failIfMajorPerformanceCaveat!==true){
+    if(this.isConnected){
      counters.created++;
      const extension=ctx.getExtension.bind(ctx);
      ctx.getExtension=function(name){

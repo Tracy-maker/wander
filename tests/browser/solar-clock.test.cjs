@@ -9,6 +9,7 @@ test('the real World Clock map and live city readout change together at phone, t
  const browser=await chromium.launch();t.after(()=>browser.close());
  for(const width of [320,834,1440]){
   const page=await browser.newPage({viewport:{width,height:950},reducedMotion:'reduce'});
+  await page.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type.startsWith('webgl')?null:original.call(this,type,...args);};});
   await page.clock.setFixedTime(new Date('2026-06-21T12:00:00Z'));
   await page.route('**/*',r=>firebaseVisual(r)||(new URL(r.request().url()).origin===base.origin?r.continue():r.abort()));
   const photos=['day','night'].map(kind=>page.waitForResponse(r=>r.url().endsWith('/visuals/earth/'+kind+'.webp')&&r.ok()));

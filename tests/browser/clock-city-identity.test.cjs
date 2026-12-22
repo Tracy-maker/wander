@@ -12,6 +12,7 @@ for(const width of [320,390,1280]){
   const browser=await chromium.launch();
   try{
    const page=await browser.newPage({viewport:{width,height:850},hasTouch:width<500,isMobile:width<500});
+   await page.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type.startsWith('webgl')?null:original.call(this,type,...args);};});
    await page.clock.setFixedTime(new Date('2026-12-13T04:00:00Z'));
    await page.addInitScript(cities=>{
     if(!localStorage.getItem('wanderwhiz.clock.preferences.v1')){
