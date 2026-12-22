@@ -32,8 +32,8 @@ const isOpenMeal=isUnpinnedMealSlot;
 export function ChoiceList({label,children}:{label:string;children:ReactNode}){
  return <ScrollablePanel label={label} initialItems={5} mobileItems={4} compactOnMobile><div className="ww-what-if-choices">{children}</div></ScrollablePanel>;
 }
-export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,openHelp,helpVisible,staySelection}: {
- plan:SavedItinerary;day:SavedItinerary['days'][number];date:string;kind:'rain'|'sleep'|'spend'|'time'|'skip';onApplied:Applied;onKeep:()=>void;userLocks:readonly string[];draft:TimeEdits;openHelp:()=>void;helpVisible:boolean;staySelection:StaySelection;
+export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,openHelp,helpVisible,staySelection,autoPreview=true}: {
+ plan:SavedItinerary;day:SavedItinerary['days'][number];date:string;kind:'rain'|'sleep'|'spend'|'time'|'skip';onApplied:Applied;onKeep:()=>void;userLocks:readonly string[];draft:TimeEdits;openHelp:()=>void;helpVisible:boolean;staySelection:StaySelection;autoPreview?:boolean;
 }){
  const [offset,setOffset]=useState<number|'custom'|null>(null),[custom,setCustom]=useState(''),[target,setTarget]=useState(''),[verified,setVerified]=useState(''),[checkedPrice,setCheckedPrice]=useState('');
  const [rainPreview,setRainPreview]=useState(false),[weather,setWeather]=useState<WhatIfWeather|null>(null),[override,setOverride]=useState<WeatherConditionId|undefined>();
@@ -137,17 +137,17 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
   }
  }
  useEffect(()=>{
-  if(kind==='rain')void compare({type:'rain'},true);
+  if(kind==='rain'&&autoPreview)void compare({type:'rain'},true);
   if(kind==='spend'&&hasSavedPrices){
    const smallest=Math.min(...savedPrices.map(price=>price.amount));
-   setTarget(String(smallest));void compare({type:'spend',target:smallest},true);
+   setTarget(String(smallest));if(autoPreview)void compare({type:'spend',target:smallest},true);
   }
   if(kind==='time'){
    const anchor=end??working.reduce((latest,stop)=>Math.max(latest,dayTimeSlot(stop.time)?.until??0),0);
    const limit=anchor>=660?anchor-60:1080;
    const first=working.map(stop=>dayTimeSlot(stop.time)?.from).find(minute=>minute!==undefined);
    if(working.length>=2&&(first===undefined||limit>first)&&(base?.context.localToday!==date||limit>(base.context.localMinute??0))){
-    setCustom(clockLabel(limit));void compare({type:'time',minute:limit},true);
+    setCustom(clockLabel(limit));if(autoPreview)void compare({type:'time',minute:limit},true);
    }
   }
  },[kind]);
