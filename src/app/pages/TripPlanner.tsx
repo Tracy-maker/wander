@@ -2,7 +2,6 @@ import {activeJourneyCount,ACTIVE_JOURNEY_LIMIT} from '../../utils/journeyCapaci
 import {countUsage} from '../../utils/localUsage';
 import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import './trip-overview.css';
-import '../design/view-tabs.css';
 import './my-trip-clarity.css';
 import {FiAlertCircle,FiBookmark,FiCompass,FiCreditCard,FiCalendar,FiUser} from 'react-icons/fi';
 import {Link,useLocation} from 'react-router-dom';

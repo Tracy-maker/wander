@@ -1,10 +1,10 @@
 /* Travel Essentials cinematic chapters: a single live tool, not an interstitial. */
 .ww-page :is(.ww-weather-hero,.ww-solar-observatory).ww-essentials-cinema{
  --ww-cinema-edge:0px;--ww-cinema-progress:0;
- box-sizing:border-box;position:relative;isolation:isolate;
+ box-sizing:border-box;position:relative;isolation:isolate;margin-block-start:0;
  width:calc(100% + 2 * var(--ww-cinema-edge));margin-inline:calc(-1 * var(--ww-cinema-edge));
  border-radius:calc(1.2rem * var(--ww-cinema-progress));
- min-height:max(500px,calc(100svh - var(--ww-cinema-top,74px) - 160px * var(--ww-cinema-progress)));
+ min-height:max(500px,calc(100svh - var(--ww-cinema-top,123px) - 160px * var(--ww-cinema-progress)));
  display:flex;flex-direction:column;justify-content:center;
  padding-inline:calc(clamp(18px,3.2vw,45px) + var(--ww-cinema-edge));
 }
@@ -12,5 +12,5 @@
  background-image:linear-gradient(100deg,#07141beb 0%,#081823a8 58%,#091827b5),var(--ww-earth-backdrop);
  background-size:cover;background-position:center;overflow:hidden;
 }
-@media(max-width:700px){.ww-page :is(.ww-weather-hero,.ww-solar-observatory).ww-essentials-cinema{min-height:max(470px,calc(100svh - var(--ww-cinema-top,74px) - 90px * var(--ww-cinema-progress)))}}
+@media(max-width:700px){.ww-page :is(.ww-weather-hero,.ww-solar-observatory).ww-essentials-cinema{min-height:max(470px,calc(100svh - var(--ww-cinema-top,123px) - 90px * var(--ww-cinema-progress)))}}
 @media(prefers-reduced-motion:reduce){.ww-page :is(.ww-weather-hero,.ww-solar-observatory).ww-essentials-cinema{width:100%;margin-inline:0;border-radius:1.2rem;min-height:auto}}

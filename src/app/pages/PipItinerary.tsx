@@ -1,5 +1,4 @@
 import {activeJourneysFull,activeJourneyLimitMessage} from '../../utils/journeyCapacity';
-import '../design/view-tabs.css';
 import {ActionButton} from '../design/ActionButton';
 import TripWeatherNotice,{useTripForecast} from '../components/TripWeatherNotice';
 import TripWeatherDialog from '../components/TripWeatherDialog';

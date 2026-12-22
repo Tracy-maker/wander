@@ -1,11 +1,11 @@
 .ww-privacy .ww-privacy-shell{max-width:880px;margin-inline:auto}
 .ww-privacy-intro{margin:0 0 24px}
-.ww-privacy-intro h1{margin:6px 0 10px;font-size:clamp(1.9rem,5vw,2.8rem);line-height:1.12;color:var(--ww-dark);letter-spacing:-.035em}
-.ww-privacy-intro p,.ww-privacy-card p,.ww-privacy-preferences p{margin:0;color:var(--ww-muted);line-height:1.6;font-size:1rem}
-.ww-privacy-card{border:1px solid var(--ww-line);background:#fffef9;border-radius:18px;padding:0 clamp(16px,4vw,28px)}
+.ww-privacy-intro h1{margin:6px 0 10px;font-size:var(--ww-page-title-size);line-height:1.12;color:var(--ww-dark);letter-spacing:-.035em}
+.ww-privacy-intro p,.ww-privacy-card p,.ww-privacy-preferences p{margin:0;color:var(--ww-muted);line-height:1.6;font-size:var(--ww-body-size)}
+.ww-privacy-card{border:1px solid var(--ww-line);background:#fffef9;border-radius:var(--ww-panel-radius);padding:0 clamp(16px,4vw,28px)}
 .ww-privacy-card section{padding:20px 0}
 .ww-privacy-card section+section{border-top:1px solid var(--ww-line)}
-.ww-privacy-card h2,.ww-privacy-preferences h2{margin:0 0 8px;color:var(--ww-dark);font-size:1.13rem;line-height:1.35}
+.ww-privacy-card h2,.ww-privacy-preferences h2{margin:0 0 8px;color:var(--ww-dark);font-size:var(--ww-section-title-size);line-height:1.35}
 .ww-privacy-card p+p{margin-top:10px}
 .ww-privacy-card .ww-link-button{margin-top:14px;min-height:44px}
 .ww-privacy-details{margin:8px 0 12px;color:var(--ww-dark)}

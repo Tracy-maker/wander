@@ -89,20 +89,16 @@
  display:flex;align-items:flex-end;justify-content:flex-end;
 }
 .ww-explore-directory .ww-explore-primary-filters .ww-explore-filter-toggle {
- margin:0 auto 0 0;font-size:15px;min-height:44px;
+ margin:0 auto 0 0;font-size:var(--ww-control-size);min-height:44px;
 }
 .ww-explore-directory .ww-explore-primary-filters select {font-size:var(--ww-control-size);min-height:44px}
 .ww-explore-primary-filters > label small {font-size:var(--ww-note-size);line-height:1.4;font-weight:400}
 @media(max-width:550px) {
  .ww-explore-directory .ww-discovery-toolbar {gap:.625rem}
- .ww-explore-options {grid-template-columns:repeat(5,minmax(0,1fr));gap:.15rem}
- .ww-explore-options button {font-size:.6875rem;padding:.2rem .06rem;gap:.2rem}
+ .ww-explore-options {grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem}
+ .ww-explore-options button {font-size:var(--ww-note-size);padding:.25rem;gap:.25rem}
  .ww-explore-primary-filters {gap:.375rem}
  .ww-explore-primary-filters .ww-explore-filter-toggle {padding-inline:.5rem}
-}
-@media(max-width:415px) {
- .ww-explore-options {grid-template-columns:repeat(3,minmax(0,1fr))}
- .ww-explore-options button {font-size:.75rem}
 }
 .ww-explore-directory .ww-heading {margin-bottom:clamp(.8rem,2vw,1.15rem)}
 .ww-explore-directory .ww-map-controls {justify-content:flex-end}

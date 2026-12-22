@@ -1,4 +1,3 @@
-.ww-currency .ww-currency-shell{max-width:1200px}
 .ww-currency .ww-heading{margin-bottom:clamp(.875rem,2vw,1.25rem)}
 .ww-currency-fields{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch}
 .ww-currency-side{min-width:0;padding:clamp(1rem,3.25vw,2.35rem);container-type:inline-size}

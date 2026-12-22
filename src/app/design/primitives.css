@@ -9,6 +9,7 @@
  --ww-note-size: .8125rem;
  --ww-target-min: 44px;
  --ww-control-radius: 9px;
+ --ww-panel-radius: 18px;
 }
 .ww-page .ww-section-title {font-size:var(--ww-section-title-size);line-height:1.3;font-weight:600;letter-spacing:-.015em}
 .ww-page .ww-card-title {font-size:var(--ww-card-title-size);line-height:1.4;font-weight:600}

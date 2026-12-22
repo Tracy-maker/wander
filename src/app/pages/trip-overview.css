@@ -1,8 +1,4 @@
 .ww-trip-section-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 0 24px;border-bottom:1px solid var(--ww-line)}
-.ww-trip-section-nav a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;min-width:0;padding:8px 10px;border:0;border-bottom:2px solid transparent;border-radius:8px 8px 0 0;background:transparent;color:var(--ww-ink);font-size:.94rem;text-decoration:none}
-.ww-trip-section-nav a:hover{border-color:var(--ww-teal);background:#f0f6ef}
-.ww-trip-section-nav a[aria-current="page"]{background:var(--ww-dark);border-color:var(--ww-dark);color:#fff}
-.ww-trip-section-nav a:focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
 .ww-trip-section-nav svg{flex:none}
 .ww-trip-overview :is(#trip-plans,#trip-favorites,#trip-spending){scroll-margin-top:110px;min-width:0}
 .ww-trip-overview :is(#trip-plans,#trip-spending,#trip-starter,.ww-trip-favorites-view,.ww-spending-record-view,.ww-spending-tab-panel)[hidden]{display:none}
@@ -12,14 +8,14 @@
 .ww-trip-overview #trip-spending>*{min-width:0}
 .ww-trip-spending-heading{grid-column:1/-1;margin:0}
 .ww-trip-spending-heading{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:2px 0}
-.ww-trip-spending-heading h2{margin:0 0 2px;font-size:clamp(1.15rem,2.1vw,1.42rem);color:var(--ww-ink)}
+.ww-trip-spending-heading h2{margin:0 0 2px;font-size:var(--ww-section-title-size);color:var(--ww-ink)}
 .ww-trip-spending-heading p{margin:0}
 .ww-trip-spending-heading .ww-link-button{font-size:.9rem;min-height:44px}
 @media(max-width:920px){.ww-trip-overview .ww-spending-record-view{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:390px){.ww-trip-section-nav{gap:6px}.ww-trip-section-nav a{gap:5px;padding-inline:5px;font-size:.86rem}.ww-trip-section-nav svg{width:14px;height:14px}}
 
 :is(.ww-account-view,#trip-starter){scroll-margin-top:96px}.ww-trip-sync-anchor{margin-bottom:14px}
-.ww-account-view:focus-visible{outline:2px solid var(--ww-teal);outline-offset:4px;border-radius:14px}
+.ww-trip-overview :is(#trip-plans,#trip-favorites,#trip-spending,.ww-account-view):focus-visible{outline:2px solid var(--ww-teal);outline-offset:4px;border-radius:var(--ww-control-radius)}
 .ww-landing-steps a[href="/trip#trip-sync"]{color:var(--ww-teal);font-weight:700;text-decoration:underline;text-underline-offset:2px}
 
 .ww-trip-sync-anchor .ww-trip-panel{padding:14px 16px}
