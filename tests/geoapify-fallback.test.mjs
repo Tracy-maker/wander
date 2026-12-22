@@ -57,7 +57,9 @@ test('native fallback does not advertise geography, is disabled in unapproved en
  assert.deepEqual(metadata.geoapifyFallback,{maxWaypoints:10});
  assert.doesNotMatch(JSON.stringify(metadata),/synthetic|ledger|upstash/);
  for(const env of [{GEOAPIFY_API_KEY:'test-key'},{...withGeo,VERCEL_ENV:'production'},
-  {...withGeo,VERCEL_GIT_COMMIT_REF:'main'},{...withGeo,GEOAPIFY_QUOTA_REDIS_TOKEN:''},
+  {...withGeo,VERCEL_GIT_COMMIT_REF:'main'},
+  {...withGeo,VERCEL_GIT_COMMIT_REF:'cleanup/beta7-housekeeping',GEOAPIFY_APPROVED_PREVIEW_REF:'design/natural-travelers'},
+  {...withGeo,GEOAPIFY_QUOTA_REDIS_TOKEN:''},
   {...withGeo,GEOAPIFY_FREE_ACCOUNT_CONFIRMED:''}]){
   assert.equal(routeCoverage(env).geoapifyFallback,undefined);
   assert.equal((await resolveRoute(car,'scope-test',env,()=>assert.fail('unapproved native call'))).status,'not_covered');

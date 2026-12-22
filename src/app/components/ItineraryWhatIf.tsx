@@ -22,7 +22,7 @@ import {lifecycleKey,readTripLifecycleForWrite} from '../../utils/tripLifecycle.
 import {dayTimeSlot} from '../../utils/tripClockTime';
 import {whatIfDay,whatIfStopStarted,protectedWhatIfDay} from '../../utils/whatIfDay';
 import type {SimulationContext} from '../../utils/whatIfSimulation';
-import {proposeSleepAdjustment,proposeLessTimeWithStay} from '../../utils/whatIfTiming';
+import {proposeSleep,proposeSleepAdjustment,proposeLessTimeWithStay} from '../../utils/whatIfTiming';
 import {staySimulation,stayEstimateLabels,stayRouteRows,stayIncomplete,hotelClock,type StaySimulation} from '../../utils/whatIfStayEvidence';
 import type {StayDayAnchors,StayDayChoice} from '../../utils/stayRouting';
 import type {StayDraft} from '../../utils/stayDraft';
@@ -258,10 +258,21 @@ function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,open
  const deferred=impact?.setAside.map(stop=>({stop,kind}))??[];
  const chooseOutdoor=kind==='rain'&&!severe&&!loading&&result?.status==='unavailable'&&rainCandidates.length>0;
  const hasForm=kind!=='rain'&&result?.status!=='ready'&&!loading;
+ // The opening suggestion uses saved times only. Don't check routes, estimate
+ // missing times or offer a removed stop until a traveller asks to compare.
+ const suggestedDelay=sleepOffsets[0][0];
+ const initialSleep=hasForm&&!result&&offset===null&&kind==='sleep'&&base&&savedStart!==undefined&&!Object.keys(draft).length
+  ?proposeSleep(plan,base.life,{...base.context,movableIds:remaining.map(item=>item.id)},savedStart+suggestedDelay):null;
+ const sleepSuggestion=initialSleep?.status==='ready'&&!initialSleep.previewOnly?initialSleep.summary:null;
  const targetValue=Number(target);
  const hotelEstimates=stayEstimateLabels(staySelection.stay);
  return <div className="ww-what-if-stage">
   {hasForm&&kind==='sleep'&&<>
+   {sleepSuggestion&&<section className="ww-what-if-note" aria-label="Suggested later start">
+    <strong>{pipSuggestion}</strong><p>{sleepSuggestion}</p>
+    <p className="ww-small">Based on your saved times. Walking routes and opening hours are not checked yet.</p>
+    <ActionButton variant="primary" onClick={()=>{setOffset(suggestedDelay);void compare({type:'sleep',delay:suggestedDelay});}}>Review suggested start</ActionButton>
+   </section>}
    <p>{base?.context.localToday===date?'How much later should the next stop start?':'How much later?'}</p>
    <div className="ww-what-if-actions" role="group" aria-label="Start later by">
     {sleepOffsets.map(([delay,title])=><ActionButton key={delay} aria-pressed={offset===delay&&support(delay)} disabled={!support(delay)} onClick={()=>{if(support(delay)){setOffset(delay);void compare({type:'sleep',delay});}}}>{title}</ActionButton>)}

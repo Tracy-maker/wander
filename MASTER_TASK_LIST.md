@@ -763,3 +763,9 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 - BM-11：移除 `src/wander.css` 中已无原组件、动态类生成或测试引用的旧 Clock 卡片与旧路线按钮样式，保留当前 World Clock 卡和 CSS 预算。BM-12 中文笔记：[业务流程、技术及 BA 验收](docs/WANDERWHIZ_BA_LEARNING_ZH.md)。
 - 本批中间证据：728/728 本地单元，30/30 本地道路 Python；首阶段 Chromium 52/52（含首页、天气、Agenda、World Clock、账户十四宽度），WebKit 账户十四宽度通过；第二阶段路线、六场景、住宿和雨天关键浏览器 29/29。均为隔离 fixture，未连真实供应商、未改正式站。照片及 CSS 加入后的精确版本重新跑定向检查和完整 GitHub CI。
 - 同配置 Vite 实测，相对本轮开发起点：全 CSS gzip 61,413→61,352 B（预算 61,440）；主入口 JS gzip 245,525→245,530 B（预算 286,720）；咖啡馆图片 241,974→223,672 B（仍是 1500×1000 WebP）；这不是实际手机首屏耗时或内存结果。Sleep 更正前后用同一合成行程各拍 390/834/1440：四个原地点只出现一次，旧版 4 kept + 1 adjusted，修为 3 kept + 1 adjusted，已确认的保护提示不变。
+
+### 22 Dec · 第二批 P0：先给建议，不提前使用路线额度
+
+- 上一批 `07eead3f5bdef4c64b9c8203ef09c3e06ca98625` 精确 [GitHub Verification 50929461709](https://github.com/Tracy-maker/wander/actions/runs/50929461709) 两个 job 通过（含合成 Auth/Firestore 全流程、规则、跨浏览器和构建预算）；Vercel 固定预览 READY，首页、My Trip 和指南素材 HTTP 200；11 种指定宽度共 466 项隔离布局检查无失败。正式仍是 #166，不把上述证据当实体设备、真实路线或免费模型验证。
+- BM-05：Sleep more 优先展示基于已保存时段、不会挪动受保护停靠的 30 分钟建议。被保护、资料不足或时间不安全时不硬给；只打开场景不推断缺失时间、不查路、不写行程。用户主动 Review 才核对路线，原营业时间确认、应用、保留、撤销及写前校验保留。位置 `ItineraryWhatIf.tsx`、`whatIfTiming.ts`、`tests/browser/what-if-scenarios.test.cjs`；整体 BM-05 仍是 In Progress。
+- BM-06：补测固定迭代分支不会继承另一个预览的 Geoapify 授权；`tests/geoapify-fallback.test.mjs` 明确断言无公开备用能力且不得向供应商发请求。未改额度、配置或密钥。真实预览/生产核验仍另列。

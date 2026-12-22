@@ -62,7 +62,28 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  })));
  const before=await read();
  assert.equal(calls.length,0);
- const open=async()=>{await panel.getByRole('button',{name:scenario,exact:true}).click();await setup(panel);};
+ const open=async()=>{await panel.getByRole('button',{name:scenario,exact:true}).click();
+  if(scenario==='Sleep more'){
+   const initial=panel.getByRole('region',{name:'Suggested later start'});
+   await initial.getByText('Start at 08:30 instead of 08:00.',{exact:true}).waitFor();
+   await initial.getByText(/Walking routes and opening hours are not checked yet/).waitFor();
+   assert.deepEqual(await read(),before,'a suggested start does not write');
+   assert.equal(await initial.getByRole('button',{name:'Use this plan'}).count(),0);
+  }
+  await setup(panel);
+ };
+ if(scenario==='Sleep more'){
+  await panel.getByRole('button',{name:scenario,exact:true}).click();
+  const suggested=panel.getByRole('region',{name:'Suggested later start'});
+  await suggested.getByText('Start at 08:30 instead of 08:00.',{exact:true}).waitFor();
+  assert.equal(calls.length,0,'opening Sleep more must not start a route check');
+  assert.deepEqual(await read(),before);
+  await suggested.getByRole('button',{name:'Review suggested start'}).click();
+  const timing=panel.getByRole('region',{name:'Timing comparison'});
+  await timing.getByRole('heading',{name:'Start at 08:30 instead of 08:00.',exact:true}).waitFor();
+  assert.ok(calls.length>0,'walking evidence is checked only after Review');
+  await timing.getByRole('button',{name:'Keep original'}).click();
+ }
  await open();
  const review=panel.getByRole('region',{name:scenario==='Sleep more'?'Timing comparison':'Scenario comparison',exact:true});
  await review.getByRole('heading',{name:'Original',exact:true}).waitFor();
