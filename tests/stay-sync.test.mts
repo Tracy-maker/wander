@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {adoptGuestTripStays,decodeTripStays,readTripStays,removeTripStays,saveTripStayChoice,saveTripStays,tripStaysStorageKey} from '../src/utils/stayStorage.ts';
+import {adoptGuestTripStays,readTripStays,removeTripStays,saveTripStayChoice,saveTripStays,tripStaysStorageKey} from '../src/utils/stayStorage.ts';
 import {appendMissingTripsToBackup,applyBackupTripUpdates,copyMissingBackupTrips,encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewBackupTripUpdates,reviewDeviceReplacement} from '../src/utils/deviceBackup.ts';
 import {backupFromWorkspace,mergeTravelWorkspaces,replaceTravelWorkspace,workspaceFromBackup} from '../src/utils/travelWorkspace.ts';
 const tripKey='wander.pip.itineraries.v1',ledger='wanderwhiz.trip.v1';

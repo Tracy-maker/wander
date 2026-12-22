@@ -1,5 +1,4 @@
 import ScrollablePanel from '../components/ScrollablePanel';
-import {ActionButton} from '../design/ActionButton';
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import ServiceNotice from '../components/ServiceNotice';
 import LocationRecovery from '../components/LocationRecovery';

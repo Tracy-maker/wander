@@ -69,8 +69,8 @@ export async function directExchangeRate(question: unknown,{signal,rates=loadExc
   const value=`${fmt.format(converted.amount)} ${from} ≈ ${fmt.format(converted.total)} ${to}`;
   const date=new Date(snap.updated).toISOString().slice(0,10);
   const older=isOldReferenceRate(snap);
-  return reply(chinese?`${value}。参考汇率更新于 ${date}${older?'，已超过 48 小时':''}，实际到账可能不同。`:
-   `${value}. Reference rate as of ${date}${older?' (more than 48 hours old)':''}; what you pay may differ.`);
+  return {...reply(chinese?`${value}。参考汇率更新于 ${date}${older?'，已超过 48 小时':''}，实际到账可能不同。`:
+   `${value}. Reference rate as of ${date}${older?' (more than 48 hours old)':''}; what you pay may differ.`),exchangeRateSource:true};
  }catch{
   if(signal?.aborted)throw signal.reason;
   return reply(chinese?'现在查不到参考汇率，稍后再试试。':"I couldn’t verify the exchange rate just now. Try again in a little while.");

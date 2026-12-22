@@ -99,3 +99,24 @@ test('event overlap does not merge different explicitly listed sessions',async()
   {...row,id:'c',listedDates:['2026-12-24','2026-12-24']}]);
  assert.deepEqual(rows.events.map(r=>r.id),['a','b']);
 });
+
+test('Wikipedia discovery identifies a contactable application on geosearch and article requests',async t=>{
+ const {discoverPlaces}=await import('../server/discovery.mjs');
+ const wikiCalls=[];
+ t.mock.method(globalThis,'fetch',async(input,init)=>{
+  const url=new URL(input instanceof Request?input.url:String(input));
+  if(url.hostname==='en.wikipedia.org'){
+   const fields=url.searchParams;
+   wikiCalls.push({generator:fields.get('generator'),titles:fields.get('titles'),agent:new Headers(init?.headers).get('User-Agent')});
+   return Response.json({query:{pages:{}}});
+  }
+  // Every unrelated provider remains a synthetic empty response.
+  return Response.json({elements:[],features:[],query:{pages:{}},entities:{}});
+ });
+ await discoverPlaces({lat:-37.81,lng:144.96,type:'attractions',city:'Melbourne',radius:15});
+ const search=wikiCalls.filter(call=>call.generator==='geosearch');
+ const articles=wikiCalls.filter(call=>call.titles);
+ assert.ok(search.length>0);
+ assert.ok(articles.length>0);
+ for(const call of [...search,...articles])assert.match(call.agent||'',/WanderWhiz\/1\.0.*https:\/\/wander-liard\.vercel\.app/);
+});

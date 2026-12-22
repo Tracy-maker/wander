@@ -1,6 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {resolveRoute,routeCoverage} from '../server/route-estimate.mjs';
+// Synthetic network-shaped fixtures test selection and credentials, not live routing.
+function validFixture(mode,seconds=100){
+ return {status:'ok',routes:[{totalSeconds:seconds,legs:[mode==='transit'?{mode:'RAIL',geometrySource:'stop_sequence_only'}:{mode:mode==='walk'?'WALK':'CAR',distance:132,geometrySource:'street_network',legGeometry:{points:'o}zFoskxRkKfI'}}]}]};
+}
 const approved='https://route-qa.vercel.app';
 const trip={origin:[-31.95,115.85],destination:[-31.96,115.86],mode:'walk',date:'2026-12-17',time:'09:00'};
 const env={
@@ -15,7 +19,7 @@ test('QA forwards OIDC only to the exact protected preview and never follows red
   assert.equal(opts.headers['x-vercel-trusted-oidc-idp-token'],'test-fixture-oidc');
   assert.equal(opts.headers.Authorization,'Bearer test-fixture-bearer');
   assert.equal(opts.redirect,'error');
-  return Response.json({status:'ok',routes:[{}]});
+  return Response.json(validFixture(JSON.parse(opts.body).mode));
  },async()=> 'test-fixture-oidc');
  assert.equal(result.status,'ok');
  assert.equal(routeCoverage(env).regions.length,1);
@@ -46,7 +50,7 @@ test('trusted preview allows the shared graph to cold-start for all modes, not o
  const regions=JSON.stringify([{id:'sample',bounds:[-32.43,-31.6,115.61,116.1],modes:['walk','car','transit'],urlEnv:'ROUTE_ESTIMATE_QA_URL'}]);
  const preview={...env,ROUTE_ESTIMATE_REGIONS:regions};
  const production={...preview,VERCEL_ENV:'production',ROUTE_ESTIMATE_QA_URL:'https://regular-router.vercel.app'};
- const fetch=async()=>Response.json({status:'ok',routes:[{}]});
+ const fetch=async(_url,opts)=>Response.json(validFixture(JSON.parse(opts.body).mode));
  for(const mode of ['walk','car','transit']){
   assert.equal((await resolveRoute({...trip,mode},'cold-preview',preview,fetch,async()=>'test-fixture-oidc')).status,'ok');
   assert.equal((await resolveRoute({...trip,mode},'ordinary-production',production,fetch,()=>assert.fail('no production OIDC'))).status,'ok');
@@ -66,7 +70,7 @@ test('second protected router requires its own explicit origin and credential, w
   assert.equal(opts.headers.Authorization,'Bearer '+bearer);
   assert.equal(opts.headers['x-vercel-trusted-oidc-idp-token'],'island-test-oidc');
   assert.equal(opts.redirect,'error');
-  return Response.json({status:'ok',routes:[{}]});
+  return Response.json(validFixture(JSON.parse(opts.body).mode));
  };
  const identity=async()=> 'island-test-oidc';
  assert.equal((await resolveRoute(trip,'legacy-still-selected',extra,fetch(approved,'test-fixture-bearer'),identity)).region,'sample');

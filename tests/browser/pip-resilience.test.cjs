@@ -94,6 +94,7 @@ test('Pip grounds an exchange-rate question without sending it to the AI or chan
  });
  await send('Convert 100 AUD to IDR');
  await chat.getByText(/100 AUD ≈ 1,000,000 IDR/).waitFor();
+ assert.equal(await chat.getByRole('link',{name:'Rates By Exchange Rate API',exact:true}).getAttribute('href'),'https://www.exchangerate-api.com');
  await chat.getByRole('link',{name:/Open Currency/}).waitFor();
  assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),planKey),[oldTrip]);
 });

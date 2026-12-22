@@ -53,6 +53,7 @@ export default function Footer(){
     <p>© {new Date().getFullYear()} WanderWhiz. All rights reserved.</p>
     <div className="ww-site-footer-credits">
      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather: Open-Meteo</a>
+     <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">Location data: GeoNames</a>
      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
     </div>
     <span className="ww-site-footer-version">{releaseLabel}</span>

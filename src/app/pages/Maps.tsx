@@ -11,7 +11,7 @@ import type {ExploreGroup} from '../../utils/exploreCategories.mjs';
 import {Link,useLocation,useNavigate,useSearchParams} from 'react-router-dom';
 import {publicDestinationLink,publicExploreDestination} from '../../utils/pipDestination.mjs';
 import {locationInputError} from '../../utils/locationValidation.mjs';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {FiMapPin,FiSearch,FiNavigation,FiSliders,FiSun,FiCompass,FiCoffee,FiHome,FiBriefcase,FiTruck} from 'react-icons/fi';
 import {weatherPreference,weatherOrder} from '../../utils/tripPlan.mjs';
 import {fetchWeather} from '../../utils/travelWeather.mjs';

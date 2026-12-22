@@ -26,6 +26,7 @@ test('footer privacy notice explains backup and removal without sign-in',async t
  await dialog.waitFor({state:'hidden'});
  assert.equal(await about.evaluate(button=>document.activeElement===button),true);
  await footer.getByRole('link',{name:'Weather: Open-Meteo',exact:true}).waitFor();
+ assert.equal(await footer.getByRole('link',{name:'Location data: GeoNames',exact:true}).getAttribute('href'),'https://www.geonames.org/');
  await footer.getByRole('link',{name:'© OpenStreetMap contributors',exact:true}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Meet your travel buddy',exact:true}).count(),0);
  await page.getByRole('button',{name:'Ask Pip',exact:true}).waitFor();

@@ -213,14 +213,21 @@ export default function TripPlanner(){
   }
   const n=minorUnits(amount,paidCurrency);
   if(expenseInputError||amountError(amount,paidCurrency)){expenseAmountInput.current?.focus();return;}
-  if(trip.expenses.length>=500){setMessage('Your expense list is full.');return;}
   const id=window.crypto?.randomUUID?.()||Date.now()+':'+Math.random();
   const name=purchaseName.trim()||expenseTypeName(category,detail);
   const saveKey=JSON.stringify([name,category,paidCurrency,day,n,expensePlanId]),saveTime=Date.now();
   if(lastExpenseSave.current?.key===saveKey&&saveTime-lastExpenseSave.current.time<550)return;
-  if(!persistTrip(travel=>({...travel,expenses:[...travel.expenses,{id,name,amount:n!,category,day,currency:paidCurrency,...(expensePlanId?{itineraryId:expensePlanId}:{})}]}))){
+  let applied=false;
+  const saved=persistTrip(travel=>{
+   // The rendered ledger can trail a write from another tab or a restore.
+   if(travel.expenses.length>=500)return travel;
+   applied=true;
+   return {...travel,expenses:[...travel.expenses,{id,name,amount:n!,category,day,currency:paidCurrency,...(expensePlanId?{itineraryId:expensePlanId}:{})}]};
+  });
+  if(!saved){
    setMessage('Expense could not be saved. Your input is still here.');return;
   }
+  if(!applied){setMessage('Your expense list is full.');return;}
   lastExpenseSave.current={key:saveKey,time:saveTime};
   setPurchaseName('');setDetail('');setAmount('');setAttemptExpense(false);setAttemptLink(false);setExpenseLink(null);
   if(multipleCurrencies)setCurrencyChoice(null);

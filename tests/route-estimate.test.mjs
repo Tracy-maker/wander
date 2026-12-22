@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolveRoute,validRouteRequest,routeCoverage} from '../server/route-estimate.mjs';
+// Synthetic network-shaped fixtures test selection and credentials, not live routing.
+function validFixture(mode,seconds=100){
+ return {status:'ok',routes:[{totalSeconds:seconds,legs:[mode==='transit'?{mode:'RAIL',geometrySource:'stop_sequence_only'}:{mode:mode==='walk'?'WALK':'CAR',distance:132,geometrySource:'street_network',legGeometry:{points:'o}zFoskxRkKfI'}}]}]};
+}
 const sample={origin:[35.66,139.68],destination:[35.65,139.71],date:'2026-12-16',time:'09:00',mode:'walk'};
 const tokyo={id:'tokyo',bounds:[35.55,35.79,139.57,139.85],modes:['walk','car','transit'],urlEnv:'ROUTE_ESTIMATE_TOKYO_URL'};
 const melbourne={id:'melbourne',bounds:[-38,-37.72,144.82,145.11],modes:['walk','car','transit'],urlEnv:'ROUTE_ESTIMATE_MELBOURNE_URL'};
@@ -33,7 +37,7 @@ test('Melbourne uses its own host and parks unknown regions on verification fall
  const result=await resolveRoute(body,'mel-test',local,async(url,init)=>{
   assert.equal(url.origin,'https://melbourne-router.example.org');
   assert.deepEqual(JSON.parse(init.body),body);
-  return Response.json({status:'ok',routes:[]});
+  return Response.json(validFixture(body.mode));
  });
  assert.equal(result.region,'melbourne');
 });
@@ -41,7 +45,7 @@ test('Melbourne uses its own host and parks unknown regions on verification fall
 test('Perth and added regions are configured centrally, using coordinates rather than city names',async()=>{
  const env={...config,ROUTE_ESTIMATE_PERTH_URL:'https://perth-router.example.org',ROUTE_ESTIMATE_PERTH_TOKEN:'region-only',ROUTE_ESTIMATE_TEST_ZONE_URL:'https://new-region.example.org',ROUTE_ESTIMATE_REGIONS:JSON.stringify([{id:'perth',bounds:[-32.43,-31.60,115.61,116.10],modes:['walk','car','transit'],urlEnv:'ROUTE_ESTIMATE_PERTH_URL',tokenEnv:'ROUTE_ESTIMATE_PERTH_TOKEN'},{id:'test-zone',bounds:[1,2,103,104],modes:['transit'],urlEnv:'ROUTE_ESTIMATE_TEST_ZONE_URL'}])};
  const perth={...sample,origin:[-31.9489,115.8611],destination:[-31.9505,115.8601],mode:'walk'};
- const fetchAt=(host,token='synthetic')=>async (url,opts)=>{assert.equal(opts.headers.Authorization,'Bearer '+token);assert.equal(url.hostname,host);return Response.json({status:'ok',routes:[{legs:[]}]});};
+ const fetchAt=(host,token='synthetic')=>async (url,opts)=>{assert.equal(opts.headers.Authorization,'Bearer '+token);assert.equal(url.hostname,host);return Response.json(validFixture(JSON.parse(opts.body).mode));};
  assert.equal((await resolveRoute(perth,'perth-ok',env,fetchAt('perth-router.example.org','region-only'))).region,'perth');
  assert.equal((await resolveRoute({...perth,origin:[55,11]},'perth-cross',env,()=>assert.fail('must not guess coverage'))).status,'not_covered');
  const newCity={...sample,origin:[1.3,103.7],destination:[1.35,103.72],mode:'transit'};
@@ -54,10 +58,10 @@ test('optional global roads never answer transit and do not replace verified pil
  const cape={...sample,origin:[-33.93,18.42],destination:[-33.95,18.44]};
  const countries=[cape,{...sample,origin:[-31.95,115.86],destination:[-31.96,115.87]},{...sample,origin:[48.85,2.35],destination:[48.86,2.36]}];
  for(const [i,body] of countries.entries())for(const mode of ['walk','car']){
-  assert.equal((await resolveRoute({...body,mode},'world-'+i+'-'+mode,env,async (url, init)=>{assert.equal(url.hostname,'world-road.example.org');assert.equal(init.headers.Authorization,'Bearer world-only');return Response.json({status:'ok',routes:[{legs:[]}]});})).region,'global-road');
+  assert.equal((await resolveRoute({...body,mode},'world-'+i+'-'+mode,env,async (url, init)=>{assert.equal(url.hostname,'world-road.example.org');assert.equal(init.headers.Authorization,'Bearer world-only');return Response.json(validFixture(mode));})).region,'global-road');
  }
  assert.equal((await resolveRoute({...cape,mode:'transit'},'transit-no-global',env,()=>assert.fail('never send transit to streets'))).status,'not_covered');
- assert.equal((await resolveRoute(sample,'tokyo-priority',env,async url=>{assert.equal(url.hostname,'route-engine.example.org');return Response.json({status:'ok',routes:[]});})).region,'tokyo');
+ assert.equal((await resolveRoute(sample,'tokyo-priority',env,async url=>{assert.equal(url.hostname,'route-engine.example.org');return Response.json(validFixture(sample.mode));})).region,'tokyo');
  const json=JSON.stringify(routeCoverage(env));
  assert.ok(json.includes('global-road'));assert.ok(json.includes('tokyo'));
  assert.ok(!json.includes('test-private')&&!json.includes('example.org')&&!json.includes('perth'));
@@ -84,7 +88,7 @@ test('one explicitly enabled shared-road fallback fills a regional data gap, nev
    if(calls.length===1)return Response.json({status:gap,routes:[]});
    assert.equal(init.headers.Authorization,'Bearer world-only');
    assert.equal(init.headers['x-vercel-trusted-oidc-idp-token'],undefined);
-   return Response.json({status:'ok',routes:[{totalSeconds:100,legs:[{distance:132,geometrySource:'street_network'}]}]});
+   return Response.json(validFixture(sample.mode));
   });
   assert.equal(response.region,'global-road');
   assert.deepEqual(calls,['route-engine.example.org','world-road.example.org']);
@@ -112,10 +116,10 @@ test('one explicitly enabled shared-road fallback fills a regional data gap, nev
 test('concurrent identical public routes share one upstream request, settled responses do not',async()=>{
  let calls=0,release;
  const waiting=new Promise(resolve=>{release=resolve;});
- const fetched=async()=>{
+ const fetched=async(_url,init)=>{
   calls++;
   await waiting;
-  return Response.json({status:'ok',routes:[{totalSeconds:222}]});
+  return Response.json(validFixture(JSON.parse(init.body).mode,222));
  };
  const a=resolveRoute(sample,'coalesced-a',config,fetched);
  const b=resolveRoute({...sample,untrustedMetadata:'do not include this'},'coalesced-b',config,fetched);
@@ -137,7 +141,7 @@ test('an outage shared by concurrent requests is never retained for the next att
  let calls=0;
  const fetcher=async()=>{
   calls++;
-  return calls===1?new Response(null,{status:429}):Response.json({status:'ok',routes:[{totalSeconds:24}]});
+  return calls===1?new Response(null,{status:429}):Response.json(validFixture(sample.mode,24));
  };
  const [a,b]=await Promise.all([resolveRoute(sample,'coalesced-outage-a',config,fetcher),resolveRoute(sample,'coalesced-outage-b',config,fetcher)]);
  assert.equal(a.status,'unavailable');
@@ -164,7 +168,7 @@ test('the shared road layer preserves the three historical regions in every exis
    const result=await resolveRoute({...sample,origin,destination,mode},'history-'+region.id+'-'+mode,env,async(url,options)=>{
     visited.push(url.hostname);
     assert.equal(JSON.parse(options.body).mode,mode);
-    return Response.json({status:'ok',routes:[{totalSeconds:200}]});
+    return Response.json(validFixture(mode,200));
    });
    assert.equal(result.region,region.id);
    assert.deepEqual(visited,[region.id+'.example.org']);
@@ -197,7 +201,7 @@ test('one scoped protected road host serves multiple footprints, never transit o
   calls.push(url.origin);
   assert.equal(init.headers.Authorization,'Bearer preview-pilot-only');
   assert.equal(init.headers['x-vercel-trusted-oidc-idp-token'],'synthetic-oidc');
-  return Response.json({status:'ok',coverage:'network',routes:[{totalSeconds:51}]});
+  return Response.json({...validFixture(JSON.parse(init.body).mode,51),coverage:'network'});
  };
  assert.equal((await resolveRoute(q,'shared-pilot-a',env,fetchPilot,async()=>'synthetic-oidc')).region,'shared-male');
  const b={...sample,origin:[47.13924,9.52209],destination:[47.16611,9.50827],mode:'car'};
@@ -235,7 +239,7 @@ test('road shards change independently by coordinate, not transit or environment
   assert.equal(url.origin,expected);
   assert.equal(init.headers['x-vercel-trusted-oidc-idp-token'],'oidc');
   assert.equal(init.headers.Authorization,'Bearer scoped-road');
-  return Response.json({status:'ok',routes:[{totalSeconds:111}]});
+  return Response.json(validFixture(body.mode,111));
  },async()=>'oidc');
  for(const [index,host] of [first,next].entries()){
   const enabled={ROUTE_ESTIMATE_SHARED_PACK_TARGETS:targets(host)};
@@ -277,7 +281,7 @@ test('new data-only footprints require explicitly bound Preview packs',async()=>
    assert.equal((await resolveRoute({...body,mode},id+mode,enabled,async (url,init)=>{
     assert.equal(url.origin,id==='victoria-metro'?'https://au-reviewed-candidate.vercel.app':next);
     assert.equal(init.headers['x-vercel-trusted-oidc-idp-token'],'synthetic');
-    return Response.json({status:'ok',routes:[{legs:[]}]});
+    return Response.json(validFixture(mode));
    },async()=>'synthetic')).region,'shared-'+id);
   }
   assert.equal((await resolveRoute({...body,mode:'transit'},id+'transit',enabled,()=>assert.fail('road-only pack'))).status,'not_covered');
@@ -311,4 +315,21 @@ test('explicit protected router ref stays origin-scoped and cannot inherit the s
  assert.deepEqual(routeCoverage(approved).regions.map(x=>[x.id,x.coldStart]),[['regional',true]]);
  assert.deepEqual(routeCoverage({...approved,ROUTE_ESTIMATE_REGIONAL_PREVIEW_TRUSTED_URL:'https://elsewhere.vercel.app'}).regions,[]);
  assert.deepEqual(routeCoverage({...approved,VERCEL_ENV:'production'}).regions,[]);
+});
+
+test('single-leg regional and legacy routes require usable geometry or a genuine transit leg even without Geoapify',async()=>{
+ const env={...config,ROUTE_ESTIMATE_WORLD_ROAD_URL:'https://world-road.example.org',ROUTE_ESTIMATE_WORLD_ROAD_TOKEN:'world-only',ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED:'true'};
+ for(const mode of ['walk','car','transit']){
+  const body={...sample,mode};
+  const invalid=[{status:'ok',routes:[]},{status:'ok',routes:[{totalSeconds:100,legs:[{mode:mode==='transit'?'WALK':mode==='walk'?'WALK':'CAR',geometrySource:'stop_sequence_only',distance:120,legGeometry:{points:'o}zFoskxRkKfI'}}]}]}];
+  if(mode==='transit')invalid.push({status:'ok',routes:[{totalSeconds:100,legs:[{mode:'UNKNOWN'}]}]});
+  else invalid.push({status:'ok',routes:[{totalSeconds:100,legs:[{mode:mode==='walk'?'WALK':'CAR',geometrySource:'street_network',distance:120,legGeometry:{points:'??'}}]}]});
+  for(const [i,payload] of invalid.entries()){
+   assert.equal((await resolveRoute(body,'invalid-primary-'+mode+i,env,async()=>Response.json(payload))).status,'unavailable');
+   // Legacy global roads do not serve transit. Do not attempt it.
+   if(mode!=='transit')assert.equal((await resolveRoute(body,'invalid-alternative-'+mode+i,env,async url=>Response.json(url.hostname==='world-road.example.org'?payload:{status:'no_verified_route',routes:[]}))).status,'no_verified_route');
+  }
+  assert.equal((await resolveRoute(body,'valid-primary-'+mode,env,async()=>Response.json(validFixture(mode)))).status,'ok');
+  if(mode!=='transit')assert.equal((await resolveRoute(body,'valid-alternative-'+mode,env,async url=>Response.json(url.hostname==='world-road.example.org'?validFixture(mode):{status:'no_verified_route',routes:[]}))).status,'ok');
+ }
 });
