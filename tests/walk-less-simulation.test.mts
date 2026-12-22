@@ -136,7 +136,9 @@ test('Walking lookup allows the preview gateway to finish but honors cancellatio
   throw init?.signal?.reason;
  });
  await assert.rejects(lookup({...query,time:'09:15'},controller.signal),{name:'AbortError'});
- assert.deepEqual(deadlines,[40000]);
+ // The protected regional gateway may spend 37s plus a 4.2s guarded fallback.
+ // The 43s client deadline leaves that verified server response time to arrive.
+ assert.deepEqual(deadlines,[43000]);
 });
 
 test('An eight-stop day can compare a valid swap with no more than ten network lookups',async()=>{
