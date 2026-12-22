@@ -2,6 +2,10 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
+## Unreleased — Beta 7 Weather editorial polish
+
+- Replace bulky daily tiles with one accessible seven-day temperature plot and contextual forecast narrative. Use selected-day weather for natural clothing and packing advice, with explicit unknown data and severe-weather precautions. Retain existing hero, search, navigation, data sources and quota protections.
+
 ## Unreleased — Beta 7 travel-date reminder
 
 - Show a non-blocking reminder after the complete last travel date in the known destination timezone, with an accessible link to My Memories. No trip state changes, deletion, automatic archiving, sync or provider calls. Unknown timezones do not trigger a guessed reminder.

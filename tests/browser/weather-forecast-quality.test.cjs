@@ -33,9 +33,9 @@ test('Weather reads valid dates in order without shifting metrics or labelling t
  await page.getByText('Some daily forecasts were missing or incomplete.',{exact:true}).waitFor();
  const cards=page.locator('.ww-forecast-grid article');
  assert.equal(await cards.count(),2);
- assert.match(await cards.nth(0).innerText(),/^Mon[\s\S]*24°\s*10°[\s\S]*Rain 52%/);
+ assert.match(await cards.nth(0).innerText(),/^Mon[\s\S]*24°\s*10°[\s\S]*52%/);
  await cards.nth(0).getByRole('img',{name:'Fog'}).waitFor();
- assert.match(await cards.nth(1).innerText(),/^Tue[\s\S]*13°\s*4°[\s\S]*Rain 31%/);
+ assert.match(await cards.nth(1).innerText(),/^Tue[\s\S]*13°\s*4°[\s\S]*31%/);
  await cards.nth(1).getByRole('img',{name:'Clear sky'}).waitFor();
  assert.match(await page.locator('.ww-weather-hero .ww-metrics').innerText(),/Rain today\s*—/);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -86,10 +86,10 @@ for(const width of [390,1280])test('Weather keeps section headings left, forecas
    overflow:document.documentElement.scrollWidth>innerWidth
   };
  });
- assert.deepEqual(result.headings,['start','start','start','start']);
+ assert.deepEqual(result.headings,Array(5).fill('start'));
  assert.deepEqual(result.forecast,Array(7).fill('center'));
- assert.deepEqual(result.cardHeadings,Array(4).fill('center'));
- assert.deepEqual(result.paragraphs,Array(4).fill('start'));
+ assert.deepEqual(result.cardHeadings,Array(4).fill('start'));
+ assert.deepEqual(result.paragraphs,Array(2).fill('start'));
  assert.ok(Math.abs(result.forecastEdges.first)<1&&Math.abs(result.forecastEdges.last)<1);
  assert.ok(Math.abs(result.adviceEdges.first)<1&&Math.abs(result.adviceEdges.last)<1);
  assert.equal(result.overflow,false);
@@ -142,10 +142,12 @@ test('The actual forecast canvas can preview a selected future day without anoth
  await page.locator('.ww-weather-hero canvas[data-weather-scene="clear"]').waitFor();
  const before=calls;
  const next=page.locator('.ww-forecast-grid article').nth(1).getByRole('button');
- await next.click();
+ await next.focus();await next.press('Enter');
  assert.equal(await next.getAttribute('aria-pressed'),'true');
  await page.locator('.ww-weather-hero canvas[data-weather-scene="storm"]').waitFor();
  await page.locator('.ww-weather-hero').getByText(/Rain 90%/).waitFor();
+ await page.locator('.ww-packing').getByText(/Give thunderstorms some room/).waitFor();
+ await page.locator('.ww-packing').getByText(/not lightning protection/).waitFor();
  await page.getByRole('button',{name:'Back to current weather'}).click();
  await page.locator('.ww-weather-hero canvas[data-weather-scene="clear"]').waitFor();
  assert.equal(calls,before);
@@ -187,8 +189,8 @@ for(const width of [390,834,1280,1440])test('full-width packing advice remains r
  });
  assert.equal(result.overflow,false);
  assert.ok(Math.abs(result.aw-result.fw)<2&&Math.abs(result.left-result.forecastLeft)<2);
- assert.equal(result.columns,width>=1200?4:width>=601?2:1);
- assert.ok(result.minWidth>=200);
+ assert.equal(result.columns,2);
+ assert.ok(result.minWidth>=130);
  const search=page.locator('.ww-weather-search');
  assert.ok(await search.isVisible());
  assert.equal(await search.getByRole('button',{name:'Search',exact:true}).isVisible(),true);

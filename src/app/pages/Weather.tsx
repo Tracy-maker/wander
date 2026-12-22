@@ -5,7 +5,7 @@ import LocationRecovery from '../components/LocationRecovery';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../utils/eventCities.mjs';
 import {useLocation} from 'react-router-dom';
-import {FiSun,FiMoon,FiCloud,FiCloudRain,FiCloudSnow,FiCloudLightning,FiWind,FiMinus,FiSearch,FiCrosshair} from 'react-icons/fi';
+import {FiSun,FiMoon,FiCloud,FiCloudRain,FiCloudSnow,FiCloudLightning,FiWind,FiMinus,FiSearch,FiCrosshair,FiDroplet,FiUmbrella,FiCalendar} from 'react-icons/fi';
 import {discoveryTripReturn} from '../../utils/discoveryTrip';
 import {readItineraries,tripDate as dateAt,validDate} from '../../utils/pipItinerary.mjs';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
@@ -21,11 +21,12 @@ import {coordinate} from '../../utils/mapData.mjs';
 import {searchCities} from '../../utils/mapProviders.mjs';
 import {classifyCityMatches,withCitySearchDeadline} from '../../utils/citySearchFlow';
 import {fetchWeather} from '../../utils/travelWeather.ts';
-import {describeWeather,travelAdvice} from '../../utils/weatherData.mjs';
+import {describeWeather} from '../../utils/weatherData.mjs';
+import {weekStory,editorialPacking} from '../../utils/weatherEditorial';
 import {TravelEssentialsVisitContext} from '../components/TravelEssentialsVisit';
 import '../../wander.css';
 
-import type {FormEvent,ReactNode} from 'react';
+import type {CSSProperties,FormEvent,ReactNode} from 'react';
 import WeatherAtmosphere,{type SkyScene} from './WeatherAtmosphere';
 import {useTravelCinema} from './useTravelCinema';
 import './travel-cinema.css';
@@ -41,6 +42,40 @@ function WeatherGlyph({label,day=true}:{label:string;day?:boolean}){
 function providerLabel(){
  try{return new URL(process.env.REACT_APP_WEATHER_URL||'https://api.open-meteo.com/v1/forecast').hostname==='api.open-meteo.com'?'Open-Meteo':'Forecast provider';}
  catch{return 'Forecast provider';}
+}
+
+type Daily=Awaited<ReturnType<typeof fetchWeather>>['days'][number];
+const isNumber=(n:number|null):n is number=>typeof n==='number'&&Number.isFinite(n);
+function ForecastPlot({days,today,previewDate,onSelect,source}:{days:Daily[];today?:string;previewDate:string|null;onSelect:(date:string)=>void;source:string}){
+ const story=weekStory(days,today),numbers=days.flatMap(d=>[d.high,d.low]).filter(isNumber);
+ const min=numbers.length?Math.min(...numbers):0,max=numbers.length?Math.max(...numbers):1;
+ const y=(n:number)=>18+(max-n)/Math.max(max-min,1)*63;
+ const x=(i:number)=>(i+.5)/days.length*1000;
+ const series=(kind:'high'|'low')=>days.flatMap((d,i)=>i&&isNumber(d[kind])&&isNumber(days[i-1][kind])?['M'+x(i-1)+' '+y(days[i-1][kind]!)+'L'+x(i)+' '+y(d[kind]!)]:[]).join(' ');
+ const bands=days.flatMap((d,i)=>i&&isNumber(d.high)&&isNumber(d.low)&&isNumber(days[i-1].high)&&isNumber(days[i-1].low)?['M'+x(i-1)+' '+y(days[i-1].high!)+'L'+x(i)+' '+y(d.high)+'L'+x(i)+' '+y(d.low)+'L'+x(i-1)+' '+y(days[i-1].low!)+'Z']:[]).join(' ');
+ return <><div className="ww-week-note"><h3>{story.heading}</h3><p>{story.detail}</p></div>
+ <div className="ww-forecast-grid" style={{'--ww-days':days.length} as CSSProperties}>
+ {numbers.length>0&&<svg className="ww-forecast-plot" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24H1000 M0 53H1000 M0 81H1000" className="ww-plot-guide"/><path d={bands} className="ww-plot-band"/><path d={series('high')} className="ww-plot-high"/><path d={series('low')} className="ww-plot-low"/></svg>}
+ {days.map(day=>{
+  const label=day.date===today?'Today':new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'UTC'}).format(new Date(day.date+'T12:00:00Z'));
+  const condition=describeWeather(day.code),active=previewDate===day.date;
+  return <article key={day.date}><button type="button" aria-pressed={active} aria-label={label+', '+day.date+', '+condition.label+', high '+value(day.high,'°C')+', low '+value(day.low,'°C')+', rain '+value(day.rain,'%')} onClick={()=>onSelect(day.date)}>
+   <span className={'ww-day-label'+(active||!previewDate&&day.date===today?' is-active':'')}><b>{label}</b><span role="img" aria-label={condition.label}><WeatherGlyph label={condition.label}/></span></span>
+   <span className="ww-day-plot"><span className="ww-day-high" style={{top:isNumber(day.high)?y(day.high)+'%':'20%'}} data-known={isNumber(day.high)}>{value(day.high,'°')}</span><span className="ww-day-low" style={{top:isNumber(day.low)?y(day.low)+'%':'82%'}} data-known={isNumber(day.low)}>{value(day.low,'°')}</span></span>
+   <span className="ww-day-rain"><FiDroplet aria-hidden="true"/><span>{value(day.rain,'%')}</span></span>
+  </button></article>;
+ })}
+ </div><p className="ww-rain-caption">Daily chance of rain</p><div className="ww-weather-legend"><span><i/>High</span><span><i/>Low</span><span>°C · {source}</span></div></>;
+}
+function EditorialPacking({weather,selected,seed}:{weather:Awaited<ReturnType<typeof fetchWeather>>;selected:Daily|null|undefined;seed:number}){
+ const advice=editorialPacking(weather,selected,seed);
+ return <section className="ww-packing" aria-label="Packing advice"><p className="ww-weather-kicker">A LITTLE PREPARATION</p><h2>Before you head out.</h2><h3 className="ww-pack-intro">Dress and pack for your day</h3><div className="ww-pack-lead"><span className="ww-pack-stamp"><WeatherGlyph label={describeWeather(advice.code).label}/></span><div><p className="ww-pack-facts">{advice.facts.join(' · ')||'Forecast details limited'}</p><p className="ww-pack-index">Clothing comfort: {advice.band} · {advice.label}</p><h3>{advice.heading}</h3><p>{advice.intro}</p></div></div>
+ <div className="ww-advice-grid">
+ <article><span className="ww-pack-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="m3 5 5-3q4 4 8 0l5 3-2 6-3-1v11H8V10l-3 1z"/></svg></span><h3>Wear</h3><ul>{advice.wear.map(t=><li key={t}>{t}</li>)}</ul></article>
+ <article><span className="ww-pack-icon"><FiUmbrella aria-hidden="true"/></span><h3>Bring</h3><ul>{advice.bring.map(t=><li key={t}>{t}</li>)}</ul></article>
+ <article><FiSun aria-hidden="true"/><div><h3>Mind the sun</h3><p>{advice.sun}</p></div></article>
+ <article><FiCalendar aria-hidden="true"/><div><h3>{advice.planTitle}</h3><p>{advice.plan}</p></div></article>
+ </div><p className="ww-rain-caption">Based on {selected?'the selected day’s forecast':'today’s weather and forecast'}.</p></section>;
 }
 
 export default function Weather({switcher,onSkyChange}:{switcher?:ReactNode;onSkyChange?:(sky:SkyScene)=>void}={}){
@@ -167,11 +202,7 @@ export default function Weather({switcher,onSkyChange}:{switcher?:ReactNode;onSk
   <div style={{width:'100%',maxWidth:480,marginBottom:22}}>{citySearch}</div>
   <div style={{maxWidth:680,display:'grid',gap:6}}>
   <span className="ww-kicker">{previewDay?`FORECAST · ${new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(previewDay.date+'T12:00:00Z'))}`:"CURRENT WEATHER"}</span><h2 style={{fontSize:"clamp(1.45rem,3vw,2.2rem)",fontWeight:700,margin:0}}>{locationTitle||"Choose a city"}</h2>{!location?<LocationRecovery compact blocked={permissionDenied} locating={locating} purpose="Use your location for the nearby forecast, or search any city." onLocate={locate} onManual={()=>cityInput.current?.focus()}/>:busy?<ServiceNotice kind="loading" title="Getting the latest forecast…"/>:error?<ServiceNotice kind="unavailable" title="The forecast is temporarily unavailable." message={error} onRetry={()=>setLocation({...location})}/> :previewDay?<><div className="ww-weather-main" style={{margin:"5px 0 12px",gap:16}}><span className="ww-weather-icon" aria-hidden="true" style={{color:"#dcecf4"}}><WeatherGlyph label={sceneCondition.label}/></span><strong style={{fontSize:'clamp(3.5rem,8vw,7rem)',letterSpacing:'-.065em',fontWeight:650}}>{value(previewDay.high,'°')} <small style={{display:'inline',fontSize:'.42em',letterSpacing:0}}>{value(previewDay.low,'°')}</small></strong><div><span>{sceneCondition.label}</span><small>High / low · Rain {value(previewDay.rain,'%')}</small></div></div><p className="ww-small" style={{marginTop:8}}>{weatherSource} · Daily forecast for {previewDay.date} · {weather!.timezone}</p><button type="button" onClick={()=>setPreviewDate(null)} style={{justifySelf:'start',minHeight:44}}>Back to current weather</button></> :!current?<ServiceNotice kind="empty" compact title="No current conditions were returned." message="If a daily forecast is available, you can still see it below."/>:<><div className="ww-weather-main" style={{margin:"5px 0 12px",gap:16}}><span className="ww-weather-icon" aria-hidden="true" style={sky==='clear'?undefined:{color:'#dcecf4'}}><WeatherGlyph label={condition.label} day={current.isDay}/></span><strong style={{fontSize:'clamp(4.25rem,10vw,8.4rem)',letterSpacing:'-.065em',fontWeight:650}}>{value(current.temperature,'°')}</strong><div><span>{condition.label}</span><small>Feels like {value(current.feelsLike,'°C')}</small></div></div><div className="ww-metrics" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))",paddingTop:10,borderTop:"1px solid #ffffff40"}}><span style={{background:"transparent",padding:"4px 0"}}>Humidity <b>{value(current.humidity,'%')}</b></span><span style={{background:"transparent",padding:"4px 0"}}>Wind <b>{value(current.wind,' km/h')}</b></span><span style={{background:"transparent",padding:"4px 0"}}>Rain today <b>{value(todayForecast?.rain,'%')}</b></span></div><p className="ww-small" style={{marginTop:8}}>{weatherSource} · {weather!.timezone}{current.time&&' · Conditions as of '+current.time.replace('T',' ')}</p></>}</div>{sky!=='neutral'&&<small style={{position:'absolute',right:12,bottom:5,color:'#f2f5f1',fontSize:11,background:'#14252d99',padding:'2px 5px',borderRadius:4}}>{cityPhoto?<a href={cityPhoto.source} target="_blank" rel="noreferrer" style={{color:'inherit'}} title={cityPhoto.author+' · '+cityPhoto.license}>{cityPhoto.city} · archival photo · {cityPhoto.author} ({cityPhoto.license})</a>:'Illustrative weather photograph'}</small>}</section>
- {weather&&<><section className="ww-panel ww-forecast" data-cinema-next={!tripDate?true:undefined}><h2 className="ww-section-title">{tripDate?'Other forecast days':'Your next 7 days'}</h2><p className="ww-small">Choose a day to preview its forecast above. {satelliteLink&&<a href={satelliteLink} target="_blank" rel="noreferrer">NASA satellite view ↗</a>}</p>{weather.days.some(day=>day.date!==tripDate)?<>{weather.discardedDays>0&&<ServiceNotice kind="partial" title="Some daily forecasts were missing or incomplete."/>}<div className="ww-forecast-grid">{weather.days.filter(day=>day.date!==tripDate).map(day=>{
-  const description=describeWeather(day.code);
-  return <article key={day.date} style={{padding:0,background:previewDate===day.date?"#e2ece4":undefined}}><button type="button" aria-pressed={previewDate===day.date} onClick={()=>{setPreviewDate(previewDate===day.date?null:day.date);}} style={{display:"grid",gap:5,placeItems:"center",padding:"14px 6px",width:"100%",minHeight:44,border:previewDate===day.date?"1px solid var(--ww-teal)":"1px solid transparent",borderRadius:15}}><b>{day.date===today?'Today':new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'UTC'}).format(new Date(day.date+'T12:00:00Z'))}</b><span role="img" aria-label={description.label} style={{fontSize:30,color:"#d99140"}}><WeatherGlyph label={description.label}/></span><strong>{value(day.high,'°')} <small>{value(day.low,'°')}</small></strong><small>Rain {value(day.rain,'%')}</small></button></article>;
- })}</div></>:<ServiceNotice kind="unavailable" compact title="Daily forecast unavailable." message="Current conditions are shown above. Try again for the daily forecast." onRetry={()=>{if(location)setLocation({...location});}}/>}</section></>}
- {weather&&<section className="ww-panel ww-packing" style={{marginTop:18}}><h2>Dress and pack for your day</h2><p className="ww-small">Based on today’s temperatures, rain, wind and UV when available.</p><ScrollablePanel label="Packing advice" initialItems={3} mobileOnly><div className="ww-advice-grid">{travelAdvice(weather,adviceSeed).map((t,i)=><article key={t.title} data-scroll-item id={'weather-advice-'+i} tabIndex={-1}><h3><span aria-hidden="true">{t.icon}</span> {t.title}</h3><p>{t.text}</p></article>)}</div></ScrollablePanel></section>}
+ {weather&&<><section className="ww-forecast" data-cinema-next={!tripDate?true:undefined}><p className="ww-weather-kicker">TRAVEL FORECAST</p><h2 className="ww-section-title">{tripDate?'Other forecast days':'Your next 7 days'}</h2><p>See how the week is shaping up. Select a day for the details. {satelliteLink&&<a href={satelliteLink} target="_blank" rel="noreferrer">NASA satellite view ↗</a>}</p>{weather.days.some(day=>day.date!==tripDate)?<>{weather.discardedDays>0&&<ServiceNotice kind="partial" title="Some daily forecasts were missing or incomplete."/>}<ForecastPlot days={weather.days.filter(day=>day.date!==tripDate)} today={today} previewDate={previewDate} onSelect={date=>setPreviewDate(previewDate===date?null:date)} source={weatherSource}/></>:<ServiceNotice kind="unavailable" compact title="Daily forecast unavailable." message="Current conditions are shown above. Try again for the daily forecast." onRetry={()=>{if(location)setLocation({...location});}}/>}</section><EditorialPacking weather={weather} selected={previewDay} seed={adviceSeed}/></>}
  </>;
  return <main className="ww-page ww-weather ww-essentials-page"><div className="ww-shell">{switcher}
  {tripDate&&<Suspense fallback={<p role="status">Opening trip-day forecast…</p>}><TripDayWeather
