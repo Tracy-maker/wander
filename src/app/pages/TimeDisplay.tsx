@@ -1,5 +1,6 @@
 import React, {useContext,useEffect,useLayoutEffect,useMemo,useState} from 'react';
 import {solarPosition,solarAltitude,daylight,project,clock,shadePaths,worldClockGreeting} from '../../utils/worldTime.mjs';
+import {clockAtmosphere,type ClockAtmosphereScene} from '../../utils/clockAtmosphere';
 import {TravelEssentialsVisitContext} from '../components/TravelEssentialsVisit';
 import type {ClockCity} from '../../utils/cityPreferences.mjs';
 import CityClockPreferences from '../components/CityClockPreferences/CityClockPreferences';
@@ -8,7 +9,7 @@ import worldLand from '../../assets/world-land.svg';
 import '../../wander.css';
 const symbols={Daylight:'☀',Twilight:'◒',Night:'☾'};
 const labels: Record<string,[number,number]>={'Honolulu':[-8,18],'Los Angeles':[-8,-9],'New York':[8,-10],'São Paulo':[8,17],'London':[-8,-10],'Cairo':[9,15],'Delhi':[10,-8],'Tokyo':[-8,-10],'Melbourne':[-9,19],'Auckland':[-8,-9]};
-export default function TimeDisplay({switcher}: {switcher?: React.ReactNode}){
+export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: React.ReactNode;onAtmosphereChange?:(scene:ClockAtmosphereScene)=>void}){
  const [now,setNow]=useState(()=>new Date());
  const [preferences,setPreferences]=useState(()=>{try{return sanitizePreferences(JSON.parse(localStorage.getItem(CITY_STORAGE)!));}catch{return sanitizePreferences(null);}});
  const visit=useContext(TravelEssentialsVisitContext);
@@ -24,6 +25,13 @@ export default function TimeDisplay({switcher}: {switcher?: React.ReactNode}){
  const cities=allCities.map(c=>({...c,...clock(now,c.zone),light:daylight(solarAltitude(c.lat,c.lng,sun))}));
  const active=cities.find(c=>cityKey(c)===selected)||cities.find(c=>cityKey(c)===cityKey(preferences.home));
  const activeKey=cityKey(active);
+ const sceneCity=active??localCity;
+ const sceneName=sceneCity?.name,sceneZone=sceneCity?.zone,sceneLat=sceneCity?.lat,sceneLng=sceneCity?.lng;
+ useEffect(()=>{
+  if(!onAtmosphereChange)return;
+  const location=sceneName&&sceneZone&&sceneLat!==undefined&&sceneLng!==undefined?{name:sceneName,zone:sceneZone,lat:sceneLat,lng:sceneLng}:null;
+  onAtmosphereChange(clockAtmosphere(new Date(minute*60000),location));
+ },[minute,sceneName,sceneZone,sceneLat,sceneLng,onAtmosphereChange]);
  function cityDetail(city: ClockCity) {
   const sameName=cities.filter(c=>c.name===city.name);
   if(sameName.length<2) return '';

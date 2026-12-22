@@ -27,6 +27,7 @@ import TravelBuddy from '../components/TravelBuddy/TravelBuddy';
 import '../../wander.css';
 
 import type {FormEvent,ReactNode} from 'react';
+import type {SkyScene} from './WeatherAtmosphere';
 import type {SearchLocation} from '../../utils/mapProviders.mjs';
 const TripDayWeather=lazy(()=>import('./TripDayWeather'));
 type WeatherLocation = SearchLocation & {deviceLocation?: boolean};
@@ -40,7 +41,7 @@ function providerLabel(){
  catch{return 'Forecast provider';}
 }
 
-export default function Weather({switcher}:{switcher?:ReactNode}={}){
+export default function Weather({switcher,onSkyChange}:{switcher?:ReactNode;onSkyChange?:(sky:SkyScene)=>void}={}){
  const linkedSearch=useLocation().search;
  const visit=useContext(TravelEssentialsVisitContext);
  const restored=useRef(visit?.weather?.search===linkedSearch?visit.weather:undefined).current;
@@ -128,8 +129,9 @@ export default function Weather({switcher}:{switcher?:ReactNode}={}){
   ?tripAdjustmentOptions(plan,dayPlan,tripDate,readTripLifecycle(plan.id),city.zone,destinationSavedPlaces(city,trip.saved)):null;
  const weatherSource=providerLabel();
  // A quiet, data-driven atmosphere, never a live image of the selected place.
- const sky=!current?'neutral':condition.label==='Thunderstorm'||condition.label==='Rain or showers'?'rain':condition.label==='Snow'?'snow':condition.label==='Fog'||condition.label==='Overcast'||condition.label==='Partly cloudy'?'cloud':condition.label==='Clear sky'?(current.isDay?'clear':'night'):'neutral';
- const palette=sky==='clear'?['#ad9259','#16484f','#346968']:sky==='cloud'?['#839b9b','#344a53','#506c70']:sky==='rain'?['#536b81','#162b3c','#365766']:sky==='snow'?['#8eacba','#2c465c','#536f83']:sky==='night'?['#516883','#112238','#293c58']:null;
+ const sky:SkyScene=!current||busy||error?'neutral':condition.label==='Thunderstorm'?'storm':condition.label==='Rain or showers'?'rain':condition.label==='Snow'?'snow':condition.label==='Fog'?'fog':condition.label==='Overcast'||condition.label==='Partly cloudy'?'cloud':condition.label==='Clear sky'?(current.isDay?'clear':'night'):'neutral';
+ useEffect(()=>{onSkyChange?.(sky);},[onSkyChange,sky]);
+ const palette=sky==='clear'?['#ad9259','#16484f','#346968']:(sky==='cloud'||sky==='fog')?['#839b9b','#344a53','#506c70']:(sky==='rain'||sky==='storm')?['#536b81','#162b3c','#365766']:sky==='snow'?['#8eacba','#2c465c','#536f83']:sky==='night'?['#516883','#112238','#293c58']:null;
  const atmosphere=palette?{background:`radial-gradient(ellipse at 100% 0,${palette[0]},transparent 65%),linear-gradient(145deg,${palette[1]},${palette[2]})`}:undefined;
  const regularWeather=<>
  <section className="ww-panel ww-search"><form noValidate onSubmit={find}><CitySearchInput onCityPick={city=>{lifecycle.search?.abort();lifecycle.search=null;setSearching(false);const label=citySuggestionLabel(city);setQuery(label);select({...city,label});}} hideSuggestions={searching||results.length>0} ref={cityInput} aria-label="City or coordinates" placeholder="Search a city" value={query} onChange={e=>{lifecycle.search?.abort();lifecycle.search=null;setSearching(false);setResults([]);setQuery(e.target.value);setStatus('');}} aria-invalid={/^(Enter|No |We couldn|City search)/.test(status)} aria-describedby={status?'location-search-status':undefined} required/><ActionButton type="submit" variant="primary" disabled={searching}>{searching?'Searching…':'Search'}</ActionButton><ActionButton disabled={locating} onClick={locate}>◎ Use my location</ActionButton></form>{status&&<p id="location-search-status" role={/^(Enter|No |We couldn|City search)/.test(status)?"alert":"status"}>{status}</p>}{results.length>0&&<ScrollablePanel label="Matching weather cities" initialItems={4} mobileOnly><div className="ww-results">{results.map((c,i)=><button type="button" key={c.label+i} data-scroll-item onClick={()=>select(c)}>{c.label}</button>)}</div></ScrollablePanel>}</section>

@@ -791,3 +791,7 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 - Weather：撤回人物照片，按当前真实返回的晴、阴、雨、雪及夜间条件使用不同的背景光色和统一线性图标；没有天气数据不推断。保留搜索、定位、降级、七日预报、Pip 和 Trip-day。页面内缓存仅短期复用最新成功的数据，不伪造或覆盖原始天气。
 - Travel Essentials：仅加载并执行当前工具，切换期间保留选择城市、货币对和金额及世界时钟选择；旧 /weather、/time、/currency 仍指向正确工具，保留原查询、Trip-day 及预算引用。具体位置 `src/app/pages/TravelEssentials.tsx`、`src/app/components/TravelEssentialsVisit.ts`、`src/utils/travelEssentialsNavigation.ts`、`tests/browser/travel-essentials.test.cjs`；继续原 `cleanup/beta7-housekeeping` Preview，不动 Main 或生产。
 - 本地：天气独立构建 26/26 浏览器用例通过（含 320/834/1440 与五种天气、定位、Pip、Trip-day）；合并工具首次本地 Chromium 回归 4/4（320/390/1440，键盘标签、输入保持、不重复查天气/汇率和旧链接）。证据均使用受控数据，不代表真实供应商覆盖。整体发布状态仍 In Progress。
+
+- 16:14 AEDT 补充：仅有标签不足，用户要求像 Homepage 一样的动态交互。为三个工具加入各自的章节标题、无人物的天气/时钟/汇率线图、切换时的文字与线条入场动画、滚动视差及直达当前工具的按钮；尊重减少动态偏好，行程日期天气仍先显示实际预报。无额外图片、依赖或 API。
+- 16:17 AEDT 补充：天气章节必须有身临其境的天气效果，而不是抽象图标。根据已返回的当前天气码区分雷雨、降雨、晴天、阴天、雾、雪及夜晚；Canvas 绘制模拟天空、雨幕、雪和局部缓慢闪电，不播放音频、不使用人物或假实时照片，未选择城市时显示中性场景；减少动态时静止，隐藏/离屏停止帧更新，不发新增供应商请求。
+- 16:20 AEDT 补充：世界时钟章节同样呈现沉浸式动态日夜背景。按当前选择城市的真实 IANA 时区及已确认坐标的近似太阳高度区分黎明、白昼、黄昏、夜晚；没有位置不请求额外地理信息，使用设备当地民用时间。按分钟复用原时钟，不添加轮询或外部 API；场景仅作示意，非实时摄影或精确日出日落时间。
