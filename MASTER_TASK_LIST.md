@@ -769,3 +769,10 @@ Hosted evidence on `ae29981`: the original Preview's isolated Melbourne four-sto
 - 上一批 `07eead3f5bdef4c64b9c8203ef09c3e06ca98625` 精确 [GitHub Verification 50929461709](https://github.com/Tracy-maker/wander/actions/runs/50929461709) 两个 job 通过（含合成 Auth/Firestore 全流程、规则、跨浏览器和构建预算）；Vercel 固定预览 READY，首页、My Trip 和指南素材 HTTP 200；11 种指定宽度共 466 项隔离布局检查无失败。正式仍是 #166，不把上述证据当实体设备、真实路线或免费模型验证。
 - BM-05：Sleep more 优先展示基于已保存时段、不会挪动受保护停靠的 30 分钟建议。被保护、资料不足或时间不安全时不硬给；只打开场景不推断缺失时间、不查路、不写行程。用户主动 Review 才核对路线，原营业时间确认、应用、保留、撤销及写前校验保留。位置 `ItineraryWhatIf.tsx`、`whatIfTiming.ts`、`tests/browser/what-if-scenarios.test.cjs`；整体 BM-05 仍是 In Progress。
 - BM-06：补测固定迭代分支不会继承另一个预览的 Geoapify 授权；`tests/geoapify-fallback.test.mjs` 明确断言无公开备用能力且不得向供应商发请求。未改额度、配置或密钥。真实预览/生产核验仍另列。
+
+### 22 Dec · 外部服务 Preview 授权整理（BM-01/06/07/09/13）
+
+- 独立修复分支 `fix/provider-environment-authorization` → [独立 PR #168](https://github.com/Tracy-maker/wander/pull/168) 仅包含授权、检查器和对应测试，不带本轮全站视觉/功能整改进 Main。该修复同步进入当前唯一整合预览；生产域名及变量不改。
+- 现有普通 Geoapify/受保护地区道路/Pip 规则用服务专属的单个精确 Git ref，拒绝空/通配/错误环境；常规 Geoapify 预览仍须通过已验证的同一 Redis 原子账本、免费帐号及其原额度门槛，新分支不继承历史试点或 Transit 权限。生产独立精确版本保护保持。Pip 现有免费 key 保留，当前整改分支只配置了一个非敏感的确切 Preview ref，不启用 Cloudflare 或付费替代。
+- Firebase 保持不同隔离项目、配置完整及独立 Rules/开关；Events 区分无需新凭证的现有来源与被动存在的 Ticketmaster key。链接 [分支检查器](docs/GEOAPIFY_PREVIEW_ROUTING.md#branch-onboarding-independent-exact-environment-approvals)；`npm run check:preview-services -- --require=...` 只检查配置，不发请求、不输出密钥。
+- 暂无安全的多分支 Redis Secret 共享绑定：两个旧预览的现有 Redis Secret 不读取、不复制、不扩大范围、不移动；当前固定预览的只读路线清单为 0 个地区路网、无 Geoapify 后备。Preview Firebase 仍缺该分支独立 QA 绑定与实体设备证据。以上仍 Blocked，不能用配置或 mock 结果代替真实服务；无需注册新帐号，保留原账号与原范围。

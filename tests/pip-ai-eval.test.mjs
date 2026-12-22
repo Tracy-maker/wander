@@ -6,7 +6,7 @@ import {pipFreeCompletion} from '../server/pip-free-failover.mjs';
 
 // Repeatable contract evaluation using synthetic inputs, not measurements of a live model.
 const baseEnv={
- AGENT_ENABLED:'true',VERCEL_ENV:'preview',OPENROUTER_API_KEY:'fixture-only',OPENROUTER_MODEL:'openrouter/free',
+ AGENT_ENABLED:'true',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'qa/pip-eval',PIP_APPROVED_PREVIEW_REF:'qa/pip-eval',OPENROUTER_API_KEY:'fixture-only',OPENROUTER_MODEL:'openrouter/free',
  PIP_CLOUDFLARE_FREE_BACKUP:'true',CLOUDFLARE_ACCOUNT_ID:'0'.repeat(32),CLOUDFLARE_API_TOKEN:'fixture-only',
 };
 const osaka={lat:34.6937,lng:135.5023,label:'Osaka'};

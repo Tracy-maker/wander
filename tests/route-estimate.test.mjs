@@ -297,3 +297,18 @@ test('the Southeast Australia road pack does not claim adjacent unchecked areas'
   ()=>assert.fail('source halo is not a routable footprint'))).status,'not_covered');
  assert.ok(!routeCoverage({...env,VERCEL_ENV:'production'}).regions.some(r=>r.id==='shared-victoria-metro'));
 });
+
+test('explicit protected router ref stays origin-scoped and cannot inherit the shared pilot packs',()=>{
+ const ref='fix/provider-environment-authorization',host='https://one-road-team.vercel.app';
+ const base={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:ref,
+  ROUTE_ESTIMATE_REGIONS:JSON.stringify([{id:'regional',bounds:[-36,-32,148,153],modes:['walk'],urlEnv:'ROUTE_ESTIMATE_REGIONAL_URL',tokenEnv:'ROUTE_ESTIMATE_REGIONAL_TOKEN',previewTrustEnv:'ROUTE_ESTIMATE_REGIONAL_PREVIEW_TRUSTED_URL'}]),
+  ROUTE_ESTIMATE_REGIONAL_URL:host,ROUTE_ESTIMATE_REGIONAL_TOKEN:'synthetic-token',
+  ROUTE_ESTIMATE_REGIONAL_PREVIEW_TRUSTED_URL:host,ROUTE_ESTIMATE_SHARED_PILOT_URL:host,
+  ROUTE_ESTIMATE_SHARED_PILOT_PREVIEW_TRUSTED_URL:host,ROUTE_ESTIMATE_SHARED_PILOT_TOKEN:'synthetic-pilot-token',
+  ROUTE_ESTIMATE_SHARED_PILOT_ZERO_OVERAGE_CONFIRMED:'true'};
+ assert.deepEqual(routeCoverage(base).regions,[]);
+ const approved={...base,ROUTE_ESTIMATE_APPROVED_PREVIEW_REF:ref};
+ assert.deepEqual(routeCoverage(approved).regions.map(x=>[x.id,x.coldStart]),[['regional',true]]);
+ assert.deepEqual(routeCoverage({...approved,ROUTE_ESTIMATE_REGIONAL_PREVIEW_TRUSTED_URL:'https://elsewhere.vercel.app'}).regions,[]);
+ assert.deepEqual(routeCoverage({...approved,VERCEL_ENV:'production'}).regions,[]);
+});

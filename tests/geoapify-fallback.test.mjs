@@ -253,3 +253,29 @@ test('exact separately approved design preview shares account ledger; other bran
  assert.equal((await resolveRoute(unique(57),'new-preview-paused',env,paused.fetcher)).status,'not_covered');
  assert.equal(paused.requests.length,0);
 });
+
+test('a new exact Preview ref needs the existing shared ledger, not a code change',async()=>{
+ const ref='fix/provider-environment-authorization';
+ const env={...withGeo,VERCEL_GIT_COMMIT_REF:ref,GEOAPIFY_APPROVED_PREVIEW_REF:ref,
+  GEOAPIFY_PREVIEW_LEDGER_VERIFIED:'true',GEOAPIFY_PREVIEW_SHARED_LEDGER_ORIGIN:'https://ledger.upstash.io',
+  GEOAPIFY_QUOTA_ACCOUNT:'wanderwhiz-quota'};
+ for(const patch of [
+  {VERCEL_GIT_COMMIT_REF:undefined,GEOAPIFY_APPROVED_PREVIEW_REF:undefined},
+  {VERCEL_GIT_COMMIT_REF:'*',GEOAPIFY_APPROVED_PREVIEW_REF:'*'},
+  {VERCEL_GIT_COMMIT_REF:'refs/heads/'+ref,GEOAPIFY_APPROVED_PREVIEW_REF:'refs/heads/'+ref},
+  {VERCEL_GIT_COMMIT_REF:'fix//other',GEOAPIFY_APPROVED_PREVIEW_REF:'fix//other'},
+  {VERCEL_GIT_COMMIT_REF:ref.toUpperCase()},
+  {VERCEL_GIT_COMMIT_REF:ref+'\n',GEOAPIFY_APPROVED_PREVIEW_REF:ref+'\n'},
+  {GEOAPIFY_APPROVED_PREVIEW_REF:ref+',other'},
+  {GEOAPIFY_QUOTA_REDIS_TOKEN:''},{VERCEL_ENV:'production'},
+ ]){
+  const e={...env,...patch};
+  assert.equal(routeCoverage(e).geoapifyFallback,undefined);
+  assert.equal((await resolveRoute(car,'unauthorised-config',e,()=>assert.fail('no provider or ledger query'))).status,'not_covered');
+ }
+ const h=setup();
+ assert.deepEqual(routeCoverage(env).geoapifyFallback,{maxWaypoints:10});
+ const [first,second]=await Promise.all([resolveRoute(unique(58),'scoped-new-a',env,h.fetcher),resolveRoute(unique(58),'scoped-new-b',env,h.fetcher)]);
+ assert.equal(first.region,'geoapify');assert.deepEqual(second,first);
+ assert.equal(h.requests.length,1);assert.deepEqual(h.ledger.map(row=>row.action),['reserve','settle']);
+});
