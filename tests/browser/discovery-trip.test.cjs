@@ -212,33 +212,23 @@ for(const mobile of [false,true])test('World Clock compares three named cities w
  await page.goto(base+'/time');
  const clocks=page.getByRole('region',{name:'My city clocks'});
  await clocks.getByText('3/3 saved',{exact:true}).waitFor();
- const featured=clocks.getByRole('region',{name:'Melbourne clock',exact:true});
- const other=clocks.getByRole('region',{name:'Other city clocks',exact:true});
- const results=mobile?other:clocks.locator('.ww-clock-comparison');
+ const results=clocks.locator('.ww-clock-atlas');
  for(const name of ['Osaka','London','Paris']) await results.getByText(name,{exact:true}).waitFor();
- if(mobile){
-  await featured.getByText('Melbourne',{exact:true}).waitFor();
-  assert.equal(await featured.locator('.ww-saved-city').count(),1);
-  assert.equal(await results.locator('.ww-saved-city').count(),3);
- }else{
-  assert.equal(await featured.count(),0);
-  const cards=results.locator('.ww-saved-city');assert.equal(await cards.count(),3);
-  const tops=await cards.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
-  assert.ok(Math.max(...tops)-Math.min(...tops)<=1,'desktop keeps the comparison in one row');
- }
+ assert.equal(await results.locator('.ww-atlas-note').count(),4);
+ assert.equal(await results.getByRole('article',{name:'Device local time'}).count(),1);
+ assert.equal(await results.getByText('Melbourne',{exact:true}).count(),0);
  await clocks.getByText('Previously saved favorites').click();
  await clocks.getByRole('button',{name:'Remove New York'}).waitFor();
 });
 
-test('World Clock desktop keeps device plus three favorites on one row without a home clock',async t=>{
+test('World Clock desktop keeps device plus three favorites on one timeline without a home clock',async t=>{
  const {page}=await setup(t,false,plans,false,{home:null,favorites:clockPreferences.favorites});
  await page.goto(base+'/time');
- const board=page.getByRole('region',{name:'My city clocks'}).locator('.ww-clock-comparison');
+ const board=page.getByRole('region',{name:'My city clocks'}).locator('.ww-clock-atlas');
  await board.getByText('New York',{exact:true}).waitFor();
  const cards=board.locator('.ww-saved-city');
  assert.equal(await cards.count(),4);
- const tops=await cards.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
- assert.ok(Math.max(...tops)-Math.min(...tops)<=1,'desktop keeps four clocks in one row');
+ assert.equal(await board.locator('.ww-atlas-rail i').count(),4);
 });
 
 for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, forecast and original spending currency stay aligned on '+(mobile?'mobile':'desktop'),async t=>{

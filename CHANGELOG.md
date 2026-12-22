@@ -2,6 +2,10 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
+## Unreleased — Beta 7 city time atlas
+
+- Replace independent city clock cards with a responsive 24-hour local-time timeline showing the device and only selected saved cities, with collision-aware desktop labels and a slim chronological mobile list. Retain real city search, locale, weather, saved-city actions and the interactive globe. Show verified country codes and keep city titles readable on one line.
+
 ## Unreleased — Beta 7 route and globe recovery
 
 - Load the two existing immutable Earth textures through exact same-origin paths; preserve the accessible 2D map and indicate loading, timeout, WebGL or texture failure when retrying. No new assets or provider.
