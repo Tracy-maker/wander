@@ -28,7 +28,7 @@ for(const width of [390,1280])test('City autocomplete starts after 3 characters 
   await input.fill('Me');
   assert.equal(await list.count(),0);
   await input.fill('Mel');
-  await page.getByText('Type at least 3 characters for city suggestions.',{exact:true}).first().waitFor();
+  if(path==='/weather'){const hint=page.getByText('Type at least 3 characters for city suggestions.',{exact:true}).first();await hint.waitFor({state:'attached'});assert.ok((await input.getAttribute('aria-describedby')).includes(await hint.getAttribute('id')));}else await page.getByText('Type at least 3 characters for city suggestions.',{exact:true}).first().waitFor();
   const melbourne=list.getByRole('option',{name:'Melbourne, Australia',exact:true});
   await melbourne.waitFor({timeout:7000});
   assert.equal(await input.inputValue(),'Mel','typing alone must not select anything');

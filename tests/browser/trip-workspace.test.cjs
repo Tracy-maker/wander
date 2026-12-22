@@ -311,3 +311,15 @@ test('verified destination notes appear only in Overview and never borrow anothe
   await page.close();
  }
 });
+
+for(const width of [320,390,834,1280])test('Overview actions look and behave like distinct links at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());const page=await browser.newPage({viewport:{width,height:820},reducedMotion:'reduce',isMobile:width<500,hasTouch:width<500});
+ await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue());
+ await page.addInitScript(()=>{localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'overview-perth',name:'Perth',destination:'Perth, Australia',currency:'AUD',budget:200,startDate:'2026-12-15',source:'manual',days:[{id:'d1',day:1,items:[]}]}]));});
+ await page.goto(base+'/trip/pip/overview-perth?view=overview');const region=page.getByRole('region',{name:'Overview',exact:true});await region.waitFor();
+ const group=region.locator('.ww-overview-actions');const plan=group.getByRole('link',{name:'Open My Plan',exact:true}),memories=group.getByRole('link',{name:'Open My Memories',exact:true}),explore=group.getByRole('link',{name:'Explore Perth',exact:true});
+ await explore.waitFor();assert.match(await plan.getAttribute('href'),/view=plan/);assert.match(await memories.getAttribute('href'),/view=memories/);assert.match(await explore.getAttribute('href'),/attractions/);
+ const bounds=await group.locator('a').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {x:r.x,y:r.y,w:r.width,h:r.height,bg:s.backgroundColor,border:s.borderTopWidth};}));assert.equal(bounds.length,3);assert.ok(bounds.every(b=>b.h>=44&&b.border==='1px'));assert.notEqual(bounds[0].bg,bounds[1].bg);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ if(width<560)assert.ok(bounds[0].y+bounds[0].h<=bounds[1].y&&bounds[1].y+bounds[1].h<=bounds[2].y);else assert.ok(bounds.every(b=>Math.abs(b.y-bounds[0].y)<2));
+ await plan.click();await page.waitForURL(/view=plan/);
+});

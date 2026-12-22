@@ -80,3 +80,5 @@
 .ww-workspace-stay-link label{display:grid;gap:4px;flex:1 1 180px;min-width:0}
 .ww-workspace-stay-link select{max-width:100%;min-width:0;width:100%;min-height:44px}
 .ww-stay-spending-record button{min-height:var(--ww-target-min,44px)}
+
+.ww-overview-actions{display:flex;flex-wrap:wrap;gap:8px;margin-block:16px 8px}.ww-overview-actions>a{flex:0 1 auto}@media(max-width:560px){.ww-overview-actions>a{flex:1 1 100%}}

@@ -193,4 +193,11 @@ for(const width of [390,834,1280,1440])test('full-width packing advice remains r
  assert.ok(await search.isVisible());
  assert.equal(await search.getByRole('button',{name:'Search',exact:true}).isVisible(),true);
  assert.equal(await search.getByRole('button',{name:/Use my location/}).isVisible(),true);
+ const geometry=await search.evaluate(el=>{const input=el.querySelector('input'),a=el.querySelector('button[type=submit]'),b=el.querySelector('.ww-weather-search-locate'),form=el.querySelector('form');return {input:input.getBoundingClientRect().toJSON(),a:a.getBoundingClientRect().toJSON(),b:b.getBoundingClientRect().toJSON(),bgA:getComputedStyle(a).backgroundColor,bgB:getComputedStyle(b).backgroundColor,form:getComputedStyle(form).borderRadius};});
+ assert.ok(geometry.a.right<=geometry.input.left+1&&geometry.input.right<=geometry.b.left+1);
+ assert.ok(Math.abs(geometry.a.y-geometry.b.y)<2&&geometry.a.height>=44&&geometry.b.height>=44);
+ assert.equal(geometry.bgA,'rgba(0, 0, 0, 0)');assert.equal(geometry.bgB,'rgba(0, 0, 0, 0)');
+ assert.match(geometry.form,/30px/);
+ if(process.env.WEATHER_SEARCH_SCREENSHOTS)await page.screenshot({path:process.env.WEATHER_SEARCH_SCREENSHOTS+'/search-'+width+'.png',fullPage:true});
+
 });
