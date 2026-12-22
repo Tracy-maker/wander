@@ -2,10 +2,11 @@ import ScrollablePanel from '../components/ScrollablePanel';
 import ServiceNotice from '../components/ServiceNotice';
 import CurrencyTrend from '../components/CurrencyTrend';
 import LocationRecovery from '../components/LocationRecovery';
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useContext, useLayoutEffect, useEffect, useId, useRef, useState } from 'react';
+import {TravelEssentialsVisitContext,type CurrencyLocationState} from '../components/TravelEssentialsVisit';
 import { FiArrowRight, FiCheck, FiChevronDown, FiClock, FiRepeat } from 'react-icons/fi';
 import { Link,useLocation } from 'react-router-dom';
-import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry } from '../../utils/tripCurrency.mjs';
+import { COUNTRY_CODES, LOCAL_CURRENCIES, currencyForCountry, formatReferenceCurrency } from '../../utils/tripCurrency.ts';
 import { convertAmount, isOldReferenceRate, loadExchangeRates, readAmount } from '../../utils/exchangeRates.mjs';
 import { coordinate } from '../../utils/mapData.mjs';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
@@ -16,7 +17,6 @@ const names = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['
 const amountFormat = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 6 });
 const rateFormat = new Intl.NumberFormat('en-AU', { maximumSignificantDigits: 6 });
 const dateFormat = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
-const formatMoney = (amount: number, currency: string) => new Intl.NumberFormat('en-AU', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
 const quickPairs = [['AUD', 'USD'], ['CNY', 'USD'], ['CAD', 'USD'], ['RUB', 'AUD'], ['KRW', 'AUD'], ['INR', 'AUD'], ['AUD', 'JPY'], ['USD', 'EUR']];
 const DEVICE_LOCATION_DEADLINE = 14_000;
 const COUNTRY_LOOKUP_DEADLINE = 8_000;
@@ -110,15 +110,18 @@ function CurrencyPicker({ label, local, value, currencies, onSelect, triggerRef 
   </div>;
 }
 
-export default function Currency() {
+export default function Currency({switcher}: {switcher?: React.ReactNode}) {
   const route=useLocation();
   const reference=route.state?.budgetReference as {from?:unknown;to?:unknown;amount?:unknown}|undefined;
   const requestedFrom=typeof reference?.from==='string'&&LOCAL_CURRENCIES.includes(reference.from)?reference.from:'';
   const requestedTo=typeof reference?.to==='string'&&LOCAL_CURRENCIES.includes(reference.to)?reference.to:'USD';
   const requestedAmount=readAmount(reference?.amount);
-  const [amount, setAmount] = useState(requestedFrom&&requestedAmount!==null?String(requestedAmount):'100');
-  const [pair, setPair] = useState<{from: string; to: string}>({ from: requestedFrom, to: requestedFrom?requestedTo:'USD' });
-  const [locationState, setLocationState] = useState<'idle' | 'device' | 'country' | 'local' | 'blocked' | 'device-unavailable' | 'country-unavailable'>('idle');
+  const visit=useContext(TravelEssentialsVisitContext);
+  const restored=useRef(!requestedFrom?visit?.currency:undefined).current;
+  const [amount, setAmount] = useState(requestedFrom&&requestedAmount!==null?String(requestedAmount):restored?.amount??'100');
+  const [pair, setPair] = useState(restored?.pair??{from:requestedFrom,to:requestedFrom?requestedTo:'USD'});
+  const [locationState, setLocationState] = useState<CurrencyLocationState>(restored?.locationState??'idle');
+  useLayoutEffect(()=>{if(visit)visit.currency={amount,pair,locationState:locationState==='device'||locationState==='country'?'idle':locationState};},[visit,amount,pair,locationState]);
   const fromPicker = useRef<HTMLButtonElement>(null);
   const locationRequest = useRef<AbortController | null>(null);
   const cancelLocation = useCallback(() => {
@@ -164,14 +167,14 @@ export default function Currency() {
     }, error => finish(error.code === 1 ? 'blocked' : 'device-unavailable'), active);
   }, [cancelLocation]);
   useEffect(() => {
-    if (!requestedFrom) locateCurrency();
+    if (!requestedFrom) {if(!restored)locateCurrency();}
     else {
       setLocationState('idle');
       setPair({from: requestedFrom, to: requestedTo});
       if (requestedAmount !== null) setAmount(String(requestedAmount));
     }
     return cancelLocation;
-  }, [cancelLocation, locateCurrency, requestedAmount, requestedFrom, requestedTo]);
+  }, [cancelLocation, locateCurrency, requestedAmount, requestedFrom, requestedTo, restored]);
 
   function choosePair(update: React.SetStateAction<{from: string; to: string}>) {
     cancelLocation();
@@ -210,10 +213,11 @@ export default function Currency() {
   const supportedPairs = snapshot ? quickPairs.filter(([left, right]) => snapshot.rates[left] && snapshot.rates[right]) : [];
   const invalidAmount = amount.trim() !== '' && readAmount(amount) === null;
   const result = snapshot && convertAmount(snapshot.rates, amount, from, to);
-  const formattedTotal = result ? formatMoney(result.total, to) : '';
+  const formattedTotal = result ? formatReferenceCurrency(result.total, to) : '';
   const stale = snapshot && isOldReferenceRate(snapshot);
 
   return <main className="ww-page ww-currency"><div className="ww-shell ww-currency-shell">
+    {switcher}
     <header className="ww-heading"><div>
       <span className="ww-kicker">TRAVEL MONEY</span>
       <h1>Know what it’s worth.</h1>
@@ -221,16 +225,37 @@ export default function Currency() {
     </div></header>
 
     <div className="ww-currency-workspace">
-    <section className="ww-panel ww-currency-panel" aria-label="Currency conversion">
-      <h2 className="ww-currency-converter-title">Convert currencies</h2>
+    <section className="ww-currency-panel" aria-label="Currency conversion">
+      <h2 className="sr-only">Convert currencies</h2>
       <div className="ww-currency-fields">
-        <label>Amount <input id="ww-currency-amount" value={amount} onChange={event => setAmount(event.target.value)}
-          inputMode="decimal" maxLength={20} aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? 'ww-currency-amount-error' : undefined} /></label>
-        <CurrencyPicker triggerRef={fromPicker} label="From" local={locationState === 'local'} value={from} currencies={currencies} onSelect={code => choosePair(previous => ({ ...previous, from: code }))} />
+        <div className="ww-currency-side ww-currency-from">
+          <CurrencyPicker triggerRef={fromPicker} label="From" local={locationState === 'local'} value={from} currencies={currencies} onSelect={code => choosePair(previous => ({ ...previous, from: code }))} />
+          <label>Amount <input id="ww-currency-amount" value={amount} onChange={event => setAmount(event.target.value)}
+            inputMode="decimal" maxLength={20} aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? 'ww-currency-amount-error' : undefined} /></label>
+        </div>
         <button type="button" className="ww-secondary ww-currency-swap" aria-label="Swap currencies" disabled={!from || !to} onClick={() => choosePair(previous => ({ from: previous.to, to: previous.from }))}>
           <FiRepeat aria-hidden="true" />
         </button>
-        <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => setPair(previous => ({ ...previous, to: code }))} />
+        <div className="ww-currency-side ww-currency-to">
+          <CurrencyPicker label="To" value={to} currencies={currencies} onSelect={code => setPair(previous => ({ ...previous, to: code }))} />
+          <span className="ww-currency-value-label">Estimated value</span>
+          <div className="ww-currency-quote">
+            <div className="ww-currency-result" role="status" aria-live="polite" aria-atomic="true">
+              {result ? <>
+                <span className="sr-only">Estimated value of {amountFormat.format(result.amount)} {from}</span>
+                <strong data-testid="currency-total" style={{'--ww-quote-length': formattedTotal.length} as React.CSSProperties}>{formattedTotal}</strong>
+                <span>1 {from} ≈ {rateFormat.format(result.rate)} {to}</span>
+              </> : failed ? <p>Rate unavailable</p> : invalidAmount ? <p>Check the amount to see an estimate.</p> : !snapshot ? <p>Checking the latest available rates…</p>
+                : !from || !to ? <p>{!from && !to ? 'Choose two currencies to see an estimate.' : !from ? 'Choose the currency you have.' : 'Choose the currency you want to get.'}</p>
+                : amount.trim() === '' ? <p>Enter an amount to see the estimate.</p>
+                : <p>No rate is available for {from} to {to}. Please choose another currency.</p>}
+            </div>
+            {snapshot && <p className="ww-currency-meta" data-stale={stale || undefined}>
+              <FiClock aria-hidden="true" />
+              <span>{stale ? 'Older rate. Last updated' : 'Rates updated'}: <time dateTime={new Date(snapshot.updated).toISOString()}>{dateFormat.format(snapshot.updated)} UTC</time></span>
+            </p>}
+          </div>
+        </div>
       </div>
       {locationState !== 'idle' && locationState !== 'local' && <LocationRecovery compact
         blocked={locationState === 'blocked'} locating={locationState === 'device' || locationState === 'country'}
@@ -253,22 +278,7 @@ export default function Currency() {
       {failed?<ServiceNotice kind="unavailable" compact title="Exchange rates are temporarily unavailable."
         message="Your amount and currencies are still selected." onRetry={()=>{
           setState({snapshot:null,failed:false});setAttempt(value=>value+1);
-        }}/>:!invalidAmount && <div className="ww-currency-quote">
-        <div className="ww-currency-result" role="status" aria-live="polite" aria-atomic="true">
-          {result ? <>
-            <span>Estimated value of {amountFormat.format(result.amount)} {from}</span>
-            <strong data-testid="currency-total" style={{'--ww-quote-length': formattedTotal.length} as React.CSSProperties}>{formattedTotal}</strong>
-            <span>1 {from} ≈ {rateFormat.format(result.rate)} {to}</span>
-          </> : !snapshot ? <p>Checking the latest available rates…</p>
-            : !from || !to ? <p>{!from && !to ? 'Choose two currencies to see an estimate.' : !from ? 'Choose the currency you have.' : 'Choose the currency you want to get.'}</p>
-            : amount.trim() === '' ? <p>Enter an amount to see the estimate.</p>
-            : <p>No rate is available for {from} to {to}. Please choose another currency.</p>}
-        </div>
-        {snapshot && <p className="ww-currency-meta" data-stale={stale || undefined}>
-          <FiClock aria-hidden="true" />
-          <span>{stale ? 'Older rate. Last updated' : 'Rates updated'}: <time dateTime={new Date(snapshot.updated).toISOString()}>{dateFormat.format(snapshot.updated)} UTC</time></span>
-        </p>}
-      </div>}
+        }}/> : null}
 
       {supportedPairs.length > 0 && <div className="ww-currency-pairs" role="group" aria-labelledby="ww-currency-pairs-label">
         <p id="ww-currency-pairs-label">Quick picks</p>
