@@ -17,6 +17,7 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
  const [preferences,setPreferences]=useState(()=>{try{return sanitizePreferences(JSON.parse(localStorage.getItem(CITY_STORAGE)!));}catch{return sanitizePreferences(null);}});
  const visit=useContext(TravelEssentialsVisitContext);
  const [localCity,setLocalCity]=useState<ClockCity|null>(()=>visit?.clockLocalCity??null);
+ const localMatches=(city:ClockCity)=>!!localCity&&city.zone===localCity.zone&&city.name.split(',')[0].trim().toLowerCase()===localCity.name.split(',')[0].trim().toLowerCase()&&Math.hypot(city.lat-localCity.lat,city.lng-localCity.lng)<.3;
  const [selected,setSelected]=useState(()=>visit?.clockSelection??cityKey(preferences.home)??DEVICE);
  useLayoutEffect(()=>{if(visit){visit.clockSelection=selected;visit.clockLocalCity=localCity;}},[visit,selected,localCity]);
  useEffect(()=>{try{localStorage.setItem(CITY_STORAGE,JSON.stringify(preferences));}catch{}},[preferences]);
@@ -104,7 +105,7 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
   </div>
   <nav className="ww-solar-choices" aria-label="Quick world clocks">
    <button type="button" aria-pressed={activeKey===null} onClick={()=>setSelected(DEVICE)}>Local time</button>
-   {referenceCities.map(c=><button type="button" key={cityKey(c)} aria-pressed={activeKey===cityKey(c)} onClick={()=>setSelected(cityKey(c))}>{c.name}</button>)}
+   {referenceCities.filter(c=>!localMatches(c)).map(c=><button type="button" key={cityKey(c)} aria-pressed={activeKey===cityKey(c)} onClick={()=>setSelected(cityKey(c))}>{c.name}</button>)}
    <a href="#ww-solar-saved">Manage clocks ↓</a>
   </nav>
  </section>

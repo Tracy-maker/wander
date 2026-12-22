@@ -37,3 +37,28 @@ test('the real World Clock map and live city readout change together at phone, t
   await page.close();
  }
 });
+
+test('quick world clocks omit only the recognized local city and restore it after relocation',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width:1440,height:900},permissions:['geolocation'],geolocation:{latitude:-37.81,longitude:144.96}});
+ await context.addInitScript(()=>{const g=navigator.geolocation;const get=g.getCurrentPosition.bind(g);g.getCurrentPosition=(ok,fail,options)=>get(ok,fail,{...options,maximumAge:0});});
+ const page=await context.newPage();
+ let city={name:'Melbourne',country:'Australia',zone:'Australia/Melbourne',lat:-37.81,lng:144.96};
+ await page.route('**/*',r=>{
+  const u=new URL(r.request().url());
+  if(u.pathname==='/api/city-guide'&&u.searchParams.get('mode')==='local')return r.fulfill({json:{city}});
+  return firebaseVisual(r)||(u.origin===base.origin?r.continue():r.abort());
+ });
+ await page.goto(new URL('/time',base).href);
+ const quick=page.getByRole('navigation',{name:'Quick world clocks'}),local=page.getByRole('article',{name:'Device local time'});
+ await local.getByText('Melbourne',{exact:true}).waitFor();
+ assert.equal(await quick.getByRole('button',{name:'Melbourne',exact:true}).count(),0);
+ assert.equal(await quick.getByRole('button',{name:'Local time',exact:true}).count(),1);
+ assert.equal(await quick.getByRole('button',{name:'Tokyo',exact:true}).count(),1);
+ city={name:'Sydney',country:'Australia',zone:'Australia/Sydney',lat:-33.87,lng:151.21};
+ await context.setGeolocation({latitude:-33.87,longitude:151.21});
+ await local.getByRole('button',{name:'Update location'}).click();
+ await local.getByText('Sydney',{exact:true}).waitFor();
+ assert.equal(await quick.getByRole('button',{name:'Melbourne',exact:true}).count(),1);
+ await context.close();
+});

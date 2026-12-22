@@ -175,3 +175,22 @@ test('Dalian uses real matched city photos only for eligible daylight and falls 
  await page.waitForFunction(()=>document.querySelector('.ww-weather-hero img')?.getAttribute('src')?.endsWith('/weather/storm.webp'));
  assert.doesNotMatch(await page.locator('.ww-weather-hero').innerText(),/Dalian · archival photo/);
 });
+
+for(const width of [390,834,1280,1440])test('full-width packing advice remains readable without a duplicate Pip panel at '+width,async t=>{
+ const page=await open(t,width,()=>({time:['2026-12-13'],weather_code:[1],temperature_2m_max:[39],temperature_2m_min:[27],precipitation_probability_max:[0]}));
+ await page.getByRole('heading',{name:'Dress and pack for your day'}).waitFor();
+ assert.equal(await page.getByRole('region',{name:'Travel tips for your day'}).count(),0);
+ const result=await page.evaluate(()=>{
+  const packing=document.querySelector('.ww-packing'),forecast=document.querySelector('.ww-forecast'),article=[...packing.querySelectorAll('.ww-advice-grid article')];
+  const a=packing.getBoundingClientRect(),b=forecast.getBoundingClientRect(),rects=article.map(e=>e.getBoundingClientRect());
+  return {left:a.left,forecastLeft:b.left,aw:a.width,fw:b.width,columns:rects.filter(x=>Math.abs(x.top-rects[0].top)<1).length,minWidth:Math.min(...rects.map(x=>x.width)),overflow:document.documentElement.scrollWidth>innerWidth+1};
+ });
+ assert.equal(result.overflow,false);
+ assert.ok(Math.abs(result.aw-result.fw)<2&&Math.abs(result.left-result.forecastLeft)<2);
+ assert.equal(result.columns,width>=1200?4:width>=601?2:1);
+ assert.ok(result.minWidth>=200);
+ const search=page.locator('.ww-weather-search');
+ assert.ok(await search.isVisible());
+ assert.equal(await search.getByRole('button',{name:'Search',exact:true}).isVisible(),true);
+ assert.equal(await search.getByRole('button',{name:/Use my location/}).isVisible(),true);
+});
