@@ -2,6 +2,10 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
+## Unreleased — Beta 7 travel-date reminder
+
+- Show a non-blocking reminder after the complete last travel date in the known destination timezone, with an accessible link to My Memories. No trip state changes, deletion, automatic archiving, sync or provider calls. Unknown timezones do not trigger a guessed reminder.
+
 ## Unreleased — Beta 7 Parallel Journey experience and World Clock recovery
 
 - Compare an original day with one alternative in the existing What If workspace using a shared-scale saved-location overview, responsive side switcher, local budget/time/weather rules, walking tolerance, activity changes and clearly labelled estimates.

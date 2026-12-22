@@ -1,3 +1,6 @@
+import {tripDatesPassed} from '../../utils/tripDatesPassed';
+import {favoriteTripCity} from '../../utils/itineraryFavorites';
+import {useTripDateNow} from './useTripDateNow';
 import {FiPlus} from 'react-icons/fi';
 import {ACTIVE_JOURNEY_LIMIT,activeJourneyLimitMessage} from '../../utils/journeyCapacity';
 import ScrollablePanel from './ScrollablePanel';
@@ -217,6 +220,7 @@ export function TripDayReview({active,date,allowReview,showEveningPrompt,life,ch
 export function TripPlanList({plans,dateAt}:{
  plans:SavedItinerary[];dateAt:(start:string,index:number)=>string;
 }){
+ const now=useTripDateNow();
  const [selections,setSelections]=useState(()=>plans.map(plan=>[plan.id,readTripLifecycle(plan.id)] as const));
  useEffect(()=>{
   const refresh=(event?:Event)=>{
@@ -234,11 +238,14 @@ export function TripPlanList({plans,dateAt}:{
   const headingId='saved-trip-'+encodeURIComponent(plan.id);
   const continuation=destinationCountry(plan.destination)?tripCityLabel(plan.destination):'';
   const life=lifeById.get(plan.id),stage=life?.stage||'planning';
+  const lastDay=dateAt(plan.startDate,plan.days.length-1);
+  const datesPassed=stage!=='finished'&&tripDatesPassed(lastDay,favoriteTripCity(plan)?.zone,now);
   const stops=plan.days.flatMap(day=>day.items),visited=new Set(life?.visits.map(visit=>visit.id));
   const confirmed=stops.filter(stop=>visited.has(stop.id)).length;
   return <article key={plan.id} data-scroll-item data-stage={stage} className="ww-panel ww-saved-trip">
-   <div className="ww-saved-trip-copy"><div className="ww-saved-trip-head"><h3 id={headingId}>{plan.name}</h3><span className="ww-saved-trip-stage">{stage==='traveling'?'In progress':tripStageName[stage]}</span></div>
-    <p className="ww-small ww-saved-trip-meta"><span>{plan.destination}</span> · {plan.startDate} to {dateAt(plan.startDate,plan.days.length-1)}</p>
+   <div className="ww-saved-trip-copy"><div className="ww-saved-trip-head"><h3 id={headingId}>{plan.name}</h3><span className="ww-saved-trip-stage">{datesPassed?'Dates passed':stage==='traveling'?'In progress':tripStageName[stage]}</span></div>
+    <p className="ww-small ww-saved-trip-meta"><span>{plan.destination}</span> · {plan.startDate} to {lastDay}</p>
+    {datesPassed&&<p className="ww-small">Your travel dates have passed. <Link to={'/trip/pip/'+encodeURIComponent(plan.id)+'?view=memories'} style={{textDecoration:"underline"}}>Review your memories</Link> whenever you’re ready.</p>}
     <p className="ww-saved-trip-progress">{plan.days.length} {plan.days.length===1?'day':'days'} · {stops.length?confirmed+' of '+stops.length+' planned stops visited':'No stops planned yet'}</p>
     {stops.length>0&&<progress className="ww-journey-progress" max={stops.length} value={confirmed} aria-label={'Confirmed visits for '+plan.name}/>}</div>
    <div className="ww-trip-actions">
