@@ -10,3 +10,9 @@ test('weather codes and unavailable values are labelled',()=>{assert.equal(descr
 test('detailed advice covers clothing, sun, rain and plans with daily range',()=>{const w=normalizeWeather({...fixture,daily:{...fixture.daily,uv_index_max:[7,2],temperature_2m_max:[22,21]}});const a=travelAdvice(w);assert.equal(a.length,4);assert.match(a[0].text,/coat|jacket/i);assert.match(a[0].text,/7–22°C/);assert.match(a[1].text,/waterproof/);assert.match(a[2].text,/Forecast daily peak UV 7\.0.*High.*SPF 50\+/);assert.match(a[3].text,/Strong winds/);});
 
 test('UV protection covers threshold categories and missing values',()=>{for(const [uv,label] of [[0,'Low'],[3,'Moderate'],[6,'High'],[8,'Very high'],[11,'Extreme']]){const a=travelAdvice({current:{temperature:20},days:[{uv}]});assert.ok(a[2].text.includes(label));assert.equal(a[2].text.includes('SPF 50+'),uv>=3);}});
+
+test('different wording seeds vary weather advice without changing severe-weather guidance',()=>{
+ const w=normalizeWeather({...fixture,current:{...fixture.current,weather_code:95},daily:{...fixture.daily,weather_code:[95,0],uv_index_max:[7,2]}});
+ const variants=[0,1,2,3].map(seed=>travelAdvice(w,seed));assert.ok(new Set(variants.map(a=>a[0].text)).size>1);
+ for(const a of variants){assert.match(a[1].text,/Thunderstorms.*official warnings/);assert.match(a[2].text,/High.*SPF 50\+/);assert.match(a[3].text,/severe weather warnings/);}
+});

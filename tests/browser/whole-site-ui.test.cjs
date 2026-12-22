@@ -86,7 +86,7 @@ test('home tools, weather and Events all fit at four widths while keeping the ex
  const menu=page.getByRole('button',{name:'Open navigation',exact:true});
  if(await menu.isVisible())await menu.click();
  const nav=page.getByRole('navigation',{name:'Main navigation'});
- assert.deepEqual(await nav.getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),['/','/attractions','/events','/weather','/time','/currency','/trip']);
+ assert.deepEqual(await nav.getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),['/','/attractions','/events','/travel-essentials','/trip']);
  for(const link of await nav.getByRole('link').all())assert.equal(await link.isVisible(),true);
  const closeMenu=page.getByRole('button',{name:'Close navigation',exact:true});
  if(await closeMenu.isVisible())await closeMenu.click();
@@ -132,7 +132,7 @@ test('World clock cards and the narrow currency picker remain readable and keybo
  const picker=page.getByRole('button',{name:'From Choose currency',exact:true});
  await picker.focus();
  const words=picker.locator('.ww-currency-trigger-empty');
- assert.equal((await words.innerText()).trim(),width<=560?'Choose':'Choose currency');
+ assert.equal((await words.innerText()).trim(),'Choose currency');
  assert.equal(await words.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
  await page.keyboard.press('Enter');
  await page.getByRole('searchbox',{name:'Search from currencies',exact:true}).waitFor();

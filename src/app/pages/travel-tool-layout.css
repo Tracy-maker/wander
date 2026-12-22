@@ -5,16 +5,20 @@
 .ww-weather .ww-advice-grid article>p{text-align:start;hyphens:auto;overflow-wrap:anywhere}
 .ww-weather .ww-forecast-grid{display:flex;flex-wrap:wrap;overflow:visible;padding-bottom:0}
 .ww-weather .ww-forecast-grid article{flex:1 0 calc((100% - 54px)/7);min-width:0;border-radius:10px}
-.ww-weather .ww-advice-grid{display:flex;flex-wrap:wrap}
-.ww-weather .ww-advice-grid article{flex:1 0 calc((100% - 36px)/4);align-content:start;border:0;border-radius:12px;padding:12px}
-@media (max-width: 1040px) {
- .ww-weather .ww-advice-grid article{flex-basis:calc((100% - 12px)/2)}
-}
+.ww-weather .ww-advice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ww-weather .ww-advice-grid article{min-width:0;align-content:start;border:0;border-radius:12px;padding:12px}
+.ww-weather .ww-weather-search{background:#14252d99;border:1px solid #ffffff38;box-shadow:none;padding:10px;margin:0;color:#f2f5f1;border-radius:14px;backdrop-filter:blur(12px)}
+.ww-weather-search .ww-city-typeahead-field>input,.ww-weather-search form>button{min-height:44px;background:#ffffff15;border-color:#ffffff55;color:#fff}
+.ww-weather-search .ww-city-typeahead-field>input::placeholder,.ww-weather-search .ww-city-typeahead-hint{color:#e0e8e7}
+.ww-weather-search form>button[type=submit]{background:#dcebe2;color:#183f43;border-color:transparent}
+.ww-weather-search :is(input,button):focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (min-width: 1200px){.ww-weather .ww-advice-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width: 600px){.ww-weather-search form>.ww-city-typeahead{flex-basis:100%}.ww-weather-search form>button{flex:1 1 auto}}
 @media (max-width: 850px) {
  .ww-weather .ww-forecast-grid article{flex-basis:calc((100% - 27px)/4);padding-inline:4px}
 }
 @media (max-width: 600px) {
- .ww-weather .ww-advice-grid article{flex-basis:100%}
+ .ww-weather .ww-advice-grid{grid-template-columns:1fr}
 }
 @media (max-width: 550px) {
  .ww-weather .ww-forecast-grid {gap:7px;}

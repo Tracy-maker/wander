@@ -15,28 +15,26 @@ for (const width of [390, 1280]) test('keeps the estimate, total and unit rate o
   await page.route(rateUrl, route => route.fulfill({ json: fixture(), headers }));
   await page.goto(base + '/currency');
   await page.getByRole('button', { name: 'USD to EUR' }).click();
-  const cards=await page.locator('.ww-currency-workspace>.ww-panel').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width};}));
-  assert.equal(cards.length,2);
-  if(width>=900){
-    assert.ok(Math.abs(cards[0].y-cards[1].y)<2);
-    assert.ok(cards[0].right+12<=cards[1].x);
-  }else{
-    assert.ok(Math.abs(cards[0].x-cards[1].x)<2);
-    assert.ok(cards[0].bottom+12<=cards[1].y);
-  }
+  const [from, to, exchange, trend] = await Promise.all(
+    ['.ww-currency-from','.ww-currency-to','.ww-currency-fields','.ww-currency-trend'].map(selector=>page.locator(selector).boundingBox())
+  );
+  assert.ok(from && to && exchange && trend);
+  assert.ok(Math.abs(from.width - to.width) <= 1);
+  assert.ok(width >= 600 ? from.y === to.y && from.x < to.x : from.y < to.y && from.x === to.x);
+  assert.ok(trend.y > exchange.y + exchange.height);
   const total = page.getByTestId('currency-total');
   await total.waitFor();
-  const offsets = await total.evaluate(el => {
-    const card = el.closest('.ww-currency-quote').getBoundingClientRect();
-    return Array.from(el.parentElement.children, line => {
-      const range = document.createRange();
-      range.selectNodeContents(line);
-      const text = range.getBoundingClientRect();
-      return Math.abs(text.left + text.width / 2 - card.left - card.width / 2);
+  const aligned = await total.evaluate(el => {
+    const copy = el.parentElement;
+    const visible = [el, copy.lastElementChild];
+    return visible.every(line => {
+      const bounds = document.createRange();
+      bounds.selectNodeContents(line);
+      return Math.abs(bounds.getBoundingClientRect().left - copy.getBoundingClientRect().left) < 2;
     });
   });
-  assert.equal(offsets.length, 3);
-  assert.ok(offsets.every(value => value < 2), JSON.stringify(offsets));
+  assert.ok(aligned, 'converted value and the unit rate share one readable left axis');
+
 });
 
 test('mobile converter handles the RUB to AUD example, swaps, and keeps amounts out of the request URL', async () => {
@@ -365,7 +363,7 @@ for (const width of [320,390,768,860,1280]) test('compact Quick picks select and
       const {x,y,width,height}=el.getBoundingClientRect();
       return {x,y,width,height,size:parseFloat(getComputedStyle(el).fontSize),fits:el.scrollWidth<=el.clientWidth+1};
     }));
-    const columns=width<=560?2:4;
+    const columns=width<=600?2:width<1100?4:8;
     assert.ok(layout.every(item=>item.size<=13&&item.height>=44&&item.fits));
     assert.equal(new Set(layout.map(item=>item.y)).size,8/columns);
     for(const [i,item] of layout.entries()){

@@ -1,0 +1,166 @@
+{
+  "/v1/assets/Home.webp": {
+    "sha256": "0fdc11c9fc17dcd574e9638fe86fced28cfd98a2b642f343c690fe81e4710b7d",
+    "bytes": 215612
+  },
+  "/v1/assets/world-land.svg": {
+    "sha256": "3b346edd6bd01bbf15f9d9b802e3f591f94eadb008824f9f79cdc1a7eeb0143e",
+    "bytes": 25407
+  },
+  "/v1/favicon.ico": {
+    "sha256": "3d10f7da6c603178340081668c4ac5b3ae9743ca9a262ab0fcd312fbb9f48bdd",
+    "bytes": 3870
+  },
+  "/v1/guide/home-photo/adapt.webp": {
+    "sha256": "2c1863ffff07e5739a55355f91663f0fe7653d4e3e111c39123d27804599c745",
+    "bytes": 229698
+  },
+  "/v1/guide/home-photo/discover.webp": {
+    "sha256": "4761d0f595b1d36672b73a577aa5f2a4d96f70e088b60544831679f8a52c6dbc",
+    "bytes": 424924
+  },
+  "/v1/guide/home-photo/journey.webp": {
+    "sha256": "f150387732ee2e6a6c9b054e5bfa1c1090259d6b3a94bca2fdb7ad9287daa170",
+    "bytes": 280820
+  },
+  "/v1/guide/home-photo/plan.webp": {
+    "sha256": "fff32bf8162d606d7fa176f5d110e2ea59cd8953ccc177ec2a122446ed5aea1d",
+    "bytes": 270898
+  },
+  "/v1/guide/my-trip-companions.webp": {
+    "sha256": "d725497dd0a2f39b942d0859f066519fe950d698e495f7d270ed3d7ba0839353",
+    "bytes": 285622
+  },
+  "/v1/guide/pip-storybook-blue.webp": {
+    "sha256": "8b204c034b511ac32995202e493abc68fadfc19057d89148b95cf04f4acaddbd",
+    "bytes": 22786
+  },
+  "/v1/guide/user-guide/agenda.webp": {
+    "sha256": "4d99bd02e48ef748500f4684855869f60f6b27f804da4d2732637be56b5f2f1d",
+    "bytes": 271084
+  },
+  "/v1/guide/user-guide/currency.webp": {
+    "sha256": "ab952ec17a98f668db84e84420d970517de15d29b26e8ee2d864399e2ffa85b6",
+    "bytes": 280822
+  },
+  "/v1/guide/user-guide/explore.webp": {
+    "sha256": "b895b4146f0cf159b8ad7ee4519948fe3ad90124805dd3521ad9909f6205cd33",
+    "bytes": 295824
+  },
+  "/v1/guide/user-guide/guide-walker-still.webp": {
+    "sha256": "b929f0a3f007df0c6e07584163bad1ec534803da297dec15d581759ffa6ebbe6",
+    "bytes": 151564
+  },
+  "/v1/guide/user-guide/guide-walker-walk.webp": {
+    "sha256": "fd63618beca6bd64d20f8351411ac504e3b75bc519470957f7dcde23f27e1a2b",
+    "bytes": 132440
+  },
+  "/v1/guide/user-guide/overview.webp": {
+    "sha256": "fe0c61419725af913c88d6e7cc5039ab31a8eaaff500f88554094a79af9569b5",
+    "bytes": 494456
+  },
+  "/v1/guide/user-guide/rain.webp": {
+    "sha256": "d9dc204f83141cd61920f224253b48282b5ed3a51bd3bfc6bc69bb430907871f",
+    "bytes": 193838
+  },
+  "/v1/guide/user-guide/skip.webp": {
+    "sha256": "4cbe1b8c7abe6e5148d889bea5942c5032874a1afb001f627787a1bc8c5f7295",
+    "bytes": 291726
+  },
+  "/v1/guide/user-guide/sleep.webp": {
+    "sha256": "d494edbcb61522b660f700ca4276ce5b4c4aec8038405546dbdc1a4eba0a000a",
+    "bytes": 192048
+  },
+  "/v1/guide/user-guide/spend.webp": {
+    "sha256": "3acc94a02d233e939f1def9882f4ee05aeafa4c23080d1c1abadd06bd086ea37",
+    "bytes": 237840
+  },
+  "/v1/guide/user-guide/time.webp": {
+    "sha256": "4e4f3e340672474fbf569f558d48d2f8b0702d3b109b8429ec4a0a061efe122d",
+    "bytes": 231350
+  },
+  "/v1/guide/user-guide/trip.webp": {
+    "sha256": "f9624197b8402f95e075178bcbe555cf9bf4a0d6060fbacfcdbcd14873a78136",
+    "bytes": 223672
+  },
+  "/v1/guide/user-guide/walk.webp": {
+    "sha256": "2378cbac9846656afa9a93a6223195bcb8dc211705bcfc4c868b1ee0d61df52e",
+    "bytes": 248408
+  },
+  "/v1/guide/user-guide/weather.webp": {
+    "sha256": "cbd376f4a441b098c442a883ecec45c839d3cb5ab930458ef17dc28545286954",
+    "bytes": 225712
+  },
+  "/v1/share-card.png": {
+    "sha256": "a08f503809a7ee1bddddca598fc12c21b5691cf32ee6ca137740a30b83c68f09",
+    "bytes": 27501
+  },
+  "/v1/visuals/CREDITS.txt": {
+    "sha256": "b5f9a92f48bcaa6c643ca7bae90da0069de0e036fc1da40bf8901c8a5d7fa408",
+    "bytes": 1666
+  },
+  "/v1/visuals/cities/CREDITS.txt": {
+    "sha256": "b35295e6fe77c2b5e1ced54f3b09c1a27b5f2c3bb1e6c3fb5030276276378dd9",
+    "bytes": 1070
+  },
+  "/v1/visuals/cities/dalian-day.webp": {
+    "sha256": "c680d159464ca32699c9c6ebd540be0a92e96a27670af5055be24619f1b9d5eb",
+    "bytes": 134064
+  },
+  "/v1/visuals/cities/dalian-night.webp": {
+    "sha256": "26f8025b947878ebd501e8baf3f093ffa13dae1240ab562e7465a99f7f874528",
+    "bytes": 29226
+  },
+  "/v1/visuals/cities/melbourne-night.webp": {
+    "sha256": "90a520f04c7023b6356b470ca81bde6639e06def72c611d100d7f98ed534506a",
+    "bytes": 114200
+  },
+  "/v1/visuals/cities/tokyo-day.webp": {
+    "sha256": "e81dbd46dac73f94234afca577fdc4fee5f9145784fed3dcaf05a6dd95e1994a",
+    "bytes": 116690
+  },
+  "/v1/visuals/earth/day.webp": {
+    "sha256": "da85f94449365c433f64e712635bb76aabe70f41134112d2e406450350fd63b0",
+    "bytes": 157860
+  },
+  "/v1/visuals/earth/night.webp": {
+    "sha256": "f3c6dd97214da15ce8ad0a6d0baf34bd476e89beefc772222160f2f40310a329",
+    "bytes": 98664
+  },
+  "/v1/visuals/weather/clear.webp": {
+    "sha256": "4e3533140afb70c38813ce96d83bd18b29e927fa03b70a8b8c37b0c8f8364fa1",
+    "bytes": 303700
+  },
+  "/v1/visuals/weather/cloud.webp": {
+    "sha256": "d441f196206f7012512c1477ff1b6836aa6c1838c59c92869a4a5261b2123b18",
+    "bytes": 88124
+  },
+  "/v1/visuals/weather/fog.webp": {
+    "sha256": "53b0c4a33712879146ee8327e1769a604eb8be33f173c4b596a6a425c37ddd67",
+    "bytes": 270400
+  },
+  "/v1/visuals/weather/night.webp": {
+    "sha256": "a4b7e6be303856877d963f97b74fa2a8f4a03ff50a76f95eed07154fbb652369",
+    "bytes": 86354
+  },
+  "/v1/visuals/weather/rain.webp": {
+    "sha256": "13e6cc7203d48fea47c3f6655d0fc80845b9b3219bc8ba9a799b55d0ea88a84c",
+    "bytes": 236944
+  },
+  "/v1/visuals/weather/snow.webp": {
+    "sha256": "a32d2b3434631f2835556015b958716658395e88e8d0eff0184abc3d3ef65f16",
+    "bytes": 50828
+  },
+  "/v1/visuals/weather/storm.webp": {
+    "sha256": "8184c3431c4ac819e2e10bbac73614fcba4219502f7408f872a0bd4372324f32",
+    "bytes": 15006
+  },
+  "/v1/wander-repair-crew.svg": {
+    "sha256": "5bdd8f1d7d3c48f1b696095755a6fa29760dad0597b86c6acfc5e926897d8b49",
+    "bytes": 2316
+  },
+  "/v1/wanderwhiz.svg": {
+    "sha256": "e989421c52eb6919c75359223d65e3a1b476263b996d4bbd06a4f6d910a60c4d",
+    "bytes": 342
+  }
+}

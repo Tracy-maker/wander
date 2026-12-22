@@ -311,7 +311,8 @@ try{
  const oldFirstDay=JSON.parse(await read(phone)).find(row=>row.id==='shared').days[0];
  const syncBudget=page=>page.evaluate(()=>localStorage.getItem('wander.workspace-background-window.v1'));
  const initialPhoneBudget=await syncBudget(phone);
- await desktop.getByRole('link',{name:'Weather',exact:true}).click();
+ await desktop.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Travel Essentials',exact:true}).click();
+ await desktop.getByRole('heading',{name:'Weather for your journey.',exact:true}).waitFor();
  await phone.goto(new URL('/time',phone.url()).href);
  await phone.reload(); // Firebase auth + this device's opt-in must survive a new document.
  await phone.getByRole('heading',{level:1}).waitFor();
