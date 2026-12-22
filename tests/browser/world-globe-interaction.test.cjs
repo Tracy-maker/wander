@@ -22,7 +22,7 @@ test('real Earth canvas, mouse/touch navigation, 2D fallback and live UTC select
    page.on('request',request=>{const u=new URL(request.url());if(/geoapify|geocoding-api|open-meteo/.test(u.hostname)||u.pathname.startsWith('/api/city-guide'))providerRequests.push(u.href);});
    await page.route('**/*',route=>{
     const u=new URL(route.request().url());
-    if(u.hostname==='wanderwhiz-assets.web.app'&&/\/earth\/(day|night)\.webp$/.test(u.pathname))
+    if((u.hostname==='wanderwhiz-assets.web.app'||u.origin===base.origin&&u.pathname.startsWith('/earth-textures/v1/'))&&/\/earth\/(day|night)\.webp$/.test(u.pathname))
       return route.fulfill({path:join(textures,u.pathname.split('/').pop()),contentType:'image/webp',headers:{'access-control-allow-origin':'*'}});
     return u.origin===base.origin?route.continue():route.abort();
    });

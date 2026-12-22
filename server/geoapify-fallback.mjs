@@ -87,13 +87,15 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  if(!config.pilot&&routes.has(memo))return routes.get(memo).result;
  if(inFlight.has(memo))return inFlight.get(memo);
  if(inFlight.size>=MAX_ENTRIES)return null;
- const pilotOutcome=(outcome,actualCredits=null,settled=false)=>{
+ const pilotOutcome=(outcome,actualCredits=null,settled=false,diagnostic=null,upstreamStatus=null)=>{
   if(config.pilot){
    try{config.onPilotOutcome?.({outcome,actualCredits,reserved,settled});}catch{/* Only diagnostics. */}
   } else if(outcome!=='verified'){
    // Operational evidence only; never log coordinates, request fingerprints,
    // API keys, response payloads, identities, or raw provider error messages.
-   console.warn('Geoapify routing guard', {outcome,mode:body.mode,hops,reserved,actualCredits,settled});
+   console.warn('Geoapify routing guard', {outcome,mode:body.mode,hops,reserved,actualCredits,settled,
+    ...(diagnostic?{reason:diagnostic.reason,failedLegs:diagnostic.failedLegs}:{}),
+    ...(Number.isInteger(upstreamStatus)?{upstreamStatus}:{})});
   }
  };
  const request=(async()=>{
@@ -101,17 +103,19 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   if(permit===GEOAPIFY_DAILY_LIMIT){pilotOutcome('daily-limit');return permit;}
   const remaining=Math.floor(deadline-performance.now());
   if(!permit){pilotOutcome('not-admitted');return null;}
-  if(remaining<1800||!config.quota.isFresh(permit)){
+  // A whole-day request needs enough time to finish; cancel before dispatch
+  // rather than intentionally leave a nearly expired billed request.
+  if(remaining<(hops>1?6500:2000)||!config.quota.isFresh(permit)){
    await config.quota.cancelUnsent(permit);
    pilotOutcome('expired-permit');
    return null;
   }
-  const native=await queryGeoapify(body,{apiKey:config.apiKey,fetcher,timeout:Math.min(4800,remaining-800)});
+  const native=await queryGeoapify(body,{apiKey:config.apiKey,fetcher,timeout:Math.min(hops>1?9000:4800,remaining-1200)});
   const actual=native.actualCredits;
   if(!Number.isSafeInteger(actual)||actual<hops){
    // Unknown billed usage retains the reservation and pauses the ledger.
    await config.quota.suspend(permit);
-   pilotOutcome('unknown-billing');
+   pilotOutcome('unknown-billing',null,false,native.diagnostic,native.upstreamStatus);
    return null;
   }
   // Charge known usage even when geometry cannot be shared or usage was
@@ -148,7 +152,7 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
    if(routes.size>=MAX_ENTRIES)routes.delete(routes.keys().next().value);
    routes.set(memo,{result:native.result,expires:performance.now()+CACHE_TTL_MS});
   }
-  pilotOutcome(meteredGeometryGap?'metered-geometry-gap':'verified',actual,true);
+  pilotOutcome(meteredGeometryGap?'metered-geometry-gap':'verified',actual,true,native.diagnostic,native.upstreamStatus);
   return native.result;
  })().catch(()=>{pilotOutcome('quota-or-provider-error');return null;});
  inFlight.set(memo,request);

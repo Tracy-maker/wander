@@ -4,6 +4,7 @@ import {packTargets,sharedFootprints} from './shared-road-packs.mjs';
 import {GEOAPIFY_DAILY_LIMIT} from './geoapify-quota.mjs';
 import {fallbackViaGeoapify,geoapifyCapability,geoapifyConfig} from './geoapify-fallback.mjs';
 import {decodeRoutePolyline} from '../src/utils/routePolyline.mjs';
+import {sameRoutePoint} from './geoapify-provider.mjs';
 
 export function validRouteRequest(v){
  if(!v||typeof v!=='object'||!['walk','car','transit'].includes(v.mode))return false;
@@ -118,6 +119,7 @@ const usableRoadResult=(result,mode)=>{
 };
 
 export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidcToken){
+ if(!body.waypoints?.length&&sameRoutePoint(body.origin,body.destination))return {status:'no_verified_route',routes:[]};
  const ends=[body.origin,body.destination];
  const configuredGeo=geoapifyConfig(env,fetcher);
  const geo=body.mode==='transit'&&!configuredGeo?.transit?null:configuredGeo;
@@ -187,17 +189,21 @@ function roadLegRequests(body,env){
 
 async function planMulti(body,pairs,geo,fetcher,getOidcToken){
  const deadline=performance.now()+(pairs.some(pair=>pair.providers.some(provider=>provider.trustedPreview))?40000:25500);
+ // Keep enough of the existing 42s function limit for a bounded whole-day
+ // provider response plus its durable accounting; never extend the deadline.
+ const nativeWindow=geo?12000:0;
  const rows=[];
  // Regional engines may share a one-worker process. Preserve serial load,
  // then use at most one pre-existing, quota-guarded native whole-day fallback.
  for(const [index,{request,providers:[selected,...others]}] of pairs.entries()){
+  if(sameRoutePoint(request.origin,request.destination)){rows.push({index,status:'no_verified_route'});continue;}
   if(!selected){rows.push({index,status:'not_covered'});continue;}
-  let remaining=Math.floor(deadline-performance.now()-(geo?6800:0));
+  let remaining=Math.floor(deadline-performance.now()-nativeWindow);
   if(remaining<1200){rows.push({index,status:'timed_out'});continue;}
   let result=await queryProvider(selected,request,remaining,fetcher,getOidcToken);
   const fallback=selected.bounds&&others.find(p=>p.bounds===null&&p.target.origin!==selected.target.origin);
   if(fallback&&['not_covered','no_verified_route'].includes(result.status)){
-   remaining=Math.floor(deadline-performance.now()-(geo?6800:0));
+   remaining=Math.floor(deadline-performance.now()-nativeWindow);
    if(remaining>=1500){
     const alternative=await queryProvider(fallback,request,remaining,fetcher,getOidcToken);
     if(usableRoadResult(alternative,body.mode))result=alternative;

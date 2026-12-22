@@ -2,6 +2,11 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
+## Unreleased — Beta 7 route and globe recovery
+
+- Load the two existing immutable Earth textures through exact same-origin paths; preserve the accessible 2D map and indicate loading, timeout, WebGL or texture failure when retrying. No new assets or provider.
+- Improve bounded multi-stop road response parsing, reserve enough existing deadline for the provider, prevent exact duplicate-stop dispatch, and report privacy-safe diagnostic categories. Quota ledger and stop thresholds unchanged; actual live routing remains paused pending independent billing reconciliation.
+
 ## Unreleased — Beta 7 Weather editorial polish
 
 - Replace bulky daily tiles with one accessible seven-day temperature plot and contextual forecast narrative. Use selected-day weather for natural clothing and packing advice, with explicit unknown data and severe-weather precautions. Retain existing hero, search, navigation, data sources and quota protections.
