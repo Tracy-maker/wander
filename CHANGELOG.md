@@ -10,6 +10,8 @@ Record date, SHA/PR and affects/does not affect, acceptance evidence, limitation
 - Improve 200% text reflow, globe fallback and hidden-tab lifecycle; preserve existing product visuals and interaction.
 - Candidate remains independent of Main/Production until final approval.
 
+- Preserve v6 synchronous navigation semantics on patched React Router 7.18.8 after the full regression caught 10 navigation failures. All 26 affected local browser cases pass after the correction; fresh full CI required.
+
 ## Released — Beta 7 road routing availability recovery (PR #182, 44c9fb0, 23 December 2026)
 
 - Keep the dedicated Free provider, one 2850 local estimated credit stop with 150-credit safety buffer, single in-flight reservation and no paid upgrade. Approved ordinary unknown road outcomes retain the full reserve plus an extra risk allowance and a bounded shared cooldown; generic HTTP 429 also uses finite cooldown rather than assuming the daily cap. Show an explicit allowance notice only on an insufficient shared budget, preserve independent valid cached and regional routes; strict configuration, cross-day and ledger uncertainty still require reconciliation.
