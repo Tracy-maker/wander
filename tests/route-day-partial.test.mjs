@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fixturePolyline} from './fixtures/route-geometry.mjs';
 import {mergePartialRoadDay,resolveRoute,validRouteRequest} from '../server/route-estimate.mjs';
 const points=Array.from({length:7},(_,i)=>[1.29+i*.002,103.85+i*.002]);
 const req={origin:points[0],destination:points[6],waypoints:points.slice(1,6),date:'2026-12-22',time:'09:00',mode:'car'};
@@ -18,7 +19,7 @@ function provider(fail,log=[]){
    const index=log.push(current)-1;
    assert.equal(current.mode,'car');
    if(fail.includes(index))return Response.json({status:'no_verified_route',routes:[]});
-    const shape="o}zFoskxRkKfI";
+    const shape=fixturePolyline([current.origin,current.destination]);
    return Response.json({status:'ok',routes:[{totalSeconds:45+index,legs:[{mode:'CAR',distance:310,geometrySource:'street_network',legGeometry:{points:shape}}]}]});
   }finally{pending--;}
  };

@@ -1,7 +1,8 @@
-import {collection,doc,getDocFromServer,getDocsFromServer,getFirestore,limit,onSnapshot,query,runTransaction,serverTimestamp,Timestamp} from 'firebase/firestore';
+import {collection,doc,getDocFromCache,getDocFromServer,getDocsFromServer,getFirestore,limit,onSnapshot,query,runTransaction,serverTimestamp,Timestamp} from 'firebase/firestore';
 import app,{auth} from '../firebase';
 import {backupFromWorkspace,equalRows,MAX_WORKSPACE_ROWS,readWorkspaceRows,WORKSPACE_SCHEMA} from './travelWorkspace';
 import type {WorkspaceRow} from './travelWorkspace';
+import type {WorkspaceVersion} from './workspaceSyncPolicy';
 
 export const accommodationWorkspaceEnabled=process.env.REACT_APP_TRIP_STAY_SYNC_ENABLED==='true';
 export type CloudWorkspace={revision:number;rows:WorkspaceRow[];updatedAt:Timestamp|null;stayRevision?:number};
@@ -34,10 +35,11 @@ function head(data:unknown):WorkspaceHead{
 function sameHead(a:WorkspaceHead,b:WorkspaceHead){
  return a.revision===b.revision&&a.count===b.count&&(a.updatedAt===null?b.updatedAt===null:b.updatedAt!==null&&a.updatedAt.isEqual(b.updatedAt));
 }
-export function watchWorkspaceRevision(uid:string,onRevision:(revision:number)=>void,onError:(error?:unknown)=>void){
+export const workspaceHeadStamp=(timestamp:Timestamp|null)=>timestamp===null?'absent':timestamp.seconds+':'+timestamp.nanoseconds;
+export function watchWorkspaceRevision(uid:string,onRevision:(version:WorkspaceVersion)=>void,onError:(error?:unknown)=>void){
  return onSnapshot(rootFor(uid),{includeMetadataChanges:true},snap=>{
   if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-  try{onRevision(head(snap.data()).revision);}catch(error){onError(error);}
+  try{const current=head(snap.data());onRevision({revision:current.revision,headStamp:workspaceHeadStamp(current.updatedAt)});}catch(error){onError(error);}
  },onError);
 }
 export async function loadWorkspace(uid:string):Promise<CloudWorkspace>{
@@ -73,7 +75,7 @@ export async function writeWorkspace(uid:string,previous:CloudWorkspace,next:Wor
  const stayPayload=JSON.stringify(newStays);
  if(new TextEncoder().encode(stayPayload).length>700_000)throw Error('These changes are too large to save together. Your data is unchanged.');
  if(remove.length+write.length>450)throw Error('These changes are too large to save together. Your data is unchanged.');
- return runTransaction(db,async tx=>{
+ const committed:WorkspaceVersion=await runTransaction(db,async tx=>{
   const snapshot=head((await tx.get(root)).data());
   const staySnapshot=accommodationWorkspaceEnabled?stayRows((await tx.get(stayFor(uid))).data(),snapshot):null;
   allowed(uid);
@@ -81,7 +83,7 @@ export async function writeWorkspace(uid:string,previous:CloudWorkspace,next:Wor
    staySnapshot&&staySnapshot.revision!==previous.stayRevision)throw changed();
   // A no-op against Firestore can still replace local records. Validate the
   // reviewed head under the transaction before allowing that device write.
-  if(!remove.length&&!write.length&&!stayChange)return snapshot.revision;
+  if(!remove.length&&!write.length&&!stayChange)return {revision:snapshot.revision,headStamp:workspaceHeadStamp(snapshot.updatedAt)};
   const revision=snapshot.revision+1;
   for(const row of remove)tx.delete(doc(collection(root,'records'),row.id));
   for(const row of write)tx.set(doc(collection(root,'records'),row.id),{...row,schema:WORKSPACE_SCHEMA,revision});
@@ -90,8 +92,19 @@ export async function writeWorkspace(uid:string,previous:CloudWorkspace,next:Wor
    else if(previous.stayRevision)tx.delete(stayFor(uid));
   }
   tx.set(root,{schema:WORKSPACE_SCHEMA,revision,recordCount:newRecords.length,updatedAt:serverTimestamp()});
-  return revision;
+  return {revision};
  });
+ // Acknowledged SDK cache resolves the server timestamp without a network
+ // request. If missing/stale, leave the stamp unknown and do a bounded review
+ // instead of claiming a same-number revision is still the same workspace.
+ if(committed.headStamp===undefined)try{
+  allowed(uid);
+  const snap=await getDocFromCache(root),cached=head(snap.data());
+  if(!snap.metadata.hasPendingWrites&&cached.revision===committed.revision&&cached.count===newRecords.length){
+   return {...committed,headStamp:workspaceHeadStamp(cached.updatedAt)};
+  }
+ }catch{/* Existing account and conflict checks still apply. */}
+ return committed;
 }
 
 export async function eraseAccountCloudData(uid:string){

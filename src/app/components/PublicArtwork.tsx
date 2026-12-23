@@ -14,7 +14,7 @@ export function useArtworkSource({src,assetPath=src}:Source) {
 }
 export default function PublicArtwork({src,assetPath,...props}:Omit<ImgHTMLAttributes<HTMLImageElement>,'src'>&Source) {
  const art=useArtworkSource({src,assetPath});
- return <img {...props} referrerPolicy="no-referrer" src={art.source} alt={art.unavailable&&props.alt?"Artwork temporarily unavailable":props.alt} data-artwork-path={art.assetPath} data-artwork-unavailable={art.unavailable||undefined} onError={event=>{
+ return <img {...props} style={art.unavailable&&props.alt===''?{...props.style,visibility:'hidden'}:props.style} referrerPolicy="no-referrer" src={art.source} alt={art.unavailable&&props.alt?"Artwork temporarily unavailable":props.alt} data-artwork-path={art.assetPath} data-artwork-unavailable={art.unavailable||undefined} onError={event=>{
   art.onFailure();props.onError?.(event);
  }}/>;
 }

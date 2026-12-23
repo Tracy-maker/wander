@@ -1,3 +1,4 @@
+import {journeyChanges} from '../../utils/whatIfPresentation';
 // A single What If scenario's controls, comparison and explicit apply/keep workflow.
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import ScrollablePanel from './ScrollablePanel';
@@ -174,7 +175,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
  const rainCandidates=remaining.filter(item=>stopWeatherSetting(item.category)==='unknown'&&!isOpenMeal(item));
  const severe=kind==='rain'&&weather?.risk===3;
  const deferred=result?.status==='ready'?result.original.filter(stop=>!result.suggested.some(item=>item.id===stop.id)).map(stop=>({stop,kind})):[];
- const changed=result?.status==='ready'?result.suggested.filter(stop=>!result.original.some(item=>item.id===stop.id&&item.time===stop.time)).length:0;
+ const changes=result?.status==='ready'?journeyChanges(result.original,result.suggested):null;
  const chooseOutdoor=kind==='rain'&&!severe&&!loading&&result?.status==='unavailable'&&rainCandidates.length>0;
  const hasForm=kind!=='rain'&&result?.status!=='ready'&&!loading;
  const targetValue=Number(target);
@@ -242,7 +243,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
     <div className="ww-what-if-actions"><ActionButton onClick={onKeep}>Keep original</ActionButton>{!helpVisible&&!chooseOutdoor&&!severe&&<ActionButton onClick={openHelp}>Review schedule details</ActionButton>}</div>
    </>:<SuggestedLayout aside={deferred.length?<LaterStops stops={deferred} draft/>:undefined}>
     <h4 className="ww-walk-gain">{result.proposal.summary}</h4>
-    <p className="ww-small"><strong>{result.original.length-deferred.length}</strong> kept · <strong>{changed}</strong> adjusted · <strong>{deferred.length}</strong> set aside</p>
+    <p className="ww-small"><strong>{changes?.kept}</strong> kept · <strong>{changes?.changed.size}</strong> adjusted · <strong>{changes?.skipped.size}</strong> set aside{changes?.added.size?<> · <strong>{changes.added.size}</strong> added</>:null}</p>
     {result.mealDetourUnverified&&<p className="ww-small">{mealDetourNote}</p>}
     {weather&&kind==='rain'&&<p className="ww-small">{weather.source==='scenario'?weather.label+' · simulation':weather.source==='forecast'?weather.label+' · destination forecast':'Forecast unavailable · assuming rain for this preview'}{weather.windows[0]?' from about '+clockLabel(weather.windows[0].start):''}</p>}
     {kind==='rain'&&result.proposal.details?.[0]&&weather?.source!=='forecast'&&<p className="ww-small">{result.proposal.details[0]}</p>}

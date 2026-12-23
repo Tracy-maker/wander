@@ -255,6 +255,13 @@ for(const width of [320,390,768,1024,1440,1920])test('computed My Trip type role
   assert.ok(zoom.every((v,i)=>v.size>=1.85*normal[i].size),JSON.stringify({view,normal,zoom}));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),view+' fits the viewport at 200%');
   if(view==='spending'){
+   if(width===320){
+    const fallback=await page.addStyleTag({content:'.ww-page{font-family:DejaVu Sans,sans-serif!important}'});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'budget fits with wider fallback font');
+    const categories=page.getByRole('list',{name:'Category spending targets'});
+    assert.ok(await categories.locator('li').evaluateAll(rows=>rows.every(el=>el.scrollWidth<=el.clientWidth+1)),'budget category names and amounts fit with wider fallback font');
+    await fallback.evaluate(el=>el.remove());
+   }
    const cards=page.locator('.ww-workspace-spending > div');
    assert.equal(await cards.count(),3);
    assert.ok(await cards.evaluateAll(items=>items.every(card=>{

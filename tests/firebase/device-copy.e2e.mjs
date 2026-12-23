@@ -487,7 +487,30 @@ try{
  await auth('update',{oobCode:switchCode});
  const pref='wander.workspace-background.v1';
  await deskWorkspace.getByRole('checkbox',{name:/Sync new records/}).check();
- await desktop.waitForFunction(k=>Boolean(localStorage.getItem(k)),pref);
+ await desktop.waitForFunction(k=>typeof JSON.parse(localStorage.getItem(k)??'null')?.headStamp==='string',pref);
+ // Reproduce the observable edge of a workspace erased/recreated with the
+ // same revision while a device is offline. Only the loopback emulator's
+ // synthetic root timestamp is altered by its admin fixture endpoint; no
+ // cloud data or real user credentials are used. No trip rows are changed.
+ const previousVersion=await desktop.evaluate(k=>JSON.parse(localStorage.getItem(k)),pref);
+ const sameVersionLocal=await read(desktop);
+ await desktop.context().setOffline(true);
+ const rootUrl='http://'+firestoreHost+'/v1/projects/'+project+'/databases/(default)/documents/wanderTravelWorkspace/'+encodeURIComponent(verifiedFixture.localId)+'?updateMask.fieldPaths=updatedAt';
+ const recreated=await fetch(rootUrl,{method:'PATCH',headers:{authorization:'Bearer owner','content-type':'application/json'},body:JSON.stringify({fields:{updatedAt:{timestampValue:new Date().toISOString()}}})});
+ assert.equal(recreated.status,200,'Local emulator-only same-number root fixture');
+ assert.equal(Number((await recreated.json()).fields.revision.integerValue),previousVersion.revision);
+ await desktop.context().setOffline(false);
+ await deskWorkspace.getByText(/The cloud workspace was removed or reset/).waitFor();
+ await desktop.waitForFunction(k=>localStorage.getItem(k)===null,pref);
+ assert.equal(await read(desktop),sameVersionLocal,'same-number replacement must pause without overwriting local data');
+ // Explicitly review the unchanged fixture data and resume to continue the
+ // ordinary account-switch and erasure cases below.
+ await deskWorkspace.getByRole('button',{name:'Review device and cloud',exact:true}).click();
+ await deskWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
+ await deskWorkspace.getByText(/Workspace saved\. Other connected devices/).waitFor();
+ await deskWorkspace.getByRole('checkbox',{name:/Sync new records/}).check();
+ await desktop.waitForFunction(k=>typeof JSON.parse(localStorage.getItem(k)??'null')?.headStamp==='string',pref);
+ console.log('Verified reconnect pauses a same-number workspace with a different server timestamp and leaves local records unchanged.');
  const switchLocal=await read(desktop);
  const switchIdentity=async address=>{
   await desktop.getByRole('button',{name:'Sign out',exact:true}).click();

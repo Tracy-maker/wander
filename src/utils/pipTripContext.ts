@@ -1,24 +1,9 @@
-import {exactDestinationCity,readRememberedTripCity} from './itineraryDestination.ts';
-import {readItineraries,tripDate,validDate} from './pipItinerary.mjs';
+import {readJourneyContext} from './journeyContext.ts';
 
 type ReadStorage=Pick<Storage,'getItem'>;
 export function readPipTripContext(pathname:string,search:string,storage:ReadStorage,session?:ReadStorage){
- const match=pathname.match(/^\/trip\/pip\/([^/]+)\/?$/u);
- if(!match)return null;
- let id:string;
- try{id=decodeURIComponent(match[1]);}catch{return null;}
- if(id==='preview')return null;
- const plan=readItineraries(storage).find(row=>row.id===id);
- if(!plan?.days.length)return null;
- const dateFromLink=new URLSearchParams(search).get('date');
- const dates=plan.days.map((_,i)=>tripDate(plan.startDate,i));
- const key='wander.trip.explore-day.v1.'+plan.id;
- let selectedDay:string|null=null;
- try{selectedDay=storage.getItem(key)||session?.getItem(key)||null;}catch{/* Ignore unreadable day preference. */}
- const selectedCity=readRememberedTripCity(plan.id,plan.destination,storage,session);
- const index=plan.days.findIndex(day=>day.id===selectedDay);
- const city=selectedCity??exactDestinationCity(plan.destination);
- return {city,date:index>=0?dates[index]:validDate(dateFromLink)&&dates.includes(dateFromLink)?dateFromLink:dates[0],tripId:plan.id};
+ const context=readJourneyContext(pathname,search,storage,session);
+ return context?{city:context.city,date:context.date,tripId:context.tripId}:null;
 }
 
 export const refersToActiveTrip=(question:string)=>/\b(?:(?:my|this|the) (?:trip|plan|travel day)|(?:this|that|the selected) day)\b|行程|这一天|这天|那天|所选日期/iu.test(question);

@@ -1,3 +1,5 @@
+import BudgetCurrencyProjection from '../components/BudgetCurrencyProjection';
+import {budgetModeLabels} from '../../utils/budgetAllocation';
 import {assertActiveJourneySpace} from '../../utils/journeyCapacity';
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
 import {useEffect,useRef,useState} from 'react';
@@ -151,10 +153,12 @@ function Review({id}:{id:string}){
    {destination&&<button type="button" className="ww-secondary" onClick={()=>setAdjustDates(true)}>{dateConflict?'Review travel day':'Change dates'}</button>}
    {adjustDates&&<div className="ww-pip-review-date-form">
     <p>Changing dates prepares a fresh draft. The current stops are not carried into a different set of dates.</p>
-    <PipTripQuestions initialCity={destination} initialStart={plan.startDate} initialDays={plan.days.length} fromCityChat replaceDraftId={id} initialDepartureCity={departureCity} initialTravelerCount={tripTravelerCount(plan.travelerCount)} initialPreferences={preferences} onClose={()=>setAdjustDates(false)} onSave={()=>{setOriginInput(null);reviewContext.current=null;setUnqualifiedDestination('');setCountry('');setNeedsTravelReview(false);setAdjustDates(false);setStatus('Draft dates updated.');}}/>
+    <PipTripQuestions initialCity={destination} initialStart={plan.startDate} initialDays={plan.days.length} fromCityChat replaceDraftId={id} initialDepartureCity={departureCity} initialTravelerCount={tripTravelerCount(plan.travelerCount)} initialPreferences={preferences} initialBudget={plan.budget>0?{amount:plan.budget,currency:plan.currency}:undefined} initialBudgetAllocation={plan.budgetAllocation} onClose={()=>setAdjustDates(false)} onSave={()=>{setOriginInput(null);reviewContext.current=null;setUnqualifiedDestination('');setCountry('');setNeedsTravelReview(false);setAdjustDates(false);setStatus('Draft dates updated.');}}/>
    </div>}
    {kind==='guided'&&<TripPartyPicker count={tripTravelerCount(plan.travelerCount)} onChange={travelerCount=>update({...plan,travelerCount})}/>}
    <p>{perPerson?'Group budget':'Budget'}: {plan.budgetIntent==='free'?'Free / no spending planned':plan.budgetIntent==='later'?'Decide later':plan.currency+' '+plan.budget}{kind==='chat'?' planned budget':''}</p>
+   {plan.budgetAllocation&&<p className="ww-small">Budget style: {budgetModeLabels[plan.budgetAllocation.mode]}</p>}
+   <BudgetCurrencyProjection amount={plan.budget} currency={plan.currency} destination={destination||plan.destination} country={city?.country}/>
    {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}
   </section>
   {kind==='guided'&&!dateConflict&&!adjustDates&&destination&&!city&&<section className="ww-panel ww-trip-panel" aria-label="Plan with Pip">

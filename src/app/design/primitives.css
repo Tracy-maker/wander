@@ -39,6 +39,9 @@
  align-items:stretch;gap:var(--ww-space-1);min-inline-size:0;
 }
 
+/* Reflow known labels by available space and enlarged text, not mid-word clipping. */
+.ww-label-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--ww-label-min,max(5rem,18%))),1fr))}
+
 /* Measure for standalone content; keep text alignment inherited. */
 .ww-balance{box-sizing:border-box;inline-size:100%;max-inline-size:var(--ww-balance-width,42rem);margin-inline:auto}
 .ww-page>.ww-balance{margin-block-start:min(9vh,5rem)}

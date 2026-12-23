@@ -2,7 +2,7 @@ import * as z from 'zod/mini';
 import {DEVICE_TRIP_LIMIT,itinerariesChanged,itineraryKey,validateEditableItinerary} from './pipItinerary.mjs';
 import type {PortableItinerary} from './pipItinerary.mjs';
 import {STORAGE,sanitizeTrip,parseStoredTrip} from './tripPlan.mjs';
-import {lifecycleKeyPrefix,normalizeTripLifecycle,unlinkedNotesId} from './tripLifecycle.mjs';
+import {checkedTripLifecycle,lifecycleKeyPrefix,unlinkedNotesId} from './tripLifecycle.mjs';
 import {decodeTripStays,encodeTripStays,parseTripStaysKey,tripStaysChanged,tripStaysStorageKey} from './stayStorage.ts';
 const MAX_BYTES=700_000;
 type Owner=string|null;
@@ -38,16 +38,7 @@ function clean(key:string,raw:string):string{
  }
  if(!v||typeof v!=='object'||Array.isArray(v))throw bad();
  if(key===STORAGE)try{return JSON.stringify(parseStoredTrip(raw).trip);}catch{throw bad();}
- if(key.startsWith(lifecycleKeyPrefix)){
-  const safe=normalizeTripLifecycle(v);
-  // Import/backup must not silently discard existing visits or notes, even if
-  // a supplied payload is syntactically valid JSON.
-  for(const field of ['visits','notes','reviewedDates'] as const){
-   if(Object.hasOwn(v,field)&&(!Array.isArray(v[field])||safe[field].length!==v[field].length))throw bad();
-  }
-  if(Object.hasOwn(v,'stage')&&safe.stage!==v.stage)throw bad();
-  return JSON.stringify(safe);
- }
+ if(key.startsWith(lifecycleKeyPrefix))try{return JSON.stringify(checkedTripLifecycle(v));}catch{throw bad();}
  return JSON.stringify(v);
 }
 export function encodeDeviceBackup(backup:DeviceBackup){

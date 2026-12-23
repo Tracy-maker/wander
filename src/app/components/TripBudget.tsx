@@ -6,6 +6,7 @@ import {itineraryTotals,tripDate,updateItinerary} from '../../utils/pipItinerary
 import type {SavedItinerary,EditableActivity} from '../../utils/pipItinerary.mjs';
 import {amountError,CURRENCIES,minorUnits} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
+import StructuredTripBudget from './StructuredTripBudget';
 import TripSpendComparison from './TripSpendComparison';
 import {perPersonBudget,tripTravelerCount} from '../../utils/tripParty';
 import {destinationCountry,exactDestinationCity} from '../../utils/itineraryDestination';
@@ -79,6 +80,7 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
    {hasEstimates?<p>Estimated costs: <strong>{display(totals.estimated)}</strong>. {selected.budget>0&&<>{totals.remaining<0?'Over plan budget by':totals.unknown?'Budget after known estimates':'Estimated budget remaining'}: <strong>{display(Math.abs(totals.remaining))}</strong>. </>}
     {totals.unknown>0&&<small>{totals.unknown} {totals.unknown===1?'stop has':'stops have'} no estimate yet.</small>}</p>:<p className="ww-small">No stop costs estimated yet.</p>}
    <Link to="/currency" state={{budgetReference:{from:selected.currency,to:comparisonCurrency&&comparisonCurrency!==selected.currency?comparisonCurrency:selected.currency==='USD'?'AUD':'USD',amount:selected.budget||100}}}>Check a reference exchange rate</Link>
+   <StructuredTripBudget key={selected.id} plan={selected} expenses={expenses} editable={!archived}/>
    <TripSpendComparison plan={selected} expenses={expenses}/>
    {!archived&&selected.days.some(day=>day.items.length>0)&&<details>
     <summary>Stop cost estimates (optional)</summary>

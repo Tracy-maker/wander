@@ -4,22 +4,23 @@ import GeoapifyAttribution from './GeoapifyAttribution';
 import {coordinate} from '../../utils/mapData.mjs';
 import {dayTimeSlot} from '../../utils/tripClockTime';
 import type {EditableActivity,SavedItinerary} from '../../utils/pipItinerary.mjs';
-import {proposeSpendLess} from '../../utils/whatIfBudget';
+import {proposeSpendLess,whatIfActualBudget} from '../../utils/whatIfBudget';
 import {proposeLessTime,proposeSleepAdjustment} from '../../utils/whatIfTiming';
-import {proposeRain} from '../../utils/whatIfStops';
+import {proposeRain,proposeSkip} from '../../utils/whatIfStops';
 import {whatIfWeather,weatherScenarios,type WeatherConditionId} from '../../utils/whatIfWeather';
 import {favoriteTripCity} from '../../utils/itineraryFavorites';
 import {comparisonLookup,readForReview,type StaySelection} from '../../utils/whatIfContext';
 import {reviewScenario,type ReadyReview,type ScenarioProposal} from '../../utils/whatIfReview';
-import {amountLabel,km,lastEnd,min,usesGeoapify} from '../../utils/whatIfPresentation';
+import {amountLabel,km,lastEnd,min,usesGeoapify,journeyChanges} from '../../utils/whatIfPresentation';
+import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import {mealDetourNote} from '../../utils/whatIfMealWindows';
 import type {WalkPoint,WalkMetric} from '../../utils/walkLessSimulation';
 
-type Kind='budget'|'time'|'weather'|'start';
-type Ideas={kind:Kind;saving:string;finish:string;weather:WeatherConditionId;delay:string;walk:string};
+type Kind='budget'|'time'|'weather'|'start'|'closure';
+type Ideas={kind:Kind;saving:string;finish:string;weather:WeatherConditionId;delay:string;walk:string;stop:string};
 type Day=SavedItinerary['days'][number];
 const controlStyle={width:"100%",minWidth:0,border:"1px solid var(--ww-line)",borderRadius:".5rem",paddingInline:".55rem",background:"#fffdf7",color:"var(--ww-dark)"};
-const settings={budget:'Spend less',time:'Finish earlier',weather:'Change the weather',start:'Start later'} as const;
+const settings={budget:'Spend less',time:'Finish earlier',weather:'Change the weather',start:'Start later',closure:'Attraction closed (hypothetical)'} as const;
 const mapPoint=(item:EditableActivity):WalkPoint|null=>{
  const point=coordinate(item.place?.latitude,item.place?.longitude);
  return point?[point.lat,point.lng]:null;
@@ -49,16 +50,8 @@ function savedEstimates(items:EditableActivity[],currency:string){
  return amountLabel(total,currency)+(known.length<items.length?' + '+(items.length-known.length)+' unpriced':'');
 }
 
-function labels(original:EditableActivity[],alternative:EditableActivity[]){
- const previous=new Map(original.map(item=>[item.id,item]));
- const next=new Map(alternative.map(item=>[item.id,item]));
- const changed=alternative.filter(item=>previous.has(item.id)&&previous.get(item.id)?.time!==item.time);
- return {kept:original.filter(item=>next.has(item.id)&&next.get(item.id)?.time===item.time).length,changed:new Set(changed.map(item=>item.id)),
-  skipped:new Set(original.filter(item=>!next.has(item.id)).map(item=>item.id))};
-}
-
 function JourneyColumn({alternative,active,items,known,changes,metric,allowance,project,currency,alreadyStarted}:{
- alternative:boolean;active:boolean;items:EditableActivity[];known:boolean;changes:ReturnType<typeof labels>;metric?:WalkMetric|null;
+ alternative:boolean;active:boolean;items:EditableActivity[];known:boolean;changes:ReturnType<typeof journeyChanges>;metric?:WalkMetric|null;
  allowance:number;project:ReturnType<typeof sharedProjection>;currency:string;alreadyStarted:boolean;
 }){
  const pins=items.flatMap((item,index)=>{const point=mapPoint(item);return point&&project?[{id:item.id,index,xy:project(point)}]:[];});
@@ -81,10 +74,10 @@ function JourneyColumn({alternative,active,items,known,changes,metric,allowance,
   </dl>
   {metric&&allowanceSet&&<p className="ww-small">{Math.ceil(metric.seconds/60)>allowance?'Over':'Within'} your {allowance}-min walking limit{alreadyStarted?' for the remaining route':''}.</p>}
   {known&&items.length>0&&<ol className="ww-walk-timeline" aria-label={alternative?'Alternative itinerary':'Original itinerary'}>
-   {items.map((item,index)=><li key={item.id} data-changed={changes.changed.has(item.id)||!alternative&&changes.skipped.has(item.id)}>
+   {items.map((item,index)=><li key={item.id} data-changed={changes.changed.has(item.id)||changes.added.has(item.id)||!alternative&&changes.skipped.has(item.id)}>
     <span aria-hidden="true" className="ww-walk-index">{index+1}</span>
     <div><strong>{item.title}</strong><small>{item.time||'Time not set'}</small></div>
-    <span className="ww-walk-badge">{changes.skipped.has(item.id)?'Set aside':changes.changed.has(item.id)?'Adjusted':'Kept'}</span>
+    <span className="ww-walk-badge">{changes.skipped.has(item.id)?'Set aside':changes.added.has(item.id)?'Added':changes.changed.has(item.id)?'Adjusted':'Kept'}</span>
    </li>)}
   </ol>}
  </section>;
@@ -92,9 +85,9 @@ function JourneyColumn({alternative,active,items,known,changes,metric,allowance,
 
 export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChange,staySelection,userLocks,onBack,onOpenScenario}:{
  plan:SavedItinerary;day:Day;date:string;dayIndex:number;onDayChange:(index:number)=>void;staySelection:StaySelection;userLocks:readonly string[];
- onBack:()=>void;onOpenScenario:(scenario:'spend'|'time'|'rain'|'sleep'|'walk')=>void;
+ onBack:()=>void;onOpenScenario:(scenario:'spend'|'time'|'rain'|'sleep'|'walk'|'skip')=>void;
 }){
- const [ideas,setIdeas]=useState<Ideas>({kind:'budget',saving:'',finish:'',weather:'rain',delay:'30',walk:''});
+ const [ideas,setIdeas]=useState<Ideas>({kind:'budget',saving:'',finish:'',weather:'rain',delay:'30',walk:'',stop:''});
  const heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{heading.current?.focus();},[]);
  const [side,setSide]=useState<'original'|'alternative'>('alternative');
@@ -113,6 +106,7 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
   const {latest,life,context,expenses}=value;
   const city=favoriteTripCity(latest);
   if(ideas.kind==='budget')return Number(ideas.saving)>0&&Number.isFinite(Number(ideas.saving))?proposeSpendLess(latest,life,context,Number(ideas.saving),{expenses}):null;
+  if(ideas.kind==='closure')return ideas.stop?proposeSkip(latest,life,context,ideas.stop,expenses):null;
   if(ideas.kind==='time'){
    const finish=dayTimeSlot(ideas.finish)?.from;
    const proposal=finish===undefined?null:proposeLessTime(latest,life,context,finish);
@@ -128,10 +122,12 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
   return proposeRain(latest,life,context,{expenses});
  };
  let proposal:ScenarioProposal|null=null;
- try{proposal=propose(snapshot());}catch(error){proposal={status:'unavailable',reason:error instanceof Error?error.message:'The saved day could not be checked.'};}
+ let current:ReturnType<typeof snapshot>|null=null;
+ try{current=snapshot();proposal=propose(current);}catch(error){proposal={status:'unavailable',reason:error instanceof Error?error.message:'The saved day could not be checked.'};}
+ const budget=current?whatIfActualBudget(current.latest,current.expenses,current.context.localToday):null;
  const alt=proposal?.status==='ready'?proposal.items:null;
  const activeReview=validated&&alt&&JSON.stringify(validated.original)===JSON.stringify(day.items)&&JSON.stringify(validated.suggested)===JSON.stringify(alt)?validated:null;
- const changes=labels(day.items,alt??day.items);
+ const changes=journeyChanges(day.items,alt??day.items);
  const routePoints=[...day.items,...alt??[],...activeReview?.routeItems.before??[],...activeReview?.routeItems.after??[]].flatMap(item=>{const point=mapPoint(item);return point?[point]:[];});
  const paths=[...activeReview?.before?.paths??[],...activeReview?.after?.paths??[]].flat();
  const scaleKey=JSON.stringify([...routePoints,...paths]);
@@ -177,10 +173,13 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
    {ideas.kind==='start'&&<label className="ww-what-if-day">Start later by<select style={controlStyle} value={ideas.delay} onChange={event=>update('delay',event.target.value)}>{[30,60,120].map(value=><option key={value} value={value}>{value} minutes</option>)}</select></label>}
    <label className="ww-what-if-day">Walking limit (min, optional)<input style={controlStyle} type="number" inputMode="numeric" min="1" step="1" placeholder="e.g. 30" value={ideas.walk} onChange={event=>setIdeas(old=>({...old,walk:event.target.value}))}/></label>
   </div>
+  {ideas.kind==='closure'&&<label className="ww-what-if-day">If this stop is closed<select value={ideas.stop} onChange={event=>update('stop',event.target.value)}><option value="">Select a stop</option>{day.items.filter(item=>current&&!current.context.lockedIds.includes(item.id)).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
+  {ideas.kind==='closure'&&<p className="ww-small">Hypothetical scenario. We have not checked whether any attraction is actually closed. Booked, paid and already-started stops stay protected.</p>}
   <div className="ww-what-if-note" aria-live="polite">
    <strong>Pip’s suggestion</strong>
    <p>{proposal?.status==='ready'?proposal.summary:proposal?.reason??'Enter a setting to see what could change.'}</p>
-   {alt&&<p>{changes.kept} kept · {changes.changed.size} adjusted · {changes.skipped.size} set aside.</p>}
+   {alt&&<p>{changes.kept} kept · {changes.changed.size} adjusted · {changes.skipped.size} set aside{changes.added.size?' · '+changes.added.size+' added':''}.</p>}
+   {budget&&budget.comparable>0&&<p className="ww-small">Budget {budget.remainingMinor<0?'over by':'remaining against recorded spending'}: {amountLabel(Math.abs(budget.remainingMinor)/10**currencyDecimals(budget.currency),budget.currency)} (unchanged for both journeys; excludes other currencies without conversion).</p>}
    {weatherInfo&&<p className="ww-small">Simulation, not a forecast. {isWeatherCompare?'This preview only puts known flexible outdoor stops aside. ':''}<a href={weatherInfo.official.url} target="_blank" rel="noreferrer">{weatherInfo.official.label}</a></p>}
    {ideas.kind==='time'&&lastEnd(day.items)!==undefined&&<p className="ww-small">This cutoff is for visits, not hotel return or transport arrival.</p>}
   </div>
@@ -203,7 +202,7 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
   {status&&<p role="status">{status}</p>}
   <div className="ww-what-if-actions">
    <ActionButton onClick={()=>onOpenScenario('walk')}>Explore a shorter walk</ActionButton>
-   {alt&&<ActionButton onClick={()=>onOpenScenario(({budget:'spend',time:'time',weather:'rain',start:'sleep'} as const)[ideas.kind])}>Open full scenario to use a plan</ActionButton>}
+   {alt&&<ActionButton onClick={()=>onOpenScenario(({budget:'spend',time:'time',weather:'rain',start:'sleep',closure:'skip'} as const)[ideas.kind])}>Open full scenario to use a plan</ActionButton>}
   </div>
   {alt&&<p className="ww-small">This comparison is read-only. Open the full scenario and re-enter your settings to apply or undo a change.</p>}
  </section>;

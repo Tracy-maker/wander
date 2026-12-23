@@ -7,6 +7,7 @@ import ScrollablePanel from './ScrollablePanel';
 import {memoriesByDay,tripMemories} from '../../utils/tripMemories';
 import {useEffect,useId,useState} from 'react';
 import {Link} from 'react-router-dom';
+import {readItineraries} from '../../utils/pipItinerary.mjs';
 import type {EditableDay,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {
  buildTripReport,lifecycleEvent,lifecycleKey,lifecycleKeyPrefix,readTripLifecycle,readTripLifecycleForWrite,setStopVisited,
@@ -43,12 +44,14 @@ export function useTripLifecycle(id:string,enabled:boolean){
  const change:Change=(next,note)=>{
   if(!enabled)return false;
   try{
+   if(!readItineraries().some(plan=>plan.id===id))throw Error('This trip is no longer on this device.');
    const saved=writeTripLifecycle(id,next(readTripLifecycleForWrite(id)));
    setLife(saved);setError('');setFeedback(note);
    window.dispatchEvent(new Event(lifecycleEvent));
    return true;
-  }catch{
-   setError('This browser could not save this change. The earlier record was not replaced.');setFeedback('');
+  }catch(reason){
+   const message=reason instanceof Error?reason.message:'';
+   setError(/^(?:Saved trip records could not be read|This trip has reached|This trip is no longer|This trip changed)/.test(message)?message:'This browser could not save this change. The earlier record was not replaced.');setFeedback('');
    return false;
   }
  };
@@ -96,6 +99,10 @@ export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish
  plan:SavedItinerary;life:Lifecycle;expenses:Expense[];stays?:readonly StayDraft[];onStart:()=>boolean;onFinish:()=>boolean;onReopen:()=>boolean;feedback:string;error:string;
 }){
  const [confirm,setConfirm]=useState<'finish'|'reopen'|null>(null),[downloadError,setDownloadError]=useState('');
+ // If another tab/cloud sync changed the trip during an open confirmation,
+ // close the stale action. The mutation callback rechecks storage as well.
+ const planVersion=JSON.stringify([plan.id,plan.startDate,plan.days.map(day=>[day.id,day.items.map(stop=>stop.id)])]);
+ useEffect(()=>setConfirm(null),[life.stage,planVersion]);
  const memories=tripMemories(plan,life);
  const archived=life.stage==='finished';
  const spending=archived?tripReportSpending(plan,expenses):null;
@@ -145,7 +152,7 @@ export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish
   </div>}
   {feedback&&<p className="ww-small" role="status">{feedback}</p>}
   {error&&<p className="ww-small ww-trip-error" role="alert">{error}</p>}
-  <p className="ww-small">Trip status and visits stay in this browser. They aren’t synced with your itinerary.</p>
+  <p className="ww-small">Trip status and visits are stored on this device. They can be included in your optional private travel workspace, not in an individual itinerary copy.</p>
   {!archived&&<section className="ww-trip-inline" aria-label="Recorded visits">
    <h3>Recorded visits</h3>
    {memories.visits.length>0?<ScrollablePanel label="Recorded visits list" initialItems={4} compactOnMobile><ul className="ww-memory-rows">{memories.visits.map(visit=><li data-scroll-item key={visit.id}><strong>{visit.title}</strong><small><time dateTime={visit.date}>{readableDate(visit.date)}</time></small></li>)}</ul></ScrollablePanel>:<p>No visits recorded. Use the day review to mark the stops you visited.</p>}

@@ -38,7 +38,7 @@ for(const width of [390,834,1440])test('Parallel journeys preview, protected rec
  });
  await page.addInitScript(({destination,date})=>{
   const make=(id,title,time,category,estimate,latitude,longitude)=>({id,title,time,category,estimate,place:{id:'poi-'+id,name:title,latitude,longitude}});
-  const plan={id:'parallel',name:'A day in Perth',destination,startDate:date,currency:'AUD',budget:180,source:'manual',days:[
+  const plan={id:'parallel',name:'A day in Perth',destination,startDate:date,currency:'AUD',budget:30,source:'manual',days:[
    {id:'d1',day:1,items:[
     make('park','Kings Park','08:00–08:30','Outdoor',0,-31.96,115.83),
     make('fixed','Reserved museum','10:30–11:10','Reservation',null,-31.95,115.85),
@@ -49,11 +49,12 @@ for(const width of [390,834,1440])test('Parallel journeys preview, protected rec
   ]};
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([plan]));
   localStorage.setItem('wander.trip.map-city.v1.parallel',JSON.stringify({destination,city:{name:destination,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'}}));
-  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',expenses:[{id:'paid',name:'Perth Aquarium',amount:35,currency:'AUD',day:date,category:'Other',itineraryId:'parallel'}]}));
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',expenses:[{id:'paid',name:'Perth Aquarium',amount:3500,currency:'AUD',day:'2027-01-19',category:'Other',itineraryId:'parallel'}]}));
  },{destination,date});
  const read=()=>page.evaluate(()=>['wander.pip.itineraries.v1','wanderwhiz.trip.v1'].map(key=>localStorage.getItem(key)));
  await page.goto(base.origin+'/trip/pip/parallel?view=what-if');
  const panel=page.getByRole('region',{name:'What If?',exact:true});
+ await panel.getByText(/spending is already.*over the trip budget/).waitFor();
  await panel.getByRole('button',{name:'Compare parallel journeys'}).click();
  const parallel=panel.getByRole('region',{name:'Parallel journey comparison'});
  await parallel.getByRole('heading',{name:'Parallel journeys'}).waitFor();
@@ -82,6 +83,13 @@ for(const width of [390,834,1440])test('Parallel journeys preview, protected rec
  assert.equal(await parallel.getByRole('button',{name:'Check walking routes'}).count(),0);
  await parallel.getByLabel('Simulate weather').selectOption('rain');
  assert.equal(await alternate.getByText('Perth Aquarium',{exact:true}).count(),1);
+ await what.selectOption('closure');
+ await parallel.getByLabel('If this stop is closed').selectOption('gallery');
+ await parallel.getByText(/Hypothetical scenario/).waitFor();
+ assert.equal(await alternate.getByText('Optional gallery',{exact:true}).count(),0);
+ assert.equal(await parallel.getByLabel('If this stop is closed').locator('option[value="fixed"]').count(),0);
+ assert.equal(await parallel.getByLabel('If this stop is closed').locator('option[value="paid"]').count(),0);
+ assert.equal(calls.length,0);
  await what.selectOption('time');
  await parallel.getByLabel('Finish the last stop by').fill('14:30');
  await parallel.getByText(/Finish the last stop at/).waitFor();

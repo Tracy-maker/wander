@@ -4,6 +4,8 @@ import {summarizeStayFinance} from '../../utils/stayFinance';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import StaySpending,{type SaveStayFinance} from './StaySpending';
 import type {StayDraft} from '../../utils/stayDraft';
+import StructuredTripBudget from './StructuredTripBudget';
+import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 import {TripSpendingFx} from './TripSpendingFx';
 import {useState} from 'react';
 import {ExpenseEditor,type ExpenseFormDraft} from './SpendingCalendar';
@@ -17,6 +19,7 @@ import type {Expense} from '../../utils/tripPlan.mjs';
 import {isRecordedExpense,mixedTripCurrencyNote,tripReportBalanceLabel,tripReportHasOtherCurrencies,tripReportSpending} from '../../utils/tripInsights';
 import {destinationBrief} from '../../utils/destinationBrief';
 import {publicExploreLink} from '../../utils/pipDestination';
+import {tripDiscoveryLink} from '../../utils/discoveryTrip';
 import type {EventCity} from '../../utils/eventCities.mjs';
 import './itinerary-workspace.css';
 
@@ -70,7 +73,7 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
   <div className="ww-overview-actions">
    <Link className="ww-control" data-variant="primary" to={viewLink('plan')}><FiCalendar aria-hidden="true"/>Open My Plan</Link>
    {!preview&&<Link className="ww-control" data-variant="secondary" to={viewLink('memories')}><FiBookOpen aria-hidden="true"/>Open My Memories</Link>}
-   {!brief&&location&&<Link className="ww-control" data-variant="secondary" to={publicExploreLink(location)}><FiCompass aria-hidden="true"/>Explore {city?.name.split(',')[0]}</Link>}
+   {!brief&&location&&<Link className="ww-control" data-variant="secondary" to={!preview&&dates[0]?tripDiscoveryLink('/attractions',location,dates[0],plan.id):publicExploreLink(location)}><FiCompass aria-hidden="true"/>Explore {city?.name.split(',')[0]}</Link>}
   </div>
   {brief?<section className="ww-trip-inline ww-workspace-date-tools" aria-labelledby="trip-destination-brief">
    <h3 id="trip-destination-brief">{brief.heading}</h3>
@@ -151,6 +154,7 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
     {balance&&report?.budget&&report.budget.balance!==undefined?<p>{money(Math.abs(report.budget.balance),report.budget.currency)} {report.budget.currency}</p>:<p>{report?.budget?'No payments in budget currency':'Not available'}</p>}
    </div>
   </div>
+  {!sample&&expenses!==null&&<StructuredTripBudget key={plan.id} plan={plan} expenses={expenses} stays={stays} editable={readTripLifecycle(plan.id).stage!=='finished'}/>}
   {!sample&&expenses!==null&&editing&&<div className="ww-workspace-expense-form">
    <ExpenseEditor key={editing.record.id} creating={editing.creating} draft={editing.draft} fixedTrip expense={editing.record} defaultCurrency={plan.currency} itineraries={[]} onSave={saveExpense} onCancel={()=>setEditing(null)}/>
   </div>}

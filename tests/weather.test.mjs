@@ -21,3 +21,20 @@ test('missing or malformed timezone and daylight are unknown rather than UTC or 
  assert.equal(w.timezone,'');assert.equal(w.current.time,undefined);assert.equal(w.current.isDay,undefined);
  assert.equal(normalizeWeather({timezone:'Asia/Kathmandu',current:{temperature_2m:8,is_day:0}}).current.isDay,false);
 });
+
+test('malformed metrics and incompatible units cannot display impossible weather or trigger false risk advice',()=>{
+ assert.throws(()=>normalizeWeather({...fixture,current_units:{temperature_2m:'°F'}}),/incomplete forecast/);
+ const forecast=normalizeWeather({...fixture,current:{...fixture.current,relative_humidity_2m:130,wind_speed_10m:-3,weather_code:123},
+  current_units:{apparent_temperature:'°F'},
+  daily:{...fixture.daily,temperature_2m_max:[3,21],temperature_2m_min:[14,10],precipitation_probability_max:[-20,120],uv_index_max:[-4,0],sunrise:['bogus','2026-12-06T08:00'],sunset:['2026-12-07T18:00']},
+  daily_units:{temperature_2m_max:'°C',temperature_2m_min:'°C'}});
+ assert.deepEqual([forecast.current.feelsLike,forecast.current.humidity,forecast.current.wind,forecast.current.code],[null,null,null,null]);
+ assert.deepEqual([forecast.days[0].high,forecast.days[0].low,forecast.days[0].rain,forecast.days[0].uv,forecast.days[0].sunrise,forecast.days[0].sunset],[null,null,null,null,null,null]);
+ assert.equal(forecast.days[1].rain,null);assert.equal(forecast.days[1].uv,0);assert.equal(forecast.days[1].sunrise,null);
+});
+test('severe thunder remains visible even when current freezing precipitation is present',()=>{
+ const weather=normalizeWeather({...fixture,current:{...fixture.current,weather_code:66},daily:{...fixture.daily,weather_code:[95,0]}});
+ const advice=travelAdvice(weather);
+ assert.match(advice[1].text,/Thunderstorms.*official warnings/);
+ assert.match(advice[3].text,/severe weather warnings/);
+});

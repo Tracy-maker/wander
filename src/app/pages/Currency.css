@@ -14,7 +14,7 @@
 .ww-currency-fields .ww-currency-trigger{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;font-size:var(--ww-control-size);font-weight:600;cursor:pointer}
 .ww-currency-trigger-name{font-weight:450;color:#496564}
 .ww-currency-trigger:hover,.ww-currency-fields input:hover{border-color:#7aa79d}
-.ww-currency-trigger>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ww-currency-trigger>span{min-width:0;overflow-wrap:break-word}
 .ww-currency-trigger svg{flex:none}
 .ww-currency-popover{position:absolute;z-index:5;top:calc(100% + 6px);left:0;width:max(100%,245px);box-sizing:border-box;padding:8px;background:#fff;border:1px solid var(--ww-line);border-radius:12px;box-shadow:0 12px 28px #173a3821}
 .ww-currency-to .ww-currency-popover{left:auto;right:0}

@@ -27,3 +27,26 @@ test('history requests only public currency codes and date range, and no quote i
  assert.equal(req.options.credentials,'omit');
  assert.ok(r.every(x=>x.rate===null));
 });
+
+test('duplicate conflicting public rates cannot fabricate the weekly trend',()=>{
+ const days=weekDates(new Date(2027,0,3,12)),date=days[5];
+ const rows=[{date,base:'AUD',quote:'USD',rate:.75},{date,base:'AUD',quote:'USD',rate:.81}];
+ assert.ok(weeklyQuotes(rows,'AUD','USD',days).every(row=>row.rate===null));
+ assert.equal(weeklyQuotes([rows[0],rows[0]],'AUD','USD',days)[5].rate,.75);
+});
+test('historical quote consumers coalesce, cancel separately and reject malformed ranges without calling upstream',async()=>{
+ const days=weekDates(new Date(2027,0,3,12)),a=new AbortController(),b=new AbortController(),calls=[];
+ const provider=async(url,options)=>new Promise((resolve,reject)=>{
+  calls.push({url,signal:options.signal,resolve});options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true});
+ });
+ const one=loadWeeklyQuotes('AUD','USD',days,a.signal,provider),two=loadWeeklyQuotes('AUD','USD',days,b.signal,provider);
+ await Promise.resolve();assert.equal(calls.length,1);
+ a.abort();await assert.rejects(one,{name:'AbortError'});assert.equal(calls[0].signal.aborted,false);
+ calls[0].resolve(Response.json([{date:days[6],base:'AUD',quote:'USD',rate:.75}]));
+ const result=await two;assert.equal(result[6].rate,.75);
+ assert.deepEqual(await loadWeeklyQuotes('AUD','USD',days,undefined,provider),result);assert.equal(calls.length,1);
+ assert.deepEqual(await loadWeeklyQuotes('AUD','USD',[],undefined,provider),[]);
+ assert.deepEqual(await loadWeeklyQuotes('AUD','USD',[days[0],days[6]],undefined,provider),[]);
+ assert.equal(calls.length,1);
+ assert.equal((await loadWeeklyQuotes('AUD','USD',days,undefined,async()=>Response.json([{date:days[6],base:'AUD',quote:'USD',rate:.71}])))[6].rate,.71,'a distinct request provider cannot inherit another cache');
+});

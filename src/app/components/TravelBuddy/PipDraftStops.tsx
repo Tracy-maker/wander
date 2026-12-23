@@ -1,3 +1,6 @@
+import {Link} from 'react-router-dom';
+import {publicDestinationLink} from '../../../utils/pipDestination.mjs';
+import {tripDate} from '../../../utils/pipItinerary.mjs';
 import ScrollablePanel from '../ScrollablePanel';
 import {useState} from 'react';
 import {StopForm} from '../ItineraryControls';
@@ -19,6 +22,9 @@ export default function PipDraftStops({draft,onConfirm,destinationCity}:{draft:I
    <ul>{day.items.map((stop,stopIndex)=><li key={stopIndex}>
     <span>{[stop.time,stop.title].filter(Boolean).join(' · ')}</span>
     {stop.place?<small> · Location confirmed</small>:<button type="button" className="ww-secondary" aria-label={'Confirm map location for '+stop.title} onClick={()=>setEditing({day:dayIndex,stop:stopIndex})}>Find on map</button>}
+    {/(?:event|festival|concert|performance)/i.test(stop.category)&&!stop.eventListing&&<small> · Event suggestion; date and availability not verified.
+     {city&&<Link to={publicDestinationLink('/events',{lat:city.lat,lng:city.lng,label:city.name})+'&date='+encodeURIComponent(tripDate(draft.startDate,dayIndex))}> Check Agenda listings</Link>}
+    </small>}
     {editing?.day===dayIndex&&editing.stop===stopIndex&&<StopForm locationOnly key={dayIndex+':'+stopIndex} stop={{...stop,id:dayIndex+':'+stopIndex}}
       places={places} currency={draft.currency} destination={draft.destination} city={city} showLookup={true}
       onExplore={()=>{}} onCity={setChoice} onCancel={()=>setEditing(null)} onSave={value=>{onConfirm(dayIndex,stopIndex,value);setEditing(null);}}/>}

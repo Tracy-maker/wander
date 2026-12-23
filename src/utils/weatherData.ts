@@ -5,9 +5,11 @@ export type ForecastHour = {time: string; code: MaybeNumber; rain: MaybeNumber; 
 export type WeatherForecast = {timezone?: string; current?: ForecastCurrent; days?: ForecastDay[]; hours?: ForecastHour[]};
 type ProviderWeather = {
  timezone?: string;
+ current_units?:Record<string,unknown>;
+ daily_units?:Record<string,unknown>;
  current?: {time?: string; temperature_2m?: number; apparent_temperature?: unknown; relative_humidity_2m?: unknown; wind_speed_10m?: unknown; weather_code?: unknown; is_day?: number};
  hourly?: {time?: unknown[]; weather_code?: unknown[]; precipitation_probability?: unknown[]; temperature_2m?: unknown[]; apparent_temperature?: unknown[]; wind_gusts_10m?: unknown[]};
- hourly_units?: {temperature_2m?: unknown; apparent_temperature?: unknown; wind_gusts_10m?: unknown};
+ hourly_units?:Record<string,unknown>;
  daily?: {time?: unknown[]; temperature_2m_max?: unknown[]; temperature_2m_min?: unknown[]; precipitation_probability_max?: unknown[]; weather_code?: unknown[]; uv_index_max?: unknown[]; sunrise?: string[]; sunset?: string[]};
 };
 export function describeWeather(code: MaybeNumber | undefined){
@@ -20,36 +22,52 @@ export function describeWeather(code: MaybeNumber | undefined){
  return {label:'Weather unavailable',icon:'—'};
 }
 const finite=(v: unknown)=>typeof v==='number'&&Number.isFinite(v)?v:null;
+const bounded=(v:unknown,min:number,max=Infinity)=>{const n=finite(v);return n!==null&&n>=min&&n<=max?n:null;};
+const celsius=(v:unknown)=>bounded(v,-150,100);
+const percent=(v:unknown)=>bounded(v,0,100);
+const nonnegative=(v:unknown)=>bounded(v,0);
+const codes=new Set([0,1,2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99]);
+const weatherCode=(v:unknown)=>typeof v==='number'&&codes.has(v)?v:null;
+const unitValue=(value:unknown,unit:unknown,expected:string,parse:(v:unknown)=>MaybeNumber)=>
+ unit===undefined||unit===expected?parse(value):null;
 const isForecastDate=(date: unknown): date is string=>
  typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
 export const isForecastClock=(time:unknown):time is string=>
  typeof time==='string'&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)&&isForecastDate(time.slice(0,10));
 export function normalizeWeather(raw: unknown){
  const data=raw as ProviderWeather | null | undefined;
- const c=data?.current,d=data?.daily;
- if(!c||finite(c.temperature_2m)===null)throw Error('Weather provider returned an incomplete forecast.');
+ const c=data?.current,d=data?.daily,cu=data?.current_units,du=data?.daily_units;
+ const temperature=unitValue(c?.temperature_2m,cu?.temperature_2m,'°C',celsius);
+ if(!c||temperature===null)throw Error('Weather provider returned an incomplete forecast.');
  const dates=Array.isArray(d?.time)?d.time:[];
  const seen=new Set<string>();
  const days=dates.flatMap((date,i)=>{
   if(!isForecastDate(date)||seen.has(date))return [];
   seen.add(date);
-  return [{date,high:finite(d?.temperature_2m_max?.[i]),low:finite(d?.temperature_2m_min?.[i]),rain:finite(d?.precipitation_probability_max?.[i]),code:finite(d?.weather_code?.[i]),uv:finite(d?.uv_index_max?.[i]),sunrise:d?.sunrise?.[i]||null,sunset:d?.sunset?.[i]||null}];
+  const high=unitValue(d?.temperature_2m_max?.[i],du?.temperature_2m_max,'°C',celsius);
+  const low=unitValue(d?.temperature_2m_min?.[i],du?.temperature_2m_min,'°C',celsius);
+  const inconsistent=high!==null&&low!==null&&high<low;
+  const solar=(value:unknown)=>isForecastClock(value)&&value.startsWith(date+'T')?value:null;
+  return [{date,high:inconsistent?null:high,low:inconsistent?null:low,
+   rain:unitValue(d?.precipitation_probability_max?.[i],du?.precipitation_probability_max,'%',percent),
+   code:weatherCode(d?.weather_code?.[i]),uv:nonnegative(d?.uv_index_max?.[i]),
+   sunrise:solar(d?.sunrise?.[i]),sunset:solar(d?.sunset?.[i])}];
  }).sort((a,b)=>a.date.localeCompare(b.date));
  const h=data?.hourly,units=data?.hourly_units;
- const metric=(values:unknown[]|undefined,i:number,unit:unknown,expected:string)=>
-  unit===undefined||unit===expected?finite(Array.isArray(values)?values[i]:null):null;
+ const metric=(values:unknown[]|undefined,i:number,unit:unknown,expected:string,parse:(value:unknown)=>MaybeNumber)=>
+  unitValue(Array.isArray(values)?values[i]:null,unit,expected,parse);
  const hours=(Array.isArray(h?.time)?h.time:[]).slice(0,200).flatMap((time,i)=>isForecastClock(time)?[{
-  time,code:finite(h?.weather_code?.[i]),rain:finite(h?.precipitation_probability?.[i]),
-  temperature:metric(h?.temperature_2m,i,units?.temperature_2m,'°C'),
-  feelsLike:metric(h?.apparent_temperature,i,units?.apparent_temperature,'°C'),
-  gust:metric(h?.wind_gusts_10m,i,units?.wind_gusts_10m,'km/h'),
+  time,code:weatherCode(h?.weather_code?.[i]),rain:metric(h?.precipitation_probability,i,units?.precipitation_probability,'%',percent),
+  temperature:metric(h?.temperature_2m,i,units?.temperature_2m,'°C',celsius),
+  feelsLike:metric(h?.apparent_temperature,i,units?.apparent_temperature,'°C',celsius),
+  gust:metric(h?.wind_gusts_10m,i,units?.wind_gusts_10m,'km/h',nonnegative),
  }]:[]).sort((a,b)=>a.time.localeCompare(b.time));
  const time=isForecastClock(c.time)?c.time:undefined;
  let timezone='';
  if(typeof data?.timezone==='string'&&data.timezone){
   try{new Intl.DateTimeFormat('en',{timeZone:data.timezone});timezone=data.timezone;}catch{/* Unknown rather than invent UTC. */}
  }
- return {timezone,current:{time,temperature:c.temperature_2m!,feelsLike:finite(c.apparent_temperature),humidity:finite(c.relative_humidity_2m),wind:finite(c.wind_speed_10m),code:finite(c.weather_code),isDay:c.is_day===1?true:c.is_day===0?false:undefined},days,...(hours.length?{hours}:{}),discardedDays:dates.length-days.length};
+ return {timezone,current:{time,temperature,feelsLike:unitValue(c.apparent_temperature,cu?.apparent_temperature,'°C',celsius),humidity:unitValue(c.relative_humidity_2m,cu?.relative_humidity_2m,'%',percent),wind:unitValue(c.wind_speed_10m,cu?.wind_speed_10m,'km/h',nonnegative),code:weatherCode(c.weather_code),isDay:c.is_day===1?true:c.is_day===0?false:undefined},days,...(hours.length?{hours}:{}),discardedDays:dates.length-days.length};
 }
 export function travelAdvice(weather: WeatherForecast | null | undefined, varietySeed?: number){
  if(!weather?.current)return [];
@@ -84,7 +102,7 @@ export function travelAdvice(weather: WeatherForecast | null | undefined, variet
  if(wind!>=25&&t<20)clothing+=' A windproof outer layer may be more comfortable than an extra bulky jumper.';
  if(hi-lo>=8)clothing+=' The forecast spans '+Math.round(lo)+'–'+Math.round(hi)+'°C; bring a layer you can take off and put back on.';
  else if(lo<10&&t>=10)clothing+=' Keep a warm layer for the cooler hours.';
- const rain=icy?'Snow or freezing precipitation is possible. Choose warm waterproof shoes with good grip, and check for slippery paths.':thunder?'Thunderstorms are possible. Choose sheltered indoor plans and check official warnings; an umbrella is not lightning protection.':wet?(wind!>=35?'Rain and strong wind are possible. A waterproof hood and grippy shoes are more practical than an umbrella.':pick(['A compact umbrella, water-resistant shoes and a waterproof pouch for your phone could save the day.','Bring a light raincoat and shoes that can handle puddles; a dry pair of socks is a nice backup.'])):r==null?'Rain probability is unavailable; check the forecast before heading out.':r>=20?'A small umbrella may be worth the space if you plan to walk for hours.':pick(['Rain risk looks low. Enjoy a lighter bag if you are heading out briefly.','Looks like a dry day. You can probably leave the umbrella behind for a short outing.','Not much rain is expected, so comfortable shoes are a good choice.']);
+ const rain=thunder?'Thunderstorms are possible. Choose sheltered indoor plans and check official warnings; an umbrella is not lightning protection.':icy?'Snow or freezing precipitation is possible. Choose warm waterproof shoes with good grip, and check for slippery paths.':wet?(wind!>=35?'Rain and strong wind are possible. A waterproof hood and grippy shoes are more practical than an umbrella.':pick(['A compact umbrella, water-resistant shoes and a waterproof pouch for your phone could save the day.','Bring a light raincoat and shoes that can handle puddles; a dry pair of socks is a nice backup.'])):r==null?'Rain probability is unavailable; check the forecast before heading out.':r>=20?'A small umbrella may be worth the space if you plan to walk for hours.':pick(['Rain risk looks low. Enjoy a lighter bag if you are heading out briefly.','Looks like a dry day. You can probably leave the umbrella behind for a short outing.','Not much rain is expected, so comfortable shoes are a good choice.']);
  const protection='Use broad-spectrum, water-resistant SPF 50+ on exposed skin, a hat, sunglasses and shade. Reapply every two hours outdoors and after swimming, sweating or towel-drying.';
  const sun=uv==null?'UV data is unavailable. Check local UV before outdoor plans and pack sun protection.':('Forecast daily peak UV '+uv.toFixed(1)+' · '+(uv<3?'Low. Brief outdoor trips generally need no special protection; use protection for prolonged exposure, reflective snow or water, or if you are particularly sun-sensitive.':uv<6?'Moderate. '+protection:uv<8?'High. '+protection+' Choose shaded walking routes.':uv<11?'Very high. '+protection+' Plan indoor breaks around peak UV.':'Extreme. '+protection+' Minimise outdoor exposure during peak UV.'));
  const plan=thunder?pick(['Make an indoor backup plan and check local severe weather warnings before travelling.','A good day to have an indoor alternative ready. Check local severe weather warnings before heading out.']):icy?'Allow extra time for travel, watch for slippery surfaces and warm up indoors regularly.':hi>=35?pick(['Move strenuous outings to cooler hours, drink water regularly, rest in cool places and check local heat warnings.','I’d save the long walks for morning or evening. Keep water handy, take cool indoor breaks and check local heat warnings.']):wind!>=35?'Strong winds may make exposed walks uncomfortable. Choose sheltered streets and check local warnings.':wet?pick(['A museum, covered market or cosy café makes a lovely backup plan.','Leave a little flexibility in your itinerary so a shower does not spoil your day.']):hi>=30?'Take water, choose shaded routes and give yourself a cool indoor break.':has([45,48])?'Fog can reduce visibility. Allow extra travel time and use well-lit routes.':c.isDay===false?'Heading out this evening? Bring a charged phone, choose well-lit routes and keep a layer handy.':pick(['A little fresh air and a comfortable walk could be a lovely part of your day.','If you are exploring somewhere new, leave time for a relaxed break and bring some water.','Pack comfortable shoes and a refillable bottle, and enjoy your day at your own pace.']);

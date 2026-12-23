@@ -1,13 +1,20 @@
 // One browser workspace holds one set of local device data. Keep the signed-in
 // owner's UID alongside the baseline, never enable it across account switches.
 export const backgroundPreferenceKey='wander.workspace-background.v1';
-export type BackgroundPreference={uid:string;revision:number;rows:unknown[]};
+export type WorkspaceVersion={revision:number;headStamp?:string};
+export type BackgroundPreference=WorkspaceVersion&{uid:string;rows:unknown[]};
+const validHeadStamp=(value:unknown):value is string=>typeof value==='string'&&/^(?:absent|-?\d{1,15}:\d{1,9})$/.test(value);
+export function sameWorkspaceVersion(a:WorkspaceVersion,b:WorkspaceVersion){return a.revision===b.revision&&validHeadStamp(a.headStamp)&&a.headStamp===b.headStamp;}
+export function workspaceVersionReset(known:WorkspaceVersion,observed:WorkspaceVersion){
+ return observed.revision<known.revision||observed.revision===known.revision&&validHeadStamp(known.headStamp)&&validHeadStamp(observed.headStamp)&&observed.headStamp!==known.headStamp;
+}
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 export function readBackgroundPreference(storage:Store):BackgroundPreference|null{
  try{
   const record=JSON.parse(storage.getItem(backgroundPreferenceKey)??'null');
   return record&&typeof record.uid==='string'&&record.uid.length>0&&
-   Number.isSafeInteger(record.revision)&&record.revision>=0&&Array.isArray(record.rows)?record:null;
+   Number.isSafeInteger(record.revision)&&record.revision>=0&&Array.isArray(record.rows)?
+   {uid:record.uid,revision:record.revision,rows:record.rows,...(validHeadStamp(record.headStamp)?{headStamp:record.headStamp}:{})}:null;
  }catch{return null;}
 }
 export const forgetBackgroundPreference=(storage:Store)=>{try{storage.removeItem(backgroundPreferenceKey);}catch{/* No automatic write when storage is unavailable. */}};

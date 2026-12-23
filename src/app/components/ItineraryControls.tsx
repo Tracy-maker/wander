@@ -17,7 +17,7 @@ export type StopFormDraft={
  cities:EventCity[];results:SavedPlace[];found:SavedPlace|null;time:string;estimate:string;detailsOpen:boolean;autoSearched:boolean;
 };
 
-export function StopForm({draft,stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,swapPlace=false,cityOnly=false,showEstimate=true,onExplore,onCity,onSave,onCancel}: {
+export function StopForm({draft,stop,places,currency,destination,city,showLookup,exploreFirst=false,locationOnly=false,swapPlace=false,cityOnly=false,showEstimate=true,exploreLink,onExplore,onCity,onSave,onCancel}: {
  draft?: MutableRefObject<StopFormDraft|null>;
  stop?: EditableActivity;
  places: SavedPlace[];
@@ -29,6 +29,7 @@ export function StopForm({draft,stop,places,currency,destination,city,showLookup
  swapPlace?: boolean;
  cityOnly?: boolean;
  showEstimate?: boolean;
+ exploreLink?: string;
  onExplore: ()=>void;
  onCity: (city: EventCity)=>void;
  currency: string;
@@ -164,7 +165,7 @@ export function StopForm({draft,stop,places,currency,destination,city,showLookup
   </select></label>}
   {showLookup&&<div className="ww-trip-lookup">
    {city?<><p className="ww-small">{places.length?'Saved places near ':'No saved places near '}{city.name}{places.length?'.':'. You can search below or save a place in Explore.'}</p>
-    {!locationOnly&&!swapPlace&&<p className="ww-small"><Link className="ww-trip-explore-link" to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name}</Link> · Save a place there, then return here. Save this stop first to keep any edits.</p>}</>:
+    {!locationOnly&&!swapPlace&&<p className="ww-small"><Link className="ww-trip-explore-link" to={exploreLink??publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name}</Link> · Save a place there, then return here. Save this stop first to keep any edits.</p>}</>:
     <p className="ww-small">{cityOnly?<>Choose a city for {destination} so Pip can find nearby places.</>:countryOnly?<>Choose a city in {destination} before adding a map location.</>:<>Confirm the map location for {destination} before adding a pin.</>} Your current location is not used.</p>}
    <details open={locationOnly||(swapPlace&&!places.length)||(exploreFirst&&!city)||cityOnly?true:undefined}>
     <summary ref={lookupSummary}>{city?'Search places near '+city.name:countryOnly?'Choose destination city':'Confirm saved destination'}</summary>
@@ -177,7 +178,7 @@ export function StopForm({draft,stop,places,currency,destination,city,showLookup
      onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(!loading)void search();}}} placeholder="e.g. Tokyo" />}
     <button type="button" className="ww-secondary" onClick={()=>void search()} disabled={loading}>{loading?'Searching…':'Search'}</button>
     {lookupNote&&<p role="status" className="ww-small">{locationOnly&&!results.length?'No confirmed match right now. Your stop is already saved in the itinerary.':cityOnly&&lookupNote.startsWith('Search is temporarily unavailable.')?'City search is temporarily unavailable. Try again or edit the trip yourself.':lookupNote}</p>}
-    {locationOnly&&city&&lookupNote&&!results.length&&<Link to={publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name} instead</Link>}
+    {locationOnly&&city&&lookupNote&&!results.length&&<Link to={exploreLink??publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name} instead</Link>}
     {cities.map((item,index)=><button type="button" className="ww-secondary" key={item.name+index} onClick={()=>chooseDestination(item)}>{item.name}{item.country?' · '+item.country:''}</button>)}
     {results.filter(item=>isPlaceNearTripCity(city,item)).map(item=><div key={item.id}>
      <button type="button" className="ww-secondary" onClick={()=>{
