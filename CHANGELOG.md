@@ -2,6 +2,12 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
+## Unreleased — Beta 7 Explore and Agenda editorial design
+
+- Explore becomes a map-first city canvas with the existing five category filters, one place in focus, real selectable Leaflet markers and an accessible discovery directory. Preserve the existing photo, details, directions, bookmark, trip handoff, location, map-area search and full-screen flows.
+- Agenda presents the same real calendar, event listings, filtering, source evidence and nearby-city services as a compact editorial calendar and selected-day directory; no new provider, dependency, synthetic event, price or route added. Existing free quota and private data protections remain unchanged.
+- Production follows verified combined browser and CI checks. Fixture data validates interactions and layout, not current worldwide provider coverage.
+
 ## Unreleased — Beta 7 city time atlas
 
 - Replace independent city clock cards with a responsive 24-hour local-time timeline showing the device and only selected saved cities, with collision-aware desktop labels and a slim chronological mobile list. Retain real city search, locale, weather, saved-city actions and the interactive globe. Show verified country codes and keep city titles readable on one line.

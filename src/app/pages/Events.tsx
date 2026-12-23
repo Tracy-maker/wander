@@ -13,7 +13,7 @@ import {publicAccommodationLink,publicExploreDestination} from '../../utils/pipD
 import {locationInputError} from '../../utils/locationValidation.mjs';
 import {useCallback,useEffect,useId,useLayoutEffect,useMemo,useState,useRef} from 'react';
 import {EVENT_STORAGE,countryCodeForName,fetchLocalEventCity,normalizeEventCity,searchEventCities,localDate,fetchEvents,eventSearchUrl,fetchCityAttractions,nearbyGuideAllowed} from '../../utils/eventCities.mjs';
-import {FiMapPin,FiChevronLeft,FiChevronRight,FiMessageCircle} from 'react-icons/fi';
+import {FiMapPin,FiChevronLeft,FiChevronRight,FiMessageCircle,FiSearch,FiNavigation} from 'react-icons/fi';
 import EventCard from '../components/AgendaEventCard';
 import {NearbyCityGuide} from '../components/CityAttractionGuide';
 import {eventOccursOn,monthCells,validDay,shiftMonth} from '../../utils/tripPlan.mjs';
@@ -200,7 +200,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     </div>
    </div>
    <div className="ww-month-agenda-slot"><section className="ww-month-agenda" id={agendaId} aria-label="Selected day events">
-    <div className="ww-month-agenda-heading"><div><h3 ref={agendaHeading} tabIndex={-1}>{selected===today?'Today':format(selected,{weekday:'long',day:'numeric',month:'long'})}</h3>{selected===today&&<p className="ww-agenda-date">{format(selected,{weekday:'long',day:'numeric',month:'long'})}</p>}<p className="ww-small" aria-live="polite">{state.loading||state.error||!daily.length?null:eventFilter==='all'?`${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`:`Showing ${filtered.length} of ${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`}</p></div>{daily.length>0&&<label className="ww-month-admission"><span className="sr-only">Filter events</span><select aria-label="Filter events" value={eventFilter} onChange={e=>setEventFilter(e.target.value)}><option value="all">All events</option><option value="free">Free</option><option value="paid">Paid</option><option value="unknown">Check admission</option></select></label>}</div>
+    <div className="ww-month-agenda-heading"><div className="ww-agenda-daybook"><span className="ww-agenda-day-number" aria-hidden="true">{Number(selected.slice(-2))}</span><div><span className="ww-kicker">{format(selected,{weekday:'long'})}</span><h3 ref={agendaHeading} tabIndex={-1} aria-label={selected===today?'Today':format(selected,{weekday:'long',day:'numeric',month:'long'})}>{format(selected,{month:'long'})}</h3><p className="ww-agenda-date">{calendarCity} · local date{selected===today?<><span className="sr-only"> · {format(selected,{weekday:'long',day:'numeric',month:'long'})}</span> · Today</>:null}</p></div></div><div className="ww-agenda-list-heading"><div><strong>What’s happening {selected===today?'today':'that day'}</strong><p className="ww-small" aria-live="polite">{state.loading||state.error||!daily.length?null:eventFilter==='all'?`${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`:`Showing ${filtered.length} of ${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`}</p></div>{daily.length>0&&<label className="ww-month-admission"><span className="sr-only">Filter events</span><select aria-label="Filter events" value={eventFilter} onChange={e=>setEventFilter(e.target.value)}><option value="all">All events</option><option value="free">Free</option><option value="paid">Paid</option><option value="unknown">Check admission</option></select></label>}</div></div>
     <ScrollablePanel label="Calendar day listings" initialItems={3} compactOnMobile resetKey={selected+':'+eventFilter}>
     {selectedHolidays.length>0&&<section className="ww-holiday-info" aria-label="Holiday information">
      {selectedHolidays.map(holiday=><article key={holiday.name} data-scroll-item>
@@ -352,13 +352,14 @@ export default function Events(){
  }
  const searchFailed=/^(Enter|No |We couldn|City search)/.test(status);
  return <main className="ww-page ww-events"><div className="ww-shell">
-  <header className="ww-heading"><div><span className="ww-kicker">YOUR TRAVEL CALENDAR</span><h1>Make a day of it.</h1><p>Find local events and check public holidays at your destination.</p></div><button type="button" className="ww-secondary ww-agenda-pip" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><FiMessageCircle aria-hidden="true"/> Ask Pip</button></header>
+  <div className="ww-agenda-mast"><header className="ww-heading"><div><span className="ww-kicker">YOUR TRAVEL CALENDAR</span><h1>Make a day of it.</h1><p>Find local events and check public holidays at your destination.</p></div><button type="button" className="ww-secondary ww-agenda-pip" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><FiMessageCircle aria-hidden="true"/> Ask Pip</button></header>
   <section className="ww-panel ww-search">
    <form noValidate onSubmit={search}>
-    <CitySearchInput onCityPick={choose} hideSuggestions={searching||choices.length>0} aria-label="Find event city" value={query} onChange={e=>editQuery(e.target.value)} aria-invalid={searchFailed} aria-describedby={status?'location-search-status':undefined} placeholder="Search city or country" required maxLength={100}/>
-    <button disabled={searching}>{searching?'Searching…':'Find city'}</button>
-    <button type="button" className="ww-secondary" onClick={locate} disabled={locating}>◎ {locating?'Finding location…':'Current location'}</button>
+    <CitySearchInput onCityPick={choose} hideSuggestions={searching||choices.length>0} aria-label="Find event city" value={query} onChange={e=>editQuery(e.target.value)} aria-invalid={searchFailed} aria-describedby={status?'location-search-status':undefined} placeholder={shownCity?citySuggestionLabel(shownCity):"Search city or country"} required maxLength={100}/>
+    <button aria-label="Find city" title={searching?'Searching…':'Find city'} disabled={searching}><FiSearch aria-hidden="true"/><span className="sr-only">{searching?'Searching…':'Find city'}</span></button>
+    <button type="button" className="ww-secondary" aria-label="Current location" title={locating?'Finding location…':'Current location'} onClick={locate} disabled={locating}><FiNavigation aria-hidden="true"/><span className="sr-only">{locating?'Finding location…':'Current location'}</span></button>
    </form>
+   {searching&&<p role="status">Searching for cities…</p>}
    {status&&<p id="location-search-status" role={searchFailed?"alert":"status"}>{status}</p>}
    {choices.length>0&&<ScrollablePanel label="Matching cities" initialItems={4} compactOnMobile><div className="ww-events-city-options">{choices.map((city,index)=>{
     const descriptionId=cityChoiceId+'-'+index;
@@ -368,7 +369,7 @@ export default function Events(){
     </div>;
    })}</div></ScrollablePanel>}
    {!prefs.primary&&!status&&!choices.length&&!searching&&<p>{chooseLocation}</p>}
-  </section>
+  </section></div>
   {tripReturn&&<p className="ww-small"><Link to={tripReturn}>Back to this trip day</Link></p>}
   {shownCity&&<TravelCityCalendar key={JSON.stringify([shownCity.name,shownCity.zone,shownCity.country,shownCity.lat,shownCity.lng,activeTripCity?linkedSearch:''])} city={shownCity} initialDate={activeTripCity&&validDay(requestedDate)?requestedDate:undefined} headingRef={calendarHeading}/>}
   <p className="ww-small mt-4">Event dates and prices can change. Check the organizer’s website before heading out.</p>

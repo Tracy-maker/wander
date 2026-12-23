@@ -19,10 +19,10 @@ import AddStayToTrip from './AddStayToTrip';
 import AddDiscoveryTripStop from './AddDiscoveryTripStop';
 
 function ExploreResultCards({enabled,revision,children}: {enabled:boolean;revision:number;children:ReactNode}){
- return <ScrollablePanel label="Place result cards" className={enabled?"ww-explore-results-panel":undefined} resetKey={revision} mobileItems={3} compactOnMobile={enabled} mobileOnly={!enabled} reserveHint={enabled}>{children}</ScrollablePanel>;
+ return <ScrollablePanel label="Place result cards" className={enabled?"ww-explore-results-panel":undefined} resetKey={revision} initialItems={enabled?6:undefined} mobileItems={3} compactOnMobile={enabled} mobileOnly={!enabled} reserveHint={enabled}>{children}</ScrollablePanel>;
 }
 function directionsUrl(p: MappedPlace){const point=coordinate(p.latitude,p.longitude);return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(point?point.lat+','+point.lng:[p.name,p.address].filter(Boolean).join(' '));}
-function FoodDirections({place}: {place: MappedPlace}){return <a className="ww-food-directions" href={directionsUrl(place)} target="_blank" rel="noreferrer" aria-label={'Get directions to '+place.name}><FiMapPin aria-hidden="true"/><span>Directions</span></a>;}
+function FoodDirections({place,labelSuffix=""}: {place: MappedPlace;labelSuffix?:string}){return <a className="ww-food-directions" href={directionsUrl(place)} target="_blank" rel="noreferrer" aria-label={'Get directions to '+place.name+labelSuffix}><FiMapPin aria-hidden="true"/><span>Directions</span></a>;}
 
 function StayFacts({place,stale}:{place:MappedPlace;stale:boolean}){
  const facilities=accommodationFacilityOptions.filter(([id])=>accommodationFacilityStatus(place.accommodationFacilities,id,stale)==='yes').map(([,label])=>label);
@@ -47,15 +47,15 @@ type PlacePresentation={
 type ResultsProps=PlacePresentation&{
  visible:RankedPlace[];type:'attractions'|'restaurants';busy:boolean;error:string;hasSearched:boolean;
  accommodationFiltered:boolean;externalFood?:{label:string;href:string};onRetry:()=>void;listRevision:number;
- selected:string|null;registerCard:(id:string,element:HTMLElement|null)=>void;onOpen:(place:RankedPlace)=>void;
+ selected:string|null;onSelect:(place:RankedPlace)=>void;registerCard:(id:string,element:HTMLElement|null)=>void;onOpen:(place:RankedPlace)=>void;
 };
 
 export function ExplorePlaceResults({
  explore,category,essentials,staleResults,activeLocationLabel,cityAnchor,failedPhotos,reportPhotoError,
- visible,type,busy,error,hasSearched,accommodationFiltered,externalFood,onRetry,listRevision,selected,registerCard,onOpen,
+ visible,type,busy,error,hasSearched,accommodationFiltered,externalFood,onRetry,listRevision,selected,onSelect,registerCard,onOpen,
 }:ResultsProps){
  const attractions=type==='attractions',historical=visible.some(place=>place.historical);
- return <section id="explore-results" tabIndex={-1} aria-label="Nearby places" className="bg-white ww-place-list p-4"><div className="ww-nearby-heading">
+ return <section id="explore-results" tabIndex={-1} aria-label="Nearby places" className={(explore?"":"bg-white ")+"ww-place-list p-4"}><div className="ww-nearby-heading">{explore&&<span className="ww-kicker">Discover nearby</span>}
       <h2 className="ww-section-title">{category?EXPLORE_LABELS[category]:attractions?'Things to do nearby':'Nearby places'}</h2>
       {!busy&&!error&&visible.length>0&&<p className="ww-nearby-count">{visible.length} {visible.length===1?'matching place':'matching places'}</p>}
     </div>
@@ -66,7 +66,7 @@ export function ExplorePlaceResults({
  {error&&<ServiceNotice kind="unavailable" title="Nearby places are temporarily unavailable." message="Your search area and filters are still selected. Try again or check another map." externalLink={externalFood} retryLabel="Retry search" onRetry={onRetry}/>}
  {!busy&&!error&&hasSearched&&!visible.length&&<ServiceNotice kind="empty" compact title={type==='restaurants'?'No matching food listings found nearby.':category==='lodging'&&accommodationFiltered?'No matching accommodation in these results.':category?'None found in this area.':'No places found.'} message={type==='restaurants'?'Try a different cuisine or search another area on the map.':category==='lodging'&&accommodationFiltered?'Clear a filter or widen the distance. Unmapped or unverified facilities do not count as matches.':'Try a wider distance or choose another location.'} externalLink={externalFood}/>}
  {historical&&<p className="text-sm bg-amber-50 rounded-lg p-3 mb-3">2024 listings · Check opening status. <a className="underline" href="https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/" target="_blank" rel="noreferrer">Details</a></p>}
- {visible.map((p,index)=><article key={p.id} data-scroll-item ref={el=>registerCard(p.id,el)} className={'ww-discovery-card border mb-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><div className="ww-nearby-summary"><div className="ww-nearby-text"><h3 aria-label={p.name} className="text-left font-bold text-lg text-black"><span className="ww-rank" aria-hidden="true">{index+1}</span><span className="sr-only"> </span>{p.name}</h3>{<p className="ww-food-address"><FiMapPin aria-hidden="true"/><span>{p.address||"Street address unavailable · use directions"}</span></p>}
+ {visible.map((p,index)=><article key={p.id} data-scroll-item ref={el=>registerCard(p.id,el)} className={'ww-discovery-card border mb-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><div className="ww-nearby-summary"><div className="ww-nearby-text"><h3 aria-label={p.name} className="text-left font-bold text-lg text-black"><span className="ww-rank" aria-hidden="true">{index+1}</span><span className="sr-only"> </span>{explore?<button type="button" aria-label={'Show '+p.name+' on map'} onClick={()=>onSelect(p)} aria-pressed={p.id===selected}>{p.name}</button>:p.name}</h3>{<p className="ww-food-address"><FiMapPin aria-hidden="true"/><span>{p.address||"Street address unavailable · use directions"}</span></p>}
  {explore?<p className="ww-nearby-meta">
       {category==='lodging'?<span className="ww-nearby-kind">{accommodationTypeLabel(p.kind)}</span>:p.kind&&<span className="ww-nearby-kind">{p.kind.replaceAll('_',' ')}</span>}
       {Number.isFinite(p.distance)&&<span className="ww-nearby-distance">{p.distance.toFixed(1)} km</span>}
@@ -80,6 +80,21 @@ export function ExplorePlaceResults({
  <FoodDirections place={p}/>{category==='lodging'?<SaveAccommodationFavorite item={accommodationFavorite(p,favoriteCityFromSearch(activeLocationLabel,cityAnchor,p))}/>:<SavePlace item={placeItem(p,attractions?'attraction':'food',favoriteCityFromSearch(activeLocationLabel,cityAnchor,p))}/>}</div></article>)}
     </ExploreResultCards>
     </section>;
+}
+
+type FocusProps=Pick<PlacePresentation,'category'|'activeLocationLabel'|'cityAnchor'>&{
+ place:RankedPlace;position:number;total:number;attractions:boolean;onOpen:(place:RankedPlace)=>void;
+};
+export function ExploreFocus({place,position,total,category,attractions,activeLocationLabel,cityAnchor,onOpen}:FocusProps){
+ const city=favoriteCityFromSearch(activeLocationLabel,cityAnchor,place);
+ return <section aria-label="Place in focus" tabIndex={-1} className="ww-atlas-focus">
+  <span className="ww-kicker">{String(position).padStart(2,'0')} / {String(total).padStart(2,'0')}{place.kind?' · '+(category==='lodging'?accommodationTypeLabel(place.kind):place.kind.replaceAll('_',' ')):''}</span>
+  <p className="ww-atlas-focus-name" aria-live="polite">{place.name}</p>
+  <p className="ww-small">{Number.isFinite(place.distance)?place.distance.toFixed(1)+' km away · straight-line distance':place.address||'Use directions to check the location'}</p>
+  <div className="ww-detail-actions"><button className="ww-map-btn" type="button" aria-label={'Details for '+place.name+' in focus'} onClick={()=>onOpen(place)}><FiInfo aria-hidden="true"/> Details</button><FoodDirections place={place} labelSuffix=" in focus"/>
+   {category==='lodging'?<SaveAccommodationFavorite item={accommodationFavorite(place,city)} labelSuffix=" in focus"/>:<SavePlace item={placeItem(place,attractions?'attraction':'food',city)} labelSuffix=" in focus"/>}
+  </div>
+ </section>;
 }
 
 type DetailProps=PlacePresentation&{
