@@ -15,7 +15,7 @@
 @media(max-width:420px){.ww-service-notice{gap:var(--ww-space-2);padding:var(--ww-space-3)}}
 
 /* Utility pages keep long headings within the available one-column layout. */
-.ww-balance>.ww-heading h1{min-inline-size:0;font-size:clamp(1.45rem,8.75vw,var(--ww-page-title-size));overflow-wrap:break-word;word-break:normal;text-wrap:balance}
+.ww-balance>.ww-heading h1{min-inline-size:0;font-size:min(var(--ww-page-title-size),11vw);overflow-wrap:break-word;word-break:normal;text-wrap:balance}
 /* The illustration must yield to prose at narrow widths or enlarged text. */
 .ww-service-notice[data-service-state=maintenance]{flex-wrap:wrap;overflow-wrap:break-word}
 .ww-service-notice[data-service-state=maintenance] .ww-service-body{flex:1 1 12rem}

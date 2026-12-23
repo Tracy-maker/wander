@@ -34,7 +34,7 @@ const failureText:Record<RouteFailure,string>={
  same_location:'These two stops share the same map pin. No street route was requested for this connection.',
  geoapify_daily_limit:'Backup routing limit reached.',
  not_covered:'This leg is outside the connected routing coverage.',
- no_verified_route:'The routing service could not verify a path for these stops in this mode. Check the map pins or try another mode.',
+ no_verified_route:'The routing service could not confirm a path. Check the map pins or try another mode.',
  unavailable:'The routing service did not return a usable answer for this leg.',
  timed_out:'The check ran out of time before this leg was verified.',
  cancelled:'This leg was not checked after you left the map.',
