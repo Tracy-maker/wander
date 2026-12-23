@@ -165,7 +165,9 @@ async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
   dailyLimit=native===GEOAPIFY_DAILY_LIMIT;
   if(native&&!dailyLimit)return native;
  }
- const base=result.status==='ok'&&!usable(result)?unavailable():result;
+ // Configured backup routing that cannot answer is a temporary service
+ // limitation, not proof that this city's roads are geographically uncovered.
+ const base=(geo||result.status==='ok')&&!usable(result)?unavailable():result;
  const noRoute=dailyLimit?{...base,notice:'geoapify_daily_limit'}:base;
  // Keep the explicitly approved legacy /v1/check fallback policy; unlike the
  // metered native provider, it is not attempted after auth/outage errors.
@@ -216,7 +218,10 @@ async function planMulti(body,pairs,geo,fetcher,getOidcToken){
  const native=await fallbackViaGeoapify(geo,body,deadline,fetcher);
  if(native&&native!==GEOAPIFY_DAILY_LIMIT&&native.status!=='partial')return native;
  if(native?.status==='partial')return mergePartialRoadDay(rows,native,body.mode);
- const base=partialRoadDay(rows)??(pairs.some(pair=>pair.providers.length)?unavailable():missing());
+ // Retain verified regional legs, but do not mislabel an unavailable
+ // configured native fallback as geographic non-coverage.
+ const checked=geo?rows.map(row=>row.status==='not_covered'?{...row,status:'unavailable'}:row):rows;
+ const base=partialRoadDay(checked)??(geo||pairs.some(pair=>pair.providers.length)?unavailable():missing());
  return native===GEOAPIFY_DAILY_LIMIT?{...base,notice:'geoapify_daily_limit'}:base;
 }
 

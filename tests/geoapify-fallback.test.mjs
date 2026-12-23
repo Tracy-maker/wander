@@ -26,9 +26,9 @@ function setup({localResponse,quota=1,upstream,status=200,distances}={}){
   const target=new URL(url);
   if(target.hostname==='ledger.upstash.io'){
    const args=JSON.parse(init.body);
-   ledger.push({action:args[6],credits:args[8],fingerprint:args[5]});
+   ledger.push({action:args[6],credits:args[8],fingerprint:args[5],risk:args[18],kind:args[19]});
    assert.ok(!init.body.includes('synthetic-key-not-real'));
-   return Response.json({result:args[6]==='settle-pause'&&quota===1?4:quota});
+   return Response.json({result:args[6]==='settle-pause'&&quota===1?4:args[6]==='settle-uncertain'&&quota===1?5:quota});
   }
   if(target.hostname==='regional.example'){
    regional.push(JSON.parse(init.body));
@@ -116,8 +116,8 @@ test('multi-stop regional hits stay regional and preserve the user order',async(
 test('budget denial, provider 429, unknown outcomes and unexpected billed distance do not publish a route',async()=>{
  for(const [i,setupArgs,expected] of [
   [12,{quota:0},['reserve']],
-  [13,{status:429},['reserve','suspend']],
-  [14,{upstream:()=>{throw Error('never reflected');}},['reserve','suspend']],
+  [13,{status:429},['reserve','settle-uncertain']],
+  [14,{upstream:()=>{throw Error('never reflected');}},['reserve','settle-uncertain']],
   [15,{distances:[1000010]},['reserve','settle-pause']],
  ]){
   const h=setup(setupArgs);
@@ -125,6 +125,7 @@ test('budget denial, provider 429, unknown outcomes and unexpected billed distan
   assert.deepEqual(result.routes,[]);
   assert.deepEqual(h.ledger.map(x=>x.action),expected);
   if(i===12)assert.equal(h.requests.length,0);
+  if(i===13||i===14){assert.equal(h.ledger.at(-1).credits,52);assert.equal(h.ledger.at(-1).kind,i===13?'daily':'temporary');assert.equal(h.requests.length,1);}
   if(i===15)assert.equal(h.ledger.at(-1).credits,3,'records durable overrun signal');
  }
 });
@@ -149,12 +150,12 @@ test('daily credit notice only follows the explicit shared ledger denial',async(
  for(const [minute,waypoints] of [[20,undefined],[21,[[-33.9,151.19]]]]){
   const h=setup({quota:3});
   const input=unique(minute,waypoints?{waypoints}:{});
-  assert.deepEqual(await resolveRoute(input,`quota-stop-${minute}`,withGeo,h.fetcher),{status:'not_covered',routes:[],notice:'geoapify_daily_limit'});
+  assert.deepEqual(await resolveRoute(input,`quota-stop-${minute}`,withGeo,h.fetcher),{status:'unavailable',routes:[],notice:'geoapify_daily_limit'});
   assert.deepEqual(h.ledger.map(x=>x.action),['reserve']);
   assert.equal(h.requests.length,0);
  }
  const ordinary=setup({quota:0});
- assert.deepEqual(await resolveRoute(unique(22),'quota-unknown',withGeo,ordinary.fetcher),{status:'not_covered',routes:[]});
+ assert.deepEqual(await resolveRoute(unique(22),'quota-unknown',withGeo,ordinary.fetcher),{status:'unavailable',routes:[]});
  const regional=setup({quota:3});
  assert.equal((await resolveRoute(unique(23),'quota-regional',{...withGeo,...local},regional.fetcher)).region,'local-route');
  assert.equal(regional.ledger.length,0);
@@ -184,7 +185,7 @@ test('Production fallback is off by default and cannot reuse a Preview approval,
  assert.equal(regional.requests.length,0);
  assert.deepEqual(routeCoverage(env).geoapifyFallback,{maxWaypoints:10});
  const locked=setup({quota:0});
- assert.equal((await resolveRoute(unique(53),'prod-paused-ledger',env,locked.fetcher)).status,'not_covered');
+ assert.equal((await resolveRoute(unique(53),'prod-paused-ledger',env,locked.fetcher)).status,'unavailable');
  assert.equal(locked.requests.length,0);
  const enabled=setup();
  assert.equal((await resolveRoute(unique(54),'prod-approved-fixture',env,enabled.fetcher)).region,'geoapify');
@@ -248,7 +249,7 @@ test('exact separately approved design preview shares account ledger; other bran
  assert.equal(scope.requests.length,1);
  assert.equal(scope.ledger.length,2);
  const paused=setup({quota:0});
- assert.equal((await resolveRoute(unique(57),'new-preview-paused',env,paused.fetcher)).status,'not_covered');
+ assert.equal((await resolveRoute(unique(57),'new-preview-paused',env,paused.fetcher)).status,'unavailable');
  assert.equal(paused.requests.length,0);
 });
 
@@ -290,4 +291,26 @@ test('a reconciled Singapore seven-stop partial response reserves all six legs a
  assert.deepEqual(data.routes,[]);
  assert.deepEqual(h.ledger.map(x=>[x.action,x.credits]),[['reserve',12],['settle',12]]);
  assert.equal(h.requests.length,1);
+});
+
+test('paused shared ledger does not mislabel an otherwise configured multi-stop city as uncovered',async()=>{
+ const h=setup({quota:0});
+ const trip=unique(59,{waypoints:[[-33.9,151.19],[-33.92,151.18]]});
+ const r=await resolveRoute(trip,'multi-paused-global-city',withGeo,h.fetcher);
+ assert.deepEqual(r,{status:'unavailable',routes:[]});
+ assert.equal(h.requests.length,0);
+ assert.deepEqual(h.ledger.map(x=>x.action),['reserve']);
+});
+
+test('paused native backup preserves verified regional legs and marks unknown gaps unavailable',async()=>{
+ const h=setup({quota:0});
+ const region={id:'local-route',bounds:[-34,-33.8,151.1,151.3],modes:['car'],urlEnv:'ROUTE_ESTIMATE_LOCAL_URL'};
+ const trip=unique(58,{waypoints:[[-33.88,151.21]],destination:[-35,150]});
+ const result=await resolveRoute(trip,'partial-paused-geo',{...withGeo,...local,ROUTE_ESTIMATE_REGIONS:JSON.stringify([region])},h.fetcher);
+ assert.equal(result.status,'partial');
+ assert.deepEqual(result.routes,[]);
+ assert.equal(result.segments[0].status,'ok');
+ assert.equal(result.segments[1].status,'unavailable');
+ assert.equal(h.regional.length,1);
+ assert.equal(h.requests.length,0);
 });

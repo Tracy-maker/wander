@@ -193,3 +193,11 @@ test('native Singapore seven-stop driving returns independently snapped real seg
  assert.equal(invalid.actualCredits,null);
  assert.deepEqual(invalid.result,{status:'no_verified_route',routes:[]});
 });
+
+test('a wrapped authorization or payment/config error remains explicitly distinguishable and unmetered',async()=>{
+ const response=await queryGeoapify(sample,{apiKey:key,fetcher:async()=>Response.json({statusCode:403,message:key})});
+ assert.equal(response.upstreamStatus,200);
+ assert.equal(response.actualCredits,null);
+ assert.equal(response.diagnostic.reason,'provider_auth_or_config');
+ assert.doesNotMatch(JSON.stringify(response),/mock-test-key/);
+});

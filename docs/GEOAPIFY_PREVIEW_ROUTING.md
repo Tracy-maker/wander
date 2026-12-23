@@ -176,4 +176,59 @@ Run `npm run check:preview-services -- --require=geoapify,pip,firebase` **inside
 Vercel branch-scoped write-only Secrets cannot be recovered from old deployments or copied by this checklist. Do not move an old grant or widen a Redis/API token's scope to make a new branch pass. Leave the new provider disabled if the platform cannot link the existing grant without changing scope; do not ask the owner to open another account.
 
 ### Metered route gaps (Dec 22 incident)
-A paid-in-credits but unusable route response whose mode, per-hop and total billing evidence reconciles within the existing reserve is a data gap, not a verified journey. Keep the entire reserve booked for such a response (including indexed partial routes), do not return fabricated geometry or a full-day duration, and do not disable unrelated routes solely because an entrance cannot be routed. Unknown billing, supplier errors, actual over-reservation, pilot anomalies, failed settlement and UTC-boundary uncertainty remain fail-closed. All account-wide admission, serial concurrency and 2700/2850 thresholds remain unchanged. Log only category, mode, leg count and aggregate reservation/settlement outcomes for operator debugging; never log stop coordinates, raw supplier payloads, keys, fingerprints, or user identifiers. A stopped ledger may only be manually reconciled with current all-key supplier evidence and no outstanding reservation; never decrease booked usage or clear a pending unknown result as part of a release.
+A paid-in-credits but unusable route response whose mode, per-hop and total billing evidence reconciles within the existing reserve is a data gap, not a verified journey. Keep the entire reserve booked for such a response (including indexed partial routes), do not return fabricated geometry or a full-day duration, and do not disable unrelated routes solely because an entrance cannot be routed. At the time of the Dec 22 incident, unknown billing, supplier errors, actual over-reservation, pilot anomalies, failed settlement and UTC-boundary uncertainty required a manual hard stop. The historical incident ledger must not be reset by a deployment. All account-wide admission, serial concurrency and 2700/2850 thresholds remain unchanged. Log only category, mode, leg count and aggregate reservation/settlement outcomes for operator debugging; never log stop coordinates, raw supplier payloads, keys, fingerprints, or user identifiers. A stopped ledger may only be manually reconciled with current all-key supplier evidence and no outstanding reservation; never decrease booked usage or clear a pending unknown result as part of a release.
+
+### Owner-approved Dec 23 availability-first road routing policy
+
+Geoapify confirmed by email (Dec 19, 2026) that the Free account has no
+payment or automatic paid conversion, no overage charges, and normally
+refuses later requests with HTTP 429 until UTC reset; its free limit is
+soft and can occasionally be exceeded. [Geoapify's public FAQ](https://www.geoapify.com/get-started-with-maps-api/)
+also confirms the Free plan has no automatic paid subscription. Neither
+statement guarantees precise request-level credit receipts or a configurable
+hard supplier cap. Therefore 2700 (90%) and 2850 (95%) remain **local
+conservative estimated thresholds**, not a guaranteed exact supplier usage
+ceiling. Do not change the plan, create more accounts/projects, open payment
+details, or enable a paid endpoint.
+
+Before a normal native road dispatch the existing shared Redis ledger must
+allow the base estimated reserve **plus 50 credits of additional risk
+headroom** under the applicable existing threshold. Only the original
+base is pending during the call. Verified billing is settled as before,
+including full base reserve for a metered geometry gap; never present
+unverified geometry or a whole-day total. Unknown billing for an actually
+dispatched road call, including ordinary unreachable-input, timeout,
+rate-limit or temporary upstream failure, keeps the full base reserve and
+adds the pre-admitted 50-credit conservative risk charge. This is an
+estimate, never reported as actual vendor credits. The valid owner receipt,
+exact original reserve and risk allowance, pending state, and current UTC
+day must all reconcile atomically before clearing pending. No new request,
+retry, refund, or fake route is created by the settlement.
+
+Use Redis TIME and the shared state to block other calls for 30 seconds,
+120 seconds, then a maximum 600 seconds for clustered uncertain outcomes
+within ten minutes. HTTP 429 waits until the next UTC day. Previous
+deployments understand stopped=1 and also refuse all admission during the
+same-day circuit; only the new checked script can reopen its own expired
+temporary stop. A per-day bounded local estimate may conservatively stop
+earlier than Geoapify. Confirmed over-reservation, invalid credentials,
+payment/configuration failures, unexpected client errors, experimental
+Transit uncertainty, controlled pilot uncertainty, cross-UTC unknown
+outcomes and ambiguous Redis writes remain fail-closed. A lost acknowledgement
+must not trigger a second settlement or supplier call. Existing stopped=2
+ledgers never reopen automatically at midnight.
+
+Incident migration is a separate operator action, not API/build behavior. The offline command builder `scripts/geoapify-availability-migration.mjs` does not connect to Redis, read secrets, or execute commands. It requires a fresh exact private snapshot and explicit operator-reviewed evidence:
+review the exclusive no-overage Free account, all project/key/API date
+observations and absence of any outstanding worker/receipt. Statistics may
+lag; archive observed values explicitly as *not final*. Require separate
+operator approval and atomically compare the entire exact suspended historical
+state, save its original pending reservation and observations in durable
+private same-slot archive keys, carry **every** previously booked credit
+plus the 50-credit risk charge into the current day, and clear pending only
+in that transaction. Reject changed state, unexplained current-day usage,
+stale evidence, non-exclusive account, existing archive/ticket, or a cap
+violation. Never perform a reset, decrease booked usage, expose private
+receipt IDs or run migration from a deployment. Confirm new compatible
+code/settings before any such operation; after any uncertain response,
+read back state and archive, never retry blindly.
