@@ -1,20 +1,16 @@
 .pip-layout,.pip-content{min-width:0}
 .pip-launch,.pip-panel button{background:#276a65;color:#fff;border:0;border-radius:12px;padding:9px 14px;cursor:pointer}
 .pip-launch{position:fixed;z-index:1100;display:flex;flex-direction:column;align-items:center;justify-content:center;width:var(--pip-launch-size,76px);height:var(--pip-launch-size,76px);padding:0;border-radius:24px;background:#fff9e9;color:#276a65;border:1px solid #e6d8bd;box-shadow:0 4px 18px #183f4330;touch-action:none;user-select:none;cursor:grab;font-size:11px;font-weight:700;line-height:1}
-.pip-launch:active,.pip-move:active{cursor:grabbing}.pip-launch svg{display:block;width:54px;height:54px}.pip-bob{animation:pip-bob 3.4s ease-in-out infinite;pointer-events:none}
-@keyframes pip-bob{0%,80%,100%{transform:translateY(0)}86%{transform:translateY(-4px)}93%{transform:translateY(-1px)}}
-.pip-launch-right{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}.pip-launch-left{left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}.pip-launch-top{top:86px;left:calc(50% - var(--pip-launch-size,76px)/2)}.pip-launch-bottom{bottom:calc(12px + env(safe-area-inset-bottom,0px));left:calc(50% - var(--pip-launch-size,76px)/2)}
-.pip-panel{position:fixed;z-index:1100;background:#fffdf7;color:#183f43;border:1px solid #dbe3da;display:flex;flex-direction:column;padding:12px;gap:8px;box-sizing:border-box;box-shadow:0 8px 30px #183f4330;border-radius:16px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:hidden}
-.pip-panel header,.pip-settings,.pip-panel form{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.pip-panel header{flex-wrap:nowrap}.pip-panel-name{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:13px}.pip-panel-name svg{width:36px;height:36px;flex:none}.pip-panel header button{padding:7px 10px;flex:none;min-width:34px;min-height:36px}.pip-move{touch-action:none;cursor:move!important}.pip-panel input,.pip-panel select{min-width:0;max-width:100%;border:1px solid #dbe3da;border-radius:8px;padding:8px;font-size:16px}.pip-panel form input{flex:1}.pip-panel button:disabled{opacity:.55;cursor:not-allowed}.pip-settings{background:#eef3ec;border-radius:10px;padding:8px;max-height:35%;overflow:auto}.pip-settings label{display:flex;align-items:center;gap:6px;font-size:12px}.pip-settings input{width:96px}.pip-settings small{flex-basis:100%;font-size:11px}.pip-messages{overflow:auto;flex:1;min-height:0;white-space:pre-wrap;overflow-wrap:anywhere;overscroll-behavior:contain;font-size:14px}.pip-messages p{background:#e8efe8;border-radius:10px;padding:10px;margin:8px 0}.pip-location button{margin-left:8px;padding:3px 8px}.pip-privacy{font-size:10px;color:#566b69}
-.pip-right,.pip-left{top:86px;bottom:8px;width:clamp(300px,var(--pip-size),480px)}.pip-right{right:8px}.pip-left{left:8px}.pip-top,.pip-bottom{left:8px;right:8px;height:clamp(240px,var(--pip-size),480px)}.pip-top{top:86px;max-height:calc(100dvh - 94px)}.pip-bottom{bottom:8px}.pip-float{border-radius:16px}
-@media(max-width:760px){.pip-right,.pip-left{top:86px;bottom:auto;height:min(520px,calc(100dvh - 94px));width:min(340px,calc(100vw - 16px))}.pip-top,.pip-bottom{height:min(420px,55dvh)}.pip-panel header{gap:4px}.pip-panel-name{font-size:12px}.pip-panel header button{padding:6px 8px}.pip-launch-top{top:76px}}
-@media(prefers-reduced-motion:reduce){.pip-bob{animation:none}}
+.pip-launch:active,.pip-move:active{cursor:grabbing}.pip-launch svg{display:block;width:54px;height:54px}.pip-bob{pointer-events:none}
+.pip-panel{container-type:inline-size;position:fixed;z-index:1100;background:#fffdf7;color:#183f43;border:1px solid #dbe3da;display:flex;flex-direction:column;padding:12px;gap:8px;box-sizing:border-box;box-shadow:0 8px 30px #183f4330;border-radius:16px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
+.pip-panel header,.pip-settings,.pip-panel form{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.pip-panel header{flex-wrap:nowrap}.pip-panel-name{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:.8125rem;overflow-wrap:break-word}.pip-panel-name svg{width:36px;height:36px;flex:none}.pip-panel header button{padding:7px 10px;flex:none;min-width:44px}.pip-move{touch-action:none;cursor:move!important}.pip-panel input,.pip-panel select{min-width:0;max-width:100%;border:1px solid #dbe3da;border-radius:8px;padding:8px;font-size:1rem;min-height:44px}.pip-panel form input{flex:1}.pip-panel button:disabled{opacity:.55;cursor:not-allowed}.pip-settings{background:#eef3ec;border-radius:10px;padding:8px;max-height:35%;overflow:auto}.pip-settings label{display:flex;align-items:center;gap:6px;font-size:.75rem}.pip-settings input{width:96px}.pip-settings small{flex-basis:100%;font-size:.6875rem}.pip-messages{overflow:auto;flex:1;min-height:0;white-space:pre-wrap;overflow-wrap:break-word;overscroll-behavior:contain;font-size:.875rem}.pip-messages p{background:#e8efe8;border-radius:10px;padding:10px;margin:8px 0}.pip-location button{margin-left:8px;padding:3px 8px}.pip-privacy{font-size:.625rem;color:#566b69;line-height:1.45;overflow-wrap:break-word;flex:none}
+@media(max-width:760px){.pip-panel header{gap:4px}.pip-panel-name{font-size:.75rem}.pip-panel header button{padding:6px 8px}}
 
 
-.pip-greeting{position:fixed;z-index:1099;width:240px;max-width:calc(100vw - 24px);padding:12px 14px;border:1px solid #e6cdb4;background:#fff9ed;color:#244d48;border-radius:18px;box-shadow:0 7px 24px #183f4325;box-sizing:border-box;animation:pip-hello .25s ease-out}.pip-greeting-top{display:flex;align-items:center;gap:6px;font-size:12px;color:#865b47}.pip-greeting-top span{color:#c79250}.pip-greeting-top button{margin-left:auto;border:0;background:transparent;color:#6d6559;font-size:22px;line-height:1;min-width:28px;min-height:28px;cursor:pointer}.pip-greeting p{font-size:13px;line-height:1.45;margin:5px 0 8px;overflow-wrap:anywhere}.pip-greeting a{display:inline-block;font-size:12px;font-weight:700;color:#276a65;text-decoration:underline;text-underline-offset:3px}.pip-greeting[data-period=late],.pip-greeting[data-period=night]{background:#eef0f8;border-color:#d4d9e7}.pip-settings .pip-greeting-toggle{flex-basis:100%}.pip-settings .pip-greeting-toggle input{width:auto;accent-color:#276a65}@keyframes pip-hello{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.pip-greeting{animation:none}}
+.pip-greeting{position:fixed;z-index:1099;width:240px;max-width:calc(100vw - 24px);padding:12px 14px;border:1px solid #e6cdb4;background:#fff9ed;color:#244d48;border-radius:18px;box-shadow:0 7px 24px #183f4325;box-sizing:border-box;animation:pip-hello .25s ease-out}.pip-greeting-top{display:flex;align-items:center;gap:6px;font-size:12px;color:#865b47}.pip-greeting-top span{color:#c79250}.pip-greeting-top button{margin-left:auto;border:0;background:transparent;color:#6d6559;font-size:22px;line-height:1;min-width:28px;min-height:28px;cursor:pointer}.pip-greeting p{font-size:13px;line-height:1.45;margin:5px 0 8px;overflow-wrap:anywhere}.pip-greeting a{display:inline-block;font-size:12px;font-weight:700;color:#276a65;text-decoration:underline;text-underline-offset:3px}.pip-greeting[data-period=late],.pip-greeting[data-period=night]{background:#eef0f8;border-color:#d4d9e7}.pip-settings .pip-greeting-toggle{flex-basis:100%}.pip-settings .pip-greeting-toggle input{width:auto;min-height:0;accent-color:#276a65}@keyframes pip-hello{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.pip-greeting{animation:none}}
 
 /* Floating companion: keep the character lively without moving its hit area. */
-.pip-launch-float .pip-bob{animation:pip-float-idle 4s ease-in-out infinite}.pip-launch:active .pip-bob{animation-play-state:paused}@keyframes pip-float-idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}.pip-quick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pip-quick button{background:#e8efe8;color:#244d48;border:1px solid #cddbd2;padding:7px 9px;font-size:12px;border-radius:16px}.pip-quick button:focus-visible,.pip-launch:focus-visible,.pip-move:focus-visible{outline:3px solid #276a65;outline-offset:2px}@media(prefers-reduced-motion:reduce){.pip-launch-float .pip-bob{animation:none}}
+.pip-launch-float .pip-bob{animation:pip-float-idle 4s ease-in-out infinite}.pip-launch:active .pip-bob{animation-play-state:paused}@keyframes pip-float-idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}.pip-quick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pip-quick button{background:#e8efe8;color:#244d48;border:1px solid #cddbd2;padding:7px 9px;font-size:.75rem;border-radius:16px}.pip-quick button:focus-visible,.pip-launch:focus-visible,.pip-move:focus-visible{outline:3px solid #276a65;outline-offset:2px}@media(prefers-reduced-motion:reduce){.pip-launch-float .pip-bob{animation:none}}
 
 @media(max-width:760px){.pip-launch{border-radius:17px;font-size:10px}.pip-launch svg{width:35px;height:35px}}
 .pip-draft-locations{margin:8px 0;border:1px solid var(--ww-line,#dce4d9);border-radius:10px;padding:9px;background:#f7f9f5}
@@ -23,15 +19,28 @@
 .pip-draft-locations summary{cursor:pointer;font-weight:650}
 .pip-draft-locations ul{list-style:none;padding:0;margin:3px 0}
 .pip-draft-locations li{padding:6px 0;border-top:1px solid #e2e8de;overflow-wrap:anywhere}
-.pip-draft-locations li>button{margin-left:6px;min-height:32px}
+.pip-draft-locations li>button{margin-left:6px;min-height:44px}
 .pip-messages .pip-draft-locations .ww-trip-inline{margin-top:5px;display:block}
 .pip-draft-locations input,.pip-draft-locations select{max-width:100%;width:100%;min-width:0}
 
 /* Guided planning takes precedence over secondary chat affordances. */
-.pip-panel .pip-guided-chat{margin-block:.4rem;min-height:44px;background:transparent;color:#245c53;text-decoration:underline;text-underline-offset:.18em}
-@media(max-width:760px){.pip-panel header button{min-height:44px;min-width:44px}}
+.pip-panel .pip-guided-chat{margin-block:.4rem;background:transparent;color:#245c53;text-decoration:underline;text-underline-offset:.18em}
 
 .pip-trip-questions form button,.pip-trip-questions .pip-quick button{min-height:44px}
 
 /* Agenda has a page-level launcher so a saved floating position cannot hide dates. */
 @media(max-width:760px){.pip-layout-agenda>.pip-launch{display:none}}
+
+/* Retain a floating panel, but let text preferences and smaller screens reflow its controls. */
+.pip-panel button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:break-word}
+.pip-panel button:focus-visible,.pip-panel a:focus-visible{outline:2px solid #1b5a55;outline-offset:2px}
+.pip-shortcuts{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:8px}
+.pip-shortcuts a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;color:#276a65;text-decoration:underline;text-underline-offset:.2em}
+@container (max-width:17rem){
+ .pip-panel header{display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));gap:6px;position:sticky;top:-12px;z-index:2;background:#fffdf7;padding-block:4px}
+ .pip-panel .pip-panel-name{grid-column:1/-1;min-width:0}
+ .pip-panel .pip-messages{flex:0 0 auto;overflow:visible;min-height:0}
+ .pip-panel .pip-settings{max-height:none;overflow:visible;flex:none}
+ .pip-panel>form{display:grid;grid-template-columns:minmax(0,1fr);flex:none}
+ .pip-trip-questions .pip-trip-choice-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr))}
+}

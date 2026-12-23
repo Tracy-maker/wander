@@ -145,6 +145,21 @@ async function boundedJson(response,maxBytes) {
  } finally {reader.releaseLock();}
 }
 
+// HTTP 400 alone cannot identify a bad route or a malformed request.
+// Only recognize the documented Geoapify categories; never propagate the
+// raw message (it may include coordinates, addresses or other private data).
+// Classification is route evidence, NOT evidence of a billable charge.
+function classifyRejectedRoute(value) {
+ if(value?.statusCode!==400||typeof value.message!=='string')return null;
+ const message=value.message;
+ if(message.startsWith('No suitable edges near location'))return 'provider_no_nearby_edge';
+ if(message.startsWith('No path could be found for input')||message.startsWith('Locations are in unconnected regions'))return 'provider_no_connection';
+ if(message.startsWith('Too long distance between locations'))return 'provider_distance_limit';
+ if(message.startsWith('"waypoints" is required')||message.startsWith('Insufficient number of locations provided')||
+  message.startsWith('Failed to parse location')||/^"waypoints\[\d+\]" does not match any of the allowed types/.test(message))return 'provider_rejected_input';
+ return null;
+}
+
 // No retries, redirects, raw URLs, remote errors, or raw payloads escape this adapter.
 // Route geometry and metering evidence are independent. A well-formed billing
 // response may contain unusable geometry; only publish independently verified legs.
@@ -164,7 +179,14 @@ export async function queryGeoapify(body,{apiKey,fetcher=fetch,timeout=5000}={})
    headers:{Accept:'application/geo+json'}
   });
   upstreamStatus=response.status;
-  if (!response.ok){await response.body?.cancel().catch(()=>{});return fail(upstreamStatus,'unavailable','http_error');}
+  if (!response.ok){
+   if(upstreamStatus===400){
+    const {value}=await boundedJson(response,4096);
+    const reason=classifyRejectedRoute(value);
+    if(reason)return fail(upstreamStatus,reason==='provider_rejected_input'?'unavailable':'no_verified_route',reason);
+   }else await response.body?.cancel().catch(()=>{});
+   return fail(upstreamStatus,'unavailable','http_error');
+  }
   const decoded=await boundedJson(response,points.length>2&&body.mode!=='transit'?MAX_MULTI_ROAD_BYTES:MAX_BYTES);
   if(decoded.reason)return fail(upstreamStatus,'unavailable',decoded.reason);
   const value=decoded.value;

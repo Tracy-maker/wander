@@ -359,3 +359,18 @@ test('a metered native data gap does not mask the approved global road fallback'
  assert.equal(h.requests.length,1);
  assert.deepEqual(h.ledger.map(x=>[x.action,x.credits]),[['reserve',2],['settle',2]]);
 });
+
+test('a documented batch path rejection remains an uncertain bill, not daily exhaustion or a retried supplier call',async()=>{
+ const input=unique(57,{origin:[48.8606,2.3376],waypoints:[[48.8582,2.347],[48.8565,2.3547]],destination:[48.861,2.3526]});
+ const known=setup({upstream:()=>Response.json({statusCode:400,error:'Bad Request',message:'No suitable edges near location. Please check waypoint coordinate order (lat/lon).'}, {status:400})});
+ const result=await resolveRoute(input,'known-batch-path-rejection',withGeo,known.fetcher);
+ assert.deepEqual(result,{status:'no_verified_route',routes:[]});
+ assert.equal(known.requests.length,1,'do not auto fan out or retry a rejected billable request');
+ assert.deepEqual(known.ledger.map(x=>[x.action,x.credits]),[['reserve',6],['settle-uncertain',56]]);
+ assert.equal(known.ledger.at(-1).kind,'temporary');
+ const opaque=setup({upstream:()=>Response.json({statusCode:400,message:'Unknown rejection'}, {status:400})});
+ const next={...input,origin:[-6.8158,39.2893],destination:[-6.8234,39.2861],waypoints:undefined};
+ assert.deepEqual(await resolveRoute(next,'unknown-path-rejection',withGeo,opaque.fetcher),{status:'unavailable',routes:[]});
+ assert.equal(opaque.requests.length,1);
+ assert.deepEqual(opaque.ledger.map(x=>[x.action,x.credits]),[['reserve',2],['settle-uncertain',52]]);
+});

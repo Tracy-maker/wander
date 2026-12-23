@@ -201,3 +201,33 @@ test('a wrapped authorization or payment/config error remains explicitly disting
  assert.equal(response.diagnostic.reason,'provider_auth_or_config');
  assert.doesNotMatch(JSON.stringify(response),/mock-test-key/);
 });
+
+test('documented supplier HTTP 400 categories are distinguished globally without disclosing payload or claiming a charge',async()=>{
+ const messages=[
+  ['No suitable edges near location. Please check waypoint coordinate order (lat/lon).','provider_no_nearby_edge','no_verified_route'],
+  ['No path could be found for input','provider_no_connection','no_verified_route'],
+  ['Locations are in unconnected regions. Please check waypoint coordinate order (lat/lon).','provider_no_connection','no_verified_route'],
+  ['Too long distance between locations. Distance should not exceed 300000 meters','provider_distance_limit','no_verified_route'],
+  ['Failed to parse location','provider_rejected_input','unavailable'],
+  ['"waypoints[0]" does not match any of the allowed types','provider_rejected_input','unavailable'],
+  ['some undocumented supplier error','http_error','unavailable']
+ ];
+ for(const [message,reason,status] of messages){
+  let called=0;
+  const result=await queryGeoapify(sample,{apiKey:key,fetcher:async()=>{
+   called++;
+   return Response.json({statusCode:400,error:'Bad Request',message:message+' '+key},{status:400});
+  }});
+  assert.equal(called,1);
+  assert.equal(result.upstreamStatus,400);
+  assert.equal(result.actualCredits,null);
+  assert.equal(result.diagnostic.reason,reason);
+  assert.deepEqual(result.result,{status,routes:[]});
+  assert.ok(!JSON.stringify(result).includes(key));
+  assert.ok(!JSON.stringify(result).includes(message));
+ }
+ const invalidEnvelope=await queryGeoapify(sample,{apiKey:key,fetcher:async()=>Response.json({
+  statusCode:429,message:'No path could be found for input'
+ },{status:400})});
+ assert.equal(invalidEnvelope.diagnostic.reason,'http_error');
+});

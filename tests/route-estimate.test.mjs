@@ -333,3 +333,18 @@ test('single-leg regional and legacy routes require usable geometry or a genuine
   if(mode!=='transit')assert.equal((await resolveRoute(body,'valid-alternative-'+mode,env,async url=>Response.json(url.hostname==='world-road.example.org'?validFixture(mode):{status:'no_verified_route',routes:[]}))).status,'ok');
  }
 });
+
+test('the existing per-client anti-abuse window is distinguished from shared daily routing allowance',async()=>{
+ let calls=0;
+ const fetcher=async()=>{calls++;return Response.json(validFixture('walk'));};
+ const ip='fixture-road-abuse-limit-distinct';
+ const many={...sample,waypoints:Array.from({length:8},(_,i)=>[35.61+i*.003,139.65+i*.003])};
+ const three={...sample,waypoints:[[35.64,139.69],[35.63,139.70]]};
+ assert.equal((await resolveRoute(many,ip,config,fetcher)).status,'ok');
+ assert.equal((await resolveRoute(three,ip,config,fetcher)).status,'ok');
+ assert.equal(calls,12);
+ assert.deepEqual(await resolveRoute(sample,ip,config,fetcher),{status:'unavailable',routes:[],notice:'route_rate_limited'});
+ assert.equal(calls,12,'rejected client request must not hit a provider');
+ assert.equal((await resolveRoute(sample,'independent-client',config,fetcher)).status,'ok');
+ assert.equal(calls,13);
+});

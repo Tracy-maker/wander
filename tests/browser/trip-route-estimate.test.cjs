@@ -628,3 +628,40 @@ test('duplicate adjacent map pins cannot poison the remaining uncovered road con
  ]);
  assert.equal(await page.locator('path.ww-route-line-drive').count(),2);
 });
+
+test('rejected route, temporary service failure and local rate protection have distinct messages without automatic retry',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
+ t.after(()=>browser.close());
+ for(const [response,expected] of [
+  [{status:'no_verified_route',routes:[]},'Route unavailable: no reliable route found. Check the map pins or try another mode.'],
+  [{status:'unavailable',routes:[]},'Route temporarily unavailable.'],
+  [{status:'unavailable',routes:[],notice:'route_rate_limited'},'Too many route checks just now. Please wait a minute and try again.']
+ ]){
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  let calls=0;
+  await page.route('**/*',async r=>{
+   const req=r.request(),url=new URL(req.url());
+   if(url.hostname==='tile.openstreetmap.org')return r.fulfill({status:200,contentType:'image/png',body:tile});
+   if(url.origin!==new URL(base).origin)return r.abort();
+   if(url.pathname!=='/api/route-estimate')return r.continue();
+   if(req.method()==='GET')return r.fulfill({json:{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}});
+   calls++;return r.fulfill({json:response});
+  });
+  await page.addInitScript(()=>{
+   const items=[[48.86,2.33],[48.85,2.34],[48.86,2.35]].map(([latitude,longitude],i)=>({
+    id:'p'+i,title:'Pinned stop '+i,time:'Morning',place:{id:'p'+i,name:'Pinned stop '+i,latitude,longitude}}));
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'failure-route-day',destination:'Paris, France',
+    currency:'EUR',budget:500,startDate:'2027-01-17',days:[{items}]}]));
+  });
+  await page.goto(base+'/trip/pip/failure-route-day');
+  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  await page.getByRole('button',{name:'Drive',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();
+  const planner=page.getByRole('region',{name:'Travel estimate'});
+  await planner.locator('.ww-route-estimate-card').getByText(expected,{exact:false}).waitFor();
+  assert.equal(calls,1,'no background retries or automatic new billable requests');
+  assert.equal(await planner.getByText(/free routing allowance has been reached/).count(),0);
+  assert.equal(await page.locator('path.ww-route-line-drive').count(),0);
+  await page.close();
+ }
+});

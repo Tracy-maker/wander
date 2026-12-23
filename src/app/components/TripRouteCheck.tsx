@@ -27,13 +27,14 @@ function routeDistance(legs:Leg[]){
 type Warning='unverified'|'partial';
 type Pair={from:Stop;to:Stop};
 const samePin=({from,to}:Pair)=>from.point[0]===to.point[0]&&from.point[1]===to.point[1];
-type RouteFailure='same_location'|'geoapify_daily_limit'|'not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified'|'cancelled';
+type RouteFailure='route_rate_limited'|'same_location'|'geoapify_daily_limit'|'not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified'|'cancelled';
 type RouteRecord={ok:true;route:Estimate;paths:RoutePath[];incomplete:boolean;requestedTime:string}|{ok:false;reason:RouteFailure};
 const failureText:Record<RouteFailure,string>={
+ route_rate_limited:'Too many route checks just now. Please wait a minute and try again.',
  same_location:'These two stops share the same map pin. No street route was requested for this connection.',
  geoapify_daily_limit:'Backup routing limit reached.',
  not_covered:'This leg is outside the connected routing coverage.',
- no_verified_route:'The routing service could not confirm a path. Check whether both map pins are at reachable entrances.',
+ no_verified_route:'The routing service could not confirm a path. Check the map pins or try another mode.',
  unavailable:'The routing service did not return a usable answer for this leg.',
  timed_out:'The check ran out of time before this leg was verified.',
  cancelled:'This leg was not checked after you left the map.',
@@ -166,7 +167,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  // identical endpoints at the hotel). Link to the first unresolved leg instead.
  const fallbackHref=mode!=='transit'&&wholeExternal?.includesAll?wholeExternal.href:mapsDirections(firstMissing.from.point,firstMissing.to.point,mode);
  const fallbackLink=<a href={fallbackHref} target="_blank" rel="noopener noreferrer">{mode!=='transit'&&wholeExternal?.includesAll&&totalStops>2?'Open whole route in Google Maps':'Check in Google Maps'}</a>;
- const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? backupLimitText:reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='same_location'?'These stops share the same map pin; no street route was requested.':reason==='no_verified_route'?'Route unavailable: no reliable route found.':reason==='timed_out'?'Route unavailable: the check timed out.':reason==='cancelled'?'Route check stopped when you left the map.':'Route temporarily unavailable.';
+ const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? backupLimitText:reason==='route_rate_limited'?failureText.route_rate_limited:reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='same_location'?'These stops share the same map pin; no street route was requested.':reason==='no_verified_route'?'Route unavailable: no reliable route found. Check the map pins or try another mode.':reason==='timed_out'?'Route unavailable: the check timed out.':reason==='cancelled'?'Route check stopped when you left the map.':'Route temporarily unavailable.';
 
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
@@ -191,6 +192,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   const row=dayResults[i];
   if(!row||row.ok&&!row.incomplete)return [];
   const label=row.ok?'Path not verified':({
+   route_rate_limited:'Please wait and retry',
    same_location:'Same map pin',
    geoapify_daily_limit:'Backup routing limit reached',
    not_covered:'Not covered',
@@ -215,6 +217,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    signal.throwIfAborted();
    if(!data)return {ok:false,reason:'unavailable'};
    if(data.status!=='ok'&&data.notice==='geoapify_daily_limit')return {ok:false,reason:'geoapify_daily_limit'};
+   if(data.status!=='ok'&&data.notice==='route_rate_limited')return {ok:false,reason:'route_rate_limited'};
    if(data.status==='no_verified_route'||data.status==='not_covered')return {ok:false,reason:data.status};
    const route:Estimate|undefined=data.routes?.[0];
    if(data.status!=='ok'||!route||!Array.isArray(route.legs)||!route.legs.length||!Number.isFinite(route.totalSeconds)||route.totalSeconds<=0)return {ok:false,reason:'unavailable'};
@@ -283,7 +286,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
        (data.status==='partial'?segments.some(row=>row.status!=='ok'):segments.every(row=>row.status==='ok'))
       ?segments.map((row):RouteRecord=>{
        if(row.status!=='ok')return {ok:false,reason:data.notice==='geoapify_daily_limit'?'geoapify_daily_limit':
-        row.status==='not_covered'||row.status==='no_verified_route'||row.status==='timed_out'?row.status:'unavailable'};
+        data.notice==='route_rate_limited'?'route_rate_limited':row.status==='not_covered'||row.status==='no_verified_route'||row.status==='timed_out'?row.status:'unavailable'};
        const segment:Estimate|undefined=row.route;
        if(!segment||typeof row.region!=='string'||!Number.isFinite(segment.totalSeconds)||segment.totalSeconds<=0||
         !Array.isArray(segment.legs)||!segment.legs.length)return {ok:false,reason:'unavailable'};
@@ -298,7 +301,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
         ?{ok:true,route:{...segment,source:row.region},paths,incomplete:false,requestedTime:time}
         :{ok:false,reason:'no_verified_route'};
       }):null;
-     records.forEach((_,i)=>{records[i]=partial?.[i]??rows?.[i]??{ok:false,reason:data?.status!=='ok'&&data?.notice==='geoapify_daily_limit'?'geoapify_daily_limit':data?.status==='not_covered'||data?.status==='no_verified_route'?data.status:'unavailable'};});
+     records.forEach((_,i)=>{records[i]=partial?.[i]??rows?.[i]??{ok:false,reason:data?.status!=='ok'&&data?.notice==='geoapify_daily_limit'?'geoapify_daily_limit':data?.status!=='ok'&&data?.notice==='route_rate_limited'?'route_rate_limited':data?.status==='not_covered'||data?.status==='no_verified_route'?data.status:'unavailable'};});
     }catch{records.forEach((_,i)=>{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};});}
    }else if(mode==='transit'){
     let departure:string|null=time;

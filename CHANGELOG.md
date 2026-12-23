@@ -2,6 +2,12 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
+## Unreleased — Beta 7 targeted accessibility and route verification
+ 
+- Retain approved designs; reflow shared tool navigation at narrow/large-text widths, keep maintenance words intact and stack artwork, show complete selected file names, and keep Pip actions reachable with a scrollable panel. Existing selectable 2D clock and real 3D rendering retained.
+- Classify documented provider road-route rejections separately from local rate protection and daily allowance exhaustion. Keep conservative settlement and account-wide quota safeguards.
+- Record controlled Paris evidence, emulator sync verification, and the omitted REST Countries inventory entry. No new paid services, feature expansion, or production change.
+ 
 ## Unreleased — Beta 7 final global stabilisation
 
 - Share bounded public city lookup and selected-city weather requests, prevent stale results and preserve independent trip locations. Improve regional holiday and event source completeness/identity checks without claiming global coverage.
