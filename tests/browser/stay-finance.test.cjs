@@ -70,11 +70,13 @@ test('foreign-currency lodging uses one reference snapshot; archive report keeps
  },{day,tripId,ledgerKey,stayKey});
  await page.goto(base+'/trip/pip/'+tripId+'?view=spending');
  const panel=page.getByRole('region',{name:'My Spending',exact:true});
- await panel.getByText('Estimate planning costs in AUD',{exact:true}).waitFor();assert.equal(rates,0);
+ const projection=panel.getByLabel('Destination currency budget');
+ await projection.getByText(/^≈ JPY\s*50,000$/).waitFor();
+ assert.equal(rates,1,'the automatic destination budget uses one reference snapshot');
  await panel.getByText('Estimate planning costs in AUD',{exact:true}).click();
  await panel.getByText(/Known planning costs ≈/).waitFor();
  await panel.getByText('Estimate conversion to AUD',{exact:true}).click();
- await panel.getByText(/approximately AUD\s*70\.00/).waitFor();assert.equal(rates,1);
+ await panel.getByText(/approximately AUD\s*70\.00/).waitFor();assert.equal(rates,1,'automatic budget, planning and payment conversions share the same snapshot');
  const expense=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).expenses[0],ledgerKey);
  assert.deepEqual([expense.id,expense.currency,expense.amount],['stay-payment','JPY',7000]);
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();

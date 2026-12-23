@@ -78,4 +78,4 @@
 .ww-atlas .ww-explore-refinements{pointer-events:none}
 .ww-atlas #explore-filters{pointer-events:auto}
 
-@media(max-width:360px){.ww-explore-options{--ww-label-min:max(4.2rem,30%)}.ww-atlas .ww-explore-primary-filters>label{flex-basis:8rem}}
+@media(max-width:360px){.ww-explore-options{--ww-label-min:max(5rem,30%)}.ww-atlas .ww-explore-primary-filters>label{flex-basis:8rem}}

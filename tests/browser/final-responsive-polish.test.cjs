@@ -55,6 +55,10 @@ for(const [width,zoom] of [[320,200],[390,200],[1920,100]])test(`known Explore, 
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page has no horizontal scroll');
  };
  await go('/attractions');await readable('.ww-explore-options button');
+ if(width===320&&zoom===200){
+  const fallback=await page.addStyleTag({content:'.ww-page{font-family:DejaVu Sans,sans-serif!important}'});
+  await readable('.ww-explore-options button');await fallback.evaluate(el=>el.remove());
+ }
  await go('/help');await readable('.ww-journey-stops button');
  await go('/currency');await readable('.ww-currency-trigger');
  await go('/time');await readable('.ww-solar-readout h2,.ww-city-name,.ww-clock-location');
