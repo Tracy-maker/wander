@@ -90,8 +90,10 @@ export function normalizeTicketFairy(input: unknown,range: EventRange): FoundEve
  return events.flatMap(e=>{
   if(!e||typeof e!=='object'||eventWithdrawn(e))return [];
   const v=e.venue||{},p=coordinate(v.latitude,v.longitude),cityMatch=String(v.city||'').toLowerCase().trim()===city;
-  if(range.country&&typeof v.country==='string'&&v.country&&v.country.toUpperCase()!==range.country)return [];
-  if(p?distanceKm(range.point,p)>30:!cityMatch)return [];
+  if(range.country&&typeof v.country==='string'&&v.country&&v.country.trim().toUpperCase()!==range.country)return [];
+  // Name-only matches can refer to another country (or an unknown country).
+  // A geocoded venue still has to pass the distance check and any country evidence.
+  if(p?distanceKm(range.point,p)>30:!cityMatch||!range.country||typeof v.country!=='string'||v.country.trim().toUpperCase()!==range.country)return [];
   const start=eventDay(e.startDate,range.zone),rawEnd=e.endDate==null||e.endDate===''?start:eventDay(e.endDate,range.zone),url=safeLink(e.url);
   // Ticket Fairy has returned one-night shows with an end year one year later.
   // Do not paint unsupported daily occurrences from abnormally long ranges.
@@ -226,7 +228,10 @@ async function ticketmaster(r:EventRange,key:string):Promise<EventBatch>{
  // One page and no retries: request more rows within the existing call budget.
  const d=await providerJson<{_embedded?:{events?:TicketmasterRow[]};page?:{totalElements?:number;totalPages?:number};_links?:{next?:unknown}}>(
   'https://app.ticketmaster.com/discovery/v2/events.json?'+p,{}, {timeoutMs:7000,retryGet:false,retryNetwork:false,quotaRemainingHeader:'Rate-Limit-Available'});
- const rows=d?._embedded?.events??[];
+ // An absent embedded array is only a valid empty page when the provider
+ // explicitly reports zero listings. Reject error-shaped or changed schemas.
+ const rawRows=d?._embedded?.events;
+ const rows=rawRows===undefined&&d?.page?.totalElements===0?[]:rawRows;
  if(!Array.isArray(rows))throw Error('Invalid Ticketmaster event page');
  const truncated=Boolean(d?._links?.next)||Number(d?.page?.totalPages)>1||
   (Number.isFinite(d?.page?.totalElements)?d.page!.totalElements!>rows.length:rows.length>=limit);
@@ -257,7 +262,16 @@ export function normalizeHeadliner(input: unknown,range: EventRange): FoundEvent
  return [{id:'headliner:'+e.id,title:short(e.title),start,end,venue:short([v.name,v.address].filter(Boolean).join(' · ')),address:short(v.address),latitude:p.lat,longitude:p.lng,venueWebsite:safeLink(v.website),category:short(e.types?.[0]||e.genre||'Event'),cost:free?'free':paid?'paid':'unknown',price,...(end>start?{listedDates:[start]}:{}),url,source:'Headliner',image:eventImageUrl(e.image?.url),imageCredit:short(e.image?.credit||'Headliner'),caution:'Check exact opening days, ticket availability and times with the organiser.'}];
  });
 }
-async function headliner(r: EventRange): Promise<FoundEvent[]> {const p=new URLSearchParams({from:r.from,to:r.to,limit:'200'});const data=await eventJson('https://headliner.guide/api/feeds/v1/headliner-melbourne/events.json?'+p);return normalizeHeadliner(data,r);}
+async function headliner(r: EventRange): Promise<EventBatch> {
+ const limit=200,p=new URLSearchParams({from:r.from,to:r.to,limit:String(limit)});
+ const data=await eventJson<{events?:unknown[];total?:number;next?:unknown;pagination?:{total?:number;totalCount?:number;nextCursor?:unknown}}>('https://headliner.guide/api/feeds/v1/headliner-melbourne/events.json?'+p);
+ // A full or expressly paginated response is bounded, not proof of complete
+ // coverage. Do not add another live call or cache it as a complete snapshot.
+ const truncated=eventProviderCapped(data?.events,limit,data?.pagination?.totalCount??data?.pagination?.total??data?.total)||
+  (typeof data?.next==='string'&&Boolean(data.next.trim()))||
+  (typeof data?.pagination?.nextCursor==='string'&&Boolean(data.pagination.nextCursor.trim()));
+ return {events:normalizeHeadliner(data,r),partial:false,truncated};
+}
 
 // Curated Commons photographs, matched by venue name and geographic proximity.
 const melbourneVenuePhotos=[

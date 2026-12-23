@@ -81,7 +81,9 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
  },[]);
  useEffect(()=>{
   let active=true;let controller: AbortController | undefined;
+  let poll:ReturnType<typeof setTimeout>|undefined,lastCompletedAt:number|undefined;
   async function refresh(){
+   if(document.hidden)return;
    controller?.abort();const c=new AbortController();controller=c;
    const timer=setTimeout(()=>c.abort('timeout'),15000);
    const cities=[preferences.home,...preferences.favorites.slice(0,favoriteLimit)].filter((city): city is ClockCity => city !== null);
@@ -90,15 +92,25 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
     const key=cityKey(city),saved=cache?.get(key);
     if(saved&&Date.now()-saved.fetchedAt<15*60_000)return [key,saved.current] as const;
     try{
-     const w=await fetchWeather(city,c.signal);
+     const w=await fetchWeather(city,c.signal,{publicCity:true});
      if(active&&!c.signal.aborted&&cache){if(cache.size>=16&&!cache.has(key))cache.delete(cache.keys().next().value!);cache.set(key,{current:w.current,fetchedAt:Date.now()});}
      return [key,w.current] as const;
     }catch{return [key,null] as const;}
    }));
-   clearTimeout(timer);if(active&&controller===c)setConditions(Object.fromEntries(entries));
+   clearTimeout(timer);if(active&&controller===c){lastCompletedAt=Date.now();setConditions(Object.fromEntries(entries));schedule();}
   }
-  refresh();const interval=setInterval(refresh,15*60000);
-  return()=>{active=false;clearInterval(interval);controller?.abort();};
+  function schedule(){
+   clearTimeout(poll);poll=undefined;
+   if(!active||document.hidden)return;
+   const delay=lastCompletedAt===undefined?0:Math.max(0,15*60000-(Date.now()-lastCompletedAt));
+   if(!delay)void refresh();else poll=setTimeout(()=>void refresh(),delay);
+  }
+  const visibility=()=>{
+   if(document.hidden){clearTimeout(poll);poll=undefined;controller?.abort();controller=undefined;return;}
+   schedule();
+  };
+  visibility();document.addEventListener('visibilitychange',visibility);
+  return()=>{active=false;clearTimeout(poll);controller?.abort();document.removeEventListener('visibilitychange',visibility);};
  },[favoriteLimit,preferences,visit]);
  function cancelLocation(){
   locationRequest.current?.abort();

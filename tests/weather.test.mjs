@@ -16,3 +16,8 @@ test('different wording seeds vary weather advice without changing severe-weathe
  const variants=[0,1,2,3].map(seed=>travelAdvice(w,seed));assert.ok(new Set(variants.map(a=>a[0].text)).size>1);
  for(const a of variants){assert.match(a[1].text,/Thunderstorms.*official warnings/);assert.match(a[2].text,/High.*SPF 50\+/);assert.match(a[3].text,/severe weather warnings/);}
 });
+test('missing or malformed timezone and daylight are unknown rather than UTC or night',()=>{
+ const w=normalizeWeather({timezone:'not-a-zone',current:{time:'2026-12-06T99:50',temperature_2m:12}});
+ assert.equal(w.timezone,'');assert.equal(w.current.time,undefined);assert.equal(w.current.isDay,undefined);
+ assert.equal(normalizeWeather({timezone:'Asia/Kathmandu',current:{temperature_2m:8,is_day:0}}).current.isDay,false);
+});

@@ -44,8 +44,12 @@ export function normalizeWeather(raw: unknown){
   feelsLike:metric(h?.apparent_temperature,i,units?.apparent_temperature,'°C'),
   gust:metric(h?.wind_gusts_10m,i,units?.wind_gusts_10m,'km/h'),
  }]:[]).sort((a,b)=>a.time.localeCompare(b.time));
- const time=typeof c.time==='string'&&isForecastDate(c.time.slice(0,10))?c.time:undefined;
- return {timezone:typeof data?.timezone==='string'&&data.timezone?data.timezone:'UTC',current:{time,temperature:c.temperature_2m!,feelsLike:finite(c.apparent_temperature),humidity:finite(c.relative_humidity_2m),wind:finite(c.wind_speed_10m),code:finite(c.weather_code),isDay:c.is_day===1},days,...(hours.length?{hours}:{}),discardedDays:dates.length-days.length};
+ const time=isForecastClock(c.time)?c.time:undefined;
+ let timezone='';
+ if(typeof data?.timezone==='string'&&data.timezone){
+  try{new Intl.DateTimeFormat('en',{timeZone:data.timezone});timezone=data.timezone;}catch{/* Unknown rather than invent UTC. */}
+ }
+ return {timezone,current:{time,temperature:c.temperature_2m!,feelsLike:finite(c.apparent_temperature),humidity:finite(c.relative_humidity_2m),wind:finite(c.wind_speed_10m),code:finite(c.weather_code),isDay:c.is_day===1?true:c.is_day===0?false:undefined},days,...(hours.length?{hours}:{}),discardedDays:dates.length-days.length};
 }
 export function travelAdvice(weather: WeatherForecast | null | undefined, varietySeed?: number){
  if(!weather?.current)return [];

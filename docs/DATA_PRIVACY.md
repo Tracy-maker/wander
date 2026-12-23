@@ -29,7 +29,7 @@ Where the optional private travel workspace is enabled, first review what's on t
 
 ## When you use connected tools
 
-Explore, maps, weather, events, exchange rates and Pip need network services. For example, destination or place searches may be sent to providers to look them up, and what you send to Pip may be processed by the assistant's configured provider. Do not enter passwords, payment details or private booking references. Sharing browser location is optional; use the manual city search when you prefer.
+Explore, maps, weather, events, exchange rates and Pip need network services. For example, destination or place searches may be sent to providers to look them up, and what you send to Pip may be processed by the assistant's configured provider. Some free model providers may retain chat content or use it to improve their models; consult [OpenRouter's provider policies](https://openrouter.ai/docs/guides/routing/provider-selection) and [privacy policy](https://openrouter.ai/privacy). These policies depend on the routed endpoint and account settings; WanderWhiz does not promise zero retention or anonymity. Saved notes and spending-ledger contents are not sent directly to Pip. The app screens obvious identifiers before provider calls, but no filter can identify all sensitive information. Do not enter passwords, payment details, personal identifiers or private booking references. Sharing browser location is optional; use the manual city search when you prefer.
 
 ### Route calculations
 

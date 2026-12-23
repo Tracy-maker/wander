@@ -203,10 +203,21 @@ export function createGeoapifyQuota({env=process.env,fetchImpl=fetch,monotonicNo
      GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT,conservativeEligible?'1':'0',pilot?'1':'0',pilotStep,risk,uncertainty
     ])
    });
-   if(!res.ok)return 0;
+   if(!res.ok)return null;
    const value=await res.json();
-   return !value?.error && [1,2,3,4,5].includes(value?.result)?value.result:0;
-  }catch{return 0;}
+   return !value?.error && [0,1,2,3,4,5].includes(value?.result)?value.result:null;
+  }catch{return null;}
+ }
+ // A transport/acknowledgement failure is not a Redis denial. Never retry
+ // admission on this ambiguity. For an already-owned receipt only, one
+ // bounded exact-id completion retry can close a permit after a transient
+ // connection error. Lua checks active ownership and deletes the receipt in
+ // the same transaction as accounting, so it cannot book a charge twice.
+ // If the first transaction committed but its reply was lost, a rejected
+ // retry must not be interpreted as confirmation.
+ async function finish(...args) {
+  const decision=await command(...args);
+  return decision===null?command(...args):decision;
  }
  function isFresh(permit) {
   if(!permit || !permits.has(permit))return false;
@@ -216,7 +227,7 @@ export function createGeoapifyQuota({env=process.env,fetchImpl=fetch,monotonicNo
  async function cancelUnsent(permit) {
   if(!permit || !permits.has(permit))return false;
   permits.delete(permit);
-  return (await command('cancel-unsent',permit,permit.credits))===1;
+  return (await finish('cancel-unsent',permit,permit.credits))===1;
  }
  return {
   async reserve(credits,fingerprint,{retryRate=false,reportDailyLimit=false,conservativeEligible=false,pilot=false,pilotStep,uncertainRiskCredits=0}={}) {
@@ -246,24 +257,24 @@ export function createGeoapifyQuota({env=process.env,fetchImpl=fetch,monotonicNo
   async settle(permit,actualCredits) {
    if(!permit || !permits.has(permit) || !Number.isSafeInteger(actualCredits)||actualCredits<1)return false;
    permits.delete(permit);
-   return (await command('settle',permit,actualCredits))===1;
+   return (await finish('settle',permit,actualCredits))===1;
   },
   async settleAndPause(permit,actualCredits) {
    if(!permit || !permits.has(permit) || !Number.isSafeInteger(actualCredits)||actualCredits<1)return false;
    permits.delete(permit);
-   return (await command('settle-pause',permit,actualCredits))===4;
+   return (await finish('settle-pause',permit,actualCredits))===4;
   },
   async settleUncertain(permit,kind) {
    if(!permit||!permits.has(permit)||permit.risk!==GEOAPIFY_UNCERTAIN_RISK_CREDITS||
       !['temporary','daily'].includes(kind))return null;
    permits.delete(permit);
-   const decision=await command('settle-uncertain',permit,permit.credits+permit.risk,false,false,0,kind);
+   const decision=await finish('settle-uncertain',permit,permit.credits+permit.risk,false,false,0,kind);
    return decision===5?'cooldown':decision===4?'paused':null;
   },
   async suspend(permit) {
    if(!permit || !permits.has(permit))return false;
    permits.delete(permit);
-   return (await command('suspend',permit,permit.credits))===1;
+   return (await finish('suspend',permit,permit.credits))===1;
   }
  };
 }

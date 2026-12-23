@@ -1,8 +1,8 @@
 # Geoapify road fallback: isolated Preview runbook
 
-Scope: `Tracy-maker/wander` → `quality/unified-remediation` only. The stable link is
+Historical pilot scope: `Tracy-maker/wander` → `quality/unified-remediation` only. The stable link is
 [WanderWhiz Preview](https://wander-git-quality-unified-remediation-tracymakers-projects.vercel.app).
-This code creates no resource/account and does not switch routing on. Do not add a payment
+The historical pilot is finished and the current approved Main release is already active. This runbook is retained as historical acceptance and recovery guidance; ordinary Vercel builds now perform compilation only, and must never invoke the historical pilot/probe. The manually gated probe operates only on disposable Redis fixtures and cannot create or alter the live ledger. Do not add a payment
 method, paid feature, paid tier, secondary account to evade limits, or production credentials.
 
 ## What the code does
@@ -27,8 +27,7 @@ method, paid feature, paid tier, secondary account to evade limits, or productio
 - Atomically reserve provisional **credits**, not request counts, before opening the
   upstream connection. Basic routing bills one credit per adjacent pair plus one per
   full 500 km of returned road distance. A verifiable response settles using that
-  formula, even if its geometry is unsuitable for display. Unknown metering retains
-  the reservation and persists a stop for reconciliation. Geoapify is not called
+  formula, even if its geometry is unsuitable for display. An ordinary unknown road charge retains the estimate plus a 50-credit conservative risk debit and opens a bounded 30/120/600-second cooldown; this debit is not a supplier receipt. Severe integrity, authorization, missing-ticket, cross-day or unacknowledged-write conditions fail closed for reconciliation. Geoapify is not called
   when the shared ledger is unavailable. A known abnormal result is booked and paused
   atomically. The request spacing is stricter than the Free plan’s 5 requests/s.
 
@@ -51,12 +50,10 @@ method, paid feature, paid tier, secondary account to evade limits, or productio
    it for public routing: never reserve across 2,850, regardless of city or request shape.
    Estimates are provisional; settle the observed charge even when higher
    than expected, then stop pending review. The 150-credit headroom is not for
-   intentional use. Unknown charge, vendor refusal or conflicting dashboard
-   evidence pauses new calls; never assume a timeout is free or reset uncertain
-   pending state at midnight. The provider does not supply a verified distance
+   intentional use. Ordinary unknown road charges retain the reservation and risk debit and cool down; severe or inconsistent ledger evidence requires manual reconciliation. Never assume a timeout is free or reset an unresolved pending state at midnight. The provider does not supply a verified distance
    ceiling, and input constraints are not billing ceilings.
 4. For the first **at most ten** attempts, leave general fallback disabled.
-   Use the Preview-only build runner and one exact commit, with verified
+   The historical Preview-only pilot runner was originally build-driven; a future separately approved manual run would still require one exact commit, verified
    `GEOAPIFY_FREE_ACCOUNT_CONFIRMED` and account exclusivity, on one UTC date.
    Set `GEOAPIFY_PILOT_BUILD_SHA`, `GEOAPIFY_PILOT_STEP` (1–10),
    `GEOAPIFY_PILOT_UTC_DATE`, `GEOAPIFY_PILOT_PUBLIC_PINS` (two confirmed public
@@ -126,7 +123,7 @@ subsequent to the reconciled pilot; retain mock results separately.
 
 ### Hosted Redis acceptance (2026-12-20)
 
-Both Upstash secrets are scoped to the exact Preview branch; no values inspected. The authorized Vercel build of `7ca5bcdd` ran the production quota adapter with two independent clients sharing a disposable Redis fixture. It verified PING/TIME, one permit granted for two concurrent 2-credit requests at 2,848, settlement/refund and rejection of replay, and confirmed denial after 2,850 settled credits. The disposable namespace was removed. The operational hash was created once under the stable slug `wanderwhiz-quota` in pending state, without TTL set by the app, and was not approved for routing. The temporary verification flag is disabled; the probe is build-only and has no public endpoint. No Geoapify requests were issued. The Preview-wide API key does not override the exact branch's existing key; do not delete it without confirming no other Preview uses it. Existing Valhalla remains unchanged.
+Both Upstash secrets are scoped to the exact Preview branch; no values inspected. The authorized Vercel build of `7ca5bcdd` ran the production quota adapter with two independent clients sharing a disposable Redis fixture. It verified PING/TIME, one permit granted for two concurrent 2-credit requests at 2,848, settlement/refund and rejection of replay, and confirmed denial after 2,850 settled credits. The disposable namespace was removed. The operational hash was created once under the stable slug `wanderwhiz-quota` in pending state, without TTL set by the app, and was not approved for routing. The temporary verification flag is disabled; the historical probe had no public endpoint; it is now excluded from builds and restricted to disposable fixtures. No Geoapify requests were issued. The Preview-wide API key does not override the exact branch's existing key; do not delete it without confirming no other Preview uses it. Existing Valhalla remains unchanged.
 
 ### One-deployment control for attempts 8–10
 

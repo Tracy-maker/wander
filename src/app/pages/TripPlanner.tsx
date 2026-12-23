@@ -22,7 +22,8 @@ import {CURRENCIES,CATEGORIES,localDay,shiftDay,validDay,removeSaved,minorUnits,
 import {currencyDecimals,EXPENSE_TYPES,expenseTypeName} from '../../utils/tripCurrency.mjs';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import type {FormEvent} from 'react';
-import type {ExpenseCategory} from '../../utils/tripPlan.mjs';
+import {reviseExpense} from '../../utils/expenseMutation';
+import type {Expense,ExpenseCategory} from '../../utils/tripPlan.mjs';
 const TripSync=lazy(()=>import('../components/TripSync'));
 const tripSyncEnabled=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true';
 const sections=[
@@ -63,6 +64,7 @@ export default function TripPlanner(){
  },[active]);
  const dailyTotals=useMemo(()=>spendingByDay(trip,spendingToday),[trip,spendingToday]);
  const [limitOpen,setLimitOpen]=useState(false),[limitMessage,setLimitMessage]=useState('');
+ const limitReview=useRef<Record<string,number>>({});
  const logDateInput=useRef<HTMLInputElement>(null),paidInput=useRef<HTMLSelectElement>(null),expenseTripInput=useRef<HTMLSelectElement>(null),expenseAmountInput=useRef<HTMLInputElement>(null);
  const currencyLookup=useRef<AbortController|null>(null),limitInput=useRef<HTMLInputElement>(null),limitToggle=useRef<HTMLButtonElement>(null);
  const syncSection=useRef<HTMLElement>(null),logHeading=useRef<HTMLHeadingElement>(null),lastExpenseSave=useRef<{key:string,time:number}|null>(null);
@@ -149,6 +151,7 @@ export default function TripPlanner(){
  const expenseTripError=attemptLink&&needsTripChoice?'Choose a trip or everyday spending.':'';
  const dateError=!validDay(day)?'Choose a valid date.':'',futureLogDay=validDay(day)&&day>localDay();
  useEffect(()=>{setAttemptBudget(false);setBudgetInputError('');},[trackerCurrency]);
+ useEffect(()=>{if(limitOpen&&trackerReady&&limitReview.current[trackerCurrency]===undefined)limitReview.current[trackerCurrency]=limit;},[limitOpen,trackerReady,trackerCurrency,limit]);
  // Route intent must replace the previous trip before the spending form paints.
  useLayoutEffect(()=>{if(route.state?.spendingViewSwitch)return;setExpenseLink(explicitExpenseTrip?{date:linkedDay||localDay(),id:explicitExpenseTrip}:null);setAttemptLink(false);},[explicitExpenseTrip,linkedDay,route.key,route.state]);
  useEffect(()=>{
@@ -191,9 +194,25 @@ export default function TripPlanner(){
   },()=>{clearTimeout(timer);noLocation();},isCurrent);
  }
  function changeAmount(value: string,setValue: (v: string) => void,setError: (v: string) => void,code=currency){setMessage("");if(!/^\d{0,10}(?:\.\d{0,4})?$/.test(value)){setError("Enter a valid number"+(code?" in "+code:"")+". Letters and symbols are not allowed.");return;}if(CURRENCIES.includes(code)&&value.includes(".")&&currencyDecimals(code)===0){setError(code+" amounts must be whole numbers.");return;}setError("");setValue(value);}
- function editLimit(){setLimitMessage('');setLimitOpen(true);requestAnimationFrame(()=>limitInput.current?.focus());}
- function closeLimit(){setLimitOpen(false);setAttemptBudget(false);setBudgetInputError('');requestAnimationFrame(()=>limitToggle.current?.focus());}
- function saveBudget(e: FormEvent<HTMLFormElement>){e.preventDefault();if(!trackerReady||storageReadError)return;setAttemptBudget(true);const n=minorUnits(budget,trackerCurrency);if(budgetInputError||amountError(budget,trackerCurrency,true)){setLimitMessage('');return;}if(!persistTrip(travel=>setCurrencyBudget(travel,trackerCurrency,n))){setLimitMessage('Limit could not be saved.');return;}setLimitMessage('Limit saved.');closeLimit();}
+ function editLimit(){limitReview.current={[trackerCurrency]:limit};setDrafts({});setLimitMessage('');setLimitOpen(true);requestAnimationFrame(()=>limitInput.current?.focus());}
+ function closeLimit(){limitReview.current={};setDrafts({});setLimitOpen(false);setAttemptBudget(false);setBudgetInputError('');requestAnimationFrame(()=>limitToggle.current?.focus());}
+ function saveBudget(e: FormEvent<HTMLFormElement>){e.preventDefault();if(!trackerReady||storageReadError)return;setAttemptBudget(true);const n=minorUnits(budget,trackerCurrency);if(budgetInputError||amountError(budget,trackerCurrency,true)){setLimitMessage('');return;}const reviewed=limitReview.current[trackerCurrency]??limit;
+  let changed=false;
+  const saved=persistTrip(travel=>{
+   if(budgetFor(travel,trackerCurrency)!==reviewed)return travel;
+   changed=true;return setCurrencyBudget(travel,trackerCurrency,n);
+  });
+  if(!saved||!changed){setLimitMessage(changed?'Limit could not be saved.':'The limit changed on another tab or device. Cancel and reopen the latest limit before saving.');return;}
+  setLimitMessage('Limit saved.');closeLimit();}
+ function changeExpense(reviewed:Expense,next:Expense|null){
+  let applied=false;
+  const saved=persistTrip(current=>{
+   const changed=reviseExpense(current,reviewed,next);
+   if(!changed)return current;
+   applied=true;return changed;
+  });
+  return saved&&applied;
+ }
  function addExpense(e: FormEvent<HTMLFormElement>){
   e.preventDefault();
   if(storageReadError)return;
@@ -332,7 +351,7 @@ export default function TripPlanner(){
    </div>
    <div className="ww-trip-form ww-spending-currency"><label>Limit currency <select aria-label="Budget currency" value={trackerCurrency} onChange={e=>{selectTracker(e.target.value);setLimitMessage('');}}><option value="" disabled>Choose currency</option>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div>
    {limitOpen&&<form noValidate onSubmit={saveBudget} className="ww-trip-form" aria-label="Edit spending limit">
-    <label>Spending limit{trackerReady?` (${trackerCurrency})`:null} <input ref={limitInput} aria-label="Spending limit" disabled={!trackerReady} aria-invalid={!!budgetError} aria-describedby={budgetError?"budget-error":undefined} inputMode="decimal" value={budget} onChange={e=>{setLimitMessage('');changeAmount((e.target.value as ExpenseCategory),v=>setDrafts(d=>({...d,[trackerCurrency]:v})),setBudgetInputError,trackerCurrency);}} placeholder={trackerCurrency==='JPY'?'e.g. 50000':'e.g. 500'} required/>{budgetError&&<small id="budget-error" role="alert" style={{color:"#a32b24"}}>{budgetError}</small>}</label>
+    <label>Spending limit{trackerReady?` (${trackerCurrency})`:null} <input ref={limitInput} aria-label="Spending limit" disabled={!trackerReady} aria-invalid={!!budgetError} aria-describedby={budgetError?"budget-error":undefined} inputMode="decimal" value={budget} onChange={e=>{setLimitMessage('');if(limitReview.current[trackerCurrency]===undefined)limitReview.current[trackerCurrency]=limit;changeAmount((e.target.value as ExpenseCategory),v=>setDrafts(d=>({...d,[trackerCurrency]:v})),setBudgetInputError,trackerCurrency);}} placeholder={trackerCurrency==='JPY'?'e.g. 50000':'e.g. 500'} required/>{budgetError&&<small id="budget-error" role="alert" style={{color:"#a32b24"}}>{budgetError}</small>}</label>
     <div className="ww-expense-submit"><button className="ww-secondary" disabled={!trackerReady||storageReadError}>Save</button><button type="button" className="ww-secondary" onClick={()=>{setDrafts(previous=>Object.fromEntries(Object.entries(previous).filter(([code])=>code!==trackerCurrency)));setLimitMessage('');closeLimit();}}>Cancel</button></div>
    </form>}
    <div className="ww-budget-total" data-over-limit={overLimit}>
@@ -348,7 +367,7 @@ export default function TripPlanner(){
    <Link to="/currency" className="ww-small ww-spending-exchange">Check exchange rates</Link>
   </section>
  </section>
- <div className="ww-trip-calendar-column"><SpendingCalendar trip={trip} daily={dailyTotals} month={spendingMonth} today={spendingToday} onMonthChange={setSpendingMonth} itineraries={itineraries} selectedDay={day} onSelectDay={selectDay} onUpdateExpense={next=>setTrip(t=>({...t,expenses:t.expenses.map(e=>e.id===next.id?next:e)}))} onDeleteExpense={id=>setTrip(t=>({...t,expenses:t.expenses.filter(e=>e.id!==id)}))}/><TripDayLinks plans={itineraries} selectedDate={day}/>
+ <div className="ww-trip-calendar-column"><SpendingCalendar trip={trip} daily={dailyTotals} month={spendingMonth} today={spendingToday} onMonthChange={setSpendingMonth} itineraries={itineraries} selectedDay={day} onSelectDay={selectDay} onUpdateExpense={(next,reviewed)=>changeExpense(reviewed,next)} onDeleteExpense={reviewed=>changeExpense(reviewed,null)}/><TripDayLinks plans={itineraries} selectedDate={day}/>
  </div>
  </div>
  <div className="ww-spending-tab-panel" hidden={spendingView!=='insights'}>

@@ -104,13 +104,14 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   const remaining=Math.floor(deadline-performance.now());
   if(!permit){pilotOutcome('not-admitted');return null;}
   // A whole-day request needs enough time to finish; cancel before dispatch
-  // rather than intentionally leave a nearly expired billed request.
-  if(remaining<(hops>1?6500:2000)||!config.quota.isFresh(permit)){
+  // rather than intentionally leave a nearly expired billed request. Reserve
+  // 2.2 seconds for the durable completion and its one exact-id transport retry.
+  if(remaining<(hops>1?6500:3000)||!config.quota.isFresh(permit)){
    await config.quota.cancelUnsent(permit);
    pilotOutcome('expired-permit');
    return null;
   }
-  const native=await queryGeoapify(body,{apiKey:config.apiKey,fetcher,timeout:Math.min(hops>1?9000:4800,remaining-1200)});
+  const native=await queryGeoapify(body,{apiKey:config.apiKey,fetcher,timeout:Math.min(hops>1?9000:4800,remaining-2200)});
   const actual=native.actualCredits;
   if(!Number.isSafeInteger(actual)||actual<hops){
    // Free-plan availability policy: a dispatched request can have an

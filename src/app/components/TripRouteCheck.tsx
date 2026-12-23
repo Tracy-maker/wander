@@ -26,9 +26,11 @@ function routeDistance(legs:Leg[]){
 }
 type Warning='unverified'|'partial';
 type Pair={from:Stop;to:Stop};
-type RouteFailure='geoapify_daily_limit'|'not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified'|'cancelled';
+const samePin=({from,to}:Pair)=>from.point[0]===to.point[0]&&from.point[1]===to.point[1];
+type RouteFailure='same_location'|'geoapify_daily_limit'|'not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified'|'cancelled';
 type RouteRecord={ok:true;route:Estimate;paths:RoutePath[];incomplete:boolean;requestedTime:string}|{ok:false;reason:RouteFailure};
 const failureText:Record<RouteFailure,string>={
+ same_location:'These two stops share the same map pin. No street route was requested for this connection.',
  geoapify_daily_limit:'Backup routing limit reached.',
  not_covered:'This leg is outside the connected routing coverage.',
  no_verified_route:'The routing service could not confirm a path. Check whether both map pins are at reachable entrances.',
@@ -164,7 +166,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  // identical endpoints at the hotel). Link to the first unresolved leg instead.
  const fallbackHref=mode!=='transit'&&wholeExternal?.includesAll?wholeExternal.href:mapsDirections(firstMissing.from.point,firstMissing.to.point,mode);
  const fallbackLink=<a href={fallbackHref} target="_blank" rel="noopener noreferrer">{mode!=='transit'&&wholeExternal?.includesAll&&totalStops>2?'Open whole route in Google Maps':'Check in Google Maps'}</a>;
- const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? backupLimitText:reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='no_verified_route'?'Route unavailable: no reliable route found.':reason==='timed_out'?'Route unavailable: the check timed out.':reason==='cancelled'?'Route check stopped when you left the map.':'Route temporarily unavailable.';
+ const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? backupLimitText:reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='same_location'?'These stops share the same map pin; no street route was requested.':reason==='no_verified_route'?'Route unavailable: no reliable route found.':reason==='timed_out'?'Route unavailable: the check timed out.':reason==='cancelled'?'Route check stopped when you left the map.':'Route temporarily unavailable.';
 
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
@@ -189,6 +191,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   const row=dayResults[i];
   if(!row||row.ok&&!row.incomplete)return [];
   const label=row.ok?'Path not verified':({
+   same_location:'Same map pin',
    geoapify_daily_limit:'Backup routing limit reached',
    not_covered:'Not covered',
    no_verified_route:'No route verified',
@@ -202,6 +205,9 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
 
 
  async function requestLeg({from,to}:Pair,signal:AbortSignal,requestedTime=time):Promise<RouteRecord>{
+   // Duplicate pins are not verifiable street geometry. Do not send an
+   // impossible supplier request or invent a zero-distance road route.
+   if(mode!=='transit'&&samePin({from,to}))return {ok:false,reason:'same_location'};
    const query={origin:from.point,destination:to.point,date,time:requestedTime};
    const data=mode==='walk'?await fetchWalkingRoute(query,signal):await fetch('/api/route-estimate',{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...query,mode}),signal
@@ -251,7 +257,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   try{
    // Use one ordered request for wholly uncovered days. Where local legs
    // are available, keep per-pair selection and preserve partial evidence.
-   if(!hasPinGaps&&inputs.length>1&&inputs.length+1<=fallbackCapacity(manifest)&&inputs.every(({from,to})=>!match(from,to,manifest))){
+   if(!hasPinGaps&&inputs.length>1&&inputs.length+1<=fallbackCapacity(manifest)&&inputs.every(({from,to})=>!samePin({from,to})&&!match(from,to,manifest))){
     const request={origin:inputs[0].from.point,destination:inputs[inputs.length-1].to.point,
      waypoints:inputs.slice(0,-1).map(({to})=>to.point),date,time,mode};
     try{

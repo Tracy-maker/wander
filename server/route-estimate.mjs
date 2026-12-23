@@ -158,17 +158,20 @@ async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
  // Do not reduce the established cold-start window for a regional graph.
  const deadline=performance.now()+timeout+(geo?(selected?.trustedPreview?4200:7000):0);
  const result=selected?await queryProvider(selected,body,timeout,fetcher,getOidcToken):missing();
- let dailyLimit=false;
+ let dailyLimit=false,nativeGap=null;
  const usable=result=>body.mode==='transit'?usableTransitResult(result):usableRoadResult(result,body.mode);
  if(geo&&!usable(result)){
   const native=await fallbackViaGeoapify(geo,body,deadline,fetcher);
   dailyLimit=native===GEOAPIFY_DAILY_LIMIT;
-  if(native&&!dailyLimit)return native;
+  if(native&&!dailyLimit){
+   if(native.status==='ok')return native;
+   nativeGap=native;
+  }
  }
  // Configured backup routing that cannot answer is a temporary service
  // limitation, not proof that this city's roads are geographically uncovered.
  const base=(geo||result.status==='ok')&&!usable(result)?unavailable():result;
- const noRoute=dailyLimit?{...base,notice:'geoapify_daily_limit'}:base;
+ const noRoute=dailyLimit?{...base,notice:'geoapify_daily_limit'}:nativeGap??base;
  // Keep the explicitly approved legacy /v1/check fallback policy; unlike the
  // metered native provider, it is not attempted after auth/outage errors.
  if(!selected?.bounds||!['not_covered','no_verified_route'].includes(result.status)){
@@ -216,12 +219,15 @@ async function planMulti(body,pairs,geo,fetcher,getOidcToken){
  }
  if(rows.every(row=>row.status==='ok'))return completeRoadDay(rows);
  const native=await fallbackViaGeoapify(geo,body,deadline,fetcher);
- if(native&&native!==GEOAPIFY_DAILY_LIMIT&&native.status!=='partial')return native;
+ if(native?.status==='ok')return native;
  if(native?.status==='partial')return mergePartialRoadDay(rows,native,body.mode);
  // Retain verified regional legs, but do not mislabel an unavailable
  // configured native fallback as geographic non-coverage.
  const checked=geo?rows.map(row=>row.status==='not_covered'?{...row,status:'unavailable'}:row):rows;
- const base=partialRoadDay(checked)??(geo||pairs.some(pair=>pair.providers.length)?unavailable():missing());
+ // A fully metered native data gap still cannot erase already verified local
+ // geometry. If no local evidence exists, retain the native data-gap status.
+ const base=partialRoadDay(checked)??(native&&native!==GEOAPIFY_DAILY_LIMIT?native:
+  geo||pairs.some(pair=>pair.providers.length)?unavailable():missing());
  return native===GEOAPIFY_DAILY_LIMIT?{...base,notice:'geoapify_daily_limit'}:base;
 }
 

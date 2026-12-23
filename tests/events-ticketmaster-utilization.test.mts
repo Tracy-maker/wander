@@ -57,3 +57,16 @@ test('only an explicit exhausted provider allowance is labeled quota, and holida
  assert.ok(result.holidays.some(holiday=>holiday.name==='Christmas Day'));
  assert.equal(fetch.mock.callCount(),2);
 });
+
+
+test('Ticketmaster error-shaped or incomplete response is not a valid empty page',async t=>{
+ let payload:unknown={errors:[{code:'NOT_AUTHORIZED'}]};
+ const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json(payload));
+ await assert.rejects(discover()(query),{status:503});
+ payload={page:{totalElements:10}};
+ await assert.rejects(discover()(query),{status:503});
+ payload={page:{totalElements:0}};
+ const result=await discover()(query);
+ assert.deepEqual(result.events,[]);
+ assert.equal(fetch.mock.callCount(),3);
+});

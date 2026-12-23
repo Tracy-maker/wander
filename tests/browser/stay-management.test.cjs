@@ -67,7 +67,7 @@ test('confirmed hotel transfer flows through one shared whole-day route request'
  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  await p.getByRole('button',{name:'Walk',exact:true}).click();
  await p.getByRole('button',{name:'Show route',exact:true}).click();
- await p.getByText(/Today’s routing allowance has been reached. Please try again tomorrow. You can still explore destinations and view previously saved routes./).waitFor();
+ await p.getByText(/Today’s free routing allowance has been reached. Please try again tomorrow. You can still explore destinations and view previously saved routes./).waitFor();
  assert.equal(calls.length,1);
  assert.deepEqual(calls[0].origin,[-31.95,115.86]);assert.deepEqual(calls[0].waypoints,[[-31.96,115.87]]);assert.deepEqual(calls[0].destination,[-31.97,115.88]);
  assert.equal(calls[0].mode,'walk');
@@ -101,7 +101,7 @@ test('hotel return loops respect whole-day supplier limits and keep independent 
     await p.getByText('Whole-day checks currently support up to 11 stops.').waitFor();
     assert.equal(calls.length,0,'12 stops never exceed the protected whole-day limit');
    }else{
-    await p.getByText(/Today’s routing allowance has been reached. Please try again tomorrow. You can still explore destinations and view previously saved routes./).waitFor();
+    await p.getByText(/Today’s free routing allowance has been reached. Please try again tomorrow. You can still explore destinations and view previously saved routes./).waitFor();
     assert.equal(calls.length,count===8?1:10,'a whole-day query is not retried; larger plans check each leg independently so cached and regional routes remain available');
     assert.deepEqual(calls[0].origin,[38.715,-9.145]);
     if(count===8){

@@ -13,3 +13,6 @@
 .ww-service-crew img{display:block;width:100%;height:auto}
 .ww-offline-travel{padding:.65rem 1rem;text-align:center;background:#fff2d7;color:#604223;border-block-end:1px solid #d9bc82;font-size:.9rem}
 @media(max-width:420px){.ww-service-notice{gap:var(--ww-space-2);padding:var(--ww-space-3)}}
+
+/* Utility pages keep long headings within the available one-column layout. */
+.ww-balance>.ww-heading h1{min-inline-size:0;overflow-wrap:anywhere}

@@ -314,3 +314,48 @@ test('paused native backup preserves verified regional legs and marks unknown ga
  assert.equal(h.regional.length,1);
  assert.equal(h.requests.length,0);
 });
+
+test('fully metered but unusable native multi-stop result cannot erase verified regional legs',async()=>{
+ const input=unique(58,{waypoints:[[-33.9,151.19]]});
+ const h=setup({
+  upstream:()=>Response.json({type:'FeatureCollection',features:[{type:'Feature',
+    properties:{mode:'drive',distance_units:'meters',distance:2200,time:480,legs:[{distance:1100,time:240},{distance:1100,time:240}]},
+    geometry:{type:'MultiLineString',coordinates:[[],[]]},
+  }]}),
+ });
+ let localCalls=0;
+ const fetcher=(url,init)=>{
+  if(new URL(url).hostname==='regional.example'&&++localCalls===2)return Response.json({status:'no_verified_route',routes:[]});
+  return h.fetcher(url,init);
+ };
+ const result=await resolveRoute(input,'local-parts-preserved',{...withGeo,...local},fetcher);
+ assert.equal(result.status,'partial');
+ assert.deepEqual(result.routes,[]);
+ assert.equal(result.segments.length,2);
+ assert.equal(result.segments[0].status,'ok');
+ assert.equal(result.segments[0].region,'local-route');
+ assert.equal(result.segments[1].status,'no_verified_route');
+ assert.equal(h.requests.length,1);
+ assert.deepEqual(h.ledger.map(x=>[x.action,x.credits]),[['reserve',4],['settle',4]]);
+});
+
+test('a metered native data gap does not mask the approved global road fallback',async()=>{
+ const h=setup({localResponse:{status:'no_verified_route',routes:[]},
+  upstream:()=>Response.json({type:'FeatureCollection',features:[{type:'Feature',
+    properties:{mode:'drive',distance_units:'meters',distance:1200,time:180,legs:[{distance:1200,time:180}]},
+    geometry:{type:'MultiLineString',coordinates:[[]]},
+  }]})});
+ let globalCalls=0;
+ const env={...withGeo,...local,ROUTE_ESTIMATE_WORLD_ROAD_URL:'https://world-road.example.org',
+  ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED:'true',ROUTE_ESTIMATE_WORLD_ROAD_TOKEN:'synthetic-global'};
+ const fetcher=(url,init)=>{
+  if(new URL(url).hostname==='world-road.example.org'){globalCalls++;return Response.json(localRoute);}
+  return h.fetcher(url,init);
+ };
+ const result=await resolveRoute(unique(59),'global-fallback-after-native-gap',env,fetcher);
+ assert.equal(result.status,'ok');
+ assert.equal(result.region,'global-road');
+ assert.equal(globalCalls,1);
+ assert.equal(h.requests.length,1);
+ assert.deepEqual(h.ledger.map(x=>[x.action,x.credits]),[['reserve',2],['settle',2]]);
+});

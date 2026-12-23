@@ -1,18 +1,18 @@
 import { WORLD_CITIES } from './worldTime.mjs';
 import { coordinate } from './mapData.mjs';
+import {cityQueryParts,lookupPublicCityRows,matchingCityRows,type CityProviderRow} from './globalCityLookup.ts';
 
-export interface ClockCity {name: string; zone: string; lat: number; lng: number}
+export interface ClockCity {name: string; zone: string; lat: number; lng: number; country?:string}
 export interface ClockPreferences {home: ClockCity | null; favorites: ClockCity[]}
 export type ClockAction = 'add' | 'remove' | 'home' | 'local';
 type RawCity = Partial<Record<keyof ClockCity, unknown>>;
-type GeocodingResult = {name?: unknown; admin1?: unknown; country?: unknown; timezone?: unknown; latitude?: unknown; longitude?: unknown};
+type GeocodingResult = CityProviderRow;
 export const MAX_FAVORITES = 3; // Maximum named clocks, including the optional home city.
 export const availableFavoriteClocks=(preferences:ClockPreferences)=>MAX_FAVORITES-(preferences.home?1:0);
 const MAX_SAVED_FAVORITES = 6; // Preserve older selections while limiting new additions.
 export const CITY_STORAGE = 'wanderwhiz.clock.preferences.v1';
 
 const DEFAULT_FAVORITES = ['London', 'Tokyo', 'New York'];
-const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 
 export function cityKey(c: ClockCity): string;
 export function cityKey(c: ClockCity | null | undefined): string | null;
@@ -37,7 +37,7 @@ export function validCity(input: unknown) : ClockCity | null {
     return null;
   }
 
-  return { ...position, name: city.name.trim(), zone: city.zone };
+  return { ...position, name: city.name.trim(), zone: city.zone,...(typeof city.country==='string'&&/^[A-Z]{2}$/.test(city.country)?{country:city.country}:{}) };
 }
 
 function excludeCity(cities: ClockCity[], city: ClockCity | null) {
@@ -106,6 +106,7 @@ function geocodingCity(result: GeocodingResult) {
   return validCity({
     name: [result.name, result.admin1, result.country].filter(Boolean).join(', '),
     zone: result.timezone,
+    country: result.country_code,
     lat: result.latitude,
     lng: result.longitude,
   });
@@ -118,15 +119,7 @@ export async function findClockCities(query: string, signal?: AbortSignal) : Pro
   const local = WORLD_CITIES.filter(city => city.name.toLowerCase().includes(search.toLowerCase()));
   if (local.length) return local;
 
-  const url = new URL(GEOCODING_URL);
-  url.searchParams.set('name', search);
-  url.searchParams.set('count', '8');
-  url.searchParams.set('language', 'en');
-  url.searchParams.set('format', 'json');
-
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw Error('City search is temporarily unavailable.');
-
-  const data: {results?: GeocodingResult[]} = await response.json();
-  return (data.results || []).map(geocodingCity).filter((city): city is ClockCity => city !== null);
+  const {name,country,regions}=cityQueryParts(search);
+  const rows=matchingCityRows(await lookupPublicCityRows(name,country,signal),country,regions);
+  return rows.map(geocodingCity).filter((city): city is ClockCity => city !== null);
 }

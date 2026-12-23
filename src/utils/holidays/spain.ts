@@ -39,7 +39,9 @@ export function spanishHolidays(city:HolidayCity,value:string){
  const area=parts.slice(1);
  const island=parts.find(p=>Object.hasOwn(islands,p)) as keyof typeof islands|undefined;
  const aran=parts.some(p=>['aran','val d aran','valle de aran'].includes(p));
- const region=area.map(p=>regionIds.get(p)).find(Boolean)??(first==='madrid'?'MD':first==='ceuta'?'CE':first==='melilla'?'ML':island?'CN':aran?'CT':undefined);
+ const code=city.holidaySubdivision?.match(/^ES-([A-Z]{2})$/)?.[1];
+ const explicit=code&&Object.hasOwn(regions,code)?code as Region:undefined;
+ const region=explicit??area.map(p=>regionIds.get(p)).find(Boolean)??(first==='madrid'?'MD':first==='ceuta'?'CE':first==='melilla'?'ML':island?'CN':aran?'CT':undefined);
  const nationwide:HolidaySeed[]=[], regional:HolidaySeed[]=[];
  for(const [day,label,scopes] of spainBoeRows[year]){
   const entry:HolidaySeed=[day,label,/(?:observed|substitute)\)$/.test(label)?'observed':'public',

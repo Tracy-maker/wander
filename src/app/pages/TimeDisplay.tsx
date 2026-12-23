@@ -27,7 +27,16 @@ export default function TimeDisplay({switcher,onAtmosphereChange}: {switcher?: R
  const [selected,setSelected]=useState(()=>visit?.clockSelection??cityKey(preferences.home)??DEVICE);
  useLayoutEffect(()=>{if(visit){visit.clockSelection=selected;visit.clockLocalCity=localCity;}},[visit,selected,localCity]);
  useEffect(()=>{try{localStorage.setItem(CITY_STORAGE,JSON.stringify(preferences));}catch{}},[preferences]);
- useEffect(()=>{const id=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(id);},[]);
+ useEffect(()=>{
+  let interval:ReturnType<typeof setInterval>|undefined;
+  const sync=()=>{
+   clearInterval(interval);interval=undefined;
+   if(document.hidden)return;
+   setNow(new Date());interval=setInterval(()=>setNow(new Date()),1000);
+  };
+  sync();document.addEventListener('visibilitychange',sync);
+  return()=>{clearInterval(interval);document.removeEventListener('visibilitychange',sync);};
+ },[]);
  const minute=Math.floor(now.getTime()/60000);
  const sun=useMemo(()=>solarPosition(new Date(minute*60000)),[minute]);
  const shade=useMemo(()=>shadePaths(sun),[sun]);

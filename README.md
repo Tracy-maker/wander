@@ -8,6 +8,8 @@ The footer shows the public product series and its beta milestone (for example, 
 
 [Where your trip data is kept and how to remove copies](docs/DATA_PRIVACY.md)
 
+Current maintenance and release audit: [single backlog](MASTER_TASK_LIST.md), [API lifecycle inventory](docs/API_LIFECYCLE_INVENTORY.md), [maintenance guide](docs/MAINTENANCE.md). Beta 7 is the product milestone. Any independently tested Preview remains separate from the live site until explicitly approved.
+
 ## Product rules
 
 - **The traveller chooses the destination.** If they choose a city, use that city. Otherwise, location-aware tools can use an authorised device location. If there is no location, offer manual search instead of assuming a city.

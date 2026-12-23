@@ -2,7 +2,7 @@ import {CitySearchInput} from './CitySearchInput';
 import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import type {FormEvent,MutableRefObject} from 'react';
 import {Link} from 'react-router-dom';
-import type {EditableActivity,ItineraryActivity} from '../../utils/pipItinerary.mjs';
+import type {EditableActivity,ItineraryActivity,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import {amountError,minorUnits} from '../../utils/tripPlan.mjs';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
@@ -222,8 +222,14 @@ export function MoveStopsForm({draft,options,wholeDay,limitedByEventDates=false,
  </form>;
 }
 
-export function BudgetForm({budget,currency,onSave,preview=false}: {budget:number;currency:string;onSave:(amount:number)=>void;preview?:boolean}){
+export function BudgetForm({budget,budgetIntent,currency,onSave,preview=false}: {budget:number;budgetIntent?:SavedItinerary['budgetIntent'];currency:string;onSave:(amount:number,reviewed:{budget:number;budgetIntent?:SavedItinerary['budgetIntent']})=>void;preview?:boolean}){
  const [error,setError]=useState(''),[saved,setSaved]=useState('');
+ const [reviewed,setReviewed]=useState({budget,budgetIntent});
+ const [draft,setDraft]=useState(String(budget||''));
+ const dirty=useRef(false);
+ const stale=budget!==reviewed.budget||budgetIntent!==reviewed.budgetIntent;
+ function reload(){dirty.current=false;setReviewed({budget,budgetIntent});setDraft(String(budget||''));setError('');setSaved('');}
+ useEffect(()=>{if(!dirty.current){setReviewed({budget,budgetIntent});setDraft(String(budget||''));}},[budget,budgetIntent]);
  const name=useId();
  return <form className="ww-trip-inline ww-trip-form" aria-label="Edit planned budget" onSubmit={event=>{
   event.preventDefault();
@@ -233,13 +239,16 @@ export function BudgetForm({budget,currency,onSave,preview=false}: {budget:numbe
   setError('');
   const amount=value?minorUnits(value,currency)!/10**currencyDecimals(currency):0;
   try{
-   onSave(amount);
+   onSave(amount,reviewed);
+   dirty.current=false;
+   setReviewed({budget:amount,budgetIntent:amount>0?undefined:reviewed.budgetIntent==='free'?'free':'later'});
    setSaved(preview?'Sample budget updated (not saved).':amount?'Budget saved: '+currency+' '+amount.toLocaleString(undefined,{maximumFractionDigits:4})+'.':'Planned budget cleared.');
   }catch{setError('Could not save the planned budget. Your previous budget is unchanged.');}
  }}>
-  <label>Planned budget ({currency}) <input name="budget" inputMode="decimal" maxLength={15} placeholder="Not set" defaultValue={budget||''} aria-invalid={Boolean(error)} aria-describedby={error?name:undefined} onChange={()=>{setError('');setSaved('');}}/></label>
+  <label>Planned budget ({currency}) <input name="budget" inputMode="decimal" maxLength={15} placeholder="Not set" value={draft} aria-invalid={Boolean(error)} aria-describedby={error?name:undefined} onChange={event=>{dirty.current=true;setDraft(event.target.value);setError('');setSaved('');}}/></label>
   <p className="ww-small">This is a planning estimate. It does not change actual spending.</p>
   <div className="ww-trip-actions"><button type="submit">Save planned budget</button>
+   {stale&&<button type="button" className="ww-secondary" onClick={reload}>Reload latest budget</button>}
    {error&&<span id={name} role="alert" className="ww-small ww-save-form-error">{error}</span>}
    <span role="status" className="ww-small ww-save-form-status">{saved}</span>
   </div>

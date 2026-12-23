@@ -16,7 +16,7 @@ const countryCalendars:Partial<Record<string,(city:HolidayCity,year:string)=>Hol
  ID:(_city,year)=>indonesianHolidays(year),
  TW:(_city,year)=>taiwanHolidays(year),
  // Madrid's existing source independently lists two city-only holidays.
- ES:(city,year)=>[...spanishHolidays(city,year),...worldHolidays(city,year).filter(row=>row.day.endsWith('-05-15')||row.day.endsWith('-11-09'))],
+ ES:(city,year)=>[...spanishHolidays(city,year),...(!city.holidaySubdivision||city.holidaySubdivision==='ES-MD'?worldHolidays(city,year).filter(row=>row.day.endsWith('-05-15')||row.day.endsWith('-11-09')):[])],
 };
 export function publicHolidays(city:HolidayCity,from:string,to:string):Holiday[]{
  if(!isDate(from)||!isDate(to)||from>to)return [];
