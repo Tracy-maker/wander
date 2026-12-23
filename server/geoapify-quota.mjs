@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export const GEOAPIFY_DAILY_CREDIT_LIMIT = 2850;
-export const GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT = 2700;
+// Retain the legacy argument/export for compatible callers; it no longer applies a separate 90% gate.
+export const GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT = GEOAPIFY_DAILY_CREDIT_LIMIT;
 // Local conservative risk debit for an unmeasured, dispatched Free-plan request.
 // This is not a supplier receipt or a guaranteed bound on supplier usage.
 export const GEOAPIFY_UNCERTAIN_RISK_CREDITS = 50;
@@ -22,8 +23,7 @@ local action, id = ARGV[1], ARGV[2]
 local credits, limit, spacing = tonumber(ARGV[3]), tonumber(ARGV[4]), tonumber(ARGV[5])
 local tokenTtl, flightTtl = tonumber(ARGV[6]), tonumber(ARGV[7])
 local dedup = ARGV[8] == '1'
-local conservativeLimit = tonumber(ARGV[9])
-local conservativeEligible = ARGV[10] == '1'
+-- ARGV[9..10] retained for compatibility with existing callers and pilot diagnostics.
 local pilot = ARGV[11] == '1'
 local pilotStep = tonumber(ARGV[12])
 local risk = tonumber(ARGV[13] or '0')
@@ -83,18 +83,18 @@ if action == 'reserve' then
     redis.call('HSET',state,'stopped',0,'cooldown_until_ms',0)
   end
   if redis.call('EXISTS',ticket) ~= 0 or (dedup and redis.call('EXISTS',flight) ~= 0) then return 0 end
-  -- A reservation is not booked supplier usage. Only confirmed spend gets a cap notice.
-  if used - pending >= limit then return 3 end
-  -- Keep 50 credits of admission headroom before dispatch, but only
-  -- debit that risk charge when metering becomes unknown.
-  if stopped ~= 0 or used + credits + risk > limit then return 0 end
-  if not conservativeEligible and (used >= conservativeLimit or used + credits + risk > conservativeLimit) then return 0 end
+  -- One account-wide ceiling. Pending credit is included in used, not counted twice.
+  -- Only a genuinely insufficient settled budget gets a daily-allowance notice;
+  -- a busy reservation may finish and free credits, so it is handled separately.
+  if stopped ~= 0 then return 0 end
+  if used - pending + credits + risk > limit then return 3 end
   -- Admit just one supplier call account-wide. A briefly busy permit can use the
   -- existing bounded rate retry, but an unresolved old permit fails closed.
   if pending ~= 0 then
     if ms - last < 5500 then return 2 end
     return 0
   end
+  if used + credits + risk > limit then return 3 end
   if pilot and (not integer(pilotStep) or pilotStep ~= pilotAttempts + 1 or pilotStep > 10) then return 0 end
   if ms - last < spacing then return 2 end
   -- Debit before creating the receipt/permit. An ambiguous write never grants a permit.

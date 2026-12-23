@@ -22,7 +22,7 @@ const result=(metres=760)=>Response.json({
 });
 const soon=()=>performance.now()+10_000;
 
-test('admission is an estimate, and the conservative stage allows only tightly spaced pairs',()=>{
+test('reservation is an estimate; short-pair eligibility is kept for the controlled pilot',()=>{
  assert.deepEqual(estimateGeoapifyReservation([body.origin,body.destination]),{credits:2,conservativeEligible:true});
  const distant=estimateGeoapifyReservation([body.origin,[35.6,139.7]]);
  assert.equal(distant.conservativeEligible,false);assert.ok(distant.credits>2);
@@ -66,7 +66,7 @@ test('unknown dispatched road charges use bounded circuit; credential/payment er
   [async()=>new Response('',{status:404}),['suspend']],
   [async()=>Response.json({statusCode:403,message:'never print'}),['suspend']],
   [async()=>new Response('',{status:400}),['settle-uncertain','temporary']],
-  [async()=>new Response('',{status:429}),['settle-uncertain','daily']],
+  [async()=>new Response('',{status:429}),['settle-uncertain','temporary']],
   [async()=>{throw Error('unavailable')},['settle-uncertain','temporary']]]){
   const {calls,config}=mock();
   assert.equal(await fallbackViaGeoapify(config,body,soon(),fetcher),null);

@@ -72,7 +72,7 @@ test('fail closed on backend rejection, timeout, invalid acknowledgement and sta
  assert.deepEqual(actions,['reserve','cancel-unsent']);
 });
 
-test('confirmed cap preserves its notice and conservative band is explicit on each backend request',async()=>{
+test('shared cap preserves its notice regardless of request shape',async()=>{
  const decisions=[0,1,3,3];
  const calls=[];
  const guard=createGeoapifyQuota({env,fetchImpl:async (_u, opts)=>{
@@ -83,7 +83,7 @@ test('confirmed cap preserves its notice and conservative band is explicit on ea
  assert.ok(await guard.reserve(1,fingerprint,{conservativeEligible:true}));
  assert.equal(await guard.reserve(1,fingerprint,{reportDailyLimit:true}),GEOAPIFY_DAILY_LIMIT);
  assert.equal(await guard.reserve(1,fingerprint),null);
- assert.deepEqual(calls.map(args=>args.slice(14,16)),[[2700,'0'],[2700,'1'],[2700,'0'],[2700,'0']]);
+ assert.deepEqual(calls.map(args=>args.slice(14,16)),[[2850,'0'],[2850,'1'],[2850,'0'],[2850,'0']]);
 });
 
 test('known-unsent cancellation is explicit, owner-checked, and single use',async()=>{

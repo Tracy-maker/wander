@@ -164,7 +164,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  // identical endpoints at the hotel). Link to the first unresolved leg instead.
  const fallbackHref=mode!=='transit'&&wholeExternal?.includesAll?wholeExternal.href:mapsDirections(firstMissing.from.point,firstMissing.to.point,mode);
  const fallbackLink=<a href={fallbackHref} target="_blank" rel="noopener noreferrer">{mode!=='transit'&&wholeExternal?.includesAll&&totalStops>2?'Open whole route in Google Maps':'Check in Google Maps'}</a>;
- const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? 'Today’s backup routing limit has been reached.':reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='no_verified_route'?'Route unavailable: no reliable route found.':reason==='timed_out'?'Route unavailable: the check timed out.':reason==='cancelled'?'Route check stopped when you left the map.':'Route temporarily unavailable.';
+ const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? backupLimitText:reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='no_verified_route'?'Route unavailable: no reliable route found.':reason==='timed_out'?'Route unavailable: the check timed out.':reason==='cancelled'?'Route check stopped when you left the map.':'Route temporarily unavailable.';
 
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
@@ -238,17 +238,14 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   const timer=window.setTimeout(()=>c.abort('timeout'),65000);
   const inputs=[...candidates];
   const records:RouteRecord[]=inputs.map(({from,to})=>({ok:false,reason:eligible(from,to,manifest)?'timed_out':'not_covered'}));
-  let cursor=0,backupStopped=false;
+  let cursor=0;
   const worker=async()=>{
    while(!c.signal.aborted&&cursor<inputs.length){
     const i=cursor++,{from,to}=inputs[i];
     if(!eligible(from,to,manifest))continue;
-    // A shared quota stop is terminal for this day’s fallback calls. A
-    // verified regional engine remains usable and still gets its own check.
-    if(backupStopped&&!match(from,to,manifest)){records[i]={ok:false,reason:'geoapify_daily_limit'};continue;}
+    // The shared server checks cached and regional routes before quota admission.
+    // A denied leg must not prevent a cheaper or already cached later leg.
     try{records[i]=await requestLeg(inputs[i],c.signal);}catch{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};}
-    const checked=records[i];
-    if(!checked.ok&&checked.reason==='geoapify_daily_limit')backupStopped=true;
    }
   };
   try{
@@ -302,7 +299,6 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     for(let i=0;i<inputs.length&&!c.signal.aborted;i++){
      const {from,to}=inputs[i];
      if(!eligible(from,to,manifest)){departure=null;continue;}
-     if(backupStopped&&!match(from,to,manifest)){records[i]={ok:false,reason:'geoapify_daily_limit'};continue;}
      // When the previous timetable is unknown, only independently anchored
      // planned times may be used for regional calendar-based routing. Native
      // estimates are independent, never a claimed same-day connection.
@@ -311,7 +307,6 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      try{records[i]=await requestLeg(inputs[i],c.signal,requestTime);}
      catch{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};}
      const checked=records[i];
-     if(!checked.ok&&checked.reason==='geoapify_daily_limit')backupStopped=true;
      departure=checked.ok&&checked.route.source!=='geoapify'?nextTransitDeparture(date,requestTime,checked.route.arriveAt,to.time):null;
     }
    }else if(fallbackCapacity(manifest)||manifest?.regions.some(region=>region.bounds===null&&region.modes.includes(mode))

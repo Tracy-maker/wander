@@ -125,7 +125,7 @@ test('budget denial, provider 429, unknown outcomes and unexpected billed distan
   assert.deepEqual(result.routes,[]);
   assert.deepEqual(h.ledger.map(x=>x.action),expected);
   if(i===12)assert.equal(h.requests.length,0);
-  if(i===13||i===14){assert.equal(h.ledger.at(-1).credits,52);assert.equal(h.ledger.at(-1).kind,i===13?'daily':'temporary');assert.equal(h.requests.length,1);}
+  if(i===13||i===14){assert.equal(h.ledger.at(-1).credits,52);assert.equal(h.ledger.at(-1).kind,'temporary');assert.equal(h.requests.length,1);}
   if(i===15)assert.equal(h.ledger.at(-1).credits,3,'records durable overrun signal');
  }
 });

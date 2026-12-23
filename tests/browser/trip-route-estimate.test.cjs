@@ -472,7 +472,7 @@ for(const [label,mode,dailyLimit] of [['Walk','walk',false],['Drive','car',false
  await page.getByRole('button',{name:'Show route',exact:true}).click();
  if(dailyLimit){
   const planner=page.getByRole('region',{name:'Travel estimate'});
-  await planner.getByText(/Today’s backup routing limit has been reached/).waitFor();
+  await planner.getByText(/Today’s routing allowance has been reached. Please try again tomorrow. You can still explore destinations and view previously saved routes./).waitFor();
   await planner.getByRole('link',{name:'Open whole route in Google Maps',exact:true}).waitFor();
   assert.equal(await planner.getByText(/total travel, not counting stops/).count(),0);
   assert.equal(calls.length,1,'daily-limit result does not trigger a retry or other native legs');

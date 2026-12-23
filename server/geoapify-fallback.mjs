@@ -123,7 +123,7 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
    const retryableUnknown=!config.pilot&&body.mode!=='transit'&&!['invalid_request','provider_auth_or_config'].includes(reason)&&
     (status===null||status===200||[400,408,422,429].includes(status)||status>=500&&status<=599);
    if(retryableUnknown&&typeof config.quota.settleUncertain==='function'){
-    const closed=await config.quota.settleUncertain(permit,status===429?'daily':'temporary');
+    const closed=await config.quota.settleUncertain(permit,'temporary');
     pilotOutcome(closed==='cooldown'?'unknown-billing-cooldown':closed==='paused'?'unknown-billing-cross-utc':'settlement-unconfirmed',
      null,Boolean(closed),native.diagnostic,status);
    }else{
@@ -155,7 +155,7 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   // Road-mode reconciliation is unchanged.
   // A well-metered but unusable shape is a route-data gap, not proof of an
   // accounting anomaly. Keep the **entire** reservation for it (no refund),
-  // never publish geometry, and retain the shared 90%/95% admission policy.
+  // never publish geometry, and retain the single shared 95% admission policy.
   const bookedCredits=body.mode==='transit'||meteredGeometryGap?Math.max(actual,reserved):actual;
   if(!await config.quota.settle(permit,bookedCredits)){
    // An uncertain write leaves the shared pending guard in place if it did not commit.

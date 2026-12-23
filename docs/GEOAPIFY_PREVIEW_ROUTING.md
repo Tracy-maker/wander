@@ -46,8 +46,9 @@ method, paid feature, paid tier, secondary account to evade limits, or productio
    verified first pilot with an unused ledger may atomically promote the pending approval
    marker; it never resets an existing counter.
 3. The owner adopted an **admission stop**, not a guarantee about the final
-   charge of an already-dispatched call. At 2,700 settled or estimated booked
-   credits, allow only ordinary short pairs. Never reserve across 2,850.
+   charge of an already-dispatched call. The original pilot policy used a
+   2,700-credit conservative band; the Dec 23 owner clarification supersedes
+   it for public routing: never reserve across 2,850, regardless of city or request shape.
    Estimates are provisional; settle the observed charge even when higher
    than expected, then stop pending review. The 150-credit headroom is not for
    intentional use. Unknown charge, vendor refusal or conflicting dashboard
@@ -151,7 +152,7 @@ Confirm the privacy notice accurately describes routing coordinates sent to the
 provider. Do not assign the public domain until the exact staged build, quota
 state, source attribution and retained regional routes are verified.
 
-The 90% mode and 95% stop apply to **new reservations**; a long detour may
+The single 95% stop applies to **new reservations**; a long detour may
 still exceed a reservation and stop subsequent requests for reconciliation.
 The no-overage Free account remains the financial backstop. If any approval,
 plan, ledger or environment evidence is missing, leave Production Geoapify
@@ -165,7 +166,7 @@ A branch created from a working commit does not inherit another branch's service
 
 | Service | Exact preview setup and boundary |
 | --- | --- |
-| Geoapify Walk/Drive | In **Vercel Preview scoped to the exact Git branch**, set `GEOAPIFY_APPROVED_PREVIEW_REF` to that literal ref. The branch also needs confirmed Free status and exclusive quota accounting, the same `wanderwhiz-quota` Redis ledger, a matching verified Preview ledger origin, enabled routing, and an already reconciled account. A key alone, a missing ref/token, a mismatched origin, wildcard or comma list cannot allow routing. This grant never starts a new pilot or Transit. The separate historical pilot/reconciliation flow stays scoped to its original branch. The production release SHA, ledger proof, 90% conservative and 95% stop rules are unchanged. |
+| Geoapify Walk/Drive | In **Vercel Preview scoped to the exact Git branch**, set `GEOAPIFY_APPROVED_PREVIEW_REF` to that literal ref. The branch also needs confirmed Free status and exclusive quota accounting, the same `wanderwhiz-quota` Redis ledger, a matching verified Preview ledger origin, enabled routing, and an already reconciled account. A key alone, a missing ref/token, a mismatched origin, wildcard or comma list cannot allow routing. This grant never starts a new pilot or Transit. The separate historical pilot/reconciliation flow stays scoped to its original branch. The production release SHA, ledger proof and 95% stop rule remain mandatory. |
 | Trusted regional road service | An existing approved regional endpoint can use `ROUTE_ESTIMATE_APPROVED_PREVIEW_REF` for one Preview ref. Keep the exact trusted origin, dedicated route credential and target-side OIDC policy. An origin check still applies. This does not activate shared pilot footprints or add hosted regions. |
 | Pip | Use `PIP_APPROVED_PREVIEW_REF` for one Preview ref, with existing `AGENT_ENABLED` and an allowlisted free OpenRouter model/key. Existing designated previews retain compatibility only when no explicit ref override is present. Wrong ref, wildcard or disabled switch does not call a model. The optional itinerary-model override is separate; no Cloudflare activation is included. Use the same-origin default, not a production endpoint override. |
 | Firebase | No Git-ref gate in application logic. Set isolated Preview project/app/auth metadata, production comparison metadata and the intended preview sync/workspace/stay flags. Verify the isolated Spark project's rules and exact preview auth hostname before allowing test users; confusing production Firebase and Preview fails closed. |
@@ -186,14 +187,15 @@ refuses later requests with HTTP 429 until UTC reset; its free limit is
 soft and can occasionally be exceeded. [Geoapify's public FAQ](https://www.geoapify.com/get-started-with-maps-api/)
 also confirms the Free plan has no automatic paid subscription. Neither
 statement guarantees precise request-level credit receipts or a configurable
-hard supplier cap. Therefore 2700 (90%) and 2850 (95%) remain **local
-conservative estimated thresholds**, not a guaranteed exact supplier usage
+hard supplier cap. Per the owner’s subsequent Dec 23 clarification, 2850
+(95%) is the single **account-wide local conservative estimated threshold**,
+not a guaranteed exact supplier usage
 ceiling. Do not change the plan, create more accounts/projects, open payment
 details, or enable a paid endpoint.
 
 Before a normal native road dispatch the existing shared Redis ledger must
 allow the base estimated reserve **plus 50 credits of additional risk
-headroom** under the applicable existing threshold. Only the original
+headroom** under the same 2850 threshold for all public road requests. Only the original
 base is pending during the call. Verified billing is settled as before,
 including full base reserve for a metered geometry gap; never present
 unverified geometry or a whole-day total. Unknown billing for an actually
@@ -207,7 +209,8 @@ retry, refund, or fake route is created by the settlement.
 
 Use Redis TIME and the shared state to block other calls for 30 seconds,
 120 seconds, then a maximum 600 seconds for clustered uncertain outcomes
-within ten minutes. HTTP 429 waits until the next UTC day. Previous
+within ten minutes. Generic HTTP 429 is also a bounded temporary cooldown; it
+can mean throttling rather than proven daily exhaustion. Previous
 deployments understand stopped=1 and also refuse all admission during the
 same-day circuit; only the new checked script can reopen its own expired
 temporary stop. A per-day bounded local estimate may conservatively stop
