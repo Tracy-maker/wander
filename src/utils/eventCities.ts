@@ -103,7 +103,7 @@ export async function searchEventCities(query: string,signal: AbortSignal | unde
    import('./holidays/holidaySubdivision.ts').catch(()=>undefined),
   ]);
   const remote=matchingCityRows(rows,countryCode,country?[]:parts.regions).filter(r=>!!r.country_code).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code,holidaySubdivision:subdivisions?.holidaySubdivisionForAdmin1(r.country_code,r.admin1)})).filter((c):c is EventCity=>c!==null);
-  return mergeCityChoices(remote,local,c=>c.name,c=>c.country);
+  return mergeCityChoices(remote,local,c=>c.name,c=>c.country,name);
  }catch(error){signal?.throwIfAborted();if(local.length)return local;throw error;}
 
 }

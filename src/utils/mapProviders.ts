@@ -83,7 +83,7 @@ export async function searchCities(query: string, signal: AbortSignal) : Promise
     const data=await json<LegacyCityRow[]>(url,{signal});if(!Array.isArray(data))throw Error('City search returned invalid data.');
     result=data.flatMap(row=>{const point=coordinate(row.lat,row.lon);return point&&row.display_name?[{...point,label:row.display_name}]:[];});
   }
-  result=mergeCityChoices<SearchLocation>(result,localChoices,row=>row.label,row=>row.identity?.country||countryCodeForName(row.label.split(',').at(-1))||undefined);
+  result=mergeCityChoices<SearchLocation>(result,localChoices,row=>row.label,row=>row.identity?.country||countryCodeForName(row.label.split(',').at(-1))||undefined,name);
   if(suggestions.length)result=[...suggestions,...result.filter(city=>!suggestions.some(s=>Math.abs(s.lat-city.lat)<.04&&Math.abs(s.lng-city.lng)<.04))].slice(0,8);
   return result;
 }

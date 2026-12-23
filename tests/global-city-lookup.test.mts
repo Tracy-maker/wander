@@ -91,3 +91,15 @@ test('offline explicitly qualified known city is retained only for the matching 
  const [map,clock,event,pip]=await Promise.all([searchCities('Paris, FR',new AbortController().signal),findClockCities('Paris, FR'),searchEventCities('Paris, FR',undefined),globalClock('What time is it in Paris, FR?')]);
  assert.equal(map[0].label,'Paris, France');assert.equal(clock[0].country,'FR');assert.equal(event[0].country,'FR');assert.match(pip!.text,/Paris, France/);
 });
+
+// An exact known city cannot be polluted by unrelated provider matches.
+test('known city lookup preserves exact namesakes and rejects unrelated provider results',async t=>{
+ const other={name:'Tokyo',country:'Japan',country_code:'JP',latitude:35.68,longitude:139.69,timezone:'Asia/Tokyo'};
+ const mock=t.mock.method(globalThis,'fetch',async()=>Response.json({results:[other,france,paris]}));
+ const [map,clock,agenda]=await Promise.all([searchCities('Paris',new AbortController().signal),findClockCities('Paris'),searchEventCities('Paris',undefined)]);
+ assert.equal(mock.mock.callCount(),1);
+ assert.ok([map,clock,agenda].every(rows=>rows.length===2));
+ assert.ok(map.every(row=>row.label.startsWith('Paris, ')));
+ assert.ok(clock.every(row=>row.name.startsWith('Paris')));
+ assert.ok(agenda.every(row=>row.name.startsWith('Paris, ')));
+});

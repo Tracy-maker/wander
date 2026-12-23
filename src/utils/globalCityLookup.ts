@@ -114,11 +114,16 @@ export async function lookupPublicCityRows(name:string,country:string|null,signa
 // Do not let a starter-catalog match suppress a real same-name candidate.
 // Preserve verified provider metadata when local and remote represent the same
 // place; both country and a small coordinate tolerance prevent name-only merges.
-export function mergeCityChoices<T extends {lat:number;lng:number}>(remote:readonly T[],local:readonly T[],label:(row:T)=>string,country:(row:T)=>string|undefined){
+export function mergeCityChoices<T extends {lat:number;lng:number}>(remote:readonly T[],local:readonly T[],label:(row:T)=>string,country:(row:T)=>string|undefined,query:string){
+ // An exact known local name warrants a same-name search, never unrelated
+ // fuzzy results. This also prevents provider response mixups from becoming
+ // another city's selection. Unknown names can still use provider suggestions.
+ const term=normalizedCityText(query),exact=local.some(row=>normalizedCityText(label(row).split(',')[0])===term);
+ const eligible=exact?remote.filter(row=>normalizedCityText(label(row).split(',')[0])===term):remote;
  const same=(a:T,b:T)=>normalizedCityText(label(a).split(',')[0])===normalizedCityText(label(b).split(',')[0])&&
   (!country(a)||!country(b)||country(a)===country(b))&&Math.abs(a.lat-b.lat)<.04&&
   Math.min(Math.abs(a.lng-b.lng),360-Math.abs(a.lng-b.lng))<.04;
- return [...remote,...local.filter(row=>!remote.some(other=>same(other,row)))].slice(0,8);
+ return [...eligible,...local.filter(row=>!eligible.some(other=>same(other,row)))].slice(0,8);
 }
 
 // Country metadata for the built-in catalog only. Explicit geocoder country codes

@@ -124,7 +124,7 @@ export async function findClockCities(query: string, signal?: AbortSignal) : Pro
   try{
    const rows=matchingCityRows(await lookupPublicCityRows(name,country,signal),country,regions);
    const remote=rows.map(geocodingCity).filter((city): city is ClockCity => city !== null);
-   return mergeCityChoices<ClockCity>(remote,local,c=>c.name,c=>c.country);
+   return mergeCityChoices<ClockCity>(remote,local,c=>c.name,c=>c.country,name);
   }catch(error){signal?.throwIfAborted();if(local.length)return local;throw error;}
 
 }
