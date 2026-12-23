@@ -1,3 +1,5 @@
+import {whatIfActualBudget} from '../../utils/whatIfBudget';
+import {money} from '../../utils/tripPlan.mjs';
 import {confirmDeferredMove,suggestDeferredMove,type DeferredMove} from '../../utils/whatIfDeferredReplan';
 import {deferredStamp,hideDeferredStop,restoreDeferredSnapshot,type DeferredStop} from '../../utils/whatIfDeferred';
 import {isUnpinnedMealSlot,mealDetourNote} from '../../utils/whatIfMealWindows';
@@ -76,6 +78,8 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const [walkDailyLimit,setWalkDailyLimit]=useState(false);
  const {search}=useLocation();
  const directWeather=new URLSearchParams(search).get('scenario')==='bad-weather';
+ const pipScenario=new URLSearchParams(search).get('pipScenario');
+ useEffect(()=>{if(!visible||sample||!pipScenario)return;setAutoScenarioPreview(false);if(pipScenario==='parallel'){setScenario(null);setParallel(true);}else{setParallel(false);setScenario(scenarios.find(([id])=>id===pipScenario)?.[0]??null);}},[visible,sample,pipScenario]);
  useEffect(()=>{if(visible&&!sample&&directWeather)setScenario('rain');},[visible,sample,directWeather]);
  const [draft,setDraft]=useState<TimeEdits>({}),[help,setHelp]=useState(false),[pinId,setPinId]=useState<string|null>(null);
  const helpRef=useRef<HTMLDivElement>(null);
@@ -126,6 +130,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   try{return visible&&!sample?freshContext(plan,{dayId:day.id,movableIds:[],...staySelection}):null;}
   catch{return null;}
  })();
+ const budget=current?whatIfActualBudget(plan,current.expenses,current.context.localToday):null;
  const flexible=current?flexibleWalkingStops(day.items,current.life,current.context.lockedIds):[];
  const selection={dayId:day.id,userLocks:locked,...staySelection,movableIds:flexible.filter(item=>!locked.includes(item.id)).map(item=>item.id)};
  const fixed=day.items.filter(item=>!selection.movableIds.includes(item.id)).map(item=>item.id);
@@ -318,6 +323,12 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   {sample&&<p className="ww-what-if-note">This sample is read-only. Open one of your trips to try a comparison.</p>}
   {!sample&&stay?.uncertain&&<p className="ww-small" role="status">You can compare your ideas. Confirm the hotel's location or selected endpoint in My Plan before saving a change that needs hotel-route evidence.</p>}
   {!sample&&!stay?.uncertain&&(stay?.start||stay?.return)&&<p className="ww-small">{[stay.start&&'Depart from '+stay.start.name,stay.return&&'Return to '+stay.return.name].filter(Boolean).join(' · ')}. Hotel reservations and payments are unchanged.</p>}
+  {!scenario&&!sample&&!parallel&&budget&&budget.comparable>0&&budget.remainingMinor<0&&whatIfDay(plan,current!.life,current!.context)&&<aside className="ww-what-if-note">
+   <strong>{pipSuggestion}</strong>
+   <p>Your recorded {budget.currency} spending is already {money(-budget.remainingMinor,budget.currency)} over the trip budget. We can look for optional, unpaid costs to avoid next; past payments stay unchanged.</p>
+   {budget.otherCurrencies>0&&<p className="ww-small">Other recorded currencies are not included without a verified conversion.</p>}
+   <ActionButton onClick={()=>choose('spend',false)}>Look for savings</ActionButton>
+  </aside>}
   {!scenario&&!sample&&!parallel&&<ActionButton ref={parallelButton} onClick={()=>setParallel(true)}>Compare parallel journeys</ActionButton>}
   {!scenario&&!sample&&!parallel&&<section className="ww-what-if-stage" aria-label="Choose a scenario">
    <h3>What would you like to change today?</h3>

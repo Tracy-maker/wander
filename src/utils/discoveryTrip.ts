@@ -1,8 +1,8 @@
 import {distanceKm} from './discovery.mjs';
-import {destinationCountry,exactDestinationCity} from './itineraryDestination.mjs';
+import {destinationCountry,exactDestinationCity,readRememberedTripCity} from './itineraryDestination.mjs';
 import {addTripStop} from './itineraryEditor.mjs';
-import {readTripLifecycle} from './tripLifecycle.mjs';
-import {formatTripCity,scheduledEvent,tripDate,updateItinerary,validDate} from './pipItinerary.mjs';
+import {readTripLifecycleForWrite} from './tripLifecycle.mjs';
+import {formatTripCity,scheduledEvent,tripDate,updateItinerary,validDate,MAX_DAY_STOPS,MAX_TRIP_STOPS} from './pipItinerary.mjs';
 import {coordinate} from './mapData.mjs';
 import {publicDestinationLink} from './pipDestination.mjs';
 import {normalizeEventCity} from './eventCities.mjs';
@@ -18,8 +18,11 @@ const normalized=(label:string)=>label.normalize('NFKC').toLowerCase().trim().re
 
 // A new Explore selection doesn't select or change the travel destination. Scope only the
 // trip picker; the persisted trip destination, other stops and favorites are not overwritten.
-function matchesLocation(plan:SavedItinerary,item:SavedPlace,location:DiscoveryTripLocation){
- const city=exactDestinationCity(plan.destination);
+type ReadStorage=Pick<Storage,'getItem'>;
+function matchesLocation(plan:SavedItinerary,item:SavedPlace,location:DiscoveryTripLocation,store?:ReadStorage,session?:ReadStorage){
+ let primary=store,legacy=session;
+ if(!store)try{primary=window.localStorage;legacy=window.sessionStorage;}catch{/* a pure fixture or unavailable browser */}
+ const city=readRememberedTripCity(plan.id,plan.destination,primary,legacy)??exactDestinationCity(plan.destination);
  const spot=coordinate(item.latitude,item.longitude);
  if(spot&&distanceKm(location,spot)>50)return false;
  if(city)return (!city.country||!location.country||city.country===location.country)&&
@@ -34,19 +37,19 @@ function containsItem(day:SavedItinerary['days'][number],item:SavedPlace){
   (normalized(stop.title)===normalized(item.name)&&(item.kind==='event'||!stop.place||
    distanceKm({lat:stop.place.latitude,lng:stop.place.longitude},item)<=0.05)));
 }
-function tripDaysFor(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate:string|undefined,alreadyAdded:boolean):DiscoveryTripDay[]{
+function tripDaysFor(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate:string|undefined,alreadyAdded:boolean,store?:ReadStorage,session?:ReadStorage):DiscoveryTripDay[]{
  if(item.kind==='event'&&(!validDate(eventDate)||!canPlan(item,eventDate)))return [];
- return plans.flatMap(plan=>matchesLocation(plan,item,location)?plan.days.flatMap((day,index)=>{
+ return plans.flatMap(plan=>matchesLocation(plan,item,location,store,session)&&(alreadyAdded||plan.days.reduce((sum,day)=>sum+day.items.length,0)<MAX_TRIP_STOPS)?plan.days.flatMap((day,index)=>{
   const date=tripDate(plan.startDate,index);
-  return (item.kind!=='event'||date===eventDate)&&containsItem(day,item)===alreadyAdded?
+  return (item.kind!=='event'||date===eventDate)&&(alreadyAdded||day.items.length<MAX_DAY_STOPS)&&containsItem(day,item)===alreadyAdded?
    [{tripId:plan.id,tripName:plan.name,dayId:day.id,date}]:[];
  }):[]);
 }
-export function discoveryTripDays(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string){
- return tripDaysFor(plans,item,location,eventDate,false);
+export function discoveryTripDays(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string,store?:ReadStorage,session?:ReadStorage){
+ return tripDaysFor(plans,item,location,eventDate,false,store,session);
 }
-export function existingDiscoveryTripDay(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string){
- return tripDaysFor(plans,item,location,eventDate,true)[0];
+export function existingDiscoveryTripDay(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string,store?:ReadStorage,session?:ReadStorage){
+ return tripDaysFor(plans,item,location,eventDate,true,store,session)[0];
 }
 export function discoveryTripActivity(item:SavedPlace){
  const spot=coordinate(item.latitude,item.longitude),eventListing=item.kind==='event'?scheduledEvent(item):undefined;
@@ -75,15 +78,15 @@ export function discoveryTripStarter(value:unknown):DiscoveryTripStarter|null{
 }
 export function addDiscoveryTripStop(storage:Pick<Storage,'getItem'|'setItem'>,selection:DiscoveryTripDay,
  item:SavedPlace,location:DiscoveryTripLocation,eventDate?:string){
- if(readTripLifecycle(selection.tripId,storage).stage==='finished')throw Error('This trip is archived. Reopen it before adding stops.');
+ if(readTripLifecycleForWrite(selection.tripId,storage).stage==='finished')throw Error('This trip is archived. Reopen it before adding stops.');
  return updateItinerary(storage,selection.tripId,current=>{
-  const fresh=discoveryTripDays([current],item,location,eventDate).some(row=>row.dayId===selection.dayId&&row.date===selection.date);
+  const fresh=discoveryTripDays([current],item,location,eventDate,storage).some(row=>row.dayId===selection.dayId&&row.date===selection.date);
   if(!fresh)throw Error('This trip day is no longer available for that place. Close this window and try again.');
   return {days:addTripStop(current.days,selection.dayId,discoveryTripActivity(item))};
  });
 }
 
-export function tripDiscoveryLink(path:'/weather'|'/events',city:DiscoveryTripLocation,date:string,tripId:string){
+export function tripDiscoveryLink(path:'/weather'|'/events'|'/attractions',city:DiscoveryTripLocation,date:string,tripId:string){
  const url=new URL(publicDestinationLink(path,{lat:city.lat,lng:city.lng,label:city.name}), 'https://wanderwhiz.invalid');
  if(validDate(date))url.searchParams.set('date',date);
  if(/^[A-Za-z0-9:_-]{1,64}$/.test(tripId))url.searchParams.set('trip',tripId);

@@ -26,7 +26,7 @@ import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import {favoriteMatchesPlace,stopMatchesFavorite,withLegacyEventDates} from '../../utils/itineraryFavorites';
 import {coordinate} from '../../utils/mapData.mjs';
 import {distanceKm} from '../../utils/discovery.mjs';
-import {publicExploreLink} from '../../utils/pipDestination.mjs';
+import {tripDiscoveryLink} from '../../utils/discoveryTrip';
 import {downloadOfflineTrip} from '../../utils/offlineItinerary.mjs';
 import {finishTrip,readTripLifecycle,removeTripLifecycle,startOrReopenTrip,tripReviewClock} from '../../utils/tripLifecycle.mjs';
 import {TripLifecyclePanel,useTripLifecycle} from '../components/TripLifecycle';
@@ -187,7 +187,10 @@ function ItineraryWorkspace({id}: {id: string}){
   const conflicts=tripDateOverlaps(current,fresh,true).filter(({plan:other})=>readTripLifecycle(other.id).stage==='traveling');
   if(conflicts.length){setStartConflict('Another trip is already in progress on overlapping dates: '+conflicts.map(({plan:other})=>other.destination).join(', ')+'. End that trip or change the dates first.');return false;}
   setStartConflict('');
-  return lifecycle.change(startOrReopenTrip,reopening?'Trip reopened. Visits kept.':'Trip started.');
+  return lifecycle.change(life=>{
+   if(reopening?life.stage!=='finished':life.stage!=='planning')throw Error('This trip changed. Review the latest status before continuing.');
+   return startOrReopenTrip(life);
+  },reopening?'Trip reopened. Visits kept.':'Trip started.');
  }
  const destinationBeforeEdit=plan.destination;
  const dayIndex=Math.max(0,plan.days.findIndex(d=>d.id===selectedDay));
@@ -226,11 +229,11 @@ function ItineraryWorkspace({id}: {id: string}){
 
  function rememberDay(dayId:string){try{if(!preview)localStorage.setItem(exploreDayKey,dayId);}catch{/* Stay usable without storage. */}}
  function rememberExploreDay(){rememberDay(active.id);}
- const exploreLink=mapCity?publicExploreLink({...mapCity,label:mapCity.name}):null;
+ const exploreLink=mapCity?tripDiscoveryLink('/attractions',mapCity,date,id):null;
  const exploreAction=(label:string)=>preview?null:exploreLink?
   <Link to={exploreLink} onClick={rememberExploreDay} className="ww-trip-explore-link">{label}</Link>:
   <button type="button" onClick={()=>showEditor({kind:'explore'})}>{label}</button>;
- const placePicker={places,showEstimate:false,city:mapCity,destination:plan.destination,showLookup:!preview,onExplore:rememberExploreDay,onCity:(city:EventCity)=>{
+ const placePicker={places,showEstimate:false,city:mapCity,destination:plan.destination,showLookup:!preview,exploreLink:exploreLink||undefined,onExplore:rememberExploreDay,onCity:(city:EventCity)=>{
   if(!isSavedTripCity(plan.destination,city,true))return;
   const selected={destination:plan.destination,city};setChoice(selected);
   try{if(!preview)localStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* In-memory selection remains usable. */}
@@ -498,7 +501,14 @@ function ItineraryWorkspace({id}: {id: string}){
    {lifecycle.life&&<TripLifecyclePanel stays={stayResult.ok?stayResult.stays:[]} plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
    onStart={()=>startWithoutDoubleTravel()}
    onFinish={()=>{
-    const saved=lifecycle.change(life=>finishTrip(life.stage==='planning'?{...life,stage:'traveling'}:life,today,dates,plan.days.flatMap(day=>day.items.map(stop=>stop.id))),'Trip moved to Archived trips.');
+    const saved=lifecycle.change(life=>{
+     const fresh=readItineraries().find(row=>row.id===id);
+     const signature=(row:SavedItinerary)=>JSON.stringify([row.startDate,row.days.map(day=>[day.id,day.items.map(stop=>stop.id)])]);
+     if(!fresh||signature(fresh)!==signature(plan)||life.stage!==lifecycle.life?.stage||life.stage==='finished')throw Error('This trip changed. Review the latest status before continuing.');
+     const archived=finishTrip(life.stage==='planning'?{...life,stage:'traveling'}:life,tripReviewClock(mapCity?.zone).today,dates,fresh.days.flatMap(day=>day.items.map(stop=>stop.id)));
+     if(archived.stage!=='finished')throw Error('This trip changed. Review the latest status before continuing.');
+     return archived;
+    },'Trip moved to Archived trips.');
     if(saved)cancelEditor();
     return saved;
    }}

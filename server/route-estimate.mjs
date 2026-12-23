@@ -119,8 +119,32 @@ const usableRoadResult=(result,mode)=>{
  const route=result?.routes?.[0], expected=mode==='walk'?'WALK':'CAR';
  return result?.status==='ok'&&Number.isFinite(route?.totalSeconds)&&route.totalSeconds>0&&
   route.legs?.length>0&&route.legs.every(leg=>leg?.mode===expected&&leg.geometrySource==='street_network'&&
-   Number.isFinite(leg.distance)&&leg.distance>=0&&verifiedRoadShape(leg.legGeometry?.points));
+   Number.isFinite(leg.distance)&&leg.distance>0&&verifiedRoadShape(leg.legGeometry?.points));
 };
+
+// Regional, legacy and metered street-network evidence must all connect the
+// requested map pins. A structurally valid polyline from another trip or city
+// is not a verified route. The bounded 250m snap matches the existing native
+// Geoapify adapter; do not invent geometry or relax provider/billing controls.
+const MAX_ROAD_SNAP_METERS=250;
+function roadMeters([a,b],[c,d]){
+ const rad=Math.PI/180;
+ const h=Math.sin((a-c)*rad/2)**2+Math.cos(a*rad)*Math.cos(c*rad)*Math.sin((b-d)*rad/2)**2;
+ return 12742000*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));
+}
+function roadMatchesRequest(result,body){
+ if(!usableRoadResult(result,body.mode))return false;
+ try{
+  const legs=result.routes[0].legs;
+  let previous=body.origin;
+  for(const leg of legs){
+   const points=decodeRoutePolyline(leg.legGeometry.points);
+   if(roadMeters(previous,points[0])>MAX_ROAD_SNAP_METERS)return false;
+   previous=points.at(-1);
+  }
+  return roadMeters(previous,body.destination)<=MAX_ROAD_SNAP_METERS;
+ }catch{return false;}
+}
 
 export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidcToken){
  if(!body.waypoints?.length&&sameRoutePoint(body.origin,body.destination))return {status:'no_verified_route',routes:[]};
@@ -293,7 +317,10 @@ async function queryProvider(selected,body,timeout,fetcher,getOidcToken){
   if(!res.ok)return pilotFailure(region,'upstream_status',res.status,res.headers.get('x-vercel-error'));
   if(Number(res.headers.get('Content-Length'))>450000)return pilotFailure(region,'response_too_large');
   const value=await boundedProviderJson(res,450000);
-  if(value?.status==='ok'&&Array.isArray(value.routes)&&value.routes.length<=1)return {...value,region};
+  if(value?.status==='ok'&&Array.isArray(value.routes)&&value.routes.length<=1){
+   if(mode!=='transit'&&!roadMatchesRequest(value,body))return pilotFailure(region,'unverified_road_endpoints');
+   return {...value,region};
+  }
   if(['not_covered','no_verified_route'].includes(value?.status))return {status:value.status,routes:[]};
   return pilotFailure(region,'unusable_payload');
  }catch(error){return pilotFailure(region,['TimeoutError','AbortError'].includes(error?.name)?'timed_out': 'fetch_or_token_failure');}

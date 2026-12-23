@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fixturePolyline} from './fixtures/route-geometry.mjs';
 import {queryGeoapify,geoapifyWaypoints} from '../server/geoapify-provider.mjs';
 import {resolveRoute} from '../server/route-estimate.mjs';
 import {fallbackViaGeoapify} from '../server/geoapify-fallback.mjs';
@@ -46,7 +47,7 @@ test('exact repeated adjacent pins never reserve or dispatch native routing; unr
  const route=await resolveRoute(duplicate,'dup-multi',env,async(_url,init)=>{
   const body=JSON.parse(init.body);calls.push(body);
   assert.notDeepEqual(body.origin,body.destination);
-  return Response.json({status:'ok',routes:[{totalSeconds:45,legs:[{mode:'CAR',distance:300,geometrySource:'street_network',legGeometry:{points:'o}zFoskxRkKfI'}}]}]});
+  return Response.json({status:'ok',routes:[{totalSeconds:45,legs:[{mode:'CAR',distance:300,geometrySource:'street_network',legGeometry:{points:fixturePolyline([body.origin,body.destination])}}]}]});
  });
  assert.equal(calls.length,5);assert.equal(route.status,'partial');assert.equal(route.segments[0].status,'no_verified_route');assert.equal(route.segments.filter(s=>s.status==='ok').length,5);
 });

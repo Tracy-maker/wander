@@ -1,7 +1,7 @@
 import {compareEstimatedCosts} from './exchangeRates.ts';
 import {type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
 import {currencyDecimals} from './tripCurrency.mjs';
-import {minorUnits,type Expense} from './tripPlan.mjs';
+import {actualExpenseDateError,minorUnits,type Expense} from './tripPlan.mjs';
 import type {TripLifecycle} from './tripLifecycle.ts';
 import {stopChangeProtection} from './whatIfStops.ts';
 import {whatIfDay,protectedWhatIfDay} from './whatIfDay.ts';
@@ -101,4 +101,20 @@ export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationConte
    'Only this activity cost is compared. Other costs and transport fares are not included.',
    'The trip budget, actual spending and payment records are unchanged.',
   ],budget:{currency,target,savings,original:comparison.before,suggested:comparison.after,tripBudget:plan.budget>0?plan.budget:null}};
+}
+
+/** Actual payments are not adjusted by a simulated itinerary. Count only
+ * linked, recorded receipts; other currencies stay unknown without evidence. */
+export function whatIfActualBudget(plan:Pick<SavedItinerary,'id'|'budget'|'currency'>,expenses:readonly Expense[],localToday:string){
+ const target=costMinor(plan.budget,plan.currency);
+ if(target===null)return null;
+ const linked=expenses.filter(e=>e.itineraryId===plan.id&&!actualExpenseDateError(e.day,localToday)&&Number.isSafeInteger(e.amount)&&e.amount>0);
+ if(!linked.length)return null;
+ const seen=new Set<string>();
+ const distinct=linked.filter(e=>{if(seen.has(e.id))return false;seen.add(e.id);return true;});
+ const known=distinct.filter(e=>e.currency===plan.currency);
+ const spent=known.reduce((sum,e)=>sum+e.amount,0);
+ if(!Number.isSafeInteger(spent))return null;
+ const otherCurrencies=distinct.length-known.length;
+ return {currency:plan.currency,spentMinor:spent,remainingMinor:target-spent,otherCurrencies,comparable:known.length};
 }

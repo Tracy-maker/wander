@@ -54,7 +54,7 @@ Final global stabilisation audit, 2026-12-23 (Melbourne). Baseline production an
 - P1 route integrity patch prevents malformed single-leg regional/legacy routes even with Geoapify disabled; verified GTFS transit mode required but actual operator shape may be unavailable. No quota/fallback order change.
 - P2 stale env example patch only; direct OpenAI not used and no new key requested.
 - Conditional P1: only activate Ticketmaster/Workers AI if existing confirmed free/no-overage entitlement; account-wide limits not evidenced by environment flags. Existing approved provider features must not be removed automatically.
-- Public APIs and Pip throttling/cooldowns remain process-local; no global rate limiter or PII classifier guarantee. Pip read-only tools; explicit user review before saving drafts; narrow allowed names/schema, logs redacted to aggregate metrics.
+- Most public API throttling/cooldowns remain process-local. Geoapify retains the account-shared Redis quota; Ticketmaster and Pip have optional shared admission gates (see security hardening delta below), not enabled by a provider key alone. No PII classifier guarantee. Pip read-only tools; explicit user review before saving drafts; narrow allowed names/schema, logs redacted to aggregate metrics.
 - Ordinary deployment must not run live Geoapify Pilot or Redis probe; final route patch removes the build invocations while preserving the guarded manual scripts. CI scheduled coverage may use public data and bounded live Agenda calls, but cannot infer quota/current availability. No provider credentials inspected.
 
 ## Final closure witness, 22 December 2026 (Melbourne)

@@ -14,7 +14,7 @@
 .ww-world .ww-atlas-note{padding:.7rem 0 .7rem .8rem;border:0;border-bottom:1px solid var(--ww-line);border-radius:0;background:none;display:grid;gap:.15rem;position:relative;min-width:0;overflow-wrap:anywhere}
 .ww-atlas-note::before{content:"";position:absolute;left:0;top:1.05rem;width:6px;height:6px;border-radius:50%;background:#bd8548}
 .ww-device-clock::before{background:var(--ww-teal)}
-.ww-world .ww-city-name{min-height:44px;font-weight:650;text-align:left;max-width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ww-ink);padding-inline:.2rem}
+.ww-world .ww-city-name{min-height:44px;font-weight:650;text-align:left;max-width:100%;min-width:0;overflow-wrap:break-word;color:var(--ww-ink);padding-inline:.2rem}
 .ww-world .ww-city-name[aria-pressed=true]{color:var(--ww-teal);text-decoration:underline;text-underline-offset:.18em}
 .ww-world .ww-clock-settings .ww-clock-quiet{background:transparent;border-color:transparent;box-shadow:none;padding:.35rem;color:var(--ww-muted);min-height:44px;font-size:.75rem}
 .ww-world .ww-clock-quiet[data-variant=icon]{width:44px;min-width:44px;padding:0}
@@ -44,4 +44,4 @@
  .ww-world .ww-clock-search .ww-city-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .ww-world .ww-clock-search .ww-city-result>div{min-width:0;grid-column:1/-1}
 }
-@media(max-width:365px){.ww-atlas-note{grid-template-columns:minmax(0,1fr)}.ww-clock-readout{text-align:left}}
+@container(max-width:19rem){.ww-atlas-note{grid-template-columns:minmax(0,1fr)}.ww-clock-readout{text-align:left}}

@@ -128,3 +128,34 @@ test('an unreadable existing note list is not considered empty when adding a not
  assert.throws(()=>setTripDayNote(full,{date:'2026-12-11',text:'New'}),/300/);
  assert.equal(setTripDayNote(full,{date:'2025-01-01',text:'Updated'}).notes.length,300);
 });
+
+test('ordinary lifecycle mutation refuses malformed visits, review dates, and archive status without dropping stored records',()=>{
+ const store=storage(),key=lifecycleKey('osaka');
+ for(const record of [
+  {stage:'traveling',visits:[park,{...park,title:''}]},
+  {stage:'traveling',visits:[park,park]},
+  {stage:'traveling',reviewedDates:['2026-02-31']},
+  {stage:'traveling',reviewedDates:[dates[0],dates[0]]},
+  {stage:'finished',visits:[park],finishedOn:dates[2],report:{from:'2026-02-31'}},
+  {stage:'planning',visits:[park]},
+  {stage:'traveling',report:{from:dates[0],to:dates[2],days:3,planned:0,unconfirmed:0}},
+ ]){
+  const raw=JSON.stringify(record);store.setItem(key,raw);
+  assert.throws(()=>readTripLifecycleForWrite('osaka',store),/without removing data/);
+  assert.equal(store.getItem(key),raw);
+ }
+ const invalid={...startOrReopenTrip(normalizeTripLifecycle(null)),reviewedDates:['2026-02-31']};
+ assert.throws(()=>writeTripLifecycle('osaka',invalid,store),/without removing data/);
+});
+
+test('visit and reviewed-date capacities reject a new record rather than silently discarding it',()=>{
+ let full=normalizeTripLifecycle({stage:'traveling',visits:Array.from({length:2000},(_,i)=>({...park,id:'visit-'+i})),
+  reviewedDates:Array.from({length:300},(_,i)=>new Date(Date.UTC(2025,0,1+i)).toISOString().slice(0,10))});
+ assert.equal(full.visits.length,2000);assert.equal(full.reviewedDates.length,300);
+ assert.throws(()=>setStopVisited(full,revisit,true),/2,000/);
+ assert.throws(()=>setTripDayReviewed(full,'2027-01-01',true),/300/);
+ assert.equal(setStopVisited(full,full.visits[0],true),full);
+ assert.equal(setTripDayReviewed(full,full.reviewedDates[0],true).reviewedDates.length,300);
+ assert.equal(setStopVisited(full,full.visits[0],false).visits.length,1999);
+ assert.equal(setTripDayReviewed(full,full.reviewedDates[0],false).reviewedDates.length,299);
+});

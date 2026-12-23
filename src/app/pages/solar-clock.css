@@ -20,7 +20,7 @@
 .ww-solar-legend span:nth-child(2)::before{background:#ae8aab}
 .ww-solar-legend span:nth-child(3)::before{background:#657aab}
 .ww-solar-readout{min-width:0;overflow-wrap:anywhere}
-.ww-solar-readout h2{font-size:clamp(1.05rem,2vw,2.25rem);line-height:1.09;margin:.3rem 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ww-solar-readout h2{font-size:clamp(1.05rem,2vw,2.25rem);line-height:1.09;margin:.3rem 0;overflow-wrap:break-word}
 .ww-solar-readout h2 small{font-size:.57em;font-weight:500;color:var(--ww-muted)}
 .ww-solar-time{display:block;margin:.22em 0;color:var(--horizon);font-size:clamp(2rem,3.6vw,3.4rem);line-height:1;letter-spacing:-.055em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ww-solar-time span{font-size:.6em}

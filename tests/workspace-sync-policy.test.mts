@@ -43,3 +43,20 @@ test('automatic and manual actions share one browser lock; an occupied lock yiel
   if(original)Object.defineProperty(globalThis,'navigator',original);else Reflect.deleteProperty(globalThis,'navigator');
  }
 });
+
+test('workspace refresh distinguishes exact revision identity, same-revision recreation and legacy unknown stamp',async()=>{
+ const {sameWorkspaceVersion,workspaceVersionReset}=await import('../src/utils/workspaceSyncPolicy.ts');
+ const saved={revision:4,headStamp:'1760000000:123456789'};
+ assert.equal(sameWorkspaceVersion(saved,{...saved}),true);
+ assert.equal(sameWorkspaceVersion(saved,{revision:4}),false,'legacy unknown timestamp cannot skip a refresh');
+ assert.equal(sameWorkspaceVersion({revision:4},{revision:4}),false);
+ assert.equal(workspaceVersionReset(saved,{revision:4,headStamp:'1760000000:123456790'}),true);
+ assert.equal(workspaceVersionReset(saved,{revision:3,headStamp:'1760000001:0'}),true);
+ assert.equal(workspaceVersionReset(saved,{revision:5,headStamp:'1760000001:0'}),false);
+ assert.equal(workspaceVersionReset({revision:4},{revision:4,headStamp:saved.headStamp}),false);
+ const storage=store();
+ setBackgroundPreference(storage,{uid:'a',rows:[],...saved});
+ assert.deepEqual(readBackgroundPreference(storage),{uid:'a',rows:[],...saved});
+ storage.setItem(backgroundPreferenceKey,JSON.stringify({uid:'a',revision:4,rows:[],headStamp:{corrupt:true}}));
+ assert.deepEqual(readBackgroundPreference(storage),{uid:'a',revision:4,rows:[]});
+});

@@ -12,8 +12,13 @@ const PUBLIC_FORECAST_TTL=5*60_000;
 function forecastCanCache(value:Forecast){
  if(!value.current.time||!value.timezone)return false;
  try{
-  const localDay=new Intl.DateTimeFormat('en-CA',{timeZone:value.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  return value.current.time.startsWith(localDay+'T')&&value.days.some(day=>day.date===localDay);
+  const formatter=new Intl.DateTimeFormat('en-CA',{timeZone:value.timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const parts=formatter.formatToParts(new Date());
+  const part=(name:string)=>parts.find(row=>row.type===name)?.value??'';
+  const localDay=part('year')+'-'+part('month')+'-'+part('day');
+  const localClock=localDay+'T'+part('hour')+':'+part('minute')+'Z';
+  const age=Date.parse(localClock)-Date.parse(value.current.time+'Z');
+  return Number.isFinite(age)&&age>=-15*60_000&&age<=120*60_000&&value.current.time.startsWith(localDay+'T')&&value.days.some(day=>day.date===localDay);
  }catch{return false;}
 }
 async function loadForecast(url:string,signal?:AbortSignal){
@@ -24,12 +29,10 @@ export async function fetchWeather(location: {lat?: unknown; lng?: unknown} | nu
  signal?.throwIfAborted();
  const p=coordinate(location?.lat,location?.lng);if(!p)throw Error('Choose a valid location.');
  const url=new URL(process.env.REACT_APP_WEATHER_URL||'https://api.open-meteo.com/v1/forecast');
- const params={latitude:p.lat,longitude:p.lng,current:'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset',timezone:'auto',forecast_days:7};
+ const params={latitude:p.lat,longitude:p.lng,current:'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset',timezone:'auto',forecast_days:7,temperature_unit:'celsius',wind_speed_unit:'kmh'};
  for(const [k,v] of Object.entries(params))url.searchParams.set(k,String(v));
  if(options?.hourly){
   url.searchParams.set('hourly','weather_code,precipitation_probability,temperature_2m,apparent_temperature,wind_gusts_10m');
-  url.searchParams.set('temperature_unit','celsius');
-  url.searchParams.set('wind_speed_unit','kmh');
  }
  const key=url.href;
  const cache=options?.publicCity?(publicForecasts.get(fetch)??new Map<string,{value:Forecast;until:number}>()):undefined;

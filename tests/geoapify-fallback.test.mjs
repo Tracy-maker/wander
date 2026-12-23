@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fixturePolyline} from './fixtures/route-geometry.mjs';
 import {resolveRoute,routeCoverage,validRouteRequest} from '../server/route-estimate.mjs';
 
 const withGeo={
@@ -17,7 +18,7 @@ const local={
  ROUTE_ESTIMATE_LOCAL_URL:'https://regional.example',ROUTE_ESTIMATE_TOKEN:'test-local-only',
 };
 const localRoute={status:'ok',coverage:'network',routes:[{totalSeconds:400,legs:[
- {mode:'CAR',distance:900,geometrySource:'street_network',legGeometry:{points:'g~gQir{y]_af@o}@'}}
+ {mode:'CAR',distance:900,geometrySource:'street_network',legGeometry:{points:fixturePolyline([car.origin,car.destination])}}
 ]}]};
 const unique=(minute,extra={})=>({...car,time:'09:'+String(minute).padStart(2,'0'),...extra});
 function setup({localResponse,quota=1,upstream,status=200,distances}={}){
@@ -33,7 +34,8 @@ function setup({localResponse,quota=1,upstream,status=200,distances}={}){
   if(target.hostname==='regional.example'){
    regional.push(JSON.parse(init.body));
    if(localResponse instanceof Error)throw localResponse;
-   return Response.json(localResponse??localRoute);
+   const body=JSON.parse(init.body);
+   return Response.json(localResponse??{...localRoute,routes:[{...localRoute.routes[0],legs:[{...localRoute.routes[0].legs[0],mode:body.mode==='walk'?'WALK':'CAR',legGeometry:{points:fixturePolyline([body.origin,body.destination])}}]}]});
   }
   assert.equal(target.origin,'https://api.geoapify.com');
   assert.equal(target.searchParams.get('apiKey'),withGeo.GEOAPIFY_API_KEY);

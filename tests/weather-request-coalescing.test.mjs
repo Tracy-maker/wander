@@ -44,8 +44,10 @@ test('Weather isolates hourly and exact coordinate detail, aborts when all calle
 });
 test('explicit public city shares a fresh forecast but private requests never read or populate the city cache',async t=>{
  const calls=fixture(t);
- const currentDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- const freshPayload=()=>Response.json({timezone:'Europe/Rome',current:{time:currentDay+'T12:00',temperature_2m:12},daily:{time:[currentDay]}});
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+ const part=name=>parts.find(row=>row.type===name).value;
+ const currentDay=part('year')+'-'+part('month')+'-'+part('day'),localTime=currentDay+'T'+part('hour')+':'+part('minute');
+ const freshPayload=()=>Response.json({timezone:'Europe/Rome',current:{time:localTime,temperature_2m:12},daily:{time:[currentDay]}});
  const first=fetchWeather(city,undefined,{publicCity:true});
  await Promise.resolve();assert.equal(calls.length,1);calls[0].resolve(freshPayload());await first;
  const same=await fetchWeather(city,undefined,{publicCity:true});assert.equal(same.current.temperature,12);assert.equal(calls.length,1);
@@ -54,4 +56,14 @@ test('explicit public city shares a fresh forecast but private requests never re
  await Promise.resolve();assert.equal(calls.length,3);calls[2].resolve(new Response('',{status:503}));await assert.rejects(other);
  const retry=fetchWeather({...city,lng:12.6},undefined,{publicCity:true});
  await Promise.resolve();assert.equal(calls.length,4);calls[3].resolve(freshPayload());await retry;
+});
+
+test('an outdated observation from the same local day is never cached as a fresh forecast',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-23T18:00:00Z')});
+ const calls=fixture(t),input={lat:11.1,lng:22.2};
+ const old=()=>Response.json({timezone:'Etc/UTC',current:{time:'2026-12-23T06:00',temperature_2m:12},daily:{time:['2026-12-23']}});
+ const first=fetchWeather(input,undefined,{publicCity:true});await Promise.resolve();calls[0].resolve(old());await first;
+ const second=fetchWeather(input,undefined,{publicCity:true});await Promise.resolve();assert.equal(calls.length,2);
+ assert.equal(calls[1].url.searchParams.get('temperature_unit'),'celsius');assert.equal(calls[1].url.searchParams.get('wind_speed_unit'),'kmh');
+ calls[1].resolve(old());await second;
 });

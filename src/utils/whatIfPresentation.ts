@@ -1,6 +1,6 @@
 // Shared labels for What If previews and route comparisons; preserve existing formatting.
-import {dayTimeSlot} from './tripClockTime';
-import {isUnpinnedMealSlot} from './whatIfMealWindows';
+import {dayTimeSlot} from './tripClockTime.ts';
+import {isUnpinnedMealSlot} from './whatIfMealWindows.ts';
 import type {EditableActivity} from './pipItinerary.mjs';
 import type {WalkMetric} from './walkLessSimulation';
 
@@ -10,3 +10,19 @@ export const clockLabel=(value:number)=>[Math.floor(value/60),value%60].map(part
 export const amountLabel=(value:number,currency:string)=>new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code'}).format(value);
 export const km=(metres:number)=>(metres/1000).toFixed(2)+' km';
 export const min=(seconds:number)=>Math.ceil(seconds/60)+' min';
+
+// Compare by stable activity ID. A removed or newly added item must not also
+// count as kept/adjusted. Relative order ignores index shifts caused by removal.
+export function journeyChanges(original:readonly EditableActivity[],alternative:readonly EditableActivity[]){
+ const previous=new Map(original.map(item=>[item.id,item]));
+ const next=new Map(alternative.map(item=>[item.id,item]));
+ const originalOrder=original.filter(item=>next.has(item.id)).map(item=>item.id);
+ const alternativeOrder=alternative.filter(item=>previous.has(item.id)).map(item=>item.id);
+ const changed=new Set(alternative.filter(item=>{
+  const old=previous.get(item.id);
+  return !!old&&(JSON.stringify(old)!==JSON.stringify(item)||originalOrder.indexOf(item.id)!==alternativeOrder.indexOf(item.id));
+ }).map(item=>item.id));
+ const added=new Set(alternative.filter(item=>!previous.has(item.id)).map(item=>item.id));
+ const skipped=new Set(original.filter(item=>!next.has(item.id)).map(item=>item.id));
+ return {kept:originalOrder.length-changed.size,changed,added,skipped};
+}

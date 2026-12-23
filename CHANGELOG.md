@@ -2,6 +2,14 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
+## Unreleased — Beta 7 product maturity and lifecycle
+
+- Preserve the selected trip and local date through Explore and Pip without changing independent trips. Protect corrupted history, stale archive actions and same-revision/different-server-timestamp workspace resets.
+- Automatic destination reference currency projection in manual and Pip draft planning; original budget and actual payment currencies remain unchanged. Structured category and daily spending targets with reviewed Money Saver, Balanced, Comfort and Custom preferences.
+- Pip preserves planning context, explicit budget and duration; verified local trip facts, budget-related advice and the existing What If review are accessible without a model call. No unapproved execution or new AI provider.
+- Correct route geometry continuity, invalid weather units and ranges, contradictory historical rate records, What If impact counts and narrow-screen text reflow. Retain shared limits, free-only services and prior visual design.
+- Acceptance evidence, remaining limitations and deployment gates are documented in MASTER_TASK_LIST.md. No claim of 98% global coverage or physical device validation.
+
 ## Unreleased — Beta 7 targeted accessibility and route verification
  
 - Retain approved designs; reflow shared tool navigation at narrow/large-text widths, keep maintenance words intact and stack artwork, show complete selected file names, and keep Pip actions reachable with a scrollable panel. Existing selectable 2D clock and real 3D rendering retained.

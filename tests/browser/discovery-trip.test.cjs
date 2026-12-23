@@ -65,7 +65,7 @@ test('mobile Explore dialog does not touch a plan until an explicit schedule sel
  assert.deepEqual(await stored(),plans,'saving to Favorites does not schedule an Explore place');
  await details.getByRole('button',{name:'Add Tokyo Trip Garden to a trip'}).click();
  const dialog=page.getByRole('dialog',{name:'Add to a trip'});
- await dialog.getByLabel('Trip and day').selectOption({label:'Pacific holiday · 2026-12-18'});
+ assert.equal(await dialog.getByLabel('Trip and day').locator('option:checked').textContent(),'Pacific holiday · 2026-12-18');
  assert.equal(await dialog.getByRole('option',{name:/Weekend out/}).count(),0);
  assert.deepEqual(await stored(),plans);
  await dialog.getByRole('button',{name:'Add to day',exact:true}).click();

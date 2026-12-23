@@ -43,3 +43,29 @@ for(const [width,zoom] of [[320,200],[390,100],[1440,100]])test(`Pip targets, sa
  await panel.getByText(/You: Hello/i).waitFor();await close.click();await panel.waitFor({state:'hidden'});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
 });
+
+for(const [width,zoom] of [[320,200],[390,200],[1920,100]])test(`known Explore, Guide, Currency and Clock labels remain readable at ${width}/${zoom}`,async t=>{
+ const {page,go}=await open(t,width,zoom);
+ const readable=async selector=>{
+  const controls=page.locator(selector);assert.ok(await controls.count(),selector);
+  for(const control of await controls.all()){
+   assert.deepEqual(await splitWords(control),[],selector+' keeps ordinary words together');
+   assert.ok(await control.evaluate(el=>el.scrollWidth<=el.clientWidth+1),selector+' does not clip its label');
+  }
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page has no horizontal scroll');
+ };
+ await go('/attractions');await readable('.ww-explore-options button');
+ await go('/help');await readable('.ww-journey-stops button');
+ await go('/currency');await readable('.ww-currency-trigger');
+ await go('/time');await readable('.ww-solar-readout h2,.ww-city-name,.ww-clock-location');
+});
+
+test('a failed decorative guide cover cannot put the shared artwork status over its title',async t=>{
+ const {page,go}=await open(t,320,200);
+ await page.route('**/guide/user-guide/trip*.webp',r=>r.abort());
+ await go('/help');
+ const cover=page.locator('.ww-guide-cover .ww-home-hero-art');await page.waitForFunction(()=>document.querySelector('.ww-guide-cover .ww-home-hero-art')?.getAttribute('data-artwork-unavailable')==='true');
+ assert.equal(await cover.evaluate(el=>getComputedStyle(el).visibility),'hidden');
+ assert.equal(await cover.getAttribute('alt'),'');
+ assert.ok(await page.getByRole('heading',{name:'User Guide',exact:true}).isVisible());
+});

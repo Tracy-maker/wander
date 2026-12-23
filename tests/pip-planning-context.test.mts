@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {pipPlanContinuation,boundedPipPlanHistory,pipPlanningChoices} from '../src/utils/pipPlanningContext.ts';
+import type {PlanningTurn} from '../src/utils/pipPlanningContext.ts';
+import {pipJourneyFacts} from '../src/utils/pipJourneyFacts.ts';
+import {runTravelAgent} from '../server/travel-agent.mjs';
+const q='Plan a 3-day trip to Sydney, Australia with AUD500, Beaches, Seafood, Museums, Local Events, Money Saver.';
+const draft={destination:'Sydney, Australia',currency:'JPY',budget:999,days:Array.from({length:3},()=>({items:[{title:'Museum visit',time:'11:00',category:'Sightseeing',estimate:20}]}))};
+test('explicit trip intent preserves original amount and selected style rather than model conversion',async()=>{
+ assert.deepEqual(pipPlanningChoices(q),{days:3,budget:{amount:500,currency:'AUD'},mode:'money-saver'});
+ assert.deepEqual(pipPlanningChoices('Plan a trip to Japan with AUD 2,000'),{budget:{amount:2000,currency:'AUD'}});
+ const result=await runTravelAgent({question:q},{complete:async()=>({content:JSON.stringify(draft)})});
+ assert.equal(result.itinerary?.currency,'AUD');assert.equal(result.itinerary?.budget,500);
+ assert.equal(result.itinerary?.budgetAllocation?.mode,'money-saver');assert.equal(result.itinerary?.days[0].items[0].estimate,null);
+});
+test('middle-turn duration and budget survive bounded clarification history',async()=>{
+ const prior:PlanningTurn[]=[{role:'user',content:'Please draft a trip plan with local activities'},{role:'assistant',content:'Which city?'},{role:'user',content:'Sydney'},{role:'assistant',content:'How many days?'},{role:'user',content:'3 days'},{role:'assistant',content:'What is your total budget?'},{role:'user',content:'AUD500'},{role:'assistant',content:'What interests?'}];
+ const question='Beaches, Seafood, Museums, Local Events, Money Saver';
+ const active=pipPlanContinuation(question,prior);assert.ok(active);
+ const history=boundedPipPlanHistory(active);assert.ok(history.length<=6);assert.equal(history[0].content,prior[0].content);
+ assert.deepEqual(pipPlanningChoices(question,history),{days:3,budget:{amount:500,currency:'AUD'},mode:'money-saver'});
+ const result=await runTravelAgent({question,history},{complete:async()=>({content:JSON.stringify(draft)})});
+ assert.equal(result.itinerary?.days.length,3);assert.equal(result.itinerary?.budget,500);
+ const incomplete=await runTravelAgent({question,history},{complete:async()=>({content:JSON.stringify({...draft,days:draft.days.slice(0,1)})})});
+ assert.equal(incomplete.itinerary,undefined);assert.equal(incomplete.itineraryIncomplete,true);
+ assert.equal(pipPlanContinuation('How is the weather in Rome?',prior),null);
+});
+test('saved-trip facts use only matching original records and disclose mixed currencies',()=>{
+ const plan={...draft,currency:'AUD',budget:500,id:'sydney',source:'manual',startDate:'2031-05-01'};
+ const expense=(id:string,currency:string,amount:number,itineraryId:string)=>({id,name:id,currency,amount,itineraryId,day:'2031-05-01',category:'Food'});
+ const values:Record<string,string>={'wander.pip.itineraries.v1':JSON.stringify([plan]),'wanderwhiz.trip.v1':JSON.stringify({currency:'AUD',expenses:[expense('one','AUD',10000,'sydney'),expense('two','JPY',1000,'sydney'),expense('other','AUD',999999,'other')]})};
+ const storage={getItem:(key:string)=>values[key]??null};
+ const ctx={tripId:'sydney',date:'2031-05-01'};
+ const r=pipJourneyFacts("What's my remaining budget?",ctx,storage);
+ assert.match(r?.text??'',/remaining AUD\s*400\.00/);assert.match(r?.text??'',/same-currency balance only/);assert.match(r?.text??'',/JPY\s*1,000/);
+ assert.match(pipJourneyFacts('What are my trip dates?',ctx,storage)?.text??'',/2031-05-01 to 2031-05-03/);
+ assert.match(pipJourneyFacts('What is my budget?',null,storage)?.text??'',/Open the saved trip/);
+ assert.equal(pipJourneyFacts('What is the budget for a trip to Tokyo?',ctx,storage),null);
+ values['wanderwhiz.trip.v1']='invalid json';assert.match(pipJourneyFacts("What's my remaining budget?",ctx,storage)?.text??'',/couldn’t read/);
+});

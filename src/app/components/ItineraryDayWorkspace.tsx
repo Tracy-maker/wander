@@ -45,7 +45,7 @@ type ViewProps={
  accommodation:Pick<ReturnType<typeof useItineraryAccommodation>,'stayScope'|'usableStayScope'|'stayScopeKey'|'stayResult'|'saveStays'|'hasGuestStayCopy'|'copyGuestStays'|'incomingStay'|'clearStayHandoff'|'downloadStayBackup'>&
   {stayAnchors:StayDayAnchors|undefined;stayChoice:StayDayChoice|undefined;stayChoiceKey:string;unconfirmedStayEndpoint:boolean;chooseStay:(direction:'start'|'return',value:string)=>void};
  form:{editor:ItineraryEditor|null;stopDraft:MutableRefObject<StopFormDraft|null>;moveDraft:MutableRefObject<string>;
-  placePicker:Pick<ComponentProps<typeof StopForm>,'places'|'showEstimate'|'city'|'destination'|'showLookup'|'onExplore'|'onCity'>;
+  placePicker:Pick<ComponentProps<typeof StopForm>,'places'|'showEstimate'|'city'|'destination'|'showLookup'|'exploreLink'|'onExplore'|'onCity'>;
   fixedEventStops:Set<string>;selectOptions:DayOption[];eligibleMoveOptions:DayOption[];removalFavorite:SavedPlace|undefined;unfavorite:boolean;setUnfavorite:(value:boolean)=>void};
  updates:{changeDays:(transform:(days:EditableDay[],current:SavedItinerary)=>EditableDay[],feedback:string)=>boolean;
   update:(patch:ItineraryPatch,feedback?:string,inline?:boolean)=>SavedItinerary|undefined;

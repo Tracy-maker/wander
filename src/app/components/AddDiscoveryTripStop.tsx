@@ -5,6 +5,7 @@ import {Link,useLocation} from 'react-router-dom';
 import {FiCalendar} from 'react-icons/fi';
 import {addDiscoveryTripStop,discoveryTripDays,discoveryTripStarter,existingDiscoveryTripDay} from '../../utils/discoveryTrip';
 import type {DiscoveryTripDay,DiscoveryTripLocation} from '../../utils/discoveryTrip';
+import {currentJourneyContext} from '../../utils/journeyContext';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 import {fullDeviceTripStorage,readItineraries} from '../../utils/pipItinerary.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
@@ -23,7 +24,9 @@ export default function AddDiscoveryTripStop({item,location,eventDate}:{item:Sav
   const plans=readItineraries().filter(plan=>readTripLifecycle(plan.id).stage!=='finished');
   const next=discoveryTripDays(plans,entry,location,eventDate);
   setExisting(existingDiscoveryTripDay(plans,entry,location,eventDate)||null);setFull(Boolean(fullDeviceTripStorage()));
-  setRows(next);setSelected(next.length===1?'0':'');setError('');setAdded(null);
+  const context=currentJourneyContext(route.pathname,route.search);
+  const preferred=context?.linked?next.findIndex(row=>row.tripId===context.tripId&&row.date===context.date):-1;
+  setRows(next);setSelected(preferred>=0?String(preferred):next.length===1?'0':'');setError('');setAdded(null);
   dialog.current?.showModal();
  }
  function save(event:FormEvent<HTMLFormElement>){

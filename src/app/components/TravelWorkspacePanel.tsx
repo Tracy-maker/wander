@@ -7,26 +7,27 @@ import {itinerariesChanged} from '../../utils/pipItinerary.mjs';
 import {lifecycleEvent} from '../../utils/tripLifecycle.mjs';
 import {encodeDeviceBackup,readDeviceBackup} from '../../utils/deviceBackup.mjs';
 import {backupFromWorkspace,readWorkspaceRows,deviceTravelDataChanged,equalRows,mergeTravelWorkspaces,replaceTravelWorkspace,sameWorkspace,workspaceApplied,workspaceFromBackup} from '../../utils/travelWorkspace';
-import {accommodationWorkspaceEnabled,eraseAccountCloudData,loadWorkspace,watchWorkspaceRevision,writeWorkspace} from '../../utils/travelWorkspaceFirebase';
+import {accommodationWorkspaceEnabled,eraseAccountCloudData,loadWorkspace,watchWorkspaceRevision,workspaceHeadStamp,writeWorkspace} from '../../utils/travelWorkspaceFirebase';
 import type {WorkspaceRow,WorkspaceConflict} from '../../utils/travelWorkspace';
 import type {CloudWorkspace} from '../../utils/travelWorkspaceFirebase';
 import {tripStaysChanged} from '../../utils/stayStorage';
 
-import {backgroundDelay,backgroundFailure,backgroundPreferenceKey,forgetBackgroundPreference,readBackgroundPreference,reserveBackgroundPass,setBackgroundPreference,withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
+import {backgroundDelay,backgroundFailure,backgroundPreferenceKey,forgetBackgroundPreference,readBackgroundPreference,reserveBackgroundPass,sameWorkspaceVersion,setBackgroundPreference,withWorkspaceLock,workspaceVersionReset} from '../../utils/workspaceSyncPolicy';
 
+import type {WorkspaceVersion} from '../../utils/workspaceSyncPolicy';
 type Props={uid:string;disabled:boolean;portal:HTMLDivElement|null;routeKey:string};
 import {workspaceManualRestore as pauseEvent} from '../../utils/workspaceSyncPolicy';
 function remembered(uid:string){
  try{
   const pref=readBackgroundPreference(localStorage);
-  return pref?.uid===uid?{revision:pref.revision,rows:readWorkspaceRows(pref.rows).filter(row=>accommodationWorkspaceEnabled||row.kind!=='stay')}:null;
+  return pref?.uid===uid?{revision:pref.revision,headStamp:pref.headStamp,rows:readWorkspaceRows(pref.rows).filter(row=>accommodationWorkspaceEnabled||row.kind!=='stay')}:null;
  }catch{return null;}
 }
 
 type Review={cloud:CloudWorkspace;local:WorkspaceRow[];merged:WorkspaceRow[];conflicts:WorkspaceConflict[]};
 const noun={trip:'trip plan',favorite:'favorite',expense:'expense',budget:'budget',day:'day',progress:'trip progress',stay:'accommodation'};
 const read=(uid:string)=>workspaceFromBackup(readDeviceBackup(window.localStorage,uid,accommodationWorkspaceEnabled));
-const clear=()=>({revision:0,rows:[]});
+const clear=()=>({revision:0,headStamp:'absent',rows:[]});
 const conflictIds=(conflicts:WorkspaceConflict[])=>new Set(conflicts.flatMap(c=>[c.id,...(c.related??[])]));
 const lookup=(rows:WorkspaceRow[])=>new Map(rows.map(row=>[row.id,row]));
 const replacesExisting=(before:WorkspaceRow[],after:Map<string,WorkspaceRow>)=>
@@ -70,12 +71,13 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
   activeRef.current=false;setActive(false);
   if(readBackgroundPreference(localStorage)?.uid===uid)forgetBackgroundPreference(localStorage);
  },[uid]);
- const [remoteRevision,setRemoteRevision]=useState<number|null>(null),[notice,setNotice]=useState(''),[review,setReview]=useState<Review|null>(null);
+ const [remoteVersion,setRemoteVersion]=useState<WorkspaceVersion|null>(null),[notice,setNotice]=useState(''),[review,setReview]=useState<Review|null>(null);
+ const remoteRevision=remoteVersion?.revision??null;
  const [pausedNotice,setPausedNotice]=useState('');
  const [lastSyncAt,setLastSyncAt]=useState<number|null>(null);
  const [choices,setChoices]=useState<Record<string,'local'|'cloud'>>({}),[exported,setExported]=useState('');
  const [erase,setErase]=useState<'cloud'|'account'|null>(null),[phrase,setPhrase]=useState(''),[password,setPassword]=useState('');
- const base=useRef<Pick<CloudWorkspace,'revision'|'rows'>|null>(initial),running=useRef(false),mounted=useRef(true);
+ const base=useRef<(WorkspaceVersion&Pick<CloudWorkspace,'rows'>)|null>(initial),running=useRef(false),mounted=useRef(true);
  const isOwner=useCallback(()=>mounted.current&&auth?.currentUser?.uid===uid&&auth.currentUser.emailVerified,[uid]);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  useEffect(()=>{
@@ -104,7 +106,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
  const persist=useCallback(async (plan:Review,next:WorkspaceRow[],applyHere:()=>boolean=()=>true)=>{
   if(!isOwner()||!sameWorkspace(plan.local,read(uid)))throw Error('Your cloud workspace changed before saving. Review this device again.');
   backupFromWorkspace(next);
-  const revision=await writeWorkspace(uid,plan.cloud,next);
+  const version=await writeWorkspace(uid,plan.cloud,next);
   if(!isOwner())return;
   if(!sameWorkspace(plan.local,read(uid))){
    // Do not apply remote data over changes typed in while the request was in flight.
@@ -120,7 +122,8 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
    window.dispatchEvent(new Event(itinerariesChanged));
    window.dispatchEvent(new Event(lifecycleEvent));
   }
-  base.current={revision,rows:next};setRemoteRevision(revision);setLastSyncAt(Date.now());
+  base.current={...version,rows:next};
+  setRemoteVersion(old=>old&&old.revision>version.revision?old:version);setLastSyncAt(Date.now());
   if(activeRef.current&&readBackgroundPreference(localStorage)?.uid===uid){
    try{setBackgroundPreference(localStorage,{uid,...base.current});}catch{pause();}
   }
@@ -130,7 +133,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
   if(!watch)return;
   let timer:ReturnType<typeof setTimeout>|undefined;
   const failed=(error?:unknown)=>{
-   setRemoteRevision(null);
+   setRemoteVersion(null);
    const failure=backgroundFailure(error);
    if(failure!=='retry'){
     pause();
@@ -142,10 +145,11 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
    timer=setTimeout(()=>setWatchRetry(n=>n+1),backgroundDelay(watchFailures.current));
   };
   try{
-   const stop=watchWorkspaceRevision(uid,revision=>{
-    watchFailures.current=0;setRemoteRevision(revision);
+   const stop=watchWorkspaceRevision(uid,version=>{
+    if(!isOwner())return;
+    watchFailures.current=0;setRemoteVersion(version);
     const shared=activeRef.current?remembered(uid):null;
-    if(shared&&revision<shared.revision){
+    if(shared&&workspaceVersionReset(shared,version)){
      pause();base.current=null;setReview(null);
      const line='The cloud workspace was removed or reset. Your device records were kept. Review before creating another copy.';
      setNotice(line);setPausedNotice(line);return;
@@ -154,8 +158,8 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
    },failed);
    return()=>{stop();if(timer)clearTimeout(timer);};
   }catch{failed();return()=>{if(timer)clearTimeout(timer);};}
- },[watch,watchRetry,uid,pause]);
- const remote=useRef<number|null>(null);remote.current=remoteRevision;
+ },[watch,watchRetry,uid,pause,isOwner]);
+ const remote=useRef<WorkspaceVersion|null>(null);remote.current=remoteVersion;
  useEffect(()=>{
   if(!active||disabled||erase||review||!foreground)return;
   let dead=false,timer:ReturnType<typeof setTimeout>|undefined;
@@ -173,13 +177,13 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
      const shared=remembered(uid);
      if(!shared){pause();return true;}
      base.current=shared;
-     if(remote.current===shared.revision&&sameWorkspace(read(uid),shared.rows))return true;
+     if(remote.current&&sameWorkspaceVersion(remote.current,shared)&&sameWorkspace(read(uid),shared.rows))return true;
      if(!reserveBackgroundPass(localStorage)){
       pause();const line='Background sync reached this browser’s daily safety limit. Your records are kept; use manual review or re-enable tomorrow.';setNotice(line);setPausedNotice(line);return true;
      }
      const plan=await prepare();
      if(!eligible())return true;
-     if(plan.cloud.revision<shared.revision){
+     if(workspaceVersionReset(shared,{revision:plan.cloud.revision,headStamp:workspaceHeadStamp(plan.cloud.updatedAt)})){
       pause();setReview(null);base.current=null;
       const line='The cloud workspace was removed or reset. Your device records were kept. Review before creating another copy.';setNotice(line);setPausedNotice(line);return true;
      }
@@ -221,7 +225,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
    window.removeEventListener('storage',onStorage);document.removeEventListener('visibilitychange',onChange);
   };
  },[active,disabled,erase,review,foreground,isOwner,pause,prepare,persist,uid]);
- useEffect(()=>{wake.current();},[routeKey,remoteRevision]);
+ useEffect(()=>{wake.current();},[routeKey,remoteVersion]);
  useEffect(()=>{window.addEventListener(pauseEvent,pause);return()=>window.removeEventListener(pauseEvent,pause);},[pause]);
  async function run(task:()=>Promise<void>){
   if(disabled||!portal||running.current)return;

@@ -50,14 +50,25 @@ export function normalizeTripLifecycle(value:unknown):TripLifecycle{
  const reviewedDates=Array.isArray(row.reviewedDates)?[...new Set(row.reviewedDates.slice(0,300).map(date).filter(Boolean))].sort():[];
  return {stage,visits:[...visits.values()],notes:[...notes.values()],reviewedDates,finishedOn:stage==='finished'?finishedOn:'',report:stage==='finished'?report:null};
 }
+// A tolerant display is not permission to overwrite a damaged record. All
+// mutation paths (including device import) must preserve the original when
+// normalization would silently discard a history row or change its status.
+export function checkedTripLifecycle(value:unknown):TripLifecycle{
+ if(value!==null&&(!value||typeof value!=='object'||Array.isArray(value)))throw Error('Saved trip records could not be read.');
+ const row=object(value),safe=normalizeTripLifecycle(value);
+ for(const field of ['visits','notes','reviewedDates'] as const){
+  if(Object.hasOwn(row,field)&&!Array.isArray(row[field]))throw Error('Saved trip records could not be read.');
+  if(Array.isArray(row[field])&&safe[field].length!==row[field].length)throw Error('Saved trip records could not be read without removing data.');
+ }
+ if(Object.hasOwn(row,'stage')&&safe.stage!==row.stage)throw Error('Saved trip records could not be read without removing data.');
+ // A nonempty completion snapshot must belong to a completed trip. Older
+ // planning/traveling records without these fields remain readable.
+ if(row.report!=null&&safe.report===null||typeof row.finishedOn==='string'&&row.finishedOn!==''&&safe.finishedOn==='')throw Error('Saved trip records could not be read without removing data.');
+ return safe;
+}
 export function readTripLifecycleForWrite(id:string,store?:Pick<StorageAccess,'getItem'>):TripLifecycle{
  const storage=store??window.localStorage,value:unknown=JSON.parse(storage.getItem(lifecycleKey(id))??'null');
- if(value!==null&&(!value||typeof value!=='object'||Array.isArray(value)))throw Error('Saved trip notes could not be read.');
- const row=object(value);
- if(['notes','visits','reviewedDates'].some(key=>Object.hasOwn(row,key)&&!Array.isArray(row[key])))throw Error('Saved trip notes could not be read.');
- const safe=normalizeTripLifecycle(value);
- if(Array.isArray(row.notes)&&safe.notes.length!==row.notes.length)throw Error('Saved trip notes could not be read without removing data.');
- return safe;
+ return checkedTripLifecycle(value);
 }
 export function readTripLifecycle(id:string,store?:Pick<StorageAccess,'getItem'>):TripLifecycle{
  try{
@@ -66,7 +77,7 @@ export function readTripLifecycle(id:string,store?:Pick<StorageAccess,'getItem'>
  }catch{return emptyLifecycle();}
 }
 export function writeTripLifecycle(id:string,next:TripLifecycle,store?:Pick<StorageAccess,'setItem'>):TripLifecycle{
- const storage=store??window.localStorage,safe=normalizeTripLifecycle(next);
+ const storage=store??window.localStorage,safe=checkedTripLifecycle(next);
  storage.setItem(lifecycleKey(id),JSON.stringify(safe));
  return safe;
 }
@@ -96,7 +107,8 @@ export function setStopVisited(current:TripLifecycle,stop:Visit,checked:boolean)
  const existing=current.visits.find(visit=>visit.id===stop.id);
  if(checked&&existing)return current;
  const previous=current.visits.filter(visit=>visit.id!==stop.id);
- return normalizeTripLifecycle({...current,visits:checked?[...previous,stop]:previous});
+ if(checked&&previous.length>=2000)throw Error('This trip has reached 2,000 recorded visits. Existing records were kept.');
+ return checkedTripLifecycle({...current,visits:checked?[...previous,stop]:previous});
 }
 export function setTripDayNote(current:TripLifecycle,note:DayNote,{allowArchived=false}={}):TripLifecycle{
  if(current.stage==='finished'&&!allowArchived)return current;
@@ -108,7 +120,9 @@ export function setTripDayNote(current:TripLifecycle,note:DayNote,{allowArchived
 }
 export function setTripDayReviewed(current:TripLifecycle,day:string,reviewed:boolean):TripLifecycle{
  if(current.stage!=='traveling'||!date(day))return current;
- return normalizeTripLifecycle({...current,reviewedDates:reviewed?[...current.reviewedDates,day]:current.reviewedDates.filter(value=>value!==day)});
+ if(reviewed&&current.reviewedDates.includes(day))return current;
+ if(reviewed&&current.reviewedDates.length>=300)throw Error('This trip has reached 300 reviewed dates. Existing records were kept.');
+ return checkedTripLifecycle({...current,reviewedDates:reviewed?[...current.reviewedDates,day]:current.reviewedDates.filter(value=>value!==day)});
 }
 export function buildTripReport(name:string,destination:string,life:TripLifecycle,{includeNotes=false}:{includeNotes?:boolean}={}):string{
  if(!life.report)return '';

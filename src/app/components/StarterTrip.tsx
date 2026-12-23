@@ -10,6 +10,8 @@ import type {FormEvent} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,formatTripCity,inspectSavedItineraries,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';
 import {destinationCountry,destinationSavedPlaces,exactDestinationCity,tripCityFormatHint,tripCityLabel} from '../../utils/itineraryDestination';
+import BudgetCurrencyProjection from './BudgetCurrencyProjection';
+import {budgetModes,budgetModeLabels,defaultWeights,type BudgetMode} from '../../utils/budgetAllocation';
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
 
 import {CURRENCIES,amountError,canPlan,eventDatesLabel} from '../../utils/tripPlan.mjs';
@@ -88,6 +90,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  const [transfer,setTransfer]=useState<{key:string;choice:string;time:string;day:string}>({key:'',choice:'',time:'',day:''});
  const transferFields=useRef<HTMLFieldSetElement>(null);
  const [budgetChoice,setBudgetChoice]=useState<BudgetChoice>('later'),[chosenCode,setChosenCode]=useState('');
+ const [budgetMode,setBudgetMode]=useState<BudgetMode>('balanced'),[budgetInput,setBudgetInput]=useState('');
  const [travelerCount,setTravelerCount]=useState(1);
  const [chosenDays,setChosenDays]=useState<Record<string,string>>({});
  const [review,setReview]=useState<Review|null>(null);
@@ -224,7 +227,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    }
    const blank=buildStarterItinerary({
     destination:fullDestination,departureCity:fullDeparture,startDate:fields.get('start-date'),
-    days:pickedDays,currency:code,budget,travelerCount,budgetIntent:budgetChoice==='amount'?undefined:budgetChoice
+    days:pickedDays,currency:code,budget,travelerCount,budgetIntent:budgetChoice==='amount'?undefined:budgetChoice,budgetAllocation:budgetChoice==='amount'?{mode:budgetMode,...(budgetMode==='custom'?{weights:defaultWeights}:{})}:undefined
    });
    if(savedTripDateOverlaps(window.localStorage,{...blank,arrival}).some(item=>!item.canShareBoundary))throw Error('These dates overlap another city. Change the start or end date before reviewing.');
    const selected=places.filter(place=>chosenDays[place.id]);
@@ -370,7 +373,9 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    </select></label>
    {budgetChoice==='amount'&&<>
     <label>Budget currency <select value={code} onChange={event=>setChosenCode(event.target.value)}>{Array.from(new Set([code,...CURRENCIES])).map(c=><option key={c}>{c}</option>)}</select></label>
-    <label>{travelerCount>1?'Planned group amount':'Planned amount'} <input name="planned-budget" type="number" min={10**(-currencyDecimals(code))} step={10**(-currencyDecimals(code))} inputMode="decimal" required/></label>
+    <label>{travelerCount>1?'Planned group amount':'Planned amount'} <input name="planned-budget" type="number" min={10**(-currencyDecimals(code))} step={10**(-currencyDecimals(code))} inputMode="decimal" value={budgetInput} onChange={event=>setBudgetInput(event.target.value)} required/></label>
+    <BudgetCurrencyProjection amount={Number(budgetInput)} currency={code} destination={destination} country={city?.country}/>
+    <label>Budget mode <select value={budgetMode} onChange={event=>setBudgetMode(event.target.value as BudgetMode)}>{budgetModes.map(mode=><option key={mode} value={mode}>{budgetModeLabels[mode]}</option>)}</select></label>
    </>}
    <label>Where you’re staying (optional) <input name="accommodation" maxLength={200} placeholder="Add a hotel or area, or decide later"/></label>
     </div>
@@ -413,6 +418,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    {review.plan.departureCity&&<p>From: {review.plan.departureCity}</p>}
    {tripTravelerCount(review.plan.travelerCount)>1&&<p>{tripTravelerCount(review.plan.travelerCount)} travelers</p>}
    {review.budgetChoice!=='later'&&<p>{perPerson?'Group budget':'Budget'}: {review.budgetChoice==='free'?'Free / no spending planned':review.plan.currency+' '+review.plan.budget}</p>}
+   <BudgetCurrencyProjection amount={review.plan.budget} currency={review.plan.currency} destination={review.plan.destination}/>
    {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}
    {Object.values(chosenDays).includes('auto')&&<p className="ww-small">Suggested days use only the places you picked, grouped by map distance. You can change a day above before saving.</p>}
    <p>{review.plan.startDate}{review.plan.days.length>1?' to '+tripDate(review.plan.startDate,review.plan.days.length-1):''}</p>
