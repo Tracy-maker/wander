@@ -7,14 +7,15 @@ import {downloadDeviceBackup} from './downloadDeviceBackup';
 /** A local-only restore; account backups remain in the signed-in My Trip flow. */
 export default function GuestDeviceRestore({guest}:{guest:boolean}){
  const [review,setReview]=useState<{source:string;comparison:ReturnType<typeof reviewDeviceReplacement>}|null>(null);
+ const [filename,setFilename]=useState('');
  const [notice,setNotice]=useState(''),[exported,setExported]=useState(''),[busy,setBusy]=useState(false);
  const serial=useRef(0),fileInput=useRef<HTMLInputElement>(null),guestNow=useRef(guest);
  guestNow.current=guest;
- useEffect(()=>{if(!guest){++serial.current;setReview(null);setNotice('');setExported('');}},[guest]);
+ useEffect(()=>{if(!guest){++serial.current;setReview(null);setNotice('');setExported('');setFilename('');}},[guest]);
  const stillGuest=()=>guestNow.current&&(!auth||!auth.currentUser);
  async function choose(file?:File){
   const sequence=++serial.current;
-  setReview(null);setExported('');setNotice('');
+  setReview(null);setExported('');setNotice('');setFilename(file?.name??'');
   if(!file||!stillGuest())return;
   if(file.size>700000){setNotice('Choose a valid WanderWhiz device copy under 700 KB.');return;}
   try{
@@ -51,6 +52,7 @@ export default function GuestDeviceRestore({guest}:{guest:boolean}){
  return <details className="ww-privacy-details"><summary>Restore a device copy</summary>
   <p>Restore a downloaded file to this browser without signing in. It can replace trip lists and accommodation in guest mode. Other account accommodation and cloud copies are not changed.</p>
   <label>Choose a WanderWhiz device copy <input ref={fileInput} type="file" accept="application/json,.json" disabled={busy} onChange={e=>void choose(e.currentTarget.files?.[0])}/></label>
+  {filename&&<p className="ww-restore-filename" role="status">Selected file: <span>{filename}</span></p>}
   {review&&<div role="group" aria-label="Review guest device copy">
    <h3>Before and after</h3>
    {review.comparison.rows.length||review.comparison.otherEntries?<ul>
@@ -61,7 +63,7 @@ export default function GuestDeviceRestore({guest}:{guest:boolean}){
    <div className="ww-privacy-actions">
     {review.comparison.requiresBackup&&<button type="button" className="ww-secondary" disabled={busy} onClick={download}>Download current copy before restore</button>}
     <button type="button" className="ww-link-button" disabled={busy} onClick={()=>void restore()}>Confirm local restore</button>
-    <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{++serial.current;setReview(null);setNotice('');setExported('');if(fileInput.current)fileInput.current.value='';}}>Cancel</button>
+    <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{++serial.current;setReview(null);setNotice('');setExported('');setFilename('');if(fileInput.current)fileInput.current.value='';}}>Cancel</button>
    </div>
   </div>}
   {notice&&<p role="status">{notice}</p>}

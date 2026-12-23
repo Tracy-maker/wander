@@ -133,7 +133,12 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidc
  if(!hits.has(ip)&&hits.size>=1000)return unavailable();
  const bucket=hits.get(ip)||{count:0,until:now+60000};hits.set(ip,bucket);
  bucket.count+=multi?body.waypoints.length+1:1;
- if(bucket.count>12)return unavailable();
+ if(bucket.count>12){
+  // Separate the local anti-abuse window from the account-wide metered
+  // allowance. Never expose an IP, coordinates, or internal counters.
+  console.info('Route request guard',{reason:'route_rate_limited',mode:body.mode});
+  return {...unavailable(),notice:'route_rate_limited'};
+ }
  const fallback=selected?.bounds&&eligible.find(p=>p.bounds===null&&p.target.origin!==selected.target.origin);
  // Do not share an authenticated Vercel Preview request with another caller.
  if(pairs)return planMulti(body,pairs,geo,fetcher,getOidcToken);

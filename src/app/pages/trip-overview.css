@@ -269,7 +269,7 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 
 .ww-spending-record-view>*,.ww-spending-tab-panel>*{min-width:0}
 
-@media(max-width:520px){.ww-spending-view-nav{--ww-view-tab-count:2}}
+
 
 /* Give each finance view the same card edge, heading and filter proportions. */
 .ww-trip-overview #trip-spending .ww-spending-tab-panel>.ww-panel{padding:clamp(1rem,2vw,1.375rem);border-radius:1rem}

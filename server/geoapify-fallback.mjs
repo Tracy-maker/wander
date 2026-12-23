@@ -127,6 +127,12 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
     const closed=await config.quota.settleUncertain(permit,'temporary');
     pilotOutcome(closed==='cooldown'?'unknown-billing-cooldown':closed==='paused'?'unknown-billing-cross-utc':'settlement-unconfirmed',
      null,Boolean(closed),native.diagnostic,status);
+    // A documented path/waypoint rejection is useful negative route
+    // evidence only once the uncertain debit has been safely retained.
+    // Never retry the failed supplier request or interpret the error as
+    // a free call. Do not identify an individual pin from a batch error.
+    if(closed==='cooldown'&&status===400&&native.result?.status==='no_verified_route'&&
+     ['provider_no_nearby_edge','provider_no_connection','provider_distance_limit'].includes(reason))return native.result;
    }else{
     const stopped=await config.quota.suspend(permit);
     pilotOutcome(stopped?'unknown-billing':'settlement-unconfirmed',null,false,native.diagnostic,status);
