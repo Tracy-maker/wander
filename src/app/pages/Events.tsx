@@ -174,7 +174,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
   <div className="ww-month-layout">
    <div className="ww-calendar-flow">
    <div className="ww-month-left">
-    <header className="ww-month-heading"><h2 ref={headingRef} tabIndex={-1} title={calendarTitle} aria-label={calendarTitle}><span className="ww-kicker">{calendarCity}</span>{format(first,{month:'long',year:'numeric'})}</h2></header>
+    <header className="ww-month-heading"><h2 ref={headingRef} tabIndex={-1} title={calendarTitle}>{calendarTitle}</h2></header>
     <div className="ww-month-picker">
     <div className="ww-calendar-controls">
      <div className="ww-event-month-jump">
