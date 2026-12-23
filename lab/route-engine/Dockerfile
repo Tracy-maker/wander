@@ -3,6 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl osmium-too
 WORKDIR /pilot
 RUN mkdir graph data && \
   curl -fLSs --retry 2 --max-time 180 https://github.com/opentripplanner/OpenTripPlanner/releases/download/v2.9.0/otp-shaded-2.9.0.jar -o otp.jar && \
+  printf "%s  %s\n" 112824122cd1a89e2dff6b5b3088ffbd4f04c3c0a400ca9f08f17b762f5325f6 otp.jar | sha256sum --check --status && \
   curl -fLSs --retry 2 --max-time 180 https://download.bbbike.org/osm/bbbike/Tokyo/Tokyo.osm.pbf -o tokyo.osm.pbf && \
   curl -fLSs --retry 2 --max-time 90 https://api-public.odpt.org/api/v4/files/Toei/data/ToeiBus-GTFS.zip -o data/toei-bus-gtfs.zip && \
   curl -fLSs --retry 2 --max-time 90 https://api-public.odpt.org/api/v4/files/Toei/data/Toei-Train-GTFS.zip -o graph/toei-train-gtfs.zip && \

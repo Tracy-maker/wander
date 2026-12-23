@@ -191,3 +191,32 @@ test('legacy cloud backup cannot downgrade the newer version and silently overwr
  await assertSucceeds(setDoc(ref,docVersion(2,3)));
  await assertSucceeds(deleteDoc(ref));
 });
+
+test('malformed cloud trip rows and inconsistent workspace identity are rejected without accepting a revision',async()=>{
+ const uid='fixture-malformed-owner',db=passwordUser(uid);
+ const trip=tripRef(db,uid);
+ for(const invalid of [null,'not a map',{id:'x'},{id:'',destination:'Tokyo'}]){
+  await assertFails(setDoc(trip,{schema:1,revision:1,trips:[invalid]}));
+ }
+ await assertSucceeds(setDoc(trip,document(1)));
+ const root=doc(db,'wanderTravelWorkspace',uid);
+ const row=(id,kind,key,value)=>({schema:1,id,kind,key,value,revision:1});
+ for(const invalid of [
+  row('budget_JPY','budget','JPY',{currency:'AUD',amount:1}),
+  row('budget_JPY','budget','JPY',{currency:'JPY',amount:-1}),
+  row('budget_JPY','budget','JPY',{currency:'JPY',amount:'1'}),
+  row('trip_a','trip','a',{id:'b'}),
+  row('unknown_a','trip','a',{id:'a'}),
+  row('day_2026-01-01','day','2026-01-01',{day:'2026-01-01',ids:'x'}),
+  row('day_2026-01-01','day','2026-01-01',{day:'2026-01-01',ids:Array(21).fill('x')}),
+ ]){
+  const batch=writeBatch(db);
+  batch.set(root,{schema:1,revision:1,recordCount:1,updatedAt:serverTimestamp()});
+  batch.set(doc(root,'records',invalid.id),invalid);
+  await assertFails(batch.commit());
+ }
+ const valid=writeBatch(db);
+ valid.set(root,{schema:1,revision:1,recordCount:1,updatedAt:serverTimestamp()});
+ valid.set(doc(root,'records','budget_JPY'),row('budget_JPY','budget','JPY',{currency:'JPY',amount:1}));
+ await assertSucceeds(valid.commit());
+});

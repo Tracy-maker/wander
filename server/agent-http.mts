@@ -1,3 +1,5 @@
+import {parseJsonBody,requestAddress} from './request-security.mjs';
+import {createPipSharedAdmission} from './pip-shared-admission.mts';
 import {isPipPreviewApproved} from './preview-authorization.mjs';
 import {runTravelAgent,isAgentConfigured,validateRequest} from './travel-agent.mjs';
 import {pipFreeCompletion} from './pip-free-failover.mjs';
@@ -15,9 +17,9 @@ export interface ApiResponse {
  status(code: number): {json(value: unknown): unknown};
 }
 type HttpError = {name?: string; status?: number; upstreamStatus?: number; retryAfterMs?: number; code?: string; message?: string};
-type HandlerOptions = {env?: NodeJS.ProcessEnv; run?: typeof runTravelAgent; complete?: typeof pipFreeCompletion; now?: () => number; requestTimeoutMs?: number};
+type HandlerOptions = {env?: NodeJS.ProcessEnv; run?: typeof runTravelAgent; complete?: typeof pipFreeCompletion; now?: () => number; requestTimeoutMs?: number; sharedAdmission?: ReturnType<typeof createPipSharedAdmission>};
 // Public model access is deliberately opt-in. In-memory throttling is not a global quota.
-export function createAgentHandler({env=process.env,run=runTravelAgent,complete=pipFreeCompletion,now=Date.now,requestTimeoutMs=24000}: HandlerOptions={}){
+export function createAgentHandler({env=process.env,run=runTravelAgent,complete=pipFreeCompletion,now=Date.now,requestTimeoutMs=24000,sharedAdmission=createPipSharedAdmission({env})}: HandlerOptions={}){
  const hits=new Map<string,{count:number;until:number}>();let active=0;
  return async function handler(req: ApiRequest,res: ApiResponse){
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
@@ -29,14 +31,13 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
   if(env.AGENT_ENABLED!=='true'||!isAgentConfigured(env)||(env.VERCEL_ENV==='preview'?!isPipPreviewApproved(env):env.AGENT_PUBLIC_ENABLED!=='true'))return send(503,'Pip’s chat is not available yet. You can still use the travel tips.');
   // Same-origin browser check mitigates cross-site misuse; it is not authentication.
   try{const u=new URL(req.headers.origin as string);if(u.protocol!=='https:'||u.host!==req.headers.host)return send(403,'Please open WanderWhiz to ask Pip.');}catch{return send(403,'Please open WanderWhiz to ask Pip.');}
-  if(!/^application\/json(?:\s*;|$)/i.test((req.headers['content-type']||'') as string))return send(415,'Send a JSON question.');
-  let body;try{const raw=typeof req.body==='string'?req.body:Buffer.isBuffer(req.body)?req.body.toString('utf8'):JSON.stringify(req.body);if(!raw||Buffer.byteLength(raw)>8192)return send(413,'Your question is too long.');body=validateRequest(JSON.parse(raw));}catch(e){return send((e as HttpError).status||400,'Enter a travel question of up to 500 characters.');}
+  let body;try{body=validateRequest(parseJsonBody(req,8192));}catch(e){const status=(e as HttpError).status||400;return send(status,status===415?'Send a JSON question.':status===413?'Your question is too long.':'Enter a travel question of up to 500 characters.');}
   const time=now(),metricsEnabled=env.AGENT_METRICS_ENABLED==='true';
   const record=(detail:Record<string,unknown>)=>{
    if(metricsEnabled)console.info('Pip request',{...detail,elapsedMs:Math.max(0,now()-time)});
   };
   for(const [key,h] of hits)if(h.until<=time)hits.delete(key);
-  const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0].trim().slice(0,100);
+  const ip=requestAddress(req,env);
   if(active>=3||(!hits.has(ip)&&hits.size>=1000)){
    record({outcome:'local_rate_limited',completedProviderAttempts:0});
    return send(429,'Pip is busy. Try again in a minute.');
@@ -47,6 +48,11 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
    return send(429,'Pip is busy. Try again in a minute.',Math.ceil((hit.until-time)/1000));
   }
   active++;
+  const admission=await sharedAdmission.admit(ip);
+  if(admission.status!=='allow'){
+   active--;record({outcome:admission.status==='limited'?'shared_rate_limited':'shared_admission_unavailable',completedProviderAttempts:0});
+   return send(admission.status==='limited'?429:503,'Pip is busy. Try again in a minute.');
+  }
   const controller=new AbortController(),providerAttempts={openrouter:0,cloudflare:0};
   const observedTokens:Partial<Record<keyof TokenUsage,{count:number;attemptsReporting:number}>>={};
   let done=false;
@@ -83,7 +89,7 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
    return send(timeout?504:e.status===429?429:502,timeout?'Pip took too long to respond. Please try again.':'Pip is temporarily unavailable. Please try again.',retrySeconds);
   }
   finally{
-   done=true;clearTimeout(timer);active--;
+   done=true;clearTimeout(timer);active--;await admission.release();
    record({outcome,completedProviderAttempts:providerAttempts.openrouter+providerAttempts.cloudflare,providerAttempts,
     ...(Object.keys(observedTokens).length?{observedTokens}:{})});
   }

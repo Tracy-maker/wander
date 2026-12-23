@@ -2,7 +2,7 @@ import type {VerifiedSchedule} from './eventHours.ts';
 import {WORLD_CITIES} from './worldTime.mjs';
 import {validCity} from './cityPreferences.mjs';
 import {distanceKm} from './discovery.mjs';
-import {countryCodeForName,cityQueryParts,lookupPublicCityRows,matchingCityRows} from './globalCityLookup.ts';
+import {countryCodeForName,cityQueryParts,lookupPublicCityRows,matchingCityRows,mergeCityChoices,starterCatalogueCountryForZone} from './globalCityLookup.ts';
 export {countryCodeForName} from './globalCityLookup.ts';
 import {coordinate} from './mapData.mjs';
 import type {ClockCity} from './cityPreferences.mjs';
@@ -42,18 +42,7 @@ const extraCityRows: [string,string,number,number][]=[
 const extra=extraCityRows.map(([name,zone,lat,lng])=>({name,zone,lat,lng,...(name==='Kupang'?{country:'ID'}:name==='Dili'?{country:'TL'}:name==='Geneva'?{country:'CH'}:zone==='Asia/Taipei'?{country:'TW'}:{})}));
 export const EVENT_CITIES=[...WORLD_CITIES,...extra];
 export const EVENT_STORAGE='wanderwhiz.event.destination.v1';
-// Country metadata for the built-in catalog only. Explicit geocoder country codes
-// take precedence, particularly for territories that use somebody else's time zone.
-const catalogZoneCountry:Record<string,string>={
- 'Europe/Tallinn':'EE',
- 'Europe/Zurich':'CH',
- 'Asia/Thimphu':'BT','Asia/Dili':'TL','Asia/Makassar':'ID',
- 'Asia/Tokyo':'JP','Europe/Berlin':'DE','Europe/Rome':'IT','Europe/London':'GB','Europe/Paris':'FR','Europe/Moscow':'RU','Europe/Madrid':'ES',
- 'Asia/Hong_Kong':'HK','Asia/Taipei':'TW','Asia/Bangkok':'TH','America/Mexico_City':'MX','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
- 'Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Dubai':'AE','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Africa/Nairobi':'KE','Africa/Lagos':'NG','America/Sao_Paulo':'BR',
- 'America/Toronto':'CA','America/Vancouver':'CA','America/New_York':'US','America/Chicago':'US','America/Los_Angeles':'US','Pacific/Honolulu':'US',
-};
-export const countryForZone=(zone:string)=>zone.startsWith('Australia/')?'AU':catalogZoneCountry[zone]||'';
+export const countryForZone=starterCatalogueCountryForZone;
 
 export function cityNearPoint(point: NearbyPoint){const found=[...EVENT_CITIES].sort((a,b)=>distanceKm(point,a)-distanceKm(point,b))[0];return found&&distanceKm(point,found)<=40?found:null;}
 export function nearbyCities(city: (ClockCity & {country?: string}) | null){if(!city)return [];const country=city.country||countryForZone(city.zone);return EVENT_CITIES.filter(c=>c.name!==city.name&&distanceKm(city,c)>8&&distanceKm(city,c)<=180&&(country?countryForZone(c.zone)===country:c.zone===city.zone)).sort((a,b)=>distanceKm(city,a)-distanceKm(city,b)).map(normalizeEventCity).filter((c): c is EventCity => c !== null);}
@@ -94,29 +83,28 @@ export async function searchEventCities(query: string,signal: AbortSignal | unde
   const c=normalizeEventCity(EVENT_CITIES.find(city=>city.name===name));
   return c?[{...c,name:name==='Kupang'?'Kupang, West Timor, Indonesia':'Dili, Timor-Leste'}]:[];
  });
- const country=countryCodeForName(raw);
- const local=EVENT_CITIES.filter(c=>country?countryForZone(c.zone)===country:key(c.name).includes(q));
- if(local.length)return local.map(normalizeEventCity).filter((c): c is EventCity => c !== null);
- let name=raw,countryCode=country;
- if(country){const r=await fetchImpl('https://restcountries.com/v3.1/alpha/'+country+'?fields=capital', {signal});if(!r.ok)throw Error('Country lookup unavailable');const d=await r.json();name=(Array.isArray(d)?d[0]:d)?.capital?.[0];if(!name)return [];}
- else if(raw.includes(',')){
-  const pieces=raw.split(',').map(s=>s.trim());
-  countryCode=countryCodeForName(pieces.at(-1));
-  if(countryCode){
-   name=pieces.slice(0,-1).join(', ');
-   const localCity=EVENT_CITIES.find(c=>countryForZone(c.zone)===countryCode&&key(c.name)===key(name));
-   const match=normalizeEventCity(localCity);
-   if(match)return [match];
-  }
+ const country=countryCodeForName(raw),parts=cityQueryParts(raw);
+ const local=EVENT_CITIES.filter(c=>country?countryForZone(c.zone)===country:
+  !parts.regions.length&&(!parts.country||countryForZone(c.zone)===parts.country)&&
+  (parts.country?key(c.name)===key(parts.name):key(c.name).includes(q)))
+  .map(normalizeEventCity).filter((c):c is EventCity=>c!==null);
+ // Country-only searches may retain the built-in choice list; a city search
+ // must check the provider rather than silently hiding same-name destinations.
+ if(country&&local.length)return local;
+ let name=parts.name,countryCode=country||parts.country;
+ if(country){
+  const r=await fetchImpl('https://restcountries.com/v3.1/alpha/'+country+'?fields=capital',{signal});
+  if(!r.ok)throw Error('Country lookup unavailable');
+  const d=await r.json();name=(Array.isArray(d)?d[0]:d)?.capital?.[0];if(!name)return [];
  }
- const parts=cityQueryParts(raw);
- if(!country){name=parts.name;countryCode=parts.country;}
- const [rows, subdivisions]=await Promise.all([
-  lookupPublicCityRows(name,countryCode,signal,fetchImpl),
-  // Administrative aliases are only needed for geocoder results, not at startup.
-  import('./holidays/holidaySubdivision.ts').catch(()=>undefined),
- ]);
- return matchingCityRows(rows,countryCode,country?[]:parts.regions).filter(r=>!!r.country_code).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code,holidaySubdivision:subdivisions?.holidaySubdivisionForAdmin1(r.country_code,r.admin1)})).filter((c): c is EventCity => c !== null);
+ try{
+  const [rows,subdivisions]=await Promise.all([
+   lookupPublicCityRows(name,countryCode,signal,fetchImpl),
+   import('./holidays/holidaySubdivision.ts').catch(()=>undefined),
+  ]);
+  const remote=matchingCityRows(rows,countryCode,country?[]:parts.regions).filter(r=>!!r.country_code).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code,holidaySubdivision:subdivisions?.holidaySubdivisionForAdmin1(r.country_code,r.admin1)})).filter((c):c is EventCity=>c!==null);
+  return mergeCityChoices(remote,local,c=>c.name,c=>c.country,name);
+ }catch(error){signal?.throwIfAborted();if(local.length)return local;throw error;}
 
 }
 export function localDate(zone: string,now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}

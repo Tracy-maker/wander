@@ -2,14 +2,14 @@ import {coordinate} from './mapData.mjs';
 import {COUNTRY_CODES,currencyForCountry} from './tripCurrency.mjs';
 
 const regionNames=['en','zh'].map(language=>new Intl.DisplayNames([language],{type:'region'}));
-const normalized=(value:unknown)=>String(value??'').normalize('NFKD').replace(/\p{M}/gu,'').trim().toLowerCase().replace(/\s+/g,' ');
+export const normalizedCityText=(value:unknown)=>String(value??'').normalize('NFKD').replace(/\p{M}/gu,'').trim().toLowerCase().replace(/\s+/g,' ');
 
 export function countryCodeForName(value:unknown){
- const name=normalized(value);
+ const name=normalizedCityText(value);
  if(['turkey','turkiye','土耳其'].includes(name))return 'TR';
  if(name==='usa'||name==='united states of america')return 'US';
  if(name==='uk'||name==='great britain')return 'GB';
- return COUNTRY_CODES.find(c=>normalized(c)===name||regionNames.some(n=>normalized(n.of(c))===name))||null;
+ return COUNTRY_CODES.find(c=>normalizedCityText(c)===name||regionNames.some(n=>normalizedCityText(n.of(c))===name))||null;
 }
 export function cityQueryParts(query:string){
  const [name,...qualifiers]=query.replace(/，/g,',').split(',').map(s=>s.trim()).filter(Boolean);
@@ -40,7 +40,7 @@ export function normalizePublicCityRows(payload:unknown):CityProviderRow[]{
 }
 export function matchingCityRows(rows:readonly CityProviderRow[],country:string|null,regions:readonly string[]){
  return rows.filter(row=>(!country||row.country_code===country)&&regions.every(region=>
-  [row.admin1,row.admin2,row.admin3,row.admin4].some(value=>normalized(value)===normalized(region))));
+  [row.admin1,row.admin2,row.admin3,row.admin4].some(value=>normalizedCityText(value)===normalizedCityText(region))));
 }
 
 // Canonical metadata for verified provider cities. Existing persisted journeys
@@ -110,3 +110,31 @@ export async function lookupPublicCityRows(name:string,country:string|null,signa
   }
  }
 }
+
+// Do not let a starter-catalog match suppress a real same-name candidate.
+// Preserve verified provider metadata when local and remote represent the same
+// place; both country and a small coordinate tolerance prevent name-only merges.
+export function mergeCityChoices<T extends {lat:number;lng:number}>(remote:readonly T[],local:readonly T[],label:(row:T)=>string,country:(row:T)=>string|undefined,query:string){
+ // An exact known local name warrants a same-name search, never unrelated
+ // fuzzy results. This also prevents provider response mixups from becoming
+ // another city's selection. Unknown names can still use provider suggestions.
+ const term=normalizedCityText(query),exact=local.some(row=>normalizedCityText(label(row).split(',')[0])===term);
+ const eligible=exact?remote.filter(row=>normalizedCityText(label(row).split(',')[0])===term):remote;
+ const same=(a:T,b:T)=>normalizedCityText(label(a).split(',')[0])===normalizedCityText(label(b).split(',')[0])&&
+  (!country(a)||!country(b)||country(a)===country(b))&&Math.abs(a.lat-b.lat)<.04&&
+  Math.min(Math.abs(a.lng-b.lng),360-Math.abs(a.lng-b.lng))<.04;
+ return [...eligible,...local.filter(row=>!eligible.some(other=>same(other,row)))].slice(0,8);
+}
+
+// Country metadata for the built-in catalog only. Explicit geocoder country codes
+// take precedence, particularly for territories that use somebody else's time zone.
+const catalogZoneCountry:Record<string,string>={
+ 'Europe/Tallinn':'EE',
+ 'Europe/Zurich':'CH',
+ 'Asia/Thimphu':'BT','Asia/Dili':'TL','Asia/Makassar':'ID',
+ 'Asia/Tokyo':'JP','Europe/Berlin':'DE','Europe/Rome':'IT','Europe/London':'GB','Europe/Paris':'FR','Europe/Moscow':'RU','Europe/Madrid':'ES',
+ 'Asia/Hong_Kong':'HK','Asia/Taipei':'TW','Asia/Bangkok':'TH','America/Mexico_City':'MX','Asia/Shanghai':'CN','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Pacific/Auckland':'NZ','Pacific/Chatham':'NZ',
+ 'Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Dubai':'AE','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Africa/Nairobi':'KE','Africa/Lagos':'NG','America/Sao_Paulo':'BR',
+ 'America/Toronto':'CA','America/Vancouver':'CA','America/New_York':'US','America/Chicago':'US','America/Los_Angeles':'US','Pacific/Honolulu':'US',
+};
+export const starterCatalogueCountryForZone=(zone:string)=>zone.startsWith('Australia/')?'AU':catalogZoneCountry[zone]||'';

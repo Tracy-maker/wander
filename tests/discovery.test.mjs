@@ -116,3 +116,14 @@ test('a reusable guide photo is preferred and retains credit even when a provide
  assert.deepEqual(placePhotoCandidates({guidePhoto:{...guidePhoto,license:'CC BY-ND 4.0'}}),[]);
 
 });
+
+test('untrusted photo license link is removed even when photo attribution is otherwise valid',()=>{
+ const guidePhoto={url:'https://example.test/photo.webp',source:'https://example.test/source',author:'Fixture',license:'CC BY 4.0'};
+ for(const invalid of ['javascript:alert(1)','data:text/html,unsafe','https://trusted.example@other.example/']){
+   const [candidate]=placePhotoCandidates({guidePhoto:{...guidePhoto,licenseUrl:invalid}});
+   assert.equal(candidate.url,guidePhoto.url);
+   assert.equal(candidate.credit.licenseUrl,undefined);
+ }
+ const [valid]=placePhotoCandidates({guidePhoto:{...guidePhoto,licenseUrl:'https://creativecommons.org/licenses/by/4.0/'}});
+ assert.equal(valid.credit.licenseUrl,'https://creativecommons.org/licenses/by/4.0/');
+});

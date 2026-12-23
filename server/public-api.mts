@@ -1,3 +1,4 @@
+import {boundedQuery,requestAddress} from './request-security.mjs';
 import {apiVersion, versionHeaders} from './api-contract.mjs';
 
 export interface PublicRequest {
@@ -89,6 +90,7 @@ export function createPublicHandler(route: PublicRoute, {
   now = () => performance.now(),
 }: RouteOptions) {
   const policy = routePolicy[route];
+  let active=0;
   return async (request: PublicRequest, response: PublicResponse) => {
     const start = now();
     versionHeaders(response);
@@ -105,13 +107,13 @@ export function createPublicHandler(route: PublicRoute, {
       response.setHeader('Allow', 'GET');
       return send(405, {message: 'GET required.'});
     }
-    const headers = request.headers ?? {};
-    const address = String(headers['x-vercel-forwarded-for'] || headers['x-forwarded-for']
-      || request.socket?.remoteAddress || 'unknown').split(',')[0].trim().slice(0, 100);
-    if (rateLimited(address, route)) {
+    if(!boundedQuery(request.query))return send(400,{message:'Invalid query.'});
+    const address = requestAddress(request,env);
+    if (active>=12 || rateLimited(address, route)) {
       response.setHeader('Retry-After', '60');
       return send(429, {message: 'throttled' in policy ? policy.throttled : defaultThrottleMessage});
     }
+    active++;
     try {
       return send(200, await run(request));
     } catch (error) {
@@ -121,6 +123,6 @@ export function createPublicHandler(route: PublicRoute, {
         ? e.message
         : policy.unavailable;
       return send(status, {message});
-    }
+    } finally {active--;}
   };
 }

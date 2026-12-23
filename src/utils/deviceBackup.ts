@@ -27,10 +27,10 @@ function clean(key:string,raw:string):string{
  if(portableStay(key))return canonicalStay(key,raw);
  let v;try{v=JSON.parse(raw);}catch{throw bad();}
  if(key===itineraryKey){
-  if(!Array.isArray(v))throw bad();
+  if(!Array.isArray(v)||v.length>DEVICE_TRIP_LIMIT)throw bad();
   const ids=new Set<string>();
   return JSON.stringify(v.map(row=>{
-   if(!row||typeof row.id!=='string'||!row.id||row.id==='preview'||ids.has(row.id))throw bad();
+   if(!row||typeof row.id!=='string'||!/^[A-Za-z0-9:_-]{1,160}$/.test(row.id)||row.id==='preview'||ids.has(row.id))throw bad();
    ids.add(row.id);
    const {conversation: _private,...plan}=validateEditableItinerary({...row,conversation:[]});
    return {...plan,id:row.id,...(typeof row.createdAt==='string'?{createdAt:row.createdAt}:{})};
@@ -38,7 +38,16 @@ function clean(key:string,raw:string):string{
  }
  if(!v||typeof v!=='object'||Array.isArray(v))throw bad();
  if(key===STORAGE)try{return JSON.stringify(parseStoredTrip(raw).trip);}catch{throw bad();}
- if(key.startsWith(lifecycleKeyPrefix))return JSON.stringify(normalizeTripLifecycle(v));
+ if(key.startsWith(lifecycleKeyPrefix)){
+  const safe=normalizeTripLifecycle(v);
+  // Import/backup must not silently discard existing visits or notes, even if
+  // a supplied payload is syntactically valid JSON.
+  for(const field of ['visits','notes','reviewedDates'] as const){
+   if(Object.hasOwn(v,field)&&(!Array.isArray(v[field])||safe[field].length!==v[field].length))throw bad();
+  }
+  if(Object.hasOwn(v,'stage')&&safe.stage!==v.stage)throw bad();
+  return JSON.stringify(safe);
+ }
  return JSON.stringify(v);
 }
 export function encodeDeviceBackup(backup:DeviceBackup){

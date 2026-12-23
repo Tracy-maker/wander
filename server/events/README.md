@@ -157,3 +157,32 @@ non-municipal adapters are preserved. The discovery queue covers six regions for
 research, not six regions of verified live data. In a deployed build, scheduled
 GitHub refresh becomes active only after an authorized default-branch update;
 this Preview rollout does not alter that branch or publish candidates.
+
+### Ticketmaster free admission
+
+A retained key alone no longer activates the optional provider. Verify the
+account's hard free limit, exclusive app use, existing supplier/Redis capacity
+and current deployment roles; set `TICKETMASTER_QUOTA_EXCLUSIVE_FREE_CONFIRMED`,
+`TICKETMASTER_VERIFIED_FREE_DAILY_REQUESTS` (at most 5000 per rolling 25 hours)
+and `TICKETMASTER_VERIFIED_REDIS_DAILY_COMMAND_BUDGET` (18 to 1000, only from
+verified remaining shared capacity), and a stable account slug `TICKETMASTER_QUOTA_ACCOUNT`, only with release-owner
+authorization. Reuse the existing Upstash credentials server-side and the
+separate `{wanderwhiz:ticketmaster:<slug>}:state:v1` and `requests:v1` keys.
+A verified empty ledger must be manually provisioned with `approval=exclusive-free-v1`,
+`ceiling=min(floor(verifiedDailyLimit*0.95),floor(redisCommandBudget/18))`, `last_ms=0`, `usage_count=0` and no
+request history **only after a known unused prior 25 hours**. Do not reset,
+reinitialize, or switch slugs to bypass usage. Keep both keys non-evicting, no TTL.
+The one atomic admission debits before dispatch, allows one request per second
+(account-wide), blocks if state is missing or mismatched and never retries an
+ambiguous debit. A local admission ceiling or explicit vendor quota response
+can report quota limitation; transient failures do not masquerade as exhaustion.
+Upstash counts EVAL and every internal Redis command; an accepted call costs at
+most nine commands. The local accepted request ceiling uses at most half of the
+separately allocated command budget (maximum 1000 commands/day, 55 admissions
+per 25h); the other half is a denial/monitoring buffer, not a hard denial cap.
+Repeated denied admission attempts still consume commands. Before any activation
+verify upstream anonymous abuse controls, free Redis capacity and monitoring;
+leave the adapter disabled if denial-volume cost cannot be safely bounded.
+Other providers and holidays are independent. The optional provider remains
+off until entitlement and provisioning are verified; no live test or new
+subscription was performed for this hardening.

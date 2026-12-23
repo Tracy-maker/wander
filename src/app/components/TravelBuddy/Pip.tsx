@@ -152,7 +152,7 @@ export default function Pip({children}: {children: ReactNode}){
   const rotationKey=smallTalkRotationKey(q);
   const turnIndex=rotationKey?(replyCursor.current[rotationKey]??0):0;
   if(rotationKey)replyCursor.current[rotationKey]=turnIndex+1;
-  const local=smallTalk(q,undefined,turnIndex)||directClock(q);if(local){setQuestion('');setMessages(m=>[...m,{role:'You',text:q},{role:'Pip',...local}]);return;}
+  const local=smallTalk(q,undefined,turnIndex)||directClock(q,undefined,{allowCatalog:false});if(local){setQuestion('');setMessages(m=>[...m,{role:'You',text:q},{role:'Pip',...local}]);return;}
   const startIndex=conversation.current.map(message=>message.planningStart).lastIndexOf(true);
   const historyAtRequest=startIndex<0?conversation.current:conversation.current.slice(startIndex);
   const askedForForecastCity=historyAtRequest.at(-1)?.weatherFollowUp;
@@ -196,11 +196,7 @@ export default function Pip({children}: {children: ReactNode}){
    const intent=activeIntent||(shortCityReply?{kind:'weather' as const,query:q}:null);
    if(shortCityReply)agentQuestion=askedForForecastCity!;
    if(intent&&!confirmed){
-    let candidates=await searchCities(intent.query,controller.signal);
-    if(!candidates.length&&intent.query.includes(',')){
-     const [city,...rest]=intent.query.split(',');const qualifier=rest.join(',').trim().toLowerCase();
-     if(city.trim()&&qualifier)candidates=(await searchCities(city.trim(),controller.signal)).filter(row=>row.label.toLowerCase().includes(qualifier));
-    }
+    const candidates=await searchCities(intent.query,controller.signal);
     checkRequest();
     const countryOnly=candidates.length>0&&candidates.every(city=>city.label.includes(',')&&city.label.split(',').at(-1)?.trim().toLowerCase()===intent.query.toLowerCase());
     if(countryOnly){setMessages(m=>[...m,{role:'Pip',text:chinese?'你想从这个国家的哪座城市开始？':'Which city would you like to start with?',to:'/attractions',action:'Open Explore',...(shortCityReply?{weatherFollowUp:agentQuestion}:{})}]);return;}

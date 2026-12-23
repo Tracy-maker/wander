@@ -1,3 +1,5 @@
+import {boundedProviderJson} from './request-security.mjs';
+import {isIP} from 'node:net';
 import {createHash} from 'node:crypto';
 import {isLegacySharedPreview,isProtectedRouterPreviewApproved} from './preview-authorization.mjs';
 import {packTargets,sharedFootprints} from './shared-road-packs.mjs';
@@ -73,6 +75,7 @@ function providers(env,ends){
    const target=new URL('/v1/check',packOrigin??env[urlEnv]);
    if(target.protocol!=='https:'&&!(env.NODE_ENV!=='production'&&['127.0.0.1','localhost'].includes(target.hostname)&&target.protocol==='http:'))return [];
    if(target.username||target.password)return [];
+   if(env.NODE_ENV==='production'&&(isIP(target.hostname.replace(/^\[|\]$/g,''))||/^(?:localhost|.+\.localhost|.+\.local)$/i.test(target.hostname)))return [];
    let trustedPreview=isTrustedPreviewTarget(target,env.ROUTE_ESTIMATE_PREVIEW_TRUSTED_URL);
    if(previewTrustEnv!==undefined){
     // New protected routers must have separate, explicit exact-origin approval and a dedicated regional credential.
@@ -96,6 +99,7 @@ const hits=new Map();
 // route, failure, and precise itinerary coordinates are not kept in this map.
 const inFlightRoutes=new Map();
 const MAX_IN_FLIGHT_ROUTES=64;
+let activeUncoalesced=0;
 function coalescingKey(body,selected,fallback,geo){
  const scope=p=>p&&[p.id,p.target.origin,p.token];
  return createHash('sha256').update(JSON.stringify([body.mode,body.date,body.time,body.origin,body.destination,body.waypoints,scope(selected),scope(fallback),geo&&[geo.account,geo.apiKey]])).digest('hex');
@@ -141,11 +145,15 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidc
  }
  const fallback=selected?.bounds&&eligible.find(p=>p.bounds===null&&p.target.origin!==selected.target.origin);
  // Do not share an authenticated Vercel Preview request with another caller.
- if(pairs)return planMulti(body,pairs,geo,fetcher,getOidcToken);
- if(selected?.trustedPreview||fallback?.trustedPreview)return planRoute(selected,fallback,body,geo,fetcher,getOidcToken);
+ if(pairs||selected?.trustedPreview||fallback?.trustedPreview){
+  if(inFlightRoutes.size+activeUncoalesced>=MAX_IN_FLIGHT_ROUTES)return unavailable();
+  activeUncoalesced++;
+  try{return await (pairs?planMulti(body,pairs,geo,fetcher,getOidcToken):planRoute(selected,fallback,body,geo,fetcher,getOidcToken));}
+  finally{activeUncoalesced--;}
+ }
  const key=coalescingKey(body,selected,fallback,geo),pending=inFlightRoutes.get(key);
  if(pending)return pending;
- if(inFlightRoutes.size>=MAX_IN_FLIGHT_ROUTES)return unavailable();
+ if(inFlightRoutes.size+activeUncoalesced>=MAX_IN_FLIGHT_ROUTES)return unavailable();
  const request=planRoute(selected,fallback,body,geo,fetcher,getOidcToken);
  inFlightRoutes.set(key,request);
  try{return await request;}finally{inFlightRoutes.delete(key);}
@@ -284,9 +292,7 @@ async function queryProvider(selected,body,timeout,fetcher,getOidcToken){
   const res=await fetcher(target,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(timeout),headers,body:JSON.stringify({origin,destination,date,time,mode})});
   if(!res.ok)return pilotFailure(region,'upstream_status',res.status,res.headers.get('x-vercel-error'));
   if(Number(res.headers.get('Content-Length'))>450000)return pilotFailure(region,'response_too_large');
-  const text=await res.text();
-  if(text.length>450000)return unavailable();
-  const value=JSON.parse(text);
+  const value=await boundedProviderJson(res,450000);
   if(value?.status==='ok'&&Array.isArray(value.routes)&&value.routes.length<=1)return {...value,region};
   if(['not_covered','no_verified_route'].includes(value?.status))return {status:value.status,routes:[]};
   return pilotFailure(region,'unusable_payload');

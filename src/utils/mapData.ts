@@ -36,7 +36,13 @@ export function providerError(status: number) {
   return 'The places service is temporarily unavailable. Please try again.';
 }
 export function safeLink(value: unknown) {
-  try { const url = new URL((value as string)); return ['https:', 'http:'].includes(url.protocol) ? url.href : null; } catch { return null; }
+  if (typeof value !== 'string' || value.length > 4096 || /[\u0000-\u001f\u007f]/.test(value)) return null;
+  try {
+    const url = new URL(value);
+    // Reject credentials/user-info (which can disguise the actual destination)
+    // and executable, local-file, blob or data protocols at every link boundary.
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
 }
 export function osmQuery(type: string, area: {sw: MapPoint; ne: MapPoint} | null | undefined) {
   const selectors: Record<string,string> = {restaurants:'["amenity"~"^(restaurant|cafe|fast_food|food_court)$"]',hotels:'["tourism"~"^(hotel|hostel|guest_house|motel)$"]',attractions:'["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|theme_park)$"]'};

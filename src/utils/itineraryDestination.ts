@@ -26,10 +26,11 @@ export function destinationCountry(value:string){
  return countryCodeForName(parts.at(-1))||null;
 }
 export function exactDestinationCity(value:string):EventCity|null {
+ value=value.replace(/，/gu,',');
  const namedCountry=countryCodeForName(value);
  if(namedCountry&&!['SG'].includes(namedCountry))return null;
  const country=destinationCountry(value), raw=normalized(first(value)), term=aliases[raw]||raw;
- if(value.includes(',')&&!country)return null; // Do not guess which state/region a same-name city is in.
+ if(value.includes(',')&&(!country||value.split(',').length>2))return null; // The starter catalog has no verified administrative-region qualifiers.
  const found=cityCatalog.filter(c=>normalized(first(c.name))===term&&(!country||c.country===country));
  if(!found.length)return null;
  const chosen=found[0];return found.every(c=>distanceKm(chosen,c)<2)?chosen:null;
@@ -64,12 +65,11 @@ export function readRememberedTripCity(id:string,destination:string,...stores:(P
 }
 
 export async function resolveSavedTripCity(destination:string,signal:AbortSignal,fetchImpl:typeof fetch=fetch){
- const [name,...qualifiers]=cityParts(destination);
+ const [name]=cityParts(destination);
  if(!name||!/^\p{L}/u.test(name)||(countryCodeForName(name)&&countryCodeForName(name)!=='SG'))return null;
  const local=exactDestinationCity(destination);
  if(local&&isSavedTripCity(destination,local))return local;
- const country=qualifiers.length?countryCodeForName(qualifiers.at(-1)):null;
- const rows=(await searchEventCities([name,country].filter(Boolean).join(', '),signal,fetchImpl)).filter(city=>isSavedTripCity(destination,city));
+ const rows=(await searchEventCities(destination,signal,fetchImpl)).filter(city=>isSavedTripCity(destination,city));
  const first=rows[0];
  return first&&rows.every(city=>city.country===first.country&&distanceKm(city,first)<2)?first:null;
 }

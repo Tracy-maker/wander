@@ -16,8 +16,13 @@ for(const width of [390,1440])test('qualified city, forecast isolation and optio
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.hostname==='geocoding-api.open-meteo.com'){
-   lookupCalls++;assert.equal(url.searchParams.get('countryCode'),'US');
-   return route.fulfill({json:{results:[france,paris]}});
+   lookupCalls++;
+   if(url.searchParams.get('name')==='Paris'){assert.equal(url.searchParams.get('countryCode'),'US');return route.fulfill({json:{results:[france,paris]}});}
+   assert.equal(url.searchParams.get('name'),'Melbourne');
+   assert.equal(url.searchParams.get('countryCode'),null);
+   // A known catalogue city still checks for namesakes; use its local fallback
+   // when this isolated provider returns no remote match.
+   return route.fulfill({json:{results:[]}});
   }
   if(url.hostname==='api.open-meteo.com'){
    weatherCalls++;

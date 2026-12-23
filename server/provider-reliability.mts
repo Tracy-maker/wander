@@ -1,3 +1,4 @@
+import {boundedProviderJson} from './request-security.mjs';
 /** Shared by read-only travel data endpoints. Each runtime keeps bounded local state. */
 const retryableStatuses = new Set([500, 502, 503, 504]);
 const transientNetworkCodes = new Set([
@@ -139,16 +140,26 @@ function retryAfter(value: string | null): number | null {
   return Number.isNaN(ms) ? null : Math.max(0, ms);
 }
 
+// Server-controlled public provider origins, not listing links or user URLs.
+// Fixture-only injected transports may use synthetic HTTPS origins, but
+// production fetch can reach only these reviewed hosts.
+const publicProviderHosts=new Set(['api.open-meteo.com','api.openstreetmap.org','api.lml.live',
+ 'app.ticketmaster.com','comealone.app','commons.wikimedia.org','data.brisbane.qld.gov.au',
+ 'en.wikipedia.org','en.wikivoyage.org','headliner.guide','joino.me','overpass-api.de',
+ 'overpass.private.coffee','photon.komoot.io','travel-advisor.p.rapidapi.com','www.ticketfairy.com','www.wikidata.org']);
 export async function providerJson<T>(url: string, options: RequestInit = {}, {
   fetchImpl = fetch, timeoutMs = 6500, retryGet = false, retryNetwork = false, quotaRemainingHeader,
 }: {fetchImpl?: typeof fetch; timeoutMs?: number; retryGet?: boolean; retryNetwork?: boolean; quotaRemainingHeader?: string} = {}): Promise<T> {
-  return circuitFor(fetchImpl).run(new URL(url).origin, async () => {
+  const target=new URL(url);
+  if(target.protocol!=='https:'||target.username||target.password||target.port||target.hash||
+     fetchImpl===fetch&&!publicProviderHosts.has(target.hostname))throw Error('Unapproved provider endpoint.');
+  return circuitFor(fetchImpl).run(target.origin, async () => {
     const start = performance.now();
     const get = (options.method || 'GET').toUpperCase() === 'GET';
     const attempt = (milliseconds: number) => {
       const deadline = AbortSignal.timeout(Math.max(1, Math.ceil(milliseconds)));
       const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
-      return fetchImpl(url, {...options, signal});
+      return fetchImpl(url, {...options, redirect:'error', signal});
     };
     const remaining = () => timeoutMs - (performance.now() - start);
     let response: Response, retried = false;
@@ -172,6 +183,6 @@ export async function providerJson<T>(url: string, options: RequestInit = {}, {
       const explicitQuotaExhaustion = response.status === 429 && Boolean(quotaRemainingHeader) && response.headers.get(quotaRemainingHeader!)?.trim() === '0';
       throw new ProviderHttpFailure(response.status, retryAfter(response.headers.get('Retry-After')), explicitQuotaExhaustion);
     }
-    return response.json() as Promise<T>;
+    return boundedProviderJson(response) as Promise<T>;
   }, options.signal ?? undefined);
 }

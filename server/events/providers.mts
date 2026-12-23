@@ -7,6 +7,7 @@ import {taiwanCultureBatch,taiwanCultureName} from './taiwan-culture.mts';
 import {municipalEventBatch,municipalEventSourceName} from './municipal-snapshots.mts';
 import {franceTourismBatch,franceTourismName} from './france-tourism.mts';
 import {localAgendaBatch,reviewedLocalAgendaName} from './reviewed-local-agendas.mts';
+import {createTicketmasterAdmission} from './ticketmaster-admission.mts';
 import {providerJson} from '../provider-reliability.mjs';
 import {routeEventProviders} from './regions.mts';
 import type {ProviderId} from './regions.mts';
@@ -404,7 +405,7 @@ export function collectEvents(rows: FoundEvent[],limit=1200){
 
 // Register providers here. The public API never takes an upstream URL or key.
 type SourceJob=()=>Promise<FoundEvent[]|EventBatch>;
-type SourceDefinition={name:string;plan:(range:EventRange,env:NodeJS.ProcessEnv)=>SourceJob|null};
+type SourceDefinition={name:string;plan:(range:EventRange,env:NodeJS.ProcessEnv,now:Date)=>SourceJob|null};
 const melbourneOnly=(range:EventRange)=>range.country==='AU'&&distanceKm(range.point,{lat:-37.8136,lng:144.9631})<=30;
 const registry:Record<ProviderId,SourceDefinition>={
  'ticket-fairy':{name:'Ticket Fairy',plan:range=>()=>ticketFairy(range)},
@@ -415,25 +416,25 @@ const registry:Record<ProviderId,SourceDefinition>={
  'jakarta-snapshot':{name:jakartaSnapshotName,plan:range=>isJakartaSnapshotRange(range)?()=>jakartaSnapshot(range):null},
  'thimphu-snapshot':{name:thimphuSnapshotName,plan:range=>isThimphuSnapshotRange(range)?()=>thimphuSnapshot(range):null},
  'kupang-snapshot':{name:kupangSnapshotName,plan:range=>isKupangSnapshotRange(range)?()=>kupangSnapshot(range):null},
- 'taiwan-culture':{name:taiwanCultureName,plan:range=>{
-  const batch=taiwanCultureBatch(range);return batch.events.length?async()=>batch:null;
+ 'taiwan-culture':{name:taiwanCultureName,plan:(range,_env,now)=>{
+  const batch=taiwanCultureBatch(range,now);return batch.events.length?async()=>batch:null;
  }},
- 'municipal-open':{name:municipalEventSourceName,plan:range=>{
-  const batch=municipalEventBatch(range);return batch.events.length?async()=>batch:null;
+ 'municipal-open':{name:municipalEventSourceName,plan:(range,_env,now)=>{
+  const batch=municipalEventBatch(range,now);return batch.events.length?async()=>batch:null;
  }},
- 'france-tourism':{name:franceTourismName,plan:range=>{
-  const batch=franceTourismBatch(range);return batch.events.length?async()=>batch:null;
+ 'france-tourism':{name:franceTourismName,plan:(range,_env,now)=>{
+  const batch=franceTourismBatch(range,now);return batch.events.length?async()=>batch:null;
  }},
- 'reviewed-local-agendas':{name:reviewedLocalAgendaName,plan:range=>{
-  const batch=localAgendaBatch(range);return batch.events.length?async()=>batch:null;
+ 'reviewed-local-agendas':{name:reviewedLocalAgendaName,plan:(range,_env,now)=>{
+  const batch=localAgendaBatch(range,now);return batch.events.length?async()=>batch:null;
  }},
- 'estonia-open':{name:estoniaOpenName,plan:range=>isEstoniaOpenRange(range)?()=>estoniaOpenEvents(range):null},
+ 'estonia-open':{name:estoniaOpenName,plan:(range,_env,now)=>isEstoniaOpenRange(range,now)?()=>estoniaOpenEvents(range,now):null},
  'brisbane-council':{name:brisbaneCouncilName,plan:range=>isBrisbaneEventRange(range)?()=>brisbaneCouncilEvents(range):null},
- ticketmaster:{name:'Ticketmaster',plan:(range,env)=>{const key=env.TICKETMASTER_API_KEY?.trim();return key?()=>ticketmaster(range,key):null;}},
+ ticketmaster:{name:'Ticketmaster',plan:(range,env)=>{const key=env.TICKETMASTER_API_KEY?.trim(),reserve=createTicketmasterAdmission(env);return key&&reserve?async()=>{await reserve();return ticketmaster(range,key);}:null;}},
 };
 export function planEventSources(range:EventRange,env:NodeJS.ProcessEnv=process.env,now=new Date()){
  const jobs=routeEventProviders(range.country,range.zone).flatMap(id=>{
-  const {name,plan}=registry[id], run=plan(range,env);
+  const {name,plan}=registry[id], run=plan(range,env,now);
   return run?[{name,run}]:[];
  });
  const reviewed=reviewedVisitScheduleProvider(range,now);

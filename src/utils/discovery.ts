@@ -97,7 +97,15 @@ export function placePhotoCandidates(place: MappedPlace){
  const nested=['large','original','medium','small','thumbnail'].map(size=>({url:photoUrl(images[size]),credit:null}));
  const direct=[place.photo,place.image,place.image_url,place.photo_url,place.imageUrl,place.photoUrl].map(p=>({url:photoUrl(p),credit:null}));
  const gallery=Array.isArray(place.photos)?place.photos.flatMap(p=>[...['large','original','medium','small','thumbnail'].map(size=>({url:photoUrl((p as {images?: Record<string,PhotoValue>} | undefined)?.images?.[size]),credit:null})),{url:photoUrl((p as {images?: Record<string,PhotoValue>} | undefined)),credit:null}]):[];
- const guide={url:place.guidePhoto?.url,credit:place.guidePhoto};
+ const rawCredit=place.guidePhoto;
+ // Every linked credit field is externally supplied. A valid image and license
+ // name do not make an optional license URL trustworthy.
+ const licenseUrl=safeLink(rawCredit?.licenseUrl);
+ const guide={url:rawCredit?.url,credit:rawCredit&&{
+   url:safeLink(rawCredit.url)??undefined,source:safeLink(rawCredit.source)??undefined,
+   author:rawCredit.author,license:rawCredit.license,...(licenseUrl?{licenseUrl}:{})
+ }};
+
  const provider=[...nested,...direct,...gallery];
  return (reusableGuidePhoto(place.guidePhoto)?[guide,...provider]:provider).flatMap(candidate=>{const url=safeLink(candidate.url);if(!url||!url.startsWith('https://')||seen.has(url))return [];seen.add(url);return [{url,credit:candidate.credit}];});
 }

@@ -34,8 +34,8 @@ may exceed the recommendation during a wide search.
 
 ## Release and rollback
 
-Last approved production: `d79d2f38e6d9d484894b90f301e868960ec9b135`,
-Vercel deployment `dpl_4J3Pd2uPxRKLio4Kiq9HTFokS8t2`, canonical domain
+Last approved production: `bd96ff8994449f376fe4fece6df80bdb78ed6f64`,
+Vercel deployment `dpl_FzTH8p9s7CpEaYeLUh5NsMJLA1cM`, canonical domain
 https://wander-liard.vercel.app. Verify the current deployment/alias and configuration before release.
 Use one integrated Preview, complete the formal checks and review, then only after approval
 merge into Main and promote a verified deployment. Preserve the existing release's routing

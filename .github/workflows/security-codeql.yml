@@ -1,0 +1,50 @@
+name: Static security analysis
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'server/**'
+      - 'api/**'
+      - 'scripts/**'
+      - 'lab/**'
+      - '.github/workflows/security-codeql.yml'
+      - 'package*.json'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'server/**'
+      - 'api/**'
+      - 'scripts/**'
+      - 'lab/**'
+      - '.github/workflows/security-codeql.yml'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-analysis:
+    # Public repository is eligible for free CodeQL. Analysis never needs
+    # deployment credentials or a build that contacts API providers.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Initialise CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - name: Analyse and publish
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          category: /language:${{ matrix.language }}
