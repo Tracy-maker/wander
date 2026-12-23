@@ -8,13 +8,21 @@ service cloud.firestore {
       && request.auth.token.firebase.sign_in_provider == 'password'
       && request.auth.token.email_verified == true;
    }
+   function validTripAt(i) {
+    let trips = request.resource.data.trips;
+    return trips.size() <= i || (trips[i] is map
+      && trips[i].id is string && trips[i].id.size() > 0 && trips[i].id.size() <= 160
+      && trips[i].destination is string && trips[i].destination.size() > 0
+      && trips[i].destination.size() <= 120);
+   }
    function validTripDocument() {
     return request.resource.data.keys().hasAll(['schema', 'revision', 'trips'])
       && request.resource.data.keys().hasOnly(['schema', 'revision', 'trips'])
       && request.resource.data.schema == 1
       && request.resource.data.revision is int
       && request.resource.data.trips is list
-      && request.resource.data.trips.size() <= 3;
+      && request.resource.data.trips.size() <= 3
+      && validTripAt(0) && validTripAt(1) && validTripAt(2);
    }
    allow get: if owner();
    allow create: if owner() && validTripDocument() && request.resource.data.revision == 1;
@@ -90,6 +98,16 @@ service cloud.firestore {
        && ((!exists(rootPath()) && getAfter(rootPath()).data.revision == 1)
          || (exists(rootPath()) && getAfter(rootPath()).data.revision == get(rootPath()).data.revision + 1));
     }
+    function validRowIdentity() {
+      let row = request.resource.data;
+      return row.id.size() <= 1400 && row.id.matches(row.kind + '_.+')
+        && ((row.kind in ['trip','favorite','expense'] && row.value.id == row.key)
+          || (row.kind == 'budget' && row.key.matches('[A-Z]{3}') && row.value.currency == row.key
+            && row.value.amount is int && row.value.amount >= 0 && row.value.amount <= 999999999999)
+          || (row.kind == 'day' && row.key.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            && row.value.day == row.key && row.value.ids is list && row.value.ids.size() <= 20)
+          || (row.kind == 'progress' && row.key.matches('wander[.]trip[.]lifecycle[.]v1[.].+')));
+    }
     function validRow() {
      return request.resource.data.keys().hasOnly(['schema','id','kind','key','value','revision'])
        && request.resource.data.schema == 1 && request.resource.data.id == id
@@ -97,6 +115,9 @@ service cloud.firestore {
        && request.resource.data.key is string && request.resource.data.key.size() > 0
        && request.resource.data.key.size() <= 300
        && request.resource.data.value is map
+       && request.resource.data.revision is int
+       && getAfter(rootPath()).data.recordCount > 0
+       && validRowIdentity()
        && request.resource.data.revision == getAfter(rootPath()).data.revision;
     }
     allow get: if owner();

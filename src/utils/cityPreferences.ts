@@ -1,6 +1,6 @@
 import { WORLD_CITIES } from './worldTime.mjs';
 import { coordinate } from './mapData.mjs';
-import {cityQueryParts,lookupPublicCityRows,matchingCityRows,type CityProviderRow} from './globalCityLookup.ts';
+import {cityQueryParts,lookupPublicCityRows,matchingCityRows,mergeCityChoices,normalizedCityText,starterCatalogueCountryForZone,type CityProviderRow} from './globalCityLookup.ts';
 
 export interface ClockCity {name: string; zone: string; lat: number; lng: number; country?:string}
 export interface ClockPreferences {home: ClockCity | null; favorites: ClockCity[]}
@@ -116,10 +116,15 @@ export async function findClockCities(query: string, signal?: AbortSignal) : Pro
   const search = query.trim();
   if (!search) return [];
 
-  const local = WORLD_CITIES.filter(city => city.name.toLowerCase().includes(search.toLowerCase()));
-  if (local.length) return local;
-
   const {name,country,regions}=cityQueryParts(search);
-  const rows=matchingCityRows(await lookupPublicCityRows(name,country,signal),country,regions);
-  return rows.map(geocodingCity).filter((city): city is ClockCity => city !== null);
+  // The built-in globe has no full administrative metadata; qualified region
+  // lookups must never resolve to an unrelated city using a timezone alone.
+  const local=!regions.length?WORLD_CITIES.filter(city=>(!country||starterCatalogueCountryForZone(city.zone)===country)&&
+   (country?normalizedCityText(city.name)===normalizedCityText(name):normalizedCityText(city.name).includes(normalizedCityText(name)))).map(city=>({...city,country:starterCatalogueCountryForZone(city.zone)||undefined})):[];
+  try{
+   const rows=matchingCityRows(await lookupPublicCityRows(name,country,signal),country,regions);
+   const remote=rows.map(geocodingCity).filter((city): city is ClockCity => city !== null);
+   return mergeCityChoices<ClockCity>(remote,local,c=>c.name,c=>c.country);
+  }catch(error){signal?.throwIfAborted();if(local.length)return local;throw error;}
+
 }

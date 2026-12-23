@@ -12,7 +12,7 @@ test('one registry plans the available providers without mixing countries or ena
  assert.deepEqual(selected(range('Moscow','RU','Europe/Moscow',55.75,37.62)),['Ticket Fairy']);
  assert.deepEqual(selected(range('Tokyo','RU','Asia/Tokyo',35.68,139.69)),['Ticket Fairy']);
  assert.deepEqual(selected(range('Port Vila','VU','Pacific/Efate',-17.73,168.32),'  '),['Ticket Fairy']);
- assert.deepEqual(selected(range('Paris','FR','Europe/Paris',48.86,2.35),'server-only-fixture'),['Ticket Fairy','Ticketmaster']);
+ assert.deepEqual(selected(range('Paris','FR','Europe/Paris',48.86,2.35),'server-only-fixture'),['Ticket Fairy'],'an old key alone is not authorization');
 });
 test('gateway rejects unsafe input before it could reach a data source',async()=>{
  await assert.rejects(discoverEvents({city:'Moscow',country:'RU',zone:'not-a-zone',lat:55.75,lng:37.62,from:'2026-12-01',to:'2026-12-31'}),{status:400});

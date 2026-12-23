@@ -65,10 +65,10 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
   if(!user||!verified)return;
   const uid=user.uid;
   return onSnapshot(accountDoc(uid),{includeMetadataChanges:true},snapshot=>{
-   if(snapshot.metadata.fromCache)return;
+   if(auth?.currentUser?.uid!==uid||snapshot.metadata.fromCache)return;
    try{setCloud({...readCloudTrips(snapshot.data()),uid});if(!snapshot.metadata.hasPendingWrites)setCheck({uid,time:Date.now()});}
    catch{setCloud(null);setCheck(old=>({uid,time:old?.uid===uid?old.time:undefined,failed:true}));setNotice('Could not read your cloud trips. Your local trips haven’t changed.');}
-  },()=>{setCloud(null);setCheck(old=>({uid,time:old?.uid===uid?old.time:undefined,failed:true}));setNotice('Could not connect to trip sync. Your local trips haven’t changed.');});
+  },()=>{if(auth?.currentUser?.uid!==uid)return;setCloud(null);setCheck(old=>({uid,time:old?.uid===uid?old.time:undefined,failed:true}));setNotice('Could not connect to trip sync. Your local trips haven’t changed.');});
  },[user,verified]);
  async function login(e: FormEvent<HTMLFormElement>){
   e.preventDefault();
@@ -119,6 +119,8 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
   const selected=action;
   setBusy(true);setNotice('');
   try{await withWorkspaceLock(async()=>{
+   // The tab or another tab may switch accounts while a device lock is acquired.
+   if(auth?.currentUser?.uid!==user.uid||!auth.currentUser.emailVerified)throw Error('Sign-in changed.');
    if(selected.kind==='download'){
     const trip=cloud.trips.find(t=>t.id===selected.id);
     if(!trip||cloud.revision!==selected.revision){setNotice('The cloud copy changed. Check it and try again.');return;}
@@ -130,6 +132,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     const ref=accountDoc(user.uid);
     const outcome=await runTransaction(getFirestore(app!),async tx=>{
      const snap=await tx.get(ref);
+     if(auth?.currentUser?.uid!==user.uid||!auth.currentUser.emailVerified)throw Error('Sign-in changed.');
      const current=readCloudTrips(snap.data());
      if(current.revision!==selected.revision)return 'changed';
      if(selected.kind==='upload'&&!current.trips.some(t=>t.id===local!.id)&&current.trips.length>=3)return 'full';

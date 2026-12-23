@@ -1,3 +1,4 @@
+import {boundedProviderJson} from './request-security.mjs';
 import {openRouterCompletion,reportedUsage,recordProviderAttempt,retryAfterMs} from './free-ai.mjs';
 import type {AgentMessage,CompletionIntent,CompletionMessage,ProviderAttempt,TokenUsage} from './free-ai.mjs';
 
@@ -75,7 +76,7 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
     void response.body?.cancel().catch(()=>{});
     throw unavailable();
    }
-   const data=await response.json().catch(()=>null);
+   const data=await boundedProviderJson(response,256*1024).catch(()=>null);
    deadline.throwIfAborted();
    // Workers AI distinguishes temporary capacity from exhausted daily allocation.
    // Treat a 3036 error envelope as authoritative even if a successful HTTP
@@ -93,7 +94,7 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
    usage={...reportedUsage(data?.usage),...reportedUsage(result?.usage)};
    const content=result?.choices?.[0]?.message?.content??result?.response??result?.output_text
     ??(Array.isArray(result?.output)?result.output.flatMap((o:{type?:string;content?:{type?:string;text?:string}[]})=>o.type==='message'&&Array.isArray(o.content)?o.content:[]).filter((c:{type?:string})=>c.type==='output_text').map((c:{text?:string})=>c.text||'').join(''):'');
-   if(typeof content!=='string'||!content.trim())throw unavailable();
+   if(typeof content!=='string'||!content.trim()||content.length>64000)throw unavailable();
    return {content};
   }catch(backupError){
    signal?.throwIfAborted();

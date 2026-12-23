@@ -25,7 +25,7 @@ test('explicit home and three favorites persist safely and can return to local t
  assert.deepEqual(local.favorites,p.favorites);
  assert.deepEqual(sanitizePreferences(JSON.parse(JSON.stringify(local))),local);
 });
-test('remote clock city uses provider IANA zone and rejects invalid time zones',async t=>{t.mock.method(globalThis,'fetch',async()=>Response.json({results:[{name:'Rome',country:'Italy',latitude:41.9,longitude:12.5,timezone:'Europe/Rome'},{name:'Bad',latitude:1,longitude:2,timezone:'bogus'}]}));const cities=await findClockCities('Rome');assert.equal(cities.length,1);assert.equal(clock(new Date('2026-12-06T00:00:00Z'),cities[0].zone).time,'01:00:00');assert.equal((await findClockCities('Tokyo'))[0].zone,'Asia/Tokyo');});
+test('remote clock city uses provider IANA zone and rejects invalid time zones',async t=>{t.mock.method(globalThis,'fetch',async url=>new URL(url).searchParams.get('name')==='Tokyo'?Response.json({results:[]}):Response.json({results:[{name:'Rome',country:'Italy',latitude:41.9,longitude:12.5,timezone:'Europe/Rome'},{name:'Bad',latitude:1,longitude:2,timezone:'bogus'}]}));const cities=await findClockCities('Rome');assert.equal(cities.length,1);assert.equal(clock(new Date('2026-12-06T00:00:00Z'),cities[0].zone).time,'01:00:00');assert.equal((await findClockCities('Tokyo'))[0].zone,'Asia/Tokyo');});
 
 test('legacy clock favorites are preserved without allowing additional favorites',()=>{
  const home=WORLD_CITIES.find(c=>c.name==='Melbourne');

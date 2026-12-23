@@ -1,3 +1,4 @@
+import {boundedProviderJson} from './request-security.mjs';
 import {isPipItineraryPreviewApproved} from './preview-authorization.mjs';
 // Free models only. Never fall back to a billable model.
 export const FREE_MODEL='nvidia/nemotron-3.5-lightning:free';
@@ -22,6 +23,22 @@ export function reportedUsage(value:unknown):TokenUsage{
 }
 export function recordProviderAttempt(onAttempt:CompletionOptions['onAttempt'],attempt:ProviderAttempt){
  try{onAttempt?.(attempt);}catch{/* Optional telemetry never changes the response. */}
+}
+// A provider response is untrusted. Permit only documented bounded fields and
+// a small structurally valid read-only tool-call list; actual authorization and
+// semantic arguments are still checked by runTravelAgent's tool allowlist.
+export function validatedCompletion(value:unknown):CompletionMessage|undefined{
+ if(!value||typeof value!=='object'||Array.isArray(value))return undefined;
+ const input=value as CompletionMessage;
+ if(input.content!==undefined&&input.content!==null&&(typeof input.content!=='string'||input.content.length>64000))return undefined;
+ const calls=input.tool_calls;
+ if(calls!==undefined&&(!Array.isArray(calls)||calls.length>3||calls.some(call=>!call||typeof call.id!=='string'||!call.id||call.id.length>128||
+  !call.function||typeof call.function.name!=='string'||!/^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/.test(call.function.name)||
+  call.function.arguments!==undefined&&(typeof call.function.arguments!=='string'||call.function.arguments.length>4096))))return undefined;
+ if(calls&&new Set(calls.map(call=>call.id)).size!==calls.length)return undefined;
+ if(!(typeof input.content==='string'&&input.content.trim())&&!calls?.length)return undefined;
+ return {content:input.content,...(calls?.length?{tool_calls:calls.map(call=>({id:call.id,type:'function',function:{name:call.function.name,arguments:call.function.arguments}}))}:{}),
+  ...(input.reasoning_details!==undefined&&JSON.stringify(input.reasoning_details).length<=16000?{reasoning_details:input.reasoning_details}:{})};
 }
 const preferredByRequest=new WeakMap<AbortSignal, string>();
 export function retryAfterMs(value:string|null|undefined,now=Date.now()){
@@ -55,7 +72,7 @@ export async function openRouterCompletion(messages: AgentMessage[],tools: unkno
    });
    upstreamStatus=response.status;
    if(response.ok){
-    const payload=await response.json() as {choices?: {message?: CompletionMessage;error?:{code?:unknown}|null}[];error?:{code?:unknown}|null;usage?:unknown};
+    const payload=await boundedProviderJson(response,256*1024) as {choices?: {message?: CompletionMessage;error?:{code?:unknown}|null}[];error?:{code?:unknown}|null;usage?:unknown};
     usage=reportedUsage(payload.usage);
     const choice=payload.choices?.[0], providerError=payload.error??choice?.error;
     if(providerError!=null){
@@ -65,8 +82,8 @@ export async function openRouterCompletion(messages: AgentMessage[],tools: unkno
      // Do not expose the fragment or fail over on unknown authorization/policy errors.
      upstreamStatus=typeof status==='number'&&Number.isInteger(status)&&status>=400&&status<=599?status:422;
     }else{
-     message=choice?.message;
-     if(!message||(!(typeof message.content==='string'&&message.content.trim())&&!message.tool_calls?.length))throw Error('Free AI returned no answer.');
+     message=validatedCompletion(choice?.message);
+     if(!message)throw Error('Free AI returned no usable answer.');
     }
    }
    attempt.throwIfAborted();

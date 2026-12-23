@@ -84,3 +84,16 @@ test('coverage without any source evidence remains unavailable, never a verified
  outcomes.B=new Error('provider offline');
  await assert.rejects(service(query),{status:503});
 });
+
+test('an aggregate result and stale provider backup never cross destination-local midnight',async()=>{
+ // Jakarta midnight at 17:00 UTC, including during a 5-minute cache window.
+ let time=Date.parse('2026-12-14T16:59:30Z'),calls=0;
+ const service=createEventsService({now:()=>time,plan:(_r,_env,at)=>{
+  assert.equal(at?.getTime(),time);
+  return [{name:'A',run:async()=>{calls++;if(calls===2)throw Error('expired source');return [event('old','A')];}}];
+ }});
+ assert.equal((await service(query)).events.length,1);
+ time+=60_000;
+ await assert.rejects(service(query),{status:503});
+ assert.equal(calls,2);
+});

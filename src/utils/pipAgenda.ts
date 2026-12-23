@@ -1,6 +1,6 @@
 import {addDays,fetchEvents,localDate,searchEventCities} from './eventCities.mjs';
 import type {EventCity,EventFeed} from './eventCities.mjs';
-import {exactDestinationCity,tripCityLabel} from './itineraryDestination.ts';
+import {exactDestinationCity,isSavedTripCity,tripCityLabel} from './itineraryDestination.ts';
 import {eventOccursOn} from './tripPlan.mjs';
 import {isPipTripCreationRequest,validDate} from './pipItinerary.mjs';
 import {publicDestinationLink} from './pipDestination.mjs';
@@ -28,8 +28,6 @@ export function pipAgendaRequest(question:string):AgendaRequest|null{
  return {city,date,chinese:Boolean(zh),trip};
 }
 
-const key=(text:string)=>text.normalize('NFKD').replace(/\p{M}/gu,'').trim().toLowerCase();
-const nameOnly=(text:string)=>key(text.split(',')[0]);
 const textField=(value:unknown,max:number)=>typeof value==='string'?value.replace(/[\r\n\t]+/g,' ').trim().slice(0,max):'';
 type Options={
  signal:AbortSignal; selectedCity?:string; trip?:{city:EventCity|null;date:string}|null; now?:Date;
@@ -42,9 +40,14 @@ export async function directAgenda(question:string,{signal,selectedCity,trip,now
  const deadline=AbortSignal.any([signal,AbortSignal.timeout(8500)]);
  try{
   signal.throwIfAborted();
-  let city=request.city?exactDestinationCity(request.city):request.trip?trip?.city:exactDestinationCity(selectedCity??'');
+  let city=request.city?null:request.trip?trip?.city:exactDestinationCity(selectedCity??'');
   if(request.city&&!city){
-   const candidates=(await lookup(request.city,deadline)).filter(candidate=>nameOnly(candidate.name)===nameOnly(request.city)&&candidate.country);
+   const catalogue=exactDestinationCity(request.city);
+   // Existing aliases are useful for querying localised names, not confirmation.
+   // Query the canonical city but preserve any administrative/country qualifier.
+   const parts=request.city.replace(/，/gu,',').split(',').map(x=>x.trim());
+   const query=[catalogue?.name||parts[0],...parts.slice(1)].join(', ');
+   const candidates=(await lookup(query,deadline)).filter(candidate=>isSavedTripCity(query,candidate));
    deadline.throwIfAborted();
    if(candidates.length!==1)return reply(zh?'请加上城市所在的国家或地区，我再查。':'Which city and country did you mean?');
    city=candidates[0];

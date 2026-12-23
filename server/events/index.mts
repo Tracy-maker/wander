@@ -1,4 +1,5 @@
 import {agendaHolidayEstimates} from '../../src/utils/agendaHolidayEstimates.ts';
+import {localDate} from '../../src/utils/eventCities.mjs';
 import {publicHolidays} from '../../src/utils/publicHolidays.ts';
 import {validHolidaySubdivision} from '../../src/utils/holidays/ruleEstimates.ts';
 import type {Holiday} from '../../src/utils/holidays/types.ts';
@@ -18,13 +19,13 @@ export function createEventsService({
  const cache=createCatalogueCache<EventsResult>({now});
  const good=new Map<string,{batch:EventBatch;at:number}>();
  return async function discover(q:Record<string,unknown>):Promise<EventCalendar>{
-  const r=validateEvents(q),key='events:v6:'+JSON.stringify([r.city,r.country,r.admin??null,r.zone,r.point.lat.toFixed(4),r.point.lng.toFixed(4),r.from,r.to]);
+  const r=validateEvents(q),localToday=localDate(r.zone,new Date(now())),key='events:v7:'+JSON.stringify([localToday,r.city,r.country,r.admin??null,r.zone,r.point.lat.toFixed(4),r.point.lng.toFixed(4),r.from,r.to]);
   const result=await cache.get(key,{
    freshMs,staleMs:0,degradedMs,refreshDegradedCooldownMs:q.refresh==='1'?5000:undefined,
    canStore:value=>!value.partial&&!value.truncated&&!(value.coverage==='single-source'&&!value.events.length),
    fallback:value=>({...value,partial:true,stale:true}),
   },async()=>{
-   const jobs=plan(r);
+   const jobs=plan(r,process.env,new Date(now()));
    const settled=await Promise.allSettled(jobs.map(job=>Promise.resolve().then(job.run)));
    const sources:string[]=[],current:EventBatch[]=[],previous:{source:string;batch:EventBatch;at:number}[]=[];
    const timestamp=now();

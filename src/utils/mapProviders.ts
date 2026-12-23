@@ -1,9 +1,9 @@
-import { areaFor, coordinate, normalizePlaces, normalizeOsm, osmQuery, providerError, localSearch, localCitySuggestions, PLACE_TYPES } from './mapData.mjs';
+import { areaFor, coordinate, normalizePlaces, normalizeOsm, osmQuery, providerError, localSearch, localCitySuggestions, CITIES, PLACE_TYPES } from './mapData.mjs';
 
 // Low-volume requests use Private.coffee's Overpass service, which permits app use.
 // Use a dedicated provider for production-scale traffic and review provider terms.
 import type {OsmElement} from './mapData.mjs';
-import {cityQueryParts,lookupPublicCityRows,matchingCityRows,publicCityIdentity} from './globalCityLookup.ts';
+import {cityQueryParts,lookupPublicCityRows,matchingCityRows,publicCityIdentity,mergeCityChoices,countryCodeForName,normalizedCityText} from './globalCityLookup.ts';
 import type {MappedPlace, MapPoint} from './discovery.mjs';
 export interface SearchLocation extends MapPoint {label: string; suggestion?: boolean; identity?: ReturnType<typeof publicCityIdentity>}
 type CensusRow = {trading_name: string; business_address: string; latitude: number; longitude: number};
@@ -65,21 +65,25 @@ export async function searchPlaces(type: string, center: MapPoint, signal: Abort
 export async function searchCities(query: string, signal: AbortSignal) : Promise<SearchLocation[]> {
   const q = query.trim();
   const local = localSearch(q);
-  if (local.length || !q) return local;
+  if (!q || /^-?\d+(?:\.\d+)?\s*[, ]\s*-?\d+(?:\.\d+)?$/.test(q)) return local;
   const suggestions=localCitySuggestions(q);
   const {name,country,regions}=cityQueryParts(q);
+  const localChoices=(country?CITIES.filter(row=>normalizedCityText(row.label.split(',')[0])===normalizedCityText(name)):local)
+   .filter(row=>!regions.length&&(!country||countryCodeForName(row.label.split(',').at(-1))===country))
+   .map(row=>({...row,...(normalizedCityText(row.label.split(',')[0])===normalizedCityText(name)?{}:{suggestion:true})}));
   let result: SearchLocation[] = [];
   // A qualifier becomes an explicit provider filter, not part of a fuzzy name.
   // Never silently resolve a qualified query to another country/region.
   try{
     const rows=matchingCityRows(await lookupPublicCityRows(name,country,signal),country,regions);
     result=rows.map(row=>({lat:row.latitude,lng:row.longitude,label:[row.name,row.admin1,row.country].filter(Boolean).join(', '),identity:publicCityIdentity(row)}));
-  }catch(error){if(signal?.aborted)throw error;if(!geocoder||country||regions.length){if(suggestions.length)return suggestions;throw error;}}
-  if(!result.length&&geocoder&&!country&&!regions.length){
+  }catch(error){if(signal?.aborted)throw error;if(!geocoder||country||regions.length){if(localChoices.length)return localChoices;if(suggestions.length)return suggestions;throw error;}}
+  if(!result.length&&!localChoices.length&&geocoder&&!country&&!regions.length){
     const url=new URL(geocoder);url.searchParams.set('q',q);url.searchParams.set('format','jsonv2');url.searchParams.set('limit','5');
     const data=await json<LegacyCityRow[]>(url,{signal});if(!Array.isArray(data))throw Error('City search returned invalid data.');
     result=data.flatMap(row=>{const point=coordinate(row.lat,row.lon);return point&&row.display_name?[{...point,label:row.display_name}]:[];});
   }
+  result=mergeCityChoices<SearchLocation>(result,localChoices,row=>row.label,row=>row.identity?.country||countryCodeForName(row.label.split(',').at(-1))||undefined);
   if(suggestions.length)result=[...suggestions,...result.filter(city=>!suggestions.some(s=>Math.abs(s.lat-city.lat)<.04&&Math.abs(s.lng-city.lng)<.04))].slice(0,8);
   return result;
 }

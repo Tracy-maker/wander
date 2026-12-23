@@ -10,3 +10,14 @@ test('OSM node and way centers, source and no fabricated rating',()=>{const rows
 test('OSM queries bounded and allowlisted',()=>{assert.match(osmQuery('restaurants',areaFor(DEFAULT_CENTER)),/restaurant\|cafe/);assert.throws(()=>osmQuery('injected',areaFor(DEFAULT_CENTER)));assert.throws(()=>osmQuery('hotels',{sw:{lat:0,lng:0},ne:{lat:5,lng:5}}));});
 test('city search and manual coordinates work without provider',()=>{assert.equal(localSearch('melbourne')[0].lat,DEFAULT_CENTER.lat);assert.deepEqual(localSearch('0, 0'),[{lat:0,lng:0,label:'0, 0'}]);assert.deepEqual(localSearch('999, 0'),[]);assert.deepEqual(localSearch('unknown location'),[]);});
 test('unsafe URLs and provider error states',()=>{assert.equal(safeLink('javascript:alert(1)'),null);assert.equal(safeLink('https://example.com'),'https://example.com/');assert.match(providerError(429),/rate limited/);assert.match(providerError(403),/not authorised/);});
+
+test('link validation rejects non-strings, credential disguises and executable or control URL input',()=>{
+ for(const value of [
+  ['https://example.test/'],{url:'https://example.test/'},
+  'https://trusted.example@other.example/', 'https://user:password@example.test/',
+  'java\nscript:alert(1)', 'data:text/html,unsafe', 'file:///etc/passwd',
+  'blob:https://example.test/id','https://example.test/path\nnext',
+ ]) assert.equal(safeLink(value),null);
+ assert.equal(safeLink('https://example.test/listing?q=hello%20world'),'https://example.test/listing?q=hello%20world');
+ assert.equal(safeLink('http://example.test/listing'),'http://example.test/listing');
+});

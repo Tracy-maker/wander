@@ -158,3 +158,32 @@ test('account sync appends only new plans, preserving the saved version and othe
  assert.deepEqual(Object.keys(parseDeviceBackup(appendMissingTripsToBackup(device,null).payload).entries),[tripKey]);
  assert.throws(()=>appendMissingTripsToBackup(device,'invalid'),/Nothing was changed/);
 });
+
+test('malicious import over the trip limit or invalid ID cannot replace local data',()=>{
+ const plan={id:'fixture',destination:'Tokyo',startDate:'2026-10-15',currency:'JPY',budget:10000,days:[{id:'first',items:[]}]};
+ const original=JSON.stringify([plan]);
+ const local=storage({[tripKey]:original});
+ for(const incoming of [
+  Array.from({length:13},(_,i)=>({...plan,id:'forged-'+i})),
+  [{...plan,id:'control\nfixture'}],
+  [{...plan,id:'x'.repeat(161)}],
+ ]){
+  const backup={schema:1,entries:{[tripKey]:JSON.stringify(incoming)}};
+  assert.throws(()=>restoreDeviceBackup(local,backup),/Nothing was changed/);
+  assert.equal(local.getItem(tripKey),original);
+ }
+});
+
+test('a malformed lifecycle import cannot silently drop visits or notes',()=>{
+ const original=JSON.stringify({stage:'traveling',notes:[{date:'2026-12-01',text:'Keep my private note'}]});
+ const local=storage({[lifecycle]:original});
+ for(const record of [
+  {stage:'traveling',notes:'malformed'},
+  {stage:'traveling',notes:[{date:'invalid',text:'invalid'}]},
+  {stage:'traveling',visits:[{id:'missing-date',title:'Invalid'}]},
+  {stage:'finished'},
+ ]){
+  assert.throws(()=>restoreDeviceBackup(local,{schema:1,entries:{[lifecycle]:JSON.stringify(record)}}),/Nothing was changed/);
+  assert.equal(local.getItem(lifecycle),original);
+ }
+});

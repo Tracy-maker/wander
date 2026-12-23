@@ -80,7 +80,11 @@ test('Pip agenda can show the same reviewed activity using the shared gateway wi
  const discover=createEventsService({plan:range=>planEventSources(range,{}).filter(s=>s.name===reviewedLocalAgendaName)});
  const fetch=t.mock.method(globalThis,'fetch',async(input: string)=>{
   const parsed=new URL(input,'http://localhost');
-  assert.equal(parsed.origin,'http://localhost','no upstream requests');
+  if(parsed.hostname==='geocoding-api.open-meteo.com'){
+   assert.equal(parsed.searchParams.get('name'),'Roubaix');
+   return Response.json({results:[{name:'Roubaix',country:'France',country_code:'FR',timezone:'Europe/Paris',latitude:50.6927,longitude:3.1746}]});
+  }
+  assert.equal(parsed.origin,'http://localhost','no other upstream requests');
   assert.equal(parsed.pathname,'/api/events');
   return Response.json(await discover(Object.fromEntries(parsed.searchParams)));
  });
@@ -90,5 +94,5 @@ test('Pip agenda can show the same reviewed activity using the shared gateway wi
  assert.match(response?.text||'',/Roubaix, France · 2026-12-18[\s\S]*Exposition Hugo Laruelle - Anne Locmant/);
  assert.match(response?.text||'',/Coverage is limited/);
  assert.match(response?.to||'',/date=2026-12-18/);
- assert.equal(fetch.mock.callCount(),1);
+ assert.equal(fetch.mock.callCount(),2);
 });
