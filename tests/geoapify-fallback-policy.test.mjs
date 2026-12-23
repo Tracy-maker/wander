@@ -11,6 +11,7 @@ const mock=(overrides={})=>{
   settle:async(_permit,actual)=>{calls.push(['settle',actual]);return true},
   settleAndPause:async(_permit,actual)=>{calls.push(['settle-pause',actual]);return true},
   suspend:async()=>{calls.push(['suspend']);return true},
+  settleUncertain:async(_permit,kind)=>{calls.push(['settle-uncertain',kind]);return 'cooldown'},
   ...overrides
  };
  return {calls,config:{pilot:false,apiKey:'fake',account:'test-'+Math.random(),quota}};
@@ -21,7 +22,7 @@ const result=(metres=760)=>Response.json({
 });
 const soon=()=>performance.now()+10_000;
 
-test('admission is an estimate, and the conservative stage allows only tightly spaced pairs',()=>{
+test('reservation is an estimate; short-pair eligibility is kept for the controlled pilot',()=>{
  assert.deepEqual(estimateGeoapifyReservation([body.origin,body.destination]),{credits:2,conservativeEligible:true});
  const distant=estimateGeoapifyReservation([body.origin,[35.6,139.7]]);
  assert.equal(distant.conservativeEligible,false);assert.ok(distant.credits>2);
@@ -57,12 +58,20 @@ test('verified overrun is metered rather than refunded, and no overrun geometry 
  assert.deepEqual(calls[1],['settle-pause',3]);
 });
 
-test('unknown or unexpected billing states pause instead of guessing what was charged',async()=>{
- for(const fetcher of [async()=>Response.json({fake:true}),async()=>new Response('',{status:402}),
-  async()=>new Response('',{status:429}),async()=>{throw Error('unavailable')}]){
+test('unknown dispatched road charges use bounded circuit; credential/payment errors remain hard-stopped',async()=>{
+ for(const [fetcher,expected] of [[async()=>Response.json({fake:true}),['settle-uncertain','temporary']],
+  [async()=>new Response('',{status:402}),['suspend']],
+  [async()=>new Response('',{status:401}),['suspend']],
+  [async()=>new Response('',{status:403}),['suspend']],
+  [async()=>new Response('',{status:404}),['suspend']],
+  [async()=>Response.json({statusCode:403,message:'never print'}),['suspend']],
+  [async()=>new Response('',{status:400}),['settle-uncertain','temporary']],
+  [async()=>new Response('',{status:429}),['settle-uncertain','temporary']],
+  [async()=>{throw Error('unavailable')},['settle-uncertain','temporary']]]){
   const {calls,config}=mock();
   assert.equal(await fallbackViaGeoapify(config,body,soon(),fetcher),null);
-  assert.deepEqual(calls.map(row=>row[0]),['reserve','suspend']);
+  assert.equal(calls[0][3].uncertainRiskCredits,50);
+  assert.deepEqual(calls[1],expected);
  }
 });
 

@@ -72,7 +72,7 @@ test('fail closed on backend rejection, timeout, invalid acknowledgement and sta
  assert.deepEqual(actions,['reserve','cancel-unsent']);
 });
 
-test('confirmed cap preserves its notice and conservative band is explicit on each backend request',async()=>{
+test('shared cap preserves its notice regardless of request shape',async()=>{
  const decisions=[0,1,3,3];
  const calls=[];
  const guard=createGeoapifyQuota({env,fetchImpl:async (_u, opts)=>{
@@ -83,7 +83,7 @@ test('confirmed cap preserves its notice and conservative band is explicit on ea
  assert.ok(await guard.reserve(1,fingerprint,{conservativeEligible:true}));
  assert.equal(await guard.reserve(1,fingerprint,{reportDailyLimit:true}),GEOAPIFY_DAILY_LIMIT);
  assert.equal(await guard.reserve(1,fingerprint),null);
- assert.deepEqual(calls.map(args=>args.slice(14,16)),[[2700,'0'],[2700,'1'],[2700,'0'],[2700,'0']]);
+ assert.deepEqual(calls.map(args=>args.slice(14,16)),[[2850,'0'],[2850,'1'],[2850,'0'],[2850,'0']]);
 });
 
 test('known-unsent cancellation is explicit, owner-checked, and single use',async()=>{
@@ -153,7 +153,7 @@ test('controlled pilot rejects malformed steps and forwards exact operator-appro
  }
  assert.equal(args.length,0);
  assert.ok(await guard.reserve(2,fingerprint,{pilot:true,pilotStep:1}));
- assert.deepEqual(args[0].slice(16),['1',1]);
+ assert.deepEqual(args[0].slice(16),['1',1,0,'']);
 });
 
 test('measured excess remains booked with an atomic safety pause receipt',async()=>{
@@ -167,4 +167,25 @@ test('measured excess remains booked with an atomic safety pause receipt',async(
  assert.ok(await guard.settleAndPause(permit,9));
  assert.equal(await guard.settleAndPause(permit,9),false);
  assert.deepEqual(calls,[['reserve',2],['settle-pause',9]]);
+});
+
+test('unknown charge adds explicit risk only through the valid owner permit; replay and ambiguous acknowledgement never reopen automatically',async()=>{
+ const calls=[],answers=[1,5,1,0,1,4];
+ const g=createGeoapifyQuota({env,fetchImpl:async(_url,opts)=>{
+  calls.push(JSON.parse(opts.body)); return ok(answers.shift());
+ }});
+ const options={uncertainRiskCredits:50};
+ assert.equal(await g.reserve(2,fingerprint,{uncertainRiskCredits:49}),null);
+ assert.equal(await g.reserve(2,fingerprint,{...options,pilot:true,pilotStep:1}),null);
+ const first=await g.reserve(2,fingerprint,options);
+ assert.ok(first);
+ assert.equal(await g.settleUncertain(first,'temporary'),'cooldown');
+ assert.equal(await g.settleUncertain(first,'temporary'),null);
+ assert.deepEqual(calls.slice(0,2).map(c=>[c[6],c[8],c[18],c[19]]),[['reserve',2,50,''],['settle-uncertain',52,50,'temporary']]);
+ const second=await g.reserve(2,fingerprint,options);
+ assert.equal(await g.settleUncertain(second,'daily'),null);
+ assert.equal(await g.settleUncertain(second,'daily'),null,'ambiguous acknowledgement cannot be replayed');
+ const third=await g.reserve(2,fingerprint,options);
+ assert.equal(await g.settleUncertain(third,'temporary'),'paused');
+ assert.equal(calls.length,6);
 });

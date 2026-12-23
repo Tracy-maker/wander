@@ -47,7 +47,7 @@ test('qualified pilot admits only the requested numbered permit and reports safe
   if(u.hostname==='example.upstash.io'){
    const argv=JSON.parse(opts.body);
    calls.push(argv[2]===1?'reconcile':argv[6]);
-   if(argv[6]==='reserve')assert.deepEqual(argv.slice(-2),['1',1]);
+   if(argv[6]==='reserve')assert.deepEqual(argv.slice(-4),['1',1,0,'']);
    return Response.json({result:1});
   }
   assert.equal(u.hostname,'api.geoapify.com');

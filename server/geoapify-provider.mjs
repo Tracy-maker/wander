@@ -168,6 +168,9 @@ export async function queryGeoapify(body,{apiKey,fetcher=fetch,timeout=5000}={})
   const decoded=await boundedJson(response,points.length>2&&body.mode!=='transit'?MAX_MULTI_ROAD_BYTES:MAX_BYTES);
   if(decoded.reason)return fail(upstreamStatus,'unavailable',decoded.reason);
   const value=decoded.value;
+  // Some gateways may wrap authorization/payment/config errors in a 2xx
+  // transport status. Never downgrade those documented error codes to risk cooldown.
+  if([401,402,403,404].includes(value?.statusCode))return fail(upstreamStatus,'unavailable','provider_auth_or_config');
   const feature=value?.type==='FeatureCollection'&&Array.isArray(value.features)&&value.features.length===1?value.features[0]:null;
   const props=feature?.properties,hops=points.length-1;
   // Metering independently precedes presentation validation. None of these

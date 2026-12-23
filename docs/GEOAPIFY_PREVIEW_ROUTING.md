@@ -46,8 +46,9 @@ method, paid feature, paid tier, secondary account to evade limits, or productio
    verified first pilot with an unused ledger may atomically promote the pending approval
    marker; it never resets an existing counter.
 3. The owner adopted an **admission stop**, not a guarantee about the final
-   charge of an already-dispatched call. At 2,700 settled or estimated booked
-   credits, allow only ordinary short pairs. Never reserve across 2,850.
+   charge of an already-dispatched call. The original pilot policy used a
+   2,700-credit conservative band; the Dec 23 owner clarification supersedes
+   it for public routing: never reserve across 2,850, regardless of city or request shape.
    Estimates are provisional; settle the observed charge even when higher
    than expected, then stop pending review. The 150-credit headroom is not for
    intentional use. Unknown charge, vendor refusal or conflicting dashboard
@@ -151,7 +152,7 @@ Confirm the privacy notice accurately describes routing coordinates sent to the
 provider. Do not assign the public domain until the exact staged build, quota
 state, source attribution and retained regional routes are verified.
 
-The 90% mode and 95% stop apply to **new reservations**; a long detour may
+The single 95% stop applies to **new reservations**; a long detour may
 still exceed a reservation and stop subsequent requests for reconciliation.
 The no-overage Free account remains the financial backstop. If any approval,
 plan, ledger or environment evidence is missing, leave Production Geoapify
@@ -165,7 +166,7 @@ A branch created from a working commit does not inherit another branch's service
 
 | Service | Exact preview setup and boundary |
 | --- | --- |
-| Geoapify Walk/Drive | In **Vercel Preview scoped to the exact Git branch**, set `GEOAPIFY_APPROVED_PREVIEW_REF` to that literal ref. The branch also needs confirmed Free status and exclusive quota accounting, the same `wanderwhiz-quota` Redis ledger, a matching verified Preview ledger origin, enabled routing, and an already reconciled account. A key alone, a missing ref/token, a mismatched origin, wildcard or comma list cannot allow routing. This grant never starts a new pilot or Transit. The separate historical pilot/reconciliation flow stays scoped to its original branch. The production release SHA, ledger proof, 90% conservative and 95% stop rules are unchanged. |
+| Geoapify Walk/Drive | In **Vercel Preview scoped to the exact Git branch**, set `GEOAPIFY_APPROVED_PREVIEW_REF` to that literal ref. The branch also needs confirmed Free status and exclusive quota accounting, the same `wanderwhiz-quota` Redis ledger, a matching verified Preview ledger origin, enabled routing, and an already reconciled account. A key alone, a missing ref/token, a mismatched origin, wildcard or comma list cannot allow routing. This grant never starts a new pilot or Transit. The separate historical pilot/reconciliation flow stays scoped to its original branch. The production release SHA, ledger proof and 95% stop rule remain mandatory. |
 | Trusted regional road service | An existing approved regional endpoint can use `ROUTE_ESTIMATE_APPROVED_PREVIEW_REF` for one Preview ref. Keep the exact trusted origin, dedicated route credential and target-side OIDC policy. An origin check still applies. This does not activate shared pilot footprints or add hosted regions. |
 | Pip | Use `PIP_APPROVED_PREVIEW_REF` for one Preview ref, with existing `AGENT_ENABLED` and an allowlisted free OpenRouter model/key. Existing designated previews retain compatibility only when no explicit ref override is present. Wrong ref, wildcard or disabled switch does not call a model. The optional itinerary-model override is separate; no Cloudflare activation is included. Use the same-origin default, not a production endpoint override. |
 | Firebase | No Git-ref gate in application logic. Set isolated Preview project/app/auth metadata, production comparison metadata and the intended preview sync/workspace/stay flags. Verify the isolated Spark project's rules and exact preview auth hostname before allowing test users; confusing production Firebase and Preview fails closed. |
@@ -176,4 +177,61 @@ Run `npm run check:preview-services -- --require=geoapify,pip,firebase` **inside
 Vercel branch-scoped write-only Secrets cannot be recovered from old deployments or copied by this checklist. Do not move an old grant or widen a Redis/API token's scope to make a new branch pass. Leave the new provider disabled if the platform cannot link the existing grant without changing scope; do not ask the owner to open another account.
 
 ### Metered route gaps (Dec 22 incident)
-A paid-in-credits but unusable route response whose mode, per-hop and total billing evidence reconciles within the existing reserve is a data gap, not a verified journey. Keep the entire reserve booked for such a response (including indexed partial routes), do not return fabricated geometry or a full-day duration, and do not disable unrelated routes solely because an entrance cannot be routed. Unknown billing, supplier errors, actual over-reservation, pilot anomalies, failed settlement and UTC-boundary uncertainty remain fail-closed. All account-wide admission, serial concurrency and 2700/2850 thresholds remain unchanged. Log only category, mode, leg count and aggregate reservation/settlement outcomes for operator debugging; never log stop coordinates, raw supplier payloads, keys, fingerprints, or user identifiers. A stopped ledger may only be manually reconciled with current all-key supplier evidence and no outstanding reservation; never decrease booked usage or clear a pending unknown result as part of a release.
+A paid-in-credits but unusable route response whose mode, per-hop and total billing evidence reconciles within the existing reserve is a data gap, not a verified journey. Keep the entire reserve booked for such a response (including indexed partial routes), do not return fabricated geometry or a full-day duration, and do not disable unrelated routes solely because an entrance cannot be routed. At the time of the Dec 22 incident, unknown billing, supplier errors, actual over-reservation, pilot anomalies, failed settlement and UTC-boundary uncertainty required a manual hard stop. The historical incident ledger must not be reset by a deployment. All account-wide admission, serial concurrency and 2700/2850 thresholds remain unchanged. Log only category, mode, leg count and aggregate reservation/settlement outcomes for operator debugging; never log stop coordinates, raw supplier payloads, keys, fingerprints, or user identifiers. A stopped ledger may only be manually reconciled with current all-key supplier evidence and no outstanding reservation; never decrease booked usage or clear a pending unknown result as part of a release.
+
+### Owner-approved Dec 23 availability-first road routing policy
+
+Geoapify confirmed by email (Dec 19, 2026) that the Free account has no
+payment or automatic paid conversion, no overage charges, and normally
+refuses later requests with HTTP 429 until UTC reset; its free limit is
+soft and can occasionally be exceeded. [Geoapify's public FAQ](https://www.geoapify.com/get-started-with-maps-api/)
+also confirms the Free plan has no automatic paid subscription. Neither
+statement guarantees precise request-level credit receipts or a configurable
+hard supplier cap. Per the owner’s subsequent Dec 23 clarification, 2850
+(95%) is the single **account-wide local conservative estimated threshold**,
+not a guaranteed exact supplier usage
+ceiling. Do not change the plan, create more accounts/projects, open payment
+details, or enable a paid endpoint.
+
+Before a normal native road dispatch the existing shared Redis ledger must
+allow the base estimated reserve **plus 50 credits of additional risk
+headroom** under the same 2850 threshold for all public road requests. Only the original
+base is pending during the call. Verified billing is settled as before,
+including full base reserve for a metered geometry gap; never present
+unverified geometry or a whole-day total. Unknown billing for an actually
+dispatched road call, including ordinary unreachable-input, timeout,
+rate-limit or temporary upstream failure, keeps the full base reserve and
+adds the pre-admitted 50-credit conservative risk charge. This is an
+estimate, never reported as actual vendor credits. The valid owner receipt,
+exact original reserve and risk allowance, pending state, and current UTC
+day must all reconcile atomically before clearing pending. No new request,
+retry, refund, or fake route is created by the settlement.
+
+Use Redis TIME and the shared state to block other calls for 30 seconds,
+120 seconds, then a maximum 600 seconds for clustered uncertain outcomes
+within ten minutes. Generic HTTP 429 is also a bounded temporary cooldown; it
+can mean throttling rather than proven daily exhaustion. Previous
+deployments understand stopped=1 and also refuse all admission during the
+same-day circuit; only the new checked script can reopen its own expired
+temporary stop. A per-day bounded local estimate may conservatively stop
+earlier than Geoapify. Confirmed over-reservation, invalid credentials,
+payment/configuration failures, unexpected client errors, experimental
+Transit uncertainty, controlled pilot uncertainty, cross-UTC unknown
+outcomes and ambiguous Redis writes remain fail-closed. A lost acknowledgement
+must not trigger a second settlement or supplier call. Existing stopped=2
+ledgers never reopen automatically at midnight.
+
+Incident migration is a separate operator action, not API/build behavior. The offline command builder `scripts/geoapify-availability-migration.mjs` does not connect to Redis, read secrets, or execute commands. It requires a fresh exact private snapshot and explicit operator-reviewed evidence:
+review the exclusive no-overage Free account, all project/key/API date
+observations and absence of any outstanding worker/receipt. Statistics may
+lag; archive observed values explicitly as *not final*. Require separate
+operator approval and atomically compare the entire exact suspended historical
+state, save its original pending reservation and observations in durable
+private same-slot archive keys, carry **every** previously booked credit
+plus the 50-credit risk charge into the current day, and clear pending only
+in that transaction. Reject changed state, unexplained current-day usage,
+stale evidence, non-exclusive account, existing archive/ticket, or a cap
+violation. Never perform a reset, decrease booked usage, expose private
+receipt IDs or run migration from a deployment. Confirm new compatible
+code/settings before any such operation; after any uncertain response,
+read back state and archive, never retry blindly.

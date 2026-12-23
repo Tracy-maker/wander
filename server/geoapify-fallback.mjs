@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {approvedPreviewRef,isLegacySharedPreview} from './preview-authorization.mjs';
 import {geoapifyCredits,geoapifyWaypoints,queryGeoapify} from './geoapify-provider.mjs';
-import {createGeoapifyQuota,GEOAPIFY_DAILY_LIMIT} from './geoapify-quota.mjs';
+import {createGeoapifyQuota,GEOAPIFY_DAILY_LIMIT,GEOAPIFY_UNCERTAIN_RISK_CREDITS} from './geoapify-quota.mjs';
 
 const APP_MAX_STOPS=10;
 const CACHE_TTL_MS=120_000;
@@ -99,7 +99,7 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   }
  };
  const request=(async()=>{
-  const permit=await config.quota.reserve(reserved,vendorFingerprint,{retryRate:!config.pilot,reportDailyLimit:true,conservativeEligible:body.mode!=='transit'&&conservativeEligible,...(config.pilot?{pilot:true,pilotStep:config.pilotStep}:{})});
+  const permit=await config.quota.reserve(reserved,vendorFingerprint,{retryRate:!config.pilot,reportDailyLimit:true,conservativeEligible:body.mode!=='transit'&&conservativeEligible,...(config.pilot?{pilot:true,pilotStep:config.pilotStep}:{uncertainRiskCredits:body.mode==='transit'?0:GEOAPIFY_UNCERTAIN_RISK_CREDITS})});
   if(permit===GEOAPIFY_DAILY_LIMIT){pilotOutcome('daily-limit');return permit;}
   const remaining=Math.floor(deadline-performance.now());
   if(!permit){pilotOutcome('not-admitted');return null;}
@@ -113,9 +113,23 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   const native=await queryGeoapify(body,{apiKey:config.apiKey,fetcher,timeout:Math.min(hops>1?9000:4800,remaining-1200)});
   const actual=native.actualCredits;
   if(!Number.isSafeInteger(actual)||actual<hops){
-   // Unknown billed usage retains the reservation and pauses the ledger.
-   await config.quota.suspend(permit);
-   pilotOutcome('unknown-billing',null,false,native.diagnostic,native.upstreamStatus);
+   // Free-plan availability policy: a dispatched request can have an
+   // unknown charge even after ordinary routing/transport errors. Retain
+   // the entire estimate plus pre-admitted 50-credit risk charge atomically,
+   // and open a bounded circuit. Never treat it as an actual billed amount.
+   // Keep pilots, invalid request/config, authorization/payment and unusual
+   // client errors under the original manual reconciliation rule.
+   const status=native.upstreamStatus, reason=native.diagnostic?.reason;
+   const retryableUnknown=!config.pilot&&body.mode!=='transit'&&!['invalid_request','provider_auth_or_config'].includes(reason)&&
+    (status===null||status===200||[400,408,422,429].includes(status)||status>=500&&status<=599);
+   if(retryableUnknown&&typeof config.quota.settleUncertain==='function'){
+    const closed=await config.quota.settleUncertain(permit,'temporary');
+    pilotOutcome(closed==='cooldown'?'unknown-billing-cooldown':closed==='paused'?'unknown-billing-cross-utc':'settlement-unconfirmed',
+     null,Boolean(closed),native.diagnostic,status);
+   }else{
+    const stopped=await config.quota.suspend(permit);
+    pilotOutcome(stopped?'unknown-billing':'settlement-unconfirmed',null,false,native.diagnostic,status);
+   }
    return null;
   }
   // Charge known usage even when geometry cannot be shared or usage was
@@ -141,7 +155,7 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
   // Road-mode reconciliation is unchanged.
   // A well-metered but unusable shape is a route-data gap, not proof of an
   // accounting anomaly. Keep the **entire** reservation for it (no refund),
-  // never publish geometry, and retain the shared 90%/95% admission policy.
+  // never publish geometry, and retain the single shared 95% admission policy.
   const bookedCredits=body.mode==='transit'||meteredGeometryGap?Math.max(actual,reserved):actual;
   if(!await config.quota.settle(permit,bookedCredits)){
    // An uncertain write leaves the shared pending guard in place if it did not commit.

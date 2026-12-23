@@ -2,7 +2,7 @@ import {decodeRoutePolyline} from './routePolyline.ts';
 import type {WalkLeg,WalkLookup,WalkQuery} from './walkLessSimulation.ts';
 
 type RouteLeg={mode?:string;distance?:number;geometrySource?:string;legGeometry?:{points?:string}};
-export const backupLimitText='Today’s backup routing limit has been reached. Try again after the daily reset (00:00 UTC).';
+export const backupLimitText='Today’s routing allowance has been reached. Please try again tomorrow. You can still explore destinations and view previously saved routes.';
 type RoutedResponse={notice?:string;status?:string;coverage?:string;region?:string;routes?:{totalSeconds?:number;arriveAt?:string;legs?:RouteLeg[]}[]};
 export function walkingNetworkEvidence(raw:unknown,query:WalkQuery):WalkLeg|null{
  const d=raw as RoutedResponse|null;

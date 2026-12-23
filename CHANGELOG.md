@@ -2,6 +2,11 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
+## Unreleased — Beta 7 road routing availability recovery
+
+- Keep the dedicated Free provider, one 2850 local estimated credit stop with 150-credit safety buffer, single in-flight reservation and no paid upgrade. Approved ordinary unknown road outcomes retain the full reserve plus an extra risk allowance and a bounded shared cooldown; generic HTTP 429 also uses finite cooldown rather than assuming the daily cap. Show an explicit allowance notice only on an insufficient shared budget, preserve independent valid cached and regional routes; strict configuration, cross-day and ledger uncertainty still require reconciliation.
+- Distinguish temporary backup-route unavailability from missing geographical coverage. Never draw unverified geometry. The historical stopped ledger remains paused until an independently reviewed, explicit archived carry-forward migration; deployment cannot reset it.
+
 ## Unreleased — Beta 7 Explore and Agenda editorial design
 
 - Explore becomes a map-first city canvas with the existing five category filters, one place in focus, real selectable Leaflet markers and an accessible discovery directory. Preserve the existing photo, details, directions, bookmark, trip handoff, location, map-area search and full-screen flows.
