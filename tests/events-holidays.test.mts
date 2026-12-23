@@ -145,3 +145,26 @@ test('reviewed Mexico national dates cover Oaxaca and Tijuana without leaking ac
  }
  assert.equal(day(city('Tijuana','America/Tijuana','US'),'2026-12-25').some(row=>row.scope==='Mexico'),false);
 });
+
+
+test('verified Australian statewide holidays work with explicit subdivision metadata outside city aliases',()=>{
+ const ballarat={...city('Ballarat','Australia/Melbourne'),holidaySubdivision:'AU-VIC'};
+ assert.equal(day(ballarat,'2027-03-08')[0]?.scope,'Victoria');
+ assert.deepEqual(day(ballarat,'2027-11-02'),[],'statewide metadata is not proof of a local Melbourne Cup date');
+ const unknown={...ballarat,holidaySubdivision:'AU-ZZ'};
+ assert.deepEqual(day(unknown,'2027-03-08'),[]);
+ const conflicting={...mel,holidaySubdivision:'AU-NSW'};
+ assert.deepEqual(day(conflicting,'2027-11-02'),[],'explicit conflicting metadata cannot disclose another locality’s holiday');
+});
+
+test('regional official holiday lookup shares the existing Events gateway without another upstream request',async()=>{
+ const {createEventsService}=await import('../server/events/index.mts');
+ let calls=0;
+ const discover=createEventsService({plan:()=>[{name:'Fixture',run:async()=>{calls++;return []; }},{name:'Fixture2',run:async()=>{calls++;return []; }}]});
+ const query={city:'Ballarat',country:'AU',zone:'Australia/Melbourne',lat:-37.56,lng:143.85,from:'2027-03-08',to:'2027-03-08'};
+ const national=await discover(query);
+ const regional=await discover({...query,holidaySubdivision:'AU-VIC'});
+ assert.deepEqual(national.holidays,[]);
+ assert.equal(regional.holidays[0]?.scope,'Victoria');
+ assert.equal(calls,2);
+});

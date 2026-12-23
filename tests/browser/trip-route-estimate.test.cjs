@@ -472,7 +472,7 @@ for(const [label,mode,dailyLimit] of [['Walk','walk',false],['Drive','car',false
  await page.getByRole('button',{name:'Show route',exact:true}).click();
  if(dailyLimit){
   const planner=page.getByRole('region',{name:'Travel estimate'});
-  await planner.getByText(/Today’s routing allowance has been reached. Please try again tomorrow. You can still explore destinations and view previously saved routes./).waitFor();
+  await planner.getByText(/Today’s free routing allowance has been reached. Please try again tomorrow. You can still explore destinations and view previously saved routes./).waitFor();
   await planner.getByRole('link',{name:'Open whole route in Google Maps',exact:true}).waitFor();
   assert.equal(await planner.getByText(/total travel, not counting stops/).count(),0);
   assert.equal(calls.length,1,'daily-limit result does not trigger a retry or other native legs');
@@ -590,4 +590,41 @@ test('over-limit or partly unpinned day retains direct links only for known adja
   assert.equal(calls,0,'fallback affordances never call the routing API');
   assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
  }
+});
+
+test('duplicate adjacent map pins cannot poison the remaining uncovered road connections',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const calls=[];
+ await page.route('**/*',async r=>{
+  const req=r.request(),url=new URL(req.url());
+  if(url.hostname==='tile.openstreetmap.org')return r.fulfill({status:200,contentType:'image/png',body:tile});
+  if(url.origin!==new URL(base).origin)return r.abort();
+  if(url.pathname!=='/api/route-estimate')return r.continue();
+  if(req.method()==='GET')return r.fulfill({json:{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}});
+  calls.push(req.postDataJSON());
+  return r.fulfill({json:{status:'ok',coverage:'network',region:'geoapify',routes:[{totalSeconds:360,legs:[{
+   mode:'CAR',durationSeconds:360,distance:400,route:null,from:{name:'Start'},to:{name:'End'},
+   geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'},
+  }]}]}});
+ });
+ await page.addInitScript(()=>{
+  const items=[[35.65,139.67],[35.65,139.67],[35.66,139.68],[35.67,139.69]].map(([latitude,longitude],i)=>({
+   id:'p'+i,title:'Pinned stop '+i,time:'Morning',place:{id:'p'+i,name:'Pinned stop '+i,latitude,longitude}}));
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'duplicate-pin-day',destination:'Tokyo, Japan',
+   currency:'JPY',budget:5000,startDate:'2026-12-17',days:[{items}]}]));
+ });
+ await page.goto(base+'/trip/pip/duplicate-pin-day');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await page.getByRole('button',{name:'Drive',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByText('Only part of the day could be verified',{exact:true}).waitFor();
+ const planner=page.getByRole('region',{name:'Travel estimate'});
+ await planner.getByText('Same map pin',{exact:true}).waitFor();
+ assert.equal(await planner.getByText(/total travel, not counting stops/).count(),0);
+ assert.deepEqual(calls.map(({origin,destination,waypoints})=>({origin,destination,waypoints})),[
+  {origin:[35.65,139.67],destination:[35.66,139.68],waypoints:undefined},
+  {origin:[35.66,139.68],destination:[35.67,139.69],waypoints:undefined},
+ ]);
+ assert.equal(await page.locator('path.ww-route-line-drive').count(),2);
 });

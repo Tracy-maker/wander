@@ -115,3 +115,37 @@ test('event adapters reject withdrawn and malformed listings and do not invent i
  const music={id:'music',name:'Jazz',date:'2026-12-10',status:'confirmed',short_url:'https://example.com/m',venue:{name:'Hall',latitude:-37.81,longitude:144.96},prices:[null,{amount:'10'}]};
  assert.equal(normalizeLiveMusic([null,music],r)[0].price,'AUD 10.00');
 });
+
+
+test('global Ticket Fairy normalization requires country evidence for a name-only venue',async()=>{
+ const {normalizeTicketFairy}=await import('../server/events/providers.mts');
+ const r=range('Paris','FR','Europe/Paris',48.85,2.35);
+ const row={displayName:'Fixture concert',url:'https://example.test/event',startDate:'2026-12-18T21:00:00+01:00'};
+ const result=normalizeTicketFairy({data:{events:[
+  {...row,venue:{city:'Paris'}},
+  {...row,venue:{city:'Paris',country:'US'}},
+  {...row,venue:{city:'Paris',country:'fr'}},
+  {...row,venue:{city:'Another suburb',latitude:48.85,longitude:2.34}},
+  {...row,venue:{city:'Paris',country:'FR',latitude:33.66,longitude:-95.55}},
+ ]}},r);
+ assert.equal(result.length,2,'the matching city/country and nearby coordinate remain valid');
+});
+
+test('Headliner cap and explicit continuation are incomplete, not successful complete coverage',async t=>{
+ const r=range('Melbourne','AU','Australia/Melbourne',-37.81,144.96);
+ const row={id:'h',title:'Fixture show',starts_on:'2026-12-20',status:'scheduled',url:'https://example.test/h',venue:{name:'Hall',lat:-37.81,lng:144.96}};
+ let value:unknown={events:Array.from({length:200},(_,i)=>({...row,id:'h'+i}))};
+ const fetch=t.mock.method(globalThis,'fetch',async(input:URL|string)=>{
+  const url=new URL(String(input));
+  assert.equal(url.origin,'https://headliner.guide');
+  assert.equal(url.searchParams.get('limit'),'200');
+  return Response.json(value);
+ });
+ const source=planEventSources(r,{}).find(x=>x.name==='Headliner')!;
+ const capped=await source.run();assert.ok(!Array.isArray(capped));assert.equal(capped.truncated,true);
+ value={events:[row],next:'/api/feeds/v1/headliner-melbourne/events.json?page=2'};
+ const continued=await source.run();assert.ok(!Array.isArray(continued));assert.equal(continued.truncated,true);
+ value={events:[row]};
+ const bounded=await source.run();assert.ok(!Array.isArray(bounded));assert.equal(bounded.truncated,false);
+ assert.equal(fetch.mock.callCount(),3,'no extra pages or new provider calls');
+});

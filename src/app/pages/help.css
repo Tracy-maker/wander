@@ -218,3 +218,9 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
  @keyframes ww-guide-page{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
  @keyframes ww-guide-copy{from{transform:translateY(14px);opacity:.65}}
 }
+
+/* A larger text preference must not push the guide's Ask Pip action outside the viewport. */
+.ww-guide-eyebrow{flex-wrap:wrap}
+.ww-journey-story .ww-guide-eyebrow p{min-inline-size:0;overflow-wrap:anywhere}
+.ww-page .ww-guide-pip{max-inline-size:100%;white-space:normal;text-align:start}
+.ww-guide-pip img{flex:none}

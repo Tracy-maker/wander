@@ -74,9 +74,8 @@ export function createEventsService({
    };
   });
   // Holiday data remains independent of upstream event providers.
-  const city={name:r.city,country:r.country,zone:r.zone};
-  return {...result,holidays:publicHolidays(city,r.from,r.to),holidayEstimates:agendaHolidayEstimates({...city,
-   holidaySubdivision:validHolidaySubdivision(r.country,q.holidaySubdivision)},r.from,r.to)};
+  const city={name:r.city,country:r.country,zone:r.zone,holidaySubdivision:validHolidaySubdivision(r.country,q.holidaySubdivision)};
+  return {...result,holidays:publicHolidays(city,r.from,r.to),holidayEstimates:agendaHolidayEstimates(city,r.from,r.to)};
  };
 }
 

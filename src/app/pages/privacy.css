@@ -49,3 +49,7 @@
 .ww-device-clear-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .ww-device-clear-danger{background:#8b342e;color:#fff;border:1px solid #8b342e;border-radius:8px;padding:8px 14px;font:inherit;font-weight:650}
 .ww-device-clear [role="status"],.ww-device-clear [role="alert"]{margin-top:10px}
+
+/* Native file controls otherwise impose an intrinsic width of over 680px at 200% text. */
+.ww-privacy-details>label{display:block;min-inline-size:0;overflow-wrap:anywhere;margin-block-start:8px}
+.ww-privacy-details input[type=file]{display:block;box-sizing:border-box;inline-size:100%;max-inline-size:100%;min-inline-size:0;margin-block-start:6px;min-block-size:44px}

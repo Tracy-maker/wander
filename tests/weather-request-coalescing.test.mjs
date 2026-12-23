@@ -42,3 +42,16 @@ test('Weather isolates hourly and exact coordinate detail, aborts when all calle
  const retry=fetchWeather(city);await Promise.resolve();assert.equal(calls.length,5);
  calls[4].resolve(payload());await retry;
 });
+test('explicit public city shares a fresh forecast but private requests never read or populate the city cache',async t=>{
+ const calls=fixture(t);
+ const currentDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const freshPayload=()=>Response.json({timezone:'Europe/Rome',current:{time:currentDay+'T12:00',temperature_2m:12},daily:{time:[currentDay]}});
+ const first=fetchWeather(city,undefined,{publicCity:true});
+ await Promise.resolve();assert.equal(calls.length,1);calls[0].resolve(freshPayload());await first;
+ const same=await fetchWeather(city,undefined,{publicCity:true});assert.equal(same.current.temperature,12);assert.equal(calls.length,1);
+ const privateCall=fetchWeather(city);await Promise.resolve();assert.equal(calls.length,2);calls[1].resolve(freshPayload());await privateCall;
+ const other=fetchWeather({...city,lng:12.6},undefined,{publicCity:true});
+ await Promise.resolve();assert.equal(calls.length,3);calls[2].resolve(new Response('',{status:503}));await assert.rejects(other);
+ const retry=fetchWeather({...city,lng:12.6},undefined,{publicCity:true});
+ await Promise.resolve();assert.equal(calls.length,4);calls[3].resolve(freshPayload());await retry;
+});

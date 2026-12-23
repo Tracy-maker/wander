@@ -3,7 +3,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { createGeoapifyQuota, GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT, GEOAPIFY_DAILY_LIMIT, GEOAPIFY_DAILY_CREDIT_LIMIT } from '../server/geoapify-quota.mjs';
 
 const env=process.env;
-// Build-only maintenance. Never run this in Production, local CI, or for a different branch.
+// Explicit operator-only maintenance. Never invoke from a build, Production, local CI, or a different branch.
 if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='quality/unified-remediation' &&
     env.GEOAPIFY_REDIS_PREVIEW_CHECK==='revised-quota-2026-12-v1' &&
     env.GEOAPIFY_PREVIEW_ROUTING_ENABLED!=='true') {
@@ -62,10 +62,9 @@ async function verify() {
     const fixture={...env,GEOAPIFY_QUOTA_ACCOUNT:slug,GEOAPIFY_QUOTA_EXCLUSIVE_ACCOUNT:'true'};
     const first=createGeoapifyQuota({env:fixture,fetchImpl});
     const second=createGeoapifyQuota({env:fixture,fetchImpl});
-    stage='conservative-band';
-    ensure(await first.reserve(1,'e'.repeat(64))===null);
-    const shortPermit=await second.reserve(1,'f'.repeat(64),{conservativeEligible:true});
-    ensure(shortPermit && await second.cancelUnsent(shortPermit));
+    stage='shared-cap';
+    ensure(await first.reserve(1,'e'.repeat(64),{reportDailyLimit:true})===GEOAPIFY_DAILY_LIMIT);
+    ensure(await second.reserve(1,'f'.repeat(64),{reportDailyLimit:true,conservativeEligible:true})===GEOAPIFY_DAILY_LIMIT);
     // Reset only this never-funded disposable fixture between assertions.
     await command('HSET',state,'used',GEOAPIFY_DAILY_CREDIT_LIMIT-2,'last_ms',0);
     stage='concurrent-reserve';
@@ -97,17 +96,9 @@ async function verify() {
     stage='clean-fixture';
     await command('DEL',...temporary);
     temporary.clear();
-    stage='seed-locked';
-    // Provision only, never approve or reset an already-existing account ledger.
-    const boot=await command('EVAL',[
-      "if redis.call('EXISTS',KEYS[1]) ~= 0 then",
-      "  if redis.call('HGET',KEYS[1],'approval') == 'pending-verification-v1' then return 2 end",
-      "  return 0 end",
-      "redis.call('HSET',KEYS[1],'approval','pending-verification-v1','day',0,'used',0,'pending',0,'last_ms',0,'stopped',0)",
-      "return 1"
-    ].join('\n'),1,'{wanderwhiz:geoapify:wanderwhiz-quota}:state:v1');
-    ensure(boot===1 || boot===2);
-    console.info('WANDER_GEO_REDIS_PREVIEW PASS ping conservative-band measured-overrun atomic-reserve settle replay-rejected daily-stop locked-seed-'+(boot===1?'created':'retained'));
+    // Never provision or alter the live account ledger here. A missing ledger
+    // is a configuration/integrity issue requiring separate reconciliation.
+    console.info('WANDER_GEO_REDIS_PREVIEW PASS ping shared-cap measured-overrun atomic-reserve settle replay-rejected daily-stop disposable-fixture-only');
   } catch {
     // Never print values, full exceptions, endpoint URLs, upstream bodies or keys.
     console.info('WANDER_GEO_REDIS_PREVIEW BLOCKED '+stage+' '+transport);

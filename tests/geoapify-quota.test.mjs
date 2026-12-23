@@ -189,3 +189,31 @@ test('unknown charge adds explicit risk only through the valid owner permit; rep
  assert.equal(await g.settleUncertain(third,'temporary'),'paused');
  assert.equal(calls.length,6);
 });
+
+test('a failed settlement transport retries just once using the exact owned ticket; never retries admission or a valid denial',async()=>{
+ const transient=[new Response('',{status:503}),ok(1)];
+ const calls=[];
+ const g=createGeoapifyQuota({env,fetchImpl:async (_url,opts)=>{
+  const c=JSON.parse(opts.body);calls.push(c);
+  if(c[6]==='reserve')return ok(1);
+  return transient.shift();
+ }});
+ const permit=await g.reserve(2,fingerprint);
+ assert.ok(await g.settle(permit,1));
+ assert.equal(calls.length,3);
+ assert.deepEqual(calls[1],calls[2],'one identically scoped completion, not a new debit');
+ assert.equal(await g.settle(permit,1),false);
+ const admissions=[];
+ const blocked=createGeoapifyQuota({env,fetchImpl:async (_url,opts)=>{admissions.push(JSON.parse(opts.body));throw new Error('unknown transport');}});
+ assert.equal(await blocked.reserve(2,fingerprint,{retryRate:true}),null);
+ assert.equal(admissions.length,1,'ambiguous admission must not dispatch or retry');
+ const attempts=[];
+ const uncertain=createGeoapifyQuota({env,fetchImpl:async (_url,opts)=>{
+  const c=JSON.parse(opts.body);attempts.push(c);
+  return c[6]==='reserve'?ok(1):attempts.length===2?new Response('',{status:503}):ok(0);
+ }});
+ const ownership=await uncertain.reserve(2,fingerprint);
+ assert.equal(await uncertain.settle(ownership,1),false,'lost first acknowledgement plus valid second denial is not confirmation');
+ assert.equal(attempts.length,3);
+ assert.deepEqual(attempts[1],attempts[2]);
+});

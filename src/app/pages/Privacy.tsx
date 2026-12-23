@@ -42,7 +42,7 @@ export default function Privacy(){
     {!accommodationWorkspaceEnabled&&<p>Structured accommodation is included in the downloadable device copy, not in the online backup in this environment. It remains separated by guest mode or verified account on this browser.</p>}
     <details className="ww-privacy-details"><summary>Where is my backup stored?</summary><p>Private online backups are hosted by Google Firebase.</p></details>
     <p><strong>Route calculations.</strong> When a route needs an external provider, we send the coordinates of the stops and the requested travel mode to calculate it. Geoapify is used as a backup when our own walking or driving routes are unavailable.</p>
-    <p><strong>Messages to Pip.</strong> We may send your message and recent conversation to the AI service that answers. Leave passport, booking and payment details out of chats.</p>
+    <p><strong>Messages to Pip.</strong> We may send your message, recent conversation and chosen destination to the AI service that answers. Some free model providers may retain messages or use them to improve their models. Leave personal identifiers, passport, booking and payment details out of chats. Saved private notes and your spending ledger are not sent directly to Pip, but the sensitive-detail filter is not a guarantee of anonymity.</p>
     {process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<p>The private cloud workspace is optional. Live updates are off until you turn them on. They pause if changes conflict or a deletion needs review.</p>}
    </section>
    <section aria-labelledby="ww-private-control">

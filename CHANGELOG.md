@@ -2,18 +2,26 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
-## Unreleased — Beta 7 road routing availability recovery
+## Unreleased — Beta 7 final global stabilisation
+
+- Share bounded public city lookup and selected-city weather requests, prevent stale results and preserve independent trip locations. Improve regional holiday and event source completeness/identity checks without claiming global coverage.
+- Preserve valid regional route legs and duplicate-pin behavior; ordinary builds never run historical metered commissioning tools. Keep shared quota and exact-ticket settlement safeguards.
+- Protect daily expense and budget edits from stale cross-tab changes; explain free-model privacy limits. Update production and compatible build dependencies for security.
+- Improve 200% text reflow, globe fallback and hidden-tab lifecycle; preserve existing product visuals and interaction.
+- Candidate remains independent of Main/Production until final approval.
+
+## Released — Beta 7 road routing availability recovery (PR #182, 44c9fb0, 23 December 2026)
 
 - Keep the dedicated Free provider, one 2850 local estimated credit stop with 150-credit safety buffer, single in-flight reservation and no paid upgrade. Approved ordinary unknown road outcomes retain the full reserve plus an extra risk allowance and a bounded shared cooldown; generic HTTP 429 also uses finite cooldown rather than assuming the daily cap. Show an explicit allowance notice only on an insufficient shared budget, preserve independent valid cached and regional routes; strict configuration, cross-day and ledger uncertainty still require reconciliation.
-- Distinguish temporary backup-route unavailability from missing geographical coverage. Never draw unverified geometry. The historical stopped ledger remains paused until an independently reviewed, explicit archived carry-forward migration; deployment cannot reset it.
+- Distinguish temporary backup-route unavailability from missing geographical coverage. Never draw unverified geometry. The historical stopped ledger required an independently reviewed, explicit archived carry-forward migration; the approved migration was applied once on 23 December and validated with six-city Walk/Drive witnesses (12/12; extra Paris 0/2). Deployment cannot reset it.
 
-## Unreleased — Beta 7 Explore and Agenda editorial design
+## Released — Beta 7 Explore and Agenda editorial design (PR #181, 23 December 2026)
 
 - Explore becomes a map-first city canvas with the existing five category filters, one place in focus, real selectable Leaflet markers and an accessible discovery directory. Preserve the existing photo, details, directions, bookmark, trip handoff, location, map-area search and full-screen flows.
 - Agenda presents the same real calendar, event listings, filtering, source evidence and nearby-city services as a compact editorial calendar and selected-day directory; no new provider, dependency, synthetic event, price or route added. Existing free quota and private data protections remain unchanged.
 - Production follows verified combined browser and CI checks. Fixture data validates interactions and layout, not current worldwide provider coverage.
 
-## Unreleased — Beta 7 city time atlas
+## Released — Beta 7 city time atlas (PR #180, 23 December 2026)
 
 - Replace independent city clock cards with a responsive 24-hour local-time timeline showing the device and only selected saved cities, with collision-aware desktop labels and a slim chronological mobile list. Retain real city search, locale, weather, saved-city actions and the interactive globe. Show verified country codes and keep city titles readable on one line.
 

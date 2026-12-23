@@ -31,7 +31,14 @@ const regional:Record<string,{source?:string;scope:string;years:Partial<Record<Y
 };
 export function australianHolidays(city:HolidayCity,year:string){
  if((year!=='2026'&&year!=='2027')||city.country!=='AU'||!city.zone.startsWith('Australia/'))return [];
- const key=cityKey(city),match=Object.hasOwn(profiles,key)?profiles[key]:undefined,state=match?.[1]===city.zone?match[0]:undefined;
+ const key=cityKey(city),match=Object.hasOwn(profiles,key)?profiles[key]:undefined;
+ // Prefer explicit country-scoped administrative data for statewide holidays;
+ // reviewed city/zone pairs remain the backward-compatible fallback. No city
+ // is added per search result, and a statewide code cannot prove a metro day.
+ const code=city.holidaySubdivision?.match(/^AU-([A-Z]{2,3})$/)?.[1];
+ const explicit=code&&Object.hasOwn(states,code)?code as State:undefined;
+ const localMatch=match?.[1]===city.zone?match[0]:undefined;
+ const state=explicit??localMatch;
  const [good,sat,sun,mon]=easter[year],source=fwo(year);
  const rows=holidayRows(year,[['01-01','New Year’s Day'],['01-26','Australia Day'],[good,'Good Friday'],[mon,'Easter Monday'],['12-25','Christmas Day']],'Australia',source);
  const add=(...more:HolidaySeed[])=>rows.push(...holidayRows(year,more,state?states[state]:'Australia',source));
@@ -52,7 +59,7 @@ export function australianHolidays(city:HolidayCity,year:string){
  if(state!=='WA'&&state!=='TAS')add([sat,'Easter Saturday']);
  if(state==='TAS')add([year==='2026'?'04-07':'03-30','Easter Tuesday','limited','Generally applies to the Tasmanian public service only.']);
  if(!['WA','QLD'].includes(state))add([kingCommon[year],'King’s Birthday']);
- if(state==='WA'&&['perth','fremantle'].includes(key))add([year==='2026'?'09-28':'09-27','King’s Birthday','public','The date used in the Perth area; some regional WA areas celebrate on a different date.']);
+ if(state==='WA'&&localMatch===state&&['perth','fremantle'].includes(key))add([year==='2026'?'09-28':'09-27','King’s Birthday','public','The date used in the Perth area; some regional WA areas celebrate on a different date.']);
  if(state==='QLD')add([octFirst[year],'King’s Birthday'],[mayFirst[year],'Labour Day'],['12-24','Christmas Eve','part-day','Public holiday from 6 pm to midnight, local time.']);
  if(state==='NT')add([mayFirst[year],'May Day'],[year==='2026'?'08-03':'08-02','Picnic Day','public','A Northern Territory public holiday.']);
  if(state==='SA'||state==='NT')add(['12-24','Christmas Eve','part-day','Public holiday from 7 pm to midnight, local time.'],['12-31','New Year’s Eve','part-day','Public holiday from 7 pm to midnight, local time.']);
@@ -71,6 +78,6 @@ export function australianHolidays(city:HolidayCity,year:string){
  add([boxingObserved,boxing+' (observed)','observed','An additional or substitute holiday for the weekend date.']);
  if(year==='2027')add(['12-27','Christmas Day (additional day)','observed','An additional public holiday for Christmas falling on Saturday.']);
  const metro=Object.hasOwn(regional,key)?regional[key]:undefined;
- if(metro)rows.push(...holidayRows(year,metro.years[year]??[],metro.scope,metro.source??source));
+ if(metro&&localMatch===state)rows.push(...holidayRows(year,metro.years[year]??[],metro.scope,metro.source??source));
  return rows;
 }

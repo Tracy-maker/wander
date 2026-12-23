@@ -38,3 +38,11 @@ test('local official directories are not substituted with other cities',()=>{
  assert.equal(linkedLocalCalendar(city('Polán, Castille-La Mancha, Spain'))?.url,'https://aytopolan.es/ayuntamiento/agenda-municipal');
  assert.equal(linkedLocalCalendar(city('Toledo, Castille-La Mancha, Spain'))?.url,'https://www.toledo.es/agenda/');
 });
+
+
+test('Spain regional ISO subdivision works without a city alias; municipality holidays stay local',()=>{
+ const regionCity={...city('Polán'),holidaySubdivision:'ES-CM'};
+ assert.ok(publicHolidays(regionCity,'2027-01-01','2027-12-31').some(row=>row.day==='2027-05-31'&&row.scope==='Castilla-La Mancha, Spain'));
+ const conflicting={...city('Madrid'),holidaySubdivision:'ES-CT'};
+ assert.deepEqual(publicHolidays(conflicting,'2027-11-09','2027-11-09'),[]);
+});

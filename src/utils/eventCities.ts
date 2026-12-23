@@ -2,7 +2,8 @@ import type {VerifiedSchedule} from './eventHours.ts';
 import {WORLD_CITIES} from './worldTime.mjs';
 import {validCity} from './cityPreferences.mjs';
 import {distanceKm} from './discovery.mjs';
-import {COUNTRY_CODES} from './tripCurrency.mjs';
+import {countryCodeForName,cityQueryParts,lookupPublicCityRows,matchingCityRows} from './globalCityLookup.ts';
+export {countryCodeForName} from './globalCityLookup.ts';
 import {coordinate} from './mapData.mjs';
 import type {ClockCity} from './cityPreferences.mjs';
 export type EventCity = ClockCity & {country: string; holidaySubdivision?: string};
@@ -19,7 +20,6 @@ export interface GuidePlace {
  guidePhoto?: {url?: string; source?: string; author?: string; license?: string; licenseUrl?: string | null};
 }
 type NearbyPoint = {lat: number; lng: number};
-type SearchResult = {name?: string; admin1?: string; country?: string; latitude?: number; longitude?: number; timezone?: string; country_code?: string};
 const extraCityRows: [string,string,number,number][]=[
  ['Taipei','Asia/Taipei',25.033,121.5654],['Taichung','Asia/Taipei',24.1477,120.6736],['Kaohsiung','Asia/Taipei',22.6273,120.3014],
  ['Geneva','Europe/Zurich',46.2044,6.1432],
@@ -75,8 +75,6 @@ export function normalizeEventCity(city: unknown): EventCity | null {const c=val
  const subdivision=fields.holidaySubdivision;
  const holidaySubdivision=explicitCountry&&typeof subdivision==='string'&&subdivision.startsWith(explicitCountry+'-')&&/^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(subdivision)?subdivision:undefined;
  return {...c,name,zone,country:explicitCountry||countryForZone(zone),...(holidaySubdivision?{holidaySubdivision}:{})};}
-const regionNames=['en','zh'].map(language=>new Intl.DisplayNames([language],{type:'region'}));
-export function countryCodeForName(name: unknown){const q=String(name||'').trim().toLowerCase();if(['turkey','türkiye','土耳其'].includes(q))return 'TR';if(q==='usa'||q==='united states of america')return 'US';if(q==='uk'||q==='great britain')return 'GB';return COUNTRY_CODES.find(c=>c.toLowerCase()===q||regionNames.some(n=>n.of(c)!.toLowerCase()===q))||null;}
 export async function searchEventCities(query: string,signal: AbortSignal | undefined,fetchImpl: typeof fetch=fetch): Promise<EventCity[]> {
  const typed=query.trim();
  const raw=typed.replace(/^香港(?=,|$)/u,'Hong Kong').replace(/^Nukualofa(?=,|$)/i,"Nuku'alofa").replace(/^Bangalore(?=,|$)/i,'Bengaluru')
@@ -111,16 +109,15 @@ export async function searchEventCities(query: string,signal: AbortSignal | unde
    if(match)return [match];
   }
  }
- const p=new URLSearchParams({name,count:'8',language:'en',format:'json'});if(countryCode)p.set('countryCode',countryCode);
- const [res, subdivisions]=await Promise.all([
-  fetchImpl('https://geocoding-api.open-meteo.com/v1/search?'+p,{signal}),
+ const parts=cityQueryParts(raw);
+ if(!country){name=parts.name;countryCode=parts.country;}
+ const [rows, subdivisions]=await Promise.all([
+  lookupPublicCityRows(name,countryCode,signal,fetchImpl),
   // Administrative aliases are only needed for geocoder results, not at startup.
-  // Keep city lookup usable if the optional asset cannot load.
   import('./holidays/holidaySubdivision.ts').catch(()=>undefined),
  ]);
- if(!res.ok)throw Error('City lookup unavailable.');
- const d: {results?: SearchResult[]} = await res.json();
- return (d.results||[]).filter(r=>!countryCode||r.country_code===countryCode).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code,holidaySubdivision:subdivisions?.holidaySubdivisionForAdmin1(r.country_code,r.admin1)})).filter((c): c is EventCity => c !== null);
+ return matchingCityRows(rows,countryCode,country?[]:parts.regions).filter(r=>!!r.country_code).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code,holidaySubdivision:subdivisions?.holidaySubdivisionForAdmin1(r.country_code,r.admin1)})).filter((c): c is EventCity => c !== null);
+
 }
 export function localDate(zone: string,now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function addDays(date: string,days: number){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}

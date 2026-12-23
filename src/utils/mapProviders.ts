@@ -3,17 +3,15 @@ import { areaFor, coordinate, normalizePlaces, normalizeOsm, osmQuery, providerE
 // Low-volume requests use Private.coffee's Overpass service, which permits app use.
 // Use a dedicated provider for production-scale traffic and review provider terms.
 import type {OsmElement} from './mapData.mjs';
+import {cityQueryParts,lookupPublicCityRows,matchingCityRows,publicCityIdentity} from './globalCityLookup.ts';
 import type {MappedPlace, MapPoint} from './discovery.mjs';
-export interface SearchLocation extends MapPoint {label: string; suggestion?: boolean}
+export interface SearchLocation extends MapPoint {label: string; suggestion?: boolean; identity?: ReturnType<typeof publicCityIdentity>}
 type CensusRow = {trading_name: string; business_address: string; latitude: number; longitude: number};
-type CityRow = {latitude?: unknown; longitude?: unknown; name?: string; admin1?: string; country?: string};
 type LegacyCityRow = {lat?: unknown; lon?: unknown; display_name?: string};
 const osmEndpoint = process.env.REACT_APP_MAP_OVERPASS_URL === 'disabled' ? '' : (process.env.REACT_APP_MAP_OVERPASS_URL || 'https://overpass.private.coffee/api/interpreter');
 const geocoder = process.env.REACT_APP_MAP_GEOCODER_URL;
 export const placesConfigured = Boolean(osmEndpoint);
 const cache = new Map<string, {time: number; result: MappedPlace[]}>();
-const cityCache = new Map<string, {expires: number; result: SearchLocation[]}>();
-const cityCacheTtl=5*60_000;
 const melbourneFallback = process.env.REACT_APP_MAP_MELBOURNE_FALLBACK !== 'disabled';
 const isMelbourne = (p: MapPoint) => p.lat>=-37.92&&p.lat<=-37.70&&p.lng>=144.78&&p.lng<=145.08;
 // Official census data are historical, not a live business directory.
@@ -69,27 +67,19 @@ export async function searchCities(query: string, signal: AbortSignal) : Promise
   const local = localSearch(q);
   if (local.length || !q) return local;
   const suggestions=localCitySuggestions(q);
-  const key=q.toLowerCase(),stored=cityCache.get(key);
-  if(stored&&stored.expires>Date.now())return stored.result;
-  if(stored)cityCache.delete(key);
+  const {name,country,regions}=cityQueryParts(q);
   let result: SearchLocation[] = [];
-  // Use the global key-free city service before legacy configured services.
+  // A qualifier becomes an explicit provider filter, not part of a fuzzy name.
+  // Never silently resolve a qualified query to another country/region.
   try{
-    const url=new URL('https://geocoding-api.open-meteo.com/v1/search');
-    url.searchParams.set('name',q);url.searchParams.set('count','8');url.searchParams.set('language','en');url.searchParams.set('format','json');
-    const data=await json<{results?: CityRow[]}>(url,{signal});
-    result=(data.results||[]).flatMap(row=>{const point=coordinate(row.latitude,row.longitude);return point?[{...point,label:[row.name,row.admin1,row.country].filter(Boolean).join(', ')}]:[];});
-  }catch(error){if(signal?.aborted)throw error;if(!geocoder){if(suggestions.length)return suggestions;throw error;}}
-  if(!result.length&&geocoder){
+    const rows=matchingCityRows(await lookupPublicCityRows(name,country,signal),country,regions);
+    result=rows.map(row=>({lat:row.latitude,lng:row.longitude,label:[row.name,row.admin1,row.country].filter(Boolean).join(', '),identity:publicCityIdentity(row)}));
+  }catch(error){if(signal?.aborted)throw error;if(!geocoder||country||regions.length){if(suggestions.length)return suggestions;throw error;}}
+  if(!result.length&&geocoder&&!country&&!regions.length){
     const url=new URL(geocoder);url.searchParams.set('q',q);url.searchParams.set('format','jsonv2');url.searchParams.set('limit','5');
     const data=await json<LegacyCityRow[]>(url,{signal});if(!Array.isArray(data))throw Error('City search returned invalid data.');
     result=data.flatMap(row=>{const point=coordinate(row.lat,row.lon);return point&&row.display_name?[{...point,label:row.display_name}]:[];});
   }
-  const hasRemoteResult=result.length>0;
   if(suggestions.length)result=[...suggestions,...result.filter(city=>!suggestions.some(s=>Math.abs(s.lat-city.lat)<.04&&Math.abs(s.lng-city.lng)<.04))].slice(0,8);
-  if(hasRemoteResult&&!signal?.aborted){
-    if(cityCache.size>=50)cityCache.delete(cityCache.keys().next().value!);
-    cityCache.set(key,{expires:Date.now()+cityCacheTtl,result});
-  }
   return result;
 }
