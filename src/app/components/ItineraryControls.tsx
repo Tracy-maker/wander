@@ -1,8 +1,9 @@
 import {CitySearchInput} from './CitySearchInput';
 import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
-import type {FormEvent,MutableRefObject} from 'react';
+import type {FormEvent,MutableRefObject,TextareaHTMLAttributes} from 'react';
 import {Link} from 'react-router-dom';
 import type {EditableActivity,ItineraryActivity,SavedItinerary} from '../../utils/pipItinerary.mjs';
+import {MAX_TRANSPORT_NOTE_LENGTH} from '../../utils/pipItinerary.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import {amountError,minorUnits} from '../../utils/tripPlan.mjs';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
@@ -261,6 +262,13 @@ export function BudgetForm({budget,budgetIntent,currency,onSave,preview=false}: 
  </form>;
 }
 
+// Shared multiline control keeps the model and manual note limits aligned.
+export function TransportNoteField(props:Pick<TextareaHTMLAttributes<HTMLTextAreaElement>,'value'|'defaultValue'|'onChange'|'name'|'placeholder'>){
+ const transportHint=useId();
+ return <label style={{display:'grid',gap:5,minWidth:0,maxWidth:'100%',fontSize:13}}>Transport (optional)
+  <textarea {...props} aria-label="Transport (optional)" aria-describedby={transportHint} rows={3} autoComplete="off" maxLength={MAX_TRANSPORT_NOTE_LENGTH} style={{display:'block',width:'100%',minWidth:0,maxWidth:'100%',boxSizing:'border-box',resize:'vertical',font:'inherit',fontSize:'1rem',lineHeight:1.4,border:'1px solid #cdd9ce',borderRadius:9,padding:8,background:'#fff',color:'#183f43'}}/>
+  <small id={transportHint} className="ww-small">Up to {MAX_TRANSPORT_NOTE_LENGTH} characters.</small></label>;
+}
 export function StayTransportForm({accommodation,transport,onSave,preview=false}: {accommodation:string;transport:string;onSave:(notes:{accommodation:string;transport:string})=>void;preview?:boolean}){
  const [error,setError]=useState(''),[saved,setSaved]=useState('');
  return <form className="ww-trip-inline ww-trip-form" aria-label="Stay and transport" onChange={()=>{setError('');setSaved('');}} onSubmit={event=>{
@@ -274,7 +282,7 @@ export function StayTransportForm({accommodation,transport,onSave,preview=false}
   }catch{setError('Could not save stay and transport. Your previous details are unchanged.');}
  }}>
   <div className="ww-trip-settings-fields"><label>Staying near (optional) <input autoComplete="off" name="accommodation" maxLength={200} defaultValue={accommodation} placeholder="e.g. Near Tokyo Station"/></label>
-  <label>Transport (optional) <input autoComplete="off" name="transport" maxLength={100} defaultValue={transport} placeholder="e.g. Flight to Tokyo, then metro"/></label></div>
+  <TransportNoteField name="transport" defaultValue={transport} placeholder="e.g. Flight to Tokyo, then metro"/></div>
   <p className="ww-small">Optional details for the whole trip. Nothing is booked.</p>
   <div className="ww-trip-actions"><button type="submit">Save stay &amp; transport</button>
    {error&&<span role="alert" className="ww-small ww-save-form-error">{error}</span>}

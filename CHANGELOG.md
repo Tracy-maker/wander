@@ -2,7 +2,32 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
-## Unreleased — Beta 7 My Trip Fieldnotes V4
+## Pending verification — Beta 7 targeted post-audit maintenance
+
+- Preserve longer travel transport notes in Pip draft review and saved itinerary editing with a shared bounded 400-character field, explicit overlength marker and existing data/consent rules. No provider, route or schema change.
+- Correct historical release statuses and record the 25 December independent production inspection. Local 918 unit tests and 2 targeted browser cases passed, typecheck/build and original size budgets passed; official CI and fresh deployment verification still required before calling this candidate released.
+
+## Released — Beta 7 production recovery (PR #191, 912c281, 24 December 2026 AEDT)
+
+- Existing OpenRouter free model and Cloudflare Workers Free backup sequentially dispatched with bounded separate deadlines and cooldowns. Zero-price and explicit privacy eligibility guards retained; saveable structured draft required rather than treating invalid prose as success.
+- Exact Vercel production `dpl_D6mQMK1fBGZqxrTN9t6H8xbR5z4C` verified with canonical alias on Main. Official CI 916 unit, 736 browser, 6 supplemental, 9 rules passed; 8 conditional browser skips. Real AI fallback and explicit guest review/save/reopen confirmed. Primary remains subject to provider latency.
+- 25 December independent audit again verified canonical alias and real Kyoto fallback, two city/mode road samples and current source browser journeys; physical devices, all cities, vendor balances and fully distributed AI admission remain unverified.
+
+## Released — Beta 7 final Events behavior (PR #190, 0488f33, 24 December 2026)
+
+- Distinct limited/empty/timeout/outage/quota states, official local links and independent Holidays. No unsupported global coverage or made-up dated events. Keep existing authorized sources only; no Ticketmaster/SerpApi/AllEvents registration.
+
+## Released — Beta 7 routing and spending P0 follow-up (PR #189, dd1868b, 24 December 2026)
+
+- Use shared real road service with bounded retries and per-mode retention, preserve Geoapify account-wide stop line and partial results; real parallel Leaflet maps and explicit What If route verification preserved.
+- Preserve future planned expenses and confirm actual payment independently; existing dual entry pathways. My Journeys uses approved dual-scene hero at top rather than duplicate bottom artwork.
+
+## Released — Beta 7 global functional restoration (PR #188, bdd2a62, 24 December 2026)
+
+- Restore Agenda category filter, city/holiday coverage clarity, stable Favorites map camera/grouping and Pip draft constraints, with historical capability preservation and targeted regression evidence.
+- No new data provider or feature stack, no global coverage percentage extrapolation.
+
+## Released — Beta 7 My Trip Fieldnotes V4 (PR #187, 1d31173, 24 December 2026)
 
 - Sixteen existing My Trip views share travel-journal typography, brand colors and slimmer navigation; the active journey uses existing editorial artwork, while the original Meet Pip companion photo and caption stay.
 - My Plan Day/Map use a larger real Leaflet canvas, expandable schedule and existing single route controls; actual routing, quota, endpoint verification and original saved plans are unchanged. Favorites/Overview/Find places show confirmed coordinates only with an independent list and honest missing-pin states.
@@ -17,13 +42,17 @@ Record date, SHA/PR and affects/does not affect, acceptance evidence, limitation
 - Correct route geometry continuity, invalid weather units and ranges, contradictory historical rate records, What If impact counts and narrow-screen text reflow. Retain shared limits, free-only services and prior visual design.
 - Acceptance evidence, remaining limitations and deployment gates are documented in MASTER_TASK_LIST.md. No claim of 98% global coverage or physical device validation.
 
-## Unreleased — Beta 7 targeted accessibility and route verification
+## Released — Beta 7 security hardening (PR #185, b1e695c, 23 December 2026)
+
+- Bound public endpoints and provider responses, strengthen headers, privacy and input validation. Dependency and isolated auth/rules gates, not a claim of absolute security.
+
+## Released — Beta 7 targeted accessibility and route verification (PR #184, bd96ff8, 23 December 2026)
  
 - Retain approved designs; reflow shared tool navigation at narrow/large-text widths, keep maintenance words intact and stack artwork, show complete selected file names, and keep Pip actions reachable with a scrollable panel. Existing selectable 2D clock and real 3D rendering retained.
 - Classify documented provider road-route rejections separately from local rate protection and daily allowance exhaustion. Keep conservative settlement and account-wide quota safeguards.
-- Record controlled Paris evidence, emulator sync verification, and the omitted REST Countries inventory entry. No new paid services, feature expansion, or production change.
+- Record controlled Paris evidence, emulator sync verification, and the omitted REST Countries inventory entry. No new paid services or feature expansion; the initial checks ran before the production release.
  
-## Unreleased — Beta 7 final global stabilisation
+## Released — Beta 7 final global stabilisation (e04bade, 23 December 2026)
 
 - Share bounded public city lookup and selected-city weather requests, prevent stale results and preserve independent trip locations. Improve regional holiday and event source completeness/identity checks without claiming global coverage.
 - Preserve valid regional route legs and duplicate-pin behavior; ordinary builds never run historical metered commissioning tools. Keep shared quota and exact-ticket settlement safeguards.
