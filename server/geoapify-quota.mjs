@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
+import {boundedRedisReceipt} from './request-security.mjs';
 
 export const GEOAPIFY_DAILY_CREDIT_LIMIT = 2850;
 // Retain the legacy argument/export for compatible callers; it no longer applies a separate 90% gate.
@@ -9,6 +10,7 @@ export const GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT = GEOAPIFY_DAILY_CREDIT_LIMIT;
 export const GEOAPIFY_UNCERTAIN_RISK_CREDITS = 50;
 const PERMIT_WINDOW_MS = 400;
 export const GEOAPIFY_DAILY_LIMIT = Symbol('geoapify-daily-limit');
+export const GEOAPIFY_ROUTE_REJECTED = Symbol('geoapify-route-rejected');
 const RATE_SPACING_MS = 500; // Allow headroom below the supplier's 5 requests/second.
 const REST_TIMEOUT_MS = 950;
 const KEY_TTL_SECONDS = 172800;
@@ -82,7 +84,12 @@ if action == 'reserve' then
     stopped,cooldown=0,0
     redis.call('HSET',state,'stopped',0,'cooldown_until_ms',0)
   end
-  if redis.call('EXISTS',ticket) ~= 0 or (dedup and redis.call('EXISTS',flight) ~= 0) then return 0 end
+  if redis.call('EXISTS',ticket) ~= 0 then return 0 end
+  if dedup then
+    local previous=redis.call('GET',flight)
+    if previous=='route-rejected' then return not pilot and risk==50 and 6 or 0 end
+    if previous then return 0 end
+  end
   -- One account-wide ceiling. Pending credit is included in used, not counted twice.
   -- Only a genuinely insufficient settled budget gets a daily-allowance notice;
   -- a busy reservation may finish and free credits, so it is handled separately.
@@ -116,7 +123,7 @@ if action == 'settle-uncertain' then
   -- are required. The unknown vendor debit stays booked in full; it is
   -- never refunded or represented as an actual measured charge.
   if pilot or risk~=50 or activeRisk~=risk or credits~=maximum+risk or
-     (uncertainty~='temporary' and uncertainty~='daily') or
+     (uncertainty~='temporary' and uncertainty~='daily' and uncertainty~='route-rejected') or
      not integer(used+risk) or used+risk>limit then return 0 end
   if today~=day then
     -- Billing day cannot be attributed. Preserve pending ownership and
@@ -124,6 +131,20 @@ if action == 'settle-uncertain' then
     redis.call('HSET',state,'used',used+risk,'stopped',2)
     release()
     return 4
+  end
+  if uncertainty=='route-rejected' then
+    -- A documented path rejection is specific to this exact road mode and
+    -- ordered points, not proof of an account outage. Retain the entire
+    -- estimated debit AND risk allowance; do not claim measured usage.
+    -- Set the expiring marker before clearing ownership: an unexpected
+    -- Redis write error leaves the existing unresolved permit fail-closed.
+    if not dedup then return 0 end
+    local owner=redis.call('GET',flight)
+    if owner and owner~=id then return 0 end
+    redis.call('SET',flight,'route-rejected','EX',120)
+    redis.call('HSET',state,'used',used+risk,'pending',0,'active_id','','active_risk',0,'stopped',0)
+    redis.call('DEL',ticket)
+    return 6
   end
   local recent=lastUncertain>0 and ms-lastUncertain<=600000 and math.floor(lastUncertain/86400000)==day
   streak=recent and math.min(3,streak+1) or 1
@@ -204,8 +225,7 @@ export function createGeoapifyQuota({env=process.env,fetchImpl=fetch,monotonicNo
     ])
    });
    if(!res.ok)return null;
-   const value=await res.json();
-   return !value?.error && [0,1,2,3,4,5].includes(value?.result)?value.result:null;
+   return await boundedRedisReceipt(res,[0,1,2,3,4,5,6]);
   }catch{return null;}
  }
  // A transport/acknowledgement failure is not a Redis denial. Never retry
@@ -241,6 +261,7 @@ export function createGeoapifyQuota({env=process.env,fetchImpl=fetch,monotonicNo
     const permit=Object.freeze({id:randomUUID(),fingerprint,credits,risk:uncertainRiskCredits,start:monotonicNow()});
     const decision=await command('reserve',permit,credits,conservativeEligible===true,pilot,pilotStep??0);
     if(decision===3)return reportDailyLimit?GEOAPIFY_DAILY_LIMIT:null;
+    if(decision===6)return !pilot&&uncertainRiskCredits===GEOAPIFY_UNCERTAIN_RISK_CREDITS&&fingerprint?GEOAPIFY_ROUTE_REJECTED:null;
     if(decision===1){
      permits.add(permit);
      if(isFresh(permit))return permit;
@@ -266,10 +287,10 @@ export function createGeoapifyQuota({env=process.env,fetchImpl=fetch,monotonicNo
   },
   async settleUncertain(permit,kind) {
    if(!permit||!permits.has(permit)||permit.risk!==GEOAPIFY_UNCERTAIN_RISK_CREDITS||
-      !['temporary','daily'].includes(kind))return null;
+      !['temporary','daily','route-rejected'].includes(kind)||(kind==='route-rejected'&&!permit.fingerprint))return null;
    permits.delete(permit);
    const decision=await finish('settle-uncertain',permit,permit.credits+permit.risk,false,false,0,kind);
-   return decision===5?'cooldown':decision===4?'paused':null;
+   return decision===5?'cooldown':decision===4?'paused':decision===6&&kind==='route-rejected'?'route-rejected':null;
   },
   async suspend(permit) {
    if(!permit || !permits.has(permit))return false;

@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {ProviderHttpFailure} from '../provider-reliability.mjs';
+import {boundedRedisReceipt} from '../request-security.mjs';
 
 // Optional provider: deployment configuration alone must never silently enable
 // traffic against an unverified allowance. Confirm one exclusive Free account,
@@ -54,8 +55,7 @@ export function createTicketmasterAdmission(env:NodeJS.ProcessEnv,fetchImpl:type
     body:JSON.stringify(['EVAL',TICKETMASTER_ADMISSION_SCRIPT,2,prefix+'state:v1',prefix+'requests:v1',String(ceiling),randomUUID()]),
     signal:AbortSignal.timeout(950),redirect:'error'});
    if(!res.ok)throw Error();
-   const payload=await res.json() as {result?:number};
-   state=payload.result??0;
+   state=(await boundedRedisReceipt(res,[0,1,2,3]))??0;
   }catch{throw new ProviderHttpFailure(503,null);}
   if(state===3)throw new ProviderHttpFailure(429,null,true);
   if(state!==1)throw new ProviderHttpFailure(state===2?429:503,null);

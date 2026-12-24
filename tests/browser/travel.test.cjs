@@ -64,7 +64,7 @@ test('BR-10 Travel City events remain unchanged and nearby cities display attrac
  const primary=page.getByRole('region',{name:'Travel city monthly events calendar'});
  await primary.getByRole('heading',{name:/^Tokyo, Japan ·/}).waitFor();
  const nearby=primary.getByRole('complementary',{name:'NEARBY CITY attractions'});
- await nearby.getByRole('heading',{name:'Nearby City',exact:true}).waitFor();
+ await nearby.getByRole('heading',{name:'Nearby City',exact:true}).scrollIntoViewIfNeeded();
  const cityFilter=nearby.getByRole('combobox',{name:'Nearby city',exact:true});
  assert.match(await cityFilter.inputValue(),/:Yokohama:/);
  await nearby.getByRole('heading',{name:/^QA Attraction 35\.4437$/}).waitFor();
@@ -172,6 +172,7 @@ test('QA city recommendations stay useful during a complete live API outage',asy
  assert.match(await cityFilter.inputValue(),/:Geelong:/);
  await nearby.getByRole('heading',{name:'Eastern Beach Reserve',exact:true}).waitFor();
  await nearby.getByRole('heading',{name:'Carousel Geelong',exact:true}).scrollIntoViewIfNeeded();
+ await nearby.getByText(/Sightseeing listings are temporarily unavailable/).waitFor();
  await cityFilter.selectOption(await cityFilter.getByRole('option',{name:/^Ballarat/}).getAttribute('value'));
  await nearby.getByRole('heading',{name:'Sovereign Hill',exact:true}).waitFor();
  assert.equal(await nearby.getByRole('region',{name:'Sightseeing in Geelong',exact:true}).count(),0);

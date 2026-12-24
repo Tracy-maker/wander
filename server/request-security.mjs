@@ -61,3 +61,12 @@ export async function boundedProviderJson(response,maxBytes=8*1024*1024){
  }catch(error){void reader.cancel().catch(()=>{});throw error;}
  finally{reader.releaseLock();}
 }
+
+// The quota ledger expects a tiny integer acknowledgement. An oversized,
+// malformed or contradictory response must never authorize provider activity.
+export async function boundedRedisReceipt(response,allowed){
+ const value=await boundedProviderJson(response,4096);
+ if(!value||typeof value!=='object'||Array.isArray(value)||value.error!=null||
+    !Object.hasOwn(value,'result')||!Number.isSafeInteger(value.result)||!allowed.includes(value.result))return null;
+ return value.result;
+}

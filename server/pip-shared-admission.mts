@@ -1,4 +1,5 @@
 import {createHmac,randomUUID} from 'node:crypto';
+import {boundedRedisReceipt} from './request-security.mjs';
 
 type Decision={status:'allow';release:()=>Promise<void>}|{status:'limited'|'unavailable'};
 type Config={url:string; secret:string; prefix:string; dayLimit:number};
@@ -11,14 +12,26 @@ local seconds=tonumber(now[1])
 local ms=seconds*1000+math.floor(tonumber(now[2])/1000)
 local minute=math.floor(seconds/60)
 local day=math.floor(seconds/86400)
-local currentDay=tonumber(redis.call('HGET',KEYS[1],'day'))
-local currentMinute=tonumber(redis.call('HGET',KEYS[1],'minute'))
-local daily=currentDay==day and tonumber(redis.call('HGET',KEYS[1],'daily')) or 0
-local perMinute=currentMinute==minute and tonumber(redis.call('HGET',KEYS[1],'count')) or 0
-local addressMinute=tonumber(redis.call('HGET',KEYS[2],'minute'))
-local perAddress=addressMinute==minute and tonumber(redis.call('HGET',KEYS[2],'count')) or 0
+local function nonnegative(n) return n and n>=0 and n==math.floor(n) end
+-- Read all service counters in a single command. Once the overall service is
+-- limited, stop before touching a new address key or the lease sorted set.
+local service=redis.call('HMGET',KEYS[1],'day','daily','minute','count')
+local currentDay,dailyCount,currentMinute,minuteCount=tonumber(service[1]),tonumber(service[2]),tonumber(service[3]),tonumber(service[4])
+if service[1] or service[2] or service[3] or service[4] then
+ if not nonnegative(currentDay) or not nonnegative(dailyCount) or not nonnegative(currentMinute) or not nonnegative(minuteCount) or currentDay>day or currentMinute>minute then return -1 end
+end
+local daily=currentDay==day and dailyCount or 0
+local perMinute=currentMinute==minute and minuteCount or 0
+if daily>=tonumber(ARGV[1]) or perMinute>=12 then return 0 end
+local address=redis.call('HMGET',KEYS[2],'minute','count')
+local addressMinute,addressCount=tonumber(address[1]),tonumber(address[2])
+if address[1] or address[2] then
+ if not nonnegative(addressMinute) or not nonnegative(addressCount) or addressMinute>minute then return -1 end
+end
+local perAddress=addressMinute==minute and addressCount or 0
+if perAddress>=3 then return 0 end
 redis.call('ZREMRANGEBYSCORE',KEYS[3],'-inf',ms)
-if daily>=tonumber(ARGV[1]) or perMinute>=12 or perAddress>=3 or redis.call('ZCARD',KEYS[3])>=3 then return 0 end
+if redis.call('ZCARD',KEYS[3])>=3 then return 0 end
 redis.call('HSET',KEYS[1],'day',day,'daily',daily+1,'minute',minute,'count',perMinute+1)
 redis.call('EXPIRE',KEYS[1],172800)
 redis.call('HSET',KEYS[2],'minute',minute,'count',perAddress+1)
@@ -50,8 +63,7 @@ export function createPipSharedAdmission({env=process.env,fetchImpl=fetch}: {env
    const res=await fetchImpl(cfg.url,{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(1200),
     headers:{Authorization:'Bearer '+cfg.secret,'Content-Type':'application/json'},body:JSON.stringify(args)});
    if(!res.ok)return null;
-   const data=await res.json();
-   return !data?.error&&[0,1].includes(data?.result)?data.result:null;
+   return await boundedRedisReceipt(res,[0,1]);
   }catch{return null;}
  }
  // A switch enabled without a verified configuration fails closed; neither an

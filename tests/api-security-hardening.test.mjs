@@ -87,3 +87,23 @@ test('production provider requests refuse private, injected or credential-bearin
   await assert.rejects(providerJson(url),/Unapproved provider endpoint/);
  }
 });
+
+test('Pip shared admission rejects malformed, oversized and contradictory quota acknowledgements',async()=>{
+ for(const value of [{result:1,error:'synthetic error'},{result:1,padding:'x'.repeat(8192)},{result:'1'}]){
+  let calls=0;const limiter=createPipSharedAdmission({env,fetchImpl:async()=>{calls++;return Response.json(value);}});
+  assert.equal((await limiter.admit('192.0.2.1')).status,'unavailable');assert.equal(calls,1);
+ }
+});
+
+test('Pip Redis service denial returns before address/lease commands; corrupted counters fail closed',async()=>{
+ let script='',calls=0;
+ const limiter=createPipSharedAdmission({env,fetchImpl:async(_url,opts)=>{calls++;script=JSON.parse(opts.body)[1];return ok(-1);}});
+ assert.equal((await limiter.admit('192.0.2.1')).status,'unavailable');
+ assert.equal(calls,1);
+ assert.match(script,/redis\.call\('HMGET',KEYS\[1\]/);
+ assert.match(script,/redis\.call\('HMGET',KEYS\[2\]/);
+ assert.doesNotMatch(script,/redis\.call\('HGET'/);
+ assert.ok(script.indexOf('if daily>=')<script.indexOf("'HMGET',KEYS[2]"));
+ assert.ok(script.indexOf('if perAddress>=')<script.indexOf('ZREMRANGEBYSCORE'));
+ assert.match(script,/return -1/);
+});
