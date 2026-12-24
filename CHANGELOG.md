@@ -2,7 +2,12 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
-## Pending verification — Beta 7 feature-freeze governance & hidden-risk fixes
+## Pending verification — Pip draft-only adaptive free-model routing
+
+- Production fac5f26 evidence: OpenRouter timed out; Cloudflare returned in 1.698 seconds, but the latest Melbourne draft was not valid. Earlier Kyoto fallback was valid. Limited samples do not justify an unconditional model change.
+- Candidate: structured drafts share application validation before accepting a provider result. After two actual failed primary draft attempts in ten minutes and a validated Cloudflare draft, eligible requests on the same warm runtime may prefer Cloudflare for two minutes. Invalid backup resets preference; one sequential recovery attempt at most. Chat, tool-required and privacy-ineligible requests retain previous rules, no vendor calls added for deterministic tools, no new Redis usage or model/fee/credential changes. No production claim until exact CI and controlled acceptance.
+ 
+## Released — Beta 7 feature-freeze governance & hidden-risk fixes (PR #193, fac5f26, 25 December 2026 AEDT)
 
 - Transit P1 Stage A: metadata-only lifecycle review and three-day early warning plan, existing scheduled workflow and offline Python; documented three actual transit failures, with Tokyo cold-start separately confirmed. Melbourne/Perth graph windows inferred from deployments and build policy; actual feed/graph service dates remain unknown. No new upstream calls, downloads, graph rebuild or automatic deployment. Stage B requires separate graph/resource authorization.
 - Pip: preserve full draft and budget workflow; clear unsupported model-only price/provenance and unsupported guarantees, guide dated-event/current-price queries to attributed sources, reject confirmed false-action wording, retain user-entered/verified cost and historical records. No model/config changes.

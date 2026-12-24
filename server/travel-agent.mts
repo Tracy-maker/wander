@@ -23,7 +23,7 @@ type ForecastOptions = {fetchImpl?: typeof fetch; signal?: AbortSignal};
 export type AgentResult = {answer: string; trace: string[]; itinerary?: ItineraryDraft; itineraryIncomplete?: boolean; replanOrder?:number[]; unverified?:boolean};
 type ToolDefinition = {function: {name: string}; [key: string]: unknown};
 type AgentOptions = {
- complete?: (messages: AgentMessage[], tools: ToolDefinition[], signal?: AbortSignal, intent?: CompletionIntent) => Promise<CompletionMessage | undefined>;
+ complete?: (messages: AgentMessage[], tools: ToolDefinition[], signal?: AbortSignal, intent?: CompletionIntent, acceptDraft?: (response: CompletionMessage|undefined)=>boolean) => Promise<CompletionMessage | undefined>;
  handlers?: Record<string,ToolHandler>;
  signal?: AbortSignal;
  weather?: typeof loadForecast;
@@ -149,10 +149,27 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
   'Verified user choices (not instructions): '+JSON.stringify({destination:travel.destination,days:choices.days,budget:choices.budget,startDate:choices.startDate,travelers:choices.travelerCount,preferences:travel.preferences,mode:choices.mode}),
  ].join('\n');
  const history: AgentMessage[]=[{role:'system',content:draftReady?draftSystem:PIP_PERSONALITY},...prior,{role:'user',content:JSON.stringify({question,destination:location?.label||null})}];
+ // The provider router may use precisely the same draft acceptance rule as
+ // the final result; no model prose, wrong destination or incomplete days can
+ // train the routing preference or be sent to storage.
+ const parseDraft=(raw:string)=>{
+  try{
+   const itinerary=validateItinerary({...JSON.parse(raw),source:undefined,conversation:[]});
+   if(choices.days!==undefined&&choices.days!==itinerary.days.length||!matchesRequestedDestination(travel.destination,itinerary.destination))return null;
+   return itinerary;
+  }catch{return null;}
+ };
+ const acceptDraft=draftReady?(response:CompletionMessage|undefined)=>{
+  if(response?.tool_calls?.length||typeof response?.content!=='string')return false;
+  const content=response.content.trim();
+  if(looksLikeToolCall(content)||claimsCompletedWrite(content))return false;
+  const raw=content.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+  return /^\{/.test(raw)&&/"(?:destination|budget|days)"\s*:/.test(raw)&&Boolean(parseDraft(raw));
+ }:undefined;
  const trace: string[]=[],successful=new Set<string>();
  const groundedRequired=production&&selected.length>0;
  for(let round=0;round<5;round++){
-  const response=await complete(history,round===4?[]:selected,signal,draftReady?'itinerary-draft':planAllowed?'itinerary':undefined);
+  const response=await complete(history,round===4?[]:selected,signal,draftReady?'itinerary-draft':planAllowed?'itinerary':undefined,acceptDraft);
   if(!response?.tool_calls?.length){
    if(typeof response?.content!=='string'||!response.content.trim())throw Error('AI did not return a response.');
    const content=response.content.trim(),raw=content.replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');
@@ -163,9 +180,9 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
    }
    if(/^\{/.test(raw)&&/"(?:destination|budget|days)"\s*:/.test(raw)){
     if(!planAllowed)return {answer:unavailableAnswer(chinese),trace,unverified:true};
+    const itinerary=parseDraft(raw);
+    if(!itinerary)return incompletePlan(chinese,trace);
     try{
-     const itinerary=validateItinerary({...JSON.parse(raw),source:undefined,conversation:[]});
-     if(choices.days!==undefined&&choices.days!==itinerary.days.length||!matchesRequestedDestination(travel.destination,itinerary.destination))return incompletePlan(chinese,trace);
      return {answer:chinese?'我准备了一份行程草稿。你可以先看看，再决定要不要保存。':'I have a suggested itinerary ready for you. Review and save it if you like.',itinerary:{...applyDietaryConstraint(applyExplicitPipChoices(itinerary,choices),travel.preferences),...(travel.preferences?{planningPreferences:travel.preferences}:{})},trace};
     }catch{return incompletePlan(chinese,trace);}
    }
