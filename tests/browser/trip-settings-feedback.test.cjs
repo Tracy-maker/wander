@@ -128,7 +128,7 @@ test('planning Osaka from Melbourne uses the selected trip currency and the cale
  assert.equal(await p.getByRole('button',{name:'Save planned budget',exact:true}).count(),0);
  await p.getByRole('link',{name:'View trip budget',exact:true}).click();
  await money.getByLabel('Trip for budget',{exact:true}).selectOption('tokyo');
- await money.getByText('AUD 25',{exact:true}).waitFor();
+ await money.getByText('AUD 25.00',{exact:true}).waitFor();
  await p.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Record Spending'}).click();
  assert.equal(await ledger.getByLabel('Budget currency',{exact:true}).inputValue(),'AUD');
 });

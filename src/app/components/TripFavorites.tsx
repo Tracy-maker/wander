@@ -90,7 +90,7 @@ export default function TripFavorites({places,onRemove,active=false}: {places:Sa
   </div></>:<div className="ww-trip-empty"><p>Something catch your eye? Tap Save while exploring.</p><Link to="/attractions">Explore attractions</Link> · <Link to="/attractions?view=food">Find food</Link> · <Link to="/events">See events</Link></div>}
   {places.length>0&&!visible.length&&<p className="ww-small" role="status">No favorites match these filters.</p>}
   <div className="ww-fieldnotes-map-index">{active&&visible.length>0&&<FieldnotesPins places={visible.flatMap(group=>group.places)} label="Saved places map"/>}
-  <ScrollablePanel label="Favorite city groups" initialItems={4} resetKey={cityFilter+':'+kind} mobileOnly>{groupFavoriteCountries(visible).map(country=><section key={country.key} className="ww-favorite-country" aria-label={country.label}>
+  <ScrollablePanel label="Favorite city groups" initialItems={4} resetKey={cityFilter+':'+kind} compactOnMobile className="ww-favorite-index-list">{groupFavoriteCountries(visible).map(country=><section key={country.key} className="ww-favorite-country" aria-label={country.label}>
    <h3 className="ww-favorite-country-title">{country.label}</h3>
    {country.cities.map(group=>{
     const entry=entries.get(group.key);

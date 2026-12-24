@@ -1,7 +1,6 @@
 import {budgetPlanningForecast} from '../../utils/budgetAllocation';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import type {StayDraft} from '../../utils/stayDraft';
-import {money} from '../../utils/tripPlan.mjs';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import {TripSpendingFx} from './TripSpendingFx';
 
@@ -9,10 +8,10 @@ import {TripSpendingFx} from './TripSpendingFx';
 export default function TripPlanningEstimates({plan,stays}:{plan:SavedItinerary;stays:readonly StayDraft[]|null}){
  const forecast=budgetPlanningForecast(plan,stays);
  const planned=Math.round(plan.budget*10**currencyDecimals(plan.currency));
- const formatted=(amount:number,currency:string)=>money(amount,currency)+' '+currency;
+ const formatted=(amount:number,currency:string)=>{const digits=currencyDecimals(currency);return new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code',minimumFractionDigits:digits,maximumFractionDigits:digits}).format(amount/10**digits);};
  const activityAmount=new Intl.NumberFormat('en-AU',{style:'currency',currency:plan.currency,currencyDisplay:'code'}).format(forecast.activityMinor/10**currencyDecimals(plan.currency));
  const separateTotal=forecast.structuredStays||forecast.staysUnavailable;
- const budgetLine=planned>0&&Number.isSafeInteger(planned)&&forecast.knownInBudgetCurrency!==undefined?<p>{forecast.knownInBudgetCurrency>planned?'Known estimates exceed budget by':'Budget less known estimates'}: {formatted(Math.abs(planned-forecast.knownInBudgetCurrency),plan.currency)}{forecast.rows.some(row=>row.currency!==plan.currency)?' · other currencies not included':''}.</p>:null;
+ const budgetLine=planned>0&&Number.isSafeInteger(planned)&&forecast.knownInBudgetCurrency!==undefined?<p>{forecast.knownInBudgetCurrency>planned?'Known estimates exceed budget by':'Budget less known estimates'}: <strong>{formatted(Math.abs(planned-forecast.knownInBudgetCurrency),plan.currency)}</strong>{forecast.rows.some(row=>row.currency!==plan.currency)?' · other currencies not included':''}.</p>:null;
  return <>
   <section className="ww-trip-inline ww-spend-estimate" aria-label="Activity cost estimates"><div><h3>Estimated activity costs</h3>
     {forecast.pricedCount?<p>{activityAmount}{forecast.pricedCount<forecast.activityCount?' · partial estimate':''}</p>:<p>No comparable activity estimates recorded.</p>}

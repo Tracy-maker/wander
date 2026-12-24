@@ -233,7 +233,7 @@ test('My Trip recovers valid records and reflects an explicitly saved Pip draft 
   const itineraryKey='wander.pip.itineraries.v1';
   const draft={destination:'Tokyo',currency:'JPY',budget:50000,days:[{items:[{title:'Visit a museum',time:'10:00'}]}]};
   await page.addInitScript(({key,draft})=>{if(!sessionStorage.getItem('seeded')){localStorage.setItem(key,JSON.stringify([null,{id:'bad',days:[null]},{...draft,id:'existing',name:'Existing itinerary'}]));sessionStorage.setItem('seeded','1');}},{key:itineraryKey,draft});
-  await page.route('**/api/travel-agent',route=>{const {question}=route.request().postDataJSON();return route.fulfill({json:question==='Plan a trip to Tokyo for 2 days with a JPY 8000 budget and museums.'?{answer:'Tokyo draft ready.',itinerary:draft}:{answer:'A later chat reply.'}});});
+  await page.route('**/api/travel-agent',route=>{const {question}=route.request().postDataJSON();return route.fulfill({json:question==='Plan a trip to Tokyo for 2 days with a JPY 8000 budget and museums.'?{answer:'Tokyo draft ready.',itinerary:{...draft,budget:8000,days:[...draft.days,{items:[{title:'Visit another museum',time:'10:00'}]}]}}:{answer:'A later chat reply.'}});});
   await page.goto(base+'/trip');
   await page.getByRole('link',{name:'Tokyo · 1 days'}).waitFor();
   assert.equal(await page.getByRole('link',{name:/Tokyo · 1 days/}).count(),1);
@@ -248,15 +248,16 @@ test('My Trip recovers valid records and reflects an explicitly saved Pip draft 
   await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
   await page.getByRole('status').filter({hasText:'Trip saved'}).waitFor();
   await page.getByRole('link',{name:'Go to My Trip',exact:true}).click();
-  await page.getByRole('link',{name:/^Tokyo, Japan · 1 days ·/}).waitFor();
+  await page.getByRole('link',{name:/^Tokyo, Japan · 2 days ·/}).waitFor();
   assert.equal(await page.getByRole('link',{name:/^Tokyo · 1 days ·/}).count(),1,'older trip remains unchanged');
   const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],itineraryKey);
   assert.equal(Object.hasOwn(saved,'conversation'),false,'freshly saved itineraries must not contain chat');
+  assert.equal(saved.budget,8000);assert.equal(saved.days.length,2);
   await page.locator('a[href="/trip/pip/'+saved.id+'"]').click();
   await page.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
   assert.equal(await page.getByText('View conversation with Pip',{exact:true}).count(),0);
   const previous=await page.getByRole('combobox',{name:'Itinerary day'}).locator('option').count();
-  assert.equal(previous,1);
+  assert.equal(previous,2);
   await page.goto(base+'/trip/pip/does-not-exist');
   await page.waitForURL('**/trip');
   assert.equal(await page.getByRole('region',{name:'Itinerary',exact:true}).count(),0,'unknown link never opens an unrelated plan');
