@@ -1,6 +1,8 @@
 import {addDays,fetchEvents,localDate,searchEventCities} from './eventCities.mjs';
 import type {EventCity,EventFeed} from './eventCities.mjs';
 import {exactDestinationCity,isSavedTripCity,tripCityLabel} from './itineraryDestination.ts';
+import {listingFailure} from './agendaMonthFeed.ts';
+import {safeLink} from './mapData.mjs';
 import {eventOccursOn} from './tripPlan.mjs';
 import {isPipTripCreationRequest,validDate} from './pipItinerary.mjs';
 import {publicDestinationLink} from './pipDestination.mjs';
@@ -63,13 +65,15 @@ export async function directAgenda(question:string,{signal,selectedCity,trip,now
   const to=url+(url.includes('?')?'&':'?')+'date='+encodeURIComponent(date);
   let feed:EventFeed;
   try{feed=await listings(city,date,date,deadline); deadline.throwIfAborted();}
-  catch{signal.throwIfAborted();return reply(zh?`现在查不到 ${label} 在 ${date} 的活动资料。`:`I couldn't check listings for ${label} on ${date}.`,to);}
+  catch(error){signal.throwIfAborted();if(listingFailure(error,deadline)==='timeout')return reply(zh?'活动查询超时，请稍后重试。':'Event listings timed out. Try again shortly.',to);if(listingFailure(error,deadline)==='throttled')return reply(zh?'活动查询暂时过于频繁，请稍后重试。':'Too many event checks just now. Try again shortly.',to);return reply(zh?`现在查不到 ${label} 在 ${date} 的活动资料。`:`I couldn't check listings for ${label} on ${date}.`,to);}
   const sources=[...new Set((Array.isArray(feed.sources)?feed.sources:[]).map(s=>textField(s,70)).filter(Boolean))].slice(0,4).join(' · ');
   const scope=feed.stale?(zh?'这些是上次查到的结果，可能已变。':'These are previously checked listings and may have changed.'):
    feed.quotaLimited?(zh?'一个活动来源的免费额度已用完，可以在 Agenda 查看当地官方日历。':'An event source reached its free allowance. Open Agenda for the local visitor calendar, where available.'):
+   feed.timedOut?(zh?'部分活动来源查询超时。':'Some event sources timed out.'):
+   feed.sourceUnavailable?(zh?'部分活动来源暂时不可用。':'Some event sources are temporarily unavailable.'):
    feed.partial||feed.truncated||feed.limitedScope||feed.coverage==='single-source'?(zh?'来源覆盖有限，可能还有其他活动。':'Coverage is limited; other sources may have more events.'):
    (zh?'仅限已接入的来源。':'Only connected sources were checked.');
-  const found=feed.events.filter(row=>row&&eventOccursOn(row,date)&&textField(row.title,120)&&(sources||textField(row.source,70)));
+  const found=feed.events.filter(row=>row&&eventOccursOn(row,date)&&textField(row.title,120)&&textField(row.source,70)&&safeLink(row.url));
   const placeAndDate=`${label} · ${date}`;
   const sourceLine=sources?`\n${zh?'已查来源':'Sources checked'}: ${sources}`:'';
   if(!found.length)return reply(`${placeAndDate}\n${zh?'没查到可核实的活动。':'No verified listings found.'} ${scope}${sourceLine}`,to);

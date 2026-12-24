@@ -8,6 +8,7 @@ export type AgendaMonthFeed=EventFeed & {
  error:boolean;
  refreshing?:boolean;
  retryFailed?:boolean;
+ failure?:'timeout'|'throttled';
 };
 
 function pending(range:string):AgendaMonthFeed{
@@ -27,8 +28,13 @@ export function startAgendaFeed(feed:AgendaMonthFeed,range:string):AgendaMonthFe
  return hasSnapshot(feed,range)?{...feed,refreshing:true,retryFailed:false}:pending(range);
 }
 
-export function failAgendaFeed(feed:AgendaMonthFeed,range:string):AgendaMonthFeed{
- return hasSnapshot(feed,range)?{...feed,refreshing:false,retryFailed:true}:{range,loading:false,events:[],error:true};
+export function listingFailure(error:unknown, signal?:AbortSignal):'timeout'|'throttled'|undefined{
+ const code=(error as {eventFailure?:unknown}|null)?.eventFailure;
+ return signal?.aborted&&(signal.reason==='timeout'||signal.reason?.name==='TimeoutError')||code==='timeout'||(error as {name?:unknown}|null)?.name==='TimeoutError'?'timeout':code==='throttled'?'throttled':undefined;
+}
+export function failAgendaFeed(feed:AgendaMonthFeed,range:string,failure?:'timeout'|'throttled'):AgendaMonthFeed{
+ const {failure:_oldFailure,...snapshot}=feed;
+ return hasSnapshot(feed,range)?{...snapshot,refreshing:false,retryFailed:true,...(failure?{failure}:{})}:{range,loading:false,events:[],error:true,...(failure?{failure}:{})};
 }
 
 // Listing identity includes actual sessions: a provider may reuse an ID for a
@@ -54,5 +60,5 @@ export function normalizeAgendaFeed(data:EventFeed,first:string,last:string):Age
  const sources=Array.isArray(data.sources)?data.sources.filter(s=>typeof s==='string'&&s.trim()):[];
  const staleSources=Array.isArray(data.staleSources)?data.staleSources.filter(s=>typeof s==='string'&&s.trim()):[];
  return {range:first,loading:false,events:listings,partial:data.partial===true||listings.length!==data.events.length,
-  quotaLimited:data.quotaLimited===true,stale:data.stale===true,truncated:data.truncated,limitedScope:data.limitedScope===true,coverage:data.coverage==='single-source'?data.coverage:undefined,sources,staleSources,retrievedAt:data.retrievedAt,error:false};
+  quotaLimited:data.quotaLimited===true,...(data.timedOut===true?{timedOut:true}:{}),...(data.sourceUnavailable===true?{sourceUnavailable:true}:{}),stale:data.stale===true,truncated:data.truncated,limitedScope:data.limitedScope===true,coverage:data.coverage==='single-source'?data.coverage:undefined,sources,staleSources,retrievedAt:data.retrievedAt,error:false};
 }

@@ -118,10 +118,10 @@ test('Pip review edits one stop, rejects a conflict, reorders unscheduled stops,
  await editor.getByLabel('Time (optional)',{exact:true}).fill('');
  await b(editor,'Save stop').click();await editor.waitFor({state:'hidden'});
  await museum.getByRole('button',{name:'Move later Museum visit'}).click();
- assert.match(await day.getByRole('listitem').first().textContent(),/Local festival/);
+ assert.match(await day.getByRole('listitem').first().textContent(),/Free time · check Agenda for events/);
  p.once('dialog',d=>d.accept());
- await day.getByLabel('Edit options for Local festival').click();
- await day.getByRole('button',{name:'Remove Local festival'}).click();
+ await day.getByLabel('Edit options for Free time · check Agenda for events').click();
+ await day.getByRole('button',{name:'Remove Free time · check Agenda for events'}).click();
  await summary.getByText('Edit planned budget',{exact:true}).click();
  const budgetEditor=summary.getByRole('form',{name:'Edit planned budget'});
  await budgetEditor.getByLabel('Planned budget (AUD)').fill('1800');

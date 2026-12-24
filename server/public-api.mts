@@ -36,7 +36,7 @@ const knownErrors = new Set([
   'Invalid event search.', 'Invalid city time zone.',
   'No usable place results from the connected providers. Use the external map or try another area.',
   'This map category is temporarily unavailable. Try again shortly.',
-  'Connected event sources are temporarily unavailable.',
+  'Connected event sources are temporarily unavailable.', 'Event sources timed out.',
 ]);
 
 type Counter = {
