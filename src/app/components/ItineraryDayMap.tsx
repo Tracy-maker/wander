@@ -15,12 +15,13 @@ import {addStayRouteStops,type StayDayAnchors} from '../../utils/stayRouting';
 type Side = 'before'|'after';
 const dropSide=(event: DragEvent<HTMLElement>): Side=>{const box=event.currentTarget.getBoundingClientRect();return event.clientY<box.y+box.height/2?'before':'after';};
 
-export default function ItineraryDayMap({items,children,city,destinationName,resolvingDestination=false,onReorder,onApplyOrder,lockedStopIds,routeDate,stayAnchors,initialView='list',panel,onOpenMap}: {
+export default function ItineraryDayMap({items,children,city,destinationName,resolvingDestination=false,onReorder,onApplyOrder,lockedStopIds,routeDate,stayAnchors,initialView='list',panel,onOpenMap,scheduleFooter}: {
  items: EditableActivity[];
  city?: {name:string;lat:number;lng:number;country?:string;holidaySubdivision?:string}|null;
  destinationName?: string;
  resolvingDestination?:boolean;
  children: (item: EditableActivity, showOnMap: () => void) => ReactNode;
+ scheduleFooter?:ReactNode;
  initialView?:View;
  panel?: 'day'|'map'|'inactive';
  onOpenMap?:()=>void;
@@ -136,6 +137,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
       </div>}
      </li>)}
     </ol></ScrollablePanel>
+    {scheduleFooter}
    </section>
    {(panel===undefined||panel==='map'||panel==='day'||mapOpened)&&<section hidden={panel!==undefined&&panel!=='map'&&panel!=='day'} className="ww-itinerary-map-pane ww-route-map-pane" aria-label="Map of this day's confirmed stops">
     <div className="ww-itinerary-pane-title"><h3 ref={mapTitle} tabIndex={panel===undefined?undefined:-1}>Map</h3><span>{stops.length} pinned{items.length>stops.length?' · '+(items.length-stops.length)+' without a map pin':''}</span></div>

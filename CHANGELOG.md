@@ -2,11 +2,16 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
-## Pending verification — Beta 7 scoped budget-driven planning (25 December AEDT)
+## Preview candidate — Beta 7 daily dual-currency spending guidance (25 December AEDT)
+
+- Existing My Plan schedule footnote, draft itinerary day and saved Budget day summaries show a compact range from essential category targets and known estimates through the daily spend ceiling, excluding reserve. Both original budget currency and destination currency share one existing reference-rate snapshot; unavailable/older rates are labelled. No historical payment rewriting, new vendor, or AI call.
+- Local 941/941 unit/service tests, TypeScript and build passed; targeted real Chromium synthetic/fixture tests 5/5 at 320, 390, 1280px. Owner requested a small note below each day's itinerary instead of a large card; schedule footer and date switching verified. Visual review pending, not released.
+
+## Released — Beta 7 scoped budget-driven planning (PR #195, 61e9b489, 25 December AEDT)
 
 - Reuse the deterministic budget engine for pre-generation group/category/meal/day targets, explicit airfare/accommodation scope, reserve, party and requested must-do notes. Targets are guidance, not quoted local prices; model-origin estimates or price evidence remain untrusted. Reject impossible reserve before inference.
 - Existing draft/saved budget and What If surfaces now share full-day and cumulative partial estimates, dated hotel nights counted once and linked expenses separated. Do not change actual ledger, original currency, route protection, provider or brand. Optional metadata validated and preserved in backups and cloud snapshots.
-- Local 939/939 unit/service tests, TypeScript, API and Vite build passed; real local Chromium 2/2 (390px and 1280px, synthetic guest, no route/AI calls). Official exact CI, protected Preview and release remain pending. No live provider request or extra fee.
+- Local 939/939 unit/service tests, TypeScript, API and Vite build passed; real local Chromium 2/2 (390px and 1280px, synthetic guest, no route/AI calls). Official exact CI: 939 unit, 741 browser pass, 8 conditional skips, 6 supplemental, 9 Firestore rules. One protected real Sydney 2-day AUD500 draft, OpenRouter timeout → Cloudflare valid in 2.868s; saved/refreshed and budget matched. Canonical production `dpl_2EDLgWy6zRAvqe9p3S6AxQePHAYD` / `61e9b489`, production isolated browser 2/2 and 5 HTTP smoke checks passed. No added fee or production model call.
 
 ## Released — Pip draft-only adaptive free-model routing (PR #194, 7c662169, 25 December AEDT)
 
