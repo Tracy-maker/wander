@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "scope": "Configured production regional transit inputs and dated deployment observations. Actual deployed ZIP, graph digest, and calendar evidence are not available. This registry is not download authorization.",
+  "providers": [
+    {
+      "id": "tokyo",
+      "timeZone": "Asia/Tokyo",
+      "feeds": [
+        {"id": "jp-toei-bus", "download": "https://api-public.odpt.org/api/v4/files/Toei/data/ToeiBus-GTFS.zip", "authority": "https://ckan.odpt.org/dataset/b_bus_gtfs_jp-toei", "licenseReference": "https://developer.odpt.org/en/faq-info", "configuredIn": "lab/route-engine/Dockerfile", "snapshot": null, "metadata": {"previous": null, "current": null}},
+        {"id": "jp-toei-train", "download": "https://api-public.odpt.org/api/v4/files/Toei/data/Toei-Train-GTFS.zip", "authority": "https://ckan.odpt.org/dataset/train-toei", "licenseReference": "https://developer.odpt.org/en/faq-info", "configuredIn": "lab/route-engine/Dockerfile", "snapshot": null, "metadata": {"previous": null, "current": null}}
+      ],
+      "graphPolicy": {"clipDays": null, "maxAgeDays": 14, "futureRequestLimitDays": 45, "configuredIn": "lab/route-engine/Dockerfile", "freshnessGuardIn": "lab/route-engine/backend.py"},
+      "deploymentObservation": {"observedOnUtc": "2026-12-24", "readyAt": "2026-12-15T05:11:00Z", "precision": "minute", "scope": "Latest visible regional READY deployment metadata, not archive capture or graph build time"},
+      "graphSnapshot": null,
+      "lastRouteObservation": {"observedAt": "2026-12-24T16:11:12Z", "requestedLocalDate": "2026-12-25", "status": "unavailable", "engineReadiness": "cold_start_not_ready", "scope": "One production route witness; internal bridge 503 preceded OTP listener by 609ms. Not evidence of data expiry."}
+    },
+    {
+      "id": "melbourne",
+      "timeZone": "Australia/Melbourne",
+      "feeds": [
+        {"id": "au-vic-train-tram-bus", "download": "https://opendata.transport.vic.gov.au/dataset/3f4e292e-7f8a-4ffe-831f-1953be0fe448/resource/8af7737c-5c9e-4022-aa98-911aa04370a7/download/gtfs.zip", "authority": "https://opendata.transport.vic.gov.au/dataset/gtfs-schedule", "licenseReference": "https://opendata.transport.vic.gov.au/dataset/gtfs-schedule", "configuredIn": "lab/route-engine/melbourne/Dockerfile", "components": ["2/train", "3/tram", "4/bus"], "snapshot": null, "metadata": {"previous": null, "current": null}}
+      ],
+      "graphPolicy": {"clipDays": 8, "maxAgeDays": 14, "futureRequestLimitDays": 45, "configuredIn": "lab/route-engine/melbourne/Dockerfile", "freshnessGuardIn": "lab/route-engine/melbourne/backend.py"},
+      "deploymentObservation": {"observedOnUtc": "2026-12-24", "readyAt": "2026-12-15T05:11:00Z", "precision": "minute", "scope": "Latest visible regional READY deployment metadata, not archive capture or graph build time"},
+      "graphSnapshot": null,
+      "lastRouteObservation": {"observedAt": "2026-12-24T16:11:38Z", "requestedLocalDate": "2026-12-26", "status": "no_verified_route", "engineReadiness": "unknown", "scope": "One production route witness. Target falls beyond deployment-based expected window; actual graph dates not available."}
+    },
+    {
+      "id": "perth",
+      "timeZone": "Australia/Perth",
+      "feeds": [
+        {"id": "au-transperth-static", "download": "https://www.transperth.wa.gov.au/TimetablePDFs/GoogleTransit/Production/google_transit.zip", "authority": "https://www.transperth.wa.gov.au/About/Spatial-Data-Access", "licenseReference": "https://www.transperth.wa.gov.au/About/Spatial-Data-Access", "configuredIn": "lab/route-engine/regions/perth.json", "snapshot": null, "metadata": {"previous": null, "current": null}}
+      ],
+      "graphPolicy": {"clipDays": 10, "maxAgeDays": 14, "futureRequestLimitDays": 45, "configuredIn": "lab/route-engine/regions/build_region.py", "freshnessGuardIn": "lab/route-engine/melbourne/backend.py"},
+      "deploymentObservation": {"observedOnUtc": "2026-12-24", "readyAt": "2026-12-15T10:06:00Z", "precision": "minute", "scope": "Latest visible regional READY deployment metadata, not archive capture or graph build time"},
+      "graphSnapshot": null,
+      "lastRouteObservation": {"observedAt": "2026-12-24T16:12:02Z", "requestedLocalDate": "2026-12-26", "status": "no_verified_route", "engineReadiness": "unknown", "scope": "One production route witness. Target falls beyond deployment-based expected window; actual graph dates not available."}
+    }
+  ]
+}

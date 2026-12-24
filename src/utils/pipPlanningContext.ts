@@ -1,3 +1,4 @@
+import {datedModelEvent,unsupportedModelGuarantee,neutralModelTitle} from './pipModelClaims.ts';
 import {isPipTripCreationRequest,validDate,MAX_TRIP_DAYS} from './pipItinerary.mjs';
 import {MAX_TRAVELERS} from './tripParty.ts';
 import type {ItineraryDraft} from './pipItinerary.mjs';
@@ -139,23 +140,25 @@ export function pipPlanningChoices(question:string,activePlan:PlanningTurn[]|nul
   ...(needsBudgetClarification||scopedSeen&&!budgetSeen?{needsBudgetClarification:true as const}:{}),...(needsDateClarification?{needsDateClarification:true as const}:{}),...(needsPartyClarification?{needsPartyClarification:true as const}:{})};
 }
 
-/** Only the traveler's explicit original currency/amount is authoritative.
- * Model currency conversion is never used. If the model answered in another
- * currency, its stop estimates have unknown units and must be discarded.
- * A model-supplied zero cannot establish that an activity is free. */
+/** This is the model-ingress path, not an editor for saved/user-reviewed data.
+ * Keep the traveler's explicit budget/currency, but the model cannot prove
+ * any stop price (including zero). A traveler can add a price in draft review
+ * or use an actually sourced listing; those paths do not call this function. */
 export function applyExplicitPipChoices(plan:ItineraryDraft,choices:PipPlanningChoices){
  const amount=choices.budget?.amount,currency=choices.budget?.currency;
- const changedCurrency=Boolean(currency&&currency!==plan.currency);
  return {...plan,
   ...(amount!==undefined&&currency?{budget:amount,currency}:{}),
   ...(choices.startDate?{startDate:choices.startDate}:{}),
   ...(choices.travelerCount?{travelerCount:choices.travelerCount}:{}),
+  ...(unsupportedModelGuarantee(plan.transport)?{transport:'Transport ideas need confirmation. Check official fares and schedules.'}:{}),
+  ...(unsupportedModelGuarantee(plan.accommodation)?{accommodation:'Accommodation idea needs confirmation. Check the provider for availability and prices.'}:{}),
   days:plan.days.map(day=>({...day,items:day.items.map(item=>{
    // The model cannot confer event evidence. Preserve the time slot as a
    // replaceable suggestion, not a fictitious festival, price or venue.
-   if(/(?:event|festival|concert|performance|exhibition|gig|音乐会|演出|节庆|展览)/iu.test(item.category)&&!item.eventListing)
+   if((/(?:event|festival|concert|performance|exhibition|gig|音乐会|演出|节庆|展览)/iu.test(item.category)||datedModelEvent(item.title))&&!item.eventListing)
     return {title:'Free time · check Agenda for events',time:item.time,category:'Event',estimate:null};
-   return changedCurrency||item.estimate===0?{...item,estimate:null}:item;
+   const {optionalUnpaidEstimateCurrency:_modelPriceEvidence,...idea}=item;
+   return {...idea,title:neutralModelTitle(item.title),estimate:null};
   })})),
   ...(choices.mode?{budgetAllocation:{mode:choices.mode}}:{}),
  };

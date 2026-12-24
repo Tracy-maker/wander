@@ -266,6 +266,9 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
  }
  const off=disabled||busy||!!erase;
  const conflicting=conflictIds(review?.conflicts??[]);
+ const conflictLabel=(c:WorkspaceConflict)=>c.related?.some(id=>id.startsWith('progress_'))
+  ?c.related.some(id=>id.startsWith('stay_'))?'trip, accommodation and progress':'trip and progress'
+  :c.related?.length?'trip and accommodation':noun[c.kind];
  const versionBrief=(c:WorkspaceConflict,rows:WorkspaceRow[])=>[c.id,...(c.related??[])].map(id=>brief(rows.find(r=>r.id===id))).join(' · ');
  const changes=review?[
   ...describedReplacements(review.local.filter(row=>!conflicting.has(row.id)),lookup(review.merged)).map(item=>({...item,scope:'This device'})),
@@ -287,7 +290,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
     {changes.length>0&&<ul aria-label="Updates to existing records">{changes.map(change=><li key={change.scope+':'+change.id}>
      {change.scope}: {change.after===null?'Remove':'Replace'} {change.label} ({change.before}){change.after!==null&&' with '+change.after}.
     </li>)}</ul>}
-    {review.conflicts.map((c,i)=><label key={c.id}>Choose a version for {c.related?.length?'trip and accommodation':noun[c.kind]} {i+1}<small>This device: {versionBrief(c,review.local)} · Cloud: {versionBrief(c,review.cloud.rows)}</small><select value={choices[c.id]??''} disabled={off} onChange={e=>{const v=e.target.value;if(v==='local'||v==='cloud')setChoices(old=>({...old,[c.id]:v}));}}>
+    {review.conflicts.map((c,i)=><label key={c.id}>Choose a version for {conflictLabel(c)} {i+1}<small>This device: {versionBrief(c,review.local)} · Cloud: {versionBrief(c,review.cloud.rows)}</small><select value={choices[c.id]??''} disabled={off} onChange={e=>{const v=e.target.value;if(v==='local'||v==='cloud')setChoices(old=>({...old,[c.id]:v}));}}>
       <option value="" disabled>Choose a version</option>
       <option value="local">Keep this device’s version{review.local.some(r=>r.id===c.id)?'':' (remove record)'}</option>
       <option value="cloud">Keep the cloud version{review.cloud.rows.some(r=>r.id===c.id)?'':' (remove record)'}</option>

@@ -1,4 +1,5 @@
 import {pipTravelRequest,matchesRequestedDestination,applyDietaryConstraint} from '../src/utils/pipTravelRequest.ts';
+import {datedModelEvent,unsupportedModelGuarantee} from '../src/utils/pipModelClaims.ts';
 import {applyExplicitPipChoices,pipPlanContinuation,pipPlanningChoices} from '../src/utils/pipPlanningContext.ts';
 import {boundedProviderJson} from './request-security.mjs';
 import {isPipTripCreationRequest,validateItinerary} from '../src/utils/pipItinerary.mjs';
@@ -69,8 +70,9 @@ export function selectTravelTools(question: unknown){
  const time=/\b(what time|local time|current time|time zone|sunrise|sunset|daylight)\b|几点|当地时间|时区|日出|日落/i.test(q);
  return tools.filter(t=>t.function.name==='get_city_time'?time:weather);
 }
-const wantsLiveListing=(q:string)=>/\b(?:open (?:right )?(?:now|today|tonight)|(?:current|live|today'?s?) (?:ticket|admission) prices?|(?:current|live) availability|(?:events|concerts) (?:today|tonight|this evening)|sold out (?:now|today))\b|现在营业|今天开门|现在还有票|(?:今天|今晚|明天|这周|下周)(?:的)?(?:活动|演出)|实时票价/iu.test(q)||(/\b(?:events?|concerts?|festivals?|gigs?)\b|活动|演出|音乐会/iu.test(q)&&/\b(?:tomorrow|this weekend|next week|upcoming|\d{4}-\d{2}-\d{2})\b|\d{1,2}月\d{1,2}[日号]/iu.test(q));
-const claimsCompletedWrite=(q:string)=>/\b(?:I|we)(?:['’]ve| have)?\s+(?:already\s+|successfully\s+)?(?:booked your|cancelled your|canceled your|deleted your|saved your (?:trip|plan)|updated your (?:trip|plan)|sent your payment|charged your)\b|(?:我|已经)(?:已|已经|为你)?(?:成功)?(?:替你|帮你|为你)?(?:订好了|预订了你的|删除了你的|改好了你的|已扣款)/iu.test(q);
+const wantsLiveListing=(q:string)=>/\b(?:open (?:right )?(?:now|today|tonight)|(?:current|live|today'?s?) (?:ticket|admission) prices?|(?:current|live) availability|(?:events|concerts) (?:today|tonight|this evening)|sold out (?:now|today))\b|现在营业|今天开门|现在还有票|(?:今天|今晚|明天|这周|下周)(?:的)?(?:活动|演出)|实时票价/iu.test(q)||datedModelEvent(q)||/\b(?:how much (?:does|do|is|are|will)\b.{0,80}\b(?:museum|gallery|aquarium|zoo|tower|palace|castle|temple|park|attraction|tickets?|pass|admission|entry)\b.{0,35}\b(?:cost|charge)|(?:what|how much)\b.{0,60}\b(?:ticket|admission|entry|entrance)\s+(?:prices?|fees?|costs?))\b|(?:门票|入场费|票价|车票).{0,16}(?:多少钱|多少|价格|费用)/iu.test(q);
+const claimsCompletedWrite=(q:string)=>/\b(?:I|we)(?:['’]ve| have)?\s+(?:already\s+|successfully\s+)?(?:booked your|cancelled your|canceled your|deleted your|saved your (?:trip|plan)|updated your (?:trip|plan)|sent your payment|charged your)\b|(?:我|已经)(?:已|已经|为你)?(?:成功)?(?:替你|帮你|为你)?(?:订好了|预订了你的|删除了你的|改好了你的|已扣款)/iu.test(q)||/(?:^|[.!?。！？\n])\s*(?:(?:good news|great|all done)\s*[:,!]\s*)?(?:(?:your|the)\s+)?(?:(?:hotel|flight|trip|ticket|room)\s+)?(?:booking|reservation|payment|refund|trip|plan|hotel|flight|tickets?)\s+(?:(?:is|are|was|were|has been|has|have been|have)\s+)?(?:confirmed|processed|completed|successful|gone through|went through|booked|paid|charged|updated|saved|deleted|cancelled|canceled)\b|(?:^|[。！？\n])\s*(?:(?:好消息|恭喜)[，,:：！!]\s*)?(?:你的|您的|该|这笔)?(?:酒店|机票|房间)?(?:预订|订单|付款|支付|扣款|退款|行程|酒店|机票)(?:已|已经|现已)?(?:确认|完成|成功|支付|到账|扣款|保存|取消|订好)/iu.test(q);
+const listingUnavailable=(zh:boolean)=>zh?'我不能核实当前票价、营业时间或余票。请在 Explore 或 Events 找到官方页面再确认。':"I can't verify live prices, opening hours or availability here. Check the official listing from Explore or Events.";
 const chosenLocale=(q:string)=>/[\u4e00-\u9fff]/u.test(q);
 function unavailableAnswer(zh:boolean){return zh?'我暂时没能核实这个结果。你可以稍后再试。':"I couldn't verify that result just now. Please try again in a little while.";}
 function incompletePlan(zh:boolean,trace:string[]):AgentResult{
@@ -131,7 +133,7 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
   }
  }
  if(production&&!planAllowed&&wantsLiveListing(question)){
-  return {answer:chinese?'我不能核实当前票价、营业时间或余票。请在 Explore 或 Events 找到官方页面再确认。':"I can't verify live prices, opening hours or availability here. Check the official listing from Explore or Events.",trace:[],unverified:true};
+  return {answer:listingUnavailable(chinese),trace:[],unverified:true};
  }
  if(typeof complete!=='function')throw Error('AI completion service unavailable.');
  const h: Record<string,ToolHandler>=handlers||makeTravelTools(location,{signal});
@@ -168,6 +170,9 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
     }catch{return incompletePlan(chinese,trace);}
    }
    if(draftReady)return incompletePlan(chinese,trace);
+   // Weather/time tools cannot verify event schedules or ticket/fare promises.
+   // Keep general travel advice, but never pass these concrete claims as facts.
+   if((datedModelEvent(content)&&/\b(?:takes? place|(?:will be|is) held|(?:is|are) scheduled|starts?|happening)\b|将举办|将举行|定于|正式开始/iu.test(content))||unsupportedModelGuarantee(content))return {answer:listingUnavailable(chinese),trace,unverified:true};
    return {answer:plainItineraryWording(content).slice(0,4000),trace};
   }
   if(round===4||response.tool_calls.length>3)throw Error('Travel assistant tool limit reached.');

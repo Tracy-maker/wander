@@ -78,3 +78,97 @@ unqualified IDs across archives. See the
 ### Tokyo: reviewed sources, not yet active
 
 [Keio and Kanto discovery evidence](../scripts/global-coverage/gtfs-discovery-tokyo.json) is deliberately not in the automatic download registry. The public catalogue's nominal date window is not proof of service on that date. New sources should be legally reusable without registration, an API key or a payment card. ODPT enrolment for the restricted Tokyo sources was not submitted and is not a condition of the unified Preview. Treat the official external planners as fallback links, not verified in-app coverage. The open Toei December 17 feed cannot prove this December 16 Suginami itinerary.
+
+## Stage A: offline transit lifecycle review (25 December 2026)
+
+`gtfs_catalog.py lifecycle` is a read-only metadata audit, not feed refresh,
+route verification, graph construction or deployment. Its sole input is the
+small versioned [`gtfs-lifecycle.json`](../scripts/global-coverage/gtfs-lifecycle.json)
+registry (plus an explicit audit clock for reproducibility). The registry
+corresponds to the three currently configured regional transit engine build
+profiles; it does **not** add them to the existing reviewed download registry.
+The latter retains its license, byte, ZIP, 45-day inspection, and 7-day matching
+guards unchanged. Tokyo's configured Toei inputs and Melbourne's configured
+Victoria mode-separated source are not automatically approved for download by
+this record. Neither a source URL nor a source's nominal window establishes
+that a current graph contains it.
+
+```sh
+python3 -B scripts/global-coverage/gtfs_catalog.py lifecycle \
+  scripts/global-coverage/gtfs-lifecycle.json --as-of 2026-12-24T16:27:00Z
+python3 -B scripts/global-coverage/gtfs_catalog.py lifecycle \
+  scripts/global-coverage/gtfs-lifecycle.json --format markdown
+python3 -B -m unittest discover -s scripts/global-coverage -p 'test_gtfs*.py'
+```
+
+The point-in-time deployment observations were independently read on 24 Dec UTC
+(the audit is 25 Dec AEDT). READY timestamps have only minute precision: Tokyo
+and Melbourne 15 Dec 05:11 UTC; Perth 15 Dec 10:06 UTC. They do not prove when a
+ZIP was fetched or when the graph was built. The actual original GTFS archive
+hashes/calendar dates and actual loaded graph dates/hashes were not accessible.
+All actual source and graph windows therefore remain **unknown**. The existing
+8/10-day graph configuration suggests at most 15–22 Dec (Melbourne) and
+15–24 Dec (Perth) if prepared on the READY local day; both are already past the
+expected clip as of the audit. An older cached build could be earlier. Tokyo
+has no fixed clip in its configured Dockerfile. Its single live transit check
+returned unavailable after the cold bridge timed out before OTP listening;
+this observation does not establish data expiry. The two other single live
+checks returned no verified route, not a claim that transit service did not run.
+None of these stored witnesses are re-executed by this audit.
+
+The report keeps these independent states:
+
+- **Configured source:** the provider URL, authority/licence-review reference,
+  and existing build file. Source eligibility is not inferred from these.
+- **Metadata check:** prior/current *recorded* HTTP status and validators, if
+  provided. Unknown/changed/unchanged/stale/unavailable are distinct. HEAD
+  refusal does not prove GET is broken. The planned method is HEAD only;
+  available validators can suggest a future conditional request. The report
+  never executes any request or falls back to downloading a ZIP. HTTP metadata
+  does not prove successful download, original service days, or a valid graph.
+- **Actual downloaded source evidence** (`snapshot`): a verified archive's
+  SHA-256, timezone, `checkedAt`, inspected exact `serviceDates`, provenance
+  (`official_https` or `reviewed_local_snapshot` as in the existing catalogue),
+  and a versioned local `proofRef`. Keep unknown if the evidence is missing.
+  The last inspected date is a service-evidence horizon, **not** proof of a
+  publisher's absolute expiry (the existing inspector is capped at 45 days).
+  A local snapshot cannot establish current publisher freshness. For Victoria's
+  nested bundle, preserve each component's original feed_info, actual days and
+  digest before claiming verified source evidence; do not broaden ZIP limits.
+- **Actual graph evidence** (`graphSnapshot`): verified artifact SHA-256,
+  feed capture `checkedAt`, exact `serviceDates`, `builtAt`, and actual local
+  `clipPreparedOn` when clipped; source digests by feed ID and a versioned
+  proof reference. A graph window is separate from publisher dates. A changed
+  source does not retroactively invalidate an otherwise still-valid old graph;
+  no script replaces it. If graph evidence is incomplete or contradicts its
+  configured clip, do not claim verification. No verified artifact is seeded
+  solely from a READY date, health endpoint, previous route or nominal catalogue.
+- **Date review:** use the provider's IANA local day; report within observed
+  window, future/expired window, age expiration and an inclusive three-day
+  early warning. An observed day-list can have gaps; being in a date range
+  never establishes that a particular schedule or journey is available.
+  Graph age limit follows the existing 14-day runtime freshness policy;
+  source metadata matching follows the existing 7-day catalogue guard.
+- **Engine readiness / route availability:** retain only explicitly dated
+  observations. The report does not probe an engine or promote past evidence
+  to current availability. No runtime mode, user data, route authorization,
+  free-provider quota, route fallback, or graph is changed.
+
+The existing Holiday coverage workflow has a small independent
+`transit-lifecycle-plan` job on its existing daily trigger. To exercise only
+that job manually, select the `transit_metadata_only` input; it excludes the
+other existing jobs. The Transit job uses the standard runner, read-only
+checkout, preinstalled Python stdlib, scoped fixture tests, two-minute
+ceiling, and Job Summary only. It installs no dependencies, downloads no
+feed or graph, uploads no artifact, introduces no secret, and cannot deploy.
+Existing holiday/event jobs retain their existing triggers and behavior when
+this input is false. This local candidate has not executed in GitHub Actions.
+Compare the report's `attentionFingerprint` with the previous saved report to
+identify state changes without treating timestamp/days-remaining changes as
+new alarms. Stage A does not send notifications or persist prior workflow state.
+
+Stage B remains separately gated: review publisher terms and actual source
+metadata, inspect verified dates and digests, measure build/hosting capacity,
+retain a healthy old graph and verify a candidate before a separately approved
+deployment. No scheduled download, graph build, broad live route sampling,
+prewarming or automatic activation is part of Stage A.

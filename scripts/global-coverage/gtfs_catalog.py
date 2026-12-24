@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 from zipfile import ZipFile
 
 from gtfs_provenance import FILES, MAX_UNCOMPRESSED, MAX_ZIP, WEEKDAYS
+from gtfs_lifecycle import audit as audit_lifecycle, markdown as lifecycle_markdown, parse_instant, read_registry
 
 MAX_CATALOG = 16_000_000
 MAX_CANDIDATES = 8  # per journey, not a worldwide feed ceiling
@@ -250,8 +251,16 @@ def main():
             s.add_argument("--prepare",type=Path,default=Path(__file__).resolve().parents[2]/"lab/route-engine/regions/prepare_feed.py")
     s=sub.add_parser("refresh");s.add_argument("registry",type=Path);s.add_argument("output",type=Path)
     s.add_argument("--feed",required=True);s.add_argument("--archive",type=Path)
+    s=sub.add_parser("lifecycle", help="offline metadata-only source and regional graph expiry review")
+    s.add_argument("registry",type=Path)
+    s.add_argument("--as-of",type=parse_instant,default=None)
+    s.add_argument("--format",choices=("json","markdown"),default="json")
     a=p.parse_args()
-    if a.kind=="discover":result=discover(a.path,a.origin,a.destination,a.country)
+    if a.kind=="lifecycle":
+        result=audit_lifecycle(read_registry(a.registry),a.as_of or datetime.now(timezone.utc),MAX_AGE.days)
+        if a.format=="markdown":
+            print(lifecycle_markdown(result));return
+    elif a.kind=="discover":result=discover(a.path,a.origin,a.destination,a.country)
     elif a.kind=="match":result=match(a.path,a.origin,a.destination,a.date,datetime.now(timezone.utc))
     elif a.kind=="stage":result=stage(a.path,a.target,a.origin,a.destination,a.date,datetime.now(timezone.utc),a.prepare)
     else:

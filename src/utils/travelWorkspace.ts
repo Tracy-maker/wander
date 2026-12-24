@@ -1,6 +1,6 @@
 import {DEVICE_TRIP_LIMIT,itineraryKey} from './pipItinerary.mjs';
 import {CURRENCIES,emptyTrip,sanitizeTrip,STORAGE,validDay} from './tripPlan.mjs';
-import {lifecycleKeyPrefix} from './tripLifecycle.mjs';
+import {lifecycleKey,lifecycleKeyPrefix,unlinkedNotesId} from './tripLifecycle.mjs';
 import {encodeDeviceBackup,parseDeviceBackup,readDeviceBackup} from './deviceBackup.mjs';
 import type {DeviceBackup} from './deviceBackup.mjs';
 import {decodeTripStays,encodeTripStays,parseTripStaysKey,tripStaysStorageKey} from './stayStorage.ts';
@@ -140,21 +140,22 @@ export function mergeTravelWorkspaces(base:WorkspaceRow[]|null,local:WorkspaceRo
   else{const member=mine??theirs??before!;conflicts.push({id,kind:member.kind,key:member.key});continue;}
   if(chosen)rows.push(chosen);
  }
- // A trip and its accommodation form one dependency for a deletion
- // conflict. Choosing the retained trip must also retain its stay version;
- // choosing the deleted trip must not leave an orphan lodging row.
+ // A trip, accommodation and its recorded progress form one dependency
+ // for a deletion conflict. A newer visit/note must not survive as an orphan
+ // when its trip disappears. Independent spending/date notes stay separate.
  if(base)for(const [id,beforeTrip] of b){
   if(beforeTrip.kind!=='trip'||l.has(id)===r.has(id))continue;
   const survivor=l.has(id)?l:r;
-  const stayId=rowId('stay',beforeTrip.key);
-  const beforeStay=b.get(stayId),survivorStay=survivor.get(stayId);
-  if(!beforeStay&&!survivorStay)continue;
-  if(equalRows(survivor.get(id),beforeTrip)&&equalRows(survivorStay,beforeStay))continue;
-  // The surviving device edited the trip or lodging while the other removed
-  // the trip. Treat both records as a single explicit version choice.
-  for(let i=rows.length-1;i>=0;i--)if(rows[i].id===id||rows[i].id===stayId)rows.splice(i,1);
-  for(let i=conflicts.length-1;i>=0;i--)if(conflicts[i].id===id||conflicts[i].id===stayId)conflicts.splice(i,1);
-  conflicts.push({id,kind:'trip',key:beforeTrip.key,related:[stayId]});
+  const related=[rowId('stay',beforeTrip.key),...(beforeTrip.key===unlinkedNotesId?[]:[rowId('progress',lifecycleKey(beforeTrip.key))])]
+   .filter(dependency=>b.has(dependency)||survivor.has(dependency));
+  if(!related.length)continue;
+  if(equalRows(survivor.get(id),beforeTrip)&&related.every(dependency=>equalRows(survivor.get(dependency),b.get(dependency))))continue;
+  // Choosing a version of the trip also chooses the corresponding version
+  // of every associated accommodation/progress record involved.
+  const group=new Set([id,...related]);
+  for(let i=rows.length-1;i>=0;i--)if(group.has(rows[i].id))rows.splice(i,1);
+  for(let i=conflicts.length-1;i>=0;i--)if(group.has(conflicts[i].id))conflicts.splice(i,1);
+  conflicts.push({id,kind:'trip',key:beforeTrip.key,related});
  }
  return {rows:cap(rows).sort(order),conflicts};
 }
