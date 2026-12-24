@@ -408,7 +408,7 @@ function ItineraryWorkspace({id}: {id: string}){
  }):selectOptions;
  const emptyTrip=!plan.days.some(day=>day.items.length);
  const fillGaps=(!preview&&!archived&&(mapCity?<PipFillTrip key={plan.destination+':'+mapCity.lat+':'+mapCity.lng+':'+stayScopeKey+':'+stayRevisionKey} plan={plan} city={mapCity} lodgingAnchor={day=>stayResult.ok?lodgingAnchorForPip(stayResult.stays,day,stayChoices[day]):{unresolved:true}}
-    places={places} notBefore={today} explore={exploreLink} dayIndex={dayIndex} autoOpen={openPipAfterCity} autoDraftOnOpen={emptyTrip&&Boolean(plan.arrival&&!plan.arrival.planThatDay)} onClose={()=>setOpenPipAfterCity(false)}
+    places={places} preferences={plan.planningPreferences} notBefore={today} explore={exploreLink} dayIndex={dayIndex} autoOpen={openPipAfterCity} autoDraftOnOpen={emptyTrip&&Boolean(plan.arrival&&!plan.arrival.planThatDay)} onClose={()=>setOpenPipAfterCity(false)}
     onApply={(snapshot,slots)=>changeDays((_,current)=>{
      if(readTripLifecycle(current.id).stage==='finished')throw Error('This trip was archived.');
      const freshStays=readStays();

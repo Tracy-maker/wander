@@ -1,5 +1,7 @@
+import {isPipPreviewApproved} from './preview-authorization.mjs';
+import {PIP_PLAN_PRIMARY_MS,PIP_PLAN_BACKUP_MS,PIP_CHAT_PRIMARY_MS,PIP_CHAT_BACKUP_MS,PIP_PLAN_MAX_TOKENS,PIP_CHAT_MAX_TOKENS} from '../src/utils/pipTiming.ts';
 import {boundedProviderJson} from './request-security.mjs';
-import {openRouterCompletion,reportedUsage,recordProviderAttempt,retryAfterMs} from './free-ai.mjs';
+import {openRouterCompletion,reportedUsage,recordProviderAttempt,retryAfterMs,validatedCompletion} from './free-ai.mjs';
 import type {AgentMessage,CompletionIntent,CompletionMessage,ProviderAttempt,TokenUsage} from './free-ai.mjs';
 
 const MODEL='@cf/openai/gpt-oss-20b';
@@ -17,8 +19,8 @@ function coolingDown(fetchImpl:typeof fetch,provider:Provider,now:number){
  });
 }
 function pauseProvider(fetchImpl:typeof fetch,provider:Provider,now:number,error:unknown){
- const e=error as {name?:string;status?:number;retryAfterMs?:number;code?:string};
- if(e?.status!==429&&e?.name!=='TimeoutError')return;
+ const e=error as {name?:string;status?:number;upstreamStatus?:number;retryAfterMs?:number;code?:string};
+ if(e?.status!==429&&e?.name!=='TimeoutError'&&!(e?.status===502&&(e.upstreamStatus===undefined||transient.has(e.upstreamStatus))))return;
  const rateLimited=e.status===429;
  // A stated retry window may cover a daily quota. Only guessed waits are short.
  const wait=rateLimited?Math.max(2_000,e.retryAfterMs??15_000):8_000;
@@ -50,27 +52,54 @@ function backupInput(messages:AgentMessage[]){
  return normalized;
 }
 export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=[],signal?:AbortSignal,
- {env=process.env,fetchImpl=fetch,primaryMs=6500,backupMs=11000,intent,onAttempt,now=Date.now}:Options={}):Promise<CompletionMessage|undefined>{
- const eligible=backupConfigured(env)&&!tools.length&&messages.every(m=>['system','user','assistant'].includes(m.role)&&!m.tool_calls);
- const input=eligible?backupInput(messages):null;
+ {env=process.env,fetchImpl=fetch,primaryMs,backupMs,intent,onAttempt,now=Date.now}:Options={}):Promise<CompletionMessage|undefined>{
+ const configured=backupConfigured(env);
+ const compatible=!tools.length&&messages.every(m=>['system','user','assistant'].includes(m.role)&&!m.tool_calls);
+ const input=configured&&compatible?backupInput(messages):null;
+ const plan=intent==='itinerary';
+ // The two free providers have independent clocks and cooldowns. A complete
+ // plan needs a longer window than ordinary chat; a disabled backup never
+ // enables Cloudflare or a paid provider. No speculative parallel requests.
+ const primaryDeadline=primaryMs??(plan?PIP_PLAN_PRIMARY_MS:PIP_CHAT_PRIMARY_MS);
+ const backupDeadline=backupMs??(plan?PIP_PLAN_BACKUP_MS:PIP_CHAT_BACKUP_MS);
  try{
   signal?.throwIfAborted();
+  // Controlled, protected preview-only proof of the existing backup. This
+  // does not contact OpenRouter, cannot run on Production, and never bypasses
+  // the normal preview authorization, account flag, privacy or tool gates.
+  if(input&&plan&&env.PIP_PREVIEW_BACKUP_WITNESS==='true'&&env.PIP_APPROVED_PREVIEW_REF===env.VERCEL_GIT_COMMIT_REF&&isPipPreviewApproved(env)){
+   console.warn('Pip backup witness',{primary:'not_called',reason:'approved_preview_only'});
+   throw new DOMException('Protected preview backup witness','TimeoutError');
+  }
   coolingDown(fetchImpl,'openrouter',now());
-  try{return await openRouterCompletion(messages,tools,signal,{env,fetchImpl,intent,onAttempt,...(input?{maxAttempts:1,attemptTimeoutMs:primaryMs}:{})});}
+  try{return await openRouterCompletion(messages,tools,signal,{env,fetchImpl,intent,onAttempt,...(input?{maxAttempts:1,attemptTimeoutMs:primaryDeadline}:plan?{attemptTimeoutMs:primaryDeadline}:{})});}
   catch(error){signal?.throwIfAborted();pauseProvider(fetchImpl,'openrouter',now(),error);throw error;}
  }catch(error){
   signal?.throwIfAborted();
-  if(!input)throw error;
+  if(!input){
+   console.warn('Pip backup decision',{outcome:'skipped',reason:!configured?(env.PIP_CLOUDFLARE_FREE_BACKUP!=='true'?'disabled':'configuration') : !compatible?'tool_context':'privacy'});
+   throw error;
+  }
   const e=error as {name?:string;status?:number;upstreamStatus?:number};
-  if(e.upstreamStatus!==undefined?!transient.has(e.upstreamStatus):e.name!=='TimeoutError'&&e.status!==502)throw error;
-  coolingDown(fetchImpl,'cloudflare',now());
-  const timeout=AbortSignal.timeout(backupMs);
+  if(e.upstreamStatus!==undefined?!transient.has(e.upstreamStatus):e.name!=='TimeoutError'&&e.status!==502){
+   console.warn('Pip backup decision',{outcome:'skipped',reason:'non_transient'});
+   throw error;
+  }
+  console.warn('Pip backup decision',{outcome:'eligible',reason:e.status===429?'rate_limit':e.name==='TimeoutError'?'timeout':'provider_unavailable',intent:plan?'itinerary':'chat'});
+  // A backup daily pause is not proof that the independent primary is
+  // exhausted. Carry the primary recovery window to the HTTP adapter so the
+  // browser never blocks a recovered OpenRouter model until Cloudflare midnight.
+  const nextPrimary=()=>Math.max(0,(cooldowns.get(fetchImpl)?.openrouter?.until??now())-now());
+  const withPrimaryRecovery=(err:unknown)=>Object.assign(err as object,{primaryRetryAfterMs:nextPrimary()});
+  try{coolingDown(fetchImpl,'cloudflare',now());}catch(err){throw withPrimaryRecovery(err);}
+  const backupStarted=now();
+  const timeout=AbortSignal.timeout(backupDeadline);
   const deadline=signal?(AbortSignal as typeof AbortSignal & {any(signals:AbortSignal[]):AbortSignal}).any([signal,timeout]):timeout;
   let usage:TokenUsage={};
   try{
    const response=await fetchImpl('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/'+MODEL,{
     method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},
-    body:JSON.stringify({messages:input,max_tokens:input.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程/i.test(m.content))?2400:650,reasoning_effort:'low'}),signal:deadline
+    body:JSON.stringify({messages:input,max_tokens:plan||input.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程/i.test(m.content))?PIP_PLAN_MAX_TOKENS:PIP_CHAT_MAX_TOKENS,reasoning_effort:'low'}),signal:deadline
    });
    if(!response.ok&&response.status!==429){
     void response.body?.cancel().catch(()=>{});
@@ -94,13 +123,15 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
    usage={...reportedUsage(data?.usage),...reportedUsage(result?.usage)};
    const content=result?.choices?.[0]?.message?.content??result?.response??result?.output_text
     ??(Array.isArray(result?.output)?result.output.flatMap((o:{type?:string;content?:{type?:string;text?:string}[]})=>o.type==='message'&&Array.isArray(o.content)?o.content:[]).filter((c:{type?:string})=>c.type==='output_text').map((c:{text?:string})=>c.text||'').join(''):'');
-   if(typeof content!=='string'||!content.trim()||content.length>64000)throw unavailable();
-   return {content};
+   const completion=validatedCompletion({content});
+   if(!completion)throw unavailable();
+   console.warn('Pip backup decision',{outcome:'returned',provider:'cloudflare',elapsedMs:Math.max(0,now()-backupStarted)});
+   return completion;
   }catch(backupError){
    signal?.throwIfAborted();
    if(timeout.aborted){pauseProvider(fetchImpl,'cloudflare',now(),timeout.reason);throw timeout.reason;}
    pauseProvider(fetchImpl,'cloudflare',now(),backupError);
-   if((backupError as {status?:number})?.status===429)throw backupError;
+   if((backupError as {status?:number})?.status===429)throw withPrimaryRecovery(backupError);
    throw unavailable();
   }finally{recordProviderAttempt(onAttempt,{provider:'cloudflare',usage});}
  }

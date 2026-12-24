@@ -1,3 +1,4 @@
+import {PIP_SERVER_DEADLINE_MS} from '../src/utils/pipTiming.ts';
 import {parseJsonBody,requestAddress} from './request-security.mjs';
 import {createPipSharedAdmission} from './pip-shared-admission.mts';
 import {isPipPreviewApproved} from './preview-authorization.mjs';
@@ -16,10 +17,10 @@ export interface ApiResponse {
  setHeader(name: string, value: string): unknown;
  status(code: number): {json(value: unknown): unknown};
 }
-type HttpError = {name?: string; status?: number; upstreamStatus?: number; retryAfterMs?: number; code?: string; message?: string};
+type HttpError = {name?: string; status?: number; upstreamStatus?: number; retryAfterMs?: number; primaryRetryAfterMs?:number; code?: string; message?: string};
 type HandlerOptions = {env?: NodeJS.ProcessEnv; run?: typeof runTravelAgent; complete?: typeof pipFreeCompletion; now?: () => number; requestTimeoutMs?: number; sharedAdmission?: ReturnType<typeof createPipSharedAdmission>};
 // Public model access is deliberately opt-in. In-memory throttling is not a global quota.
-export function createAgentHandler({env=process.env,run=runTravelAgent,complete=pipFreeCompletion,now=Date.now,requestTimeoutMs=24000,sharedAdmission=createPipSharedAdmission({env})}: HandlerOptions={}){
+export function createAgentHandler({env=process.env,run=runTravelAgent,complete=pipFreeCompletion,now=Date.now,requestTimeoutMs=PIP_SERVER_DEADLINE_MS,sharedAdmission=createPipSharedAdmission({env})}: HandlerOptions={}){
  const hits=new Map<string,{count:number;until:number}>();let active=0;
  return async function handler(req: ApiRequest,res: ApiResponse){
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
@@ -84,6 +85,8 @@ export function createAgentHandler({env=process.env,run=runTravelAgent,complete=
    console.warn('Pip chat failure',{timeout,status:e.status??null,upstreamStatus:e.upstreamStatus??null});
    const retrySeconds=e.status===429&&typeof e.retryAfterMs==='number'&&Number.isFinite(e.retryAfterMs)?Math.ceil(e.retryAfterMs/1000):60;
    if(!timeout&&e.status===429&&e.code==='free_quota_paused'){
+    if(typeof e.primaryRetryAfterMs==='number'&&Number.isFinite(e.primaryRetryAfterMs)&&e.primaryRetryAfterMs<retrySeconds*1000)
+     return send(429,'Pip’s backup is paused. Try again shortly; your trips are unchanged.',Math.min(retrySeconds,Math.max(1,Math.ceil(e.primaryRetryAfterMs/1000))));
     return send(429,'Pip’s free allowance is temporarily paused. Try again after it refreshes.',retrySeconds,'free_quota_paused');
    }
    return send(timeout?504:e.status===429?429:502,timeout?'Pip took too long to respond. Please try again.':'Pip is temporarily unavailable. Please try again.',retrySeconds);

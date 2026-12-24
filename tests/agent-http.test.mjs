@@ -65,3 +65,10 @@ test('an inherited free Pip key cannot activate an unapproved Preview branch',as
  assert.equal(n,1);
  assert.equal((await call(createAgentHandler({env:{...env,VERCEL_GIT_COMMIT_REF:'design/natural-travelers'},run}))).status,200);
 });
+
+test('backup daily quota alone does not pause the browser until midnight when primary can recover',async()=>{
+ const h=createAgentHandler({env,run:async()=>{throw Object.assign(Error('private provider detail'),{status:429,code:'free_quota_paused',retryAfterMs:120000,primaryRetryAfterMs:8000});}});
+ const result=await call(h);
+ assert.equal(result.status,429);assert.equal(result.headers['Retry-After'],'8');
+ assert.equal(result.body.code,undefined);assert.match(result.body.message,/Try again shortly/);
+});

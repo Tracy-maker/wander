@@ -1,3 +1,4 @@
+import {PIP_PLAN_MAX_TOKENS,PIP_CHAT_MAX_TOKENS} from '../src/utils/pipTiming.ts';
 import {boundedProviderJson} from './request-security.mjs';
 import {isPipItineraryPreviewApproved} from './preview-authorization.mjs';
 // Free models only. Never fall back to a billable model.
@@ -68,7 +69,7 @@ export async function openRouterCompletion(messages: AgentMessage[],tools: unkno
   try{
    response=await fetchImpl('https://openrouter.ai/api/v1/chat/completions',{
     method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','HTTP-Referer':'https://wander-liard.vercel.app','X-OpenRouter-Title':'WanderWhiz'},
-    body:JSON.stringify({model,messages,max_tokens:messages.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程|旅行计划/i.test(m.content||''))?3000:simpleChat?600:900,provider:{sort:'latency',allow_fallbacks:true,require_parameters:true,max_price:{prompt:0,completion:0,request:0},...(model===PREVIEW_ITINERARY_MODEL?{only:['google-ai-studio'],data_collection:'deny'}:{})},...(tools.length?{tools,tool_choice:'auto'}:{})}),signal:attempt
+    body:JSON.stringify({model,messages,max_tokens:intent==='itinerary'||messages.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程|旅行计划/i.test(m.content||''))?PIP_PLAN_MAX_TOKENS:simpleChat?PIP_CHAT_MAX_TOKENS:900,provider:{sort:'latency',allow_fallbacks:true,require_parameters:true,max_price:{prompt:0,completion:0,request:0},...(model===PREVIEW_ITINERARY_MODEL?{only:['google-ai-studio'],data_collection:'deny'}:{})},...(tools.length?{tools,tool_choice:'auto'}:{})}),signal:attempt
    });
    upstreamStatus=response.status;
    if(response.ok){

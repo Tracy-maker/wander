@@ -183,3 +183,47 @@ test('OpenRouter error envelopes never forward partial output or fail credit/aut
   assert.deepEqual(calls,['https://openrouter.ai/api/v1/chat/completions']);
  }
 });
+
+test('planning leaves separate sequential deadlines and identical free plan token room',async(t)=>{
+ const timers=[],calls=[];
+ t.mock.method(AbortSignal,'timeout',ms=>{const controller=new AbortController();timers.push({ms,controller});return controller.signal;});
+ const result=await pipFreeCompletion(messages,[],undefined,{env,intent:'itinerary',fetchImpl:async(url,options)=>{
+  const body=JSON.parse(options.body);
+  calls.push(body.max_tokens);
+  if(url.includes('openrouter.ai')){
+   assert.deepEqual(body.provider.max_price,{prompt:0,completion:0,request:0});
+   timers.at(-1).controller.abort(new DOMException('fixture delay','TimeoutError'));
+   throw options.signal.reason;
+  }
+  assert.equal(calls.length,2,'Cloudflare starts only after primary failure');
+  return answer();
+ }});
+ assert.equal(result.content,'Backup response');assert.deepEqual(timers.map(t=>t.ms),[14000,18000]);assert.deepEqual(calls,[3000,3000]);
+});
+
+test('backup daily allowance cannot hide the independent primary recovery window',async()=>{
+ let time=1000,calls=[];
+ const fetchImpl=async(url)=>{
+  if(url.includes('openrouter.ai')){calls.push('primary');return time===1000?new Response(null,{status:429,headers:{'Retry-After':'5'}}):primaryAnswer();}
+  calls.push('backup');return Response.json({success:false,errors:[{code:3036}]},{status:429});
+ };
+ const opts={env,fetchImpl,now:()=>time};
+ await assert.rejects(pipFreeCompletion(messages,[],undefined,opts),e=>e.code==='free_quota_paused'&&e.primaryRetryAfterMs===5000&&e.retryAfterMs>5000);
+ time+=5000;
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'Primary response');
+ assert.deepEqual(calls,['primary','backup','primary']);
+});
+
+test('a protected exact branch backup witness uses a real adapter route, never sends primary, and cannot affect Production',async()=>{
+ const ref='quality/pip-production-recovery',calls=[];
+ const preview={...env,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:ref,PIP_APPROVED_PREVIEW_REF:ref,PIP_PREVIEW_BACKUP_WITNESS:'true'};
+ const fetchImpl=async(url)=>{calls.push(url.includes('openrouter.ai')?'primary':'backup');return url.includes('openrouter.ai')?primaryAnswer():answer();};
+ assert.equal((await pipFreeCompletion(messages,[],undefined,{env:preview,fetchImpl,intent:'itinerary'})).content,'Backup response');
+ assert.deepEqual(calls,['backup']);
+ calls.length=0;
+ assert.equal((await pipFreeCompletion(messages,[],undefined,{env:{...preview,VERCEL_ENV:'production'},fetchImpl,intent:'itinerary'})).content,'Primary response');
+ assert.deepEqual(calls,['primary']);
+ calls.length=0;
+ assert.equal((await pipFreeCompletion(messages,[],undefined,{env:{...preview,VERCEL_GIT_COMMIT_REF:'other'},fetchImpl,intent:'itinerary'})).content,'Primary response');
+ assert.deepEqual(calls,['primary']);
+});

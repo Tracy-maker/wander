@@ -1,3 +1,4 @@
+import {PIP_BROWSER_DEADLINE_MS} from '../../utils/pipTiming';
 import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import type {EditableActivity,EditableDay,SavedItinerary} from '../../utils/pipItinerary';
@@ -52,7 +53,7 @@ export default function PipDayReplan({plan,day,life,city,places,onApply}:{
   }
   setBusy(true);setReview(null);setStatus('');
   const c=new AbortController();controller.current=c;
-  const timer=setTimeout(()=>c.abort('deadline'),12000);
+  const timer=setTimeout(()=>c.abort('deadline'),PIP_BROWSER_DEADLINE_MS);
   try{
    let order:number[]|null=null;
    if(choices.length===1)order=[0];
