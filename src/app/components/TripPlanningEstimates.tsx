@@ -22,6 +22,7 @@ export default function TripPlanningEstimates({plan,stays}:{plan:SavedItinerary;
    </div></section>
   {separateTotal&&<section className="ww-trip-inline" aria-label="Budget planning estimates">
     <h3>Known trip cost estimates</h3>
+    {plan.budgetScope?.accommodation==='excluded'&&<p className="ww-small">Accommodation outside this budget is excluded from planning totals; stay records and actual payments remain unchanged.</p>}
     <p className="ww-small">Includes estimated activities and accommodation, not an additional expense or a full trip forecast{forecast.partial?' · some estimates missing':''}.</p>
     {forecast.staysUnavailable&&<p role="status">Saved accommodation could not be read in this account scope. Accommodation estimates are unknown and excluded.</p>}
     {forecast.rows.length?<ul>{forecast.rows.map(row=><li key={row.currency}>{formatted(row.total,row.currency)}</li>)}</ul>:<p>No complete estimates recorded.</p>}

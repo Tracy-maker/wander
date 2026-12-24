@@ -6,6 +6,8 @@ import {money,localDay} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import type {StayDraft} from '../../utils/stayDraft';
 import BudgetCurrencyProjection from './BudgetCurrencyProjection';
+import BudgetDaySummary from './BudgetDaySummary';
+import BudgetScopeEditor from './BudgetScopeEditor';
 
 const modeAdvice:Record<BudgetMode,string>={
  'money-saver':'Consider confirmed free sights, economical meals and available public transport. Keep essential stays, meals, rest and a reserve.',
@@ -38,13 +40,30 @@ export default function StructuredTripBudget({plan,expenses,stays=[],editable=tr
      catch{setStatus('Budget changed or could not be saved. Reload the latest plan before retrying.');}
     }}>Save budget priorities</button><button type="button" className="ww-secondary" onClick={()=>{setChoice(null);setStatus('');}}>Keep current priorities</button></div>}
     {status&&<p role="status">{status}</p>}
+    <details><summary>Budget scope and reserve</summary>
+     <BudgetScopeEditor key={plan.id+':'+plan.currency+':'+(plan.travelerCount??1)} scope={plan.budgetScope} currency={plan.currency} party={plan.travelerCount??1} onSave={(budgetScope,previous)=>{
+      try{updateItinerary(localStorage,plan.id,latest=>{if(JSON.stringify(latest.budgetScope??null)!==previous||latest.currency!==plan.currency||latest.budget!==plan.budget||(latest.travelerCount??1)!==(plan.travelerCount??1))throw Error('Budget changed');return {budgetScope};});return true;}catch{return false;}
+     }}/>
+    </details>
    </>:<p>{budgetModeLabels[current.mode]}</p>}
    <p><strong>{cash(calculation.total)}</strong> group target · <strong>{cash(Math.abs(calculation.balance))}</strong> {calculation.balance<0?'over budget':'remaining against recorded same-currency payments'}</p>
+   {calculation.scope&&<p className="ww-small">Planning scope: accommodation {calculation.scope.accommodation??'not confirmed'} · airfare {calculation.scope.airfare??'not confirmed'}{calculation.scope.adults!==undefined?' · '+calculation.scope.adults+' adults, '+calculation.scope.children+' children':''}. All recorded payments stay in the actual ledger; the scoped balance below is planning guidance only.</p>}
+   {calculation.scopeSpent!==calculation.spent&&<p className="ww-small">Scoped budget {calculation.scopeBalance<0?'over by':'remaining'}: {cash(Math.abs(calculation.scopeBalance))} after same-currency payments explicitly included in this budget. All actual payments are still recorded above.</p>}
+   {calculation.scope?.mustDo?.length? <p className="ww-small">Requested must-do activities: {calculation.scope.mustDo.join('; ')}. Review exact stop matches before applying any suggestion.</p>:null}
+   {calculation.categories[0].target<calculation.commitment&&<p role="status">The accommodation target is below known commitments by {cash(calculation.commitment-calculation.categories[0].target)}. No actual expense was reduced; review category priorities.</p>}
+   {calculation.scopeWarning&&<p className="ww-small" role="status">An already-paid cost was stated. Confirm whether it is included in your total; it is not automatically treated as outside the budget or charged again.</p>}
+   {calculation.fixedShortfall>0&&<p role="status">Known accommodation commitments and explicit reserve exceed your budget by {cash(calculation.fixedShortfall)}. No reduction has been assumed. Review your budget or costs before proceeding.</p>}
+   {calculation.knownReserveShortfall>0&&calculation.fixedShortfall===0&&<p role="status">Known estimates plus reserve exceed the budget by {cash(calculation.knownReserveShortfall)}. Review optional unpaid costs or budget; unknown prices remain unverified.</p>}
+   {calculation.pendingAccommodation!==null&&calculation.pendingAccommodation>0&&<p className="ww-small">Estimated lodging not covered by linked payments: {cash(calculation.pendingAccommodation)}. Included only once in remaining guidance, not a new payment.</p>}
+   {calculation.known>0&&<p className="ww-small">Known planned estimates: {cash(calculation.known)} · {calculation.knownBalance<0?'Known estimates over budget by':'Budget less known estimates'} {cash(Math.abs(calculation.knownBalance))}. This excludes unknown prices and is separate from actual spending.</p>}
+   <p className="ww-small">Reserve target: {cash(calculation.reserve)}{calculation.remainingDailyTarget!==null?' · Remaining daily spending guidance (after in-scope recorded same-currency payments, reserve and comparable unpaid lodging): '+cash(calculation.remainingDailyTarget):''}. Review known unpaid costs and other-currency payments before spending.</p>
+   {calculation.unassignedStayKnown>0&&<p className="ww-small">{cash(calculation.unassignedStayKnown)} accommodation estimate is outside or has no confirmed nights in this plan. Included in the total but not assigned to a day.</p>}
+   {calculation.unassignedStayUnknown>0&&<p className="ww-small">{calculation.unassignedStayUnknown} lodging estimate(s) cannot be allocated to dates or compared in {plan.currency}.</p>}
    {stays===null&&<p className="ww-small">Saved accommodation could not be read in this account scope; lodging costs are unknown. Suggested targets are not a full forecast.</p>}
    {calculation.foreignEstimateCount>0&&<p className="ww-small">Imported activity estimates in another currency are excluded from these targets and known estimates. Review or replace those estimates in the plan currency.</p>}
    {calculation.foreignCount>0&&<p className="ww-small">Other-currency payments are excluded from this actual balance. Review their reference conversions separately; original payments are unchanged.</p>}
-   <div><ul className="ww-reading-note" aria-label="Category spending targets">{calculation.categories.map(row=><li key={row.category}> <strong>{row.category}</strong>{row.necessary?' · essential / reserve':''}<br/><span>{cash(row.target)} target · {row.actual?cash(row.actual)+' paid':'No recorded payment'}</span><meter className="ww-fieldnotes-budget-meter" min={0} max={calculation.total} value={row.target} aria-label={row.category+' share of planned budget'}/><small>{row.known?cash(row.known)+' known estimate':row.unknown?'Price unavailable':'No priced items'}{row.unknown&&row.known?' · '+row.unknown+' unpriced':''}</small></li>)}</ul></div>
-   <details><summary>Daily spending targets</summary><ul aria-label="Daily budget allocation">{calculation.days.map((row,i)=><li key={row.date}>Day {i+1} · {row.date}: {cash(row.allocation)} target · {cash(row.actual)} recorded{row.actual>row.allocation?' · over daily target':''}{row.known?' · '+cash(row.known)+' activity estimates':''}{row.unknown?' · '+row.unknown+' unpriced':''}</li>)}</ul>
+   <div><ul className="ww-reading-note" aria-label="Category spending targets">{calculation.categories.map(row=><li key={row.category}> <strong>{row.category}</strong>{row.necessary?' · essential / reserve':''}<br/><span>{cash(row.target)} target · {row.actual?cash(row.actual)+' paid':'No recorded payment'}</span><meter className="ww-fieldnotes-budget-meter" min={0} max={calculation.total} value={row.target} aria-label={row.category+' share of planned budget'}/><small>{row.known?cash(row.known)+' known estimate':(row.unknown+row.unverifiedZero)?'Price unavailable':'No priced items'}{(row.unknown+row.unverifiedZero)&&row.known?' · '+(row.unknown+row.unverifiedZero)+' unpriced':''}</small></li>)}</ul></div>
+   <details><summary>Daily spending targets</summary><ul aria-label="Daily budget allocation">{calculation.days.map((row,i)=><li key={row.date}>Day {i+1} · {row.date}{row.actual>row.allocation?' · over daily target':''}<BudgetDaySummary row={row} currency={plan.currency} actual/></li>)}</ul>
    <p className="ww-small">Targets reflect party size, priced activities, scheduled nights, activity mix and arrival/departure transport allowances. They are guidance, not booked prices.</p></details>
   </>}
  </section>;

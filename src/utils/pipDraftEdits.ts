@@ -1,3 +1,4 @@
+import {validateBudgetScope} from './budgetScope.ts';
 import {assertArrivalChanges,assertScheduledEventChanges,tripDate,validateEditableItinerary} from './pipItinerary.mjs';
 import type {EditableItinerary,ItineraryActivity} from './pipItinerary.mjs';
 import {editTripStop,removeTripStop,reorderTripStop,reviewDayTimeConflicts,dayTimeSlot} from './itineraryEditor.mjs';
@@ -47,7 +48,8 @@ export function carryPipDraftDates(previous:EditableItinerary,next:EditableItine
  if(previous.destination!==next.destination)return {plan:next,omitted:previous.days.reduce((n,d)=>n+d.items.length,0),clearedEstimates:0};
  const byDate=new Map(previous.days.map((day,i)=>[tripDate(previous.startDate,i),day]));
  const carried=next.days.map((_,i)=>byDate.get(tripDate(next.startDate,i)));
- let plan={...next,days:next.days.map((day,i)=>carried[i]?.items.length?carried[i]!:day)};
+ const budgetScope=validateBudgetScope(previous.budgetScope,next.currency,next.travelerCount??1);
+ let plan={...next,...(budgetScope?{budgetScope}:{}),days:next.days.map((day,i)=>carried[i]?.items.length?carried[i]!:day)};
  try{assertArrivalChanges(undefined,plan);}catch{
   // Do not re-assign or silently retime stops that conflict with a changed
   // arrival. A separate retained draft protects them before the update.
@@ -62,7 +64,7 @@ export function carryPipDraftDates(previous:EditableItinerary,next:EditableItine
   plan={...plan,days:plan.days.map(day=>({...day,items:day.items.map(item=>{
    if(!retained.has(item.id))return item;
    if(item.estimate!==null)clearedEstimates++;
-   return {...item,estimate:null,optionalUnpaidEstimateCurrency:undefined};
+   return {...item,estimate:null,optionalUnpaidEstimateCurrency:undefined,priceEvidence:undefined};
   })}))};
  }
  return {plan:validateEditableItinerary(plan),omitted:old.filter(id=>!kept.includes(id)).length,clearedEstimates};

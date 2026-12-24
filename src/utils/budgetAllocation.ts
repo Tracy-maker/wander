@@ -5,6 +5,8 @@ import type {StayDraft} from './stayDraft';
 import {currencyDecimals} from './tripCurrency.mjs';
 import {foreignActivityEstimate,sameCurrencyActivityEstimate} from './activityEstimate.ts';
 import {stayCostEstimate} from './stayStorage.ts';
+import {validateBudgetScope,type BudgetScope} from './budgetScope.ts';
+import {summarizeStayFinance} from './stayFinance.ts';
 
 export const budgetCategories=['Accommodation','Food & Drinks','Transportation','Attractions','Events & Activities','Shopping','Emergency Reserve','Other'] as const;
 export type BudgetCategory=typeof budgetCategories[number];
@@ -32,7 +34,7 @@ export const plannedCategory=(raw:string):BudgetCategory=>{
  if(/food|meal|restaurant|drink|grocer|breakfast|lunch|dinner|cafe|café/.test(word))return 'Food & Drinks';
  if(/transport|fuel|train|flight|taxi|bus|travel fee|car hire/.test(word))return 'Transportation';
  if(/event|concert|festival|performance|show|activity/.test(word))return 'Events & Activities';
- if(/ticket|attraction|museum|sight|tour|gallery/.test(word))return 'Attractions';
+ if(/ticket|attraction|museum|sight|tour|gallery|culture|nature|outdoor/.test(word))return 'Attractions';
  if(/shop|souvenir/.test(word))return 'Shopping';
  if(/emergency/.test(word))return 'Emergency Reserve';
  return 'Other';
@@ -48,16 +50,43 @@ export function splitBudget(total:number,weights:number[]):number[]{
  for(let i=0;remaining>0&&i<order.length;i++,remaining--)out[order[i].i]++;
  return out;
 }
+/** All amounts here are minor-unit planning ceilings, never market prices. */
+export function budgetEnvelope(total:number,mode:BudgetMode='balanced',people=1,scope?:BudgetScope,known:readonly number[]=[],weights?:number[]){
+ const raw=[...(weights??profiles[mode==='custom'?'balanced':mode])];
+ const excluded=scope?.accommodation==='excluded';
+ const fixed=raw.map((_,i)=>i===6?(scope?.reserve?.minor??0):i===0&&!excluded?known[0]??0:0);
+ if(excluded)raw[0]=0;
+ // Preserve explicit custom percentages unless the traveler separately supplied an explicit reserve/exclusion.
+ if(mode==='custom'&&!scope?.reserve&&!excluded)return {targets:splitBudget(total,raw),minimum:fixed.reduce((a,b)=>a+b,0),fixedShortfall:Math.max(0,fixed.reduce((a,b)=>a+b,0)-total)};
+ const minimum=fixed.reduce((a,b)=>a+b,0);
+ const priorities=raw.map((v,i)=>i===6&&scope?.reserve?0:i===0&&excluded?0:v*((i===1||i===3||i===4)?Math.min(1.5,1+(Math.max(1,people)-1)*.1):1));
+ // Infeasible fixed costs are honestly flagged. A target never means a committed charge was reduced.
+ const distributed=minimum>total?splitBudget(total,fixed):splitBudget(total-minimum,priorities.some(Boolean)?priorities:raw.map((_,i)=>i===7?1:0));
+ const targets=minimum>total?distributed:distributed.map((n,i)=>n+fixed[i]);
+ return {targets,minimum,fixedShortfall:Math.max(0,minimum-total)};
+}
+export function pipBudgetEnvelope(budget:{amount:number;currency:string},days:number,people:number,mode:BudgetMode='balanced',scope?:BudgetScope){
+ const total=Math.round(budget.amount*10**currencyDecimals(budget.currency));
+ const envelope=budgetEnvelope(total,mode,people,scope);
+ const categories=Object.fromEntries(budgetCategories.map((category,i)=>[category,envelope.targets[i]]));
+ const byDay=budgetCategories.map((category,i)=>splitBudget(envelope.targets[i],Array.from({length:days},(_,j)=>category==='Accommodation'?(days===1||j<days-1?1:0):category==='Transportation'?(j===0||j===days-1?2:1):1)));
+ return {currency:budget.currency,groupTotalMinor:total,categoryTargetsMinor:categories,
+  mealTargetsMinor:Object.fromEntries(['breakfast','lunch','dinner'].map((meal,i)=>[meal,splitBudget(categories['Food & Drinks'],[25,35,40])[i]])),
+  dayTargetsMinor:Array.from({length:days},(_,day)=>byDay.reduce((sum,values)=>sum+values[day],0)),tripDays:days,travelers:people,mode,scope:scope??{},fixedShortfallMinor:envelope.fixedShortfall,
+  basis:'Group planning ceilings for the whole trip; not quotes or prices. Unknown costs remain unknown. Scope not stated means ask/review, not zero.'};
+}
+const inScope=(category:BudgetCategory,title:string,scope?:BudgetScope)=>!(category==='Accommodation'&&scope?.accommodation==='excluded')&&!(category==='Transportation'&&scope?.airfare==='excluded'&&/\b(?:flight|airfare)\b|机票/iu.test(title));
 const dayAt=(start:string,i:number)=>new Date(Date.parse(start+'T00:00:00Z')+86400000*i).toISOString().slice(0,10);
 export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly Expense[]=[],stayRead:readonly StayDraft[]|null=[],allocation=plan.budgetAllocation,today=new Date().toISOString().slice(0,10),tripId?:string){
  const stays=stayRead??[],useStayEstimates=stayRead===null||stays.length>0;
  const preference=validateBudgetAllocation(allocation)??{mode:'balanced' as const};
  const factor=10**currencyDecimals(plan.currency),total=Math.round(plan.budget*factor);
+ const scope=validateBudgetScope(plan.budgetScope,plan.currency,plan.travelerCount??1);
  const dates=plan.days.map((_,i)=>dayAt(plan.startDate,i));
  const rawWeights=preference.mode==='custom'?budgetCategories.map(c=>preference.weights![c]):[...profiles[preference.mode]];
  const seen=new Set<string>();
  const eligible=tripId?expenses.filter(e=>e.itineraryId===tripId&&isActualExpense(e,today)&&e.currency===plan.currency&&Number.isSafeInteger(e.amount)&&e.amount>0&&!seen.has(e.id)&&(seen.add(e.id),true)):[];
- const known=budgetCategories.map(()=>0),unknown=budgetCategories.map(()=>0);
+ const known=budgetCategories.map(()=>0),unknown=budgetCategories.map(()=>0),unverifiedZero=budgetCategories.map(()=>0);
  const nights=dates.map(d=>stays.filter(s=>s.checkIn&&s.checkOut&&d>=s.checkIn&&d<s.checkOut).length);
  const dayWeights=budgetCategories.map((category,index)=>dates.map((_,i)=>{
   const items=plan.days[i].items.filter(s=>plannedCategory(s.category)===category);
@@ -70,12 +99,13 @@ export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly E
  for(const d of plan.days)for(const s of d.items){
   const i=budgetCategories.indexOf(plannedCategory(s.category));
   // Structured stays, not a second lodging activity line, are the source of hotel cost.
-  if(i===0&&useStayEstimates)continue;
+  if(i===0&&useStayEstimates||!inScope(budgetCategories[i],s.title,scope))continue;
   const estimate=sameCurrencyActivityEstimate(s,plan.currency);
-  if(estimate===null)unknown[i]++;else known[i]+=Math.round(estimate*factor);
+  if(estimate===null)unknown[i]++;else if(estimate===0)unverifiedZero[i]++;else known[i]+=Math.round(estimate*factor);
  }
- if(stayRead===null)unknown[0]++;
+ if(stayRead===null&&scope?.accommodation!=='excluded')unknown[0]++;
  for(const s of stays){
+  if(scope?.accommodation==='excluded')continue;
   const cost=stayCostEstimate(s);
   if(cost.totalMinor===null||cost.currency!==plan.currency){unknown[0]++;continue;}
   known[0]+=cost.totalMinor;
@@ -86,25 +116,56 @@ export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly E
  const weightSum=rawWeights.reduce((n,v)=>n+v,0);
  const adjustedWeights=rawWeights.map((weight,i)=>{
   if(preference.mode==='custom')return weight;
-  const demand=(i===1||i===3||i===4)?Math.min(1.5,1+(people-1)*0.1):1;
   const priceShare=total>0?Math.min(100,known[i]*weightSum/total):0;
-  return Math.max(weight*demand,priceShare);
+  return Math.max(weight,priceShare);
  });
- const targets=splitBudget(total,adjustedWeights);
+ // A known structured stay and a linked payment refer to the same lodging, not two costs.
+ const stayFinance=summarizeStayFinance(stays,expenses,tripId??'',today);
+ const committed=stayFinance.rows.reduce((sum,row)=>sum+Math.max(row.estimate?.currency===plan.currency?row.estimate.total:0,row.paid.find(p=>p.currency===plan.currency)?.total??0),0);
+ const floor=[...known];floor[0]=Math.max(known[0],committed);
+ const envelope=budgetEnvelope(total,preference.mode,people,scope,floor,adjustedWeights);
+ const targets=envelope.targets;
  const days=dates.map((date,i)=>{
-  const stops=plan.days[i].items.filter(stop=>!useStayEstimates||plannedCategory(stop.category)!=='Accommodation');
-  const estimates=stops.map(stop=>sameCurrencyActivityEstimate(stop,plan.currency));
+  const stops=plan.days[i].items.filter(stop=>(!useStayEstimates||plannedCategory(stop.category)!=='Accommodation')&&inScope(plannedCategory(stop.category),stop.title,scope));
+  const costs=budgetCategories.map(category=>stops.filter(stop=>plannedCategory(stop.category)===category).map(stop=>sameCurrencyActivityEstimate(stop,plan.currency)));
+  const knownByCategory=costs.map(rows=>rows.reduce<number>((sum,n)=>sum+Math.round((n??0)*factor),0));
+  // A legacy numerical zero with no admission evidence is not confirmation of a free activity.
+  const unknownByCategory=costs.map(rows=>rows.filter(n=>n===null||n===0).length);
   return {date,allocation:0,actual:eligible.filter(e=>e.day===date).reduce((n,e)=>n+e.amount,0),
-   known:estimates.reduce<number>((sum,estimate)=>sum+Math.round((estimate??0)*factor),0),unknown:estimates.filter(estimate=>estimate===null).length,activities:plan.days[i].items.length};
+   known:knownByCategory.reduce((a,b)=>a+b,0),unknown:costs.flat().filter(n=>n===null).length,fullKnown:knownByCategory.reduce((a,b)=>a+b,0),fullUnknown:unknownByCategory.reduce((a,b)=>a+b,0),knownByCategory,unknownByCategory,activities:plan.days[i].items.length,
+   categoryTargets:budgetCategories.map(()=>0),cumulativeKnown:0,remainingKnown:0};
  });
+ let unassignedStayKnown=0,unassignedStayUnknown=stayRead===null&&scope?.accommodation!=='excluded'?1:0;
+ for(const stay of stays){
+  if(scope?.accommodation==='excluded')continue;
+  const cost=stayCostEstimate(stay);
+  const count=cost.nights,indices=dates.flatMap((d,i)=>stay.checkIn&&stay.checkOut&&d>=stay.checkIn&&d<stay.checkOut?[i]:[]);
+  if(cost.totalMinor===null||cost.currency!==plan.currency){if(indices.length){days[indices[0]].fullUnknown++;days[indices[0]].unknownByCategory[0]++;}else unassignedStayUnknown++;continue;}
+  if(count===null||!indices.length){unassignedStayKnown+=cost.totalMinor;continue;}
+  const nightly=Math.floor(cost.totalMinor/count),remainder=cost.totalMinor%count;
+  let assigned=0;
+  const origin=Date.parse(stay.checkIn!);
+  for(const j of indices){const index=(Date.parse(dates[j])-origin)/86400000,n=nightly+(index<remainder?1:0);days[j].fullKnown+=n;days[j].knownByCategory[0]+=n;assigned+=n;}
+  unassignedStayKnown+=cost.totalMinor-assigned;
+ }
  const categories=budgetCategories.map((category,i)=>{
   const weights=dayWeights[i],split=splitBudget(targets[i],weights.some(Boolean)?weights:dates.map(()=>1));
-  split.forEach((n,j)=>days[j].allocation+=n);
+  split.forEach((n,j)=>{days[j].allocation+=n;days[j].categoryTargets[i]=n;});
   const actual=eligible.filter(e=>plannedCategory(e.category)===category).reduce((n,e)=>n+e.amount,0);
-  return {category,target:targets[i],known:known[i],unknown:unknown[i],actual,necessary:i<=2||i===6};
+  return {category,target:targets[i],known:known[i],unknown:unknown[i],unverifiedZero:unverifiedZero[i],actual,necessary:i<=2||i===6};
  });
+ let cumulative=0;
+ for(const day of days){cumulative+=day.fullKnown;day.cumulativeKnown=cumulative;day.remainingKnown=total-cumulative;}
  const spent=eligible.reduce((n,e)=>n+e.amount,0);
- return {preference,total,categories,days,spent,balance:total-spent,foreignEstimateCount:plan.days.flatMap(day=>day.items).filter(stop=>(!useStayEstimates||plannedCategory(stop.category)!=='Accommodation')&&foreignActivityEstimate(stop,plan.currency)).length,foreignCount:tripId?expenses.filter(e=>e.itineraryId===tripId&&isActualExpense(e,today)&&e.currency!==plan.currency).length:0};
+ const totalKnown=known.reduce((a,b)=>a+b,0),reserve=targets[6];
+ const scopeSpent=eligible.filter(e=>inScope(plannedCategory(e.category),e.name,scope)).reduce((n,e)=>n+e.amount,0);
+ const futureDays=dates.filter(d=>d>=today).length;
+ const pendingAccommodation=scope?.accommodation==='excluded'?0:stayFinance.rows.every(row=>row.estimatedPending?.currency===plan.currency)?stayFinance.rows.reduce((n,row)=>n+(row.estimatedPending?.total??0),0):null;
+ const scopeWarning=scope?.accommodation==='prepaid'||scope?.airfare==='prepaid';
+ return {preference,total,categories,days,spent,balance:total-spent,scope,scopeWarning,known:totalKnown,knownBalance:total-totalKnown,reserve,
+  fixedShortfall:envelope.fixedShortfall,commitment:scope?.accommodation==='excluded'?0:floor[0],scopeSpent,scopeBalance:total-scopeSpent,knownReserveShortfall:Math.max(0,totalKnown-known[6]+reserve-total),unassignedStayKnown,unassignedStayUnknown,pendingAccommodation,
+  remainingDailyTarget:futureDays?Math.floor(Math.max(0,total-scopeSpent-reserve-(pendingAccommodation??0))/futureDays):null,
+  foreignEstimateCount:plan.days.flatMap(day=>day.items).filter(stop=>(!useStayEstimates||plannedCategory(stop.category)!=='Accommodation')&&foreignActivityEstimate(stop,plan.currency)).length,foreignCount:tripId?expenses.filter(e=>e.itineraryId===tripId&&isActualExpense(e,today)&&e.currency!==plan.currency).length:0};
 }
 
 /** Category and forecast estimates both use a structured stay when present.
@@ -112,14 +173,16 @@ export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly E
  * No inferred currency conversion or actual payment is included. */
 export function budgetPlanningForecast(plan:EditableItinerary,stayRead:readonly StayDraft[]|null){
  const stays=stayRead??[],useStayEstimates=stayRead===null||stays.length>0;
- const activity=plan.days.flatMap(day=>day.items).filter(stop=>!useStayEstimates||plannedCategory(stop.category)!=='Accommodation');
+ const scope=validateBudgetScope(plan.budgetScope,plan.currency,plan.travelerCount??1);
+ const activity=plan.days.flatMap(day=>day.items).filter(stop=>(!useStayEstimates||plannedCategory(stop.category)!=='Accommodation')&&inScope(plannedCategory(stop.category),stop.title,scope));
  const amounts=activity.map(stop=>sameCurrencyActivityEstimate(stop,plan.currency));
- const priced=amounts.filter((n):n is number=>n!==null);
+ const priced=amounts.filter((n):n is number=>n!==null&&n>0);
  const activityMinor=priced.reduce((sum,n)=>sum+Math.round(n*10**currencyDecimals(plan.currency)),0);
  const totals=new Map<string,number>();
  if(priced.length&&Number.isSafeInteger(activityMinor))totals.set(plan.currency,activityMinor);
- let missingStay=stayRead===null?1:0;
+ let missingStay=stayRead===null&&scope?.accommodation!=='excluded'?1:0;
  for(const stay of stays){
+  if(scope?.accommodation==='excluded')continue;
   const cost=stayCostEstimate(stay);
   if(cost.totalMinor===null||!cost.currency){missingStay++;continue;}
   totals.set(cost.currency,(totals.get(cost.currency)??0)+cost.totalMinor);

@@ -337,7 +337,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     </button>)}
    </div>
   </section>}
-  {parallel&&!sample&&visible&&<WhatIfParallelJourney key={day.id+':'+accommodationStamp} plan={plan} day={day} date={date} dayIndex={dayIndex} onDayChange={onDayChange} staySelection={staySelection} userLocks={locked}
+  {parallel&&!sample&&visible&&<WhatIfParallelJourney key={day.id+':'+accommodationStamp} plan={plan} day={day} date={date} dayIndex={dayIndex} onDayChange={onDayChange} staySelection={staySelection} stayEstimates={stayEstimates} userLocks={locked}
    onBack={()=>{setParallel(false);requestAnimationFrame(()=>parallelButton.current?.focus());}}
    onOpenScenario={next=>{setParallel(false);choose(next,false);}}/>}
   {scenario&&!sample&&<div className="ww-what-if-stage">

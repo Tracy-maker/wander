@@ -2,10 +2,16 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
-## Pending verification — Pip draft-only adaptive free-model routing
+## Pending verification — Beta 7 scoped budget-driven planning (25 December AEDT)
+
+- Reuse the deterministic budget engine for pre-generation group/category/meal/day targets, explicit airfare/accommodation scope, reserve, party and requested must-do notes. Targets are guidance, not quoted local prices; model-origin estimates or price evidence remain untrusted. Reject impossible reserve before inference.
+- Existing draft/saved budget and What If surfaces now share full-day and cumulative partial estimates, dated hotel nights counted once and linked expenses separated. Do not change actual ledger, original currency, route protection, provider or brand. Optional metadata validated and preserved in backups and cloud snapshots.
+- Local 939/939 unit/service tests, TypeScript, API and Vite build passed; real local Chromium 2/2 (390px and 1280px, synthetic guest, no route/AI calls). Official exact CI, protected Preview and release remain pending. No live provider request or extra fee.
+
+## Released — Pip draft-only adaptive free-model routing (PR #194, 7c662169, 25 December AEDT)
 
 - Production fac5f26 evidence: OpenRouter timed out; Cloudflare returned in 1.698 seconds, but the latest Melbourne draft was not valid. Earlier Kyoto fallback was valid. Limited samples do not justify an unconditional model change.
-- Candidate: structured drafts share application validation before accepting a provider result. After two actual failed primary draft attempts in ten minutes and a validated Cloudflare draft, eligible requests on the same warm runtime may prefer Cloudflare for two minutes. Invalid backup resets preference; one sequential recovery attempt at most. Chat, tool-required and privacy-ineligible requests retain previous rules, no vendor calls added for deterministic tools, no new Redis usage or model/fee/credential changes. No production claim until exact CI and controlled acceptance.
+- Candidate: structured drafts share application validation before accepting a provider result. After two actual failed primary draft attempts in ten minutes and a validated Cloudflare draft, eligible requests on the same warm runtime may prefer Cloudflare for two minutes. Invalid backup resets preference; one sequential recovery attempt at most. Chat, tool-required and privacy-ineligible requests retain previous rules, no vendor calls added for deterministic tools, no new Redis usage or model/fee/credential changes. Exact official CI 932 unit, 739 browser pass, 8 conditional skips; protected preview real Melbourne request: one OpenRouter timeout and one valid Cloudflare backup (1.854s), guest draft review/save/reopen passed. Canonical READY `dpl_7S45cMruaZqLWBaMMkZ4n696RH1N` serves Main `7c662169`. No additional real production request or global coverage claim.
  
 ## Released — Beta 7 feature-freeze governance & hidden-risk fixes (PR #193, fac5f26, 25 December 2026 AEDT)
 
