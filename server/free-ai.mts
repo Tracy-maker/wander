@@ -1,3 +1,4 @@
+import {PIP_PLAN_MAX_TOKENS,PIP_CHAT_MAX_TOKENS} from '../src/utils/pipTiming.ts';
 import {boundedProviderJson} from './request-security.mjs';
 import {isPipItineraryPreviewApproved} from './preview-authorization.mjs';
 // Free models only. Never fall back to a billable model.
@@ -7,7 +8,8 @@ const LEGACY_FREE_MODEL='openai/gpt-oss-20b:free';
 export const FREE_ROUTER='openrouter/free';
 const PREVIEW_ITINERARY_MODEL='google/gemma-4-26b-a4b-it:free';
 export type AgentMessage = {role: string; content?: string | null; [key: string]: unknown};
-export type CompletionIntent = 'itinerary';
+export type CompletionIntent = 'itinerary' | 'itinerary-draft';
+export const isItineraryIntent=(intent?:CompletionIntent)=>intent==='itinerary'||intent==='itinerary-draft';
 export type ToolCall = {id: string; function: {name: string; arguments?: string}};
 export type CompletionMessage = {content?: string | null; tool_calls?: ToolCall[]; reasoning_details?: unknown};
 export type TokenUsage = {input?: number; output?: number; total?: number};
@@ -55,7 +57,7 @@ export async function openRouterCompletion(messages: AgentMessage[],tools: unkno
  const simpleChat=tools.length===0&&!messages.some(m=>m.role==='tool');
  // Prefer a concrete current free chat model, avoiding the router's extra selection latency.
  const configured=env.OPENROUTER_MODEL===LEGACY_FREE_MODEL?FREE_MODEL:env.OPENROUTER_MODEL!;
- const previewItinerary=intent==='itinerary'&&simpleChat&&isPipItineraryPreviewApproved(env)&&env.PIP_PREVIEW_FREE_ITINERARY_MODEL===PREVIEW_ITINERARY_MODEL;
+ const previewItinerary=isItineraryIntent(intent)&&simpleChat&&isPipItineraryPreviewApproved(env)&&env.PIP_PREVIEW_FREE_ITINERARY_MODEL===PREVIEW_ITINERARY_MODEL;
  const preferred=signal&&preferredByRequest.get(signal);
  const primary=(previewItinerary?PREVIEW_ITINERARY_MODEL:preferred!==PREVIEW_ITINERARY_MODEL&&preferred)||
   (simpleChat&&messages.length>=2?FREE_MODEL:configured);
@@ -68,7 +70,7 @@ export async function openRouterCompletion(messages: AgentMessage[],tools: unkno
   try{
    response=await fetchImpl('https://openrouter.ai/api/v1/chat/completions',{
     method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','HTTP-Referer':'https://wander-liard.vercel.app','X-OpenRouter-Title':'WanderWhiz'},
-    body:JSON.stringify({model,messages,max_tokens:messages.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程|旅行计划/i.test(m.content||''))?3000:simpleChat?600:900,provider:{sort:'latency',allow_fallbacks:true,require_parameters:true,max_price:{prompt:0,completion:0,request:0},...(model===PREVIEW_ITINERARY_MODEL?{only:['google-ai-studio'],data_collection:'deny'}:{})},...(tools.length?{tools,tool_choice:'auto'}:{})}),signal:attempt
+    body:JSON.stringify({model,messages,max_tokens:isItineraryIntent(intent)||messages.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程|旅行计划/i.test(m.content||''))?PIP_PLAN_MAX_TOKENS:simpleChat?PIP_CHAT_MAX_TOKENS:900,provider:{sort:'latency',allow_fallbacks:true,require_parameters:true,max_price:{prompt:0,completion:0,request:0},...(model===PREVIEW_ITINERARY_MODEL?{only:['google-ai-studio'],data_collection:'deny'}:{})},...(tools.length?{tools,tool_choice:'auto'}:{})}),signal:attempt
    });
    upstreamStatus=response.status;
    if(response.ok){

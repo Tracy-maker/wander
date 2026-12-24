@@ -11,13 +11,11 @@ import {resolveStayDayAnchors} from './stayRouting.ts';
 import type {StayDayChoice} from './stayRouting.ts';
 import type {StayDraft} from './stayDraft';
 
-export const paces={relaxed:'Relaxed',balanced:'Balanced',full:'Full day'} as const;
-export const foodPreferences={'':'Anything','seafood':'Seafood','local':'Local food','cafes':'Cafés & bakeries','vegetarian':'Vegetarian options','skip':'Skip food suggestions'} as const;
-export const sightPreferences={'':'Anything','outdoors':'Nature & outdoors','culture':'Museums & culture','landmarks':'Landmarks & architecture','family':'Family-friendly sights','skip':'Skip sight suggestions'} as const;
-export type TripPreferences={food:keyof typeof foodPreferences;sight:keyof typeof sightPreferences};
+import {type TripPreferences,type TripPace} from './pipTripPreferences.ts';
+export {paces,foodPreferences,sightPreferences} from './pipTripPreferences.ts';
+export type {TripPreferences,TripPace} from './pipTripPreferences.ts';
 const foodMatches={seafood:/seafood|fish|海鲜|海鮮/i,local:/regional|local|traditional/i,cafes:/caf[eé]|coffee|bakery/i,vegetarian:/vegetarian|vegan|素食/i};
 const sightMatches={outdoors:/park|garden|beach|nature|viewpoint|waterfront|trail/i,culture:/museum|gallery|art centre|culture|theatre/i,landmarks:/monument|historic|landmark|architecture|temple|castle|tower|bridge/i,family:/aquarium|zoo|playground|theme park|science cent[er]+/i};
-export type TripPace=keyof typeof paces;
 type Slot={time:string;label:string;kind:'food'|'sight'|'evening';period:[number,number]};
 const breakfast:Slot={time:'09:00',label:'Breakfast',kind:'food',period:[360,660]};
 const lunch:Slot={time:'12:30',label:'Lunch',kind:'food',period:[660,900]};
@@ -46,7 +44,7 @@ type Candidate={id:string;name:string;point:MapPoint;kind:'food'|'sight';tag:str
 export type TripSlot={id:string;dayId:string;label:string;source:string;activity:ItineraryActivity;open?:true;mealPlaceholder?:true};
 export type LodgingLocalityIssue='unconfirmed-stay'|'different-locality';
 export type TripDraftDay={id:string;date:string;day:number;slots:TripSlot[];localityIssue?:LodgingLocalityIssue};
-export const fillSnapshot=(plan:SavedItinerary)=>JSON.stringify([plan.id,plan.destination,plan.startDate,plan.budgetIntent,plan.arrival,plan.days]);
+export const fillSnapshot=(plan:SavedItinerary)=>JSON.stringify([plan.id,plan.destination,plan.startDate,plan.budgetIntent,plan.budgetAllocation,plan.planningPreferences,plan.arrival,plan.days]);
 const placeKey=(name:string)=>name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const foodTag=/restaurant|food|cafe|café|coffee|bakery|diner/i;
 const weekdays=['Su','Mo','Tu','We','Th','Fr','Sa'];
@@ -197,21 +195,21 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
     if(risk)return c.kind==='food'&&opens===true&&foodTag.test(c.tag+' '+c.name)&&!/outdoor|open.air|food.truck|kiosk|street.food|market/i.test(c.tag+' '+c.name);
     return slot.kind==='evening'?opens===true:opens!==false;
    }):[];
-   const options=nearby.filter(c=>slot.kind==='food'?c.kind==='food'&&(slot.label!==breakfast.label||/cafe|café|coffee|bakery/i.test(c.tag+' '+c.name)):
+   const options=nearby.filter(c=>slot.kind==='food'?c.kind==='food'&&(preferences?.food!=='vegetarian'||foodMatches.vegetarian.test(c.cuisine||''))&&(slot.label!==breakfast.label||/cafe|café|coffee|bakery/i.test(c.tag+' '+c.name)):
     c.kind==='sight'&&namedSights<sightAllowance&&(slot.kind!=='evening'||/viewpoint|park|promenade|square|waterfront/i.test(c.tag+' '+c.name)));
    const best=options.sort((a,b)=>{
     const score=(p:Candidate)=>proximity(p.point,at)-(p.favorite?1.25:0)-
      (p.kind==='food'&&(p.rating??0)>=4?1.5+(p.rating??0)-4:0)-
      (slot.label===breakfast.label&&/cafe|café|coffee|bakery/i.test(p.tag+' '+p.name)?1:0);
-    return Number(preferred(b))-Number(preferred(a))||score(a)-score(b);
+    return Number(preferred(b))-Number(preferred(a))||(plan.budgetAllocation?.mode==='money-saver'?Number(b.admission==='free')-Number(a.admission==='free'):0)||score(a)-score(b);
    })[0];
    if(!best&&slot.kind==='sight'&&!showOpenSightSlots)continue;
    if(best){keys.add(best.id);keys.add(placeKey(best.name));if(best.wikidata)keys.add(best.wikidata);if(best.kind==='sight')namedSights++;}
-   const mealPlaceholder=!best&&!!risk&&slot.kind==='food'&&room>0&&day.items.length+addedPlaces<MAX_DAY_STOPS;
+   const mealPlaceholder=!best&&(!!risk||preferences?.food==='vegetarian')&&slot.kind==='food'&&room>0&&day.items.length+addedPlaces<MAX_DAY_STOPS;
    if(best||mealPlaceholder){addedPlaces++;room--;}
    suggestions.push({id:day.id+':'+slot.time,dayId:day.id,label:slot.label,source:best?(best.source+(best.rating&&best.rating>0&&best.rating<=5?' · '+best.rating+'/5':'')):mealPlaceholder?'No place chosen yet':'No place selected · add one later',
     ...(mealPlaceholder?{mealPlaceholder:true as const}:!best?{open:true as const}:{}),
-    activity:{title:best?.name??(slot.kind==='food'?(mealPlaceholder?slot.label+' · place to choose':slot.label+' break'):slot.label+' free time'),time:slot.time,estimate:null,category:slot.kind==='food'?'Food':slot.kind==='evening'?'Evening':'Sightseeing',
+    activity:{title:best?.name??(slot.kind==='food'?(mealPlaceholder?slot.label+(preferences?.food==='vegetarian'?' · vegetarian place to choose':' · place to choose'):slot.label+' break'):slot.label+' free time'),time:slot.time,estimate:null,category:slot.kind==='food'?'Food':slot.kind==='evening'?'Evening':'Sightseeing',
      ...(best?{place:{id:best.id,name:best.name,latitude:best.point.lat,longitude:best.point.lng}}:{})}});
   }
   return [{id:day.id,date,day:index+1,slots:suggestions}];

@@ -1,3 +1,5 @@
+import StructuredTripBudget from '../components/StructuredTripBudget';
+import TripPlanningEstimates from '../components/TripPlanningEstimates';
 import BudgetCurrencyProjection from '../components/BudgetCurrencyProjection';
 import {budgetModeLabels} from '../../utils/budgetAllocation';
 import {assertActiveJourneySpace} from '../../utils/journeyCapacity';
@@ -173,6 +175,7 @@ function Review({id}:{id:string}){
    {plan.budgetAllocation&&<p className="ww-small">Budget style: {budgetModeLabels[plan.budgetAllocation.mode]}</p>}
    <BudgetCurrencyProjection amount={plan.budget} currency={plan.currency} destination={destination||plan.destination} country={city?.country}/>
    {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}
+
    <details><summary>Edit planned budget</summary>
     <BudgetForm budget={plan.budget} budgetIntent={plan.budgetIntent} currency={plan.currency} onSave={budget=>{
      if(!update({...plan,budget,budgetIntent:budget>0?undefined:plan.budgetIntent==='free'?'free':'later'},'Draft budget updated. No actual expense was recorded.'))throw Error('Could not update draft budget.');
@@ -209,6 +212,12 @@ function Review({id}:{id:string}){
      </ItineraryDayMap>
     </div>}
    </details>}
+  </section>
+  <section className="ww-panel ww-trip-panel" aria-label="Draft budget review">
+   <details><summary>Review category and daily budget targets</summary>
+    <StructuredTripBudget plan={{...plan,id}} expenses={[]} stays={[]} editable={false}/>
+    <TripPlanningEstimates plan={{...plan,id}} stays={[]}/>
+   </details>
   </section>
   <section className="ww-panel ww-trip-panel ww-pip-review-actions" aria-label="Draft actions">
    {status&&<p role="status">{status}</p>}

@@ -43,7 +43,7 @@ test('explicit calendar dates and party size override conflicting model fields a
  const q='Plan a 3-day trip to Osaka, Japan starting 2031-03-20, 4 travelers, AUD 2,000, Economy.';
  const choices=pipPlanningChoices(q);
  assert.deepEqual(choices,{days:3,budget:{amount:2000,currency:'AUD'},mode:'money-saver',startDate:'2031-03-20',travelerCount:4});
- const estimateDraft={...draft,currency:'AUD',startDate:'2031-03-21',travelerCount:1,days:[{items:[{title:'Unverified cafe',time:'09:00',category:'Food',estimate:0}]},...draft.days.slice(1)]};
+ const estimateDraft={...draft,destination:'Osaka, Japan',currency:'AUD',startDate:'2031-03-21',travelerCount:1,days:[{items:[{title:'Unverified cafe',time:'09:00',category:'Food',estimate:0}]},...draft.days.slice(1)]};
  const r=await runTravelAgent({question:q},{complete:async()=>({content:JSON.stringify(estimateDraft)})});
  assert.equal(r.itinerary?.startDate,'2031-03-20');assert.equal(r.itinerary?.travelerCount,4);
  assert.equal(r.itinerary?.days[0].items[0].estimate,null,'Model zero is not verified free');
