@@ -227,3 +227,15 @@ test('a protected exact branch backup witness uses a real adapter route, never s
  assert.equal((await pipFreeCompletion(messages,[],undefined,{env:{...preview,VERCEL_GIT_COMMIT_REF:'other'},fetchImpl,intent:'itinerary'})).content,'Primary response');
  assert.deepEqual(calls,['primary']);
 });
+
+test('complete draft requests enable Workers AI JSON mode and normalize structured response objects',async()=>{
+ const payload={destination:'Osaka, Japan',budget:300,currency:'AUD',days:[{items:[{title:'Museum',time:'10:00',category:'Sightseeing',estimate:null}]}]};
+ const calls=[];
+ const result=await pipFreeCompletion(messages,[],undefined,{env,intent:'itinerary-draft',fetchImpl:async(url,opts)=>{
+  calls.push(url);
+  if(url.includes('openrouter.ai'))return new Response(null,{status:503});
+  assert.deepEqual(JSON.parse(opts.body).response_format,{type:'json_object'});
+  return Response.json({success:true,result:{response:payload}});
+ }});
+ assert.deepEqual(JSON.parse(result.content),payload);assert.equal(calls.length,2);
+});

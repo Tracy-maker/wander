@@ -1,7 +1,7 @@
 import {isPipPreviewApproved} from './preview-authorization.mjs';
 import {PIP_PLAN_PRIMARY_MS,PIP_PLAN_BACKUP_MS,PIP_CHAT_PRIMARY_MS,PIP_CHAT_BACKUP_MS,PIP_PLAN_MAX_TOKENS,PIP_CHAT_MAX_TOKENS} from '../src/utils/pipTiming.ts';
 import {boundedProviderJson} from './request-security.mjs';
-import {openRouterCompletion,reportedUsage,recordProviderAttempt,retryAfterMs,validatedCompletion} from './free-ai.mjs';
+import {openRouterCompletion,isItineraryIntent,reportedUsage,recordProviderAttempt,retryAfterMs,validatedCompletion} from './free-ai.mjs';
 import type {AgentMessage,CompletionIntent,CompletionMessage,ProviderAttempt,TokenUsage} from './free-ai.mjs';
 
 const MODEL='@cf/openai/gpt-oss-20b';
@@ -56,7 +56,7 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
  const configured=backupConfigured(env);
  const compatible=!tools.length&&messages.every(m=>['system','user','assistant'].includes(m.role)&&!m.tool_calls);
  const input=configured&&compatible?backupInput(messages):null;
- const plan=intent==='itinerary';
+ const plan=isItineraryIntent(intent);
  // The two free providers have independent clocks and cooldowns. A complete
  // plan needs a longer window than ordinary chat; a disabled backup never
  // enables Cloudflare or a paid provider. No speculative parallel requests.
@@ -99,7 +99,7 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
   try{
    const response=await fetchImpl('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/'+MODEL,{
     method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},
-    body:JSON.stringify({messages:input,max_tokens:plan||input.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程/i.test(m.content))?PIP_PLAN_MAX_TOKENS:PIP_CHAT_MAX_TOKENS,reasoning_effort:'low'}),signal:deadline
+    body:JSON.stringify({messages:input,max_tokens:plan||input.some(m=>m.role==='user'&&/itinerary|plan.{0,30}trip|行程/i.test(m.content))?PIP_PLAN_MAX_TOKENS:PIP_CHAT_MAX_TOKENS,reasoning_effort:'low',...(intent==='itinerary-draft'?{response_format:{type:'json_object'}}:{})}),signal:deadline
    });
    if(!response.ok&&response.status!==429){
     void response.body?.cancel().catch(()=>{});
@@ -123,7 +123,7 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
    usage={...reportedUsage(data?.usage),...reportedUsage(result?.usage)};
    const content=result?.choices?.[0]?.message?.content??result?.response??result?.output_text
     ??(Array.isArray(result?.output)?result.output.flatMap((o:{type?:string;content?:{type?:string;text?:string}[]})=>o.type==='message'&&Array.isArray(o.content)?o.content:[]).filter((c:{type?:string})=>c.type==='output_text').map((c:{text?:string})=>c.text||'').join(''):'');
-   const completion=validatedCompletion({content});
+   const completion=validatedCompletion({content:intent==='itinerary-draft'&&content&&typeof content==='object'&&!Array.isArray(content)?JSON.stringify(content):content});
    if(!completion)throw unavailable();
    console.warn('Pip backup decision',{outcome:'returned',provider:'cloudflare',elapsedMs:Math.max(0,now()-backupStarted)});
    return completion;

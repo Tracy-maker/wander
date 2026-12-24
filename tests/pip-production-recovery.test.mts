@@ -40,3 +40,10 @@ test('vegetarian option never suggests a steakhouse with unknown dietary evidenc
  assert.doesNotMatch(JSON.stringify(filled),/Steak House/);
  assert.ok(filled[0].slots.some(s=>s.mealPlaceholder&&s.activity.title.includes('vegetarian')));
 });
+test('a fully specified plan is a dedicated draft request; prose is never a successful itinerary',async()=>{
+ const r=await runTravelAgent({question:'Draft a 2-day trip to Melbourne, Australia starting 2027-03-20 for 1 adult with total budget AUD 300, Balanced, museums and parks.'},{complete:async(messages,tools,_signal,intent)=>{
+  assert.equal(intent,'itinerary-draft');assert.deepEqual(tools,[]);assert.match(messages[0].content||'',/exactly one JSON object/);
+  return {content:'Day 1: Melbourne Museum, free admission. Day 2: parks.'};
+ }});
+ assert.equal(r.itinerary,undefined);assert.equal(r.itineraryIncomplete,true);assert.doesNotMatch(r.answer,/free admission/);
+});
