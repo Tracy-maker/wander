@@ -1,3 +1,4 @@
+import PublicArtwork from './PublicArtwork';
 import {tripDatesPassed} from '../../utils/tripDatesPassed';
 import {favoriteTripCity} from '../../utils/itineraryFavorites';
 import {useTripDateNow} from './useTripDateNow';
@@ -241,7 +242,7 @@ export function TripPlanList({plans,dateAt}:{
  const lifeById=new Map(selections),archived=plans.filter(plan=>lifeById.get(plan.id)?.stage==='finished');
  const active=plans.filter(plan=>lifeById.get(plan.id)?.stage!=='finished').sort((a,b)=>Number(lifeById.get(b.id)?.stage==='traveling')-Number(lifeById.get(a.id)?.stage==='traveling'));
  const atLimit=active.length>=ACTIVE_JOURNEY_LIMIT;
- const card=(plan:SavedItinerary)=>{
+ const card=(plan:SavedItinerary,featured=false)=>{
   const headingId='saved-trip-'+encodeURIComponent(plan.id);
   const continuation=destinationCountry(plan.destination)?tripCityLabel(plan.destination):'';
   const life=lifeById.get(plan.id),stage=life?.stage||'planning';
@@ -249,7 +250,8 @@ export function TripPlanList({plans,dateAt}:{
   const datesPassed=stage!=='finished'&&tripDatesPassed(lastDay,favoriteTripCity(plan)?.zone,now);
   const stops=plan.days.flatMap(day=>day.items),visited=new Set(life?.visits.map(visit=>visit.id));
   const confirmed=stops.filter(stop=>visited.has(stop.id)).length;
-  return <article key={plan.id} data-scroll-item data-stage={stage} className="ww-panel ww-saved-trip">
+  return <article key={plan.id} data-scroll-item data-stage={stage} data-featured={featured||undefined} className="ww-panel ww-saved-trip">
+   {featured&&<PublicArtwork src="/guide/home-photo/plan.webp" className="ww-fieldnotes-journey-art" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}
    <div className="ww-saved-trip-copy"><div className="ww-saved-trip-head"><h3 id={headingId}>{plan.name}</h3><span className="ww-saved-trip-stage">{datesPassed?'Dates passed':stage==='traveling'?'In progress':tripStageName[stage]}</span></div>
     <p className="ww-small ww-saved-trip-meta"><span>{plan.destination}</span> · {plan.startDate} to {lastDay}</p>
     {datesPassed&&<p className="ww-small">Your travel dates have passed. <Link to={'/trip/pip/'+encodeURIComponent(plan.id)+'?view=memories'} style={{textDecoration:"underline"}}>Review your memories</Link> whenever you’re ready.</p>}
@@ -262,14 +264,14 @@ export function TripPlanList({plans,dateAt}:{
   </article>;
  };
  return <>
-  {active.length>0&&<ScrollablePanel label="Saved trips list" initialItems={3} mobileOnly><section className="ww-saved-trips" aria-label="Saved itineraries">{active.map(card)}</section></ScrollablePanel>}
+  {active.length>0&&<ScrollablePanel label="Saved trips list" initialItems={3} mobileOnly><section className="ww-saved-trips" aria-label="Saved itineraries">{active.map((plan,index)=>card(plan,index===0))}</section></ScrollablePanel>}
   {atLimit
    ?<p className="ww-small">{activeJourneyLimitMessage()}</p>
    :<div className="ww-trip-actions"><Link className="ww-control" data-variant="icon" to="/trip#trip-starter" aria-label="Add a trip"><FiPlus aria-hidden="true"/></Link></div>}
   {archived.length>0&&<details className="ww-panel ww-trip-archive">
    <summary>Archived trips ({archived.length})</summary>
    <p className="ww-small">{archived.reduce((total,plan)=>total+(lifeById.get(plan.id)?.visits.length||0),0)} confirmed visits across these trips</p>
-   <ScrollablePanel label="Archived trips list" initialItems={3} mobileOnly><section className="ww-saved-trips" aria-label="Archived itineraries">{archived.map(card)}</section></ScrollablePanel>
+   <ScrollablePanel label="Archived trips list" initialItems={3} mobileOnly><section className="ww-saved-trips" aria-label="Archived itineraries">{archived.map(plan=>card(plan))}</section></ScrollablePanel>
   </details>}
  </>;
 }

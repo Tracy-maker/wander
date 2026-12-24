@@ -188,7 +188,7 @@ for(const width of [320,390,768,1024,1440,1920])test('My Plan keeps controls ali
   const row=await Promise.all([date,calendar.locator('..'),add].map(el=>el.boundingBox()));
   assert.ok(row.every(box=>Math.abs(box.y-row[0].y)<=1 && Math.abs(box.height-row[0].height)<=1));
   const schedule=page.getByRole('region',{name:'Schedule',exact:true});
-  const dayWidth=(await schedule.boundingBox()).width;
+  const dayWidth=(await page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true}).boundingBox()).width;
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   const map=page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true});
   await map.waitFor();

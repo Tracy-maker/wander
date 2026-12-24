@@ -32,8 +32,8 @@ for(const width of [320,390,768,1024,1280])test('My Plan puts routes beside or a
  const desktop=width>=960;
  assert.ok(initial&&pane);
  if(desktop){
-  assert.ok(pane.x>=initial.x+initial.width-1&&Math.abs(pane.y-initial.y)<=2);
-  assert.ok(initial.width>pane.width*1.5);
+  assert.ok(pane.x>=initial.x&&pane.x+pane.width<=initial.x+initial.width+1&&pane.y>=initial.y&&pane.y+pane.height<=initial.y+initial.height+1,'route controls float on the full canvas');
+  assert.ok(initial.width>pane.width*2&&initial.width>=width*.85);
  }else{
   assert.ok(pane.y+pane.height<=initial.y+2);
   assert.ok(Math.abs(pane.width-initial.width)<=2);

@@ -4,6 +4,7 @@ import {countUsage} from '../../utils/localUsage';
 import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import './trip-overview.css';
 import './my-trip-clarity.css';
+import './my-trip-fieldnotes.css';
 import {FiAlertCircle,FiBookmark,FiCompass,FiCreditCard,FiCalendar,FiUser} from 'react-icons/fi';
 import {Link,useLocation} from 'react-router-dom';
 import {useTrip} from '../components/TripContext';
@@ -261,7 +262,7 @@ export default function TripPlanner(){
      {tripCandidates.length>0&&<optgroup label="Trips on this date">{tripCandidates.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.destination}</option>)}</optgroup>}
      {otherTrips.length>0&&<optgroup label="Other trips · e.g. advance payments">{otherTrips.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.destination}</option>)}</optgroup>}
     </select><small id="expense-trip-help" role={expenseTripError?"alert":undefined}>{expenseTripError||(autoTrip?'The trip on this date is selected by default.':needsTripChoice?(storedPlans.unreadable?'Not all saved trips could be checked. Choose where this payment belongs.':'More than one trip falls on this date. Choose where this payment belongs.'):tripCandidates.length?'Choose Everyday spending for purchases outside your trips.':'No trip is planned for this date.')}</small></label>):null;
- return <main className="ww-page ww-trip-overview"><div className="ww-shell"><header className="ww-heading ww-my-trip-intro"><div><h1>My Trip</h1><p>Open a trip, find a saved place, or record what you paid.</p></div></header>
+ return <main className="ww-page ww-trip-overview" data-fieldnotes={active}><div className="ww-shell"><header className="ww-heading ww-my-trip-intro"><div><h1>My Trip</h1><p>Open a trip, find a saved place, or record what you paid.</p></div></header>
  <nav className="ww-trip-section-nav" aria-label="My Trip sections">
   {sections.map(({id,label,to,Icon})=><Link key={id} to={to} aria-current={active===id?'page':undefined}><Icon aria-hidden="true"/><strong>{label}</strong></Link>)}
  </nav>
@@ -294,7 +295,7 @@ export default function TripPlanner(){
   <p><Link to="/privacy">Download a local device copy</Link></p>
  </section>}
  <div className="ww-trip-favorites-view" hidden={active!=='favorites'}>
-  <TripFavorites places={trip.saved} onRemove={id=>setTrip(t=>removeSaved(t,id))}/>
+  <TripFavorites active={active==='favorites'} places={trip.saved} onRemove={id=>setTrip(t=>removeSaved(t,id))}/>
  </div>
  <section id="trip-spending" aria-labelledby="trip-spending-title" tabIndex={-1} hidden={active!=='spending'}>
   <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title" className="ww-section-title">Budget &amp; spending</h2><p className="ww-small">All your recorded payments, whether linked to a trip or not.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button" aria-label="Log an expense">Add expense</Link></div></div>

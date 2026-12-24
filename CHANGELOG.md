@@ -2,7 +2,14 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
-## Unreleased — Beta 7 product maturity and lifecycle
+## Unreleased — Beta 7 My Trip Fieldnotes V4
+
+- Sixteen existing My Trip views share travel-journal typography, brand colors and slimmer navigation; the active journey uses existing editorial artwork, while the original Meet Pip companion photo and caption stay.
+- My Plan Day/Map use a larger real Leaflet canvas, expandable schedule and existing single route controls; actual routing, quota, endpoint verification and original saved plans are unchanged. Favorites/Overview/Find places show confirmed coordinates only with an independent list and honest missing-pin states.
+- Financial views retain original-currency records, budgets, category allocation and explicit save/confirmation; use a ledger treatment with allocation meters. What If, Memories, account sync and Pip review keep previous operations. No new dependency/API/fee. Trip-specific styles share a deferred download; logic remains lazy.
+- Complete regression and production verification are required; local synthetic test data do not establish live service or physical-device coverage.
+
+## Released — Beta 7 product maturity and lifecycle (PR #186, 23 December 2026)
 
 - Preserve the selected trip and local date through Explore and Pip without changing independent trips. Protect corrupted history, stale archive actions and same-revision/different-server-timestamp workspace resets.
 - Automatic destination reference currency projection in manual and Pip draft planning; original budget and actual payment currencies remain unchanged. Structured category and daily spending targets with reviewed Money Saver, Balanced, Comfort and Custom preferences.

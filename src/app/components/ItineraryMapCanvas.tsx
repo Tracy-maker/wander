@@ -26,7 +26,16 @@ function DayViewport({ stops, selectedPoint, view, center, routePoints }: {stops
     map.invalidateSize({ pan: false });
     if (!stops.length) map.setView(center, 12, { animate: false });
     else if (stops.length === 1 && !routePoints.length) map.setView(stops[0].point, 15, { animate: false });
-    else map.fitBounds([...stops.map(stop => stop.point),...routePoints], { padding: [38, 38], maxZoom: 16, animate: false });
+    else {
+      const inline=map.getContainer().closest('.ww-route-map-docked');
+      const dock=inline?.querySelector<HTMLElement>('.ww-route-dock');
+      const day=inline?.closest('.ww-fieldnotes-day');
+      const list=day?.querySelector<HTMLElement>('.ww-itinerary-list-pane:not([hidden])');
+      const overlay=Boolean(dock&&getComputedStyle(dock).position==='absolute');
+      const left=overlay&&day?Math.min(dock!.offsetWidth+60,map.getSize().x*.35):0;
+      const right=overlay?Math.min((day?list?.offsetWidth??0:dock!.offsetWidth)+18,map.getSize().x*.35):0;
+      map.fitBounds([...stops.map(stop => stop.point),...routePoints], { paddingTopLeft:[38+left,38],paddingBottomRight:[38+right,38],maxZoom:16,animate:false });
+    }
   }, [map, stops, view, center, routePoints]);
   useEffect(() => {
     if (selectedPoint && map.getSize().x && !map.getBounds().pad(-.12).contains(selectedPoint)) {
@@ -90,7 +99,7 @@ const routeStyles={
 const routeKind=(mode:string):keyof typeof routeStyles=>mode==='WALK'?'walk':mode==='CAR'?'drive':'transit';
 const routeStroke=(mode:string)=>routeStyles[routeKind(mode)].color;
 
-export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, transportLocation, totalStops, onApplyOrder, comparisonPaths, active=true, routeDock=false,routeBlocked=false }: {routeBlocked?:boolean;routeDock?:boolean;active?:boolean;comparisonPaths?:RoutePath[];totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;transportLocation?:TransportLocation;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
+export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, transportLocation, totalStops, onApplyOrder, comparisonPaths, active=true, routeDock=false,routeBlocked=false,pinsOnly=false,routeSurface }: {routeSurface?:string;pinsOnly?:boolean;routeBlocked?:boolean;routeDock?:boolean;active?:boolean;comparisonPaths?:RoutePath[];totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;transportLocation?:TransportLocation;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
   const [tileError, setTileError] = useState(false);
   const [expandedMap,setExpandedMap]=useState(false);
   const fullDialog=useRef<HTMLDialogElement>(null);
@@ -121,7 +130,7 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
   );
   const routeControls=routeBlocked?<div className="ww-route-dock-empty" role="status"><h4>Day route</h4><p>Choose which accommodation to use, or turn off the hotel endpoints, before checking this route.</p></div>:!comparisonPaths&&canCheck&&routeDate
    ? <Suspense fallback={routeDock?<p className="ww-route-dock-empty" role="status">Opening route planner…</p>:null}>
-      <TripRouteCheck key={key} active={active} dock={routeDock} stops={stops} city={cityName} transportLocation={transportLocation??{name:cityName,point:[center[0],center[1]]}} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/>
+      <TripRouteCheck key={key} active={active} dock={routeDock} surface={routeSurface} stops={stops} city={cityName} transportLocation={transportLocation??{name:cityName,point:[center[0],center[1]]}} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/>
      </Suspense>
    : routeDock?<div className="ww-route-dock-empty"><h4>Day route</h4><p>Confirm map locations for two consecutive stops in Day to plan a route.</p><ExternalTripDirections stops={stops} totalStops={totalStops} mode="transit"/></div>:null;
   return <div className={'ww-route-map-layout'+(routeDock?' ww-route-map-docked':'')}>
@@ -144,7 +153,7 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
      {visibleKinds.map(kind=><span key={kind}><i aria-hidden="true" style={{background:routeStyles[kind].color}}/>{routeStyles[kind].label}</span>)}
      <p>Only sections with a known route shape are drawn.</p>
     </div>}
-    {!paths.length && stops.length>1 && <p className="ww-map-route-note">Numbered pins show your stop order. Verified paths appear here after a route check.</p>}
+    {!pinsOnly&&!paths.length && stops.length>1 && <p className="ww-map-route-note">Numbered pins show your stop order. Verified paths appear here after a route check.</p>}
     </div>
     {!routeDock&&routeControls}
   </div>;
