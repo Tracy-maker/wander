@@ -99,8 +99,8 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   const panel=await page.getByRole('region',{name:'Travel estimate',exact:true}).boundingBox();
   assert.ok(canvas&&panel&&canvas.height>=280);
   assert.ok(viewport.width>=960
-   ?panel.x>=canvas.x+canvas.width-1&&Math.abs(panel.y-canvas.y)<=2
-   :panel.y+panel.height<=canvas.y+2,'route controls stay to the right on desktop and above on mobile');
+   ?panel.x>=canvas.x&&panel.x+panel.width<=canvas.x+canvas.width+1&&panel.y>=canvas.y&&panel.y+panel.height<=canvas.y+canvas.height+1
+   :panel.y+panel.height<=canvas.y+2,'route controls stay on the full desktop map and above on mobile');
   const modeBoxes=await Promise.all((await group.getByRole('button').all()).map(button=>button.boundingBox()));
   assert.ok(modeBoxes.every(box=>Math.abs(box.y-modeBoxes[0].y)<=1&&Math.abs(box.width-modeBoxes[0].width)<=1&&box.height>=44&&box.height===modeBoxes[0].height));
   const styles=await group.getByRole('button').evaluateAll(buttons=>buttons.map(button=>{
@@ -113,7 +113,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   const bookmarks=page.getByRole('navigation',{name:'My Plan bookmarks'});
   await bookmarks.getByRole('link',{name:'Day',exact:true}).click();
   await page.getByRole('list',{name:'Stops for this day'}).waitFor();
-  assert.equal(await line.isVisible(),false);
+  assert.equal(await line.isVisible(),true,'Day shares already-verified geometry with Map');
   await bookmarks.getByRole('link',{name:'Map',exact:true}).click();
   await line.waitFor();
   assert.deepEqual(seen,['transit','transit','walk'],'view changes reuse the verified route instead of calling the service again');

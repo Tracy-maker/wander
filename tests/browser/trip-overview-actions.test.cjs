@@ -238,7 +238,7 @@ test('Guided trip review works without a model, permits a free trip and saves on
 });
 
 
-for(const width of [390,1280])test('Trips use consistent headings, insets and a normal-sized Open plan action at '+width,async t=>{
+for(const width of [390,1280])test('Fieldnotes leads with a featured journey, readable history and a normal-sized Open plan action at '+width,async t=>{
  const b=await chromium.launch();t.after(()=>b.close());
   const p=await b.newPage({viewport:{width,height:820}});
   await p.addInitScript(()=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'layout-osaka',destination:'Osaka',name:'Osaka adventure',currency:'JPY',budget:0,startDate:'2028-04-12',days:[{items:[]}]}])));
@@ -253,7 +253,7 @@ for(const width of [390,1280])test('Trips use consistent headings, insets and a 
     cardInset:css('.ww-saved-trip').paddingInlineStart,historyInset:css('.ww-trip-history-insights').paddingInlineStart,
     overflow:document.documentElement.scrollWidth>innerWidth};
   });
-  assert.equal(values.title,values.history);assert.equal(values.cardInset,values.historyInset);
+  assert.ok(parseFloat(values.title)>parseFloat(values.history),'featured journey has a deliberate editorial title hierarchy');assert.ok(parseFloat(values.cardInset)>=parseFloat(values.historyInset));
   assert.ok(values.action<parseFloat(values.title));assert.ok(values.actionHeight>=44);assert.equal(values.overflow,false);
   await p.close();
 });

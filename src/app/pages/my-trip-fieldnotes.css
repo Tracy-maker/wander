@@ -85,3 +85,4 @@
  .ww-fieldnotes-map-index{gap:12px}
 }
 @media(min-width:960px){[data-fieldnotes] .ww-trip-detail-head>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}[data-fieldnotes] .ww-trip-detail-head h1{margin:0}}
+.ww-fieldnotes-day .ww-itinerary-stops{scroll-margin-top:calc(var(--ww-header-height) + 12px)}
