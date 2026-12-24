@@ -135,5 +135,44 @@ test('unconfirmed model events are neutral replaceable time slots, not named act
  ]}]};
  const actual=applyExplicitPipChoices(draft,{});
  assert.deepEqual(actual.days[0].items[0],{title:'Free time · check Agenda for events',category:'Event',time:'15:00',estimate:null});
- assert.deepEqual(actual.days[0].items[1],draft.days[0].items[1]);
+ assert.deepEqual(actual.days[0].items[1],{...draft.days[0].items[1],estimate:null});
+ assert.equal(draft.days[0].items[1].estimate,12,'Existing input is not mutated; only model-ingress result is cleaned');
+});
+
+test('model-ingress clears unsupported positive costs and guarantees while preserving times, places, meals and explicit budget',async()=>{
+ const question='Plan a 2-day trip to Tokyo, Japan starting 2027-03-20 for 2 travelers with total budget AUD 800, Balanced, museums.';
+ const input={destination:'Tokyo, Japan',budget:800,currency:'AUD',startDate:'2027-03-20',
+  accommodation:'Fictional Hotel confirmed free',transport:'2-day subway pass guaranteed AUD10',
+  days:[{items:[
+   {title:'Invented Museum guaranteed free entry',time:'10:00',category:'Sightseeing',estimate:75,optionalUnpaidEstimateCurrency:'AUD'},
+   {title:'Fictitious dated concert March 20',time:'16:00',category:'Sightseeing',estimate:99},
+   {title:'Lunch',time:'12:00',category:'Food',estimate:20},
+   {title:'Festival Hall visit on March 20',time:'14:00',category:'Sightseeing',estimate:null}
+  ]},{items:[
+   {title:'3月21日音乐会',time:'10:00',category:'Sightseeing',estimate:10},
+   {title:'Park',time:'11:00',category:'Sightseeing',estimate:null}
+  ]}]};
+ const result=await runTravelAgent({question},{complete:async()=>({content:JSON.stringify(input)})});
+ assert.equal(result.itinerary?.budget,800);assert.equal(result.itinerary?.currency,'AUD');
+ assert.equal(result.itinerary?.travelerCount,2);assert.equal(result.itinerary?.startDate,'2027-03-20');
+ assert.equal(result.itinerary?.budgetAllocation?.mode,'balanced');
+ const days=result.itinerary!.days;
+ assert.deepEqual(days[0].items.map(i=>i.time),input.days[0].items.map(i=>i.time));
+ assert.equal(days[0].items[0].title,'Invented Museum · verify details');
+ assert.equal(days[0].items[1].title,'Free time · check Agenda for events');
+ assert.equal(days[0].items[2].title,'Lunch');assert.equal(days[0].items[3].title,'Festival Hall visit on March 20');
+ assert.equal(days[1].items[0].title,'Free time · check Agenda for events');assert.equal(days[1].items[1].title,'Park');
+ assert.ok(days.flatMap(d=>d.items).every(i=>i.estimate===null&&!i.optionalUnpaidEstimateCurrency));
+ assert.match(result.itinerary!.transport,/Check official fares/);assert.doesNotMatch(result.itinerary!.transport,/guaranteed|AUD10/);
+ assert.match(result.itinerary!.accommodation,/needs confirmation/);assert.doesNotMatch(result.itinerary!.accommodation,/confirmed free/);
+ const {validateEditableItinerary,saveItinerary,readItineraries}=await import('../src/utils/pipItinerary.ts');
+ const {editPipDraftStop}=await import('../src/utils/pipDraftEdits.ts');
+ const editable=validateEditableItinerary(result.itinerary);
+ const lunch=editable.days[0].items[2];
+ const edited=editPipDraftStop(editable,{kind:'edit',dayId:editable.days[0].id,stopId:lunch.id,fields:{...lunch,time:'12:00',estimate:22}});
+ const values=new Map<string,string>();const storage={getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v);}};
+ const saved=saveItinerary(storage,edited,{reviewedDraft:true});
+ assert.equal(saved.days[0].items[2].estimate,22,'User-reviewed price remains');
+ assert.equal(readItineraries(storage)[0].days[0].items[2].estimate,22);
+ assert.equal(readItineraries(storage)[0].days[0].items[0].estimate,null);
 });

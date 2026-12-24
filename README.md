@@ -10,7 +10,7 @@ The footer shows the public product series and its beta milestone (for example, 
 
 Current maintenance and release audit: [single backlog](MASTER_TASK_LIST.md), [API lifecycle inventory](docs/API_LIFECYCLE_INVENTORY.md), [maintenance guide](docs/MAINTENANCE.md). Beta 7 is the product milestone. Any independently tested Preview remains separate from the live site until explicitly approved.
 
-**Production acceptance checkpoint, 25 December 2026 AEDT:** Main/Production `912c281d9e0cc4accbcefc6e581cc51e430c4c71` verified at that time. See the [current audit record](MASTER_TASK_LIST.md) and [official Main CI](https://github.com/Tracy-maker/wander/actions/runs/51580003842). Suitable as a Beta portfolio case study; live road and AI fallback witnesses are sampled, not comprehensive worldwide availability. Regional transit and Events limitations, production physical-device sync and provider quotas are explicitly not certified. No paid model or new provider required.
+**Production acceptance checkpoint, 25 December 2026 AEDT:** Main/Production `1b1ad387dd83dcc67f66fab8be507d3697516cb0` verified; earlier live inference/road witnesses tied to 912c281. See the [current audit record](MASTER_TASK_LIST.md) and [official Main CI](https://github.com/Tracy-maker/wander/actions/runs/51620021879). Suitable as a Beta portfolio case study; live road and AI fallback witnesses are sampled, not comprehensive worldwide availability. Three current regional Transit samples did not return a verified route; Events limitations, production physical-device sync and provider quotas are explicitly not certified. Feature Freeze: targeted confirmed defects and data lifecycle governance only. No paid model or new provider required.
 
 
 ## Product rules

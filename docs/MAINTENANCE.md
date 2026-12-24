@@ -28,17 +28,21 @@ Use bounded, cached witnesses, not repeated mass live requests.
 Maintain early warnings for provider deprecation, quota failures and dependency advisories.
 A healthy HTTP response is not a guarantee of valid, current data. Existing scheduled data
 pipelines and rollback artifacts are retained. Current unresolved external limitations include
-regional transit, live provider coverage, account-level billing proof and cross-device hardware
+three unsuccessful current regional transit witnesses (Tokyo cold start; Melbourne/Perth clipped graph windows), source expiry, live provider coverage, account-level billing proof and cross-device hardware
 verification. Wide Wikimedia searches must remain low volume; current per-process fanout
 may exceed the recommendation during a wide search.
 
 ## Release and rollback
 
-Last approved production: `bd96ff8994449f376fe4fece6df80bdb78ed6f64`,
-Vercel deployment `dpl_FzTH8p9s7CpEaYeLUh5NsMJLA1cM`, canonical domain
+Last approved production: `1b1ad387dd83dcc67f66fab8be507d3697516cb0`,
+Vercel deployment `dpl_5gGewycej95Q7x6xqFr8BoqfrYTN`, canonical domain
 https://wander-liard.vercel.app. Verify the current deployment/alias and configuration before release.
 Use one integrated Preview, complete the formal checks and review, then only after approval
 merge into Main and promote a verified deployment. Preserve the existing release's routing
 authorization for rollback. If a production regression occurs, restore the previously verified
 deployment and matched server authorization, verify route safety and public alias, then revert
 the relevant Git commit through a normal reviewed change. Do not force push or rewrite history.
+
+## Feature Freeze — 25 December 2026 AEDT
+
+Retain 912c281 / dpl_D6mQMK1fBGZqxrTN9t6H8xbR5z4C as a known-good app rollback in addition to current Main and exact authorization. No router graph rebuild under the Stage A metadata-only approval. Actual Hobby Deployment Storage was 8.73/10 GB, including all team projects. Eight explicitly approved stale duplicate app deployments were removed; usage can lag/during restore retention. Do not infer capacity released or delete other deployments. Review source and graph vigency per GTFS_CATALOG.md. Keep lightweight workflow summaries, no bulk input uploads. Home first-screen CTA Pending User Validation (no redesign), physical devices and complete accessibility certification Not Verified. Triage confirmed high-impact defects, separate external limits from failures, use targeted fixtures then a single unified CI/Preview and controlled Production smoke. No paid API, new tokens or production-user data tests.

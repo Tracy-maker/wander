@@ -173,6 +173,10 @@ function normalize(value: unknown,{editable=false,allowConfirmedPlaces=false}={}
  const maxDays=editable?MAX_TRIP_DAYS:14,maxStops=editable?MAX_DAY_STOPS:12;
  if(!p||typeof p.destination!=='string'||!p.destination.trim()||typeof p.budget!=='number'||!Number.isFinite(p.budget)||(editable?p.budget<0:p.budget<=0)||
     typeof p.currency!=='string'||!/^[A-Z]{3}$/.test(p.currency)||!Array.isArray(p.days)||p.days.length<1||p.days.length>maxDays)throw Error('Invalid itinerary');
+ // Missing old dates retain their historical default, but an explicit
+ // invalid saved date must not turn into today's date on an unrelated edit.
+ if(editable&&p.startDate!==undefined&&p.startDate!==null&&p.startDate!==''&&!validDate(p.startDate))
+  throw Error('Saved trip start date could not be read. No changes were saved.');
  const startDate=validDate(p.startDate)?p.startDate:localDate();
  if(editable&&!validDate(tripDate(startDate,p.days.length-1)))throw Error('Choose an earlier start date so every day has a date.');
  let stopCount=0;
@@ -292,8 +296,13 @@ export function assertScheduledEventChanges(previous:EditableItinerary,next:Edit
    if(changedDate&&!eventOccursOn(item.eventListing,date))
     throw Error('“'+item.title+'” is not listed for '+date+'. Listed dates: '+eventDatesLabel(item.eventListing)+'. No changes were saved.');
    const hours=eventHoursForDate(item.eventListing,date);
-   if(hours&&item.time&&(changedDate||previousStop?.time!==item.time)&&(item.time<hours.opens||item.time>=hours.closes))
-    throw Error('“'+item.title+'” can be visited '+hours.opens+'–'+hours.closes+' local time. No changes were saved.');
+   if(hours&&item.time.trim()&&(changedDate||previousStop?.time!==item.time)){
+    const slot=dayTimeSlot(item.time),opens=dayTimeSlot(hours.opens),closes=dayTimeSlot(hours.closes);
+    // An explicit clock or time range must fit the verified same-day
+    // interval; an unparsed label is not evidence of an admissible time.
+    if(!slot||!opens||!closes||slot.from<opens.from||slot.from>=closes.from||slot.until>closes.from)
+     throw Error('“'+item.title+'” can be visited '+hours.opens+'–'+hours.closes+' local time. No changes were saved.');
+   }
    if(occurrences.has(item.eventListing.id)&&(changedDate||occurrences.get(item.eventListing.id)))
     throw Error('“'+item.title+'” is already planned on '+date+'. No changes were saved.');
    occurrences.set(item.eventListing.id,changedDate);

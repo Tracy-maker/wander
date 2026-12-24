@@ -105,6 +105,7 @@ test('real Earth canvas, mouse/touch navigation, 2D fallback and live UTC select
      await canvas.click({position:{x:center.x-bounds.height*.27,y:center.y}});
      assert.match(await details.innerText(),/No known city within 350 km/);
      await page.getByRole('button',{name:'Close city details'}).click();
+     assert.ok(await page.getByRole('button',{name:'2D map',exact:true}).evaluate(el=>document.activeElement===el),'a canvas inspection without a marker restores focus to the persistent globe control');
      await canvas.click({position:{x:center.x+18,y:center.y+8}});
      assert.match(await details.innerText(),/km nearby/);
      await capture('nearest-city-'+width);

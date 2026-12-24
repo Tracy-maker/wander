@@ -2,10 +2,17 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
-## Pending verification — Beta 7 targeted post-audit maintenance
+## Pending verification — Beta 7 feature-freeze governance & hidden-risk fixes
+
+- Transit P1 Stage A: metadata-only lifecycle review and three-day early warning plan, existing scheduled workflow and offline Python; documented three actual transit failures, with Tokyo cold-start separately confirmed. Melbourne/Perth graph windows inferred from deployments and build policy; actual feed/graph service dates remain unknown. No new upstream calls, downloads, graph rebuild or automatic deployment. Stage B requires separate graph/resource authorization.
+- Pip: preserve full draft and budget workflow; clear unsupported model-only price/provenance and unsupported guarantees, guide dated-event/current-price queries to attributed sources, reject confirmed false-action wording, retain user-entered/verified cost and historical records. No model/config changes.
+- Guard linked trip/progress/stay conflicts, invalid historical civil date, unsupported explicit receipt currency and canonical ID collisions; fail closed without silent data reinterpretation. Proper minute-based event interval guard.
+- 3D city detail close target and keyboard focus; approved globe and Home layout unchanged. Local regression evidence and formal CI to be verified on this exact candidate before publication. No new paid services.
+
+## Released — Beta 7 targeted post-audit maintenance (PR #192, 1b1ad38, 25 December 2026 AEDT)
 
 - Preserve longer travel transport notes in Pip draft review and saved itinerary editing with a shared bounded 400-character field, explicit overlength marker and existing data/consent rules. No provider, route or schema change.
-- Correct historical release statuses and record the 25 December independent production inspection. Local 918 unit tests and 2 targeted browser cases passed, typecheck/build and original size budgets passed; official CI and fresh deployment verification still required before calling this candidate released.
+- Correct historical release statuses and record the 25 December independent production inspection. Official PR and post-merge Main CI passed: 918 unit / 738 browser / 6 supplemental / 9 Firestore rule tests, 8 conditional browser skips; canonical release dpl_5gGewycej95Q7x6xqFr8BoqfrYTN READY verified. Current exact release uses the existing Production SHA authorization. No new live AI or road requests for the note-only patch.
 
 ## Released — Beta 7 production recovery (PR #191, 912c281, 24 December 2026 AEDT)
 

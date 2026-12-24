@@ -5,6 +5,10 @@ on:
     - cron: '17 17 * * 1'  # Monday 17:17 UTC = Melbourne Tuesday 03:17 AEST / 04:17 AEDT
   workflow_dispatch:
     inputs:
+      transit_metadata_only:
+        type: boolean
+        default: false
+        description: Run only the offline Transit lifecycle plan (no provider traffic or artifacts)
       stage_municipal_candidate:
         type: boolean
         default: false
@@ -50,7 +54,7 @@ permissions:
   contents: read
 jobs:
   audit:
-    if: github.event_name != 'schedule' || github.event.schedule != '08 2 * * *'
+    if: (github.event_name != 'workflow_dispatch' || !inputs.transit_metadata_only) && (github.event_name != 'schedule' || github.event.schedule != '08 2 * * *')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -196,7 +200,7 @@ jobs:
           retention-days: 14
 
   global-city-sample:
-    if: github.event_name != 'schedule' || github.event.schedule != '08 2 * * *'
+    if: (github.event_name != 'workflow_dispatch' || !inputs.transit_metadata_only) && (github.event_name != 'schedule' || github.event.schedule != '08 2 * * *')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     concurrency:
@@ -264,7 +268,7 @@ jobs:
           retention-days: 90
 
   municipal-review-candidates:
-    if: (github.event_name == 'schedule' && github.event.schedule == '08 2 * * *') || (github.event_name == 'workflow_dispatch' && inputs.stage_municipal_candidate)
+    if: (github.event_name == 'schedule' && github.event.schedule == '08 2 * * *') || (github.event_name == 'workflow_dispatch' && inputs.stage_municipal_candidate && !inputs.transit_metadata_only)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -323,3 +327,23 @@ jobs:
             holiday-audit-output/regional-*/*.json
           if-no-files-found: error
           retention-days: 14
+
+  transit-lifecycle-plan:
+    # Reuse the existing daily trigger; an explicit manual metadata-only run
+    # skips all other jobs. No provider probe, ZIP/OSM download, or graph work.
+    if: (github.event_name == 'schedule' && github.event.schedule == '08 2 * * *') || (github.event_name == 'workflow_dispatch' && inputs.transit_metadata_only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify lifecycle evidence and dry-run review plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s scripts/global-coverage -p 'test_gtfs_lifecycle.py'
+          python3 -B scripts/global-coverage/gtfs_catalog.py lifecycle scripts/global-coverage/gtfs-lifecycle.json \
+            --format markdown >> "$GITHUB_STEP_SUMMARY"

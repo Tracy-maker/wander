@@ -48,9 +48,13 @@ for(const [engine,kind] of engines)for(const mobile of [false,true])test(engine+
  const canvas=page.locator('.ww-globe-stage canvas');assert.equal(await canvas.count(),1);
  const ratio=await canvas.evaluate(e=>e.width/e.getBoundingClientRect().width);
  assert.ok(ratio<=1.01,'low-memory uses reduced render density: '+ratio);
- const tokyo=page.getByRole('button',{name:/Tokyo 21:00:00/});await tokyo.click();
+ const tokyo=page.getByRole('button',{name:/Tokyo 21:00:00/});await tokyo.focus();await page.keyboard.press('Enter');
  assert.match(await page.getByLabel('Globe city details').innerText(),/Tokyo[\s\S]*21:00/);
- await page.getByRole('button',{name:'Close city details'}).click();
+ const close=page.getByRole('button',{name:'Close city details'});
+ const hit=await close.boundingBox();assert.ok(hit.width>=44&&hit.height>=44,'city popup close has a full-sized touch target');
+ await close.focus();await page.keyboard.press('Enter');
+ await page.getByLabel('Globe city details').waitFor({state:'hidden'});
+ assert.ok(await tokyo.evaluate(el=>document.activeElement===el),'closing the popup restores keyboard focus to the opening marker');
  if(process.env.WORLD_GLOBE_SCREENSHOTS){await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(250);await page.screenshot({path:join(process.env.WORLD_GLOBE_SCREENSHOTS,engine+'-'+(mobile?'phone':'desktop')+'-low-memory.png')});}
  // Force a genuine unavailable-context response on the next attempt.
  await page.getByRole('button',{name:'2D map',exact:true}).click();

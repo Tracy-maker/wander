@@ -2,7 +2,7 @@ import React,{Component,Suspense,lazy,useCallback,useEffect,useMemo,useRef,useSt
 import type {GlobeProps,GlobeFailure} from './WorldGlobe';
 
 const overlay:React.CSSProperties={fontSize:'.72rem',background:'var(--clock-panel)',color:'var(--ww-ink)',borderRadius:'.45rem',padding:'.35rem',overflowWrap:'anywhere'};
-type Props=Omit<GlobeProps,'onFailure'|'onReady'|'active'|'reducedMotion'|'textureRevision'>&{fallback:React.ReactNode};
+type Props=Omit<GlobeProps,'onFailure'|'onReady'|'onRestoreFocus'|'active'|'reducedMotion'|'textureRevision'>&{fallback:React.ReactNode};
 class GlobeBoundary extends Component<{onFailure:(reason:GlobeFailure)=>void;children:React.ReactNode},{failed:boolean}>{
  state={failed:false};
  static getDerivedStateFromError(){return {failed:true};}
@@ -25,6 +25,8 @@ export default function GlobeViewport({fallback,...props}:Props){
  // A failed lazy import/renderer is remounted on an explicit retry.
  const Globe=useMemo(()=>lazy(()=>import('./WorldGlobe')),[attempt]);
  const viewport=useRef<HTMLDivElement>(null);
+ const modeControl=useRef<HTMLButtonElement>(null);
+ const restoreFocus=useCallback(()=>modeControl.current?.focus(),[]);
  const [active,setActive]=useState(false);
  const [reducedMotion,setReducedMotion]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
  const start=useCallback((refreshTextures=false)=>{
@@ -66,13 +68,13 @@ export default function GlobeViewport({fallback,...props}:Props){
  return <div className="ww-globe-shell" style={{minWidth:0}}><div ref={viewport} className="ww-globe-viewport" style={{position:'relative',width:'100%',display:'grid',placeItems:'center',aspectRatio:enabled?'1/1':'2/1',maxHeight:enabled?'68svh':undefined}} data-globe={enabled&&ready?'3d':'2d'} data-globe-status={enabled?(ready?'ready':'loading'):failed??'map'}>
   {(!enabled||!ready)&&fallback}
   {enabled&&<div className="ww-globe-stage" style={{visibility:ready?'visible':'hidden',position:'absolute',inset:0,borderRadius:'.75rem',overflow:'hidden',background:'var(--clock-panel)',transition:'background-color .35s',touchAction:'none'}}>
-   <GlobeBoundary onFailure={failure}><Suspense fallback={null}><Globe {...props} textureRevision={textureRevision} active={active} reducedMotion={reducedMotion} onReady={loaded} onFailure={failure}/></Suspense></GlobeBoundary>
+   <GlobeBoundary onFailure={failure}><Suspense fallback={null}><Globe {...props} textureRevision={textureRevision} active={active} reducedMotion={reducedMotion} onReady={loaded} onFailure={failure} onRestoreFocus={restoreFocus}/></Suspense></GlobeBoundary>
   </div>}
   </div>
   {attempted&&<div className="ww-globe-controls" style={{display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:'.25rem .5rem',marginBlockStart:'.25rem',minWidth:0}}>
   {ready&&<span className="ww-globe-help" style={{...overlay,flex:'1 1 auto',minWidth:0}}>{matchMedia('(pointer: coarse)').matches?'Drag · pinch':'Drag · scroll to zoom'}</span>}
   {(enabled&&!ready||failed)&&<span role="status" style={{...overlay,flex:'1 1 12rem',minWidth:0}}>{enabled?'Loading 3D globe…':failed==='webgl'?'3D graphics unavailable in this browser. Check hardware acceleration or try another browser.':failed==='texture'?'Earth imagery could not load. Check your connection and retry.':failed==='context'?'3D graphics was interrupted. Retry to reconnect.':failed==='timeout'?'3D loading took too long. Please retry.':'3D could not start. Please retry.'}</span>}
-  <button className="ww-globe-mode" style={{...overlay,minHeight:44,maxWidth:'100%',marginInlineStart:'auto'}} type="button" onClick={enabled?stop:()=>start(!!failed)}>{enabled?(ready?'2D map':'Cancel 3D'):failed?'Retry 3D globe':'3D globe'}</button>
+  <button ref={modeControl} className="ww-globe-mode" style={{...overlay,minHeight:44,maxWidth:'100%',marginInlineStart:'auto'}} type="button" onClick={enabled?stop:()=>start(!!failed)}>{enabled?(ready?'2D map':'Cancel 3D'):failed?'Retry 3D globe':'3D globe'}</button>
   </div>}
  </div>;
 }

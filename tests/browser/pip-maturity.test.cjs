@@ -203,3 +203,45 @@ test('failed persistent backup refuses the date change rather than overwriting r
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]').length,key),0);
  assert.equal(requests.length,1);
 });
+
+test('client model ingress preserves honest budget and user-edited estimate even for a misleading server draft',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:390,height:844}});p.setDefaultTimeout(15000);
+ const payload={destination:'Tokyo, Japan',budget:800,currency:'AUD',startDate:'2031-03-20',transport:'2-day subway pass guaranteed AUD10',days:[
+  {items:[{title:'Museum visit',time:'11:00',category:'Sightseeing',estimate:75},{title:'Fictitious concert on 20 March 2031',time:'15:00',category:'Sightseeing',estimate:99}]},
+  {items:[{title:'Lunch',time:'12:00',category:'Food',estimate:0}]}
+ ]};
+ let calls=0;
+ await p.route('**/*',r=>{
+  const url=new URL(r.request().url());
+  if(url.pathname==='/api/travel-agent'){calls++;return r.fulfill({json:{answer:'Draft ready',itinerary:payload}});}
+  if(url.origin!==new URL(base).origin)return r.abort();
+  return url.pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue();
+ });
+ await p.goto(base+'/trip');await b(p,'Ask Pip').click();
+ const chat=p.getByRole('complementary',{name:'Pip travel assistant'});
+ await chat.getByRole('textbox',{name:'Ask Pip'}).fill('Plan a 2-day trip to Tokyo, Japan starting 2031-03-20 for 2 travelers with total budget AUD 800, Balanced, museums.');
+ await b(chat,'Send').click();await p.waitForURL('**/trip/draft/*');
+ const summary=p.getByRole('region',{name:'Trip draft',exact:true});
+ await summary.getByText(/Group budget: AUD 800/).waitFor();
+ const first=p.getByRole('region',{name:'Review suggested stops'}).locator('details[data-scroll-item]').first();
+ const museum=first.getByRole('listitem').filter({hasText:'Museum visit'}).first();
+ await museum.getByText('Price unavailable',{exact:false}).waitFor();
+ await first.getByText('Free time · check Agenda for events',{exact:false}).first().waitFor();
+ assert.equal(await p.getByText('Fictitious concert on 20 March 2031',{exact:false}).count(),0);
+ await summary.getByText('Travel notes (optional)',{exact:true}).click();
+ assert.match(await summary.getByRole('textbox',{name:'Transport (optional)'}).inputValue(),/Check official fares/);
+ await museum.getByLabel('Edit options for Museum visit').click();await museum.getByRole('button',{name:'Edit Museum visit'}).click();
+ const editor=museum.getByRole('form',{name:'Edit stop',exact:true});
+ await editor.getByLabel('Estimated cost (AUD, optional)',{exact:true}).fill('22');
+ await b(editor,'Save stop').click();await editor.waitFor({state:'hidden'});
+ await museum.getByText(/Estimated cost AUD 22/).waitFor();
+ assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]').length,key),0);
+ await summary.getByLabel('Departure city',{exact:true}).fill('Melbourne, Australia');
+ await b(p,'Save to My Trip').click();await p.waitForURL('**/trip/pip/*');
+ const [saved]=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+ assert.equal(saved.budget,800);assert.equal(saved.currency,'AUD');
+ assert.equal(saved.days[0].items[0].estimate,22);assert.equal(saved.days[0].items[1].estimate,null);
+ assert.equal(saved.days[1].items[0].estimate,null);assert.equal(calls,1);
+ await p.reload();await p.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
+});

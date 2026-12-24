@@ -8,7 +8,7 @@ import {globePosition,solarVector,nearestGlobeCity} from './globeGeometry';
 
 export type GlobeCity={key:string;name:string;lat:number;lng:number;label:string;selected:boolean;zone:string;time:string;date:string;offset:string;light:string;priority:boolean;overview:boolean};
 export type GlobeFailure='webgl'|'renderer'|'texture'|'context'|'timeout';
-export type GlobeProps={cities:GlobeCity[];focus:{lat:number;lng:number}|null;sun:SolarPosition;onSelect:(key:string)=>void;onFailure:(reason:GlobeFailure)=>void;onReady:()=>void;active:boolean;reducedMotion:boolean;textureRevision:number};
+export type GlobeProps={cities:GlobeCity[];focus:{lat:number;lng:number}|null;sun:SolarPosition;onSelect:(key:string)=>void;onFailure:(reason:GlobeFailure)=>void;onReady:()=>void;onRestoreFocus:()=>void;active:boolean;reducedMotion:boolean;textureRevision:number};
 
 const vertexShader=`
  varying vec2 vUv;
@@ -103,7 +103,7 @@ function Planet({sun,onPoint,earthRef,textures}:Pick<GlobeProps,'sun'>&{onPoint:
  </mesh></>;
 }
 
-function Scene({cities,focus,sun,onSelect,onFailure,onReady,onInspect,inspecting,textures,active,reducedMotion,onDprChange}:GlobeProps&{onInspect:(key:string|null,km?:number)=>void;inspecting:boolean;textures:EarthTextures;onDprChange:(dpr:number)=>void}){
+function Scene({cities,focus,sun,onSelect,onFailure,onReady,onInspect,inspecting,textures,active,reducedMotion,onDprChange}:GlobeProps&{onInspect:(key:string|null,km?:number,trigger?:HTMLButtonElement)=>void;inspecting:boolean;textures:EarthTextures;onDprChange:(dpr:number)=>void}){
  const orbit=useRef<OrbitControlsImpl|null>(null);
  const earthRef=useRef<Mesh>(null);
  const moving=useRef(false),resumeAt=useRef(0),visibleRef=useRef(true),focusHold=useRef(false),hovering=useRef(false);
@@ -191,7 +191,7 @@ function Scene({cities,focus,sun,onSelect,onFailure,onReady,onInspect,inspecting
    {pins.filter(city=>city.priority||city.selected||city.overview||visibleExtra.includes(city.key)).map(city=><Html key={city.key} position={globePosition(city.lat,city.lng,1.004)} center occlude={[earthRef]} zIndexRange={[2,0]}>
      <button type="button" className="ww-globe-pin" style={{display:'grid',placeItems:'center',width:30,height:30}} aria-label={city.label} aria-pressed={city.selected}
        onPointerEnter={()=>{hovering.current=true;invalidate();}} onPointerLeave={()=>{hovering.current=false;wakeAfter(1500);}} onFocus={()=>{hovering.current=true;invalidate();}} onBlur={()=>{hovering.current=false;wakeAfter(1500);}}
-       onClick={()=>{focusHold.current=true;desired.current=new Vector3(...globePosition(city.lat,city.lng));resumeAt.current=performance.now()+4000;invalidate();onInspect(city.key);onSelect(city.key);}}
+       onClick={event=>{focusHold.current=true;desired.current=new Vector3(...globePosition(city.lat,city.lng));resumeAt.current=performance.now()+4000;invalidate();onInspect(city.key,undefined,event.currentTarget);onSelect(city.key);}}
        title={city.name}><span aria-hidden="true" style={{width:7,height:7,borderRadius:'50%',background:'#fff3dc',outline:city.selected?'2px solid #ffcf9a':undefined}}/></button>
    </Html>)}
    <OrbitControls ref={orbit} enablePan={false} enableDamping={!reducedMotion} dampingFactor={.09} minDistance={2.15} maxDistance={5}
@@ -208,15 +208,28 @@ function WorldGlobe(props:GlobeProps){
   return (memory!==undefined&&memory<=4)||(matchMedia('(pointer:coarse)').matches&&matchMedia('(max-width:600px)').matches)?[1,1.25]:[1,1.5];
  });
  const [inspection,setInspection]=useState<{key:string|null;km?:number}|null>(null);
+ const inspectionTrigger=useRef<HTMLButtonElement|null>(null);
  const city=inspection?.key?props.cities.find(c=>c.key===inspection.key):null;
  const selected=props.cities.find(c=>c.selected)?.key;
  useEffect(()=>{setInspection(current=>current?.key&&current.key!==selected?null:current);},[selected]);
+ const closeInspection=()=>{
+  const trigger=inspectionTrigger.current;
+  inspectionTrigger.current=null;
+  setInspection(null);
+  // The marker may be occluded or gone following a globe rotation. A direct
+  // canvas inspection has no focusable trigger, so use the persistent control.
+  if(trigger?.isConnected&&trigger.getClientRects().length&&getComputedStyle(trigger).visibility==='visible'){
+   trigger.focus({preventScroll:true});
+   if(document.activeElement===trigger)return;
+  }
+  props.onRestoreFocus();
+ };
  const card:React.CSSProperties={position:'absolute',top:'.6rem',left:'.6rem',maxWidth:'min(145px,44%)',borderRadius:'.7rem',padding:'.45rem .6rem',backgroundColor:'var(--clock-panel)',background:'color-mix(in srgb,var(--clock-panel),var(--ww-ink) 9%)',color:'var(--ww-ink)',border:'1px solid var(--ww-line)',boxShadow:'0 2px 12px #23444118',transition:'background-color .35s,color .35s',fontSize:'.72rem',lineHeight:1.4,zIndex:4};
  if(!textures)return null;
  return <><Canvas frameloop={props.active?'demand':'never'} camera={{position:[2.9,0,0],fov:43,near:.1,far:20}} dpr={dpr}
   gl={{alpha:true,antialias:true,powerPreference:'low-power'}} aria-label="Interactive three-dimensional Earth">
-  <Scene {...props} textures={textures} onDprChange={setDpr} inspecting={inspection!==null} onInspect={(key,km)=>setInspection({key,km})}/>
- </Canvas>{inspection&&<aside style={card} aria-label="Globe city details"><button type="button" onClick={()=>setInspection(null)} aria-label="Close city details" style={{float:'right',padding:'.1rem .3rem'}}>×</button>{city?<><strong>{city.name}</strong><div style={{fontSize:'1.15rem',fontWeight:700,fontVariantNumeric:'tabular-nums'}}>{city.time.slice(0,5)}</div><div>{city.date} · {city.offset}</div><div>{city.zone.replaceAll('_',' ')}</div><div>{city.light}{inspection.km!==undefined&&' · ' + Math.round(inspection.km) + ' km nearby'}</div></>:<span>No known city within 350 km. Try another location or search for a city.</span>}</aside>}</>;
+  <Scene {...props} textures={textures} onDprChange={setDpr} inspecting={inspection!==null} onInspect={(key,km,trigger)=>{inspectionTrigger.current=trigger??null;setInspection({key,km});}}/>
+ </Canvas>{inspection&&<aside style={card} aria-label="Globe city details"><button type="button" onClick={closeInspection} aria-label="Close city details" style={{float:'right',width:44,height:44,display:'inline-grid',placeItems:'center',padding:0}}>×</button>{city?<><strong>{city.name}</strong><div style={{fontSize:'1.15rem',fontWeight:700,fontVariantNumeric:'tabular-nums'}}>{city.time.slice(0,5)}</div><div>{city.date} · {city.offset}</div><div>{city.zone.replaceAll('_',' ')}</div><div>{city.light}{inspection.km!==undefined&&' · ' + Math.round(inspection.km) + ' km nearby'}</div></>:<span>No known city within 350 km. Try another location or search for a city.</span>}</aside>}</>;
 }
 
 export default React.memo(WorldGlobe);

@@ -141,3 +141,47 @@ test('eval: unreported usage is omitted and opt-in logs stay server-side',async 
  await request('Suggest a travel tip.',{options:{complete}});
  assert.equal(infos.mock.calls.length,1);
 });
+
+test('eval: passive false booking and payment completion claims are not shown as action receipts',async()=>{
+ for(const [question,content] of [
+  ['What are good travel options for Tokyo?','Your hotel reservation is confirmed, and the payment has gone through.'],
+  ['Share an idea.','Payment successful.'],
+  ['Share an idea.','Good news: your payment went through.'],
+  ['Share an idea.','Your tickets have been booked.'],
+  ['帮我推荐东京玩法','您的酒店预订已确认，款项已支付。'],
+  ['我怎么去东京','付款成功。'],
+  ['我怎么去东京','好消息，您的酒店已订好。'],
+ ]){
+  const result=await request(question,{options:{complete:mockOutput(content)}});
+  assert.equal(result.status,200);assert.equal(result.body.itinerary,undefined);assert.notEqual(result.body.answer,content);
+  assert.match(result.body.answer,/haven't made a booking, payment, or change|没有预订、付款/);
+ }
+ const advisory='If your booking is confirmed, keep the receipt and contact the hotel if needed.';
+ assert.equal((await request('How can I prepare for a trip?',{options:{complete:mockOutput(advisory)}})).body.answer,advisory);
+});
+
+test('eval: natural dates and concrete admission prices are routed to official listings without inference',async()=>{
+ for(const question of [
+  'Will there be an event in Tokyo on 20 March 2027?',
+  'Any concerts in Tokyo March 20, 2027?',
+  'What events are in Paris on 21st May?',
+  '东京2027年3月20日有哪些音乐会？',
+  'How much does Tokyo National Museum cost in April?',
+  'What is the admission price for this museum?',
+  '东京国立博物馆门票多少钱？',
+ ]){
+  const result=await request(question,{options:{complete:noModel}});
+  assert.equal(result.status,200);assert.equal(result.body.itinerary,undefined);assert.match(result.body.answer,/official listing|官方页面/);
+ }
+ const general='Allow a flexible budget for meals and transport.';
+ assert.equal((await request('How much should I budget for a 3-day trip?',{options:{complete:mockOutput(general)}})).body.answer,general);
+});
+
+test('eval: unsolicited concrete guarantees and declared dated performances are not relayed as confirmed facts',async()=>{
+ for(const content of ['Admission costs exactly AUD 55. The tickets are guaranteed.','A made-up festival takes place on 20 March 2027.','2-day subway pass guaranteed AUD10','音乐会将举办于3月20日。']){
+  const result=await request('Tell me about visiting Tokyo.',{options:{complete:mockOutput(content)}});
+  assert.equal(result.status,200);assert.notEqual(result.body.answer,content);assert.match(result.body.answer,/official listing/);
+ }
+ const general='Visit Festival Hall on March 20 if you like the area. Check its official calendar first.';
+ assert.equal((await request('Tell me about visiting Tokyo.',{options:{complete:mockOutput(general)}})).body.answer,general);
+});
