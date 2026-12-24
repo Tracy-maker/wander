@@ -101,7 +101,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const [rating,setRating]=useState('');
   const [accommodationType,setAccommodationType]=useState('');
   const [accommodationFacility,setAccommodationFacility]=useState<AccommodationFacility|''>('');
-  const [places,setPlaces]=useState<MappedPlace[]>([]),[staleResults,setStaleResults]=useState(false);
+  const [places,setPlaces]=useState<MappedPlace[]>([]),[staleResults,setStaleResults]=useState(false),[limitedResults,setLimitedResults]=useState(false);
   const [failedPhotos,setFailedPhotos]=useState<FailedPhotos>({});
   const reportPhotoError=useCallback((id: string,url: string)=>setFailedPhotos(old=>(old[id]||[]).includes(url)?old:{...old,[id]:[...(old[id]||[]),url]}),[]);
   const [listRevision,setListRevision]=useState(0);
@@ -134,14 +134,25 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const load=useCallback(async (point: MapPoint,searchType: SearchMode,food='',range=10,city='',filter='')=>{
     placesRequest.current?.abort();
     const controller=new AbortController(); placesRequest.current=controller;
-    setBusy(true); setError(''); setPlaces([]);setStaleResults(false);setFailedPhotos({}); setSelected(null);setPinFocus(null); setListRevision(revision=>revision+1); setHasSearched(true); setSearchedArea(point);
+    setBusy(true); setError(''); setPlaces([]);setStaleResults(false);setLimitedResults(false);setFailedPhotos({}); setSelected(null);setPinFocus(null); setListRevision(revision=>revision+1); setHasSearched(true); setSearchedArea(point);
     const timer=setTimeout(()=>controller.abort('timeout'),35000);
-    try { let result: MappedPlace[] | undefined,stale=false;try{const feed=await fetchGlobalPlaceFeed(searchType,point,food,controller.signal,range,city,filter);result=feed.places;stale=feed.stale;}catch(e){if(controller.signal.aborted||filter)throw e;}if(!filter&&(!result||(searchType!=='restaurants'&&!result.length))){result=await searchPlaces(searchType,point,controller.signal);stale=false;}if(placesRequest.current===controller&&!controller.signal.aborted){setPlaces(result ?? []);setStaleResults(stale);} }
+    try {
+      let result: MappedPlace[] | undefined,stale=false,limited=false;
+      try{const feed=await fetchGlobalPlaceFeed(searchType,point,food,controller.signal,range,city,filter);result=feed.places;stale=feed.stale;}catch(e){if(controller.signal.aborted||filter)throw e;}
+      if(!filter&&(!result||(searchType!=='restaurants'&&!result.length))){
+        // The browser fallback uses only a small coordinate bounding box, not
+        // the 10–50 km discovery scope. Never imply the full radius was searched.
+        const fallback=await searchPlaces(searchType,point,controller.signal);
+        result=fallback.filter(place=>distanceKm(point,place)<=(searchType==='restaurants'?6:range));
+        stale=false;limited=true;
+      }
+      if(placesRequest.current===controller&&!controller.signal.aborted){setPlaces(result ?? []);setStaleResults(stale);setLimitedResults(limited);}
+    }
     catch(err){if(placesRequest.current===controller && (!controller.signal.aborted || controller.signal.reason==='timeout')) setError('Search unavailable. Try again.');}
     finally {clearTimeout(timer);if(placesRequest.current===controller) setBusy(false);}
   },[]);
   const clearResults=useCallback(()=>{
-    placesRequest.current?.abort(); placesRequest.current=null; setBusy(false);setPlaces([]);setStaleResults(false);setSelected(null);setPinFocus(null);setListRevision(revision=>revision+1);setHasSearched(false);setSearchedArea(null);setError('');setRating('');
+    placesRequest.current?.abort(); placesRequest.current=null; setBusy(false);setPlaces([]);setStaleResults(false);setLimitedResults(false);setSelected(null);setPinFocus(null);setListRevision(revision=>revision+1);setHasSearched(false);setSearchedArea(null);setError('');setRating('');
   },[]);
   const locate=useCallback(()=>{
     const request=++geoRequest.current;
@@ -303,7 +314,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
         <button type="button" aria-pressed={citySights} onClick={()=>chooseSightScope('city')}>City &amp; surrounds</button>
         <button type="button" aria-pressed={!citySights} onClick={()=>chooseSightScope('map')}>Near map center</button>
       </div>}
-      <p className="ww-small">{citySights?
+      <p className="ww-small">{limitedResults?<>Showing a limited map-area search near the last search point.</>:citySights?
         <>Searching within {radius} km of the selected city center, including beyond the visible map.</>:
         <>Within {radius} km of the last search point. Move the map to search another area.</>}</p>
     </div>}</>;
@@ -333,7 +344,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   </section>;
   const map=searchOrigin&&<div className="ww-explore-map"><Map target={target??searchOrigin} onMove={onMove} userLocation={userLocation} places={visible} selectedId={focus?.id??selected} focusPoint={pinFocus} atlas={explore} onSelect={selectMarker} onSearchArea={moved?searchMapArea:undefined} searchingArea={busy}/></div>;
   const results=searchOrigin&&<ExplorePlaceResults visible={visible} explore={explore} type={type} category={category} essentials={essentials}
-      busy={busy} error={error} staleResults={staleResults} hasSearched={hasSearched}
+      busy={busy} error={error} staleResults={staleResults} limitedResults={limitedResults} hasSearched={hasSearched}
       accommodationFiltered={Boolean(accommodationType||accommodationFacility)}
       externalFood={externalFood} onRetry={()=>load(searchedArea||searchOrigin,type,cuisine,radius,providerCity,category)}
       listRevision={listRevision} selected={focus?.id??selected} onSelect={selectFromDirectory} registerCard={(id,el)=>{cards.current[id]=el;}}
@@ -342,7 +353,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const recovery=<div className="ww-shell">{searching?<p className="ww-small" role="status">Searching for a city…</p>:<LocationRecovery compact blocked={locationStatus.startsWith('Location permission denied')} locating={locating} purpose="Use your location to see places nearby, or search any city." onLocate={locate} onManual={()=>cityInput.current?.focus()}/>}</div>;
   return <main className={explore?"ww-page ww-explore ww-explore-directory ww-explore-aligned":"ww-page ww-explore"}>
     {tripReturn&&<div className="ww-shell"><p className="ww-small"><Link to={tripReturn}>Back to this trip day</Link> · Exploring does not change your saved trip.</p></div>}
-    {linkedLodging&&agendaStayReturn?.city&&<div className="ww-shell"><Link className="ww-small" to={{pathname:"/events",search:agendaStayReturn.search,hash:agendaStayReturn.hash}} state={{agendaStayCity:agendaStayReturn.city,agendaStayDate:agendaStayReturn.agendaStayDate,agendaStayFilter:agendaStayReturn.agendaStayFilter}}>Back to Agenda</Link></div>}
+    {linkedLodging&&agendaStayReturn?.city&&<div className="ww-shell"><Link className="ww-small" to={{pathname:"/events",search:agendaStayReturn.search,hash:agendaStayReturn.hash}} state={{agendaStayCity:agendaStayReturn.city,agendaStayDate:agendaStayReturn.agendaStayDate,agendaStayFilter:agendaStayReturn.agendaStayFilter,agendaStayCategory:agendaStayReturn.agendaStayCategory}}>Back to Agenda</Link></div>}
     {explore?<><div id="explore-atlas" className={"ww-atlas"+(searchOrigin?" ww-atlas-active":"")}>{toolbar}{scope}
       {searchOrigin&&<><div className="ww-atlas-map">{map}</div><div className="ww-atlas-focus-slot">{focus&&<ExploreFocus place={focus} position={visible.indexOf(focus)+1} total={visible.length} category={category} attractions={attractions} activeLocationLabel={activeLocationLabel} cityAnchor={cityAnchor} onOpen={showDetails}/>}</div></>}
     </div>{searchOrigin?<>{explore&&searchOrigin&&<div className="ww-results-jump ww-shell"><a href="#explore-results" onClick={event=>{event.preventDefault();const result=document.getElementById('explore-results');result?.focus({preventScroll:true});result?.scrollIntoView({block:'start'});}}>Jump to place results</a></div>}<div className="ww-shell">{results}</div></>:recovery}</>:

@@ -60,6 +60,8 @@
  .ww-fieldnotes-map-index{grid-template-columns:minmax(0,2fr) minmax(18rem,1fr);align-items:start}
  .ww-fieldnotes-overview{grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);align-items:start}
  .ww-fieldnotes-map-index>.ww-fieldnotes-pins{min-width:0;position:sticky;top:90px}
+ #trip-favorites .ww-fieldnotes-pins{position:static}
+ .ww-favorite-index-list{--ww-scroll-cap:calc(clamp(350px,58svh,650px) + 54px)}
  .ww-pip-review-page>.ww-shell{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px 28px;align-items:start}
  .ww-pip-review-page>.ww-shell>:not(.ww-pip-review-summary):not([aria-label="Draft itinerary"]){grid-column:1/-1}
 }

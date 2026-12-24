@@ -1,4 +1,4 @@
-import {publicHolidays} from './publicHolidays.ts';
+import {publicHolidays,reviewedHolidaySchedule} from './publicHolidays.ts';
 import type {HolidayCity} from './holidays/types.ts';
 import type {OpeningHours} from './eventHours.ts';
 
@@ -13,15 +13,25 @@ const time='((?:[01]\\d|2[0-3]):[0-5]\\d|24:00)';
 const days='(?:Su|Mo|Tu|We|Th|Fr|Sa)';
 const weekdayRule=new RegExp('^('+days+'(?:\\s*[-,]\\s*'+days+')*)\\s+'+time+'-'+time+'$');
 const publicHolidayRule=new RegExp('^PH\\s+(?:off|'+time+'-'+time+')$');
-const holidayMemo=new Map<string,Set<string>|null>();
-function localHoliday(city:HolidayCity,date:string){
+type HolidayEvidence={publicDays:Set<string>;uncertainDays:Set<string>;reviewedSchedule:boolean};
+const holidayMemo=new Map<string,HolidayEvidence>();
+function localHoliday(city:HolidayCity,date:string):boolean|undefined{
  const y=date.slice(0,4),key=JSON.stringify([city.name,city.country,city.zone,city.holidaySubdivision,y]);
- if(!holidayMemo.has(key)){
+ let evidence=holidayMemo.get(key);
+ if(!evidence){
   const annual=publicHolidays(city,y+'-01-01',y+'-12-31');
+  const confirmed=annual.filter(h=>h.kind==='public'||h.kind==='observed');
+  const uncertain=annual.filter(h=>h.kind!=='public'&&h.kind!=='observed');
   if(holidayMemo.size>=24)holidayMemo.delete(holidayMemo.keys().next().value!);
-  holidayMemo.set(key,annual.some(h=>h.kind==='public'||h.kind==='observed')?new Set(annual.map(h=>h.day)):null);
+  evidence={publicDays:new Set(confirmed.map(h=>h.day)),uncertainDays:new Set(uncertain.map(h=>h.day)),
+   reviewedSchedule:reviewedHolidaySchedule(city,y)};
+  holidayMemo.set(key,evidence);
  }
- return holidayMemo.get(key)?.has(date);
+ // A scoped leave, commemoration, part-day holiday, period, or provisional
+ // estimate cannot establish the venue's full-day PH opening window.
+ if(evidence.publicDays.has(date))return true;
+ if(evidence.uncertainDays.has(date)||!evidence.reviewedSchedule)return undefined;
+ return false;
 }
 const interval=(opens:string,closes:string)=>opens<closes&&opens!=='24:00'?{opens,closes}:undefined;
 export function recentMappedRainHours(evidence:MappedRainVisit|undefined,city:HolidayCity,today:string,date:string):{

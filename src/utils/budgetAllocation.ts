@@ -2,6 +2,8 @@ import type {EditableItinerary} from './pipItinerary.mjs';
 import type {Expense} from './tripPlan.mjs';
 import type {StayDraft} from './stayDraft';
 import {currencyDecimals} from './tripCurrency.mjs';
+import {foreignActivityEstimate,sameCurrencyActivityEstimate} from './activityEstimate.ts';
+import {stayCostEstimate} from './stayStorage.ts';
 
 export const budgetCategories=['Accommodation','Food & Drinks','Transportation','Attractions','Events & Activities','Shopping','Emergency Reserve','Other'] as const;
 export type BudgetCategory=typeof budgetCategories[number];
@@ -46,7 +48,8 @@ export function splitBudget(total:number,weights:number[]):number[]{
  return out;
 }
 const dayAt=(start:string,i:number)=>new Date(Date.parse(start+'T00:00:00Z')+86400000*i).toISOString().slice(0,10);
-export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly Expense[]=[],stays:readonly StayDraft[]=[],allocation=plan.budgetAllocation,today=new Date().toISOString().slice(0,10),tripId?:string){
+export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly Expense[]=[],stayRead:readonly StayDraft[]|null=[],allocation=plan.budgetAllocation,today=new Date().toISOString().slice(0,10),tripId?:string){
+ const stays=stayRead??[],useStayEstimates=stayRead===null||stays.length>0;
  const preference=validateBudgetAllocation(allocation)??{mode:'balanced' as const};
  const factor=10**currencyDecimals(plan.currency),total=Math.round(plan.budget*factor);
  const dates=plan.days.map((_,i)=>dayAt(plan.startDate,i));
@@ -66,14 +69,15 @@ export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly E
  for(const d of plan.days)for(const s of d.items){
   const i=budgetCategories.indexOf(plannedCategory(s.category));
   // Structured stays, not a second lodging activity line, are the source of hotel cost.
-  if(i===0&&stays.length)continue;
-  if(s.estimate===null)unknown[i]++;else known[i]+=Math.round(s.estimate*factor);
+  if(i===0&&useStayEstimates)continue;
+  const estimate=sameCurrencyActivityEstimate(s,plan.currency);
+  if(estimate===null)unknown[i]++;else known[i]+=Math.round(estimate*factor);
  }
+ if(stayRead===null)unknown[0]++;
  for(const s of stays){
-  if(!s.estimate||s.estimate.currency!==plan.currency){unknown[0]++;continue;}
-  const n=s.estimate.basis==='night'&&s.checkIn&&s.checkOut?Math.round((Date.parse(s.checkOut)-Date.parse(s.checkIn))/86400000):1;
-  if(s.estimate.basis==='night'&&(!s.checkIn||!s.checkOut||n<1)){unknown[0]++;continue;}
-  known[0]+=s.estimate.amountMinor*n;
+  const cost=stayCostEstimate(s);
+  if(cost.totalMinor===null||cost.currency!==plan.currency){unknown[0]++;continue;}
+  known[0]+=cost.totalMinor;
  }
  // Preset targets respond to the party and priced itinerary. Custom percentages
  // are explicit user instructions and are never adjusted automatically.
@@ -87,9 +91,10 @@ export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly E
  });
  const targets=splitBudget(total,adjustedWeights);
  const days=dates.map((date,i)=>{
-  const stops=plan.days[i].items.filter(stop=>!stays.length||plannedCategory(stop.category)!=='Accommodation');
+  const stops=plan.days[i].items.filter(stop=>!useStayEstimates||plannedCategory(stop.category)!=='Accommodation');
+  const estimates=stops.map(stop=>sameCurrencyActivityEstimate(stop,plan.currency));
   return {date,allocation:0,actual:eligible.filter(e=>e.day===date).reduce((n,e)=>n+e.amount,0),
-   known:stops.reduce((sum,stop)=>sum+Math.round((stop.estimate??0)*factor),0),unknown:stops.filter(stop=>stop.estimate===null).length,activities:plan.days[i].items.length};
+   known:estimates.reduce<number>((sum,estimate)=>sum+Math.round((estimate??0)*factor),0),unknown:estimates.filter(estimate=>estimate===null).length,activities:plan.days[i].items.length};
  });
  const categories=budgetCategories.map((category,i)=>{
   const weights=dayWeights[i],split=splitBudget(targets[i],weights.some(Boolean)?weights:dates.map(()=>1));
@@ -98,5 +103,27 @@ export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly E
   return {category,target:targets[i],known:known[i],unknown:unknown[i],actual,necessary:i<=2||i===6};
  });
  const spent=eligible.reduce((n,e)=>n+e.amount,0);
- return {preference,total,categories,days,spent,balance:total-spent,foreignCount:tripId?expenses.filter(e=>e.itineraryId===tripId&&e.day<=today&&e.currency!==plan.currency).length:0};
+ return {preference,total,categories,days,spent,balance:total-spent,foreignEstimateCount:plan.days.flatMap(day=>day.items).filter(stop=>(!useStayEstimates||plannedCategory(stop.category)!=='Accommodation')&&foreignActivityEstimate(stop,plan.currency)).length,foreignCount:tripId?expenses.filter(e=>e.itineraryId===tripId&&e.day<=today&&e.currency!==plan.currency).length:0};
+}
+
+/** Category and forecast estimates both use a structured stay when present.
+ * A missing account-scoped read is not the same as an empty stay collection.
+ * No inferred currency conversion or actual payment is included. */
+export function budgetPlanningForecast(plan:EditableItinerary,stayRead:readonly StayDraft[]|null){
+ const stays=stayRead??[],useStayEstimates=stayRead===null||stays.length>0;
+ const activity=plan.days.flatMap(day=>day.items).filter(stop=>!useStayEstimates||plannedCategory(stop.category)!=='Accommodation');
+ const amounts=activity.map(stop=>sameCurrencyActivityEstimate(stop,plan.currency));
+ const priced=amounts.filter((n):n is number=>n!==null);
+ const activityMinor=priced.reduce((sum,n)=>sum+Math.round(n*10**currencyDecimals(plan.currency)),0);
+ const totals=new Map<string,number>();
+ if(priced.length&&Number.isSafeInteger(activityMinor))totals.set(plan.currency,activityMinor);
+ let missingStay=stayRead===null?1:0;
+ for(const stay of stays){
+  const cost=stayCostEstimate(stay);
+  if(cost.totalMinor===null||!cost.currency){missingStay++;continue;}
+  totals.set(cost.currency,(totals.get(cost.currency)??0)+cost.totalMinor);
+ }
+ return {activityCount:activity.length,pricedCount:priced.length,activityMinor,foreignCount:activity.filter(stop=>foreignActivityEstimate(stop,plan.currency)).length,
+  rows:[...totals].map(([currency,total])=>({currency,total})),knownInBudgetCurrency:totals.get(plan.currency),
+  staysUnavailable:stayRead===null,structuredStays:stays.length>0,partial:missingStay>0||priced.length<activity.length};
 }

@@ -31,3 +31,32 @@ test('Bali food lists western Bali results and separates verified empty and temp
   await page.close();
  }
 });
+
+test('Food dietary choices show only explicitly tagged venues and preserve the mapped result',async t=>{
+ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test server required.');
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:880},hasTouch:true,isMobile:true});
+ const seen=[];
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.pathname==='/api/discover'){
+   seen.push(url.searchParams.get('cuisine'));
+   const place=(id,name,diet)=>({id,name,diet,latitude:1.3521,longitude:103.8198,rating:null,kind:'restaurant',source:'OpenStreetMap'});
+   return route.fulfill({json:{places:[place('veg','Plant Kitchen',{vegan:'only'}),place('halal','Grill',{halal:'yes'}),place('name','Halal in name only',{})]}});
+  }
+  return url.origin===new URL(base).origin?route.continue():route.abort();
+ });
+ await page.goto(base+'/attractions?view=food&destination=Singapore&lat=1.3521&lng=103.8198');
+ const list=page.getByRole('region',{name:'Nearby places'});
+ await list.getByRole('heading',{name:'Plant Kitchen',exact:true}).waitFor();
+ const filter=page.getByLabel('Cuisine',{exact:true});
+ await filter.selectOption('halal');
+ await list.getByRole('heading',{name:'Grill',exact:true}).waitFor();
+ assert.equal(await list.getByText('Listed dietary options: Halal. Confirm with the venue.').count(),1);
+ assert.equal(await list.getByRole('heading',{name:'Halal in name only',exact:true}).count(),0);
+ await filter.selectOption('vegan');
+ await list.getByRole('heading',{name:'Plant Kitchen',exact:true}).waitFor();
+ assert.equal(await list.getByRole('heading',{name:'Grill',exact:true}).count(),0);
+ assert.ok(await list.getByText(/Listed dietary options: Vegetarian, Vegan/).isVisible());
+ assert.deepEqual(seen,['','halal','vegan']);
+});

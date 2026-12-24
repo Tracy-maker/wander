@@ -7,27 +7,37 @@ import {StopForm} from '../ItineraryControls';
 import {useTrip} from '../TripContext';
 import {destinationSavedPlaces,exactDestinationCity} from '../../../utils/itineraryDestination';
 import type {EventCity} from '../../../utils/eventCities.mjs';
-import type {ItineraryActivity,ItineraryDraft} from '../../../utils/pipItinerary.mjs';
+import type {ItineraryActivity,EditableItinerary} from '../../../utils/pipItinerary.mjs';
+import type {DraftStopAction} from '../../../utils/pipDraftEdits';
 
-export default function PipDraftStops({draft,onConfirm,destinationCity}:{draft:ItineraryDraft;destinationCity?:EventCity|null;onConfirm:(dayIndex:number,stopIndex:number,stop:ItineraryActivity)=>void}){
- const {trip}=useTrip(),[choice,setChoice]=useState<EventCity|null>(null),[editing,setEditing]=useState<{day:number;stop:number}|null>(null);
+export default function PipDraftStops({draft,onConfirm,onChange,destinationCity,unverifiedModelSuggestions=false}:{draft:EditableItinerary;unverifiedModelSuggestions?:boolean;destinationCity?:EventCity|null;onConfirm:(dayIndex:number,stopIndex:number,stop:ItineraryActivity)=>void;onChange:(action:DraftStopAction)=>boolean}){
+ const {trip}=useTrip(),[choice,setChoice]=useState<EventCity|null>(null),[editing,setEditing]=useState<{day:string;stop:string;mode:'location'|'edit'}|null>(null);
  const city=destinationCity||exactDestinationCity(draft.destination)||choice;
  const places=destinationSavedPlaces(city,trip.saved);
  const scheduled=draft.days.flatMap((day,index)=>day.items.length?[{day,index}]:[]);
  const unplanned=draft.days.flatMap((day,index)=>day.items.length?[]:[index+1]);
  return <section aria-label="Review suggested stops" className="pip-draft-locations">
-  {scheduled.length?<p className="ww-small">Check or edit map locations if you like.</p>:<p>No stops planned yet. You can add them after saving.</p>}
-  <ScrollablePanel label="Draft days" initialItems={3} mobileOnly>{scheduled.map(({day,index:dayIndex},position)=><details key={dayIndex} data-scroll-item open={position===0?true:undefined}>
+  {scheduled.length?<p className="ww-small">Check map locations, edit the activities or change their order. Only this draft changes.</p>:<p>No stops planned yet. You can add them after saving.</p>}
+  <ScrollablePanel label="Draft days" initialItems={3} mobileOnly>{scheduled.map(({day,index:dayIndex},position)=><details key={day.id} data-scroll-item open={position===0?true:undefined}>
    <summary>Day {dayIndex+1} · {day.items.length} {day.items.length===1?'stop':'stops'}</summary>
-   <ul>{day.items.map((stop,stopIndex)=><li key={stopIndex}>
+   <ul>{day.items.map((stop,stopIndex)=><li key={stop.id}>
     <span>{[stop.time,stop.title].filter(Boolean).join(' · ')}</span>
-    {stop.place?<small> · Location confirmed</small>:<button type="button" className="ww-secondary" aria-label={'Confirm map location for '+stop.title} onClick={()=>setEditing({day:dayIndex,stop:stopIndex})}>Find on map</button>}
+    {stop.place?<small> · Location confirmed</small>:<><small> · Location unverified</small><button type="button" className="ww-secondary" aria-label={'Confirm map location for '+stop.title} onClick={()=>setEditing({day:day.id,stop:stop.id,mode:'location'})}>Find on map</button></>}
+    {(unverifiedModelSuggestions||stop.estimate!==null)&&<small> · {stop.estimate===null?'Price unavailable':stop.estimate===0?'Price unknown; free status unverified':'Estimated cost '+draft.currency+' '+stop.estimate+' (not verified)'}</small>}
     {/(?:event|festival|concert|performance)/i.test(stop.category)&&!stop.eventListing&&<small> · Event suggestion; date and availability not verified.
      {city&&<Link to={publicDestinationLink('/events',{lat:city.lat,lng:city.lng,label:city.name})+'&date='+encodeURIComponent(tripDate(draft.startDate,dayIndex))}> Check Agenda listings</Link>}
     </small>}
-    {editing?.day===dayIndex&&editing.stop===stopIndex&&<StopForm locationOnly key={dayIndex+':'+stopIndex} stop={{...stop,id:dayIndex+':'+stopIndex}}
+    <details className="ww-trip-lookup"><summary aria-label={'Edit options for '+stop.title}>Edit options</summary>
+     <div className="ww-trip-actions">
+      <button type="button" className="ww-secondary" aria-label={'Edit '+stop.title} onClick={()=>setEditing({day:day.id,stop:stop.id,mode:'edit'})}>Edit stop</button>
+      <button type="button" className="ww-secondary" aria-label={'Move earlier '+stop.title} disabled={stopIndex===0} onClick={()=>onChange({kind:'earlier',dayId:day.id,stopId:stop.id})}>Move earlier</button>
+      <button type="button" className="ww-secondary" aria-label={'Move later '+stop.title} disabled={stopIndex===day.items.length-1} onClick={()=>onChange({kind:'later',dayId:day.id,stopId:stop.id})}>Move later</button>
+      <button type="button" className="ww-secondary" aria-label={'Remove '+stop.title} onClick={()=>{if(window.confirm('Remove “'+stop.title+'” from this draft only?'))onChange({kind:'remove',dayId:day.id,stopId:stop.id});}}>Remove stop</button>
+     </div>
+    </details>
+    {editing?.day===day.id&&editing.stop===stop.id&&<StopForm locationOnly={editing.mode==='location'} key={day.id+':'+stop.id+':'+editing.mode} stop={stop}
       places={places} currency={draft.currency} destination={draft.destination} city={city} showLookup={true}
-      onExplore={()=>{}} onCity={setChoice} onCancel={()=>setEditing(null)} onSave={value=>{onConfirm(dayIndex,stopIndex,value);setEditing(null);}}/>}
+      onExplore={()=>{}} onCity={setChoice} onCancel={()=>setEditing(null)} onSave={value=>{if(editing.mode==='location'){onConfirm(dayIndex,stopIndex,value);setEditing(null);}else if(onChange({kind:'edit',dayId:day.id,stopId:stop.id,fields:value}))setEditing(null);}}/>}
    </li>)}</ul>
   </details>)}</ScrollablePanel>
   {unplanned.length>0&&<details className="ww-pip-unplanned-days">

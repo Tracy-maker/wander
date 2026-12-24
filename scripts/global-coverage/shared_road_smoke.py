@@ -69,9 +69,20 @@ def assess(data, row, mode, date):
             raise ValueError('Geometry is not near both input endpoints')
         leave = datetime.fromisoformat(route['leaveAt'])
         arrive = datetime.fromisoformat(route['arriveAt'])
-        if (not route['leaveAt'].startswith(date + 'T09:00:')
-                or leave.utcoffset() != leave.astimezone(ZoneInfo(row['zone'])).utcoffset()
-                or abs((arrive.astimezone(timezone.utc) - leave.astimezone(timezone.utc)).total_seconds() - seconds) > 2):
+        # Geoapify roads deliberately use floating destination-local planning
+        # labels (server/geoapify-provider.mjs). Do not treat them as UTC or
+        # the machine's timezone. Regional engines use absolute instants; an
+        # explicit local offset and its equivalent Z representation are equal.
+        if leave.utcoffset() is None and arrive.utcoffset() is None and data.get('region') == 'geoapify':
+            local_departure = leave
+            elapsed = (arrive - leave).total_seconds()
+        elif leave.utcoffset() is not None and arrive.utcoffset() is not None:
+            local_departure = leave.astimezone(ZoneInfo(row['zone']))
+            elapsed = (arrive.astimezone(timezone.utc) - leave.astimezone(timezone.utc)).total_seconds()
+        else:
+            raise ValueError('Missing or mixed route time evidence')
+        if (local_departure.strftime('%Y-%m-%dT%H:%M') != date + 'T09:00'
+                or abs(elapsed - seconds) > 2):
             raise ValueError('Unexpected local departure or inconsistent elapsed time')
         if distance < .95 * 1000 * haversine(*points[0], *points[-1]):
             raise ValueError('Distance is shorter than the snapped endpoints')

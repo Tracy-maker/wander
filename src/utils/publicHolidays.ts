@@ -1,10 +1,10 @@
 import {spanishHolidays} from './holidays/spain.ts';
-import {australianHolidays} from './holidays/australia.ts';
+import {australianHolidays,australianHolidayScheduleReviewed} from './holidays/australia.ts';
 import {taiwanHolidays} from './holidays/taiwan.ts';
 import {indonesianHolidays} from './holidays/indonesia.ts';
 import {verifiedSnapshotHolidays} from './holidays/verifiedSnapshots.ts';
 import {reviewedNationalIndex} from './holidays/reviewedNationalIndex.ts';
-import {worldHolidays} from './holidays/world.ts';
+import {worldHolidays,worldHolidayScheduleReviewed} from './holidays/world.ts';
 import type {Holiday,HolidayCity,HolidayKind} from './holidays/types.ts';
 
 const isDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
@@ -35,6 +35,25 @@ export function publicHolidays(city:HolidayCity,from:string,to:string):Holiday[]
   }
  }
  return result.sort((a,b)=>a.day.localeCompare(b.day)||a.name.localeCompare(b.name));
+}
+// A positive reviewed holiday is not a certificate that every other date
+// is ordinary. Only annual jurisdiction schedules explicitly supported by
+// the current calendar qualify for negative evidence used by venue scheduling.
+// National rules and partial reviewed profiles intentionally do not qualify.
+export function reviewedHolidaySchedule(city:HolidayCity,year:string):boolean {
+ if(city.country==='AU')return australianHolidayScheduleReviewed(city,year);
+ if(year==='2026'||year==='2027'){
+  // These annual national publications already back the corresponding complete
+  // calendar profiles. An explicitly listed provisional/limited date still
+  // has to be treated as uncertain by the venue caller.
+  if(city.country==='ID')return ['Asia/Jakarta','Asia/Pontianak','Asia/Makassar','Asia/Jayapura'].includes(city.zone);
+  if(city.country==='JP')return city.zone==='Asia/Tokyo';
+  if(city.country==='SG')return city.zone==='Asia/Singapore';
+ }
+ // No inference about federal, local or regional holidays from annual row
+ // counts. Other jurisdictions continue to expose their reviewed dates, and
+ // independent directly verified venue-hours evidence remains usable.
+ return worldHolidayScheduleReviewed(city,year);
 }
 export const holidayLabel:Record<HolidayKind,string>={
  public:'Public holiday',observed:'Observed holiday','part-day':'Part-day public holiday',commemoration:'Commemoration',limited:'Limited-scope holiday',period:'Holiday period',

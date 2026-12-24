@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {journeyChanges} from '../src/utils/whatIfPresentation.ts';
+import {journeyChanges,savedEstimateLabel} from '../src/utils/whatIfPresentation.ts';
 import {whatIfActualBudget} from '../src/utils/whatIfBudget.ts';
 import type {EditableActivity,SavedItinerary} from '../src/utils/pipItinerary.ts';
 import type {Expense} from '../src/utils/tripPlan.mjs';
@@ -22,4 +22,17 @@ test('overspend is recorded in minor units for the correct trip, excludes future
  assert.deepEqual(whatIfActualBudget(plan,expenses,'2027-01-02'),{currency:'AUD',spentMinor:60000,remainingMinor:-10000,otherCurrencies:1,comparable:1});
  assert.equal(whatIfActualBudget({...plan,budget:0},expenses,'2027-01-02'),null);
  assert.deepEqual(whatIfActualBudget(plan,[{...receipt,currency:'USD'}],'2027-01-02'),{currency:'AUD',spentMinor:0,remainingMinor:50000,otherCurrencies:1,comparable:0});
+});
+
+test('What If estimate labels do not relabel explicitly different-currency amounts or treat missing prices as zero',()=>{
+ const jpy={...activity('jpy'),estimate:3000,optionalUnpaidEstimateCurrency:'JPY'};
+ const aud={...activity('aud'),estimate:60,optionalUnpaidEstimateCurrency:'AUD'};
+ const unknown={...activity('unknown'),estimate:null};
+ const free={...activity('free'),estimate:0};
+ assert.match(savedEstimateLabel([jpy,aud,unknown,free],'AUD'),/AUD\s*60\.00.*1 unpriced.*1 different-currency estimate/);
+ assert.match(savedEstimateLabel([jpy,unknown],'AUD'),/Not comparable.*1 unpriced.*1 different-currency estimate/);
+ assert.match(savedEstimateLabel([free],'AUD'),/AUD\s*0\.00/);
+ assert.equal(savedEstimateLabel([unknown],'AUD'),'Not recorded');
+ assert.match(savedEstimateLabel([jpy],'JPY'),/JPY\s*3,000/);
+ assert.equal(jpy.optionalUnpaidEstimateCurrency,'JPY');
 });

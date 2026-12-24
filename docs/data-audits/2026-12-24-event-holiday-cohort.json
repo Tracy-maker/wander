@@ -1,0 +1,757 @@
+{
+  "date": "2026-12-24",
+  "window": [
+    "2026-12-24",
+    "2027-01-23"
+  ],
+  "note": "Offline real provider planner, no provider job executed, no key; official field means current reviewed rows including scoped, not official completeness.",
+  "rows": [
+    {
+      "city": "Tokyo",
+      "country": "JP",
+      "zone": "Asia/Tokyo",
+      "coords": [
+        35.6762,
+        139.6503
+      ],
+      "providers": [
+        "Ticket Fairy",
+        "joino"
+      ],
+      "directory": "https://www.gotokyo.org/en/calendar/index.html",
+      "year2026": {
+        "official": 18,
+        "exposedEstimates": 0,
+        "rawRuleDates": 18
+      },
+      "year2027": {
+        "official": 17,
+        "exposedEstimates": 0,
+        "rawRuleDates": 17
+      }
+    },
+    {
+      "city": "Seoul",
+      "country": "KR",
+      "zone": "Asia/Seoul",
+      "coords": [
+        37.5665,
+        126.978
+      ],
+      "providers": [
+        "Ticket Fairy",
+        "Come Alone / Meet & Mint"
+      ],
+      "directory": "https://english.visitseoul.net/events/",
+      "year2026": {
+        "official": 2,
+        "exposedEstimates": 0,
+        "rawRuleDates": 22
+      },
+      "year2027": {
+        "official": 8,
+        "exposedEstimates": 0,
+        "rawRuleDates": 24
+      }
+    },
+    {
+      "city": "Dalian",
+      "country": "CN",
+      "zone": "Asia/Shanghai",
+      "coords": [
+        38.914,
+        121.6147
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": null,
+      "year2026": {
+        "official": 33,
+        "exposedEstimates": 0,
+        "rawRuleDates": 22
+      },
+      "year2027": {
+        "official": 29,
+        "exposedEstimates": 0,
+        "rawRuleDates": 19
+      }
+    },
+    {
+      "city": "Shenzhen",
+      "country": "CN",
+      "zone": "Asia/Shanghai",
+      "coords": [
+        22.5431,
+        114.0579
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": null,
+      "year2026": {
+        "official": 33,
+        "exposedEstimates": 0,
+        "rawRuleDates": 22
+      },
+      "year2027": {
+        "official": 29,
+        "exposedEstimates": 0,
+        "rawRuleDates": 19
+      }
+    },
+    {
+      "city": "Hong Kong",
+      "country": "HK",
+      "zone": "Asia/Hong_Kong",
+      "coords": [
+        22.3193,
+        114.1694
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://www.discoverhongkong.com/eng/events.html",
+      "year2026": {
+        "official": 3,
+        "exposedEstimates": 0,
+        "rawRuleDates": 18
+      },
+      "year2027": {
+        "official": 5,
+        "exposedEstimates": 0,
+        "rawRuleDates": 15
+      }
+    },
+    {
+      "city": "Singapore",
+      "country": "SG",
+      "zone": "Asia/Singapore",
+      "coords": [
+        1.3521,
+        103.8198
+      ],
+      "providers": [
+        "Ticket Fairy",
+        "Come Alone / Meet & Mint"
+      ],
+      "directory": null,
+      "year2026": {
+        "official": 14,
+        "exposedEstimates": 0,
+        "rawRuleDates": 14
+      },
+      "year2027": {
+        "official": 12,
+        "exposedEstimates": 0,
+        "rawRuleDates": 12
+      }
+    },
+    {
+      "city": "Bangkok",
+      "country": "TH",
+      "zone": "Asia/Bangkok",
+      "coords": [
+        13.756,
+        100.502
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://visit.bangkok.go.th/",
+      "year2026": {
+        "official": 4,
+        "exposedEstimates": 0,
+        "rawRuleDates": 23
+      },
+      "year2027": {
+        "official": 5,
+        "exposedEstimates": 0,
+        "rawRuleDates": 25
+      }
+    },
+    {
+      "city": "Hanoi",
+      "country": "VN",
+      "zone": "Asia/Ho_Chi_Minh",
+      "coords": [
+        21.028,
+        105.834
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://hanoigo.hanoi.gov.vn/en/event",
+      "year2026": {
+        "official": 0,
+        "exposedEstimates": 14,
+        "rawRuleDates": 14
+      },
+      "year2027": {
+        "official": 0,
+        "exposedEstimates": 15,
+        "rawRuleDates": 15
+      }
+    },
+    {
+      "city": "Jakarta",
+      "country": "ID",
+      "zone": "Asia/Jakarta",
+      "coords": [
+        -6.2088,
+        106.8456
+      ],
+      "providers": [
+        "Ticket Fairy",
+        "Jakarta official calendar (curated snapshot)"
+      ],
+      "directory": "https://enjoy.jakarta.go.id/events",
+      "year2026": {
+        "official": 25,
+        "exposedEstimates": 0,
+        "rawRuleDates": 17
+      },
+      "year2027": {
+        "official": 26,
+        "exposedEstimates": 0,
+        "rawRuleDates": 18
+      }
+    },
+    {
+      "city": "New Delhi",
+      "country": "IN",
+      "zone": "Asia/Kolkata",
+      "coords": [
+        28.6139,
+        77.209
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://www.incredibleindia.gov.in/en/festivals-and-events",
+      "year2026": {
+        "official": 1,
+        "exposedEstimates": 0,
+        "rawRuleDates": 18
+      },
+      "year2027": {
+        "official": 0,
+        "exposedEstimates": 18,
+        "rawRuleDates": 18
+      },
+      "note": "Delhi/New Delhi approximate center and national source planning; do not infer regional completeness."
+    },
+    {
+      "city": "Mumbai",
+      "country": "IN",
+      "zone": "Asia/Kolkata",
+      "coords": [
+        19.076,
+        72.8777
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://www.incredibleindia.gov.in/en/festivals-and-events",
+      "year2026": {
+        "official": 2,
+        "exposedEstimates": 0,
+        "rawRuleDates": 18
+      },
+      "year2027": {
+        "official": 0,
+        "exposedEstimates": 18,
+        "rawRuleDates": 18
+      }
+    },
+    {
+      "city": "Kathmandu",
+      "country": "NP",
+      "zone": "Asia/Kathmandu",
+      "coords": [
+        27.7172,
+        85.324
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": null,
+      "year2026": {
+        "official": 0,
+        "exposedEstimates": 32,
+        "rawRuleDates": 32
+      },
+      "year2027": {
+        "official": 0,
+        "exposedEstimates": 32,
+        "rawRuleDates": 32
+      }
+    },
+    {
+      "city": "Dubai",
+      "country": "AE",
+      "zone": "Asia/Dubai",
+      "coords": [
+        25.2048,
+        55.2708
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://www.visitdubai.com/festivals-and-events/dubai-events-calendar",
+      "year2026": {
+        "official": 0,
+        "exposedEstimates": 13,
+        "rawRuleDates": 13
+      },
+      "year2027": {
+        "official": 0,
+        "exposedEstimates": 12,
+        "rawRuleDates": 12
+      }
+    },
+    {
+      "city": "Doha",
+      "country": "QA",
+      "zone": "Asia/Qatar",
+      "coords": [
+        25.2854,
+        51.531
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://visitqatar.com/intl-en/events-calendar",
+      "year2026": {
+        "official": 0,
+        "exposedEstimates": 8,
+        "rawRuleDates": 8
+      },
+      "year2027": {
+        "official": 0,
+        "exposedEstimates": 8,
+        "rawRuleDates": 8
+      }
+    },
+    {
+      "city": "Riyadh",
+      "country": "SA",
+      "zone": "Asia/Riyadh",
+      "coords": [
+        24.7136,
+        46.6753
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": null,
+      "year2026": {
+        "official": 0,
+        "exposedEstimates": 13,
+        "rawRuleDates": 13
+      },
+      "year2027": {
+        "official": 0,
+        "exposedEstimates": 12,
+        "rawRuleDates": 12
+      }
+    },
+    {
+      "city": "London",
+      "country": "GB",
+      "zone": "Europe/London",
+      "coords": [
+        51.5072,
+        -0.1276
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://www.visitlondon.com/things-to-do/whats-on",
+      "year2026": {
+        "official": 8,
+        "exposedEstimates": 0,
+        "rawRuleDates": 7
+      },
+      "year2027": {
+        "official": 8,
+        "exposedEstimates": 0,
+        "rawRuleDates": 8
+      }
+    },
+    {
+      "city": "Paris",
+      "country": "FR",
+      "zone": "Europe/Paris",
+      "coords": [
+        48.8566,
+        2.3522
+      ],
+      "providers": [
+        "Ticket Fairy",
+        "Reviewed local agendas"
+      ],
+      "directory": "https://www.paris.fr/quefaire",
+      "year2026": {
+        "official": 11,
+        "exposedEstimates": 0,
+        "rawRuleDates": 11
+      },
+      "year2027": {
+        "official": 11,
+        "exposedEstimates": 0,
+        "rawRuleDates": 11
+      }
+    },
+    {
+      "city": "Rome",
+      "country": "IT",
+      "zone": "Europe/Rome",
+      "coords": [
+        41.9028,
+        12.4964
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://turismoroma.it/it/romalive",
+      "year2026": {
+        "official": 13,
+        "exposedEstimates": 0,
+        "rawRuleDates": 13
+      },
+      "year2027": {
+        "official": 13,
+        "exposedEstimates": 0,
+        "rawRuleDates": 14
+      }
+    },
+    {
+      "city": "Helsinki",
+      "country": "FI",
+      "zone": "Europe/Helsinki",
+      "coords": [
+        60.1695,
+        24.9355
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": null,
+      "year2026": {
+        "official": 0,
+        "exposedEstimates": 15,
+        "rawRuleDates": 15
+      },
+      "year2027": {
+        "official": 0,
+        "exposedEstimates": 15,
+        "rawRuleDates": 15
+      }
+    },
+    {
+      "city": "New York",
+      "country": "US",
+      "zone": "America/New_York",
+      "coords": [
+        40.7128,
+        -74.006
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://www.nycgovparks.org/events",
+      "year2026": {
+        "official": 3,
+        "exposedEstimates": 0,
+        "rawRuleDates": 12
+      },
+      "year2027": {
+        "official": 5,
+        "exposedEstimates": 0,
+        "rawRuleDates": 15
+      }
+    },
+    {
+      "city": "Los Angeles",
+      "country": "US",
+      "zone": "America/Los_Angeles",
+      "coords": [
+        34.0522,
+        -118.2437
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": null,
+      "year2026": {
+        "official": 3,
+        "exposedEstimates": 0,
+        "rawRuleDates": 12
+      },
+      "year2027": {
+        "official": 5,
+        "exposedEstimates": 0,
+        "rawRuleDates": 15
+      }
+    },
+    {
+      "city": "Toronto",
+      "country": "CA",
+      "zone": "America/Toronto",
+      "coords": [
+        43.6532,
+        -79.3832
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://www.toronto.ca/explore-enjoy/festivals-events/",
+      "year2026": {
+        "official": 4,
+        "exposedEstimates": 0,
+        "rawRuleDates": 5
+      },
+      "year2027": {
+        "official": 2,
+        "exposedEstimates": 0,
+        "rawRuleDates": 6
+      }
+    },
+    {
+      "city": "São Paulo",
+      "country": "BR",
+      "zone": "America/Sao_Paulo",
+      "coords": [
+        -23.5505,
+        -46.6333
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://prefeitura.sp.gov.br/web/turismo/home",
+      "year2026": {
+        "official": 4,
+        "exposedEstimates": 0,
+        "rawRuleDates": 10
+      },
+      "year2027": {
+        "official": 4,
+        "exposedEstimates": 0,
+        "rawRuleDates": 10
+      }
+    },
+    {
+      "city": "Lima",
+      "country": "PE",
+      "zone": "America/Lima",
+      "coords": [
+        -12.0464,
+        -77.0428
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": null,
+      "year2026": {
+        "official": 0,
+        "exposedEstimates": 17,
+        "rawRuleDates": 17
+      },
+      "year2027": {
+        "official": 0,
+        "exposedEstimates": 17,
+        "rawRuleDates": 17
+      }
+    },
+    {
+      "city": "Buenos Aires",
+      "country": "AR",
+      "zone": "America/Argentina/Buenos_Aires",
+      "coords": [
+        -34.6037,
+        -58.3816
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://turismo.buenosaires.gob.ar/es/eventos",
+      "year2026": {
+        "official": 3,
+        "exposedEstimates": 0,
+        "rawRuleDates": 20
+      },
+      "year2027": {
+        "official": 1,
+        "exposedEstimates": 0,
+        "rawRuleDates": 17
+      }
+    },
+    {
+      "city": "Cairo",
+      "country": "EG",
+      "zone": "Africa/Cairo",
+      "coords": [
+        30.0444,
+        31.2357
+      ],
+      "providers": [
+        "Ticket Fairy",
+        "Come Alone / Meet & Mint"
+      ],
+      "directory": "https://www.cairoopera.org/en/calendar",
+      "year2026": {
+        "official": 7,
+        "exposedEstimates": 0,
+        "rawRuleDates": 16
+      },
+      "year2027": {
+        "official": 0,
+        "exposedEstimates": 16,
+        "rawRuleDates": 16
+      }
+    },
+    {
+      "city": "Nairobi",
+      "country": "KE",
+      "zone": "Africa/Nairobi",
+      "coords": [
+        -1.2921,
+        36.8219
+      ],
+      "providers": [
+        "Ticket Fairy",
+        "Come Alone / Meet & Mint"
+      ],
+      "directory": "https://afkenya.org/alliance-francaise-nairobi-events/",
+      "year2026": {
+        "official": 3,
+        "exposedEstimates": 0,
+        "rawRuleDates": 11
+      },
+      "year2027": {
+        "official": 2,
+        "exposedEstimates": 0,
+        "rawRuleDates": 14
+      }
+    },
+    {
+      "city": "Dar es Salaam",
+      "country": "TZ",
+      "zone": "Africa/Dar_es_Salaam",
+      "coords": [
+        -6.7924,
+        39.2083
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": null,
+      "year2026": {
+        "official": 0,
+        "exposedEstimates": 17,
+        "rawRuleDates": 17
+      },
+      "year2027": {
+        "official": 0,
+        "exposedEstimates": 17,
+        "rawRuleDates": 17
+      }
+    },
+    {
+      "city": "Melbourne",
+      "country": "AU",
+      "zone": "Australia/Melbourne",
+      "coords": [
+        -37.8136,
+        144.9631
+      ],
+      "providers": [
+        "Reviewed organiser schedules",
+        "Ticket Fairy",
+        "Headliner",
+        "Live Music Locator"
+      ],
+      "directory": "https://whatson.melbourne.vic.gov.au/things-to-do",
+      "year2026": {
+        "official": 14,
+        "exposedEstimates": 0,
+        "rawRuleDates": 7
+      },
+      "year2027": {
+        "official": 14,
+        "exposedEstimates": 0,
+        "rawRuleDates": 7
+      }
+    },
+    {
+      "city": "Sydney",
+      "country": "AU",
+      "zone": "Australia/Sydney",
+      "coords": [
+        -33.8688,
+        151.2093
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://whatson.cityofsydney.nsw.gov.au/events",
+      "year2026": {
+        "official": 13,
+        "exposedEstimates": 0,
+        "rawRuleDates": 7
+      },
+      "year2027": {
+        "official": 14,
+        "exposedEstimates": 0,
+        "rawRuleDates": 7
+      }
+    },
+    {
+      "city": "Auckland",
+      "country": "NZ",
+      "zone": "Pacific/Auckland",
+      "coords": [
+        -36.8509,
+        174.7645
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://www.aucklandnz.com/events",
+      "year2026": {
+        "official": 14,
+        "exposedEstimates": 0,
+        "rawRuleDates": 13
+      },
+      "year2027": {
+        "official": 17,
+        "exposedEstimates": 0,
+        "rawRuleDates": 16
+      }
+    },
+    {
+      "city": "Suva",
+      "country": "FJ",
+      "zone": "Pacific/Fiji",
+      "coords": [
+        -18.1248,
+        178.4501
+      ],
+      "providers": [
+        "Ticket Fairy"
+      ],
+      "directory": "https://www.fiji.travel/fiji-guide/events",
+      "year2026": {
+        "official": 11,
+        "exposedEstimates": 0,
+        "rawRuleDates": 14
+      },
+      "year2027": {
+        "official": 11,
+        "exposedEstimates": 0,
+        "rawRuleDates": 14
+      }
+    }
+  ]
+}

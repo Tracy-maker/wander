@@ -98,7 +98,8 @@ for(const width of [390,1280])test('Singapore and Kuala Lumpur show usable daily
  await sg.waitFor();
  assert.equal(await sights.count(),0);
  const filter=agenda.getByRole('combobox',{name:'Filter events'});
- assert.equal(await agenda.getByRole('combobox').count(),1);
+ assert.equal(await agenda.getByRole('combobox').count(),2);
+ assert.deepEqual(await agenda.getByRole('combobox',{name:'Daily event category'}).locator('option').allTextContents(),['All categories','Culture','Social']);
  const listings=agenda.locator('.ww-month-agenda-list');
  assert.equal(await listings.locator('li').count(),7);
  assert.deepEqual(await filter.locator('option').allTextContents(),['All events','Free','Paid','Check admission']);

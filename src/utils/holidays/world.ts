@@ -66,21 +66,42 @@ const profiles:Profile[]=[
  {country:'AR',zones:['America/Argentina/Buenos_Aires','America/Buenos_Aires'],cities:['buenos aires'],scope:'Autonomous City of Buenos Aires (CABA)',source:'https://www.boletinoficial.gob.ar/detalleAviso/primera/348022/20260928',years:{
   '2026':[['11-10','Extraordinary CABA public holiday']]}},
 ];
+const ukDivision=(key:string)=>['edinburgh','glasgow','aberdeen','dundee','inverness'].includes(key)?'scotland':
+ ['belfast','derry','londonderry'].includes(key)?'northern-ireland':
+ ['london','manchester','liverpool','birmingham','bristol','oxford','cambridge','cardiff','swansea','windsor'].includes(key)?'england-and-wales':null;
+const ukZone=(zone:string)=>['Europe/London','GB','GB-Eire','Europe/Belfast'].includes(zone);
+const franceCity=(key:string)=>['paris','lyon','marseille','nice','bordeaux','toulouse','nantes'].includes(key);
+const nzZone=(zone:string)=>['Pacific/Auckland','NZ'].includes(zone);
+
+// These year tables carry reviewed annual jurisdiction schedules, unlike
+// the partial named-date profiles above. The current local holiday scope
+// must be present, not merely a similar timezone or a national subset.
+export function worldHolidayScheduleReviewed(city:HolidayCity,year:string){
+ const key=cityKey(city);
+ if(city.country==='GB'&&ukZone(city.zone)){
+  const division=ukDivision(key);
+  // Scottish local public holidays can vary by district. Edinburgh already
+  // includes its local overlay; do not infer the same scope for another city.
+  return Boolean(division&&ukHolidays[division]?.[year]?.length&&
+   (division!=='scotland'||(key==='edinburgh'&&(year==='2026'||year==='2027'))));
+ }
+ if(city.country==='FR'&&city.zone==='Europe/Paris'&&franceCity(key))return Boolean(franceHolidays[year]?.length);
+ // The national table has explicit anniversary-day overlays only here.
+ return city.country==='NZ'&&nzZone(city.zone)&&(key==='auckland'||key==='wellington')&&(year==='2026'||year==='2027');
+}
 export function worldHolidays(city:HolidayCity,year:string){
  const key=cityKey(city);
  const result=asianHolidays(city,year).concat(profiles.filter(p=>p.country===city.country&&(!p.zones||p.zones.includes(city.zone))&&(!p.cities||p.cities.includes(key)))
   .flatMap(p=>{const source=typeof p.source==='string'?p.source:p.source[year];return source?holidayRows(year,p.years[year]??[],p.scope,source):[];}));
- if(city.country==='GB'&&['Europe/London','GB','GB-Eire','Europe/Belfast'].includes(city.zone)){
-  const division=['edinburgh','glasgow','aberdeen','dundee','inverness'].includes(key)?'scotland':
-   ['belfast','derry','londonderry'].includes(key)?'northern-ireland':
-   ['london','manchester','liverpool','birmingham','bristol','oxford','cambridge','cardiff','swansea','windsor'].includes(key)?'england-and-wales':null;
+ if(city.country==='GB'&&ukZone(city.zone)){
+  const division=ukDivision(key);
   if(division)result.push(...holidayRows(year,ukHolidays[division]?.[year]??[],{'england-and-wales':'England and Wales',scotland:'Scotland','northern-ireland':'Northern Ireland'}[division],'https://www.gov.uk/bank-holidays'));
   if(key==='edinburgh'&&(year==='2026'||year==='2027'))result.push(...holidayRows(year,year==='2026'?[['04-06','Easter Monday'],['09-21','September public holiday']]:[['03-29','Easter Monday'],['09-20','September public holiday']],'Edinburgh, Scotland','https://www.edinburgh.gov.uk/council-democracy/public-holidays'));
  }
- if(city.country==='FR'&&city.zone==='Europe/Paris'&&['paris','lyon','marseille','nice','bordeaux','toulouse','nantes'].includes(key)){
+ if(city.country==='FR'&&city.zone==='Europe/Paris'&&franceCity(key)){
   result.push(...holidayRows(year,franceHolidays[year]??[],'Metropolitan France','https://www.data.gouv.fr/datasets/jours-feries-en-france'));
  }
- if((year==='2026'||year==='2027')&&city.country==='NZ'&&['Pacific/Auckland','NZ'].includes(city.zone)){
+ if((year==='2026'||year==='2027')&&city.country==='NZ'&&nzZone(city.zone)){
   const nz='https://www.govt.nz/browse/work-and-tax/public-holidays-and-work/dates-for-public-holidays-and-anniversary-days/';
   const common:HolidaySeed[]=year==='2026'?
    [['01-01','New Year’s Day'],['01-02','Day after New Year’s Day'],['02-06','Waitangi Day'],['04-03','Good Friday'],['04-06','Easter Monday'],['04-25','Anzac Day'],['04-27','Anzac Day (observed)','observed','The Monday holiday generally applies if Saturday is not normally worked.'],['06-01','King’s Birthday'],['07-10','Matariki','public','The Māori New Year, marked by the rising of the Matariki star cluster.'],['10-26','Labour Day'],['12-25','Christmas Day'],['12-26','Boxing Day'],['12-28','Boxing Day (observed)','observed','The Monday holiday generally applies if Saturday is not normally worked.']]:

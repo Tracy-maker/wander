@@ -38,3 +38,91 @@ test('saved-trip facts use only matching original records and disclose mixed cur
  assert.equal(pipJourneyFacts('What is the budget for a trip to Tokyo?',ctx,storage),null);
  values['wanderwhiz.trip.v1']='invalid json';assert.match(pipJourneyFacts("What's my remaining budget?",ctx,storage)?.text??'',/couldn’t read/);
 });
+
+test('explicit calendar dates and party size override conflicting model fields and survive draft save',async()=>{
+ const q='Plan a 3-day trip to Osaka, Japan starting 2031-03-20, 4 travelers, AUD 2,000, Economy.';
+ const choices=pipPlanningChoices(q);
+ assert.deepEqual(choices,{days:3,budget:{amount:2000,currency:'AUD'},mode:'money-saver',startDate:'2031-03-20',travelerCount:4});
+ const estimateDraft={...draft,currency:'AUD',startDate:'2031-03-21',travelerCount:1,days:[{items:[{title:'Unverified cafe',time:'09:00',category:'Food',estimate:0}]},...draft.days.slice(1)]};
+ const r=await runTravelAgent({question:q},{complete:async()=>({content:JSON.stringify(estimateDraft)})});
+ assert.equal(r.itinerary?.startDate,'2031-03-20');assert.equal(r.itinerary?.travelerCount,4);
+ assert.equal(r.itinerary?.days[0].items[0].estimate,null,'Model zero is not verified free');
+ const {validateEditableItinerary,saveItinerary}=await import('../src/utils/pipItinerary.ts');
+ const values=new Map<string,string>();
+ const storage={getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v);}};
+ const saved=saveItinerary(storage,validateEditableItinerary({...r.itinerary,accommodation:'Local note',transport:'Metro'}));
+ assert.equal(saved.travelerCount,4);assert.equal(saved.startDate,'2031-03-20');assert.equal(saved.accommodation,'Local note');assert.equal(saved.transport,'Metro');
+ assert.equal(saved.source,undefined);
+});
+
+test('explicit date range and group total are supported without reinterpreting ambiguous inputs',async()=>{
+ assert.deepEqual(pipPlanningChoices('Plan a trip from 2031-03-20 to 2031-03-22 with 2 adults and 2 children'),{days:3,startDate:'2031-03-20',travelerCount:4});
+ assert.deepEqual(pipPlanningChoices('Plan 3 days in Osaka, festival from 20/03 to 22/03'),{days:3});
+ assert.deepEqual(pipPlanningChoices('Plan a trip, 4 travelers including 2 adults and 2 children'),{travelerCount:4});
+ for(const question of ['Plan a 2-day trip from 2031-03-20 to 2031-03-22 in Japan','Plan a trip starting 2031-02-30 in Japan','Plan a trip with 9 travelers']){
+  const r=await runTravelAgent({question},{complete:async()=>assert.fail('Conflicting dates or unsupported party must not spend model quota')});
+  assert.equal(r.itinerary,undefined);assert.match(r.answer,/confirm/i);
+ }
+});
+
+test('local reviewed stop editing preserves other days, event/arrival constraints and original saved trips',async()=>{
+ const {editPipDraftStop}=await import('../src/utils/pipDraftEdits.ts');
+ const {validateEditableItinerary,saveItinerary}=await import('../src/utils/pipItinerary.ts');
+ const plan=validateEditableItinerary({destination:'Tokyo, Japan',currency:'AUD',budget:500,startDate:'2031-03-20',days:[
+  {items:[{title:'Breakfast',time:'09:00',category:'Food',estimate:null},{title:'Museum',time:'11:00–12:00',category:'Sightseeing',estimate:null},{title:'Dinner',time:'18:00',category:'Food',estimate:null}]},
+  {items:[{title:'Park',time:'',category:'Sightseeing',estimate:null}]}]});
+ const original=JSON.stringify(plan);
+ const [first,second]=plan.days;
+ const museum=first.items[1];
+ const edited=editPipDraftStop(plan,{kind:'edit',dayId:first.id,stopId:museum.id,fields:{...museum,time:'10:00–10:45'}});
+ assert.equal(edited.days[0].items[1].time,'10:00–10:45');assert.deepEqual(edited.days[1],second);assert.equal(JSON.stringify(plan),original);
+ assert.throws(()=>editPipDraftStop(edited,{kind:'edit',dayId:first.id,stopId:museum.id,fields:{...museum,time:'09:00'}}),/overlap/);
+ assert.throws(()=>editPipDraftStop(edited,{kind:'earlier',dayId:first.id,stopId:museum.id}),/Edit the local times/);
+ const cleared=editPipDraftStop(edited,{kind:'remove',dayId:second.id,stopId:second.items[0].id});
+ assert.deepEqual(cleared.days[1].items,[]);assert.deepEqual(cleared.days[0],edited.days[0]);
+ const values=new Map<string,string>();const storage={getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v);}};
+ assert.throws(()=>saveItinerary(storage,cleared),/Invalid day/,'provider contract remains strict');
+ const saved=saveItinerary(storage,cleared,{reviewedDraft:true,allowConfirmedPlaces:true});
+ assert.equal(saved.days[1].items.length,0);
+ assert.equal(saved.days[0].items[0].title,'Breakfast');assert.equal(saved.days[0].items[2].title,'Dinner');
+});
+
+test('changing draft dates keeps matching calendar-day stops and identifies omitted days for backup',async()=>{
+ const {carryPipDraftDates}=await import('../src/utils/pipDraftEdits.ts');
+ const {validateEditableItinerary,buildStarterItinerary}=await import('../src/utils/pipItinerary.ts');
+ const original=validateEditableItinerary({destination:'Tokyo, Japan',currency:'AUD',budget:500,startDate:'2031-03-20',days:[
+  {items:[{title:'Breakfast',time:'09:00',category:'Food',estimate:null}]},
+  {items:[{title:'Dinner',time:'18:00',category:'Food',estimate:null}]}
+ ]});
+ const next=buildStarterItinerary({destination:'Tokyo, Japan',startDate:'2031-03-21',days:2,currency:'AUD',budget:500});
+ const changed=carryPipDraftDates(original,next);
+ assert.equal(changed.omitted,1);assert.equal(changed.plan.days[0].items[0].title,'Dinner');assert.equal(changed.plan.days[1].items.length,0);
+ const arriving={...next,arrival:{date:'2031-03-21',planThatDay:false}};
+ const noPlans=carryPipDraftDates(original,arriving);
+ assert.equal(noPlans.omitted,2);assert.equal(noPlans.plan.days[0].items.length,0);
+ assert.equal(original.days[0].items[0].title,'Breakfast');
+});
+
+test('daily, per-person and ambiguous budgets cannot replace the whole-group travel total',async()=>{
+ const onlyDaily='Plan a trip to Japan with a daily budget of AUD 50';
+ assert.deepEqual(pipPlanningChoices(onlyDaily),{needsBudgetClarification:true});
+ assert.deepEqual(pipPlanningChoices('Plan a trip to Japan with AUD 500 per person'),{needsBudgetClarification:true});
+ assert.deepEqual(pipPlanningChoices('Plan a trip to Japan with a total budget of AUD 800, daily budget AUD 50'),{budget:{amount:800,currency:'AUD'}});
+ const prior:PlanningTurn[]=[{role:'user',content:'Plan a trip to Japan with AUD 800'},{role:'assistant',content:'What is your daily budget?'}];
+ assert.deepEqual(pipPlanningChoices('AUD 50 per day',prior),{budget:{amount:800,currency:'AUD'}});
+ assert.deepEqual(pipPlanningChoices('AUD 50',prior),{budget:{amount:800,currency:'AUD'}});
+ const result=await runTravelAgent({question:onlyDaily},{complete:async()=>assert.fail('A daily budget is not a total; no model needed to clarify')});
+ assert.equal(result.itinerary,undefined);assert.match(result.answer,/total budget/);
+});
+
+test('changing the draft currency clears only carried old-currency estimates, not the original draft',async()=>{
+ const {carryPipDraftDates}=await import('../src/utils/pipDraftEdits.ts');
+ const {validateEditableItinerary,buildStarterItinerary}=await import('../src/utils/pipItinerary.ts');
+ const original=validateEditableItinerary({destination:'Tokyo, Japan',currency:'AUD',budget:500,startDate:'2031-03-20',days:[
+  {items:[{title:'Breakfast',time:'09:00',category:'Food',estimate:20,optionalUnpaidEstimateCurrency:'AUD'}]}]});
+ const next=buildStarterItinerary({destination:'Tokyo, Japan',startDate:'2031-03-20',days:1,currency:'JPY',budget:10000});
+ const changed=carryPipDraftDates(original,next);
+ assert.equal(changed.omitted,0);assert.equal(changed.clearedEstimates,1);assert.equal(changed.plan.days[0].items[0].estimate,null);
+ assert.equal(changed.plan.days[0].items[0].optionalUnpaidEstimateCurrency,undefined);
+ assert.equal(original.days[0].items[0].estimate,20);
+});

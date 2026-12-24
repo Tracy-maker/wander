@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {itineraryKey,readItineraries,saveItinerary,updateItinerary,deleteItinerary,buildStarterItinerary,MAX_TRIP_DAYS} from '../src/utils/pipItinerary.mjs';
 const plan={id:'valid',destination:'Tokyo',currency:'JPY',budget:65000,startDate:'2026-12-15',days:[{items:[{title:'Lunch',time:'12:00',estimate:1000}]}],conversation:[null,{role:'You',text:'Tokyo'}]};
-function memory(rows){let value=JSON.stringify(rows);return {getItem(k){assert.equal(k,itineraryKey);return value;},setItem(k,v){assert.equal(k,itineraryKey);value=v;}};}
+function memory(rows){let value=JSON.stringify(rows);return {getItem(k){if(k.startsWith('wander.trip.lifecycle.v1.'))return null;assert.equal(k,itineraryKey);return value;},setItem(k,v){assert.equal(k,itineraryKey);value=v;}};}
 test('invalid saved entries cannot hide healthy plans or occupy save slots',()=>{
  const storage=memory([null,{id:'broken',days:[null]},plan,plan,{...plan,id:'preview'},{...plan,id:'bad-activity',days:[{items:[null]}]}]);
  const [item]=readItineraries(storage);

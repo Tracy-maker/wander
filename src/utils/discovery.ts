@@ -26,6 +26,7 @@ export interface MappedPlace {
   deferredVisit?: MappedRainVisit;
   num_reviews?: string | number;
   cuisine?: (string | {name: string})[] | string;
+  diet?: Partial<Record<FoodDiet,'yes'|'only'|'no'>>;
   historical?: boolean;
   wikidata?: string;
   landmark?: boolean;
@@ -37,10 +38,30 @@ export type RankedPlace = MappedPlace & {distance: number};
 export type FailedPhotos = Record<string,string[]>;
 type PhotoValue = string | {url?: string; images?: Record<string, {url?: string} | string>};
 type CoordinateCandidate = {lat?: unknown; lng?: unknown; latitude?: unknown; longitude?: unknown};
-export const CUISINES: [string,string][]=[['','All cuisines'],['korean','Korean'],['pizza','Pizza'],['italian','Italian'],['japanese','Japanese'],['chinese','Chinese'],['thai','Thai'],['indian','Indian'],['vietnamese','Vietnamese'],['mexican','Mexican'],['french','French'],['mediterranean','Mediterranean'],['burger','Burgers'],['coffee','Cafés'],['vegetarian','Vegetarian']];
+export type FoodDiet='vegetarian'|'vegan'|'halal';
+export const FOOD_DIETS:readonly FoodDiet[]=['vegetarian','vegan','halal'];
+export const CUISINES: [string,string][]=[['','All cuisines'],['korean','Korean'],['pizza','Pizza'],['italian','Italian'],['japanese','Japanese'],['chinese','Chinese'],['thai','Thai'],['indian','Indian'],['vietnamese','Vietnamese'],['mexican','Mexican'],['french','French'],['mediterranean','Mediterranean'],['burger','Burgers'],['coffee','Cafés'],['vegetarian','Vegetarian'],['vegan','Vegan'],['halal','Halal']];
 export const aliases: Record<string,string[]>={korean:['korean','korea','kbbq','korean bbq','한식','韩餐','韓國料理','韓国料理'],pizza:['pizza','pizzeria'],italian:['italian','italia','pasta','trattoria'],japanese:['japanese','sushi','ramen','izakaya','udon','yakitori','日本料理','寿司','ラーメン','うどん'],chinese:['chinese','dim sum','sichuan','cantonese','hot pot','hotpot','中餐','川菜','火锅','中国料理','廣東菜'],thai:['thai'],indian:['indian','tandoori'],vietnamese:['vietnamese','pho','phở','bánh mì','banh mi'],mexican:['mexican','taco'],french:['french','bistro'],mediterranean:['mediterranean','greek','lebanese','turkish','middle eastern'],burger:['burger','hamburger'],coffee:['coffee','cafe','café','咖啡','喫茶'],vegetarian:['vegetarian','vegan']};
 export function distanceKm(a: MapPoint,b: CoordinateCandidate){const p=coordinate(a.lat,a.lng),q=coordinate(b.latitude??b.lat,b.longitude??b.lng);if(!p||!q)return Infinity;const rad=Math.PI/180;const h=Math.sin((q.lat-p.lat)*rad/2)**2+Math.cos(p.lat*rad)*Math.cos(q.lat*rad)*Math.sin((q.lng-p.lng)*rad/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,h)));}
-export function matchesCuisine(place: Pick<MappedPlace,'cuisine'|'name'|'kind'>,cuisine: string){if(!cuisine)return true;const words=(aliases[cuisine]||[cuisine]);const tag=(Array.isArray(place.cuisine)?place.cuisine.map(c=>typeof c==='string'?c:c?.name||'').join(' '):place.cuisine||'')+' '+(place.name||'')+' '+(place.kind||'');const normalized=tag.normalize('NFKC').toLowerCase().replace(/[_-]/g,' ');return words.some(w=>normalized.includes(w));}
+const cuisineTags=(place:Pick<MappedPlace,'cuisine'>)=>{
+ const tags=Array.isArray(place.cuisine)?place.cuisine.map(c=>typeof c==='string'?c:c?.name||'').join(';'):typeof place.cuisine==='string'?place.cuisine:'';
+ return tags.normalize('NFKC').toLowerCase().split(/[;,]/).map(tag=>tag.trim());
+};
+export function listedDiet(place:Pick<MappedPlace,'cuisine'|'diet'>,diet:FoodDiet){
+ const evidence=place.diet?.[diet];
+ if(evidence==='no')return false;
+ if(evidence==='yes'||evidence==='only')return true;
+ const tags=cuisineTags(place);
+ // Dietary constraints are not ordinary cuisine/name matching. Do not infer
+ // halal, vegan or vegetarian suitability from a restaurant name or culture.
+ if(tags.includes(diet))return true;
+ return diet==='vegetarian'&&place.diet?.vegan!=='no'&&(place.diet?.vegan==='yes'||place.diet?.vegan==='only'||tags.includes('vegan'));
+}
+export function matchesCuisine(place: Pick<MappedPlace,'cuisine'|'name'|'kind'|'diet'>,cuisine: string){
+ if(!cuisine)return true;
+ if(FOOD_DIETS.includes(cuisine as FoodDiet))return listedDiet(place,cuisine as FoodDiet);
+ const words=(aliases[cuisine]||[cuisine]);const tag=cuisineTags(place).join(' ')+' '+(place.name||'')+' '+(place.kind||'');const normalized=tag.normalize('NFKC').toLowerCase().replace(/[_-]/g,' ');return words.some(w=>normalized.includes(w));
+}
 export function ratingOptions(places: MappedPlace[]){const scores=places.map(p=>p.rating).filter((n): n is number=>typeof n==='number'&&Number.isFinite(n)&&n>0&&n<=5);return {hasRatings:scores.length>0,thresholds:[3,4,4.5].filter(n=>scores.some(score=>score>=n))};}
 export function rankPlaces(places: unknown,center: MapPoint,{cuisine='',rating='',sort='recommended'}={}){
  return filterPlaces(normalizePlaces(places),rating).filter(p=>matchesCuisine(p,cuisine)).map(p=>({...p,distance:distanceKm(center,p)})).sort((a,b)=>{
@@ -120,4 +141,23 @@ export function prioritizePlacePhotos<T extends MappedPlace>(rows: T[],{sort='re
 export function photoReadyPlaces<T extends MappedPlace>(rows: T[],failed: FailedPhotos={}){return rows.filter(p=>placePhotoCandidates(p).some(c=>!(failed[p.id]||[]).includes(c.url)));}
 
 // A missing photograph never invalidates a real mapped location. Merge only close, same-name records or exact entity IDs.
-export function dedupeNearbyPlaces(rows: unknown){const result: MappedPlace[]=[];for(const p of normalizePlaces(rows)){const name=p.name.normalize('NFKC').toLowerCase().trim();const i=result.findIndex(q=>(p.wikidata&&q.wikidata===p.wikidata)||(q.name.normalize('NFKC').toLowerCase().trim()===name&&distanceKm({lat:q.latitude,lng:q.longitude},p)<=.06));if(i<0){result.push(p);continue;}const previous=result[i],best=placePhotoCandidates(p).length>placePhotoCandidates(previous).length?p:previous,other=best===p?previous:p;result[i]={...other,...best,rating:best.rating??other.rating,guidePhoto:best.guidePhoto||other.guidePhoto,photo:best.photo||other.photo};}return result;}
+export function dedupeNearbyPlaces(rows: unknown){
+ const result:MappedPlace[]=[];
+ for(const p of normalizePlaces(rows)){
+  const name=p.name.normalize('NFKC').toLowerCase().trim();
+  const i=result.findIndex(q=>{
+   const distance=distanceKm({lat:q.latitude,lng:q.longitude},p);
+   return Boolean(p.wikidata&&q.wikidata===p.wikidata&&distance<=1)||
+    !(p.wikidata&&q.wikidata&&p.wikidata!==q.wikidata)&&q.name.normalize('NFKC').toLowerCase().trim()===name&&distance<=.06;
+  });
+  if(i<0){result.push(p);continue;}
+  const previous=result[i],best=placePhotoCandidates(p).length>placePhotoCandidates(previous).length?p:previous,other=best===p?previous:p;
+  const diet=Object.fromEntries(FOOD_DIETS.flatMap(key=>{
+   const a=best.diet?.[key],b=other.diet?.[key];
+   const value=a==='no'||b==='no'?'no':a??b;
+   return value?[[key,value]]:[];
+  }));
+  result[i]={...other,...best,rating:best.rating??other.rating,guidePhoto:best.guidePhoto||other.guidePhoto,photo:best.photo||other.photo,...(Object.keys(diet).length?{diet}:{})};
+ }
+ return result;
+}

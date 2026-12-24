@@ -12,7 +12,7 @@ const makeTrip=(extraArrival={})=>({...buildStarterItinerary({
 const stop=(title,time)=>({title,time,estimate:null,category:'Sightseeing'});
 function memory(rows=[]){
  let value=JSON.stringify(rows);
- return {getItem:()=>value,setItem:(_key,next)=>{value=next;}};
+ return {getItem:key=>key?.startsWith('wander.trip.lifecycle.v1.')?null:value,setItem:(_key,next)=>{value=next;}};
 }
 
 test('changing a saved arrival date requires a new confirmation and writes it with the date atomically',()=>{
