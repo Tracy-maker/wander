@@ -5,7 +5,7 @@ Record date, SHA/PR and affects/does not affect, acceptance evidence, limitation
 ## Preview candidate — Beta 7 daily dual-currency spending guidance (25 December AEDT)
 
 - Existing My Plan schedule footnote, draft itinerary day and saved Budget day summaries show a compact range from essential category targets and known estimates through the daily spend ceiling, excluding reserve. Both original budget currency and destination currency share one existing reference-rate snapshot; unavailable/older rates are labelled. No historical payment rewriting, new vendor, or AI call.
-- Local 941/941 unit/service tests, TypeScript and build passed; targeted real Chromium synthetic/fixture tests 5/5 at 320, 390, 1280px. Owner requested a small note below each day's itinerary instead of a large card; schedule footer and date switching verified. Visual review pending, not released.
+- Local 941/941 unit/service tests, TypeScript and build passed; targeted real Chromium synthetic/fixture tests 5/5 at 320, 390, 1280px. Owner requested a small note below each day's itinerary instead of a large card; schedule footer and date switching verified. Owner approved the compact placement; not released until exact formal CI passes. Reuse shared design primitives to retain the 60 KiB gzip CSS budget (local 61,420 bytes). Replace the outdated React fallback favicon with the existing WanderWhiz compass, plus an Apple touch icon. All three icon assets served exact local bytes and correct MIME types; no API calls.
 
 ## Released — Beta 7 scoped budget-driven planning (PR #195, 61e9b489, 25 December AEDT)
 
