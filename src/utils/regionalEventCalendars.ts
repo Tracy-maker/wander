@@ -71,6 +71,7 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  CN:[
   {names:['beijing'],link:{label:'Beijing official events',url:'https://english.beijing.gov.cn/whatson/events/'}},
   {names:['shanghai'],link:{label:'Shanghai official events',url:'https://english.shanghai.gov.cn/en-EventsCalendar/'}},
+  {names:['dalian','大连','大连市'],link:{label:'Liaoning Culture and Tourism official updates',summary:'Regional cultural and tourism notices in Chinese; search Dalian and verify dates.',url:'https://whly.ln.gov.cn/'}},
   {names:['shenzhen','深圳','深圳市'],link:{label:'Shenzhen Government events',url:'https://www.sz.gov.cn/en_szgov/aboutsz/whatson/'}},
  ],
  AE:[{names:['dubai'],link:{label:'Visit Dubai events',url:'https://www.visitdubai.com/festivals-and-events/dubai-events-calendar'}}],

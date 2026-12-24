@@ -11,7 +11,7 @@ test('Pip lists public dated events without a model and links to that day',async
  const result=await directAgenda('Events in Jakarta tomorrow',{signal:signal(),now,lookup:cityLookup,listings:async(city,from,to)=>{
   assert.equal(city.country,'ID');assert.equal(from,'2026-12-16');assert.equal(from,to);
   return {events:[
-   {id:'1',title:'Public City Festival',venue:'Town Hall',source:'City Tourism',start:'2026-12-10',end:'2026-12-18'},
+   {id:'1',title:'Public City Festival',venue:'Town Hall',source:'City Tourism',url:'https://example.test/event',start:'2026-12-10',end:'2026-12-18'},
    {id:'2',title:'An event on another day',start:'2026-12-15',end:'2026-12-18',listedDates:['2026-12-15','2026-12-18']},
   ],coverage:'single-source',sources:['City Tourism']};
  }});
@@ -48,4 +48,16 @@ test('does not request device location, or intercept full plan creation',async()
  assert.equal(calls,0);assert.match(result!.text,/Which city and date/);
  const aborted=new AbortController();aborted.abort();
  await assert.rejects(directAgenda('Events in Jakarta',{signal:aborted.signal,listings:()=>assert.fail('Aborted requests must not call Agenda')}),{name:'AbortError'});
+});
+
+test('Pip excludes unsourced, undated and unsafe listing leads and identifies timeout',async()=>{
+ const result=await directAgenda('Events in Jakarta today',{now,signal:signal(),lookup:cityLookup,listings:async()=>({events:[
+  {id:'lead',title:'Unverified festival',start:'2026-12-15',source:'Calendar',url:'https://example.test/lead',scheduleUnverified:true},
+  {id:'no-url',title:'Invented event',start:'2026-12-15',source:'Calendar'},
+  {id:'no-source',title:'Unattributed event',start:'2026-12-15',url:'https://example.test/lead'}
+ ],sources:['Calendar'],partial:true,timedOut:true})});
+ assert.match(result!.text,/No verified listings found/);assert.match(result!.text,/timed out/);
+ assert.doesNotMatch(result!.text,/Unverified festival|Invented event|Unattributed event/);
+ const failed=await directAgenda('Events in Jakarta today',{now,signal:signal(),lookup:cityLookup,listings:async()=>{throw Object.assign(Error('deadline'),{eventFailure:'timeout'});}});
+ assert.match(failed!.text,/timed out/);assert.doesNotMatch(failed!.text,/No verified listings/);
 });

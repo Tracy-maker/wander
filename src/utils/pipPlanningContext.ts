@@ -150,7 +150,13 @@ export function applyExplicitPipChoices(plan:ItineraryDraft,choices:PipPlanningC
   ...(amount!==undefined&&currency?{budget:amount,currency}:{}),
   ...(choices.startDate?{startDate:choices.startDate}:{}),
   ...(choices.travelerCount?{travelerCount:choices.travelerCount}:{}),
-  days:plan.days.map(day=>({...day,items:day.items.map(item=>changedCurrency||item.estimate===0?{...item,estimate:null}:item)})),
+  days:plan.days.map(day=>({...day,items:day.items.map(item=>{
+   // The model cannot confer event evidence. Preserve the time slot as a
+   // replaceable suggestion, not a fictitious festival, price or venue.
+   if(/(?:event|festival|concert|performance|exhibition|gig|音乐会|演出|节庆|展览)/iu.test(item.category)&&!item.eventListing)
+    return {title:'Free time · check Agenda for events',time:item.time,category:'Event',estimate:null};
+   return changedCurrency||item.estimate===0?{...item,estimate:null}:item;
+  })})),
   ...(choices.mode?{budgetAllocation:{mode:choices.mode}}:{}),
  };
 }

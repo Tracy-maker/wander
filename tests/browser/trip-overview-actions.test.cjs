@@ -137,6 +137,14 @@ test('first-time and returning planners can move between journeys without replac
  const b=await chromium.launch();t.after(()=>b.close());
  const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  p.setDefaultTimeout(8000);await seed(p,true);
+ // This is a journey navigation/data-integrity test. It must not depend on
+ // today's live weather (snow can intentionally open a modal). Severe/snow
+ // modal behavior has its own deterministic trip-adverse-weather tests.
+ await p.clock.setFixedTime(new Date('2026-12-24T03:00:00Z'));
+ await p.route('https://api.open-meteo.com/v1/forecast?*',r=>r.fulfill({json:{
+  timezone:'Asia/Tokyo',current:{time:'2026-12-24T12:00',temperature_2m:12,weather_code:2},
+  daily:{time:['2026-12-24','2026-12-25','2026-12-26','2026-12-27','2026-12-28'],weather_code:[2,2,2,2,2],temperature_2m_max:[12,12,12,12,12]}
+ }}));
  await p.goto(base+'/trip');
  await p.getByRole('heading',{name:'Plan your first trip',exact:true}).waitFor();
  await p.getByRole('link',{name:'My Favorites',exact:true}).click();

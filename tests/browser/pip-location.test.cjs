@@ -98,7 +98,7 @@ test('Pip uses the open itinerary day without forwarding its title, notes or dev
   }
   if(u.pathname==='/api/events'){
    agendaCalls.push({method:route.request().method(),params:Object.fromEntries(u.searchParams)});
-   return route.fulfill({json:{events:[{id:'osaka-fixture',title:'Public Osaka museum exhibition',start:'2026-12-19',source:'Museum calendar'}],sources:['Museum calendar'],coverage:'single-source'}});
+   return route.fulfill({json:{events:[{id:'osaka-fixture',title:'Public Osaka museum exhibition',start:'2026-12-19',source:'Museum calendar',url:'https://example.test/osaka-museum-exhibition'}],sources:['Museum calendar'],coverage:'single-source'}});
   }
   return route.continue();
  });

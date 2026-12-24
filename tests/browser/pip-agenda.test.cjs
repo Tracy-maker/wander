@@ -13,7 +13,7 @@ test('Pip answers an Agenda day using only the city/date feed and keeps results 
    const url=new URL(route.request().url());
    if(url.pathname==='/api/events'){
     hits.push(Object.fromEntries(url.searchParams));
-    return route.fulfill({json:{events:[{id:'1',title:'Synthetic public museum event',start:'2026-12-20',source:'Museum calendar'}],sources:['Museum calendar'],coverage:'single-source'}});
+    return route.fulfill({json:{events:[{id:'1',title:'Synthetic public museum event',start:'2026-12-20',source:'Museum calendar',url:'https://example.test/museum-event'}],sources:['Museum calendar'],coverage:'single-source'}});
    }
    if(url.pathname==='/api/travel-agent'){
     posts.push(route.request().postDataJSON());

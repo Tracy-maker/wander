@@ -97,3 +97,17 @@ test('an aggregate result and stale provider backup never cross destination-loca
  await assert.rejects(service(query),{status:503});
  assert.equal(calls,2);
 });
+
+test('all deadline failures are distinct from an empty result or service outage',async()=>{
+ const {service,outcomes}=fixture();
+ outcomes.A=new DOMException('deadline','TimeoutError');
+ outcomes.B=new DOMException('deadline','TimeoutError');
+ await assert.rejects(service(query),{status:503,message:'Event sources timed out.'});
+});
+test('a partial timeout preserves verified listings and identifies the failed check',async()=>{
+ const {service,outcomes}=fixture();
+ outcomes.A=new DOMException('deadline','TimeoutError');
+ const result=await service(query);
+ assert.equal(result.partial,true);assert.equal(result.timedOut,true);
+ assert.equal(result.sourceUnavailable,undefined);assert.equal(result.events[0].id,'old-B');
+});

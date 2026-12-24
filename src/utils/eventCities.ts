@@ -13,7 +13,7 @@ export interface EventListing {
  venue?: string; address?: string; localStartTime?:string; localEndTime?:string; price?: string; latitude?: number; longitude?: number;
  url?: string; venueWebsite?: string; publisherWebsite?: string; caution?: string; listedDates?: string[]; verifiedSchedule?:VerifiedSchedule; scheduleUnverified?: true; source?: string;
 }
-export interface EventFeed {events: EventListing[]; holidays?:Holiday[];holidayEstimates?:Holiday[];total?:number;sourceCounts?:Record<string,number>; partial?: boolean; stale?: boolean; staleSources?: string[]; truncated?: boolean; limitedScope?: boolean; sources?: string[]; retrievedAt?: string; coverage?: 'single-source'; quotaLimited?: boolean}
+export interface EventFeed {events: EventListing[]; holidays?:Holiday[];holidayEstimates?:Holiday[];total?:number;sourceCounts?:Record<string,number>; partial?: boolean; stale?: boolean; staleSources?: string[]; truncated?: boolean; limitedScope?: boolean; sources?: string[]; retrievedAt?: string; coverage?: 'single-source'; quotaLimited?: boolean; timedOut?:boolean; sourceUnavailable?:boolean}
 export interface GuidePlace {
  id: string; name: string; address?: string; kind?: string; admission?: string; source?: string; latitude?: number; longitude?: number;
  website?: string | null; officialWebsite?: string; guideUrl?: string; description?: string; summary?: string; recentViews?: number | null;
@@ -166,7 +166,11 @@ export async function fetchEvents(city: EventCity,from: string,to: string,signal
  const controller=new AbortController();
  const flight:EventFlight={controller,waiters:0,promise:Promise.resolve().then(async()=>{
   const response=await fetch('/api/events?'+params,{signal:controller.signal});
-  if(!response.ok)throw Error('Event listings could not be loaded. Try again.');
+  if(!response.ok){
+   const body=await response.json().catch(()=>null);
+   const failure=response.status===504||response.status===503&&body?.message==='Event sources timed out.'?'timeout':response.status===429?'throttled':'unavailable';
+   throw Object.assign(Error('Event listings could not be loaded. Try again.'),{eventFailure:failure});
+  }
   const feed=await response.json() as EventFeed;
   if(!Array.isArray(feed?.events))throw Error('Invalid event data.');
   controller.signal.throwIfAborted();

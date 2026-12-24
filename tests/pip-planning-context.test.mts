@@ -126,3 +126,14 @@ test('changing the draft currency clears only carried old-currency estimates, no
  assert.equal(changed.plan.days[0].items[0].optionalUnpaidEstimateCurrency,undefined);
  assert.equal(original.days[0].items[0].estimate,20);
 });
+
+test('unconfirmed model events are neutral replaceable time slots, not named activities or quoted prices',async()=>{
+ const {applyExplicitPipChoices}=await import('../src/utils/pipPlanningContext.ts');
+ const draft={destination:'Sydney',name:'Test',startDate:'2027-01-01',budget:500,currency:'AUD',accommodation:'',transport:'',conversation:[],days:[{day:1,items:[
+  {title:'Invented festival',category:'Event',time:'15:00',estimate:55},
+  {title:'Lunch',category:'Food',time:'12:00',estimate:12}
+ ]}]};
+ const actual=applyExplicitPipChoices(draft,{});
+ assert.deepEqual(actual.days[0].items[0],{title:'Free time · check Agenda for events',category:'Event',time:'15:00',estimate:null});
+ assert.deepEqual(actual.days[0].items[1],draft.days[0].items[1]);
+});
