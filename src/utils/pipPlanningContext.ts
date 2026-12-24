@@ -3,10 +3,11 @@ import {isPipTripCreationRequest,validDate,MAX_TRIP_DAYS} from './pipItinerary.m
 import {MAX_TRAVELERS} from './tripParty.ts';
 import type {ItineraryDraft} from './pipItinerary.mjs';
 import {currencyDecimals,LOCAL_CURRENCIES} from './tripCurrency.ts';
+import {budgetScopeFromText,validateBudgetScope,type BudgetScope} from './budgetScope.ts';
 
 export type PlanningTurn={role:'user'|'assistant';content:string};
 export type PipBudgetMode='money-saver'|'balanced'|'comfort';
-export type PipPlanningChoices={days?:number;budget?:{amount:number;currency:string};mode?:PipBudgetMode;startDate?:string;travelerCount?:number;needsDateClarification?:true;needsPartyClarification?:true;needsBudgetClarification?:true};
+export type PipPlanningChoices={days?:number;budget?:{amount:number;currency:string};mode?:PipBudgetMode;startDate?:string;travelerCount?:number;needsDateClarification?:true;needsPartyClarification?:true;needsBudgetClarification?:true;needsReserveClarification?:true;scope?:BudgetScope};
 
 const clarification=(q:string)=>/[?？]/u.test(q)&&(/\b(?:destination|city|days|duration|budget|currency|interests|preferences|dates|start date|travell?ers|people|adults|children|party size|how many|how long|where (?:would|do|are|will) you|how much (?:would|do|can) you|what (?:would|do) you (?:like|want))\b/iu.test(q)||/目的地|城市|几天|多久|预算|币种|兴趣|哪天|人数|几个人|儿童|想去哪里|想做什么/iu.test(q));
 const preferenceReply=(q:string)=>q.length<=160&&!/\?|？|^(?:what|which|when|where|who|why|how|can|could|is|are|do|does|will|tell me|explain|describe|cancel|stop|forget|never mind|no thanks)\b|(?:取消|不用了|算了|不规划)/iu.test(q);
@@ -52,6 +53,7 @@ function statedBudget(text:string,previousQuestion:string):PipPlanningChoices['b
   if(!Number.isFinite(amount)||amount<=0||!Number.isSafeInteger(minor)||minor>999999999999||
     (amountText.split('.')[1]?.length??0)>precision)return;
   const prefix=text.slice(Math.max(0,index-48),index).split(/[;，,]/u).at(-1)??'';
+  if(/(?:emergency reserve|reserve|应急备用金)\s*(?:of|is|[:：=])?\s*$/iu.test(prefix))return;
   const suffix=text.slice(index+length,index+length+40);
   const explicitTotal=/\b(?:total|whole[- ]trip|whole[- ]group|all travelers|all travellers)\b|总预算|总花费|所有旅客/iu.test(prefix);
   const priorScope=!explicitTotal&&/\b(?:daily budget|daily spending|per[- ]day|per[- ]person|per traveler|per traveller|per adult|per child)\b|每日|每天|每人/iu.test(previousQuestion);
@@ -97,7 +99,7 @@ function partyChoice(text:string,previousQuestion:string):number|null|undefined{
  // sum both counts; do not mistake the adults alone for the entire party.
  if(/\b\d{1,2}\s*(?:or|to|–|-)\s*\d{1,2}\s*(?:travell?ers?|people|persons?|guests?|adults?)\b|\d{1,2}\s*(?:到|至|或|-)\s*\d{1,2}\s*(?:人|位)/iu.test(text))return null;
  const total=text.match(/(?<!\d)(\d{1,3})\s*(?:(?:travell?ers?|people|persons?|guests?)\b|人|位)/iu);
- const adult=text.match(/(?<!\d)(\d{1,3})\s*adults?\b/iu),child=text.match(/(?<!\d)(\d{1,3})\s*(?:children|kids?)\b/iu);
+ const adult=text.match(/(?<!\d)(\d{1,3})\s*(?:adults?\b|成人)/iu),child=text.match(/(?<!\d)(\d{1,3})\s*(?:child(?:ren)?\b|kids?\b|儿童)/iu);
  const answer=/^\s*(\d{1,3})\s*[.!。]?\s*$/u.exec(text);
  let count=total?Number(total[1]):undefined;
  if(adult&&child&&!/\b(?:infants?|senior|elderly)\b/iu.test(text)){
@@ -136,7 +138,9 @@ export function pipPlanningChoices(question:string,activePlan:PlanningTurn[]|nul
   }
   if(!mode)mode=statedMode(text);
  }
- return {...(days?{days}:{}),...(budget?{budget}:{}),...(mode?{mode}:{}),...(startDate?{startDate}:{}),...(travelerCount?{travelerCount}:{}),
+ const rawScope=turns.filter(turn=>turn.role==='user').reduce((scope,turn)=>budgetScopeFromText(turn.content,scope),{} as BudgetScope);
+ const scope=budget?validateBudgetScope(rawScope,budget.currency,travelerCount):undefined;
+ return {...(budget&&rawScope.reserve&&rawScope.reserve.currency!==budget.currency?{needsReserveClarification:true as const}:{}),...(scope?{scope}:{}),...(days?{days}:{}),...(budget?{budget}:{}),...(mode?{mode}:{}),...(startDate?{startDate}:{}),...(travelerCount?{travelerCount}:{}),
   ...(needsBudgetClarification||scopedSeen&&!budgetSeen?{needsBudgetClarification:true as const}:{}),...(needsDateClarification?{needsDateClarification:true as const}:{}),...(needsPartyClarification?{needsPartyClarification:true as const}:{})};
 }
 
@@ -146,7 +150,8 @@ export function pipPlanningChoices(question:string,activePlan:PlanningTurn[]|nul
  * or use an actually sourced listing; those paths do not call this function. */
 export function applyExplicitPipChoices(plan:ItineraryDraft,choices:PipPlanningChoices){
  const amount=choices.budget?.amount,currency=choices.budget?.currency;
- return {...plan,
+ const {budgetScope:_modelScope,...cleanPlan}=plan;
+ return {...cleanPlan,
   ...(amount!==undefined&&currency?{budget:amount,currency}:{}),
   ...(choices.startDate?{startDate:choices.startDate}:{}),
   ...(choices.travelerCount?{travelerCount:choices.travelerCount}:{}),
@@ -157,9 +162,10 @@ export function applyExplicitPipChoices(plan:ItineraryDraft,choices:PipPlanningC
    // replaceable suggestion, not a fictitious festival, price or venue.
    if((/(?:event|festival|concert|performance|exhibition|gig|音乐会|演出|节庆|展览)/iu.test(item.category)||datedModelEvent(item.title))&&!item.eventListing)
     return {title:'Free time · check Agenda for events',time:item.time,category:'Event',estimate:null};
-   const {optionalUnpaidEstimateCurrency:_modelPriceEvidence,...idea}=item;
+   const {optionalUnpaidEstimateCurrency:_modelPriceEvidence,priceEvidence:_modelProvenance,...idea}=item;
    return {...idea,title:neutralModelTitle(item.title),estimate:null};
   })})),
   ...(choices.mode?{budgetAllocation:{mode:choices.mode}}:{}),
+  ...(choices.scope?{budgetScope:choices.scope}:{}),
  };
 }

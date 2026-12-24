@@ -1,3 +1,4 @@
+import BudgetScopeEditor from '../components/BudgetScopeEditor';
 import StructuredTripBudget from '../components/StructuredTripBudget';
 import TripPlanningEstimates from '../components/TripPlanningEstimates';
 import BudgetCurrencyProjection from '../components/BudgetCurrencyProjection';
@@ -179,6 +180,10 @@ function Review({id}:{id:string}){
    <details><summary>Edit planned budget</summary>
     <BudgetForm budget={plan.budget} budgetIntent={plan.budgetIntent} currency={plan.currency} onSave={budget=>{
      if(!update({...plan,budget,budgetIntent:budget>0?undefined:plan.budgetIntent==='free'?'free':'later'},'Draft budget updated. No actual expense was recorded.'))throw Error('Could not update draft budget.');
+    }}/>
+    <BudgetScopeEditor key={plan.currency+':'+tripTravelerCount(plan.travelerCount)} scope={plan.budgetScope} currency={plan.currency} party={tripTravelerCount(plan.travelerCount)} onSave={(budgetScope,previous)=>{
+     const latest=readPipDraft(id);
+     return Boolean(latest&&JSON.stringify(latest.plan.budgetScope??null)===previous&&latest.plan.currency===plan.currency&&latest.plan.budget===plan.budget&&(latest.plan.travelerCount??1)===(plan.travelerCount??1)&&update({...latest.plan,budgetScope},'Draft budget scope updated. No payment or activity was changed.'));
     }}/>
    </details>
    <details>

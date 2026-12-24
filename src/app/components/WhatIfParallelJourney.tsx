@@ -1,3 +1,5 @@
+import {buildBudgetAllocation} from '../../utils/budgetAllocation';
+import type {StayDraft} from '../../utils/stayDraft';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import ItineraryMapCanvas,{comparisonMapCamera,type ComparisonMapCamera,type Stop} from './ItineraryMapCanvas';
 import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
@@ -66,8 +68,8 @@ function JourneyColumn({alternative,active,mountMap,items,known,changes,trace,al
  </section>;
 }
 
-export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChange,staySelection,userLocks,onBack,onOpenScenario}:{
- plan:SavedItinerary;day:Day;date:string;dayIndex:number;onDayChange:(index:number)=>void;staySelection:StaySelection;userLocks:readonly string[];
+export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChange,staySelection,stayEstimates,userLocks,onBack,onOpenScenario}:{
+ plan:SavedItinerary;day:Day;date:string;dayIndex:number;onDayChange:(index:number)=>void;staySelection:StaySelection;stayEstimates?:readonly StayDraft[];userLocks:readonly string[];
  onBack:()=>void;onOpenScenario:(scenario:'spend'|'time'|'rain'|'sleep'|'walk'|'skip')=>void;
 }){
  const [ideas,setIdeas]=useState<Ideas>({kind:'budget',saving:'',finish:'',weather:'rain',delay:'30',walk:'',stop:''});
@@ -112,6 +114,10 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
  try{current=snapshot();proposal=propose(current);}catch(error){proposal={status:'unavailable',reason:error instanceof Error?error.message:'The saved day could not be checked.'};}
  const budget=current?whatIfActualBudget(current.latest,current.expenses,current.context.localToday):null;
  const alt=proposal?.status==='ready'?proposal.items:null;
+ const costComparison=current&&alt?{
+  before:buildBudgetAllocation(current.latest,current.expenses,stayEstimates??null,undefined,current.context.localToday,current.latest.id),
+  after:buildBudgetAllocation({...current.latest,days:current.latest.days.map(d=>d.id===day.id?{...d,items:alt}:d)},current.expenses,stayEstimates??null,undefined,current.context.localToday,current.latest.id)
+ }:null;
  const active=validated?.mode===mode&&alt&&JSON.stringify(validated.review.original)===JSON.stringify(day.items)&&JSON.stringify(validated.review.suggested)===JSON.stringify(alt)?validated:null;
  const activeReview=active?.review;
  const changes=journeyChanges(day.items,alt??day.items);
@@ -180,6 +186,11 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
    <p>{proposal?.status==='ready'?proposal.summary:proposal?.reason??'Enter a setting to see what could change.'}</p>
    {alt&&<p>{changes.kept} kept · {changes.changed.size} adjusted · {changes.skipped.size} set aside{changes.added.size?' · '+changes.added.size+' added':''}.</p>}
    {budget&&budget.comparable>0&&<p className="ww-small">Budget {budget.remainingMinor<0?'over by':'remaining against recorded spending'}: {amountLabel(Math.abs(budget.remainingMinor)/10**currencyDecimals(budget.currency),budget.currency)} (unchanged for both journeys; excludes other currencies without conversion).</p>}
+   {costComparison&&<div aria-label="Whole trip budget comparison" className="ww-small">
+    <p><strong>Whole trip known estimates:</strong> {amountLabel(costComparison.before.known/10**currencyDecimals(plan.currency),plan.currency)} → {amountLabel(costComparison.after.known/10**currencyDecimals(plan.currency),plan.currency)}. Unknown prices are excluded; total is not a final forecast.</p>
+    <p>Day {dayIndex+1} target: {amountLabel(costComparison.before.days[dayIndex].allocation/10**currencyDecimals(plan.currency),plan.currency)} → {amountLabel(costComparison.after.days[dayIndex].allocation/10**currencyDecimals(plan.currency),plan.currency)} · known estimates: {amountLabel(costComparison.before.days[dayIndex].fullKnown/10**currencyDecimals(plan.currency),plan.currency)} → {amountLabel(costComparison.after.days[dayIndex].fullKnown/10**currencyDecimals(plan.currency),plan.currency)}.</p>
+    <p>Budget less known estimates: {amountLabel(costComparison.before.knownBalance/10**currencyDecimals(plan.currency),plan.currency)} → {amountLabel(costComparison.after.knownBalance/10**currencyDecimals(plan.currency),plan.currency)} · reserve target: {amountLabel(costComparison.before.reserve/10**currencyDecimals(plan.currency),plan.currency)} → {amountLabel(costComparison.after.reserve/10**currencyDecimals(plan.currency),plan.currency)}. Actual payments and the original plan are unchanged.</p>
+   </div>}
    {weatherInfo&&<p className="ww-small">Simulation, not a forecast. {isWeatherCompare?'This preview only puts known flexible outdoor stops aside. ':''}<a href={weatherInfo.official.url} target="_blank" rel="noreferrer">{weatherInfo.official.label}</a></p>}
    {ideas.kind==='time'&&lastEnd(day.items)!==undefined&&<p className="ww-small">This cutoff is for visits, not hotel return or transport arrival.</p>}
   </div>

@@ -144,6 +144,7 @@ export function StopForm({draft,stop,places,currency,destination,city,showLookup
    time:String(fields.get('time')??'').trim(),
    category:String(fields.get('category')??'').trim()||'Activity',
    estimate:nextEstimate,optionalUnpaidEstimateCurrency:estimateCurrency,
+   priceEvidence:sameStop&&unchanged?stop?.priceEvidence:nextEstimate!==null&&!preserveForeign?{kind:'user-estimate',source:'Traveler-entered estimate',recordedAt:new Date().toISOString()}:undefined,
    place:verified||(!placeId&&invalidOriginalPin?stop?.place:undefined),
   },place);
  }

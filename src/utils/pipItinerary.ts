@@ -4,6 +4,7 @@ import {eventDates,eventDatesLabel,eventHoursForDate,eventOccursOn} from './trip
 import type {EventDates} from './tripPlan.mjs';
 import {assertSmallTripParty,tripTravelerCount} from './tripParty.ts';
 import {validateBudgetAllocation,type BudgetAllocation} from './budgetAllocation.ts';
+import {validateBudgetScope,type BudgetScope} from './budgetScope.ts';
 import {dayTimeSlot} from './tripClockTime.ts';
 import {foreignActivityEstimate,sameCurrencyActivityEstimate} from './activityEstimate.ts';
 import {readTripLifecycleForWrite} from './tripLifecycle.mjs';
@@ -22,6 +23,8 @@ export interface ItineraryActivity {
  estimate: number | null;
  /** A traveler explicitly identified this same-currency estimate as optional and unpaid. */
  optionalUnpaidEstimateCurrency?: string;
+ /** Evidence describes a saved estimate or listed admission only, not a booking or live price. */
+ priceEvidence?:{kind:'listed-free-admission'|'user-estimate';source:string;recordedAt?:string;placeId?:string};
  place?: ConfirmedPlace;
  eventListing?:ScheduledEvent;
 }
@@ -38,6 +41,7 @@ export interface ItineraryDraft {
  /** Only a locally confirmed or explicitly supplied party size is retained. */
  travelerCount?: number;
  budgetAllocation?: BudgetAllocation;
+ budgetScope?: BudgetScope;
  planningPreferences?:TripPreferences;
  conversation: {role: 'Pip' | 'You'; text: string}[];
  days: {day: number; items: ItineraryActivity[]}[];
@@ -149,9 +153,12 @@ function normalizeActivity(a:RawActivity|null,editable:boolean,allowConfirmedPla
  const eventListing=editable?scheduledEvent(a.eventListing):undefined;
  const estimate=typeof a.estimate==='number'&&Number.isFinite(a.estimate)&&a.estimate>=0?a.estimate:null;
  const estimateCurrency=a.optionalUnpaidEstimateCurrency;
+ const rawEvidence=a.priceEvidence as ItineraryActivity['priceEvidence']|undefined;
+ const recordedAt=typeof rawEvidence?.recordedAt==='string'&&Number.isFinite(Date.parse(rawEvidence.recordedAt))?new Date(rawEvidence.recordedAt).toISOString():undefined;
+ const priceEvidence=editable&&rawEvidence&&typeof rawEvidence.source==='string'&&rawEvidence.source.trim()&&((rawEvidence.kind==='listed-free-admission'&&estimate===null&&place&&rawEvidence.placeId===place.id)||(rawEvidence.kind==='user-estimate'&&estimate!==null))?{kind:rawEvidence.kind,source:rawEvidence.source.trim().slice(0,120),...(rawEvidence.kind==='listed-free-admission'?{placeId:place!.id}:{}),...(recordedAt?{recordedAt}:{})}:undefined;
  const checkedEstimate=editable&&estimate!==null&&estimate>0&&typeof estimateCurrency==='string'&&/^[A-Z]{3}$/.test(estimateCurrency)?estimateCurrency:undefined;
  return {rawId:a.id,...(place?{place}:{}),...(eventListing?{eventListing}:{}),title:a.title.slice(0,180),time:a.time.slice(0,30),category:String(a.category||'Activity').slice(0,40),
-  estimate,...(checkedEstimate?{optionalUnpaidEstimateCurrency:checkedEstimate}:{})};
+  estimate,...(priceEvidence?{priceEvidence}:{}),...(checkedEstimate?{optionalUnpaidEstimateCurrency:checkedEstimate}:{})};
 }
 function readDeferred(value:unknown,activeIds:Set<string>,allowConfirmedPlaces:boolean):DeferredStop[]{
  if(value===undefined)return [];
@@ -204,19 +211,20 @@ export function validateItinerary(value: unknown,{allowConfirmedPlaces=false}={}
 // Read/edit/sync/export accept an empty day and longer itineraries.
 export function validateEditableItinerary(value: unknown,{allowConfirmedPlaces=true}={}): EditableItinerary {
  const {days,...trip}=normalize(value,{editable:true,allowConfirmedPlaces});
- const saved=value as {travelerCount?:unknown;budgetIntent?:unknown;budgetAllocation?:unknown;planningPreferences?:unknown;arrival?:unknown;whatIfDeferred?:unknown};
+ const saved=value as {travelerCount?:unknown;budgetIntent?:unknown;budgetAllocation?:unknown;budgetScope?:unknown;planningPreferences?:unknown;arrival?:unknown;whatIfDeferred?:unknown};
  const travelerCount=tripTravelerCount(saved.travelerCount);
  // Old zero budgets did not distinguish these choices. Do not guess for them,
  // and clear a zero-budget choice if the traveler later sets a positive amount.
  const budgetIntent=trip.budget===0&&(saved.budgetIntent==='free'||saved.budgetIntent==='later')?saved.budgetIntent:undefined;
  const budgetAllocation=validateBudgetAllocation(saved.budgetAllocation);
+ const budgetScope=validateBudgetScope(saved.budgetScope,trip.currency,travelerCount);
  const planningPreferences=validateTripPreferences(saved.planningPreferences);
  const arrival=readTripArrival(saved.arrival,trip.startDate);
  const usedDays=new Set<string>(),usedStops=new Set<string>();
  const editableDays=days.map(({rawId,day,items},i)=>({id:identity(rawId,'day-'+i,usedDays),day,
   items:items.map(({rawId:itemId,...item},j)=>({id:identity(itemId,'stop-'+i+'-'+j,usedStops),...item}))}));
  const deferred=readDeferred(saved.whatIfDeferred,usedStops,allowConfirmedPlaces);
- return {...trip,...(arrival?{arrival}:{}),...(travelerCount>1?{travelerCount}:{}),...(budgetIntent?{budgetIntent}:{}),...(budgetAllocation?{budgetAllocation}:{}),...(planningPreferences?{planningPreferences}:{}),
+ return {...trip,...(arrival?{arrival}:{}),...(travelerCount>1?{travelerCount}:{}),...(budgetIntent?{budgetIntent}:{}),...(budgetAllocation?{budgetAllocation}:{}),...(budgetScope?{budgetScope}:{}),...(planningPreferences?{planningPreferences}:{}),
   days:editableDays,...(deferred.length?{whatIfDeferred:deferred}:{})};
 }
 
@@ -262,7 +270,7 @@ export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | Edit
  // save a user-edited empty day (or other editable structure).
  const strictDraft=draft.source==='manual'||reviewedDraft?draft:validateItinerary(draft,{allowConfirmedPlaces});
  assertSmallTripParty(draft.travelerCount);
- const {conversation: _privateConversation,...clean}=validateEditableItinerary({...strictDraft,travelerCount:draft.travelerCount,budgetAllocation:validateBudgetAllocation(draft.budgetAllocation),planningPreferences:validateTripPreferences(draft.planningPreferences)},{allowConfirmedPlaces});
+ const {conversation: _privateConversation,...clean}=validateEditableItinerary({...strictDraft,travelerCount:draft.travelerCount,budgetAllocation:validateBudgetAllocation(draft.budgetAllocation),budgetScope:validateBudgetScope(draft.budgetScope,draft.currency,draft.travelerCount),planningPreferences:validateTripPreferences(draft.planningPreferences)},{allowConfirmedPlaces});
  if((strictDraft as Partial<EditableItinerary>).arrival&&!clean.arrival)throw Error('Confirm arrival details before saving this trip.');
  assertArrivalChanges(undefined,clean);
  assertScheduledEventChanges({...clean,days:[]},clean);

@@ -21,6 +21,7 @@ function evidenceWords(text:string){
 }
 
 export function stopChangeProtection(item:EditableActivity,life:Scope,c:SimulationContext,plan?:SavedItinerary,date?:string,expenses:readonly Expense[]=[],options:{ignoreElapsed?:boolean}={}){
+ if(plan?.budgetScope?.mustDo?.some(name=>[item.title,item.place?.name??''].some(candidate=>evidenceWords(candidate)!==''&&evidenceWords(candidate)===evidenceWords(name))))return 'This is a requested must-do activity.';
  if(isUnpinnedMealSlot(item))return 'This meal break stays in the plan.';
  if(date&&!options.ignoreElapsed&&whatIfStopStarted(item,date,c))return 'This stop has started or has no confirmed local start time.';
  if(c.lockedIds.includes(item.id)||item.eventListing||fixedCategory.test(item.category.trim())||
