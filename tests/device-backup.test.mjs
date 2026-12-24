@@ -13,7 +13,8 @@ const greetings='wanderwhiz.pip.greetings';
 const lifecycle='wander.trip.lifecycle.v1.fixture';
 const expenseKey='wanderwhiz.trip.v1';
 test('backup round trips durable app data and never copies browser auth or Pip conversations',()=>{
- const plan={id:'fixture',destination:'Tokyo',startDate:'2026-10-15',currency:'JPY',budget:10000,days:[{id:'first',items:[{id:'museum',title:'Museum',time:'14:30'}]}],conversation:[{role:'You',text:'PRIVATE CHAT CANARY'}]};
+ const transport='Airport train, local metro, then bus to the hotel. Allow enough transfer time and check the official service information before departure.';
+ const plan={id:'fixture',destination:'Tokyo',startDate:'2026-10-15',currency:'JPY',budget:10000,transport,days:[{id:'first',items:[{id:'museum',title:'Museum',time:'14:30'}]}],conversation:[{role:'You',text:'PRIVATE CHAT CANARY'}]};
  const src=storage({
   [tripKey]:JSON.stringify([plan]),[lifecycle]:JSON.stringify({stage:'traveling',visits:[{id:'museum',date:'2026-10-15',title:'Museum'}]}),
   [expenseKey]:JSON.stringify({currency:'AUD',expenses:[{id:'expense',name:'Ticket',day:'2026-10-15',amount:2300,currency:'JPY',category:'Tickets',itineraryId:'fixture'}]}),
@@ -24,6 +25,8 @@ test('backup round trips durable app data and never copies browser auth or Pip c
  const dest=storage({unrelated:'keep',[clockKey]:'{}'});
  restoreDeviceBackup(dest,parseDeviceBackup(data));
  assert.equal(JSON.parse(dest.getItem(tripKey))[0].days[0].items[0].id,'museum');
+ assert.ok(transport.length>100);
+ assert.equal(JSON.parse(dest.getItem(tripKey))[0].transport,transport);
  assert.equal(JSON.parse(dest.getItem(lifecycle)).visits[0].date,'2026-10-15');
  assert.equal(JSON.parse(dest.getItem(expenseKey)).expenses[0].currency,'JPY');
  assert.equal(JSON.parse(dest.getItem(expenseKey)).expenses[0].itineraryId,'fixture');

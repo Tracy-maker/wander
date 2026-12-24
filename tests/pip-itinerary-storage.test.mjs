@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {itineraryKey,readItineraries,saveItinerary,updateItinerary,deleteItinerary,buildStarterItinerary,MAX_TRIP_DAYS} from '../src/utils/pipItinerary.mjs';
+import {itineraryKey,readItineraries,saveItinerary,updateItinerary,deleteItinerary,buildStarterItinerary,MAX_TRIP_DAYS,MAX_TRANSPORT_NOTE_LENGTH,validateItinerary,validateEditableItinerary} from '../src/utils/pipItinerary.mjs';
 const plan={id:'valid',destination:'Tokyo',currency:'JPY',budget:65000,startDate:'2026-12-15',days:[{items:[{title:'Lunch',time:'12:00',estimate:1000}]}],conversation:[null,{role:'You',text:'Tokyo'}]};
 function memory(rows){let value=JSON.stringify(rows);return {getItem(k){if(k.startsWith('wander.trip.lifecycle.v1.'))return null;assert.equal(k,itineraryKey);return value;},setItem(k,v){assert.equal(k,itineraryKey);value=v;}};}
 test('invalid saved entries cannot hide healthy plans or occupy save slots',()=>{
@@ -48,4 +48,28 @@ test('only a confirmed map pin survives local editing; drafting does not trust m
  assert.deepEqual(readItineraries(storage)[0].days[0].items[0].place,verified);
  updateItinerary(storage,saved.id,{days:[{items:[{...draft.days[0].items[0],place:{...place,latitude:999}}]}]});
  assert.equal(readItineraries(storage)[0].days[0].items[0].place,undefined);
+});
+
+test('transport notes have a shared bound and manual edits survive reload without silent loss',()=>{
+ const long='Flight to Tokyo, then metro to the hotel; use a local bus for the museum route and leave time for transfers. Compare official timetables before leaving.';
+ assert.ok(long.length>100);
+ const storage=memory([]);
+ const saved=saveItinerary(storage,{...plan,transport:long});
+ assert.equal(saved.transport,long);
+ const edited=long+' Use a taxi only if necessary.';
+ assert.equal(updateItinerary(storage,saved.id,{transport:edited}).transport,edited);
+ assert.equal(readItineraries(storage)[0].transport,edited);
+ const exact='x'.repeat(MAX_TRANSPORT_NOTE_LENGTH);
+ assert.equal(validateItinerary({...plan,transport:exact}).transport,exact);
+ const oversized='x'.repeat(MAX_TRANSPORT_NOTE_LENGTH-9)+' good unfinishedword';
+ const checked=validateEditableItinerary({...plan,transport:oversized}).transport;
+ assert.ok(checked.length<=MAX_TRANSPORT_NOTE_LENGTH);
+ assert.match(checked,/…$/u);
+ assert.doesNotMatch(checked,/unfin/);
+ assert.equal(validateEditableItinerary({...plan,transport:checked}).transport,checked);
+ const withEmoji='x'.repeat(MAX_TRANSPORT_NOTE_LENGTH-2)+'🙂 extra';
+ const safe=validateItinerary({...plan,transport:withEmoji}).transport;
+ assert.ok(safe.length<=MAX_TRANSPORT_NOTE_LENGTH);
+ assert.doesNotMatch(safe,/[\uD800-\uDBFF](?=…$)/u);
+ assert.equal(validateEditableItinerary({...plan,transport:{privateNote:'not a string'}}).transport,'');
 });

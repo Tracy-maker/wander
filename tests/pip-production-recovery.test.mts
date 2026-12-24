@@ -47,3 +47,16 @@ test('a fully specified plan is a dedicated draft request; prose is never a succ
  }});
  assert.equal(r.itinerary,undefined);assert.equal(r.itineraryIncomplete,true);assert.doesNotMatch(r.answer,/free admission/);
 });
+
+test('Pip preserves a longer transport note through the provider response and confirmed device save',async()=>{
+ // The live audit response had already been limited to 100 characters. Replay
+ // a synthetic extension of its captured prefix; the missing original text is
+ // unknown, so this is not a reconstruction or a fresh model request.
+ const note='Use Kyoto City Bus or Subway for local travel; purchase a 2-day tourist pass; consider a taxi for sh'+' [synthetic regression continuation: check the official transport options before travel.]';
+ const result=await runTravelAgent({question:q.replace("Tokyo","Kyoto")},{complete:async()=>({content:JSON.stringify({...plan,destination:"Kyoto, Japan",transport:note})})});
+ assert.equal(result.itinerary?.transport,note);
+ const rows=new Map<string,string>();const storage={getItem:(k:string)=>rows.get(k)??null,setItem:(k:string,v:string)=>rows.set(k,v)};
+ const saved=saveItinerary(storage,validateEditableItinerary(result.itinerary),{reviewedDraft:true});
+ assert.equal(saved.transport,note);
+ assert.equal(readItineraries(storage)[0].transport,note);
+});

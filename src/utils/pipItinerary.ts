@@ -79,6 +79,17 @@ type RawTrip = Partial<Record<keyof ItineraryDraft | 'id' | 'createdAt', unknown
 export const itineraryKey='wander.pip.itineraries.v1';
 export const itinerariesChanged='wander:itineraries-changed';
 export const MAX_TRIP_DAYS=180;
+export const MAX_TRANSPORT_NOTE_LENGTH=400;
+// A trip-level transport note can contain several modes and transfers. Preserve
+// normal notes end-to-end; if an unexpected long provider/imported note exceeds
+// the shared bound, mark the shortened text rather than cut silently mid-word.
+function boundedTransportNote(value:unknown){
+ const note=typeof value==='string'?value:'';
+ if(note.length<=MAX_TRANSPORT_NOTE_LENGTH)return note;
+ const prefix=note.slice(0,MAX_TRANSPORT_NOTE_LENGTH-1).replace(/[\uD800-\uDBFF]$/u,'');
+ const boundary=prefix.search(/\s+\S*$/u);
+ return (boundary>=MAX_TRANSPORT_NOTE_LENGTH-30?prefix.slice(0,boundary):prefix).trimEnd()+'…';
+}
 export const DEVICE_TRIP_LIMIT=12;
 export class DeviceTripLimitError extends Error {
  readonly count: number;
@@ -176,7 +187,7 @@ function normalize(value: unknown,{editable=false,allowConfirmedPlaces=false}={}
  const source=p.source==='manual'?{source:'manual' as const}:{};
  const departureCity=typeof p.departureCity==='string'?p.departureCity.trim().slice(0,100):'';
  return {...source,...(departureCity?{departureCity}:{}),destination:p.destination.slice(0,120),name:String(p.name||p.destination+' adventure').slice(0,100),startDate,
-  accommodation:String(p.accommodation||'').slice(0,200),transport:String(p.transport||'').slice(0,100),
+  accommodation:String(p.accommodation||'').slice(0,200),transport:boundedTransportNote(p.transport),
   conversation,currency:p.currency,budget:p.budget,days };
 }
 

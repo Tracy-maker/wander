@@ -10,6 +10,9 @@ The footer shows the public product series and its beta milestone (for example, 
 
 Current maintenance and release audit: [single backlog](MASTER_TASK_LIST.md), [API lifecycle inventory](docs/API_LIFECYCLE_INVENTORY.md), [maintenance guide](docs/MAINTENANCE.md). Beta 7 is the product milestone. Any independently tested Preview remains separate from the live site until explicitly approved.
 
+**Production acceptance checkpoint, 25 December 2026 AEDT:** Main/Production `912c281d9e0cc4accbcefc6e581cc51e430c4c71` verified at that time. See the [current audit record](MASTER_TASK_LIST.md) and [official Main CI](https://github.com/Tracy-maker/wander/actions/runs/51580003842). Suitable as a Beta portfolio case study; live road and AI fallback witnesses are sampled, not comprehensive worldwide availability. Regional transit and Events limitations, production physical-device sync and provider quotas are explicitly not certified. No paid model or new provider required.
+
+
 ## Product rules
 
 - **The traveller chooses the destination.** If they choose a city, use that city. Otherwise, location-aware tools can use an authorised device location. If there is no location, offer manual search instead of assuming a city.

@@ -8,7 +8,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Link,useNavigate,useParams} from 'react-router-dom';
 import ServiceNotice from '../components/ServiceNotice';
 import PipFillTrip from '../components/PipFillTrip';
-import {BudgetForm} from '../components/ItineraryControls';
+import {BudgetForm,TransportNoteField} from '../components/ItineraryControls';
 import TripDateOverlapNotice from '../components/TripDateOverlapNotice';
 import TripPartyPicker from '../components/TripPartyPicker';
 import TripWeatherNotice,{useTripForecast} from '../components/TripWeatherNotice';
@@ -184,7 +184,7 @@ function Review({id}:{id:string}){
    <details>
     <summary>Travel notes (optional)</summary>
     <label>Accommodation or area <input maxLength={200} value={plan.accommodation} onChange={e=>update({...plan,accommodation:e.target.value})} placeholder="Hotel or neighbourhood"/></label>
-    <label>Transport (optional) <input maxLength={100} value={plan.transport} onChange={e=>update({...plan,transport:e.target.value})} placeholder="e.g. Flight, then metro"/></label>
+    <TransportNoteField value={plan.transport} onChange={e=>update({...plan,transport:e.target.value})} placeholder="e.g. Flight, then metro"/>
     <p className="ww-small">Notes stay in the draft on this device; they are not sent to a model from this form. They do not verify accommodation availability, location or travel times.</p>
    </details>
   </section>
