@@ -53,7 +53,7 @@ for(const configured of [false,true])test('Singapore seven-stop drive '+(configu
  assert.equal(await estimate.getByLabel('Stop order').count(),0);
  await estimate.getByRole('button',{name:'Show route',exact:true}).click();
  if(!configured){
-  await estimate.getByText('No route could be verified for the day',{exact:true}).waitFor();
+  await estimate.getByText('Routing coverage unavailable for this day',{exact:true}).waitFor();
   const missing=estimate.getByRole('list',{name:'Unverified connections'});
   assert.equal(await missing.isVisible(),false);
   await estimate.getByRole('link',{name:'Check in Google Maps',exact:true}).first().waitFor();

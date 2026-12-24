@@ -217,7 +217,7 @@ test('international stops expose per-mode external directions without inventing 
   await page.goto(base+'/trip/pip/travel-link');
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
   await page.getByRole('button',{name:'Show route',exact:true}).click();
-  await page.getByText('No route could be verified for the day',{exact:true}).waitFor();
+  await page.getByText('Routing coverage unavailable for this day',{exact:true}).waitFor();
   const missing=page.getByRole('list',{name:'Unverified connections'});
   assert.equal(await missing.isVisible(),false,'technical details are not shown by default');
   const direct=page.getByRole('link',{name:'Check in Google Maps',exact:true}).first();
@@ -270,7 +270,7 @@ test('international stops expose per-mode external directions without inventing 
  }
 });
 
-test('appending a stop recalculates both the old and new legs; inserting one recalculates every leg again',async t=>{
+test('appending and inserting stops recalculates changed connections and reuses unchanged verified legs',async t=>{
  const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -304,20 +304,20 @@ test('appending a stop recalculates both the old and new legs; inserting one rec
  assert.equal(calls.length,1);
  await edit(2,'appended',35.64);
  await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
- await page.getByText('About 4 min total travel, not counting stops.',{exact:true}).waitFor();
- assert.equal(calls.length,3);
- assert.deepEqual(calls.slice(1).map(r=>[r.origin[0],r.destination[0]]).sort(),[[35.65,35.64],[35.66,35.65]]);
+ await page.getByText('About 12 min total travel, not counting stops.',{exact:true}).waitFor();
+ assert.equal(calls.length,2);
+ assert.deepEqual(calls.slice(1).map(r=>[r.origin[0],r.destination[0]]).sort(),[[35.65,35.64]]);
  assert.ok(calls.slice(1).every(r=>r.mode==='car'&&r.time==='10:15'));
  assert.equal(await page.locator('path.ww-route-line-drive').count(),2);
  await edit(1,'inserted',35.658);
  await page.getByText('Route for all 4 stops',{exact:true}).waitFor();
- assert.equal(calls.length,6);
- assert.deepEqual(calls.slice(3).map(r=>[r.origin[0],r.destination[0]]).sort(),[[35.65,35.64],[35.658,35.65],[35.66,35.658]]);
+ assert.equal(calls.length,4);
+ assert.deepEqual(calls.slice(2).map(r=>[r.origin[0],r.destination[0]]).sort(),[[35.658,35.65],[35.66,35.658]]);
  assert.equal(await page.getByRole('button',{name:'Drive',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('path.ww-route-line-drive').count(),3);
  await page.getByText('Route details',{exact:true}).click();
  await page.getByText('1. First pinned stop → 2. New restroom inserted',{exact:true}).waitFor();
- assert.equal(calls.length,6,'inspecting directions does not re-request the route');
+ assert.equal(calls.length,4,'inspecting directions does not re-request the route');
  assert.equal(await page.locator('path.ww-route-line-drive').count(),3,'keep the full route drawn while inspecting directions');
  const ids=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(x=>x.id));
  assert.deepEqual(ids,['a','inserted','b','appended']);
@@ -555,7 +555,7 @@ test('editing a stop time invalidates a timetable without consuming another requ
  assert.equal(requests.length,2,'editing a planned time must not issue another route request');
  await page.getByRole('button',{name:'Show route',exact:true}).click();
  await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
- assert.deepEqual(requests.map(r=>r.time),['09:00','10:00','09:00','12:00']);
+ assert.deepEqual(requests.map(r=>r.time),['09:00','10:00','12:00']);
 });
 
 test('over-limit or partly unpinned day retains direct links only for known adjacent pairs',async t=>{

@@ -50,8 +50,7 @@
 .ww-fieldnotes-day .ww-itinerary-list-pane{max-height:none}
 [data-fieldnotes] .ww-walk-card{border-radius:0;border-top:4px solid var(--ww-teal);background:var(--folio-paper)}
 [data-fieldnotes] .ww-walk-card[data-proposed=true]{border-top-color:var(--ww-coral)}
-[data-fieldnotes] .ww-parallel-map{min-height:clamp(220px,33vw,390px)!important;border-radius:0!important}
-[data-fieldnotes] .ww-parallel-map svg{max-height:none!important}
+[data-fieldnotes] .ww-parallel-map .ww-myplan-map-surface{height:clamp(300px,46svh,490px)}
 [data-fieldnotes] .ww-what-if-choice{border-radius:4px;border-color:var(--folio-rule)}
 [data-fieldnotes] .ww-trip-lifecycle .ww-memory-summary{border-block:1px solid var(--folio-rule)}
 .ww-pip-review-page .ww-heading{background:var(--folio-forest);padding:20px;margin:10px 0}
@@ -83,6 +82,7 @@
 @media(max-width:700px){
  [data-fieldnotes] :is(.ww-trip-detail-head,.ww-trip-spending-heading,.ww-account-view>h2,#trip-favorites>h2){padding:12px}
  [data-fieldnotes] .ww-daily-summary>div,[data-fieldnotes] .ww-workspace-spending>div,[data-fieldnotes] .ww-memory-summary>div{border-inline-start:0;border-bottom:1px solid var(--folio-rule)}
+ .ww-fieldnotes-journey-art{position:static;height:auto}
  .ww-fieldnotes-pins .ww-myplan-map-surface{height:max(440px,58svh)}
  .ww-fieldnotes-map-index{gap:12px}
 }

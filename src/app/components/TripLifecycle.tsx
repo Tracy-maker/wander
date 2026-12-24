@@ -251,7 +251,7 @@ export function TripPlanList({plans,dateAt}:{
   const stops=plan.days.flatMap(day=>day.items),visited=new Set(life?.visits.map(visit=>visit.id));
   const confirmed=stops.filter(stop=>visited.has(stop.id)).length;
   return <article key={plan.id} data-scroll-item data-stage={stage} data-featured={featured||undefined} className="ww-panel ww-saved-trip">
-   {featured&&<PublicArtwork src="/guide/home-photo/plan.webp" className="ww-fieldnotes-journey-art" alt="" aria-hidden="true" loading="lazy" decoding="async"/>}
+   {featured&&<PublicArtwork src="/guide/my-trip-companions.webp" className="ww-fieldnotes-journey-art" alt="Two separate travel scenes: a woman raises her camera at an old-city viewpoint on the left and a man looks over the coast on the right" width={1600} height={600} loading="lazy" decoding="async"/>}
    <div className="ww-saved-trip-copy"><div className="ww-saved-trip-head"><h3 id={headingId}>{plan.name}</h3><span className="ww-saved-trip-stage">{datesPassed?'Dates passed':stage==='traveling'?'In progress':tripStageName[stage]}</span></div>
     <p className="ww-small ww-saved-trip-meta"><span>{plan.destination}</span> · {plan.startDate} to {lastDay}</p>
     {datesPassed&&<p className="ww-small">Your travel dates have passed. <Link to={'/trip/pip/'+encodeURIComponent(plan.id)+'?view=memories'} style={{textDecoration:"underline"}}>Review your memories</Link> whenever you’re ready.</p>}
@@ -260,7 +260,9 @@ export function TripPlanList({plans,dateAt}:{
    <div className="ww-trip-actions">
    <Link className="ww-secondary ww-saved-trip-open" aria-label={plan.destination+' · '+plan.days.length+' days · '+plan.name} to={'/trip/pip/'+encodeURIComponent(plan.id)}>Open plan</Link>
    {continuation&&!atLimit&&<Link className="ww-secondary ww-saved-trip-open ww-saved-trip-continuation" aria-label={'Continue from here: '+continuation} aria-describedby={headingId} to="/trip#trip-starter" state={{continueFrom:plan.id}}>Continue from here</Link>}
+   {featured&&<button type="button" className="ww-secondary" aria-label="Meet Pip, your travel companion" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><PublicArtwork src="/guide/pip-storybook-blue.webp" width={32} height={24} alt=""/> Meet Pip</button>}
    </div>
+   {featured&&<p className="ww-small">Different journeys. One little travel companion.</p>}
   </article>;
  };
  return <>

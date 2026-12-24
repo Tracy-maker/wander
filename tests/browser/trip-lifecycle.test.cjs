@@ -217,7 +217,7 @@ for(const width of [390,1280])test('Spending keeps historical notes hidden and s
  assert.deepEqual(await readNotes(),initial);
 });
 
-test('future days are for planning: Daily log blocks new actual records and accepts corrections to today',async t=>{
+test('future days support planned entries, explicit payment and legacy actual date corrections',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Australia/Melbourne'});
  await page.clock.setFixedTime(new Date('2026-12-13T02:00:00Z'));
@@ -230,10 +230,10 @@ test('future days are for planning: Daily log blocks new actual records and acce
  });
  await page.goto(base+'/trip?spendingDate=2026-12-14#trip-spending');
  const tracker=page.getByRole('region',{name:'Daily log',exact:true});
- await tracker.getByText(/This date hasn’t happened yet/).waitFor();
- assert.equal(await tracker.getByRole('form',{name:'Log an expense',exact:true}).count(),0);
+ await tracker.getByText(/Future expenses are saved as planned/).waitFor();
+ assert.equal(await tracker.getByRole('form',{name:'Log an expense',exact:true}).count(),1);
  assert.equal(await page.getByRole('button',{name:'Add note',exact:true}).count(),0);
- // The submit handler must also reject a script-triggered submit, not just hide the controls.
+ // Invalid submissions still cannot create a record.
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wanderwhiz.trip.v1')).expenses);
  const original=await read();
  await tracker.locator('form[aria-label="Log an expense"]').evaluate(form=>form.requestSubmit());
@@ -254,6 +254,29 @@ test('future days are for planning: Daily log blocks new actual records and acce
  await form.getByRole('button',{name:'Add expense',exact:true}).click();
  assert.deepEqual((await read()).map(e=>e.day),['2026-12-13','2026-12-13']);
  await calendar.getByRole('button',{name:'Spending on 2026-12-14',exact:true}).click();
+ await form.getByLabel('Expense amount',{exact:true}).fill('22');
+ await revealReceiptDetails(form);
+ await form.getByLabel('Purchase name',{exact:true}).fill('Future hotel');
+ await form.getByRole('button',{name:'Add planned expense',exact:true}).click();
+ await calendar.getByText('Planned · not paid',{exact:true}).waitFor();
+ let scheduled=(await read()).find(e=>e.name==='Future hotel');
+ assert.equal(scheduled.amount,0);assert.equal(scheduled.plannedAmount,2200);assert.equal(scheduled.status,'planned');
+ await calendar.getByRole('button',{name:'Edit expense Future hotel',exact:true}).click();
+ const scheduledEditor=calendar.getByRole('form',{name:'Edit expense',exact:true});
+ await scheduledEditor.getByLabel('Amount',{exact:true}).fill('25');
+ await scheduledEditor.getByRole('button',{name:'Save changes',exact:true}).click();
+ assert.equal((await read()).find(e=>e.id===scheduled.id).plannedAmount,2500);
+ await calendar.getByRole('button',{name:/Future hotel.*Planned/}).click();
+ assert.equal(await calendar.getByRole('button',{name:'Mark paid',exact:true}).isDisabled(),true);
+ await page.clock.setFixedTime(new Date('2026-12-15T02:00:00Z'));
+ await page.reload();
+ await calendar.getByText('Planned · not paid',{exact:true}).waitFor();
+ await calendar.getByRole('button',{name:/Future hotel.*Planned/}).click();
+ page.once('dialog',dialog=>dialog.accept());
+ await calendar.getByRole('button',{name:'Mark paid',exact:true}).click();
+ await calendar.getByText('Expense marked paid.',{exact:true}).waitFor();
+ scheduled=(await read()).find(e=>e.id===scheduled.id);
+ assert.equal(scheduled.amount,2500);assert.equal(scheduled.status,undefined);
  await page.getByRole('link',{name:'Tomorrow plan · Melbourne',exact:true}).click();
  await page.getByRole('heading',{name:'Day 1 · 2026-12-14'}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Add stop',exact:true}).isEnabled(),true);

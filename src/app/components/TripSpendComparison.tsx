@@ -29,7 +29,7 @@ function Bars({rows,label,currency}: {rows:[string,number][];label:string;curren
 export default function TripSpendComparison({plan,expenses}: {plan:SavedItinerary;expenses:Expense[]}){
  const today=localDay(),tripEntries=expenses.filter(e=>e.itineraryId===plan.id);
  const linked=tripEntries.filter(e=>isRecordedExpense(e,today));
- const futureCount=tripEntries.filter(e=>e.day>today).length;
+ const futureCount=tripEntries.filter(e=>!e.status&&e.day>today).length;
  const matching=linked.filter(e=>e.currency===plan.currency),other=linked.filter(e=>e.currency!==plan.currency);
  const otherTotals=Array.from(new Set(other.map(e=>e.currency))).map(currency=>[currency,other.filter(e=>e.currency===currency).reduce((sum,e)=>sum+e.amount,0)] as const);
  const spent=matching.reduce((sum,e)=>sum+e.amount,0),target=Math.round(plan.budget*10**currencyDecimals(plan.currency)),remaining=target-spent;

@@ -1,3 +1,4 @@
+import {isActualExpense} from './tripPlan.mjs';
 import {cityKey} from './cityPreferences.mjs';
 import {addDays} from './eventCities.mjs';
 import type {EventCity} from './eventCities.mjs';
@@ -24,7 +25,7 @@ export function savedDayDecisionInput(plan:TripScope,day:EditableDay,date:string
  const budget=expenses&&minor!==null?{currency:plan.currency,minor}:undefined;
  return {tripId:plan.id,localDate:date,cityKey:cityKey(city)??'',budget,forecast,
   stops:day.items.map(item=>({id:item.id,time:item.time,setting:stopWeatherSetting(item.category)})),
-  receipts:(expenses??[]).flatMap(e=>e.itineraryId===plan.id?[{tripId:plan.id,currency:e.currency,minor:e.amount}]:[])};
+  receipts:(expenses??[]).flatMap(e=>e.itineraryId===plan.id&&isActualExpense(e)?[{tripId:plan.id,currency:e.currency,minor:e.amount}]:[])};
 }
 
 // Request the city forecast, not device or stop locations. Use a current-day

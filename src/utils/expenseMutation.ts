@@ -4,7 +4,7 @@ import type {Expense,TripState} from './tripPlan.mjs';
  * A different tab or account restore may have changed the same ID in the meantime. */
 export function sameExpense(a:Expense,b:Expense){
  return a.id===b.id&&a.name===b.name&&a.amount===b.amount&&a.day===b.day&&
-  a.category===b.category&&a.currency===b.currency&&a.itineraryId===b.itineraryId;
+  a.category===b.category&&a.currency===b.currency&&a.itineraryId===b.itineraryId&&a.status===b.status&&a.plannedAmount===b.plannedAmount;
 }
 export function reviseExpense(current:TripState,reviewed:Expense,next:Expense|null):TripState|null{
  if(next&&next.id!==reviewed.id)return null;

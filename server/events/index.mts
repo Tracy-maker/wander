@@ -6,9 +6,10 @@ import type {Holiday} from '../../src/utils/holidays/types.ts';
 import {ProviderHttpFailure} from '../provider-reliability.mjs';
 import {createCatalogueCache} from '../catalogue-cache.mts';
 import {collectEvents,planEventSources,validateEvents} from './providers.mts';
-import type {EventBatch,EventsResult} from './providers.mts';
+import type {EventBatch,EventsResult,FoundEvent} from './providers.mts';
 
 // The site and every provider share this single read-only Events entry point.
+type FoundBatch=FoundEvent[]|EventBatch;
 type EventCalendar=EventsResult & {holidays:Holiday[];holidayEstimates:Holiday[]};
 const freshMs=300_000, staleMs=600_000, degradedMs=30_000;
 const unavailable=()=>Object.assign(Error('Connected event sources are temporarily unavailable.'),{status:503});
@@ -25,8 +26,25 @@ export function createEventsService({
    canStore:value=>!value.partial&&!value.truncated&&!(value.coverage==='single-source'&&!value.events.length),
    fallback:value=>({...value,partial:true,stale:true}),
   },async()=>{
-   const jobs=plan(r,process.env,new Date(now()));
-   const settled=await Promise.allSettled(jobs.map(job=>Promise.resolve().then(job.run)));
+   let jobs=plan(r,process.env,new Date(now()));
+   const primary=jobs.find(job=>job.name==='Ticketmaster'),complement=jobs.find(job=>job.name==='Ticket Fairy');
+   let settled:PromiseSettledResult<FoundBatch>[];
+   let skippedComplement=false;
+   if(primary&&complement){
+    // Regional and independently reviewed sources stay additive. Only the
+    // global complement waits for the commissioned primary's result.
+    const first=jobs.filter(job=>job!==complement);
+    const tasks=first.map(job=>Promise.allSettled([Promise.resolve().then(job.run)]).then(([result])=>result));
+    const decision=await tasks[first.indexOf(primary)];
+    const value=decision.status==='fulfilled'?decision.value:null;
+    const complete=value&&(Array.isArray(value)?value.length>0:!value.partial&&!value.truncated&&value.events.length>0);
+    skippedComplement=!!complete;
+    jobs=complete?first:[...first,complement];
+    settled=await Promise.all(complete?tasks:[...tasks,Promise.allSettled([Promise.resolve().then(complement.run)]).then(([result])=>result)]);
+    // Prefer primary evidence for duplicate rows, not an arbitrary completion order.
+    const index=jobs.indexOf(primary);
+    if(index>0){jobs=[jobs[index],...jobs.filter((_,i)=>i!==index)];settled=[settled[index],...settled.filter((_,i)=>i!==index)];}
+   }else settled=await Promise.allSettled(jobs.map(job=>Promise.resolve().then(job.run)));
    const sources:string[]=[],current:EventBatch[]=[],previous:{source:string;batch:EventBatch;at:number}[]=[];
    const timestamp=now();
    const quotaFailures=settled.filter(result=>result.status==='rejected'&&result.reason instanceof ProviderHttpFailure&&result.reason.quotaExhausted).length;
@@ -68,7 +86,7 @@ export function createEventsService({
     truncated:result.truncated||current.some(batch=>batch.truncated===true),
     sources,sourceCounts,
     ...(quotaFailures>0?{quotaLimited:true}:{}),
-    ...(all.some(batch=>batch.limitedScope===true)?{limitedScope:true}:{}),
+    ...(skippedComplement||all.some(batch=>batch.limitedScope===true)?{limitedScope:true}:{}),
     retrievedAt:new Date(oldest).toISOString(),...(jobs.length===1?{coverage:'single-source' as const}:{}),
     ...(staleSources.length?{stale:true,staleSources}:{}),
     partial:sources.length!==jobs.length||current.some(batch=>batch.partial===true),

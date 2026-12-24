@@ -28,7 +28,7 @@ export function unlinkStayPayment(stays:readonly StayDraft[],stayId:string,payme
 /** A retry of the same actual payment should attach, not create a second ledger entry.
  * A legitimate same-day identical payment can still be logged separately in Daily Spending. */
 export function duplicateStayPayment(expenses:readonly Expense[],candidate:Expense){
- return expenses.find(expense=>expense.id===candidate.id||(
+ return expenses.find(expense=>expense.id===candidate.id||(!expense.status&&
   expense.itineraryId===candidate.itineraryId&&expense.category==='Accommodation'&&candidate.category==='Accommodation'&&
   expense.day===candidate.day&&expense.currency===candidate.currency&&expense.amount===candidate.amount&&
   expense.name.trim().toLocaleLowerCase()===candidate.name.trim().toLocaleLowerCase()));

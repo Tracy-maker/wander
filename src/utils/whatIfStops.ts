@@ -1,3 +1,4 @@
+import {isPlannedExpense} from './tripPlan.mjs';
 import {isUnpinnedMealSlot} from './whatIfMealWindows.ts';
 import {type EditableActivity,type SavedItinerary} from './pipItinerary.mjs';
 import {stopWeatherSetting} from './tripDecisionEvidence.ts';
@@ -26,7 +27,7 @@ export function stopChangeProtection(item:EditableActivity,life:Scope,c:Simulati
   protectedLabel.test(item.category)||protectedLabel.test(item.title)||life.visits.some(visit=>visit.id===item.id))return 'This stop is fixed.';
  if(plan&&date&&expenses.some(e=>{
   if(e.itineraryId!==plan.id&&e.itineraryId!==undefined)return false;
-  if(!(e.amount>0))return false;
+  if(isPlannedExpense(e)||!(e.amount>0))return false;
   const name=evidenceWords(e.name);
   // Receipts do not carry stop IDs. Protect exact/clear name matches regardless
   // of payment date, and ambiguous same-day trip tickets. Never edit receipts.
