@@ -497,7 +497,7 @@ function ItineraryWorkspace({id}: {id: string}){
     <StopForm key={stop.id} stop={stop} {...placePicker} locationOnly currency={plan.currency} onCancel={cancel}
      onSave={entry=>{if(entry.place)save(entry.place);}}/>}/>
   </Suspense>}
-  {workspace==='spending'&&<ItinerarySpendingSummary key={stayScopeKey+':'+plan.id} stays={stayResult.ok?stayResult.stays:[]} stayRevision={stayResult.ok?stayResult.revision:null} canWriteStays={currentScope} onSaveStays={archived||preview||!stayResult.ok?undefined:(rows,revision)=>saveStays(rows,true,revision).ok} plan={plan} day={date} expenses={preview?[]:storageReadError?null:trip.expenses} sample={preview} editing={paymentEdit?.record.itineraryId===plan.id?paymentEdit:null} setEditing={setPaymentEdit}/>}
+  {workspace==='spending'&&<ItinerarySpendingSummary key={stayScopeKey+':'+plan.id} stays={stayResult.ok?stayResult.stays:null} stayRevision={stayResult.ok?stayResult.revision:null} canWriteStays={currentScope} onSaveStays={archived||preview||!stayResult.ok?undefined:(rows,revision)=>saveStays(rows,true,revision).ok} plan={plan} day={date} expenses={preview?[]:storageReadError?null:trip.expenses} sample={preview} editing={paymentEdit?.record.itineraryId===plan.id?paymentEdit:null} setEditing={setPaymentEdit}/>}
   {workspace==='memories'&&<>  <section id="trip-workspace-memories" className="ww-workspace-memories" aria-labelledby="trip-workspace-memories-heading">
    <h2 id="trip-workspace-memories-heading" data-workspace-heading tabIndex={-1}>My Memories</h2>
    <PublicArtwork className="ww-fieldnotes-memory-cover" src="/guide/home-photo/journey.webp" alt="" aria-hidden="true" loading="lazy" decoding="async"/>

@@ -1,10 +1,17 @@
 # WanderWhiz — MASTER_TASK_LIST
 
-**唯一开发清单 / Single delivery backlog.** Current checkpoint: 24 December 2026 AEDT. Preserve historical task IDs, acceptance records and failures below. Do not create a second backlog.
+**唯一开发清单 / Single delivery backlog.** Current checkpoint: 24 December 2026 AEDT — global functional restoration audit. Preserve historical task IDs, acceptance records and failures below. Do not create a second backlog.
 
 - Baseline verified 24 December 18:48 AEDT: latest `main` = `a82ce7787f0a1eb6bfa3dcf819c256f9fcfce311` (PR #186), and [production](https://wander-liard.vercel.app/) READY deployment `dpl_9xz4TYgWt4YXRgR5uCpEoWcbHJBj` serves that SHA. Known rollback target; no user records overwritten.
 - Current candidate: `quality/my-trip-fieldnotes` based on that exact Main. Owner approved Fieldnotes V4 and direct production release only after complete regression. Do not merge or promote a failing candidate.
 - Preserve [product requirements](docs/PRODUCT_REQUIREMENTS.md), [protected capabilities](docs/PROTECTED_CAPABILITIES.md), [design system](docs/DESIGN_SYSTEM.md), [data standards](docs/DATA_QUALITY_STANDARDS.md), [API inventory](docs/API_LIFECYCLE_INVENTORY.md), [acceptance checks](docs/ACCEPTANCE_CHECKLIST.md), [release data checks](docs/RELEASE-DATA-CHECKLIST.md), [maintenance](docs/MAINTENANCE.md) and [changelog](CHANGELOG.md).
+
+## Beta 7 — Global Functional Restoration, Data Coverage & Production Quality Audit (24 Dec 20:08 AEDT)
+
+- Verified baseline: Main and canonical READY Production `1d311736282ee4814b4e212d6349c71216ef3a0b` / `dpl_DcTiFWzY4hgCRPpSdiF8Lxzn9GTE`; approved V4 design and current 16 views preserved. Historical Beta6 `2e97a70`, Beta7 `57f2e19`, prior maturity `a82ce77` and last development PR #187 tree compared. Prior release observations below remain historical.
+- Unified candidate branch `quality/global-functional-restoration`; fix confirmed P0 defects first; preserve all effective historical capabilities, source rights, 3000 credits/day shared 2850 stop, no new paid accounts or real-user data edits. Full test gate, one unified Preview, exact SHA before release. Rollback remains current production.
+- See [global functional restoration audit and historical feature crosswalk](docs/data-audits/2026-12-24-global-functional-restoration.md). 32-city synthetic contract 32/32, Python global 23/23, holiday 25/25. Real limited production event checks Dalian, Suva and Nairobi return zero events and source limits; no worldwide coverage claim. Weather Seoul and one reference FX snapshot verified scope/freshness. Singapore Walk real route rechecked: 2,883 m / 2,816.5 s, actual route passed; legacy audit time parser false-negative fixed, first failed assessment retained. No further route calls.
+- P0 findings were repaired in isolated tested patches and integrated; exact full candidate CI pending: Pip date/party/old accommodation and transport draft controls; independent Agenda category filter; false holiday-hours classification; cross-currency estimate arithmetic; duplicate lodging and discovery scope/name dedupe; Weather→Pip contextual handoff. Record exact before/after witnesses and classify remaining external limits, new requests, or not-verified checks honestly. No generic UI rebuild.
 
 ## Beta 7 — My Trip Fieldnotes V4 (24 December 2026)
 

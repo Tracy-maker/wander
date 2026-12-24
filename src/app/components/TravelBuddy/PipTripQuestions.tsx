@@ -16,13 +16,14 @@ import TripPartyPicker from '../TripPartyPicker';
 import {foodPreferences,sightPreferences} from '../../../utils/pipFillTrip';
 import type {TripPreferences} from '../../../utils/pipFillTrip';
 import {mayTransferFromSavedTrip,sharedTripStart,validArrivalTime} from '../../../utils/tripArrival';
-import {keepPipDraft,pipDraftUrl} from '../../../utils/pipDraftReview';
+import {keepPipDraft,pipDraftUrl,readPipDraft} from '../../../utils/pipDraftReview';
+import {carryPipDraftDates} from '../../../utils/pipDraftEdits';
 import './pip-trip-questions.css';
 
 type Step='departure'|'destination'|'start'|'overlap'|'transfer-dates'|'arrival'|'arrival-day'|'days'|'end'|'budget'|'currency'|'amount'|'favorite';
 type Budget='later'|'free'|'amount';
-export default function PipTripQuestions({initialCity='',initialDays,initialStart,fromCityChat=false,replaceDraftId,initialDepartureCity='',initialTravelerCount=1,initialPreferences,initialBudget,initialBudgetMode,initialBudgetAllocation,onClose,onSave}:{
- initialCity?:string;initialDays?:number;initialStart?:string;fromCityChat?:boolean;replaceDraftId?:string;initialDepartureCity?:string;initialTravelerCount?:number;initialPreferences?:TripPreferences;initialBudget?:{amount:number;currency:string};initialBudgetMode?:BudgetMode;initialBudgetAllocation?:BudgetAllocation;onClose:()=>void;onSave:(draftId:string)=>void;
+export default function PipTripQuestions({initialCity='',initialDays,initialStart,fromCityChat=false,replaceDraftId,initialDepartureCity='',initialTravelerCount=1,initialPreferences,initialBudget,initialBudgetMode,initialBudgetAllocation,initialTravelNotes,onClose,onSave}:{
+ initialCity?:string;initialDays?:number;initialStart?:string;fromCityChat?:boolean;replaceDraftId?:string;initialDepartureCity?:string;initialTravelerCount?:number;initialPreferences?:TripPreferences;initialBudget?:{amount:number;currency:string};initialBudgetMode?:BudgetMode;initialBudgetAllocation?:BudgetAllocation;initialTravelNotes?:{accommodation:string;transport:string};onClose:()=>void;onSave:(draftId:string)=>void;
 }){
  const {trip}=useTrip(), navigate=useNavigate();
  const preselectedDestination=fromCityChat?tripCityLabel(initialCity):'';
@@ -67,13 +68,23 @@ export default function PipTripQuestions({initialCity='',initialDays,initialStar
    if(!origin)throw Error('Departure city: '+tripCityFormatHint);
    const plan=buildStarterItinerary({destination:city,departureCity:origin,startDate:start,days,currency:planningCurrency,budget,travelerCount,budgetIntent:choice==='amount'?undefined:choice,...(choice==='amount'&&allocation?{budgetAllocation:allocation}:{})});
    const usableArrival=arrival?.date===start?arrival:undefined;
-   const withArrival={...plan,...(usableArrival?{arrival:usableArrival}:{})};
+   const withArrival={...plan,...(initialTravelNotes??{}),...(usableArrival?{arrival:usableArrival}:{})};
    const place=usableArrival?undefined:favorites(choice).find(p=>p.id===placeId);
    const review=place?validateEditableItinerary({...withArrival,days:plan.days.map((day,i)=>i?day:{...day,items:[{
     title:place.name,time:'',category:place.kind==='food'?'Food':place.kind==='event'?'Event':'Sightseeing',
     estimate:null,place:{id:place.id,name:place.name,latitude:place.lat,longitude:place.lng}
    }]})}):withArrival;
-   const kept=keepPipDraft(review,'guided',preferences,replaceDraftId);
+   const existing=replaceDraftId?readPipDraft(replaceDraftId):null;
+   if(replaceDraftId&&!existing)throw Error('That draft is no longer available.');
+   const previous=existing?.plan;
+   const updated=previous?carryPipDraftDates(previous,review):{plan:review,omitted:0,clearedEstimates:0};
+   // Keep the old reviewed activities available if new dates or arrival
+   // constraints exclude any of them. Never silently delete a reviewed plan.
+   if((updated.omitted||updated.clearedEstimates)&&existing){
+    const backup=keepPipDraft(existing.plan,existing.kind,existing.preferences);
+    if(existing.persistent&&!backup.persistent)throw Error('Could not retain the previous draft on this device. Dates and budget have not changed; free storage and try again.');
+   }
+   const kept=keepPipDraft(updated.plan,'guided',preferences,replaceDraftId);
    onSave(kept.id);
    if(!replaceDraftId)navigate(pipDraftUrl(kept.id));
   }catch(e){handingOff.current=false;setError(e instanceof Error?e.message:'That draft could not be prepared.');}

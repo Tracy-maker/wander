@@ -13,7 +13,7 @@ const modeAdvice:Record<BudgetMode,string>={
  comfort:'Allow more for convenient transportation and accommodation; avoid unnecessary walking.',
  custom:'Set your own category percentages, including any reserve you need.',
 };
-export default function StructuredTripBudget({plan,expenses,stays=[],editable=true}:{plan:SavedItinerary;expenses:readonly Expense[];stays?:readonly StayDraft[];editable?:boolean}){
+export default function StructuredTripBudget({plan,expenses,stays=[],editable=true}:{plan:SavedItinerary;expenses:readonly Expense[];stays?:readonly StayDraft[]|null;editable?:boolean}){
  const current=validateBudgetAllocation(plan.budgetAllocation)??{mode:'balanced' as const};
  const [choice,setChoice]=useState<BudgetAllocation|null>(null),[status,setStatus]=useState('');
  const pending=choice??current;
@@ -40,6 +40,8 @@ export default function StructuredTripBudget({plan,expenses,stays=[],editable=tr
     {status&&<p role="status">{status}</p>}
    </>:<p>{budgetModeLabels[current.mode]}</p>}
    <p><strong>{cash(calculation.total)}</strong> group target · <strong>{cash(Math.abs(calculation.balance))}</strong> {calculation.balance<0?'over budget':'remaining against recorded same-currency payments'}</p>
+   {stays===null&&<p className="ww-small">Saved accommodation could not be read in this account scope; lodging costs are unknown. Suggested targets are not a full forecast.</p>}
+   {calculation.foreignEstimateCount>0&&<p className="ww-small">Imported activity estimates in another currency are excluded from these targets and known estimates. Review or replace those estimates in the plan currency.</p>}
    {calculation.foreignCount>0&&<p className="ww-small">Other-currency payments are excluded from this actual balance. Review their reference conversions separately; original payments are unchanged.</p>}
    <div><ul className="ww-reading-note" aria-label="Category spending targets">{calculation.categories.map(row=><li key={row.category}> <strong>{row.category}</strong>{row.necessary?' · essential / reserve':''}<br/><span>{cash(row.target)} target · {row.actual?cash(row.actual)+' paid':'No recorded payment'}</span><meter className="ww-fieldnotes-budget-meter" min={0} max={calculation.total} value={row.target} aria-label={row.category+' share of planned budget'}/><small>{row.known?cash(row.known)+' known estimate':row.unknown?'Price unavailable':'No priced items'}{row.unknown&&row.known?' · '+row.unknown+' unpriced':''}</small></li>)}</ul></div>
    <details><summary>Daily spending targets</summary><ul aria-label="Daily budget allocation">{calculation.days.map((row,i)=><li key={row.date}>Day {i+1} · {row.date}: {cash(row.allocation)} target · {cash(row.actual)} recorded{row.actual>row.allocation?' · over daily target':''}{row.known?' · '+cash(row.known)+' activity estimates':''}{row.unknown?' · '+row.unknown+' unpriced':''}</li>)}</ul>

@@ -40,7 +40,7 @@ for(const width of [390,834,1440])test('Parallel journeys preview, protected rec
   const make=(id,title,time,category,estimate,latitude,longitude)=>({id,title,time,category,estimate,place:{id:'poi-'+id,name:title,latitude,longitude}});
   const plan={id:'parallel',name:'A day in Perth',destination,startDate:date,currency:'AUD',budget:30,source:'manual',days:[
    {id:'d1',day:1,items:[
-    make('park','Kings Park','08:00–08:30','Outdoor',0,-31.96,115.83),
+    {...make('park','Kings Park','08:00–08:30','Outdoor',3000,-31.96,115.83),optionalUnpaidEstimateCurrency:'JPY'},
     make('fixed','Reserved museum','10:30–11:10','Reservation',null,-31.95,115.85),
     make('paid','Perth Aquarium','12:30–13:10','Indoor',35,-31.94,115.87),
     {...make('gallery','Optional gallery','15:00–16:00','Indoor',25,-31.93,115.85),optionalUnpaidEstimateCurrency:'AUD'},
@@ -67,6 +67,10 @@ for(const width of [390,834,1440])test('Parallel journeys preview, protected rec
  assert.equal(await alternate.getByText('Perth Aquarium',{exact:true}).count(),1);
  assert.equal(await alternate.getByText('Reserved museum',{exact:true}).count(),1);
  assert.equal(await alternate.getByText('Optional gallery',{exact:true}).count(),0);
+ // A valid imported/legacy trip may have a different explicit activity
+ // estimate currency. Do not relabel JPY 3000 as AUD 3000.
+ assert.match(await original.locator('dd').last().textContent(),/AUD\s*60\.00.*1 different-currency estimate/);
+ assert.match(await alternate.locator('dd').last().textContent(),/AUD\s*35\.00.*1 different-currency estimate/);
  assert.equal(await parallel.locator('polyline').count(),0);
  const samePoint=await original.locator('circle').first().evaluate(el=>[el.getAttribute('cx'),el.getAttribute('cy')]);
  assert.deepEqual(await alternate.locator('circle').first().evaluate(el=>[el.getAttribute('cx'),el.getAttribute('cy')]),samePoint);

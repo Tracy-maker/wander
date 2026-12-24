@@ -1,0 +1,35 @@
+{
+  "productionSHA": "1d311736282ee4814b4e212d6349c71216ef3a0b",
+  "checkedAt": "2026-12-24T09:17:58.641272+00:00",
+  "city": "Singapore",
+  "mode": "walk",
+  "date": "2026-12-25",
+  "time": "09:00",
+  "priorObservation": "2026-12-24-bounded-route-live.json",
+  "attempts": 1,
+  "http": 200,
+  "assessment": {
+    "status": "verified_geometry",
+    "region": "geoapify",
+    "distanceMetres": 2883,
+    "seconds": 2816.5,
+    "vertices": 130
+  },
+  "wireStatus": "ok",
+  "region": "geoapify",
+  "times": {
+    "leaveAt": "2026-12-25T09:00:00",
+    "arriveAt": "2026-12-25T09:46:56",
+    "totalSeconds": 2816.5,
+    "totalDistanceMeters": 2883
+  },
+  "geometryWitness": [
+    {
+      "mode": "WALK",
+      "geometrySource": "street_network",
+      "distanceMetres": 2883,
+      "durationSeconds": 2816.5,
+      "vertices": 130
+    }
+  ]
+}

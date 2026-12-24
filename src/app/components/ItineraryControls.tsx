@@ -6,6 +6,7 @@ import type {EditableActivity,ItineraryActivity,SavedItinerary} from '../../util
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import {amountError,minorUnits} from '../../utils/tripPlan.mjs';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
+import {foreignActivityEstimate} from '../../utils/activityEstimate';
 import {coordinate} from '../../utils/mapData.mjs';
 import {countryCodeForName,searchEventCities} from '../../utils/eventCities.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -51,7 +52,8 @@ export function StopForm({draft,stop,places,currency,destination,city,showLookup
  const [cities,setCities]=useState<EventCity[]>(()=>previous?.cities??[]),[results,setResults]=useState<SavedPlace[]>(()=>previous?.results??[]);
  const [found,setFound]=useState<SavedPlace|null>(()=>previous?.found??null),[loading,setLoading]=useState(false);
  const [time,setTime]=useState(()=>previous?.time??stop?.time??'');
- const [estimate,setEstimate]=useState(()=>previous?.estimate??String(stop?.estimate??''));
+ const foreign=Boolean(stop&&foreignActivityEstimate(stop,currency));
+ const [estimate,setEstimate]=useState(()=>previous?.estimate??(foreign?'':String(stop?.estimate??'')));
  const [detailsOpen,setDetailsOpen]=useState(()=>previous?.detailsOpen??false);
  const request=useRef<AbortController|null>(null),autoSearched=useRef(previous?.autoSearched??false);
  // The workspace unmounts inactive panels. Keep only this current editor's unsaved draft
@@ -123,14 +125,16 @@ export function StopForm({draft,stop,places,currency,destination,city,showLookup
   const verified=place&&point?{id:place.id,name:place.name,latitude:point.lat,longitude:point.lng}:pinned?.id===placeId?pinned:undefined;
   if(locationOnly){
    if(!stop||!verified){setError('Choose a place to confirm its map location.');return;}
-   onSave({...stop,place:verified,optionalUnpaidEstimateCurrency:stop.place?.id===verified.id?stop.optionalUnpaidEstimateCurrency:undefined},place);return;
+   onSave({...stop,place:verified,optionalUnpaidEstimateCurrency:foreign||stop.place?.id===verified.id?stop.optionalUnpaidEstimateCurrency:undefined},place);return;
   }
-  const originalEstimate=stop?.estimate??null, unchanged=!showEstimate||amount===String(originalEstimate??'');
+  const originalEstimate=stop?.estimate??null, unchanged=!showEstimate||!foreign&&amount===String(originalEstimate??'');
   const issue=amount&&!unchanged?amountError(amount,currency,true):'';
   if(issue){setError(issue);return;}
-  const nextEstimate=swapPlace?null:unchanged?originalEstimate:amount?minorUnits(amount,currency)!/10**currencyDecimals(currency):null;
   const sameStop=title.trim()===stop?.title&&placeId===(stop?.place?.id??'');
-  const estimateCurrency=showEstimate
+  const removeForeign=foreign&&showEstimate&&fields.get('removeForeignEstimate')==='on';
+  const preserveForeign=foreign&&!swapPlace&&!removeForeign&&(!showEstimate||!amount)&&sameStop;
+  const nextEstimate=swapPlace||removeForeign||foreign&&!amount&&!preserveForeign?null:unchanged||preserveForeign?originalEstimate:amount?minorUnits(amount,currency)!/10**currencyDecimals(currency):null;
+  const estimateCurrency=preserveForeign?stop?.optionalUnpaidEstimateCurrency:showEstimate
    ?fields.get('optionalUnpaidEstimate')==='on'&&nextEstimate!==null&&nextEstimate>0
     ?currency:undefined
    :sameStop?stop?.optionalUnpaidEstimateCurrency:undefined;
@@ -146,6 +150,7 @@ export function StopForm({draft,stop,places,currency,destination,city,showLookup
    <label>Time (optional) <input name="time" aria-label="Time (optional)" readOnly={swapPlace} list={timeChoices} value={time} onChange={e=>setTime(e.target.value)} maxLength={30} placeholder="e.g. 19:30 or 19:30–21:00"/><datalist id={timeChoices}>{Array.from({length:24},(_,hour)=><option key={hour} value={String(hour).padStart(2,'0')+':00'}/>)}</datalist><small>Destination local time, or leave blank.</small></label>
    <label>Category (optional) <input name="category" value={category} onChange={e=>setCategory(e.target.value)} maxLength={40} placeholder="e.g. Food"/></label>
    {showEstimate&&<label>Estimated cost ({currency}, optional) <input name="estimate" inputMode="decimal" maxLength={15} value={estimate} onChange={e=>setEstimate(e.target.value)}/></label>}
+   {showEstimate&&foreign&&<><small>Original estimate: {stop?.optionalUnpaidEstimateCurrency} {stop?.estimate}. Not counted in {currency} totals. Enter a replacement in {currency} or keep the original amount by leaving this blank.</small><label><span><input name="removeForeignEstimate" type="checkbox"/> Remove the original estimate</span></label></>}
    {showEstimate&&Number(estimate)>0&&<label><span><input key={title+':'+placeId} name="optionalUnpaidEstimate" type="checkbox" defaultChecked={stop?.optionalUnpaidEstimateCurrency===currency&&title.trim()===stop.title&&placeId===(stop.place?.id??'')}/> Use this price in What If (optional and unpaid)</span></label>}
   </div>;
  return <form className="ww-trip-inline ww-trip-form" aria-label={label} onSubmit={submit}>

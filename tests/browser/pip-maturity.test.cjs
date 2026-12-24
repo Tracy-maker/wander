@@ -74,3 +74,132 @@ test('Pip directs saved-trip simulation to the destination-local day without rou
  await p.getByRole('heading',{name:'Bad weather',exact:true}).waitFor();
  assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),[plan]);assert.equal(paidRequests,0);
 });
+
+test('Pip draft keeps explicit calendar date and group, restores travel notes before save and labels estimates',async t=>{
+ const q='Plan a 3-day trip to Tokyo, Japan starting 2031-03-20 for 4 travelers with AUD 2,000, Economy.';
+ const {p,requests}=await setup(t,'Tokyo, Japan',q,3);
+ const summary=p.getByRole('region',{name:'Trip draft',exact:true});
+ await summary.getByText(/2031-03-20 to 2031-03-22/).waitFor();
+ assert.equal(await summary.getByRole('combobox',{name:'Travelers'}).inputValue(),'4');
+ await p.getByText('Location unverified',{exact:false}).first().waitFor();
+ await p.getByText('Price unavailable',{exact:false}).first().waitFor();
+ await summary.getByText('Travel notes (optional)',{exact:true}).click();
+ await summary.getByRole('textbox',{name:'Accommodation or area'}).fill('Quiet area');
+ await summary.getByRole('textbox',{name:'Transport (optional)'}).fill('Metro');
+ if(process.env.PIP_RESTORE_SCREENSHOT_DIR){
+  const path=require('node:path'),fs=require('node:fs');fs.mkdirSync(process.env.PIP_RESTORE_SCREENSHOT_DIR,{recursive:true});
+  await p.screenshot({path:path.join(process.env.PIP_RESTORE_SCREENSHOT_DIR,'pip-restored-desktop.png'),fullPage:true});
+  await p.setViewportSize({width:390,height:844});await p.screenshot({path:path.join(process.env.PIP_RESTORE_SCREENSHOT_DIR,'pip-restored-mobile.png'),fullPage:true});
+  await p.setViewportSize({width:1280,height:950});
+ }
+ assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]').length,key),0);
+ await p.reload();
+ await summary.getByText('Travel notes (optional)',{exact:true}).click();
+ assert.equal(await summary.getByRole('textbox',{name:'Accommodation or area'}).inputValue(),'Quiet area');
+ assert.equal(await summary.getByRole('textbox',{name:'Transport (optional)'}).inputValue(),'Metro');
+ await summary.getByLabel('Departure city',{exact:true}).fill('Melbourne, Australia');
+ await b(p,'Save to My Trip').click();await p.waitForURL('**/trip/pip/*');
+ const saved=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+ assert.equal(saved[0].travelerCount,4);assert.equal(saved[0].startDate,'2031-03-20');assert.equal(saved[0].accommodation,'Quiet area');assert.equal(saved[0].transport,'Metro');
+ assert.equal(saved[0].budget,2000);assert.equal(saved[0].currency,'AUD');assert.equal(requests.length,1);
+});
+
+test('Pip review edits one stop, rejects a conflict, reorders unscheduled stops, deletes and adjusts budget without regeneration',async t=>{
+ const q='Plan a 3-day trip to Tokyo, Japan starting 2031-03-20 for 4 travelers with AUD 2,000, Economy.';
+ const {p,requests}=await setup(t,'Tokyo, Japan',q,3);
+ const summary=p.getByRole('region',{name:'Trip draft',exact:true});
+ const day=p.getByRole('region',{name:'Review suggested stops'}).locator('details[data-scroll-item]').first();
+ const museum=day.getByRole('listitem').filter({hasText:'Museum visit'}).first();
+ await museum.getByLabel('Edit options for Museum visit').click();await museum.getByRole('button',{name:'Edit Museum visit'}).click();
+ const editor=museum.getByRole('form',{name:'Edit stop',exact:true});
+ await editor.getByLabel('Time (optional)',{exact:true}).fill('15:00');
+ await b(editor,'Save stop').click();
+ await p.getByText(/This time overlaps another stop/i).first().waitFor();
+ await editor.getByLabel('Time (optional)',{exact:true}).fill('');
+ await b(editor,'Save stop').click();await editor.waitFor({state:'hidden'});
+ await museum.getByRole('button',{name:'Move later Museum visit'}).click();
+ assert.match(await day.getByRole('listitem').first().textContent(),/Local festival/);
+ p.once('dialog',d=>d.accept());
+ await day.getByLabel('Edit options for Local festival').click();
+ await day.getByRole('button',{name:'Remove Local festival'}).click();
+ await summary.getByText('Edit planned budget',{exact:true}).click();
+ const budgetEditor=summary.getByRole('form',{name:'Edit planned budget'});
+ await budgetEditor.getByLabel('Planned budget (AUD)').fill('1800');
+ await b(budgetEditor,'Save planned budget').click();
+ assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]').length,key),0);
+ await summary.getByLabel('Departure city',{exact:true}).fill('Melbourne, Australia');
+ await b(p,'Save to My Trip').click();await p.waitForURL('**/trip/pip/*');
+ const saved=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+ assert.equal(saved[0].budget,1800);assert.equal(saved[0].days[0].items.length,1);
+ assert.equal(saved[0].days[0].items[0].title,'Museum visit');assert.equal(saved[0].days[0].items[0].time,'');
+ assert.equal(saved[0].days[1].items.length,2);assert.equal(saved[0].days[2].items.length,2);assert.equal(requests.length,1);
+});
+
+test('an incorrect provider day count keeps the request and the previously reviewed draft intact',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:390,height:844}});p.setDefaultTimeout(12000);
+ const oldKey='wander.pip.review-draft.v1.old-pip',old={id:'old-pip',kind:'chat',persistent:true,updated:1,plan:{destination:'Sydney, Australia',currency:'AUD',budget:500,startDate:'2031-03-20',days:[{items:[{title:'Museum',time:'',estimate:null}]}]}};
+ await p.addInitScript(({oldKey,old})=>{if(!localStorage.getItem(oldKey))localStorage.setItem(oldKey,JSON.stringify(old));},{oldKey,old});
+ let requests=0;
+ await p.route('**/*',r=>{
+  const url=new URL(r.request().url());
+  if(url.pathname==='/api/travel-agent'){requests++;return r.fulfill({json:{answer:'Draft ready',itinerary:{destination:'Tokyo, Japan',currency:'JPY',budget:10000,days:[{items:[{title:'Wrong-length day',time:'11:00',estimate:null}]}]}}});}
+  if(url.origin!==new URL(base).origin)return r.abort();return url.pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue();
+ });
+ await p.goto(base+'/trip');await b(p,'Ask Pip').click();
+ const chat=p.getByRole('complementary',{name:'Pip travel assistant'});
+ const q='Draft a 3-day trip to Tokyo, Japan with JPY 10000 and museums.';
+ await chat.getByRole('textbox',{name:'Ask Pip'}).fill(q);await b(chat,'Send').click();
+ await chat.getByRole('button',{name:'Continue with guided planning (no AI)'}).waitFor();
+ assert.equal(await chat.getByRole('textbox',{name:'Ask Pip'}).inputValue(),q);
+ assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]').length,key),0);
+ const rows=await p.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('wander.pip.review-draft.v1.')));
+ assert.deepEqual(rows,[[oldKey,JSON.stringify(old)]]);assert.equal(requests,1);
+});
+
+test('changing draft dates keeps overlapping stops and a recoverable original without a second model call',async t=>{
+ const q='Plan a 3-day trip to Tokyo, Japan starting 2031-03-20 for 4 travelers with AUD 2,000, Economy.';
+ const {p,requests}=await setup(t,'Tokyo, Japan',q,3);
+ const summary=p.getByRole('region',{name:'Trip draft',exact:true});
+ await summary.getByLabel('Departure city',{exact:true}).fill('Melbourne, Australia');
+ await b(summary,'Change dates').click();
+ const wizard=p.getByRole('region',{name:'Plan a trip with Pip'});
+ await wizard.getByLabel('Start date',{exact:true}).fill('2031-03-21');
+ await b(wizard,'Next').click();
+ await b(wizard,'3 days').click();
+ await b(wizard,'Set an amount').click();await b(wizard,'Next').click();
+ await b(wizard,'Next').click();
+ await p.getByText('Draft dates updated.').waitFor();
+ const rows=await p.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('wander.pip.review-draft.v1.')).map(([,v])=>JSON.parse(v)));
+ assert.equal(rows.length,2);
+ const current=rows.find(row=>row.plan.startDate==='2031-03-21');
+ const retained=rows.find(row=>row.plan.startDate==='2031-03-20');
+ assert.ok(current&&retained);
+ assert.deepEqual(current.plan.days.map(day=>day.items.length),[2,2,0]);assert.deepEqual(retained.plan.days.map(day=>day.items.length),[2,2,2]);
+ assert.equal(current.plan.travelerCount,4);assert.equal(current.plan.budget,2000);assert.equal(requests.length,1);
+ assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]').length,key),0);
+});
+
+test('failed persistent backup refuses the date change rather than overwriting reviewed stops',async t=>{
+ const {p,requests}=await setup(t,'Tokyo, Japan','Plan a 3-day trip to Tokyo, Japan starting 2031-03-20 for 4 travelers with AUD 2,000, Economy.',3);
+ const draftKey=await p.evaluate(()=>Object.keys(localStorage).find(k=>k.startsWith('wander.pip.review-draft.v1.')));
+ const original=await p.evaluate(k=>localStorage.getItem(k),draftKey);
+ assert.ok(original);
+ await p.evaluate(key=>{
+  const originalSet=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){
+   if(k.startsWith('wander.pip.review-draft.v1.')&&k!==key)throw new DOMException('Fixture storage full','QuotaExceededError');
+   return originalSet.call(this,k,v);
+  };
+ },draftKey);
+ const summary=p.getByRole('region',{name:'Trip draft',exact:true});
+ await summary.getByLabel('Departure city',{exact:true}).fill('Melbourne, Australia');
+ await b(summary,'Change dates').click();
+ const wizard=p.getByRole('region',{name:'Plan a trip with Pip'});
+ await wizard.getByLabel('Start date',{exact:true}).fill('2031-03-21');
+ await b(wizard,'Next').click();await b(wizard,'3 days').click();await b(wizard,'Set an amount').click();await b(wizard,'Next').click();await b(wizard,'Next').click();
+ await wizard.getByText(/Could not retain the previous draft/i).waitFor();
+ assert.equal(await p.evaluate(k=>localStorage.getItem(k),draftKey),original);
+ assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]').length,key),0);
+ assert.equal(requests.length,1);
+});

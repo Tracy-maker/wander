@@ -23,3 +23,25 @@ for(const width of [320,390,1280])test('Weather has no redundant Pack smart pane
  assert.equal(requests,0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
+
+for(const width of [390,1280])test('The packing CTA restores the selected forecast city and date to Pip without model or duplicate forecast requests at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<600,isMobile:width<600});
+ let modelRequests=0,forecasts=0;
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.pathname==='/api/travel-agent'){modelRequests++;return route.abort();}
+  if(url.hostname==='api.open-meteo.com'){forecasts++;return route.fulfill({json:{timezone:'Asia/Tokyo',current:{time:'2026-12-23T10:00',temperature_2m:15,weather_code:0,is_day:1},daily:{time:['2026-12-23','2026-12-24'],temperature_2m_max:[20,10],temperature_2m_min:[10,5],precipitation_probability_max:[10,80],weather_code:[0,61],uv_index_max:[2,1]}}});}
+  return url.origin===new URL(base).origin?route.continue():route.abort();
+ });
+ await page.goto(base+'/weather?destination=Tokyo&lat=35.6762&lng=139.6503');
+ await page.getByRole('button',{name:/2026-12-24, Rain/}).click();
+ await page.getByRole('button',{name:'Ask Pip about this forecast'}).click();
+ const chat=page.getByRole('complementary',{name:'Pip travel assistant'});
+ await chat.getByText('Destination: Tokyo',{exact:false}).waitFor();
+ await chat.getByText('Forecast for 2026-12-24 (local date).',{exact:false}).waitFor();
+ assert.ok(await chat.getByText(/Rain 80%/).isVisible());
+ assert.equal(modelRequests,0);assert.equal(forecasts,1);
+ assert.equal(await page.getByRole('region',{name:'Travel tips for your day'}).count(),0);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});

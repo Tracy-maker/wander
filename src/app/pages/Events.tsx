@@ -97,6 +97,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  const stayLabel=country&&!city.name.toLowerCase().includes(country.toLowerCase())?city.name+', '+country:city.name;
  const stayLink=publicAccommodationLink({label:stayLabel,lat:city.lat,lng:city.lng});
  const [selected,setSelected]=useState(resumeDate||initialDate||today),[feed,setState]=useState<AgendaMonthFeed>({range:'',loading:true,events:[],error:false}),[retry,setRetry]=useState<{range:string;attempt:number}|null>(null),[eventFilter,setEventFilter]=useState(resumeDate&&['all','free','paid','unknown'].includes(location.state?.agendaStayFilter)?String(location.state.agendaStayFilter):'all');
+ const [categoryFilter,setCategoryFilter]=useState(resumeDate&&typeof location.state?.agendaStayCategory==='string'&&location.state.agendaStayCategory.length<=240?location.state.agendaStayCategory:'');
  const month=selected.slice(0,7),cells=monthCells(month),days=cells.filter((day): day is string => day !== null);
  const first=days[0],last=days.at(-1)!;
  const monthHolidays=useMemo(()=>publicHolidays(city,first,last),[city,first,last]);
@@ -137,7 +138,15 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
   return()=>{active=false;clearTimeout(timer);controller.abort();};
  },[city,first,last,retry]);
  const onDay=(day: string)=>state.events.filter(e=>eventOccursOn(e,day));
- const daily=onDay(selected),filtered=daily.filter(e=>eventFilter==='all'||eventFilter===e.cost);
+ const daily=onDay(selected),categoryOf=(event:typeof daily[number])=>typeof event.category==='string'&&event.category.trim()?event.category.trim():'Event';
+ const categories=[...new Set(daily.map(categoryOf))].sort((a,b)=>a.localeCompare(b));
+ const activeCategory=categories.includes(categoryFilter)?categoryFilter:'';
+ // Preserve a reader's category across dates or a stored stay-return until a
+ // successful check proves it is absent. Loading/outage is not that proof.
+ useEffect(()=>{
+  if(!state.loading&&!state.error&&categoryFilter&&!activeCategory)setCategoryFilter('');
+ },[state.loading,state.error,categoryFilter,activeCategory]);
+ const filtered=daily.filter(e=>(eventFilter==='all'||eventFilter===e.cost)&&(!activeCategory||categoryOf(e)===activeCategory));
  const dateReferences=state.events.filter(e=>e.scheduleUnverified===true&&e.start<=selected&&(e.end??e.start)>=selected&&safeLink(e.url)).slice(0,6);
  const singleSource=state.coverage==='single-source';
  const singapore=isSingaporeCity(city),kualaLumpur=isKualaLumpurCity(city);
@@ -200,8 +209,8 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
     </div>
    </div>
    <div className="ww-month-agenda-slot"><section className="ww-month-agenda" id={agendaId} aria-label="Selected day events">
-    <div className="ww-month-agenda-heading"><div className="ww-agenda-daybook"><span className="ww-agenda-day-number" aria-hidden="true">{Number(selected.slice(-2))}</span><div><span className="ww-kicker">{format(selected,{weekday:'long'})}</span><h3 ref={agendaHeading} tabIndex={-1} aria-label={selected===today?'Today':format(selected,{weekday:'long',day:'numeric',month:'long'})}>{format(selected,{month:'long'})}</h3><p className="ww-agenda-date">{calendarCity} · local date{selected===today?<><span className="sr-only"> · {format(selected,{weekday:'long',day:'numeric',month:'long'})}</span> · Today</>:null}</p></div></div><div className="ww-agenda-list-heading"><div><strong>What’s happening {selected===today?'today':'that day'}</strong><p className="ww-small" aria-live="polite">{state.loading||state.error||!daily.length?null:eventFilter==='all'?`${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`:`Showing ${filtered.length} of ${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`}</p></div>{daily.length>0&&<label className="ww-month-admission"><span className="sr-only">Filter events</span><select aria-label="Filter events" value={eventFilter} onChange={e=>setEventFilter(e.target.value)}><option value="all">All events</option><option value="free">Free</option><option value="paid">Paid</option><option value="unknown">Check admission</option></select></label>}</div></div>
-    <ScrollablePanel label="Calendar day listings" initialItems={3} compactOnMobile resetKey={selected+':'+eventFilter}>
+    <div className="ww-month-agenda-heading"><div className="ww-agenda-daybook"><span className="ww-agenda-day-number" aria-hidden="true">{Number(selected.slice(-2))}</span><div><span className="ww-kicker">{format(selected,{weekday:'long'})}</span><h3 ref={agendaHeading} tabIndex={-1} aria-label={selected===today?'Today':format(selected,{weekday:'long',day:'numeric',month:'long'})}>{format(selected,{month:'long'})}</h3><p className="ww-agenda-date">{calendarCity} · local date{selected===today?<><span className="sr-only"> · {format(selected,{weekday:'long',day:'numeric',month:'long'})}</span> · Today</>:null}</p></div></div><div className="ww-agenda-list-heading"><div><strong>What’s happening {selected===today?'today':'that day'}</strong><p className="ww-small" aria-live="polite">{state.loading||state.error||!daily.length?null:eventFilter==='all'&&!activeCategory?`${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`:`Showing ${filtered.length} of ${daily.length}${incomplete?' known':''} ${daily.length===1?'event':'events'}`}</p></div>{daily.length>0&&<><label className="ww-month-admission"><span className="sr-only">Filter events</span><select aria-label="Filter events" value={eventFilter} onChange={e=>setEventFilter(e.target.value)}><option value="all">All events</option><option value="free">Free</option><option value="paid">Paid</option><option value="unknown">Check admission</option></select></label>{categories.length>1&&<label className="ww-month-admission"><span className="sr-only">Daily event category</span><select aria-label="Daily event category" value={activeCategory} onChange={e=>setCategoryFilter(e.target.value)}><option value="">All categories</option>{categories.map(category=><option key={category} value={category}>{category}</option>)}</select></label>}</>}</div></div>
+    <ScrollablePanel label="Calendar day listings" initialItems={3} compactOnMobile resetKey={selected+':'+eventFilter+':'+activeCategory}>
     {selectedHolidays.length>0&&<section className="ww-holiday-info" aria-label="Holiday information">
      {selectedHolidays.map(holiday=><article key={holiday.name} data-scroll-item>
       <p className="ww-holiday-kind"><span className="ww-holiday-dot" aria-hidden="true"/> {holidayLabel[holiday.kind]} · {holiday.scope}</p>
@@ -237,7 +246,7 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
      <p className="ww-small" role="status">{state.refreshing?'Keeping this month’s available listings while checking again.':state.retryFailed?'Couldn’t refresh. The last check is still shown.':''}</p>
     </div>}
     {!regional&&!showLocalLinks&&!(city.name==='Melbourne'&&city.zone==='Australia/Melbourne')&&<a className="ww-month-guide" href={(localCalendar||guide).url} target="_blank" rel="noreferrer">{(localCalendar||guide).label} <span aria-hidden="true">↗</span></a>}
-   {stayLink&&<p className="ww-small ww-agenda-stay-link"><Link to={stayLink} state={{agendaStayReturn:{search:location.search,hash:location.hash,city,agendaStayDate:{context:dateContext,day:selected},agendaStayFilter:eventFilter}}}>Find a stay near {city.name}</Link></p>}
+   {stayLink&&<p className="ww-small ww-agenda-stay-link"><Link to={stayLink} state={{agendaStayReturn:{search:location.search,hash:location.hash,city,agendaStayDate:{context:dateContext,day:selected},agendaStayFilter:eventFilter,agendaStayCategory:activeCategory}}}>Find a stay near {city.name}</Link></p>}
    </div>
    <NearbyCityGuide primary={city} day={selected}/>
   </div>

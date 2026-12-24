@@ -1,0 +1,322 @@
+[
+  {
+    "city": "Tokyo",
+    "country": "JP",
+    "zone": "Asia/Tokyo",
+    "coords": [
+      35.6762,
+      139.6503
+    ],
+    "currency": "JPY"
+  },
+  {
+    "city": "Seoul",
+    "country": "KR",
+    "zone": "Asia/Seoul",
+    "coords": [
+      37.5665,
+      126.978
+    ],
+    "currency": "KRW"
+  },
+  {
+    "city": "Dalian",
+    "country": "CN",
+    "zone": "Asia/Shanghai",
+    "coords": [
+      38.914,
+      121.6147
+    ],
+    "currency": "CNY"
+  },
+  {
+    "city": "Shenzhen",
+    "country": "CN",
+    "zone": "Asia/Shanghai",
+    "coords": [
+      22.5431,
+      114.0579
+    ],
+    "currency": "CNY"
+  },
+  {
+    "city": "Hong Kong",
+    "country": "HK",
+    "zone": "Asia/Hong_Kong",
+    "coords": [
+      22.3193,
+      114.1694
+    ],
+    "currency": "HKD"
+  },
+  {
+    "city": "Singapore",
+    "country": "SG",
+    "zone": "Asia/Singapore",
+    "coords": [
+      1.3521,
+      103.8198
+    ],
+    "currency": "SGD"
+  },
+  {
+    "city": "Bangkok",
+    "country": "TH",
+    "zone": "Asia/Bangkok",
+    "coords": [
+      13.756,
+      100.502
+    ],
+    "currency": "THB"
+  },
+  {
+    "city": "Hanoi",
+    "country": "VN",
+    "zone": "Asia/Ho_Chi_Minh",
+    "coords": [
+      21.028,
+      105.834
+    ],
+    "currency": "VND"
+  },
+  {
+    "city": "Jakarta",
+    "country": "ID",
+    "zone": "Asia/Jakarta",
+    "coords": [
+      -6.2088,
+      106.8456
+    ],
+    "currency": "IDR"
+  },
+  {
+    "city": "New Delhi",
+    "country": "IN",
+    "zone": "Asia/Kolkata",
+    "coords": [
+      28.6139,
+      77.209
+    ],
+    "currency": "INR"
+  },
+  {
+    "city": "Mumbai",
+    "country": "IN",
+    "zone": "Asia/Kolkata",
+    "coords": [
+      19.076,
+      72.8777
+    ],
+    "currency": "INR"
+  },
+  {
+    "city": "Kathmandu",
+    "country": "NP",
+    "zone": "Asia/Kathmandu",
+    "coords": [
+      27.7172,
+      85.324
+    ],
+    "currency": "NPR"
+  },
+  {
+    "city": "Dubai",
+    "country": "AE",
+    "zone": "Asia/Dubai",
+    "coords": [
+      25.2048,
+      55.2708
+    ],
+    "currency": "AED"
+  },
+  {
+    "city": "Doha",
+    "country": "QA",
+    "zone": "Asia/Qatar",
+    "coords": [
+      25.2854,
+      51.531
+    ],
+    "currency": "QAR"
+  },
+  {
+    "city": "Riyadh",
+    "country": "SA",
+    "zone": "Asia/Riyadh",
+    "coords": [
+      24.7136,
+      46.6753
+    ],
+    "currency": "SAR"
+  },
+  {
+    "city": "London",
+    "country": "GB",
+    "zone": "Europe/London",
+    "coords": [
+      51.5072,
+      -0.1276
+    ],
+    "currency": "GBP"
+  },
+  {
+    "city": "Paris",
+    "country": "FR",
+    "zone": "Europe/Paris",
+    "coords": [
+      48.8566,
+      2.3522
+    ],
+    "currency": "EUR"
+  },
+  {
+    "city": "Rome",
+    "country": "IT",
+    "zone": "Europe/Rome",
+    "coords": [
+      41.9028,
+      12.4964
+    ],
+    "currency": "EUR"
+  },
+  {
+    "city": "Helsinki",
+    "country": "FI",
+    "zone": "Europe/Helsinki",
+    "coords": [
+      60.1695,
+      24.9355
+    ],
+    "currency": "EUR"
+  },
+  {
+    "city": "New York",
+    "country": "US",
+    "zone": "America/New_York",
+    "coords": [
+      40.7128,
+      -74.006
+    ],
+    "currency": "USD"
+  },
+  {
+    "city": "Los Angeles",
+    "country": "US",
+    "zone": "America/Los_Angeles",
+    "coords": [
+      34.0522,
+      -118.2437
+    ],
+    "currency": "USD"
+  },
+  {
+    "city": "Toronto",
+    "country": "CA",
+    "zone": "America/Toronto",
+    "coords": [
+      43.6532,
+      -79.3832
+    ],
+    "currency": "CAD"
+  },
+  {
+    "city": "São Paulo",
+    "country": "BR",
+    "zone": "America/Sao_Paulo",
+    "coords": [
+      -23.5505,
+      -46.6333
+    ],
+    "currency": "BRL"
+  },
+  {
+    "city": "Lima",
+    "country": "PE",
+    "zone": "America/Lima",
+    "coords": [
+      -12.0464,
+      -77.0428
+    ],
+    "currency": "PEN"
+  },
+  {
+    "city": "Buenos Aires",
+    "country": "AR",
+    "zone": "America/Argentina/Buenos_Aires",
+    "coords": [
+      -34.6037,
+      -58.3816
+    ],
+    "currency": "ARS"
+  },
+  {
+    "city": "Cairo",
+    "country": "EG",
+    "zone": "Africa/Cairo",
+    "coords": [
+      30.0444,
+      31.2357
+    ],
+    "currency": "EGP"
+  },
+  {
+    "city": "Nairobi",
+    "country": "KE",
+    "zone": "Africa/Nairobi",
+    "coords": [
+      -1.2921,
+      36.8219
+    ],
+    "currency": "KES"
+  },
+  {
+    "city": "Dar es Salaam",
+    "country": "TZ",
+    "zone": "Africa/Dar_es_Salaam",
+    "coords": [
+      -6.7924,
+      39.2083
+    ],
+    "currency": "TZS"
+  },
+  {
+    "city": "Melbourne",
+    "country": "AU",
+    "zone": "Australia/Melbourne",
+    "coords": [
+      -37.8136,
+      144.9631
+    ],
+    "currency": "AUD"
+  },
+  {
+    "city": "Sydney",
+    "country": "AU",
+    "zone": "Australia/Sydney",
+    "coords": [
+      -33.8688,
+      151.2093
+    ],
+    "currency": "AUD"
+  },
+  {
+    "city": "Auckland",
+    "country": "NZ",
+    "zone": "Pacific/Auckland",
+    "coords": [
+      -36.8509,
+      174.7645
+    ],
+    "currency": "NZD"
+  },
+  {
+    "city": "Suva",
+    "country": "FJ",
+    "zone": "Pacific/Fiji",
+    "coords": [
+      -18.1248,
+      178.4501
+    ],
+    "currency": "FJD"
+  }
+]

@@ -11,7 +11,7 @@ import {whatIfWeather,weatherScenarios,type WeatherConditionId} from '../../util
 import {favoriteTripCity} from '../../utils/itineraryFavorites';
 import {comparisonLookup,readForReview,type StaySelection} from '../../utils/whatIfContext';
 import {reviewScenario,type ReadyReview,type ScenarioProposal} from '../../utils/whatIfReview';
-import {amountLabel,km,lastEnd,min,usesGeoapify,journeyChanges} from '../../utils/whatIfPresentation';
+import {amountLabel,km,lastEnd,min,usesGeoapify,journeyChanges,savedEstimateLabel} from '../../utils/whatIfPresentation';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import {mealDetourNote} from '../../utils/whatIfMealWindows';
 import type {WalkPoint,WalkMetric} from '../../utils/walkLessSimulation';
@@ -43,13 +43,6 @@ function sharedProjection(points:WalkPoint[]){
  };
 }
 
-function savedEstimates(items:EditableActivity[],currency:string){
- const known=items.filter(item=>item.estimate!==null&&Number.isFinite(item.estimate)&&item.estimate>=0);
- if(!known.length)return 'Not recorded';
- const total=known.reduce((sum,item)=>sum+(item.estimate??0),0);
- return amountLabel(total,currency)+(known.length<items.length?' + '+(items.length-known.length)+' unpriced':'');
-}
-
 function JourneyColumn({alternative,active,items,known,changes,metric,allowance,project,currency,alreadyStarted}:{
  alternative:boolean;active:boolean;items:EditableActivity[];known:boolean;changes:ReturnType<typeof journeyChanges>;metric?:WalkMetric|null;
  allowance:number;project:ReturnType<typeof sharedProjection>;currency:string;alreadyStarted:boolean;
@@ -70,7 +63,7 @@ function JourneyColumn({alternative,active,items,known,changes,metric,allowance,
    <div><dt>Activities</dt><dd>{known?items.length:'—'}</dd></div>
    <div><dt>Travel time · walking</dt><dd>{metric?min(metric.seconds)+' estimated':'Not checked'}</dd></div>
    <div><dt>Walking distance</dt><dd>{metric?km(metric.metres):'Not checked'}</dd></div>
-   <div><dt>Saved cost estimates</dt><dd>{known?savedEstimates(items,currency):'—'}</dd></div>
+   <div><dt>Saved cost estimates</dt><dd>{known?savedEstimateLabel(items,currency,' + '):'—'}</dd></div>
   </dl>
   {metric&&allowanceSet&&<p className="ww-small">{Math.ceil(metric.seconds/60)>allowance?'Over':'Within'} your {allowance}-min walking limit{alreadyStarted?' for the remaining route':''}.</p>}
   {known&&items.length>0&&<ol className="ww-walk-timeline" aria-label={alternative?'Alternative itinerary':'Original itinerary'}>
@@ -196,7 +189,7 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
    <JourneyColumn alternative={false} active={side==='original'} items={day.items} known changes={changes} currency={plan.currency} metric={activeReview?.before} allowance={Number(ideas.walk)} project={projection} alreadyStarted={!!activeReview?.remainingOnly}/>
    <JourneyColumn alternative active={side==='alternative'} items={alt??[]} known={!!alt} changes={changes} currency={plan.currency} metric={activeReview?.after} allowance={Number(ideas.walk)} project={projection} alreadyStarted={!!activeReview?.remainingOnly}/>
   </div>
-  <p className="ww-small">Estimates exclude unpriced stops and hotel charges; they are not actual spending. A walking limit compares checked walking time; it does not reorder your stops.</p>
+  <p className="ww-small">Estimates exclude unpriced stops, different-currency estimates and hotel charges; they are not actual spending. A walking limit compares checked walking time; it does not reorder your stops.</p>
   {(activeReview?.before?.mealDetourUnverified||activeReview?.after?.mealDetourUnverified)&&<p className="ww-small">{mealDetourNote}</p>}
   {usesGeoapify(activeReview?.before,activeReview?.after)&&<GeoapifyAttribution/>}
   {status&&<p role="status">{status}</p>}

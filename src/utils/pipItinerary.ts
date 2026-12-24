@@ -4,6 +4,8 @@ import type {EventDates} from './tripPlan.mjs';
 import {assertSmallTripParty,tripTravelerCount} from './tripParty.ts';
 import {validateBudgetAllocation,type BudgetAllocation} from './budgetAllocation.ts';
 import {dayTimeSlot} from './tripClockTime.ts';
+import {foreignActivityEstimate,sameCurrencyActivityEstimate} from './activityEstimate.ts';
+import {readTripLifecycleForWrite} from './tripLifecycle.mjs';
 
 export interface ConfirmedPlace {
  id: string;
@@ -32,6 +34,8 @@ export interface ItineraryDraft {
  transport: string;
  currency: string;
  budget: number;
+ /** Only a locally confirmed or explicitly supplied party size is retained. */
+ travelerCount?: number;
  budgetAllocation?: BudgetAllocation;
  conversation: {role: 'Pip' | 'You'; text: string}[];
  days: {day: number; items: ItineraryActivity[]}[];
@@ -232,13 +236,15 @@ function writeItineraries(storage: WriteStorage,rows: unknown[]){
  storage.setItem(itineraryKey,JSON.stringify(rows));
  if(typeof window!=='undefined')window.dispatchEvent(new Event(itinerariesChanged));
 }
-export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | EditableItinerary,{allowConfirmedPlaces=false}={}): SavedItinerary {
+export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | EditableItinerary,{allowConfirmedPlaces=false,reviewedDraft=false}={}): SavedItinerary {
  const rows=storedRows(storage);
  const count=readableRows(rows).length;
  if(count>=DEVICE_TRIP_LIMIT)throw new DeviceTripLimitError(count);
- const strictDraft=draft.source==='manual'?draft:validateItinerary(draft,{allowConfirmedPlaces});
- assertSmallTripParty((strictDraft as Partial<EditableItinerary>).travelerCount);
- const {conversation: _privateConversation,...clean}=validateEditableItinerary({...strictDraft,budgetAllocation:validateBudgetAllocation(draft.budgetAllocation)},{allowConfirmedPlaces});
+ // Provider responses remain strict; only the explicit local review flow may
+ // save a user-edited empty day (or other editable structure).
+ const strictDraft=draft.source==='manual'||reviewedDraft?draft:validateItinerary(draft,{allowConfirmedPlaces});
+ assertSmallTripParty(draft.travelerCount);
+ const {conversation: _privateConversation,...clean}=validateEditableItinerary({...strictDraft,travelerCount:draft.travelerCount,budgetAllocation:validateBudgetAllocation(draft.budgetAllocation)},{allowConfirmedPlaces});
  if((strictDraft as Partial<EditableItinerary>).arrival&&!clean.arrival)throw Error('Confirm arrival details before saving this trip.');
  assertArrivalChanges(undefined,clean);
  assertScheduledEventChanges({...clean,days:[]},clean);
@@ -246,9 +252,10 @@ export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | Edit
  writeItineraries(storage,[plan,...rows]);
  return plan;
 }
-export function itineraryTotals(plan: Pick<ItineraryDraft,'days'|'budget'>){
- const items=plan.days.flatMap(d=>d.items),estimated=items.reduce((sum,a)=>sum+(a.estimate??0),0);
- return {estimated,unknown:items.filter(a=>a.estimate===null).length,remaining:plan.budget-estimated};
+export function itineraryTotals(plan: Pick<ItineraryDraft,'days'|'budget'|'currency'>){
+ const items=plan.days.flatMap(d=>d.items),estimates=items.map(a=>sameCurrencyActivityEstimate(a,plan.currency));
+ const estimated=estimates.reduce<number>((sum,a)=>sum+(a??0),0);
+ return {estimated,unknown:estimates.filter(a=>a===null).length,foreign:items.filter(a=>foreignActivityEstimate(a,plan.currency)).length,remaining:plan.budget-estimated};
 }
 
 export function localDate(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
@@ -308,6 +315,10 @@ export function assertArrivalChanges(previous:EditableItinerary|undefined,next:E
 export function updateItinerary(storage: WriteStorage,id: string,patch: ItineraryPatch): SavedItinerary {
  const rows=storedRows(storage),entry=readableRows(rows).find(({plan})=>plan.id===id);
  if(!entry)throw Error('Trip not found');
+ // Read the current lifecycle at the mutation boundary. A form in another
+ // tab may still look editable after this trip is archived. Corrupt lifecycle
+ // records are not permission to rewrite an existing plan.
+ if(readTripLifecycleForWrite(id,storage).stage==='finished')throw Error('This trip has been archived. Reopen it before editing.');
  const old=entry.plan;
  const changes=typeof patch==='function'?patch(old):patch;
  if(Object.hasOwn(changes,'travelerCount')&&changes.travelerCount!==old.travelerCount)assertSmallTripParty(changes.travelerCount);

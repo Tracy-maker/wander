@@ -13,7 +13,7 @@ import {dayTimeSlot} from '../../utils/tripClockTime';
 import {hotelClock,stayRouteRows,type StaySimulation} from '../../utils/whatIfStayEvidence';
 import {rainReplacementSources} from '../../utils/whatIfRainPlaces';
 import {isUnpinnedMealSlot,mealDetourNote} from '../../utils/whatIfMealWindows';
-import {lastEnd,clockLabel,amountLabel,km,min,usesGeoapify} from '../../utils/whatIfPresentation';
+import {lastEnd,clockLabel,amountLabel,km,min,usesGeoapify,savedEstimateLabel} from '../../utils/whatIfPresentation';
 type WalkReview=Extract<WalkLessResult,{status:'ready'}>;
 
 export function ScenarioComparison({review,city,kind,currency}:{review:ReadyReview;city:string;kind:'rain'|'sleep'|'spend'|'time'|'skip';currency:string}){
@@ -59,13 +59,6 @@ export function ScenarioComparison({review,city,kind,currency}:{review:ReadyRevi
 }
 
 
-function knownEstimates(items:EditableActivity[],currency:string){
- const amounts=items.flatMap(item=>typeof item.estimate==='number'&&Number.isFinite(item.estimate)&&item.estimate>=0?[item.estimate]:[]);
- if(!amounts.length)return 'Not recorded';
- const value=new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code'}).format(amounts.reduce((total,amount)=>total+amount,0));
- return amounts.length<items.length?value+' · '+(items.length-amounts.length)+' unpriced':value;
-}
-
 export function WalkCard({title,metric,items,currency,fixed,original,proposed=false,details=false}:{
  title:string;metric:Pick<WalkMetric,'metres'|'seconds'|'fits'>|null;items:EditableActivity[];currency:string;fixed:readonly string[];
  original?:EditableActivity[];proposed?:boolean;details?:boolean;
@@ -75,7 +68,7 @@ export function WalkCard({title,metric,items,currency,fixed,original,proposed=fa
   <dl><div><dt>Activities</dt><dd>{items.length} · {fixed.length} fixed</dd></div>
    {!details&&<><div><dt>Walking distance</dt><dd>{metric?km(metric.metres):'Not checked'}</dd></div>
    <div><dt>Estimated walking time</dt><dd>{metric?min(metric.seconds):'Not checked'}</dd></div></>}
-   {details&&<div><dt>Saved activity estimates</dt><dd>{knownEstimates(items,currency)}</dd></div>}</dl>
+   {details&&<div><dt>Saved activity estimates</dt><dd>{savedEstimateLabel(items,currency)}</dd></div>}</dl>
   {metric?.fits===false&&<small>Not enough walking time between stops.</small>}
   {details&&(items.length?<ScrollablePanel label={title+' activity list'} initialItems={4} mobileOnly><ol className="ww-walk-timeline" tabIndex={items.length>5?0:undefined} aria-label={title+' activity order'}>
    {items.map((item,index)=>{

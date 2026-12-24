@@ -1,0 +1,98 @@
+{
+  "asOf": "2026-12-24",
+  "warningWindowDays": 9,
+  "providerRequests": 0,
+  "note": "Offline expiry and listing horizon only. Not live event coverage.",
+  "snapshots": [
+    {
+      "snapshot": "brisbane-council-events.json",
+      "checkedOn": "2026-12-20",
+      "expiresOn": "2026-12-22",
+      "lastListingDay": "2027-01-22",
+      "daysUntilUnavailable": -2,
+      "status": "snapshot-expired",
+      "records": 207
+    },
+    {
+      "snapshot": "estonia-open.json",
+      "checkedOn": "2026-12-15",
+      "expiresOn": "2027-01-19",
+      "lastListingDay": "2027-01-10",
+      "daysUntilUnavailable": 17,
+      "status": "within-window",
+      "records": 2
+    },
+    {
+      "snapshot": "france-tourism-events.json",
+      "checkedOn": "2026-12-18",
+      "expiresOn": "2027-01-17",
+      "lastListingDay": "2027-01-31",
+      "daysUntilUnavailable": 24,
+      "status": "within-window",
+      "records": 28
+    },
+    {
+      "snapshot": "madrid-municipal-events.json",
+      "checkedOn": "2026-12-17",
+      "expiresOn": "2026-12-30",
+      "lastListingDay": "2027-02-23",
+      "daysUntilUnavailable": 6,
+      "status": "refresh-due",
+      "records": 81
+    },
+    {
+      "snapshot": "nyc-parks-events.json",
+      "checkedOn": "2026-12-18",
+      "expiresOn": "2026-12-21",
+      "lastListingDay": "2027-01-01",
+      "daysUntilUnavailable": -3,
+      "status": "snapshot-expired",
+      "records": 140
+    },
+    {
+      "snapshot": "quebec-tourism-events.json",
+      "checkedOn": "2026-12-18",
+      "expiresOn": "2026-12-27",
+      "lastListingDay": "2027-02-14",
+      "daysUntilUnavailable": 3,
+      "status": "refresh-due",
+      "records": 3
+    },
+    {
+      "snapshot": "reviewed-local-agendas.json",
+      "checkedOn": "2026-12-16",
+      "expiresOn": "2027-01-23",
+      "lastListingDay": "2027-01-23",
+      "daysUntilUnavailable": 30,
+      "status": "within-window",
+      "records": 10
+    },
+    {
+      "snapshot": "reviewed-visit-schedules.json",
+      "checkedOn": "2026-12-18",
+      "expiresOn": "2027-01-01",
+      "lastListingDay": "2027-04-26",
+      "daysUntilUnavailable": 8,
+      "status": "refresh-due",
+      "records": 3
+    },
+    {
+      "snapshot": "south-tyrol-events.json",
+      "checkedOn": "2026-12-18",
+      "expiresOn": "2026-12-27",
+      "lastListingDay": "2026-12-31",
+      "daysUntilUnavailable": 3,
+      "status": "refresh-due",
+      "records": 4
+    },
+    {
+      "snapshot": "taiwan-culture-events.json",
+      "checkedOn": "2026-12-18",
+      "expiresOn": "2027-01-17",
+      "lastListingDay": "2027-01-29",
+      "daysUntilUnavailable": 24,
+      "status": "within-window",
+      "records": 148
+    }
+  ]
+}

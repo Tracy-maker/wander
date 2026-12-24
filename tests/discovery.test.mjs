@@ -127,3 +127,24 @@ test('untrusted photo license link is removed even when photo attribution is oth
  const [valid]=placePhotoCandidates({guidePhoto:{...guidePhoto,licenseUrl:'https://creativecommons.org/licenses/by/4.0/'}});
  assert.equal(valid.credit.licenseUrl,'https://creativecommons.org/licenses/by/4.0/');
 });
+
+
+test('dietary filters require explicit listing evidence rather than names or regional cuisine',async()=>{
+ const {normalizeOsm}=await import('../src/utils/mapData.mjs');
+ const {nearbyFoodQuery,findNearbyFood}=await import('../server/discovery.mjs');
+ const point={lat:1,lng:2};
+ const node=(id,name,tags)=>({id,type:'node',lat:1+id*.00001,lon:2,tags:{name,amenity:'restaurant',...tags}});
+ const rows=normalizeOsm({elements:[node(1,'Ordinary Kitchen',{'diet:vegetarian':'yes'}),node(2,'Plant Kitchen',{'diet:vegan':'only'}),node(3,'Grill',{'diet:halal':'yes'}),node(4,'Not Vegetarian',{}),node(5,'Halal in the name only',{cuisine:'indian'}),node(6,'Contradiction',{cuisine:'vegan','diet:vegan':'no','diet:vegetarian':'no'}),node(7,'Vegan listed',{cuisine:'vegan'})]});
+ const eligible=(diet)=>rows.filter(row=>matchesCuisine(row,diet)).map(row=>row.name);
+ assert.deepEqual(eligible('vegetarian'),['Ordinary Kitchen','Plant Kitchen','Vegan listed']);
+ assert.deepEqual(eligible('vegan'),['Plant Kitchen','Vegan listed']);
+ assert.deepEqual(eligible('halal'),['Grill']);
+ for(const diet of ['vegetarian','vegan','halal']){
+  assert.equal(validatePlaces({...point,type:'restaurants',cuisine:diet}).cuisine,diet);
+  const q=nearbyFoodQuery(point,diet);
+  assert.match(q,new RegExp('diet:'+diet));
+  assert.match(q,/out center 60;$/);
+  const found=await findNearbyFood(point,diet,{rapid:async()=>null,photon:async()=>[],open:async()=>rows});
+  assert.deepEqual(found.places.map(row=>row.name),eligible(diet));
+ }
+});

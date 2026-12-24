@@ -4,7 +4,7 @@ import {FiInfo,FiMapPin} from 'react-icons/fi';
 import {accommodationTypeLabel} from '../../utils/accommodationTypes';
 import {accommodationFacilityOptions,accommodationFacilityStatus} from '../../utils/accommodationFacilities';
 import {coordinate,safeLink} from '../../utils/mapData.mjs';
-import {placePhotoCandidates} from '../../utils/discovery.mjs';
+import {FOOD_DIETS,listedDiet,placePhotoCandidates} from '../../utils/discovery.mjs';
 import type {FailedPhotos,MappedPlace,MapPoint,RankedPlace} from '../../utils/discovery.mjs';
 import {EXPLORE_LABELS} from '../../utils/exploreCategories.mjs';
 import type {ExploreGroup} from '../../utils/exploreCategories.mjs';
@@ -24,6 +24,10 @@ function ExploreResultCards({enabled,revision,children}: {enabled:boolean;revisi
 function directionsUrl(p: MappedPlace){const point=coordinate(p.latitude,p.longitude);return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(point?point.lat+','+point.lng:[p.name,p.address].filter(Boolean).join(' '));}
 function FoodDirections({place,labelSuffix=""}: {place: MappedPlace;labelSuffix?:string}){return <a className="ww-food-directions" href={directionsUrl(place)} target="_blank" rel="noreferrer" aria-label={'Get directions to '+place.name+labelSuffix}><FiMapPin aria-hidden="true"/><span>Directions</span></a>;}
 
+function FoodDietFacts({place}: {place:MappedPlace}){
+ const listed=FOOD_DIETS.filter(diet=>listedDiet(place,diet));
+ return listed.length?<p className="ww-small">Listed dietary options: {listed.map(diet=>diet[0].toUpperCase()+diet.slice(1)).join(', ')}. Confirm with the venue.</p>:null;
+}
 function StayFacts({place,stale}:{place:MappedPlace;stale:boolean}){
  const facilities=accommodationFacilityOptions.filter(([id])=>accommodationFacilityStatus(place.accommodationFacilities,id,stale)==='yes').map(([,label])=>label);
  const official=safeLink(place.officialWebsite),listed=!place.source?.includes('Photon')?safeLink(place.website):null;
@@ -45,14 +49,14 @@ type PlacePresentation={
  failedPhotos:FailedPhotos;reportPhotoError:(id:string,url:string)=>void;
 };
 type ResultsProps=PlacePresentation&{
- visible:RankedPlace[];type:'attractions'|'restaurants';busy:boolean;error:string;hasSearched:boolean;
+ visible:RankedPlace[];type:'attractions'|'restaurants';busy:boolean;error:string;hasSearched:boolean;limitedResults:boolean;
  accommodationFiltered:boolean;externalFood?:{label:string;href:string};onRetry:()=>void;listRevision:number;
  selected:string|null;onSelect:(place:RankedPlace)=>void;registerCard:(id:string,element:HTMLElement|null)=>void;onOpen:(place:RankedPlace)=>void;
 };
 
 export function ExplorePlaceResults({
  explore,category,essentials,staleResults,activeLocationLabel,cityAnchor,failedPhotos,reportPhotoError,
- visible,type,busy,error,hasSearched,accommodationFiltered,externalFood,onRetry,listRevision,selected,onSelect,registerCard,onOpen,
+ visible,type,busy,error,hasSearched,limitedResults,accommodationFiltered,externalFood,onRetry,listRevision,selected,onSelect,registerCard,onOpen,
 }:ResultsProps){
  const attractions=type==='attractions',historical=visible.some(place=>place.historical);
  return <section id="explore-results" tabIndex={-1} aria-label="Nearby places" className={(explore?"":"bg-white ")+"ww-place-list p-4"}><div className="ww-nearby-heading">{explore&&<span className="ww-kicker">Discover nearby</span>}
@@ -60,11 +64,12 @@ export function ExplorePlaceResults({
       {!busy&&!error&&visible.length>0&&<p className="ww-nearby-count">{visible.length} {visible.length===1?'matching place':'matching places'}</p>}
     </div>
     <ExploreResultCards enabled={explore} revision={listRevision}>
+    {limitedResults&&!busy&&!error&&<ServiceNotice kind="partial" title="Limited map results." message="The main discovery service did not return a usable list. This smaller map search may miss places within the chosen area." retryLabel="Retry search" onRetry={onRetry} externalLink={externalFood}/> }
     {staleResults&&!busy&&!error&&<ServiceNotice kind="partial" title="Live listings are unavailable." message="Showing previously checked places; confirm details before you go."/>}
  {!busy&&!error&&visible.length>0&&<p className="ww-small">Distances are straight-line. Use Directions for travel routes.</p>}
  {busy&&<ServiceNotice kind="loading" title="Loading places…"/>}
  {error&&<ServiceNotice kind="unavailable" title="Nearby places are temporarily unavailable." message="Your search area and filters are still selected. Try again or check another map." externalLink={externalFood} retryLabel="Retry search" onRetry={onRetry}/>}
- {!busy&&!error&&hasSearched&&!visible.length&&<ServiceNotice kind="empty" compact title={type==='restaurants'?'No matching food listings found nearby.':category==='lodging'&&accommodationFiltered?'No matching accommodation in these results.':category?'None found in this area.':'No places found.'} message={type==='restaurants'?'Try a different cuisine or search another area on the map.':category==='lodging'&&accommodationFiltered?'Clear a filter or widen the distance. Unmapped or unverified facilities do not count as matches.':'Try a wider distance or choose another location.'} externalLink={externalFood}/>}
+ {!busy&&!error&&hasSearched&&!visible.length&&<ServiceNotice kind="empty" compact title={limitedResults?'No matching places in the limited map search.':type==='restaurants'?'No matching food listings found nearby.':category==='lodging'&&accommodationFiltered?'No matching accommodation in these results.':category?'None found in this area.':'No places found.'} message={type==='restaurants'?'Try a different cuisine or search another area on the map.':category==='lodging'&&accommodationFiltered?'Clear a filter or widen the distance. Unmapped or unverified facilities do not count as matches.':'Try a wider distance or choose another location.'} externalLink={externalFood}/>}
  {historical&&<p className="text-sm bg-amber-50 rounded-lg p-3 mb-3">2024 listings · Check opening status. <a className="underline" href="https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/" target="_blank" rel="noreferrer">Details</a></p>}
  {visible.map((p,index)=><article key={p.id} data-scroll-item ref={el=>registerCard(p.id,el)} className={'ww-discovery-card border mb-3 '+(p.id===selected?'border-blue-600 bg-blue-50':'border-gray-200')}><div className="ww-nearby-summary"><div className="ww-nearby-text"><h3 aria-label={p.name} className="text-left font-bold text-lg text-black"><span className="ww-rank" aria-hidden="true">{index+1}</span><span className="sr-only"> </span>{explore?<button type="button" aria-label={'Show '+p.name+' on map'} onClick={()=>onSelect(p)} aria-pressed={p.id===selected}>{p.name}</button>:p.name}</h3>{<p className="ww-food-address"><FiMapPin aria-hidden="true"/><span>{p.address||"Street address unavailable · use directions"}</span></p>}
  {explore?<p className="ww-nearby-meta">
@@ -74,6 +79,7 @@ export function ExplorePlaceResults({
     </p>:<p className="text-sm">{p.rating!==null?`★ ${p.rating} / 5 · `:''}{p.rating!==null&&p.num_reviews?`${p.num_reviews} reviews · `:''}{Number.isFinite(p.distance)?p.distance.toFixed(1)+' km':''}</p>}
     {essentials&&!p.hours&&<span className="ww-nearby-kind ww-nearby-hours">Opening hours not confirmed.</span>}</div>
  {(!explore||category==='lodging')&&<PlacePhoto reusableOnly={category==='lodging'} place={p} failedUrls={failedPhotos[p.id]} onPhotoError={reportPhotoError}/>}</div>
+ {!attractions&&<FoodDietFacts place={p}/>}
  {Array.isArray(p.cuisine)&&p.cuisine.length>0&&<p className="text-sm">{p.cuisine.map(c=>typeof c==='string'?c:c.name).filter(Boolean).join(', ')}</p>}
  {!explore&&!attractions&&typeof p.description==='string'&&p.description.trim()&&<p className="ww-food-description">{p.description.slice(0,240)}{p.description.length>240?'…':''}</p>}
  {!explore&&attractions&&(safeLink(p.web_url)!||(safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon'))||safeLink(p.guideUrl)!)&&<div className="ww-place-route-links">{safeLink(p.web_url)!&&<a href={safeLink(p.web_url)!} target="_blank" rel="noreferrer">Tripadvisor</a>}{safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon')&&<a href={safeLink(p.officialWebsite||p.website)!} target="_blank" rel="noreferrer">Website</a>}{attractions&&safeLink(p.guideUrl)!&&<a href={safeLink(p.guideUrl)!} target="_blank" rel="noreferrer">Visitor guide</a>}</div>}{category==='lodging'&&<StayFacts place={p} stale={staleResults}/>}<div className="ww-food-actions ww-card-action-row"><button type="button" className="ww-place-details-link" aria-label={"Explore "+p.name} onClick={()=>onOpen(p)}><FiInfo aria-hidden="true"/><span>Details</span></button>
@@ -112,6 +118,7 @@ export function ExplorePlaceDetails({
       <p>{detailPlace.rating!==null?'★ '+detailPlace.rating+' / 5 · ':''}{Number.isFinite(detailPlace.distance)?detailPlace.distance.toFixed(1)+' km straight-line distance':''}</p>
       <p>{detailPlace.address||'See map for address'}</p>
       {Array.isArray(detailPlace.cuisine)&&detailPlace.cuisine.length>0&&<p>{detailPlace.cuisine.map(c=>typeof c==='string'?c:c.name).join(', ')}</p>}
+      {!attractions&&<FoodDietFacts place={detailPlace}/>}
       {detailPlace.summary&&<p>{detailPlace.summary}</p>}
  {!attractions&&typeof detailPlace.description==='string'&&<p>{detailPlace.description.slice(0,500)}</p>}
  {detailPlace.hours&&<p>Listed hours: {detailPlace.hours}</p>}

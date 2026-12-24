@@ -1,0 +1,17 @@
+{
+  "productionSHA": "1d311736282ee4814b4e212d6349c71216ef3a0b",
+  "checkedAt": "2026-12-24T09:14:55.951442+00:00",
+  "date": "2026-12-25",
+  "cap": 4,
+  "observations": [
+    {
+      "city": "Singapore",
+      "mode": "walk",
+      "status": "invalid",
+      "reason": "Unexpected local departure or inconsistent elapsed time",
+      "reasonCode": null,
+      "http": 200
+    }
+  ],
+  "stoppedOnFailure": true
+}

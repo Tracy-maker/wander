@@ -171,3 +171,35 @@ test('Bad weather ranks near confirmed hotel and checks hotel route at both boun
  assert.equal(r.block,null);assert.ok(calls.some(q=>q.origin[0]===start.point[0]&&q.origin[1]===start.point[1]));
  assert.ok(calls.some(q=>q.destination[0]===end.point[0]&&q.destination[1]===end.point[1]));
 });
+
+test('a partial calendar cannot establish ordinary hours on an unlisted likely holiday',()=>{
+ const evidence=mapped({'check_date:opening_hours':'2026-12-23','check_date:fee':'2026-12-23'}).rainVisit;
+ const hk={name:'Hong Kong',country:'HK',zone:'Asia/Hong_Kong'};
+ assert.equal(recentMappedRainHours(evidence,hk,'2026-12-24','2027-01-01'),undefined);
+ // A known full public holiday can still select an explicit PH window.
+ const confirmed={...evidence!,hours:'Mo-Su 10:00-17:00; PH 11:00-14:00'};
+ assert.deepEqual(recentMappedRainHours(confirmed,hk,'2026-12-24','2026-12-25')?.hours,{opens:'11:00',closes:'14:00'});
+});
+
+test('collective leave, provisional public dates and part-day holidays cannot prove an all-day PH override',()=>{
+ const evidence={...mapped({'check_date:opening_hours':'2026-12-23','check_date:fee':'2026-12-23'}).rainVisit!,hours:'Mo-Su 10:00-17:00; PH 11:00-14:00'};
+ const jakarta={name:'Jakarta',country:'ID',zone:'Asia/Jakarta'};
+ assert.equal(recentMappedRainHours(evidence,jakarta,'2026-12-24','2026-12-24'),undefined);
+ assert.deepEqual(recentMappedRainHours(evidence,jakarta,'2026-12-24','2026-12-25')?.hours,{opens:'11:00',closes:'14:00'});
+ assert.deepEqual(recentMappedRainHours(evidence,jakarta,'2026-12-24','2026-12-26')?.hours,{opens:'10:00',closes:'17:00'});
+ assert.equal(recentMappedRainHours({...evidence,hoursChecked:'2027-03-09',feeChecked:'2027-03-09'},jakarta,'2027-03-09','2027-03-10'),undefined);
+ const brisbane={name:'Brisbane',country:'AU',zone:'Australia/Brisbane'};
+ assert.equal(recentMappedRainHours(evidence,brisbane,'2026-12-24','2026-12-24'),undefined);
+});
+
+test('known annual jurisdiction calendars preserve ordinary hours; unsupported year and mismatched locality stay unknown',()=>{
+ const evidence={...mapped({'check_date:opening_hours':'2027-01-05','check_date:fee':'2027-01-05'}).rainVisit!,hours:'Mo-Su 10:00-17:00; PH off'};
+ for(const c of [{name:'London',country:'GB',zone:'Europe/London'},{name:'Paris',country:'FR',zone:'Europe/Paris'},
+  {name:'Tokyo',country:'JP',zone:'Asia/Tokyo'},{name:'Singapore',country:'SG',zone:'Asia/Singapore'},
+  {name:'Auckland',country:'NZ',zone:'Pacific/Auckland'},city]){
+  assert.deepEqual(recentMappedRainHours(evidence,c,'2027-01-06','2027-01-07')?.hours,{opens:'10:00',closes:'17:00'},c.name);
+ }
+ assert.equal(recentMappedRainHours(evidence,{name:'London',country:'CA',zone:'America/Toronto'},'2027-01-06','2027-01-07'),undefined);
+ assert.equal(recentMappedRainHours(evidence,{...city,holidaySubdivision:'AU-NSW'},'2027-01-06','2027-01-07'),undefined);
+ assert.equal(recentMappedRainHours({...evidence,hoursChecked:'2031-01-05',feeChecked:'2031-01-05'},city,'2031-01-06','2031-01-07'),undefined);
+});

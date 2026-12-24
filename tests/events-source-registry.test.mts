@@ -149,3 +149,26 @@ test('Headliner cap and explicit continuation are incomplete, not successful com
  const bounded=await source.run();assert.ok(!Array.isArray(bounded));assert.equal(bounded.truncated,false);
  assert.equal(fetch.mock.callCount(),3,'no extra pages or new provider calls');
 });
+
+test('reviewed link-only directories retain country/organizer scope and never activate event jobs', async()=>{
+ const {linkedLocalCalendar}=await import('../src/utils/regionalEventCalendars.ts');
+ const {planEventSources,validateEvents}=await import('../server/events/providers.mts');
+ const cities:[
+  string,string,string,number,number,string,RegExp
+ ][]=[
+  ['Shenzhen','CN','Asia/Shanghai',22.5431,114.0579,'https://www.sz.gov.cn/en_szgov/aboutsz/whatson/',/Shenzhen Government/],
+  ['Helsinki','FI','Europe/Helsinki',60.1695,24.9355,'https://www.hel.fi/en/culture-and-leisure/events-and-hobbies',/City of Helsinki/],
+  ['Los Angeles','US','America/Los_Angeles',34.0522,-118.2437,'https://www.discoverlosangeles.com/events',/Discover Los Angeles/],
+  ['Kathmandu','NP','Asia/Kathmandu',27.7172,85.324,'https://ntb.gov.np/en/event-search',/nationwide/],
+  ['Lima','PE','America/Lima',-12.0464,-77.0428,'https://eventos.bnp.gob.pe/externo/inicio',/organizer only/],
+  ['Dar es Salaam','TZ','Africa/Dar_es_Salaam',-6.7924,39.2083,'https://www.nmt.go.tz/events',/organizer only/],
+ ];
+ for(const [name,country,zone,lat,lng,url,label] of cities){
+  const directory=linkedLocalCalendar({name,country});
+  assert.equal(directory?.url,url);
+  assert.match(directory?.label??'',label);
+  assert.equal(linkedLocalCalendar({name,country:'ZZ'}),undefined);
+  const range=validateEvents({city:name,country,zone,lat,lng,from:'2026-12-24',to:'2027-01-23'});
+  assert.deepEqual(planEventSources(range,{},new Date('2026-12-24T09:13:00Z')).map(x=>x.name),['Ticket Fairy']);
+ }
+});

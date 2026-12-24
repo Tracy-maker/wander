@@ -2,6 +2,7 @@ import type {MapPoint} from './discovery.mjs';
 import type {ItineraryActivity} from './pipItinerary.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
 import {coordinate} from './mapData.mjs';
+import {foreignActivityEstimate} from './activityEstimate.ts';
 import {tripDate,validateEditableItinerary} from './pipItinerary.mjs';
 import {groupStopPositions,projectStopOverview} from './stopOverviewGeometry.ts';
 
@@ -51,7 +52,7 @@ export function buildOfflineTrip(itinerary: unknown,savedPlaces: SavedPlace[]=[]
      return '<li><h3>'+escape(item.title)+'</h3><p>'+escape(item.time||'Time not set')+' · '+escape(item.category)+'</p>'+
        (pin?'<p><b>Place:</b> '+escape(place.name)+'</p>'+(address?'<p><b>Address:</b> '+escape(address)+'</p>':'')+
          '<p><b>Coordinates:</b> '+pin.lat.toFixed(5)+', '+pin.lng.toFixed(5)+'</p>':'<p><b>Location:</b> Not confirmed</p>')+
-       (item.estimate===null?'<p>Cost to confirm</p>':'<p>Estimated cost: '+money(plan.currency,item.estimate)+'</p>')+
+       (item.estimate===null?'<p>Cost to confirm</p>':'<p>Estimated cost: '+money(item.optionalUnpaidEstimateCurrency??plan.currency,item.estimate)+(foreignActivityEstimate(item,plan.currency)?' · Original estimate; not included in the trip-currency total.':'')+'</p>')+
        '</li>';
    }).join('')+(day.items.length?'</ol>':'')+'</section>').join('');
  const notes=[

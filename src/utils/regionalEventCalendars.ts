@@ -71,6 +71,7 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
  CN:[
   {names:['beijing'],link:{label:'Beijing official events',url:'https://english.beijing.gov.cn/whatson/events/'}},
   {names:['shanghai'],link:{label:'Shanghai official events',url:'https://english.shanghai.gov.cn/en-EventsCalendar/'}},
+  {names:['shenzhen','深圳','深圳市'],link:{label:'Shenzhen Government events',url:'https://www.sz.gov.cn/en_szgov/aboutsz/whatson/'}},
  ],
  AE:[{names:['dubai'],link:{label:'Visit Dubai events',url:'https://www.visitdubai.com/festivals-and-events/dubai-events-calendar'}}],
  QA:[{names:['doha'],link:{label:'Visit Qatar events',url:'https://visitqatar.com/intl-en/events-calendar'}}],
@@ -79,10 +80,16 @@ const localAgendaCalendars:Record<string,{names:string[];link:AgendaLink}[]>={
   {names:['johannesburg'],link:{label:'Joburg Theatre events',summary:'Listings from the local theatre, not the whole city',url:'https://www.joburgtheatre.com/'}},
  ],
  KE:[{names:['nairobi'],link:{label:'Alliance Française Nairobi events',summary:'Listings from this local cultural venue',url:'https://afkenya.org/alliance-francaise-nairobi-events/'}}],
+ TZ:[{names:['dar es salaam'],link:{label:'National Museum of Tanzania events (organizer only)',summary:'Museum programmes; check each venue, including other cities',url:'https://www.nmt.go.tz/events'}}],
  EG:[{names:['cairo'],link:{label:'Cairo Opera House calendar',summary:'Listings from Cairo Opera House',url:'https://www.cairoopera.org/en/calendar'}}],
  MA:[{names:['marrakech','marrakesh'],link:{label:'Visit Marrakech events',summary:'Marrakech and regional calendar',url:'https://www.visitmarrakech.com/en/events'}}],
  NG:[{names:['lagos'],link:{label:'Terra Kulture events',summary:'Listings from this Lagos venue',url:'https://tickets.terrakulture.com/tickets/events/'}}],
- US:[{names:['new york','new york city'],link:{label:'New York City Parks events',summary:'Official parks events',url:'https://www.nycgovparks.org/events'}}],
+ US:[
+  {names:['new york','new york city'],link:{label:'New York City Parks events',summary:'Official parks events',url:'https://www.nycgovparks.org/events'}},
+  {names:['los angeles'],link:{label:'Discover Los Angeles events',url:'https://www.discoverlosangeles.com/events'}},
+ ],
+ FI:[{names:['helsinki','helsingfors'],link:{label:'City of Helsinki events',url:'https://www.hel.fi/en/culture-and-leisure/events-and-hobbies'}}],
+ PE:[{names:['lima'],link:{label:'Peru National Library events (organizer only)',summary:'Library programmes, not the whole city; check each venue',url:'https://eventos.bnp.gob.pe/externo/inicio'}}],
  CA:[
   {names:['toronto'],link:{label:'City of Toronto events',url:'https://www.toronto.ca/explore-enjoy/festivals-events/'}},
   {names:['montréal','montreal'],link:{label:'City of Montréal events',url:'https://montreal.ca/en/events'}},
@@ -110,6 +117,7 @@ const regionalDirectories:Record<string,AgendaLink>={
  BT:{label:'Bhutan Tourism festival calendar',summary:'Official festival dates and updates throughout Bhutan',url:'https://bhutan.travel/travel-trade'},
  RU:{label:'Discover Russia regional calendar',summary:'Search the tourism calendar by region and dates',url:'https://discoverrussia.travel/things-to-do/events'},
  IN:{label:'Incredible India festivals and events',summary:'Official India-wide calendar with state and month filters',url:'https://www.incredibleindia.gov.in/en/festivals-and-events'},
+ NP:{label:'Nepal Tourism Board festivals (nationwide)',summary:'Country-wide events; check the city and dates',url:'https://ntb.gov.np/en/event-search'},
  NZ:{label:'New Zealand events by region',summary:'Tourism New Zealand’s regional directory',url:'https://www.newzealand.com/nz/feature/events-by-region/'},
  FJ:{label:'Tourism Fiji events',summary:'Official Fiji-wide calendar',url:'https://www.fiji.travel/fiji-guide/events'},
  VU:{label:'Vanuatu Tourism events',summary:'Official Vanuatu-wide calendar',url:'https://www.vanuatu.travel/en/things-to-do/events'},

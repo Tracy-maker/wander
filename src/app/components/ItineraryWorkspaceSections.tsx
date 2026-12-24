@@ -2,8 +2,7 @@ import FieldnotesPins from './FieldnotesPins';
 import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import {ActionButton} from '../design/ActionButton';
 import ScrollablePanel from './ScrollablePanel';
-import {summarizeStayFinance} from '../../utils/stayFinance';
-import {currencyDecimals} from '../../utils/tripCurrency.mjs';
+import TripPlanningEstimates from './TripPlanningEstimates';
 import StaySpending,{type SaveStayFinance} from './StaySpending';
 import type {StayDraft} from '../../utils/stayDraft';
 import StructuredTripBudget from './StructuredTripBudget';
@@ -94,7 +93,7 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
 
 export type WorkspacePaymentEdit={creating:boolean;record:Expense;draft:{current:ExpenseFormDraft|null}};
 export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing,setEditing,stays=[],stayRevision=null,onSaveStays,canWriteStays}:{
- stays?:readonly StayDraft[];stayRevision?:string|null;onSaveStays?:SaveStayFinance;canWriteStays?:()=>boolean;plan:SavedItinerary; day:string; expenses:readonly Expense[]|null; sample?:boolean; editing:WorkspacePaymentEdit|null; setEditing:(value:WorkspacePaymentEdit|null)=>void;
+ stays?:readonly StayDraft[]|null;stayRevision?:string|null;onSaveStays?:SaveStayFinance;canWriteStays?:()=>boolean;plan:SavedItinerary; day:string; expenses:readonly Expense[]|null; sample?:boolean; editing:WorkspacePaymentEdit|null; setEditing:(value:WorkspacePaymentEdit|null)=>void;
 }){
  const {persistTrip}=useTrip();
  const [feedback,setFeedback]=useState('');
@@ -124,17 +123,6 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
  const report=expenses===null?null:tripReportSpending(plan,expenses);
  const recorded=(expenses??[]).filter(item=>item.itineraryId===plan.id&&isRecordedExpense(item))
   .sort((a,b)=>b.day.localeCompare(a.day)||a.name.localeCompare(b.name));
- const activities=plan.days.flatMap(x=>x.items);
- const priced=activities.filter(x=>typeof x.estimate==='number'&&Number.isFinite(x.estimate)&&x.estimate>=0);
- const estimate=priced.reduce((sum,x)=>sum+(x.estimate??0),0);
- const displayEstimate=new Intl.NumberFormat('en-AU',{style:'currency',currency:plan.currency,currencyDisplay:'code'});
- const lodging=summarizeStayFinance(stays,expenses,plan.id);
- const forecast=new Map(lodging.estimated.map(row=>[row.currency,row.total]));
- const activityMinor=Math.round(estimate*10**currencyDecimals(plan.currency));
- if(priced.length&&Number.isSafeInteger(activityMinor))forecast.set(plan.currency,(forecast.get(plan.currency)??0)+activityMinor);
- const forecastRows=[...forecast].map(([currency,total])=>({currency,total}));
- const knownInBudgetCurrency=forecast.get(plan.currency);
- const partialForecast=lodging.unknownEstimate>0||priced.length<activities.length;
  const balance=tripReportBalanceLabel(report??{currencies:[]});
  const log='/trip?'+new URLSearchParams({plan:plan.id,expenseTrip:plan.id,spendingDate:day})+'#trip-log';
  return <section id="trip-workspace-spending" className="ww-panel ww-workspace-card" aria-labelledby="trip-workspace-spending-heading">
@@ -161,20 +149,8 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
   {!sample&&expenses!==null&&editing&&<div className="ww-workspace-expense-form">
    <ExpenseEditor key={editing.record.id} creating={editing.creating} draft={editing.draft} fixedTrip expense={editing.record} defaultCurrency={plan.currency} itineraries={[]} onSave={saveExpense} onCancel={()=>setEditing(null)}/>
   </div>}
-  <section className="ww-trip-inline ww-spend-estimate" aria-label="Activity cost estimates"><div><h3>Estimated activity costs</h3>
-    {priced.length?<p>{displayEstimate.format(estimate)}{priced.length<activities.length?' · partial estimate':''}</p>:<p>No activity estimates recorded.</p>}
-    {priced.length>0&&<small>{priced.length} of {activities.length} activities priced. Not a full trip forecast.</small>}
-   </div></section>
-  {stays.length>0&&<>
-   <section className="ww-trip-inline" aria-label="Budget planning estimates">
-    <h3>Known trip cost estimates</h3>
-    <p className="ww-small">Includes estimated activities and accommodation, not an additional expense or a full trip forecast{partialForecast?' · some estimates missing':''}.</p>
-    {forecastRows.length?<ul>{forecastRows.map(row=><li key={row.currency}>{money(row.total,row.currency)} {row.currency}</li>)}</ul>:<p>No complete estimates recorded.</p>}
-    {report?.budget&&knownInBudgetCurrency!==undefined&&<p>{knownInBudgetCurrency>report.budget.planned?'Known estimates exceed budget by':'Budget less known estimates'}: {money(Math.abs(report.budget.planned-knownInBudgetCurrency),plan.currency)} {plan.currency}{forecastRows.some(row=>row.currency!==plan.currency)?' · other currencies not included':''}.</p>}
-    <TripSpendingFx currency={plan.currency} rows={forecastRows} purpose="planning"/>
-   </section>
-   <StaySpending key={plan.id} stays={stays} expenses={expenses} tripId={plan.id} currency={plan.currency} revision={stayRevision} canWriteScope={canWriteStays} onSave={!sample&&!editing?onSaveStays:undefined}/>
-  </>}
+  <TripPlanningEstimates plan={plan} stays={stays}/>
+  {!!stays?.length&&<StaySpending key={plan.id} stays={stays} expenses={expenses} tripId={plan.id} currency={plan.currency} revision={stayRevision} canWriteScope={canWriteStays} onSave={!sample&&!editing?onSaveStays:undefined}/>}
   {report&&tripReportHasOtherCurrencies(report)&&<p className="ww-small">{mixedTripCurrencyNote}</p>}
   {!sample&&report&&<TripSpendingFx currency={plan.currency} rows={report.currencies}/>}
   {report?.currencies.length?<details className="ww-workspace-breakdown"><summary>Spending by category</summary>

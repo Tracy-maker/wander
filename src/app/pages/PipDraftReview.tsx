@@ -6,6 +6,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Link,useNavigate,useParams} from 'react-router-dom';
 import ServiceNotice from '../components/ServiceNotice';
 import PipFillTrip from '../components/PipFillTrip';
+import {BudgetForm} from '../components/ItineraryControls';
 import TripDateOverlapNotice from '../components/TripDateOverlapNotice';
 import TripPartyPicker from '../components/TripPartyPicker';
 import TripWeatherNotice,{useTripForecast} from '../components/TripWeatherNotice';
@@ -19,6 +20,7 @@ import {matchDraftStopFavorites,saveConfirmedStopFavorites} from '../../utils/it
 import {applyTripFill} from '../../utils/pipFillTrip';
 import {DeviceTripLimitError,localDate,pipTripLimitMessage,saveItinerary,tripDate} from '../../utils/pipItinerary.mjs';
 import type {EditableItinerary} from '../../utils/pipItinerary.mjs';
+import {editPipDraftStop,type DraftStopAction} from '../../utils/pipDraftEdits';
 import {keepPipDraft,pipDraftsChanged,readPipDraft,removePipDraft} from '../../utils/pipDraftReview';
 import {reviewedTripOverlapKey,savedTripDateOverlaps} from '../../utils/tripArrival';
 import {perPersonBudget,tripTravelerCount} from '../../utils/tripParty';
@@ -76,7 +78,8 @@ function Review({id}:{id:string}){
  const routeDayPlan=routeDay===null?null:plan.days[routeDay];
  const places=destinationSavedPlaces(city,trip.saved);
  const itinerary={...plan,departureCity,destination:destination||plan.destination};
- const matched=kind==='chat'?matchDraftStopFavorites({...itinerary,conversation:[]},places):{...itinerary,conversation:[]};
+ // Matching favorites retains the existing stable local identifiers.
+ const matched=(kind==='chat'?matchDraftStopFavorites({...itinerary,conversation:[]},places):{...itinerary,conversation:[]}) as EditableItinerary;
  const overlaps=destination?savedTripDateOverlaps(window.localStorage,itinerary,true):[];
  const reviewBasis=JSON.stringify([destination,plan.startDate,plan.days.length,plan.arrival??null]);
  if(destination&&reviewContext.current?.basis!==reviewBasis){
@@ -89,6 +92,15 @@ function Review({id}:{id:string}){
  function update(next:EditableItinerary,message=''){
   try{setDraft(keepPipDraft({...next,destination:destination||next.destination},kind,preferences,id));setError('');setStatus(message);return true;}
   catch(e){setError(e instanceof Error?e.message:'Could not update this draft.');return false;}
+ }
+ function changeDraftStop(action:DraftStopAction){
+  try{
+   const current=readPipDraft(id);
+   if(!current||JSON.stringify(current.plan.days)!==JSON.stringify(plan.days))throw Error('This draft changed. Reload it before editing its stops.');
+   const next=editPipDraftStop(current.plan,action);
+   if(!update(next,'Draft updated. Your saved journeys have not changed.'))return false;
+   setRouteDay(null);return true;
+  }catch(e){setError(e instanceof Error?e.message:'Could not edit this stop.');return false;}
  }
  function rememberCountry(){
   if(!destination||!draft)return;
@@ -116,7 +128,7 @@ function Review({id}:{id:string}){
   saving.current=true;setError('');
   try{
    assertActiveJourneySpace(window.localStorage,{draft:true});
-   const saved=saveItinerary(window.localStorage,matched,{allowConfirmedPlaces:true});
+   const saved=saveItinerary(window.localStorage,matched,{allowConfirmedPlaces:true,reviewedDraft:true});
    if(kind==='chat')try{setTrip(t=>saveConfirmedStopFavorites(t,saved.days.flatMap(day=>day.items),saved.destination));}catch{/* Trip already saved. */}
    removePipDraft(id);countUsage('pip_plan_saved');
    navigate('/trip/pip/'+encodeURIComponent(saved.id),{replace:true,state:{justSavedTrip:saved.id}});
@@ -134,6 +146,7 @@ function Review({id}:{id:string}){
   <section className="ww-panel ww-trip-panel ww-pip-review-summary" aria-label="Trip draft">
    <h2>{destination||plan.destination}</h2>
    <p>{plan.startDate}{plan.days.length>1?' to '+tripDate(plan.startDate,plan.days.length-1):''} · {plan.days.length} {plan.days.length===1?'day':'days'}</p>
+   {kind==='chat'&&<p className="ww-small">Confirm the dates, group size and suggested stops before saving. The model cannot verify availability or prices.</p>}
    {kind==='guided'&&tripCityLabel(plan.departureCity||'')?<p>From: {originValue}</p>:<div>
     <label htmlFor="pip-draft-departure">Departure city</label>
     <CitySearchInput id="pip-draft-departure" value={originValue} onChange={e=>setOriginInput(e.target.value)} onCityPick={item=>setOriginInput(citySuggestionLabel(item))}
@@ -152,14 +165,25 @@ function Review({id}:{id:string}){
    }}>Confirm updated trip dates</button>}
    {destination&&<button type="button" className="ww-secondary" onClick={()=>setAdjustDates(true)}>{dateConflict?'Review travel day':'Change dates'}</button>}
    {adjustDates&&<div className="ww-pip-review-date-form">
-    <p>Changing dates prepares a fresh draft. The current stops are not carried into a different set of dates.</p>
-    <PipTripQuestions initialCity={destination} initialStart={plan.startDate} initialDays={plan.days.length} fromCityChat replaceDraftId={id} initialDepartureCity={departureCity} initialTravelerCount={tripTravelerCount(plan.travelerCount)} initialPreferences={preferences} initialBudget={plan.budget>0?{amount:plan.budget,currency:plan.currency}:undefined} initialBudgetAllocation={plan.budgetAllocation} onClose={()=>setAdjustDates(false)} onSave={()=>{setOriginInput(null);reviewContext.current=null;setUnqualifiedDestination('');setCountry('');setNeedsTravelReview(false);setAdjustDates(false);setStatus('Draft dates updated.');}}/>
+    <p>Stops on unchanged dates are kept when safe. Stops from removed dates or conflicting arrival times stay in a separate draft in My Trip. If you change currency, old estimates stay in that original draft rather than being treated as new-currency prices.</p>
+    <PipTripQuestions initialCity={destination} initialStart={plan.startDate} initialDays={plan.days.length} fromCityChat replaceDraftId={id} initialDepartureCity={departureCity} initialTravelerCount={tripTravelerCount(plan.travelerCount)} initialPreferences={preferences} initialBudget={plan.budget>0?{amount:plan.budget,currency:plan.currency}:undefined} initialBudgetAllocation={plan.budgetAllocation} initialTravelNotes={{accommodation:plan.accommodation,transport:plan.transport}} onClose={()=>setAdjustDates(false)} onSave={()=>{setOriginInput(null);reviewContext.current=null;setUnqualifiedDestination('');setCountry('');setNeedsTravelReview(false);setAdjustDates(false);setStatus('Draft dates updated.');}}/>
    </div>}
-   {kind==='guided'&&<TripPartyPicker count={tripTravelerCount(plan.travelerCount)} onChange={travelerCount=>update({...plan,travelerCount})}/>}
+   <TripPartyPicker count={tripTravelerCount(plan.travelerCount)} onChange={travelerCount=>update({...plan,travelerCount})}/>
    <p>{perPerson?'Group budget':'Budget'}: {plan.budgetIntent==='free'?'Free / no spending planned':plan.budgetIntent==='later'?'Decide later':plan.currency+' '+plan.budget}{kind==='chat'?' planned budget':''}</p>
    {plan.budgetAllocation&&<p className="ww-small">Budget style: {budgetModeLabels[plan.budgetAllocation.mode]}</p>}
    <BudgetCurrencyProjection amount={plan.budget} currency={plan.currency} destination={destination||plan.destination} country={city?.country}/>
    {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}
+   <details><summary>Edit planned budget</summary>
+    <BudgetForm budget={plan.budget} budgetIntent={plan.budgetIntent} currency={plan.currency} onSave={budget=>{
+     if(!update({...plan,budget,budgetIntent:budget>0?undefined:plan.budgetIntent==='free'?'free':'later'},'Draft budget updated. No actual expense was recorded.'))throw Error('Could not update draft budget.');
+    }}/>
+   </details>
+   <details>
+    <summary>Travel notes (optional)</summary>
+    <label>Accommodation or area <input maxLength={200} value={plan.accommodation} onChange={e=>update({...plan,accommodation:e.target.value})} placeholder="Hotel or neighbourhood"/></label>
+    <label>Transport (optional) <input maxLength={100} value={plan.transport} onChange={e=>update({...plan,transport:e.target.value})} placeholder="e.g. Flight, then metro"/></label>
+    <p className="ww-small">Notes stay in the draft on this device; they are not sent to a model from this form. They do not verify accommodation availability, location or travel times.</p>
+   </details>
   </section>
   {kind==='guided'&&!dateConflict&&!adjustDates&&destination&&!city&&<section className="ww-panel ww-trip-panel" aria-label="Plan with Pip">
    <p role="status">{lookup?.label===destination?'Pip couldn’t verify this destination for place suggestions. You can retry or keep the dates as a draft.':'Finding your destination for Pip’s place suggestions…'}</p>
@@ -170,7 +194,7 @@ function Review({id}:{id:string}){
     catch(e){setError(e instanceof Error?e.message:'The draft changed. Try again.');return false;}}}/>}
   <section className="ww-panel ww-trip-panel" aria-label="Draft itinerary">
    <h2>Draft itinerary</h2>
-   <PipDraftStops draft={matched} destinationCity={city} onConfirm={(day,stop,changed)=>update({...plan,days:plan.days.map((value,i)=>i===day?{...value,items:value.items.map((item,j)=>j===stop?{...item,place:changed.place}:item)}:value)})}/>
+   <PipDraftStops draft={matched} unverifiedModelSuggestions={kind==='chat'} destinationCity={city} onChange={changeDraftStop} onConfirm={(day,stop,changed)=>update({...plan,days:plan.days.map((value,i)=>i===day?{...value,items:value.items.map((item,j)=>j===stop?{...item,place:changed.place}:item)}:value)})}/>
    {city&&plan.days.some(day=>day.items.length>1)&&<details className="ww-pip-route-review" onToggle={event=>{if(!event.currentTarget.open)setRouteDay(null);}}>
     <summary>Check travel between draft stops</summary>
     <p className="ww-small">Choose a day and check confirmed stops on the map. This does not change or save the draft.</p>

@@ -1,6 +1,8 @@
 // Shared labels for What If previews and route comparisons; preserve existing formatting.
 import {dayTimeSlot} from './tripClockTime.ts';
 import {isUnpinnedMealSlot} from './whatIfMealWindows.ts';
+import {compareEstimatedCosts} from './exchangeRates.ts';
+import {foreignActivityEstimate,sameCurrencyActivityEstimate} from './activityEstimate.ts';
 import type {EditableActivity} from './pipItinerary.mjs';
 import type {WalkMetric} from './walkLessSimulation';
 
@@ -10,6 +12,27 @@ export const clockLabel=(value:number)=>[Math.floor(value/60),value%60].map(part
 export const amountLabel=(value:number,currency:string)=>new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code'}).format(value);
 export const km=(metres:number)=>(metres/1000).toFixed(2)+' km';
 export const min=(seconds:number)=>Math.ceil(seconds/60)+' min';
+
+/** Do not relabel a saved estimate in another currency as this trip's
+ * currency. Legacy/imported records can carry an explicit different
+ * optional/unpaid estimate currency. Without a verified shared FX snapshot,
+ * show only comparable costs and identify the others separately. */
+export function savedEstimateLabel(items:readonly EditableActivity[],currency:string,separator=' · '){
+ const comparable:{amount:number;currency:string}[]=[];
+ let unpriced=0,differentCurrency=0;
+ for(const item of items){
+  if(typeof item.estimate!=='number'||!Number.isFinite(item.estimate)||item.estimate<0){unpriced++;continue;}
+  if(foreignActivityEstimate(item,currency)){differentCurrency++;continue;}
+  const amount=sameCurrencyActivityEstimate(item,currency);
+  if(amount===null){unpriced++;continue;}
+  comparable.push({amount,currency});
+ }
+ const total=comparable.length?compareEstimatedCosts(null,comparable,comparable,currency):null;
+ if(!differentCurrency&&!comparable.length)return 'Not recorded';
+ const value=total?.status==='ok'?amountLabel(total.before,currency):'Not comparable';
+ return [value,...(unpriced?[unpriced+' unpriced']:[]),...(differentCurrency?[differentCurrency+' different-currency '+(differentCurrency===1?'estimate':'estimates')]:[])].join(separator);
+}
+
 
 // Compare by stable activity ID. A removed or newly added item must not also
 // count as kept/adjusted. Relative order ignores index shifts caused by removal.

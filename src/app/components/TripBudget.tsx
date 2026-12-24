@@ -2,7 +2,7 @@ import ScrollablePanel from './ScrollablePanel';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {BudgetForm} from './ItineraryControls';
-import {itineraryTotals,tripDate,updateItinerary} from '../../utils/pipItinerary.mjs';
+import {tripDate,updateItinerary} from '../../utils/pipItinerary.mjs';
 import type {SavedItinerary,EditableActivity} from '../../utils/pipItinerary.mjs';
 import {amountError,CURRENCIES,minorUnits} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
@@ -13,20 +13,27 @@ import {destinationCountry,exactDestinationCity} from '../../utils/itineraryDest
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
 import {editTripStop} from '../../utils/itineraryEditor.mjs';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
+import {foreignActivityEstimate} from '../../utils/activityEstimate';
+import {useStayScope} from './useStayScope';
+import {readTripStays,tripStaysChanged} from '../../utils/stayStorage';
+import TripPlanningEstimates from './TripPlanningEstimates';
 
 function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:EditableActivity}){
  const [feedback,setFeedback]=useState(''),[error,setError]=useState('');
+ const foreign=foreignActivityEstimate(stop,plan.currency);
  return <form data-scroll-item className="ww-trip-estimate-row" aria-label={'Estimate for '+stop.title} onSubmit={event=>{
   event.preventDefault();
   const fields=new FormData(event.currentTarget);
   const amount=String(fields.get('estimate')??'').trim();
+  const removeForeign=foreign&&fields.get('removeForeignEstimate')==='on';
   const invalid=amount?amountError(amount,plan.currency,true):'';
   setFeedback('');setError(invalid);
   if(invalid)return;
   try{
-   const estimate=amount?minorUnits(amount,plan.currency)!/10**currencyDecimals(plan.currency):null;
+   const estimate=amount&&!removeForeign?minorUnits(amount,plan.currency)!/10**currencyDecimals(plan.currency):null;
    updateItinerary(localStorage,plan.id,current=>{
     if(current.currency!==plan.currency)throw Error('The budget currency changed. Reopen the estimate.');
+    if(foreign&&!amount&&!removeForeign)return {days:editTripStop(current.days,dayId,stop.id,{estimate:stop.estimate,optionalUnpaidEstimateCurrency:stop.optionalUnpaidEstimateCurrency},stop)};
     const optionalUnpaidEstimateCurrency=estimate!==null&&estimate>0&&fields.get('optionalUnpaidEstimate')==='on'?plan.currency:undefined;
     return {days:editTripStop(current.days,dayId,stop.id,{estimate,optionalUnpaidEstimateCurrency},stop)};
    });
@@ -34,7 +41,8 @@ function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:
   }catch{setError('Could not save this estimate. Your previous value is unchanged.');}
  }}>
   <label>{stop.title} <input name="estimate" aria-label={'Estimated cost for '+stop.title+' ('+plan.currency+')'} inputMode="decimal" maxLength={15}
-   defaultValue={stop.estimate??''} placeholder="Not estimated" onChange={()=>{setFeedback('');setError('');}}/></label>
+   defaultValue={foreign?'':stop.estimate??''} placeholder="Not estimated" onChange={()=>{setFeedback('');setError('');}}/></label>
+  {foreign&&<><small>Original estimate: {stop.optionalUnpaidEstimateCurrency} {stop.estimate}. Not included in {plan.currency} totals. Enter a replacement in {plan.currency}, or leave empty to keep the original.</small><label><span><input name="removeForeignEstimate" type="checkbox"/> Remove the original estimate</span></label></>}
   <label><span><input name="optionalUnpaidEstimate" type="checkbox" defaultChecked={stop.optionalUnpaidEstimateCurrency===plan.currency}/> Use in What If (optional and unpaid)</span></label>
   <button type="submit" className="ww-secondary">Save estimate</button>
   {error&&<p role="alert" className="ww-save-form-error">{error}</p>}
@@ -45,7 +53,13 @@ function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:
 export default function TripBudget({plans,requestedPlan,expenses,comparisonCurrency}: {plans:SavedItinerary[];requestedPlan:string;expenses:Expense[];comparisonCurrency:string}){
  const [id,setId]=useState(requestedPlan),[currencyStatus,setCurrencyStatus]=useState('');
  useEffect(()=>{setId(requestedPlan);setCurrencyStatus('');},[requestedPlan]);
- const selected=plans.find(plan=>plan.id===id),totals=selected?itineraryTotals(selected):null;
+ const selected=plans.find(plan=>plan.id===id),scope=useStayScope();
+ // Read only the current authenticated scope, never a different account or a
+ // guest fallback during sign-in. Refresh after scoped stay/sync writes.
+ const [,refreshStays]=useState(0);
+ useEffect(()=>{const refresh=()=>refreshStays(n=>n+1);window.addEventListener('storage',refresh);window.addEventListener(tripStaysChanged,refresh);return()=>{window.removeEventListener('storage',refresh);window.removeEventListener(tripStaysChanged,refresh);};},[]);
+ let stays=null;
+ if(selected&&scope.ready&&!scope.unavailable)try{const read=readTripStays(localStorage,selected.id,scope.ownerId);if(read.ok)stays=read.stays;}catch{/* Unreadable and pending are unknown, not an empty stay list. */}
  const perPerson=selected?perPersonBudget(selected):null;
  const travelers=tripTravelerCount(selected?.travelerCount);
  const archived=selected?readTripLifecycle(selected.id).stage==='finished':false;
@@ -60,7 +74,7 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
     <option value="">Choose a trip</option>{plans.map(plan=><option key={plan.id} value={plan.id}>{plan.name} · {plan.currency}</option>)}
    </select></label>
   </div>
-  {selected&&totals&&<div className="ww-trip-budget-body" key={selected.id}>
+  {selected&&<div className="ww-trip-budget-body" key={selected.id}>
    <p><strong>{selected.name}</strong> · {selected.destination} · {selected.currency} <Link to={'/trip/pip/'+encodeURIComponent(selected.id)}>Open plan</Link></p>
    {!archived&&!hasEstimates&&selected.budget===0&&<label>Plan currency <select aria-label="Plan currency" value={selected.currency} onChange={event=>{
     const currency=event.target.value;
@@ -77,10 +91,9 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
     <BudgetForm key={selected.id+':'+selected.currency} budget={selected.budget} budgetIntent={selected.budgetIntent} currency={selected.currency}
      onSave={(budget,reviewed)=>{updateItinerary(localStorage,selected.id,latest=>{if(latest.currency!==selected.currency||latest.budget!==reviewed.budget||latest.budgetIntent!==reviewed.budgetIntent)throw Error('Trip budget changed.');return {budget,budgetIntent:budget>0?undefined:latest.budgetIntent==='free'?'free':'later'};});}}/>
    </>}
-   {hasEstimates?<p>Estimated costs: <strong>{display(totals.estimated)}</strong>. {selected.budget>0&&<>{totals.remaining<0?'Over plan budget by':totals.unknown?'Budget after known estimates':'Estimated budget remaining'}: <strong>{display(Math.abs(totals.remaining))}</strong>. </>}
-    {totals.unknown>0&&<small>{totals.unknown} {totals.unknown===1?'stop has':'stops have'} no estimate yet.</small>}</p>:<p className="ww-small">No stop costs estimated yet.</p>}
+   <TripPlanningEstimates plan={selected} stays={stays}/>
    <Link to="/currency" state={{budgetReference:{from:selected.currency,to:comparisonCurrency&&comparisonCurrency!==selected.currency?comparisonCurrency:selected.currency==='USD'?'AUD':'USD',amount:selected.budget||100}}}>Check a reference exchange rate</Link>
-   <StructuredTripBudget key={selected.id} plan={selected} expenses={expenses} editable={!archived}/>
+   <StructuredTripBudget key={selected.id} plan={selected} expenses={expenses} stays={stays} editable={!archived}/>
    <TripSpendComparison plan={selected} expenses={expenses}/>
    {!archived&&selected.days.some(day=>day.items.length>0)&&<details>
     <summary>Stop cost estimates (optional)</summary>

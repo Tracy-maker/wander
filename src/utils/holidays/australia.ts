@@ -29,6 +29,18 @@ const regional:Record<string,{source?:string;scope:string;years:Partial<Record<Y
  geelong:{source:'https://business.vic.gov.au/business-information/public-holidays/victorian-non-metropolitan-public-holidays-2026',scope:'Greater Geelong, Victoria',years:{'2026':[['10-21','Geelong Cup Day','public','Greater Geelong observes this date instead of Melbourne Cup Day.']]}},
 
 };
+// A confirmed metropolitan jurisdiction can use an unmarked date from the
+// existing annual public-holiday schedule. Unknown locality is not proof that
+// the national subset covers all relevant dates. Keep known unfinished years
+// (e.g. a still-unannounced Victorian date) out of this negative-evidence gate.
+export function australianHolidayScheduleReviewed(city:HolidayCity,year:string){
+ if(city.country!=='AU'||(year!=='2026'&&year!=='2027'))return false;
+ const key=cityKey(city),match=Object.hasOwn(profiles,key)?profiles[key]:undefined;
+ if(!match||match[1]!==city.zone||(city.holidaySubdivision&&city.holidaySubdivision!=='AU-'+match[0]))return false;
+ if(year==='2027'&&match[0]==='VIC')return false;
+ return true;
+}
+
 export function australianHolidays(city:HolidayCity,year:string){
  if((year!=='2026'&&year!=='2027')||city.country!=='AU'||!city.zone.startsWith('Australia/'))return [];
  const key=cityKey(city),match=Object.hasOwn(profiles,key)?profiles[key]:undefined;

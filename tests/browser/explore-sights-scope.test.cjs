@@ -58,3 +58,24 @@ for(const {city,lat,lng,width} of [{city:'Tokyo, Japan',lat:35.6762,lng:139.6503
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
  });
 }
+
+
+test('Wide discovery outage labels the smaller map fallback and drops out-of-radius records',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1280,height:880}});
+ const point={lat:48.8566,lng:2.3522};
+ let discoveryCalls=0,fallbackCalls=0;
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.pathname==='/api/discover'){discoveryCalls++;assert.equal(url.searchParams.get('radius'),'50');return route.fulfill({status:503,json:{message:'Unavailable'}});}
+  if(url.hostname==='overpass.private.coffee'){fallbackCalls++;return route.fulfill({json:{elements:[{type:'node',id:1,lat:point.lat,lon:point.lng,tags:{name:'Mapped museum',tourism:'museum'}},{type:'node',id:2,lat:50,lon:2.3522,tags:{name:'Wrong distant museum',tourism:'museum'}}]}});}
+  return url.origin===new URL(base).origin?route.continue():route.abort();
+ });
+ await page.goto(base+'/attractions?destination=Paris&lat=48.8566&lng=2.3522');
+ const list=page.getByRole('region',{name:'Nearby places'});
+ await list.getByRole('heading',{name:'Mapped museum',exact:true}).waitFor();
+ await list.getByText('Limited map results.',{exact:true}).waitFor();
+ assert.equal(await list.getByRole('heading',{name:'Wrong distant museum',exact:true}).count(),0);
+ assert.equal(await page.getByText('Showing a limited map-area search near the last search point.',{exact:true}).count(),1);
+ assert.equal(discoveryCalls,1);assert.equal(fallbackCalls,1);
+});
