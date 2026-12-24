@@ -43,6 +43,6 @@ test('hiding the route map stops new legs, retains verified strokes and preserve
  await tabs.getByRole('link',{name:'Settings',exact:true}).click();
  await tabs.getByRole('link',{name:'Map',exact:true}).click();
  await page.getByText('Route for all 4 stops',{exact:true}).waitFor();
- assert.equal(count,5);
+ assert.equal(count,4,'the verified first connection is reused; only interrupted and unchecked connections are requested');
  assert.equal(await page.locator('.ww-route-line-drive').count(),3);
 });
