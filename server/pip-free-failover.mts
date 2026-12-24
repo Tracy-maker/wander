@@ -5,11 +5,34 @@ import {openRouterCompletion,isItineraryIntent,reportedUsage,recordProviderAttem
 import type {AgentMessage,CompletionIntent,CompletionMessage,ProviderAttempt,TokenUsage} from './free-ai.mjs';
 
 const MODEL='@cf/openai/gpt-oss-20b';
-type Options={env?:NodeJS.ProcessEnv; fetchImpl?:typeof fetch; primaryMs?:number; backupMs?:number; intent?:CompletionIntent; onAttempt?:(attempt:ProviderAttempt)=>void; now?:()=>number};
+type Options={env?:NodeJS.ProcessEnv; fetchImpl?:typeof fetch; primaryMs?:number; backupMs?:number; intent?:CompletionIntent; acceptDraft?:(response:CompletionMessage|undefined)=>boolean; onAttempt?:(attempt:ProviderAttempt)=>void; now?:()=>number};
 const transient=new Set([404,408,429,500,502,503,504]);
 type Provider='openrouter'|'cloudflare';
 type Pause={until:number;rateLimited:boolean;quotaPaused?:true};
 const cooldowns=new WeakMap<typeof fetch,Partial<Record<Provider,Pause>>>();
+// Warm-runtime evidence only; no new Redis traffic, private data or global
+// assumptions. Prefer Cloudflare for this one intent only after two recent
+// primary failures AND a successful draft validated by the application.
+const DRAFT_WINDOW_MS=10*60_000,DRAFT_PREFERENCE_MS=2*60_000;
+type DraftHealth={failures:number,lastFailure:number,preferUntil:number};
+const draftHealth=new WeakMap<typeof fetch,DraftHealth>();
+function draftFailed(fetchImpl:typeof fetch,now:number){
+ const previous=draftHealth.get(fetchImpl);
+ draftHealth.set(fetchImpl,{failures:previous&&now-previous.lastFailure<=DRAFT_WINDOW_MS?previous.failures+1:1,lastFailure:now,preferUntil:0});
+}
+function draftBackupAccepted(fetchImpl:typeof fetch,now:number){
+ const health=draftHealth.get(fetchImpl);
+ if(health&&health.failures>=2&&now-health.lastFailure<=DRAFT_WINDOW_MS&&!health.preferUntil){
+  health.preferUntil=now+DRAFT_PREFERENCE_MS;
+ }
+}
+function draftBackupFailed(fetchImpl:typeof fetch){const health=draftHealth.get(fetchImpl);if(health)health.preferUntil=0;}
+const providerPaused=(fetchImpl:typeof fetch,provider:Provider,now:number)=>(cooldowns.get(fetchImpl)?.[provider]?.until??0)>now;
+const isTransient=(error:unknown)=>{
+ const e=error as {name?:string;status?:number;upstreamStatus?:number};
+ return e.upstreamStatus!==undefined?transient.has(e.upstreamStatus):e.name==='TimeoutError'||e.status===502||e.status===429;
+};
+
 function coolingDown(fetchImpl:typeof fetch,provider:Provider,now:number){
  const pause=cooldowns.get(fetchImpl)?.[provider];
  if(pause&&pause.until>now)throw Object.assign(Error('Free provider is cooling down.'),{
@@ -52,7 +75,7 @@ function backupInput(messages:AgentMessage[]){
  return normalized;
 }
 export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=[],signal?:AbortSignal,
- {env=process.env,fetchImpl=fetch,primaryMs,backupMs,intent,onAttempt,now=Date.now}:Options={}):Promise<CompletionMessage|undefined>{
+ {env=process.env,fetchImpl=fetch,primaryMs,backupMs,intent,acceptDraft,onAttempt,now=Date.now}:Options={}):Promise<CompletionMessage|undefined>{
  const configured=backupConfigured(env);
  const compatible=!tools.length&&messages.every(m=>['system','user','assistant'].includes(m.role)&&!m.tool_calls);
  const input=configured&&compatible?backupInput(messages):null;
@@ -62,35 +85,57 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
  // enables Cloudflare or a paid provider. No speculative parallel requests.
  const primaryDeadline=primaryMs??(plan?PIP_PLAN_PRIMARY_MS:PIP_CHAT_PRIMARY_MS);
  const backupDeadline=backupMs??(plan?PIP_PLAN_BACKUP_MS:PIP_CHAT_BACKUP_MS);
+ const judgeDraft=intent==='itinerary-draft'&&acceptDraft?acceptDraft:null;
+ let primaryIncomplete:CompletionMessage|undefined;
+ const attemptPrimary=async()=>{
+  coolingDown(fetchImpl,'openrouter',now());
+  try{
+   const response=await openRouterCompletion(messages,tools,signal,{env,fetchImpl,intent,onAttempt,...(input?{maxAttempts:1,attemptTimeoutMs:primaryDeadline}:plan?{attemptTimeoutMs:primaryDeadline}:{})});
+   if(judgeDraft&&!judgeDraft(response)){
+    primaryIncomplete=response;
+    console.warn('Pip draft routing',{provider:'openrouter',outcome:'invalid_draft'});
+    throw Object.assign(Error('Free model did not return a valid draft.'),{status:502,code:'invalid_draft'});
+   }
+   if(judgeDraft){draftHealth.delete(fetchImpl);console.info('Pip draft routing',{provider:'openrouter',outcome:'valid_draft'});}
+   return response;
+  }catch(error){
+   signal?.throwIfAborted();
+   if(judgeDraft&&isTransient(error)&&(error as {status?:number}).status!==429)draftFailed(fetchImpl,now());
+   if((error as {code?:string}).code!=='invalid_draft')pauseProvider(fetchImpl,'openrouter',now(),error);
+   throw error;
+  }
+ };
+ let cloudFirst=false;
  try{
   signal?.throwIfAborted();
-  // Controlled, protected preview-only proof of the existing backup. This
-  // does not contact OpenRouter, cannot run on Production, and never bypasses
-  // the normal preview authorization, account flag, privacy or tool gates.
+  // Preserve the existing exact, protected-preview-only witness.
   if(input&&plan&&env.PIP_PREVIEW_BACKUP_WITNESS==='true'&&env.PIP_APPROVED_PREVIEW_REF===env.VERCEL_GIT_COMMIT_REF&&isPipPreviewApproved(env)){
    console.warn('Pip backup witness',{primary:'not_called',reason:'approved_preview_only'});
    throw new DOMException('Protected preview backup witness','TimeoutError');
   }
-  coolingDown(fetchImpl,'openrouter',now());
-  try{return await openRouterCompletion(messages,tools,signal,{env,fetchImpl,intent,onAttempt,...(input?{maxAttempts:1,attemptTimeoutMs:primaryDeadline}:plan?{attemptTimeoutMs:primaryDeadline}:{})});}
-  catch(error){signal?.throwIfAborted();pauseProvider(fetchImpl,'openrouter',now(),error);throw error;}
+  if(judgeDraft&&input&&(draftHealth.get(fetchImpl)?.preferUntil??0)>now()&&!providerPaused(fetchImpl,'cloudflare',now())){
+   cloudFirst=true;
+   // This is an explicit policy decision, not a primary outage or quota charge.
+   console.info('Pip draft routing',{provider:'cloudflare',outcome:'preferred_for_draft'});
+   throw Object.assign(Error('Use proven free draft backup first.'),{status:502,code:'draft_preference'});
+  }
+  return await attemptPrimary();
  }catch(error){
   signal?.throwIfAborted();
   if(!input){
    console.warn('Pip backup decision',{outcome:'skipped',reason:!configured?(env.PIP_CLOUDFLARE_FREE_BACKUP!=='true'?'disabled':'configuration') : !compatible?'tool_context':'privacy'});
+   if(primaryIncomplete)return primaryIncomplete;
    throw error;
   }
-  const e=error as {name?:string;status?:number;upstreamStatus?:number};
-  if(e.upstreamStatus!==undefined?!transient.has(e.upstreamStatus):e.name!=='TimeoutError'&&e.status!==502){
-   console.warn('Pip backup decision',{outcome:'skipped',reason:'non_transient'});
-   throw error;
-  }
-  console.warn('Pip backup decision',{outcome:'eligible',reason:e.status===429?'rate_limit':e.name==='TimeoutError'?'timeout':'provider_unavailable',intent:plan?'itinerary':'chat'});
+  const e=error as {name?:string;status?:number;upstreamStatus?:number;code?:string};
+  if(!isTransient(e))throw error;
+  console.warn('Pip backup decision',{outcome:'eligible',reason:cloudFirst?'draft_preference':e.code==='invalid_draft'?'invalid_draft':e.status===429?'rate_limit':e.name==='TimeoutError'?'timeout':'provider_unavailable',intent:plan?'itinerary':'chat'});
   // A backup daily pause is not proof that the independent primary is
   // exhausted. Carry the primary recovery window to the HTTP adapter so the
   // browser never blocks a recovered OpenRouter model until Cloudflare midnight.
   const nextPrimary=()=>Math.max(0,(cooldowns.get(fetchImpl)?.openrouter?.until??now())-now());
   const withPrimaryRecovery=(err:unknown)=>Object.assign(err as object,{primaryRetryAfterMs:nextPrimary()});
+  const attemptBackup=async()=>{
   try{coolingDown(fetchImpl,'cloudflare',now());}catch(err){throw withPrimaryRecovery(err);}
   const backupStarted=now();
   const timeout=AbortSignal.timeout(backupDeadline);
@@ -103,7 +148,7 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
    });
    if(!response.ok&&response.status!==429){
     void response.body?.cancel().catch(()=>{});
-    throw unavailable();
+    throw Object.assign(unavailable(),{upstreamStatus:response.status});
    }
    const data=await boundedProviderJson(response,256*1024).catch(()=>null);
    deadline.throwIfAborted();
@@ -132,7 +177,40 @@ export async function pipFreeCompletion(messages:AgentMessage[],tools:unknown[]=
    if(timeout.aborted){pauseProvider(fetchImpl,'cloudflare',now(),timeout.reason);throw timeout.reason;}
    pauseProvider(fetchImpl,'cloudflare',now(),backupError);
    if((backupError as {status?:number})?.status===429)throw withPrimaryRecovery(backupError);
-   throw unavailable();
+   const status=(backupError as {upstreamStatus?:number})?.upstreamStatus;
+   throw Number.isInteger(status)?Object.assign(unavailable(),{upstreamStatus:status}):unavailable();
   }finally{recordProviderAttempt(onAttempt,{provider:'cloudflare',usage});}
+  };
+  let result:CompletionMessage;
+  try{result=await attemptBackup();}
+  catch(backupError){
+   signal?.throwIfAborted();
+   if(judgeDraft)draftBackupFailed(fetchImpl);
+   if(cloudFirst&&isTransient(backupError)&&!providerPaused(fetchImpl,'openrouter',now())){
+    try{return await attemptPrimary();}catch(primaryError){if(primaryIncomplete)return primaryIncomplete;throw primaryError;}
+   }
+   if(primaryIncomplete)return primaryIncomplete;
+   throw backupError;
+  }
+  if(judgeDraft){
+   if(judgeDraft(result)){
+    draftBackupAccepted(fetchImpl,now());
+    console.info('Pip draft routing',{provider:'cloudflare',outcome:'valid_draft'});
+   }else{
+    draftBackupFailed(fetchImpl);
+    console.warn('Pip draft routing',{provider:'cloudflare',outcome:'invalid_draft'});
+    // If the preferred provider underperforms, try the independent primary
+    // once within the same sequential budget. Never make a third model call.
+    if(cloudFirst&&!providerPaused(fetchImpl,'openrouter',now())){
+     try{return await attemptPrimary();}catch(primaryError){
+      signal?.throwIfAborted();
+      if(primaryIncomplete)return primaryIncomplete;
+      // The caller reports an incomplete plan and keeps the user's input.
+      if(!isTransient(primaryError))throw primaryError;
+     }
+    }
+   }
+  }
+  return result;
  }
 }

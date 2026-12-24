@@ -239,3 +239,77 @@ test('complete draft requests enable Workers AI JSON mode and normalize structur
  }});
  assert.deepEqual(JSON.parse(result.content),payload);assert.equal(calls.length,2);
 });
+
+test('draft-only adaptive routing uses identical application validation, temporarily skips repeated bad primary and recovers',async()=>{
+ const {runTravelAgent}=await import('../server/travel-agent.mjs');
+ const question='Draft a 2-day trip to Melbourne, Australia, starting 2027-03-20 for 1 adult, total budget AUD 300, Balanced, museums and parks.';
+ const valid={destination:'Melbourne, Australia',budget:300,currency:'AUD',startDate:'2027-03-20',days:[{items:[{title:'Museum visit',time:'10:00',category:'Sightseeing',estimate:null}]},{items:[{title:'Park walk',time:'10:00',category:'Sightseeing',estimate:null}]}]};
+ let time=1000,primaryValid=false,backupValid=true;
+ const calls=[];
+ const fetchImpl=async(url,opts)=>{
+  const primary=url.includes('openrouter.ai');calls.push(primary?'primary':'backup');
+  const body=JSON.parse(opts.body);
+  if(primary){
+   assert.deepEqual(body.provider.max_price,{prompt:0,completion:0,request:0});
+   return Response.json({choices:[{message:{content:primaryValid?JSON.stringify(valid):JSON.stringify({...valid,days:[valid.days[0]]})}}]});
+  }
+  assert.match(url,/@cf\/openai\/gpt-oss-20b$/);
+  assert.equal(body.response_format.type,'json_object');
+  return Response.json({success:true,result:{response:backupValid?valid:'I cannot produce a complete draft.'}});
+ };
+ const run=()=>runTravelAgent({question},{complete:(m,t,s,intent,acceptDraft)=>pipFreeCompletion(m,t,s,{env,intent,acceptDraft,fetchImpl,now:()=>time})});
+ for(let i=0;i<2;i++){const r=await run();assert.equal(r.itinerary?.days.length,2);time+=1000;}
+ assert.deepEqual(calls,['primary','backup','primary','backup']);
+ calls.length=0;
+ assert.equal((await run()).itinerary?.days.length,2);assert.deepEqual(calls,['backup'],'skip unhealthy primary only after validated fallback evidence');
+ calls.length=0;
+ await pipFreeCompletion(messages,[],undefined,{env,fetchImpl,now:()=>time});assert.deepEqual(calls,['primary'],'ordinary chat keeps original provider order');
+ calls.length=0;backupValid=false;primaryValid=true;
+ assert.equal((await run()).itinerary?.days.length,2);assert.deepEqual(calls,['backup','primary'],'backup underperformance gives primary one bounded chance');
+ calls.length=0;
+ assert.equal((await run()).itinerary?.days.length,2);assert.deepEqual(calls,['primary'],'valid primary restores default immediately');
+});
+
+test('draft routing preference requires validated backup and expires; no preference for unsupported/private requests',async()=>{
+ let time=1000,backupValid=false,primaryValid=false;
+ const calls=[];
+ const fetchImpl=async(url)=>{const primary=url.includes('openrouter.ai');calls.push(primary?'primary':'backup');return primary?Response.json({choices:[{message:{content:primaryValid?'valid':'invalid'}}]}):Response.json({success:true,result:{response:backupValid?'valid':'invalid'}});};
+ const opts={env,intent:'itinerary-draft',acceptDraft:r=>r?.content==='valid',fetchImpl,now:()=>time};
+ for(let i=0;i<2;i++){assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'invalid');time+=1000;}
+ assert.deepEqual(calls,['primary','backup','primary','backup']);
+ backupValid=true;calls.length=0;
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'valid');assert.deepEqual(calls,['primary','backup']);
+ calls.length=0;assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'valid');assert.deepEqual(calls,['backup']);
+ calls.length=0;await pipFreeCompletion([{role:'user',content:'user@example.com'}],[],undefined,opts);assert.deepEqual(calls,['primary'],'privacy gate overrides adaptive preference');
+ calls.length=0;time+=120_001;primaryValid=true;assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'valid');assert.deepEqual(calls,['primary'],'temporary preference expires');
+});
+
+test('preferred backup quota failure never retries Cloudflare or blocks available free primary',async()=>{
+ let time=1000,failBackup=false,primaryValid=false;
+ const calls=[];
+ const fetchImpl=async(url)=>{const p=url.includes('openrouter.ai');calls.push(p?'primary':'backup');return p?Response.json({choices:[{message:{content:primaryValid?'valid':'invalid'}}]}):failBackup?Response.json({success:false,errors:[{code:3036}]},{status:429}):Response.json({success:true,result:{response:'valid'}});};
+ const opts={env,intent:'itinerary-draft',acceptDraft:r=>r?.content==='valid',fetchImpl,now:()=>time};
+ for(let i=0;i<2;i++){await pipFreeCompletion(messages,[],undefined,opts);time+=1000;}
+ calls.length=0;failBackup=true;primaryValid=true;
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'valid');assert.deepEqual(calls,['backup','primary']);
+ calls.length=0;assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'valid');assert.deepEqual(calls,['primary']);
+});
+
+test('two actual timeout-shaped fixture failures learn a bounded draft preference without poisoning ordinary chat',async(t)=>{
+ const timers=[],calls=[];
+ let now=1000;
+ t.mock.method(AbortSignal,'timeout',ms=>{const controller=new AbortController();timers.push({ms,controller});return controller.signal;});
+ const fetchImpl=async(url)=>{
+  const p=url.includes('openrouter.ai');calls.push(p?'primary':'backup');
+  if(p&&calls.length<=3){timers.at(-1).controller.abort(new DOMException('fixture timeout','TimeoutError'));throw timers.at(-1).controller.signal.reason;}
+  return p?Response.json({choices:[{message:{content:'valid'}}]}):Response.json({success:true,result:{response:'valid'}});
+ };
+ const opts={env,intent:'itinerary-draft',acceptDraft:r=>r?.content==='valid',now:()=>now,fetchImpl};
+ for(let i=0;i<2;i++){assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'valid');now+=8001;}
+ assert.deepEqual(calls,['primary','backup','primary','backup']);
+ assert.equal((await pipFreeCompletion(messages,[],undefined,opts)).content,'valid');
+ assert.deepEqual(calls,['primary','backup','primary','backup','backup']);
+ assert.deepEqual(timers.map(t=>t.ms),[14000,18000,14000,18000,18000]);
+ await pipFreeCompletion(messages,[],undefined,{env,now:()=>now,fetchImpl});
+ assert.equal(calls.at(-1),'primary');
+});
