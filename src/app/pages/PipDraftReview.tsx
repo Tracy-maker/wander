@@ -1,7 +1,7 @@
 import BudgetScopeEditor from '../components/BudgetScopeEditor';
 import StructuredTripBudget from '../components/StructuredTripBudget';
 import TripPlanningEstimates from '../components/TripPlanningEstimates';
-import BudgetCurrencyProjection from '../components/BudgetCurrencyProjection';
+import BudgetCurrencyProjection,{useBudgetCurrencyQuote} from '../components/BudgetCurrencyProjection';
 import {budgetModeLabels} from '../../utils/budgetAllocation';
 import {assertActiveJourneySpace} from '../../utils/journeyCapacity';
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
@@ -62,6 +62,7 @@ function Review({id}:{id:string}){
    .catch(()=>{if(!ctrl.signal.aborted)setLookup({label:destination,city:null});});
   return()=>ctrl.abort();
  },[destination,catalogCity,lookupAgain]);
+ const budgetQuote=useBudgetCurrencyQuote({amount:draft?.plan.budget??0,currency:draft?.plan.currency??'AUD',destination:destination||draft?.plan.destination||'',country:weatherCity?.country});
  const draftDates=draft?.plan.days.map((_,i)=>tripDate(draft.plan.startDate,i))||[];
  const forecast=useTripForecast(weatherCity,draftDates[0]||'',draftDates.at(-1)||'');
  const risks=weatherCity&&forecast?tripWeatherByDate(weatherCity,draftDates,forecast.forecast):null;
@@ -174,7 +175,7 @@ function Review({id}:{id:string}){
    <TripPartyPicker count={tripTravelerCount(plan.travelerCount)} onChange={travelerCount=>update({...plan,travelerCount})}/>
    <p>{perPerson?'Group budget':'Budget'}: {plan.budgetIntent==='free'?'Free / no spending planned':plan.budgetIntent==='later'?'Decide later':plan.currency+' '+plan.budget}{kind==='chat'?' planned budget':''}</p>
    {plan.budgetAllocation&&<p className="ww-small">Budget style: {budgetModeLabels[plan.budgetAllocation.mode]}</p>}
-   <BudgetCurrencyProjection amount={plan.budget} currency={plan.currency} destination={destination||plan.destination} country={city?.country}/>
+   <BudgetCurrencyProjection amount={plan.budget} currency={plan.currency} destination={destination||plan.destination} country={city?.country} quote={budgetQuote}/>
    {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}
 
    <details><summary>Edit planned budget</summary>
@@ -202,7 +203,7 @@ function Review({id}:{id:string}){
     catch(e){setError(e instanceof Error?e.message:'The draft changed. Try again.');return false;}}}/>}
   <section className="ww-panel ww-trip-panel" aria-label="Draft itinerary">
    <h2>Draft itinerary</h2>
-   <PipDraftStops draft={matched} unverifiedModelSuggestions={kind==='chat'} destinationCity={city} onChange={changeDraftStop} onConfirm={(day,stop,changed)=>update({...plan,days:plan.days.map((value,i)=>i===day?{...value,items:value.items.map((item,j)=>j===stop?{...item,place:changed.place}:item)}:value)})}/>
+   <PipDraftStops draft={matched} quote={budgetQuote} unverifiedModelSuggestions={kind==='chat'} destinationCity={city} onChange={changeDraftStop} onConfirm={(day,stop,changed)=>update({...plan,days:plan.days.map((value,i)=>i===day?{...value,items:value.items.map((item,j)=>j===stop?{...item,place:changed.place}:item)}:value)})}/>
    {city&&plan.days.some(day=>day.items.length>1)&&<details className="ww-pip-route-review" onToggle={event=>{if(!event.currentTarget.open)setRouteDay(null);}}>
     <summary>Check travel between draft stops</summary>
     <p className="ww-small">Choose a day and check confirmed stops on the map. This does not change or save the draft.</p>
@@ -220,7 +221,7 @@ function Review({id}:{id:string}){
   </section>
   <section className="ww-panel ww-trip-panel" aria-label="Draft budget review">
    <details><summary>Review category and daily budget targets</summary>
-    <StructuredTripBudget plan={{...plan,id}} expenses={[]} stays={[]} editable={false}/>
+    <StructuredTripBudget plan={{...plan,id}} expenses={[]} stays={[]} editable={false} quote={budgetQuote}/>
     <TripPlanningEstimates plan={{...plan,id}} stays={[]}/>
    </details>
   </section>

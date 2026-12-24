@@ -11,8 +11,10 @@ import type {ItineraryActivity,EditableItinerary} from '../../../utils/pipItiner
 import type {DraftStopAction} from '../../../utils/pipDraftEdits';
 import {buildBudgetAllocation} from '../../../utils/budgetAllocation';
 import BudgetDaySummary from '../BudgetDaySummary';
+import BudgetDailyRange from '../BudgetDailyRange';
+import type {BudgetCurrencyQuote} from '../BudgetCurrencyProjection';
 
-export default function PipDraftStops({draft,onConfirm,onChange,destinationCity,unverifiedModelSuggestions=false}:{draft:EditableItinerary;unverifiedModelSuggestions?:boolean;destinationCity?:EventCity|null;onConfirm:(dayIndex:number,stopIndex:number,stop:ItineraryActivity)=>void;onChange:(action:DraftStopAction)=>boolean}){
+export default function PipDraftStops({draft,onConfirm,onChange,destinationCity,unverifiedModelSuggestions=false,quote}:{draft:EditableItinerary;quote?:BudgetCurrencyQuote;unverifiedModelSuggestions?:boolean;destinationCity?:EventCity|null;onConfirm:(dayIndex:number,stopIndex:number,stop:ItineraryActivity)=>void;onChange:(action:DraftStopAction)=>boolean}){
  const {trip}=useTrip(),[choice,setChoice]=useState<EventCity|null>(null),[editing,setEditing]=useState<{day:string;stop:string;mode:'location'|'edit'}|null>(null);
  const city=destinationCity||exactDestinationCity(draft.destination)||choice;
  const places=destinationSavedPlaces(city,trip.saved);
@@ -23,7 +25,7 @@ export default function PipDraftStops({draft,onConfirm,onChange,destinationCity,
   {scheduled.length?<p className="ww-small">Check map locations, edit the activities or change their order. Only this draft changes.</p>:<p>No stops planned yet. You can add them after saving.</p>}
   <ScrollablePanel label="Draft days" initialItems={3} mobileOnly>{scheduled.map(({day,index:dayIndex},position)=><details key={day.id} data-scroll-item open={position===0?true:undefined}>
    <summary>Day {dayIndex+1} · {day.items.length} {day.items.length===1?'stop':'stops'}</summary>
-   {draft.budget>0&&<BudgetDaySummary row={budget.days[dayIndex]} currency={draft.currency}/>}
+   {draft.budget>0&&<BudgetDaySummary row={budget.days[dayIndex]} currency={draft.currency} quote={quote} showRange={false}/>}
    <ul>{day.items.map((stop,stopIndex)=><li key={stop.id}>
     <span>{[stop.time,stop.title].filter(Boolean).join(' · ')}</span>
     {stop.place?<small> · Location confirmed</small>:<><small> · Location unverified</small><button type="button" className="ww-secondary" aria-label={'Confirm map location for '+stop.title} onClick={()=>setEditing({day:day.id,stop:stop.id,mode:'location'})}>Find on map</button></>}
@@ -43,10 +45,11 @@ export default function PipDraftStops({draft,onConfirm,onChange,destinationCity,
       places={places} currency={draft.currency} destination={draft.destination} city={city} showLookup={true}
       onExplore={()=>{}} onCity={setChoice} onCancel={()=>setEditing(null)} onSave={value=>{if(editing.mode==='location'){onConfirm(dayIndex,stopIndex,value);setEditing(null);}else if(onChange({kind:'edit',dayId:day.id,stopId:stop.id,fields:value}))setEditing(null);}}/>}
    </li>)}</ul>
+   {draft.budget>0&&<BudgetDailyRange row={budget.days[dayIndex]} currency={draft.currency} quote={quote}/>}
   </details>)}</ScrollablePanel>
   {unplanned.length>0&&<details className="ww-pip-unplanned-days">
    <summary>{unplanned.length} {unplanned.length===1?'day':'days'} without stops</summary>
-   <ul>{unplanned.map(day=><li key={day}>Day {day}</li>)}</ul>
+   <ul>{unplanned.map(day=><li key={day}>Day {day}{draft.budget>0&&<BudgetDaySummary row={budget.days[day-1]} currency={draft.currency} quote={quote} details={false}/>}</li>)}</ul>
   </details>}
  </section>;
 }

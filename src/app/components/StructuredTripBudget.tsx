@@ -5,7 +5,7 @@ import {budgetModeLabels,budgetModes,budgetCategories,defaultWeights,buildBudget
 import {money,localDay} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import type {StayDraft} from '../../utils/stayDraft';
-import BudgetCurrencyProjection from './BudgetCurrencyProjection';
+import BudgetCurrencyProjection,{useBudgetCurrencyQuote,type BudgetCurrencyQuote} from './BudgetCurrencyProjection';
 import BudgetDaySummary from './BudgetDaySummary';
 import BudgetScopeEditor from './BudgetScopeEditor';
 
@@ -15,7 +15,8 @@ const modeAdvice:Record<BudgetMode,string>={
  comfort:'Allow more for convenient transportation and accommodation; avoid unnecessary walking.',
  custom:'Set your own category percentages, including any reserve you need.',
 };
-export default function StructuredTripBudget({plan,expenses,stays=[],editable=true}:{plan:SavedItinerary;expenses:readonly Expense[];stays?:readonly StayDraft[]|null;editable?:boolean}){
+export default function StructuredTripBudget({plan,expenses,stays=[],editable=true,quote}:{plan:SavedItinerary;expenses:readonly Expense[];stays?:readonly StayDraft[]|null;editable?:boolean;quote?:BudgetCurrencyQuote}){
+ const localQuote=useBudgetCurrencyQuote({amount:plan.budget,currency:plan.currency,destination:plan.destination,enabled:!quote}),budgetQuote=quote??localQuote;
  const current=validateBudgetAllocation(plan.budgetAllocation)??{mode:'balanced' as const};
  const [choice,setChoice]=useState<BudgetAllocation|null>(null),[status,setStatus]=useState('');
  const pending=choice??current;
@@ -26,7 +27,7 @@ export default function StructuredTripBudget({plan,expenses,stays=[],editable=tr
  function propose(mode:BudgetMode){setChoice({mode,...(mode==='custom'?{weights:current.weights??defaultWeights}:{})});setBase(JSON.stringify(plan.budgetAllocation??null));setStatus('');}
  return <section className="ww-trip-inline" aria-label="Structured trip budget">
   <h3>Budget plan</h3>
-  <BudgetCurrencyProjection amount={plan.budget} currency={plan.currency} destination={plan.destination}/>
+  <BudgetCurrencyProjection amount={plan.budget} currency={plan.currency} destination={plan.destination} quote={budgetQuote}/>
   {plan.budget<=0?<p className="ww-small">Set a budget amount to allocate spending targets.</p>:<>
    <p className="ww-small">Suggested spending targets, not local prices or payments. Actual and known estimated costs are separate. Grand totals are for the traveling party.</p>
    {editable?<><label>Budget mode <select value={pending.mode} onChange={event=>propose(event.target.value as BudgetMode)}>{budgetModes.map(mode=><option key={mode} value={mode}>{budgetModeLabels[mode]}</option>)}</select></label>
@@ -63,7 +64,7 @@ export default function StructuredTripBudget({plan,expenses,stays=[],editable=tr
    {calculation.foreignEstimateCount>0&&<p className="ww-small">Imported activity estimates in another currency are excluded from these targets and known estimates. Review or replace those estimates in the plan currency.</p>}
    {calculation.foreignCount>0&&<p className="ww-small">Other-currency payments are excluded from this actual balance. Review their reference conversions separately; original payments are unchanged.</p>}
    <div><ul className="ww-reading-note" aria-label="Category spending targets">{calculation.categories.map(row=><li key={row.category}> <strong>{row.category}</strong>{row.necessary?' · essential / reserve':''}<br/><span>{cash(row.target)} target · {row.actual?cash(row.actual)+' paid':'No recorded payment'}</span><meter className="ww-fieldnotes-budget-meter" min={0} max={calculation.total} value={row.target} aria-label={row.category+' share of planned budget'}/><small>{row.known?cash(row.known)+' known estimate':(row.unknown+row.unverifiedZero)?'Price unavailable':'No priced items'}{(row.unknown+row.unverifiedZero)&&row.known?' · '+(row.unknown+row.unverifiedZero)+' unpriced':''}</small></li>)}</ul></div>
-   <details><summary>Daily spending targets</summary><ul aria-label="Daily budget allocation">{calculation.days.map((row,i)=><li key={row.date}>Day {i+1} · {row.date}{row.actual>row.allocation?' · over daily target':''}<BudgetDaySummary row={row} currency={plan.currency} actual/></li>)}</ul>
+   <details><summary>Daily spending targets</summary><ul aria-label="Daily budget allocation">{calculation.days.map((row,i)=><li key={row.date}>Day {i+1} · {row.date}{row.actual>row.allocation?' · over daily target':''}<BudgetDaySummary row={row} currency={plan.currency} quote={budgetQuote} actual/></li>)}</ul>
    <p className="ww-small">Targets reflect party size, priced activities, scheduled nights, activity mix and arrival/departure transport allowances. They are guidance, not booked prices.</p></details>
   </>}
  </section>;

@@ -15,6 +15,10 @@ import type {StayDayAnchors,StayDayChoice} from '../../utils/stayRouting';
 import {coordinate} from '../../utils/mapData.mjs';
 import {distanceKm} from '../../utils/discovery.mjs';
 import {saveConfirmedStopFavorites,withLegacyEventDates} from '../../utils/itineraryFavorites';
+import {buildBudgetAllocation} from '../../utils/budgetAllocation';
+import {localDay} from '../../utils/tripPlan.mjs';
+import BudgetDailyRange from './BudgetDailyRange';
+import {useBudgetCurrencyQuote} from './BudgetCurrencyProjection';
 import {readTripLifecycle,readTripLifecycleForWrite} from '../../utils/tripLifecycle.mjs';
 import {applyTripTimeRepair} from '../../utils/tripTimeRepair';
 import {dayReplanSnapshot} from '../../utils/pipDayReplan';
@@ -67,6 +71,9 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
  const {editor,stopDraft,moveDraft,placePicker,fixedEventStops,selectOptions,eligibleMoveOptions,removalFavorite,unfavorite,setUnfavorite}=form;
  const {changeDays,update,setTrip,setMessage,setDownloadNote,addDay,removeDay,moveTo,showEditor,cancelEditor,error,message}=updates;
  const {lifecycle,expenses,showBudget,budgetLink,weather,weatherRisk,tomorrowRisk,tomorrow,tomorrowIndex}=evidence;
+ const showDayBudget=showDay&&showBudget&&!preview;
+ const quote=useBudgetCurrencyQuote({amount:plan.budget,currency:plan.currency,destination:plan.destination,country:mapCity?.country,enabled:showDayBudget});
+ const dayBudget=showDayBudget?buildBudgetAllocation(plan,expenses??[],stayResult.ok?stayResult.stays:null,undefined,localDay(),plan.id).days[dayIndex]:undefined;
  return <section hidden={!showDay&&!showMap} id="trip-workspace-plan" className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
    <header className="ww-trip-section-heading">
     <div><span className="ww-kicker">{showMap?'ROUTE MAP':'DAY PLAN'} · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
@@ -166,7 +173,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
     </select></label>)}</div>
    </details>}
    <div className="ww-trip-manual-focus" role={showDay?'group':undefined} aria-label={showDay?'Edit or reorder day stops':undefined}>
-   <ItineraryDayMap stayAnchors={stayAnchors} routeDate={date} key={active.id} panel={showMap?'map':showDay?'day':'inactive'}
+   <ItineraryDayMap scheduleFooter={dayBudget&&<BudgetDailyRange row={dayBudget} currency={plan.currency} quote={quote}/>} stayAnchors={stayAnchors} routeDate={date} key={active.id} panel={showMap?'map':showDay?'day':'inactive'}
     onOpenMap={()=>navigate(planPageTo('map'),{state:location.state,preventScrollReset:true})} items={active.items} city={mapCity} destinationName={plan.destination} resolvingDestination={resolvingDestination}
     lockedStopIds={new Set(lifecycle.life?.visits.map(v=>v.id))}
     onApplyOrder={archived||preview||lifecycle.life?.stage==='traveling'?undefined:(ids)=>{
