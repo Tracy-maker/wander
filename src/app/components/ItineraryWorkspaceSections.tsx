@@ -1,3 +1,5 @@
+import FieldnotesPins from './FieldnotesPins';
+import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import {ActionButton} from '../design/ActionButton';
 import ScrollablePanel from './ScrollablePanel';
 import {summarizeStayFinance} from '../../utils/stayFinance';
@@ -62,7 +64,7 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
  const status=preview?'Sample trip':stage==='finished'?'Archived':stage==='traveling'?'In progress':stage==='planning'?'Planning':'Unavailable on this device';
  return <section className="ww-panel ww-workspace-card ww-workspace-overview" aria-labelledby="trip-overview-heading">
   <h2 id="trip-overview-heading" data-workspace-heading tabIndex={-1}>Overview</h2>
-  <dl className="ww-workspace-overview-facts">
+  <div className="ww-fieldnotes-overview"><div><dl className="ww-workspace-overview-facts">
    <div><dt>Destination</dt><dd>{plan.destination}</dd></div>
    <div><dt>Travel dates</dt><dd>{dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</dd></div>
    <div><dt>Travelers</dt><dd>{travelers} {travelers===1?'traveler':'travelers'}</dd></div>
@@ -70,6 +72,7 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
   </dl>
   <p>{dates.length} {dates.length===1?'day':'days'} · {stopCount} planned {stopCount===1?'stop':'stops'}</p>
   {preview&&<p>Explore this sample before creating your own trip.</p>}
+  </div><FieldnotesPins city={city} places={plan.days.flatMap(day=>day.items.flatMap(item=>item.place&&!isPinOutsideTripCity(city,item.place)?[{...item.place,id:item.id}]:[]))} label="Destination map"/></div>
   <div className="ww-overview-actions">
    <Link className="ww-control" data-variant="primary" to={viewLink('plan')}><FiCalendar aria-hidden="true"/>Open My Plan</Link>
    {!preview&&<Link className="ww-control" data-variant="secondary" to={viewLink('memories')}><FiBookOpen aria-hidden="true"/>Open My Memories</Link>}

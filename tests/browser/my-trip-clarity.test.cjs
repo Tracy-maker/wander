@@ -69,7 +69,7 @@ for(const width of [320,390,1280]){
   const menuRect=await firstOptions.boundingBox();assert.ok(menuRect.width>=44&&menuRect.height>=44);
   assert.equal((await firstOptions.innerText()).trim(),'');
   const firstY=(await first.boundingBox()).y;
-  assert.ok(firstY<780||width>=700,'first stop belongs in the initial phone viewport: '+firstY);
+  if(width<700){const jump=page.getByRole('button',{name:'Day itinerary',exact:true});assert.ok((await jump.boundingBox()).y<780,'schedule shortcut reachable on the initial screen');await jump.click();await first.waitFor();assert.ok((await first.boundingBox()).y<780,'schedule shortcut brings the first stop into view');}else assert.ok(firstY>=0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   if(width<700){
    const menu=page.locator('summary[aria-label="Options for Town Hall"]');

@@ -4,7 +4,6 @@ import {FiNavigation} from 'react-icons/fi';
 import {backupLimitText,fetchWalkingRoute,walkingReferenceTime} from '../../utils/walkingNetworkEvidence';
 import {decodeRoutePolyline} from '../../utils/routePolyline';
 import type {LatLngTuple} from 'leaflet';
-import './trip-route-check.css';
 import {nextTransitDeparture} from '../../utils/transitDayTiming';
 import {mapsDirections,tripDirectionsFallback,type RouteMode} from '../../utils/routeDirections';
 import ExternalTripDirections from './ExternalTripDirections';
@@ -62,7 +61,7 @@ async function loadCoverage(signal:AbortSignal):Promise<Coverage|null>{
   (r?.bounds===null||(Array.isArray(r?.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite))))?data:null;
 }
 
-export default function TripRouteCheck({stops,date,city,transportLocation,totalStops,onPaths,onApplyOrder,active:visible=true,dock=false}:{dock?:boolean;active?:boolean;stops:Stop[];date:string;city:string;transportLocation:TransportLocation;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
+export default function TripRouteCheck({stops,date,city,transportLocation,totalStops,onPaths,onApplyOrder,active:visible=true,dock=false,surface}:{surface?:string;dock?:boolean;active?:boolean;stops:Stop[];date:string;city:string;transportLocation:TransportLocation;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState(walkingReferenceTime);
  const [coverage,setCoverage]=useState<Coverage|null>(null);
@@ -115,11 +114,14 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  useEffect(()=>()=>pending.current?.abort(),[]);
  // Hiding the retained map stops unfinished work without clearing verified
  // paths or resetting the selected travel mode.
+ const previousSurface=useRef(surface);
  useLayoutEffect(()=>{
-  if(visible||!pending.current)return;
+  const changed=previousSurface.current!==surface;
+  previousSurface.current=surface;
+  if((visible&&!changed)||!pending.current)return;
   requested.current=null;
   pending.current.abort('view_hidden');
- },[visible]);
+ },[visible,surface]);
 
  useEffect(()=>{
   if(visible&&warning&&!dialog.current?.open)dialog.current?.showModal();

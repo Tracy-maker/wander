@@ -124,7 +124,7 @@ function Review({id}:{id:string}){
    saving.current=false;setError(e instanceof DeviceTripLimitError?pipTripLimitMessage(e,{draft:true}):e instanceof Error?e.message:'This draft could not be saved.');
   }
  }
- return <main className="ww-page ww-pip-review-page"><div className="ww-shell">
+ return <main className="ww-page ww-pip-review-page" data-fieldnotes="draft"><div className="ww-shell">
   <nav aria-label="Trip navigation"><Link to="/trip#trip-plans">← My Trip</Link></nav>
   <header className="ww-heading"><div><span className="ww-kicker">MY TRIP · DRAFT</span><h1 ref={heading} tabIndex={-1}>Review your trip</h1><p>{draft.persistent?'This draft stays in My Trip on this device. It won’t become a saved trip until you confirm.':'This browser couldn’t store the draft. It is still open in this tab. Do not refresh or close the tab until you save it.'}</p></div></header>
   {!!risks?.size&&weatherCity&&<section aria-label="Forecast for this draft">

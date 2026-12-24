@@ -113,7 +113,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  assert.equal(await pins.count(),3);
  assert.equal(await schedule.isVisible(),false);
  const canvas=await p.locator('.ww-myplan-map-surface').boundingBox();
- assert.ok(canvas&&canvas.height>=420&&canvas.height<=680);
+ assert.ok(canvas&&canvas.height>=540&&canvas.height<=850);
 
  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
  await p.getByRole('link',{name:'View trip budget',exact:true}).click();
@@ -167,8 +167,9 @@ test('compact 390px mobile separates Day and Map and edits old manual plans',asy
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  const phoneSchedule=await p.getByRole('region',{name:'Schedule',exact:true}).boundingBox();
  assert.ok(phoneSchedule);
- assert.equal(await p.locator('.ww-myplan-map-surface').isVisible(),false,
-  'on a phone the separate Map bookmark does not push down the schedule');
+ assert.equal(await p.locator('.ww-myplan-map-surface').isVisible(),true,
+  'the Day view retains the map and the schedule');
+ assert.ok(phoneSchedule.y>(await p.locator('.ww-myplan-map-surface').boundingBox()).y,'mobile itinerary follows the map');
  const last=options(p,'New mobile stop'),pip=button(p,'Ask Pip');
  await last.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
  assert.equal(await pip.evaluate(el=>getComputedStyle(el).position),'fixed');

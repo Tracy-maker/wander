@@ -7,7 +7,6 @@ import DeviceBackup from './DeviceBackup';
 import {withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
 import {WorkspaceSyncSlot} from './WorkspaceSyncGate';
 import {inspectTripCopy,readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
-import './trip-sync.css';
 
 import type { FormEvent } from 'react';
 import type { User } from 'firebase/auth';

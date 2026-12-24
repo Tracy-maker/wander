@@ -34,7 +34,6 @@ import {WalkCard,WalkComparison} from './WhatIfComparison';
 import {km,min,usesGeoapify} from '../../utils/whatIfPresentation';
 import {ChoiceList,ScenarioStage} from './WhatIfScenarioStage';
 import {freshContext,comparisonLookup,readForReview,type Undo,type StaySelection} from '../../utils/whatIfContext';
-import './what-if-workspace.css';
 import WhatIfParallelJourney from './WhatIfParallelJourney';
 
 const scenarios=[

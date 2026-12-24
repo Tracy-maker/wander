@@ -23,7 +23,7 @@ for(const width of [320,390,1280])test('My Plan bookmarks split itinerary and ma
  await day.waitFor();
  const schedule=page.getByRole('region',{name:'Schedule',exact:true});
  await schedule.waitFor();
- assert.equal(await page.locator('.ww-itinerary-map').count(),0,'no map loads on Day before it is requested');
+ assert.equal(await page.locator('.ww-itinerary-map:visible').count(),1,'Day displays one map canvas');
  assert.equal(await page.getByRole('button',{name:'Map',exact:true}).count(),0,'no duplicate mobile switch');
  await page.getByRole('button',{name:'Add stop',exact:true}).click();
  const name=page.getByRole('textbox',{name:'Stop name',exact:true});
@@ -57,7 +57,7 @@ for(const width of [320,390,1280])test('My Plan bookmarks split itinerary and ma
  await page.goBack();
  await places.waitFor();
  await bookmark('Day').click();await day.waitFor();await schedule.waitFor();
- assert.equal(await map.isVisible(),false);
+ assert.equal(await map.isVisible(),true);
  await bookmark('Map').click();await map.waitFor();
  assert.equal(await map.getByText('Stop 1: Tokyo museum',{exact:true}).isVisible(),true);
  await page.reload();await map.waitFor();await day.waitFor();

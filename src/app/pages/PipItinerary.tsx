@@ -1,3 +1,5 @@
+import FieldnotesPins from '../components/FieldnotesPins';
+import PublicArtwork from '../components/PublicArtwork';
 import {tripDatesPassed} from '../../utils/tripDatesPassed';
 import {useTripDateNow} from '../components/useTripDateNow';
 import {activeJourneysFull,activeJourneyLimitMessage} from '../../utils/journeyCapacity';
@@ -431,7 +433,7 @@ function ItineraryWorkspace({id}: {id: string}){
      <ul>{shownEvents.slice(0,4).map(renderSavedPlace)}</ul>
      {events.length>4&&<details><summary>Show all {events.length} saved events</summary><ul>{shownEvents.slice(4).map(renderSavedPlace)}</ul></details>}</>}
    </section>);
- return <main className="ww-page ww-trip-detail-page"><div className="ww-shell">
+ return <main className="ww-page ww-trip-detail-page" data-fieldnotes={workspace} data-plan-page={planPage}><div className="ww-shell">
   <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link></nav>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
@@ -475,7 +477,7 @@ function ItineraryWorkspace({id}: {id: string}){
    </select></label>
    {message&&planPage==='places'&&<p role="status" className="ww-trip-feedback">{message}</p>}
    {error&&planPage==='places'&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
-   {savedPlaces}
+   <div className="ww-fieldnotes-map-index">{planPage==='places'&&<FieldnotesPins city={mapCity} places={[...places,...events]} label="Places for this trip"/>}{savedPlaces}</div>
    {fillGaps&&<div id="trip-pip-actions">{fillGaps}</div>}
    {editor?.kind==='explore'&&<StopForm draft={stopDraft} key="explore" exploreFirst {...placePicker} currency={plan.currency} onCancel={cancelEditor}
     onSave={stop=>changeDays(days=>addTripStop(days,active.id,stop),'Stop added.')}/>}
@@ -498,6 +500,7 @@ function ItineraryWorkspace({id}: {id: string}){
   {workspace==='spending'&&<ItinerarySpendingSummary key={stayScopeKey+':'+plan.id} stays={stayResult.ok?stayResult.stays:[]} stayRevision={stayResult.ok?stayResult.revision:null} canWriteStays={currentScope} onSaveStays={archived||preview||!stayResult.ok?undefined:(rows,revision)=>saveStays(rows,true,revision).ok} plan={plan} day={date} expenses={preview?[]:storageReadError?null:trip.expenses} sample={preview} editing={paymentEdit?.record.itineraryId===plan.id?paymentEdit:null} setEditing={setPaymentEdit}/>}
   {workspace==='memories'&&<>  <section id="trip-workspace-memories" className="ww-workspace-memories" aria-labelledby="trip-workspace-memories-heading">
    <h2 id="trip-workspace-memories-heading" data-workspace-heading tabIndex={-1}>My Memories</h2>
+   <PublicArtwork className="ww-fieldnotes-memory-cover" src="/guide/home-photo/journey.webp" alt="" aria-hidden="true" loading="lazy" decoding="async"/>
    {lifecycle.life&&<TripLifecyclePanel stays={stayResult.ok?stayResult.stays:[]} plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
    onStart={()=>startWithoutDoubleTravel()}
    onFinish={()=>{
