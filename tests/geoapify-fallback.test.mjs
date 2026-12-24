@@ -27,7 +27,7 @@ function setup({localResponse,quota=1,upstream,status=200,distances}={}){
   const target=new URL(url);
   if(target.hostname==='ledger.upstash.io'){
    const args=JSON.parse(init.body);
-   ledger.push({action:args[6],credits:args[8],fingerprint:args[5],risk:args[18],kind:args[19]});
+   ledger.push({action:args[6],credits:args[8],fingerprint:args[5],risk:args[18],kind:args[19],account:args[3],limit:args[9],conservativeLimit:args[14]});
    assert.ok(!init.body.includes('synthetic-key-not-real'));
    return Response.json({result:args[6]==='settle-pause'&&quota===1?4:args[6]==='settle-uncertain'&&quota===1?5:quota});
   }
@@ -179,12 +179,32 @@ test('Production fallback is off by default and cannot reuse a Preview approval,
   {GEOAPIFY_PREVIEW_PILOT_ENABLED:'true'},{GEOAPIFY_PREVIEW_ROUTING_ENABLED:'true'},
  ]){
   const denied={...env,...patch};
+  const explicitlyEnabled=denied.VERCEL_ENV==='production'&&denied.GEOAPIFY_PRODUCTION_ROUTING_ENABLED==='true';
   assert.equal(routeCoverage(denied).geoapifyFallback,undefined);
-  assert.equal((await resolveRoute(unique(51),'unapproved-prod',denied,()=>assert.fail('No external requests without a verified release'))).status,'not_covered');
+  assert.equal(routeCoverage(denied).roadFallbackUnavailable,explicitlyEnabled?true:undefined);
+  assert.deepEqual(await resolveRoute(unique(51),'unapproved-prod',denied,()=>assert.fail('No external requests without a verified release')),
+   explicitlyEnabled?{status:'unavailable',routes:[],notice:'route_service_configuration'}:{status:'not_covered',routes:[]});
+  assert.equal((await resolveRoute(unique(51,{mode:'transit'}),'unapproved-prod-transit',denied,()=>assert.fail('Road backup cannot serve transit'))).status,'not_covered');
+  assert.doesNotMatch(JSON.stringify(routeCoverage(denied)),/synthetic|ledger|upstash/);
+
  }
  const regional=setup();
  assert.equal((await resolveRoute(unique(52),'prod-existing-network',{...env,...local,GEOAPIFY_PRODUCTION_ROUTING_ENABLED:'false'},regional.fetcher)).region,'local-route');
  assert.equal(regional.requests.length,0);
+ const misconfigured={...env,...local,GEOAPIFY_PRODUCTION_RELEASE_SHA:'d'.repeat(40)};
+ const verified=setup();
+ assert.equal((await resolveRoute(unique(52),'prod-config-gap-local',misconfigured,verified.fetcher)).region,'local-route');
+ assert.equal(verified.ledger.length,0);
+ const missingRoute=setup({localResponse:{status:'no_verified_route',routes:[]}});
+ assert.deepEqual(await resolveRoute(unique(52),'prod-config-gap-local-no-route',misconfigured,missingRoute.fetcher),
+  {status:'unavailable',routes:[],notice:'route_service_configuration'});
+ const partial=setup();
+ const mixed=unique(52,{waypoints:[[-33.91,151.23]],destination:[-36,151.2]});
+ const mixedResult=await resolveRoute(mixed,'prod-config-gap-partial',misconfigured,partial.fetcher);
+ assert.equal(mixedResult.status,'partial');
+ assert.equal(mixedResult.notice,'route_service_configuration');
+ assert.equal(mixedResult.segments[0].status,'ok');
+ assert.equal(partial.requests.length,0);
  assert.deepEqual(routeCoverage(env).geoapifyFallback,{maxWaypoints:10});
  const locked=setup({quota:0});
  assert.equal((await resolveRoute(unique(53),'prod-paused-ledger',env,locked.fetcher)).status,'unavailable');
@@ -375,4 +395,66 @@ test('a documented batch path rejection remains an uncertain bill, not daily exh
  assert.deepEqual(await resolveRoute(next,'unknown-path-rejection',withGeo,opaque.fetcher),{status:'unavailable',routes:[]});
  assert.equal(opaque.requests.length,1);
  assert.deepEqual(opaque.ledger.map(x=>[x.action,x.credits]),[['reserve',2],['settle-uncertain',52]]);
+});
+
+const routeFixtureAt=(origin,count,mode='walk',time='09:00')=>{
+ const points=Array.from({length:count},(_,i)=>[origin[0]+i*.001,origin[1]+i*.001]);
+ return {origin:points[0],destination:points.at(-1),...(count>2?{waypoints:points.slice(1,-1)}:{}),date:'2027-03-20',time,mode};
+};
+
+test('seven-stop walk and drive plus repeated checks reuse the same native results, not a 12-leg IP lock',async()=>{
+ const h=setup(),env={...withGeo,GEOAPIFY_QUOTA_ACCOUNT:'rate-window-seven-stops'};
+ const caller='same-session-seven-stops';
+ const walk=routeFixtureAt([1.2831,103.8607],7);
+ const drive={...walk,mode:'car'};
+ for(const input of [walk,drive])assert.equal((await resolveRoute(input,caller,env,h.fetcher)).status,'ok');
+ assert.equal(h.requests.length,2);
+ // Previously two whole-day, six-leg requests exhausted the per-IP limit;
+ // returning to Walk (even though cached) failed before reaching the cache.
+ for(const input of [walk,drive,walk])assert.equal((await resolveRoute(input,caller,env,h.fetcher)).status,'ok');
+ assert.equal(h.requests.length,2);
+ const revised={...walk,time:'09:15'};
+ assert.equal((await resolveRoute(revised,caller,env,h.fetcher)).status,'ok');
+ assert.equal(h.requests.length,3);
+ assert.deepEqual(h.ledger.map(row=>[row.action,row.credits]),[
+  ['reserve',12],['settle',6],['reserve',12],['settle',6],['reserve',12],['settle',6]
+ ]);
+ assert.ok(h.ledger.filter(row=>row.action==='reserve').every(row=>row.risk===50));
+});
+
+test('one caller can check 2/4/7-stop walks and drives across seven cities with the same shared ledger; raw abuse and new work stay bounded',async t=>{
+ const h=setup(),env={...withGeo,GEOAPIFY_QUOTA_ACCOUNT:'rate-window-seven-cities'};
+ const ip='same-session-seven-cities';
+ let now=Date.now();
+ t.mock.method(Date,'now',()=>now);
+ const cities=[[1.2831,103.8607],[-37.815,144.965],[35.68,139.76],[41.90,12.49],
+  [38.91,121.62],[-6.81,39.28],[48.85,2.35]];
+ const counts=[7,4,2,7,4,2,7];
+ const requests=cities.flatMap((origin,i)=>['walk','car'].map(mode=>routeFixtureAt(origin,counts[i],mode)));
+ for(const input of requests.slice(0,12))assert.equal((await resolveRoute(input,ip,env,h.fetcher)).status,'ok');
+ assert.equal(h.requests.length,12);
+ assert.equal((await resolveRoute(requests[12],ip,env,h.fetcher)).notice,'route_rate_limited');
+ assert.equal(h.requests.length,12,'new work over twelve actual native calls is denied before supplier access');
+ for(let i=0;i<47;i++)assert.equal((await resolveRoute(requests[0],ip,env,h.fetcher)).status,'ok','cached repeat does not spend new work');
+ assert.equal((await resolveRoute(requests[0],ip,env,h.fetcher)).notice,'route_rate_limited','separate raw overhead cap of 60 remains');
+ assert.equal(h.requests.length,12);
+ now+=60_000;
+ for(const input of requests.slice(12))assert.equal((await resolveRoute(input,ip,env,h.fetcher)).status,'ok');
+ assert.equal(h.requests.length,14);
+ const settlements=h.ledger.filter(row=>row.action==='settle');
+ assert.equal(settlements.length,14);
+ assert.equal(settlements.reduce((n,row)=>n+row.credits,0),52,'each actual hop remains charged; HTTP guard is not quota');
+ assert.equal(new Set(h.ledger.map(row=>row.account)).size,1,'all cities and modes use one account ledger key');
+ assert.ok(h.ledger.every(row=>row.limit===2850&&row.conservativeLimit===2850),'neither IP limit nor batching changes daily admission');
+ assert.ok(h.ledger.filter(row=>row.action==='reserve').every(row=>row.risk===50));
+});
+
+test('simultaneous seven-stop ordered route duplicates share one new native work unit and settlement',async()=>{
+ const h=setup(),env={...withGeo,GEOAPIFY_QUOTA_ACCOUNT:'rate-window-concurrent-batch'};
+ const walk=routeFixtureAt([1.2831,103.8607],7);
+ const results=await Promise.all(Array.from({length:15},()=>resolveRoute(walk,'same-session-many-waiters',env,h.fetcher)));
+ assert.ok(results.every(r=>r.status==='ok'));
+ assert.equal(h.requests.length,1);
+ assert.equal(h.ledger.length,2);
+ assert.deepEqual(h.ledger.map(row=>[row.action,row.credits]),[['reserve',12],['settle',6]]);
 });

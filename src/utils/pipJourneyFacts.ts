@@ -1,5 +1,5 @@
 import {readItineraries,tripDate} from './pipItinerary.mjs';
-import {parseStoredTrip,STORAGE} from './tripPlan.mjs';
+import {parseStoredTrip,STORAGE,isActualExpense} from './tripPlan.mjs';
 import {currencyDecimals,formatReferenceCurrency} from './tripCurrency.ts';
 type Context={tripId:string;date:string};
 type Reader=Pick<Storage,'getItem'>;
@@ -34,7 +34,7 @@ export function pipJourneyFacts(question:string,context:Context|null,storage:Rea
   const format=(amount:number,currency:string)=>formatReferenceCurrency(amount,currency);
   const budget=plan.budget>0?format(plan.budget,plan.currency):plan.budgetIntent==='free'?(zh?'没有计划消费':'No spending planned'):(zh?'尚未设置':'Not set');
   if(intent==='budget')return reply(zh?plan.destination+' 的原币预算是 '+budget+'。这是计划预算，不是实际消费。':plan.destination+' has an original planned budget of '+budget+'. That is a plan, not actual spending.',to,zh?'查看预算':'View trip budget');
-  const records=parseStoredTrip(storage.getItem(STORAGE)).trip.expenses.filter(expense=>expense.itineraryId===plan.id);
+  const records=parseStoredTrip(storage.getItem(STORAGE)).trip.expenses.filter(expense=>expense.itineraryId===plan.id&&isActualExpense(expense));
   const dayOnly=intent==='spending'&&/\b(?:this|that|the selected) day\b|这一天|这天|所选日期/iu.test(question);
   const relevant=dayOnly?records.filter(expense=>expense.day===context.date):records;
   const totals=new Map<string,number>();

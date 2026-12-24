@@ -27,8 +27,8 @@ test('middle-turn duration and budget survive bounded clarification history',asy
 });
 test('saved-trip facts use only matching original records and disclose mixed currencies',()=>{
  const plan={...draft,currency:'AUD',budget:500,id:'sydney',source:'manual',startDate:'2031-05-01'};
- const expense=(id:string,currency:string,amount:number,itineraryId:string)=>({id,name:id,currency,amount,itineraryId,day:'2031-05-01',category:'Food'});
- const values:Record<string,string>={'wander.pip.itineraries.v1':JSON.stringify([plan]),'wanderwhiz.trip.v1':JSON.stringify({currency:'AUD',expenses:[expense('one','AUD',10000,'sydney'),expense('two','JPY',1000,'sydney'),expense('other','AUD',999999,'other')]})};
+ const expense=(id:string,currency:string,amount:number,itineraryId:string)=>({id,name:id,currency,amount,itineraryId,day:'2025-05-01',category:'Food'});
+ const values:Record<string,string>={'wander.pip.itineraries.v1':JSON.stringify([plan]),'wanderwhiz.trip.v1':JSON.stringify({currency:'AUD',expenses:[expense('one','AUD',10000,'sydney'),expense('two','JPY',1000,'sydney'),expense('other','AUD',999999,'other'),{...expense('future','AUD',999999,'sydney'),day:'2031-05-01'},{...expense('scheduled','AUD',0,'sydney'),status:'planned',plannedAmount:999999}]})};
  const storage={getItem:(key:string)=>values[key]??null};
  const ctx={tripId:'sydney',date:'2031-05-01'};
  const r=pipJourneyFacts("What's my remaining budget?",ctx,storage);

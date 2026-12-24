@@ -1,3 +1,4 @@
+import {fetchRoute} from './routeRequest.ts';
 import {decodeRoutePolyline} from './routePolyline.ts';
 import type {WalkLeg,WalkLookup,WalkQuery} from './walkLessSimulation.ts';
 
@@ -30,20 +31,13 @@ function cached(query:WalkQuery){
  if(entry)cache.delete(key);
 }
 
-// Coalesce identical ordered queries. One caller leaving does not cancel
-// a separate live map or simulation waiting for the same road evidence.
-type PendingWalk={controller:AbortController;result:Promise<unknown>;waiters:number};
-const pendingByFetcher=new WeakMap<typeof fetch,Map<string,PendingWalk>>();
-const maxPending=48;
-
-async function requestWalkingRoute(query:WalkQuery,signal:AbortSignal,fetcher:typeof fetch):Promise<unknown>{
+/** Shared transport for all modes; retain only strictly validated walk evidence
+ * for the local What If overview. */
+export async function fetchWalkingRoute(query:WalkQuery,signal:AbortSignal,fetcher:typeof fetch=fetch):Promise<unknown>{
+ signal.throwIfAborted();
+ const hit=cached(query);if(hit)return hit.payload;
  const {origin,destination,date,time}=query;
- const response=await fetcher('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({origin,destination,date,time,mode:'walk'}),signal});
- signal.throwIfAborted();
- if(!response.ok)return null;
- const payload:unknown=await response.json();
- signal.throwIfAborted();
+ const payload=await fetchRoute({origin,destination,date,time,mode:'walk'},signal,fetcher);
  const leg=walkingNetworkEvidence(payload,query);
  if(leg){
   const now=Date.now();
@@ -52,47 +46,6 @@ async function requestWalkingRoute(query:WalkQuery,signal:AbortSignal,fetcher:ty
   cache.set(keyFor(query),{payload,leg,expires:now+300_000});
  }
  return payload;
-}
-
-/** Exact endpoints, date, time and mode only. Never cache failures. */
-export async function fetchWalkingRoute(query:WalkQuery,signal:AbortSignal,fetcher:typeof fetch=fetch):Promise<unknown>{
- signal.throwIfAborted();
- const hit=cached(query);
- if(hit)return hit.payload;
- let entries=pendingByFetcher.get(fetcher);
- if(!entries){entries=new Map();pendingByFetcher.set(fetcher,entries);}
- const key=keyFor(query);
- let pending=entries.get(key);
- if(!pending){
-  if(entries.size>=maxPending)return requestWalkingRoute(query,signal,fetcher);
-  const controller=new AbortController();
-  const entry:PendingWalk={controller,waiters:0,result:Promise.resolve().then(()=>{
-   controller.signal.throwIfAborted();
-   return requestWalkingRoute(query,controller.signal,fetcher);
-  })};
-  entries.set(key,entry);
-  pending=entry;
-  const forget=()=>{if(entries.get(key)===entry)entries.delete(key);};
-  void entry.result.then(forget,forget);
- }
- const entry=pending;
- entry.waiters++;
- let onAbort:()=>void=()=>{};
- const aborted=new Promise<never>((_,reject)=>{
-  onAbort=()=>reject(signal.reason);
-  signal.addEventListener('abort',onAbort,{once:true});
- });
- try{
-  const result=await Promise.race([entry.result,aborted]);
-  signal.throwIfAborted();
-  return result;
- }finally{
-  signal.removeEventListener('abort',onAbort);
-  if(--entry.waiters===0&&entries.get(key)===entry){
-   entries.delete(key);
-   entry.controller.abort();
-  }
- }
 }
 
 /** No network call on overview: summarize only a complete, matching cached day. */

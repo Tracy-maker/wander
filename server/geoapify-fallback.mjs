@@ -65,6 +65,24 @@ export function geoapifyConfig(env,fetcher=fetch,{pilot=false}={}){
 }
 
 const digest=(...parts)=>createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+const fingerprintFor=(body,points)=>digest(body.mode,points);
+const memoFor=(config,body,fingerprint)=>digest(config.account,config.apiKey,config.pilot?config.pilotStep:0,fingerprint,...(body.mode==='transit'?[]:[body.date,body.time]));
+
+// Reuse the existing exact short-lived cache and in-flight response before
+// charging a caller for *new* route work. No Redis/provider request occurs
+// during lookup; a failed, expired or unmatched request cannot bypass admission.
+export function reusableGeoapifyRoute(config,body){
+ if(!config||config.pilot||!(['walk','car'].includes(body.mode)||body.mode==='transit'&&config.transit))return null;
+ const points=geoapifyWaypoints(body);
+ if(!points||points.length<2||points.length>APP_MAX_STOPS)return null;
+ const memo=memoFor(config,body,fingerprintFor(body,points));
+ const entry=routes.get(memo);
+ if(entry&&entry.expires>performance.now())return {result:entry.result};
+ if(entry)routes.delete(memo);
+ const pending=inFlight.get(memo);
+ return pending?{result:pending}:null;
+}
+
 export function geoapifyCapability(config){
  return config&&!config.pilot?{maxWaypoints:APP_MAX_STOPS,...(config.transit?{transit:true}:{})}:undefined;
 }
@@ -81,8 +99,8 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  // No persistence, no raw waypoint cache keys, no shared/public HTTP caches.
  // A verified, fully accounted data gap may be cached briefly by exact request;
  // its status remains partial/unavailable and never becomes a full route.
- const vendorFingerprint=digest(body.mode,points);
- const memo=digest(config.account,config.apiKey,config.pilot?config.pilotStep:0,vendorFingerprint,...(body.mode==='transit'?[]:[body.date,body.time]));
+ const vendorFingerprint=fingerprintFor(body,points);
+ const memo=memoFor(config,body,vendorFingerprint);
  for(const [k,v] of routes)if(v.expires<=now)routes.delete(k);
  if(!config.pilot&&routes.has(memo))return routes.get(memo).result;
  if(inFlight.has(memo))return inFlight.get(memo);

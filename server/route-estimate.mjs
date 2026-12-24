@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {isLegacySharedPreview,isProtectedRouterPreviewApproved} from './preview-authorization.mjs';
 import {packTargets,sharedFootprints} from './shared-road-packs.mjs';
 import {GEOAPIFY_DAILY_LIMIT} from './geoapify-quota.mjs';
-import {fallbackViaGeoapify,geoapifyCapability,geoapifyConfig} from './geoapify-fallback.mjs';
+import {fallbackViaGeoapify,geoapifyCapability,geoapifyConfig,reusableGeoapifyRoute} from './geoapify-fallback.mjs';
 import {decodeRoutePolyline} from '../src/utils/routePolyline.mjs';
 import {sameRoutePoint} from './geoapify-provider.mjs';
 
@@ -90,19 +90,29 @@ function providers(env,ends){
   }catch{return [];}
  }).sort((a,b)=>Number(a.bounds===null)-Number(b.bounds===null));
 }
+// An explicitly enabled production backup with invalid authorization or
+// configuration is not a geographic coverage gap. Report only the public
+// availability flag, never the cause, credential, deployment pin or ledger.
+const unavailableRoadConfiguration=(env,geo)=>!geo&&env.VERCEL_ENV==='production'&&env.GEOAPIFY_PRODUCTION_ROUTING_ENABLED==='true';
 export function routeCoverage(env=process.env){
  const geoapifyFallback=geoapifyCapability(geoapifyConfig(env));
- return {version:1,...(geoapifyFallback?{geoapifyFallback}:{}),regions:providers(env).map(({id,bounds,modes,officialUrl,attributionUrl,trustedPreview,maxConcurrentLegs})=>({id,bounds,modes,officialUrl,attributionUrl,...(trustedPreview?{coldStart:true}:{}),...(maxConcurrentLegs===1?{maxConcurrentLegs}:{})}))};
+ return {version:1,...(geoapifyFallback?{geoapifyFallback}:unavailableRoadConfiguration(env,geoapifyFallback)?{roadFallbackUnavailable:true}:{}),regions:providers(env).map(({id,bounds,modes,officialUrl,attributionUrl,trustedPreview,maxConcurrentLegs})=>({id,bounds,modes,officialUrl,attributionUrl,...(trustedPreview?{coldStart:true}:{}),...(maxConcurrentLegs===1?{maxConcurrentLegs}:{})}))};
 }
 const hits=new Map();
 // Process-local coalescing only while the exact route is in flight. A settled
 // route, failure, and precise itinerary coordinates are not kept in this map.
 const inFlightRoutes=new Map();
 const MAX_IN_FLIGHT_ROUTES=64;
+const CLIENT_WORK_LIMIT=12;
+// Cache hits and duplicate waiters do not dispatch a provider request, but
+// they still count toward a separate bounded HTTP overhead limit.
+const CLIENT_REQUEST_LIMIT=60;
+const CLIENT_WINDOW_MS=60_000;
 let activeUncoalesced=0;
-function coalescingKey(body,selected,fallback,geo){
+function coalescingKey(body,selected,fallback,pairs,geo){
  const scope=p=>p&&[p.id,p.target.origin,p.token];
- return createHash('sha256').update(JSON.stringify([body.mode,body.date,body.time,body.origin,body.destination,body.waypoints,scope(selected),scope(fallback),geo&&[geo.account,geo.apiKey]])).digest('hex');
+ return createHash('sha256').update(JSON.stringify([body.mode,body.date,body.time,body.origin,body.destination,body.waypoints,
+  scope(selected),scope(fallback),pairs?.map(pair=>pair.providers.map(scope)),geo&&[geo.account,geo.apiKey]])).digest('hex');
 }
 function eligibleProviders(env,ends,mode){
  return providers(env,ends).filter(p=>p.modes.includes(mode)&&(!p.bounds||ends.every(point=>inside(point,p.bounds))));
@@ -155,32 +165,48 @@ export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidc
  const eligible=multi?[]:eligibleProviders(env,ends,body.mode);
  const [selected]=eligible;
  const pairs=multi?roadLegRequests(body,env):null;
- if(!selected&&!geo&&!pairs?.some(pair=>pair.providers.length))return missing();
+ const configurationGap=body.mode!=='transit'&&unavailableRoadConfiguration(env,configuredGeo);
+ const publicResult=result=>configurationGap&&result.status!=='ok'?{
+  ...result,status:result.status==='partial'?'partial':'unavailable',notice:'route_service_configuration',
+ }:result;
+ if(!selected&&!geo&&!pairs?.some(pair=>pair.providers.length))return publicResult(missing());
  const now=Date.now();
- for(const [k,t] of hits)if(t.until<now)hits.delete(k);
+ for(const [k,t] of hits)if(t.until<=now)hits.delete(k);
  if(!hits.has(ip)&&hits.size>=1000)return unavailable();
- const bucket=hits.get(ip)||{count:0,until:now+60000};hits.set(ip,bucket);
- bucket.count+=multi?body.waypoints.length+1:1;
- if(bucket.count>12){
-  // Separate the local anti-abuse window from the account-wide metered
-  // allowance. Never expose an IP, coordinates, or internal counters.
+ const bucket=hits.get(ip)||{requests:0,work:0,until:now+CLIENT_WINDOW_MS};hits.set(ip,bucket);
+ const rateLimited=()=>{
   console.info('Route request guard',{reason:'route_rate_limited',mode:body.mode});
   return {...unavailable(),notice:'route_rate_limited'};
- }
+ };
+ if(bucket.requests>=CLIENT_REQUEST_LIMIT)return rateLimited();
+ bucket.requests++;
  const fallback=selected?.bounds&&eligible.find(p=>p.bounds===null&&p.target.origin!==selected.target.origin);
- // Do not share an authenticated Vercel Preview request with another caller.
- if(pairs||selected?.trustedPreview||fallback?.trustedPreview){
-  if(inFlightRoutes.size+activeUncoalesced>=MAX_IN_FLIGHT_ROUTES)return unavailable();
-  activeUncoalesced++;
-  try{return await (pairs?planMulti(body,pairs,geo,fetcher,getOidcToken):planRoute(selected,fallback,body,geo,fetcher,getOidcToken));}
-  finally{activeUncoalesced--;}
- }
- const key=coalescingKey(body,selected,fallback,geo),pending=inFlightRoutes.get(key);
- if(pending)return pending;
+ // Authenticated protected Preview work must never be shared with another
+ // caller, including a multi-stop request with one protected regional leg.
+ const privateWork=selected?.trustedPreview||fallback?.trustedPreview||pairs?.some(pair=>pair.providers.some(p=>p.trustedPreview));
+ const key=privateWork?null:coalescingKey(body,selected,fallback,pairs,geo);
+ const pending=key&&inFlightRoutes.get(key);
+ if(pending)return publicResult(await pending);
+ const regionalHops=pairs?.filter(pair=>pair.providers.length).length??(selected?1:0);
+ // A wholly uncovered ordered batch is ONE actual native request, regardless
+ // of the number of billable legs. The account-wide Redis reservation still
+ // charges every hop and distance band; this local cap protects operations,
+ // not credits. Preserve weighted work for regional per-leg requests.
+ // Reuse exact native evidence only when no regional service takes priority.
+ const reusable=!regionalHops&&geo?reusableGeoapifyRoute(geo,body):null;
+ const work=reusable?0:multi?Math.max(1,regionalHops+(geo&&regionalHops<pairs.length?1:0)):1;
+ if(bucket.work+work>CLIENT_WORK_LIMIT)return rateLimited();
+ const run=()=>pairs?planMulti(body,pairs,geo,fetcher,getOidcToken,reusable):planRoute(selected,fallback,body,geo,fetcher,getOidcToken,reusable);
+ if(reusable)return publicResult(await run()); // completed cache or existing native promise, no fresh work/flight slot
  if(inFlightRoutes.size+activeUncoalesced>=MAX_IN_FLIGHT_ROUTES)return unavailable();
- const request=planRoute(selected,fallback,body,geo,fetcher,getOidcToken);
+ bucket.work+=work;
+ if(privateWork){
+  activeUncoalesced++;
+  try{return publicResult(await run());}finally{activeUncoalesced--;}
+ }
+ const request=run();
  inFlightRoutes.set(key,request);
- try{return await request;}finally{inFlightRoutes.delete(key);}
+ try{return publicResult(await request);}finally{inFlightRoutes.delete(key);}
 }
 
 // Keep trusted schedule-based services first. A provider transit estimate
@@ -190,7 +216,7 @@ const usableTransitResult=result=>{
  return result?.status==='ok'&&Number.isFinite(route?.totalSeconds)&&route.totalSeconds>0&&
   Array.isArray(route.legs)&&route.legs.some(leg=>['TRAM','SUBWAY','RAIL','BUS','FERRY','COACH'].includes(leg?.mode));
 };
-async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
+async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken,reusable){
  const timeout=selected?.trustedPreview?PREVIEW_COLD_QUERY_MS:25500;
  // Do not reduce the established cold-start window for a regional graph.
  const deadline=performance.now()+timeout+(geo?(selected?.trustedPreview?4200:7000):0);
@@ -198,7 +224,7 @@ async function planRoute(selected,fallback,body,geo,fetcher,getOidcToken){
  let dailyLimit=false,nativeGap=null;
  const usable=result=>body.mode==='transit'?usableTransitResult(result):usableRoadResult(result,body.mode);
  if(geo&&!usable(result)){
-  const native=await fallbackViaGeoapify(geo,body,deadline,fetcher);
+  const native=await (reusable?reusable.result:fallbackViaGeoapify(geo,body,deadline,fetcher));
   dailyLimit=native===GEOAPIFY_DAILY_LIMIT;
   if(native&&!dailyLimit){
    if(native.status==='ok')return native;
@@ -229,7 +255,7 @@ function roadLegRequests(body,env){
  });
 }
 
-async function planMulti(body,pairs,geo,fetcher,getOidcToken){
+async function planMulti(body,pairs,geo,fetcher,getOidcToken,reusable){
  const deadline=performance.now()+(pairs.some(pair=>pair.providers.some(provider=>provider.trustedPreview))?40000:25500);
  // Keep enough of the existing 42s function limit for a bounded whole-day
  // provider response plus its durable accounting; never extend the deadline.
@@ -255,7 +281,7 @@ async function planMulti(body,pairs,geo,fetcher,getOidcToken){
   else rows.push({index,status:['not_covered','no_verified_route'].includes(result.status)?result.status:'unavailable'});
  }
  if(rows.every(row=>row.status==='ok'))return completeRoadDay(rows);
- const native=await fallbackViaGeoapify(geo,body,deadline,fetcher);
+ const native=await (reusable?reusable.result:fallbackViaGeoapify(geo,body,deadline,fetcher));
  if(native?.status==='ok')return native;
  if(native?.status==='partial')return mergePartialRoadDay(rows,native,body.mode);
  // Retain verified regional legs, but do not mislabel an unavailable

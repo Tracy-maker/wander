@@ -88,3 +88,22 @@ test('second protected router requires its own explicit origin and credential, w
  assert.equal(routeCoverage(extra).regions.length,2);
  assert.doesNotMatch(JSON.stringify(routeCoverage(extra)),/island-qa\.vercel|own-island-bearer/);
 });
+
+test('an identical ordered batch containing a protected leg never shares caller deployment authority',async()=>{
+ const body={...trip,waypoints:[[-31.953,115.854],[-31.956,115.857]]};
+ const used=[];
+ let release;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const query=async(url,opts)=>{
+  assert.equal(url.origin,approved);
+  used.push(opts.headers['x-vercel-trusted-oidc-idp-token']);
+  await gate;
+  return Response.json(fixtureRoad(JSON.parse(opts.body)));
+ };
+ const a=resolveRoute(body,'protected-batch-caller-a',env,query,async()=>'caller-a');
+ const b=resolveRoute(body,'protected-batch-caller-b',env,query,async()=>'caller-b');
+ release();
+ assert.ok((await Promise.all([a,b])).every(r=>r.status==='ok'));
+ assert.equal(used.filter(id=>id==='caller-a').length,3);
+ assert.equal(used.filter(id=>id==='caller-b').length,3);
+});

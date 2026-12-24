@@ -46,7 +46,7 @@ function download(data:string,name:string){
 function brief(row:WorkspaceRow|undefined){
  if(!row)return 'No record';
  const value=row.value;
- if(row.kind==='expense')return [value.name,value.day,typeof value.amount==='number'?String(value.currency??'')+' '+value.amount:null].filter(v=>typeof v==='string').join(' · ');
+ if(row.kind==='expense')return [value.name,value.day,value.status==='planned'?'Planned':null,typeof value.plannedAmount==='number'&&value.status==='planned'?String(value.currency??'')+' '+value.plannedAmount:typeof value.amount==='number'?String(value.currency??'')+' '+value.amount:null].filter(v=>typeof v==='string').join(' · ');
  if(row.kind==='budget'&&typeof value.amount==='number'&&typeof value.currency==='string')return value.currency+' '+value.amount;
  if(row.kind==='trip')return [value.name,value.startDate].filter(v=>typeof v==='string').join(' · ');
  if(row.kind==='stay')return (Array.isArray(value.stays)?value.stays.length:0)+' accommodation record(s), '+Object.keys(value.dayChoices??{}).length+' custom day route(s)';

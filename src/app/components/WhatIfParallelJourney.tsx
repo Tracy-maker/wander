@@ -1,4 +1,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import ItineraryMapCanvas,{comparisonMapCamera,type ComparisonMapCamera,type Stop} from './ItineraryMapCanvas';
+import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
+import {checkParallelRoutes,parallelWalkTrace,parallelLegKey,type ParallelRouteTrace} from '../../utils/parallelRouteEvidence';
+import type {RouteMode} from '../../utils/routeDirections';
 import {ActionButton} from '../design/ActionButton';
 import GeoapifyAttribution from './GeoapifyAttribution';
 import {coordinate} from '../../utils/mapData.mjs';
@@ -11,61 +15,47 @@ import {whatIfWeather,weatherScenarios,type WeatherConditionId} from '../../util
 import {favoriteTripCity} from '../../utils/itineraryFavorites';
 import {comparisonLookup,readForReview,type StaySelection} from '../../utils/whatIfContext';
 import {reviewScenario,type ReadyReview,type ScenarioProposal} from '../../utils/whatIfReview';
-import {amountLabel,km,lastEnd,min,usesGeoapify,journeyChanges,savedEstimateLabel} from '../../utils/whatIfPresentation';
+import {amountLabel,km,lastEnd,min,journeyChanges,savedEstimateLabel} from '../../utils/whatIfPresentation';
 import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import {mealDetourNote} from '../../utils/whatIfMealWindows';
-import type {WalkPoint,WalkMetric} from '../../utils/walkLessSimulation';
+import type {WalkLeg,WalkLookup} from '../../utils/walkLessSimulation';
 
 type Kind='budget'|'time'|'weather'|'start'|'closure';
 type Ideas={kind:Kind;saving:string;finish:string;weather:WeatherConditionId;delay:string;walk:string;stop:string};
 type Day=SavedItinerary['days'][number];
 const controlStyle={width:"100%",minWidth:0,border:"1px solid var(--ww-line)",borderRadius:".5rem",paddingInline:".55rem",background:"#fffdf7",color:"var(--ww-dark)"};
 const settings={budget:'Spend less',time:'Finish earlier',weather:'Change the weather',start:'Start later',closure:'Attraction closed (hypothetical)'} as const;
-const mapPoint=(item:EditableActivity):WalkPoint|null=>{
- const point=coordinate(item.place?.latitude,item.place?.longitude);
- return point?[point.lat,point.lng]:null;
-};
-
-function sharedProjection(points:WalkPoint[]){
- if(!points.length)return null;
- const anchor=points[0][1];
- const project=([lat,lng]:WalkPoint)=>{
-  const latitude=Math.max(-85,Math.min(85,lat))*Math.PI/180;
-  return [((lng-anchor+540)%360)-180,Math.log(Math.tan(Math.PI/4+latitude/2))*-180/Math.PI];
- };
- const coordinates=points.map(project);
- const xs=coordinates.map(([x])=>x),ys=coordinates.map(([,y])=>y);
- const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
- const scale=Math.min(260/Math.max(.006,right-left),108/Math.max(.006,bottom-top));
- return (point:WalkPoint)=>{
-  const [x,y]=project(point);
-  return [(x-(left+right)/2)*scale+160,(y-(top+bottom)/2)*scale+76] as const;
- };
-}
-
-function JourneyColumn({alternative,active,items,known,changes,metric,allowance,project,currency,alreadyStarted}:{
- alternative:boolean;active:boolean;items:EditableActivity[];known:boolean;changes:ReturnType<typeof journeyChanges>;metric?:WalkMetric|null;
- allowance:number;project:ReturnType<typeof sharedProjection>;currency:string;alreadyStarted:boolean;
+const modeLabels={walk:'Walking',car:'Driving',transit:'Public transport'} as const;
+const emptyPaths:[]= [];
+const mappedStops=(items:EditableActivity[],city:ReturnType<typeof favoriteTripCity>)=>items.flatMap<Stop>((item,index)=>{
+ const pin=coordinate(item.place?.latitude,item.place?.longitude);
+ return pin&&!isPinOutsideTripCity(city,item.place)?[{id:item.id,index,title:item.title,point:[pin.lat,pin.lng]}]:[];
+});
+function JourneyColumn({alternative,active,mountMap,items,known,changes,trace,allowance,camera,currency,alreadyStarted,city,mode}:{
+ alternative:boolean;active:boolean;mountMap:boolean;items:EditableActivity[];known:boolean;changes:ReturnType<typeof journeyChanges>;trace?:ParallelRouteTrace|null;
+ allowance:number;camera:ComparisonMapCamera|null;currency:string;alreadyStarted:boolean;city:ReturnType<typeof favoriteTripCity>;mode:RouteMode;
 }){
- const pins=items.flatMap((item,index)=>{const point=mapPoint(item);return point&&project?[{id:item.id,index,xy:project(point)}]:[];});
+ const stops=mappedStops(items,city),[selected,setSelected]=useState<string|null>(null);
  const allowanceSet=Number.isFinite(allowance)&&allowance>0;
+ const checked=trace&&trace.checked>0;
  return <section className="ww-walk-card" data-active={active} data-proposed={alternative}>
   <h4>{alternative?'Alternative Journey':'Original Journey'}</h4>
-  <div className="ww-parallel-map" style={{display:"grid",placeItems:"center",minHeight:"9rem",color:"#254a44",background:"repeating-linear-gradient(0deg,transparent 0 23px,#43645b13 24px),repeating-linear-gradient(90deg,transparent 0 23px,#43645b13 24px),#edf1e8",borderRadius:".5rem"}}>
-   {project&&known&&pins.length>0?<svg style={{display:"block",width:"100%",maxHeight:"12rem"}} viewBox="0 0 320 152" role="img" aria-label={metric?.paths?.length?'Saved pins and checked walking route':'Saved locations on the shared scale'}>
-    <g aria-hidden="true" textAnchor="middle"><path d="M295 31V20m-3 3 3-3 3 3" fill="none" stroke="currentColor"/><text x="295" y="16" fill="currentColor" fontSize="9">N</text></g>
-    {metric?.paths?.map((line,index)=><polyline key={index} points={line.map(point=>project(point).join(',')).join(' ')} fill="none" stroke="currentColor" strokeWidth="2"/>)}
-    {pins.map(({id,index,xy:[x,y]})=><g key={id}><circle cx={x} cy={y} r="9" fill="currentColor"/><text x={x} y={y} dy=".35em" textAnchor="middle" fontSize="10" fill="#fff">{index+1}</text></g>)}
-   </svg>:<p style={{padding:".5rem"}}>{known?'No saved locations to show.':'Choose an idea to see a second journey.'}</p>}
+  <div className="ww-parallel-map">
+   {camera&&mountMap?<ItineraryMapCanvas comparisonCamera={camera} comparisonPaths={trace?.paths??emptyPaths} totalStops={items.length} cityName={city?.name??'Journey'} center={camera.center} stops={stops} selected={selected} onSelect={setSelected} view="map"/>:mountMap?<p>No confirmed map locations yet. Saved activities are still listed below.</p>:null}
   </div>
-  <p className="ww-small" style={{margin:".4rem 0 .7rem"}}>{known?(metric?.paths?.length?(alreadyStarted?'Remaining route checked':'Walking route checked'):'Saved pins · route not checked'):'No alternative checked'}</p>
+  {selected&&stops.some(stop=>stop.id===selected)&&<p className="ww-small" role="status">{stops.find(stop=>stop.id===selected)?.title}</p>}
+  <p className="ww-small">{!known?'Choose an idea to see a second journey.':checked?(trace!.seconds===null?'Some connections checked; remaining route not verified.':(alreadyStarted?'Remaining route checked':modeLabels[mode]+' route checked')):'Saved pins · route not checked'}</p>
+  {trace?.independentTransit&&<p className="ww-small">Independent transport estimates, not a confirmed connected timetable.</p>}
+  {trace&&trace.expected>0&&trace.checked<trace.expected&&<p className="ww-small">{trace.checked} of {trace.expected} connections checked. No line is drawn for a missing connection.</p>}
+  {trace&&trace.expected>0&&trace.checked===0&&<p className="ww-small">Route unavailable for this journey. Map and saved stops remain available.</p>}
+  {known&&stops.length<items.length&&<p className="ww-small">{items.length-stops.length} stop(s) without a confirmed location remain in the schedule.</p>}
   <dl>
    <div><dt>Activities</dt><dd>{known?items.length:'—'}</dd></div>
-   <div><dt>Travel time · walking</dt><dd>{metric?min(metric.seconds)+' estimated':'Not checked'}</dd></div>
-   <div><dt>Walking distance</dt><dd>{metric?km(metric.metres):'Not checked'}</dd></div>
+   <div><dt>Travel time · {modeLabels[mode].toLowerCase()}</dt><dd>{trace?.seconds!=null?min(trace.seconds)+' estimated':'Not verified'}</dd></div>
+   <div><dt>{mode==='walk'?'Walking distance':'Travel distance'}</dt><dd>{trace?.metres!=null?km(trace.metres):'Not verified'}</dd></div>
    <div><dt>Saved cost estimates</dt><dd>{known?savedEstimateLabel(items,currency,' + '):'—'}</dd></div>
   </dl>
-  {metric&&allowanceSet&&<p className="ww-small">{Math.ceil(metric.seconds/60)>allowance?'Over':'Within'} your {allowance}-min walking limit{alreadyStarted?' for the remaining route':''}.</p>}
+  {mode==='walk'&&trace?.seconds!=null&&allowanceSet&&<p className="ww-small">{Math.ceil(trace.seconds/60)>allowance?'Over':'Within'} your {allowance}-min walking limit{alreadyStarted?' for the remaining route':''}.</p>}
   {known&&items.length>0&&<ol className="ww-walk-timeline" aria-label={alternative?'Alternative itinerary':'Original itinerary'}>
    {items.map((item,index)=><li key={item.id} data-changed={changes.changed.has(item.id)||changes.added.has(item.id)||!alternative&&changes.skipped.has(item.id)}>
     <span aria-hidden="true" className="ww-walk-index">{index+1}</span>
@@ -84,7 +74,10 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
  const heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{heading.current?.focus();},[]);
  const [side,setSide]=useState<'original'|'alternative'>('alternative');
- const [validated,setValidated]=useState<ReadyReview|null>(null);
+ const [validated,setValidated]=useState<{review:ReadyReview;mode:RouteMode;before:ParallelRouteTrace;after:ParallelRouteTrace}|null>(null);
+ const [mode,setMode]=useState<RouteMode>('walk');
+ const [narrow,setNarrow]=useState(()=>window.matchMedia('(max-width:620px)').matches);
+ useEffect(()=>{const media=window.matchMedia('(max-width:620px)'),read=()=>setNarrow(media.matches);media.addEventListener('change',read);return()=>media.removeEventListener('change',read);},[]);
  const [routeStatus,setRouteStatus]=useState('');
  const [pending,setPending]=useState(false);
  const controller=useRef<AbortController|null>(null);
@@ -119,20 +112,26 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
  try{current=snapshot();proposal=propose(current);}catch(error){proposal={status:'unavailable',reason:error instanceof Error?error.message:'The saved day could not be checked.'};}
  const budget=current?whatIfActualBudget(current.latest,current.expenses,current.context.localToday):null;
  const alt=proposal?.status==='ready'?proposal.items:null;
- const activeReview=validated&&alt&&JSON.stringify(validated.original)===JSON.stringify(day.items)&&JSON.stringify(validated.suggested)===JSON.stringify(alt)?validated:null;
+ const active=validated?.mode===mode&&alt&&JSON.stringify(validated.review.original)===JSON.stringify(day.items)&&JSON.stringify(validated.review.suggested)===JSON.stringify(alt)?validated:null;
+ const activeReview=active?.review;
  const changes=journeyChanges(day.items,alt??day.items);
- const routePoints=[...day.items,...alt??[],...activeReview?.routeItems.before??[],...activeReview?.routeItems.after??[]].flatMap(item=>{const point=mapPoint(item);return point?[point]:[];});
- const paths=[...activeReview?.before?.paths??[],...activeReview?.after?.paths??[]].flat();
- const scaleKey=JSON.stringify([...routePoints,...paths]);
- // The same scale and centre are used for both journeys, including checked route endpoints.
- const projection=useMemo(()=>sharedProjection(JSON.parse(scaleKey)),[scaleKey]);
+ const city=favoriteTripCity(plan);
+ // The same saved city, real pin union and verified path extents provide the
+ // same geographical fit for both maps. No geocode/request on preview.
+ const routePoints=[...mappedStops(day.items,city),...mappedStops(alt??[],city)].map(stop=>stop.point);
+ const pathPoints=[...active?.before.paths??[],...active?.after.paths??[]].flatMap(path=>path.points);
+ const bounds=[...routePoints,...pathPoints];
+ const center=city?[city.lat,city.lng] as [number,number]:bounds[0]??null;
+ const scaleKey=JSON.stringify([center,[...new Map(bounds.map(p=>[JSON.stringify(p),p])).values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1])]);
+ const camera=useMemo(()=>{const [c,points]=JSON.parse(scaleKey);return c?comparisonMapCamera(c,points):null;},[scaleKey]);
  const weatherInfo=ideas.kind==='weather'?whatIfWeather(favoriteTripCity(plan),date,null,new Date(),ideas.weather):null;
  const isWeatherCompare=!!weatherInfo&&weatherInfo.risk<3;
- const status=routeStatus||(activeReview?.block??(activeReview?'Walking route review complete.':''));
+ const status=routeStatus||(activeReview?(mode==='walk'?activeReview.block??'Walking route review complete.':modeLabels[mode]+' comparison complete. This does not change your saved travel mode or verify that the proposed schedule can be applied.'):'');
  const update=<K extends keyof Ideas>(field:K,value:Ideas[K])=>{
   controller.current?.abort();controller.current=null;setValidated(null);setRouteStatus('');setPending(false);
   setIdeas(previous=>({...previous,[field]:value}));
  };
+ function changeMode(value:RouteMode){controller.current?.abort();controller.current=null;setPending(false);setValidated(null);setRouteStatus('');setMode(value);}
  async function checkRoutes(){
   if(controller.current)return;
   const run=new AbortController();
@@ -141,13 +140,21 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
   try{
    const before=snapshot(),idea=propose(before);
    if(!idea||idea.status!=='ready')return;
-   const review=await reviewScenario(before.latest,before.life,before.context,idea,comparisonLookup(()=>{if(controller.current===run)setRouteStatus('Today’s backup routing limit was reached.');}),run.signal);
+   // The structural review and scenario protections are always preserved.
+   // Drive and transit evidence is read-only and never becomes an apply token.
+   const legs=new Map<string,WalkLeg|null>();
+   const lookup=comparisonLookup(()=>{if(controller.current===run)setRouteStatus('Today’s backup routing limit was reached.');});
+   const capture:WalkLookup=async(query,signal)=>{const value=await lookup(query,signal);legs.set(parallelLegKey(query.origin,query.destination),value);return value;};
+   const review=await reviewScenario(mode==='walk'?{...before.latest,transport:'Walking'}:before.latest,before.life,before.context,idea,mode==='walk'?capture:async()=>null,run.signal);
+   if(run.signal.aborted||controller.current!==run)return;
+   if(review.status!=='ready'){setRouteStatus(review.reason);return;}
+   const traces=mode==='walk'?[parallelWalkTrace(review.routeItems.before,review.before,legs),parallelWalkTrace(review.routeItems.after,review.after,legs)]:
+    await checkParallelRoutes([review.routeItems.before,review.routeItems.after],date,mode,run.signal,message=>{if(controller.current===run)setRouteStatus(message);});
    if(run.signal.aborted||controller.current!==run)return;
    const now=snapshot();
    if(now.raw!==before.raw||now.ledger!==before.ledger||JSON.stringify(now.life)!==JSON.stringify(before.life))throw Error('The trip changed. Compare the current plan again.');
-   if(review.status==='ready')setValidated(review);
-   else setRouteStatus(review.reason);
-  }catch(error){if(controller.current===run&&!run.signal.aborted)setRouteStatus(error instanceof Error?error.message:'The walking route could not be checked.');}
+   setValidated({review,mode,before:traces[0],after:traces[1]});
+  }catch(error){if(controller.current===run&&!run.signal.aborted)setRouteStatus(error instanceof Error?error.message:'The route could not be checked.');}
   finally{
    window.clearTimeout(timer);
    if(controller.current===run){controller.current=null;setPending(false);if(run.signal.aborted)setRouteStatus('The route check timed out. Your original plan is unchanged.');}
@@ -176,22 +183,23 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
    {weatherInfo&&<p className="ww-small">Simulation, not a forecast. {isWeatherCompare?'This preview only puts known flexible outdoor stops aside. ':''}<a href={weatherInfo.official.url} target="_blank" rel="noreferrer">{weatherInfo.official.label}</a></p>}
    {ideas.kind==='time'&&lastEnd(day.items)!==undefined&&<p className="ww-small">This cutoff is for visits, not hotel return or transport arrival.</p>}
   </div>
+  <div className="ww-what-if-actions" role="group" aria-label="Travel mode">{(['walk','car','transit'] as const).map(value=><ActionButton key={value} aria-pressed={mode===value} onClick={()=>changeMode(value)}>{value==='walk'?'Walk':value==='car'?'Drive':'Transit'}</ActionButton>)}</div>
   {(alt?.length||pending)?<div className="ww-what-if-actions">
-   {alt?.length&&!pending?<ActionButton onClick={()=>void checkRoutes()}>Check walking routes</ActionButton>:null}
-   {pending&&<><span role="status">Checking walking routes…</span><ActionButton onClick={()=>{controller.current?.abort();controller.current=null;setPending(false);}}>Cancel check</ActionButton></>}
+   {alt?.length&&!pending?<ActionButton onClick={()=>void checkRoutes()}>Check {modeLabels[mode].toLowerCase()} routes</ActionButton>:null}
+   {pending&&<><span role="status">Checking {modeLabels[mode].toLowerCase()} routes…</span><ActionButton onClick={()=>{controller.current?.abort();controller.current=null;setPending(false);}}>Cancel check</ActionButton></>}
   </div>:null}
   <div className="ww-what-if-actions ww-parallel-switch" role="group" aria-label="Journey to view">
    <ActionButton aria-pressed={side==='original'} onClick={()=>setSide('original')}>Original Journey</ActionButton>
    <ActionButton aria-pressed={side==='alternative'} onClick={()=>setSide('alternative')}>Alternative Journey</ActionButton>
   </div>
-  <p className="ww-small"><strong>Location overview</strong> · Numbered stops, same scale, not a street map.</p>
+  <p className="ww-small"><strong>Journey maps</strong> · Shared map scale and view. Numbered pins show saved stop order; only checked network paths are drawn.</p>
   <div className="ww-walk-metrics ww-parallel-pair">
-   <JourneyColumn alternative={false} active={side==='original'} items={day.items} known changes={changes} currency={plan.currency} metric={activeReview?.before} allowance={Number(ideas.walk)} project={projection} alreadyStarted={!!activeReview?.remainingOnly}/>
-   <JourneyColumn alternative active={side==='alternative'} items={alt??[]} known={!!alt} changes={changes} currency={plan.currency} metric={activeReview?.after} allowance={Number(ideas.walk)} project={projection} alreadyStarted={!!activeReview?.remainingOnly}/>
+   <JourneyColumn alternative={false} active={side==='original'} mountMap={!narrow||side==='original'} items={day.items} known changes={changes} currency={plan.currency} trace={active?.before} allowance={Number(ideas.walk)} camera={camera} city={city} mode={mode} alreadyStarted={!!activeReview?.remainingOnly}/>
+   <JourneyColumn alternative active={side==='alternative'} mountMap={!narrow||side==='alternative'} items={alt??[]} known={!!alt} changes={changes} currency={plan.currency} trace={active?.after} allowance={Number(ideas.walk)} camera={camera} city={city} mode={mode} alreadyStarted={!!activeReview?.remainingOnly}/>
   </div>
   <p className="ww-small">Estimates exclude unpriced stops, different-currency estimates and hotel charges; they are not actual spending. A walking limit compares checked walking time; it does not reorder your stops.</p>
   {(activeReview?.before?.mealDetourUnverified||activeReview?.after?.mealDetourUnverified)&&<p className="ww-small">{mealDetourNote}</p>}
-  {usesGeoapify(activeReview?.before,activeReview?.after)&&<GeoapifyAttribution/>}
+  {[...active?.before.sources??[],...active?.after.sources??[]].includes('geoapify')&&<GeoapifyAttribution/>}
   {status&&<p role="status">{status}</p>}
   <div className="ww-what-if-actions">
    <ActionButton onClick={()=>onOpenScenario('walk')}>Explore a shorter walk</ActionButton>

@@ -1,0 +1,52 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test only.');
+const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
+function encode(points){let last=[0,0],s='';for(const point of points){const p=point.map(n=>Math.round(n*1e5));p.forEach((n,i)=>{const d=n-last[i];let v=d<0?~(d<<1):d<<1;while(v>=32){s+=String.fromCharCode((v&31|32)+63);v>>=5;}s+=String.fromCharCode(v+63);});last=p;}return s;}
+test('Singapore on 20 March 2027: seven-stop Walk/Drive mode switching, repeated checks and 429 recovery',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1280,height:900}});
+ const calls=[];let driveLimited=true;
+ await page.route('**/*',async r=>{
+  const req=r.request(),u=new URL(req.url());
+  if(u.hostname==='tile.openstreetmap.org')return r.fulfill({contentType:'image/png',body:tile});
+  if(u.origin!==new URL(base).origin)return r.abort();
+  if(u.pathname!=='/api/route-estimate')return r.continue();
+  if(req.method()==='GET')return r.fulfill({json:{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}});
+  const q=req.postDataJSON();calls.push(q);
+  if(q.mode==='car'&&driveLimited)return r.fulfill({status:429,body:'throttled'});
+  const points=[q.origin,...q.waypoints??[],q.destination];
+  const legs=points.slice(1).map((dest,i)=>({mode:q.mode==='car'?'CAR':'WALK',seconds:180,distance:300,route:null,from:{name:'A'},to:{name:'B'},geometrySource:'street_network',legGeometry:{points:encode([points[i],dest])},start:{scheduledTime:q.date+'T09:00:00'},end:{scheduledTime:q.date+'T09:03:00'}}));
+  return r.fulfill({json:{status:'ok',coverage:'network',region:'geoapify',routes:[{totalSeconds:180*legs.length,arriveAt:q.date+'T09:18:00',legs}]}});
+ });
+ await page.addInitScript(()=>{
+  const items=Array.from({length:7},(_,i)=>({id:'p'+i,title:'Singapore stop '+(i+1),time:'',place:{id:'p'+i,name:'Singapore stop '+(i+1),latitude:1.28+i*.004,longitude:103.85+i*.002}}));
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'p0-route',destination:'Singapore',currency:'SGD',budget:1000,startDate:'2027-03-20',days:[{items}]}]));
+ });
+ await page.goto(base+'/trip/pip/p0-route');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ const planner=page.getByRole('region',{name:'Travel estimate'});
+ const mode=m=>planner.getByRole('button',{name:m,exact:true}).click();
+ const show=()=>planner.getByRole('button',{name:'Show route',exact:true}).click();
+ await mode('Walk');await show();
+ await planner.getByText('Route for all 7 stops',{exact:true}).waitFor();
+ assert.equal(calls.length,1);assert.equal(calls[0].waypoints.length,5);
+ await mode('Drive');await show();
+ await planner.getByText('Please wait before checking routes again',{exact:true}).waitFor();
+ assert.equal(calls.length,2);
+ if(process.env.ROUTE_UI_EVIDENCE_DIR)await page.locator('.ww-route-map-layout').screenshot({path:process.env.ROUTE_UI_EVIDENCE_DIR+'/p0-transient.png'});
+ await mode('Walk');await planner.getByText('Route for all 7 stops',{exact:true}).waitFor();
+ assert.equal(await page.locator('path.ww-route-line-walk').count(),6);
+ assert.equal(calls.length,2,'switch back restores known route without new requests');
+ await show();await planner.getByText('Route for all 7 stops',{exact:true}).waitFor();
+ assert.equal(calls.length,2,'repeat uses shared request cache');
+ driveLimited=false;await mode('Drive');await show();await planner.getByText('Route for all 7 stops',{exact:true}).waitFor();
+ assert.equal(calls.length,3);assert.equal(await page.locator('path.ww-route-line-drive').count(),6);
+ await mode('Walk');await planner.getByText('Route for all 7 stops',{exact:true}).waitFor();
+ await mode('Drive');await planner.getByText('Route for all 7 stops',{exact:true}).waitFor();
+ assert.equal(calls.length,3);
+ if(process.env.ROUTE_UI_EVIDENCE_DIR)await page.locator('.ww-route-map-layout').screenshot({path:process.env.ROUTE_UI_EVIDENCE_DIR+'/p0-restored.png'});
+});

@@ -1,7 +1,7 @@
 import {compareEstimatedCosts} from './exchangeRates.ts';
 import {type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
 import {currencyDecimals} from './tripCurrency.mjs';
-import {actualExpenseDateError,minorUnits,type Expense} from './tripPlan.mjs';
+import {isActualExpense,isPlannedExpense,minorUnits,type Expense} from './tripPlan.mjs';
 import type {TripLifecycle} from './tripLifecycle.ts';
 import {stopChangeProtection} from './whatIfStops.ts';
 import {whatIfDay,protectedWhatIfDay} from './whatIfDay.ts';
@@ -25,7 +25,7 @@ function protectedFromSpendLess(stop:EditableActivity,plan:SavedItinerary,life:L
  if(stopChangeProtection(stop,life,c,plan,date,expenses)||protectedCategory.test(stop.category.trim()))return true;
  const name=words(stop.title);
  return expenses.some(expense=>
-   (!expense.itineraryId||expense.itineraryId===plan.id)&&
+   !isPlannedExpense(expense)&&(!expense.itineraryId||expense.itineraryId===plan.id)&&
    // Ledger records do not contain a stop ID. A related payment or an
    // ambiguous reservation/ticket from this trip is not evidence of no payment.
    (sameTitle(name,words(expense.name))||paidCategory.test(expense.category)&&!(expense.category==='Accommodation'&&expense.itineraryId===plan.id&&c.stay?.names?.some(hotel=>sameTitle(words(hotel),words(expense.name)))))
@@ -108,7 +108,7 @@ export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationConte
 export function whatIfActualBudget(plan:Pick<SavedItinerary,'id'|'budget'|'currency'>,expenses:readonly Expense[],localToday:string){
  const target=costMinor(plan.budget,plan.currency);
  if(target===null)return null;
- const linked=expenses.filter(e=>e.itineraryId===plan.id&&!actualExpenseDateError(e.day,localToday)&&Number.isSafeInteger(e.amount)&&e.amount>0);
+ const linked=expenses.filter(e=>e.itineraryId===plan.id&&isActualExpense(e,localToday)&&Number.isSafeInteger(e.amount)&&e.amount>0);
  if(!linked.length)return null;
  const seen=new Set<string>();
  const distinct=linked.filter(e=>{if(seen.has(e.id))return false;seen.add(e.id);return true;});

@@ -1,3 +1,4 @@
+import type {Holiday} from './holidays/types.ts';
 import type {VerifiedSchedule} from './eventHours.ts';
 import {WORLD_CITIES} from './worldTime.mjs';
 import {validCity} from './cityPreferences.mjs';
@@ -9,10 +10,10 @@ import type {ClockCity} from './cityPreferences.mjs';
 export type EventCity = ClockCity & {country: string; holidaySubdivision?: string};
 export interface EventListing {
  id: string; title: string; start: string; end?: string; category?: string; cost?: string;
- venue?: string; address?: string; price?: string; latitude?: number; longitude?: number;
+ venue?: string; address?: string; localStartTime?:string; localEndTime?:string; price?: string; latitude?: number; longitude?: number;
  url?: string; venueWebsite?: string; publisherWebsite?: string; caution?: string; listedDates?: string[]; verifiedSchedule?:VerifiedSchedule; scheduleUnverified?: true; source?: string;
 }
-export interface EventFeed {events: EventListing[]; partial?: boolean; stale?: boolean; staleSources?: string[]; truncated?: boolean; limitedScope?: boolean; sources?: string[]; retrievedAt?: string; coverage?: 'single-source'; quotaLimited?: boolean}
+export interface EventFeed {events: EventListing[]; holidays?:Holiday[];holidayEstimates?:Holiday[];total?:number;sourceCounts?:Record<string,number>; partial?: boolean; stale?: boolean; staleSources?: string[]; truncated?: boolean; limitedScope?: boolean; sources?: string[]; retrievedAt?: string; coverage?: 'single-source'; quotaLimited?: boolean}
 export interface GuidePlace {
  id: string; name: string; address?: string; kind?: string; admission?: string; source?: string; latitude?: number; longitude?: number;
  website?: string | null; officialWebsite?: string; guideUrl?: string; description?: string; summary?: string; recentViews?: number | null;
@@ -110,7 +111,74 @@ export async function searchEventCities(query: string,signal: AbortSignal | unde
 export function localDate(zone: string,now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function addDays(date: string,days: number){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
 export const eventSearchUrl=(city: EventCity,from: string,to: string)=>'https://www.google.com/search?q='+encodeURIComponent(city.name+' events '+from+' to '+to);
-export async function fetchEvents(city: EventCity,from: string,to: string,signal: AbortSignal,refresh=false): Promise<EventFeed> {const params=new URLSearchParams({city:city.name,lat:String(city.lat),lng:String(city.lng),zone:city.zone,country:city.country||countryForZone(city.zone),from,to});if(city.holidaySubdivision){params.set('holidaySubdivision',city.holidaySubdivision);params.set('eventSubdivision',city.holidaySubdivision);}if(refresh)params.set('refresh','1');const r=await fetch('/api/events?'+params,{signal});if(!r.ok)throw Error('Event listings could not be loaded. Try again.');const d=await r.json();if(!Array.isArray(d.events))throw Error('Invalid event data.');return d;}
+// Public, non-personal listing data only. All callers use this bounded short
+// cache. Each subscriber can cancel without cancelling another subscriber.
+type CachedEventFeed={key:string;scope:string;from:string;to:string;feed:EventFeed;at:number};
+type EventFlight={controller:AbortController;waiters:number;promise:Promise<EventFeed>};
+const listingCache=new Map<string,CachedEventFeed>(),listingFlights=new Map<string,EventFlight>();
+const eventFreshMs=300_000;
+function completeFeed(feed:EventFeed){return !feed.partial&&!feed.stale&&!feed.truncated&&!feed.quotaLimited&&!(feed.coverage==='single-source'&&!feed.events.length);}
+function cloneFeed(feed:EventFeed):EventFeed{return structuredClone(feed);}
+function sliceFeed(feed:EventFeed,from:string,to:string):EventFeed{
+ // Keep original published dates, not artificial shortened event durations.
+ const events=feed.events.filter(row=>row.start<=to&&(row.end||row.start)>=from&&(!row.listedDates?.length||row.listedDates.some(date=>date>=from&&date<=to)));
+ const sourceCounts:Record<string,number>={};
+ for(const row of events)if(row.source)sourceCounts[row.source]=(sourceCounts[row.source]||0)+1;
+ return {...feed,events,total:events.length,sourceCounts,
+  ...(Array.isArray(feed.holidays)?{holidays:feed.holidays.filter(row=>row.day>=from&&row.day<=to)}:{}),
+  ...(Array.isArray(feed.holidayEstimates)?{holidayEstimates:feed.holidayEstimates.filter(row=>row.day>=from&&row.day<=to)}:{})};
+}
+function subscribeListing(flight:EventFlight,key:string,signal:AbortSignal):Promise<EventFeed>{
+ flight.waiters++;
+ return new Promise((resolve,reject)=>{
+  let finished=false;
+  const done=()=>{if(finished)return false;finished=true;signal.removeEventListener('abort',cancel);flight.waiters--;return true;};
+  const cancel=()=>{
+   if(!done())return;
+   reject(signal.reason);
+   if(!flight.waiters&&listingFlights.get(key)===flight){listingFlights.delete(key);flight.controller.abort();}
+  };
+  signal.addEventListener('abort',cancel,{once:true});
+  if(signal.aborted){cancel();return;}
+  flight.promise.then(feed=>{if(done())resolve(cloneFeed(feed));},error=>{if(done())reject(error);});
+ });
+}
+export async function fetchEvents(city: EventCity,from: string,to: string,signal: AbortSignal,refresh=false): Promise<EventFeed> {
+ signal.throwIfAborted();
+ const params=new URLSearchParams({city:city.name,lat:String(city.lat),lng:String(city.lng),zone:city.zone,country:city.country||countryForZone(city.zone),from,to});
+ if(city.holidaySubdivision){params.set('holidaySubdivision',city.holidaySubdivision);params.set('eventSubdivision',city.holidaySubdivision);}
+ const scope=JSON.stringify([localDate(city.zone),city.name,city.country||countryForZone(city.zone),city.zone,city.lat,city.lng,city.holidaySubdivision??null]),key=JSON.stringify([scope,from,to]);
+ const now=Date.now();
+ for(const [id,entry] of listingCache)if(now-entry.at>=eventFreshMs||now<entry.at)listingCache.delete(id);
+ const pending=listingFlights.get(key);
+ if(pending)return subscribeListing(pending,key,signal);
+ if(!refresh){
+  const cached=listingCache.get(key);if(cached)return cloneFeed(cached.feed);
+  // Only complete, untruncated, sufficiently scoped results can answer a
+  // contained calendar range. Never infer a day from degraded evidence.
+  for(const entry of listingCache.values())if(entry.scope===scope&&entry.from<=from&&entry.to>=to&&!entry.feed.limitedScope&&entry.feed.coverage!=='single-source'){
+   return cloneFeed(sliceFeed(entry.feed,from,to));
+  }
+ }
+ if(refresh)for(const [id,entry] of listingCache)if(entry.scope===scope&&entry.from<=to&&entry.to>=from)listingCache.delete(id);
+ if(listingFlights.size>=32)throw Error('Event listings could not be loaded. Try again.');
+ if(refresh)params.set('refresh','1');
+ const controller=new AbortController();
+ const flight:EventFlight={controller,waiters:0,promise:Promise.resolve().then(async()=>{
+  const response=await fetch('/api/events?'+params,{signal:controller.signal});
+  if(!response.ok)throw Error('Event listings could not be loaded. Try again.');
+  const feed=await response.json() as EventFeed;
+  if(!Array.isArray(feed?.events))throw Error('Invalid event data.');
+  controller.signal.throwIfAborted();
+  if(completeFeed(feed)&&listingFlights.get(key)===flight){
+   while(listingCache.size>=64)listingCache.delete(listingCache.keys().next().value!);
+   listingCache.set(key,{key,scope,from,to,feed:cloneFeed(feed),at:Date.now()});
+  }
+  return feed;
+ }).finally(()=>{if(listingFlights.get(key)===flight)listingFlights.delete(key);})};
+ listingFlights.set(key,flight);
+ return subscribeListing(flight,key,signal);
+}
 
 // Only surface verified same-country destinations. The near endpoint uses an
 // explicit national boundary; a timezone inferred from a raw place is not proof.

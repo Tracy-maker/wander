@@ -1,3 +1,4 @@
+import {isActualExpense} from './tripPlan.mjs';
 import type {EditableItinerary} from './pipItinerary.mjs';
 import type {Expense} from './tripPlan.mjs';
 import type {StayDraft} from './stayDraft';
@@ -55,7 +56,7 @@ export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly E
  const dates=plan.days.map((_,i)=>dayAt(plan.startDate,i));
  const rawWeights=preference.mode==='custom'?budgetCategories.map(c=>preference.weights![c]):[...profiles[preference.mode]];
  const seen=new Set<string>();
- const eligible=tripId?expenses.filter(e=>e.itineraryId===tripId&&e.day<=today&&e.currency===plan.currency&&Number.isSafeInteger(e.amount)&&e.amount>0&&!seen.has(e.id)&&(seen.add(e.id),true)):[];
+ const eligible=tripId?expenses.filter(e=>e.itineraryId===tripId&&isActualExpense(e,today)&&e.currency===plan.currency&&Number.isSafeInteger(e.amount)&&e.amount>0&&!seen.has(e.id)&&(seen.add(e.id),true)):[];
  const known=budgetCategories.map(()=>0),unknown=budgetCategories.map(()=>0);
  const nights=dates.map(d=>stays.filter(s=>s.checkIn&&s.checkOut&&d>=s.checkIn&&d<s.checkOut).length);
  const dayWeights=budgetCategories.map((category,index)=>dates.map((_,i)=>{
@@ -103,7 +104,7 @@ export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly E
   return {category,target:targets[i],known:known[i],unknown:unknown[i],actual,necessary:i<=2||i===6};
  });
  const spent=eligible.reduce((n,e)=>n+e.amount,0);
- return {preference,total,categories,days,spent,balance:total-spent,foreignEstimateCount:plan.days.flatMap(day=>day.items).filter(stop=>(!useStayEstimates||plannedCategory(stop.category)!=='Accommodation')&&foreignActivityEstimate(stop,plan.currency)).length,foreignCount:tripId?expenses.filter(e=>e.itineraryId===tripId&&e.day<=today&&e.currency!==plan.currency).length:0};
+ return {preference,total,categories,days,spent,balance:total-spent,foreignEstimateCount:plan.days.flatMap(day=>day.items).filter(stop=>(!useStayEstimates||plannedCategory(stop.category)!=='Accommodation')&&foreignActivityEstimate(stop,plan.currency)).length,foreignCount:tripId?expenses.filter(e=>e.itineraryId===tripId&&isActualExpense(e,today)&&e.currency!==plan.currency).length:0};
 }
 
 /** Category and forecast estimates both use a structured stay when present.

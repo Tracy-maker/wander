@@ -98,7 +98,7 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
  const {persistTrip}=useTrip();
  const [feedback,setFeedback]=useState('');
  const exists=()=>{const stored=inspectSavedItineraries();return !stored.unreadable&&stored.plans.some(row=>row.id===plan.id);};
- const same=(a:Expense,b:Expense)=>a.id===b.id&&a.itineraryId===b.itineraryId&&a.name===b.name&&a.amount===b.amount&&a.currency===b.currency&&a.category===b.category&&a.day===b.day;
+ const same=(a:Expense,b:Expense)=>a.id===b.id&&a.itineraryId===b.itineraryId&&a.name===b.name&&a.amount===b.amount&&a.currency===b.currency&&a.category===b.category&&a.day===b.day&&a.status===b.status&&a.plannedAmount===b.plannedAmount;
  function saveExpense(next:Expense){
   if(sample||expenses===null||!editing||!exists()||editing.record.id!==next.id||next.itineraryId!==plan.id)return false;
   let applied=false;

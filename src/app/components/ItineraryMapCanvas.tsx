@@ -14,6 +14,48 @@ export type Stop = {id: string; index: number; point: [number,number]; title: st
 export type View = 'list' | 'map';
 
 type PinsCamera={key:string;center:LatLngTuple;zoom:number};
+type CameraView={center:LatLngTuple;zoom:number};
+export type ComparisonMapCamera={center:LatLngTuple;points:LatLngTuple[];view:CameraView|null;listeners:Set<(view:CameraView)=>void>};
+/** A read-only camera shared between both real maps. Also survives mobile
+ * switching and the canvas's existing full-screen dialog. */
+export function comparisonMapCamera(center:LatLngTuple,points:LatLngTuple[]):ComparisonMapCamera{
+ return {center,points,view:null,listeners:new Set()};
+}
+function ComparisonViewport({camera}:{camera:ComparisonMapCamera}){
+ const map=useMap();
+ useEffect(()=>{
+  let syncing=false;
+  const view=():CameraView=>{const c=map.getCenter();return {center:[c.lat,c.lng],zoom:map.getZoom()};};
+  const apply=(next:CameraView)=>{
+   if(!map.getContainer().clientWidth||!map.getContainer().clientHeight)return;
+   const c=map.getCenter();
+   if(Math.abs(c.lat-next.center[0])<1e-8&&Math.abs(c.lng-next.center[1])<1e-8&&map.getZoom()===next.zoom)return;
+   syncing=true;
+   try{map.setView(next.center,next.zoom,{animate:false});}finally{syncing=false;}
+  };
+  const broadcast=()=>{if(syncing||!map.getContainer().clientWidth||!map.getContainer().clientHeight)return;camera.view=view();for(const listener of camera.listeners)if(listener!==apply)listener(camera.view);};
+  const resize=()=>{
+   if(!map.getContainer().clientWidth||!map.getContainer().clientHeight)return;
+   syncing=true;
+   try{
+    map.invalidateSize({pan:false,debounceMoveend:false});
+    if(camera.view)apply(camera.view);
+    else{
+     if(camera.points.length>1)map.fitBounds(camera.points,{padding:[36,36],maxZoom:16,animate:false});
+     else map.setView(camera.points[0]??camera.center,camera.points.length?15:12,{animate:false});
+     camera.view=view();for(const listener of camera.listeners)if(listener!==apply)listener(camera.view);
+    }
+   }finally{syncing=false;}
+  };
+  resize();camera.listeners.add(apply);
+  map.on('moveend zoomend',broadcast);
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;
+  observer?.observe(map.getContainer());
+  return()=>{camera.listeners.delete(apply);map.off('moveend zoomend',broadcast);observer?.disconnect();};
+ },[map,camera]);
+ return null;
+}
+
 function DayViewport({ stops, selectedPoint, view, center, routePoints, pinsCamera, pinsReset }: {stops: Stop[]; selectedPoint?: LatLngTuple; view: View; center: LatLngTuple; routePoints:LatLngTuple[];pinsCamera?:React.MutableRefObject<PinsCamera|null>;pinsReset?:number}) {
   const map = useMap();
   const fitted=useRef<string|null>(null);
@@ -141,7 +183,7 @@ const routeStyles={
 const routeKind=(mode:string):keyof typeof routeStyles=>mode==='WALK'?'walk':mode==='CAR'?'drive':'transit';
 const routeStroke=(mode:string)=>routeStyles[routeKind(mode)].color;
 
-export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, transportLocation, totalStops, onApplyOrder, comparisonPaths, active=true, routeDock=false,routeBlocked=false,pinsOnly=false,pinsReset,routeSurface }: {routeSurface?:string;pinsOnly?:boolean;pinsReset?:number;routeBlocked?:boolean;routeDock?:boolean;active?:boolean;comparisonPaths?:RoutePath[];totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;transportLocation?:TransportLocation;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
+export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, transportLocation, totalStops, onApplyOrder, comparisonPaths, active=true, routeDock=false,routeBlocked=false,pinsOnly=false,pinsReset,routeSurface,comparisonCamera }: {comparisonCamera?:ComparisonMapCamera;routeSurface?:string;pinsOnly?:boolean;pinsReset?:number;routeBlocked?:boolean;routeDock?:boolean;active?:boolean;comparisonPaths?:RoutePath[];totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;transportLocation?:TransportLocation;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
   const [tileError, setTileError] = useState(false);
   const [expandedMap,setExpandedMap]=useState(false);
   const pinsCamera=useRef<PinsCamera|null>(null);
@@ -161,8 +203,8 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
   const visibleKinds=[...new Set(paths.map(leg=>routeKind(leg.mode)))];
   const canCheck=Boolean(routeDate)&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);
   const mapSurface=()=>(
-    <MapContainer className="ww-itinerary-map" center={center} zoom={stops.length?14:12} scrollWheelZoom={false}>
-      <DayViewport center={center} stops={stops} selectedPoint={stops.find(stop => stop.id === selected)?.point} view={view} routePoints={routePoints} pinsCamera={pinsOnly?pinsCamera:undefined} pinsReset={pinsReset}/>
+    <MapContainer className="ww-itinerary-map" center={center} zoom={stops.length?14:12} scrollWheelZoom={false} fadeAnimation={!comparisonCamera}>
+      {comparisonCamera?<ComparisonViewport camera={comparisonCamera}/>:<DayViewport center={center} stops={stops} selectedPoint={stops.find(stop => stop.id === selected)?.point} view={view} routePoints={routePoints} pinsCamera={pinsOnly?pinsCamera:undefined} pinsReset={pinsReset}/>}
       <TileLayer url={process.env.REACT_APP_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'}
         attribution={process.env.REACT_APP_MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}
         eventHandlers={{ tileerror: () => setTileError(true), tileload: () => setTileError(false) }} maxZoom={19} />

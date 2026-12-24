@@ -1,4 +1,4 @@
-import {actualExpenseDateError,CATEGORIES,CURRENCIES,localDay,money,shiftMonth,validDay} from './tripPlan.mjs';
+import {isActualExpense,CATEGORIES,CURRENCIES,localDay,money,shiftMonth,validDay} from './tripPlan.mjs';
 import {currencyDecimals} from './tripCurrency.mjs';
 import type {Expense,ExpenseCategory} from './tripPlan.mjs';
 import type {SavedItinerary} from './pipItinerary.mjs';
@@ -23,7 +23,7 @@ export function tripHistory(plans:readonly SavedItinerary[],states:ReadonlyMap<s
 }
 
 export const isRecordedExpense=(expense:Expense,today=localDay())=>CURRENCIES.includes(expense.currency)&&CATEGORIES.includes(expense.category)
- && Number.isSafeInteger(expense.amount)&&expense.amount>0&&!actualExpenseDateError(expense.day,today);
+ && Number.isSafeInteger(expense.amount)&&expense.amount>0&&isActualExpense(expense,today);
 
 const budgetIntent=(plan:SavedItinerary)=>plan.budget===0?plan.budgetIntent:undefined;
 export const plannedBudgetIntentLabel=(intent:SavedItinerary['budgetIntent'])=>intent==='free'?'Free / no spending planned':intent==='later'?'Decide later':'';

@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {parseStoredTrip,emptyTrip,expenseAmount,markExpensePaid,spendingByDay,spendingForMonth,totalSpent,dailyCategories,STORAGE,type Expense} from '../src/utils/tripPlan.ts';
+import {isRecordedExpense} from '../src/utils/tripInsights.ts';
+import {spendingReport} from '../src/utils/spendingReports.ts';
+import {validAccommodationExpense} from '../src/utils/stayFinance.ts';
+import {whatIfActualBudget} from '../src/utils/whatIfBudget.ts';
+import {sameExpense,reviseExpense} from '../src/utils/expenseMutation.ts';
+import {backupFromWorkspace,workspaceFromBackup,sameWorkspace} from '../src/utils/travelWorkspace.ts';
+const scheduled:Expense={id:'scheduled',name:'Planned hotel',day:'2027-02-17',currency:'AUD',category:'Accommodation',amount:0,status:'planned',plannedAmount:12000,itineraryId:'fixture-trip'};
+const actual:Expense={id:'actual',name:'Coffee',day:'2027-02-16',currency:'AUD',category:'Food',amount:800,itineraryId:'fixture-trip'};
+test('future and overdue planned expenses never appear in actual spending until explicit payment',()=>{
+ const trip={...emptyTrip(),expenses:[scheduled,actual]};
+ const today='2027-02-20';
+ assert.equal(expenseAmount(scheduled),12000);
+ assert.equal(totalSpent(trip,'AUD',today),800);
+ assert.deepEqual(spendingByDay(trip,today),{'2027-02-16':{AUD:800}});
+ assert.deepEqual(spendingForMonth(trip,'2027-02',today),{AUD:800});
+ assert.equal(dailyCategories(trip,today)['2027-02-17'],undefined);
+ assert.equal(isRecordedExpense(scheduled,today),false);
+ assert.deepEqual(spendingReport([scheduled,actual],{period:'trip',id:'fixture-trip'},today).records,[actual]);
+ assert.equal(validAccommodationExpense(scheduled,'fixture-trip',today),false);
+ assert.equal(whatIfActualBudget({id:'fixture-trip',currency:'AUD',budget:500},[scheduled,actual],today)?.spentMinor,800);
+ assert.equal(markExpensePaid(scheduled,'2027-02-16'),null);
+ const paid=markExpensePaid(scheduled,today)!;
+ assert.equal(paid.amount,12000);assert.equal(paid.status,undefined);
+ assert.equal(totalSpent({...trip,expenses:[paid,actual]},'AUD',today),12800);
+ assert.equal(markExpensePaid(paid,today),null);
+});
+test('scheduled amount survives local storage, backup and workspace round trip and conflicts',()=>{
+ const trip={...emptyTrip(),expenses:[scheduled,actual]};
+ assert.deepEqual(parseStoredTrip(JSON.stringify(trip)).trip.expenses,[scheduled,actual]);
+ const rows=workspaceFromBackup({schema:1,entries:{[STORAGE]:JSON.stringify(trip)}});
+ const backup=backupFromWorkspace(rows);
+ assert.ok(sameWorkspace(rows,workspaceFromBackup(backup)));
+ assert.deepEqual(parseStoredTrip(backup.entries[STORAGE]).trip.expenses.find(e=>e.id===scheduled.id),scheduled);
+ const edited={...scheduled,plannedAmount:15000};
+ assert.equal(sameExpense(scheduled,edited),false);
+ assert.equal(reviseExpense({...trip,expenses:[edited,actual]},scheduled,null),null);
+ assert.deepEqual(reviseExpense(trip,scheduled,edited)?.expenses,[edited,actual]);
+ assert.throws(()=>parseStoredTrip(JSON.stringify({...trip,expenses:[{...scheduled,status:undefined}]})));
+ assert.throws(()=>parseStoredTrip(JSON.stringify({...trip,expenses:[{...scheduled,plannedAmount:0}]})));
+ // A pre-change parser's positive actual amount gate rejects the record;
+ // its read/backup length check fails closed instead of guessing it is paid.
+ assert.equal(scheduled.amount>0,false);
+});

@@ -104,6 +104,8 @@
 .ww-what-if>.ww-control{justify-self:start}
 @media(prefers-reduced-motion:no-preference){.ww-parallel-pair{animation:ww-parallel-reveal .2s ease-out}@keyframes ww-parallel-reveal{from{opacity:.65}}}
 .ww-parallel-switch{display:none}
+.ww-parallel-map{min-width:0}
+@media(min-width:621px){.ww-parallel-pair{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){
  .ww-parallel-switch{display:flex;max-width:18rem}
  .ww-parallel-switch button[aria-pressed=true]{background:var(--ww-dark);color:white}
