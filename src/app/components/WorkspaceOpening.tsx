@@ -38,15 +38,7 @@ export default function WorkspaceOpening(){
      {motion&&<animateTransform attributeName="transform" type="translate" values="0 0;0 -7;0 0" dur="3.2s" repeatCount="indefinite" keyTimes="0;.5;1" calcMode="spline" keySplines=".4 0 .6 1;.4 0 .6 1"/>}
      <image href="/guide/pip-storybook-blue.webp" x="205" y="45" width="155" height="115"/>
     </g>
-    <g transform="translate(394 112)">
-     <circle r="28" fill="#246760"/>
-     <circle r="21" fill="none" stroke="#fffef6" strokeWidth="1.3"/>
-     <g fill="#fffef6">
-      {motion&&<animateTransform attributeName="transform" type="rotate" values="-16;13;-16" dur="3.2s" repeatCount="indefinite"/>}
-      <path d="M11-11L4 4L-11 11L-4-4Z"/>
-      <circle r="2" fill="#246760"/>
-     </g>
-    </g>
+
    </svg>
    <p className="ww-kicker">Explore your way</p>
    <h1 className="ww-section-title">Opening WanderWhiz…</h1>

@@ -25,12 +25,13 @@ try{
   const opening=page.locator('main[data-ww-route-loading]').filter({has:page.getByRole('heading',{name:'Opening WanderWhiz…',exact:true})});
   await opening.waitFor();assert.equal(await page.getByRole('navigation').count(),0);
   assert.equal(await opening.locator('svg[aria-hidden="true"]').count(),1);
-  assert.equal(await opening.locator('animate,animateTransform').count(),reducedMotion==='reduce'?0:3);
+  assert.equal(await opening.locator('animate,animateTransform').count(),reducedMotion==='reduce'?0:2);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   if(reducedMotion==='no-preference'){
-   const compass=opening.locator('animateTransform[type="rotate"]');
-   assert.equal(await compass.evaluate(el=>el.getAttribute('repeatCount')),'indefinite');
-   await compass.evaluate(async el=>{const group=el.parentElement;const initial=group.transform.animVal.getItem(0).matrix.a;await new Promise(resolve=>setTimeout(resolve,450));if(group.transform.animVal.getItem(0).matrix.a===initial)throw Error('Compass animation did not move');});
+   const pipFlight=opening.locator('animateTransform[type="translate"]');
+   assert.equal(await opening.locator('animateTransform[type="rotate"]').count(),0);
+   assert.equal(await pipFlight.evaluate(el=>el.getAttribute('repeatCount')),'indefinite');
+   await pipFlight.evaluate(async el=>{const group=el.parentElement;const initial=group.transform.animVal.getItem(0).matrix.f;await new Promise(resolve=>setTimeout(resolve,450));if(group.transform.animVal.getItem(0).matrix.f===initial)throw Error('Pip animation did not move');});
   }
   if(process.env.WANDER_OPENING_SCREENSHOTS)await page.screenshot({path:process.env.WANDER_OPENING_SCREENSHOTS+'/opening-'+width+'.png'});
   await page.waitForFunction(()=>typeof window.__fixtureSwitch==='function');
