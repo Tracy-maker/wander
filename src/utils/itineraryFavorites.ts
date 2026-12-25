@@ -1,3 +1,4 @@
+import {workspaceLocalStorage,workspaceSessionStorage} from './deviceWorkspaceScope.ts';
 import {coordinate} from './mapData.mjs';
 import {canPlan,savedItem,isAccommodationFavorite} from './tripPlan.mjs';
 import type {SavedPlace,TripState} from './tripPlan.mjs';
@@ -11,8 +12,8 @@ const normalized=(value:string)=>value.normalize('NFKC').trim().toLowerCase();
 export function favoriteTripCity(plan:Pick<SavedItinerary,'id'|'destination'>,store?:Pick<Storage,'getItem'>){
  if(store)return readRememberedTripCity(plan.id,plan.destination,store)??exactDestinationCity(plan.destination);
  let local:Pick<Storage,'getItem'>|undefined,legacy:Pick<Storage,'getItem'>|undefined;
- try{local=window.localStorage;}catch{/* Anonymous or restricted browser. */}
- try{legacy=window.sessionStorage;}catch{/* Anonymous or restricted browser. */}
+ try{local=workspaceLocalStorage();}catch{/* Anonymous or restricted browser. */}
+ try{legacy=workspaceSessionStorage();}catch{/* Anonymous or restricted browser. */}
  return readRememberedTripCity(plan.id,plan.destination,local,legacy)??exactDestinationCity(plan.destination);
 }
 export function stopMatchesFavorite(stop:ItineraryActivity,place:SavedPlace){

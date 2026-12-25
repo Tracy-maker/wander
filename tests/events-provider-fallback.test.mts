@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {ProviderHttpFailure} from '../server/provider-reliability.mjs';
 import {createEventsService} from '../server/events/index.mts';
 import type {EventBatch,FoundEvent} from '../server/events/providers.mts';
 
@@ -110,4 +111,24 @@ test('a partial timeout preserves verified listings and identifies the failed ch
  const result=await service(query);
  assert.equal(result.partial,true);assert.equal(result.timedOut,true);
  assert.equal(result.sourceUnavailable,undefined);assert.equal(result.events[0].id,'old-B');
+});
+
+test('ordinary provider 429 is distinct from daily quota and generic outages',async()=>{
+ const {service,outcomes}=fixture();
+ outcomes.A=new ProviderHttpFailure(429,30_000);
+ outcomes.B=new ProviderHttpFailure(429,null);
+ await assert.rejects(service(query),{status:429,message:'Event sources are temporarily rate limited.'});
+});
+test('partial source throttling preserves verified listings and Holidays',async()=>{
+ const {service,outcomes}=fixture();
+ outcomes.A=new ProviderHttpFailure(429,30_000);
+ const result=await service(query);
+ assert.equal(result.sourceThrottled,true);assert.equal(result.quotaLimited,undefined);
+ assert.equal(result.sourceUnavailable,undefined);assert.equal(result.partial,true);
+ assert.equal(result.events[0].id,'old-B');assert.ok(Array.isArray(result.holidays));
+});
+test('mixed provider 429 and unrelated outage do not imply a global throttle',async()=>{
+ const {service,outcomes}=fixture();
+ outcomes.A=new ProviderHttpFailure(429,30_000);outcomes.B=new ProviderHttpFailure(503,null);
+ await assert.rejects(service(query),{status:503,message:'Connected event sources are temporarily unavailable.'});
 });

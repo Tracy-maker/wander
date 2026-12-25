@@ -1,6 +1,7 @@
 import {onIdTokenChanged} from 'firebase/auth';
 import {useEffect,useState} from 'react';
 import {auth} from '../../firebase';
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {forgetBackgroundPreference,readBackgroundPreference} from '../../utils/workspaceSyncPolicy';
 import TravelWorkspacePanel from './TravelWorkspacePanel';
 
@@ -12,8 +13,8 @@ export default function WorkspaceSyncRuntime({target,routeKey}:{target:Target|nu
   const firebaseAuth=auth;
   let generation=0;
   const unsub=onIdTokenChanged(firebaseAuth,user=>{
-   const sequence=++generation,remembered=readBackgroundPreference(localStorage);
-   if(remembered&&remembered.uid!==user?.uid)forgetBackgroundPreference(localStorage);
+   const sequence=++generation;
+   try{const storage=workspaceLocalStorage();if(storage.ownerId===user?.uid){const remembered=readBackgroundPreference(storage);if(remembered&&remembered.uid!==user?.uid)forgetBackgroundPreference(storage);}}catch{/* Identity gate revokes stale views. */}
    setUid(old=>old===user?.uid?old:null);
    if(!user?.emailVerified)return;
    void user.getIdTokenResult().then(token=>{

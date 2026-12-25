@@ -11,7 +11,10 @@ test('invalid saved entries cannot hide healthy plans or occupy save slots',()=>
  assert.equal(JSON.parse(storage.getItem(itineraryKey)).length,6,'reading must not rewrite the saved records');
  const created=saveItinerary(storage,{...plan,destination:'Osaka'});
  assert.equal(readItineraries(storage).length,2);
- assert.equal(updateItinerary(storage,'valid',{name:'Tokyo week'}).name,'Tokyo week');
+ const before=storage.getItem(itineraryKey);
+ assert.throws(()=>updateItinerary(storage,'valid',{name:'Tokyo week'}),/unreadable copy/);
+ assert.equal(storage.getItem(itineraryKey),before,'ambiguous legacy records must remain intact');
+ assert.equal(updateItinerary(storage,created.id,{name:'Osaka week'}).name,'Osaka week');
  deleteItinerary(storage,created.id);
  assert.deepEqual(readItineraries(storage).map(p=>p.id),['valid']);
 });

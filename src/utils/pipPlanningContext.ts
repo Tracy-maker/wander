@@ -7,7 +7,7 @@ import {budgetScopeFromText,validateBudgetScope,type BudgetScope} from './budget
 
 export type PlanningTurn={role:'user'|'assistant';content:string};
 export type PipBudgetMode='money-saver'|'balanced'|'comfort';
-export type PipPlanningChoices={days?:number;budget?:{amount:number;currency:string};mode?:PipBudgetMode;startDate?:string;travelerCount?:number;needsDateClarification?:true;needsPartyClarification?:true;needsBudgetClarification?:true;needsReserveClarification?:true;scope?:BudgetScope};
+export type PipPlanningChoices={days?:number;nights?:number;budget?:{amount:number;currency:string};mode?:PipBudgetMode;startDate?:string;travelerCount?:number;needsDateClarification?:true;needsPartyClarification?:true;needsBudgetClarification?:true;needsCurrencyClarification?:true;needsReserveClarification?:true;scope?:BudgetScope};
 
 const clarification=(q:string)=>/[?？]/u.test(q)&&(/\b(?:destination|city|days|duration|budget|currency|interests|preferences|dates|start date|travell?ers|people|adults|children|party size|how many|how long|where (?:would|do|are|will) you|how much (?:would|do|can) you|what (?:would|do) you (?:like|want))\b/iu.test(q)||/目的地|城市|几天|多久|预算|币种|兴趣|哪天|人数|几个人|儿童|想去哪里|想做什么/iu.test(q));
 const preferenceReply=(q:string)=>q.length<=160&&!/\?|？|^(?:what|which|when|where|who|why|how|can|could|is|are|do|does|will|tell me|explain|describe|cancel|stop|forget|never mind|no thanks)\b|(?:取消|不用了|算了|不规划)/iu.test(q);
@@ -36,17 +36,23 @@ export function boundedPipPlanHistory(prior:PlanningTurn[]){
 
 const codeSet=new Set(LOCAL_CURRENCIES);
 const currencyNames:Record<string,string>={澳元:'AUD',澳币:'AUD',日元:'JPY',日币:'JPY',人民币:'CNY',美元:'USD',欧元:'EUR',港币:'HKD',英镑:'GBP',新加坡元:'SGD',韩元:'KRW'};
-const currencyPattern='(?:[A-Za-z]{3}|澳元|澳币|日元|日币|人民币|美元|欧元|港币|英镑|新加坡元|韩元)';
+const currencyPattern='(?:[Aa]ustralian dollars?|[Uu][Ss] dollars?|[Jj]apanese yen|[Cc]hinese yuan|[Bb]ritish pounds?|[Cc]anadian dollars?|[Ss]ingapore dollars?|[Nn]ew [Zz]ealand dollars?|[Hh]ong [Kk]ong dollars?|[Ee]uros?|[A-Za-z]{3}|澳元|澳币|日元|日币|人民币|美元|欧元|港币|英镑|新加坡元|韩元)';
+const currencyCode=(value:string)=>{
+ const words=value.trim().toLowerCase();
+ const named:Record<string,string>={'australian dollar':'AUD','australian dollars':'AUD','us dollar':'USD','us dollars':'USD','japanese yen':'JPY','chinese yuan':'CNY','british pound':'GBP','british pounds':'GBP','canadian dollar':'CAD','canadian dollars':'CAD','singapore dollar':'SGD','singapore dollars':'SGD','new zealand dollar':'NZD','new zealand dollars':'NZD','hong kong dollar':'HKD','hong kong dollars':'HKD','euro':'EUR','euros':'EUR'};
+ const code=named[words]||currencyNames[value.trim()]||value.trim().toUpperCase();
+ return codeSet.has(code)?code:undefined;
+};
 const amountPattern='(?:\\d{1,3}(?:,\\d{3})+|\\d{1,10})(?:\\.\\d{1,4})?';
-const isoBefore=new RegExp('(?<![A-Za-z0-9])('+currencyPattern+')\\s*[$¥€£]?\\s*('+amountPattern+')(?![\\d]|[.,]\\d)','gu');
-const isoAfter=new RegExp('(?<![\\d.,-])('+amountPattern+')\\s*('+currencyPattern+')(?![A-Za-z])','gu');
+const isoBefore=new RegExp('(?<![A-Za-z0-9])('+currencyPattern+')\\s*[$¥€£]?\\s*('+amountPattern+')(?![\\d]|[.,]\\d)','giu');
+const isoAfter=new RegExp('(?<![\\d.,-])('+amountPattern+')\\s*('+currencyPattern+')(?![A-Za-z])','giu');
 
 const scopedBudget=Symbol('daily or per-person budget');
 function statedBudget(text:string,previousQuestion:string):PipPlanningChoices['budget']|null|typeof scopedBudget|undefined{
  const matches:{amount:number;currency:string;index:number;budgetLabel:boolean;scoped:boolean}[]=[];
  const add=(currencyText:string,amountText:string,index:number,length:number)=>{
-  const currency=currencyNames[currencyText]||currencyText.toUpperCase();
-  if(!codeSet.has(currency))return;
+  const currency=currencyCode(currencyText);
+  if(!currency)return;
   const amount=Number(amountText.replace(/,/g,''));
   const precision=currencyDecimals(currency);
   const minor=Math.round(amount*10**precision);
@@ -71,6 +77,30 @@ function statedBudget(text:string,previousQuestion:string):PipPlanningChoices['b
  const all=labelled.length?labelled:distinct(totals);
  // Multiple unrelated amounts are not a confirmed total.
  return all.length===1?all[0]:null;
+}
+// A naked number cannot name a currency. Recognize only clear monetary
+// phrasing or a numeric answer to an earlier total-budget question.
+function amountWithoutCurrency(text:string,previousQuestion:string):string|null|undefined{
+ if(/\b(?:daily budget|per[- ]day|per[- ]person|per traveler|per traveller|each day)\b|每日|每天|每人/u.test(text.toLowerCase())&&!/\btotal(?: trip)? budget\b|总预算/u.test(text))return undefined;
+ const budgetPrompt=/\b(?:budget|amount|currency|total to spend)\b|预算|币种|金额/u.test(previousQuestion.toLowerCase())&&
+  !/\b(?:how many days|duration|how many travell?ers|party size|start date|how many people)\b|几天|多少人|人数|开始日期/iu.test(previousQuestion);
+ const exact=new RegExp('^\\s*('+amountPattern+')\\s*[.!。]?\\s*$','u').exec(text);
+ if(budgetPrompt&&exact)return exact[1];
+ const unsupportedBefore=new RegExp('^\\s*([A-Za-z]{3})\\s*('+amountPattern+')\\s*$','u').exec(text);
+ const unsupportedAfter=new RegExp('^\\s*('+amountPattern+')\\s*([A-Za-z]{3})\\s*$','u').exec(text);
+ if(budgetPrompt&&unsupportedBefore&&!currencyCode(unsupportedBefore[1])&&unsupportedBefore[1].toLowerCase()!=='day')return unsupportedBefore[2];
+ if(budgetPrompt&&unsupportedAfter&&!currencyCode(unsupportedAfter[2])&&unsupportedAfter[2].toLowerCase()!=='day')return unsupportedAfter[1];
+ const labelled=new RegExp('(?:\\b(?:total(?: trip)? budget|budget|total to spend|spend)\\s*(?:is|of|around|about|[:=])?\\s*|(?:总预算|预算|一共花|总花费)\\s*(?:是|为|[:：])?\\s*)(?:[A-Za-z]{3}\\s*|[$¥€£]\\s*)?('+amountPattern+')(?![\\d]|[.,]\\d)','giu');
+ const symbol=new RegExp('(?<![-\\d])[$¥€£]\\s*('+amountPattern+')(?![\\d]|[.,]\\d)','gu');
+ const currencyWords=new RegExp('(?<![\\d.,-])('+amountPattern+')\\s*(?:dollars?|yen|yuan|pounds?)(?![A-Za-z])','giu');
+ const labels=[...text.matchAll(labelled)];
+ const matches=[...labels,...text.matchAll(symbol),...text.matchAll(currencyWords)].filter(m=>{
+  const prefix=text.slice(Math.max(0,m.index-48),m.index).split(/[;，,]/u).at(-1)??'';
+  return !/(?:emergency reserve|reserve|住宿|酒店|机票|应急备用金|hotel|flight)\s*(?:of|is|[:：=])?\s*$/iu.test(prefix);
+ });
+ const amounts=matches.map(m=>m[1]);
+ const distinct=[...new Set(amounts.map(value=>value.replace(/,/g,'')))];
+ return distinct.length===0?undefined:distinct.length===1?distinct[0]:null;
 }
 function statedMode(text:string):PipBudgetMode|undefined{
  const q=text.toLowerCase();
@@ -112,14 +142,16 @@ function partyChoice(text:string,previousQuestion:string):number|null|undefined{
 }
 export function pipPlanningChoices(question:string,activePlan:PlanningTurn[]|null=null):PipPlanningChoices{
  const turns=[...(activePlan??[]),{role:'user' as const,content:question}];
- let days:number|undefined,budget:PipPlanningChoices['budget'],mode:PipBudgetMode|undefined,startDate:string|undefined,travelerCount:number|undefined;
- let budgetSeen=false,scopedSeen=false,needsBudgetClarification=false,dateSeen=false,partySeen=false,needsDateClarification=false,needsPartyClarification=false;
+ let days:number|undefined,nights:number|undefined,budget:PipPlanningChoices['budget'],mode:PipBudgetMode|undefined,startDate:string|undefined,travelerCount:number|undefined;
+ let budgetSeen=false,scopedSeen=false,needsBudgetClarification=false,needsCurrencyClarification=false,dateSeen=false,partySeen=false,needsDateClarification=false,needsPartyClarification=false;
  for(let i=turns.length-1;i>=0;i--){
   const turn=turns[i];if(turn.role!=='user')continue;
   const text=turn.content,previousQuestion=turns[i-1]?.role==='assistant'?turns[i-1].content:'';
   const duration=text.match(/\b(\d{1,3})(?:[ -](?:day|days))\b|(?<!\d)(\d{1,3})\s*天/u);
   const count=duration?Number(duration[1]||duration[2]):undefined;
   if(days===undefined&&count!==undefined&&count>=1&&count<=MAX_TRIP_DAYS)days=count;
+  const night=text.match(/\b(\d{1,2})[- ]nights?\b|(?<!\d)(\d{1,2})\s*晚/u);
+  if(nights===undefined&&night&&!/\b(?:hotel|stay|accommodation|lodging)\b.{0,32}\d+[- ]nights?\b|酒店.{0,16}\d+晚/iu.test(text)){const n=Number(night[1]||night[2]);if(n>=1&&n<MAX_TRIP_DAYS)nights=n;}
   if(!dateSeen){
    const value=dateChoices(text,previousQuestion);
    if(value){dateSeen=true;startDate=value.startDate;
@@ -132,16 +164,34 @@ export function pipPlanningChoices(question:string,activePlan:PlanningTurn[]|nul
    if(value!==undefined){partySeen=true;if(value===null)needsPartyClarification=true;else travelerCount=value;}
   }
   if(!budgetSeen){
-   const found=statedBudget(text,previousQuestion);
+   let found=statedBudget(text,previousQuestion);
+   // A currency-only reply can complete one recent unambiguous total, but
+   // never infer a number from dates, party size or multiple quoted amounts.
+   const currency=currencyCode(text.replace(/[.!。]$/u,'').trim());
+   if(found===undefined&&currency&&/\b(?:currency|budget)\b|币种|预算/iu.test(previousQuestion)){
+    const prior=turns[i-2]?.role==='user'?turns[i-2].content:'';
+    const priorPrompt=turns[i-3]?.role==='assistant'?turns[i-3].content:'';
+    const amount=statedBudget(prior,priorPrompt)===undefined?amountWithoutCurrency(prior,priorPrompt):undefined;
+    if(amount)found=statedBudget('total budget '+currency+' '+amount,'');
+    if(found===undefined){budgetSeen=true;needsCurrencyClarification=true;}
+   }
    if(found===scopedBudget)scopedSeen=true;
    else if(found!==undefined){budgetSeen=true;needsBudgetClarification=found===null;budget=found??undefined;}
+   else if(!budgetSeen){
+    const unresolved=amountWithoutCurrency(text,previousQuestion);
+    if(unresolved!==undefined){budgetSeen=true;needsCurrencyClarification=true;}
+   }
   }
   if(!mode)mode=statedMode(text);
  }
+ if(nights!==undefined){
+  if(days===undefined)days=nights+1;
+  else if(days!==nights+1)needsDateClarification=true;
+ }
  const rawScope=turns.filter(turn=>turn.role==='user').reduce((scope,turn)=>budgetScopeFromText(turn.content,scope),{} as BudgetScope);
  const scope=budget?validateBudgetScope(rawScope,budget.currency,travelerCount):undefined;
- return {...(budget&&rawScope.reserve&&rawScope.reserve.currency!==budget.currency?{needsReserveClarification:true as const}:{}),...(scope?{scope}:{}),...(days?{days}:{}),...(budget?{budget}:{}),...(mode?{mode}:{}),...(startDate?{startDate}:{}),...(travelerCount?{travelerCount}:{}),
-  ...(needsBudgetClarification||scopedSeen&&!budgetSeen?{needsBudgetClarification:true as const}:{}),...(needsDateClarification?{needsDateClarification:true as const}:{}),...(needsPartyClarification?{needsPartyClarification:true as const}:{})};
+ return {...(budget&&rawScope.reserve&&rawScope.reserve.currency!==budget.currency?{needsReserveClarification:true as const}:{}),...(scope?{scope}:{}),...(days?{days}:{}),...(nights?{nights}:{}),...(budget?{budget}:{}),...(mode?{mode}:{}),...(startDate?{startDate}:{}),...(travelerCount?{travelerCount}:{}),
+  ...(needsBudgetClarification||scopedSeen&&!budgetSeen?{needsBudgetClarification:true as const}:{}),...(needsCurrencyClarification?{needsCurrencyClarification:true as const}:{}),...(needsDateClarification?{needsDateClarification:true as const}:{}),...(needsPartyClarification?{needsPartyClarification:true as const}:{})};
 }
 
 /** This is the model-ingress path, not an editor for saved/user-reviewed data.

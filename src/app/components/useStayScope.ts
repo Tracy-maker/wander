@@ -1,5 +1,6 @@
 import {onIdTokenChanged} from 'firebase/auth';
 import {useEffect,useState} from 'react';
+import {workspaceIdentity} from '../../utils/deviceWorkspaceScope';
 import {auth} from '../../firebase';
 
 /** Guest data is only available when Auth confirms a signed-out session. */
@@ -8,9 +9,10 @@ const pending:StayScope={ready:false,ownerId:null,unavailable:false};
 const guest:StayScope={ready:true,ownerId:null,unavailable:false};
 const denied:StayScope={ready:true,ownerId:null,unavailable:true};
 export function useStayScope():StayScope{
- const [scope,setScope]=useState<StayScope>(()=>auth?pending:guest);
+ const temporary=workspaceIdentity().temporary;
+ const [scope,setScope]=useState<StayScope>(()=>temporary||!auth?guest:pending);
  useEffect(()=>{
-  if(!auth)return;
+  if(temporary||!auth)return;
   const firebaseAuth=auth;let generation=0;
   const stop=onIdTokenChanged(firebaseAuth,user=>{
    const sequence=++generation;
@@ -25,6 +27,7 @@ export function useStayScope():StayScope{
   return()=>{++generation;stop();};
  },[]);
  // Extra render-time guard during an auth transition, before the callback fires.
+ if(temporary)return guest;
  if(auth&&scope.ready&&((scope.ownerId&&auth.currentUser?.uid!==scope.ownerId)||!scope.unavailable&&!scope.ownerId&&auth.currentUser))return pending;
  return scope;
 }

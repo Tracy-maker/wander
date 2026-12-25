@@ -1,3 +1,5 @@
+import LegacyDeviceWorkspaceImport from './LegacyDeviceWorkspaceImport';
+import {workspaceIdentity,workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {ActionButton} from '../design/ActionButton';
 import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
@@ -19,8 +21,18 @@ type SyncAction = {kind:'download';id:string;revision:number;localCopy:string|nu
 const canUseCloud=(token:Awaited<ReturnType<User['getIdTokenResult']>>)=>token.signInProvider==='password'&&token.claims.email_verified===true;
 type TripSyncProps = {itineraries: SavedItinerary[]; signInRequest: string};
 const accountDoc = (uid: string) => doc(getFirestore(app!),'wanderTripSync',uid);
+// Account identity changes remount the view, including the registration form.
+// Carry only the non-sensitive enrollment status to the correct account.
+const enrollmentNotices=new Map<string,string>();
+const enrollmentEvent='wander-enrollment-notice';
+function enrollNotice(uid:string,message:string){enrollmentNotices.set(uid,message);window.dispatchEvent(new Event(enrollmentEvent));}
 
-export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
+export default function TripSync(props:TripSyncProps){
+ if(workspaceIdentity().temporary)return <section className="ww-panel ww-trip-panel" aria-label="Trip sync"><h2>Account / Sync unavailable in temporary workspace</h2><p>New trips are kept separately on this browser. Export temporary records in Data Privacy before reviewing them in your usual workspace.</p><Link to="/privacy">Open local recovery options</Link></section>;
+ return <VerifiedTripSync {...props}/>;
+}
+function VerifiedTripSync({itineraries,signInRequest}: TripSyncProps) {
+ const localStorage=workspaceLocalStorage();
  const [user,setUser]=useState<User | null>(null),[ready,setReady]=useState(false),[cloud,setCloud]=useState<(CloudTrips & { uid: string }) | null>(null);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[action,setAction]=useState<SyncAction | null>(null);
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[mode,setMode]=useState<SyncMode | null>(()=>signInRequest?'sign-in':null);
@@ -50,6 +62,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    const sequence=++generation;
    const current=value?.providerData?.some(p=>p.providerId==='password')?value:null;
    setUser(current);
+   if(current) {const notice=enrollmentNotices.get(current.uid);if(notice)setNotice(notice);if(current.emailVerified)enrollmentNotices.delete(current.uid);}
    setVerifiedUid(previous=>current?.emailVerified&&current.uid===previous?previous:null);
    setCloud(old=>old?.uid===current?.uid?old:null);setCheck(old=>old?.uid===current?.uid?old:null);setAction(null);setReady(true);
    if(!current?.emailVerified)return;
@@ -61,6 +74,9 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
   },()=>{++generation;setVerifiedUid(null);setReady(true);setNotice('Sign-in is unavailable. Your trips are still on this device.');});
   return ()=>{++generation;unsubscribe();};
  },[]);
+ useEffect(()=>{
+  if(!user)return;const read=()=>{const message=enrollmentNotices.get(user.uid);if(auth?.currentUser?.uid===user.uid&&message)setNotice(message);};read();window.addEventListener(enrollmentEvent,read);return()=>window.removeEventListener(enrollmentEvent,read);
+ },[user?.uid]);
  useEffect(()=>{
   if(!user||!verified)return;
   const uid=user.uid;
@@ -84,8 +100,8 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    }else if(mode==='create'){
     const {user: created}=await createUserWithEmailAndPassword(auth!,address,password);
     setMode(null);
-    try{await sendEmailVerification(created);setNotice('Check your inbox and verify your email before you sync.');}
-    catch{setNotice('Your account was created. Use “Resend verification email” to verify it.');}
+    try{if(auth?.currentUser?.uid!==created.uid)return;await sendEmailVerification(created);enrollNotice(created.uid,'Check your inbox and verify your email before you sync.');}
+    catch{enrollNotice(created.uid,'Your account was created. Use “Resend verification email” to verify it.');}
    }else{
     await signInWithEmailAndPassword(auth!,address,password);
     setMode(null);
@@ -124,8 +140,8 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
    if(selected.kind==='download'){
     const trip=cloud.trips.find(t=>t.id===selected.id);
     if(!trip||cloud.revision!==selected.revision){setNotice('The cloud copy changed. Check it and try again.');return;}
-    saveTripToDevice(window.localStorage,trip,{localCopy:selected.localCopy});
-    setNotice('Trip copied to this device. It will still be here after signing out.');
+    saveTripToDevice(localStorage,trip,{localCopy:selected.localCopy});
+    setNotice('Trip copied to this device. Sign in to this account to open its private local copy.');
    }else{
     const local=itineraries.find(t=>t.id===selected.id);
     if(selected.kind==='upload'&&!local){setNotice('This trip is no longer on this device.');return;}
@@ -155,7 +171,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
  const discuss=(kind: SyncKind,id: string)=>{
   if(!mine)return;
   if(kind!=='download'){setAction({kind,id,revision:mine.revision});return;}
-  try{setAction({kind,id,revision:mine.revision,localCopy:inspectTripCopy(window.localStorage,id)});}
+  try{setAction({kind,id,revision:mine.revision,localCopy:inspectTripCopy(localStorage,id)});}
   catch{setNotice('Could not review the local copy of this trip. Nothing was changed.');}
  };
  return <section className="ww-panel ww-trip-panel ww-trip-backup-panel" aria-label="Trip sync">
@@ -173,7 +189,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     {accountCheck?.time&&<small>Last account check: <time dateTime={new Date(accountCheck.time).toISOString()}>{new Date(accountCheck.time).toLocaleString()}</time></small>}
    </div>
   </dl>
-  <p className="ww-small">On a shared device, signing out stops cloud sync but keeps local trips, favorites and spending visible in this browser. Only back up records you own. <Link to="/privacy">Review local data and backup controls</Link> before letting someone else use this device.</p>
+  <p className="ww-small">In this browser, signing out stops cloud sync and opens the separate guest workspace. Older guest records remain there; account workspace records are kept for that account. Only back up records you own. <Link to="/privacy">Review local data and backup controls</Link> before letting someone else use this device.</p>
   {!online&&<p className="ww-small" role="status">You’re offline. You can still use the trips on this device. Reconnect before moving cloud copies.</p>}
   {!user?<div className="ww-balance ww-account-access">{!mode?<ActionButton variant="primary" disabled={busy} ref={openSignIn} onClick={()=>changeForm('sign-in')}>Sign in to manage backups</ActionButton>:
    <form className="ww-trip-form" onSubmit={login}>
@@ -183,10 +199,11 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     <div className="ww-account-form-actions">{mode==='sign-in'&&<><ActionButton variant="text" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('create');}}>Create an account</ActionButton><ActionButton variant="text" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm('reset');}}>Forgot password?</ActionButton></>}
     <ActionButton variant="text" disabled={busy} onClick={()=>{setPassword('');setNotice('');changeForm(mode==='sign-in'?null:'sign-in');}}>Back</ActionButton></div>
    </form>}{notice&&<p role="status">{notice}</p>}</div>:<>
-   {!verified&&<div><p>Verify your email before backing up or copying trips.</p>
+   {!verified&&<div><p>{notice?'Verify your email before backing up or copying trips.':'Check your inbox and verify your email before you sync.'}</p>
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(false)}>I’ve verified my email</button>{' '}
     <button className="ww-secondary" type="button" disabled={busy} onClick={()=>verifyEmail(true)}>Resend verification email</button>
    </div>}
+   {verified&&user&&<LegacyDeviceWorkspaceImport uid={user.uid}/>}
    {verified&&process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'&&<WorkspaceSyncSlot key={'workspace:'+user.uid} uid={user.uid} disabled={busy||!!action}/>}
    {user&&verified&&<DeviceBackup key={user.uid} uid={user.uid} plans={itineraries} disabled={busy||!!action||!online}/>}
    {verified&&(!mine?<p className="ww-small">Checking for individual trips saved to your account.</p>:

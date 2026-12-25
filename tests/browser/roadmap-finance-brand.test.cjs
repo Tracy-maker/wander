@@ -57,6 +57,7 @@ test('public pages use product metadata and an actual share image rather than th
  const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
  const p=await browser.newPage();
  await p.goto(base+'/attractions');
+ await p.waitForFunction(()=>document.title==='Explore nearby places | WanderWhiz');
  assert.equal(await p.title(),'Explore nearby places | WanderWhiz');
  assert.match(await p.locator('meta[name="description"]').getAttribute('content'),/places to eat/);
  const tag=await p.locator('meta[property="og:image"]').getAttribute('content');

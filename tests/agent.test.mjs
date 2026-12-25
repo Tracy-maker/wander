@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {validateRequest,makeTravelTools,runTravelAgent,openRouterCompletion,selectTravelTools} from '../server/travel-agent.mjs';
 const input={question:'What should I pack?',location:{lat:-37.8,lng:144.9,label:'Melbourne'}};
-const fixture={current:{temperature:8,code:61,wind:40},days:[{rain:90}]};
+const fixture={timezone:'Australia/Melbourne',current:{time:'2026-12-06T11:00',temperature:8,code:61,wind:40},days:[{date:'2026-12-06',rain:90}]};
 const call=(name,args={})=>({tool_calls:[{id:'call1',type:'function',function:{name,arguments:JSON.stringify(args)}}]});
 test('agent validates user prompt and location',()=>{assert.deepEqual(validateRequest(input),input);assert.throws(()=>validateRequest({question:''}));assert.throws(()=>validateRequest({...input,location:{lat:200,lng:0}}));assert.throws(()=>validateRequest({question:'a'.repeat(501)}));});
 test('travel tools cache forecast and return correct city time',async()=>{let count=0;const h=makeTravelTools(input.location,{weather:async()=>{count++;return fixture;},now:()=>new Date('2026-12-06T00:00:00Z')});assert.equal((await h.get_forecast()).current.temperature,8);assert.match((await h.get_packing_tips()).tips.join(' '),/umbrella/);assert.equal(count,1);assert.equal((await h.get_city_time({city:'Tokyo'})).time,'09:00:00');await assert.rejects(h.get_city_time({city:'Unknown'}));});
@@ -52,7 +52,7 @@ test('itinerary clarification uses plain language while keeping the details Pip 
  assert.equal(chinese.answer,'请告诉我预算，我会准备一份行程。');
 });
 test('Pip still decodes the internal structured itinerary for the Save action',async()=>{
- const result=await runTravelAgent({question:'Plan an itinerary for Melbourne'},{complete:async()=>({content:JSON.stringify({destination:'Melbourne',budget:120,currency:'AUD',days:[{items:[{title:'Visit a gallery',time:'10:00'}]}]})})});
+ const result=await runTravelAgent({question:'Plan an itinerary for Melbourne with AUD 120'},{complete:async()=>({content:JSON.stringify({destination:'Melbourne',budget:120,currency:'AUD',days:[{items:[{title:'Visit a gallery',time:'10:00'}]}]})})});
  assert.equal(result.itinerary?.destination,'Melbourne');
  assert.match(result.answer,/Review and save/);
 });
@@ -61,9 +61,9 @@ test('direct weather answers from forecast data without a model call',async()=>{
  const tokyo={lat:35.6762,lng:139.6503,label:'Tokyo'};
  const weather=async(location,{signal})=>{
   assert.deepEqual(location,tokyo);assert.equal(signal.aborted,false);
-  return {current:{temperature:28,code:0},days:[{date:'2026-12-12',low:14,high:28,rain:8},{date:'2026-12-13',low:3,high:7,rain:85}]};
+  return {timezone:'Asia/Tokyo',current:{time:'2026-12-12T12:00',temperature:28,code:0},days:[{date:'2026-12-12',low:14,high:28,rain:8},{date:'2026-12-13',low:3,high:7,rain:85}]};
  };
- const call=question=>runTravelAgent({question,location:tokyo},{weather,complete:async()=>assert.fail('Do not call the model for weather')});
+ const call=question=>runTravelAgent({question,location:tokyo},{weather,now:()=>new Date('2026-12-12T03:00:00Z'),complete:async()=>assert.fail('Do not call the model for weather')});
  assert.match((await call('What is the weather in Tokyo?')).answer,/Tokyo is 28°C/);
  const tomorrow=await call('What will the weather be in Tokyo tomorrow?');
  assert.match(tomorrow.answer,/2026-12-13.*3°C–7°C.*85%/);
@@ -106,10 +106,10 @@ test('day replan sends only a small structured choice list, cannot run tools and
 
 test('Pip does not skip a missing destination-local date or use present conditions for a selected trip day',async()=>{
  const osaka={lat:34.6937,lng:135.5023,label:'Osaka'};
- const forecast={current:{time:'2026-12-13T00:30',temperature:37,code:0},days:[
+ const forecast={timezone:'Asia/Tokyo',current:{time:'2026-12-13T00:30',temperature:37,code:0},days:[
   {date:'2026-12-15',low:2,high:5,rain:82},{date:'2026-12-13',low:22,high:37,rain:0}]};
  const call=(question,tripDate)=>runTravelAgent({question,tripDate,location:osaka},{
-  weather:async city=>{assert.deepEqual(city,osaka);return forecast;},complete:async()=>assert.fail('Forecast should not call the model'),
+  weather:async city=>{assert.deepEqual(city,osaka);return forecast;},now:()=>new Date('2026-12-12T15:30:00Z'),complete:async()=>assert.fail('Forecast should not call the model'),
  });
  const planned=await call('Weather for this day','2026-12-15');
  assert.match(planned.answer,/Osaka \(2026-12-15\).*2°C–5°C.*82%/);

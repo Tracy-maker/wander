@@ -228,7 +228,7 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
 }
 .ww-spending-calendar .ww-ledger-records .ww-scroll-panel-hint {display:none}
 @media(min-width:921px) {
- .ww-trip-overview .ww-spending-record-view {grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+ .ww-trip-overview .ww-spending-record-view {grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
  .ww-trip-overview .ww-spending-record-view > .ww-daily-log {align-self:stretch;display:flex;flex-direction:column}
  .ww-trip-overview .ww-spending-record-view > .ww-daily-log .ww-spending-limit-panel {margin-block-start:auto}
  .ww-trip-overview #trip-spending .ww-trip-calendar-column .ww-spending-calendar {margin-block-end:0}

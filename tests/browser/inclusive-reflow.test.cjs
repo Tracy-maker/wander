@@ -15,7 +15,7 @@ for(const width of [320,1440])test('200% root font: page reflow and keyboard lan
  const page=await context.newPage();
  for(const path of entryPoints){
   await page.goto(base.origin+path);
-  const main=page.getByRole('main');
+  const main=page.locator('main:not([data-ww-route-loading])');
   await main.getByRole('heading',{level:1}).waitFor();
   assert.equal(await main.count(),1,path+' has a single main landmark');
   await page.addStyleTag({content:'html {font-size:200% !important}'});
@@ -33,7 +33,7 @@ for(const width of [320,768,1440,1920])test('reference tools share the same rest
  const sizes=[];
  for(const path of ['/events','/weather','/time']){
   await page.goto(base.origin+path);
-  const h1=page.getByRole('main').getByRole('heading',{level:1});
+  const h1=page.locator('main:not([data-ww-route-loading])').getByRole('heading',{level:1});
   await h1.waitFor();
   sizes.push(await h1.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path+' fits the page');

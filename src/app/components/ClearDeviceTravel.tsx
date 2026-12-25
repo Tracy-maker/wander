@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
+import {withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
 import {clearDeviceTravel} from '../../utils/clearDeviceTravel';
 import {clearPipDraftMemory} from '../../utils/pipDraftReview';
 import {itinerariesChanged} from '../../utils/pipItinerary.mjs';
@@ -21,7 +22,10 @@ export default function ClearDeviceTravel(){
      if(auth.currentUser){setError('Sign out of My Trip first. Then return here to clear this browser.');return;}
     }
    }
-   clearDeviceTravel(window.localStorage,window.sessionStorage);
+   await withWorkspaceLock(async()=>{
+    if(process.env.REACT_APP_TRIP_SYNC_ENABLED==='true'||process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true'){const {auth}=await import('../../firebase');if(auth?.currentUser)throw Error('Sign out before clearing.');}
+    clearDeviceTravel(window.localStorage,window.sessionStorage);
+   });
    clearPipDraftMemory();
    window.dispatchEvent(new Event('wander-workspace-applied'));
    window.dispatchEvent(new Event(itinerariesChanged));

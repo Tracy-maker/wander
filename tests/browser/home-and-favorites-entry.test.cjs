@@ -176,6 +176,7 @@ for(const width of [390,1280])test('My Trip is the main home feature and User Gu
  const page=await openLocal(t,{width,height:900});
  await page.goto(base);
  const hero=page.locator('.ww-home-hero'),feature=page.getByRole('region',{name:'Plan your trip.'});
+ await hero.waitFor(); await feature.waitFor();
  assert.equal(await hero.getByRole('link').count(),0);
  assert.equal(await page.locator('.ww-home-finale').getByRole('link').count(),2);
  assert.equal(await hero.getByText('My Trip',{exact:true}).count(),0);

@@ -4,6 +4,7 @@ if(!['127.0.0.1','localhost'].includes(new URL(base).hostname))throw Error('Use 
 for(const width of [320,390,1280])test('Weather has no redundant Pack smart panel; global Pip remains accessible at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<600,isMobile:width<600});
+ await page.clock.setFixedTime(new Date('2026-12-14T21:00:00Z'));
  let requests=0;
  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(_ok,fail){fail({code:1});}}}));
  await page.route('**/*',r=>{
@@ -27,6 +28,7 @@ for(const width of [320,390,1280])test('Weather has no redundant Pack smart pane
 for(const width of [390,1280])test('The packing CTA restores the selected forecast city and date to Pip without model or duplicate forecast requests at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<600,isMobile:width<600});
+ await page.clock.setFixedTime(new Date('2026-12-23T01:00:00Z'));
  let modelRequests=0,forecasts=0;
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());

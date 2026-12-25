@@ -21,7 +21,7 @@ import {coordinate} from '../../utils/mapData.mjs';
 import {searchCities} from '../../utils/mapProviders.mjs';
 import {classifyCityMatches,withCitySearchDeadline} from '../../utils/citySearchFlow';
 import {fetchWeather} from '../../utils/travelWeather.ts';
-import {describeWeather} from '../../utils/weatherData.mjs';
+import {describeWeather,freshWeatherClock,freshWeatherDay} from '../../utils/weatherData.mjs';
 import {weekStory,editorialPacking} from '../../utils/weatherEditorial';
 import {TravelEssentialsVisitContext} from '../components/TravelEssentialsVisit';
 import '../../wander.css';
@@ -92,7 +92,7 @@ export default function Weather({switcher,onSkyChange}:{switcher?:ReactNode;onSk
  const visit=useContext(TravelEssentialsVisitContext);
  const restored=useRef(visit?.weather?.search===linkedSearch?visit.weather:undefined).current;
  const previousSearch=useRef(linkedSearch),fetchedAt=useRef(restored?.fetchedAt??0);
- const resumeForecast=useRef(restored?.forecast&&Date.now()-fetchedAt.current<5*60_000?restored.forecast:null);
+ const resumeForecast=useRef(restored?.forecast&&Date.now()-fetchedAt.current<5*60_000&&freshWeatherClock(restored.forecast,new Date(),restored.location?.identity?.zone)?restored.forecast:null);
  const forecastLocation=useRef(resumeForecast.current?restored?.location:null);
  const {trip}=useTrip();
  const [tripDate,setTripDate]=useState<string|null>(restored?.tripDate??null);
@@ -159,11 +159,22 @@ export default function Weather({switcher,onSkyChange}:{switcher?:ReactNode;onSk
   if(location===restored?.location&&resumeForecast.current)return;
   const c=new AbortController();const timeout=setTimeout(()=>c.abort('timeout'),15000);
   setBusy(true);setError('');setWeather(null);
-  fetchWeather(location,c.signal,{publicCity:!location.deviceLocation&&!tripDate&&/^\p{L}/u.test(location.label)}).then(w=>{if(!c.signal.aborted){forecastLocation.current=location;fetchedAt.current=Date.now();setWeather(w);}}).catch(()=>{
-   if(!c.signal.aborted||c.signal.reason==='timeout')setError(c.signal.reason==='timeout'?'The forecast is taking longer than usual. Please try again.':'We couldn’t load the latest forecast. Please try again.');
+  fetchWeather(location,c.signal,{publicCity:!location.deviceLocation&&!tripDate&&/^\p{L}/u.test(location.label),requireFresh:true,zone:location.identity?.zone}).then(w=>{if(!c.signal.aborted){forecastLocation.current=location;fetchedAt.current=Date.now();setWeather(w);}}).catch(reason=>{
+   if(!c.signal.aborted||c.signal.reason==='timeout')setError(c.signal.reason==='timeout'?'The forecast is taking longer than usual. Please try again.':reason instanceof Error&&reason.message.startsWith('Weather observation is outdated')?'The returned observation is outdated or its local time could not be verified. Try again for a current forecast.':'We couldn’t load the latest forecast. Please try again.');
   }).finally(()=>{clearTimeout(timeout);if(!c.signal.aborted||c.signal.reason==='timeout')setBusy(false);});
   return()=>{clearTimeout(timeout);c.abort();};
  },[location,restored,tripDate]);
+ // A tab may stay open long after its observation was current. Do not
+ // silently present it as today's weather; let the user retry on demand.
+ useEffect(()=>{
+  if(!weather)return;
+  const check=()=>{if(!freshWeatherClock(weather,new Date(),location?.identity?.zone)){
+   setWeather(null);setError('This observation is no longer current. Try again for a new forecast.');
+  }};
+  const timer=setInterval(check,60_000);
+  document.addEventListener('visibilitychange',check);
+  return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',check);};
+ },[weather,location]);
  function select(city: SearchLocation){setTripDate(null);setTripReturn(null);setPermissionDenied(false);lifecycle.geo++;lifecycle.cityName?.abort();setLocating(false);setLocation(city);setStatus('');setResults([]);}
  async function find(e:FormEvent<HTMLFormElement>){
   e.preventDefault();lifecycle.search?.abort();lifecycle.search=null;setSearching(false);setResults([]);
@@ -187,9 +198,9 @@ export default function Weather({switcher,onSkyChange}:{switcher?:ReactNode;onSk
  useEffect(()=>{setPreviewDate(null);},[location]);
  const previewDay=!busy&&!error&&previewDate?weather?.days.find(day=>day.date===previewDate):null;
  const sceneCondition=previewDay?describeWeather(previewDay.code):condition;
- const today=current?.time?.slice(0,10);
+ const today=weather?freshWeatherClock(weather,new Date(),location?.identity?.zone)?.localDate:undefined;
  const todayForecast=weather?.days.find(day=>day.date===today);
- const tripDay=tripDate?weather?.days.find(day=>day.date===tripDate):null;
+ const tripDay=tripDate&&weather?freshWeatherDay(weather,tripDate,new Date(),location?.identity?.zone):null;
  const dateLabel=tripDate?new Intl.DateTimeFormat('en-AU',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(tripDate+'T12:00:00Z')):'';
  const rainyTrip=Boolean(!busy&&!error&&tripReturn&&tripDate&&tripDay?.rain!=null&&tripDay.rain>=40);
  const plan=rainyTrip?readItineraries().find(p=>p.id===new URLSearchParams(linkedSearch).get('trip')):undefined;

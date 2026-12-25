@@ -1,3 +1,4 @@
+import {workspaceLocalStorage,workspaceSessionStorage} from './deviceWorkspaceScope.ts';
 import {distanceKm} from './discovery.mjs';
 import {destinationCountry,exactDestinationCity,readRememberedTripCity} from './itineraryDestination.mjs';
 import {addTripStop} from './itineraryEditor.mjs';
@@ -21,7 +22,7 @@ const normalized=(label:string)=>label.normalize('NFKC').toLowerCase().trim().re
 type ReadStorage=Pick<Storage,'getItem'>;
 function matchesLocation(plan:SavedItinerary,item:SavedPlace,location:DiscoveryTripLocation,store?:ReadStorage,session?:ReadStorage){
  let primary=store,legacy=session;
- if(!store)try{primary=window.localStorage;legacy=window.sessionStorage;}catch{/* a pure fixture or unavailable browser */}
+ if(!store)try{primary=workspaceLocalStorage();legacy=workspaceSessionStorage();}catch{/* a pure fixture or unavailable browser */}
  const city=readRememberedTripCity(plan.id,plan.destination,primary,legacy)??exactDestinationCity(plan.destination);
  const spot=coordinate(item.latitude,item.longitude);
  if(spot&&distanceKm(location,spot)>50)return false;

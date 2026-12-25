@@ -11,6 +11,7 @@ for (const engine of (process.env.LOCATION_TEST_BROWSERS||'chromium').split(',')
    const cases=[390,1280].flatMap(width=>['/weather','/attractions','/currency'].map(path=>({width,path})));
    for(const {width,path} of cases){
     const page=await browser.newPage({viewport:{width,height:840}});
+    await page.clock.setFixedTime(new Date('2026-12-11T22:00:00Z'));
     page.setDefaultTimeout(9000);
     await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:(ok,fail)=>{
      if(sessionStorage.allowTestLocation)ok({coords:{latitude:-37.8136,longitude:144.9631}});else fail({code:1});

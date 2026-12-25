@@ -1,3 +1,4 @@
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {useEffect,useRef,useState} from 'react';
 import {useLocation,useNavigate} from 'react-router-dom';
 import {auth} from '../../firebase';
@@ -8,6 +9,7 @@ import {useStayScope} from './useStayScope';
 
 /** Own the storage scope and explicit guest/backup actions. Nothing here uploads stays. */
 export function useItineraryAccommodation({id,preview,onError}:{id:string;preview:boolean;onError:(message:string)=>void}){
+ const localStorage=workspaceLocalStorage();
  const location=useLocation(),navigate=useNavigate();
  const stayScope=useStayScope();
  const usableStayScope=preview||stayScope.ready&&!stayScope.unavailable;
@@ -15,7 +17,7 @@ export function useItineraryAccommodation({id,preview,onError}:{id:string;previe
  const activeScope=useRef(stayScopeKey);activeScope.current=stayScopeKey;
  const ownerId=stayScope.ownerId;
  const currentScope=()=>!preview&&usableStayScope&&activeScope.current===stayScopeKey&&
-  (auth?auth.currentUser?.uid===ownerId||ownerId===null&&!auth.currentUser:ownerId===null);
+  (localStorage.temporary|| (auth?auth.currentUser?.uid===ownerId||ownerId===null&&!auth.currentUser:ownerId===null));
  const readStays=():StayRead=>{
   try{return preview?{ok:true,stays:[],dayChoices:{},revision:null}:currentScope()?readTripStays(localStorage,id,ownerId):{ok:false,reason:'storage'};}
   catch{return {ok:false,reason:'storage'};}
@@ -35,11 +37,14 @@ export function useItineraryAccommodation({id,preview,onError}:{id:string;previe
   try{const result=saveTripStays(localStorage,id,rows,{ownerId,allowOverlap,expectedRevision:revision});if(result.ok)window.dispatchEvent(new Event(tripStaysChanged));return result;}
   catch{return {ok:false,reason:'storage'};}
  };
- const hasGuestStayCopy=()=>{try{return Boolean(currentScope()&&ownerId&&stayResult.ok&&stayResult.revision===null&&localStorage.getItem(tripStaysStorageKey(id,null)!));}catch{return false;}};
+ const hasGuestStayCopy=()=>{try{return Boolean(currentScope()&&ownerId&&stayResult.ok&&stayResult.revision===null&&window.localStorage.getItem(tripStaysStorageKey(id,null)!));}catch{return false;}};
  function copyGuestStays(){
   if(!ownerId||!currentScope()||!hasGuestStayCopy())return;
   if(!window.confirm('Copy the accommodation saved in guest mode on this browser into your signed-in account? Only continue if these are your own records. The original guest copy is kept.'))return;
-  const result=adoptGuestTripStays(localStorage,id,ownerId);
+  localStorage.assertCurrent();
+  const guestKey=tripStaysStorageKey(id,null)!;
+  const explicitGuestCopy={getItem:(key:string)=>{localStorage.assertCurrent();return key===guestKey?window.localStorage.getItem(key):localStorage.getItem(key);},setItem:(key:string,value:string)=>localStorage.setItem(key,value),removeItem:(key:string)=>localStorage.removeItem(key)};
+  const result=adoptGuestTripStays(explicitGuestCopy,id,ownerId);
   if(result.ok)window.dispatchEvent(new Event(tripStaysChanged));else onError('Guest accommodation could not be copied. Nothing was changed.');
  }
  const incomingStay=preview?undefined:accommodationSeed(location.state?.accommodationSeed);

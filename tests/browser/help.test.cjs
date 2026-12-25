@@ -364,6 +364,7 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
    await page.clock.setFixedTime(new Date(year,5,15,12));
    await page.setViewportSize({width,height:840});await page.goto(base);
    const footer=page.getByRole('contentinfo'),nav=footer.getByRole('navigation',{name:'Travel tools'}),support=footer.getByRole('navigation',{name:'Help and policies'});
+   await nav.waitFor(); await support.waitFor();
    assert.deepEqual(await nav.getByRole('link').allTextContents(),['Explore','My Trip']);
    assert.deepEqual(await support.getByRole('link').allTextContents(),['User Guide','Data Privacy Notice','Report a security issue']);
    const tagline=footer.getByText(width<=640?'Plan trips and track spending.':'Plan your days and keep track of what you spend.',{exact:true});
@@ -393,7 +394,7 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
    assert.equal(await version.textContent(),versionText,'the release number is the same on other pages');
    assert.equal(await footer.getByText(/my own travel experiences/).count(),0);
    assert.equal(await footer.getByRole('link',{name:/Feedback on GitHub/i}).count(),0);
-   assert.match(await footer.getByRole('link',{name:'Report a security issue',exact:true}).getAttribute('href'),/\/SECURITY\.md$/);
+   assert.equal(await footer.getByRole('link',{name:'Report a security issue',exact:true}).getAttribute('href'),'/security');
    await footer.getByRole('link',{name:/Open-Meteo/}).waitFor();
    await footer.getByRole('link',{name:/OpenStreetMap/}).waitFor();
    const sizes=await footer.locator('strong,p,a').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).fontSize));

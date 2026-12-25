@@ -8,6 +8,7 @@ async function openWeather(t,{localCityStatus=200,delayCityName=false,degradedCi
  const browser=await chromium.launch();
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport});
+ await page.clock.setFixedTime(new Date('2026-12-06T00:00:00Z'));
  page.setDefaultTimeout(12000);
  const coordinates=[],lookup=[],cityRequests=[];
  let finishCityName;

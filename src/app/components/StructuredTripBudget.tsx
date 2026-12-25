@@ -1,3 +1,4 @@
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {useState} from 'react';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {updateItinerary} from '../../utils/pipItinerary.mjs';
@@ -16,6 +17,7 @@ const modeAdvice:Record<BudgetMode,string>={
  custom:'Set your own category percentages, including any reserve you need.',
 };
 export default function StructuredTripBudget({plan,expenses,stays=[],editable=true,quote}:{plan:SavedItinerary;expenses:readonly Expense[];stays?:readonly StayDraft[]|null;editable?:boolean;quote?:BudgetCurrencyQuote}){
+ const localStorage=workspaceLocalStorage();
  const localQuote=useBudgetCurrencyQuote({amount:plan.budget,currency:plan.currency,destination:plan.destination,enabled:!quote}),budgetQuote=quote??localQuote;
  const current=validateBudgetAllocation(plan.budgetAllocation)??{mode:'balanced' as const};
  const [choice,setChoice]=useState<BudgetAllocation|null>(null),[status,setStatus]=useState('');

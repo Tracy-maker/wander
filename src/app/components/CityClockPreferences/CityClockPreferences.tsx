@@ -12,7 +12,7 @@ import {clock,daylight,solarAltitude,solarPosition} from '../../../utils/worldTi
 import {requestDeviceLocation} from '../../../utils/deviceLocation.mjs';
 import {fetchLocalEventCity} from '../../../utils/eventCities.mjs';
 import {fetchWeather} from '../../../utils/travelWeather.ts';
-import {describeWeather} from '../../../utils/weatherData.mjs';
+import {describeWeather,freshWeatherClock} from '../../../utils/weatherData.mjs';
 import type {CSSProperties,Dispatch, FormEvent, SetStateAction} from 'react';
 import type {ClockAction, ClockCity, ClockPreferences} from '../../../utils/cityPreferences.mjs';
 import {clockCityLabel} from '../../../utils/clockCityLabel';
@@ -90,9 +90,9 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
    const cache=visit?(visit.clockWeather??=new Map()):undefined;
    const entries=await Promise.all(cities.map(async city=>{
     const key=cityKey(city),saved=cache?.get(key);
-    if(saved&&Date.now()-saved.fetchedAt<15*60_000)return [key,saved.current] as const;
+    if(saved&&Date.now()-saved.fetchedAt<15*60_000&&freshWeatherClock({timezone:city.zone,current:saved.current},new Date(),city.zone))return [key,saved.current] as const;
     try{
-     const w=await fetchWeather(city,c.signal,{publicCity:true});
+     const w=await fetchWeather(city,c.signal,{publicCity:true,requireFresh:true,zone:city.zone});
      if(active&&!c.signal.aborted&&cache){if(cache.size>=16&&!cache.has(key))cache.delete(cache.keys().next().value!);cache.set(key,{current:w.current,fetchedAt:Date.now()});}
      return [key,w.current] as const;
     }catch{return [key,null] as const;}
@@ -172,7 +172,8 @@ export default function CityClockPreferences({preferences,setPreferences,now,loc
  function renderMark(mark:ClockMark){
   const {city,local:isLocal}=mark;
   const label=city?clockCityLabel(city):{name:'Your local time',country:''},detail=city&&!isLocal?cityDetail(city):'',accessible=city?[city.name,detail].filter(Boolean).join(', '):'Your local time';
-  const weather=city&&!isLocal?conditions[mark.key]:null;
+  const reading=city&&!isLocal?conditions[mark.key]:null;
+  const weather=reading&&city&&!freshWeatherClock({timezone:city.zone,current:reading},now,city.zone)?null:reading;
   const description=describeWeather(weather?.code);
   const light=city?daylight(solarAltitude(city.lat,city.lng,sun)):'Daylight unknown';
   return <article className={`ww-saved-city ww-atlas-note${isLocal?' ww-device-clock':mark.home?' ww-saved-home':''}${selectedKey===mark.key||isLocal&&selectedKey===null?' ww-clock-selected':''}`} key={mark.key} aria-label={isLocal?'Device local time':undefined} data-at={mark.position.toFixed(5)} data-clock-key={mark.key} data-lane={mark.lane} style={{'--clock-start':mark.left+1,'--clock-row':mark.lane===0?1:5} as CSSProperties}>

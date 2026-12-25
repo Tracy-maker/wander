@@ -14,7 +14,7 @@ import type {StayDraft} from './stayDraft';
 import {type TripPreferences,type TripPace} from './pipTripPreferences.ts';
 export {paces,foodPreferences,sightPreferences} from './pipTripPreferences.ts';
 export type {TripPreferences,TripPace} from './pipTripPreferences.ts';
-const foodMatches={seafood:/seafood|fish|海鲜|海鮮/i,local:/regional|local|traditional/i,cafes:/caf[eé]|coffee|bakery/i,vegetarian:/vegetarian|vegan|素食/i};
+const foodMatches={seafood:/seafood|fish|海鲜|海鮮/i,local:/regional|local|traditional/i,cafes:/caf[eé]|coffee|bakery/i,vegetarian:/vegetarian|vegan|素食/i,vegan:/\bvegan\b|纯素/i};
 const sightMatches={outdoors:/park|garden|beach|nature|viewpoint|waterfront|trail/i,culture:/museum|gallery|art centre|culture|theatre/i,landmarks:/monument|historic|landmark|architecture|temple|castle|tower|bridge/i,family:/aquarium|zoo|playground|theme park|science cent[er]+/i};
 type Slot={time:string;label:string;kind:'food'|'sight'|'evening';period:[number,number]};
 const breakfast:Slot={time:'09:00',label:'Breakfast',kind:'food',period:[360,660]};
@@ -127,7 +127,7 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
    const choice=preferences?.food;
    return Boolean(choice&&choice!=='skip'&&(foodMatches[choice].test(tags)||(choice==='local'&&localTags[city.country||'']?.test(tags))));
   }
-  return Boolean(preferences?.sight&&preferences.sight!=='skip'&&sightMatches[preferences.sight].test(tags));
+  return Boolean(preferences?.sight!=='skip'&&(preferences?.sightInterests??(preferences?.sight?[preferences.sight]:[])).some(choice=>sightMatches[choice].test(tags)));
  };
  const keys=new Set(plan.days.flatMap(day=>day.items.flatMap(s=>[placeKey(s.title),...(s.place?[placeKey(s.place.name),s.place.id]:[])])));
  const distinct=(c:Candidate)=>!keys.has(c.id)&&!keys.has(placeKey(c.name))&&!(c.wikidata&&keys.has(c.wikidata));
@@ -195,7 +195,7 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
     if(risk)return c.kind==='food'&&opens===true&&foodTag.test(c.tag+' '+c.name)&&!/outdoor|open.air|food.truck|kiosk|street.food|market/i.test(c.tag+' '+c.name);
     return slot.kind==='evening'?opens===true:opens!==false;
    }):[];
-   const options=nearby.filter(c=>slot.kind==='food'?c.kind==='food'&&(preferences?.food!=='vegetarian'||foodMatches.vegetarian.test(c.cuisine||''))&&(slot.label!==breakfast.label||/cafe|café|coffee|bakery/i.test(c.tag+' '+c.name)):
+   const options=nearby.filter(c=>slot.kind==='food'?c.kind==='food'&&(!preferences?.food||!['vegetarian','vegan'].includes(preferences.food)||foodMatches[preferences.food as 'vegetarian'|'vegan'].test(c.cuisine||''))&&(slot.label!==breakfast.label||/cafe|café|coffee|bakery/i.test(c.tag+' '+c.name)):
     c.kind==='sight'&&namedSights<sightAllowance&&(slot.kind!=='evening'||/viewpoint|park|promenade|square|waterfront/i.test(c.tag+' '+c.name)));
    const best=options.sort((a,b)=>{
     const score=(p:Candidate)=>proximity(p.point,at)-(p.favorite?1.25:0)-
@@ -205,11 +205,11 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
    })[0];
    if(!best&&slot.kind==='sight'&&!showOpenSightSlots)continue;
    if(best){keys.add(best.id);keys.add(placeKey(best.name));if(best.wikidata)keys.add(best.wikidata);if(best.kind==='sight')namedSights++;}
-   const mealPlaceholder=!best&&(!!risk||preferences?.food==='vegetarian')&&slot.kind==='food'&&room>0&&day.items.length+addedPlaces<MAX_DAY_STOPS;
+   const mealPlaceholder=!best&&(!!risk||preferences?.food==='vegetarian'||preferences?.food==='vegan')&&slot.kind==='food'&&room>0&&day.items.length+addedPlaces<MAX_DAY_STOPS;
    if(best||mealPlaceholder){addedPlaces++;room--;}
    suggestions.push({id:day.id+':'+slot.time,dayId:day.id,label:slot.label,source:best?(best.source+(best.rating&&best.rating>0&&best.rating<=5?' · '+best.rating+'/5':'')):mealPlaceholder?'No place chosen yet':'No place selected · add one later',
     ...(mealPlaceholder?{mealPlaceholder:true as const}:!best?{open:true as const}:{}),
-    activity:{title:best?.name??(slot.kind==='food'?(mealPlaceholder?slot.label+(preferences?.food==='vegetarian'?' · vegetarian place to choose':' · place to choose'):slot.label+' break'):slot.label+' free time'),time:slot.time,estimate:null,category:slot.kind==='food'?'Food':slot.kind==='evening'?'Evening':'Sightseeing',
+    activity:{title:best?.name??(slot.kind==='food'?(mealPlaceholder?slot.label+(preferences?.food==='vegetarian'||preferences?.food==='vegan'?' · '+preferences.food+' place to choose':' · place to choose'):slot.label+' break'):slot.label+' free time'),time:slot.time,estimate:null,category:slot.kind==='food'?'Food':slot.kind==='evening'?'Evening':'Sightseeing',
      ...(best?{place:{id:best.id,name:best.name,latitude:best.point.lat,longitude:best.point.lng}}:{}),
      ...(best?.kind==='sight'&&best.admission==='free'&&!best.favorite?{priceEvidence:{kind:'listed-free-admission' as const,source:best.source,placeId:best.id}}:{})}});
   }

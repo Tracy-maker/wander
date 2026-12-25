@@ -1,3 +1,4 @@
+import {workspaceLocalStorage} from './deviceWorkspaceScope.ts';
 import {localDate,MAX_TRIP_DAYS,MAX_TRIP_STOPS,validDate} from './pipItinerary.mjs';
 
 export type TripStage='planning'|'traveling'|'finished';
@@ -67,22 +68,22 @@ export function checkedTripLifecycle(value:unknown):TripLifecycle{
  return safe;
 }
 export function readTripLifecycleForWrite(id:string,store?:Pick<StorageAccess,'getItem'>):TripLifecycle{
- const storage=store??window.localStorage,value:unknown=JSON.parse(storage.getItem(lifecycleKey(id))??'null');
+ const storage=store??workspaceLocalStorage(),value:unknown=JSON.parse(storage.getItem(lifecycleKey(id))??'null');
  return checkedTripLifecycle(value);
 }
 export function readTripLifecycle(id:string,store?:Pick<StorageAccess,'getItem'>):TripLifecycle{
  try{
-  const storage=store??window.localStorage;
+  const storage=store??workspaceLocalStorage();
   return normalizeTripLifecycle(JSON.parse(storage.getItem(lifecycleKey(id))??'null'));
  }catch{return emptyLifecycle();}
 }
 export function writeTripLifecycle(id:string,next:TripLifecycle,store?:Pick<StorageAccess,'setItem'>):TripLifecycle{
- const storage=store??window.localStorage,safe=checkedTripLifecycle(next);
+ const storage=store??workspaceLocalStorage(),safe=checkedTripLifecycle(next);
  storage.setItem(lifecycleKey(id),JSON.stringify(safe));
  return safe;
 }
 export function removeTripLifecycle(id:string,store?:Pick<StorageAccess,'removeItem'>){
- (store??window.localStorage).removeItem(lifecycleKey(id));
+ (store??workspaceLocalStorage()).removeItem(lifecycleKey(id));
 }
 export function startOrReopenTrip(current:TripLifecycle):TripLifecycle{
  return {...current,stage:'traveling',finishedOn:'',report:null};

@@ -1,3 +1,4 @@
+import {isAccountErasureMarker,travelWorkspaceDataKey,scopedTravelRecord} from './deviceWorkspaceScope.ts';
 import {STORAGE} from './tripPlan.mjs';
 import {itineraryKey} from './pipItinerary.mjs';
 import {lifecycleKeyPrefix} from './tripLifecycle.mjs';
@@ -20,8 +21,8 @@ export function clearDeviceTravel(local:TravelStorage,session:TravelStorage){
   }
   return undo;
  };
- const changes=[...entries(local,key=>key===STORAGE||key===itineraryKey||isKey(key,lifecycleKeyPrefix)||isKey(key,dayPrefix)||isKey(key,mapCityPrefix)||isKey(key,pipDraftPrefix)||isTripStaysStorageKey(key)),
-  ...entries(session,key=>isKey(key,dayPrefix)||isKey(key,mapCityPrefix))];
+ const changes=[...entries(local,key=>isAccountErasureMarker(key)||travelWorkspaceDataKey(key)||scopedTravelRecord(key)||key===STORAGE||key===itineraryKey||isKey(key,lifecycleKeyPrefix)||isKey(key,dayPrefix)||isKey(key,mapCityPrefix)||isKey(key,pipDraftPrefix)||isTripStaysStorageKey(key)),
+  ...entries(session,key=>travelWorkspaceDataKey(key)||scopedTravelRecord(key)||isKey(key,dayPrefix)||isKey(key,mapCityPrefix))];
  const removed:typeof changes=[];
  try{
   for(const entry of changes){entry.storage.removeItem(entry.key);removed.push(entry);}

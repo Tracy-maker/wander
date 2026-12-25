@@ -98,9 +98,7 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   const canvas=await page.locator('.ww-route-map-canvas').boundingBox();
   const panel=await page.getByRole('region',{name:'Travel estimate',exact:true}).boundingBox();
   assert.ok(canvas&&panel&&canvas.height>=280);
-  assert.ok(viewport.width>=960
-   ?panel.x>=canvas.x&&panel.x+panel.width<=canvas.x+canvas.width+1&&panel.y>=canvas.y&&panel.y+panel.height<=canvas.y+canvas.height+1
-   :panel.y+panel.height<=canvas.y+2,'route controls stay on the full desktop map and above on mobile');
+  assert.ok(panel.x>=canvas.x-1&&panel.x+panel.width<=canvas.x+canvas.width+1&&panel.y+panel.height<=canvas.y+2,'route controls are aligned above the uncluttered map at every width');
   const modeBoxes=await Promise.all((await group.getByRole('button').all()).map(button=>button.boundingBox()));
   assert.ok(modeBoxes.every(box=>Math.abs(box.y-modeBoxes[0].y)<=1&&Math.abs(box.width-modeBoxes[0].width)<=1&&box.height>=44&&box.height===modeBoxes[0].height));
   const styles=await group.getByRole('button').evaluateAll(buttons=>buttons.map(button=>{

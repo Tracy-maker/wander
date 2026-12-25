@@ -6,10 +6,8 @@ Security fixes are applied to the latest version of WanderWhiz on the [productio
 
 ## Report a security issue privately
 
-Please open the [repository’s Security Advisories page](https://github.com/Tracy-maker/wander/security/advisories) and choose **Report a vulnerability** if that option is available. This sends your report privately to the maintainers.
+Use the public [WanderWhiz security reporting page](https://wander-liard.vercel.app/security), which links to the existing [private project contact form](https://yix-projects-collection.vercel.app/contact). A GitHub account is not required. The external portfolio contact form uses Formspree for delivery; read the contact form information before submitting. Start your message with “WanderWhiz security report”.
 
-If GitHub does not show that option, [open an issue](https://github.com/Tracy-maker/wander/issues/new) asking for a private reporting channel. Do not include the details of the issue in that public request.
+Include the affected page, expected result, observed result and browser or device if relevant. Use only harmless examples and your own test data. Do not send passwords, API keys, access tokens, session cookies, booking references, private travel records or payment information. Do not access, modify or copy another person's data, or run destructive or high-volume tests against production or its providers.
 
-In your private report, include the affected page, what you expected to happen, what happened instead, and which browser or device you used, if relevant. Remove passwords, API keys and other personal information. Please do not access, modify or copy anyone else’s data. We will review the report and follow up through the same private channel.
-
-For ordinary feature requests and bugs that do not involve security, use the [public issue tracker](https://github.com/Tracy-maker/wander/issues).
+The maintainer can review your report and follow up through the contact information you provide. There is no guaranteed response time. Do not disclose vulnerability details in public issues. For ordinary feature requests and bugs not involving security, the [public issue tracker](https://github.com/Tracy-maker/wander/issues) remains optional.

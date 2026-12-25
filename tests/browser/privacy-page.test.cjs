@@ -130,3 +130,33 @@ for(const width of [360,1280])test('usage counts stay compact and can be downloa
  assert.equal(await panel.locator('dl').count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('wanderwhiz.local-usage-counts.v1')),null);
 });
+
+
+for(const width of [390,1280])test('security reporting page provides private no-account contact and preserves privacy navigation at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:850}});
+ let externalRequests=0;await page.route('**/*',route=>{if(new URL(route.request().url()).origin===new URL(base).origin)return route.continue();++externalRequests;return route.abort();});
+ await page.goto(base+'/privacy');
+ await page.getByRole('heading',{name:'Data Privacy Notice',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Location and browser permission',exact:true}).waitFor();
+ await page.getByText(/may request your location when opened/).waitFor();
+ await page.getByRole('button',{name:'Download device copy',exact:true}).waitFor();
+ const footer=page.getByRole('contentinfo'),link=footer.getByRole('link',{name:'Report a security issue',exact:true});
+ assert.equal(await link.getAttribute('href'),'/security');await link.focus();await page.keyboard.press('Enter');await page.waitForURL('**/security');
+ const h1=page.getByRole('heading',{name:'Report a security issue',exact:true});await h1.waitFor();
+ await page.waitForFunction(()=>document.activeElement?.textContent==='Report a security issue');
+ await page.waitForFunction(()=>document.title==='Report a security issue | WanderWhiz');
+ const form=page.getByRole('link',{name:'Open private contact form',exact:true});assert.equal(await form.getAttribute('href'),'https://yix-projects-collection.vercel.app/contact');
+ await page.getByText(/You do not need a GitHub account/).waitFor();
+ await page.getByText(/Do not send passwords, API keys/).waitFor();
+ await page.getByText(/Start your message with/).waitFor();
+ assert.ok(await form.evaluate(el=>el.getBoundingClientRect().height>=44));
+ assert.equal(await page.locator('main form').count(),0);assert.equal(await page.locator('main a[href^="mailto:"]').count(),0);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.goto(base+'/security');await h1.waitFor();await page.waitForFunction(()=>document.title==='Report a security issue | WanderWhiz');
+ await page.locator('main').getByRole('link',{name:'Data Privacy Notice',exact:true}).click();await page.waitForURL('**/privacy');
+ await page.getByRole('button',{name:'Clear travel data on this device',exact:true}).waitFor();
+ await page.getByRole('checkbox',{name:/Keep anonymous action counts/}).waitFor();
+ // No report is sent, and external resources are intercepted before network.
+ assert.equal(await page.locator('main form[action*="formspree"]').count(),0);
+});

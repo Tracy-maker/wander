@@ -9,6 +9,7 @@ test('Pip and weather share qualified public-city lookup without selecting a cat
  const browser=await chromium.launch(process.env.TEST_CHROMIUM_BINARY?{executablePath:process.env.TEST_CHROMIUM_BINARY}:{});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  await page.clock.setFixedTime(new Date('2026-12-23T18:00:00Z'));
   const paris={name:'Paris',admin1:'Île-de-France',country:'France',country_code:'FR',latitude:48.8566,longitude:2.3522,timezone:'Europe/Paris'};
   const texas={name:'Paris',admin1:'Texas',country:'United States',country_code:'US',latitude:33.6609,longitude:-95.5555,timezone:'America/Chicago'};
   const searches=[],forecasts=[],models=[];

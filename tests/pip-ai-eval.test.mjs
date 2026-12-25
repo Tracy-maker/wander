@@ -29,9 +29,9 @@ test('eval: a known local time bypasses model traffic',async()=>{
 });
 test('eval: weather uses the selected city and day without asking the model',async()=>{
  const r=await request('Weather in Osaka tomorrow?',{location:osaka,options:{complete:noModel,
-  run:(body,options)=>runTravelAgent(body,{...options,weather:async location=>{
+  run:(body,options)=>runTravelAgent(body,{...options,now:()=>new Date('2026-12-12T03:00:00Z'),weather:async location=>{
    assert.deepEqual(location,osaka);
-   return {current:{temperature:31},days:[{date:'2026-12-12',high:31,low:20},{date:'2026-12-13',high:16,low:10,rain:42}]};
+   return {timezone:'Asia/Tokyo',current:{time:'2026-12-12T12:00',temperature:31},days:[{date:'2026-12-12',high:31,low:20},{date:'2026-12-13',high:16,low:10,rain:42}]};
   }})
  }});
  assert.match(r.body.answer,/Osaka \(2026-12-13\): 10°C–16°C, 42%/);
@@ -49,8 +49,8 @@ test('eval: the model cannot create an unsolicited draft',async()=>{
  assert.equal(r.body.itinerary,undefined);
 });
 test('eval: planned activities are editable drafts, with no model-supplied place confirmation, source type or chat history',async()=>{
- const r=await request('Please plan a 1-day trip to Osaka.',{options:{complete:async(_messages,tools,_signal,options)=>{
-  assert.deepEqual(tools,[]);assert.equal(options?.intent,'itinerary');return {content:JSON.stringify(draft)};
+ const r=await request('Please plan a 1-day trip to Osaka with AUD 150.',{options:{complete:async(_messages,tools,_signal,options)=>{
+  assert.deepEqual(tools,[]);assert.equal(options?.intent,'itinerary-draft');return {content:JSON.stringify(draft)};
  }}});
  assert.equal(r.body.itinerary.destination,'Osaka');
  assert.equal(r.body.itinerary.days.length,1);

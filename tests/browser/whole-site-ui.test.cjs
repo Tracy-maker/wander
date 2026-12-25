@@ -34,7 +34,7 @@ async function open(t,run){
    const url=new URL(route.request().url());
    if(url.hostname==='api.open-meteo.com'){
     const dates=Array.from({length:7},(_,index)=>`2026-12-${13+index}`);
-    return route.fulfill({json:{timezone:melbourne.zone,current:{time:today+'T09:00',temperature_2m:19,apparent_temperature:18,relative_humidity_2m:60,weather_code:61,wind_speed_10m:20,is_day:1},daily:{time:dates,temperature_2m_max:dates.map(()=>22),temperature_2m_min:dates.map(()=>14),precipitation_probability_max:dates.map(()=>80),weather_code:dates.map(()=>61)}}});
+    return route.fulfill({json:{timezone:melbourne.zone,current:{time:today+'T15:00',temperature_2m:19,apparent_temperature:18,relative_humidity_2m:60,weather_code:61,wind_speed_10m:20,is_day:1},daily:{time:dates,temperature_2m_max:dates.map(()=>22),temperature_2m_min:dates.map(()=>14),precipitation_probability_max:dates.map(()=>80),weather_code:dates.map(()=>61)}}});
    }
    if(url.pathname==='/api/events')return route.fulfill({json:{events:[1,2,3,4].map(id=>({id:String(id),title:'Test event '+id,start:today,end:today,cost:'free',venue:'Town Hall',source:'Fixtures'}))}});
    if(url.pathname==='/api/city-guide')return route.fulfill({json:url.searchParams.get('mode')==='nearby'?{cities:[]}:{city:melbourne,places:[]}});

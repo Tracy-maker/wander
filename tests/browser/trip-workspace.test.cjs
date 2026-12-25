@@ -109,7 +109,7 @@ test('workspace link labels reflow inside their controls with enlarged text on a
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  await page.goto(base+'/trip/pip/preview');
  const nav=page.getByRole('navigation',{name:'Trip workspace'});
- const labels=['All trips','Overview','My Plan','What If','My Spending','My Memories'];
+ const labels=['Overview','My Plan','What If','My Spending','My Memories'];
  for(const scale of [100,200]){
   await page.evaluate(scale=>{document.documentElement.style.fontSize=scale+'%';},scale);
   for(const label of labels){
@@ -129,7 +129,7 @@ test('workspace link labels reflow inside their controls with enlarged text on a
  await page.goBack();
  await nav.getByRole('link',{name:'My Plan',exact:true}).waitFor();
  assert.equal(await nav.getByRole('link',{name:'My Plan',exact:true}).getAttribute('aria-current'),'page');
- await nav.getByRole('link',{name:'All trips',exact:true}).click();
+ await page.getByRole('navigation',{name:'Plan navigation'}).getByRole('link',{name:'All trips',exact:true}).click();
  await page.getByRole('heading',{name:'My Trip',exact:true}).waitFor();
 });
 
@@ -193,7 +193,8 @@ for(const width of [320,390,768,1024,1440,1920])test('My Plan keeps controls ali
   const map=page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true});
   await map.waitFor();
   assert.equal(await schedule.isVisible(),false);
-  assert.ok(Math.abs((await map.boundingBox()).width-dayWidth)<=2);
+  assert.ok((await map.boundingBox()).width>=dayWidth,'focused map can expand once the adjacent itinerary is hidden');
+  assert.ok(dayWidth>=Math.min(width,1440)*.55,'day workbench retains at least 55% for the map');
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
  }
  assert.ok(await height(date)>=44);
@@ -327,6 +328,6 @@ for(const width of [320,390,834,1280])test('Overview actions look and behave lik
  const group=region.locator('.ww-overview-actions');const plan=group.getByRole('link',{name:'Open My Plan',exact:true}),memories=group.getByRole('link',{name:'Open My Memories',exact:true}),explore=group.getByRole('link',{name:'Explore Perth',exact:true});
  await explore.waitFor();assert.match(await plan.getAttribute('href'),/view=plan/);assert.match(await memories.getAttribute('href'),/view=memories/);assert.match(await explore.getAttribute('href'),/attractions/);
  const bounds=await group.locator('a').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {x:r.x,y:r.y,w:r.width,h:r.height,bg:s.backgroundColor,border:s.borderTopWidth};}));assert.equal(bounds.length,3);assert.ok(bounds.every(b=>b.h>=44&&b.border==='1px'));assert.notEqual(bounds[0].bg,bounds[1].bg);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- if(width<560)assert.ok(bounds[0].y+bounds[0].h<=bounds[1].y&&bounds[1].y+bounds[1].h<=bounds[2].y);else assert.ok(bounds.every(b=>Math.abs(b.y-bounds[0].y)<2));
+ if(width<560)assert.ok(bounds[0].y+bounds[0].h<=bounds[1].y&&bounds[1].y+bounds[1].h<=bounds[2].y);else for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++){const a=bounds[i],b=bounds[j];assert.ok(a.x+a.w<=b.x+1||b.x+b.w<=a.x+1||a.y+a.h<=b.y+1||b.y+b.h<=a.y+1,'actions may wrap in the right-hand overview column but cannot cover one another');}
  await plan.click();await page.waitForURL(/view=plan/);
 });

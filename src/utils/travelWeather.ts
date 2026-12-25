@@ -1,5 +1,5 @@
 import {coordinate} from './mapData.mjs';
-import {normalizeWeather} from './weatherData.mjs';
+import {freshWeatherClock,freshWeatherDay,normalizeWeather} from './weatherData.mjs';
 
 type PendingForecast={controller:AbortController;response:Promise<ReturnType<typeof normalizeWeather>>;listeners:number};
 const pendingForecasts=new Map<string,PendingForecast>();
@@ -10,22 +10,18 @@ type Forecast=Awaited<ReturnType<typeof loadForecast>>;
 const publicForecasts=new WeakMap<typeof fetch,Map<string,{value:Forecast;until:number}>>();
 const PUBLIC_FORECAST_TTL=5*60_000;
 function forecastCanCache(value:Forecast){
- if(!value.current.time||!value.timezone)return false;
- try{
-  const formatter=new Intl.DateTimeFormat('en-CA',{timeZone:value.timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  const parts=formatter.formatToParts(new Date());
-  const part=(name:string)=>parts.find(row=>row.type===name)?.value??'';
-  const localDay=part('year')+'-'+part('month')+'-'+part('day');
-  const localClock=localDay+'T'+part('hour')+':'+part('minute')+'Z';
-  const age=Date.parse(localClock)-Date.parse(value.current.time+'Z');
-  return Number.isFinite(age)&&age>=-15*60_000&&age<=120*60_000&&value.current.time.startsWith(localDay+'T')&&value.days.some(day=>day.date===localDay);
- }catch{return false;}
+ const clock=freshWeatherClock(value);
+ return !!clock&&value.current.time?.startsWith(clock.localDate+'T')===true&&value.days.some(day=>day.date===clock.localDate);
+}
+function freshDays(result:Forecast,zone?:string|null){
+ const now=new Date(),days=result.days.filter(day=>freshWeatherDay(result,day.date,now,zone));
+ return {...result,days,discardedDays:result.discardedDays+result.days.length-days.length};
 }
 async function loadForecast(url:string,signal?:AbortSignal){
  const res=await fetch(url,{signal});if(!res.ok)throw Error('Weather service unavailable. Try again later.');
  return normalizeWeather(await res.json());
 }
-export async function fetchWeather(location: {lat?: unknown; lng?: unknown} | null | undefined,signal?: AbortSignal,options?:{hourly?:boolean;publicCity?:boolean}){
+export async function fetchWeather(location: {lat?: unknown; lng?: unknown} | null | undefined,signal?: AbortSignal,options?:{hourly?:boolean;publicCity?:boolean;requireFresh?:boolean;zone?:string|null}){
  signal?.throwIfAborted();
  const p=coordinate(location?.lat,location?.lng);if(!p)throw Error('Choose a valid location.');
  const url=new URL(process.env.REACT_APP_WEATHER_URL||'https://api.open-meteo.com/v1/forecast');
@@ -39,7 +35,7 @@ export async function fetchWeather(location: {lat?: unknown; lng?: unknown} | nu
  if(cache){
   publicForecasts.set(fetch,cache);
   const saved=cache.get(key);
-  if(saved&&saved.until>Date.now()&&forecastCanCache(saved.value))return saved.value;
+  if(saved&&saved.until>Date.now()&&forecastCanCache(saved.value)&&(!options?.requireFresh||freshWeatherClock(saved.value,new Date(),options.zone)))return options?.requireFresh?freshDays(saved.value,options.zone):saved.value;
   if(saved)cache.delete(key);
  }
  let pending=pendingForecasts.get(key);
@@ -65,10 +61,12 @@ export async function fetchWeather(location: {lat?: unknown; lng?: unknown} | nu
   }):undefined;
   const result=await (canceled?Promise.race([entry.response,canceled]):entry.response);
   signal?.throwIfAborted();
+  if(options?.requireFresh&&!freshWeatherClock(result,new Date(),options.zone))throw Error('Weather observation is outdated or its local time could not be verified.');
   if(cache&&forecastCanCache(result)){
    if(cache.size>=MAX_PENDING_FORECASTS&&!cache.has(key))cache.delete(cache.keys().next().value!);
    cache.set(key,{until:Date.now()+PUBLIC_FORECAST_TTL,value:result});
   }
+  if(options?.requireFresh)return freshDays(result,options.zone);
   return result;
  }finally{
   if(onAbort)signal?.removeEventListener('abort',onAbort);

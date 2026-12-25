@@ -1,3 +1,4 @@
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {FormEvent} from 'react';
@@ -13,6 +14,7 @@ import './add-discovery-trip-stop.css';
 
 const tripUrl=(row:DiscoveryTripDay)=>'/trip/pip/'+encodeURIComponent(row.tripId)+'?date='+encodeURIComponent(row.date);
 export default function AddDiscoveryTripStop({item,location,eventDate}:{item:SavedPlace|null;location:DiscoveryTripLocation;eventDate?:string}){
+ const localStorage=workspaceLocalStorage();
  const route=useLocation();
  const id=useId(),dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
  const [rows,setRows]=useState<DiscoveryTripDay[]>([]),[selected,setSelected]=useState(''),[error,setError]=useState(''),[added,setAdded]=useState<DiscoveryTripDay|null>(null);

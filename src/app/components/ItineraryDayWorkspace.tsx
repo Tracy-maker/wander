@@ -1,4 +1,4 @@
-import type {ComponentProps,MutableRefObject,RefObject} from 'react';
+import type {ComponentProps,ReactNode,MutableRefObject,RefObject} from 'react';
 import {Link} from 'react-router-dom';
 import type {Location,NavigateFunction} from 'react-router-dom';
 import {FiCalendar,FiChevronLeft,FiChevronRight,FiPlus} from 'react-icons/fi';
@@ -43,7 +43,7 @@ type DayOption={id:string;label:string};
 type ViewProps={
  trip:{id:string;plan:SavedItinerary;preview:boolean;archived:boolean;mapCity:EventCity|null;resolvingDestination:boolean;places:SavedPlace[];events:SavedPlace[];emptyTrip:boolean};
  day:{active:EditableDay;datedActive:EditableDay;dates:string[];date:string;dayIndex:number;today:string;evening:boolean;hasVisitedStops:boolean;isArrivalDay:boolean};
- navigation:{showDay:boolean;showMap:boolean;compactDate:boolean;planPage:Bookmark;location:Location;navigate:NavigateFunction;
+ navigation:{bookmarks:ReactNode;showDay:boolean;showMap:boolean;compactDate:boolean;planPage:Bookmark;location:Location;navigate:NavigateFunction;
   planPageTo:(page:Bookmark)=>{pathname:string;search:string};requestedDate:string|null;actionHead:RefObject<HTMLHeadingElement>;
   selectDay:(index:number)=>void;openDay:(dayId:string)=>void};
  accommodation:Pick<ReturnType<typeof useItineraryAccommodation>,'stayScope'|'usableStayScope'|'stayScopeKey'|'stayResult'|'saveStays'|'hasGuestStayCopy'|'copyGuestStays'|'incomingStay'|'clearStayHandoff'|'downloadStayBackup'>&
@@ -65,7 +65,7 @@ type ViewProps={
 export default function ItineraryDayWorkspace({trip,day,navigation,accommodation,form,updates,evidence}:ViewProps){
  const {id,plan,preview,archived,mapCity,resolvingDestination,places,events,emptyTrip}=trip;
  const {active,datedActive,dates,date,dayIndex,today,evening,hasVisitedStops,isArrivalDay}=day;
- const {showDay,showMap,compactDate,planPage,location,navigate,planPageTo,requestedDate,actionHead,selectDay,openDay}=navigation;
+ const {bookmarks,showDay,showMap,compactDate,planPage,location,navigate,planPageTo,requestedDate,actionHead,selectDay,openDay}=navigation;
  const {stayScope,usableStayScope,stayScopeKey,stayResult,saveStays,hasGuestStayCopy,copyGuestStays,incomingStay,clearStayHandoff,downloadStayBackup,
   stayAnchors,stayChoice,stayChoiceKey,unconfirmedStayEndpoint,chooseStay}=accommodation;
  const {editor,stopDraft,moveDraft,placePicker,fixedEventStops,selectOptions,eligibleMoveOptions,removalFavorite,unfavorite,setUnfavorite}=form;
@@ -79,6 +79,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
     <div><span className="ww-kicker">{showMap?'ROUTE MAP':'DAY PLAN'} · {plan.days.length} {plan.days.length===1?'DAY':'DAYS'}</span>
      <h2 className="ww-section-title" data-workspace-heading={showDay||showMap?true:undefined} tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
     </div>
+    {bookmarks}
    </header>
    <div className="ww-myplan-toolbar" data-plan-map={showMap||undefined}>
    <div className="ww-trip-day-nav" aria-label="Choose itinerary day">
@@ -95,14 +96,15 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
     {showDay&&!archived&&<div className="ww-trip-actions">
      <ActionButton variant="primary" className="ww-trip-primary" onClick={event=>showEditor({kind:'add'},event.currentTarget)}><FiPlus aria-hidden="true"/> Add stop</ActionButton>
     </div>}
-   </div>
-   <div hidden={!showDay} className="ww-split-plan-day-tools">
-   <div className="ww-trip-calendar-controls"><ItineraryCalendar surface="logistics" dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
+   <div hidden={!showDay} className="ww-trip-calendar-controls ww-plan-logistics"><ItineraryCalendar surface="logistics" dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
     onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}
     staySummary={usableStayScope&&(!stayResult.ok||stayResult.stays.length>0||plan.accommodation)?<StaySummary result={stayResult} date={date} legacy={plan.accommodation} first={dates[0]} last={dates[dates.length-1]}/>:undefined} openStayEditor={!archived&&!!incomingStay&&showDay} onStayClose={clearStayHandoff}
     stayEditor={!usableStayScope?<p role="status">{stayScope.unavailable?'Verify your account to open saved accommodation.':'Checking accommodation access…'}</p>:<><AccommodationEditor key={id+':'+stayScopeKey+':'+(incomingStay?.name??'saved')} result={stayResult} tripId={id} currency={plan.currency} first={dates[0]} last={dates[dates.length-1]} city={mapCity} destination={plan.destination} selectedDate={date} seed={!archived?incomingStay:undefined}
      onSave={preview||archived?undefined:saveStays}
      onExport={preview||archived?undefined:downloadStayBackup}/>{!archived&&hasGuestStayCopy()&&<button type="button" className="ww-secondary" onClick={copyGuestStays}>Copy accommodation from guest mode</button>}</>} /></div>
+   </div>
+   <div hidden={!showDay} className="ww-split-plan-day-tools">
+
    {!preview&&!archived&&emptyTrip&&<p className="ww-small"><Link to={planPageTo('places')} state={location.state} preventScrollReset>Find suggested stops with Pip</Link></p>}
    {!preview&&mapCity?.zone&&lifecycle.life?.stage==='traveling'&&<TripAdjustment
     key={active.id+':'+date+':'+location.key} plan={plan} day={active} date={date} life={lifecycle.life}

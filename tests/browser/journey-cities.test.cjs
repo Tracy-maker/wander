@@ -21,6 +21,7 @@ for(const width of [390,1280])test('a new journey needs two cities; only explici
  },{key,previous,ambiguous});
  await page.goto(base+'/trip');
  const continueNext=page.getByRole('link',{name:'Continue from here: Osaka, Japan',exact:true});
+ await page.getByRole('article').filter({hasText:'Osaka'}).getByText('More journey options',{exact:true}).click();
  await continueNext.waitFor();
  assert.equal(await page.getByRole('article').filter({hasText:'Old city'}).getByRole('link',{name:/Continue from here/}).count(),0);
  await page.getByRole('link',{name:'Make a trip',exact:true}).click();

@@ -1,3 +1,4 @@
+import {workspaceStorageEventKey} from '../../utils/deviceWorkspaceScope';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {lifecycleEvent,lifecycleKeyPrefix,readTripLifecycle} from '../../utils/tripLifecycle.mjs';
@@ -17,7 +18,7 @@ export function TripHistoryInsights({plans}:{plans:SavedItinerary[]}){
  const [life,setLife]=useState(read);
  useEffect(()=>{
   const refresh=(event?:Event)=>{
-   if(event instanceof StorageEvent&&event.key!==null&&!event.key.startsWith(lifecycleKeyPrefix))return;
+   if(event instanceof StorageEvent&&workspaceStorageEventKey(event)!==null&&!workspaceStorageEventKey(event)?.startsWith(lifecycleKeyPrefix))return;
    setLife(new Map(plans.map(plan=>[plan.id,readTripLifecycle(plan.id)])));
   };
   refresh();

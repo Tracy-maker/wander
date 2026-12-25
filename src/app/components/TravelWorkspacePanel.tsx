@@ -1,3 +1,7 @@
+import {accountErasureFrozen,beginAccountErasureFreeze,recoverAccountErasureFreeze,workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
+import {accountRecoveryArchive} from '../../utils/privateWorkspaceArchive';
+import {accountMemoryDraftEntries} from '../../utils/pipDraftReview';
+import {downloadPrivateWorkspaceFile} from './PrivateWorkspaceArchiveRestore';
 import {createPortal} from 'react-dom';
 import {Link} from 'react-router-dom';
 import {useCallback,useEffect,useRef,useState} from 'react';
@@ -18,6 +22,7 @@ import type {WorkspaceVersion} from '../../utils/workspaceSyncPolicy';
 type Props={uid:string;disabled:boolean;portal:HTMLDivElement|null;routeKey:string};
 import {workspaceManualRestore as pauseEvent} from '../../utils/workspaceSyncPolicy';
 function remembered(uid:string){
+ const localStorage=workspaceLocalStorage();
  try{
   const pref=readBackgroundPreference(localStorage);
   return pref?.uid===uid?{revision:pref.revision,headStamp:pref.headStamp,rows:readWorkspaceRows(pref.rows).filter(row=>accommodationWorkspaceEnabled||row.kind!=='stay')}:null;
@@ -26,7 +31,7 @@ function remembered(uid:string){
 
 type Review={cloud:CloudWorkspace;local:WorkspaceRow[];merged:WorkspaceRow[];conflicts:WorkspaceConflict[]};
 const noun={trip:'trip plan',favorite:'favorite',expense:'expense',budget:'budget',day:'day',progress:'trip progress',stay:'accommodation'};
-const read=(uid:string)=>workspaceFromBackup(readDeviceBackup(window.localStorage,uid,accommodationWorkspaceEnabled));
+const read=(uid:string,storage=workspaceLocalStorage())=>{storage.assertCurrent();if(storage.ownerId!==uid)throw Error('Account changed.');return workspaceFromBackup(readDeviceBackup(storage,uid,accommodationWorkspaceEnabled));};
 const clear=()=>({revision:0,headStamp:'absent',rows:[]});
 const conflictIds=(conflicts:WorkspaceConflict[])=>new Set(conflicts.flatMap(c=>[c.id,...(c.related??[])]));
 const lookup=(rows:WorkspaceRow[])=>new Map(rows.map(row=>[row.id,row]));
@@ -61,6 +66,7 @@ function human(error:unknown){
 }
 
 export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Props){
+ const localStorage=workspaceLocalStorage();
  const [initial]=useState(()=>remembered(uid));
  const [opened,setOpened]=useState(Boolean(initial)),[active,setActive]=useState(Boolean(initial)),[busy,setBusy]=useState(false);
  const [foreground,setForeground]=useState(()=>document.visibilityState==='visible'&&navigator.onLine!==false);
@@ -77,6 +83,10 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
  const [lastSyncAt,setLastSyncAt]=useState<number|null>(null);
  const [choices,setChoices]=useState<Record<string,'local'|'cloud'>>({}),[exported,setExported]=useState('');
  const [erase,setErase]=useState<'cloud'|'account'|null>(null),[phrase,setPhrase]=useState(''),[password,setPassword]=useState('');
+ const [recovery,setRecovery]=useState(''),[recoveryAcknowledged,setRecoveryAcknowledged]=useState(false);
+ let pendingErasure=false;try{pendingErasure=accountErasureFrozen(window.localStorage,uid);}catch{}
+ const recoveryNow=()=>accountRecoveryArchive(localStorage,accountMemoryDraftEntries(localStorage));
+ function exportRecovery(){try{localStorage.assertCurrent();const file=recoveryNow();downloadPrivateWorkspaceFile(file);setRecovery(file);setRecoveryAcknowledged(false);status('Recovery file prepared. Confirm that it is saved privately before deleting the sign-in.');}catch(e){status(e instanceof Error?e.message:'Could not prepare the recovery file. Nothing changed.');}}
  const base=useRef<(WorkspaceVersion&Pick<CloudWorkspace,'rows'>)|null>(initial),running=useRef(false),mounted=useRef(true);
  const isOwner=useCallback(()=>mounted.current&&auth?.currentUser?.uid===uid&&auth.currentUser.emailVerified,[uid]);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
@@ -98,17 +108,17 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
  const localBackup=()=>encodeDeviceBackup(readDeviceBackup(localStorage,uid));
  const status=(text:string)=>{if(mounted.current)setNotice(text);};
  const prepare=useCallback(async()=>{
-  const local=read(uid),cloud=await loadWorkspace(uid);
+  const local=read(uid,localStorage),cloud=await loadWorkspace(uid);
   if(!isOwner())throw Error('Sign in again to continue.');
   const {rows,conflicts}=mergeTravelWorkspaces(base.current?.rows??null,local,cloud.rows);
   return {local,cloud,merged:rows,conflicts};
  },[uid,isOwner]);
  const persist=useCallback(async (plan:Review,next:WorkspaceRow[],applyHere:()=>boolean=()=>true)=>{
-  if(!isOwner()||!sameWorkspace(plan.local,read(uid)))throw Error('Your cloud workspace changed before saving. Review this device again.');
+  if(!isOwner()||!sameWorkspace(plan.local,read(uid,localStorage)))throw Error('Your cloud workspace changed before saving. Review this device again.');
   backupFromWorkspace(next);
   const version=await writeWorkspace(uid,plan.cloud,next);
   if(!isOwner())return;
-  if(!sameWorkspace(plan.local,read(uid))){
+  if(!sameWorkspace(plan.local,read(uid,localStorage))){
    // Do not apply remote data over changes typed in while the request was in flight.
    base.current=null;pause();setReview(null);
    setNotice('The cloud workspace was saved. This device changed while saving; review again before copying anything back.');
@@ -177,7 +187,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
      const shared=remembered(uid);
      if(!shared){pause();return true;}
      base.current=shared;
-     if(remote.current&&sameWorkspaceVersion(remote.current,shared)&&sameWorkspace(read(uid),shared.rows))return true;
+     if(remote.current&&sameWorkspaceVersion(remote.current,shared)&&sameWorkspace(read(uid,localStorage),shared.rows))return true;
      if(!reserveBackgroundPass(localStorage)){
       pause();const line='Background sync reached this browser’s daily safety limit. Your records are kept; use manual review or re-enable tomorrow.';setNotice(line);setPausedNotice(line);return true;
      }
@@ -212,7 +222,9 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
   wake.current=schedule;
   const onChange=()=>schedule();
   const onStorage=(event:StorageEvent)=>{
-   if(event.key===backgroundPreferenceKey&&readBackgroundPreference(localStorage)?.uid!==uid){pause();return;}
+   let key:string|null|undefined;try{key=localStorage.eventKey(event.key);}catch{return;}
+   if(key===undefined)return;
+   if(key===backgroundPreferenceKey&&readBackgroundPreference(localStorage)?.uid!==uid){pause();return;}
    onChange();
   };
   const events=['online','focus','pageshow','popstate','hashchange',deviceTravelDataChanged,itinerariesChanged,lifecycleEvent,tripStaysChanged];
@@ -246,22 +258,35 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
     status('Download a fresh device copy first so you can recover any earlier version. Nothing has changed.');return;
    }
    await persist(review,next);setReview(null);setExported('');setPausedNotice('');
-   if(base.current&&sameWorkspace(base.current.rows,read(uid)))status('Workspace saved. Other connected devices can get the update.');
+   if(base.current&&sameWorkspace(base.current.rows,read(uid,localStorage)))status('Workspace saved. Other connected devices can get the update.');
   });
  }
  function eraseData(){
-  if(!erase||phrase!==(erase==='account'?'DELETE ACCOUNT':'DELETE CLOUD COPIES'))return;
+  if(!erase||phrase!==(erase==='account'?'DELETE ACCOUNT':'DELETE CLOUD COPIES')||erase==='account'&&(!recovery||!recoveryAcknowledged))return;
   const mode=erase,secret=password;setPassword('');
   void run(async()=>{
    const user=auth?.currentUser;
    if(!user?.email||!isOwner())return;
+   if(mode==='account'&&!navigator.locks){status('Use a browser with cross-tab storage protection to delete this account safely. No cloud data was removed.');return;}
+   if(mode==='account'&&recoveryNow()!==recovery){setRecovery('');setRecoveryAcknowledged(false);status('Your private records changed. Download and confirm a fresh recovery file before deleting the account.');return;}
    await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,secret));
    if(!isOwner())return;
-   await eraseAccountCloudData(uid);
-   base.current=clear();pause();setReview(null);setErase(null);setPhrase('');
+   if(mode==='account'&&recoveryNow()!==recovery){setRecovery('');setRecoveryAcknowledged(false);status('Your private records changed. Download and confirm a fresh recovery file before deleting the account.');return;}
+   let release:()=>void=()=>{};
    if(mode==='account'){
-    try{await deleteUser(user);}catch{status('Your WanderWhiz cloud copies were removed, but sign-in could not be deleted. Sign in again and retry.');}
-   }else status('WanderWhiz cloud copies deleted. Data in this browser was left in place.');
+    pause();
+    if(recoveryNow()!==recovery){setRecovery('');setRecoveryAcknowledged(false);status('Your private records changed. Prepare a fresh recovery file.');return;}
+    release=beginAccountErasureFreeze(window.localStorage,localStorage,crypto.randomUUID());
+   }
+   try{
+   await eraseAccountCloudData(uid);
+   base.current=clear();if(mode!=='account')pause();setReview(null);
+   if(mode==='account'){
+    if(!isOwner())return;
+    if(recoveryNow()!==recovery){setRecovery('');setRecoveryAcknowledged(false);status('Cloud copies were removed, but local records changed. Your sign-in is retained. Export fresh recovery before deleting it.');return;}
+    try{await deleteUser(user);setErase(null);setPhrase('');setRecovery('');setRecoveryAcknowledged(false);}catch{status('Your WanderWhiz cloud copies were removed, but sign-in could not be deleted. Sign in again and retry.');}
+   }else {setErase(null);setPhrase('');status('WanderWhiz cloud copies deleted. Data in this browser was left in place.');}
+   }finally{release();}
   });
  }
  const off=disabled||busy||!!erase;
@@ -308,15 +333,18 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
      const cloud=await loadWorkspace(uid);if(!isOwner())return;
      download(encodeDeviceBackup(backupFromWorkspace(cloud.rows)),'wanderwhiz-account-workspace.json');status('Workspace downloaded. Keep it private.');
     })}>Download workspace data</button>{' '}
+    {pendingErasure&&<button type="button" className="ww-secondary" disabled={busy||disabled} onClick={()=>void run(async()=>{if(!navigator.locks)throw Error('Could not recover deletion review in this browser.');recoverAccountErasureFreeze(window.localStorage,localStorage);status('Interrupted local deletion lock recovered. Review any cloud changes before trying again.');})}>Recover interrupted deletion review</button>}
     <div className="ww-backup-danger-zone"><h4>Remove account data</h4><button type="button" className="ww-secondary ww-backup-danger" disabled={off} onClick={()=>{pause();setReview(null);setPhrase('');setErase('cloud');}}>Delete cloud copies</button>{' '}
-    <button type="button" className="ww-secondary ww-backup-danger" disabled={off} onClick={()=>{pause();setReview(null);setPhrase('');setErase('account');}}>Delete account and cloud copies</button></div>
+    <button type="button" className="ww-secondary ww-backup-danger" disabled={off} onClick={()=>{pause();setReview(null);setPhrase('');setRecovery('');setRecoveryAcknowledged(false);setErase('account');}}>Delete account and cloud copies</button></div>
     {erase&&<div className="ww-panel" role="group" aria-label="Confirm account data deletion">
      <p>This removes the account’s cloud workspace and both kinds of cloud backup. Local device records and downloaded files stay in place.</p>
-     {erase==='account'&&<p>Your WanderWhiz sign-in will also be removed. You can still plan as a guest.</p>}
+     {erase==='account'&&<><p>Your WanderWhiz sign-in will also be removed. Account-local records will no longer be accessible through sign-in. Download a private recovery file including local drafts and archived originals first; guest restoration requires separate confirmation.</p>
+      <button type="button" className="ww-secondary" disabled={busy} onClick={exportRecovery}>Download private recovery before account deletion</button>
+      {recovery&&<label><input type="checkbox" checked={recoveryAcknowledged} onChange={e=>setRecoveryAcknowledged(e.target.checked)}/> I have saved the private recovery file and understand account deletion does not transfer records to guest mode.</label>}</>}
      <label>Type {erase==='account'?'DELETE ACCOUNT':'DELETE CLOUD COPIES'}<input value={phrase} onChange={e=>setPhrase(e.target.value)}/></label>
      <label>Account password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
-     <button type="button" disabled={busy||disabled||!password||phrase!==(erase==='account'?'DELETE ACCOUNT':'DELETE CLOUD COPIES')} onClick={eraseData}>Confirm deletion</button>{' '}
-     <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setPhrase('');setErase(null);}}>Cancel</button>
+     <button type="button" disabled={busy||disabled||!password||erase==='account'&&(!recovery||!recoveryAcknowledged)||phrase!==(erase==='account'?'DELETE ACCOUNT':'DELETE CLOUD COPIES')} onClick={eraseData}>Confirm deletion</button>{' '}
+     <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{setPassword('');setPhrase('');setRecovery('');setRecoveryAcknowledged(false);setErase(null);}}>Cancel</button>
     </div>}
    </details>
   </>}

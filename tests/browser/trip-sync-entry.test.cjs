@@ -37,7 +37,7 @@ for(const width of [360,1280])test('Trip sync is discoverable and opens the emai
  await sync.getByLabel('Email',{exact:true}).waitFor();
  assert.equal(await sync.count(),1);
  await sync.getByText('Trips stay on this device. Sign in to back them up or bring them to another device.',{exact:true}).waitFor();
- await sync.getByText(/On a shared device, signing out stops cloud sync/).waitFor();
+ await sync.getByText(/In this browser, signing out stops cloud sync and opens the separate guest workspace/).waitFor();
  assert.equal(await sync.getByRole('link',{name:'Review local data and backup controls',exact:true}).getAttribute('href'),'/privacy');
  assert.equal(await sync.getByRole('region',{name:'WanderWhiz cloud backup',exact:true}).count(),0);
  assert.equal(await page.getByRole('heading',{name:'Back up and move trips',exact:true}).count(),1);

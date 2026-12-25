@@ -1,3 +1,4 @@
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {whatIfActualBudget} from '../../utils/whatIfBudget';
 import {money} from '../../utils/tripPlan.mjs';
 import {confirmDeferredMove,suggestDeferredMove,type DeferredMove} from '../../utils/whatIfDeferredReplan';
@@ -64,6 +65,7 @@ function DeferredDateChoice({dates,disabled,onCheck}:{dates:string[];disabled:bo
 }
 
 export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,renderPin,stayAnchors,stayChoice,stayEstimates,readCurrentStaySimulation}:{stayAnchors?:StayDayAnchors;stayChoice?:StayDayChoice;stayEstimates?:readonly StayDraft[];readCurrentStaySimulation?:(date?:string)=>StaySimulation|undefined;plan:SavedItinerary;dayId:string;onDayChange:(index:number)=>void;sample:boolean;visible:boolean;renderPin?:(stop:EditableActivity,save:(pin:NonNullable<EditableActivity['place']>)=>void,cancel:()=>void)=>ReactNode}){
+ const localStorage=workspaceLocalStorage();
  const dayIndex=Math.max(0,plan.days.findIndex(day=>day.id===dayId));
  const day=plan.days[dayIndex],date=tripDate(plan.startDate,dayIndex);
  const stay=staySimulation(date,stayAnchors,stayEstimates,stayChoice)??readCurrentStaySimulation?.();
@@ -126,7 +128,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   setWalking(false);setComparison(null);setWalkDailyLimit(false);setError('');setStatus('');setDraft({});setHelp(false);setPinId(null);
  },[dayId,visible,accommodationStamp]);
  const current=(()=>{
-  try{return visible&&!sample?freshContext(plan,{dayId:day.id,movableIds:[],...staySelection}):null;}
+  try{return visible&&!sample?freshContext(plan,{dayId:day.id,movableIds:[],...staySelection},localStorage):null;}
   catch{return null;}
  })();
  const budget=current?whatIfActualBudget(plan,current.expenses,current.context.localToday):null;
@@ -143,8 +145,8 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  function savePin(stop:EditableActivity,pin:NonNullable<EditableActivity['place']>){
   try{
    if(!coordinate(pin.latitude,pin.longitude))throw Error('This map location could not be confirmed.');
-   updateItinerary(window.localStorage,plan.id,latest=>{
-    const {context,life}=freshContext(latest,selection);
+   updateItinerary(localStorage,plan.id,latest=>{
+    const {context,life}=freshContext(latest,selection,localStorage);
     const row=whatIfDay(latest,life,context)?.day;
     const saved=row?.items.find(item=>item.id===stop.id);
     if(!row||JSON.stringify(saved)!==JSON.stringify(stop)||context.lockedIds.includes(stop.id))
@@ -161,7 +163,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   if(sample||walking||pendingWalk.current)return;
   clear();
   try{
-   const {raw,latest,life,context,ledger}=readForReview(plan,selection);
+   const {raw,latest,life,context,ledger}=readForReview(plan,selection,localStorage);
    const controller=new AbortController();
    pendingWalk.current=controller;setWalking(true);
    const timer=window.setTimeout(()=>controller.abort(),65_000);
@@ -189,13 +191,13 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   if(sample||!comparison?.source||comparison.estimated||review.accommodationIncomplete||Object.keys(draft).length)return;
   try{
    let rollback:Undo|undefined;
-   const {raw,ledger}=readForReview(plan,selection);
+   const {raw,ledger}=readForReview(plan,selection,localStorage);
    if(raw!==comparison.source.raw||ledger!==comparison.source.ledger)throw Error('The trip changed. Compare again before applying.');
-   updateItinerary(window.localStorage,plan.id,latest=>{
-    const {life,context}=freshContext(latest,selection);
+   updateItinerary(localStorage,plan.id,latest=>{
+    const {life,context}=freshContext(latest,selection,localStorage);
     const change=confirmWalkLess(latest,life,context,review,true);
     if(!change)throw Error('This comparison expired or the trip changed. Compare again before applying.');
-    rollback={kind:'walk',token:change.undo,selection:context,ledger:window.localStorage.getItem(STORAGE)};return {days:change.days};
+    rollback={kind:'walk',token:change.undo,selection:context,ledger:localStorage.getItem(STORAGE)};return {days:change.days};
    });
    if(rollback)setUndo(rollback);
    clear();setStatus('My Plan is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();
@@ -204,10 +206,10 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  function restore(){
   if(sample||!undo||undo.selection.dayId!==day.id)return;
   try{
-   inspectTripCopy(window.localStorage,plan.id);
-   updateItinerary(window.localStorage,plan.id,latest=>{
-    const {life,context}=freshContext(latest,{...undo.selection,...staySelection,userLocks:locked});
-    if(undo.ledger!==window.localStorage.getItem(STORAGE))throw Error('Spending records changed. No changes were undone.');
+   inspectTripCopy(localStorage,plan.id);
+   updateItinerary(localStorage,plan.id,latest=>{
+    const {life,context}=freshContext(latest,{...undo.selection,...staySelection,userLocks:locked},localStorage);
+    if(undo.ledger!==localStorage.getItem(STORAGE))throw Error('Spending records changed. No changes were undone.');
     const snapshot=undo.kind==='scenario'?undo.deferred:undefined;
     if(snapshot&&deferredStamp(latest)!==snapshot.after)throw Error('Places for later changed. No changes were undone.');
     const baseline=snapshot?restoreDeferredSnapshot(latest,snapshot.before):latest;
@@ -231,7 +233,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    const targetStay=forStayDate(targetDate),sourceStay=readCurrentStaySimulation?.(entry.originalDate);
    moveScope.current={dayId,date,accommodationStamp,targetDate,sourceDate:entry.originalDate,stays:JSON.stringify([targetStay.stay,sourceStay])};
    if(targetStay.stay?.uncertain)throw Error('Confirm this date’s hotel location or choice in My Plan. Other dates can still be checked.');
-   const s=readForReview(plan,{dayId:target.id,movableIds:[],userLocks:locked,...targetStay});
+   const s=readForReview(plan,{dayId:target.id,movableIds:[],userLocks:locked,...targetStay},localStorage);
    if(targetDate<s.context.localToday||!whatIfDay(s.latest,s.life,s.context))throw Error('Choose today or another future, unreviewed trip date.');
    const city=favoriteTripCity(s.latest);
    if(!city)throw Error('Confirm the destination before checking a new visit time.');
@@ -266,25 +268,25 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   try{
    const targetDate=move.review.date;
    const selection={dayId:move.review.dayId,movableIds:[],userLocks:locked,stay:move.stay,readCurrentStaySimulation:readCurrentStaySimulation?()=>readCurrentStaySimulation(targetDate):undefined};
-   const s=readForReview(plan,selection);
+   const s=readForReview(plan,selection,localStorage);
    if(s.raw!==move.raw||s.ledger!==move.ledger)throw Error('The trip changed. Check the time again.');
-   updateItinerary(window.localStorage,plan.id,latest=>{
-    const {life,context,expenses}=freshContext(latest,selection);
+   updateItinerary(localStorage,plan.id,latest=>{
+    const {life,context,expenses}=freshContext(latest,selection,localStorage);
     const next=confirmDeferredMove(latest,life,context,expenses,move.review,true,move.weatherOk,readCurrentStaySimulation?.(move.sourceDate));
     if(!next)throw Error('That time is no longer confirmed. Check it again.');
     return next;
    });
-   setMoveUndo({before:s.latest,after:inspectTripCopy(window.localStorage,plan.id),move:move.review,sourceDate:move.sourceDate,sourceStay:move.sourceStay,stay:move.stay,ledger:s.ledger});
+   setMoveUndo({before:s.latest,after:inspectTripCopy(localStorage,plan.id),move:move.review,sourceDate:move.sourceDate,sourceStay:move.sourceStay,stay:move.stay,ledger:s.ledger});
    setMove(null);setStatus('Visit added to the checked date.');
   }catch(e){setError(e instanceof Error?e.message:'The place could not be moved.');}
  }
  function undoMove(){
   if(!moveUndo)return;
   try{
-   if(inspectTripCopy(window.localStorage,plan.id)!==moveUndo.after||window.localStorage.getItem(STORAGE)!==moveUndo.ledger)throw Error('The trip changed. Nothing was undone.');
+   if(inspectTripCopy(localStorage,plan.id)!==moveUndo.after||localStorage.getItem(STORAGE)!==moveUndo.ledger)throw Error('The trip changed. Nothing was undone.');
    if(JSON.stringify(readCurrentStaySimulation?.(moveUndo.sourceDate)??null)!==JSON.stringify(moveUndo.sourceStay??null))throw Error('Accommodation changed. Nothing was undone.');
-   updateItinerary(window.localStorage,plan.id,latest=>{
-    const {life,context,expenses}=freshContext(latest,{dayId:moveUndo.move.dayId,movableIds:[],userLocks:locked,stay:moveUndo.stay,readCurrentStaySimulation:readCurrentStaySimulation?()=>readCurrentStaySimulation(moveUndo.move.date):undefined});
+   updateItinerary(localStorage,plan.id,latest=>{
+    const {life,context,expenses}=freshContext(latest,{dayId:moveUndo.move.dayId,movableIds:[],userLocks:locked,stay:moveUndo.stay,readCurrentStaySimulation:readCurrentStaySimulation?()=>readCurrentStaySimulation(moveUndo.move.date):undefined},localStorage);
     const day=whatIfDay(latest,life,context);
     const stop=day?.day.items.find(stop=>stop.id===moveUndo.move.stopId);
     if(!stop||stopChangeProtection(stop,life,context,latest,day!.date,expenses))throw Error('The visit is now protected. Nothing was undone.');
@@ -295,7 +297,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  }
  function hideLater(id:string){
   try{
-   updateItinerary(window.localStorage,plan.id,latest=>{
+   updateItinerary(localStorage,plan.id,latest=>{
     const next=hideDeferredStop(latest,id,deferredStamp(plan));
     if(!next)throw Error('Places for later changed. Reload before trying again.');
     return {whatIfDeferred:next};
@@ -307,7 +309,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const hidden=plan.whatIfDeferred?.filter(item=>item.hidden)??[];
  function restoreLater(id:string){
   try{
-   updateItinerary(window.localStorage,plan.id,latest=>{
+   updateItinerary(localStorage,plan.id,latest=>{
     if(deferredStamp(latest)!==deferredStamp(plan))throw Error('Places for later changed. Reload before trying again.');
     return {whatIfDeferred:latest.whatIfDeferred?.map(entry=>entry.stop.id===id?{stop:entry.stop,originalDate:entry.originalDate,kind:entry.kind}:entry)??[]};
    });
@@ -356,19 +358,19 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    <WhatIfTimeHelp key={day.id} items={day.items} locked={current?.context.lockedIds??day.items.map(item=>item.id)} edits={draft}
     savedStart={dayTimeSlot(day.items[0]?.time??'')?.from??(plan.arrival?.date===date&&plan.arrival.planThatDay?dayTimeSlot(plan.arrival.time??'')?.until:undefined)}
     showAll={help} canSave={!!current}
-    estimate={(start,manual,signal)=>{const s=readForReview(plan,{dayId:day.id,movableIds:[],userLocks:locked,...staySelection});return suggestTimes(s.latest,s.life,s.context,start,manual,comparisonLookup(),signal);}}
+    estimate={(start,manual,signal)=>{const s=readForReview(plan,{dayId:day.id,movableIds:[],userLocks:locked,...staySelection},localStorage);return suggestTimes(s.latest,s.life,s.context,start,manual,comparisonLookup(),signal);}}
     onPreview={edits=>{clear();setDraft(edits);}}
     onSave={async(edits,signal)=>{
      const selection={dayId:day.id,userLocks:locked,...staySelection,movableIds:day.items.filter(item=>!current?.context.lockedIds.includes(item.id)).map(item=>item.id)};
-     const s=readForReview(plan,selection);
+     const s=readForReview(plan,selection,localStorage);
      if(JSON.stringify(s.latest.days.find(d=>d.id===day.id))!==JSON.stringify(day))throw Error('This day changed. Reopen it before saving reviewed times.');
      const items=withDraftTimes(s.latest,day.id,edits).days.find(d=>d.id===day.id)!.items;
      const review=await reviewScenario(s.latest,s.life,s.context,{status:'ready',items,summary:'Save reviewed visit times'},comparisonLookup(),signal);
      if(review.status!=='ready'||review.block)throw Error(review.status==='unavailable'?review.reason:review.block!);
      signal.throwIfAborted();
      let rollback:Undo|undefined;
-     updateItinerary(window.localStorage,plan.id,latest=>{
-      const {life,context,ledger}=freshContext(latest,selection);
+     updateItinerary(localStorage,plan.id,latest=>{
+      const {life,context,ledger}=freshContext(latest,selection,localStorage);
       if(ledger!==s.ledger)throw Error('Spending records changed. Review the times again.');
       const change=confirmScenario(latest,life,context,review,true,true);
       if(!change)throw Error('The trip changed. Review the times again.');

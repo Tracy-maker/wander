@@ -66,7 +66,7 @@ test('Ticketmaster rejects a mismatched country or out-of-radius geocoded venue 
 
 test('only an explicit exhausted provider allowance is labeled quota, and holidays remain available',async t=>{
  const fetch=provider(t,async ()=>new Response('',{status:429}));
- await assert.rejects(discover()(query),{status:503});
+ await assert.rejects(discover()(query),{status:429,message:'Event sources are temporarily rate limited.'});
  fetch.mock.mockImplementation(async ()=>new Response('',{status:429,headers:{'Rate-Limit-Available':'0'}}));
  const result=await discover()({...query,from:'2026-12-24',to:'2026-12-31'});
  assert.equal(result.quotaLimited,true);

@@ -12,7 +12,7 @@ import {useState} from 'react';
 import {ExpenseEditor,type ExpenseFormDraft} from './SpendingCalendar';
 import {useTrip} from './TripContext';
 import {inspectSavedItineraries} from '../../utils/pipItinerary.mjs';
-import {FiArrowLeft,FiBookOpen,FiCalendar,FiCompass,FiCreditCard,FiGrid} from 'react-icons/fi';
+import {FiBookOpen,FiCalendar,FiCompass,FiCreditCard,FiGrid} from 'react-icons/fi';
 import {Link,useLocation} from 'react-router-dom';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {actualExpenseDateError,localDay,money} from '../../utils/tripPlan.mjs';
@@ -42,7 +42,6 @@ export function itineraryWorkspaceView(search:string,hash:string):WorkspaceView{
 export function ItineraryWorkspaceNav({active}:{active:WorkspaceView}){
  const {pathname,search}=useLocation();
  return <nav className="ww-workspace-nav" aria-label="Trip workspace">
-  <Link className="ww-workspace-back" to="/trip#trip-plans"><FiArrowLeft aria-hidden="true"/><span>All trips</span></Link>
   {workspaceSections.map(({id,label,Icon})=>{
    const next=new URLSearchParams(search);
    next.set('view',id);
@@ -63,15 +62,15 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
  const status=preview?'Sample trip':stage==='finished'?'Archived':stage==='traveling'?'In progress':stage==='planning'?'Planning':'Unavailable on this device';
  return <section className="ww-panel ww-workspace-card ww-workspace-overview" aria-labelledby="trip-overview-heading">
   <h2 id="trip-overview-heading" data-workspace-heading tabIndex={-1}>Overview</h2>
-  <div className="ww-fieldnotes-overview"><div><dl className="ww-workspace-overview-facts">
+  <dl className="ww-workspace-overview-facts">
    <div><dt>Destination</dt><dd>{plan.destination}</dd></div>
    <div><dt>Travel dates</dt><dd>{dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</dd></div>
    <div><dt>Travelers</dt><dd>{travelers} {travelers===1?'traveler':'travelers'}</dd></div>
    <div><dt>Trip status</dt><dd>{status}</dd></div>
   </dl>
+  <div className="ww-fieldnotes-overview"><FieldnotesPins city={city} places={plan.days.flatMap(day=>day.items.flatMap(item=>item.place&&!isPinOutsideTripCity(city,item.place)?[{...item.place,id:item.id}]:[]))} label="Destination map"/><div>
   <p>{dates.length} {dates.length===1?'day':'days'} · {stopCount} planned {stopCount===1?'stop':'stops'}</p>
   {preview&&<p>Explore this sample before creating your own trip.</p>}
-  </div><FieldnotesPins city={city} places={plan.days.flatMap(day=>day.items.flatMap(item=>item.place&&!isPinOutsideTripCity(city,item.place)?[{...item.place,id:item.id}]:[]))} label="Destination map"/></div>
   <div className="ww-overview-actions">
    <Link className="ww-control" data-variant="primary" to={viewLink('plan')}><FiCalendar aria-hidden="true"/>Open My Plan</Link>
    {!preview&&<Link className="ww-control" data-variant="secondary" to={viewLink('memories')}><FiBookOpen aria-hidden="true"/>Open My Memories</Link>}
@@ -88,6 +87,7 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
    </details>
   </section>:null}
 
+  </div></div>
  </section>;
 }
 
@@ -145,12 +145,14 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
     {balance&&report?.budget&&report.budget.balance!==undefined?<p>{money(Math.abs(report.budget.balance),report.budget.currency)} {report.budget.currency}</p>:<p>{report?.budget?'No payments in budget currency':'Not available'}</p>}
    </div>
   </div>
+  <div className="ww-spending-workbench"><div>
   {!sample&&expenses!==null&&<StructuredTripBudget key={plan.id} plan={plan} expenses={expenses} stays={stays} editable={readTripLifecycle(plan.id).stage!=='finished'}/>}
+  <TripPlanningEstimates plan={plan} stays={stays}/>
+  {!!stays?.length&&<StaySpending key={plan.id} stays={stays} expenses={expenses} tripId={plan.id} currency={plan.currency} revision={stayRevision} canWriteScope={canWriteStays} onSave={!sample&&!editing?onSaveStays:undefined}/>}
+  </div><div>
   {!sample&&expenses!==null&&editing&&<div className="ww-workspace-expense-form">
    <ExpenseEditor key={editing.record.id} creating={editing.creating} draft={editing.draft} fixedTrip expense={editing.record} defaultCurrency={plan.currency} itineraries={[]} onSave={saveExpense} onCancel={()=>setEditing(null)}/>
   </div>}
-  <TripPlanningEstimates plan={plan} stays={stays}/>
-  {!!stays?.length&&<StaySpending key={plan.id} stays={stays} expenses={expenses} tripId={plan.id} currency={plan.currency} revision={stayRevision} canWriteScope={canWriteStays} onSave={!sample&&!editing?onSaveStays:undefined}/>}
   {report&&tripReportHasOtherCurrencies(report)&&<p className="ww-small">{mixedTripCurrencyNote}</p>}
   {!sample&&report&&<TripSpendingFx currency={plan.currency} rows={report.currencies}/>}
   {report?.currencies.length?<details className="ww-workspace-breakdown"><summary>Spending by category</summary>
@@ -161,7 +163,7 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
 
 
   {feedback&&<p role="status">{feedback}</p>}
-  {sample?<p>This sample doesn’t record any spending.</p>:<Link className="ww-workspace-log ww-spend-secondary-link" to={log}>Log an expense for this trip</Link>}
+  {sample?<p>This sample doesn’t record any spending.</p>:<Link className="ww-workspace-log ww-spend-secondary-link" to={log} aria-label="Log an expense for this trip">Record in Daily Spending</Link>}
   <p className="ww-small">Payments retain their original currency. <Link to="/currency">Estimate a currency conversion</Link> without changing a payment.</p>
   {recorded.length>0&&<div className="ww-workspace-receipts">
    <h3>Recorded payments</h3>
@@ -176,5 +178,6 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
    </li>)}</ul>
    </ScrollablePanel>
   </div>}
+  </div></div>
  </section>;
 }

@@ -46,6 +46,7 @@ for(const width of [320,390,768,1440])test('Fieldnotes: all sixteen real views, 
   if(name==='day'){
    const map=page.locator('.ww-itinerary-map-pane:visible .ww-myplan-map-surface');
    await map.waitFor();assert.ok((await map.boundingBox()).height>=510);
+   if(width>=960){const [m,l]=await Promise.all([map.boundingBox(),page.getByRole('region',{name:'Schedule',exact:true}).boundingBox()]);assert.ok(m.width>=width*.55);assert.ok(m.x+m.width<=l.x+1,'schedule does not cover map');}
    const toggle=page.getByRole('button',{name:'Hide itinerary',exact:true});const expand=page.getByRole('region',{name:"Map of this day's confirmed stops"}).getByRole('button',{name:'Full screen',exact:true});
    await expand.click();await page.getByRole('dialog',{name:'Full-screen itinerary map'}).waitFor();await page.keyboard.press('Escape');
    await toggle.click();
@@ -54,7 +55,7 @@ for(const width of [320,390,768,1440])test('Fieldnotes: all sixteen real views, 
   }
   if(name==='map'){const map=page.locator('.ww-itinerary-map-pane:visible .ww-myplan-map-surface');await map.waitFor();assert.ok((await map.boundingBox()).width>=width*.85);}
   if(name==='whatif'){for(const label of ['Bad weather','Sleep more','Walk less','Spend less','Less time','Skip a stop'])await page.getByRole('button',{name:label,exact:true}).waitFor();}
-  if(process.env.FIELDNOTES_SCREENSHOTS&&[390,1440].includes(width)){fs.mkdirSync(process.env.FIELDNOTES_SCREENSHOTS,{recursive:true});await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0)});await page.screenshot({path:path.join(process.env.FIELDNOTES_SCREENSHOTS,name+'-'+width+'.png'),fullPage:true});}
+  if(process.env.FIELDNOTES_SCREENSHOTS&&[390,768,1440].includes(width)){fs.mkdirSync(process.env.FIELDNOTES_SCREENSHOTS,{recursive:true});await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo({top:0,behavior:'instant'})});await page.waitForTimeout(180);await page.screenshot({path:path.join(process.env.FIELDNOTES_SCREENSHOTS,name+'-'+width+'.png'),fullPage:true});}
  }
  assert.equal(modelOrRoutes,0,'navigating and rendering these views does not request paid routing or model calls');
  const actual=await page.evaluate(ks=>ks.map(k=>JSON.parse(localStorage.getItem(k))),keys);

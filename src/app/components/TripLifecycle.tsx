@@ -1,8 +1,9 @@
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
+import {workspaceStorageEventKey} from '../../utils/deviceWorkspaceScope';
 import PublicArtwork from './PublicArtwork';
 import {tripDatesPassed} from '../../utils/tripDatesPassed';
 import {favoriteTripCity} from '../../utils/itineraryFavorites';
 import {useTripDateNow} from './useTripDateNow';
-import {FiPlus} from 'react-icons/fi';
 import {ACTIVE_JOURNEY_LIMIT,activeJourneyLimitMessage} from '../../utils/journeyCapacity';
 import ScrollablePanel from './ScrollablePanel';
 import {memoriesByDay,tripMemories} from '../../utils/tripMemories';
@@ -26,13 +27,14 @@ import './tripLifecycle.css';
 
 type Change=(next:(current:Lifecycle)=>Lifecycle,note:string)=>boolean;
 export function useTripLifecycle(id:string,enabled:boolean){
+ const storage=workspaceLocalStorage();
  const [life,setLife]=useState(()=>enabled?readTripLifecycle(id):null);
  const [feedback,setFeedback]=useState('');
  const [error,setError]=useState('');
  useEffect(()=>{
   if(!enabled)return;
   const refresh=(event:Event)=>{
-   if(event instanceof StorageEvent&&event.key!==null&&event.key!==lifecycleKey(id))return;
+   if(event instanceof StorageEvent&&workspaceStorageEventKey(event)!==null&&workspaceStorageEventKey(event)!==lifecycleKey(id))return;
    setLife(readTripLifecycle(id));
   };
   window.addEventListener('storage',refresh);
@@ -46,7 +48,7 @@ export function useTripLifecycle(id:string,enabled:boolean){
   if(!enabled)return false;
   try{
    if(!readItineraries().some(plan=>plan.id===id))throw Error('This trip is no longer on this device.');
-   const saved=writeTripLifecycle(id,next(readTripLifecycleForWrite(id)));
+   const saved=writeTripLifecycle(id,next(readTripLifecycleForWrite(id,storage)),storage);
    setLife(saved);setError('');setFeedback(note);
    window.dispatchEvent(new Event(lifecycleEvent));
    return true;
@@ -232,7 +234,7 @@ export function TripPlanList({plans,dateAt}:{
  const [selections,setSelections]=useState(()=>plans.map(plan=>[plan.id,readTripLifecycle(plan.id)] as const));
  useEffect(()=>{
   const refresh=(event?:Event)=>{
-   if(event instanceof StorageEvent&&event.key!==null&&!event.key.startsWith(lifecycleKeyPrefix))return;
+   if(event instanceof StorageEvent&&workspaceStorageEventKey(event)!==null&&!workspaceStorageEventKey(event)?.startsWith(lifecycleKeyPrefix))return;
    setSelections(plans.map(plan=>[plan.id,readTripLifecycle(plan.id)] as const));
   };
   refresh();
@@ -258,18 +260,16 @@ export function TripPlanList({plans,dateAt}:{
     <p className="ww-saved-trip-progress">{plan.days.length} {plan.days.length===1?'day':'days'} · {stops.length?confirmed+' of '+stops.length+' planned stops visited':'No stops planned yet'}</p>
     {stops.length>0&&<progress className="ww-journey-progress" max={stops.length} value={confirmed} aria-label={'Confirmed visits for '+plan.name}/>}</div>
    <div className="ww-trip-actions">
-   <Link className="ww-secondary ww-saved-trip-open" aria-label={plan.destination+' · '+plan.days.length+' days · '+plan.name} to={'/trip/pip/'+encodeURIComponent(plan.id)}>Open plan</Link>
-   {continuation&&!atLimit&&<Link className="ww-secondary ww-saved-trip-open ww-saved-trip-continuation" aria-label={'Continue from here: '+continuation} aria-describedby={headingId} to="/trip#trip-starter" state={{continueFrom:plan.id}}>Continue from here</Link>}
-   {featured&&<button type="button" className="ww-secondary" aria-label="Meet Pip, your travel companion" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><PublicArtwork src="/guide/pip-storybook-blue.webp" width={32} height={24} alt=""/> Meet Pip</button>}
+   <Link className="ww-secondary ww-saved-trip-open" aria-label={plan.destination+' · '+plan.days.length+' days · '+plan.name} to={'/trip/pip/'+encodeURIComponent(plan.id)+(stage==='finished'?'?view=memories':'')}>{stage==='finished'?'View memories':'Continue plan'}</Link>
+   {continuation&&!atLimit&&<details className="ww-journey-more"><summary>More journey options</summary><Link className="ww-secondary ww-saved-trip-open ww-saved-trip-continuation" aria-label={'Continue from here: '+continuation} aria-describedby={headingId} to="/trip#trip-starter" state={{continueFrom:plan.id}}>Continue from here</Link></details>}
+
    </div>
    {featured&&<p className="ww-small">Different journeys. One little travel companion.</p>}
   </article>;
  };
  return <>
   {active.length>0&&<ScrollablePanel label="Saved trips list" initialItems={3} mobileOnly><section className="ww-saved-trips" aria-label="Saved itineraries">{active.map((plan,index)=>card(plan,index===0))}</section></ScrollablePanel>}
-  {atLimit
-   ?<p className="ww-small">{activeJourneyLimitMessage()}</p>
-   :<div className="ww-trip-actions"><Link className="ww-control" data-variant="icon" to="/trip#trip-starter" aria-label="Add a trip"><FiPlus aria-hidden="true"/></Link></div>}
+  {atLimit&&<p className="ww-small">{activeJourneyLimitMessage()}</p>}
   {archived.length>0&&<details className="ww-panel ww-trip-archive">
    <summary>Archived trips ({archived.length})</summary>
    <p className="ww-small">{archived.reduce((total,plan)=>total+(lifeById.get(plan.id)?.visits.length||0),0)} confirmed visits across these trips</p>
