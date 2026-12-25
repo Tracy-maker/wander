@@ -331,7 +331,26 @@ try{
  console.log('firebase-e2e-stage: workspace-reenable-auto');
  const oldFirstDay=JSON.parse(await read(phone)).find(row=>row.id==='shared').days[0];
  const syncBudget=page=>page.evaluate(()=>window.__workspaceFixture().getItem('wander.workspace-background-window.v1'));
+ // The no-op navigation gate starts only after both opt-ins have the same
+ // acknowledged Firestore revision and timestamp. If the SDK's transaction
+ // cache has not resolved a timestamp yet, the existing background policy
+ // may perform one bounded reconciliation; it is not a navigation read.
+ const beforeReadyPhoneBudget=await syncBudget(phone);
+ const beforeReadyDeskBudget=await syncBudget(desktop);
+ const knownBaseline=page=>page.evaluate(()=>{
+  const record=JSON.parse(window.__workspaceFixture().getItem('wander.workspace-background.v1')??'null');
+  return record&&typeof record.headStamp==='string'?{revision:record.revision,headStamp:record.headStamp}:null;
+ });
+ const readyBaseline=async page=>{
+  await page.waitForFunction(()=>{const r=JSON.parse(window.__workspaceFixture().getItem('wander.workspace-background.v1')??'null');return Number.isSafeInteger(r?.revision)&&/^-?\d{1,15}:\d{1,9}$/.test(r?.headStamp??'');});
+  return knownBaseline(page);
+ };
+ const [deskBase,phoneBase]=await Promise.all([readyBaseline(desktop),readyBaseline(phone)]);
+ assert.deepEqual(phoneBase,deskBase,'both devices must start navigation from the same confirmed cloud revision');
+ const count=value=>JSON.parse(value??'null')?.count??0;
  const initialPhoneBudget=await syncBudget(phone);
+ assert.ok(count(initialPhoneBudget)-count(beforeReadyPhoneBudget)<=1,'phone readiness must not repeatedly load the workspace');
+ assert.ok(count(await syncBudget(desktop))-count(beforeReadyDeskBudget)<=1,'desktop readiness must not repeatedly load the workspace');
  await desktop.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Travel Essentials',exact:true}).click();
  await desktop.getByRole('heading',{name:'Weather for your journey.',exact:true}).waitFor();
  console.log('firebase-e2e-stage: workspace-phone-reload-opt-in');

@@ -147,8 +147,11 @@ for(const width of [390,1280])test('security reporting page provides private no-
  await page.waitForFunction(()=>document.activeElement?.textContent==='Report a security issue');
  await page.waitForFunction(()=>document.title==='Report a security issue | WanderWhiz');
  const form=page.getByRole('link',{name:'Open private contact form',exact:true});assert.equal(await form.getAttribute('href'),'https://yix-projects-collection.vercel.app/contact');
- await page.getByText(/You do not need a GitHub account/).waitFor();
- await page.getByText(/Do not send passwords, API keys/).waitFor();
+ await page.getByText(/Please let us know so we can look into it/).waitFor();
+ assert.doesNotMatch(await page.locator('main').innerText(),/GitHub|maintainer|API keys|session cookies|Formspree/i);
+ assert.doesNotMatch(await page.locator('meta[name=description]').getAttribute('content'),/GitHub/i);
+ await page.getByText(/don’t include passwords, security codes, payment details/).waitFor();
+ await page.getByText(/form opens on a separate website/).waitFor();
  await page.getByText(/Start your message with/).waitFor();
  assert.ok(await form.evaluate(el=>el.getBoundingClientRect().height>=44));
  assert.equal(await page.locator('main form').count(),0);assert.equal(await page.locator('main a[href^="mailto:"]').count(),0);
@@ -156,6 +159,7 @@ for(const width of [390,1280])test('security reporting page provides private no-
  await page.goto(base+'/security');await h1.waitFor();await page.waitForFunction(()=>document.title==='Report a security issue | WanderWhiz');
  await page.locator('main').getByRole('link',{name:'Data Privacy Notice',exact:true}).click();await page.waitForURL('**/privacy');
  await page.getByRole('button',{name:'Clear travel data on this device',exact:true}).waitFor();
+ assert.doesNotMatch(await page.locator('main').innerText(),/GitHub account/i);
  await page.getByRole('checkbox',{name:/Keep anonymous action counts/}).waitFor();
  // No report is sent, and external resources are intercepted before network.
  assert.equal(await page.locator('main form[action*="formspree"]').count(),0);

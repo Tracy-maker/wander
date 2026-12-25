@@ -78,7 +78,7 @@ export default function Privacy(){
      {!temporary&&<ClearDeviceTravel/>}
     </div>
    </section>
-   <section aria-labelledby="ww-private-help"><h2 id="ww-private-help">Privacy and security concerns</h2><p>If you believe information is exposed or you need help with a privacy concern, <Link className="underline" to="/security">report a security issue privately</Link>. No GitHub account is needed.</p></section>
+   <section aria-labelledby="ww-private-help"><h2 id="ww-private-help">Privacy and security concerns</h2><p>If you have a concern about the safety of your information, you can <Link className="underline" to="/security">report a security issue privately</Link>.</p></section>
   </div>
   <section className="ww-privacy-ack" aria-label="Reading acknowledgement">
    <button type="button" className="ww-privacy-ack-button" aria-disabled={read} onClick={acknowledge}>{read?'Read':'Got it'}</button>
