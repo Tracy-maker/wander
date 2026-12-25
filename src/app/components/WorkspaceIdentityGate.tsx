@@ -1,4 +1,5 @@
 import {flushSync} from 'react-dom';
+import WorkspaceOpening from './WorkspaceOpening';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {activateTemporaryWorkspace,activateWorkspaceIdentity,beginWorkspaceIdentity,chooseTemporaryMode,invalidateWorkspaceIdentity,leaveTemporaryMode,revokeDepartingWorkspaceSync,savedTemporaryWorkspaceIds,selectedTemporaryMode,workspaceIdentity} from '../../utils/deviceWorkspaceScope';
 const configured=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true'||process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true';
@@ -37,7 +38,8 @@ export default function WorkspaceIdentityGate({children}:{children:ReactNode}){
   void load();return()=>{stopped=true;window.clearTimeout(timer);before?.();unsubscribe?.();};
  },[temporary]);
  function continueTemporary(id?:string){temporaryNow.current=true;const selected=chooseTemporaryMode(id);const next=activateTemporaryWorkspace(selected);setTemporary(true);setState({epoch:next});}
- if(!state)return <main className="ww-page" data-ww-route-loading={!failed&&!delayed?true:undefined}><div className="ww-balance" role="status"><h1>{failed?'Account identity unavailable':'Opening WanderWhiz…'}</h1><p>{failed||delayed?'Your existing records stay locked until account identity is checked. You can retry or continue in a separate temporary workspace.':'Checking which local workspace belongs to this session.'}</p>
+ if(!state&&!failed&&!delayed)return <WorkspaceOpening/>;
+ if(!state)return <main className="ww-page"><div className="ww-balance" role="status"><h1>{failed?'Account identity unavailable':'Opening WanderWhiz…'}</h1><p>Your existing records stay locked until account identity is checked. You can retry or continue in a separate temporary workspace.</p>
  {(failed||delayed)&&<><button className="ww-secondary" onClick={()=>location.reload()}>Retry account check</button>{' '}<button className="ww-secondary" onClick={()=>continueTemporary()}>Continue without account</button><p className="ww-small">The temporary workspace is separate from your existing trips. Account and cloud actions are unavailable here. New local records are kept separately for explicit recovery.</p>{saved.length>0&&<details><summary>Recover an earlier temporary workspace</summary><label>Choose a previous temporary workspace <select value={savedChoice} onChange={e=>{setSavedChoice(e.target.value);setOwnsSaved(false);}}><option value="">Choose</option>{saved.map((id,i)=><option key={id} value={id}>Temporary workspace {i+1}</option>)}</select></label><label><input type="checkbox" checked={ownsSaved} onChange={e=>setOwnsSaved(e.target.checked)}/> I own the selected earlier temporary records.</label><button type="button" className="ww-secondary" disabled={!savedChoice||!ownsSaved} onClick={()=>continueTemporary(savedChoice)}>Open selected temporary workspace</button></details>}</>}
  </div></main>;
  // Every transition remounts travel and Pip contexts and revokes captured handles.
