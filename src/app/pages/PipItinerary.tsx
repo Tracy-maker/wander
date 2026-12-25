@@ -443,7 +443,12 @@ function ItineraryWorkspace({id}: {id: string}){
     <Link key={id} to={planPageTo(id)} state={location.state} preventScrollReset aria-current={planPage===id?'page':undefined}>{label}</Link>)}
   </nav>;
  return <main className="ww-page ww-trip-detail-page" data-fieldnotes={workspace} data-plan-page={planPage}><div className="ww-shell">
-  <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans" aria-label="All trips">← All trips</Link></nav>
+  <nav className="ww-itinerary-backbar ww-trip-quick-nav" aria-label="Plan navigation">
+   <Link to="/trip#trip-plans" aria-label="All trips">← All trips</Link>
+   <TripOverviewLink active={workspace}/>
+   {!preview&&!archived&&workspace==='plan'&&planPage!=='places'&&
+    <Link className="ww-control" data-variant="primary" to={{...planPageTo('places'),hash:'#trip-pip-actions'}}>Plan with Pip</Link>}
+  </nav>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
    <div role="status"><strong>Trip saved</strong></div>
@@ -457,12 +462,6 @@ function ItineraryWorkspace({id}: {id: string}){
    {!preview&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}{travelerCount>1?' · '+travelerCount+' travelers':''}</p>}
    {preview&&<p>Sample data only. Edits are not saved. Times and costs are examples.</p>}
    {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
-   {workspace!=='overview'&&<p>{dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''} · {dates.length} {dates.length===1?'day':'days'}</p>}
-  </div>
-  <div className="ww-overview-actions">
-   <TripOverviewLink active={workspace}/>
-   {!preview&&!archived&&workspace==='plan'&&planPage!=='places'&&
-    <Link className="ww-control" data-variant="primary" to={{...planPageTo('places'),hash:'#trip-pip-actions'}}>Plan with Pip</Link>}
   </div>
   </header>
   <ItineraryWorkspaceNav active={workspace}/>
