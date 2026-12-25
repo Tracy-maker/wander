@@ -420,6 +420,4 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-trip-notes-indicator .ww-stay-card{flex:1 1 9rem;background:transparent;border:0;padding:0}
 
 /* Keep the planning shortcuts on the existing back bar; no extra header row. */
-.ww-trip-quick-nav{justify-content:flex-start;gap:4px 10px}
-.ww-trip-quick-nav>a:first-child{margin-inline-end:auto}
-@media(max-width:560px){.ww-trip-quick-nav{display:flex;gap:4px;font-size:.875rem}.ww-trip-quick-nav>a{padding-inline:5px;min-width:0}.ww-trip-quick-nav .ww-control svg{display:none}}
+@media(max-width:560px){.ww-trip-quick-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.2rem),1fr));gap:4px;font-size:.875rem}.ww-page .ww-trip-quick-nav .ww-control[data-variant]{padding-inline:3px;min-width:0}.ww-trip-quick-nav .ww-control svg{display:none}}
