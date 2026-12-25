@@ -1,7 +1,7 @@
 import {keepPipDraft,readPipDraft,accountMemoryDraftEntries} from '../src/utils/pipDraftReview.ts';
 import {keepRecoveryFileAsArchive,privateArchiveKey,reviewGuestArchive,encodePrivateArchive,moveReviewedGuestOriginals,accountRecoveryArchive,reviewPrivateArchiveRestore,restorePrivateArchive,parsePrivateArchive} from '../src/utils/privateWorkspaceArchive.ts';
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {accountErasureFrozen,savedTemporaryWorkspaceIds,activateTemporaryWorkspace,activateWorkspaceIdentity,beginAccountErasureFreeze,beginWorkspaceIdentity,captureWorkspaceStorage,invalidateWorkspaceIdentity,recoverAccountErasureFreeze} from '../src/utils/deviceWorkspaceScope.ts';
+import {accountErasureFrozen,revokeDepartingWorkspaceSync,savedTemporaryWorkspaceIds,activateTemporaryWorkspace,activateWorkspaceIdentity,beginAccountErasureFreeze,beginWorkspaceIdentity,captureWorkspaceStorage,invalidateWorkspaceIdentity,recoverAccountErasureFreeze} from '../src/utils/deviceWorkspaceScope.ts';
 import {copyReviewedLegacyWorkspace,reviewLegacyWorkspace} from '../src/utils/legacyWorkspaceImport.ts';
 import {readTripStays,saveTripStays,tripStaysStorageKey} from '../src/utils/stayStorage.ts';
 import {readDeviceBackup,encodeDeviceBackup} from '../src/utils/deviceBackup.ts';
@@ -146,4 +146,19 @@ test('an unsaved guest memory draft is not exposed in temporary mode even when b
  keepPipDraft({...trip,name:'Temp memory',days:[{id:'d1',day:1,items:[]}],source:'manual',transport:'',conversation:[]},'guided',undefined,'memory-temp',false,t);
  assert.match(accountRecoveryArchive(t,accountMemoryDraftEntries(t)),/Temp memory/);
  assert.equal(readPipDraft('memory-temp',f.scope(null)),null);
+});
+
+test('departing account revokes only its background opt-in, not records, archived data, or the next account',()=>{
+ const f=fixture(),pref='wander.workspace-background.v1';
+ const guest=f.scope(null);guest.setItem(pref,'unowned historic metadata');guest.setItem(tripKey,'guest');
+ const b=f.scope('B');b.setItem(pref,'B consent');b.setItem(tripKey,'private B');
+ const a=f.scope('A');a.setItem(pref,'A consent');a.setItem(tripKey,'private A');a.setItem(privateArchiveKey,'A archive');
+ revokeDepartingWorkspaceSync(f.raw,'A');assert.equal(a.getItem(pref),'A consent','ordinary token refresh does not revoke consent');
+ // Simulate a cross-tab Firebase update occurring before the onIdTokenChanged callback.
+ f.change('B');revokeDepartingWorkspaceSync(f.raw,'B');assert.throws(()=>a.getItem(tripKey));
+ const next=f.scope('B');assert.equal(next.getItem(pref),'B consent');assert.equal(next.getItem(tripKey),'private B');
+ const returned=f.scope('A');assert.equal(returned.getItem(pref),null);assert.equal(returned.getItem(tripKey),'private A');assert.equal(returned.getItem(privateArchiveKey),'A archive');
+ returned.setItem(pref,'new A consent');revokeDepartingWorkspaceSync(f.raw,null);
+ const g=f.scope(null);assert.equal(g.getItem(pref),'unowned historic metadata');assert.equal(g.getItem(tripKey),'guest');
+ assert.equal(f.scope('A').getItem(pref),null);assert.equal(f.scope('A').getItem(tripKey),'private A');
 });

@@ -1,5 +1,5 @@
 import LegacyDeviceWorkspaceImport from './LegacyDeviceWorkspaceImport';
-import {workspaceIdentity,workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
+import {revokeDepartingWorkspaceSync,workspaceIdentity,workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {ActionButton} from '../design/ActionButton';
 import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
@@ -7,7 +7,7 @@ import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerifica
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
 import DeviceBackup from './DeviceBackup';
-import {withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
+import {withWorkspaceLock,workspaceManualRestore} from '../../utils/workspaceSyncPolicy';
 import {WorkspaceSyncSlot} from './WorkspaceSyncGate';
 import {inspectTripCopy,readCloudTrips,saveTripToDevice,setCloudTrip} from '../../utils/tripSync.mjs';
 
@@ -126,7 +126,11 @@ function VerifiedTripSync({itineraries,signInRequest}: TripSyncProps) {
  }
  async function logout(){
   setBusy(true);
-  try{await signOut(auth!);setMode(null);setEmail('');setPassword('');setNotice('');}
+  try{
+   localStorage.assertCurrent();
+   revokeDepartingWorkspaceSync(()=>window.localStorage,null);
+   window.dispatchEvent(new Event(workspaceManualRestore));
+   await signOut(auth!);setMode(null);setEmail('');setPassword('');setNotice('');}
   catch{setNotice('Could not sign out. Please try again.');}
   finally{setBusy(false);}
  }

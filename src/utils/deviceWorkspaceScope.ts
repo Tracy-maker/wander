@@ -2,6 +2,7 @@
 // Never replace window.localStorage itself. Captured handles are revoked on
 // every identity transition, including A -> B -> A, to reject late writes.
 const namespacePrefix='wander.private-workspace.v1.';
+const accountPrefix=(uid:string)=>namespacePrefix+encodeURIComponent(uid).replace(/\./g,'%2E')+'.';
 const temporaryPrefix='wander.temporary-workspace.v1.';
 const validTemporaryId=(id:unknown):id is string=>typeof id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(id);
 export const temporaryModePreference='wander.temporary-mode.v1';
@@ -35,7 +36,7 @@ export function captureWorkspaceStorage(source:Storage|(()=>Storage),freezeSourc
  const assertCurrent=()=>{if(capturedOwner===undefined||owner!==capturedOwner||capturedEpoch!==epoch||capturedTemporary!==temporary||capturedTemporaryId!==temporaryId||!capturedTemporary&&liveOwner()!==capturedOwner)throw Error('The account on this browser changed. Nothing was written to another workspace.');};
  const freeze=()=>typeof freezeSource==='function'?freezeSource():freezeSource;
  const assertWritable=()=>{assertCurrent();if(capturedOwner&&freeze().getItem(erasureKey(capturedOwner))!==null)throw Error('Account deletion is being reviewed. Local edits are paused until it finishes.');};
- const prefix=capturedTemporary?temporaryPrefix+capturedTemporaryId+'.':capturedOwner===null?'':namespacePrefix+encodeURIComponent(capturedOwner!).replace(/\./g,'%2E')+'.';
+ const prefix=capturedTemporary?temporaryPrefix+capturedTemporaryId+'.':capturedOwner===null?'':accountPrefix(capturedOwner!);
  function logical(physical:string|null):string|null|undefined{
   if(physical===null)return null;
   if(physical.startsWith(erasurePrefix))return undefined;
@@ -97,3 +98,12 @@ export function leaveTemporaryMode(){try{window.sessionStorage.removeItem(tempor
 export function openSavedTemporaryMode(id:string){chooseTemporaryMode(id);window.location.reload();}
 export function selectedTemporaryMode(){try{const id=typeof window!=='undefined'?window.sessionStorage.getItem(temporaryModePreference):null;return validTemporaryId(id)?id:null;}catch{return null;}}
 export function temporaryModeChosen(){return selectedTemporaryMode()!==null;}
+
+/** Stop the departing account's background authorization, never its saved
+ * trips or backup data. A Firebase cross-tab transition may skip the before
+ * hook, so this deliberately removes only the known prior UID's opt-in key
+ * before advancing the scope epoch; it never reads the next account. */
+export function revokeDepartingWorkspaceSync(source:Pick<Storage,'removeItem'>|(()=>Pick<Storage,'removeItem'>),nextOwner:string|null){
+ if(temporary||!owner||owner===nextOwner)return;
+ try{const raw=typeof source==='function'?source():source;raw.removeItem(accountPrefix(owner)+'wander.workspace-background.v1');}catch{/* Sign-out must not be blocked by unavailable browser storage. */}
+}

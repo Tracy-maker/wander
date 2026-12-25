@@ -1,6 +1,6 @@
 import {flushSync} from 'react-dom';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {activateTemporaryWorkspace,activateWorkspaceIdentity,beginWorkspaceIdentity,chooseTemporaryMode,invalidateWorkspaceIdentity,leaveTemporaryMode,savedTemporaryWorkspaceIds,selectedTemporaryMode,workspaceIdentity} from '../../utils/deviceWorkspaceScope';
+import {activateTemporaryWorkspace,activateWorkspaceIdentity,beginWorkspaceIdentity,chooseTemporaryMode,invalidateWorkspaceIdentity,leaveTemporaryMode,revokeDepartingWorkspaceSync,savedTemporaryWorkspaceIds,selectedTemporaryMode,workspaceIdentity} from '../../utils/deviceWorkspaceScope';
 const configured=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true'||process.env.REACT_APP_TRIP_WORKSPACE_ENABLED==='true';
 let liveOwner:()=>string|null|undefined=()=>null;
 const chosenTemporary=selectedTemporaryMode();
@@ -24,11 +24,12 @@ export default function WorkspaceIdentityGate({children}:{children:ReactNode}){
     liveOwner=()=>auth.currentUser?.uid??null;
     before=beforeAuthStateChanged(auth,next=>{
      if(stopped||temporaryNow.current||workspaceIdentity().ownerId===undefined||workspaceIdentity().ownerId===(next?.uid??null))return;
+     revokeDepartingWorkspaceSync(()=>window.localStorage,next?.uid??null);
      invalidateWorkspaceIdentity();setDelayed(false);window.clearTimeout(timer);timer=window.setTimeout(()=>{if(!stopped)setDelayed(true);},5000);flushSync(()=>setState(null));
     },()=>{if(!stopped&&!temporaryNow.current)setState({epoch:activateWorkspaceIdentity(auth.currentUser?.uid??null)});});
     unsubscribe=onIdTokenChanged(auth,user=>{
      if(stopped||temporaryNow.current)return;
-     window.clearTimeout(timer);const next=activateWorkspaceIdentity(user?.uid??null);
+     window.clearTimeout(timer);revokeDepartingWorkspaceSync(()=>window.localStorage,user?.uid??null);const next=activateWorkspaceIdentity(user?.uid??null);
      setFailed(false);setDelayed(false);setState(previous=>previous?.epoch===next?previous:{epoch:next});
     },()=>{if(stopped||temporaryNow.current)return;invalidateWorkspaceIdentity();setState(null);setFailed(true);});
    }catch{if(!stopped&&!temporaryNow.current){invalidateWorkspaceIdentity();setState(null);setFailed(true);}}
