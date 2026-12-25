@@ -179,8 +179,8 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
     <div><strong>{item.name}</strong><small><time dateTime={item.day}>{item.day}</time> · {item.category}</small></div>
     <span>{money(item.amount,item.currency)} {item.currency}</span>
     {!sample&&expenses!==null&&<div className="ww-workspace-receipt-actions">
-     <button type="button" className="ww-secondary" disabled={!!editing} aria-label={'Edit payment '+item.name} onClick={()=>{setFeedback('');setEditing({creating:false,record:item,draft:{current:null}});}}>Edit</button>
-     <button type="button" className="ww-secondary" disabled={!!editing} aria-label={'Delete payment '+item.name} onClick={()=>deleteExpense(item)}>Delete</button>
+     <ActionButton variant="text" disabled={!!editing} aria-label={'Edit payment '+item.name} onClick={()=>{setFeedback('');setEditing({creating:false,record:item,draft:{current:null}});}}>Edit</ActionButton>
+     <ActionButton variant="danger" disabled={!!editing} aria-label={'Delete payment '+item.name} onClick={()=>deleteExpense(item)}>Delete</ActionButton>
     </div>}
    </li>)}</ul>
    </ScrollablePanel>
