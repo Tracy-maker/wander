@@ -21,7 +21,7 @@ import {deleteTripWithStays,snapshotTripDeletion} from '../../utils/deviceTripDe
 import {withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
 import {resolveStayDayAnchors} from '../../utils/stayRouting';
 import {staySimulation} from '../../utils/whatIfStayEvidence';
-import {itineraryWorkspaceView,ItineraryWorkspaceNav,ItineraryWorkspaceOverview,ItinerarySpendingSummary,type WorkspacePaymentEdit} from '../components/ItineraryWorkspaceSections';
+import {itineraryWorkspaceView,ItineraryWorkspaceNav,TripOverviewLink,ItineraryWorkspaceOverview,ItinerarySpendingSummary,type WorkspacePaymentEdit} from '../components/ItineraryWorkspaceSections';
 import {StopForm,type StopFormDraft} from '../components/ItineraryControls';
 import {destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity,isSavedTripCity,readRememberedTripCity,resolveSavedTripCity,savedTripCityKey,tripCityLabel} from '../../utils/itineraryDestination';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -443,7 +443,12 @@ function ItineraryWorkspace({id}: {id: string}){
     <Link key={id} to={planPageTo(id)} state={location.state} preventScrollReset aria-current={planPage===id?'page':undefined}>{label}</Link>)}
   </nav>;
  return <main className="ww-page ww-trip-detail-page" data-fieldnotes={workspace} data-plan-page={planPage}><div className="ww-shell">
-  <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans" aria-label="All trips">← All trips</Link></nav>
+  <nav className="ww-itinerary-backbar ww-trip-quick-nav" aria-label="Plan navigation">
+   <Link to="/trip#trip-plans" aria-label="All trips">← All trips</Link>
+   <TripOverviewLink active={workspace}/>
+   {!preview&&!archived&&workspace==='plan'&&planPage!=='places'&&
+    <Link className="ww-control" data-variant="primary" to={{...planPageTo('places'),hash:'#trip-pip-actions'}}>Plan with Pip</Link>}
+  </nav>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
    <div role="status"><strong>Trip saved</strong></div>
@@ -483,8 +488,8 @@ function ItineraryWorkspace({id}: {id: string}){
    </select></label>
    {message&&planPage==='places'&&<p role="status" className="ww-trip-feedback">{message}</p>}
    {error&&planPage==='places'&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
-   <div className="ww-fieldnotes-map-index">{planPage==='places'&&<FieldnotesPins city={mapCity} places={[...places,...events]} label="Places for this trip"/>}{savedPlaces}</div>
    {fillGaps&&<div id="trip-pip-actions">{fillGaps}</div>}
+   <div className="ww-fieldnotes-map-index">{planPage==='places'&&<FieldnotesPins city={mapCity} places={[...places,...events]} label="Places for this trip"/>}{savedPlaces}</div>
    {editor?.kind==='explore'&&<StopForm draft={stopDraft} key="explore" exploreFirst {...placePicker} currency={plan.currency} onCancel={cancelEditor}
     onSave={stop=>changeDays(days=>addTripStop(days,active.id,stop),'Stop added.')}/>}
    {editor?.kind==='pipCity'&&<StopForm draft={stopDraft} key="pip-city" cityOnly exploreFirst {...placePicker} currency={plan.currency}

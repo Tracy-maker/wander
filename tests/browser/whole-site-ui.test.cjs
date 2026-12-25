@@ -78,6 +78,9 @@ test('spending calendar keeps archived notes hidden and does not prompt for curr
 test('home tools, weather and Events all fit at four widths while keeping the existing controls',async t=>open(t,async(page,width)=>{
  await page.goto(base);
  const hero=page.locator('.ww-home-hero');
+ // The route bundle mounts asynchronously; assert the full rendered Home, not its loading shell.
+ await hero.waitFor();
+ await page.locator('.ww-home-finale').getByRole('link',{name:'User Guide',exact:true}).waitFor();
  assert.equal(await hero.getByRole('link').count(),0);
  assert.deepEqual((await page.locator('.ww-home-finale').getByRole('link').allTextContents()).map(x=>x.trim()),['Start Exploring →','User Guide']);
  assert.match(await hero.innerText(),/Find places you love and plan a trip that can change with you\./);

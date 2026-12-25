@@ -1,5 +1,5 @@
 .ww-workspace-nav{
- display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
  margin:0 0 12px;padding:0;background:transparent;border-bottom:1px solid var(--ww-line);
 }
 .ww-workspace-nav a svg{flex:none;width:1rem;height:1rem}
@@ -24,7 +24,7 @@
 .ww-workspace-breakdown[open] summary:before{transform:rotate(45deg)}
 .ww-workspace-nav a > span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:560px){
- .ww-workspace-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(88px,6rem)),1fr));gap:4px;padding:4px;margin-bottom:10px;border-radius:12px}
+ .ww-workspace-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(64px,4rem)),1fr));gap:4px;padding:4px;margin-bottom:10px;border-radius:12px}
  .ww-workspace-nav a{font-size:var(--ww-control-size,.875rem);line-height:1.15;padding:4px;min-height:var(--ww-target-min,44px)}
  .ww-workspace-nav a svg{display:none}
  .ww-trip-detail-page .ww-workspace-date-tools{margin:3px 0 5px}

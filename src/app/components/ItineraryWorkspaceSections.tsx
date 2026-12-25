@@ -39,10 +39,16 @@ export function itineraryWorkspaceView(search:string,hash:string):WorkspaceView{
  return legacy?.id??workspaceSections.find(({id})=>id===view)?.id??'plan';
 }
 
+export function TripOverviewLink({active}:{active:WorkspaceView}){
+ const {pathname,search}=useLocation();
+ const next=new URLSearchParams(search);next.set('view','overview');next.delete('review');
+ return <Link className="ww-control" data-variant="secondary" to={{pathname,search:next.toString()}} aria-current={active==='overview'?'page':undefined}><FiGrid aria-hidden="true"/><span>Overview</span></Link>;
+}
+
 export function ItineraryWorkspaceNav({active}:{active:WorkspaceView}){
  const {pathname,search}=useLocation();
  return <nav className="ww-workspace-nav" aria-label="Trip workspace">
-  {workspaceSections.map(({id,label,Icon})=>{
+  {workspaceSections.filter(section=>section.id!=='overview').map(({id,label,Icon})=>{
    const next=new URLSearchParams(search);
    next.set('view',id);
    if(id!=='plan')next.delete('review');
@@ -73,6 +79,7 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
   {preview&&<p>Explore this sample before creating your own trip.</p>}
   <div className="ww-overview-actions">
    <Link className="ww-control" data-variant="primary" to={viewLink('plan')}><FiCalendar aria-hidden="true"/>Open My Plan</Link>
+   {!preview&&stage!=='finished'&&<Link className="ww-control" data-variant="secondary" to={{...viewLink('plan'),search:new URLSearchParams({...Object.fromEntries(new URLSearchParams(search)),view:'plan',page:'places'}).toString(),hash:'#trip-pip-actions'}}><FiCompass aria-hidden="true"/>Plan with Pip</Link>}
    {!preview&&<Link className="ww-control" data-variant="secondary" to={viewLink('memories')}><FiBookOpen aria-hidden="true"/>Open My Memories</Link>}
    {!brief&&location&&<Link className="ww-control" data-variant="secondary" to={!preview&&dates[0]?tripDiscoveryLink('/attractions',location,dates[0],plan.id):publicExploreLink(location)}><FiCompass aria-hidden="true"/>Explore {city?.name.split(',')[0]}</Link>}
   </div>

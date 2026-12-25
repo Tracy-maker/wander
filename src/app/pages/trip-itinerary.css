@@ -418,3 +418,6 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-split-plan-day-tools .ww-trip-calendar-controls{margin-bottom:0}
 .ww-split-plan-day-tools .ww-trip-notes-indicator{margin-top:0;min-width:0;max-width:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .ww-trip-notes-indicator .ww-stay-card{flex:1 1 9rem;background:transparent;border:0;padding:0}
+
+/* Keep the planning shortcuts on the existing back bar; no extra header row. */
+@media(max-width:560px){.ww-trip-quick-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.2rem),1fr));gap:4px;font-size:.875rem}.ww-page .ww-trip-quick-nav .ww-control[data-variant]{padding-inline:3px;min-width:0}.ww-trip-quick-nav .ww-control svg{display:none}}
