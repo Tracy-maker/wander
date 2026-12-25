@@ -63,3 +63,50 @@ test('centered account variants and sticky headings across phone, iPad and deskt
   }finally{await page.close();}
  }
 });
+
+// Native month controls can retain an intrinsic minimum inside a grid on WebKit.
+// Measure the actual input, not merely its label or the document overflow.
+test('Agenda months remain separate and tappable on phone, tablet and desktop ('+mode+')',{timeout:120000},async t=>{
+ const browser=await engine.launch({headless:true,...(mode==='chromium'&&process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
+ t.after(()=>browser.close());
+ for(const width of [320,375,390,430,834,851,1440]){
+  const page=await browser.newPage({viewport:{width,height:844},isMobile:width<=834,hasTouch:width<=834,locale:'en-AU',timezoneId:'Australia/Melbourne'});
+  await page.clock.setFixedTime(new Date('2027-04-25T02:00:00Z'));
+  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(_ok,err){err({code:1});}}}));
+  await page.route('**/*',r=>{
+   const u=new URL(r.request().url());
+   if(u.origin!==new URL(base).origin)return r.abort();
+   if(u.pathname==='/api/events')return r.fulfill({json:{events:[],sources:['Fixture']}});
+   if(u.pathname.startsWith('/api/'))return r.fulfill({json:{cities:[],places:[]}});
+   return r.continue();
+  });
+  try{
+   await page.goto(base+'/events');
+   await page.getByLabel('Find event city').fill('Melbourne');
+   await page.getByRole('button',{name:'Find city',exact:true}).click();
+   await page.getByRole('button',{name:'Set travel city',exact:true}).click();
+   const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
+   const previous=calendar.getByRole('button',{name:'Previous event month'}),next=calendar.getByRole('button',{name:'Next event month'});
+   const input=calendar.getByLabel('Event month',{exact:true});
+   await input.waitFor();
+   await input.fill('2027-04');await calendar.getByRole('heading',{name:/April 2027$/}).waitFor();
+   const geometry=()=>calendar.locator('.ww-event-month-jump').evaluate(el=>{
+    const box=e=>{const {left,right,top,bottom,width,height}=e.getBoundingClientRect();return {left,right,top,bottom,width,height};};
+    const [p,l,n]=el.children,i=l.querySelector('input');return {parent:box(el),previous:box(p),label:box(l),input:box(i),next:box(n),overflow:document.documentElement.scrollWidth-innerWidth};
+   });
+   const check=async()=>{
+    const {parent,previous,label,input,next,overflow}=await geometry();
+    assert.ok(previous.right+4<=input.left&&input.right+4<=next.left,width+' '+mode+': month selector overlaps arrows '+JSON.stringify({previous,input,next}));
+    assert.ok(input.left>=label.left-1&&input.right<=label.right+1&&previous.left>=parent.left-1&&next.right<=parent.right+1,width+': native month field escapes its track');
+    assert.ok([previous,input,next].every(r=>r.height>=43.9)&&previous.width>=43.9&&next.width>=43.9,width+': 44px targets');
+    assert.ok(overflow<=1,width+': document overflow');
+   };
+   await check();
+   await next.click();await calendar.getByRole('heading',{name:/May 2027$/}).waitFor();await check();
+   await previous.click();await calendar.getByRole('heading',{name:/April 2027$/}).waitFor();
+   await input.fill('2027-12');await calendar.getByRole('heading',{name:/December 2027$/}).waitFor();await check();
+   await calendar.getByRole('button',{name:'Back to today'}).click();assert.equal(await input.inputValue(),'2027-04');
+   if(width===390&&process.env.AGENDA_MONTH_SHOT)await calendar.locator('.ww-calendar-controls').screenshot({path:process.env.AGENDA_MONTH_SHOT});
+  }finally{await page.close();}
+ }
+});
