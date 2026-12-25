@@ -1,3 +1,4 @@
+const {fixtureWeatherClock}=require('./fixtures/weather-clock.cjs');
 const {firebaseVisual}=require('./fixtures/firebase-visual.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -10,6 +11,8 @@ async function open(t,width){
  const browser=await chromium.launch();
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<500,isMobile:width<500,reducedMotion:'reduce'});
+ const fixed=new Date('2026-12-15T00:00:00Z');
+ await page.clock.setFixedTime(fixed);
  const reports={rates:0,forecast:0,selectedForecast:0};
  await page.addInitScript(()=>{
   window.locationAttempts=0;
@@ -19,12 +22,12 @@ async function open(t,width){
   const url=new URL(route.request().url());
   if(url.hostname==='open.er-api.com'){
    reports.rates++;
-   return route.fulfill({json:{result:'success',base_code:'USD',time_last_update_unix:Math.floor(Date.now()/1000)-60,rates:{USD:1,EUR:.9,AUD:1.5}},headers:{'access-control-allow-origin':'*'}});
+   return route.fulfill({json:{result:'success',base_code:'USD',time_last_update_unix:Math.floor(fixed.getTime()/1000)-60,rates:{USD:1,EUR:.9,AUD:1.5}},headers:{'access-control-allow-origin':'*'}});
   }
   if(url.hostname==='api.open-meteo.com'){
    reports.forecast++;
    if(url.searchParams.get('latitude')==='35.68'&&url.searchParams.get('longitude')==='139.69')reports.selectedForecast++;
-   return route.fulfill({json:{timezone:'Asia/Tokyo',current:{time:'2026-12-15T09:00',temperature_2m:6,weather_code:2,is_day:1},daily:{time:['2026-12-15','2026-12-21'],temperature_2m_max:[8,7],temperature_2m_min:[2,0],precipitation_probability_max:[11,20],weather_code:[2,0]}}});
+   return route.fulfill({json:fixtureWeatherClock({timezone:'Asia/Tokyo',current:{time:'2026-12-15T09:00',temperature_2m:6,weather_code:2,is_day:1},daily:{time:['2026-12-15','2026-12-21'],temperature_2m_max:[8,7],temperature_2m_min:[2,0],precipitation_probability_max:[11,20],weather_code:[2,0]}},url,fixed)});
   }
   if(url.origin!==origin)return route.abort();
   return route.continue();
@@ -36,6 +39,7 @@ async function open(t,width){
 for(const width of [320,390,1440])test('Travel Essentials opens one tool, keeps visit state and does not repeat weather or FX lookups at '+width,async t=>{
  const {page,reports}=await open(t,width);
  await page.goto(base);
+ await page.locator('main:not([data-ww-route-loading]) h1').first().waitFor();
  const menu=page.getByRole('button',{name:'Open navigation',exact:true});
  if(await menu.isVisible())await menu.click();
  const mainNav=page.getByRole('navigation',{name:'Main navigation'});
@@ -132,7 +136,7 @@ test('Essentials switches the real workbench instead of an extra decorative stag
 
 test('weather scenery follows real forecast codes, including storm and reduced-motion mode',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
- const page=await browser.newPage({viewport:{width:1024,height:850},reducedMotion:'reduce'});let code=95;
+ const page=await browser.newPage({viewport:{width:1024,height:850},reducedMotion:'reduce'});await page.clock.setFixedTime(new Date('2026-12-15T00:00:00Z'));let code=95;
  await page.route('**/*',r=>{
   const url=new URL(r.request().url());
   if(url.hostname==='api.open-meteo.com')return r.fulfill({json:{timezone:'Asia/Tokyo',current:{time:'2026-12-15T09:00',temperature_2m:6,weather_code:code,is_day:1},daily:{time:['2026-12-15'],temperature_2m_max:[8],temperature_2m_min:[2],precipitation_probability_max:[80],weather_code:[code]}}});

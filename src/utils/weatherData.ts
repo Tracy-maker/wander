@@ -34,6 +34,31 @@ const isForecastDate=(date: unknown): date is string=>
  typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
 export const isForecastClock=(time:unknown):time is string=>
  typeof time==='string'&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)&&isForecastDate(time.slice(0,10));
+// A provider's local observation time must not be presented as current merely
+// because the request succeeded. Share this guard with trip decisions and UI.
+export function freshWeatherClock(weather:WeatherForecast,receivedAt=new Date(),expectedZone?:string|null){
+ const current=weather.current?.time;
+ if(!weather.timezone||!isForecastClock(current)||!Number.isFinite(receivedAt.getTime()))return undefined;
+ try{
+  const clock=new Intl.DateTimeFormat('en-CA',{timeZone:expectedZone||weather.timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const providerZone=new Intl.DateTimeFormat('en',{timeZone:weather.timezone}).resolvedOptions().timeZone;
+  if(clock.resolvedOptions().timeZone!==providerZone)return undefined;
+  const parts=clock.formatToParts(receivedAt),part=(name:string)=>parts.find(p=>p.type===name)?.value??'';
+  const localDate=part('year')+'-'+part('month')+'-'+part('day'),localNow=localDate+'T'+part('hour')+':'+part('minute');
+  const age=Date.parse(localNow+'Z')-Date.parse(current+'Z');
+  if(!Number.isFinite(age)||age>120*60_000||age< -15*60_000)return undefined;
+  return {localDate,age};
+ }catch{return undefined;}
+}
+export function freshWeatherDay(weather:WeatherForecast,date:string,receivedAt=new Date(),expectedZone?:string|null){
+ const clock=freshWeatherClock(weather,receivedAt,expectedZone);
+ if(!clock||!isForecastDate(date)||date<clock.localDate)return undefined;
+ const horizon=new Date(clock.localDate+'T00:00:00Z');
+ horizon.setUTCDate(horizon.getUTCDate()+6);
+ if(date>horizon.toISOString().slice(0,10))return undefined;
+ const days=weather.days?.filter(day=>day.date===date)??[];
+ return days.length===1?days[0]:undefined;
+}
 export function normalizeWeather(raw: unknown){
  const data=raw as ProviderWeather | null | undefined;
  const c=data?.current,d=data?.daily,cu=data?.current_units,du=data?.daily_units;

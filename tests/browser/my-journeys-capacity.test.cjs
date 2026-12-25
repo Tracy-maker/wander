@@ -38,7 +38,7 @@ test('My Journeys caps new active trips at three without discarding any saved tr
  await page.goto(base.origin+'/trip');
  await page.getByText('Archived trips (1)',{exact:true}).click();
  await page.getByRole('region',{name:'Archived itineraries'}).getByRole('link',{name:/Trip 1$/}).waitFor();
- await page.getByRole('link',{name:'Add a trip',exact:true}).click();
+ await page.getByRole('link',{name:'Make a trip',exact:true}).click();
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),trips);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

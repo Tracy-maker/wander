@@ -1,3 +1,5 @@
+import {workspaceStorageEventKey} from '../../utils/deviceWorkspaceScope';
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {createContext,useContext,useState,useEffect} from 'react';
 import type { ReactNode, SetStateAction } from 'react';
 import type { SavedPlace, TripState } from '../../utils/tripPlan.mjs';
@@ -6,8 +8,10 @@ import {STORAGE,parseStoredTrip,emptyTrip,toggleSaved} from '../../utils/tripPla
 // Kept as literals here so the optional workspace code remains lazy-loaded.
 type TripContextValue = {trip:TripState;setTrip:(next:SetStateAction<TripState>)=>boolean;persistTrip:(next:SetStateAction<TripState>)=>boolean;storageError:boolean;storageReadError:boolean};
 const TripContext=createContext<TripContextValue|null>(null);
-function start(){try{return {trip:parseStoredTrip(localStorage.getItem(STORAGE)).trip,failed:false};}catch{return {trip:emptyTrip(),failed:true};}}
+function start(){
+ const localStorage=workspaceLocalStorage();try{return {trip:parseStoredTrip(localStorage.getItem(STORAGE)).trip,failed:false};}catch{return {trip:emptyTrip(),failed:true};}}
 export function TripProvider({children}:{children:ReactNode}){
+ const localStorage=workspaceLocalStorage();
  const [initial]=useState(start);
  const [trip,setState]=useState(initial.trip);
  const [storageError,setStorageError]=useState(initial.failed);
@@ -17,7 +21,7 @@ export function TripProvider({children}:{children:ReactNode}){
    try{setState(parseStoredTrip(localStorage.getItem(STORAGE)).trip);setStorageReadError(false);setStorageError(false);}
    catch{setStorageReadError(true);setStorageError(true);}
   };
-  const readOtherTab=(event:StorageEvent)=>{if(event.storageArea===window.localStorage&&(event.key===null||event.key===STORAGE))read();};
+  const readOtherTab=(event:StorageEvent)=>{if(event.storageArea===window.localStorage&&(workspaceStorageEventKey(event)===null||workspaceStorageEventKey(event)===STORAGE))read();};
   window.addEventListener('wander-workspace-applied',read);
   window.addEventListener('storage',readOtherTab);
   return()=>{window.removeEventListener('wander-workspace-applied',read);window.removeEventListener('storage',readOtherTab);};

@@ -14,7 +14,8 @@ const publicPages:Record<string,[string,string]>={
  [ESSENTIALS_CURRENCY_PATH]:['Currency · '+ESSENTIALS_LABEL,'Check exchange rates and compare currencies.'],
  '/time':['World Clock','Compare local times in different cities.'],
  '/currency':['Currency','Check exchange rates and compare currencies.'],
- '/privacy':['Data Privacy Notice','See what stays on your device, what you can back up, and how to remove your copy.'],
+ '/privacy':['Data Privacy Notice','See what stays on your device, what you share with travel services, and how to manage your data.'],
+ '/security':['Report a security issue','Report a security or privacy concern privately without a GitHub account.'],
  '/help':['User Guide','Learn how to explore places, build an itinerary and log expenses.'],
 };
 export default function TravelPageMetadata(){

@@ -1,3 +1,4 @@
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {buildBudgetAllocation} from '../../utils/budgetAllocation';
 import type {StayDraft} from '../../utils/stayDraft';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -72,6 +73,7 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
  plan:SavedItinerary;day:Day;date:string;dayIndex:number;onDayChange:(index:number)=>void;staySelection:StaySelection;stayEstimates?:readonly StayDraft[];userLocks:readonly string[];
  onBack:()=>void;onOpenScenario:(scenario:'spend'|'time'|'rain'|'sleep'|'walk'|'skip')=>void;
 }){
+ const localStorage=workspaceLocalStorage();
  const [ideas,setIdeas]=useState<Ideas>({kind:'budget',saving:'',finish:'',weather:'rain',delay:'30',walk:'',stop:''});
  const heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{heading.current?.focus();},[]);
@@ -85,7 +87,7 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
  const controller=useRef<AbortController|null>(null);
  useEffect(()=>()=>{const active=controller.current;controller.current=null;active?.abort();},[]);
  const snapshot=()=>{
-  const current=readForReview(plan,{dayId:day.id,movableIds:[],userLocks,...staySelection});
+  const current=readForReview(plan,{dayId:day.id,movableIds:[],userLocks,...staySelection},localStorage);
   const original=current.latest.days.find(value=>value.id===day.id);
   if(!original||JSON.stringify(original)!==JSON.stringify(day))throw Error('This day changed. Reopen it to compare the current plan.');
   return {...current,context:{...current.context,movableIds:day.items.filter(item=>!current.context.lockedIds.includes(item.id)).map(item=>item.id)}};

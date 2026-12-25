@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {FiMapPin,FiSearch,FiArrowRight,FiNavigation,FiSliders,FiSun,FiCompass,FiCoffee,FiHome,FiBriefcase,FiTruck} from 'react-icons/fi';
 import {weatherPreference,weatherOrder} from '../../utils/tripPlan.mjs';
 import {fetchWeather} from '../../utils/travelWeather.mjs';
-import {describeWeather} from '../../utils/weatherData.mjs';
+import {describeWeather,freshWeatherClock} from '../../utils/weatherData.mjs';
 import Map from '../components/Map/Map';
 import '../../wander.css';
 import './explore-ui.css';
@@ -117,7 +117,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const placesRequest=useRef<AbortController | null>(null), cityRequest=useRef<AbortController | null>(null), locationNameRequest=useRef<AbortController | null>(null), geoRequest=useRef(0), cards=useRef<Record<string,HTMLElement | null>>({});
   const mounted=useRef(false),cityInput=useRef<HTMLInputElement>(null);
   const initialised=useRef(false);
-  const weather=weatherResult?.area===searchedArea?weatherResult?.forecast??null:null;
+  const weather=weatherResult?.area===searchedArea&&weatherResult?.forecast&&freshWeatherClock(weatherResult.forecast)?weatherResult.forecast:null;
   const preference=weatherAware?weatherPreference(weather):'neutral';
   const available=useMemo(()=>essentials?places:dedupeNearbyPlaces(places),[essentials,places]);
   const eligible=useMemo(()=>!searchOrigin?[]:broadSights?guidePlaces(available,searchedArea||searchOrigin,{sort:'recommended',radius}):available.filter(p=>matchesCuisine(p,cuisine)),[broadSights,available,searchedArea,searchOrigin,radius,cuisine]);
@@ -132,7 +132,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     : prioritizePlacePhotos(ranked,{sort:effectiveSort,failed:failedPhotos}),
     [explore,category,accommodationType,accommodationFacility,staleResults,ranked,effectiveSort,failedPhotos]);
   const weatherPanelActive=filtersOpen||weatherAware;
-  useEffect(()=>{if(!attractions||essentials||!searchedArea||!weatherPanelActive)return;const c=new AbortController();setWeatherResult(null);const timer=setTimeout(()=>c.abort(),10000);fetchWeather(searchedArea,c.signal).then(w=>{if(!c.signal.aborted)setWeatherResult({area:searchedArea,forecast:w});}).catch(()=>{}).finally(()=>clearTimeout(timer));return()=>{clearTimeout(timer);c.abort();};},[attractions,essentials,searchedArea,weatherPanelActive]);
+  useEffect(()=>{if(!attractions||essentials||!searchedArea||!weatherPanelActive)return;const c=new AbortController();setWeatherResult(null);const timer=setTimeout(()=>c.abort(),10000);fetchWeather(searchedArea,c.signal,{requireFresh:true}).then(w=>{if(!c.signal.aborted)setWeatherResult({area:searchedArea,forecast:w});}).catch(()=>{}).finally(()=>clearTimeout(timer));return()=>{clearTimeout(timer);c.abort();};},[attractions,essentials,searchedArea,weatherPanelActive]);
   function resetList(){setListRevision(revision=>revision+1);setSelected(null);setPinFocus(null);}
   const load=useCallback(async (point: MapPoint,searchType: SearchMode,food='',range=10,city='',filter='',cacheCity=false,refresh=false)=>{
     placesRequest.current?.abort();

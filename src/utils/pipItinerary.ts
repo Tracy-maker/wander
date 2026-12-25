@@ -1,3 +1,4 @@
+import {workspaceLocalStorage} from './deviceWorkspaceScope.ts';
 import {validateTripPreferences,type TripPreferences} from './pipTripPreferences.ts';
 import {coordinate,safeLink} from './mapData.mjs';
 import {eventDates,eventDatesLabel,eventHoursForDate,eventOccursOn} from './tripPlan.mjs';
@@ -250,7 +251,7 @@ function readableRows(rows: unknown[]){
 }
 export function inspectSavedItineraries(storage?: ReadStorage): {plans:SavedItinerary[]; unreadable:boolean}{
  try{
-  const rows=storedRows(storage??window.localStorage);
+  const rows=storedRows(storage??workspaceLocalStorage());
   const plans=readableRows(rows).map(row=>row.plan);
   return {plans,unreadable:plans.length!==rows.length};
  }catch{return {plans:[],unreadable:true};}
@@ -288,7 +289,9 @@ export function localDate(d=new Date()){return [d.getFullYear(),String(d.getMont
 export function validDate(s: unknown): s is string{return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;}
 export function tripDate(start: unknown,index: number){const d=new Date((validDate(start)?start:localDate())+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+index);return d.toISOString().slice(0,10);}
 export function deleteItinerary(storage: WriteStorage,id: string){
- writeItineraries(storage,storedRows(storage).filter(row=>(row as RawTrip | null)?.id!==id));
+ const rows=storedRows(storage);
+ if(tripCopySnapshot(rows,id)===null)return;
+ writeItineraries(storage,rows.filter(row=>(row as RawTrip | null)?.id!==id));
 }
 
 // Recheck fixed-date events before writing any dates or stops. Keep pre-existing historical
@@ -344,7 +347,9 @@ export function assertArrivalChanges(previous:EditableItinerary|undefined,next:E
 }
 
 export function updateItinerary(storage: WriteStorage,id: string,patch: ItineraryPatch): SavedItinerary {
- const rows=storedRows(storage),entry=readableRows(rows).find(({plan})=>plan.id===id);
+ const rows=storedRows(storage);
+ tripCopySnapshot(rows,id);
+ const entry=readableRows(rows).find(({plan})=>plan.id===id);
  if(!entry)throw Error('Trip not found');
  // Read the current lifecycle at the mutation boundary. A form in another
  // tab may still look editable after this trip is archived. Corrupt lifecycle
@@ -374,7 +379,8 @@ export function inspectTripCopy(storage: ReadStorage,id: string){
 
 export function copyItineraryToDevice(storage: WriteStorage,trip: PortableItinerary,limit=DEVICE_TRIP_LIMIT,expected?:{localCopy:string|null}){
  const rows=storedRows(storage);
- if(expected&&tripCopySnapshot(rows,trip.id)!==expected.localCopy)
+ const localCopy=tripCopySnapshot(rows,trip.id);
+ if(expected&&localCopy!==expected.localCopy)
   throw Error('This device already has a changed copy of this trip. Check your local trip before trying again. No changes were made.');
  const readable=readableRows(rows);
  const old=readable.find(({plan})=>plan.id===trip.id);

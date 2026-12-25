@@ -39,18 +39,18 @@ for(const width of [320,390,1280]){
   const before=await page.evaluate(key=>localStorage.getItem(key),key);
   await artwork.scrollIntoViewIfNeeded();
   assert.deepEqual(await photo.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight];}),[1600,600]);
-  const [photoRect,pipRect,tripRect]=await Promise.all([photo.boundingBox(),artwork.getByRole('button',{name:'Meet Pip, your travel companion'}).boundingBox(),tripCard.boundingBox()]);
-  assert.ok(photoRect&&pipRect&&tripRect&&pipRect.height>=44,'original companion remains an accessible action on the top journey banner');
+  const [photoRect,pipRect,tripRect]=await Promise.all([photo.boundingBox(),page.getByRole('button',{name:'Ask Pip',exact:true}).boundingBox(),tripCard.boundingBox()]);
+  assert.ok(photoRect&&pipRect&&tripRect&&pipRect.height>=44,'global companion remains an accessible action without a duplicate banner button');
   if(width<700){assert.ok(Math.abs(photoRect.width/photoRect.height-1600/600)<.03,'preserves both worlds without mobile cropping');assert.ok(photoRect.y+photoRect.height<=tripRect.y+1);}
   else assert.ok(photoRect.y<=tripRect.y&&photoRect.y+photoRect.height>=tripRect.y+tripRect.height);
   assert.ok((await artwork.boundingBox()).y<(await page.locator('.ww-trip-history-insights').boundingBox()).y,'the photo is now above trip history');
   let modelRequests=0;page.on('request',request=>{if(request.url().includes('/api/travel-agent'))modelRequests++});
-  const companion=artwork.getByRole('button',{name:'Meet Pip, your travel companion'});
+  const companion=page.getByRole('button',{name:'Ask Pip',exact:true});
   await companion.focus();await page.keyboard.press('Enter');
   const assistant=page.getByRole('complementary',{name:'Pip travel assistant'});
   await assistant.getByRole('textbox',{name:'Ask Pip',exact:true}).waitFor();
   await assistant.getByRole('button',{name:'Minimise Pip'}).click();
-  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Meet Pip, your travel companion');
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Ask Pip');
   assert.equal(modelRequests,0);assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),before);
   await page.evaluate(()=>scrollTo(0,0));
   await tripCard.click();

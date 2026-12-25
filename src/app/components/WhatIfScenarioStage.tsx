@@ -1,3 +1,4 @@
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {journeyChanges} from '../../utils/whatIfPresentation';
 // A single What If scenario's controls, comparison and explicit apply/keep workflow.
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
@@ -36,6 +37,7 @@ export function ChoiceList({label,children}:{label:string;children:ReactNode}){
 export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,draft,openHelp,helpVisible,staySelection,autoPreview=true}: {
  plan:SavedItinerary;day:SavedItinerary['days'][number];date:string;kind:'rain'|'sleep'|'spend'|'time'|'skip';onApplied:Applied;onKeep:()=>void;userLocks:readonly string[];draft:TimeEdits;openHelp:()=>void;helpVisible:boolean;staySelection:StaySelection;autoPreview?:boolean;
 }){
+ const localStorage=workspaceLocalStorage();
  const [offset,setOffset]=useState<number|'custom'|null>(null),[custom,setCustom]=useState(''),[target,setTarget]=useState(''),[verified,setVerified]=useState(''),[checkedPrice,setCheckedPrice]=useState('');
  const [rainPreview,setRainPreview]=useState(false),[weather,setWeather]=useState<WhatIfWeather|null>(null),[override,setOverride]=useState<WeatherConditionId|undefined>();
  const lastRequest=useRef<Request|null>(null),automatic=useRef(false);
@@ -48,7 +50,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
  const working=withDraftTimes(plan,day.id,draft).days.find(d=>d.id===day.id)!.items;
  const end=lastEnd(working);
  const base=useMemo(()=>{
-  try{return freshContext(plan,{dayId:day.id,movableIds:[],userLocks,...staySelection});}catch{return null;}
+  try{return freshContext(plan,{dayId:day.id,movableIds:[],userLocks,...staySelection},localStorage);}catch{return null;}
  },[plan,day.id,userLocks]);
  const nextStop=base&&working.find(item=>!isOpenMeal(item)&&!whatIfStopStarted(item,date,base.context));
  const savedStart=nextStop?dayTimeSlot(nextStop.time)?.from:undefined;
@@ -73,7 +75,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
   pending.current=controller;setLoading(true);
   const timer=window.setTimeout(()=>controller.abort(),60_000);
   try{
-   const s=readForReview(plan,{dayId:day.id,movableIds:[],userLocks,...staySelection});
+   const s=readForReview(plan,{dayId:day.id,movableIds:[],userLocks,...staySelection},localStorage);
    const original=s.latest.days.find(d=>d.id===day.id);
    if(!original||JSON.stringify(original)!==JSON.stringify(day))throw Error('This day changed. Reopen it before comparing.');
    const selection={dayId:day.id,userLocks,...staySelection,movableIds:original.items.filter(item=>!s.context.lockedIds.includes(item.id)).map(item=>item.id)};
@@ -156,11 +158,11 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
   const checked=proof.current;
   if(!checked||checked.draftOnly)return;
   try{
-   const {raw,ledger}=readForReview(plan,checked.selection);
+   const {raw,ledger}=readForReview(plan,checked.selection,localStorage);
    if(checked.raw!==raw||checked.ledger!==ledger)throw Error('The trip or spending records changed. Compare again before applying.');
    let rollback:Undo|undefined;
-   updateItinerary(window.localStorage,plan.id,latest=>{
-    const {life,context}=freshContext(latest,checked.selection);
+   updateItinerary(localStorage,plan.id,latest=>{
+    const {life,context}=freshContext(latest,checked.selection,localStorage);
     const change=confirmScenario(latest,life,context,review,true,hours);
     if(!change)throw Error('This comparison expired or the trip changed. Compare again before applying.');
     const queue=withDeferredStops(latest,change.days,day.id,kind);

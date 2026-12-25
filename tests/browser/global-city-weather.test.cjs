@@ -9,6 +9,7 @@ const france={id:2988507,name:'Paris',admin1:'Île-de-France',country:'France',c
 for(const width of [390,1440])test('qualified city, forecast isolation and optional weather requests at '+width+'px',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
+ await page.clock.setFixedTime(new Date('2026-12-23T01:00:00Z'));
  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(_ok,error){error({code:1});}}}));
  let weatherCalls=0,lookupCalls=0,releaseWeather;
  const weatherGate=new Promise(resolve=>releaseWeather=resolve);
@@ -28,7 +29,7 @@ for(const width of [390,1440])test('qualified city, forecast isolation and optio
    weatherCalls++;
    const isParis=url.searchParams.get('latitude')==='33.66';
    if(isParis)await weatherGate;
-   return route.fulfill({json:{timezone:isParis?'America/Chicago':'Australia/Melbourne',current:{time:'2026-12-23T12:00',temperature_2m:isParis?9:21,weather_code:0,is_day:1},daily:{time:['2026-12-23'],temperature_2m_max:[22],temperature_2m_min:[14],precipitation_probability_max:[5]}}}).catch(()=>{});
+   return route.fulfill({json:{timezone:isParis?'America/Chicago':'Australia/Melbourne',current:{time:isParis?'2026-12-22T19:00':'2026-12-23T12:00',temperature_2m:isParis?9:21,weather_code:0,is_day:1},daily:{time:['2026-12-23'],temperature_2m_max:[22],temperature_2m_min:[14],precipitation_probability_max:[5]}}}).catch(()=>{});
   }
   if(url.origin===new URL(base).origin){
    if(url.pathname.startsWith('/api/'))return route.fulfill({json:{places:[],city:null,events:[],cities:[]}});

@@ -1,3 +1,4 @@
+import {workspaceSessionStorage} from '../../utils/deviceWorkspaceScope';
 import {useEffect,useId,useRef} from 'react';
 import {FiCloud} from 'react-icons/fi';
 import type {TripWeatherRisk} from '../../utils/tripWeather';
@@ -13,6 +14,7 @@ type Props={
 const field=(value:number|null|undefined,suffix:string)=>value==null?'—':Math.round(value)+suffix;
 
 export default function TripWeatherDialog({tripId,dayId,city,date,risk,forecastDay,allowAuto,onClear,onReschedule}:Props){
+ const sessionStorage=workspaceSessionStorage();
  const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
  const autoSeen=useRef(new Set<string>());
  const title=useId(),description=useId();

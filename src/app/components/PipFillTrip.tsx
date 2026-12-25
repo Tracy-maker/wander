@@ -103,6 +103,8 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
    <button type="button" className="ww-secondary" aria-label="Close Pip draft" onClick={()=>panel.current?.close()}>Close</button></header>
    <div className="ww-pip-fill-body">
     {freeOnly&&<p className="ww-small">Free trip: Pip only suggests places listed as free.</p>}
+    {preferences?.food==='vegan'&&<p className="ww-small">Vegan suggestions use listed cuisine information. Check ingredients with the venue.</p>}
+    {preferences?.accessibility&&<p className="ww-small">Step-free access requested; listing accessibility and transport access have not been verified.</p>}
     <fieldset disabled={loading}><legend>How much do you want to fit in?</legend>
      <div className="ww-pip-fill-paces">{(Object.entries(paces) as Array<[TripPace,string]>).map(([value,label])=><label key={value}>
       <input name="pip-trip-pace" type="radio" checked={pace===value} onChange={()=>{setPace(value);}}/>{label}

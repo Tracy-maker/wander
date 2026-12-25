@@ -1,12 +1,11 @@
 import {isActualExpense} from './tripPlan.mjs';
 import {cityKey} from './cityPreferences.mjs';
-import {addDays} from './eventCities.mjs';
 import type {EventCity} from './eventCities.mjs';
 import type {EditableDay,SavedItinerary} from './pipItinerary.mjs';
-import {CURRENCIES,minorUnits,setting,validDay} from './tripPlan.mjs';
+import {CURRENCIES,minorUnits,setting} from './tripPlan.mjs';
 import type {Expense} from './tripPlan.mjs';
 import type {DecisionInput} from './tripDecisions.ts';
-import type {WeatherForecast} from './weatherData.mjs';
+import {freshWeatherDay,type WeatherForecast} from './weatherData.mjs';
 
 type TripScope=Pick<SavedItinerary,'id'|'currency'|'budget'>;
 type StopSettings=DecisionInput['stops'][number]['setting'];
@@ -31,25 +30,8 @@ export function savedDayDecisionInput(plan:TripScope,day:EditableDay,date:string
 // Request the city forecast, not device or stop locations. Use a current-day
 // snapshot for the destination zone and only the exact mapped itinerary date.
 export function reliableCityForecastDay(city:EventCity,localDate:string,weather:WeatherForecast,receivedAt:Date){
- if(!validDay(localDate)||!Number.isFinite(receivedAt.getTime())||!weather.timezone)return undefined;
- let localNow:string;
- try{
-  const clock=new Intl.DateTimeFormat('en-CA',{timeZone:city.zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  const weatherZone=new Intl.DateTimeFormat('en',{timeZone:weather.timezone}).resolvedOptions().timeZone;
-  if(clock.resolvedOptions().timeZone!==weatherZone)return undefined;
-  const parts=clock.formatToParts(receivedAt);
-  const part=(name:string)=>parts.find(p=>p.type===name)?.value??'';
-  localNow=part('year')+'-'+part('month')+'-'+part('day')+'T'+part('hour')+':'+part('minute');
- }catch{return undefined;}
- const current=weather.current?.time;
- // The provider's current timestamp describes the current conditions window,
- // not when it generated the daily forecast. Reject clearly stale snapshots.
- if(!current||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(current)||!validDay(current.slice(0,10)))return undefined;
- const age=Date.parse(localNow+'Z')-Date.parse(current+'Z');
- if(!Number.isFinite(age)||age>120*60_000||age< -15*60_000||localDate<localNow.slice(0,10))return undefined;
- if(localDate>addDays(localNow.slice(0,10),6))return undefined;
- const days=weather.days?.filter(day=>day.date===localDate)??[];
- return days.length===1?days[0]:undefined;
+ if(!city.zone)return undefined;
+ return freshWeatherDay(weather,localDate,receivedAt,city.zone);
 }
 
 export function decisionRainForecast(city:EventCity,localDate:string,weather:WeatherForecast,receivedAt:Date):DecisionInput['forecast'] {

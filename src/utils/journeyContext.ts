@@ -1,3 +1,4 @@
+import {workspaceLocalStorage,workspaceSessionStorage} from './deviceWorkspaceScope.ts';
 import {readItineraries,tripDate,validDate,type SavedItinerary} from './pipItinerary.mjs';
 import {exactDestinationCity,readRememberedTripCity} from './itineraryDestination.ts';
 import {publicExploreDestination} from './pipDestination.mjs';
@@ -43,5 +44,5 @@ export function readJourneyContext(pathname:string,search:string,storage:ReadSto
  return {tripId:id,plan,city,date:dates[index],endDate:dates[dates.length-1],day:plan.days[index],dayIndex:index,travelers:tripTravelerCount(plan.travelerCount),status,linked};
 }
 export function currentJourneyContext(pathname:string,search:string){
- try{return readJourneyContext(pathname,search,window.localStorage,window.sessionStorage);}catch{return null;}
+ try{return readJourneyContext(pathname,search,workspaceLocalStorage(),workspaceSessionStorage());}catch{return null;}
 }

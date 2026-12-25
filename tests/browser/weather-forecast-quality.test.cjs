@@ -99,6 +99,7 @@ for(const width of [320,834,1440])test('Weather atmosphere follows the reported 
  const browser=await chromium.launch();
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+ await page.clock.setFixedTime(new Date('2026-12-13T04:00:00Z'));
  let code=0,isDay=1;
  await page.route('**/*',r=>{
   const u=new URL(r.request().url());
@@ -129,6 +130,7 @@ for(const width of [320,834,1440])test('Weather atmosphere follows the reported 
 test('The actual forecast canvas can preview a selected future day without another request',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:850},reducedMotion:'reduce'});
+ await page.clock.setFixedTime(new Date('2026-12-13T04:00:00Z'));
  let calls=0;
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
@@ -156,6 +158,7 @@ test('The actual forecast canvas can preview a selected future day without anoth
 test('Dalian uses real matched city photos only for eligible daylight and falls back on failed image or storms',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:834,height:850},reducedMotion:'reduce'});
+ await page.clock.setFixedTime(new Date('2026-12-13T05:00:00Z'));
  let code=0,day=1,fail=false;
  await page.route('**/*',r=>{
   const u=new URL(r.request().url());

@@ -7,6 +7,7 @@ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Loca
 for(const width of [390,1280])test('Trip-day Weather leads with its date and does not repeat that forecast at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:850},timezoneId:'Asia/Tokyo'});
+ await page.clock.setFixedTime(new Date('2026-12-15T00:00:00Z'));
  await page.route('**/*',route=>{
   const u=new URL(route.request().url());
   if(u.origin===new URL(base).origin)return route.continue();

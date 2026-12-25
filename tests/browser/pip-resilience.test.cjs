@@ -125,7 +125,8 @@ test('Pip still answers a source-backed forecast during the model quota pause',a
   if(questions.length===1)return route.fulfill({status:429,headers:{'Retry-After':'120'},json:{code:'free_quota_paused'}});
   const answer=await runTravelAgent(request,{
    complete:()=>assert.fail('A forecast on the data-only path must not call a model'),
-   weather:async()=>({current:{temperature:19,time:'2026-12-18T16:00',code:0},days:[]}),
+   now:()=>new Date('2026-12-18T05:00:00Z'),
+   weather:async()=>({timezone:'Australia/Melbourne',current:{temperature:19,time:'2026-12-18T16:00',code:0},days:[]}),
   });
   return route.fulfill({json:answer});
  });

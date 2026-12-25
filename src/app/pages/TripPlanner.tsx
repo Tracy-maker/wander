@@ -1,3 +1,5 @@
+import {workspaceStorageEventKey} from '../../utils/deviceWorkspaceScope';
+import {workspaceSessionStorage,workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import PublicArtwork from "../components/PublicArtwork";
 import {activeJourneyCount,ACTIVE_JOURNEY_LIMIT} from '../../utils/journeyCapacity';
 import {countUsage} from '../../utils/localUsage';
@@ -38,6 +40,7 @@ const spendingTabs=[
 ] as const;
 type SpendingView=typeof spendingTabs[number][0];
 export default function TripPlanner(){
+ const sessionStorage=workspaceSessionStorage(),localStorage=workspaceLocalStorage();
  const route=useLocation(),params=new URLSearchParams(route.search),requested=params.get('spendingDate'),requestedPlan=params.get('plan')||'';
  const explicitExpenseTrip=route.hash==='#trip-log'?params.get('expenseTrip')||'':'';
  const discoveryStart=route.hash==='#trip-starter'&&Boolean(route.state?.discoveryStarter);
@@ -91,7 +94,7 @@ export default function TripPlanner(){
  const otherTrips=itineraries.filter(plan=>!tripCandidates.some(match=>match.id===plan.id));
  function selectDay(next:string){if(next!==day){setExpenseLink(null);setAttemptLink(false);setAttemptExpense(false);setMessage('');}setDay(next);}
  useEffect(()=>{
-  const refreshPlans=(e: Event)=>{if((e as StorageEvent).type!=='storage'||(e as StorageEvent).key===null||(e as StorageEvent).key===itineraryKey)setStoredPlans(inspectSavedItineraries());};
+  const refreshPlans=(e: Event)=>{if((e as StorageEvent).type!=='storage'||workspaceStorageEventKey(e as StorageEvent)===null||workspaceStorageEventKey(e as StorageEvent)===itineraryKey)setStoredPlans(inspectSavedItineraries());};
   window.addEventListener(itinerariesChanged,refreshPlans);window.addEventListener('storage',refreshPlans);
   return()=>{window.removeEventListener(itinerariesChanged,refreshPlans);window.removeEventListener('storage',refreshPlans);};
  },[]);
@@ -275,7 +278,7 @@ export default function TripPlanner(){
   {storedPlans.unreadable&&<p role="alert">This browser couldn’t read all saved trips. Nothing was deleted. Check the original browser and website address before clearing or restoring any data.</p>}
   {active==='plans'&&activeJourneyCount(itineraries)===0&&<figure className="ww-trip-companions" aria-label="Two travel stories, one companion">
    <div className="ww-companion-art"><PublicArtwork src="/guide/my-trip-companions.webp" alt="Two separate travel scenes: a woman raises her camera at an old-city viewpoint on the left and a man looks over the coast on the right" width={1600} height={600} loading="lazy" decoding="async"/>
-   <button type="button" className="ww-secondary" aria-label="Meet Pip, your travel companion" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><PublicArtwork src="/guide/pip-storybook-blue.webp" width={192} height={142} alt=""/> <strong>Meet Pip</strong></button></div><figcaption>Different journeys. One little travel companion.</figcaption>
+</div><figcaption>Different journeys. One little travel companion.</figcaption>
   </figure>}
   <StarterTrip key={(discoveryStart?route.key:'manual')+':'+starterVersion} currency={currencyReady?currency:''} onCancel={()=>setStarterVersion(value=>value+1)}/>
   {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate}/>}
@@ -299,12 +302,14 @@ export default function TripPlanner(){
   <TripFavorites active={active==='favorites'} places={trip.saved} onRemove={id=>setTrip(t=>removeSaved(t,id))}/>
  </div>
  <section id="trip-spending" aria-labelledby="trip-spending-title" tabIndex={-1} hidden={active!=='spending'}>
-  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title" className="ww-section-title">Budget &amp; spending</h2><p className="ww-small">All your recorded payments, whether linked to a trip or not.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button" aria-label="Log an expense">Add expense</Link></div></div>
+  <div className="ww-trip-spending-heading"><div><h2 id="trip-spending-title" className="ww-section-title">Budget &amp; spending</h2><p className="ww-small">All your recorded payments, whether linked to a trip or not.</p></div><div className="ww-trip-actions"><Link to={{hash:'#trip-log',search:logSearch.toString()}} className="ww-link-button" aria-label="Log an expense">Log a payment ↓</Link></div></div>
  <nav className="ww-view-tabs ww-spending-view-nav" aria-label="Daily Spending views">
   {spendingTabs.map(([key,label])=><Link key={key} to={spendingTo(key)} state={{spendingViewSwitch:true}} aria-current={spendingView===key?'page':undefined}>{label}</Link>)}
  </nav>
  <SpendingSummary trip={trip} daily={dailyTotals} month={spendingToday.slice(0,7)} today={spendingToday} limitStatus={trackerReady?{currency:trackerCurrency,remaining,planned:limit,spent}:undefined}/>
  <div className="ww-spending-record-view" hidden={spendingView!=='record'}>
+ <div className="ww-trip-calendar-column"><SpendingCalendar trip={trip} daily={dailyTotals} month={spendingMonth} today={spendingToday} onMonthChange={setSpendingMonth} itineraries={itineraries} selectedDay={day} onSelectDay={selectDay} onUpdateExpense={(next,reviewed)=>changeExpense(reviewed,next)} onDeleteExpense={reviewed=>changeExpense(reviewed,null)}/><TripDayLinks plans={itineraries} selectedDate={day}/>
+ </div>
  <section className="ww-panel ww-trip-panel ww-daily-log" aria-label="Daily log">
  {canChooseExpenseCurrency&&<dialog className="ww-panel ww-spending-currency-reminder" ref={currencyDialog} aria-label="Travel-day currency reminder" onClose={dismissCurrencyReminder}>
   <h3>More than one currency on {day}</h3>
@@ -369,8 +374,7 @@ export default function TripPlanner(){
    <Link to="/currency" className="ww-small ww-spending-exchange">Check exchange rates</Link>
   </section>
  </section>
- <div className="ww-trip-calendar-column"><SpendingCalendar trip={trip} daily={dailyTotals} month={spendingMonth} today={spendingToday} onMonthChange={setSpendingMonth} itineraries={itineraries} selectedDay={day} onSelectDay={selectDay} onUpdateExpense={(next,reviewed)=>changeExpense(reviewed,next)} onDeleteExpense={reviewed=>changeExpense(reviewed,null)}/><TripDayLinks plans={itineraries} selectedDate={day}/>
- </div>
+
  </div>
  <div className="ww-spending-tab-panel" hidden={spendingView!=='insights'}>
   <SpendingInsights plans={itineraries} expenses={trip.expenses} preferredCurrency={trackerCurrency}/>

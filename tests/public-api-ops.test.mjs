@@ -82,3 +82,13 @@ test('route response policy retains safe error visibility and retry copy for eve
     assert.deepEqual(limited.value,{message:throttled},route);
   }
 });
+
+test('only typed event-provider rate limits escape the public handler as 429',async()=>{
+ const known='Event sources are temporarily rate limited.';
+ for(const [route,message,status] of [['events',known,429],['events','private quota details',503],['discover',known,503]]){
+  const h=createPublicHandler(route,{env:{},rateLimited:()=>false,run:async()=>{throw Object.assign(Error(message),{status:429});}});
+  const result=await h(request,response());
+  assert.equal(result.statusCode,status);
+  assert.doesNotMatch(JSON.stringify(result.value),/private quota details/);
+ }
+});

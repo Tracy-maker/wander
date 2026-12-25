@@ -25,6 +25,8 @@ for(const width of [390,1280]){
    await form.getByLabel('Start date',{exact:true}).fill('2027-05-29');
    await travelers.selectOption('3');
    await form.getByRole('combobox',{name:'Budget choice'}).selectOption('amount');
+   // The traveler explicitly chooses CNY; destination no longer silently denominates the budget.
+   await form.getByLabel('Budget currency').selectOption('CNY');
    await form.getByLabel('Planned group amount').fill('1000');
    if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
    await form.getByRole('button',{name:'Review trip'}).click();
@@ -84,7 +86,8 @@ test('Pip guided review offers optional group size without introducing a new ste
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByRole('button',{name:'2 days',exact:true}).tap();
   await pip.getByRole('button',{name:'Set an amount',exact:true}).tap();
-  assert.equal(await pip.getByRole('combobox',{name:'Budget currency'}).inputValue(),'JPY');
+  assert.equal(await pip.getByRole('combobox',{name:'Budget currency'}).inputValue(),'AUD');
+  await pip.getByLabel('Budget currency').selectOption('JPY');
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByLabel('Planned amount (JPY)',{exact:true}).fill('1000');
   await pip.getByRole('button',{name:'Next',exact:true}).tap();

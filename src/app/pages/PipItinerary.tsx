@@ -1,3 +1,5 @@
+import {workspaceStorageEventKey} from '../../utils/deviceWorkspaceScope';
+import {workspaceLocalStorage,workspaceSessionStorage} from '../../utils/deviceWorkspaceScope';
 import FieldnotesPins from '../components/FieldnotesPins';
 import PublicArtwork from '../components/PublicArtwork';
 import {tripDatesPassed} from '../../utils/tripDatesPassed';
@@ -15,7 +17,7 @@ import {addTripDay,removeTripDay,addTripStop,moveTripStops} from '../../utils/it
 import {useTrip} from '../components/TripContext';
 import {saveTripStayChoice,tripStaysChanged} from '../../utils/stayStorage';
 import {useItineraryAccommodation} from '../components/useItineraryAccommodation';
-import {deleteTripWithStays} from '../../utils/deviceTripDeletion';
+import {deleteTripWithStays,snapshotTripDeletion} from '../../utils/deviceTripDeletion';
 import {withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
 import {resolveStayDayAnchors} from '../../utils/stayRouting';
 import {staySimulation} from '../../utils/whatIfStayEvidence';
@@ -30,7 +32,7 @@ import {coordinate} from '../../utils/mapData.mjs';
 import {distanceKm} from '../../utils/discovery.mjs';
 import {tripDiscoveryLink} from '../../utils/discoveryTrip';
 import {downloadOfflineTrip} from '../../utils/offlineItinerary.mjs';
-import {finishTrip,readTripLifecycle,removeTripLifecycle,startOrReopenTrip,tripReviewClock} from '../../utils/tripLifecycle.mjs';
+import {finishTrip,readTripLifecycle,startOrReopenTrip,tripReviewClock} from '../../utils/tripLifecycle.mjs';
 import {TripLifecyclePanel,useTripLifecycle} from '../components/TripLifecycle';
 import PipFillTrip from '../components/PipFillTrip';
 import {tripTravelerCount} from '../../utils/tripParty';
@@ -66,6 +68,7 @@ export default function PipItinerary(){
 }
 
 function ItineraryWorkspace({id}: {id: string}){
+ const localStorage=workspaceLocalStorage(),sessionStorage=workspaceSessionStorage();
  const preview=id==='preview',navigate=useNavigate(),location=useLocation();
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[dateError,setDateError]=useState('');
  const {stayScope,usableStayScope,stayScopeKey,ownerId,currentScope,readStays,stayResult,stayChoices,stayRevisionKey,saveStays,
@@ -144,7 +147,7 @@ function ItineraryWorkspace({id}: {id: string}){
  useEffect(()=>{
   if(preview)return;
   const refresh=(event: Event)=>{
-   if(!(event instanceof StorageEvent)||event.key===null||event.key===itineraryKey) setPlans(readItineraries());
+   if(!(event instanceof StorageEvent)||workspaceStorageEventKey(event)===null||workspaceStorageEventKey(event)===itineraryKey) setPlans(readItineraries());
   };
   window.addEventListener('storage',refresh);
   window.addEventListener(itinerariesChanged,refresh);
@@ -264,7 +267,7 @@ function ItineraryWorkspace({id}: {id: string}){
   if(!plan||archived)return;
   try{
    const next=preview?{...plan,...validateEditableItinerary({...plan,...(typeof patch==='function'?patch(plan):patch)})}
-    :updateItinerary(window.localStorage,plan.id,current=>{
+    :updateItinerary(localStorage,plan.id,current=>{
       const changes=typeof patch==='function'?patch(current):patch;
       if(!changes.days&&!changes.startDate)return changes;
       const nextRange={...current,...changes};
@@ -371,15 +374,17 @@ function ItineraryWorkspace({id}: {id: string}){
   }catch{setDownloadNote('Could not download this trip. Try again before you go offline.');}
  }
  async function removePlan(){
-  if(!window.confirm('Permanently delete '+(plan?.name||'this trip')+' from this device? This cannot be undone. The plan, its accommodation and recorded trip progress are removed; separate payments, favorites and backups are kept.'))return;
   try{
+   const reviewed=preview?undefined:snapshotTripDeletion(localStorage,id,ownerId);
+   if(reviewed&&JSON.stringify(readItineraries({getItem:()=>reviewed.trip}).find(item=>item.id===id))!==JSON.stringify(plan))
+    throw Error('This trip changed before review. Nothing was deleted. Reopen the trip and review it before trying again.');
+   if(!window.confirm('Permanently delete '+(plan?.name||'this trip')+' from this device? This cannot be undone. The plan, its accommodation and recorded trip progress are removed; separate payments, favorites and backups are kept.'))return;
    if(preview){navigate('/trip');return;}
    await withWorkspaceLock(async()=>{
     if(!currentScope())throw Error('Wait for account verification before deleting the trip.');
-    deleteTripWithStays(localStorage,id,ownerId);
+    deleteTripWithStays(localStorage,id,ownerId,reviewed);
    });
    try{localStorage.removeItem(exploreDayKey);localStorage.removeItem(cityKey);sessionStorage.removeItem(cityKey);}catch{/* Do not block removal over navigation metadata. */}
-   try{removeTripLifecycle(id);}catch{/* Do not block removal over local trip status. */}
    const other=readItineraries()[0];
    navigate(other?'/trip/pip/'+encodeURIComponent(other.id):'/trip',{replace:true});
   }catch(e){setError(e instanceof Error?e.message:'Could not delete this trip.');}
@@ -433,8 +438,12 @@ function ItineraryWorkspace({id}: {id: string}){
      <ul>{shownEvents.slice(0,4).map(renderSavedPlace)}</ul>
      {events.length>4&&<details><summary>Show all {events.length} saved events</summary><ul>{shownEvents.slice(4).map(renderSavedPlace)}</ul></details>}</>}
    </section>);
+ const bookmarks=<nav className="ww-plan-bookmarks ww-plan-actions" aria-label="My Plan bookmarks">
+   {([{id:'day',label:'Day'},{id:'map',label:'Map'},{id:'places',label:'Find places'},{id:'settings',label:'Settings'}] as const).filter(page=>page.id!=='places'||!preview&&!archived).map(({id,label})=>
+    <Link key={id} to={planPageTo(id)} state={location.state} preventScrollReset aria-current={planPage===id?'page':undefined}>{label}</Link>)}
+  </nav>;
  return <main className="ww-page ww-trip-detail-page" data-fieldnotes={workspace} data-plan-page={planPage}><div className="ww-shell">
-  <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans">← All trips</Link></nav>
+  <nav className="ww-itinerary-backbar" aria-label="Plan navigation"><Link to="/trip#trip-plans" aria-label="All trips">← All trips</Link></nav>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
    <div role="status"><strong>Trip saved</strong></div>
@@ -455,15 +464,12 @@ function ItineraryWorkspace({id}: {id: string}){
    <p className="ww-trip-inline"><strong>Your travel dates have passed.</strong> Your itinerary is still here. <Link to="?view=memories" style={{textDecoration:"underline"}}>Review your memories</Link> whenever you’re ready.</p>}
   {workspace==='overview'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount} city={mapCity}/>}
   {workspace==='plan'&&<>
-  <nav className="ww-view-tabs ww-plan-bookmarks" aria-label="My Plan bookmarks">
-   {([{id:'day',label:'Day'},{id:'map',label:'Map'},{id:'places',label:'Find places'},{id:'settings',label:'Settings'}] as const).filter(page=>page.id!=='places'||!preview&&!archived).map(({id,label})=>
-    <Link key={id} to={planPageTo(id)} state={location.state} preventScrollReset aria-current={planPage===id?'page':undefined}>{label}</Link>)}
-  </nav>
+  {!showDay&&!showMap&&bookmarks}
   <TripDateOverlapNotice overlaps={dateOverlaps}/>
   <ItineraryDayWorkspace
    trip={{id,plan,preview,archived,mapCity,resolvingDestination,places,events,emptyTrip}}
    day={{active,datedActive,dates,date,dayIndex,today,evening,hasVisitedStops,isArrivalDay}}
-   navigation={{showDay,showMap,compactDate,planPage,location,navigate,planPageTo,requestedDate,actionHead,selectDay,openDay}}
+   navigation={{bookmarks,showDay,showMap,compactDate,planPage,location,navigate,planPageTo,requestedDate,actionHead,selectDay,openDay}}
    accommodation={{stayScope,usableStayScope,stayScopeKey,stayResult,saveStays,hasGuestStayCopy,copyGuestStays,incomingStay,clearStayHandoff,
     downloadStayBackup,stayAnchors,stayChoice,stayChoiceKey,unconfirmedStayEndpoint,chooseStay}}
    form={{editor,stopDraft,moveDraft,placePicker,fixedEventStops,selectOptions,eligibleMoveOptions,removalFavorite,unfavorite,setUnfavorite}}

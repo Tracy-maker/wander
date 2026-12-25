@@ -2,34 +2,39 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Tests must run against a local server.');
-const tripKey='wander.pip.itineraries.v1',stayKey='wander.trip.stays.v1.guest:fixture',otherKey='wander.trip.stays.v1.user:private-other:fixture',ledgerKey='wanderwhiz.trip.v1';
+const tripKey='wander.pip.itineraries.v1',stayKey='wander.trip.stays.v1.guest:fixture',otherKey='wander.trip.stays.v1.user:private-other:fixture',ledgerKey='wanderwhiz.trip.v1',progressKey='wander.trip.lifecycle.v1.fixture';
 const trip={id:'fixture',name:'Guest Osaka',destination:'Osaka',startDate:'2030-01-01',currency:'JPY',budget:0,days:[{id:'day-one',items:[]}]};
 const stay={schema:2,kind:'wanderwhiz-accommodation',tripId:'fixture',stays:[{id:'hotel',name:'Guest hotel',checkIn:'2030-01-01',checkOut:'2030-01-03',point:null,estimate:null}],dayChoices:{}};
 const spending={currency:'JPY',expenses:[{id:'paid-fixture',name:'Paid hotel',amount:3000,currency:'JPY',day:'2030-01-01',category:'Accommodation',itineraryId:'fixture'}]};
-for(const failure of [false,true])test('guest trip deletion '+(failure?'retains both records when storage rejects removal':'removes only its stay and leaves payments and other accounts'),async t=>{
+const progress={stage:'traveling',visits:[],notes:[{date:'2030-01-01',text:'Synthetic note'}],reviewedDates:[],finishedOn:'',report:null};
+for(const failure of [false,'stay','progress','duplicate'])test('guest trip deletion '+(failure?'preserves every record when '+failure+' blocks removal':'removes only its linked records and leaves payments and other accounts'),async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const p=await browser.newPage({viewport:{width:390,height:844}});
  await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
- await p.addInitScript(({tripKey,stayKey,otherKey,ledgerKey,trip,stay,spending})=>{
+ await p.addInitScript(({tripKey,stayKey,otherKey,ledgerKey,progressKey,trip,stay,spending,progress,failure})=>{
   if(sessionStorage.getItem('trip-delete-fixture'))return;
   sessionStorage.setItem('trip-delete-fixture','true');
-  localStorage.setItem(tripKey,JSON.stringify([trip]));
+  localStorage.setItem(tripKey,JSON.stringify(failure==='duplicate'?[trip,{...trip,name:'Hidden Tokyo',destination:'Tokyo'}]:[trip]));
+  localStorage.setItem(progressKey,JSON.stringify(progress));
   localStorage.setItem(stayKey,JSON.stringify(stay));
   localStorage.setItem(otherKey,JSON.stringify({...stay,stays:[{...stay.stays[0],name:'Private other account'}]}));
   localStorage.setItem(ledgerKey,JSON.stringify(spending));
- },{tripKey,stayKey,otherKey,ledgerKey,trip,stay,spending});
+ },{tripKey,stayKey,otherKey,ledgerKey,progressKey,trip,stay,spending,progress,failure});
  await p.goto(base+'/trip/pip/fixture');
  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
- if(failure)await p.evaluate(k=>{
+ if(failure==='stay'||failure==='progress')await p.evaluate(k=>{
   const remove=Storage.prototype.removeItem;
   Storage.prototype.removeItem=function(key){if(key===k)throw new DOMException('Fixture: lodging removal refused','QuotaExceededError');return remove.call(this,key);};
- },stayKey);
- p.once('dialog',dialog=>dialog.accept());
+ },failure==='stay'?stayKey:progressKey);
+ let confirmed=0;
+ p.on('dialog',dialog=>{confirmed++;return dialog.accept();});
  await p.getByRole('button',{name:'Delete plan',exact:true}).click();
- if(failure)await p.getByRole('alert').filter({hasText:'The trip and accommodation were kept'}).waitFor();
+ if(failure)await p.getByRole('alert').filter({hasText:failure==='duplicate'?'multiple saved records':'The trip, accommodation and progress were kept'}).waitFor();
  else await p.waitForURL(url=>url.pathname==='/trip');
- const result=await p.evaluate(({tripKey,stayKey,otherKey,ledgerKey})=>({trip:JSON.parse(localStorage.getItem(tripKey)),stay:JSON.parse(localStorage.getItem(stayKey)),other:JSON.parse(localStorage.getItem(otherKey)),spending:JSON.parse(localStorage.getItem(ledgerKey))}),{tripKey,stayKey,otherKey,ledgerKey});
- assert.deepEqual(result.trip,failure?[trip]:[]);
+ const result=await p.evaluate(({tripKey,stayKey,otherKey,ledgerKey,progressKey})=>({progress:JSON.parse(localStorage.getItem(progressKey)),trip:JSON.parse(localStorage.getItem(tripKey)),stay:JSON.parse(localStorage.getItem(stayKey)),other:JSON.parse(localStorage.getItem(otherKey)),spending:JSON.parse(localStorage.getItem(ledgerKey))}),{tripKey,stayKey,otherKey,ledgerKey,progressKey});
+ assert.equal(confirmed,failure==='duplicate'?0:1);
+ assert.deepEqual(result.trip,failure==='duplicate'?[trip,{...trip,name:'Hidden Tokyo',destination:'Tokyo'}]:failure?[trip]:[]);
+ assert.deepEqual(result.progress,failure?progress:null);
  assert.deepEqual(result.stay,failure?stay:null);
  assert.equal(result.other.stays[0].name,'Private other account');
  assert.equal(result.spending.expenses[0].id,'paid-fixture');

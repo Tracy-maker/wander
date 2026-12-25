@@ -22,11 +22,8 @@
 .ww-workspace-date-tools{margin-top:8px}
 .ww-workspace-breakdown summary:before{content:"";width:.42rem;height:.42rem;margin-inline:2px 9px;border-inline-end:2px solid currentColor;border-block-end:2px solid currentColor;transform:rotate(-45deg)}
 .ww-workspace-breakdown[open] summary:before{transform:rotate(45deg)}
-.ww-workspace-nav a.ww-workspace-back{display:none}
 .ww-workspace-nav a > span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:560px){
- .ww-trip-detail-page .ww-itinerary-backbar{display:none}
- .ww-workspace-nav a.ww-workspace-back{display:flex}
  .ww-workspace-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(88px,6rem)),1fr));gap:4px;padding:4px;margin-bottom:10px;border-radius:12px}
  .ww-workspace-nav a{font-size:var(--ww-control-size,.875rem);line-height:1.15;padding:4px;min-height:var(--ww-target-min,44px)}
  .ww-workspace-nav a svg{display:none}
@@ -57,7 +54,7 @@
 
 
 /* At larger text sizes, the receipt list keeps ordinary page scrolling. */
-.ww-workspace-receipts{container:trip-receipts / inline-size}
+.ww-spending-workbench{container:trip-receipts / inline-size}
 @media(min-width:851px){
 @container trip-receipts (max-width:50rem){
  .ww-workspace-receipts .ww-scroll-panel-viewport{max-block-size:none;overflow:visible;overscroll-behavior-y:auto}

@@ -1,3 +1,4 @@
+import {workspaceLocalStorage} from './deviceWorkspaceScope.ts';
 // Shared snapshot/protection boundary for What If previews. The saved itinerary is re-read before applying changes.
 import {favoriteTripCity,withLegacyEventDates} from './itineraryFavorites';
 import {destinationSavedEvents} from './itineraryDestination';
@@ -17,11 +18,12 @@ export type Undo=({kind:'walk';token:NonNullable<ReturnType<typeof confirmWalkLe
 export type StaySelection={stay?:StaySimulation;readCurrentStaySimulation?:()=>StaySimulation|undefined};
 export type Selection=Pick<SimulationContext,'dayId'|'movableIds'>&StaySelection&{userLocks?:readonly string[]};
 
-export function freshContext(plan:SavedItinerary,selection:Selection){
+export function freshContext(plan:SavedItinerary,selection:Selection,storage=workspaceLocalStorage()){
+ storage.assertCurrent();
  const zone=favoriteTripCity(plan)?.zone;
  if(!zone)throw Error('Confirm the destination city in My Plan so we can use the correct local date.');
- const raw=window.localStorage.getItem(lifecycleKey(plan.id));
- const life=readTripLifecycleForWrite(plan.id);
+ const raw=storage.getItem(lifecycleKey(plan.id));
+ const life=readTripLifecycleForWrite(plan.id,storage);
  if(raw!==null){
   const record=JSON.parse(raw);
   if(!record||!['planning','traveling','finished'].includes(record.stage)||
@@ -29,7 +31,7 @@ export function freshContext(plan:SavedItinerary,selection:Selection){
    (Array.isArray(record.reviewedDates)&&record.reviewedDates.length!==life.reviewedDates.length))
    throw Error('Saved trip progress could not be checked safely.');
  }
- const ledger=window.localStorage.getItem(STORAGE);
+ const ledger=storage.getItem(STORAGE);
  const {saved,expenses}=parseStoredTrip(ledger).trip;
  const legacy=withLegacyEventDates(plan,plan.days,destinationSavedEvents(favoriteTripCity(plan),saved));
  const {date:localToday,minute:localMinute}=destinationClock(zone);
@@ -56,9 +58,10 @@ export function comparisonLookup(onDailyLimit?:()=>void):WalkLookup{
   return pending;
  };
 }
-export function readForReview(plan:SavedItinerary,selection:Selection){
- const raw=inspectTripCopy(window.localStorage,plan.id);
- const latest=readItineraries().find(item=>item.id===plan.id);
+export function readForReview(plan:SavedItinerary,selection:Selection,storage=workspaceLocalStorage()){
+ storage.assertCurrent();
+ const raw=inspectTripCopy(storage,plan.id);
+ const latest=readItineraries(storage).find(item=>item.id===plan.id);
  if(!latest)throw Error('This trip is no longer available on this device.');
- return {raw,latest,...freshContext(latest,selection)};
+ return {raw,latest,...freshContext(latest,selection,storage)};
 }

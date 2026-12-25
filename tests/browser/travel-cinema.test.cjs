@@ -5,6 +5,7 @@ if(!['127.0.0.1','localhost'].includes(base.hostname))throw Error('Use isolated 
 const forecast={timezone:'Asia/Tokyo',current:{time:'2026-12-22T15:00',temperature_2m:9,weather_code:0,apparent_temperature:7,is_day:1},daily:{time:['2026-12-22','2026-12-23'],temperature_2m_max:[10,12],temperature_2m_min:[4,5],weather_code:[0,2],precipitation_probability_max:[0,10]}};
 for(const width of [320,390,834,1440])for(const clock of [false,true])test((clock?'Clock':'Weather')+' full-bleed cinematic hero contracts through normal scrolling at '+width,async t=>{
  const b=await chromium.launch();t.after(()=>b.close());const p=await b.newPage({viewport:{width,height:900},reducedMotion:'no-preference'});
+ await p.clock.setFixedTime(new Date('2026-12-22T06:00:00Z'));
  if(clock)await p.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type.startsWith('webgl')?null:original.call(this,type,...args);};});
  await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname==='api.open-meteo.com')return r.fulfill({json:forecast});return firebaseVisual(r)||(u.origin===base.origin?r.continue():r.abort());});
  await p.goto(new URL(clock?'/time':'/weather?destination=Tokyo&lat=35.68&lng=139.77',base).href);

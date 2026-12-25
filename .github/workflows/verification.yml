@@ -75,9 +75,11 @@ jobs:
           trap 'rm -f "$log"' EXIT
           if ! npx --yes firebase-tools@14.27.0 emulators:exec --config firebase.device-emulator.json \
             --project demo-wander-cross-device --only auth,firestore 'node tests/firebase/device-copy.e2e.mjs' > "$log" 2>&1; then
-            stage=$(grep -Ex 'firebase-e2e-stage: (entry|loopback-guard|build|chromium|signup|verification-token-refresh|stale-individual|desktop-backup|desktop-backup-entry|desktop-backup-read-pending|desktop-backup-read-unavailable|desktop-backup-wait-enabled|desktop-backup-review-empty|desktop-backup-layout|desktop-backup-open|desktop-backup-focus-title|desktop-backup-focus-return|phone-review|conflict-receiving|workspace|erasure)' "$log" | tail -n 1 || true)
+            stage=$(grep -Ex 'firebase-e2e-stage: (entry|loopback-guard|build|chromium|signup|verification-token-refresh|stale-individual|desktop-backup|desktop-backup-entry|desktop-backup-read-pending|desktop-backup-read-unavailable|desktop-backup-wait-enabled|desktop-backup-review-empty|desktop-backup-layout|desktop-backup-open|desktop-backup-focus-title|desktop-backup-focus-return|phone-review|conflict-receiving|workspace|workspace-[a-z-]+|erasure)' "$log" | tail -n 1 || true)
             printf 'Last synthetic browser test stage: %s\n' "${stage:-emulator-bootstrap}"
             grep -Ex 'FIREBASE-DIAG (aborted|unavailable|deadline-exceeded|permission-denied|unauthenticated|failed-precondition|cancelled|unknown)' "$log" | sort -u || true
+            grep -Ex 'FIREBASE-WORKSPACE-DIAG (aborted|unavailable|deadline-exceeded|permission-denied|unauthenticated|failed-precondition|cancelled|resource-exhausted|workspace-changed|workspace-inconsistent|local-record-invalid|local-apply-failed|identity-changed|unknown)' "$log" | sort -u || true
+            grep -Ex 'firebase-e2e-failure: (timeout|assertion|unexpected)( line [0-9]+:[0-9]+)?' "$log" | tail -n 1 || true
             echo 'Isolated Firebase browser test failed; reproduce with the command in docs/RELEASE-DATA-CHECKLIST.md.'
             exit 1
           fi

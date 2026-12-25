@@ -43,8 +43,8 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
    const map=await page.locator('.ww-itinerary-map').boundingBox();
    const dock=await page.getByRole('region',{name:'Travel estimate',exact:true}).boundingBox();
    const pane=await page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true}).boundingBox();
-   assert.ok(map&&dock&&pane&&map.width>=pane.width*.60&&map.width>dock.width*1.5
-    &&dock.x>=map.x&&dock.x+dock.width<=map.x+map.width+1,'full map is the primary canvas with accessible overlay route controls');
+   assert.ok(map&&dock&&pane&&map.width>=pane.width*.85
+    &&Math.abs(dock.width-map.width)<=2&&Math.abs(dock.x-map.x)<=2&&dock.y+dock.height<=map.y+2,'full map is primary; aligned route controls do not obstruct the canvas');
    assert.equal(await page.getByRole('list',{name:'Stops for this day'}).isVisible(),false);
    await page.getByRole('button',{name:'Next day',exact:true}).click();
    await page.getByRole('heading',{name:'No stops pinned yet'}).waitFor();

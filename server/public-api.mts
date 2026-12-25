@@ -36,7 +36,7 @@ const knownErrors = new Set([
   'Invalid event search.', 'Invalid city time zone.',
   'No usable place results from the connected providers. Use the external map or try another area.',
   'This map category is temporarily unavailable. Try again shortly.',
-  'Connected event sources are temporarily unavailable.', 'Event sources timed out.',
+  'Connected event sources are temporarily unavailable.', 'Event sources timed out.', 'Event sources are temporarily rate limited.',
 ]);
 
 type Counter = {
@@ -118,7 +118,8 @@ export function createPublicHandler(route: PublicRoute, {
       return send(200, await run(request));
     } catch (error) {
       const e = error as {status?: number; message?: string} | null;
-      const status = e?.status === 400 ? 400 : 503;
+      const sourceThrottle=route==='events'&&e?.status===429&&e.message==='Event sources are temporarily rate limited.';
+      const status = e?.status === 400 ? 400 : sourceThrottle ? 429 : 503;
       const message = 'showKnownError' in policy && policy.showKnownError && e?.message && knownErrors.has(e.message)
         ? e.message
         : policy.unavailable;

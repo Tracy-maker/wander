@@ -46,7 +46,7 @@ export default function Footer(){
      <Link to="/help">User Guide</Link>
      <button ref={opener} type="button" className="ww-site-footer-about" aria-haspopup="dialog" aria-controls="ww-about-dialog" onClick={openAbout}>About WanderWhiz</button>
      <Link to="/privacy">Data Privacy Notice</Link>
-     <a href="https://github.com/Tracy-maker/wander/blob/main/SECURITY.md">Report a security issue</a>
+     <Link to="/security">Report a security issue</Link>
     </nav>
    </div>
    <div className="ww-site-footer-meta">

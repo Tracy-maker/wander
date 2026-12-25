@@ -51,6 +51,7 @@ for (const width of [390,1280]) test('the day and replacement option come first 
 test('Explore distinguishes keeping a favorite from adding it to a day; home keeps the two final actions',async (t: TestContext)=>{
  const page=await setup(t,390,false);
  await page.goto(base);
+ await page.locator('.ww-home-finale').waitFor();
  assert.equal(await page.locator('.ww-home-hero').getByRole('link').count(),0);
  assert.equal(await page.locator('.ww-home-finale').getByRole('link').count(),2);
  const hero=page.locator('.ww-home-finale');

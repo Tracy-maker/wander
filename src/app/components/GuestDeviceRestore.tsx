@@ -1,3 +1,4 @@
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {useEffect,useRef,useState} from 'react';
 import {auth} from '../../firebase';
 import {encodeDeviceBackup,parseDeviceBackup,readDeviceBackup,restoreDeviceBackup,reviewDeviceReplacement} from '../../utils/deviceBackup.mjs';
@@ -6,6 +7,7 @@ import {downloadDeviceBackup} from './downloadDeviceBackup';
 
 /** A local-only restore; account backups remain in the signed-in My Trip flow. */
 export default function GuestDeviceRestore({guest}:{guest:boolean}){
+ const localStorage=workspaceLocalStorage();
  const [review,setReview]=useState<{source:string;comparison:ReturnType<typeof reviewDeviceReplacement>}|null>(null);
  const [filename,setFilename]=useState('');
  const [notice,setNotice]=useState(''),[exported,setExported]=useState(''),[busy,setBusy]=useState(false);

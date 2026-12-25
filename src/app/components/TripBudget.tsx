@@ -1,3 +1,4 @@
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import ScrollablePanel from './ScrollablePanel';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
@@ -19,6 +20,7 @@ import {readTripStays,tripStaysChanged} from '../../utils/stayStorage';
 import TripPlanningEstimates from './TripPlanningEstimates';
 
 function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:EditableActivity}){
+ const localStorage=workspaceLocalStorage();
  const [feedback,setFeedback]=useState(''),[error,setError]=useState('');
  const foreign=foreignActivityEstimate(stop,plan.currency);
  return <form data-scroll-item className="ww-trip-estimate-row" aria-label={'Estimate for '+stop.title} onSubmit={event=>{
@@ -51,6 +53,7 @@ function StopEstimate({plan,dayId,stop}: {plan:SavedItinerary;dayId:string;stop:
 }
 
 export default function TripBudget({plans,requestedPlan,expenses,comparisonCurrency}: {plans:SavedItinerary[];requestedPlan:string;expenses:Expense[];comparisonCurrency:string}){
+ const localStorage=workspaceLocalStorage();
  const [id,setId]=useState(requestedPlan),[currencyStatus,setCurrencyStatus]=useState('');
  useEffect(()=>{setId(requestedPlan);setCurrencyStatus('');},[requestedPlan]);
  const selected=plans.find(plan=>plan.id===id),scope=useStayScope();
