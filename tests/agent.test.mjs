@@ -131,7 +131,7 @@ test('date-specific event questions do not trigger speculative model listings',a
 
 
 test('private details never reach either model; harmless public names and travel dates pass',async()=>{
- const blocked=['My booking reference ABC123 is for Tokyo','Email me at person@example.test','Hotel room number: 203','My credit card number is 4111 1111 1111 1111','password: superSecret','password: abc','我的预订号ABC123'];
+ const blocked=['My booking reference ABC123 is for Tokyo','Email me at person@example.test','Hotel room number: 203','My credit card number is 4111 1111 1111 1111','password: superSecret','password: abc','我的预订号ABC123','Ｐａｓｓｗｏｒｄ：example-only','person＠example.test','p\u200ber­­son@example.test','My phone +61 000 000 000','我的身份证号：１２３４５６７８','identity card: EXAMPLE123'];
  for(const question of blocked){
   const result=await runTravelAgent({question},{complete:async()=>assert.fail('Private text reached the model')});
   assert.equal(result.unverified,true);assert.equal(result.itinerary,undefined);assert.ok(!result.answer.includes(question));
@@ -140,7 +140,7 @@ test('private details never reach either model; harmless public names and travel
  await runTravelAgent({question:'Tokyo',history},{complete:async messages=>{
   assert.deepEqual(messages.slice(1,-1),history.slice(2));assert.doesNotMatch(JSON.stringify(messages),/ABC123|Understood/);return {content:'Tokyo ideas.'};
  }});
- for(const question of ['Plan a 3-day trip for 2026-12-25 with AUD 1500','What is a booking reference?','Find Hotel 1881 Tokyo']){
+ for(const question of ['Plan a 3-day trip for 2026-12-25 with AUD 1500','What is a booking reference?','Find Hotel 1881 Tokyo','护照号码是什么？','What is a national ID?','Find the phone number of a public museum','Plan a 2-day museum trip costing JPY 30000']){
   let called=0;await runTravelAgent({question},{complete:async()=>{called++;return {content:'Travel advice.'};}});assert.equal(called,1,question);
  }
  const privatePlace={question:'Suggest a stop order',dayReplan:{destination:'Tokyo',style:'food',places:['Museum','Hotel room number: 203']}};

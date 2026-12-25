@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {approvedPreviewRef,isLegacySharedPreview} from './preview-authorization.mjs';
 import {geoapifyCredits,geoapifyWaypoints,queryGeoapify} from './geoapify-provider.mjs';
-import {createGeoapifyQuota,GEOAPIFY_DAILY_LIMIT,GEOAPIFY_UNCERTAIN_RISK_CREDITS} from './geoapify-quota.mjs';
+import {createGeoapifyQuota,GEOAPIFY_DAILY_LIMIT,GEOAPIFY_ROUTE_REJECTED,GEOAPIFY_UNCERTAIN_RISK_CREDITS} from './geoapify-quota.mjs';
 
 const APP_MAX_STOPS=10;
 const CACHE_TTL_MS=120_000;
@@ -119,6 +119,11 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  const request=(async()=>{
   const permit=await config.quota.reserve(reserved,vendorFingerprint,{retryRate:!config.pilot,reportDailyLimit:true,conservativeEligible:body.mode!=='transit'&&conservativeEligible,...(config.pilot?{pilot:true,pilotStep:config.pilotStep}:{uncertainRiskCredits:body.mode==='transit'?0:GEOAPIFY_UNCERTAIN_RISK_CREDITS})});
   if(permit===GEOAPIFY_DAILY_LIMIT){pilotOutcome('daily-limit');return permit;}
+  if(permit===GEOAPIFY_ROUTE_REJECTED){
+   // Only the durable exact fingerprint marker can produce this decision.
+   // No new provider call, charge, or local TTL extension from a cache hit.
+   return {status:'no_verified_route',routes:[]};
+  }
   const remaining=Math.floor(deadline-performance.now());
   if(!permit){pilotOutcome('not-admitted');return null;}
   // A whole-day request needs enough time to finish; cancel before dispatch
@@ -142,15 +147,19 @@ export async function fallbackViaGeoapify(config,body,deadline,fetcher){
    const retryableUnknown=!config.pilot&&body.mode!=='transit'&&!['invalid_request','provider_auth_or_config'].includes(reason)&&
     (status===null||status===200||[400,408,422,429].includes(status)||status>=500&&status<=599);
    if(retryableUnknown&&typeof config.quota.settleUncertain==='function'){
-    const closed=await config.quota.settleUncertain(permit,'temporary');
-    pilotOutcome(closed==='cooldown'?'unknown-billing-cooldown':closed==='paused'?'unknown-billing-cross-utc':'settlement-unconfirmed',
+    const documentedPathRejection=status===400&&native.result?.status==='no_verified_route'&&
+     ['provider_no_nearby_edge','provider_no_connection','provider_distance_limit'].includes(reason);
+    const closed=await config.quota.settleUncertain(permit,documentedPathRejection?'route-rejected':'temporary');
+    pilotOutcome(closed==='route-rejected'?'uncertain-billing-route-rejected':closed==='cooldown'?'unknown-billing-cooldown':closed==='paused'?'unknown-billing-cross-utc':'settlement-unconfirmed',
      null,Boolean(closed),native.diagnostic,status);
-    // A documented path/waypoint rejection is useful negative route
-    // evidence only once the uncertain debit has been safely retained.
-    // Never retry the failed supplier request or interpret the error as
-    // a free call. Do not identify an individual pin from a batch error.
-    if(closed==='cooldown'&&status===400&&native.result?.status==='no_verified_route'&&
-     ['provider_no_nearby_edge','provider_no_connection','provider_distance_limit'].includes(reason))return native.result;
+    // Only affirmative durable accounting allows a negative result.
+    // Never retry the failed supplier request, interpret it as free,
+    // identify an individual pin from a batch error or invent geometry.
+    if(documentedPathRejection&&closed==='route-rejected'){
+     if(routes.size>=MAX_ENTRIES)routes.delete(routes.keys().next().value);
+     routes.set(memo,{result:native.result,expires:performance.now()+CACHE_TTL_MS});
+     return native.result;
+    }
    }else{
     const stopped=await config.quota.suspend(permit);
     pilotOutcome(stopped?'unknown-billing':'settlement-unconfirmed',null,false,native.diagnostic,status);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGeoapifyQuota, GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT, GEOAPIFY_DAILY_CREDIT_LIMIT, GEOAPIFY_DAILY_LIMIT } from '../server/geoapify-quota.mjs';
+import { createGeoapifyQuota, GEOAPIFY_CONSERVATIVE_CREDIT_LIMIT, GEOAPIFY_DAILY_CREDIT_LIMIT, GEOAPIFY_DAILY_LIMIT, GEOAPIFY_ROUTE_REJECTED } from '../server/geoapify-quota.mjs';
 
 const env = {
  GEOAPIFY_QUOTA_EXCLUSIVE_ACCOUNT:'true',
@@ -216,4 +216,27 @@ test('a failed settlement transport retries just once using the exact owned tick
  assert.equal(await uncertain.settle(ownership,1),false,'lost first acknowledgement plus valid second denial is not confirmation');
  assert.equal(attempts.length,3);
  assert.deepEqual(attempts[1],attempts[2]);
+});
+
+test('malformed and overlarge Redis receipts never reserve a Geoapify permit',async()=>{
+ for(const value of [{result:1,error:'synthetic error'},{result:1,padding:'x'.repeat(8192)},{result:'1'}]){
+  const guard=createGeoapifyQuota({env,fetchImpl:async()=>Response.json(value)});
+  assert.equal(await guard.reserve(1,fingerprint),null);
+ }
+ assert.equal(GEOAPIFY_DAILY_CREDIT_LIMIT,2850);
+});
+
+test('documented road rejection receipt and shared exact marker are distinct from rate, daily and cooldown decisions',async()=>{
+ const calls=[],answers=[1,6,6,6,1,4];
+ const g=createGeoapifyQuota({env,fetchImpl:async(_url,opts)=>{calls.push(JSON.parse(opts.body));return ok(answers.shift());}});
+ const risk={uncertainRiskCredits:50};
+ const first=await g.reserve(12,fingerprint,risk);
+ assert.ok(first);
+ assert.equal(await g.settleUncertain(first,'route-rejected'),'route-rejected');
+ assert.equal(await g.settleUncertain(first,'route-rejected'),null);
+ assert.deepEqual(calls.slice(0,2).map(c=>[c[6],c[8],c[18],c[19]]),[['reserve',12,50,''],['settle-uncertain',62,50,'route-rejected']]);
+ assert.equal(await g.reserve(12,fingerprint,risk),GEOAPIFY_ROUTE_REJECTED);
+ assert.equal(await g.reserve(2,fingerprint),null,'non-road/pilot callers cannot treat marker as valid evidence');
+ const crossing=await g.reserve(2,fingerprint,risk);
+ assert.equal(await g.settleUncertain(crossing,'route-rejected'),'paused','cross-UTC stop remains effective');
 });

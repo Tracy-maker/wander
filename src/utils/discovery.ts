@@ -82,15 +82,15 @@ export function recentAttractionPlaces(center:MapPoint,city:string){
  return [...recentAttractions.values()].filter(row=>now<row.expires&&row.city===cityPart(city)&&distanceKm(center,row.keys)<=2)
   .flatMap(row=>row.places);
 }
-export async function fetchGlobalPlaceFeed(type: string,center: MapPoint,cuisine: string,signal: AbortSignal,radius=10,city='',category=''){
+export async function fetchGlobalPlaceFeed(type: string,center: MapPoint,cuisine: string,signal: AbortSignal,radius=10,city='',category='',options?:{rememberAttractions?:boolean}){
  const params=new URLSearchParams({type,lat:String(center.lat),lng:String(center.lng),cuisine:cuisine||''});
  if(type==='attractions'){params.set('radius',String(radius));if(category)params.set('category',category);if(city&&city!=='Current location')params.set('city',city.split(',')[0]);}
  const res=await fetch('/api/discover?'+params,{signal});
  if(!res.ok)throw Error('Global discovery service unavailable.');
  const data=await res.json();
  if(!Array.isArray(data.places))throw Error('Invalid global discovery response.');
- const result={places:normalizePlaces(data.places),stale:data.stale===true};
- if(type==='attractions'&&cityPart(city)&&!result.stale&&!signal.aborted&&result.places.length){
+ const result={places:normalizePlaces(data.places),stale:data.stale===true,...(typeof data.retrievedAt==='string'?{retrievedAt:data.retrievedAt}:{})};
+ if(options?.rememberAttractions!==false&&type==='attractions'&&cityPart(city)&&!result.stale&&!signal.aborted&&result.places.length){
   const key=String(params);
   recentAttractions.delete(key);
   if(recentAttractions.size>=12)recentAttractions.delete(recentAttractions.keys().next().value!);

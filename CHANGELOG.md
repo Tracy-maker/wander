@@ -2,6 +2,12 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
+## Maintenance candidate — exact route refusal, request resilience and defensive validation (25 December AEDT)
+
+- Live 61e9b48 Singapore evidence: walking 5/6 genuine legs with one failed endpoint geometry; drive 400 no-nearby-edge unnecessarily activated account-wide cooldown. Scope only documented road rejection to exact mode/ordered waypoint cache, 120s; retain conservative debit, 2850 shared stop and global faults. A missing road remains unavailable, not an invented route. No extra real supplier calls.
+- Reuse existing cache and bounded request layer to eliminate repeat city/category requests; optional Agenda nearby work starts when reached. Mock-matched 5→2 requests, P50/P95 warm 829/874→60/168ms, not online estimates. Core 72/72 observations and 66/66 targeted browser per separate performance candidate.
+- Bounded typed Redis receipts, stricter explicit identifier filtering, lower denied-path Pip Lua overhead with unchanged optional activation, privacy notice linking existing local backup controls. Full shared-device isolation needs safe migration, not claimed fixed; production Firestore/active flags unverified. Integrated TypeScript, 955/955 unit/API, build and original size gate passed. CI required before release; no new service, fee, real vendor call or data deletion.
+
 ## Preview candidate — Beta 7 daily dual-currency spending guidance (25 December AEDT)
 
 - Existing My Plan schedule footnote, draft itinerary day and saved Budget day summaries show a compact range from essential category targets and known estimates through the daily spend ceiling, excluding reserve. Both original budget currency and destination currency share one existing reference-rate snapshot; unavailable/older rates are labelled. No historical payment rewriting, new vendor, or AI call.

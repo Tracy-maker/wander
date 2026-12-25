@@ -1,5 +1,6 @@
 import {ActionButton} from '../design/ActionButton';
 import {useEffect,useRef,useState} from 'react';
+import {Link} from 'react-router-dom';
 import {createUserWithEmailAndPassword,onIdTokenChanged,reload,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut} from 'firebase/auth';
 import {doc,getFirestore,onSnapshot,runTransaction} from 'firebase/firestore';
 import app,{auth} from '../../firebase';
@@ -172,6 +173,7 @@ export default function TripSync({itineraries,signInRequest}: TripSyncProps) {
     {accountCheck?.time&&<small>Last account check: <time dateTime={new Date(accountCheck.time).toISOString()}>{new Date(accountCheck.time).toLocaleString()}</time></small>}
    </div>
   </dl>
+  <p className="ww-small">On a shared device, signing out stops cloud sync but keeps local trips, favorites and spending visible in this browser. Only back up records you own. <Link to="/privacy">Review local data and backup controls</Link> before letting someone else use this device.</p>
   {!online&&<p className="ww-small" role="status">You’re offline. You can still use the trips on this device. Reconnect before moving cloud copies.</p>}
   {!user?<div className="ww-balance ww-account-access">{!mode?<ActionButton variant="primary" disabled={busy} ref={openSignIn} onClick={()=>changeForm('sign-in')}>Sign in to manage backups</ActionButton>:
    <form className="ww-trip-form" onSubmit={login}>

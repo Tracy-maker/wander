@@ -287,6 +287,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
    {review&&<div className="ww-panel" role="group" aria-label="Review workspace changes">
     <h4>Review this device and the cloud</h4>
     <p>This device: {review.local.length} records. Cloud: {review.cloud.rows.length} records. Nothing changes until you confirm.</p>
+    {review.local.length>0&&<p className="ww-small">If this browser is shared, check that these device records belong to you before confirming. Cloud records are private to your signed-in account.</p>}
     {changes.length>0&&<ul aria-label="Updates to existing records">{changes.map(change=><li key={change.scope+':'+change.id}>
      {change.scope}: {change.after===null?'Remove':'Replace'} {change.label} ({change.before}){change.after!==null&&' with '+change.after}.
     </li>)}</ul>}

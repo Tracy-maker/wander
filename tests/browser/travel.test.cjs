@@ -64,7 +64,7 @@ test('BR-10 Travel City events remain unchanged and nearby cities display attrac
  const primary=page.getByRole('region',{name:'Travel city monthly events calendar'});
  await primary.getByRole('heading',{name:/^Tokyo, Japan ·/}).waitFor();
  const nearby=primary.getByRole('complementary',{name:'NEARBY CITY attractions'});
- await nearby.getByRole('heading',{name:'Nearby City',exact:true}).waitFor();
+ await nearby.getByRole('heading',{name:'Nearby City',exact:true}).scrollIntoViewIfNeeded();
  const cityFilter=nearby.getByRole('combobox',{name:'Nearby city',exact:true});
  assert.match(await cityFilter.inputValue(),/:Yokohama:/);
  await nearby.getByRole('heading',{name:/^QA Attraction 35\.4437$/}).waitFor();
@@ -172,6 +172,7 @@ test('QA city recommendations stay useful during a complete live API outage',asy
  assert.match(await cityFilter.inputValue(),/:Geelong:/);
  await nearby.getByRole('heading',{name:'Eastern Beach Reserve',exact:true}).waitFor();
  await nearby.getByRole('heading',{name:'Carousel Geelong',exact:true}).scrollIntoViewIfNeeded();
+ await nearby.getByText(/Sightseeing listings are temporarily unavailable/).waitFor();
  await cityFilter.selectOption(await cityFilter.getByRole('option',{name:/^Ballarat/}).getAttribute('value'));
  await nearby.getByRole('heading',{name:'Sovereign Hill',exact:true}).waitFor();
  assert.equal(await nearby.getByRole('region',{name:'Sightseeing in Geelong',exact:true}).count(),0);
@@ -222,13 +223,29 @@ test('event and city attraction action grids keep Save aligned and usable at eve
   await assertActionGrid(limited);
   await actions.getByRole('button',{name:/^Save .* Free Festival$/}).click();
   await actions.getByRole('button',{name:/^Unsave .* Free Festival$/}).waitFor();
+  const nearbyReads=[];
+  page.on('request',request=>{
+   const url=new URL(request.url()),query=url.searchParams,mode=query.get('mode');
+   if(url.pathname==='/api/city-guide'&&(mode==='nearby'&&query.get('country')==='JP'||mode==='attractions'&&query.get('city')==='Yokohama'))nearbyReads.push(mode);
+  });
   await page.getByLabel('Find event city').fill('Tokyo');
   await page.getByRole('button',{name:'Find city'}).click();
   await page.getByRole('button',{name:'Set travel city'}).click();
+  await calendar.getByRole('heading',{name:/^Tokyo, Japan ·/}).waitFor();
   const nearby=calendar.getByRole('complementary',{name:'NEARBY CITY attractions'});
+  // Nearby listings load on reaching this section, not while the user is
+  // viewing the calendar above it.
+  const nearbyHeading=nearby.getByRole('heading',{name:'Nearby City',exact:true});
+  await nearbyHeading.waitFor();
+  if(await nearbyHeading.evaluate(el=>el.getBoundingClientRect().top>=innerHeight))assert.deepEqual(nearbyReads,[],'below-fold nearby queries must not prefetch');
+  await nearbyHeading.scrollIntoViewIfNeeded();
+  assert.ok(await nearbyHeading.evaluate(el=>{const r=el.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight;}));
   const attraction=nearby.getByRole('article',{name:/^QA Attraction/}).first();
   const links=attraction.getByRole('group',{name:'Attraction links'});
-  await links.getByRole('button',{name:/^Save QA Attraction/}).waitFor();
+  const nearbySave=links.getByRole('button',{name:/^Save QA Attraction/});
+  await nearbySave.waitFor();
+  assert.deepEqual([...new Set(nearbyReads)].sort(),['attractions','nearby'],'reaching the panel loads its real fixture-backed place and city requests');
+  await nearbySave.scrollIntoViewIfNeeded();
   await assertActionGrid(links);
   await links.getByRole('button',{name:/^Save QA Attraction/}).click();
   await links.getByRole('button',{name:/^Unsave QA Attraction/}).waitFor();

@@ -21,8 +21,9 @@ import Map from '../components/Map/Map';
 import '../../wander.css';
 import './explore-ui.css';
 import { coordinate } from '../../utils/mapData.mjs';
-import { CUISINES, rankPlaces, fetchGlobalPlaceFeed, ratingOptions, matchesCuisine, prioritizePlacePhotos, dedupeNearbyPlaces, distanceKm, mapsSearchLink } from '../../utils/discovery.mjs';
+import { CUISINES, rankPlaces, ratingOptions, matchesCuisine, prioritizePlacePhotos, dedupeNearbyPlaces, distanceKm, mapsSearchLink } from '../../utils/discovery.mjs';
 import {guidePlaces} from '../../utils/attractionGuide.mjs';
+import {requestExplorePlaces} from '../../utils/explorePlaceRequests';
 import { searchCities, searchPlaces } from '../../utils/mapProviders.mjs';
 import {classifyCityMatches,withCitySearchDeadline} from '../../utils/citySearchFlow';
 
@@ -63,6 +64,8 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const activeLocationLabel=outsideNamedArea?'Selected map area':locationLabel;
   const providerCity=outsideNamedArea?'':locationLabel;
   const cityAnchor=outsideNamedArea?null:(target||searchOrigin);
+  // Never retain a device location or a dragged/manual coordinate lookup in the public-city cache.
+  const publicCity=Boolean(target&&searchOrigin&&target.lat===searchOrigin.lat&&target.lng===searchOrigin.lng&&locationLabel!=='Current location'&&/^\p{L}/u.test(locationLabel));
   const [localCity,setLocalCity]=useState<Awaited<ReturnType<typeof fetchLocalEventCity>>>(null);
   const localCityName=localCity?.name||'';
   const tripLocation=searchOrigin&&(outsideNamedArea?{...searchOrigin,name:'Map area'}:
@@ -131,14 +134,14 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const weatherPanelActive=filtersOpen||weatherAware;
   useEffect(()=>{if(!attractions||essentials||!searchedArea||!weatherPanelActive)return;const c=new AbortController();setWeatherResult(null);const timer=setTimeout(()=>c.abort(),10000);fetchWeather(searchedArea,c.signal).then(w=>{if(!c.signal.aborted)setWeatherResult({area:searchedArea,forecast:w});}).catch(()=>{}).finally(()=>clearTimeout(timer));return()=>{clearTimeout(timer);c.abort();};},[attractions,essentials,searchedArea,weatherPanelActive]);
   function resetList(){setListRevision(revision=>revision+1);setSelected(null);setPinFocus(null);}
-  const load=useCallback(async (point: MapPoint,searchType: SearchMode,food='',range=10,city='',filter='')=>{
+  const load=useCallback(async (point: MapPoint,searchType: SearchMode,food='',range=10,city='',filter='',cacheCity=false,refresh=false)=>{
     placesRequest.current?.abort();
     const controller=new AbortController(); placesRequest.current=controller;
     setBusy(true); setError(''); setPlaces([]);setStaleResults(false);setLimitedResults(false);setFailedPhotos({}); setSelected(null);setPinFocus(null); setListRevision(revision=>revision+1); setHasSearched(true); setSearchedArea(point);
     const timer=setTimeout(()=>controller.abort('timeout'),35000);
     try {
       let result: MappedPlace[] | undefined,stale=false,limited=false;
-      try{const feed=await fetchGlobalPlaceFeed(searchType,point,food,controller.signal,range,city,filter);result=feed.places;stale=feed.stale;}catch(e){if(controller.signal.aborted||filter)throw e;}
+      try{const feed=await requestExplorePlaces({type:searchType,point,cuisine:food,radius:range,city,category:filter,publicCity:cacheCity},controller.signal,refresh);result=feed.places;stale=feed.stale;}catch(e){if(controller.signal.aborted||filter||e instanceof Error&&e.name==='ExploreRequestBusy')throw e;}
       if(!filter&&(!result||(searchType!=='restaurants'&&!result.length))){
         // The browser fallback uses only a small coordinate bounding box, not
         // the 10–50 km discovery scope. Never imply the full radius was searched.
@@ -216,7 +219,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     // StrictMode repeats effect setup in development; don't invalidate its first callback.
     if(!initialised.current){initialised.current=true;locate();}
   },[linkedDestination,chooseCity,locate]);
-  useEffect(()=>{if(!searchOrigin)return;load(searchOrigin,type,cuisine,radius,providerCity,category);return()=>{placesRequest.current?.abort();};},[searchOrigin,type,cuisine,radius,providerCity,category,load]);
+  useEffect(()=>{if(!searchOrigin)return;load(searchOrigin,type,cuisine,radius,providerCity,category,publicCity);return()=>{placesRequest.current?.abort();};},[searchOrigin,type,cuisine,radius,providerCity,category,publicCity,load]);
   const onMove=useCallback((p: MapPoint)=>{const valid=coordinate(p.lat,p.lng);if(valid)setCenter(valid);},[]);
   async function findCity(event: FormEvent<HTMLFormElement>){
     event.preventDefault();cityRequest.current?.abort();cityRequest.current=null;setSearching(false);setCities([]);const invalid=locationInputError(query,{coordinates:true});if(invalid){setCityError(invalid);return;}const c=new AbortController();cityRequest.current=c;
@@ -346,7 +349,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
   const results=searchOrigin&&<ExplorePlaceResults visible={visible} explore={explore} type={type} category={category} essentials={essentials}
       busy={busy} error={error} staleResults={staleResults} limitedResults={limitedResults} hasSearched={hasSearched}
       accommodationFiltered={Boolean(accommodationType||accommodationFacility)}
-      externalFood={externalFood} onRetry={()=>load(searchedArea||searchOrigin,type,cuisine,radius,providerCity,category)}
+      externalFood={externalFood} onRetry={()=>load(searchedArea||searchOrigin,type,cuisine,radius,providerCity,category,publicCity,true)}
       listRevision={listRevision} selected={focus?.id??selected} onSelect={selectFromDirectory} registerCard={(id,el)=>{cards.current[id]=el;}}
       activeLocationLabel={activeLocationLabel} cityAnchor={cityAnchor} onOpen={showDetails}
       failedPhotos={failedPhotos} reportPhotoError={reportPhotoError}/>;

@@ -288,7 +288,7 @@ for(const width of [320,390,1280])test('Bangkok and Auckland show aligned Nearby
  if(width<851)assert.ok(sightBox.y>dateBox.y+dateBox.height);
  else assert.ok(sightBox.x>=dateBox.x+dateBox.width,'the day stays next to the calendar');
  await sights.getByRole('heading',{name:'Bangkok, Thailand sight fixture 3'}).waitFor();
- await nearby.getByRole('heading',{name:'Nearby City',exact:true}).waitFor();
+ await nearby.getByRole('heading',{name:'Nearby City',exact:true}).scrollIntoViewIfNeeded();
  await nearby.getByRole('heading',{name:'Nonthaburi sight fixture 1',exact:true}).waitFor();
  const [nearBox,agendaBox,calendarPanel,flow]=await Promise.all([nearby.boundingBox(),agenda.boundingBox(),calendar.locator('.ww-month-picker').boundingBox(),calendar.locator('.ww-calendar-flow').boundingBox()]);
  if(width>850)assert.ok(agendaBox.x>calendarPanel.x+calendarPanel.width,'Today is to the right of the calendar');

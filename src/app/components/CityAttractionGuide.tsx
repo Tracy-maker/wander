@@ -56,12 +56,13 @@ const cacheTtl=5*60_000,cacheLimit=32;
 type ListingCache=Map<string,{expires:number;result:NearbyCityResult}>;
 const emptyResult:NearbyCityResult={places:[],events:[]};
 
-function NearbyListings({city,day,tab,cache}: {city:EventCity;day:string;tab:NearbyCityTab;cache:ListingCache}){
+function NearbyListings({city,day,tab,cache,activated}: {city:EventCity;day:string;tab:NearbyCityTab;cache:ListingCache;activated:boolean}){
  const query=nearbyCityListingKey(city,tab,day);
  const [attempt,retry]=useState(0);
  const [state,setState]=useState<{phase:'loading'|'ready'|'failed';data:NearbyCityResult}>({phase:'loading',data:emptyResult});
  const fallback=useMemo(()=>tab==='sights'?curatedAttractions(city):[],[city,tab]);
  useEffect(()=>{
+  if(!activated)return;
   const cached=cache.get(query);
   if(cached&&cached.expires>Date.now()){setState({phase:'ready',data:cached.result});return;}
   setState({phase:'loading',data:emptyResult});
@@ -80,14 +81,14 @@ function NearbyListings({city,day,tab,cache}: {city:EventCity;day:string;tab:Nea
   return()=>{active=false;clearTimeout(timer);controller.abort();};
  // The query key includes day only for events; other tabs should not refetch on calendar clicks.
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[query,attempt,cache]);
+ },[query,attempt,cache,activated]);
  const {phase,data}=state;
  const places=tab==='sights'?mergeRecommendations(fallback,data.places):data.places;
  const caption=nearbyCityTabs.find(([id])=>id===tab)![1];
  const records=tab==='events'?data.events.length:places.length;
  return <div className="ww-nearby-guide-places" role="region" aria-label={caption+' in '+city.name}>
   {tab==='events'&&<p className="ww-small">Near {city.name} · <time dateTime={day}>{day}</time> (local date)</p>}
-  {phase==='loading'&&!records&&<p className="ww-small" role="status">Checking nearby listings…</p>}
+  {activated&&phase==='loading'&&!records&&<p className="ww-small" role="status">Checking nearby listings…</p>}
   {phase==='failed'&&<div><p className="ww-small" role="status">{caption} listings are temporarily unavailable.{records>0?' Showing known sightseeing suggestions.':''}</p>
    <button type="button" className="ww-secondary" onClick={()=>retry(count=>count+1)}>Retry</button></div>}
   {phase==='ready'&&data.stale&&<p className="ww-small" role="status">Live listings unavailable. Check details before you go.</p>}
@@ -108,13 +109,26 @@ export function NearbyCityGuide(props: {primary:EventCity;day:string}){
 function NearbyCityPicker({primary,day}: {primary:EventCity;day:string}){
  const [remote,setRemote]=useState<unknown[]>([]),[selected,setSelected]=useState(''),[tab,setTab]=useState<NearbyCityTab>('sights');
  const cache=useRef<ListingCache>(new Map()),resultsId=useId();
+ const panel=useRef<HTMLElement>(null);
+ const [activated,setActivated]=useState(false),[checked,setChecked]=useState(false);
+ const allowed=nearbyGuideAllowed(primary);
+ // Keep the existing offline suggestions and controls, but don't contact the
+ // optional nearby providers before this section is visible or used.
  useEffect(()=>{
-  if(!nearbyGuideAllowed(primary))return;
+  if(!allowed||activated||!panel.current)return;
+  if(typeof IntersectionObserver==='undefined'){setActivated(true);return;}
+  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){setActivated(true);observer.disconnect();}});
+  observer.observe(panel.current);
+  return()=>observer.disconnect();
+ },[allowed,activated]);
+ useEffect(()=>{
+  if(!allowed||!activated)return;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort('timeout'),8500);
-  fetchNearbyCities(primary,controller.signal).then(rows=>{if(!controller.signal.aborted)setRemote(rows);}).catch(()=>{}).finally(()=>clearTimeout(timer));
-  return()=>{clearTimeout(timer);controller.abort();};
- },[primary]);
+  let active=true;
+  fetchNearbyCities(primary,controller.signal).then(rows=>{if(!controller.signal.aborted&&active)setRemote(rows);}).catch(()=>{}).finally(()=>{clearTimeout(timer);if(active)setChecked(true);});
+  return()=>{active=false;clearTimeout(timer);controller.abort();};
+ },[primary,allowed,activated]);
  const choices=useMemo(()=>{
   const rows=mergeNearbyCities(primary,remote);
   if(primary.name.split(',')[0]!=='Melbourne')return rows;
@@ -123,24 +137,24 @@ function NearbyCityPicker({primary,day}: {primary:EventCity;day:string}){
   return [...rows].sort((a,b)=>rank(a.name)-rank(b.name));
  },[primary,remote]);
  const city=choices.find(choice=>key(choice)===selected)??choices[0];
- if(!city)return null;
- return <aside className="ww-calendar-nearby" aria-label="Nearby City attractions, food, events and stays">
+ if(!allowed||(!city&&checked))return null;
+ return <aside ref={panel} onFocusCapture={()=>setActivated(true)} className="ww-calendar-nearby" aria-label="Nearby City attractions, food, events and stays">
   <header className="ww-month-heading"><div><h2>Nearby City</h2><p className="ww-nearby-subtitle">Go a little further.</p></div><p className="ww-small">Explore a different place without going too far.</p></header>
-  <div className="ww-calendar-nearby-panel">
+  {city?<div className="ww-calendar-nearby-panel">
    <div className="ww-nearby-filters">
-    <select aria-label="Nearby city" className="ww-map-input" value={key(city)} aria-controls={resultsId} onChange={event=>setSelected(event.target.value)}>
+    <select aria-label="Nearby city" className="ww-map-input" value={key(city)} aria-controls={resultsId} onChange={event=>{setActivated(true);setSelected(event.target.value);}}>
       {choices.map(choice=><option key={key(choice)} value={key(choice)}>{choice.name} · {Math.round(distanceKm(primary,choice))} km</option>)}
     </select>
     <select aria-label="What to see" className="ww-map-input" value={tab} aria-controls={resultsId} onChange={event=>{
       const next=nearbyCityTabs.find(([id])=>id===event.target.value)?.[0];
-      if(next)setTab(next);
+      if(next){setActivated(true);setTab(next);}
      }}>
       {nearbyCityTabs.map(([id,label])=><option key={id} value={id}>{label}</option>)}
     </select>
    </div>
    <div id={resultsId}>
-    <NearbyListings key={nearbyCityListingKey(city,tab,day)} city={city} day={day} tab={tab} cache={cache.current}/>
+    <NearbyListings key={nearbyCityListingKey(city,tab,day)} city={city} day={day} tab={tab} cache={cache.current} activated={activated}/>
    </div>
-  </div>
+  </div>:activated?<p role="status" className="ww-small">Checking nearby cities…</p>:<button type="button" className="ww-secondary" onClick={()=>setActivated(true)}>Find nearby cities</button>}
  </aside>;
 }

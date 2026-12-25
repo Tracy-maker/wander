@@ -32,3 +32,10 @@ test('ambiguous Redis transport failure cannot authorize an upstream call',async
  let calls=0;const reserve=createTicketmasterAdmission(env,async()=>{calls++;throw Error('timeout');})!;
  await assert.rejects(reserve(),{status:503});assert.equal(calls,1);
 });
+
+test('contradictory or oversized receipt cannot authorize an events provider call',async()=>{
+ for(const value of [{result:1,error:'synthetic error'},{result:1,padding:'x'.repeat(8192)},{result:'1'}]){
+  const reserve=createTicketmasterAdmission(env,async()=>Response.json(value))!;
+  await assert.rejects(reserve(),{status:503});
+ }
+});

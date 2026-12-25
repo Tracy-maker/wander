@@ -29,7 +29,7 @@ function setup({localResponse,quota=1,upstream,status=200,distances}={}){
    const args=JSON.parse(init.body);
    ledger.push({action:args[6],credits:args[8],fingerprint:args[5],risk:args[18],kind:args[19],account:args[3],limit:args[9],conservativeLimit:args[14]});
    assert.ok(!init.body.includes('synthetic-key-not-real'));
-   return Response.json({result:args[6]==='settle-pause'&&quota===1?4:args[6]==='settle-uncertain'&&quota===1?5:quota});
+   return Response.json({result:args[6]==='settle-pause'&&quota===1?4:args[6]==='settle-uncertain'&&quota===1?(args[19]==='route-rejected'?6:5):quota});
   }
   if(target.hostname==='regional.example'){
    regional.push(JSON.parse(init.body));
@@ -389,7 +389,7 @@ test('a documented batch path rejection remains an uncertain bill, not daily exh
  assert.deepEqual(result,{status:'no_verified_route',routes:[]});
  assert.equal(known.requests.length,1,'do not auto fan out or retry a rejected billable request');
  assert.deepEqual(known.ledger.map(x=>[x.action,x.credits]),[['reserve',6],['settle-uncertain',56]]);
- assert.equal(known.ledger.at(-1).kind,'temporary');
+ assert.equal(known.ledger.at(-1).kind,'route-rejected');
  const opaque=setup({upstream:()=>Response.json({statusCode:400,message:'Unknown rejection'}, {status:400})});
  const next={...input,origin:[-6.8158,39.2893],destination:[-6.8234,39.2861],waypoints:undefined};
  assert.deepEqual(await resolveRoute(next,'unknown-path-rejection',withGeo,opaque.fetcher),{status:'unavailable',routes:[]});

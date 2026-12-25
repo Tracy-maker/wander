@@ -204,7 +204,21 @@ exact original reserve and risk allowance, pending state, and current UTC
 day must all reconcile atomically before clearing pending. No new request,
 retry, refund, or fake route is created by the settlement.
 
-Use Redis TIME and the shared state to block other calls for 30 seconds,
+**Dec 25 route-specific rejection maintenance.** A supplier HTTP 400 with
+an already recognized documented path rejection (no nearby suitable edge,
+no connection, or distance limit) is not treated as proof of an
+account-wide outage. The same owner-checked settlement still books the
+entire estimate plus 50-credit risk debit and preserves all 2850 admission
+rules. Only after affirmative settlement, an exact road-mode/ordered-point
+fingerprint receives a 120-second negative marker in the existing, expiring
+Redis flight key. The same route is not dispatched during that interval,
+including a changed planned departure time. Other routes/modes remain
+eligible. No coordinate, address or raw supplier message is added to Redis;
+no automatic retry, segment fan-out, guessed waypoint, or geometry is
+published. A cross-UTC, failed, or ambiguous settlement still fails closed.
+Opaque 400s and other uncertain errors retain the original global cooldown.
+
+For all other uncertain outcomes, use Redis TIME and the shared state to block other calls for 30 seconds,
 120 seconds, then a maximum 600 seconds for clustered uncertain outcomes
 within ten minutes. Generic HTTP 429 is also a bounded temporary cooldown; it
 can mean throttling rather than proven daily exhaustion. Previous
