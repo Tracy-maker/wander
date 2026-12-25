@@ -45,3 +45,6 @@
 /* Measure for standalone content; keep text alignment inherited. */
 .ww-balance{box-sizing:border-box;inline-size:100%;max-inline-size:var(--ww-balance-width,42rem);margin-inline:auto}
 .ww-page>.ww-balance{margin-block-start:min(9vh,5rem)}
+
+/* Shared travel opening: guide introduction and the identity-check illustration. */
+.ww-story-opening{text-align:center;margin-bottom:18px}

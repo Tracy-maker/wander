@@ -15,6 +15,31 @@ try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch(process.env.WANDER_TEST_CHROMIUM?{executablePath:process.env.WANDER_TEST_CHROMIUM,args:['--no-sandbox']}:{}) ;
  const tripKey='wander.pip.itineraries.v1',ledger='wanderwhiz.trip.v1',trip={id:'legacy',name:'Guest legacy trip',destination:'Osaka',startDate:'2030-01-01',currency:'JPY',budget:1000,days:[{id:'d1',items:[]}]};
+ // Hold the identity callback only in the test fixture, so the actual
+ // opening screen can be exercised without a real Firebase request.
+ for(const [width,reducedMotion] of [[320,'reduce'],[390,'no-preference'],[1440,'no-preference']]){
+  const ctx=await browser.newContext({viewport:{width,height:850},reducedMotion});
+  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await ctx.addInitScript(()=>sessionStorage.setItem('__fixtureHoldAuth','1'));
+  const page=await ctx.newPage();await page.goto(origin+'/trip');
+  const opening=page.locator('main[data-ww-route-loading]').filter({has:page.getByRole('heading',{name:'Opening WanderWhiz…',exact:true})});
+  await opening.waitFor();assert.equal(await page.getByRole('navigation').count(),0);
+  assert.equal(await opening.locator('svg[aria-hidden="true"]').count(),1);
+  assert.equal(await opening.locator('animate,animateTransform').count(),reducedMotion==='reduce'?0:2);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  if(reducedMotion==='no-preference'){
+   const pipFlight=opening.locator('animateTransform[type="translate"]');
+   assert.equal(await opening.locator('animateTransform[type="rotate"]').count(),0);
+   assert.equal(await pipFlight.evaluate(el=>el.getAttribute('repeatCount')),'indefinite');
+   await pipFlight.evaluate(async el=>{const group=el.parentElement;const initial=group.transform.animVal.getItem(0).matrix.f;await new Promise(resolve=>setTimeout(resolve,450));if(group.transform.animVal.getItem(0).matrix.f===initial)throw Error('Pip animation did not move');});
+  }
+  if(process.env.WANDER_OPENING_SCREENSHOTS)await page.screenshot({path:process.env.WANDER_OPENING_SCREENSHOTS+'/opening-'+width+'.png'});
+  await page.waitForFunction(()=>typeof window.__fixtureSwitch==='function');
+  await page.evaluate(()=>window.__fixtureSwitch(null));
+  await page.getByRole('heading',{name:'My Trip',exact:true}).waitFor();
+  assert.equal(await opening.count(),0);
+  console.log('PASS startup illustration, '+width+'px, '+reducedMotion+', immediate identity release');await ctx.close();
+ }
  for(const width of [360,1280]){
   const ctx=await browser.newContext({viewport:{width,height:850},reducedMotion:'reduce'});let external=0;await ctx.route('**/*',r=>{if(new URL(r.request().url()).origin!==origin){external++;return r.abort();}return r.continue();});
   await ctx.addInitScript(({tripKey,ledger,trip})=>{if(sessionStorage.getItem('__archiveFixtureSeeded'))return;sessionStorage.setItem('__archiveFixtureSeeded','1');if(localStorage.getItem(tripKey)===null)localStorage.setItem(tripKey,JSON.stringify([trip]));if(localStorage.getItem(ledger)===null)localStorage.setItem(ledger,JSON.stringify({currency:'JPY',expenses:[{id:'guest-expense',name:'Guest coffee',category:'Food',amount:300,currency:'JPY',day:'2030-01-01'}]}));},{tripKey,ledger,trip});
