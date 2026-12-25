@@ -69,7 +69,7 @@ test('confirmed lodging no longer hides date checks, reviews both hotels and pre
  const nav=page.getByRole('navigation',{name:'Trip workspace'});
  const hidden=holdNext();
  await next.click();await hidden.pending;
- await nav.getByRole('link',{name:'Overview',exact:true}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();
  hidden.release();
  await nav.getByRole('link',{name:'What If',exact:true}).click();
  const review=panel.getByRole('region',{name:'Review a new visit time',exact:true});
@@ -94,7 +94,7 @@ test('confirmed lodging no longer hides date checks, reviews both hotels and pre
  await next.click();
  await review.getByText(/Leave Old hotel by 09:50/).waitFor();
  await review.getByText(/Return to New hotel around 17:10/).waitFor();
- await nav.getByRole('link',{name:'Overview',exact:true}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();
  await nav.getByRole('link',{name:'What If',exact:true}).click();
  await review.getByText(/Return to New hotel around 17:10/).waitFor();
  assert.ok(calls.some(q=>q.origin[0]===-31.97&&q.date===tomorrow));

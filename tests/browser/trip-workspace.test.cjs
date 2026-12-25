@@ -26,8 +26,8 @@ for(const width of [320,390,768,1280]){
   const baseline=await read();
   const nav=page.getByRole('navigation',{name:'Trip workspace'});
   await nav.waitFor();
-  assert.deepEqual(await nav.locator('[data-workspace-view]').evaluateAll(links=>links.map(link=>link.textContent?.trim())),['Overview','My Plan','What If','My Spending','My Memories']);
-  await nav.getByRole('link',{name:'Overview',exact:true}).click();
+  assert.deepEqual(await nav.locator('[data-workspace-view]').evaluateAll(links=>links.map(link=>link.textContent?.trim())),['My Plan','What If','My Spending','My Memories']);
+  await page.getByRole('link',{name:'Overview',exact:true}).click();
   await page.waitForURL(/view=overview/);
   await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
   const overview=page.getByRole('region',{name:'Overview',exact:true});
@@ -109,7 +109,7 @@ test('workspace link labels reflow inside their controls with enlarged text on a
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  await page.goto(base+'/trip/pip/preview');
  const nav=page.getByRole('navigation',{name:'Trip workspace'});
- const labels=['Overview','My Plan','What If','My Spending','My Memories'];
+ const labels=['My Plan','What If','My Spending','My Memories'];
  for(const scale of [100,200]){
   await page.evaluate(scale=>{document.documentElement.style.fontSize=scale+'%';},scale);
   for(const label of labels){
@@ -325,9 +325,9 @@ for(const width of [320,390,834,1280])test('Overview actions look and behave lik
  await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue());
  await page.addInitScript(()=>{localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'overview-perth',name:'Perth',destination:'Perth, Australia',currency:'AUD',budget:200,startDate:'2026-12-15',source:'manual',days:[{id:'d1',day:1,items:[]}]}]));});
  await page.goto(base+'/trip/pip/overview-perth?view=overview');const region=page.getByRole('region',{name:'Overview',exact:true});await region.waitFor();
- const group=region.locator('.ww-overview-actions');const plan=group.getByRole('link',{name:'Open My Plan',exact:true}),memories=group.getByRole('link',{name:'Open My Memories',exact:true}),explore=group.getByRole('link',{name:'Explore Perth',exact:true});
- await explore.waitFor();assert.match(await plan.getAttribute('href'),/view=plan/);assert.match(await memories.getAttribute('href'),/view=memories/);assert.match(await explore.getAttribute('href'),/attractions/);
- const bounds=await group.locator('a').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {x:r.x,y:r.y,w:r.width,h:r.height,bg:s.backgroundColor,border:s.borderTopWidth};}));assert.equal(bounds.length,3);assert.ok(bounds.every(b=>b.h>=44&&b.border==='1px'));assert.notEqual(bounds[0].bg,bounds[1].bg);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- if(width<560)assert.ok(bounds[0].y+bounds[0].h<=bounds[1].y&&bounds[1].y+bounds[1].h<=bounds[2].y);else for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++){const a=bounds[i],b=bounds[j];assert.ok(a.x+a.w<=b.x+1||b.x+b.w<=a.x+1||a.y+a.h<=b.y+1||b.y+b.h<=a.y+1,'actions may wrap in the right-hand overview column but cannot cover one another');}
+ const group=region.locator('.ww-overview-actions');const pip=group.getByRole('link',{name:'Plan with Pip',exact:true}),plan=group.getByRole('link',{name:'Open My Plan',exact:true}),memories=group.getByRole('link',{name:'Open My Memories',exact:true}),explore=group.getByRole('link',{name:'Explore Perth',exact:true});
+ await explore.waitFor();assert.match(await pip.getAttribute('href'),/view=plan.*page=places.*#trip-pip-actions/);assert.match(await plan.getAttribute('href'),/view=plan/);assert.match(await memories.getAttribute('href'),/view=memories/);assert.match(await explore.getAttribute('href'),/attractions/);
+ const bounds=await group.locator('a').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {x:r.x,y:r.y,w:r.width,h:r.height,bg:s.backgroundColor,border:s.borderTopWidth};}));assert.equal(bounds.length,4);assert.ok(bounds.every(b=>b.h>=44&&b.border==='1px'));assert.notEqual(bounds[0].bg,bounds[1].bg);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ if(width<560)assert.ok(bounds.slice(1).every((b,i)=>bounds[i].y+bounds[i].h<=b.y));else for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++){const a=bounds[i],b=bounds[j];assert.ok(a.x+a.w<=b.x+1||b.x+b.w<=a.x+1||a.y+a.h<=b.y+1||b.y+b.h<=a.y+1,'actions may wrap in the right-hand overview column but cannot cover one another');}
  await plan.click();await page.waitForURL(/view=plan/);
 });

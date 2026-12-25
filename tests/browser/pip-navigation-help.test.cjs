@@ -1,0 +1,23 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),{chromium}=require('playwright');
+const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');assert.ok(['localhost','127.0.0.1'].includes(base.hostname));
+for(const width of [390,1024,1440])test('Pip helps users find real features in an existing trip at '+width,async t=>{
+ const browser=await chromium.launch(process.env.WW_TEST_CHROMIUM?{executablePath:process.env.WW_TEST_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']}:{});t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});p.setDefaultTimeout(12000);let modelCalls=0;
+ await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==base.origin)return r.abort();if(u.pathname.startsWith('/api/')){if(u.pathname==='/api/travel-agent')modelCalls++;return r.fulfill({status:503,json:{}});}return r.continue();});
+ await p.addInitScript(()=>{if(sessionStorage.getItem('nav-help-fixture'))return;sessionStorage.setItem('nav-help-fixture','1');localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'tokyo-nav',name:'Tokyo test',destination:'Tokyo, Japan',currency:'JPY',budget:10000,startDate:'2027-03-20',days:[{id:'d1',items:[{id:'keep',title:'Keep this stop',category:'Sightseeing',time:'10:00'}]}]}]));});
+ await p.goto(base.origin+'/trip/pip/tokyo-nav?view=plan');
+ await p.getByRole('link',{name:'Plan with Pip',exact:true}).click();
+ await p.getByRole('button',{name:'Draft with Pip',exact:true}).waitFor();
+ await p.getByRole('link',{name:'Overview',exact:true}).click();
+ const overview=p.getByRole('region',{name:'Overview',exact:true});const shortcut=overview.getByRole('link',{name:'Plan with Pip',exact:true});await shortcut.waitFor();await shortcut.click();
+ await p.getByRole('button',{name:'Draft with Pip',exact:true}).waitFor();
+ await p.goto(base.origin+'/trip/pip/tokyo-nav?view=overview');await p.getByRole('button',{name:'Ask Pip',exact:true}).click();let chat=p.getByRole('complementary',{name:'Pip travel assistant'});
+ await chat.getByRole('button',{name:'Find a feature',exact:true}).click();await chat.getByRole('link',{name:/My Favorites/}).waitFor();
+ await chat.getByRole('textbox',{name:'Ask Pip'}).fill('怎么自动规划');await chat.getByRole('button',{name:'Send',exact:true}).click();await chat.getByRole('link',{name:/打开 Pip 规划/}).click();
+ await p.getByRole('button',{name:'Draft with Pip',exact:true}).waitFor();
+ assert.equal(await chat.isVisible(),false);
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await p.getByRole('button',{name:'Ask Pip',exact:true}).click();chat=p.getByRole('complementary',{name:'Pip travel assistant'});
+ await chat.getByRole('textbox',{name:'Ask Pip'}).fill('在哪里记账');await chat.getByRole('button',{name:'Send',exact:true}).click();await chat.getByRole('link',{name:/打开记账/}).click();await p.getByRole('heading',{name:'My Spending',exact:true}).waitFor();
+ assert.equal(modelCalls,0);assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0].id),'keep');
+});

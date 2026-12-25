@@ -1,5 +1,5 @@
 .ww-workspace-nav{
- display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
  margin:0 0 12px;padding:0;background:transparent;border-bottom:1px solid var(--ww-line);
 }
 .ww-workspace-nav a svg{flex:none;width:1rem;height:1rem}

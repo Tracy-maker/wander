@@ -21,7 +21,7 @@ import {deleteTripWithStays,snapshotTripDeletion} from '../../utils/deviceTripDe
 import {withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
 import {resolveStayDayAnchors} from '../../utils/stayRouting';
 import {staySimulation} from '../../utils/whatIfStayEvidence';
-import {itineraryWorkspaceView,ItineraryWorkspaceNav,ItineraryWorkspaceOverview,ItinerarySpendingSummary,type WorkspacePaymentEdit} from '../components/ItineraryWorkspaceSections';
+import {itineraryWorkspaceView,ItineraryWorkspaceNav,TripOverviewLink,ItineraryWorkspaceOverview,ItinerarySpendingSummary,type WorkspacePaymentEdit} from '../components/ItineraryWorkspaceSections';
 import {StopForm,type StopFormDraft} from '../components/ItineraryControls';
 import {destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity,isSavedTripCity,readRememberedTripCity,resolveSavedTripCity,savedTripCityKey,tripCityLabel} from '../../utils/itineraryDestination';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -457,6 +457,12 @@ function ItineraryWorkspace({id}: {id: string}){
    {!preview&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}{travelerCount>1?' · '+travelerCount+' travelers':''}</p>}
    {preview&&<p>Sample data only. Edits are not saved. Times and costs are examples.</p>}
    {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
+   {workspace!=='overview'&&<p>{dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''} · {dates.length} {dates.length===1?'day':'days'}</p>}
+  </div>
+  <div className="ww-overview-actions">
+   <TripOverviewLink active={workspace}/>
+   {!preview&&!archived&&workspace==='plan'&&planPage!=='places'&&
+    <Link className="ww-control" data-variant="primary" to={{...planPageTo('places'),hash:'#trip-pip-actions'}}>Plan with Pip</Link>}
   </div>
   </header>
   <ItineraryWorkspaceNav active={workspace}/>
@@ -483,8 +489,8 @@ function ItineraryWorkspace({id}: {id: string}){
    </select></label>
    {message&&planPage==='places'&&<p role="status" className="ww-trip-feedback">{message}</p>}
    {error&&planPage==='places'&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
-   <div className="ww-fieldnotes-map-index">{planPage==='places'&&<FieldnotesPins city={mapCity} places={[...places,...events]} label="Places for this trip"/>}{savedPlaces}</div>
    {fillGaps&&<div id="trip-pip-actions">{fillGaps}</div>}
+   <div className="ww-fieldnotes-map-index">{planPage==='places'&&<FieldnotesPins city={mapCity} places={[...places,...events]} label="Places for this trip"/>}{savedPlaces}</div>
    {editor?.kind==='explore'&&<StopForm draft={stopDraft} key="explore" exploreFirst {...placePicker} currency={plan.currency} onCancel={cancelEditor}
     onSave={stop=>changeDays(days=>addTripStop(days,active.id,stop),'Stop added.')}/>}
    {editor?.kind==='pipCity'&&<StopForm draft={stopDraft} key="pip-city" cityOnly exploreFirst {...placePicker} currency={plan.currency}
