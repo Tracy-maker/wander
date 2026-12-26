@@ -88,7 +88,9 @@ function Review({id}:{id:string}){
  const departureCity=tripCityLabel(originValue);
  const city=weatherCity;
  const routeDayPlan=routeDay===null?null:plan.days[routeDay];
- const hasNamedActivity=plan.days.some(day=>day.items.some(item=>item.place||! /^(?:(?:breakfast|lunch|dinner|morning|late morning|afternoon|late afternoon|evening)(?:\s+(?:break|free time)|\s*·\s*.*place to choose)?|free time|open time|arrival day)$/iu.test(item.title.trim())));
+ const hasActivity=(day:typeof plan.days[number])=>day.items.some(item=>item.place||! /^(?:(?:breakfast|lunch|dinner|meal|morning|late morning|afternoon|late afternoon|evening)(?:\s+(?:break|free time)|\s*·\s*.*(?:place to choose|venue to confirm))?|free time|open time|arrival day)$/iu.test(item.title.trim()));
+ const hasNamedActivity=plan.days.some(hasActivity);
+ const openDays=plan.days.flatMap((day,index)=>!day.items.some(item=>item.place)?[index+1]:[]);
  const needsManualSave=!hasNamedActivity;
  const places=destinationSavedPlaces(city,trip.saved);
  const itinerary={...plan,departureCity,departureLocation:originCity??plan.departureLocation??exactDestinationCity(departureCity)??undefined,destination:destination||plan.destination,destinationCity:city&&isSavedTripCity(destination||plan.destination,city)?city:plan.destinationCity};
@@ -226,6 +228,7 @@ function Review({id}:{id:string}){
     catch(e){setError(e instanceof Error?e.message:'The draft changed. Try again.');return false;}}}/>}
   <section className="ww-panel ww-trip-panel" aria-label="Draft itinerary">
    <h2>Draft itinerary</h2>
+   <p className="ww-small" role="status">{plan.days.length-openDays.length} of {plan.days.length} days have confirmed map stops.{openDays.length?' Still to review: Day '+openDays.join(', ')+'. You can add more places to this same draft or after saving.':' Review times, prices and routes before travelling.'}</p>
    <PipDraftStops draft={matched} quote={budgetQuote} unverifiedModelSuggestions={kind==='chat'} destinationCity={city} onChange={changeDraftStop} onConfirm={(day,stop,changed)=>update({...plan,days:plan.days.map((value,i)=>i===day?{...value,items:value.items.map((item,j)=>j===stop?{...item,place:changed.place}:item)}:value)})}/>
    {city&&plan.days.some(day=>day.items.length>1)&&<details className="ww-pip-route-review" onToggle={event=>{if(!event.currentTarget.open)setRouteDay(null);}}>
     <summary>Check travel between draft stops</summary>

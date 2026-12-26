@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {buildStarterItinerary,validateEditableItinerary,saveItinerary,updateItinerary,itineraryKey,readItineraries} from '../src/utils/pipItinerary.mjs';
-import {tripDestinationCity,savedTripCityKey} from '../src/utils/itineraryDestination.ts';
+import {confirmedChatCity,tripDestinationCity,savedTripCityKey} from '../src/utils/itineraryDestination.ts';
 import {journeyCity} from '../src/utils/journeyContext.ts';
 import {favoriteTripCity} from '../src/utils/itineraryFavorites.ts';
 import {discoveryTripDays} from '../src/utils/discoveryTrip.ts';
@@ -79,4 +79,25 @@ test('promoting a legacy confirmed city preserves the same exact review fingerpr
  updateItinerary(store,plan.id,{days:before.days});
  assert.equal(JSON.stringify(readItineraries(store)[0]),JSON.stringify(before));
  assert.deepEqual(JSON.parse(store.getItem(itineraryKey)!)[0].destinationCity,city);
+});
+
+test('confirmed non-catalog chat city retains exact provider identity through saved and portable trip',()=>{
+ const selected=confirmedChatCity({label:city.name,lat:city.lat,lng:city.lng,identity:{id:city.providerId,country:city.country,region:city.region,zone:city.zone}});
+ assert.deepEqual(selected,city);
+ assert.equal(confirmedChatCity({label:city.name,lat:0,lng:0,city}),null);
+ assert.equal(confirmedChatCity({label:'Current location',lat:city.lat,lng:city.lng}),null);
+ assert.equal(confirmedChatCity({label:'Ballina, Australia',lat:city.lat,lng:city.lng,city}),null);
+ const store=memory(),saved=saveItinerary(store,{...starter(),destinationCity:selected!});
+ assert.deepEqual(toPortableTrip(readItineraries(store)[0]).destinationCity,city);
+ assert.equal(saved.destinationCity?.providerId,city.providerId);
+});
+test('remaining same-currency known costs constrain additional sightseeing without inventing unknown prices',()=>{
+ const plan={...starter(),id:'costed',budget:350,budgetAllocation:{mode:'custom' as const,weights:{'Accommodation':30,'Food & Drinks':25,'Transportation':10,'Attractions':10,'Events & Activities':10,'Shopping':5,'Emergency Reserve':5,'Other':5}},days:starter().days};
+ const existing={...plan,days:plan.days.map((day,i)=>i?day:{...day,items:[{id:'known',title:'Confirmed museum',category:'Sightseeing',time:'10:00',estimate:35}]})};
+ assert.equal(draftBudgetPolicy(plan).freeSightsOnly,false);
+ assert.equal(draftBudgetPolicy(existing).freeSightsOnly,true);
+ const candidates=tripCandidates(city,[],[{id:'paid',name:'Paid gallery',latitude:city.lat,longitude:city.lng,source:'Listing',rating:0,kind:'gallery',admission:'paid'},{id:'free',name:'Free park',latitude:city.lat,longitude:city.lng,source:'Listing',rating:0,kind:'park',admission:'free'}],[]);
+ const picks=fillTripDraft(existing,city,candidates,'balanced',false).flatMap(d=>d.slots);
+ assert.ok(picks.some(s=>s.activity.place?.id==='free'));
+ assert.ok(picks.every(s=>s.activity.place?.id!=='paid'&&s.activity.estimate===null));
 });

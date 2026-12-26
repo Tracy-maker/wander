@@ -11,8 +11,7 @@ import {resolveStayDayAnchors} from './stayRouting.ts';
 import type {StayDayChoice} from './stayRouting.ts';
 import type {StayDraft} from './stayDraft';
 
-import {budgetCategories,budgetEnvelope} from './budgetAllocation.ts';
-import {currencyDecimals} from './tripCurrency.mjs';
+import {buildBudgetAllocation} from './budgetAllocation.ts';
 import {type TripPreferences,type TripPace} from './pipTripPreferences.ts';
 export {paces,foodPreferences,sightPreferences} from './pipTripPreferences.ts';
 export type {TripPreferences,TripPace} from './pipTripPreferences.ts';
@@ -123,12 +122,13 @@ export function pipLodgingLocalityIssue(city:MapPoint,lodging:LodgingAnchor|null
 export function draftBudgetPolicy(plan:SavedItinerary){
  const freeOnly=plan.budgetIntent==='free';
  const hasBudget=plan.budget>0||plan.budgetIntent==='zero';
- const envelope=hasBudget?budgetEnvelope(Math.round(plan.budget*10**currencyDecimals(plan.currency)),plan.budgetAllocation?.mode??'balanced',plan.travelerCount??1,plan.budgetScope,[],plan.budgetAllocation?.weights&&budgetCategories.map(k=>plan.budgetAllocation!.weights![k])):null;
+ const envelope=hasBudget?buildBudgetAllocation(plan):null;
+ const exhausted=(index:number)=>Boolean(envelope&&(envelope.categories[index].target<=envelope.categories[index].known||envelope.knownReserveShortfall>0));
  // A zero attraction allocation is a real constraint, but not a claim
  // that food or transport cost nothing. Unknown venue prices stay unknown.
- const freeSightsOnly=freeOnly||Boolean(envelope&&envelope.targets[3]===0);
+ const freeSightsOnly=freeOnly||exhausted(3);
  const preferFree=hasBudget&&plan.budgetAllocation?.mode!=='comfort'||plan.budgetAllocation?.mode==='money-saver';
- return {freeSightsOnly,preferFree,freeEventsOnly:freeOnly||Boolean(envelope&&envelope.targets[4]===0)};
+ return {freeSightsOnly,preferFree,freeEventsOnly:freeOnly||exhausted(4)};
 }
 export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string},candidates:Candidate[],pace:TripPace,nightOut:boolean,fromIndex=0,fromDate='',showOpenSightSlots=false,preferences?:TripPreferences,weather?:TripWeatherByDate,lodgingAnchor?:(date:string)=>LodgingAnchor|null):TripDraftDay[]{
  const {freeSightsOnly,preferFree}=draftBudgetPolicy(plan);

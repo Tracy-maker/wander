@@ -33,7 +33,7 @@ export default function PipTripQuestions({initialCity='',initialDestinationCity,
 }){
  const localStorage=workspaceLocalStorage();
  const {trip}=useTrip(), navigate=useNavigate();
- const preselectedDestination=fromCityChat?tripCityLabel(initialCity):'';
+ const preselectedDestination=fromCityChat?tripCityLabel(initialCity,initialDestinationCity?.country):'';
  const [step,setStep]=useState<Step>(()=>(replaceDraftId||confirmedChat)&&tripCityLabel(initialDepartureCity)?preselectedDestination?'start':'destination':'departure');
  const [optionalArrival,setOptionalArrival]=useState<OptionalArrivalChoice>(initialArrival?{mode:initialArrival.planThatDay?'after':'open',time:initialArrival.time??''}:{mode:'',time:''});
  const [departureCity,setDepartureCity]=useState(initialDepartureCity);

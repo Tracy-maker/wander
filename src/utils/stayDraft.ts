@@ -1,4 +1,5 @@
 import {validDate} from './pipItinerary.mjs';
+import {validatedStaySearchScope,type StaySearchScope} from './stayLocation.ts';
 import {LOCAL_CURRENCIES} from './tripCurrency.mjs';
 
 const maxRows=30, maxMinor=1_000_000_000_000;
@@ -9,7 +10,7 @@ const optionalDate=(v:unknown)=>v==null||v===''?null:validDate(v)?v:undefined;
 
 export type StayPoint={name:string;latitude:number;longitude:number;confirmation:'user-confirmed'};
 export type StayEstimate={kind:'estimate';amountMinor:number;currency:string;basis?:'total'|'night'};
-export type StayDraft={id:string;name:string;checkIn:string|null;checkOut:string|null;point:StayPoint|null;estimate:StayEstimate|null;address?:string;checkInTime?:string;checkOutTime?:string;notes?:string;paymentIds?:string[]};
+export type StayDraft={id:string;name:string;checkIn:string|null;checkOut:string|null;point:StayPoint|null;estimate:StayEstimate|null;address?:string;checkInTime?:string;checkOutTime?:string;notes?:string;paymentIds?:string[];searchScope?:StaySearchScope};
 type Result={ok:true;stays:StayDraft[]}|{ok:false;row?:number;reason:'not-a-list'|'too-many'|'identity'|'dates'|'location'|'estimate'|'details'};
 
 function pointFrom(value:unknown):StayPoint|null|undefined{
@@ -60,8 +61,10 @@ export function validateStayDrafts(value:unknown):Result{
     assignedPayments.add(payment);paymentIds.push(payment);
    }
   }
+  const searchScope=input?.searchScope==null?null:validatedStaySearchScope(input.searchScope);
+  if(input?.searchScope!=null&&!searchScope)return {ok:false,row,reason:'location'};
   ids.add(id);
-  stays.push({id,name,checkIn,checkOut,point,estimate,...(address?{address}:{}),...(notes?{notes}:{}),...(checkInTime?{checkInTime}:{}),...(checkOutTime?{checkOutTime}:{}),...(paymentIds.length?{paymentIds}:{})});
+  stays.push({id,name,checkIn,checkOut,point,estimate,...(address?{address}:{}),...(notes?{notes}:{}),...(checkInTime?{checkInTime}:{}),...(checkOutTime?{checkOutTime}:{}),...(paymentIds.length?{paymentIds}:{}),...(searchScope?{searchScope}:{})});
  }
  return {ok:true,stays};
 }

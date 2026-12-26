@@ -5,7 +5,7 @@ import {appendMissingTripsToBackup,applyBackupTripUpdates,copyMissingBackupTrips
 import {backupFromWorkspace,mergeTravelWorkspaces,replaceTravelWorkspace,workspaceFromBackup} from '../src/utils/travelWorkspace.ts';
 const tripKey='wander.pip.itineraries.v1',ledger='wanderwhiz.trip.v1';
 const trip={id:'trip1',name:'Fixture',destination:'Osaka',startDate:'2030-01-01',currency:'JPY',budget:1000,accommodation:'Old free text',days:[{id:'d1',items:[]}]};
-const stay={id:'s1',name:'Hotel A',checkIn:'2030-01-01',checkOut:'2030-01-03',point:{name:'Hotel A',latitude:34.69,longitude:135.5,confirmation:'user-confirmed' as const},estimate:null,notes:'private fixture'};
+const stay={id:'s1',name:'Hotel A',checkIn:'2030-01-01',checkOut:'2030-01-03',point:{name:'Hotel A',latitude:34.69,longitude:135.5,confirmation:'user-confirmed' as const},estimate:null,notes:'private fixture',searchScope:{name:'Osaka, Japan',country:'JP',lat:34.6937,lng:135.5023}};
 const storage=(setup:Record<string,string>={})=>{const map=new Map(Object.entries(setup));return {
  get length(){return map.size;},key:(i:number)=>[...map.keys()][i]??null,getItem:(k:string)=>map.get(k)??null,
  setItem:(k:string,v:string)=>{map.set(k,v);},removeItem:(k:string)=>{map.delete(k);},
@@ -54,7 +54,7 @@ test('unified backup scopes owner records, never exports UID or unrelated guest/
  assert.equal(JSON.parse(second.getItem(tripKey)!)[0].accommodation,'Old free text');
  const lodging=readTripStays(second,trip.id,owner);assert.ok(lodging.ok);
  assert.deepEqual(lodging.dayChoices,{'2030-01-02':{return:null}});
- assert.equal(lodging.stays[0].name,'Hotel A');
+ assert.equal(lodging.stays[0].name,'Hotel A');assert.deepEqual(lodging.stays[0].searchScope,stay.searchScope);
  assert.equal(second.getItem(key),null);
  assert.throws(()=>parseDeviceBackup(JSON.stringify({schema:1,entries:{[tripKey]:JSON.stringify([trip]),[tripStaysStorageKey(trip.id,owner)!]:incoming.entries[key]}})),/saved record/);
  assert.throws(()=>parseDeviceBackup(JSON.stringify({schema:1,entries:{[key]:incoming.entries[key]}})),/saved record/);
@@ -100,7 +100,7 @@ test('workspace separates stay rows and merges independent edits; same stay simu
  assert.deepEqual(plan.conflicts,[]);
  const target=device();saved(target,'other');
  replaceTravelWorkspace(target,plan.rows,owner,true);
- const result=readTripStays(target,trip.id,owner);assert.ok(result.ok);assert.equal(result.stays[0].name,'Local hotel edit');
+ const result=readTripStays(target,trip.id,owner);assert.ok(result.ok);assert.equal(result.stays[0].name,'Local hotel edit');assert.deepEqual(result.stays[0].searchScope,stay.searchScope);
  assert.equal(JSON.parse(target.getItem(tripKey)!)[0].name,'Remote trip edit');
  assert.ok(target.getItem(tripStaysStorageKey(trip.id,'other')!));
  saveTripStays(remote,trip.id,[{...stay,name:'Remote conflicting hotel'}],{ownerId:owner});
@@ -111,18 +111,19 @@ test('workspace separates stay rows and merges independent edits; same stay simu
  assert.ok(target.getItem(tripStaysStorageKey(trip.id,owner)!)); // disabled cloud extension can't wipe selected owner
 });
 test('legacy schema-1 workspace sidecar migrates to v2 without inventing route choices or dropping lodging',()=>{
- const d=device(),legacy=JSON.stringify({schema:1,kind:'wanderwhiz-accommodation',tripId:trip.id,stays:[stay]});
+ const {searchScope,...legacyStay}=stay;
+ const d=device(),legacy=JSON.stringify({schema:1,kind:'wanderwhiz-accommodation',tripId:trip.id,stays:[legacyStay]});
  d.setItem(tripStaysStorageKey(trip.id,owner)!,legacy);
  const rows=workspaceFromBackup(readDeviceBackup(d,owner));
  const old=rows.map(r=>r.kind==='stay'?{...r,value:JSON.parse(legacy)}:r);
  const restored=storage();
  replaceTravelWorkspace(restored,old,owner,true);
  const result=readTripStays(restored,trip.id,owner);assert.ok(result.ok);
- assert.deepEqual(result.stays,[stay]);assert.deepEqual(result.dayChoices,{});
+ assert.deepEqual(result.stays,[legacyStay]);assert.deepEqual(result.dayChoices,{});
  assert.equal(JSON.parse(restored.getItem(tripStaysStorageKey(trip.id,owner)!)!).schema,2);
  assert.equal(JSON.parse(restored.getItem(tripKey)!)[0].accommodation,'Old free text');
  assert.throws(()=>backupFromWorkspace(old.map(r=>r.kind==='stay'?{...r,value:{...r.value,schema:3}}:r)),/unsupported record/);
- assert.throws(()=>backupFromWorkspace(old.map(r=>r.kind==='stay'?{...r,value:{...r.value,stays:[{...stay,unknownFutureField:'preserve'}]}}:r)),/unsupported record/);
+ assert.throws(()=>backupFromWorkspace(old.map(r=>r.kind==='stay'?{...r,value:{...r.value,stays:[{...legacyStay,unknownFutureField:'preserve'}]}}:r)),/unsupported record/);
 });
 test('trip deletion versus lodging edit is one dependent conflict, retaining the chosen trip and stay together',()=>{
  const d=device();saved(d);

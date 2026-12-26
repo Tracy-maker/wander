@@ -172,3 +172,15 @@ export async function searchDestinationGuidePlaces(query:string,city:EventCity,s
    address:row.address||city.name,url:null,admission:'unknown' as const,start:null,end:null}];
  }).slice(0,5);
 }
+
+/** Retain provider identity when transferring a selected public chat city.
+ * A raw map/device point is not a verified city and may not invent a zone. */
+export function confirmedChatCity(location:{label:string;lat:number;lng:number;identity?:{id:string;country:string|null;zone:string|null;region:string|null};city?:EventCity}|null|undefined){
+ if(!location)return null;
+ const point=coordinate(location.lat,location.lng);
+ if(!point)return null;
+ const identity=location.identity;
+ if(identity&&(!identity.country||!identity.zone))return null;
+ const candidate=normalizeEventCity(location.city??(identity?{name:location.label,lat:point.lat,lng:point.lng,country:identity.country,zone:identity.zone,region:identity.region,providerId:identity.id}:exactDestinationCity(location.label)));
+ return candidate&&isSavedTripCity(location.label,candidate)&&distanceKm(candidate,point)<2?candidate:null;
+}
