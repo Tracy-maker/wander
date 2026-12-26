@@ -61,7 +61,7 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   await pip.getByLabel('Start date').fill(start);
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByRole('button',{name:'2 days',exact:true}).tap();
-  await pip.getByRole('button',{name:'Free / no spending planned'}).tap();
+  await pip.getByRole('button',{name:'Free activities only'}).tap();
   await page.waitForURL('**/trip/draft/*');
   await reviewDraft(page,true,true);
   assert.deepEqual(await plans(page),[legacy]);
@@ -155,6 +155,7 @@ test('desktop: draft ten days in Make a trip before saving, with optional budget
  await form.getByText('Add places or draft with Pip',{exact:true}).click();
  await form.getByRole('button',{name:'Draft with Pip'}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+ await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
  await dialog.getByRole('radio',{name:'Full day'}).check();
  await dialog.getByRole('checkbox',{name:'Include an optional evening idea'}).check();
  await dialog.getByRole('button',{name:'Make a draft'}).click();

@@ -55,7 +55,7 @@ function Review({id}:{id:string}){
  const destination=unqualifiedDestination?tripCityLabel(unqualifiedDestination+', '+country):tripCityLabel(draft?.plan.destination||'');
  const [lookup,setLookup]=useState<{label:string;city:Awaited<ReturnType<typeof resolveSavedTripCity>>}|null>(null);
  const [lookupAgain,retryLookup]=useState(0);
- const catalogCity=exactDestinationCity(destination);
+ const catalogCity=draft?.plan.destinationCity??exactDestinationCity(destination);
  const weatherCity=catalogCity||(lookup?.label===destination?lookup.city:null);
  useEffect(()=>{
   if(!destination||catalogCity)return;
@@ -174,17 +174,17 @@ function Review({id}:{id:string}){
    {destination&&<button type="button" className="ww-secondary" onClick={()=>setAdjustDates(true)}>{dateConflict?'Review travel day':'Change dates'}</button>}
    {adjustDates&&<div className="ww-pip-review-date-form">
     <p>Stops on unchanged dates are kept when safe. Stops from removed dates or conflicting arrival times stay in a separate draft in My Trip. If you change currency, old estimates stay in that original draft rather than being treated as new-currency prices.</p>
-    <PipTripQuestions initialCity={destination} initialStart={plan.startDate} initialDays={plan.days.length} fromCityChat replaceDraftId={id} initialDepartureCity={departureCity} initialTravelerCount={tripTravelerCount(plan.travelerCount)} initialPreferences={preferences} initialBudget={plan.budget>0?{amount:plan.budget,currency:plan.currency}:undefined} initialBudgetAllocation={plan.budgetAllocation} initialTravelNotes={{accommodation:plan.accommodation,transport:plan.transport}} onClose={()=>setAdjustDates(false)} onSave={()=>{setOriginInput(null);reviewContext.current=null;setUnqualifiedDestination('');setCountry('');setNeedsTravelReview(false);setAdjustDates(false);setStatus('Draft dates updated.');}}/>
+    <PipTripQuestions initialCity={destination} initialDestinationCity={plan.destinationCity} initialStart={plan.startDate} initialDays={plan.days.length} fromCityChat replaceDraftId={id} initialDepartureCity={departureCity} initialTravelerCount={tripTravelerCount(plan.travelerCount)} initialPreferences={preferences} initialBudget={plan.budget>0||plan.budgetIntent==='zero'?{amount:plan.budget,currency:plan.currency}:undefined} initialBudgetAllocation={plan.budgetAllocation} initialTravelNotes={{accommodation:plan.accommodation,transport:plan.transport}} onClose={()=>setAdjustDates(false)} onSave={()=>{setOriginInput(null);reviewContext.current=null;setUnqualifiedDestination('');setCountry('');setNeedsTravelReview(false);setAdjustDates(false);setStatus('Draft dates updated.');}}/>
    </div>}
    <TripPartyPicker count={tripTravelerCount(plan.travelerCount)} onChange={travelerCount=>update({...plan,travelerCount})}/>
-   <p>{perPerson?'Group budget':'Budget'}: {plan.budgetIntent==='free'?'Free / no spending planned':plan.budgetIntent==='later'?'Decide later':plan.currency+' '+plan.budget}{kind==='chat'?' planned budget':''}</p>
+   <p>{perPerson?'Group budget':'Budget'}: {plan.budgetIntent==='free'?'Free activities only':plan.budgetIntent==='later'||!plan.budget&&plan.budgetIntent!=='zero'?'Decide later':plan.currency+' '+plan.budget}{kind==='chat'?' planned budget':''}</p>
    {plan.budgetAllocation&&<p className="ww-small">Budget style: {budgetModeLabels[plan.budgetAllocation.mode]}</p>}
    <BudgetCurrencyProjection amount={plan.budget} currency={plan.currency} destination={destination||plan.destination} country={city?.country} quote={budgetQuote}/>
    {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}
 
    <details><summary>Edit planned budget</summary>
-    <BudgetForm budget={plan.budget} budgetIntent={plan.budgetIntent} currency={plan.currency} onSave={budget=>{
-     if(!update({...plan,budget,budgetIntent:budget>0?undefined:plan.budgetIntent==='free'?'free':'later'},'Draft budget updated. No actual expense was recorded.'))throw Error('Could not update draft budget.');
+    <BudgetForm budget={plan.budget} budgetIntent={plan.budgetIntent} currency={plan.currency} onSave={(budget,_reviewed,intent)=>{
+     if(!update({...plan,budget,budgetIntent:intent},'Draft budget updated. No actual expense was recorded.'))throw Error('Could not update draft budget.');
     }}/>
     <BudgetScopeEditor key={plan.currency+':'+tripTravelerCount(plan.travelerCount)} scope={plan.budgetScope} currency={plan.currency} party={tripTravelerCount(plan.travelerCount)} onSave={(budgetScope,previous)=>{
      const latest=readPipDraft(id,localStorage);

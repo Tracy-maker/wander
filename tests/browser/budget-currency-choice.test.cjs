@@ -51,7 +51,7 @@ async function guided(p,origin,destination){
  await pip.getByRole('combobox',{name:'Destination'}).fill(destination);await next.click();
  await pip.getByLabel('Start date',{exact:true}).fill('2027-03-10');await next.click();
  await pip.getByRole('button',{name:'2 days',exact:true}).click();
- await pip.getByRole('button',{name:'Set an amount',exact:true}).click();
+ await pip.getByRole('button',{name:'I have a budget',exact:true}).click();
  return {pip,next};
 }
 for(const width of [390,1280])test('manual trip uses confirmed origin suggestion, explicit selection survives destination/origin edits and retains original currency at '+width,async t=>{
@@ -100,7 +100,7 @@ for(const width of [390,1280])test('guided Pip confirms origin currency or manua
  await pip.getByRole('button',{name:'Back',exact:true}).click();
  for(let i=0;i<4;i++)await pip.getByRole('button',{name:'Back',exact:true}).click();
  await pip.getByRole('combobox',{name:'Destination'}).fill('Tokyo, Japan');await next.click();
- await next.click();await pip.getByRole('button',{name:'2 days',exact:true}).click();await pip.getByRole('button',{name:'Set an amount',exact:true}).click();
+ await next.click();await pip.getByRole('button',{name:'2 days',exact:true}).click();await pip.getByRole('button',{name:'I have a budget',exact:true}).click();
  assert.equal(await code.inputValue(),'CNY');
  await next.click();
  assert.equal(await pip.getByLabel('Planned amount (CNY)',{exact:true}).inputValue(),'1000');

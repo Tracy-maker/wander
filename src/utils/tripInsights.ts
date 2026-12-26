@@ -26,11 +26,11 @@ export const isRecordedExpense=(expense:Expense,today=localDay())=>CURRENCIES.in
  && Number.isSafeInteger(expense.amount)&&expense.amount>0&&isActualExpense(expense,today);
 
 const budgetIntent=(plan:SavedItinerary)=>plan.budget===0?plan.budgetIntent:undefined;
-export const plannedBudgetIntentLabel=(intent:SavedItinerary['budgetIntent'])=>intent==='free'?'Free / no spending planned':intent==='later'?'Decide later':'';
+export const plannedBudgetIntentLabel=(intent:SavedItinerary['budgetIntent'])=>intent==='free'?'Free activities only':intent==='later'?'Decide later':'';
 
 function plannedMinorUnits(plan:SavedItinerary){
  const amount=Math.round(plan.budget*10**currencyDecimals(plan.currency));
- return Number.isSafeInteger(amount)&&amount>0&&CURRENCIES.includes(plan.currency)?amount:undefined;
+ return Number.isSafeInteger(amount)&&(amount>0||amount===0&&plan.budgetIntent==='zero')&&CURRENCIES.includes(plan.currency)?amount:undefined;
 }
 
 export function insightCurrencies(plans:readonly SavedItinerary[],expenses:readonly Expense[],today=localDay()){
@@ -145,7 +145,7 @@ export function tripReportSpendingText(report:TripReportSpending){
 // is not sufficient evidence. The coordinates come from the saved pin, not GPS.
 export function tripReportVisitMap(plan:SavedItinerary,life:TripLifecycle){
  const stops=new Map(plan.days.flatMap(day=>day.items.map(stop=>[stop.id,stop] as const)));
- const city=exactDestinationCity(plan.destination);
+ const city=plan.destinationCity??exactDestinationCity(plan.destination);
  const visits=life.stage==='finished'?[...life.visits].sort((a,b)=>a.date.localeCompare(b.date)):[];
  const points=visits.flatMap((visit,index)=>{
   const pin=stops.get(visit.id)?.place;

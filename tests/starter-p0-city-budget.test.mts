@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {buildStarterItinerary,validateEditableItinerary} from '../src/utils/pipItinerary.mjs';
+import {toPortableTrip} from '../src/utils/portableTrip.ts';
+import {tripReportSpending} from '../src/utils/tripInsights.ts';
+import {withListedDraftEvents} from '../src/utils/pipDraftEvents.ts';
+import type {TripDraftDay} from '../src/utils/pipFillTrip.ts';
+const city={name:'Ballina, Connacht, Ireland',lat:54.114,lng:-9.151,country:'IE',zone:'Europe/Dublin',region:'Connacht',providerId:'geonames:2966778'};
+const base={destination:'Ballina, Connacht, Ireland',destinationCity:city,startDate:'2031-05-10',days:2,currency:'AUD',budget:0};
+test('stored selected city and zero-budget choice survive portable sync; invalid mismatched city cannot attach',()=>{
+ const plan={...buildStarterItinerary({...base,budgetIntent:'zero'}),id:'p0',createdAt:'2031-01-01T00:00:00Z'};
+ const copy=toPortableTrip(JSON.parse(JSON.stringify(plan)));
+ assert.deepEqual(copy.destinationCity,city);assert.equal(copy.budgetIntent,'zero');
+ assert.deepEqual(tripReportSpending(copy,[]).budget,{currency:'AUD',planned:0});
+ assert.equal(tripReportSpending({...copy,budgetIntent:'later'},[]).budget,undefined);
+ assert.equal(tripReportSpending({...copy,budgetIntent:'free'},[]).budget,undefined);
+ assert.equal(validateEditableItinerary({...plan,destination:'Paris, France'}).destinationCity,undefined);
+});
+test('only fresh sourced geographically local dated events can fill matching draft slots',()=>{
+ const plan={...buildStarterItinerary(base),id:'p0'};
+ const slot={id:'s',dayId:plan.days[0].id,label:'Morning',source:'Open',open:true as const,activity:{title:'Free time',category:'Sightseeing',time:'10:30',estimate:null}};
+ const days:TripDraftDay[]=[{id:plan.days[0].id,date:base.startDate,day:1,slots:[slot]}];
+ const event={id:'music',title:'Published concert',start:base.startDate,end:base.startDate,localStartTime:'10:30',latitude:54.115,longitude:-9.151,source:'Venue listing'};
+ const feed={events:[{...event,id:'wrong',start:'2031-05-11',end:'2031-05-11'},{...event,id:'no-source',source:undefined},event]};
+ const filled=withListedDraftEvents(days,plan,city,feed,new Map());
+ assert.equal(filled[0].slots[0].activity.title,'Published concert');
+ assert.equal(filled[0].slots[0].activity.eventListing?.start,base.startDate);
+ assert.equal(filled[0].slots[0].activity.estimate,null);
+ assert.deepEqual(withListedDraftEvents(days,plan,city,{...feed,stale:true},new Map()),days);
+ assert.deepEqual(withListedDraftEvents(days,{...plan,budgetIntent:'free'},city,feed,new Map()),days);
+});

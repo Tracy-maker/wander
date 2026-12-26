@@ -7,7 +7,7 @@ import {countryCodeForName,cityQueryParts,lookupPublicCityRows,matchingCityRows,
 export {countryCodeForName} from './globalCityLookup.ts';
 import {coordinate} from './mapData.mjs';
 import type {ClockCity} from './cityPreferences.mjs';
-export type EventCity = ClockCity & {country: string; holidaySubdivision?: string};
+export type EventCity = ClockCity & {country: string; holidaySubdivision?: string; providerId?:string; region?:string};
 export interface EventListing {
  id: string; title: string; start: string; end?: string; category?: string; cost?: string;
  venue?: string; address?: string; localStartTime?:string; localEndTime?:string; price?: string; latitude?: number; longitude?: number;
@@ -57,14 +57,16 @@ function distinctCityLabel(label:string){
   seen.add(key);return true;
  }).join(', ');
 }
-export function normalizeEventCity(city: unknown): EventCity | null {const c=validCity(city);if(!c)return null;const fields: {country?: unknown;holidaySubdivision?:unknown} = city && typeof city==='object' ? city : {};const country=fields.country;const name=distinctCityLabel(c.name);if(!name)return null;const explicitCountry=typeof country==='string'&&/^[A-Z]{2}$/.test(country)?country:'';
+export function normalizeEventCity(city: unknown): EventCity | null {const c=validCity(city);if(!c)return null;const fields: {country?: unknown;holidaySubdivision?:unknown;providerId?:unknown;region?:unknown} = city && typeof city==='object' ? city : {};const country=fields.country;const name=distinctCityLabel(c.name);if(!name)return null;const explicitCountry=typeof country==='string'&&/^[A-Z]{2}$/.test(country)?country:'';
  // The island crosses a national/timezone boundary. Correct only Indonesian
  // Timor entries; never infer the country of an ambiguous island from Asia/Dili.
  const indonesianTimor=explicitCountry==='ID'&&/^(?:Timor|West Timor|Timor Barat|Kupang|Kota Kupang)(?:,|$)/iu.test(name);
  const zone=indonesianTimor&&c.zone==='Asia/Dili'?'Asia/Makassar':c.zone;
  const subdivision=fields.holidaySubdivision;
  const holidaySubdivision=explicitCountry&&typeof subdivision==='string'&&subdivision.startsWith(explicitCountry+'-')&&/^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(subdivision)?subdivision:undefined;
- return {...c,name,zone,country:explicitCountry||countryForZone(zone),...(holidaySubdivision?{holidaySubdivision}:{})};}
+ const providerId=typeof fields.providerId==='string'&&/^geonames:[1-9]\d{0,15}$/.test(fields.providerId)?fields.providerId:undefined;
+ const region=typeof fields.region==='string'&&fields.region.trim()&&fields.region.length<=100?fields.region.trim():undefined;
+ return {...c,name,zone,country:explicitCountry||countryForZone(zone),...(holidaySubdivision?{holidaySubdivision}:{}),...(providerId?{providerId}:{}),...(region?{region}:{})};}
 export async function searchEventCities(query: string,signal: AbortSignal | undefined,fetchImpl: typeof fetch=fetch): Promise<EventCity[]> {
  const typed=query.trim();
  const raw=typed.replace(/^香港(?=,|$)/u,'Hong Kong').replace(/^Nukualofa(?=,|$)/i,"Nuku'alofa").replace(/^Bangalore(?=,|$)/i,'Bengaluru')
@@ -103,7 +105,7 @@ export async function searchEventCities(query: string,signal: AbortSignal | unde
    lookupPublicCityRows(name,countryCode,signal,fetchImpl),
    import('./holidays/holidaySubdivision.ts').catch(()=>undefined),
   ]);
-  const remote=matchingCityRows(rows,countryCode,country?[]:parts.regions).filter(r=>!!r.country_code).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code,holidaySubdivision:subdivisions?.holidaySubdivisionForAdmin1(r.country_code,r.admin1)})).filter((c):c is EventCity=>c!==null);
+  const remote=matchingCityRows(rows,countryCode,country?[]:parts.regions).filter(r=>!!r.country_code).map(r=>normalizeEventCity({name:[r.name,r.admin1,r.country].filter(Boolean).join(', '),lat:r.latitude,lng:r.longitude,zone:r.timezone,country:r.country_code,providerId:r.id?'geonames:'+r.id:undefined,region:r.admin1,holidaySubdivision:subdivisions?.holidaySubdivisionForAdmin1(r.country_code,r.admin1)})).filter((c):c is EventCity=>c!==null);
   return mergeCityChoices(remote,local,c=>c.name,c=>c.country,name);
  }catch(error){signal?.throwIfAborted();if(local.length)return local;throw error;}
 

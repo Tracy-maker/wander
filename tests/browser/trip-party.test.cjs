@@ -85,7 +85,7 @@ test('Pip guided review offers optional group size without introducing a new ste
   await pip.getByLabel('Start date',{exact:true}).fill('2027-05-29');
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByRole('button',{name:'2 days',exact:true}).tap();
-  await pip.getByRole('button',{name:'Set an amount',exact:true}).tap();
+  await pip.getByRole('button',{name:'I have a budget',exact:true}).tap();
   assert.equal(await pip.getByRole('combobox',{name:'Budget currency'}).inputValue(),'AUD');
   await pip.getByLabel('Budget currency').selectOption('JPY');
   await pip.getByRole('button',{name:'Next',exact:true}).tap();

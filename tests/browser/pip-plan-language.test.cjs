@@ -55,7 +55,7 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
  await wizard.getByRole('button',{name:'Custom dates',exact:true}).click();
  await wizard.getByLabel('End date',{exact:true}).fill('2027-05-31');
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
- await wizard.getByRole('button',{name:'Free / no spending planned',exact:true}).click();
+ await wizard.getByRole('button',{name:'Free activities only',exact:true}).click();
  await page.waitForURL('**/trip/draft/*');
  const review=page.getByRole('region',{name:'Trip draft',exact:true});
  await review.getByText('From: New York, United States',{exact:true}).waitFor();
@@ -99,7 +99,7 @@ test('Pip offers budget choices without making other preferences mandatory',asyn
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
  await wizard.getByText(/You asked for 3 days/).waitFor();
  await wizard.getByRole('button',{name:'2 days',exact:true}).click();
- await wizard.getByRole('button',{name:'Set an amount',exact:true}).click();
+ await wizard.getByRole('button',{name:'I have a budget',exact:true}).click();
  await wizard.getByLabel('Budget currency',{exact:true}).selectOption('JPY');
  assert.equal(await wizard.getByLabel('Planned amount (JPY)',{exact:true}).count(),0);
  await wizard.getByRole('button',{name:'Next',exact:true}).click();

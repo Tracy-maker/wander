@@ -32,7 +32,7 @@ export function pipJourneyFacts(question:string,context:Context|null,storage:Rea
     '/trip/pip/'+encodeURIComponent(plan.id)+'?date='+encodeURIComponent(context.date));
   }
   const format=(amount:number,currency:string)=>formatReferenceCurrency(amount,currency);
-  const budget=plan.budget>0?format(plan.budget,plan.currency):plan.budgetIntent==='free'?(zh?'没有计划消费':'No spending planned'):(zh?'尚未设置':'Not set');
+  const budget=(plan.budget>0||plan.budgetIntent==='zero')?format(plan.budget,plan.currency):plan.budgetIntent==='free'?(zh?'只选择免费活动（餐饮、住宿和交通另计）':'Free activities only; meals, stays and transport may cost extra'):(zh?'尚未设置':'Not set');
   if(intent==='budget')return reply(zh?plan.destination+' 的原币预算是 '+budget+'。这是计划预算，不是实际消费。':plan.destination+' has an original planned budget of '+budget+'. That is a plan, not actual spending.',to,zh?'查看预算':'View trip budget');
   const records=parseStoredTrip(storage.getItem(STORAGE)).trip.expenses.filter(expense=>expense.itineraryId===plan.id&&isActualExpense(expense));
   const dayOnly=intent==='spending'&&/\b(?:this|that|the selected) day\b|这一天|这天|所选日期/iu.test(question);
@@ -43,7 +43,7 @@ export function pipJourneyFacts(question:string,context:Context|null,storage:Rea
   const own=(totals.get(plan.currency)??0)/10**currencyDecimals(plan.currency);
   const others=[...totals.keys()].some(value=>value!==plan.currency);
   if(intent==='spending')return reply(zh?(dayOnly?context.date+' ':plan.destination+' ')+'已记录消费：'+(shown||'还没有消费记录。')+(shown?'。不同币种保持原值。':''):(dayOnly?context.date+' ':plan.destination+' ')+'recorded spending: '+(shown||'no recorded expenses yet.')+(shown?'. Original currencies are not combined.':''),to,zh?'查看记录':'View spending');
-  if(plan.budget<=0)return reply(zh?'这趟行程没有金额预算。已记录消费：'+(shown||'暂无')+'。':'There is no numeric budget for this trip. Recorded spending: '+(shown||'none yet')+'.',to,zh?'查看预算':'View trip budget');
+  if(plan.budget<=0&&plan.budgetIntent!=='zero')return reply(zh?'这趟行程没有金额预算。已记录消费：'+(shown||'暂无')+'。':'There is no numeric budget for this trip. Recorded spending: '+(shown||'none yet')+'.',to,zh?'查看预算':'View trip budget');
   const remaining=plan.budget-own;
   const difference=format(Math.abs(remaining),plan.currency);
   const portion=others?(zh?'这只是原预算币种的余额；其他币种还需核对汇率。':'This is the same-currency balance only; other currencies need a verified exchange rate.'):'';

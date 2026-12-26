@@ -158,7 +158,9 @@ function ItineraryWorkspace({id}: {id: string}){
  const destination=plan?.destination??'';
  const knownCity=exactDestinationCity(destination);
  const cachedCity=choice?.destination===destination?choice.city:null;
+ const persistedCity=plan?.destinationCity;
  const mapCity=cachedCity&&isSavedTripCity(destination,cachedCity,true)?cachedCity:
+  persistedCity&&isSavedTripCity(destination,persistedCity)?persistedCity:
   knownCity&&isSavedTripCity(destination,knownCity)?knownCity:null;
  const [lookupFinished,setLookupFinished]=useState<string|null>(null);
  useEffect(()=>{
@@ -461,7 +463,7 @@ function ItineraryWorkspace({id}: {id: string}){
    {plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time+' local time':''}</p>}
    {!preview&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}{' · '+travelerCount+(travelerCount===1?' traveler':' travelers')} · {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</p>}
    {preview&&<p>Sample data only. Edits are not saved. Times and costs are examples.</p>}
-   {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned</p>}
+   {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free activities only</p>}
   </div>
   </header>
   <ItineraryWorkspaceNav active={workspace}/>

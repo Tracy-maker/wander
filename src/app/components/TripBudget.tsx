@@ -89,10 +89,10 @@ export default function TripBudget({plans,requestedPlan,expenses,comparisonCurre
    }}>{Array.from(new Set([selected.currency,...CURRENCIES])).map(code=><option key={code}>{code}</option>)}</select><small>Available before you add a budget or estimates.</small></label>}
    {perPerson&&<p className="ww-small">Group budget for {travelers} travelers: {display(selected.budget)} · Estimated per person: {perPerson}</p>}
    {currencyStatus&&<p role="status" className="ww-small">{currencyStatus}</p>}
-   {archived?<p className="ww-small">Archived planned budget: {selected.budget?display(selected.budget):selected.budgetIntent==='free'?'free / no spending planned':'not set'}. Reopen this itinerary to edit planning estimates.</p>:<>
-    {selected.budgetIntent==='free'&&<p className="ww-small">Free / no spending planned. Saving a budget amount removes the free-only preference.</p>}
+   {archived?<p className="ww-small">Archived planned budget: {(selected.budget||selected.budgetIntent==='zero')?display(selected.budget):selected.budgetIntent==='free'?'free activities only':'not set'}. Reopen this itinerary to edit planning estimates.</p>:<>
+    {selected.budgetIntent==='free'&&<p className="ww-small">Free activities only. Meals, lodging and transport may cost extra. Saving a budget amount removes this preference.</p>}
     <BudgetForm key={selected.id+':'+selected.currency} budget={selected.budget} budgetIntent={selected.budgetIntent} currency={selected.currency}
-     onSave={(budget,reviewed)=>{updateItinerary(localStorage,selected.id,latest=>{if(latest.currency!==selected.currency||latest.budget!==reviewed.budget||latest.budgetIntent!==reviewed.budgetIntent)throw Error('Trip budget changed.');return {budget,budgetIntent:budget>0?undefined:latest.budgetIntent==='free'?'free':'later'};});}}/>
+     onSave={(budget,reviewed,intent)=>{updateItinerary(localStorage,selected.id,latest=>{if(latest.currency!==selected.currency||latest.budget!==reviewed.budget||latest.budgetIntent!==reviewed.budgetIntent)throw Error('Trip budget changed.');return {budget,budgetIntent:intent};});}}/>
    </>}
    <TripPlanningEstimates plan={selected} stays={stays}/>
    <Link to="/currency" state={{budgetReference:{from:selected.currency,to:comparisonCurrency&&comparisonCurrency!==selected.currency?comparisonCurrency:selected.currency==='USD'?'AUD':'USD',amount:selected.budget||100}}}>Check a reference exchange rate</Link>
@@ -113,7 +113,7 @@ const regionCountries:Record<string,string>={bali:'ID',denpasar:'ID','seminyak':
 export function expenseDayCurrencies(plans:SavedItinerary[],date:string){
  const byCurrency=new Map<string,string[]>();
  for(const plan of tripsOnDay(plans,date)){
-  const country=exactDestinationCity(plan.destination)?.country||destinationCountry(plan.destination)||regionCountries[plan.destination.split(',')[0].trim().toLowerCase()];
+  const country=plan.destinationCity?.country||exactDestinationCity(plan.destination)?.country||destinationCountry(plan.destination)||regionCountries[plan.destination.split(',')[0].trim().toLowerCase()];
   const code=currencyForCountry(country);
   if(!code||!CURRENCIES.includes(code))continue;
   const names=byCurrency.get(code)||[];

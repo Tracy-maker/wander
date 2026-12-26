@@ -123,7 +123,7 @@ for(const [width,arrival,meal,sight] of [[390,'07:30','09:00 · Breakfast','10:3
   await form.getByText('Add places or draft with Pip',{exact:true}).click();
   await form.getByRole('button',{name:'Draft with Pip',exact:true}).click();
   const dialog=p.getByRole('dialog',{name:'Plan the open time'});
-  await dialog.getByRole('button',{name:'Make a draft'}).click();
+  await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
   const day=dialog.getByRole('region',{name:'Draft for Day 1'});
   await day.getByText(meal,{exact:true}).waitFor();
   await day.getByText(sight,{exact:true}).waitFor();

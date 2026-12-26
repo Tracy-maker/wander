@@ -167,7 +167,7 @@ test('changing draft dates keeps overlapping stops and a recoverable original wi
  await wizard.getByLabel('Start date',{exact:true}).fill('2031-03-21');
  await b(wizard,'Next').click();
  await b(wizard,'3 days').click();
- await b(wizard,'Set an amount').click();await b(wizard,'Next').click();
+ await b(wizard,'I have a budget').click();await b(wizard,'Next').click();
  await b(wizard,'Next').click();
  await p.getByText('Draft dates updated.').waitFor();
  const rows=await p.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('wander.pip.review-draft.v1.')).map(([,v])=>JSON.parse(v)));
@@ -197,7 +197,7 @@ test('failed persistent backup refuses the date change rather than overwriting r
  await b(summary,'Change dates').click();
  const wizard=p.getByRole('region',{name:'Plan a trip with Pip'});
  await wizard.getByLabel('Start date',{exact:true}).fill('2031-03-21');
- await b(wizard,'Next').click();await b(wizard,'3 days').click();await b(wizard,'Set an amount').click();await b(wizard,'Next').click();await b(wizard,'Next').click();
+ await b(wizard,'Next').click();await b(wizard,'3 days').click();await b(wizard,'I have a budget').click();await b(wizard,'Next').click();await b(wizard,'Next').click();
  await wizard.getByText(/Could not retain the previous draft/i).waitFor();
  assert.equal(await p.evaluate(k=>localStorage.getItem(k),draftKey),original);
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]').length,key),0);

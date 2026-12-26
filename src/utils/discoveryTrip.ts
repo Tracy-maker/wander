@@ -23,7 +23,7 @@ type ReadStorage=Pick<Storage,'getItem'>;
 function matchesLocation(plan:SavedItinerary,item:SavedPlace,location:DiscoveryTripLocation,store?:ReadStorage,session?:ReadStorage){
  let primary=store,legacy=session;
  if(!store)try{primary=workspaceLocalStorage();legacy=workspaceSessionStorage();}catch{/* a pure fixture or unavailable browser */}
- const city=readRememberedTripCity(plan.id,plan.destination,primary,legacy)??exactDestinationCity(plan.destination);
+ const city=readRememberedTripCity(plan.id,plan.destination,primary,legacy)??plan.destinationCity??exactDestinationCity(plan.destination);
  const spot=coordinate(item.latitude,item.longitude);
  if(spot&&distanceKm(location,spot)>50)return false;
  if(city)return (!city.country||!location.country||city.country===location.country)&&

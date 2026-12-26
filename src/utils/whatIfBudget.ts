@@ -100,13 +100,13 @@ export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationConte
    confirmed?'Based on the optional, unpaid price you checked.':'Based on the optional, unpaid estimated cost saved in My Plan.',
    'Only this activity cost is compared. Other costs and transport fares are not included.',
    'The trip budget, actual spending and payment records are unchanged.',
-  ],budget:{currency,target,savings,original:comparison.before,suggested:comparison.after,tripBudget:plan.budget>0?plan.budget:null}};
+  ],budget:{currency,target,savings,original:comparison.before,suggested:comparison.after,tripBudget:plan.budget>0||plan.budgetIntent==='zero'?plan.budget:null}};
 }
 
 /** Actual payments are not adjusted by a simulated itinerary. Count only
  * linked, recorded receipts; other currencies stay unknown without evidence. */
-export function whatIfActualBudget(plan:Pick<SavedItinerary,'id'|'budget'|'currency'>,expenses:readonly Expense[],localToday:string){
- const target=costMinor(plan.budget,plan.currency);
+export function whatIfActualBudget(plan:Pick<SavedItinerary,'id'|'budget'|'currency'|'budgetIntent'>,expenses:readonly Expense[],localToday:string){
+ const target=plan.budgetIntent==='zero'?0:costMinor(plan.budget,plan.currency);
  if(target===null)return null;
  const linked=expenses.filter(e=>e.itineraryId===plan.id&&isActualExpense(e,localToday)&&Number.isSafeInteger(e.amount)&&e.amount>0);
  if(!linked.length)return null;

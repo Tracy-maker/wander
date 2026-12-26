@@ -7,7 +7,7 @@ import type {Expense} from './tripPlan.mjs';
 import type {DecisionInput} from './tripDecisions.ts';
 import {freshWeatherDay,type WeatherForecast} from './weatherData.mjs';
 
-type TripScope=Pick<SavedItinerary,'id'|'currency'|'budget'>;
+type TripScope=Pick<SavedItinerary,'id'|'currency'|'budget'|'budgetIntent'>;
 type StopSettings=DecisionInput['stops'][number]['setting'];
 export const DAY_FORECAST_TTL_MS=5*60_000;
 
@@ -20,7 +20,7 @@ export function stopWeatherSetting(category:string):StopSettings {
 
 export function savedDayDecisionInput(plan:TripScope,day:EditableDay,date:string,city:EventCity|null,expenses:readonly Expense[]|null,forecast?:DecisionInput['forecast']):DecisionInput {
  // A saved budget of zero can mean either “free” or “decide later” in older trips.
- const minor=plan.budget>0&&CURRENCIES.includes(plan.currency)?minorUnits(plan.budget,plan.currency):null;
+ const minor=(plan.budget>0||plan.budgetIntent==='zero')&&CURRENCIES.includes(plan.currency)?minorUnits(plan.budget,plan.currency):null;
  const budget=expenses&&minor!==null?{currency:plan.currency,minor}:undefined;
  return {tripId:plan.id,localDate:date,cityKey:cityKey(city)??'',budget,forecast,
   stops:day.items.map(item=>({id:item.id,time:item.time,setting:stopWeatherSetting(item.category)})),

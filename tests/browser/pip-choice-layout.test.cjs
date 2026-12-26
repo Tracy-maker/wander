@@ -47,7 +47,7 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  await assertSideBySide(length,one,two);
  await tapOrClick(two);
  const budget=guide.getByRole('group',{name:'Budget choices'});
- const free=budget.getByRole('button',{name:'Free / no spending planned',exact:true}),later=budget.getByRole('button',{name:'Decide later',exact:true});
+ const free=budget.getByRole('button',{name:'Free activities only',exact:true}),later=budget.getByRole('button',{name:'Decide later',exact:true});
  await assertSideBySide(budget,free,later);
  await tapOrClick(free);
  await page.waitForURL('**/trip/draft/*');
@@ -55,7 +55,7 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  const summary=page.getByRole('region',{name:'Trip draft',exact:true});
  await summary.getByRole('heading',{name:'Dalian, China',exact:true}).waitFor();
  await summary.getByText(/2 days/).waitFor();
- await summary.getByText('Budget: Free / no spending planned',{exact:true}).waitFor();
+ await summary.getByText('Budget: Free activities only',{exact:true}).waitFor();
  const card=page.locator('.ww-pip-fill'),title=card.getByText('Plan with Pip',{exact:true});
  const draft=card.getByRole('button',{name:'Draft with Pip',exact:true});
  const [titleBox,bodyBox,draftBox]=await Promise.all([title.boundingBox(),card.locator('.ww-pip-fill-copy p').boundingBox(),draft.boundingBox()]);

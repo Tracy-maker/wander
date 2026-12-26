@@ -1,4 +1,5 @@
 import {workspaceLocalStorage} from '../../../utils/deviceWorkspaceScope';
+import type {EventCity} from '../../../utils/eventCities.mjs';
 import {CitySearchInput,citySuggestionLabel} from '../CitySearchInput';
 import OptionalTripArrival from '../OptionalTripArrival';
 import type {OptionalArrivalChoice} from '../OptionalTripArrival';
@@ -27,8 +28,8 @@ import './pip-trip-questions.css';
 
 type Step='departure'|'destination'|'start'|'overlap'|'transfer-dates'|'arrival'|'arrival-day'|'days'|'end'|'budget'|'currency'|'amount'|'favorite'|'confirmed';
 type Budget='later'|'free'|'amount';
-export default function PipTripQuestions({initialCity='',initialDays,initialNights,initialStart,confirmedChat=false,fromCityChat=false,replaceDraftId,initialDepartureCity='',initialTravelerCount=1,initialPreferences,initialBudget,initialBudgetMode,initialBudgetScope,initialBudgetAllocation,initialTravelNotes,onClose,onSave}:{
- initialCity?:string;initialDays?:number;initialNights?:number;confirmedChat?:boolean;initialStart?:string;fromCityChat?:boolean;replaceDraftId?:string;initialDepartureCity?:string;initialTravelerCount?:number;initialPreferences?:TripPreferences;initialBudget?:{amount:number;currency:string};initialBudgetMode?:BudgetMode;initialBudgetScope?:BudgetScope;initialBudgetAllocation?:BudgetAllocation;initialTravelNotes?:{accommodation:string;transport:string};onClose:()=>void;onSave:(draftId:string)=>void;
+export default function PipTripQuestions({initialCity='',initialDestinationCity,initialDays,initialNights,initialStart,confirmedChat=false,fromCityChat=false,replaceDraftId,initialDepartureCity='',initialTravelerCount=1,initialPreferences,initialBudget,initialBudgetMode,initialBudgetScope,initialBudgetAllocation,initialTravelNotes,onClose,onSave}:{
+ initialCity?:string;initialDestinationCity?:EventCity;initialDays?:number;initialNights?:number;confirmedChat?:boolean;initialStart?:string;fromCityChat?:boolean;replaceDraftId?:string;initialDepartureCity?:string;initialTravelerCount?:number;initialPreferences?:TripPreferences;initialBudget?:{amount:number;currency:string};initialBudgetMode?:BudgetMode;initialBudgetScope?:BudgetScope;initialBudgetAllocation?:BudgetAllocation;initialTravelNotes?:{accommodation:string;transport:string};onClose:()=>void;onSave:(draftId:string)=>void;
 }){
  const localStorage=workspaceLocalStorage();
  const {trip}=useTrip(), navigate=useNavigate();
@@ -56,13 +57,14 @@ export default function PipTripQuestions({initialCity='',initialDays,initialNigh
  const [preferences,setPreferences]=useState<TripPreferences>(initialPreferences??{food:'',sight:''});
  const [travelerCount,setTravelerCount]=useState(initialTravelerCount);
  useEffect(()=>{questionHeading.current?.focus({preventScroll:true});questionHeading.current?.scrollIntoView({block:'nearest'});},[step]);
- const cityMatch=exactDestinationCity(city);
+ const [pickedCity,setPickedCity]=useState<EventCity|null>(initialDestinationCity??null);
+ const cityMatch=pickedCity||exactDestinationCity(city);
  const defaultCurrency=currencyForCountry(cityMatch?.country||destinationCountry(city))||trip.currency||'USD';
  const currency=selectedBudgetCurrency(code,departureCity);
  function favorites(choice:Budget){
   return destinationSavedPlaces(cityMatch,trip.saved).filter(p=>p.kind==='food'?preferences.food!=='skip':p.kind==='attraction'&&preferences.sight!=='skip').flatMap(p=>{
    const pin=coordinate(p.latitude,p.longitude);
-   return pin&&(choice!=='free'||p.admission==='free')?[{...p,...pin}]:[];
+   return pin&&(choice!=='free'||p.kind==='food'||p.admission==='free')?[{...p,...pin}]:[];
   }).slice(0,20);
  }
  function nextAfterDate():Step{return confirmedChat&&!editConfirmed&&initialDays&&validDate(tripDate(start,initialDays-1))?(initialBudget?'confirmed':'budget'):'days';}
@@ -75,7 +77,7 @@ export default function PipTripQuestions({initialCity='',initialDays,initialNigh
   try{
    const origin=tripCityLabel(departureCity);
    if(!origin)throw Error('Departure city: '+tripCityFormatHint);
-   const plan=buildStarterItinerary({destination:city,departureCity:origin,startDate:start,days,currency:planningCurrency,budget,travelerCount,budgetIntent:choice==='amount'?undefined:choice,...(choice==='amount'&&allocation?{budgetAllocation:allocation}:{})});
+   const plan=buildStarterItinerary({destination:city,destinationCity:cityMatch??undefined,departureCity:origin,startDate:start,days,currency:planningCurrency,budget,travelerCount,budgetIntent:choice==='amount'?(budget===0?'zero':undefined):choice,...(choice==='amount'&&allocation?{budgetAllocation:allocation}:{})});
    const usableArrival=arrival?.date===start?arrival:undefined;
    const budgetScope=choice==='amount'&&planningCurrency===initialBudget?.currency?validateBudgetScope(initialBudgetScope,planningCurrency,travelerCount):undefined;
    const withArrival={...plan,...(budgetScope?{budgetScope}:{}),...(initialTravelNotes??{}),...(usableArrival?{arrival:usableArrival}:{})};
@@ -122,7 +124,7 @@ export default function PipTripQuestions({initialCity='',initialDays,initialNigh
    if(!destination){setError(tripCityFormatHint);return;}
    if(confirmedCity.current!==destination)setFavorite('');
    confirmedCity.current=destination;setCity(destination);go('start');}}>
-   <CitySearchInput onCityPick={item=>setCity(citySuggestionLabel(item))} aria-label="Destination" maxLength={100} value={city} placeholder="e.g. Melbourne, Australia" onChange={e=>setCity(e.target.value)}/><button>Next</button>
+   <CitySearchInput onCityPick={item=>{setPickedCity(item);setCity(citySuggestionLabel(item));}} aria-label="Destination" maxLength={100} value={city} placeholder="e.g. Melbourne, Australia" onChange={e=>{setPickedCity(null);setCity(e.target.value);}}/><button>Next</button>
   </form>}
   {step==='start'&&<>
    {confirmedChat&&preselectedDestination&&<p>Destination: {confirmedCity.current}{departureCity?' · From: '+departureCity:''}</p>}
@@ -189,14 +191,14 @@ export default function PipTripQuestions({initialCity='',initialDays,initialNigh
   </form>}
   {step==='budget'&&<div className="pip-quick pip-trip-choice-grid" role="group" aria-label="Budget choices">
    {initialBudget&&<p className="ww-small">You asked for {initialBudget.currency} {initialBudget.amount}. Keep that amount or choose another option.</p>}
-   <button type="button" onClick={()=>{setMode('free');advance('free');}}>Free / no spending planned</button>
+   <button type="button" onClick={()=>{setMode('free');advance('free');}}>Free activities only</button>
    <button type="button" onClick={()=>{setMode('later');advance('later');}}>Decide later</button>
-   <button type="button" onClick={()=>{setMode('amount');go('currency');}}>Set an amount</button>
+   <button type="button" onClick={()=>{setMode('amount');go('currency');}}>I have a budget</button>
   </div>}
   {step==='currency'&&<form onSubmit={e=>{e.preventDefault();if(!currency){setError('Choose the currency of your planned budget.');return;}setCode(currency);go('amount');}}>
    <BudgetCurrencyChoice value={currency} departure={departureCity} onChoose={value=>{if(value!==currency&&amount){setAmount('');setCurrencyNotice('Currency changed. Enter the planned amount in '+value+'.');}else setCurrencyNotice('');setCode(value);setError('');}}/>{currencyNotice&&<p role="status" className="ww-small">{currencyNotice}</p>}<button disabled={!currency}>Next</button>
   </form>}
-  {step==='amount'&&<form onSubmit={e=>{e.preventDefault();const decimals=currencyDecimals(currency),n=minorUnits(amount,currency);if(n==null||n<=0){setError(decimals===0?'Enter a whole number above zero in '+currency+'.':'Enter an amount above zero in '+currency+' with up to '+decimals+' decimal places.');return;}advance('amount',n/10**decimals);}}>
+  {step==='amount'&&<form onSubmit={e=>{e.preventDefault();const decimals=currencyDecimals(currency),n=minorUnits(amount,currency);if(n==null||n<0){setError(decimals===0?'Enter a whole number at least zero in '+currency+'.':'Enter an amount at least zero in '+currency+' with up to '+decimals+' decimal places.');return;}advance('amount',n/10**decimals);}}>
    <label>Planned amount ({currency})<input aria-label={'Planned amount ('+currency+')'} value={amount} onChange={e=>{setAmount(e.target.value);setCurrencyNotice('');}} inputMode="decimal"/></label>
    <label>Budget style (optional)<select value={allocation?.mode??''} onChange={event=>{const next=event.target.value as BudgetMode|'';setAllocation(next?next===allocation?.mode?allocation:{mode:next}:undefined);}}>
     <option value="">No preference</option>{(['money-saver','balanced','comfort',...(initialBudgetAllocation?.mode==='custom'?['custom']:[])] as BudgetMode[]).map(value=><option key={value} value={value}>{budgetModeLabels[value]}</option>)}

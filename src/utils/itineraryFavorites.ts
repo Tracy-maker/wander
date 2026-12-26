@@ -9,12 +9,12 @@ import {favoriteCityFromLabel} from './favoriteCities.mjs';
 
 const normalized=(value:string)=>value.normalize('NFKC').trim().toLowerCase();
 // Use only this trip's explicit destination (including a city the traveler chose for it).
-export function favoriteTripCity(plan:Pick<SavedItinerary,'id'|'destination'>,store?:Pick<Storage,'getItem'>){
- if(store)return readRememberedTripCity(plan.id,plan.destination,store)??exactDestinationCity(plan.destination);
+export function favoriteTripCity(plan:Pick<SavedItinerary,'id'|'destination'|'destinationCity'>,store?:Pick<Storage,'getItem'>){
+ if(store)return readRememberedTripCity(plan.id,plan.destination,store)??plan.destinationCity??exactDestinationCity(plan.destination);
  let local:Pick<Storage,'getItem'>|undefined,legacy:Pick<Storage,'getItem'>|undefined;
  try{local=workspaceLocalStorage();}catch{/* Anonymous or restricted browser. */}
  try{legacy=workspaceSessionStorage();}catch{/* Anonymous or restricted browser. */}
- return readRememberedTripCity(plan.id,plan.destination,local,legacy)??exactDestinationCity(plan.destination);
+ return readRememberedTripCity(plan.id,plan.destination,local,legacy)??plan.destinationCity??exactDestinationCity(plan.destination);
 }
 export function stopMatchesFavorite(stop:ItineraryActivity,place:SavedPlace){
  if(stop.eventListing&&place.kind==='event')return stop.eventListing.id===place.id;
