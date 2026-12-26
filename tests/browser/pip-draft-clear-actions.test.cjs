@@ -17,6 +17,7 @@ for(const width of [320,390,1280])test('empty Jakarta draft keeps the arrival da
  await p.addInitScript(({draftKey,empty})=>{if(!localStorage.getItem(draftKey))localStorage.setItem(draftKey,JSON.stringify(empty));},{draftKey,empty});
  await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(origin).origin?r.continue():r.abort());
  await p.route('https://geocoding-api.open-meteo.com/**',r=>r.fulfill({json:{results:[jakarta]}}));
+ await p.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
  await p.route('**/api/discover?*',r=>{
   const food=new URL(r.request().url()).searchParams.get('type')==='restaurants';
   const places=Array.from({length:28},(_,i)=>({id:(food?'f':'s')+i,name:(food?'Jakarta restaurant ':'Jakarta museum ')+i,latitude:-6.1754+i/18000,longitude:106.8272+i/17000,source:'Synthetic test listing',kind:food?'restaurant':'museum',admission:'free'}));
@@ -24,7 +25,7 @@ for(const width of [320,390,1280])test('empty Jakarta draft keeps the arrival da
  });
  await p.goto(origin+'/trip/draft/'+id);
  const actions=p.getByRole('region',{name:'Draft actions'});
- const save=actions.getByRole('button',{name:'Save to My Trip',exact:true}),back=actions.getByRole('link',{name:'Back to My Trip',exact:true}),discard=actions.getByRole('button',{name:'Discard draft',exact:true});
+ const save=actions.getByRole('button',{name:'Save dates for manual planning',exact:true}),back=actions.getByRole('link',{name:'Back to My Trip',exact:true}),discard=actions.getByRole('button',{name:'Discard draft',exact:true});
  await save.waitFor();
  assert.equal(await p.getByText('7 days without stops',{exact:true}).isVisible(),true);
  assert.equal(await p.locator('summary').filter({hasText:/Day \d+ · 0 stops/}).count(),0);
@@ -49,7 +50,7 @@ for(const width of [320,390,1280])test('empty Jakarta draft keeps the arrival da
  await modal.getByRole('button',{name:/^Add \d+ selected to draft$/}).click();
  assert.equal(await p.evaluate(k=>localStorage.getItem(k),savedKey),null);
  await p.getByText('1 day without stops',{exact:true}).waitFor();
- await save.click();
+ await actions.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  try{await p.getByText('Trip saved',{exact:true}).waitFor({timeout:3000});}catch(error){throw new Error('Save failed at '+p.url()+': '+(await p.getByRole('alert').allTextContents()).join(' | '),{cause:error});}
  const [plan]=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),savedKey);
  assert.equal(plan.days[0].items.length,0);

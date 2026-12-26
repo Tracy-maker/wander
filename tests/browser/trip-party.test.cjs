@@ -75,6 +75,8 @@ test('Pip guided review offers optional group size without introducing a new ste
    if(url.pathname==='/api/travel-agent'){ai++;return r.abort();}
    return url.origin===new URL(base).origin?r.continue():r.abort();
   });
+  await page.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
+  await page.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
   await page.goto(base+'/trip');
   await page.getByRole('button',{name:'Ask Pip to plan',exact:true}).tap();
   const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
@@ -93,6 +95,10 @@ test('Pip guided review offers optional group size without introducing a new ste
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await page.waitForURL('**/trip/draft/*');
   await page.getByRole('heading',{name:'Review your trip'}).waitFor();
+  const modal=page.getByRole('dialog',{name:'Plan the open time'});
+  await modal.waitFor();
+  await modal.getByRole('button',{name:'Close Pip draft'}).tap();
+  await modal.waitFor({state:'hidden'});
   const count=page.getByRole('combobox',{name:'Travelers (optional)'});
   assert.equal(await count.inputValue(),'1');
   assert.deepEqual(await count.locator('option').evaluateAll(o=>o.map(opt=>opt.value)),['1','2','3','4','5','6']);
@@ -100,7 +106,7 @@ test('Pip guided review offers optional group size without introducing a new ste
   await page.getByText('Group budget: JPY 1000',{exact:true}).waitFor();
   await page.getByText('Estimated per person: JPY 333',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
-  await page.getByRole('button',{name:'Save to My Trip'}).tap();
+  await page.getByRole('button',{name:'Save dates for manual planning',exact:true}).tap();
   await page.waitForURL('**/trip/pip/*');
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')));
   assert.equal(saved.length,1);assert.equal(saved[0].budget,1000);assert.equal(saved[0].travelerCount,3);assert.equal(ai,0);

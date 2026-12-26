@@ -253,11 +253,15 @@ function readableRows(rows: unknown[],storage?:ReadStorage){
   const row=value as RawTrip | null | undefined;
   if(typeof row?.id!=='string'||!row.id.trim()||row.id==='preview'||seen.has(row.id))return;
   try{
-   const plan={...validateEditableItinerary(row),id:row.id,createdAt:row.createdAt};
-   if(storage&&!plan.destinationCity){
-    const city=readRememberedTripCity(plan.id,plan.destination,storage);
-    if(city&&isSavedTripCity(plan.destination,city))plan.destinationCity=city;
+   let editable=validateEditableItinerary(row);
+   if(storage&&!editable.destinationCity){
+    const city=readRememberedTripCity(row.id,editable.destination,storage);
+    // Validate in the same canonical order as a portable saved record.
+    // Review/undo fingerprints must not change merely because a legacy
+    // city moves from the cache into the saved trip on its first edit.
+    if(city&&isSavedTripCity(editable.destination,city))editable=validateEditableItinerary({...editable,destinationCity:city});
    }
+   const plan={...editable,id:row.id,createdAt:row.createdAt};
    plans.push({index,plan,raw:row});
    seen.add(row.id);
   }catch{/* A broken record must not hide the other trips. */}

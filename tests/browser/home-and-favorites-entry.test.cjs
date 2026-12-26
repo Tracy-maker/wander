@@ -24,6 +24,8 @@ test('home keeps two final actions and a single introductory cover sentence, wit
  const hero=page.locator('.ww-home-hero');
  await page.goto(base);
  const checkHero=async()=>{
+  await hero.getByText('Find places you love and plan a trip that can change with you.',{exact:true}).waitFor();
+  await page.locator('.ww-home-finale').getByRole('link',{name:'Start Exploring',exact:true}).waitFor();
   assert.equal(await hero.getByRole('link').count(),0);
   assert.deepEqual(await page.locator('.ww-home-finale').getByRole('link').allTextContents(),['Start Exploring →','User Guide']);
   assert.equal(await page.locator('.ww-home-finale').getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');

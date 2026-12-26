@@ -70,3 +70,13 @@ test('legacy device backup promotes only a strict valid cached city and never ov
  store.setItem(savedTripCityKey(plan.id),JSON.stringify({destination:city.name,city:otherCity}));
  assert.deepEqual(JSON.parse(readDeviceBackup(store).entries[itineraryKey])[0].destinationCity,city);
 });
+
+test('promoting a legacy confirmed city preserves the same exact review fingerprint across a no-op write',()=>{
+ const store=memory(),plan=saveItinerary(store,validateEditableItinerary({...starter(),destinationCity:undefined}));
+ store.setItem(savedTripCityKey(plan.id),JSON.stringify({destination:plan.destination,city}));
+ const before=readItineraries(store)[0];
+ assert.deepEqual(before.destinationCity,city);
+ updateItinerary(store,plan.id,{days:before.days});
+ assert.equal(JSON.stringify(readItineraries(store)[0]),JSON.stringify(before));
+ assert.deepEqual(JSON.parse(store.getItem(itineraryKey)!)[0].destinationCity,city);
+});

@@ -9,6 +9,8 @@ async function setup(t,width){
  const p=await b.newPage({viewport:{width,height:860},isMobile:width===390,hasTouch:width===390});
  p.setDefaultTimeout(8000);
  await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await p.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
+ await p.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
  return p;
 }
 const saved=p=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]'),key);
@@ -48,7 +50,11 @@ test('mobile Pip does not accept a country alone, then reviews and saves Melbour
  await p.getByRole('heading',{name:'Melbourne, Australia',exact:true}).waitFor();
  await p.getByRole('region',{name:'Trip draft'}).getByText(/4 days/).waitFor();
  assert.deepEqual(await saved(p),[]);
- await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ const modal=p.getByRole('dialog',{name:'Plan the open time'});
+ await modal.waitFor();
+ await modal.getByRole('button',{name:'Close Pip draft'}).click();
+ await modal.waitFor({state:'hidden'});
+ await p.getByRole('button',{name:'Save dates for manual planning',exact:true}).click();
  await p.waitForURL('**/trip/pip/*');assert.equal((await saved(p))[0].destination,'Melbourne, Australia');
 });
 test('Pip chat holds an AI draft until its missing country is supplied',async t=>{
