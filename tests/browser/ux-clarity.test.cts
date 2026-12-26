@@ -52,7 +52,8 @@ test('Explore distinguishes keeping a favorite from adding it to a day; home kee
  const page=await setup(t,390,false);
  await page.goto(base);
  await page.locator('.ww-home-finale').waitFor();
- assert.equal(await page.locator('.ww-home-hero').getByRole('link').count(),0);
+ assert.equal(await page.locator('.ww-home-hero').getByRole('link',{name:'Create a trip',exact:true}).getAttribute('href'),'/trip#trip-starter');
+ assert.equal(await page.locator('.ww-home-hero').getByRole('button',{name:'Plan with Pip',exact:true}).count(),1);
  assert.equal(await page.locator('.ww-home-finale').getByRole('link').count(),2);
  const hero=page.locator('.ww-home-finale');
  assert.equal(await hero.getByRole('link',{name:'User Guide',exact:true}).getAttribute('href'),'/help');

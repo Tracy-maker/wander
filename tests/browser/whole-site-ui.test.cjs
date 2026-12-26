@@ -81,9 +81,10 @@ test('home tools, weather and Events all fit at four widths while keeping the ex
  // The route bundle mounts asynchronously; assert the full rendered Home, not its loading shell.
  await hero.waitFor();
  await page.locator('.ww-home-finale').getByRole('link',{name:'User Guide',exact:true}).waitFor();
- assert.equal(await hero.getByRole('link').count(),0);
+ assert.equal(await hero.getByRole('link',{name:'Create a trip',exact:true}).getAttribute('href'),'/trip#trip-starter');
+ assert.equal(await hero.getByRole('button',{name:'Plan with Pip',exact:true}).count(),1);
  assert.deepEqual((await page.locator('.ww-home-finale').getByRole('link').allTextContents()).map(x=>x.trim()),['Start Exploring →','User Guide']);
- assert.match(await hero.innerText(),/Find places you love and plan a trip that can change with you\./);
+ assert.match(await hero.innerText(),/Plan the places you love\. Adapt when life changes\./);
  assert.equal(await page.getByRole('link',{name:'Open My Trip'}).isVisible(),true);
  assert.equal(await page.locator('.ww-feature-strip').count(),0);
  const menu=page.getByRole('button',{name:'Open navigation',exact:true});

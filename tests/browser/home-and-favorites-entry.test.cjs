@@ -24,11 +24,12 @@ test('home keeps two final actions and a single introductory cover sentence, wit
  const hero=page.locator('.ww-home-hero');
  await page.goto(base);
  const checkHero=async()=>{
-  assert.equal(await hero.getByRole('link').count(),0);
+  assert.equal(await hero.getByRole('link',{name:'Create a trip',exact:true}).getAttribute('href'),'/trip#trip-starter');
+ assert.equal(await hero.getByRole('button',{name:'Plan with Pip',exact:true}).count(),1);
   assert.deepEqual(await page.locator('.ww-home-finale').getByRole('link').allTextContents(),['Start Exploring →','User Guide']);
   assert.equal(await page.locator('.ww-home-finale').getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');
   assert.equal(await page.locator('.ww-home-finale').getByRole('link',{name:'User Guide',exact:true}).getAttribute('href'),'/help');
-  await hero.getByText('Find places you love and plan a trip that can change with you.',{exact:true}).waitFor();
+  await hero.getByText('Plan the places you love. Adapt when life changes.',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  };
  await checkHero();
@@ -167,7 +168,8 @@ for(const width of [390,1440])test('home requests one small hero image at viewpo
  assert.equal(requests.length,1);
  const bytes=(await response.body()).length;
  assert.ok(bytes>0&&bytes<350000,'homepage hero fits the asset budget');
- assert.equal(await hero.getByRole('link').count(),0);
+ assert.equal(await hero.getByRole('link',{name:'Create a trip',exact:true}).getAttribute('href'),'/trip#trip-starter');
+ assert.equal(await hero.getByRole('button',{name:'Plan with Pip',exact:true}).count(),1);
  assert.equal(await page.locator('.ww-home-finale').getByRole('link').count(),2);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
@@ -177,7 +179,8 @@ for(const width of [390,1280])test('My Trip is the main home feature and User Gu
  await page.goto(base);
  const hero=page.locator('.ww-home-hero'),feature=page.getByRole('region',{name:'Plan your trip.'});
  await hero.waitFor(); await feature.waitFor();
- assert.equal(await hero.getByRole('link').count(),0);
+ assert.equal(await hero.getByRole('link',{name:'Create a trip',exact:true}).getAttribute('href'),'/trip#trip-starter');
+ assert.equal(await hero.getByRole('button',{name:'Plan with Pip',exact:true}).count(),1);
  assert.equal(await page.locator('.ww-home-finale').getByRole('link').count(),2);
  assert.equal(await hero.getByText('My Trip',{exact:true}).count(),0);
  assert.equal(await hero.evaluate(el=>el.nextElementSibling?.className),'ww-home-trip');
@@ -221,13 +224,15 @@ for(const width of [390,1280])test('My Trip is the main home feature and User Gu
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
 });
 
-test('home keeps all six global tools reachable without duplicate tiles and introduces the journey',async t=>{
+test('home prioritizes trip actions and keeps secondary tools reachable',async t=>{
  const page=await openLocal(t,{width:390,height:844});
  await page.goto(base);
  const hero=page.locator('.ww-home-hero'), finale=page.locator('.ww-home-finale');
- assert.equal(await hero.getByRole('link').count(),0);
+ assert.equal(await hero.getByRole('link',{name:'Create a trip',exact:true}).getAttribute('href'),'/trip#trip-starter');
+ assert.equal(await hero.getByRole('button',{name:'Plan with Pip',exact:true}).count(),1);
  assert.deepEqual(await finale.getByRole('link').allTextContents(),['Start Exploring →','User Guide']);
  assert.equal(await page.locator('.ww-feature-strip').count(),0);
+ assert.deepEqual(await page.getByRole('region',{name:'Travel tools'}).getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),['/attractions','/events','/weather','/time','/currency','/help']);
  const menu=page.getByRole('button',{name:'Open navigation',exact:true});
  await menu.click();
  const nav=page.getByRole('navigation',{name:'Main navigation'});
@@ -285,4 +290,17 @@ for(const width of [390,1280])test('approved home travel story invites discovery
  const page=await openLocal(t,{width,height:844});await page.goto(base);
  for(const [id,title,link,href] of [['discover','Remember that place you wanted to visit?','Find somewhere new','/attractions'],['plan','Wake up somewhere new.','Make a plan','/trip#trip-starter'],['adapt','Stay for another coffee.','See what could change','/help?tool=what-if']]){const scene=page.locator('#home-scene-'+id);await scene.getByRole('heading',{name:title,exact:true}).waitFor();assert.equal(await scene.getByRole('link',{name:link,exact:true}).getAttribute('href'),href);assert.equal(await scene.locator('img').count(),1);}
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+test('task-first hero opens the existing manual starter and Pip planning intent without saving a trip',async t=>{
+ const page=await openLocal(t,{width:390,height:844});
+ await page.goto(base);
+ const hero=page.locator('.ww-home-hero');
+ const create=hero.getByRole('link',{name:'Create a trip',exact:true}),pip=hero.getByRole('button',{name:'Plan with Pip',exact:true});
+ const box=await create.boundingBox();assert.ok(box&&box.height>=44&&box.y>=0&&box.y+box.height<=844);
+ await create.click();await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
+ await page.goto(base);
+ await pip.click();const assistant=page.getByRole('complementary',{name:'Pip travel assistant'});
+ await assistant.waitFor();assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
 });

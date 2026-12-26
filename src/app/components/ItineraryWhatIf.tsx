@@ -90,7 +90,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const scenarioTitle=useRef<HTMLHeadingElement>(null),returnFocus=useRef<ScenarioId|null>(null);
  const ActiveIcon=scenarios.find(([id])=>id===scenario)?.[2];
  const choices=useRef<Partial<Record<ScenarioId,HTMLButtonElement|null>>>({});
- const choose=(next:ScenarioId,autoPreview=true)=>{returnFocus.current=next;setScenario(next);setAutoScenarioPreview(autoPreview);setHelp(false);setPinId(null);if(next==='walk'&&autoPreview)preview();else clear();};
+ const choose=(next:ScenarioId,autoPreview=true)=>{if(scenario===next&&!parallel)return;returnFocus.current=next;setScenario(next);setAutoScenarioPreview(autoPreview);setHelp(false);setPinId(null);if(next==='walk'&&autoPreview)preview();else clear();};
  useEffect(()=>{
   if(scenario)scenarioTitle.current?.focus();
   else if(returnFocus.current)choices.current[returnFocus.current]?.focus();
@@ -330,15 +330,21 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    {budget.otherCurrencies>0&&<p className="ww-small">Other recorded currencies are not included without a verified conversion.</p>}
    <ActionButton onClick={()=>choose('spend',false)}>Look for savings</ActionButton>
   </aside>}
-  {!scenario&&!sample&&!parallel&&<ActionButton ref={parallelButton} onClick={()=>setParallel(true)}>Compare parallel journeys</ActionButton>}
-  {!scenario&&!sample&&!parallel&&<section className="ww-what-if-stage" aria-label="Choose a scenario">
+  {!sample&&!parallel&&<section className="ww-what-if-stage ww-what-if-picker" aria-label="Choose a scenario">
    <h3>What would you like to change today?</h3>
+   {!scenario&&plan.days.length>1&&<label className="ww-what-if-day">Day to compare
+    <select value={dayIndex} onChange={e=>{clear();onDayChange(Number(e.target.value));}}>
+     {plan.days.map((d,i)=><option key={d.id} value={i}>Day {i+1} · {tripDate(plan.startDate,i)}</option>)}
+    </select>
+   </label>}
+   <p className="ww-small">Choose a scenario to compare. Your original stays unchanged until you apply a checked plan.</p>
    <div className="ww-what-if-scenarios">
-    {scenarios.map(([value,title,Icon])=><button ref={node=>{choices.current[value]=node;}} key={value} type="button" onClick={()=>choose(value)} className="ww-what-if-choice">
+    {scenarios.map(([value,title,Icon])=><button ref={node=>{choices.current[value]=node;}} key={value} type="button" aria-pressed={scenario===value} onClick={()=>choose(value)} className="ww-what-if-choice">
      <Icon aria-hidden="true"/><strong>{title}</strong>
     </button>)}
    </div>
   </section>}
+  {!scenario&&!sample&&!parallel&&<ActionButton ref={parallelButton} onClick={()=>setParallel(true)}>Compare parallel journeys</ActionButton>}
   {parallel&&!sample&&visible&&<WhatIfParallelJourney key={day.id+':'+accommodationStamp} plan={plan} day={day} date={date} dayIndex={dayIndex} onDayChange={onDayChange} staySelection={staySelection} stayEstimates={stayEstimates} userLocks={locked}
    onBack={()=>{setParallel(false);requestAnimationFrame(()=>parallelButton.current?.focus());}}
    onOpenScenario={next=>{setParallel(false);choose(next,false);}}/>}

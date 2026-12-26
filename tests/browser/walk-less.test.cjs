@@ -64,7 +64,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  assert.equal(await panel.getByRole('list',{name:'Original Plan activity order'}).count(),0);
  assert.equal(calls.length,0,'opening What If must not fetch walking legs');
  const columns=()=>page.locator('.ww-what-if-scenarios').evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').length);
- assert.equal(await columns(),width===1440?6:2);
+ assert.equal(await columns(),width===1440?6:width>360?3:2);
  if(width===320){
   await page.setViewportSize({width:844,height:390});
   assert.equal(await columns(),2,'mobile landscape still uses two scenario columns');

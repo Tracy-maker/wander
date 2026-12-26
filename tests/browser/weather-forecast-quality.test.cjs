@@ -50,7 +50,7 @@ test('Weather retains current conditions, the chosen city and search when all da
  });
  await page.getByText('Daily forecast unavailable.',{exact:true}).waitFor();
  await page.getByRole('combobox',{name:'City or coordinates'}).waitFor();
- await page.getByRole('heading',{name:'Weather for your journey.'}).waitFor();
+ await page.getByRole('heading',{name:'Weather'}).waitFor();
  assert.match(await page.locator('.ww-weather-hero').innerText(),/Tokyo[\s\S]*18°/);
  assert.equal(await page.locator('.ww-forecast-grid article').count(),0);
  recovered=true;

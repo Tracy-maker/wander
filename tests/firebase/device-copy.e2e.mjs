@@ -352,7 +352,7 @@ try{
  assert.ok(count(initialPhoneBudget)-count(beforeReadyPhoneBudget)<=1,'phone readiness must not repeatedly load the workspace');
  assert.ok(count(await syncBudget(desktop))-count(beforeReadyDeskBudget)<=1,'desktop readiness must not repeatedly load the workspace');
  await desktop.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Travel Essentials',exact:true}).click();
- await desktop.getByRole('heading',{name:'Weather for your journey.',exact:true}).waitFor();
+ await desktop.getByRole('heading',{name:'Weather',exact:true}).waitFor();
  console.log('firebase-e2e-stage: workspace-phone-reload-opt-in');
  await phone.goto(new URL('/time',phone.url()).href);
  await phone.reload(); // Firebase auth + this device's opt-in must survive a new document.

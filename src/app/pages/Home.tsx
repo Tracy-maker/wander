@@ -37,9 +37,7 @@ export default function Home(){
    root!.toggleAttribute('data-home-finale-visible',visible(finale)||visible(inspiration));
    if(media.matches){cover!.style.removeProperty('--retreat');rows.forEach(row=>row.style.removeProperty('--arrival'));return;}
    // Layout stays in normal document flow; only the drawn cover and lettering move.
-   const progress=clamp(window.scrollY/Math.max(1,cover!.offsetHeight*.8));
    const positions=rows.map(row=>clamp((innerHeight-row.getBoundingClientRect().top)/(innerHeight*.72)));
-   cover!.style.setProperty('--retreat',String(progress));
    rows.forEach((row,index)=>row.style.setProperty('--arrival',String(positions[index])));
   }
   const requestPaint=()=>{if(frame===null)frame=requestAnimationFrame(paint);};
@@ -51,14 +49,42 @@ export default function Home(){
  },[]);
  return <main ref={page} className="ww-page ww-home"><div className="ww-shell">
   <section ref={hero} className="ww-home-hero">
-   <div><span className="ww-kicker">YOUR LITTLE TRAVEL COMPANION</span><h1>Go a little<br/>further.</h1>
-    <p>Find places you love and plan a trip that can change with you.</p>
-    <span className="ww-hero-glimpse" aria-hidden="true"><span>Saved pins</span><span>Instagram ideas</span><span>Travel notes</span></span>
-   </div><div className="ww-hero-tag"><span>✦</span> Made for curious minds.</div>
+   <div className="ww-home-hero-copy"><span className="ww-kicker">EXPLORE YOUR WAY</span><h1>Make a trip<br/>your own.</h1>
+    <p>Plan the places you love. Adapt when life changes.</p>
+    <div className="ww-home-primary-actions" aria-label="Start planning">
+     <Link className="ww-control" data-variant="primary" to="/trip#trip-starter">Create a trip</Link>
+     <button className="ww-control" data-variant="secondary" type="button" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip',trigger:event.currentTarget}}))}>Plan with Pip</button>
+    </div>
+   </div>
    <PublicArtwork className="ww-home-hero-art" src={home} assetPath="/assets/Home.webp" alt="" aria-hidden="true" loading="eager"/>
-   <span className="ww-home-down" aria-hidden="true">SCROLL TO EXPLORE ↓</span>
   </section>
   <section className="ww-home-trip" aria-labelledby="ww-home-trip-title">
+   <div className="ww-home-plan">
+   <div className="ww-home-trip-copy" >
+    <span className="ww-home-trip-label"><FiCalendar aria-hidden="true"/> Your journey</span>
+    <h2 id="ww-home-trip-title">Plan your trip.</h2>
+    <p>{hasTrips?"Pick up your saved journeys, choose a day and continue your plan.":"Start with your destination, dates and places. Compare changes before applying them."}</p>
+    <Link to={hasTrips?"/trip#trip-plans":"/trip#trip-starter"} className="ww-home-trip-link">{hasTrips?"Open My Trip":"Plan your first trip"} <FiArrowRight aria-hidden="true"/></Link>
+    <small>No account needed to plan.</small>
+   </div>
+   <section className="ww-home-tool-section" aria-label="Travel tools">
+    <h2>Travel tools</h2>
+    <div className="ww-home-tool-links">{([{to:'/attractions',label:'Explore'},{to:'/events',label:'Agenda'},{to:'/weather',label:'Weather'},{to:'/time',label:'World Clock'},{to:'/currency',label:'Currency'},{to:'/help',label:'User Guide'}]).map(({to,label})=><Link key={to} className="ww-control" data-variant="secondary" to={to}>{label}</Link>)}</div>
+   </section>
+   </div>
+   <figure className="ww-home-trip-example" >
+    <figcaption><span className="ww-kicker">EXAMPLE ITINERARY</span><strong>Plan a Melbourne trip</strong></figcaption>
+    <ol>
+     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Find Federation Square and the National Gallery of Victoria in Explore.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>Group nearby places across your trip.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiShuffle aria-hidden="true"/></span><div><strong>Try What If</strong><span>Bad weather or a late start? Compare a new plan before you change your day.</span></div></li>
+     <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>Track your trip</strong><span>Open each day’s map to see where to go next.</span></div></li>
+    </ol>
+    <div className="ww-home-example-actions">
+     <Link to="/trip/pip/preview" className="ww-home-example-link">See the sample plan <FiArrowRight aria-hidden="true"/></Link>
+     <Link to="/help?tool=what-if" className="ww-home-example-link">See What If <FiArrowRight aria-hidden="true"/></Link>
+    </div>
+   </figure>
    <div className="ww-home-purpose">
     <span className="ww-kicker">IT ALL STARTS SOMEWHERE</span>
     <h2>From scattered ideas<br/>to one journey.</h2>
@@ -74,28 +100,6 @@ export default function Home(){
      <p className="ww-inspiration-route"><strong>Meet Pip, your travel companion.</strong><br/>Saved places <span aria-hidden="true">→</span> Daily plan <span aria-hidden="true">→</span> One map</p>
     </div>
     <small>Ideas are yours to choose and add. WanderWhiz does not import your social or map accounts.</small>
-   </div>
-   <div className="ww-home-plan" data-cinema-row>
-   <div className="ww-home-trip-copy" data-cinema-left>
-    <span className="ww-home-trip-label"><FiCalendar aria-hidden="true"/> My Trip</span>
-    <h2 id="ww-home-trip-title">Plan your trip.</h2>
-    <p>Save places you like, build each day, and try a different plan before changing the original. Open your daily map when you go.</p>
-    <Link to={hasTrips?"/trip#trip-plans":"/trip#trip-starter"} className="ww-home-trip-link">{hasTrips?"Open My Trip":"Plan your first trip"} <FiArrowRight aria-hidden="true"/></Link>
-    <small>No account needed to plan.</small>
-   </div>
-   <figure className="ww-home-trip-example" data-cinema-right>
-    <figcaption><span className="ww-kicker">EXAMPLE ITINERARY</span><strong>Plan a Melbourne trip</strong></figcaption>
-    <ol>
-     <li><span className="ww-home-step-icon"><FiBookmark aria-hidden="true"/></span><div><strong>Save places</strong><span>Find Federation Square and the National Gallery of Victoria in Explore.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiMapPin aria-hidden="true"/></span><div><strong>Plan each day</strong><span>Group nearby places across your trip.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiShuffle aria-hidden="true"/></span><div><strong>Try What If</strong><span>Bad weather or a late start? Compare a new plan before you change your day.</span></div></li>
-     <li><span className="ww-home-step-icon"><FiBookOpen aria-hidden="true"/></span><div><strong>Track your trip</strong><span>Open each day’s map to see where to go next.</span></div></li>
-    </ol>
-    <div className="ww-home-example-actions">
-     <Link to="/trip/pip/preview" className="ww-home-example-link">See the sample plan <FiArrowRight aria-hidden="true"/></Link>
-     <Link to="/help?tool=what-if" className="ww-home-example-link">See What If <FiArrowRight aria-hidden="true"/></Link>
-    </div>
-   </figure>
    </div>
   </section>
   <section className="ww-home-reel" id="home-travel-story" aria-label="A journey through WanderWhiz">
