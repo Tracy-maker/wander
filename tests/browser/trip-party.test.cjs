@@ -59,7 +59,7 @@ for(const width of [390,1280]){
    await page.getByText(/Rome.* · 6 travelers/).waitFor();
    const updated=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
    assert.equal(updated[2].budget,500);assert.equal(updated[2].travelerCount,6);
-   await page.goto(groupURL);await page.getByText('Dalian, China · 4 travelers',{exact:true}).waitFor();
+   await page.goto(groupURL);await page.locator('.ww-trip-detail-head').getByText(/^Dalian, China · 4 travelers · 2027-05-29/).waitFor();
   }finally{await browser.close();}
  });
 }
