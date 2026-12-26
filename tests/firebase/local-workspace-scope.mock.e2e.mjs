@@ -98,8 +98,8 @@ try{
   await form.getByRole('button',{name:'Review trip',exact:true}).click();await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
   await page.waitForURL('**/trip/pip/*');console.log('temp stage: manual trip saved');assert.match(await page.evaluate(k=>window.__workspaceFixture().getItem(k),tripKey),/Tokyo/);
   await page.reload();await page.getByRole('heading',{name:/Tokyo adventure/}).first().waitFor();
-  await page.goto(origin+'/weather');await page.getByRole('complementary',{name:'Temporary workspace',exact:true}).waitFor();await page.getByRole('heading',{name:'Weather for your journey.',exact:true}).waitFor();console.log('temp stage: public weather rendered');
-  await page.goto(origin+'/attractions');await page.getByRole('heading',{name:'Find a little wonder.',exact:true}).waitFor();console.log('temp stage: public Explore rendered');
+  await page.goto(origin+'/weather');await page.getByRole('complementary',{name:'Temporary workspace',exact:true}).waitFor();await page.getByRole('heading',{name:'Weather',exact:true}).waitFor();console.log('temp stage: public weather rendered');
+  await page.goto(origin+'/attractions');await page.getByRole('heading',{name:'Explore',exact:true}).waitFor();console.log('temp stage: public Explore rendered');
   await page.goto(origin+'/privacy');await page.getByRole('button',{name:'Download full temporary recovery',exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.__fixtureAuthSubscriptions??0),0);assert.equal(await page.evaluate(()=>window.__fixtureFirestoreCalls??0),0);
   assert.equal(await page.getByRole('button',{name:'Clear travel data on this device',exact:true}).count(),0);
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download full temporary recovery',exact:true}).click()]);

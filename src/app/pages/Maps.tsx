@@ -325,7 +325,7 @@ export default function Maps({mode='restaurants'}: {mode?: SearchMode}) {
     {explore?<div className="ww-atlas-nav">{search}{tabs}</div>:<div className="ww-discovery-search-row">{area}{search}</div>}
     {cityError&&<p id="map-city-error" role="alert" className="text-red-700 text-sm">{cityError}</p>}
       {cities.length>0&&<ul className="border rounded-lg divide-y">{cities.map(c=><li key={c.label}><button className="w-full text-left p-3 hover:bg-green-50" onClick={()=>chooseManualCity(c)}>{c.label}</button></li>)}</ul>}
-    {explore&&<header className="ww-atlas-title"><h1 className="ww-kicker">Find a little wonder.</h1>{area}<p>Take a different turn. See what’s around the corner.</p></header>}
+    {explore&&<header className="ww-atlas-title"><h1>Explore</h1>{area}</header>}
     <div className={explore?"ww-explore-refinements":undefined}>
       {explore&&<div className="ww-explore-primary-filters ww-discovery-filters" role="group" aria-label="Category filters">
         {(!essentials||ratings.hasRatings)&&<button type="button" className="ww-explore-filter-toggle" aria-expanded={filtersOpen} aria-controls="explore-filters" onClick={()=>setFiltersOpen(open=>!open)}><FiSliders aria-hidden="true"/> Filters</button>}

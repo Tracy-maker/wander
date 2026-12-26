@@ -30,7 +30,9 @@ export const CitySearchInput=forwardRef<HTMLInputElement,Props>(function CitySea
  const available=focused&&!hideSuggestions&&!input.disabled&&longEnough&&query.length<=100&&/^\p{L}/u.test(query);
  const enabled=available&&!dismissed;
  const local=available?EVENT_CITIES.filter(city=>normalize(city.name).startsWith(query)).map(normalizeEventCity).filter((city):city is EventCity=>!!city):[];
- const rows=[...new Map([...(remote?.query===query?remote.cities:[]),...local].map(city=>[key(city),city])).values()].slice(0,limit);
+ const choices=new Map<string,EventCity>();
+ for(const city of [...(remote?.query===query?remote.cities:[]),...local])if(!choices.has(key(city)))choices.set(key(city),city);
+ const rows=[...choices.values()].slice(0,limit);
  const open=enabled&&rows.length>0;
  useEffect(()=>{
   if(!enabled||local.length>=limit)return;

@@ -77,6 +77,8 @@ for(const [width,height] of [[320,568],[390,844]])test('mobile Pip stays square,
  assert.equal(await launch.evaluate(el=>getComputedStyle(el).position),'fixed');
  const start=await launch.boundingBox();
  assert.ok(start&&Math.abs(start.width-start.height)<1&&start.width>=44);
+ const menu=await page.getByRole('button',{name:'Open navigation'}).boundingBox();
+ assert.ok(start.y<75&&menu&&start.x+start.width<=menu.x,'default mobile Pip fits the header slot without covering navigation');
  const client=await page.context().newCDPSession(page);
  const x=Math.round(start.x+start.width/2),y=Math.round(start.y+start.height/2);
  const endX=44,endY=160;
@@ -85,7 +87,7 @@ for(const [width,height] of [[320,568],[390,844]])test('mobile Pip stays square,
  await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  await page.waitForFunction(()=>document.querySelector('.pip-launch-float')!==null);
  const dragged=await launch.boundingBox();
- assert.ok(dragged.x<start.x-60&&dragged.y<start.y-60);
+ assert.ok(dragged.x<start.x-60&&dragged.y>start.y+60,'drag follows the chosen point from the header');
  assert.equal(await page.getByRole('complementary',{name:'Pip travel assistant'}).count(),0,'dragging must not open the panel');
  const next=page.getByRole('button',{name:'Next day',exact:true});
  await next.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
@@ -104,10 +106,12 @@ for(const [width,height] of [[320,568],[390,844]])test('mobile Pip stays square,
 test('a floating Pip tap opens chat without clicking the page underneath',async t=>{
  const page=await setup(t,390,844,true);
  await page.goto(base+'/help');
+ await page.getByRole('button',{name:'Ask Pip',exact:true}).waitFor();
  await page.evaluate(()=>{
   const b=document.createElement('button');
   b.id='tap-behind-pip';b.textContent='Underlying test control';
-  b.style.cssText='position:fixed;right:8px;bottom:8px;width:70px;height:70px;z-index:1099';
+  const r=document.querySelector('.pip-launch').getBoundingClientRect();
+  b.style.cssText='position:fixed;left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;z-index:1099';
   b.addEventListener('click',()=>{document.body.dataset.tapBehindPip='yes';});
   document.body.append(b);
  });

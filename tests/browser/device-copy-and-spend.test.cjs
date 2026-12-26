@@ -77,10 +77,10 @@ for(const width of [390,1280])test('future-dated legacy receipt stays editable b
  await page.goto(base+'/trip/pip/tokyo');
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  const report=page.getByRole('region',{name:'Trip summary',exact:true});
- await report.getByText('Planned budget: Free / no spending planned',{exact:true}).waitFor();
+ await report.getByText('Planned budget: Free activities only',{exact:true}).waitFor();
  const [summary]=await Promise.all([page.waitForEvent('download'),report.getByRole('button',{name:'Download trip summary',exact:true}).click()]);
  const reportText=await readDownload(summary);
- assert.match(reportText,/Planned budget: Free \/ no spending planned/);
+ assert.match(reportText,/Planned budget: Free activities only/);
  assert.match(reportText,/200 JPY/);
  assert.doesNotMatch(reportText,/8,800|1,300|LEGACY NOTE FIXTURE|2026-12-15/);
  await report.getByRole('link',{name:'See linked trip spending',exact:true}).click();

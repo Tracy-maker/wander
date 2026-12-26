@@ -13,6 +13,8 @@ test('Pip normally says trip plan, but may mirror a word the traveler typed',asy
   if(url.pathname==='/api/travel-agent')return r.fulfill({json:{answer:'Your **itinerary** is simple. I can compare two itineraries.'}});
   return r.continue();
  });
+ await page.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
+ await page.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
  await page.goto(base+'/trip');
  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
  const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
@@ -35,6 +37,8 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
  const page=await browser.newPage({viewport:{width:390,height:840}});
  let providerCalls=0;
  await page.route('**/api/travel-agent',r=>{providerCalls++;return r.abort();});
+ await page.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
+ await page.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
  await page.goto(base);
  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
  const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
@@ -55,7 +59,7 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
  await wizard.getByRole('button',{name:'Custom dates',exact:true}).click();
  await wizard.getByLabel('End date',{exact:true}).fill('2027-05-31');
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
- await wizard.getByRole('button',{name:'Free / no spending planned',exact:true}).click();
+ await wizard.getByRole('button',{name:'Free activities only',exact:true}).click();
  await page.waitForURL('**/trip/draft/*');
  const review=page.getByRole('region',{name:'Trip draft',exact:true});
  await review.getByText('From: New York, United States',{exact:true}).waitFor();
@@ -64,7 +68,8 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
  assert.equal(await review.getByLabel('Budget currency').count(),0);
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')||'[]'));
  assert.equal((await read()).length,0);
- await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await page.getByRole('button',{name:'Close Pip draft',exact:true}).click();
+ await page.getByRole('button',{name:'Save dates for manual planning',exact:true}).click();
  await page.waitForURL('**/trip/pip/*');
  const plans=await read();
  assert.equal(plans.length,1);
@@ -78,6 +83,8 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
 test('Pip offers budget choices without making other preferences mandatory',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:1280,height:880}});
+ await page.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
+ await page.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
  await page.goto(base);
  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
  const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
@@ -99,7 +106,7 @@ test('Pip offers budget choices without making other preferences mandatory',asyn
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
  await wizard.getByText(/You asked for 3 days/).waitFor();
  await wizard.getByRole('button',{name:'2 days',exact:true}).click();
- await wizard.getByRole('button',{name:'Set an amount',exact:true}).click();
+ await wizard.getByRole('button',{name:'I have a budget',exact:true}).click();
  await wizard.getByLabel('Budget currency',{exact:true}).selectOption('JPY');
  assert.equal(await wizard.getByLabel('Planned amount (JPY)',{exact:true}).count(),0);
  await wizard.getByRole('button',{name:'Next',exact:true}).click();
@@ -110,6 +117,7 @@ test('Pip offers budget choices without making other preferences mandatory',asyn
  await review.getByText('Budget: JPY 3000',{exact:true}).waitFor();
  await review.getByRole('heading',{name:'Tokyo, Japan',exact:true}).waitFor();
  await review.getByText(/2 days/).waitFor();
+ await page.getByRole('button',{name:'Close Pip draft',exact:true}).click();
  await page.getByRole('button',{name:'Discard draft',exact:true}).click();
  await page.getByRole('region',{name:'Discard this draft?'}).getByRole('button',{name:'Discard draft',exact:true}).click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);

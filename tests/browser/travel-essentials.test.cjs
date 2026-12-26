@@ -61,7 +61,7 @@ for(const width of [320,390,1440])test('Travel Essentials opens one tool, keeps 
  await currency.focus();
  await page.keyboard.press('Enter');
  await page.waitForURL('**/travel-essentials/currency');
- await page.getByRole('heading',{name:'Know what it’s worth.'}).waitFor();
+ await page.getByRole('heading',{name:'Currency'}).waitFor();
  await page.getByRole('button',{name:'USD to EUR'}).click();
  await page.getByLabel('Amount',{exact:true}).fill('275.25');
  await page.getByTestId('currency-total').waitFor();
@@ -108,7 +108,7 @@ test('legacy links retain the right tool, exact weather query and trip-date cont
  await page.locator('.ww-trip-day-weather-summary').waitFor();
  const checked=reports.forecast;
  await tools.getByRole('link',{name:'Currency',exact:true}).click();
- await page.getByRole('heading',{name:'Know what it’s worth.'}).waitFor();
+ await page.getByRole('heading',{name:'Currency'}).waitFor();
  await tools.getByRole('link',{name:'Weather',exact:true}).click();
  await page.getByRole('heading',{name:/Tokyo.*21 December 2026/}).waitFor();
  await page.locator('.ww-trip-day-weather-summary').waitFor();
@@ -121,7 +121,7 @@ test('Essentials switches the real workbench instead of an extra decorative stag
  await page.goto(base+'/travel-essentials');
  const tools=page.getByRole('navigation',{name:'Travel Essentials tools'});
  const weather=page.locator('.ww-weather-hero');
- await weather.getByRole('heading',{name:'Weather for your journey.'}).waitFor();
+ await weather.getByRole('heading',{name:'Weather'}).waitFor();
  assert.equal(await weather.getByLabel('City or coordinates').count(),1);
  assert.equal(await weather.locator('canvas[data-weather-scene]').count(),1);
  await tools.getByRole('link',{name:'World Clock',exact:true}).click();

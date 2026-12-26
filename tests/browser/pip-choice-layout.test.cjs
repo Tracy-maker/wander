@@ -9,6 +9,8 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  const page=await browser.newPage({viewport:{width,height:mobile?650:900},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
  page.setDefaultTimeout(8000);
  await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
+ await page.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
  const tapOrClick=el=>mobile?el.tap():el.click();
  async function assertSideBySide(row,first,second){
   await row.waitFor();
@@ -47,7 +49,7 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  await assertSideBySide(length,one,two);
  await tapOrClick(two);
  const budget=guide.getByRole('group',{name:'Budget choices'});
- const free=budget.getByRole('button',{name:'Free / no spending planned',exact:true}),later=budget.getByRole('button',{name:'Decide later',exact:true});
+ const free=budget.getByRole('button',{name:'Free activities only',exact:true}),later=budget.getByRole('button',{name:'Decide later',exact:true});
  await assertSideBySide(budget,free,later);
  await tapOrClick(free);
  await page.waitForURL('**/trip/draft/*');
@@ -55,13 +57,12 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  const summary=page.getByRole('region',{name:'Trip draft',exact:true});
  await summary.getByRole('heading',{name:'Dalian, China',exact:true}).waitFor();
  await summary.getByText(/2 days/).waitFor();
- await summary.getByText('Budget: Free / no spending planned',{exact:true}).waitFor();
+ await summary.getByText('Budget: Free activities only',{exact:true}).waitFor();
  const card=page.locator('.ww-pip-fill'),title=card.getByText('Plan with Pip',{exact:true});
  const draft=card.getByRole('button',{name:'Draft with Pip',exact:true});
  const [titleBox,bodyBox,draftBox]=await Promise.all([title.boundingBox(),card.locator('.ww-pip-fill-copy p').boundingBox(),draft.boundingBox()]);
  assert.ok(titleBox.y<bodyBox.y&&draftBox.y>=bodyBox.y+bodyBox.height);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await tapOrClick(draft);
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.waitFor();
  const b=await dialog.boundingBox(),v=page.viewportSize();

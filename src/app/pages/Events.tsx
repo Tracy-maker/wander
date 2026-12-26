@@ -367,7 +367,7 @@ export default function Events(){
  }
  const searchFailed=/^(Enter|No |We couldn|City search)/.test(status);
  return <main className="ww-page ww-events"><div className="ww-shell">
-  <div className="ww-agenda-mast"><header className="ww-heading"><div><span className="ww-kicker">YOUR TRAVEL CALENDAR</span><h1>Make a day of it.</h1><p>Find local events and check public holidays at your destination.</p></div><button type="button" className="ww-secondary ww-agenda-pip" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><FiMessageCircle aria-hidden="true"/> Ask Pip</button></header>
+  <div className="ww-agenda-mast"><header className="ww-heading"><div><span className="ww-kicker">YOUR TRAVEL CALENDAR</span><h1>Agenda</h1><p>Find local events and check public holidays at your destination.</p></div><button type="button" className="ww-secondary ww-agenda-pip" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><FiMessageCircle aria-hidden="true"/> Ask Pip</button></header>
   <section className="ww-panel ww-search">
    <form noValidate onSubmit={search}>
     <CitySearchInput onCityPick={choose} hideSuggestions={searching||choices.length>0} aria-label="Find event city" value={query} onChange={e=>editQuery(e.target.value)} aria-invalid={searchFailed} aria-describedby={status?'location-search-status':undefined} placeholder={shownCity?citySuggestionLabel(shownCity):"Search city or country"} required maxLength={100}/>

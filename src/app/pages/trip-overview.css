@@ -198,8 +198,8 @@ dialog.ww-spending-currency-reminder{width:min(420px,calc(100% - 36px));max-heig
  .ww-starter-review-actions > button{width:100%}
 }
 
-/* At larger text sizes let the four main sections form more than one row. */
-@media(max-width:520px){
+/* At narrow widths keep full labels, while regular phones show all four destinations together. */
+@media(max-width:374px){
  .ww-trip-section-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .ww-trip-section-nav a>strong{min-width:0;max-width:100%;overflow-wrap:anywhere;font-weight:inherit}

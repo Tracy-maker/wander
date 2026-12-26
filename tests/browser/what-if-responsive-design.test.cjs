@@ -28,7 +28,8 @@ test('What If scenario chooser uses one desktop row and preserves usable control
   assert.ok(layout.boxes.every(b=>b.h>=44&&b.w>=44&&b.scroll<=b.client+1),'legible, accessible scenario buttons at '+width);
   assert.ok(layout.cols<6||layout.container>=816,'six-column grid needs room at '+width);
   if(width>=1440)assert.equal(layout.cols,6,'six buttons share a row at '+width);
-  if(width<620)assert.equal(layout.cols,2,'mobile grid remains two columns');
+  if(width<=360)assert.equal(layout.cols,2,'narrow phone keeps two legible columns');
+  if(width>360&&width<620)assert.equal(layout.cols,3,'normal phone fits three accessible scenario controls');
  }
  const skip=chooser.getByRole('button',{name:'Skip a stop',exact:true});
  await skip.focus();

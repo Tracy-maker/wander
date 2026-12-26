@@ -1,6 +1,6 @@
 import {workspaceLocalStorage,workspaceSessionStorage} from './deviceWorkspaceScope.ts';
 import {distanceKm} from './discovery.mjs';
-import {destinationCountry,exactDestinationCity,readRememberedTripCity} from './itineraryDestination.mjs';
+import {destinationCountry,exactDestinationCity,tripDestinationCity} from './itineraryDestination.mjs';
 import {addTripStop} from './itineraryEditor.mjs';
 import {readTripLifecycleForWrite} from './tripLifecycle.mjs';
 import {formatTripCity,scheduledEvent,tripDate,updateItinerary,validDate,MAX_DAY_STOPS,MAX_TRIP_STOPS} from './pipItinerary.mjs';
@@ -23,7 +23,7 @@ type ReadStorage=Pick<Storage,'getItem'>;
 function matchesLocation(plan:SavedItinerary,item:SavedPlace,location:DiscoveryTripLocation,store?:ReadStorage,session?:ReadStorage){
  let primary=store,legacy=session;
  if(!store)try{primary=workspaceLocalStorage();legacy=workspaceSessionStorage();}catch{/* a pure fixture or unavailable browser */}
- const city=readRememberedTripCity(plan.id,plan.destination,primary,legacy)??exactDestinationCity(plan.destination);
+ const city=tripDestinationCity(plan,primary,legacy);
  const spot=coordinate(item.latitude,item.longitude);
  if(spot&&distanceKm(location,spot)>50)return false;
  if(city)return (!city.country||!location.country||city.country===location.country)&&

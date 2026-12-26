@@ -18,11 +18,11 @@ test('compact Pip keeps separate finger drag and tap interactions',async()=>{
   const cdp=await page.context().newCDPSession(page);
   const mid={x:before.x+before.width/2,y:before.y+before.height/2};
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[mid]});
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:mid.x-75,y:mid.y-130}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:mid.x-75,y:mid.y+130}]});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await page.waitForFunction(()=>document.querySelector('.pip-launch-float'));
+  await page.waitForFunction(({x,y})=>{const rect=document.querySelector('.pip-launch-float')?.getBoundingClientRect();return rect&&rect.x<x-45&&rect.y>y+90;},{x:before.x,y:before.y});
   const after=await launcher.boundingBox();
-  assert.ok(after.x<before.x-45&&after.y<before.y-90);
+  assert.ok(after.x<before.x-45&&after.y>before.y+90);
   assert.equal(await page.getByRole('complementary',{name:'Pip travel assistant'}).count(),0);
   await launcher.tap();
   const panel=page.getByRole('complementary',{name:'Pip travel assistant'});

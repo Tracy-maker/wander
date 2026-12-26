@@ -24,6 +24,8 @@ test('home keeps two final actions and a single introductory cover sentence, wit
  const hero=page.locator('.ww-home-hero');
  await page.goto(base);
  const checkHero=async()=>{
+  await hero.getByText('Find places you love and plan a trip that can change with you.',{exact:true}).waitFor();
+  await page.locator('.ww-home-finale').getByRole('link',{name:'Start Exploring',exact:true}).waitFor();
   assert.equal(await hero.getByRole('link').count(),0);
   assert.deepEqual(await page.locator('.ww-home-finale').getByRole('link').allTextContents(),['Start Exploring →','User Guide']);
   assert.equal(await page.locator('.ww-home-finale').getByRole('link',{name:'Start Exploring',exact:true}).getAttribute('href'),'/attractions');
@@ -225,6 +227,7 @@ test('home keeps all six global tools reachable without duplicate tiles and intr
  const page=await openLocal(t,{width:390,height:844});
  await page.goto(base);
  const hero=page.locator('.ww-home-hero'), finale=page.locator('.ww-home-finale');
+ await finale.getByRole('link',{name:'User Guide',exact:true}).waitFor({state:'attached'});
  assert.equal(await hero.getByRole('link').count(),0);
  assert.deepEqual(await finale.getByRole('link').allTextContents(),['Start Exploring →','User Guide']);
  assert.equal(await page.locator('.ww-feature-strip').count(),0);
@@ -247,6 +250,7 @@ for(const width of [390,1440])test('Home reveals the four photographic acts with
  const page=await openLocal(t,{width,height:900});
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto(base);
+ await page.locator('.ww-home-scene-caption .ww-kicker').last().waitFor({state:'attached'});
  assert.equal(await page.locator('.ww-home-scene-number').count(),0,'photographs are not obscured by numeric overlays');
  assert.deepEqual(await page.locator('.ww-home-scene-caption .ww-kicker').allTextContents(),['DISCOVER','PLAN','ADAPT','ALONG THE WAY']);
  const art=page.locator('.ww-home-scene-art').first();

@@ -220,7 +220,7 @@ export default function Currency({switcher}: {switcher?: React.ReactNode}) {
     {switcher}
     <header className="ww-heading"><div>
       <span className="ww-kicker">TRAVEL MONEY</span>
-      <h1>Know what it’s worth.</h1>
+      <h1>Currency</h1>
       <p>Convert amounts and compare recent exchange rates before you travel.</p>
     </div></header>
 

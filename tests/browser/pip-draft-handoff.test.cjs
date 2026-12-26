@@ -18,7 +18,17 @@ async function beginGuided(p){
 }
 const records=p=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)||'[]'),savedKey);
 const seed=p=>p.addInitScript(({savedKey,original})=>{if(!localStorage.getItem(savedKey))localStorage.setItem(savedKey,JSON.stringify([original]));},{savedKey,original});
-const browseLocally=p=>p.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+const browseLocally=async p=>{
+ await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await p.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
+ await p.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
+};
+async function leaveAutomaticReview(p){
+ const modal=p.getByRole('dialog',{name:'Plan the open time'});
+ await modal.waitFor();
+ await modal.getByRole('button',{name:'Close Pip draft'}).click();
+ await modal.waitFor({state:'hidden'});
+}
 test('guided Pip review leaves chat, recovers after reload, saves once and keeps prior trips',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const p=await browser.newPage({viewport:{width:390,height:840}});
@@ -29,12 +39,13 @@ test('guided Pip review leaves chat, recovers after reload, saves once and keeps
  await p.getByRole('heading',{name:'Review your trip',exact:true}).waitFor();
  assert.equal(await p.getByRole('complementary',{name:'Pip travel assistant'}).isVisible(),false);
  assert.deepEqual(await records(p),[original]);
+ await leaveAutomaticReview(p);
  await p.getByRole('link',{name:'Back to My Trip',exact:true}).click();
  await p.reload();
  await p.getByRole('region',{name:'Trip drafts'}).getByRole('link',{name:'Continue Dalian, China draft'}).click();
  await p.getByRole('heading',{name:'Review your trip',exact:true}).waitFor();
  await p.getByText('From: Sydney, Australia',{exact:true}).waitFor();
- await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await p.getByRole('button',{name:'Save dates for manual planning',exact:true}).click();
  await p.waitForURL('**/trip/pip/*');
  await p.getByText('Trip saved',{exact:true}).waitFor();
  const [next,prior]=await records(p);
@@ -79,10 +90,11 @@ test('blocked draft storage keeps the plan usable in memory for that tab',async 
  await p.goto(base+'/trip');
  await beginGuided(p);
  await p.getByText(/browser couldn’t store the draft/).waitFor();
+ await leaveAutomaticReview(p);
  await p.getByRole('link',{name:'Back to My Trip',exact:true}).click();
  await p.getByRole('region',{name:'Trip drafts'}).getByRole('link',{name:'Continue Dalian, China draft'}).click();
  await p.getByText('From: Sydney, Australia',{exact:true}).waitFor();
- await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await p.getByRole('button',{name:'Save dates for manual planning',exact:true}).click();
  await p.getByText('Trip saved',{exact:true}).waitFor();
  assert.equal((await records(p)).length,1);
 });
@@ -95,7 +107,7 @@ for(const mode of ['manual','guided'])test('a saved-plan change outside the form
  await p.goto(base+(mode==='manual'?'/trip#trip-starter':'/trip'));
  const form=p.getByRole('form',{name:'Create a starter itinerary'});
  async function review(){
-  if(mode==='guided'){await beginGuided(p);await p.waitForURL('**/trip/draft/*');}
+  if(mode==='guided'){await beginGuided(p);await p.waitForURL('**/trip/draft/*');await leaveAutomaticReview(p);}
   else {
    await form.getByLabel('Destination',{exact:true}).fill('Dalian, China');
    await form.getByLabel('Start date',{exact:true}).fill('2031-03-16');
@@ -111,7 +123,7 @@ for(const mode of ['manual','guided'])test('a saved-plan change outside the form
   localStorage.setItem(key,newValue);
   if(location.pathname.includes('/draft/'))window.dispatchEvent(new StorageEvent('storage',{key,oldValue,newValue,storageArea:localStorage}));
  },{key:savedKey,rows:[original,alternative]});
- const save=p.getByRole('button',{name:'Save to My Trip',exact:true});
+ const save=p.getByRole('button',{name:mode==='guided'?'Save dates for manual planning':'Save to My Trip',exact:true});
  await save.click();
  await p.getByRole('alert').filter({hasText:'Other saved trips changed on these dates.'}).waitFor();
  assert.deepEqual(await records(p),[original,alternative]);

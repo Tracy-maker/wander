@@ -49,7 +49,7 @@ export function carryPipDraftDates(previous:EditableItinerary,next:EditableItine
  const byDate=new Map(previous.days.map((day,i)=>[tripDate(previous.startDate,i),day]));
  const carried=next.days.map((_,i)=>byDate.get(tripDate(next.startDate,i)));
  const budgetScope=validateBudgetScope(previous.budgetScope,next.currency,next.travelerCount??1);
- let plan={...next,...(budgetScope?{budgetScope}:{}),days:next.days.map((day,i)=>carried[i]?.items.length?carried[i]!:day)};
+ let plan={...next,name:previous.name,...(budgetScope?{budgetScope}:{}),days:next.days.map((day,i)=>carried[i]?.items.length?carried[i]!:day)};
  try{assertArrivalChanges(undefined,plan);}catch{
   // Do not re-assign or silently retime stops that conflict with a changed
   // arrival. A separate retained draft protects them before the update.

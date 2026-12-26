@@ -140,7 +140,7 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
   <p>Actual payments for this trip. See all payments in Daily Spending.</p>
   <div className="ww-workspace-spending">
    <div><h3>Planned budget</h3>
-    <p>{report?.budget?money(report.budget.planned,report.budget.currency)+" "+report.budget.currency:plan.budgetIntent==='free'?'No spending planned':report===null?'See budget in My Trip':plan.budgetIntent==='later'?'Decide later':'Not set'}</p>
+    <p>{report?.budget?money(report.budget.planned,report.budget.currency)+" "+report.budget.currency:plan.budgetIntent==='free'?'Free activities only':report===null?'See budget in My Trip':plan.budgetIntent==='later'?'Decide later':'Not set'}</p>
    </div>
    <div><h3>Actual spending</h3>
     {report===null?<p>Spending is unavailable on this device right now.</p>:report.currencies.length?

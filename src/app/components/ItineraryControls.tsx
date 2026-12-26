@@ -230,14 +230,15 @@ export function MoveStopsForm({draft,options,wholeDay,limitedByEventDates=false,
  </form>;
 }
 
-export function BudgetForm({budget,budgetIntent,currency,onSave,preview=false}: {budget:number;budgetIntent?:SavedItinerary['budgetIntent'];currency:string;onSave:(amount:number,reviewed:{budget:number;budgetIntent?:SavedItinerary['budgetIntent']})=>void;preview?:boolean}){
+export function BudgetForm({budget,budgetIntent,currency,onSave,preview=false}: {budget:number;budgetIntent?:SavedItinerary['budgetIntent'];currency:string;onSave:(amount:number,reviewed:{budget:number;budgetIntent?:SavedItinerary['budgetIntent']},intent:SavedItinerary['budgetIntent'])=>void;preview?:boolean}){
  const [error,setError]=useState(''),[saved,setSaved]=useState('');
  const [reviewed,setReviewed]=useState({budget,budgetIntent});
- const [draft,setDraft]=useState(String(budget||''));
+ const [draft,setDraft]=useState(budget||budgetIntent==='zero'?String(budget):'');
+ const [free,setFree]=useState(budgetIntent==='free');
  const dirty=useRef(false);
  const stale=budget!==reviewed.budget||budgetIntent!==reviewed.budgetIntent;
- function reload(){dirty.current=false;setReviewed({budget,budgetIntent});setDraft(String(budget||''));setError('');setSaved('');}
- useEffect(()=>{if(!dirty.current){setReviewed({budget,budgetIntent});setDraft(String(budget||''));}},[budget,budgetIntent]);
+ function reload(){dirty.current=false;setReviewed({budget,budgetIntent});setDraft(budget||budgetIntent==='zero'?String(budget):'');setFree(budgetIntent==='free');setError('');setSaved('');}
+ useEffect(()=>{if(!dirty.current){setReviewed({budget,budgetIntent});setDraft(budget||budgetIntent==='zero'?String(budget):'');setFree(budgetIntent==='free');}},[budget,budgetIntent]);
  const name=useId();
  return <form className="ww-trip-inline ww-trip-form" aria-label="Edit planned budget" onSubmit={event=>{
   event.preventDefault();
@@ -247,14 +248,16 @@ export function BudgetForm({budget,budgetIntent,currency,onSave,preview=false}: 
   setError('');
   const amount=value?minorUnits(value,currency)!/10**currencyDecimals(currency):0;
   try{
-   onSave(amount,reviewed);
+   const intent=amount>0?undefined:value!==''?'zero':free?'free':'later';
+   onSave(amount,reviewed,intent);
    dirty.current=false;
-   setReviewed({budget:amount,budgetIntent:amount>0?undefined:reviewed.budgetIntent==='free'?'free':'later'});
-   setSaved(preview?'Sample budget updated (not saved).':amount?'Budget saved: '+currency+' '+amount.toLocaleString(undefined,{maximumFractionDigits:4})+'.':'Planned budget cleared.');
+   setReviewed({budget:amount,budgetIntent:intent});
+   setSaved(preview?'Sample budget updated (not saved).':amount?'Budget saved: '+currency+' '+amount.toLocaleString(undefined,{maximumFractionDigits:4})+'.':intent==='zero'?'Zero budget saved: '+currency+' 0.':intent==='free'?'Free activities only saved.':'Planned budget cleared.');
   }catch{setError('Could not save the planned budget. Your previous budget is unchanged.');}
  }}>
   <label>Planned budget ({currency}) <input name="budget" inputMode="decimal" maxLength={15} placeholder="Not set" value={draft} aria-invalid={Boolean(error)} aria-describedby={error?name:undefined} onChange={event=>{dirty.current=true;setDraft(event.target.value);setError('');setSaved('');}}/></label>
-  <p className="ww-small">This is a planning estimate. It does not change actual spending.</p>
+  <label><input type="checkbox" checked={free} disabled={draft.trim()!==''} onChange={e=>{dirty.current=true;setFree(e.target.checked);}}/> Free activities only when no amount is set</label>
+  <p className="ww-small">Leave the amount blank to decide later; enter 0 for an explicit zero budget. This never changes activities or payments.</p>
   <div className="ww-trip-actions"><button type="submit">Save planned budget</button>
    {stale&&<button type="button" className="ww-secondary" onClick={reload}>Reload latest budget</button>}
    {error&&<span id={name} role="alert" className="ww-small ww-save-form-error">{error}</span>}

@@ -16,6 +16,7 @@ async function open(t,agent){
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
   if(url.pathname==='/api/travel-agent'){calls.model++;return agent(route,calls.model);}
+  if(url.pathname==='/api/events')return route.fulfill({json:{events:[],holidays:[]}});
   if(url.pathname==='/api/discover'){
    calls.places++;
    const restaurant=url.searchParams.get('type')==='restaurants';
@@ -49,13 +50,19 @@ test('multiturn AI failure hands confirmed facts to existing guided review, then
  await guide.getByRole('button',{name:'Continue with these details'}).click();
  await page.waitForURL('**/trip/draft/*');
  await page.getByRole('heading',{name:'Review your trip'}).waitFor();
- assert.equal((await read()).trips.length,1);assert.equal(calls.model,2);assert.equal(calls.places,0);
+ assert.equal((await read()).trips.length,1);assert.equal(calls.model,2);
+ const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+ await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
+ await dialog.getByText('Fixture vegan cafe',{exact:true}).waitFor();
+ assert.ok(calls.places>0);
+ await dialog.getByRole('button',{name:/Add \d+ selected to draft/}).click();
  await page.reload();await page.getByText('From: Melbourne, Australia',{exact:true}).waitFor();
  const before=await read();
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();await page.waitForURL('**/trip/pip/*');
  await page.reload();await page.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
  const after=await read(),saved=after.trips.find(item=>item.id!==prior.id);
  assert.equal(saved.currency,'AUD');assert.equal(saved.budget,2000);assert.equal(saved.travelerCount,2);assert.equal(saved.days.length,3);
+ assert.ok(saved.days.some(day=>day.items.some(item=>item.place?.id==='fixture-vegan')));
  assert.equal(saved.planningPreferences.food,'vegan');assert.deepEqual(saved.planningPreferences.sightInterests,['culture','outdoors']);
  assert.equal(saved.planningPreferences.accessibility,'step-free');assert.deepEqual(after.ledger,before.ledger);
  assert.equal(after.trips.find(item=>item.id===prior.id).budget,prior.budget);

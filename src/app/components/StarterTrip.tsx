@@ -10,10 +10,11 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {buildStarterItinerary,formatTripCity,inspectSavedItineraries,localDate,MAX_TRIP_DAYS,saveItinerary,tripDate,validDate,validateEditableItinerary,MAX_DAY_STOPS} from '../../utils/pipItinerary.mjs';
-import {destinationCountry,destinationSavedPlaces,exactDestinationCity,tripCityFormatHint,tripCityLabel} from '../../utils/itineraryDestination';
+import {destinationCountry,destinationSavedPlaces,exactDestinationCity,resolveSavedTripCity,tripCityFormatHint,tripCityLabel} from '../../utils/itineraryDestination';
 import BudgetCurrencyProjection from './BudgetCurrencyProjection';
 import BudgetCurrencyChoice from './BudgetCurrencyChoice';
 import {selectedBudgetCurrency,supportedBudgetCurrency} from '../../utils/budgetCurrencyChoice';
+import {validateBudgetScope,type BudgetScope} from '../../utils/budgetScope';
 import {budgetModes,budgetModeLabels,defaultWeights,type BudgetMode} from '../../utils/budgetAllocation';
 import {currencyDecimals,currencyForCountry} from '../../utils/tripCurrency.mjs';
 
@@ -31,6 +32,7 @@ import PipFillTrip from './PipFillTrip';
 import TripPartyPicker from './TripPartyPicker';
 import {perPersonBudget,tripTravelerCount} from '../../utils/tripParty';
 import {applyTripFill} from '../../utils/pipFillTrip';
+import {foodPreferences,sightPreferences,paces,type TripPreferences} from '../../utils/pipTripPreferences';
 import {discoveryTripActivity,discoveryTripStarter} from '../../utils/discoveryTrip';
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import '../pages/trip-itinerary.css';
@@ -38,7 +40,7 @@ import {mayTransferFromSavedTrip,reviewedTripOverlapKey,savedTripDateOverlaps,sh
 import type {EditableItinerary,TripArrival} from '../../utils/pipItinerary.mjs';
 
 type BudgetChoice='later'|'free'|'amount';
-type Review={plan:EditableItinerary;overlapKey:string;budgetChoice:BudgetChoice;openPip?:boolean;discoveryDate?:string;draftApplied?:boolean};
+type Review={plan:EditableItinerary;overlapKey:string;budgetChoice:BudgetChoice;openPip?:boolean;automatic?:boolean;discoveryDate?:string;draftApplied?:boolean};
 type Discovery =
  {kind:'idle'|'loading'|'error'|'no-city'} |
  {kind:'cities';cities:EventCity[]} |
@@ -65,6 +67,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  const origin=seed?.returnTo||(favoriteGroup?'/trip#trip-favorites':typeof location.state?.fromPlan==='string'&&/^[a-zA-Z0-9:_-]{1,160}$/.test(location.state.fromPlan)?'/trip/pip/'+encodeURIComponent(location.state.fromPlan):'/trip#trip-plans');
  const {trip}=useTrip();
  const [departureCity,setDepartureCity]=useState('');
+ const [departureLocation,setDepartureLocation]=useState<EventCity|null>(null);
  const [departureStatus,setDepartureStatus]=useState('');
  const departureRequest=useRef<AbortController|null>(null);
  useEffect(()=>()=>departureRequest.current?.abort(),[]);
@@ -78,7 +81,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    if(!active())return;
    departureRequest.current=null;
    const cityLabel=tripCityLabel(city?.name||'',city?.country);
-   if(cityLabel){setDepartureCity(cityLabel);setReview(null);setDepartureStatus('Departure city set. You can change it.');}
+   if(cityLabel){setDepartureLocation(city??null);setDepartureCity(cityLabel);setReview(null);setDepartureStatus('Departure city set. You can change it.');}
    else setDepartureStatus('Couldn’t find your city. Enter your departure city.');
   };
   requestDeviceLocation(navigator.geolocation,{enableHighAccuracy:false,timeout:6500,maximumAge:60000},position=>{
@@ -94,8 +97,14 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  const [transfer,setTransfer]=useState<{key:string;choice:string;time:string;day:string}>({key:'',choice:'',time:'',day:''});
  const transferFields=useRef<HTMLFieldSetElement>(null);
  const [budgetChoice,setBudgetChoice]=useState<BudgetChoice>('later'),[chosenCode,setChosenCode]=useState('');
+ const [budgetScope,setBudgetScope]=useState<BudgetScope>({});
  const [budgetMode,setBudgetMode]=useState<BudgetMode>('balanced'),[budgetInput,setBudgetInput]=useState(''),[currencyNotice,setCurrencyNotice]=useState('');
  const [travelerCount,setTravelerCount]=useState(1);
+ const [preferences,setPreferences]=useState<TripPreferences>({food:'',sight:'',pace:'balanced'});
+ const [resolvingCity,setResolvingCity]=useState(false);
+ const cityRequest=useRef<AbortController|null>(null);
+ useEffect(()=>()=>cityRequest.current?.abort(),[]);
+ function cancelCityResolution(){cityRequest.current?.abort();cityRequest.current=null;setResolvingCity(false);}
  const [chosenDays,setChosenDays]=useState<Record<string,string>>({});
  const [review,setReview]=useState<Review|null>(null);
  const [saveError,setSaveError]=useState('');
@@ -106,6 +115,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  const discoveryRequest=useRef<AbortController|null>(null);
  useEffect(()=>()=>discoveryRequest.current?.abort(),[]);
  function clearDiscovery(){
+  cancelCityResolution();
   const request=discoveryRequest.current;discoveryRequest.current=null;request?.abort();
   setDiscovery({kind:'idle'});setConfirmedCity(null);
  }
@@ -123,7 +133,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
   const wasFavorites=opened.current?.favorites,wasContinuation=opened.current?.continuation;
   opened.current={key:location.key,favorites:Boolean(favoriteGroup),continuation:Boolean(continueFrom)};
   if(continueFrom||wasContinuation){
-   cancelDeparture();setDepartureCity(continuation);setSeedDay('');
+   cancelDeparture();setDepartureLocation(null);setDepartureCity(continuation);setSeedDay('');
   }
   if(!favoriteGroup&&!wasFavorites&&!continueFrom&&!wasContinuation)return;
   clearDiscovery();setDestination(favoritesEntry?.destination||'');setReview(null);setChosenDays({});setChosenCode('');setBudgetInput('');setCurrencyNotice('');setError('');
@@ -138,7 +148,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  const transferKey=JSON.stringify([checkedDestination,startDate,shared.cities]);
  const tripTransfer=transfer.key===transferKey?transfer:{key:transferKey,choice:'',time:'',day:''};
  const code=budgetChoice==='amount'?selectedBudgetCurrency(chosenCode,departureCity):chosenCode||currencyForCountry(city?.country||destinationCountry(destination))||currency||'USD';
- const favoritePlaces=(scopedFavorites?favoritesEntry.places:destinationSavedPlaces(city,trip.saved).filter(place=>place.kind!=='event').flatMap(place=>{
+ const favoritePlaces=(scopedFavorites&&!city?favoritesEntry.places:destinationSavedPlaces(city,scopedFavorites?favoritesEntry.places:trip.saved).filter(place=>place.kind!=='event').flatMap(place=>{
   const point=coordinate(place.latitude,place.longitude);
   return point?[{...place,...point}]:[];
  })).filter(place=>place.id!==scopedSeed?.item.id).slice(0,48);
@@ -195,8 +205,10 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    setCustom(true);setReview(null);setError('');
   }
  }
- function create(event: FormEvent<HTMLFormElement>){
+ async function create(event: FormEvent<HTMLFormElement>){
   event.preventDefault();
+  if(cityRequest.current)return;
+  const automatic=(event.nativeEvent as SubmitEvent).submitter?.getAttribute('data-pip')==='true';
   const fields=new FormData(event.currentTarget);
   cancelDeparture();
   try{
@@ -205,13 +217,24 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    if(budgetChoice==='amount'){
     if(!supportedBudgetCurrency(code))throw Error('Choose the currency of your planned budget.');
     const amount=String(fields.get('planned-budget')??'').trim();
-    if(amountError(amount,code)||!Number.isFinite(Number(amount))||Number(amount)<=0)throw Error('Enter a positive budget, or choose Free or Decide later.');
+    if(amountError(amount,code,true)||!Number.isFinite(Number(amount))||Number(amount)<0)throw Error('Enter a valid budget amount, or choose Decide later.');
     budget=Number(amount);
    }
    if(custom&&!pickedDays)throw Error('Choose an end date on or after the start date.');
    const rawDestination=String(fields.get('destination')||'');
    const fullDestination=tripCityLabel(rawDestination,city?.country||scopedSeed?.location.country);
    if(!fullDestination)throw Error(tripCityFormatHint);
+   let resolvedCity=city;
+   if(automatic&&!resolvedCity){
+    const request=new AbortController();cityRequest.current=request;setResolvingCity(true);
+    const timeout=setTimeout(()=>request.abort('timeout'),6500);
+    try{resolvedCity=await resolveSavedTripCity(fullDestination,request.signal);}
+    catch{resolvedCity=null;}
+    finally{clearTimeout(timeout);if(cityRequest.current===request){cityRequest.current=null;setResolvingCity(false);}else return;}
+    if(!resolvedCity)throw Error('Confirm the destination from city suggestions, then try Draft with Pip again. Manual planning is still available.');
+    setConfirmedCity(resolvedCity);
+   }
+   if(automatic&&preferences.food==='skip'&&preferences.sight==='skip')throw Error('Choose food or sightseeing for Pip, or use Plan myself.');
    const rawDeparture=String(fields.get('departure-city')||'').trim();
    const fullDeparture=tripCityLabel(rawDeparture);
    if(!fullDeparture)throw Error('Departure city: '+tripCityFormatHint);
@@ -231,8 +254,8 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
     arrival={date:startDate,planThatDay:optionalArrival.mode==='after',...(optionalArrival.mode==='after'?{time:optionalArrival.time}:{})};
    }
    const blank=buildStarterItinerary({
-    destination:fullDestination,departureCity:fullDeparture,startDate:fields.get('start-date'),
-    days:pickedDays,currency:code,budget,travelerCount,budgetIntent:budgetChoice==='amount'?undefined:budgetChoice,budgetAllocation:budgetChoice==='amount'?{mode:budgetMode,...(budgetMode==='custom'?{weights:defaultWeights}:{})}:undefined
+    destination:fullDestination,destinationCity:resolvedCity??undefined,departureCity:fullDeparture,departureLocation:departureLocation??exactDestinationCity(fullDeparture)??undefined,startDate:fields.get('start-date'),
+    days:pickedDays,currency:code,budget,travelerCount,budgetIntent:budgetChoice==='amount'?(budget===0?'zero':undefined):budgetChoice,budgetAllocation:budgetChoice==='amount'?{mode:budgetMode,...(budgetMode==='custom'?{weights:defaultWeights}:{})}:undefined
    });
    if(savedTripDateOverlaps(localStorage,{...blank,arrival}).some(item=>!item.canShareBoundary))throw Error('These dates overlap another city. Change the start or end date before reviewing.');
    const selected=places.filter(place=>chosenDays[place.id]);
@@ -264,7 +287,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
     throw Error('The selected day is no longer available. Choose another day, or select Don’t add.');
    if(pending.length||[...grouping].some(([day,group])=>group.length+(activeSeedDay===day?1:0)>MAX_DAY_STOPS))
     throw Error('Choose no more than '+MAX_DAY_STOPS+' places for each day.');
-   const plan=validateEditableItinerary({...blank,arrival,accommodation:String(fields.get('accommodation')||'').trim(),days:blank.days.map(day=>({...day,items:[
+   const plan=validateEditableItinerary({...blank,...(budgetChoice==='amount'?{budgetScope:validateBudgetScope(budgetScope,code,travelerCount)}:{}),...(automatic?{planningPreferences:preferences}:{}),arrival,accommodation:String(fields.get('accommodation')||'').trim(),days:blank.days.map(day=>({...day,items:[
     ...(scopedSeed&&activeSeedDay===day.day?[discoveryTripActivity(scopedSeed.item)]:[]),
     ...(grouping.get(day.day)??[]).map(place=>({
      title:place.name,time:'',category:place.kind==='food'?'Food':place.kind==='event'?'Event':'Sightseeing',estimate:null,
@@ -272,9 +295,9 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
     }))
    ]}))});
    setError('');
-   const openPip=(event.nativeEvent as SubmitEvent).submitter?.getAttribute('data-pip')==='true';
+   const openPip=automatic;
    setSaveError('');saving.current=false;
-   setReview({plan,overlapKey:reviewedTripOverlapKey(localStorage,plan),budgetChoice,openPip,discoveryDate:scopedSeed&&activeSeedDay?tripDate(blank.startDate,activeSeedDay-1):undefined});
+   setReview({plan,overlapKey:reviewedTripOverlapKey(localStorage,plan),budgetChoice,openPip,automatic,discoveryDate:scopedSeed&&activeSeedDay?tripDate(blank.startDate,activeSeedDay-1):undefined});
   }catch(e){setError((e as {message?: string}).message||'This plan could not be prepared. Try again.');}
  }
  function suggestCloserOrder(){
@@ -296,6 +319,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  }
  function savePlan(plan:EditableItinerary,overlapKey:string){
   if(saving.current)return;
+  if(review?.automatic&&!review.draftApplied){setSaveError('Generate and review an actual Pip itinerary before saving, or choose Plan myself above.');return;}
   saving.current=true;
   setSaveError('');
   try{
@@ -307,7 +331,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
     sessionStorage.setItem('wander.trip.map-city.v1.'+saved.id,JSON.stringify({destination:saved.destination,city}));
    }catch{/* Saving remains usable without navigation metadata. */}
    countUsage('manual_plan_created');
-   clearDiscovery();setReview(null);setOptionalArrival({mode:'',time:''});setDepartureCity('');setDestination('');setChosenDays({});setChosenCode('');setBudgetInput('');setCurrencyNotice('');setBudgetChoice('later');setTravelerCount(1);setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
+   clearDiscovery();setReview(null);setOptionalArrival({mode:'',time:''});setDepartureCity('');setDepartureLocation(null);setDestination('');setChosenDays({});setChosenCode('');setBudgetInput('');setCurrencyNotice('');setBudgetChoice('later');setBudgetScope({});setTravelerCount(1);setPreferences({food:'',sight:'',pace:'balanced'});setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
    const chosenDate=review?.discoveryDate;
    const pinned=Boolean(scopedSeed?.item.latitude!=null&&scopedSeed.item.longitude!=null);
    navigate('/trip/pip/'+encodeURIComponent(saved.id)+(chosenDate?'?date='+encodeURIComponent(chosenDate)+(pinned?'&page=map':''):''),{
@@ -323,13 +347,13 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
  return <section ref={starter} id="trip-starter" aria-labelledby="trip-starter-title" hidden={!isOpen} className="ww-panel ww-trip-panel ww-balance">
   <h3 id="trip-starter-title" ref={title} tabIndex={-1}>{scopedSeed?'Plan your trip to '+scopedSeed.destination:'Trip details'}</h3>
   {scopedFavorites&&<p className="ww-small">Choose which saved places to include before reviewing.</p>}
-  <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{if(error)setError('');if(review)setReview(null);}}>
-   <label htmlFor="starter-departure-city">Departure city</label><CitySearchInput id="starter-departure-city" onCityPick={item=>{cancelDeparture();setDepartureCity(citySuggestionLabel(item));setReview(null);setError('');}} name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} required maxLength={100} placeholder="e.g. Melbourne, Australia"/>
+  <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{cancelCityResolution();if(error)setError('');if(review)setReview(null);}}>
+   <label htmlFor="starter-departure-city">Departure city</label><CitySearchInput id="starter-departure-city" onCityPick={item=>{cancelDeparture();setDepartureLocation(item);setDepartureCity(citySuggestionLabel(item));setReview(null);setError('');}} name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();setDepartureLocation(null);setDepartureCity(event.target.value);}} onBlur={()=>setDepartureCity(formatTripCity(departureCity))} required maxLength={100} placeholder="e.g. Melbourne, Australia"/>
    <button type="button" className="ww-secondary" onClick={locateDeparture}>Use my current city</button>
    {departureStatus&&<p role="status" className="ww-small">{departureStatus}</p>}
    {continuation&&<p className="ww-small">Continuing from {continuation}. You can change the departure city.</p>}
    {continueFrom&&!continuation&&<p className="ww-small" role="status">The earlier destination couldn’t be confirmed. Enter your departure city.</p>}
-   <label htmlFor="starter-destination">Destination</label><CitySearchInput id="starter-destination" onCityPick={item=>{clearDiscovery();setDestination(citySuggestionLabel(item));setSeedDay('');setChosenDays({});setReview(null);setError('');}} name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{clearDiscovery();setDestination(event.target.value);setSeedDay('');setChosenDays({});}} required maxLength={100} placeholder="e.g. Tokyo, Japan"/>
+   <label htmlFor="starter-destination">Destination</label><CitySearchInput id="starter-destination" onCityPick={item=>{clearDiscovery();setConfirmedCity(item);setDestination(citySuggestionLabel(item));setSeedDay('');setChosenDays({});setReview(null);setError('');}} name="destination" value={destination} onBlur={()=>setDestination(formatTripCity(destination))} onChange={event=>{clearDiscovery();setDestination(event.target.value);setSeedDay('');setChosenDays({});}} required maxLength={100} placeholder="e.g. Tokyo, Japan"/>
    <label>Start date <input name="start-date" type="date" required value={startDate} onChange={event=>{const value=event.target.value;setStartDate(value);if(custom&&endDate<value)setEndDate('');}}/></label>
    {shared.cities.length>0&&!revised&&<TripTransferDates key={transferKey} lastDate={shared.lastDeparture} onChoose={dates=>{
     if(custom&&pickedDays&&validDate(tripDate(dates.arrival,pickedDays-1)))setEndDate(tripDate(dates.arrival,pickedDays-1));
@@ -367,20 +391,27 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
     {scopedSeed.item.kind==='event'&&<p className="ww-small">Listed dates: {eventDatesLabel(scopedSeed.item)}. Adding this event does not buy a ticket.</p>}
    </fieldset>}
    {error&&<p id="starter-error" role="alert">{error}</p>}
-   <div className="ww-trip-actions ww-starter-form-actions"><button type="submit">Review trip</button><Link className="ww-secondary" to={origin} replace={Boolean(seed)} state={seed?{resumeExploreCity:{label:seed.destination,lat:seed.location.lat,lng:seed.location.lng}}:undefined} onClick={onCancel}>Cancel</Link></div>
+   <p className="ww-small"><strong>Plan myself:</strong> review your own stops or open days. <strong>Plan with Pip:</strong> generate daily suggestions using available listings.</p>
+   {resolvingCity&&<p role="status">Confirming your destination…</p>}
+   <div className="ww-trip-actions ww-starter-form-actions"><button type="submit" disabled={resolvingCity}>Review trip</button>{!review&&<button type="submit" data-pip="true" disabled={resolvingCity}>Draft with Pip</button>}<Link className="ww-secondary" to={origin} replace={Boolean(seed)} state={seed?{resumeExploreCity:{label:seed.destination,lat:seed.location.lat,lng:seed.location.lng}}:undefined} onClick={onCancel}>Cancel</Link></div>
    <details className="ww-starter-optional" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
     <summary>Optional trip details</summary>
     <div className="ww-starter-optional-fields">
    {!shared.cities.length&&!revised&&<OptionalTripArrival choice={optionalArrival} onChange={setOptionalArrival}/>}
    <TripPartyPicker count={travelerCount} onChange={setTravelerCount}/>
+   <label>Pip pace <select value={preferences.pace} onChange={e=>setPreferences(p=>({...p,pace:e.target.value as TripPreferences['pace']}))}>{Object.entries(paces).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+   <label>Food preference <select value={preferences.food} onChange={e=>setPreferences(p=>({...p,food:e.target.value as TripPreferences['food']}))}>{Object.entries(foodPreferences).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+   <label>Sight preference <select value={preferences.sight} onChange={e=>setPreferences(p=>({...p,sight:e.target.value as TripPreferences['sight']}))}>{Object.entries(sightPreferences).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
    <label>Budget <select aria-label="Budget choice" value={budgetChoice} onChange={event=>setBudgetChoice(event.target.value as BudgetChoice)}>
-    <option value="later">Decide later</option><option value="free">Free / no spending planned</option><option value="amount">Set an amount</option>
+    <option value="later">Decide later</option><option value="free">Free activities only</option><option value="amount">I have a budget</option>
    </select></label>
    {budgetChoice==='amount'&&<>
     <BudgetCurrencyChoice value={code} departure={departureCity} onChoose={value=>{if(value!==code&&budgetInput){setBudgetInput('');setCurrencyNotice('Currency changed. Enter the planned amount in '+value+'.');}else setCurrencyNotice('');setChosenCode(value);setReview(null);setError('');}}/>
-    <label>{travelerCount>1?'Planned group amount':'Planned amount'} <input name="planned-budget" type="number" min={10**(-currencyDecimals(code||'USD'))} step={10**(-currencyDecimals(code||'USD'))} inputMode="decimal" value={budgetInput} disabled={!code} onChange={event=>{if(!chosenCode&&code&&event.target.value)setChosenCode(code);setBudgetInput(event.target.value);setCurrencyNotice('');}} required/></label>
+    <label>{travelerCount>1?'Planned group amount':'Planned amount'} <input name="planned-budget" type="number" min={0} step={10**(-currencyDecimals(code||'USD'))} inputMode="decimal" value={budgetInput} disabled={!code} onChange={event=>{if(!chosenCode&&code&&event.target.value)setChosenCode(code);setBudgetInput(event.target.value);setCurrencyNotice('');}} required/></label>
     {currencyNotice&&<p role="status" className="ww-small">{currencyNotice}</p>}
     {code&&<BudgetCurrencyProjection amount={Number(budgetInput)} currency={code} destination={destination} country={city?.country}/>}
+    <label>Accommodation cost <select value={budgetScope.accommodation??''} onChange={e=>setBudgetScope(p=>({...p,accommodation:e.target.value as BudgetScope['accommodation']}))}><option value="">Not confirmed</option><option value="included">Included in this budget</option><option value="excluded">Outside this budget</option><option value="prepaid">Already paid; inclusion not confirmed</option></select></label>
+    <label>Airfare cost <select value={budgetScope.airfare??''} onChange={e=>setBudgetScope(p=>({...p,airfare:e.target.value as BudgetScope['airfare']}))}><option value="">Not confirmed</option><option value="included">Included in this budget</option><option value="excluded">Outside this budget</option><option value="prepaid">Already paid; inclusion not confirmed</option></select></label>
     <label>Budget mode <select value={budgetMode} onChange={event=>setBudgetMode(event.target.value as BudgetMode)}>{budgetModes.map(mode=><option key={mode} value={mode}>{budgetModeLabels[mode]}</option>)}</select></label>
    </>}
    <label>Where you’re staying (optional) <input name="accommodation" maxLength={200} placeholder="Add a hotel or area, or decide later"/></label>
@@ -413,8 +444,7 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
      </div>)}
     </>:<p role="status">No nearby place listings with a map pin were found. You can still plan open days.</p>)}
    </fieldset>}
-   {!city&&<p id="ww-starter-pip-help" className="ww-small">Find nearby places and confirm a city to draft with Pip. You can review and save a manual trip without this step.</p>}
-   <button type="submit" className="ww-secondary" data-pip="true" disabled={!city} aria-describedby={!city?'ww-starter-pip-help':undefined}>Draft with Pip</button>
+   {!city&&<p className="ww-small">For automatic planning, select a city suggestion or enter a city and country. Manual trips can keep open days.</p>}
     </div>
    </details>
   </form>
@@ -423,7 +453,9 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    <p>{review.plan.destination} · {review.plan.days.length} {review.plan.days.length===1?'day':'days'}</p>
    {review.plan.departureCity&&<p>From: {review.plan.departureCity}</p>}
    {tripTravelerCount(review.plan.travelerCount)>1&&<p>{tripTravelerCount(review.plan.travelerCount)} travelers</p>}
-   {review.budgetChoice!=='later'&&<p>{perPerson?'Group budget':'Budget'}: {review.budgetChoice==='free'?'Free / no spending planned':review.plan.currency+' '+review.plan.budget}</p>}
+   {review.budgetChoice==='later'&&<p>Budget: Decide later. Unknown costs are not zero.</p>}
+   {review.budgetChoice==='free'&&<p className="ww-small">Free entry activities only; food, lodging and transport may still cost money.</p>}
+   {review.budgetChoice!=='later'&&<p>{perPerson?'Group budget':'Budget'}: {review.budgetChoice==='free'?'Free activities only':review.plan.currency+' '+review.plan.budget}</p>}
    <BudgetCurrencyProjection amount={review.plan.budget} currency={review.plan.currency} destination={review.plan.destination}/>
    {perPerson&&<p className="ww-small">Estimated per person: {perPerson}</p>}
    {Object.values(chosenDays).includes('auto')&&<p className="ww-small">Suggested days use only the places you picked, grouped by map distance. You can change a day above before saving.</p>}
@@ -432,7 +464,8 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    {review.plan.arrival?.departureDate&&<p>Depart {review.plan.arrival.departureDate} · Arrive {review.plan.arrival.date}</p>}
    {review.plan.arrival&&<p>{review.plan.arrival.planThatDay?'Arrive at '+review.plan.arrival.time+' local time. Pip will suggest one meal and one sight, starting at least one hour later.':'Day 1 is left open for travel.'}</p>}
    <div className="ww-starter-review-actions">
-    <button type="button" onClick={()=>savePlan(review.plan,review.overlapKey)}>Save to My Trip</button>
+    <button type="button" disabled={review.automatic&&!review.draftApplied} onClick={()=>savePlan(review.plan,review.overlapKey)}>Save to My Trip</button>
+    {review.automatic&&!review.draftApplied&&<p className="ww-small" role="status">Save is available after reviewing actual suggested stops. You can retry the draft or review a manual trip above.</p>}
     {saveError&&<p role="alert" tabIndex={-1} ref={saveErrorAlert}>{saveError}</p>}
    </div>
    <ol>{review.plan.days.filter((day,i)=>i<7||day.items.length>0).map(day=><li key={day.id}>Day {day.day} · {tripDate(review.plan.startDate,day.day-1)}: {day.items.length?day.items.map(stop=>stop.title).join(', '):'Open day'}</li>)}</ol>
@@ -443,8 +476,8 @@ export default function StarterTrip({currency,onCancel}: {currency: string;onCan
    </div>}
    {city&&<PipFillTrip plan={{...review.plan,id:'starter-draft'}} city={city} dayIndex={0}
     places={destinationSavedPlaces(city,trip.saved)} notBefore="" explore={null}
-    autoOpen={review.openPip} draftOnly onApply={(snapshot,slots)=>{
-     try{setReview({...review,openPip:false,draftApplied:true,plan:{...review.plan,days:applyTripFill({...review.plan,id:'starter-draft'},snapshot,slots)}});return true;}
+    autoOpen={review.openPip} autoDraftOnOpen={review.automatic} autoGenerateOnOpen={review.automatic} requireNamedStop={review.automatic} preferences={review.plan.planningPreferences} onClose={()=>setReview(old=>old?{...old,openPip:false}:old)} draftOnly onApply={(snapshot,slots)=>{
+     try{if(review.automatic&&!slots.some(slot=>slot.activity.place))return false;setReview({...review,openPip:false,draftApplied:true,plan:{...review.plan,days:applyTripFill({...review.plan,id:'starter-draft'},snapshot,slots)}});return true;}
      catch(error){setError(error instanceof Error?error.message:'Could not update this draft.');return false;}
     }}/>}
    {review.draftApplied&&<p role="status">Stops added to the draft. Nothing is saved until you choose Save to My Trip.</p>}

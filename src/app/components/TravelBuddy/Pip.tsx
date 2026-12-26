@@ -366,7 +366,11 @@ export default function Pip({children}: {children: ReactNode}){
  useEffect(()=>{if(!open)return;const escape=(e: KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){restoreFocus.current=true;setOpen(false);setSettings(false);}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[open]);
  const launchSize=view.width<=760?54:76;
  const launchBox={width:launchSize,height:launchSize},panelBox={width:Math.max(1,Math.min(384,view.width-16)),height:Math.max(1,Math.min(520,view.height-16))};
- const freeLaunch=clampPosition(prefs.launcher,view,launchBox);
+ // Keep an untouched mobile launcher in the header gap, away from map,
+ // calendar and form controls. A deliberate drag (including legacy saved
+ // positions) still takes priority and is not rewritten.
+ const mobileHome=view.width>=320&&view.width<=760?{x:view.width-112,y:10}:null;
+ const freeLaunch=clampPosition(prefs.launcher??mobileHome,view,launchBox);
  const anchor={x:freeLaunch.x+panelBox.width<=view.width-8?freeLaunch.x:freeLaunch.x+launchBox.width-panelBox.width,y:freeLaunch.y+launchBox.height+8+panelBox.height<=view.height-8?freeLaunch.y+launchBox.height+8:freeLaunch.y-panelBox.height-8};
  const freePanel=clampPosition(prefs.panel||anchor,view,panelBox);
  const panelStyle: PipStyle={'--pip-size':prefs.size+'%',...(prefs.dock==='float'?{left:freePanel.x,top:freePanel.y,width:panelBox.width,height:panelBox.height}:{})};

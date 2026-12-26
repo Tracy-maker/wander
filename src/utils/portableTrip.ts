@@ -10,7 +10,9 @@ export function toPortableTrip(input: unknown): PortableItinerary {
  }
  const {conversation: _privateConversation, ...data} = validateEditableItinerary({
   destination: value.destination,
+  destinationCity: value.destinationCity,
   departureCity: value.departureCity,
+  departureLocation: value.departureLocation,
   name: value.name,
   source: value.source,
   startDate: value.startDate,
@@ -21,6 +23,7 @@ export function toPortableTrip(input: unknown): PortableItinerary {
   budgetIntent: value.budgetIntent,
   budgetAllocation: value.budgetAllocation,
   budgetScope: value.budgetScope,
+  planningPreferences: value.planningPreferences,
   travelerCount: value.travelerCount,
   arrival: value.arrival,
   days: value.days,

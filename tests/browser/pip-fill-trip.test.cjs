@@ -23,6 +23,7 @@ async function setup(t,width){
   places.unshift({id:'other-city',name:'Wrong city',latitude:-37.81,longitude:144.96,source:'Test listing'});
   return route.fulfill({json:{places}});
  });
+ await page.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
  return {page,calls};
 }
 const plans=(page)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]'),storage);
@@ -42,7 +43,7 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
  },{key:storage,legacy});
  async function reviewDraft(scope,freeOnly,opensWithDraft=false){
   if(scope===page&&new URL(page.url()).pathname.startsWith('/trip/pip/')) await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
-  await scope.getByRole('button',{name:'Draft with Pip',exact:true}).click();
+  if(!opensWithDraft)await scope.getByRole('button',{name:'Draft with Pip',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Plan the open time'});
   if(!opensWithDraft)await dialog.getByRole('button',{name:'Make a draft'}).click();
   await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
@@ -61,11 +62,11 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
   await pip.getByLabel('Start date').fill(start);
   await pip.getByRole('button',{name:'Next',exact:true}).tap();
   await pip.getByRole('button',{name:'2 days',exact:true}).tap();
-  await pip.getByRole('button',{name:'Free / no spending planned'}).tap();
+  await pip.getByRole('button',{name:'Free activities only'}).tap();
   await page.waitForURL('**/trip/draft/*');
   await reviewDraft(page,true,true);
   assert.deepEqual(await plans(page),[legacy]);
-  await page.getByRole('button',{name:'Save to My Trip'}).tap();
+  await page.getByRole('button',{name:'Save dates for manual planning',exact:true}).tap();
  }else{
   await page.goto(base+'/trip#trip-starter');
   const form=page.getByRole('form',{name:'Create a starter itinerary'});
@@ -155,6 +156,7 @@ test('desktop: draft ten days in Make a trip before saving, with optional budget
  await form.getByText('Add places or draft with Pip',{exact:true}).click();
  await form.getByRole('button',{name:'Draft with Pip'}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
+ await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
  await dialog.getByRole('radio',{name:'Full day'}).check();
  await dialog.getByRole('checkbox',{name:'Include an optional evening idea'}).check();
  await dialog.getByRole('button',{name:'Make a draft'}).click();
@@ -345,7 +347,6 @@ for(const width of [390,1280])test('Pip shows the unsaved draft, then opens and 
   await press(wizard.getByRole('button',{name:'2 days',exact:true}));
   await press(wizard.getByRole('button',{name:'Decide later',exact:true}));
   await page.waitForURL('**/trip/draft/*');
-  await press(page.getByRole('button',{name:'Draft with Pip',exact:true}));
   const dialog=page.getByRole('dialog',{name:'Plan the open time'});
   await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
   await press(dialog.getByRole('button',{name:/^Add [0-9]+ selected to draft$/}));

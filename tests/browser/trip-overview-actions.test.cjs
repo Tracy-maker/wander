@@ -234,7 +234,7 @@ test('Guided trip review works without a model, permits a free trip and saves on
  if(!await form.getByLabel('Departure city',{exact:true}).inputValue())await form.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
  await form.getByRole('button',{name:'Review trip',exact:true}).click();
  const review=p.getByRole('region',{name:'Review your trip'});
- await review.getByText('Budget: Free / no spending planned',{exact:true}).waitFor();
+ await review.getByText('Budget: Free activities only',{exact:true}).waitFor();
  assert.equal(await review.getByRole('listitem').count(),3);
  const tripKey='wander.pip.itineraries.v1';
  assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)||'[]').length,tripKey),0);

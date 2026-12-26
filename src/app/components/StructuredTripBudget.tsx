@@ -30,7 +30,7 @@ export default function StructuredTripBudget({plan,expenses,stays=[],editable=tr
  return <section className="ww-trip-inline" aria-label="Structured trip budget">
   <h3>Budget plan</h3>
   <BudgetCurrencyProjection amount={plan.budget} currency={plan.currency} destination={plan.destination} quote={budgetQuote}/>
-  {plan.budget<=0?<p className="ww-small">Set a budget amount to allocate spending targets.</p>:<>
+  {plan.budget<=0?<p className="ww-small">{plan.budgetIntent==='zero'?'Explicit zero budget: no monetary allowance. Unpriced activity, lodging and transport costs remain unknown.':'Set a budget amount to allocate spending targets.'}</p>:<>
    <p className="ww-small">Suggested spending targets, not local prices or payments. Actual and known estimated costs are separate. Grand totals are for the traveling party.</p>
    {editable?<><label>Budget mode <select value={pending.mode} onChange={event=>propose(event.target.value as BudgetMode)}>{budgetModes.map(mode=><option key={mode} value={mode}>{budgetModeLabels[mode]}</option>)}</select></label>
     <p className="ww-small">{modeAdvice[pending.mode]}</p>

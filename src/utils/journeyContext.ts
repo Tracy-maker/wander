@@ -1,6 +1,6 @@
 import {workspaceLocalStorage,workspaceSessionStorage} from './deviceWorkspaceScope.ts';
 import {readItineraries,tripDate,validDate,type SavedItinerary} from './pipItinerary.mjs';
-import {exactDestinationCity,readRememberedTripCity} from './itineraryDestination.ts';
+import {tripDestinationCity} from './itineraryDestination.ts';
 import {publicExploreDestination} from './pipDestination.mjs';
 import {distanceKm} from './discovery.mjs';
 import {readTripLifecycle,tripReviewClock} from './tripLifecycle.mjs';
@@ -9,8 +9,8 @@ import {tripTravelerCount} from './tripParty.ts';
 type ReadStorage=Pick<Storage,'getItem'>;
 const linkedRoutes=new Set(['/attractions','/maps','/events','/weather','/travel-essentials']);
 const safeId=(value:string)=>/^[A-Za-z0-9:_-]{1,64}$/.test(value)&&value!=='preview';
-export function journeyCity(plan:Pick<SavedItinerary,'id'|'destination'>,storage:ReadStorage,session?:ReadStorage){
- return readRememberedTripCity(plan.id,plan.destination,storage,session)??exactDestinationCity(plan.destination);
+export function journeyCity(plan:Pick<SavedItinerary,'id'|'destination'|'destinationCity'>,storage:ReadStorage,session?:ReadStorage){
+ return tripDestinationCity(plan,storage,session);
 }
 /** Derived access to the existing saved journey, never a second mutable trip store.
  * Only an explicit trip route or a same-origin trip-day handoff can supply context.

@@ -261,7 +261,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
       throw Error('Use Draft with Pip to schedule arrival day after your arrival time.');
      if(!latest||dayReplanSnapshot(current,latest,freshLife)!==review.snapshot)throw Error('This day changed. Get a new suggestion before saving.');
      if(review.added.some(old=>!places.some(place=>place.id===old.id&&place.name===old.name&&place.latitude===old.latitude&&place.longitude===old.longitude&&
-      (current.budgetIntent!=='free'||place.admission==='free'))))
+      (current.budgetIntent!=='free'||place.kind==='food'||place.admission==='free'))))
       throw Error('A selected favorite changed. Get a new suggestion before saving.');
      return days.map(day=>day.id===latest.id?{...day,items:review.items}:day);
     },'Day plan updated.')}/>}

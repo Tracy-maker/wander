@@ -17,7 +17,7 @@ test('Agenda is the global tool name, including the User Guide traveler',async t
  await p.getByRole('figure',{name:'Agenda illustration'}).waitFor();
  assert.equal(await p.getByRole('link',{name:'Open Agenda',exact:true}).first().getAttribute('href'),'/events');
  await nav.getByRole('link',{name:'Agenda',exact:true}).click();
- await p.getByRole('heading',{name:'Make a day of it.',exact:true}).waitFor();
+ await p.getByRole('heading',{name:'Agenda',exact:true}).waitFor();
  await p.getByText('YOUR TRAVEL CALENDAR',{exact:true}).waitFor();
  await p.getByText('Find local events and check public holidays at your destination.',{exact:true}).waitFor();
  assert.equal(new URL(p.url()).pathname,'/events');
