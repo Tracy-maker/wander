@@ -663,3 +663,24 @@ test('rejected route, temporary service failure and local rate protection have d
   await page.close();
  }
 });
+
+test('an explicit road retry refreshes a deployment manifest that previously failed closed without reloading or charging a failed attempt',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());
+ const origin=new URL(base).origin;let restored=false,gets=0,posts=0;
+ await page.route('**/*',r=>{const req=r.request(),u=new URL(req.url());if(u.hostname.endsWith('tile.openstreetmap.org'))return r.fulfill({status:200,contentType:'image/png',body:tile});if(u.origin!==origin)return r.abort();if(u.pathname!=='/api/route-estimate')return r.continue();
+  if(req.method()==='GET'){gets++;return r.fulfill({json:restored?{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}:{version:1,regions:[],roadFallbackUnavailable:true}});}
+  posts++;const data=req.postDataJSON();assert.equal(restored,true);assert.equal(data.mode,'walk');assert.equal(data.waypoints.length,1);
+  const legs=[0,1].map(()=>({mode:'WALK',durationSeconds:120,distance:100,from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}));
+  return r.fulfill({json:{status:'ok',coverage:'network',region:'geoapify',routes:[{totalSeconds:240,legs}]}});
+ });
+ await page.addInitScript(()=>{const items=[0,1,2].map(i=>({id:'recovery-'+i,title:'Fixture stop '+i,time:'Morning',estimate:null,place:{id:'recovery-'+i,name:'Fixture stop '+i,latitude:1.29+i*.001,longitude:103.85+i*.001}}));localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'manifest-recovery',destination:'Singapore',currency:'SGD',budget:5000,startDate:'2026-12-16',days:[{items}]}]));});
+ await page.goto(base+'/trip/pip/manifest-recovery');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click({timeout:8000});
+ await page.getByRole('button',{name:'Walk',exact:true}).click();
+ const show=page.getByRole('button',{name:'Show route',exact:true});await show.click();
+ await page.getByText('Route configuration unavailable',{exact:true}).waitFor();assert.equal(gets,1);assert.equal(posts,0);
+ restored=true;await show.click();await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
+ assert.equal(gets,2,'explicit retry rechecks configuration');assert.equal(posts,1,'only the restored request consumes provider work');
+ assert.equal(await page.locator('path.ww-route-line-walk').count(),2);
+});
