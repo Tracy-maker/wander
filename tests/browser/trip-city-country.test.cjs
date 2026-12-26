@@ -28,7 +28,7 @@ test('manual planning asks for an unknown city’s country and preserves a separ
  await review.getByText(/Ballina, Ireland/).waitFor();
  await review.getByRole('button',{name:/^Save/}).click();
  await p.waitForURL('**/trip/pip/*');
- await p.getByRole('main').getByText('Ballina, Ireland',{exact:true}).first().waitFor();
+ await p.locator('.ww-trip-detail-head').getByText(/^Ballina, Ireland · 1 traveler · /).waitFor();
  const [row]=await saved(p);assert.equal(row.destination,'Ballina, Ireland');assert.equal(row.departureCity,'Adelaide, Australia');assert.equal(row.days.length,3);
 });
 test('mobile Pip does not accept a country alone, then reviews and saves Melbourne with its country',async t=>{

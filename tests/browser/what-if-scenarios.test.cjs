@@ -69,6 +69,12 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  await review.getByRole('heading',{name:'Pip’s suggestion',exact:true}).waitFor();
  if(scenario==='Bad weather')assert.equal(await review.getByRole('link',{name:'Geoapify',exact:true}).getAttribute('href'),'https://www.geoapify.com/');
  assert.deepEqual(await read(),before,'preview is not a write');
+ const selected=panel.getByRole('region',{name:'Choose a scenario'}).getByRole('button',{name:scenario,exact:true});
+ assert.equal(await selected.getAttribute('aria-pressed'),'true');
+ const previousCalls=calls.length;
+ await selected.click();
+ assert.equal(await review.isVisible(),true,'reselecting the current scenario preserves the checked comparison');
+ assert.equal(calls.length,previousCalls,'reselecting the same scenario does not issue another route lookup');
  await review.getByRole('button',{name:'Keep original'}).click();
  await panel.getByRole('heading',{name:'What would you like to change today?'}).waitFor();
  assert.deepEqual(await read(),before,'keeping original does not write');
