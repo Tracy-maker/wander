@@ -225,6 +225,7 @@ test('home keeps all six global tools reachable without duplicate tiles and intr
  const page=await openLocal(t,{width:390,height:844});
  await page.goto(base);
  const hero=page.locator('.ww-home-hero'), finale=page.locator('.ww-home-finale');
+ await finale.getByRole('link',{name:'User Guide',exact:true}).waitFor({state:'attached'});
  assert.equal(await hero.getByRole('link').count(),0);
  assert.deepEqual(await finale.getByRole('link').allTextContents(),['Start Exploring →','User Guide']);
  assert.equal(await page.locator('.ww-feature-strip').count(),0);
