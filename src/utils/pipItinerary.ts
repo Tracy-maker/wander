@@ -10,7 +10,7 @@ import {dayTimeSlot} from './tripClockTime.ts';
 import {foreignActivityEstimate,sameCurrencyActivityEstimate} from './activityEstimate.ts';
 import {readTripLifecycleForWrite} from './tripLifecycle.mjs';
 import {normalizeEventCity,type EventCity} from './eventCities.mjs';
-import {isSavedTripCity} from './itineraryDestination.mjs';
+import {isSavedTripCity,readRememberedTripCity} from './itineraryDestination.mjs';
 
 export interface ConfirmedPlace {
  id: string;
@@ -69,6 +69,8 @@ export type EditableItinerary = Omit<ItineraryDraft, 'days' | 'conversation'> & 
  days: EditableDay[];
  /** The traveler-confirmed city, carried with the trip across devices. */
  destinationCity?: EventCity;
+ /** Confirmed origin identity, when explicitly selected; legacy labels remain valid. */
+ departureLocation?: EventCity;
  travelerCount?: number;
  budgetIntent?: TripBudgetIntent;
  arrival?: TripArrival;
@@ -79,7 +81,7 @@ export type PortableItinerary = Omit<EditableItinerary, 'conversation'> & {id: s
 export type SavedItinerary = EditableItinerary & {id: string; createdAt?: unknown};
 export type ItineraryPatch = Partial<EditableItinerary> | ((current: SavedItinerary) => Partial<EditableItinerary>);
 
-type StarterOptions = {destination: unknown; departureCity?: unknown; startDate: unknown; days: number; currency: string; budget: number; travelerCount?: number; budgetIntent?: TripBudgetIntent; budgetAllocation?:BudgetAllocation;destinationCity?:EventCity};
+type StarterOptions = {destination: unknown; departureCity?: unknown; startDate: unknown; days: number; currency: string; budget: number; travelerCount?: number; budgetIntent?: TripBudgetIntent; budgetAllocation?:BudgetAllocation;destinationCity?:EventCity;departureLocation?:EventCity};
 type ReadStorage = Pick<Storage, 'getItem'>;
 type WriteStorage = Pick<Storage, 'getItem' | 'setItem'>;
 type RawActivity = Partial<Record<keyof EditableActivity, unknown>>;
@@ -216,7 +218,7 @@ export function validateItinerary(value: unknown,{allowConfirmedPlaces=false}={}
 // Read/edit/sync/export accept an empty day and longer itineraries.
 export function validateEditableItinerary(value: unknown,{allowConfirmedPlaces=true}={}): EditableItinerary {
  const {days,...trip}=normalize(value,{editable:true,allowConfirmedPlaces});
- const saved=value as {travelerCount?:unknown;budgetIntent?:unknown;budgetAllocation?:unknown;budgetScope?:unknown;planningPreferences?:unknown;arrival?:unknown;whatIfDeferred?:unknown;destinationCity?:unknown};
+ const saved=value as {travelerCount?:unknown;budgetIntent?:unknown;budgetAllocation?:unknown;budgetScope?:unknown;planningPreferences?:unknown;arrival?:unknown;whatIfDeferred?:unknown;destinationCity?:unknown;departureLocation?:unknown};
  const travelerCount=tripTravelerCount(saved.travelerCount);
  // Old zero budgets did not distinguish these choices. Do not guess for them,
  // and clear a zero-budget choice if the traveler later sets a positive amount.
@@ -227,11 +229,13 @@ export function validateEditableItinerary(value: unknown,{allowConfirmedPlaces=t
  const arrival=readTripArrival(saved.arrival,trip.startDate);
  const location=normalizeEventCity(saved.destinationCity);
  const destinationCity=location&&isSavedTripCity(trip.destination,location)?location:undefined;
+ const origin=normalizeEventCity(saved.departureLocation);
+ const departureLocation=origin&&trip.departureCity&&isSavedTripCity(trip.departureCity,origin)?origin:undefined;
  const usedDays=new Set<string>(),usedStops=new Set<string>();
  const editableDays=days.map(({rawId,day,items},i)=>({id:identity(rawId,'day-'+i,usedDays),day,
   items:items.map(({rawId:itemId,...item},j)=>({id:identity(itemId,'stop-'+i+'-'+j,usedStops),...item}))}));
  const deferred=readDeferred(saved.whatIfDeferred,usedStops,allowConfirmedPlaces);
- return {...trip,...(destinationCity?{destinationCity}:{}),...(arrival?{arrival}:{}),...(travelerCount>1?{travelerCount}:{}),...(budgetIntent?{budgetIntent}:{}),...(budgetAllocation?{budgetAllocation}:{}),...(budgetScope?{budgetScope}:{}),...(planningPreferences?{planningPreferences}:{}),
+ return {...trip,...(destinationCity?{destinationCity}:{}),...(departureLocation?{departureLocation}:{}),...(arrival?{arrival}:{}),...(travelerCount>1?{travelerCount}:{}),...(budgetIntent?{budgetIntent}:{}),...(budgetAllocation?{budgetAllocation}:{}),...(budgetScope?{budgetScope}:{}),...(planningPreferences?{planningPreferences}:{}),
   days:editableDays,...(deferred.length?{whatIfDeferred:deferred}:{})};
 }
 
@@ -243,13 +247,18 @@ function storedRows(storage: ReadStorage): unknown[]{
  return rows;
 }
 
-function readableRows(rows: unknown[]){
+function readableRows(rows: unknown[],storage?:ReadStorage){
  const seen=new Set<string>(),plans: {index: number; plan: SavedItinerary; raw: RawTrip}[]=[];
  rows.forEach((value,index)=>{
   const row=value as RawTrip | null | undefined;
   if(typeof row?.id!=='string'||!row.id.trim()||row.id==='preview'||seen.has(row.id))return;
   try{
-   plans.push({index,plan:{...validateEditableItinerary(row),id:row.id,createdAt:row.createdAt},raw:row});
+   const plan={...validateEditableItinerary(row),id:row.id,createdAt:row.createdAt};
+   if(storage&&!plan.destinationCity){
+    const city=readRememberedTripCity(plan.id,plan.destination,storage);
+    if(city&&isSavedTripCity(plan.destination,city))plan.destinationCity=city;
+   }
+   plans.push({index,plan,raw:row});
    seen.add(row.id);
   }catch{/* A broken record must not hide the other trips. */}
  });
@@ -257,8 +266,9 @@ function readableRows(rows: unknown[]){
 }
 export function inspectSavedItineraries(storage?: ReadStorage): {plans:SavedItinerary[]; unreadable:boolean}{
  try{
-  const rows=storedRows(storage??workspaceLocalStorage());
-  const plans=readableRows(rows).map(row=>row.plan);
+  const source=storage??workspaceLocalStorage();
+  const rows=storedRows(source);
+  const plans=readableRows(rows,source).map(row=>row.plan);
   return {plans,unreadable:plans.length!==rows.length};
  }catch{return {plans:[],unreadable:true};}
 }
@@ -355,7 +365,7 @@ export function assertArrivalChanges(previous:EditableItinerary|undefined,next:E
 export function updateItinerary(storage: WriteStorage,id: string,patch: ItineraryPatch): SavedItinerary {
  const rows=storedRows(storage);
  tripCopySnapshot(rows,id);
- const entry=readableRows(rows).find(({plan})=>plan.id===id);
+ const entry=readableRows(rows,storage).find(({plan})=>plan.id===id);
  if(!entry)throw Error('Trip not found');
  // Read the current lifecycle at the mutation boundary. A form in another
  // tab may still look editable after this trip is archived. Corrupt lifecycle
@@ -401,10 +411,10 @@ export function formatTripCity(value:string){
  return value.trim().replace(/\s+/g,' ').replace(/(^|[\s,.'’\-])(\p{Ll})/gu,(_,separator:string,letter:string)=>separator+letter.toUpperCase());
 }
 
-export function buildStarterItinerary({destination,departureCity,startDate,days,currency,budget,travelerCount,budgetIntent,budgetAllocation,destinationCity}: StarterOptions){
+export function buildStarterItinerary({destination,departureCity,startDate,days,currency,budget,travelerCount,budgetIntent,budgetAllocation,destinationCity,departureLocation}: StarterOptions){
  if(typeof destination!=='string'||!destination.trim())throw Error('Enter a destination.');
  if(!validDate(startDate))throw Error('Choose a valid start date.');
  if(!Number.isInteger(days)||days<1||days>MAX_TRIP_DAYS)throw Error('Choose 1 to '+MAX_TRIP_DAYS+' days.');
  assertSmallTripParty(travelerCount);
- return validateEditableItinerary({source:'manual',destination:formatTripCity(destination),name:formatTripCity(destination).split(',')[0]+' adventure',departureCity:typeof departureCity==='string'?formatTripCity(departureCity):undefined,startDate,currency,budget,travelerCount,budgetIntent,budgetAllocation,destinationCity,days:Array.from({length:days},()=>({items:[]}))});
+ return validateEditableItinerary({source:'manual',destination:formatTripCity(destination),name:formatTripCity(destination).split(',')[0]+' adventure',departureCity:typeof departureCity==='string'?formatTripCity(departureCity):undefined,startDate,currency,budget,travelerCount,budgetIntent,budgetAllocation,destinationCity,departureLocation,days:Array.from({length:days},()=>({items:[]}))});
 }

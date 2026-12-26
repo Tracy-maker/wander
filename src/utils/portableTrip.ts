@@ -12,6 +12,7 @@ export function toPortableTrip(input: unknown): PortableItinerary {
   destination: value.destination,
   destinationCity: value.destinationCity,
   departureCity: value.departureCity,
+  departureLocation: value.departureLocation,
   name: value.name,
   source: value.source,
   startDate: value.startDate,

@@ -159,8 +159,8 @@ function ItineraryWorkspace({id}: {id: string}){
  const knownCity=exactDestinationCity(destination);
  const cachedCity=choice?.destination===destination?choice.city:null;
  const persistedCity=plan?.destinationCity;
- const mapCity=cachedCity&&isSavedTripCity(destination,cachedCity,true)?cachedCity:
-  persistedCity&&isSavedTripCity(destination,persistedCity)?persistedCity:
+ const mapCity=persistedCity&&isSavedTripCity(destination,persistedCity)?persistedCity:
+  cachedCity&&isSavedTripCity(destination,cachedCity,true)?cachedCity:
   knownCity&&isSavedTripCity(destination,knownCity)?knownCity:null;
  const [lookupFinished,setLookupFinished]=useState<string|null>(null);
  useEffect(()=>{
@@ -172,13 +172,27 @@ function ItineraryWorkspace({id}: {id: string}){
    if(!city||controller.signal.aborted)return;
    const selected={destination,city};
    setChoice(selected);
-   if(!preview)try{localStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* Still available for this visit. */}
+   if(!preview&&!archived)try{
+    localStorage.setItem(cityKey,JSON.stringify(selected));
+    updateItinerary(localStorage,id,current=>{
+     if(current.destination!==destination||current.destinationCity)throw Error('Trip destination changed.');
+     return {destinationCity:city};
+    });
+   }catch{/* Resolved city is still available for this visit; do not overwrite a newer plan. */}
   }).catch(()=>{}).finally(()=>{
    clearTimeout(timeout);
    if(!controller.signal.aborted)setLookupFinished(destination);
   });
   return()=>{clearTimeout(timeout);controller.abort();};
- },[cityKey,destination,mapCity,preview,workspace]);
+ },[cityKey,destination,mapCity,preview,workspace,archived,id]);
+ // Promote a valid previously confirmed legacy city into the portable trip.
+ useEffect(()=>{
+  if(preview||archived||!plan||plan.destinationCity||!cachedCity||!isSavedTripCity(destination,cachedCity))return;
+  try{updateItinerary(localStorage,id,current=>{
+   if(current.destination!==destination||current.destinationCity)throw Error('Trip destination changed.');
+   return {destinationCity:cachedCity};
+  });}catch{/* Preserve the old trip and retry only on a subsequent visit. */}
+ },[id,destination,persistedCity,cachedCity,preview,archived]);
  const resolvingDestination=Boolean(destination&&!mapCity&&lookupFinished!==destination);
  const weather=useTripForecast(workspace!=='plan'||preview||archived?null:mapCity,plan?.startDate??'',plan?tripDate(plan.startDate,plan.days.length-1):'');
  if(!plan)return <Navigate to="/trip" replace/>;
@@ -243,7 +257,11 @@ function ItineraryWorkspace({id}: {id: string}){
  const placePicker={places,showEstimate:false,city:mapCity,destination:plan.destination,showLookup:!preview,exploreLink:exploreLink||undefined,onExplore:rememberExploreDay,onCity:(city:EventCity)=>{
   if(!isSavedTripCity(plan.destination,city,true))return;
   const selected={destination:plan.destination,city};setChoice(selected);
-  try{if(!preview)localStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* In-memory selection remains usable. */}
+  if(!preview&&!archived&&isSavedTripCity(plan.destination,city))update(current=>{
+   if(current.destination!==plan.destination)throw Error('Trip destination changed. Reopen the latest plan.');
+   return {destinationCity:city};
+  });
+  else try{if(!preview)localStorage.setItem(cityKey,JSON.stringify(selected));}catch{/* In-memory selection remains usable. */}
  }};
 
  function keepSelectedDate(current:SavedItinerary,dayId:string){

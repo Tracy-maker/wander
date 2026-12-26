@@ -245,3 +245,25 @@ test('client model ingress preserves honest budget and user-edited estimate even
  assert.equal(saved.days[1].items[0].estimate,null);assert.equal(calls,1);
  await p.reload();await p.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
 });
+
+test('date-only edit keeps the reviewed free budget, original currency, origin, city, preferences, name and notes',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:390,height:844}});p.setDefaultTimeout(12000);
+ const city={name:'Ballina, Connacht, Ireland',country:'IE',zone:'Europe/Dublin',lat:54.114,lng:-9.151,providerId:'geonames:2966778',region:'Connacht'};
+ const prefs={food:'local',sight:'culture',pace:'relaxed'};
+ const draftId='global-integrity-draft',draftKey='wander.pip.review-draft.v1.'+draftId;
+ const plan={name:'My Irish kitchen trip',destination:city.name,destinationCity:city,departureCity:'Melbourne, Australia',currency:'AUD',budget:0,budgetIntent:'free',travelerCount:2,planningPreferences:prefs,accommodation:'Hotel note',transport:'Train',startDate:'2031-05-10',days:[{id:'d1',items:[]},{id:'d2',items:[{id:'museum',title:'Local museum',time:'10:00',place:{id:'m',name:'Local museum',latitude:city.lat,longitude:city.lng},estimate:null}]}]};
+ await p.addInitScript(({draftKey,draftId,plan,prefs})=>{if(!localStorage.getItem(draftKey))localStorage.setItem(draftKey,JSON.stringify({id:draftId,kind:'guided',updated:1,plan,preferences:prefs,persistent:true}));},{draftKey,draftId,plan,prefs});
+ await p.route('**/*',r=>{const u=new URL(r.request().url());return u.origin!==new URL(base).origin?r.abort():u.pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue();});
+ await p.goto(base+'/trip/draft/'+draftId);
+ await b(p,'Change dates').click();const guide=p.getByRole('region',{name:'Plan a trip with Pip'});
+ await guide.getByLabel('Start date',{exact:true}).fill('2031-05-11');await b(guide,'Next').click();await b(guide,'2 days').click();await b(guide,'Keep current budget').click();
+ await p.getByText('Draft dates updated.').waitFor();
+ await p.reload();await p.getByText('Budget: Free activities only',{exact:true}).waitFor();
+ const updated=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).plan,draftKey);
+ for(const field of ['name','destinationCity','departureCity','currency','budget','budgetIntent','travelerCount','planningPreferences','accommodation','transport'])assert.deepEqual(updated[field],plan[field],field);
+ assert.equal(updated.days[0].items[0].id,'museum');
+ await b(p,'Save to My Trip').click();await p.waitForURL('**/trip/pip/*');
+ const saved=await p.evaluate(k=>JSON.parse(localStorage.getItem(k))[0],key);
+ assert.deepEqual(saved.destinationCity,city);assert.deepEqual(saved.planningPreferences,prefs);assert.equal(saved.currency,'AUD');assert.equal(saved.budgetIntent,'free');
+});

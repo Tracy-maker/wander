@@ -64,7 +64,8 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
  assert.equal(await review.getByLabel('Budget currency').count(),0);
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')||'[]'));
  assert.equal((await read()).length,0);
- await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await page.getByRole('button',{name:'Close Pip draft',exact:true}).click();
+ await page.getByRole('button',{name:'Save dates for manual planning',exact:true}).click();
  await page.waitForURL('**/trip/pip/*');
  const plans=await read();
  assert.equal(plans.length,1);
@@ -110,6 +111,7 @@ test('Pip offers budget choices without making other preferences mandatory',asyn
  await review.getByText('Budget: JPY 3000',{exact:true}).waitFor();
  await review.getByRole('heading',{name:'Tokyo, Japan',exact:true}).waitFor();
  await review.getByText(/2 days/).waitFor();
+ await page.getByRole('button',{name:'Close Pip draft',exact:true}).click();
  await page.getByRole('button',{name:'Discard draft',exact:true}).click();
  await page.getByRole('region',{name:'Discard this draft?'}).getByRole('button',{name:'Discard draft',exact:true}).click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);

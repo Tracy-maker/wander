@@ -64,6 +64,14 @@ export function readRememberedTripCity(id:string,destination:string,...stores:(P
  return null;
 }
 
+/** A confirmed portable city is the authority across devices. Legacy cache is
+ * only a fallback for older trips that never saved a city identity. */
+export function tripDestinationCity(plan:{id:string;destination:string;destinationCity?:EventCity},...stores:(Pick<Storage,'getItem'>|undefined)[]){
+ const persisted=normalizeEventCity(plan.destinationCity);
+ if(persisted&&isSavedTripCity(plan.destination,persisted))return persisted;
+ return readRememberedTripCity(plan.id,plan.destination,...stores)??exactDestinationCity(plan.destination);
+}
+
 export async function resolveSavedTripCity(destination:string,signal:AbortSignal,fetchImpl:typeof fetch=fetch){
  const [name]=cityParts(destination);
  if(!name||!/^\p{L}/u.test(name)||(countryCodeForName(name)&&countryCodeForName(name)!=='SG'))return null;

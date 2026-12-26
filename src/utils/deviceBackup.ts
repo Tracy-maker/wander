@@ -4,6 +4,7 @@ import type {PortableItinerary} from './pipItinerary.mjs';
 import {STORAGE,sanitizeTrip,parseStoredTrip} from './tripPlan.mjs';
 import {checkedTripLifecycle,lifecycleKeyPrefix,unlinkedNotesId} from './tripLifecycle.mjs';
 import {decodeTripStays,encodeTripStays,parseTripStaysKey,tripStaysChanged,tripStaysStorageKey} from './stayStorage.ts';
+import {readRememberedTripCity,isSavedTripCity} from './itineraryDestination.ts';
 const MAX_BYTES=700_000;
 type Owner=string|null;
 const portableStay=(key:string)=>{const parsed=parseTripStaysKey(key);return parsed?.ownerId===null?parsed:null;};
@@ -79,7 +80,14 @@ export function readDeviceBackup(storage:Pick<DeviceStorage,'length'|'key'|'getI
   }
   if(!owned(key))continue;
   const raw=storage.getItem(key);
-  if(raw!==null)entries[key]=clean(key,raw);
+  if(raw!==null){
+   entries[key]=clean(key,raw);
+   if(key===itineraryKey)entries[key]=JSON.stringify(JSON.parse(entries[key]).map((plan:PortableItinerary)=>{
+    if(plan.destinationCity)return plan;
+    const city=readRememberedTripCity(plan.id,plan.destination,storage);
+    return city&&isSavedTripCity(plan.destination,city)?{...plan,destinationCity:city}:plan;
+   }));
+  }
  }
  const backup:DeviceBackup={schema:1,entries};
  encodeDeviceBackup(backup);

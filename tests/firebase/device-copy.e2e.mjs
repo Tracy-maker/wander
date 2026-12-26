@@ -24,7 +24,9 @@ Object.assign(process.env,{
 const email='transfer-'+randomUUID()+'@example.invalid',password=randomUUID()+'!local-fixture';
 const key='wander.pip.itineraries.v1';
 const day='2026-12-12';
-const trip=(id,name)=>({id,name,createdAt:'2026-12-11T00:00:00.000Z',destination:'Osaka',startDate:day,currency:'JPY',budget:8000,days:[{id:'fixture-day',items:[{id:'fixture-stop',title:'Fixture museum',time:'10:00'}]}]});
+const confirmedOsaka={name:'Osaka, Japan',country:'JP',lat:34.6937,lng:135.5023,zone:'Asia/Tokyo',providerId:'geonames:1853909',region:'Osaka'};
+const planningPreferences={food:'local',sight:'culture',pace:'balanced'};
+const trip=(id,name)=>({id,name,destinationCity:confirmedOsaka,planningPreferences,createdAt:'2026-12-11T00:00:00.000Z',destination:'Osaka',startDate:day,currency:'JPY',budget:8000,days:[{id:'fixture-day',items:[{id:'fixture-stop',title:'Fixture museum',time:'10:00'}]}]});
 const authUrl='http://'+authHost;
 async function auth(action,data){
  const r=await fetch(authUrl+'/identitytoolkit.googleapis.com/v1/accounts:'+action+'?key=fixture',{
@@ -141,6 +143,15 @@ try{
  const savedCopies=desktop.getByRole('region',{name:'Trips in your account',exact:true});
  const individualConfirmation=desktop.getByRole('group',{name:'Confirm trip sync',exact:true});
  await localCopies.getByRole('listitem').filter({hasText:'Desktop version'}).getByRole('button',{name:'Save cloud copy',exact:true}).click();
+ await desktop.evaluate(key=>{
+  const rows=JSON.parse(window.__workspaceFixture().getItem(key));
+  window.__workspaceFixture().setItem(key,JSON.stringify(rows.map(row=>row.id==='shared'?{...row,name:'Concurrent upload edit'}:row)));
+ },key);
+ await individualConfirmation.getByRole('button',{name:'Confirm',exact:true}).click();
+ await desktop.getByRole('status').filter({hasText:'Review the latest local trip before uploading.'}).waitFor();
+ assert.equal(await savedCopies.getByRole('listitem').filter({hasText:'Desktop version'}).count(),0,'stale upload must not create cloud copy');
+ await desktop.evaluate(({key,original})=>{window.__workspaceFixture().setItem(key,original);window.dispatchEvent(new Event('wander:itineraries-changed'));},{key,original});
+ await localCopies.getByRole('listitem').filter({hasText:'Desktop version'}).getByRole('button',{name:'Save cloud copy',exact:true}).click();
  await individualConfirmation.getByRole('button',{name:'Confirm',exact:true}).click();
  await savedCopies.getByRole('listitem').filter({hasText:'Desktop version'}).getByRole('button',{name:'Copy to this device',exact:true}).click();
  await individualConfirmation.getByText(/replaces any local copy/).waitFor();
@@ -248,6 +259,7 @@ try{
  await cleanBackup.getByRole('status').filter({hasText:'2 trips added to this device'}).waitFor();
  assert.equal(await cleanBackup.getByRole('group',{name:'Confirm device backup action',exact:true}).count(),0);
  assert.deepEqual(JSON.parse(await read(cleanPhone)).map(row=>row.name),['Legacy Osaka','Desktop version']);
+ for(const row of JSON.parse(await read(cleanPhone))){assert.deepEqual(row.destinationCity,confirmedOsaka);assert.deepEqual(row.planningPreferences,planningPreferences);}
  await inspectJourneys(cleanPhone,view=>view.getByRole('heading',{name:'Legacy Osaka',exact:true}).waitFor());
  await cleanNext.getByRole('heading',{name:'All 2 trips from your account are here',exact:true}).waitFor();
  assert.equal(await getTrips.count(),0);
@@ -379,7 +391,9 @@ try{
   const row=JSON.parse(window.__workspaceFixture().getItem(key)).find(row=>row.id==='shared');
   return row?.budget===12000&&row.days[1]?.items[0]?.title==='Day two gallery fixture';
  },key);
- const firstDay=JSON.parse(await read(phone)).find(row=>row.id==='shared').days[0];
+ const phoneTrip=JSON.parse(await read(phone)).find(row=>row.id==='shared');
+ assert.deepEqual(phoneTrip.destinationCity,confirmedOsaka);assert.deepEqual(phoneTrip.planningPreferences,planningPreferences);
+ const firstDay=phoneTrip.days[0];
  assert.equal(firstDay.id,oldFirstDay.id);
  const activityOrder=day=>day.items.map(({id,title,time})=>({id,title,time}));
  assert.deepEqual(activityOrder(firstDay),activityOrder(oldFirstDay));

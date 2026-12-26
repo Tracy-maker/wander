@@ -13,11 +13,11 @@ import {inspectTripCopy,readCloudTrips,saveTripToDevice,setCloudTrip} from '../.
 
 import type { FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import type { SavedItinerary } from '../../utils/pipItinerary.mjs';
+import {readItineraries,type SavedItinerary} from '../../utils/pipItinerary.mjs';
 import type { CloudTrips } from '../../utils/tripSync.mjs';
 type SyncKind = 'upload' | 'download' | 'remove';
 type SyncMode = 'sign-in' | 'create' | 'reset';
-type SyncAction = {kind:'download';id:string;revision:number;localCopy:string|null}|{kind:'upload'|'remove';id:string;revision:number};
+type SyncAction = {kind:'download'|'upload';id:string;revision:number;localCopy:string|null}|{kind:'remove';id:string;revision:number};
 const canUseCloud=(token:Awaited<ReturnType<User['getIdTokenResult']>>)=>token.signInProvider==='password'&&token.claims.email_verified===true;
 type TripSyncProps = {itineraries: SavedItinerary[]; signInRequest: string};
 const accountDoc = (uid: string) => doc(getFirestore(app!),'wanderTripSync',uid);
@@ -147,7 +147,8 @@ function VerifiedTripSync({itineraries,signInRequest}: TripSyncProps) {
     saveTripToDevice(localStorage,trip,{localCopy:selected.localCopy});
     setNotice('Trip copied to this device. Sign in to this account to open its private local copy.');
    }else{
-    const local=itineraries.find(t=>t.id===selected.id);
+    const local=selected.kind==='upload'?readItineraries(localStorage).find(t=>t.id===selected.id):undefined;
+    if(selected.kind==='upload'&&inspectTripCopy(localStorage,selected.id)!==selected.localCopy){setNotice('This device already has a changed copy of this trip. Review the latest local trip before uploading.');return;}
     if(selected.kind==='upload'&&!local){setNotice('This trip is no longer on this device.');return;}
     const ref=accountDoc(user.uid);
     const outcome=await runTransaction(getFirestore(app!),async tx=>{
@@ -155,6 +156,7 @@ function VerifiedTripSync({itineraries,signInRequest}: TripSyncProps) {
      if(auth?.currentUser?.uid!==user.uid||!auth.currentUser.emailVerified)throw Error('Sign-in changed.');
      const current=readCloudTrips(snap.data());
      if(current.revision!==selected.revision)return 'changed';
+     if(selected.kind==='upload'&&inspectTripCopy(localStorage,selected.id)!==selected.localCopy)return 'local-changed';
      if(selected.kind==='upload'&&!current.trips.some(t=>t.id===local!.id)&&current.trips.length>=3)return 'full';
      const trips=selected.kind==='remove'
       ? current.trips.filter(t=>t.id!==selected.id)
@@ -163,7 +165,7 @@ function VerifiedTripSync({itineraries,signInRequest}: TripSyncProps) {
      tx.set(ref,{schema:1,revision:current.revision+1,trips});
      return 'saved';
     });
-    setNotice(outcome==='changed'?'Your cloud trips changed. Review them and try again.':outcome==='full'?'You already have three cloud trips. Remove one before adding another.':outcome==='large'?'That set of trips is too large to sync. Your local trips haven’t changed.':selected.kind==='remove'?'Cloud copy removed. Local copies are unchanged.':'Trip copied to your account. On another device, sign in to the same account and choose “Copy to this device.”');
+    setNotice(outcome==='local-changed'?'This device already has a changed copy of this trip. Review the latest local trip before uploading.':outcome==='changed'?'Your cloud trips changed. Review them and try again.':outcome==='full'?'You already have three cloud trips. Remove one before adding another.':outcome==='large'?'That set of trips is too large to sync. Your local trips haven’t changed.':selected.kind==='remove'?'Cloud copy removed. Local copies are unchanged.':'Trip copied to your account. On another device, sign in to the same account and choose “Copy to this device.”');
    }
   });}catch(e){
    setNotice(selected.kind==='download'&&e instanceof Error&&e.message.startsWith('This device already has')?e.message:'Could not finish syncing. Your local trips are still on this device.');
@@ -174,7 +176,7 @@ function VerifiedTripSync({itineraries,signInRequest}: TripSyncProps) {
  const accountCheck=user&&verified&&check?.uid===user.uid?check:null;
  const discuss=(kind: SyncKind,id: string)=>{
   if(!mine)return;
-  if(kind!=='download'){setAction({kind,id,revision:mine.revision});return;}
+  if(kind==='remove'){setAction({kind,id,revision:mine.revision});return;}
   try{setAction({kind,id,revision:mine.revision,localCopy:inspectTripCopy(localStorage,id)});}
   catch{setNotice('Could not review the local copy of this trip. Nothing was changed.');}
  };

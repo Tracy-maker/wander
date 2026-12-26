@@ -5,19 +5,20 @@ import {eventItem,eventHoursForDate,eventOccursOn} from './tripPlan.mjs';
 import {coordinate} from './mapData.mjs';
 import {distanceKm} from './discovery.mjs';
 import {dayTimeSlot} from './itineraryEditor.mjs';
-import type {TripDraftDay,TripSlot} from './pipFillTrip';
+import {draftBudgetPolicy,type TripDraftDay,type TripSlot} from './pipFillTrip.ts';
 import type {TripWeatherByDate} from './tripWeather';
 
 // Only a fresh, dated listing with a source, venue pin and admissible local
 // time can occupy a sightseeing slot. No extra routes or paid-price guesses.
 export function withListedDraftEvents(days:TripDraftDay[],plan:SavedItinerary,city:EventCity,feed:EventFeed|undefined,weather:TripWeatherByDate):TripDraftDay[]{
  if(!feed||feed.stale||plan.planningPreferences?.sight==='skip')return days;
+ const {freeEventsOnly,preferFree}=draftBudgetPolicy(plan);
  const taken=new Set(plan.days.flatMap(d=>d.items.flatMap(i=>[i.eventListing?.id,i.place?.id].filter(Boolean))));
  let room=MAX_TRIP_STOPS-plan.days.reduce((n,d)=>n+d.items.length,0)-days.reduce((n,d)=>n+d.slots.filter(s=>!s.open).length,0);
  const listings=feed.events.slice(0,120).flatMap((e:EventListing)=>{
   if(!e||typeof e!=='object'||typeof e.id!=='string'||e.scheduleUnverified||typeof e.source!=='string'||!e.source.trim())return [];
   const pin=coordinate(e.latitude,e.longitude);
-  if(!pin||distanceKm(city,pin)>12||plan.budgetIntent==='free'&&e.cost!=='free')return [];
+  if(!pin||distanceKm(city,pin)>12||freeEventsOnly&&e.cost!=='free')return [];
   const item=eventItem(e,city),listing=scheduledEvent(item);
   return item&&listing&&(!listing.verifiedSchedule||listing.verifiedSchedule.zone===city.zone)?[{e,item,listing,pin}]:[];
  });
@@ -34,7 +35,7 @@ export function withListedDraftEvents(days:TripDraftDay[],plan:SavedItinerary,ci
    const at=dayTimeSlot(slot.activity.time);
    if(!at)continue;
    const match=listings.find(({e,item,listing})=>{
-    if(taken.has(item.id)||!eventOccursOn(listing,day.date))return false;
+    if(taken.has(item.id)||!eventOccursOn(listing,day.date)||preferFree&&slot.activity.priceEvidence?.kind==='listed-free-admission'&&e.cost!=='free')return false;
     const hours=eventHoursForDate(listing,day.date);
     if(hours){const opens=dayTimeSlot(hours.opens),closes=dayTimeSlot(hours.closes);return !!opens&&!!closes&&at.from>=opens.from&&at.until<=closes.from&&at.from<closes.from;}
     // For an ordinary single-date listing only use the actual published

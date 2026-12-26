@@ -50,7 +50,6 @@ for(const width of [390,1280])test('Dalian city choices and overlapping Osaka ar
  await wizard.getByRole('button',{name:'Decide later',exact:true}).click();
  await p.waitForURL('**/trip/draft/*');
  assert.equal(await pip.isVisible(),false);
- await p.getByRole('button',{name:'Draft with Pip',exact:true}).click();
  const dialog=p.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByRole('heading',{name:'Review your draft',exact:true}).waitFor();
  const day1=dialog.getByRole('region',{name:'Draft for Day 1'});
@@ -191,7 +190,8 @@ for(const [arrival,shortcut] of [['2031-02-16',true],['2031-02-18',false]]){
   await wizard.getByRole('button',{name:'5 days',exact:true}).click();
   await wizard.getByRole('button',{name:'Decide later',exact:true}).click();
   await p.waitForURL('**/trip/draft/*');
- await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+  await p.getByRole('button',{name:'Close Pip draft',exact:true}).click();
+  await p.getByRole('button',{name:'Save dates for manual planning',exact:true}).click();
   await p.getByText('Trip saved',{exact:true}).waitFor();
   const [saved,previous]=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),storage);
   assert.equal(saved.startDate,arrival);assert.equal(saved.days.length,5);
@@ -264,12 +264,13 @@ for(const mode of ['manual','guided'])test('first trip can optionally leave arri
   await panel.getByRole('button',{name:'2 days',exact:true}).click();
   await panel.getByRole('button',{name:'Decide later',exact:true}).click();
   await page.waitForURL('**/trip/draft/*');
+  await page.getByRole('button',{name:'Close Pip draft',exact:true}).click();
  }else{
   if(!await panel.getByLabel('Departure city',{exact:true}).inputValue())await panel.getByLabel('Departure city',{exact:true}).fill('Sydney, Australia');
   await panel.getByRole('button',{name:'Review trip',exact:true}).click();
  }
  await page.getByText(mode==='guided'?'Your arrival day is left open. Pip can suggest stops for the other days.':'Day 1 is left open for travel.',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await page.getByRole('button',{name:mode==='guided'?'Save dates for manual planning':'Save to My Trip',exact:true}).click();
  await page.getByText('Trip saved',{exact:true}).waitFor();
  const [trip]=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storage);
  assert.deepEqual(trip.arrival,{date:'2031-03-16',planThatDay:false});

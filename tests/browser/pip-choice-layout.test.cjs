@@ -61,7 +61,6 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  const [titleBox,bodyBox,draftBox]=await Promise.all([title.boundingBox(),card.locator('.ww-pip-fill-copy p').boundingBox(),draft.boundingBox()]);
  assert.ok(titleBox.y<bodyBox.y&&draftBox.y>=bodyBox.y+bodyBox.height);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await tapOrClick(draft);
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.waitFor();
  const b=await dialog.boundingBox(),v=page.viewportSize();
