@@ -50,3 +50,5 @@ Retain 912c281 / dpl_D6mQMK1fBGZqxrTN9t6H8xbR5z4C as a known-good app rollback i
 ## Final design review exception (26 December 2026 AEDT)
 
 The owner approved one final task-first UI/UX and information-architecture pass on the existing Beta 7 production baseline (73fe1ba204da1ab14c3e5769cd49bf819ce6fe28), with no new product functionality or providers. The visual design is not authorization to publish production. Keep the integrated preview and full regression evidence, then require explicit release confirmation. After release return to Feature Freeze: no discretionary redesigns, no new page/feature expansion, preserve underlying route, budget, sync, historical record, AI and quota controls, and fix verified real defects only.
+
+27 December owner correction: restore the pre-review Home from 73fe1ba, preserving all other final review changes. Re-run the existing Home and cross-page gates before the same preview is presented again; do not publish without approval.
