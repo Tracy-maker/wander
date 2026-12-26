@@ -23,6 +23,7 @@ async function setup(t,width){
   places.unshift({id:'other-city',name:'Wrong city',latitude:-37.81,longitude:144.96,source:'Test listing'});
   return route.fulfill({json:{places}});
  });
+ await page.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
  return {page,calls};
 }
 const plans=(page)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]'),storage);

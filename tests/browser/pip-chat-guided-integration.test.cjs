@@ -16,6 +16,7 @@ async function open(t,agent){
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
   if(url.pathname==='/api/travel-agent'){calls.model++;return agent(route,calls.model);}
+  if(url.pathname==='/api/events')return route.fulfill({json:{events:[],holidays:[]}});
   if(url.pathname==='/api/discover'){
    calls.places++;
    const restaurant=url.searchParams.get('type')==='restaurants';

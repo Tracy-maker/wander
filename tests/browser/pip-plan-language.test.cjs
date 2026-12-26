@@ -13,6 +13,8 @@ test('Pip normally says trip plan, but may mirror a word the traveler typed',asy
   if(url.pathname==='/api/travel-agent')return r.fulfill({json:{answer:'Your **itinerary** is simple. I can compare two itineraries.'}});
   return r.continue();
  });
+ await page.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
+ await page.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
  await page.goto(base+'/trip');
  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
  const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
@@ -35,6 +37,8 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
  const page=await browser.newPage({viewport:{width:390,height:840}});
  let providerCalls=0;
  await page.route('**/api/travel-agent',r=>{providerCalls++;return r.abort();});
+ await page.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
+ await page.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
  await page.goto(base);
  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
  const pip=page.getByRole('complementary',{name:'Pip travel assistant'});
@@ -79,6 +83,8 @@ test('Pip collects one answer at a time and only saves after review',async t=>{
 test('Pip offers budget choices without making other preferences mandatory',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:1280,height:880}});
+ await page.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
+ await page.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
  await page.goto(base);
  await page.getByRole('button',{name:'Ask Pip',exact:true}).click();
  const pip=page.getByRole('complementary',{name:'Pip travel assistant'});

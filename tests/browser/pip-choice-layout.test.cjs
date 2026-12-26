@@ -9,6 +9,8 @@ for(const width of [320,390,1280])test('Pip choices stay in two usable columns a
  const page=await browser.newPage({viewport:{width,height:mobile?650:900},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
  page.setDefaultTimeout(8000);
  await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+ await page.route('**/api/events?*',r=>r.fulfill({json:{events:[],holidays:[]}}));
+ await page.route('**/api/discover?*',r=>r.fulfill({json:{places:[]}}));
  const tapOrClick=el=>mobile?el.tap():el.click();
  async function assertSideBySide(row,first,second){
   await row.waitFor();
