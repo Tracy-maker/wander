@@ -19,3 +19,10 @@ test('emergency explicit Pip off permits staging only, not regular acceptance, a
  const off=productionReleaseConfig({...env,AGENT_PUBLIC_ENABLED:'false'});assert.equal(off.stageEligible,true);assert.equal(off.ordinaryEligible,false);
  assert.equal(productionReleaseConfig({...env,AGENT_PUBLIC_ENABLED:'false',GEOAPIFY_PRODUCTION_RELEASE_SHA:'c'.repeat(40)}).stageEligible,false);
 });
+
+test('configuration inventory never calls a supplier or Redis',()=>{
+ const original=globalThis.fetch;
+ globalThis.fetch=()=>{assert.fail('build configuration must not make network requests');};
+ try{assert.equal(productionReleaseConfig(env).ordinaryEligible,true);}
+ finally{globalThis.fetch=original;}
+});
