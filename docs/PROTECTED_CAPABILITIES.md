@@ -15,3 +15,5 @@ Baseline: current stable production at `https://wander-liard.vercel.app` and the
 | Operational boundaries | Stable domain and rollback reference, no payment or new paid dependency, no production access in preview tests. |
 
 Exceptions need explicit product approval plus an impact/migration plan. Removing a duplicate shortcut is permitted only after verifying users can still complete the original task on the relevant device. See [Main component crosswalk](MY_TRIP_MAIN_CROSSWALK.md) and [acceptance](ACCEPTANCE_CHECKLIST.md).
+
+**Mandatory release evidence:** The [production release gate](RELEASE-GOVERNANCE.md) governs every modification, merge, deployment and rollback. Infrastructure and provider authorization are protected capabilities, even when the change only touches UI. Build/CI success alone is not acceptance; do not promote until the exact staged production target passes configuration and real end-user business checks.
