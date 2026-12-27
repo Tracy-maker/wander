@@ -616,7 +616,7 @@ test('duplicate adjacent map pins cannot poison the remaining uncovered road con
  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
  await page.getByRole('button',{name:'Drive',exact:true}).click();
  await page.getByRole('button',{name:'Show route',exact:true}).click();
- await page.getByText('Only part of the day could be verified',{exact:true}).waitFor();
+ await page.getByText('Some driving directions are ready',{exact:true}).waitFor();
  const planner=page.getByRole('region',{name:'Travel estimate'});
  await planner.getByText('Same map pin',{exact:true}).waitFor();
  assert.equal(await planner.getByText(/total travel, not counting stops/).count(),0);
@@ -631,7 +631,7 @@ test('rejected route, temporary service failure and local rate protection have d
  const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});
  t.after(()=>browser.close());
  for(const [response,expected] of [
-  [{status:'no_verified_route',routes:[]},'Route unavailable: no reliable route found. Check the map pins or try another mode.'],
+  [{status:'no_verified_route',routes:[]},'We couldn’t map the whole drive'],
   [{status:'unavailable',routes:[]},'Route temporarily unavailable.'],
   [{status:'unavailable',routes:[],notice:'route_rate_limited'},'Too many route checks just now. Please wait a minute and try again.']
  ]){

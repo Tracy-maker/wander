@@ -42,6 +42,7 @@ const failureText:Record<RouteFailure,string>={
  connection_unverified:'The previous leg did not confirm a usable same-day connection. This leg was not checked.',
 };
 function routeFailureText(reason:RouteFailure,mode:Mode){
+ if(reason==='no_verified_route'&&mode==='car')return 'We couldn’t find a driving route between these places. Try a confirmed road entrance or switch to Walk.';
  if(reason==='no_verified_route'&&mode==='transit')return 'No public transport route could be verified for these stops at this time. Try another departure time.';
  return failureText[reason];
 }
@@ -224,7 +225,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    same_location:'Same map pin',
    geoapify_daily_limit:'Backup routing limit reached',
    not_covered:'Not covered',
-   no_verified_route:'No route verified',
+   no_verified_route:mode==='car'?(mayRecover&&noDayRoute?'Not checked individually yet':'No driving route found'):'No route verified',
    unavailable:'Service unavailable',
    timed_out:'Check timed out',
    cancelled:'Check stopped',
@@ -490,6 +491,10 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     onClick={()=>{if(value!==mode){reset();setMode(value);if(!restoreSnapshot(value)&&dock)setExpanded(false);}}}>{label}</ActionButton>)}
  </div>;
  const busy=loadingCoverage||loading||orderBusy||dayBusy;
+ const hasDrivingGap=mode==='car'&&dayResults.some(row=>!row.ok&&row.reason==='no_verified_route');
+ const drivingServiceIssue=dayQuotaReached||dayResults.some(row=>!row.ok&&['route_rate_limited','configuration_error','timed_out','unavailable','cancelled'].includes(row.reason));
+ const partialDrive=mode==='car'&&Boolean(dayEstimate&&dayEstimate.checked>0&&dayEstimate.checked<dayEstimate.expected);
+ const recoveryLabel=mode==='car'?(dayEstimate?.checked?'Check remaining driving routes':'Show available driving routes'):(dayEstimate?.checked?'Check remaining connections':'Check individual connections');
  return <section className="ww-trip-route-check" data-route-visible={visible} data-route-engaged={expanded} aria-label="Travel estimate">
   {dock?<>{heading}{modePicker}</>:toggle}
   {!dock&&!expanded&&<p className="ww-route-open-hint">See the route in your stop order.</p>}
@@ -498,7 +503,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();void showRoute();}}>
     {!dock&&modePicker}
     {!dock&&<p className="ww-route-stop-order" aria-label="Stop order">{wholeDayFirst?Array.from({length:totalStops},(_,i)=>i+1).join(' → '):[pair.from.index+1,pair.to.index+1].join(' → ')}</p>}
-    {(dock||canEstimate&&(!hasPinGaps||canCheckKnownConnections))&&<ActionButton type="submit" variant="primary" ref={details} disabled={busy||hasPinGaps&&!canCheckKnownConnections}>{mayRecover?(dayEstimate?.checked?'Check remaining connections':'Check individual connections'):canCheckKnownConnections?'Check known connections':dock?'Show route':wholeDayFirst?'Check whole day':'Check route'}</ActionButton>}
+    {(dock||canEstimate&&(!hasPinGaps||canCheckKnownConnections))&&<ActionButton type="submit" variant="primary" ref={details} disabled={busy||hasPinGaps&&!canCheckKnownConnections}>{mayRecover?recoveryLabel:canCheckKnownConnections?'Check known connections':dock?'Show route':wholeDayFirst?'Check whole day':'Check route'}</ActionButton>}
     {(dock||canEstimate)&&!hiddenStops&&<details className="ww-route-options" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
      <summary>{mode==='transit'?'Departure time · '+time:'Route options'}</summary>
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
@@ -519,18 +524,18 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    {dayBusy&&<p role="status">{hasPinGaps?'Checking connections with confirmed locations…':'Checking the whole day in your stop order…'}</p>}
    {dayNote&&<p role="status">{dayNote}</p>}
    {dayEstimate&&<div className="ww-route-estimate-card" role="status">
-    <strong>{dayEstimate.checked===dayEstimate.expected?(nativeTransit?'Transit paths for all '+totalStops+' stops':'Route for all '+totalStops+' stops'):dayEstimate.checked>0?'Only part of the day could be verified':dayQuotaReached?'Daily routing allowance reached':dayResults.some(row=>!row.ok&&row.reason==='route_rate_limited')?'Please wait before checking routes again':dayResults.some(row=>!row.ok&&row.reason==='configuration_error')?'Route configuration unavailable':dayResults.every(row=>!row.ok&&row.reason==='not_covered')?'Routing coverage unavailable for this day':'No route could be verified for the day'}</strong>
-    {mayRecover&&<p>The whole-day request could not verify every connection. Check individual connections to keep available routes and identify stops that may need a different mode or a confirmed access point.</p>}
-    {noDayRoute&&<p>{fallbackReason(dayQuotaReached?'geoapify_daily_limit':dayResults.find(row=>!row.ok)?.reason)} {fallbackLink}</p>}
+    <strong>{dayEstimate.checked===dayEstimate.expected?(nativeTransit?'Transit paths for all '+totalStops+' stops':'Route for all '+totalStops+' stops'):dayEstimate.checked>0?(partialDrive?'Some driving directions are ready':'Only part of the day could be verified'):dayQuotaReached?'Daily routing allowance reached':dayResults.some(row=>!row.ok&&row.reason==='route_rate_limited')?'Please wait before checking routes again':dayResults.some(row=>!row.ok&&row.reason==='configuration_error')?'Route configuration unavailable':dayResults.every(row=>!row.ok&&row.reason==='not_covered')?'Routing coverage unavailable for this day':hasDrivingGap&&!drivingServiceIssue?(mayRecover?'We couldn’t map the whole drive':'We couldn’t find driving directions for these stops'):'No route could be verified for the day'}</strong>
+    {mayRecover&&(mode!=='car'||noDayRoute)&&<p>{mode==='car'?'Some places may be away from a public road or in a pedestrian-only area. Select Show available driving routes to map the parts we can confirm.':'The whole-day request could not verify every connection. Check individual connections to keep available routes and identify stops that may need a different mode or a confirmed access point.'}</p>}
+    {noDayRoute&&<p>{hasDrivingGap&&!drivingServiceIssue?(mayRecover?'':'Try choosing a public road entrance for a park or other pedestrian place, or switch to Walk.') : fallbackReason(dayQuotaReached?'geoapify_daily_limit':dayResults.find(row=>!row.ok)?.reason)} {fallbackLink}</p>}
     {dayEstimate.checked===dayEstimate.expected&&!nativeTransit&&<p>About {Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min total travel, not counting stops{dayEstimate.distanceMetres===null?null:` · ${(dayEstimate.distanceMetres/1000).toFixed(2)} km`}.</p>}
     {nativeTransit&&<p>Transit paths are planning estimates, not verified timetables. Check departures before travelling. {fallbackLink}</p>}
     {mode==='transit'&&!nativeTransit&&!noDayRoute&&<p>Each leg starts no earlier than your previous arrival or planned stop time. Add stop times to allow time for visits. Check current timetables before leaving.</p>}
     {mode==='transit'&&!nativeTransit&&!noDayRoute&&source&&<RouteSource source={source}/>}
     {dayResults.some(row=>row.ok&&row.route.source==='geoapify')&&<GeoapifyAttribution/>}
     {dayQuotaReached&&!noDayRoute&&<><p>{backupLimitText}</p>{fallbackLink}</>}
-    {!noDayRoute&&dayEstimate.checked<dayEstimate.expected&&<p>{dayEstimate.checked} of {dayEstimate.expected} legs verified. A full-day travel time isn’t available.</p>}
-    {!noDayRoute&&dayEstimate.drawn<dayEstimate.expected&&<p>{dayEstimate.drawn?'Only confirmed paths are drawn.':'No complete route line was verified.'} Gaps are not filled with straight lines.</p>}
-    {!noDayRoute&&unverified.length>0&&<ul className="ww-route-missing ww-reading-note" aria-label="Unverified connections">
+    {!noDayRoute&&dayEstimate.checked<dayEstimate.expected&&<p>{partialDrive?<>Driving directions are ready for {dayEstimate.checked} of {dayEstimate.expected} connections. The total travel time is still unknown.</>:<>{dayEstimate.checked} of {dayEstimate.expected} legs verified. A full-day travel time isn’t available.</>}</p>}
+    {!noDayRoute&&dayEstimate.drawn<dayEstimate.expected&&<p>{partialDrive?<>{dayEstimate.drawn?'We’ve drawn the available roads on your map.':'We couldn’t draw a reliable road yet.'} The missing connections are left blank.{hasDrivingGap&&!drivingServiceIssue?' Try a confirmed road entrance or switch to Walk for the stops below.':''}</>:<>{dayEstimate.drawn?'Only confirmed paths are drawn.':'No complete route line was verified.'} Gaps are not filled with straight lines.</>}</p>}
+    {(!noDayRoute||mode==='car'&&hasDrivingGap&&!mayRecover&&!drivingServiceIssue)&&unverified.length>0&&<ul className="ww-route-missing ww-reading-note" aria-label="Unverified connections">
      {unverified.map(({from,to,label})=><li key={routeLegKey(from,to)}>
       <span>{from.title} → {to.title}</span><span>{label}</span>
      </li>)}
@@ -540,7 +545,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    {dayEstimate&&<details className="ww-route-options">
     <summary>{mode==='transit'?'Directions and transfers':'Route details'}</summary>
     {noDayRoute&&confirm&&officialLink}
-    {noDayRoute&&unverified.length>0&&<ul className="ww-route-missing ww-reading-note" aria-label="Unverified connections">{unverified.map(({from,to,label})=><li key={routeLegKey(from,to)}><span>{from.title} → {to.title}</span><span>{label}</span></li>)}</ul>}
+    {noDayRoute&&!(mode==='car'&&hasDrivingGap&&!mayRecover&&!drivingServiceIssue)&&unverified.length>0&&<ul className="ww-route-missing ww-reading-note" aria-label="Unverified connections">{unverified.map(({from,to,label})=><li key={routeLegKey(from,to)}><span>{from.title} → {to.title}</span><span>{label}</span></li>)}</ul>}
     <ol className="ww-route-day-details">
      {candidates.map(({from,to},i)=>{
       const row=dayResults[i];
@@ -549,7 +554,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
        {row?.ok?<><p>{mode==='transit'?(row.route.source==='geoapify'?'Estimated · ':<>Search from {row.requestedTime} · </>):null}About {Math.max(1,Math.round(row.route.totalSeconds/60))} min</p>
         <ul>{row.route.legs.map((leg,j)=><li key={j}>{[leg.mode==='WALK'?'Walk':leg.mode==='CAR'?'Drive':leg.mode,leg.route?.shortName||leg.route?.longName].filter(Boolean).join(' ')}{leg.route?': '+leg.from.name+' → '+leg.to.name:''}{leg.transitInstructions?.length?<ul>{leg.transitInstructions.map((step,i)=><li key={i}>{step}</li>)}</ul>:null}</li>)}</ul>
         {row.incomplete&&<p>Some of this leg’s path could not be drawn.</p>}
-       </>:<p>{routeFailureText(row?.reason??'unavailable',mode)} <a href={mapsDirections(from.point,to.point,mode)} target="_blank" rel="noopener noreferrer">Check in Google Maps</a></p>}
+       </>:<p>{mode==='car'&&mayRecover&&noDayRoute&&row?.reason==='no_verified_route'?'This connection hasn’t been checked on its own yet.':routeFailureText(row?.reason??'unavailable',mode)} <a href={mapsDirections(from.point,to.point,mode)} target="_blank" rel="noopener noreferrer">Check in Google Maps</a></p>}
       </li>;
      })}
     </ol>
