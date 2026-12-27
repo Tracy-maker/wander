@@ -93,7 +93,7 @@ function AccommodationForm({row,seed,city,destination,first,last,selectedDate,tr
  // A saved pin far from the initial trip city never silently inherits its search scope.
  const addressCountry=destinationCountry(row?.address??seed?.address??'');
  const nearby=initialPoint?normalizeEventCity(cityNearPoint(initialPoint)):null;
- const suggestedScope=validatedStaySearchScope(seed?.searchScope)??(
+ const suggestedScope=validatedStaySearchScope(row?.searchScope)??validatedStaySearchScope(seed?.searchScope)??(
   initialPoint&&city&&distanceKm(city,initialPoint)>staySearchRadiusKm?
    (nearby&&addressCountry===nearby.country?validatedStaySearchScope(nearby):null):
    city&&(!addressCountry||addressCountry===city.country)?validatedStaySearchScope(city):null);
@@ -148,7 +148,7 @@ function AccommodationForm({row,seed,city,destination,first,last,selectedDate,tr
   if(amount&&!ccy){onError('Choose the currency for this accommodation estimate.');return;}
   if(amount&&minor===null){onError('Enter a valid amount in '+ccy+'.');return;}
   // Preserve independent metadata (for example an existing payment association) when editing lodging details.
-  const candidate:StayDraft={...(row??{}),id:row?.id??crypto.randomUUID(),name:name.trim(),checkIn:get('checkIn')||null,checkOut:get('checkOut')||null,address:address.trim()||undefined,checkInTime:get('checkInTime')||undefined,checkOutTime:get('checkOutTime')||undefined,notes:get('notes')||undefined,point:pin.confirmed&&point?{name:name.trim(),latitude:point.lat,longitude:point.lng,confirmation:'user-confirmed'}:null,estimate:minor===null?null:{kind:'estimate',amountMinor:minor,currency:ccy,basis}};
+  const candidate:StayDraft={...(row??{}),id:row?.id??crypto.randomUUID(),name:name.trim(),searchScope:searchScope??undefined,checkIn:get('checkIn')||null,checkOut:get('checkOut')||null,address:address.trim()||undefined,checkInTime:get('checkInTime')||undefined,checkOutTime:get('checkOutTime')||undefined,notes:get('notes')||undefined,point:pin.confirmed&&point?{name:name.trim(),latitude:point.lat,longitude:point.lng,confirmation:'user-confirmed'}:null,estimate:minor===null?null:{kind:'estimate',amountMinor:minor,currency:ccy,basis}};
   const valid=validateStayDrafts([candidate]);if(!valid.ok){onError(valid.reason==='dates'?'Checkout must be after check-in.':valid.reason==='location'?'Choose a valid map location, or save without one.':'Check the accommodation name and details.');return;}
   onSave(valid.stays[0]);
  };

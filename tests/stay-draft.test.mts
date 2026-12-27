@@ -31,3 +31,15 @@ test('only an explicitly selected confirmed stay supplies an eligible start or r
  assert.equal(resolveStayDayEndpoint([{...first,point:null}],start),null);
  assert.equal(resolveStayDayEndpoint([{...first,checkOut:null}],start),null);
 });
+
+test('explicit accommodation search city survives save, JSON round trip and edit without changing the lodging pin or cost',()=>{
+ const searchScope={name:'Heidelberg, Baden-Württemberg, Germany',country:'DE',lat:49.409,lng:8.694};
+ const original={...first,searchScope};
+ const saved=validateStayDrafts([original]);
+ assert.ok(saved.ok);
+ const restored=validateStayDrafts(JSON.parse(JSON.stringify(saved.stays)));
+ assert.ok(restored.ok);
+ assert.deepEqual(restored.stays[0],original);
+ assert.deepEqual(validateStayDrafts([{...restored.stays[0],notes:'Edited notes'}]),{ok:true,stays:[{...original,notes:'Edited notes'}]});
+ assert.equal(validateStayDrafts([{...original,searchScope:{...searchScope,country:'AU'}}]).ok,false);
+});

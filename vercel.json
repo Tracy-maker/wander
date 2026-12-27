@@ -24,7 +24,7 @@
       "maxDuration": 30
     }
   },
-  "buildCommand": "npm run build:api && npm run build",
+  "buildCommand": "node scripts/check-release-config.mts --vercel-build && npm run build:api && npm run build",
   "framework": "vite",
   "outputDirectory": "build",
   "headers": [

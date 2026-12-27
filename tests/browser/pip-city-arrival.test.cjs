@@ -72,7 +72,7 @@ for(const width of [390,1280])test('Dalian city choices and overlapping Osaka ar
  await p.reload();
  const [dalian,old]=await read();
  assert.deepEqual(old,osaka);assert.equal(dalian.travelerCount,3);
- assert.equal(dalian.destination,'Dalian, China');assert.equal(dalian.currency,'CNY');
+ assert.equal(dalian.destination,'Dalian, China');assert.equal(dalian.currency,'CNY');assert.equal(dalian.destinationCity.country,'CN');assert.equal(dalian.destinationCity.zone,'Asia/Shanghai');assert.ok(Number.isFinite(dalian.destinationCity.lat));
  assert.equal(dalian.arrival.time,'19:00');assert.equal(dalian.arrival.planThatDay,width!==390);
  assert.equal(dalian.days[0].items.length,width===390?0:2);
  await p.clock.setFixedTime(new Date('2031-02-15T12:00:00Z'));
@@ -278,4 +278,41 @@ for(const mode of ['manual','guided'])test('first trip can optionally leave arri
  const [trip]=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storage);
  assert.deepEqual(trip.arrival,{date:'2031-03-16',planThatDay:false});
  assert.deepEqual(trip.days[0].items,[]);
+});
+
+test('non-catalog chat result keeps the specific geonames city through Plan with Pip, review and save',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:390,height:840}});p.setDefaultTimeout(12000);
+ const selected={id:2966778,name:'Ballina',admin1:'Connacht',country:'Ireland',country_code:'IE',latitude:54.114,longitude:-9.151,timezone:'Europe/Dublin'};
+ let geocode=0;
+ await p.route('**/*',r=>{
+  const u=new URL(r.request().url());
+  if(u.hostname==='geocoding-api.open-meteo.com'&&u.searchParams.get('name')==='Ballina'){
+   geocode++;return r.fulfill({json:{results:[selected]},headers:{'Access-Control-Allow-Origin':'*'}});
+  }
+  if(u.origin!==new URL(base).origin)return r.abort();
+  if(u.pathname==='/api/events')return r.fulfill({json:{events:[],holidays:[]}});
+  if(u.pathname==='/api/discover'){
+   const food=u.searchParams.get('type')==='restaurants',kind=food?'cafe':'museum';
+   return r.fulfill({json:{places:Array.from({length:8},(_,i)=>({id:kind+i,name:kind+' '+i,latitude:selected.latitude+i/10000,longitude:selected.longitude,kind,hours:'24/7',source:'Synthetic test listing'}))}});
+  }
+  return r.continue();
+ });
+ await p.goto(base+'/trip');await p.getByRole('button',{name:'Ask Pip',exact:true}).click();
+ const pip=p.getByRole('complementary',{name:'Pip travel assistant'});
+ await pip.getByRole('textbox',{name:'Ask Pip'}).fill("I'm in Ballina, Ireland");await pip.getByRole('button',{name:'Send',exact:true}).click();
+ await pip.getByRole('button',{name:'Plan with Pip',exact:true}).click();
+ const wizard=pip.getByRole('region',{name:'Plan a trip with Pip'});
+ await wizard.getByLabel('Departure city',{exact:true}).fill('Melbourne, Australia');await wizard.getByRole('button',{name:'Next',exact:true}).click();
+ await wizard.getByLabel('Start date').fill('2031-05-10');await wizard.getByRole('button',{name:'Next',exact:true}).click();
+ await wizard.getByRole('button',{name:'2 days',exact:true}).click();await wizard.getByRole('button',{name:'Decide later',exact:true}).click();
+ const dialog=p.getByRole('dialog',{name:'Plan the open time'});
+ await dialog.getByRole('heading',{name:'Review your draft',exact:true}).waitFor();
+ await dialog.getByRole('button',{name:/Add \d+ selected to draft/}).click();
+ await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();
+ await p.getByText('Trip saved',{exact:true}).waitFor();await p.reload();
+ const [saved]=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),storage);
+ assert.deepEqual(saved.destinationCity,{name:'Ballina, Connacht, Ireland',zone:'Europe/Dublin',lat:54.114,lng:-9.151,country:'IE',providerId:'geonames:2966778',region:'Connacht'});
+ assert.equal(saved.budgetIntent,'later');assert.ok(saved.days.every(d=>d.items.some(i=>i.place)));
+ assert.equal(geocode,1,'confirmed city should not be re-geocoded by name');
 });

@@ -65,7 +65,7 @@ function minutes(iso:string){const m=iso.match(/T([01]\d|2[0-3]):([0-5]\d)/);ret
 function nextStart(raw?:string){const m=raw?.match(/^([01]?\d|2[0-3]):([0-5]\d)(?:$|\s*[-–—])/);return m?Number(m[1])*60+Number(m[2]):null;}
 
 async function loadCoverage(signal:AbortSignal):Promise<Coverage|null>{
- const res=await fetch('/api/route-estimate',{signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])});
+ const res=await fetch('/api/route-estimate',{cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])});
  const data:Coverage|null=res.ok?await res.json():null;
  return data?.version===1&&Array.isArray(data.regions)&&data.regions.every(r=>Array.isArray(r?.modes)&&
   (r?.bounds===null||(Array.isArray(r?.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite))))?data:null;
@@ -426,7 +426,11 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   if((hasPinGaps&&!canCheckKnownConnections)||!pair)return;
   if(totalStops-1>maxDayLegs){setDayNote('Whole-day checks currently support up to 11 stops.');return;}
   let manifest=coverage;
-  if(!manifest){
+  // A long-lived page can retain a failed deployment's manifest. An explicit
+  // road retry must re-check public configuration once, not silently repeat the
+  // old verdict. Healthy cached manifests still avoid repeated GETs. This is a
+  // non-metered GET only, and does not dispatch a route until coverage is valid.
+  if(!manifest||(mode!=='transit'&&(manifest.roadFallbackUnavailable||!supports(manifest)))){
    const control=new AbortController();pending.current=control;setLoadingCoverage(true);
    manifest=await loadCoverage(control.signal).catch(()=>null);
    if(pending.current!==control)return;
