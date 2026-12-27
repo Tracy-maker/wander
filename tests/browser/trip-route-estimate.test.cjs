@@ -370,7 +370,7 @@ test('an in-flight route cannot finish drawing after its stops leave provider co
  const origin=new URL(base).origin;
  await page.route('**/*',async r=>{
   const request=r.request(),u=new URL(request.url());
-  if(u.hostname.endsWith('tile.openstreetmap.org'))return r.fulfill({status:200,contentType:'image/png',body:tile});
+  if(u.hostname==='tile.openstreetmap.org')return r.fulfill({status:200,contentType:'image/png',body:tile});
   if(u.origin!==origin)return r.abort();
   if(u.pathname!=='/api/route-estimate')return r.continue();
   if(request.method()==='GET')return r.fulfill({json:{version:1,regions:[{id:'tiny-tokyo',bounds:[35.645,35.665,139.66,139.68],modes:['car']}]}});
@@ -668,7 +668,7 @@ test('an explicit road retry refreshes a deployment manifest that previously fai
  const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());
  const origin=new URL(base).origin;let restored=false,gets=0,posts=0;
- await page.route('**/*',r=>{const req=r.request(),u=new URL(req.url());if(u.hostname.endsWith('tile.openstreetmap.org'))return r.fulfill({status:200,contentType:'image/png',body:tile});if(u.origin!==origin)return r.abort();if(u.pathname!=='/api/route-estimate')return r.continue();
+ await page.route('**/*',r=>{const req=r.request(),u=new URL(req.url());if(u.hostname==='tile.openstreetmap.org')return r.fulfill({status:200,contentType:'image/png',body:tile});if(u.origin!==origin)return r.abort();if(u.pathname!=='/api/route-estimate')return r.continue();
   if(req.method()==='GET'){gets++;return r.fulfill({json:restored?{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}:{version:1,regions:[],roadFallbackUnavailable:true}});}
   posts++;const data=req.postDataJSON();assert.equal(restored,true);assert.equal(data.mode,'walk');assert.equal(data.waypoints.length,1);
   const legs=[0,1].map(()=>({mode:'WALK',durationSeconds:120,distance:100,from:{name:'Start'},to:{name:'End'},route:null,geometrySource:'street_network',legGeometry:{points:'gdtxEwtmsYnaAgFnk@yN'}}));
