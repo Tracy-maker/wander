@@ -66,7 +66,7 @@ for(const configured of [false,true])test('Singapore seven-stop drive '+(configu
   assert.match(await leg.getAttribute('href'),/destination=1.351%2C103.806.*travelmode=driving/);
   return;
  }
- await estimate.getByText('4 of 6 legs verified.',{exact:false}).waitFor();
+ await estimate.getByText('Driving directions are ready for 4 of 6 connections.',{exact:false}).waitFor();
  const missing=estimate.getByRole('list',{name:'Unverified connections'});
  assert.equal(await missing.getByRole('listitem').count(),2);
  await missing.getByText('Botanic Gardens → Central Catchment Nature Reserve',{exact:true}).waitFor();
@@ -74,7 +74,7 @@ for(const configured of [false,true])test('Singapore seven-stop drive '+(configu
  assert.equal(await estimate.getByRole('combobox',{name:'Route stops'}).count(),0);
  assert.equal(await estimate.getByRole('link',{name:'Check in Google Maps'}).first().isVisible(),false);
  await estimate.getByText('Route details',{exact:true}).click();
- await estimate.locator('ol.ww-route-day-details').getByText('The routing service could not confirm a path.',{exact:false}).waitFor();
+ await estimate.locator('ol.ww-route-day-details').getByText('We couldn’t find a driving route between these places.',{exact:false}).waitFor();
  await estimate.locator('ol.ww-route-day-details').getByText('The routing service did not return a usable answer for this leg.',{exact:false}).waitFor();
  assert.equal(posts.length,6);
  assert.ok(posts.every(x=>x.mode==='car'&&x.date==='2027-03-20'));

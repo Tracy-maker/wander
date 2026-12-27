@@ -32,7 +32,7 @@ test('hiding the route map stops new legs, retains verified strokes and preserve
  await page.getByRole('heading',{name:'Schedule',exact:true}).waitFor();
  release();
  await tabs.getByRole('link',{name:'Map',exact:true}).click();
- await page.getByText(/1 of 3 legs verified/).waitFor();
+ await page.getByText(/Driving directions are ready for 1 of 3 connections/).waitFor();
  assert.equal(count,2,'a later leg is never dispatched after leaving the map');
  assert.equal(await drive.getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('.ww-route-line-drive').count(),1);
