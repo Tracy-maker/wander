@@ -97,6 +97,8 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const [result,setResult]=useState<{leg:string;estimate:Estimate}|null>(null),[warning,setWarning]=useState<Warning|null>(null),[missingShape,setMissingShape]=useState(false);
  const [failure,setFailure]=useState<RouteFailure|null>(null);
  const [dayResults,setDayResults]=useState<RouteRecord[]>([]);
+ const [recoveryKey,setRecoveryKey]=useState<string|null>(null);
+ const recoveryAttempts=useRef(new Map<string,number>());
  const [day,setDay]=useState<DaySummary|null>(null),[dayBusy,setDayBusy]=useState(false),[dayNote,setDayNote]=useState('');
  const [order,setOrder]=useState<{ids:string[];names:string[];minutes:number}|null>(null);
  const [orderGeoapify,setOrderGeoapify]=useState(false);
@@ -121,6 +123,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const previousStops=useRef(stopsKey),previousTopology=useRef(topology);
  const snapshots=useRef(new Map<string,Snapshot>());
  const snapshotKey=(m:Mode)=>JSON.stringify([stopsKey,date,m,time]);
+ const mayRecover=mode!=='transit'&&recoveryKey===snapshotKey(mode)&&dayEstimate!==null&&dayResults.length===candidates.length&&dayResults.some(row=>!row.ok&&row.reason==='no_verified_route');
  const saveSnapshot=(value:Omit<Snapshot,'expires'>,expires=Date.now()+300_000)=>{
   if(snapshots.current.size>=12)snapshots.current.delete(snapshots.current.keys().next().value!);
   snapshots.current.set(snapshotKey(mode),{...value,expires});
@@ -153,7 +156,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   pending.current?.abort();pending.current=null;requested.current=null;
   if(dialog.current?.open)dialog.current.close();
   setLoadingCoverage(false);setWarning(null);setFailure(null);setRefreshing(false);setLoading(false);setChecked(false);setOrder(null);
-  setOrderNote('');setOrderGeoapify(false);setOrderBusy(false);setResult(null);setMissingShape(false);setDay(null);setDayResults([]);setDayBusy(false);setDayNote('');onPaths([]);
+  setOrderNote('');setOrderGeoapify(false);setOrderBusy(false);setResult(null);setMissingShape(false);setDay(null);setDayResults([]);setRecoveryKey(null);setDayBusy(false);setDayNote('');onPaths([]);
  };
  useEffect(()=>{
   if(!visible||previousStops.current===stopsKey)return;
@@ -251,7 +254,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    return {ok:true,route:{...route,source:data.region},paths,incomplete:paths.length!==route.legs.length,requestedTime};
  }
 
- async function checkDay(nextIndex=selectedIndex,manifest=coverage){
+ async function checkDay(nextIndex=selectedIndex,manifest=coverage,recovery?:RouteRecord[]){
   reset();
   const next=candidates[nextIndex]??candidates[0];
   if(!next)return;
@@ -266,21 +269,42 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   const c=new AbortController();pending.current=c;
   const timer=window.setTimeout(()=>c.abort('timeout'),65000);
   const inputs=[...candidates];
-  const records:RouteRecord[]=inputs.map(({from,to})=>({ok:false,reason:eligible(from,to,manifest)?'timed_out':mode!=='transit'&&manifest?.roadFallbackUnavailable?'configuration_error':'not_covered'}));
+  const records:RouteRecord[]=inputs.map(({from,to},i)=>recovery?.[i]??({ok:false,reason:eligible(from,to,manifest)?'timed_out':mode!=='transit'&&manifest?.roadFallbackUnavailable?'configuration_error':'not_covered'}));
+  const key=snapshotKey(mode);
+  if(recovery){
+   // Additional provider work is explicit, one bounded pass over unresolved
+   // adjacent connections only. Never resend the rejected whole-day request.
+   const now=Date.now();
+   for(const [k,expires] of recoveryAttempts.current)if(expires<=now)recoveryAttempts.current.delete(k);
+   if(recoveryAttempts.current.size>=12)recoveryAttempts.current.delete(recoveryAttempts.current.keys().next().value!);
+   recoveryAttempts.current.set(key,now+300_000);
+   onPaths(records.flatMap((row,i)=>row.ok&&!row.incomplete&&row.paths.length?[{leg:routeLegKey(inputs[i].from,inputs[i].to),paths:row.paths}]:[]));
+  }
   let cursor=0;
   const worker=async()=>{
    while(!c.signal.aborted&&cursor<inputs.length){
     const i=cursor++,{from,to}=inputs[i];
     if(!eligible(from,to,manifest))continue;
+    const previous=records[i];
+    if(recovery&&(previous.ok||previous.reason!=='no_verified_route'))continue;
     // The shared server checks cached and regional routes before quota admission.
     // A denied leg must not prevent a cheaper or already cached later leg.
     try{records[i]=await requestLeg(inputs[i],c.signal);}catch{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};}
+    if(recovery){
+     const row=records[i];
+     if(row.ok&&(row.incomplete||!row.paths.length||!row.route.legs.every(leg=>leg.mode===(mode==='walk'?'WALK':'CAR')&&leg.geometrySource==='street_network'&&typeof leg.distance==='number'&&Number.isFinite(leg.distance)&&leg.distance>0)))records[i]={ok:false,reason:'no_verified_route'};
+     const checked=records[i];
+     // A path-specific data gap may leave later roads usable. Rate, quota,
+     // configuration, network and timeout failures stop recovery immediately.
+     if(!checked.ok&&checked.reason!=='no_verified_route'&&checked.reason!=='same_location')break;
+    }
    }
   };
   try{
    // Use one ordered request for wholly uncovered days. Where local legs
    // are available, keep per-pair selection and preserve partial evidence.
-   if(!hasPinGaps&&inputs.length>1&&inputs.length+1<=fallbackCapacity(manifest)&&inputs.every(({from,to})=>!samePin({from,to})&&!match(from,to,manifest))){
+   if(recovery){await worker();}
+   else if(!hasPinGaps&&inputs.length>1&&inputs.length+1<=fallbackCapacity(manifest)&&inputs.every(({from,to})=>!samePin({from,to})&&!match(from,to,manifest))){
     const request={origin:inputs[0].from.point,destination:inputs[inputs.length-1].to.point,
      waypoints:inputs.slice(0,-1).map(({to})=>to.point),date,time,mode};
     try{
@@ -320,6 +344,11 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
         :{ok:false,reason:'no_verified_route'};
       }):null;
      records.forEach((_,i)=>{records[i]=partial?.[i]??rows?.[i]??{ok:false,reason:failureFor(data)};});
+     // A documented no-path/geometry gap can reject the entire native batch.
+     // The next explicit action checks only individual unknown connections;
+     // do not fan out on rate, quota, authorization, timeout or network errors.
+     if((data?.status==='no_verified_route'||data?.status==='partial'&&partial)&&records.some(row=>!row.ok&&row.reason==='no_verified_route')&&
+      (recoveryAttempts.current.get(key)??0)<=Date.now()&&!c.signal.aborted&&pending.current===c)setRecoveryKey(key);
     }catch{records.forEach((_,i)=>{records[i]={ok:false,reason:c.signal.aborted?'timed_out':'unavailable'};});}
    }else if(mode==='transit'){
     let departure:string|null=time;
@@ -418,6 +447,11 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   // Synchronous guard also catches multiple clicks before React commits
   // disabled button state.
   if(pending.current)return;
+  const retry=mayRecover?dayResults:undefined;
+  if(retry){void checkDay(selectedIndex,coverage,retry);return;}
+  // Keep recent recovered evidence when the user presses the same action
+  // again; a changed route or departure time uses a different key.
+  if((recoveryAttempts.current.get(snapshotKey(mode))??0)>Date.now()&&restoreSnapshot(mode))return;
   if(!dock){
    if(canEstimate){if(wholeDayFirst)void checkDay();else if(pair)void check(pair.from,pair.to);}
    return;
@@ -464,7 +498,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    <form className="ww-route-fields" onSubmit={e=>{e.preventDefault();void showRoute();}}>
     {!dock&&modePicker}
     {!dock&&<p className="ww-route-stop-order" aria-label="Stop order">{wholeDayFirst?Array.from({length:totalStops},(_,i)=>i+1).join(' → '):[pair.from.index+1,pair.to.index+1].join(' → ')}</p>}
-    {(dock||canEstimate&&(!hasPinGaps||canCheckKnownConnections))&&<ActionButton type="submit" variant="primary" ref={details} disabled={busy||hasPinGaps&&!canCheckKnownConnections}>{canCheckKnownConnections?'Check known connections':dock?'Show route':wholeDayFirst?'Check whole day':'Check route'}</ActionButton>}
+    {(dock||canEstimate&&(!hasPinGaps||canCheckKnownConnections))&&<ActionButton type="submit" variant="primary" ref={details} disabled={busy||hasPinGaps&&!canCheckKnownConnections}>{mayRecover?(dayEstimate?.checked?'Check remaining connections':'Check individual connections'):canCheckKnownConnections?'Check known connections':dock?'Show route':wholeDayFirst?'Check whole day':'Check route'}</ActionButton>}
     {(dock||canEstimate)&&!hiddenStops&&<details className="ww-route-options" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
      <summary>{mode==='transit'?'Departure time · '+time:'Route options'}</summary>
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
@@ -486,6 +520,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    {dayNote&&<p role="status">{dayNote}</p>}
    {dayEstimate&&<div className="ww-route-estimate-card" role="status">
     <strong>{dayEstimate.checked===dayEstimate.expected?(nativeTransit?'Transit paths for all '+totalStops+' stops':'Route for all '+totalStops+' stops'):dayEstimate.checked>0?'Only part of the day could be verified':dayQuotaReached?'Daily routing allowance reached':dayResults.some(row=>!row.ok&&row.reason==='route_rate_limited')?'Please wait before checking routes again':dayResults.some(row=>!row.ok&&row.reason==='configuration_error')?'Route configuration unavailable':dayResults.every(row=>!row.ok&&row.reason==='not_covered')?'Routing coverage unavailable for this day':'No route could be verified for the day'}</strong>
+    {mayRecover&&<p>The whole-day request could not verify every connection. Check individual connections to keep available routes and identify stops that may need a different mode or a confirmed access point.</p>}
     {noDayRoute&&<p>{fallbackReason(dayQuotaReached?'geoapify_daily_limit':dayResults.find(row=>!row.ok)?.reason)} {fallbackLink}</p>}
     {dayEstimate.checked===dayEstimate.expected&&!nativeTransit&&<p>About {Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min total travel, not counting stops{dayEstimate.distanceMetres===null?null:` · ${(dayEstimate.distanceMetres/1000).toFixed(2)} km`}.</p>}
     {nativeTransit&&<p>Transit paths are planning estimates, not verified timetables. Check departures before travelling. {fallbackLink}</p>}
